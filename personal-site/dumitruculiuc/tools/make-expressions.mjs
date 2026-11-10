@@ -37,6 +37,8 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { defringe, peel } from "./defringe.mjs";
+
 const [source, sharpHome = process.cwd()] = process.argv.slice(2);
 if (!source) {
   console.error('usage: node tools/make-expressions.mjs "<folder of photos>" [folder with sharp installed]');
@@ -148,6 +150,8 @@ const mask = new Uint8Array(SIZE * SIZE).fill(255);
     const edge = (x > 0 && seen[i - 1]) || (x < SIZE - 1 && seen[i + 1]) || (y > 0 && seen[i - SIZE]) || (y < SIZE - 1 && seen[i + SIZE]);
     if (edge) mask[i] = 150;
   }
+  // The light grey left between strands of hair along the outline goes too.
+  peel(rest, mask, SIZE, SIZE);
 }
 // An edit that moved the head or recoloured the photo shows as a ghost when
 // the faces cross-fade: compare the jacket and shirt, which never change.
@@ -167,6 +171,8 @@ function checkAligned(name, rgba) {
 
 function cutout(rgba) {
   for (let i = 0; i < SIZE * SIZE; i++) rgba[i * 4 + 3] = mask[i];
+  // No white halo from the original background along the cut.
+  defringe(rgba, SIZE, SIZE);
   return sharp(rgba, { raw: { width: SIZE, height: SIZE, channels: 4 } });
 }
 
