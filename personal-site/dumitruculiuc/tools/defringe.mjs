@@ -23,6 +23,9 @@ export const RADIUS = 3;
 /** Near-white specks this close to the cut are left-over background too. */
 export const SPECKS = 14;
 
+/** On the crown, hair this close to the cut is darkened towards the hair's own tone. */
+export const CROWN = 22;
+
 /**
  * Recolours the band along the cut of an RGBA buffer, in place.
  *
@@ -42,7 +45,8 @@ export function defringe(rgba, width, height, radius = RADIUS) {
       queue.push(i);
     }
   }
-  const far = Math.max(radius, Math.round((SPECKS * width) / 640));
+  const crown = Math.round((CROWN * width) / 640);
+  const far = Math.max(radius, crown, Math.round((SPECKS * width) / 640));
   for (let d = 1; d <= far && queue.length; d++) {
     const next = [];
     for (const i of queue) {
@@ -113,6 +117,35 @@ export function defringe(rgba, width, height, radius = RADIUS) {
     todo = left;
   }
 
+  // The crown: the outer hair is a silvery grey where the white background
+  // shone through it, which reads as a white rim on a dark page. Grey hair
+  // pixels (not skin) above the ears that are lighter than the hair just
+  // inside are darkened most of the way towards it at the cut, fading out by CROWN.
+  const lum = (i) => 0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2];
+  const hairy = (i) => {
+    const r = rgba[i * 4], g = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+    return Math.max(r, g, b) - Math.min(r, g, b) < 45 && r - b < 30;
+  };
+  const inner = [];
+  for (let i = 0; i < n; i++) {
+    if (i / width >= height * 0.33 || rgba[i * 4 + 3] === 0 || !hairy(i)) continue;
+    if (dist[i] === -1 || dist[i] >= crown) inner.push(lum(i));
+  }
+  if (inner.length) {
+    inner.sort((a, b) => a - b);
+    const tone = inner[Math.floor(inner.length / 2)];
+    for (let i = 0; i < n; i++) {
+      if (i / width >= height * 0.33 || dist[i] === -1 || dist[i] >= crown || !hairy(i)) continue;
+      const l = lum(i);
+      if (l <= tone) continue;
+      const w = 0.85 * Math.min(1, Math.max(0, 1 - (dist[i] - radius) / (crown - radius)));
+      const f = 1 + (tone / l - 1) * w;
+      rgba[i * 4] = Math.round(rgba[i * 4] * f);
+      rgba[i * 4 + 1] = Math.round(rgba[i * 4 + 1] * f);
+      rgba[i * 4 + 2] = Math.round(rgba[i * 4 + 2] * f);
+    }
+  }
+
   // Soften the cut: along it, alpha moves half way to its 3x3 mean.
   const alpha = new Uint8Array(n);
   for (let i = 0; i < n; i++) alpha[i] = rgba[i * 4 + 3];
@@ -171,6 +204,42 @@ export function peel(rgba, mask, width, height, layers = Math.round((PEEL * widt
     if (!drop.length) break;
     for (const i of drop) mask[i] = 0;
   }
+
+  // The shoulders: the jacket's outline carries a pale rim and steps where the
+  // cut followed single pixels. Two layers of the pale rim go, then the outline
+  // below the chin is smoothed: a pixel is inside when most of its neighbourhood
+  // is (new pixels get their colour from defringe()).
+  const shoulders = Math.round(height * 0.6);
+  const pale = (i) => 0.2126 * rgba[i * 4] + 0.7152 * rgba[i * 4 + 1] + 0.0722 * rgba[i * 4 + 2] > 198;
+  for (let layer = 0; layer < Math.max(1, Math.round((2 * width) / 640)); layer++) {
+    const drop = [];
+    for (let i = shoulders * width; i < width * height; i++) {
+      if (!mask[i] || !pale(i)) continue;
+      const x = i % width, y = (i - x) / width;
+      const outside = (x > 0 && !mask[i - 1]) || (x < width - 1 && !mask[i + 1]) || (y > 0 && !mask[i - width]) || (y < height - 1 && !mask[i + width]);
+      if (outside) drop.push(i);
+    }
+    for (const i of drop) mask[i] = 0;
+  }
+  const r = Math.max(2, Math.round((4 * width) / 640));
+  const inside = new Uint8Array(width * height);
+  for (let i = 0; i < inside.length; i++) inside[i] = mask[i] ? 1 : 0;
+  for (let y = shoulders; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      let k = 0, total = 0;
+      for (let dy = -r; dy <= r; dy++) {
+        for (let dx = -r; dx <= r; dx++) {
+          const nx = x + dx, ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          k += inside[ny * width + nx];
+          total++;
+        }
+      }
+      const i = y * width + x;
+      if (2 * k > total) mask[i] = mask[i] || 255;
+      else mask[i] = 0;
+    }
+  }
   return mask;
 }
 
@@ -193,7 +262,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     const full = path.join(dir, file);
     const { data, info } = await sharp(readFileSync(full)).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
     const outline = outlines[info.width];
-    for (let i = 0; i < outline.length; i++) if (!outline[i]) data[i * 4 + 3] = 0;
+    for (let i = 0; i < outline.length; i++) data[i * 4 + 3] = outline[i];
     defringe(data, info.width, info.height, Math.max(2, Math.round((RADIUS * info.width) / 640)));
     const webp = await sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } })
       .webp({ quality: 86, alphaQuality: 90 })
