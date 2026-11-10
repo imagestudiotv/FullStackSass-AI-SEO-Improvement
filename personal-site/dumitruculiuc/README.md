@@ -119,7 +119,7 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 - **Without JavaScript or WebGL:** the plain photo.
 - **Efficiency:** drawing stops when he is still or off screen; the WebGL context is released and rebuilt if the phone takes it away.
 
-**Expressions** (theme 1.3.0; 1.3.1 sharpens the face changes), from AI edits of `Dumitru Culiuc Founder RepGet.png` (535x486):
+**Expressions** (theme 1.3.0; 1.3.1 sharpens the face changes; 1.3.2 puts the portrait on a black circle in light mode and a white one in dark mode), from AI edits of `Dumitru Culiuc Founder RepGet.png` (535x486):
 - his eyes follow the pointer anywhere on the page in 8 directions, and come back to the visitor 2 s after it stops; looking down, the lids come down too
 - he blinks (sometimes twice)
 - hovered: a strong annoyed frown; held: a grimace; let go, clicked or poked: shock

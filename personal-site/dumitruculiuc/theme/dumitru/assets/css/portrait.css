@@ -7,7 +7,8 @@
  * shows inside the circle only; the head may rise above it.
  */
 .dc-portrait {
-  --dc-portrait-accent: var(--dc-accent, #f2611d);
+  /* The circle contrasts with the page (Daniel, 2026-11-10): near-black in light mode, off-white in dark mode. */
+  --dc-portrait-accent: var(--dc-contrast, #19191a);
   position: relative;
   width: 100%;
   aspect-ratio: 1;
