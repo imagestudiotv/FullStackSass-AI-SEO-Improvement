@@ -63,14 +63,15 @@ function distanceFrom(seed, width, height, far) {
  * Colours for the `todo` pixels, filled ring by ring from the `known` ones
  * (each takes the mean of its already-known neighbours).
  */
-function fillFrom(rgba, known, todo, width, height) {
+function fillFrom(rgba, known, todo, width, height, reach = 200) {
   const n = width * height;
   const out = new Float32Array(n * 3);
   const have = Uint8Array.from(known);
+  out.have = have; // which pixels got a colour (within `reach` rings)
   for (let i = 0; i < n; i++) if (have[i]) { out[i * 3] = rgba[i * 4]; out[i * 3 + 1] = rgba[i * 4 + 1]; out[i * 3 + 2] = rgba[i * 4 + 2]; }
   let list = [];
   for (let i = 0; i < n; i++) if (todo[i] && !have[i]) list.push(i);
-  for (let pass = 0; pass < 200 && list.length; pass++) {
+  for (let pass = 0; pass < reach && list.length; pass++) {
     const fill = [], left = [];
     for (const i of list) {
       const x = i % width, y = (i - x) / width;
@@ -96,6 +97,60 @@ function fillFrom(rgba, known, todo, width, height) {
   }
   return out;
 }
+
+/**
+ * What a solid pixel is made of, by colour: 0 dark (hair, beard, shadow),
+ * 1 skin (warm), 2 light or cool (jacket, shirt, grey hair highlights).
+ */
+function materialOf(r, g, b) {
+  if (lum(r, g, b) < 85) return 0;
+  return r - b > 22 ? 1 : 2;
+}
+
+/** Per material: the colour of the nearest solid pixels of that material only. */
+function foreByMaterial(rgba, solid, todo, width, height, reach) {
+  const n = width * height;
+  const fills = [];
+  for (let k = 0; k < 3; k++) {
+    const known = new Uint8Array(n);
+    for (let i = 0; i < n; i++) if (solid[i] && materialOf(rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2]) === k) known[i] = 1;
+    fills.push(fillFrom(rgba, known, todo, width, height, reach));
+  }
+  return fills;
+}
+
+/**
+ * Small hand-checked areas, in the pixels of the base photo rest.png
+ * (535x486, the expression masters' frame). make-expressions.mjs and
+ * make-portrait.mjs both map them into the 640px portrait square.
+ *
+ * earGap (viewer's left, Dumitru's right ear): the white backdrop shows
+ * through a narrow gap between the hair and the ear, softened and tinted
+ * lilac by the camera's colour fringing (about 211,195,207, where the backdrop
+ * is 255). It is too grey to pass as a white pocket, so here light pixels that
+ * are not warm count as backdrop too; the ear's shaded skin is warm and stays.
+ *
+ * lapelNeck (viewer's left, where the jacket's lapel meets the neck): the
+ * lapel's edge is faintly warm in the photo and the neck is right next to it,
+ * so the edge colour, once the backdrop is taken out, came out skin-coloured
+ * (a yellowish patch on the lapel). Here each edge pixel keeps the colour of
+ * its own material: fabric stays fabric, skin stays skin.
+ */
+export const CORRECTIONS = {
+  earGap: { x0: 176, y0: 118, x1: 205, y1: 155 },
+  lapelNeck: { x0: 215, y0: 255, x1: 258, y1: 296 },
+};
+
+/** The zone, in the 640px square, as a test on a pixel index. */
+function zone(name, width) {
+  const k = width / BASE_FRAME.size, g = CORRECTIONS[name];
+  const x0 = Math.floor((g.x0 - BASE_FRAME.left) * k), x1 = Math.ceil((g.x1 - BASE_FRAME.left) * k);
+  const y0 = Math.floor((g.y0 - BASE_FRAME.top) * k), y1 = Math.ceil((g.y1 - BASE_FRAME.top) * k);
+  return (i) => { const x = i % width, y = (i - x) / width; return x >= x0 && x < x1 && y >= y0 && y < y1; };
+}
+
+/** The base photo's pixels mapped into the 640px square (make-expressions' CROP). */
+export const BASE_FRAME = { left: 58, top: -24, size: 424 };
 
 /**
  * The shared alpha, worked out on the resting photo.
@@ -138,6 +193,20 @@ export function matte(rgba, width, height) {
     if (bg[i] || nearBg[i] === -1 || i / width > height * 0.62) continue;
     if (minOf(i) > 228 && spread(i) < 16) pocketPx[i] = 1;
   }
+  // The ear gap (CORRECTIONS.earGap): light, not warm, not strongly coloured.
+  {
+    const k = width / BASE_FRAME.size, g = CORRECTIONS.earGap;
+    const fx0 = Math.floor((g.x0 - BASE_FRAME.left) * k), fx1 = Math.ceil((g.x1 - BASE_FRAME.left) * k);
+    const fy0 = Math.floor((g.y0 - BASE_FRAME.top) * k), fy1 = Math.ceil((g.y1 - BASE_FRAME.top) * k);
+    for (let y = Math.max(0, fy0); y < Math.min(height, fy1); y++) {
+      for (let x = Math.max(0, fx0); x < Math.min(width, fx1); x++) {
+        const i = y * width + x;
+        if (bg[i]) continue;
+        const r = rgba[i * 4], gg = rgba[i * 4 + 1], b = rgba[i * 4 + 2];
+        if (lum(r, gg, b) > 150 && r - b < 14 && spread(i) < 45) pocketPx[i] = 1;
+      }
+    }
+  }
 
   // The band: inside the cut by `inner`, outside it by `outer`, and the pockets.
   const fgSeed = new Uint8Array(n);
@@ -158,6 +227,35 @@ export function matte(rgba, width, height) {
   // inside) and what the background is (from the clear pixels just outside).
   const fore = fillFrom(rgba, solid, band, width, height);
   const back = fillFrom(rgba, clear, band, width, height);
+  // In the lapelNeck zone, colour never crosses from one material to another:
+  // each edge pixel takes the material nearby (within MATERIAL_REACH) that
+  // best explains it as that material mixed with the backdrop.
+  const reachM = Math.max(2, Math.round(MATERIAL_REACH * s));
+  const byMat = foreByMaterial(rgba, solid, band, width, height, reachM);
+  const material = new Int8Array(n).fill(-1);
+  const inLapel = zone("lapelNeck", width);
+  for (let i = 0; i < n; i++) {
+    if (!band[i] || !inLapel(i)) continue;
+    const cr = rgba[i * 4], cg = rgba[i * 4 + 1], cb = rgba[i * 4 + 2];
+    const br = back[i * 3] || 255, bgc = back[i * 3 + 1] || 255, bb = back[i * 3 + 2] || 255;
+    let best = -1, bestErr = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const f = byMat[k];
+      if (!f.have[i]) continue;
+      // A pale pixel is easily "explained" as dark hair plus a lot of white.
+      if (k === 0 && lum(cr, cg, cb) >= 120) continue;
+      const fr = f[i * 3] - br, fg = f[i * 3 + 1] - bgc, fb = f[i * 3 + 2] - bb;
+      const len = fr * fr + fg * fg + fb * fb;
+      const a = len < 400 ? 1 : Math.min(1, Math.max(0, ((cr - br) * fr + (cg - bgc) * fg + (cb - bb) * fb) / len));
+      const er = cr - (br + a * fr), eg = cg - (bgc + a * fg), eb = cb - (bb + a * fb);
+      const err = er * er + eg * eg + eb * eb;
+      if (err < bestErr) { bestErr = err; best = k; }
+    }
+    material[i] = best;
+  }
+  // Alpha comes from the colour just inside, whatever its material (as in
+  // 1.3.6): the outline itself does not change.
+  const F = fore;
 
   const alpha = new Float32Array(n);
   for (let i = 0; i < n; i++) {
@@ -165,11 +263,11 @@ export function matte(rgba, width, height) {
     if (!band[i]) continue;
     const cr = rgba[i * 4], cg = rgba[i * 4 + 1], cb = rgba[i * 4 + 2];
     const br = back[i * 3] || 255, bgc = back[i * 3 + 1] || 255, bb = back[i * 3 + 2] || 255;
-    const fr = fore[i * 3] - br, fg = fore[i * 3 + 1] - bgc, fb = fore[i * 3 + 2] - bb;
+    const fr = F[i * 3] - br, fg = F[i * 3 + 1] - bgc, fb = F[i * 3 + 2] - bb;
     const len = fr * fr + fg * fg + fb * fb;
     // A colour (almost) like the solid one just inside is solid: pale skin
     // and grey beard are not background just because they are light.
-    const dr = cr - fore[i * 3], dg = cg - fore[i * 3 + 1], db = cb - fore[i * 3 + 2];
+    const dr = cr - F[i * 3], dg = cg - F[i * 3 + 1], db = cb - F[i * 3 + 2];
     if (!pocketPx[i] && !bg[i] && dr * dr + dg * dg + db * db < 18 * 18) { alpha[i] = 1; continue; }
     let a = len < 400 ? (lum(cr, cg, cb) < lum(br, bgc, bb) - 12 ? 1 : 0) : ((cr - br) * fr + (cg - bgc) * fg + (cb - bb) * fb) / len;
     alpha[i] = Math.min(1, Math.max(0, a));
@@ -197,7 +295,7 @@ export function matte(rgba, width, height) {
 
   const out = new Uint8Array(n);
   for (let i = 0; i < n; i++) out[i] = Math.round(Math.min(1, Math.max(0, smooth[i])) * 255);
-  const m = { alpha: out, band, solid, background: back, spill: null, toEdge: null, crown: null };
+  const m = { alpha: out, band, solid, background: back, material, reachM, spill: null, toEdge: null, crown: null };
 
   // Light spill on the crown: the white backdrop lit the outer hair, which
   // then reads as a silvery rim on a dark page. It is not transparency, so the
@@ -241,6 +339,8 @@ export function matte(rgba, width, height) {
   return m;
 }
 
+/** Edge pixels take the colour of a material found within this many px (640px face). */
+export const MATERIAL_REACH = 8;
 /** Top part of the picture where the hair is the outline (fraction of height). */
 export const CROWN_TOP = 0.3;
 /** Rings (px of a 640px face) that give the crown hair's own brightness. */
@@ -263,6 +363,9 @@ export function unmix(rgba, m, width, height) {
   const rest = new Uint8Array(n);
   for (let i = 0; i < n; i++) rest[i] = m.solid[i] ? 0 : 1;
   const fore = fillFrom(rgba, m.solid, rest, width, height);
+  // The band's colour comes from the material matte() chose for each pixel,
+  // taken from this face's own solid pixels of that material.
+  const byMat = m.material ? foreByMaterial(rgba, m.solid, m.band, width, height, m.reachM) : null;
   for (let i = 0; i < n; i++) {
     const a8 = m.alpha[i];
     rgba[i * 4 + 3] = a8;
@@ -279,10 +382,28 @@ export function unmix(rgba, m, width, height) {
     // Trust the unmixed colour once alpha is large enough; below that lean on
     // the colour just inside.
     const t = Math.min(1, Math.max(0, (a - 0.15) / 0.35));
+    const k = byMat ? m.material[i] : -1;
+    const src = k >= 0 && byMat[k].have[i] ? byMat[k] : fore;
+    const un = [0, 0, 0];
     for (let c = 0; c < 3; c++) {
-      const C = rgba[i * 4 + c], B = m.background[i * 3 + c] || 255, F = fore[i * 3 + c];
-      const un = a > 0.02 ? (C - (1 - a) * B) / a : F;
-      rgba[i * 4 + c] = Math.round(Math.min(255, Math.max(0, F + (un - F) * t)));
+      const C = rgba[i * 4 + c], B = m.background[i * 3 + c] || 255;
+      un[c] = a > 0.02 ? (C - (1 - a) * B) / a : src[i * 3 + c];
+    }
+    // Unmixing divides by alpha, so a faint cast along the cut (the lapel's
+    // edge is slightly warm, the ear gap lilac) grows into a strong colour. The
+    // edge keeps the brightness it unmixes to, which carries the shading, but
+    // its hue and saturation come from the material just inside it: fabric
+    // stays fabric, skin stays skin, hair stays hair.
+    let out = un;
+    if (k >= 0) {
+      const LF = lum(src[i * 3], src[i * 3 + 1], src[i * 3 + 2]);
+      // Much brighter than its material is left-over backdrop, not shading.
+      const ratio = LF > 1 ? Math.min(1.15, Math.max(0.5, lum(un[0], un[1], un[2]) / LF)) : 1;
+      out = [src[i * 3] * ratio, src[i * 3 + 1] * ratio, src[i * 3 + 2] * ratio];
+    }
+    for (let c = 0; c < 3; c++) {
+      const F = src[i * 3 + c];
+      rgba[i * 4 + c] = Math.round(Math.min(255, Math.max(0, F + (out[c] - F) * t)));
     }
   }
   // The crown's measured light spill (see matte()), ring by ring.
