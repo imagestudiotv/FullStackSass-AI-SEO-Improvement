@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defringe, peel } from "./defringe.mjs";
+import { matte, unmix } from "./matte.mjs";
 
 const [source, sharpHome = process.cwd()] = process.argv.slice(2);
 if (!source) {
@@ -43,42 +43,15 @@ await crop().resize(640, 640).jpeg({ quality: 84, mozjpeg: true }).toFile(path.j
 
 // Transparent cutout, made exactly as make-expressions.mjs makes the faces (it
 // is the fallback when the theme has no expression set): the crop scaled to
-// 640 first; near-white connected to the top or sides made transparent, with a
-// soft 1px edge; then the light grey between strands peeled away and the band
-// along the cut recoloured from just inside (defringe.mjs), so no white halo
-// from the original background shows on a dark page. Always from the original
-// photo, never from an earlier cutout.
+// 640, then the soft colour-based matte of tools/matte.mjs, which also takes
+// the white background out of the colours along the outline. Always from the
+// original photo, never from an earlier cutout.
 const { data, info } = await crop().resize(640, 640, { kernel: "lanczos3" }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
 const { width: w, height: h } = info;
-const seen = new Uint8Array(w * h);
-const white = (i) => data[i * 4] > 238 && data[i * 4 + 1] > 238 && data[i * 4 + 2] > 238;
-const stack = [];
-// Not from the bottom edge: the white shirt reaches it.
-for (let x = 0; x < w; x++) stack.push(x);
-for (let y = 0; y < h; y++) stack.push(y * w, y * w + w - 1);
-while (stack.length) {
-  const i = stack.pop();
-  if (seen[i] || !white(i)) continue;
-  seen[i] = 1;
-  const x = i % w, y = (i / w) | 0;
-  if (x > 0) stack.push(i - 1);
-  if (x < w - 1) stack.push(i + 1);
-  if (y > 0) stack.push(i - w);
-  if (y < h - 1) stack.push(i + w);
-}
-const mask = new Uint8Array(w * h).fill(255);
-for (let i = 0; i < w * h; i++) {
-  if (seen[i]) { mask[i] = 0; continue; }
-  const x = i % w, y = (i / w) | 0;
-  const edge = (x > 0 && seen[i - 1]) || (x < w - 1 && seen[i + 1]) || (y > 0 && seen[i - w]) || (y < h - 1 && seen[i + w]);
-  if (edge) mask[i] = 150;
-}
-peel(data, mask, w, h);
-for (let i = 0; i < w * h; i++) data[i * 4 + 3] = mask[i];
-defringe(data, w, h);
+unmix(data, matte(data, w, h), w, h);
 const cut = sharp(data, { raw: { width: w, height: h, channels: 4 } });
-await cut.clone().webp({ quality: 86, alphaQuality: 90 }).toFile(path.join(out, "cutout-640.webp"));
-await cut.clone().resize(480, 480).webp({ quality: 86, alphaQuality: 90 }).toFile(path.join(out, "cutout-480.webp"));
+await cut.clone().webp({ quality: 86, alphaQuality: 100 }).toFile(path.join(out, "cutout-640.webp"));
+await cut.clone().resize(480, 480).webp({ quality: 86, alphaQuality: 100 }).toFile(path.join(out, "cutout-480.webp"));
 
 // 1200x630 sharing image: the portrait on the theme's paper colour.
 const og = await crop().resize(560, 560).toBuffer();

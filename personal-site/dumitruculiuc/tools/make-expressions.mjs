@@ -37,7 +37,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, w
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { defringe, peel } from "./defringe.mjs";
+import { matte, unmix } from "./matte.mjs";
 
 const [source, sharpHome = process.cwd()] = process.argv.slice(2);
 if (!source) {
@@ -122,37 +122,13 @@ async function square(name) {
   return img;
 }
 
-// Transparent background, as in make-portrait.mjs: near-white connected to
-// the top or sides (not the bottom: the white shirt reaches it). Worked out
-// once on the rest photo and shared by every face, so the outline never
-// flickers when the faces change.
+// Transparent background: one soft, colour-based matte worked out on the rest
+// photo (tools/matte.mjs) and shared by every face, so the outline never
+// flickers when the faces change. Each face then has the white taken out of
+// its colours along the outline only.
 const rest = await square("rest");
-const mask = new Uint8Array(SIZE * SIZE).fill(255);
-{
-  const seen = new Uint8Array(SIZE * SIZE);
-  const white = (i) => rest[i * 4] > 238 && rest[i * 4 + 1] > 238 && rest[i * 4 + 2] > 238;
-  const stack = [];
-  for (let x = 0; x < SIZE; x++) stack.push(x);
-  for (let y = 0; y < SIZE; y++) stack.push(y * SIZE, y * SIZE + SIZE - 1);
-  while (stack.length) {
-    const i = stack.pop();
-    if (seen[i] || !white(i)) continue;
-    seen[i] = 1;
-    const x = i % SIZE, y = (i / SIZE) | 0;
-    if (x > 0) stack.push(i - 1);
-    if (x < SIZE - 1) stack.push(i + 1);
-    if (y > 0) stack.push(i - SIZE);
-    if (y < SIZE - 1) stack.push(i + SIZE);
-  }
-  for (let i = 0; i < SIZE * SIZE; i++) {
-    if (seen[i]) { mask[i] = 0; continue; }
-    const x = i % SIZE, y = (i / SIZE) | 0;
-    const edge = (x > 0 && seen[i - 1]) || (x < SIZE - 1 && seen[i + 1]) || (y > 0 && seen[i - SIZE]) || (y < SIZE - 1 && seen[i + SIZE]);
-    if (edge) mask[i] = 150;
-  }
-  // The light grey left between strands of hair along the outline goes too.
-  peel(rest, mask, SIZE, SIZE);
-}
+const shared = matte(rest, SIZE, SIZE);
+const mask = shared.alpha;
 // An edit that moved the head or recoloured the photo shows as a ghost when
 // the faces cross-fade: compare the jacket and shirt, which never change.
 function checkAligned(name, rgba) {
@@ -170,9 +146,7 @@ function checkAligned(name, rgba) {
 }
 
 function cutout(rgba) {
-  for (let i = 0; i < SIZE * SIZE; i++) rgba[i * 4 + 3] = mask[i];
-  // No white halo from the original background along the cut.
-  defringe(rgba, SIZE, SIZE);
+  unmix(rgba, shared, SIZE, SIZE);
   return sharp(rgba, { raw: { width: SIZE, height: SIZE, channels: 4 } });
 }
 
@@ -181,8 +155,8 @@ const manifest = { version: 1, size: SIZE, faces: {}, eyes: null };
 // The rest face is also the photograph shown before (or without) the script,
 // so it comes in a smaller size too.
 const restCut = cutout(Buffer.from(rest));
-await restCut.clone().webp({ quality: 86, alphaQuality: 90 }).toFile(path.join(out, "face-rest.webp"));
-await restCut.clone().resize(480, 480).webp({ quality: 86, alphaQuality: 90 }).toFile(path.join(out, "face-rest-480.webp"));
+await restCut.clone().webp({ quality: 86, alphaQuality: 100 }).toFile(path.join(out, "face-rest.webp"));
+await restCut.clone().resize(480, 480).webp({ quality: 86, alphaQuality: 100 }).toFile(path.join(out, "face-rest-480.webp"));
 manifest.faces.rest = "face-rest.webp";
 
 // Whole faces.
@@ -190,7 +164,7 @@ for (const name of names) {
   if (name === "rest" || EYES.includes(name) || EYE_EXTRA.includes(name) || name.startsWith("look-")) continue;
   const img = await square(name);
   checkAligned(name, img);
-  await cutout(img).webp({ quality: 86, alphaQuality: 90 }).toFile(path.join(out, `face-${name}.webp`));
+  await cutout(img).webp({ quality: 86, alphaQuality: 100 }).toFile(path.join(out, `face-${name}.webp`));
   manifest.faces[name] = `face-${name}.webp`;
 }
 
@@ -243,7 +217,7 @@ if (eyeNames.length) {
   }
   await sharp({ create: { width: cols * cw, height: rows * ch, channels: 4, background: { r: 0, g: 0, b: 0, alpha: 0 } } })
     .composite(tiles)
-    .webp({ quality: 90, alphaQuality: 90 })
+    .webp({ quality: 90, alphaQuality: 100 })
     .toFile(path.join(out, "eyes.webp"));
   const f = (v) => +v.toFixed(5);
   manifest.eyes = {
