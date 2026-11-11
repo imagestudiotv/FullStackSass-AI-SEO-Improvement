@@ -103,6 +103,29 @@ function dumitru_image( $path ) {
 }
 
 /**
+ * Theme image URL stamped with a hash of the file's content (`?v=…`).
+ *
+ * The host caches images for a week under their address, so a picture that
+ * changes must get a new address or visitors keep the old one. The stamp is
+ * the one tools/make-expressions.mjs writes into expressions.json (first 10
+ * hex digits of the SHA-256), so the resting face here and the manifest's
+ * `rest` entry are the same address and one cache entry.
+ *
+ * @param string $path Path below assets/images/.
+ * @return string
+ */
+function dumitru_image_versioned( $path ) {
+	static $stamps = array();
+	$path = ltrim( $path, '/' );
+	if ( ! isset( $stamps[ $path ] ) ) {
+		$file             = get_template_directory() . '/assets/images/' . $path;
+		$hash             = is_readable( $file ) ? hash_file( 'sha256', $file ) : false;
+		$stamps[ $path ] = $hash ? substr( $hash, 0, 10 ) : DUMITRU_VERSION;
+	}
+	return add_query_arg( 'v', $stamps[ $path ], dumitru_image( $path ) );
+}
+
+/**
  * The grabbable portrait. Without JavaScript or WebGL it is the photograph
  * in its circle.
  *
@@ -126,17 +149,19 @@ function dumitru_portrait_html( $args = array() ) {
 	// With the expression photos (tools/make-expressions.mjs) the portrait
 	// starts from their resting face, so the faces match it exactly.
 	$expressions = file_exists( get_template_directory() . '/assets/images/portrait/expressions/expressions.json' );
+	// Every address carries a content stamp: the host caches images for a
+	// week, and an unstamped resting face once kept old pictures on screen.
 	if ( $expressions ) {
-		$photo_480 = dumitru_image( 'portrait/expressions/face-rest-480.webp' );
-		$photo_640 = dumitru_image( 'portrait/expressions/face-rest.webp' );
+		$photo_480 = dumitru_image_versioned( 'portrait/expressions/face-rest-480.webp' );
+		$photo_640 = dumitru_image_versioned( 'portrait/expressions/face-rest.webp' );
 	} else {
-		$photo_480 = dumitru_image( 'portrait/cutout-480.webp' );
-		$photo_640 = dumitru_image( 'portrait/cutout-640.webp' );
+		$photo_480 = dumitru_image_versioned( 'portrait/cutout-480.webp' );
+		$photo_640 = dumitru_image_versioned( 'portrait/cutout-640.webp' );
 	}
 
 	ob_start();
 	?>
-	<div class="dc-portrait" data-dc-portrait data-texture="<?php echo esc_url( $photo_640 ); ?>"<?php if ( $expressions ) : ?> data-expressions="<?php echo esc_url( dumitru_image( 'portrait/expressions/expressions.json' ) . '?ver=' . DUMITRU_VERSION ); ?>"<?php endif; ?>>
+	<div class="dc-portrait" data-dc-portrait data-texture="<?php echo esc_url( $photo_640 ); ?>"<?php if ( $expressions ) : ?> data-expressions="<?php echo esc_url( dumitru_image_versioned( 'portrait/expressions/expressions.json' ) ); ?>"<?php endif; ?>>
 		<span class="dc-portrait__disc" aria-hidden="true"></span>
 		<div class="dc-portrait__stage">
 			<img class="dc-portrait__img"

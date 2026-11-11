@@ -272,6 +272,17 @@ if (existsSync(target)) renameSync(target, old);
 renameSync(out, target);
 rmSync(old, { recursive: true, force: true });
 
+// The stand-alone preview names the resting face and the manifest with the
+// same content stamps as the theme's PHP, so it never shows a cached old set.
+const preview = path.join(here, "..", "preview", "portrait.html");
+if (existsSync(preview)) {
+  const html = readFileSync(preview, "utf8").replace(
+    /expressions\/(face-rest-480\.webp|face-rest\.webp|expressions\.json)(\?v=[0-9a-f]+)?/g,
+    (_, file) => "expressions/" + file + "?v=" + createHash("sha256").update(readFileSync(path.join(target, file))).digest("hex").slice(0, 10),
+  );
+  writeFileSync(preview, html);
+}
+
 const missing = EYES.filter((n) => !names.includes(n));
 console.log("faces:", Object.keys(manifest.faces).join(", "));
 console.log("eyes:", eyeNames.join(", ") || "none");

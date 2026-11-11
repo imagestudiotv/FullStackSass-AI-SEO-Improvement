@@ -722,11 +722,11 @@
     if (!gl) return Promise.reject(new Error("no WebGL"));
 
     return loadImage(texSrc).then(function (image) {
-      return start(root, stage, photo, canvas, gl, image);
+      return start(root, stage, photo, canvas, gl, image, new URL(texSrc, location.href).href);
     });
   }
 
-  function start(root, stage, photo, canvas, gl, image) {
+  function start(root, stage, photo, canvas, gl, image, baseUrl) {
     var prog = gl.createProgram();
     gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
     gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
@@ -803,7 +803,7 @@
       gl.activeTexture(gl.TEXTURE0);
       return t;
     }
-    texture(0, image);
+    var baseTex = texture(0, image);
     var blank = texture(1, null);
     [2, 3, 4].forEach(function (unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, blank); });
     gl.activeTexture(gl.TEXTURE0);
@@ -876,13 +876,16 @@
     // Where he is in the picture, from the photo's own outline (64x64), so
     // all the hair showing above the circle can be grabbed too.
     var outline = null;
-    try {
-      var oc = document.createElement("canvas");
-      oc.width = oc.height = 64;
-      var o2 = oc.getContext("2d");
-      o2.drawImage(image, 0, 0, 64, 64);
-      outline = o2.getImageData(0, 0, 64, 64).data;
-    } catch (err) { /* another origin: fall back to the head's shape */ }
+    function readOutline(img) {
+      try {
+        var oc = document.createElement("canvas");
+        oc.width = oc.height = 64;
+        var o2 = oc.getContext("2d");
+        o2.drawImage(img, 0, 0, 64, 64);
+        outline = o2.getImageData(0, 0, 64, 64).data;
+      } catch (err) { /* another origin: fall back to the head's shape */ }
+    }
+    readOutline(image);
 
     // Is there face (or anything of him) under this picture point at rest?
     function onHim(p) {
@@ -1258,8 +1261,10 @@
 
     // Loads expressions.json, the eyes and the common faces, after the
     // portrait is up. Idle faces load when an idle act first wants them.
+    // The manifest is asked for fresh each time (a 304 when unchanged): it
+    // names the current picture of every face, the resting one included.
     function loadExpressions(url) {
-      fetch(url, { credentials: "same-origin" }).then(function (r) {
+      fetch(url, { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("no expressions");
         return r.json();
       }).then(function (m) {
@@ -1267,6 +1272,7 @@
         manifest = m;
         manifest.faces = m.faces || {};
         manifestUrl = new URL(url, location.href).href;
+        if (manifest.faces.rest) refreshBase(new URL(manifest.faces.rest, manifestUrl).href);
         if (m.eyes && m.eyes.sheet) {
           loadImage(new URL(m.eyes.sheet, manifestUrl).href).then(function (img) {
             if (destroyed) return;
@@ -1281,6 +1287,29 @@
         }
         want(DEV ? Object.keys(manifest.faces).filter(function (n) { return n !== "rest"; }) : COMMON);
       }).catch(function () { /* the plain portrait still works */ });
+    }
+
+    // The resting face the engine started from may be an old picture: a page
+    // kept by a page cache still names it without its stamp, and the browser
+    // hands back what it cached under that address. When the manifest's
+    // stamped rest face is another address, it replaces the resting texture
+    // (and the outline, the photo shown without the engine, and the address
+    // a recreated engine starts from), so nothing old comes back at rest.
+    function refreshBase(url) {
+      if (url === baseUrl) return;
+      loadImage(url).then(function (img) {
+        if (destroyed) return;
+        var t = texture(LOAD_UNIT, img);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.deleteTexture(baseTex);
+        baseTex = t;
+        baseUrl = url;
+        readOutline(img);
+        root.setAttribute("data-texture", url);
+        if (photo) { photo.removeAttribute("srcset"); photo.src = url; }
+        wake();
+      }, function () { /* the first picture stays */ });
     }
 
     // Gone from the page (Elementor redrew the widget, say): stop for good.
