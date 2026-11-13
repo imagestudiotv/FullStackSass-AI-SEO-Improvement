@@ -39,6 +39,9 @@ const head = (page) => page.eval(`(() => {
 const browser = await launch();
 // The checks below read the set-up state; the set-up script leaves the endpoints off.
 await rest("POST", "/wp/v2/settings", { dumitru_setup_api: true });
+// A clean start even after an interrupted run: not "production", not indexable.
+await rest("POST", "/rehearsal/v1/production", { on: false });
+await rest("POST", "/dumitru/v1/options", { blog_public: 0 });
 try {
   // ---------------------------------------------------------------- home (en)
   const anon = await newPage(browser, { cookie: cred.cookie, url: base });
@@ -117,12 +120,21 @@ try {
   await phone.waitFor(`!!document.querySelector(".dc-portrait.is-live")`, 20000);
   const pbox = await phone.eval(`(() => { const r = document.querySelector(".dc-portrait__stage").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.45 }; })()`);
   // A finger swiping up: real touch events, so the browser decides (touch-action: pan-y).
+  // A finger held still for 320 ms grabs the face (long press), so a swipe only
+  // counts when its first move came quickly; slow test runs are retried.
   const swipe = async (x, y) => {
-    await phone.eval(`scrollTo(0, 0)`); await sleep(300);
-    await phone.touch("touchStart", [{ x, y, id: 1 }]); await sleep(30);
-    for (let i = 1; i <= 12; i++) { await phone.touch("touchMove", [{ x, y: y - i * 25, id: 1 }]); await sleep(16); }
-    await phone.touch("touchEnd", []); await sleep(700);
-    return phone.eval(`scrollY`);
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      await phone.eval(`scrollTo(0, 0)`); await sleep(1200);
+      const t0 = Date.now();
+      await phone.touch("touchStart", [{ x, y, id: 1 }]);
+      await phone.touch("touchMove", [{ x, y: y - 25, id: 1 }]);
+      const lag = Date.now() - t0;
+      for (let i = 2; i <= 12; i++) { await phone.touch("touchMove", [{ x, y: y - i * 25, id: 1 }]); await sleep(16); }
+      await phone.touch("touchEnd", []); await sleep(900);
+      if (lag < 250) return phone.eval(`scrollY`);
+      console.log(`info: swipe attempt ${attempt} too slow (${lag} ms to the first move), again`);
+    }
+    return -1;
   };
   const tbox = await phone.eval(`(() => { const r = document.querySelector(".hero__intro").getBoundingClientRect(); return { x: r.left + 40, y: Math.min(r.top + 60, innerHeight - 40) }; })()`);
   const control = await swipe(tbox.x, tbox.y);
@@ -241,16 +253,27 @@ try {
   check("newsletter", "confirmation link in the email", !!confirmUrl, confirmUrl);
   if (confirmUrl) {
     await sub.goto(confirmUrl.replace(/&amp;/g, "&"));
-    const ctext = await sub.eval(`document.body.innerText`);
+    await sub.waitFor(`/[?&]nm=/.test(location.search) && document.readyState === "complete"`, 120000);
+    const ctext = await sub.eval(`location.pathname + " :: " + document.body.innerText`);
     check("newsletter", "confirmation page", /subscription has been confirmed/i.test(ctext), ctext.slice(0, 200));
     await sleep(1000);
     const all = mails().slice(before);
-    const unsub = all.map((m) => (String(m.message).match(/https?:[^"'\s<>]+na=u[^"'\s<>]*/) || [])[0]).find(Boolean);
+    let unsub = all.map((m) => (String(m.message).match(/https?:[^"'\s<>]+na=u[^"'\s<>]*/) || [])[0]).find(Boolean);
+    // The welcome email links to the subscriber's profile page, which has the unsubscribe link.
+    const profile = all.map((m) => (String(m.message).match(/https?:[^"'\s<>]+na=p[^"'\s<>]*/) || [])[0]).find(Boolean);
+    if (!unsub && profile) {
+      await sub.goto(profile.replace(/&amp;/g, "&"));
+      await sub.waitFor(`document.readyState === "complete" && !!document.querySelector("a[href*='na=u']")`, 120000);
+      unsub = await sub.eval(`document.querySelector("a[href*='na=u']")?.href || ""`);
+      await sub.shot(path.join(out, "newsletter-profile.png"));
+    }
     check("newsletter", "unsubscribe link in an email", !!unsub, unsub || all.map((m) => m.subject).join(" | "));
     if (unsub) {
       await sub.goto(unsub.replace(/&amp;/g, "&"));
-      const btn = await sub.eval(`(() => { const b = [...document.querySelectorAll("form button, form input[type=submit], a")].find((e) => /unsubscribe/i.test(e.textContent || e.value)); if (b) { b.click(); return true; } return false; })()`);
-      await sleep(2000);
+      await sub.waitFor(`document.readyState === "complete"`, 60000);
+      const btn = /nm=(uc|unsubscribed)/.test(await sub.eval(`location.search`)) ? false : await sub.eval(`(() => { const b = [...document.querySelectorAll("form button, form input[type=submit], button")].find((e) => /unsubscribe|cancel/i.test(e.textContent || e.value)); if (b) { b.click(); return true; } return false; })()`);
+      await sub.waitFor(`/nm=(uc|unsubscribed)/.test(location.search) && document.readyState === "complete"`, 120000);
+      await sub.shot(path.join(out, "newsletter-unsubscribed.png"));
       const utext = await sub.eval(`document.body.innerText`);
       check("newsletter", "unsubscribe works", /subscription has been deleted/i.test(utext), (btn ? "clicked; " : "no button; ") + utext.slice(0, 200));
     }
@@ -296,11 +319,12 @@ try {
   const sm = await get(`${base}/wp-sitemap.xml`);
   const smText = sm.ok ? await sm.text() : "";
   check("seo", "sitemap answers once indexing is on", sm.ok && /sitemap/.test(smText), sm.status);
-  const pagesMap = smText.match(/<loc>([^<]+posts-page[^<]*)<\/loc>/);
-  if (pagesMap) {
-    const pm = await (await get(pagesMap[1])).text();
-    check("seo", "sitemap lists the Projects pages in all languages", /\/projects\//.test(pm) && /\/it\/progetti\//.test(pm) && /\/ro\/proiecte\//.test(pm));
-  }
+  // Polylang gives each language its own page sitemap.
+  const pageMaps = [...smText.matchAll(/<loc>([^<]+posts-page[^<]*)<\/loc>/g)].map((m) => m[1]);
+  const pm = (await Promise.all(pageMaps.map(async (u) => (await get(u)).text()))).join("\n");
+  check("seo", "sitemaps list the Projects page in all three languages", /\/projects\//.test(pm) && /\/it\/progetti\//.test(pm) && /\/ro\/proiecte\//.test(pm), pageMaps.join(" "));
+  check("seo", "sitemaps leave out the newsletter message pages", !/newsletter/.test(pm));
+  check("seo", "no user sitemap (no login names published)", !/sitemap-users/.test(smText));
 
   // ---------------------------------------------------------------- Elementor: edit, save, public result
   const ed = await newPage(browser, { cookie: cred.cookie, url: base });

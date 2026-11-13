@@ -177,3 +177,64 @@ function dumitru_sitemap_post_types( $post_types ) {
 	return $post_types;
 }
 add_filter( 'wp_sitemaps_post_types', 'dumitru_sitemap_post_types' );
+
+/**
+ * The Newsletter plugin's message pages ("check your email", "confirmed"…),
+ * in every language.
+ *
+ * @return int[]
+ */
+function dumitru_newsletter_page_ids() {
+	$ids = array();
+	foreach ( wp_load_alloptions() as $name => $value ) {
+		if ( 'newsletter_main' === $name || 0 === strpos( $name, 'newsletter_main_' ) ) {
+			$value = maybe_unserialize( $value );
+			if ( is_array( $value ) && ! empty( $value['page'] ) ) {
+				$ids[] = (int) $value['page'];
+			}
+		}
+	}
+	return array_values( array_unique( $ids ) );
+}
+
+/**
+ * Message pages are not content: keep them out of search results and the sitemap.
+ *
+ * @param array $robots Robots directives.
+ * @return array
+ */
+function dumitru_newsletter_page_noindex( $robots ) {
+	$ids = dumitru_newsletter_page_ids();
+	if ( $ids && is_page( $ids ) ) {
+		$robots['noindex'] = true;
+	}
+	return $robots;
+}
+add_filter( 'wp_robots', 'dumitru_newsletter_page_noindex' );
+
+/**
+ * Sitemap: no message pages.
+ *
+ * @param array  $args      Query arguments.
+ * @param string $post_type Post type.
+ * @return array
+ */
+function dumitru_sitemap_skip_pages( $args, $post_type ) {
+	if ( 'page' === $post_type ) {
+		$args['post__not_in'] = array_merge( isset( $args['post__not_in'] ) ? (array) $args['post__not_in'] : array(), dumitru_newsletter_page_ids() );
+	}
+	return $args;
+}
+add_filter( 'wp_sitemaps_posts_query_args', 'dumitru_sitemap_skip_pages', 10, 2 );
+
+/**
+ * No user sitemap: it would publish the administrator's login name.
+ *
+ * @param WP_Sitemaps_Provider|false $provider Provider.
+ * @param string                     $name     Provider name.
+ * @return WP_Sitemaps_Provider|false
+ */
+function dumitru_sitemap_no_users( $provider, $name ) {
+	return 'users' === $name ? false : $provider;
+}
+add_filter( 'wp_sitemaps_add_provider', 'dumitru_sitemap_no_users', 10, 2 );
