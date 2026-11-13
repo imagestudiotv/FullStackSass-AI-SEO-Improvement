@@ -16,7 +16,9 @@ add_action(
 		if ( 'done' === $stage ) {
 			return;
 		}
-		if ( '' === $stage ) {
+		// The first requests can come before Playground has mounted the plugins:
+		// a failed activation is simply tried again on the next request.
+		if ( '' === $stage || 0 === strpos( $stage, 'error: ' ) ) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 			switch_theme( 'dumitru' );
 			$result = activate_plugin( 'elementor/elementor.php' );
