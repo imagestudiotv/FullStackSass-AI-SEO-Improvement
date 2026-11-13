@@ -106,6 +106,15 @@ function dumitru_setup_routes() {
 			'callback'            => 'dumitru_setup_newsletter',
 		)
 	);
+	register_rest_route(
+		$ns,
+		'/flush',
+		array(
+			'methods'             => 'POST',
+			'permission_callback' => 'dumitru_setup_permission',
+			'callback'            => 'dumitru_setup_flush',
+		)
+	);
 }
 add_action( 'rest_api_init', 'dumitru_setup_routes' );
 
@@ -410,6 +419,9 @@ function dumitru_setup_newsletter( $request ) {
 		return new WP_Error( 'dumitru_no_newsletter', 'The Newsletter plugin is not active.', array( 'status' => 409 ) );
 	}
 	$privacy = (int) get_option( 'wp_page_for_privacy_policy' );
+	// Set up over REST, so nobody needs the plugin's first-run wizard (and its
+	// redirect would catch the first visitor's sign-up).
+	delete_option( 'newsletter_show_welcome' );
 
 	$subscription                   = (array) get_option( 'newsletter_subscription', array() );
 	$subscription['noconfirmation'] = 0;
@@ -455,4 +467,20 @@ function dumitru_setup_newsletter( $request ) {
 		'sender'           => isset( $main['sender_email'] ) ? $main['sender_email'] : '',
 		'message_pages'    => $pages,
 	);
+}
+
+/**
+ * End of set-up: rebuild the address rules (Polylang's /it/ and /ro/
+ * sitemaps and archives need them) and Elementor's generated files.
+ * Called in its own request, once the languages exist.
+ *
+ * @return array
+ */
+function dumitru_setup_flush() {
+	flush_rewrite_rules( false );
+	if ( class_exists( '\Elementor\Plugin' ) && isset( \Elementor\Plugin::$instance->files_manager ) ) {
+		\Elementor\Plugin::$instance->files_manager->clear_cache();
+	}
+	delete_post_meta_by_key( '_elementor_element_cache' );
+	return array( 'flushed' => true );
 }

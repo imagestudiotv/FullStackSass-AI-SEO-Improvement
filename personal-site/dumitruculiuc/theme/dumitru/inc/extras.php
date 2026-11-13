@@ -409,3 +409,17 @@ function dumitru_social_icon( $key ) {
 	$path = isset( $paths[ $key ] ) ? $paths[ $key ] : '<path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3" stroke-width="2"/>';
 	return '<svg class="knob__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $path . '</svg>';
 }
+
+/**
+ * The Newsletter plugin sends the next admin request after its activation or
+ * an upgrade to its set-up wizard, and a visitor's sign-up (sent to
+ * admin-ajax.php) counts as one: that visitor would land on the login page
+ * and not be subscribed. Clear the flag on such requests, before the plugin
+ * looks at it; administrators still find the wizard under Newsletter.
+ */
+function dumitru_newsletter_keep_signups() {
+	if ( wp_doing_ajax() && get_option( 'newsletter_show_welcome' ) ) {
+		delete_option( 'newsletter_show_welcome' );
+	}
+}
+add_action( 'admin_init', 'dumitru_newsletter_keep_signups', 1 );

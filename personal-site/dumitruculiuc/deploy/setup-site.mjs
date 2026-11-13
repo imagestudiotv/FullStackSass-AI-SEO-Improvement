@@ -224,6 +224,10 @@ for (const lang of ["it", "ro"]) {
 log("newsletter message pages", JSON.stringify(newsPages));
 await write("POST", "/dumitru/v1/newsletter", { sender_email: content.email, sender_name: "Dumitru Culiuc", pages: newsPages });
 
+// Address rules for the new languages (e.g. /it/ sitemaps) and Elementor's files.
+log("rebuild address rules and Elementor files");
+await write("POST", "/dumitru/v1/flush", {});
+
 // --- 9. Search engines, and the setup endpoints off ---
 if (INDEX) { log("search engines: allowed"); await write("POST", "/dumitru/v1/options", { blog_public: 1 }); }
 log("done");

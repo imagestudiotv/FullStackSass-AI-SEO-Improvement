@@ -347,7 +347,7 @@ try {
       return "saved";
     })()`).catch((e) => e.message);
     check("elementor", "change a field and click Update", res === "saved", res);
-    await sleep(1500);
+    await sleep(8000); // let Elementor finish regenerating its CSS files after the save
     await anon.goto(`${base}/`);
     const pub = await anon.eval(`document.body.innerText`);
     check("elementor", "the change is on the public page", pub.includes(stamp));
