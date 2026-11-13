@@ -312,6 +312,9 @@ function dumitru_setup_translation( $request ) {
 	}
 	pll_save_post_translations( $translations );
 	delete_post_meta( $id, '_elementor_css' );
+	// Polylang keeps each language's front and posts page in its cached
+	// language list: rebuild it, or /it/ would not find the Italian home page.
+	PLL()->model->clean_languages_cache();
 	return array(
 		'id'           => $id,
 		'url'          => get_permalink( $id ),
@@ -371,6 +374,9 @@ function dumitru_setup_options( $request ) {
 	}
 	if ( isset( $done['permalink_structure'] ) ) {
 		flush_rewrite_rules( false );
+	}
+	if ( ( isset( $done['page_on_front'] ) || isset( $done['page_for_posts'] ) ) && function_exists( 'PLL' ) ) {
+		PLL()->model->clean_languages_cache();
 	}
 	return $done;
 }

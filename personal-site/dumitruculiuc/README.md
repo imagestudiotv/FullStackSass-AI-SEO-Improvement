@@ -110,6 +110,8 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 
 ## Deployment plan
 
+**Release 1.4.0 on the live site:** follow `deploy/RELEASE.md` (backup first, then theme, set-up script, newsletter test, GA4, indexing, smoke check). The section below is the original first install (2026-11-07).
+
 1. **Backup.** The domain shows Namecheap's parking page today (checked 2026-11-07), so there is no site to lose. If Softaculous reports an existing install, back it up from cPanel first and stop to ask.
 2. **DNS: no change.** The domain already points at the hosting (`dns1/dns2.namecheaphosting.com`, A `162.0.232.126`). Leave the MX (`mx1–3-hosting.jellyfish.systems`) and SPF records alone; they carry the email.
 3. **SSL:** already valid (SSL.com, until 22 May 2027, renewed by cPanel AutoSSL). After installing, check that *Settings → General* shows `https://` in both addresses.
@@ -123,6 +125,9 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 5. **Search engines:** after launch, add the site to Google Search Console and submit `https://dumitruculiuc.com/wp-sitemap.xml`.
 
 ## Rollback
+
+For 1.4.0, see `deploy/RELEASE.md` → Rollback. In general:
+
 
 - **Theme problem:** *Appearance → Themes*, activate a default theme (e.g. Twenty Twenty-Five). Content and settings stay.
 - **Elementor problem:** *Plugins*, deactivate Elementor. The home page falls back to the Customizer texts by itself; the Elementor content stays saved for when it is switched back on.

@@ -62,7 +62,7 @@ function connect(url) {
 }
 
 /** A tab in its own browser context (separate cookies and storage). */
-export async function newPage(browser, { context, cookie, url } = {}) {
+export async function newPage(browser, { context, cookie, url, blockAnalytics = true } = {}) {
   const ctx = context || (await browser.send("Target.createBrowserContext", { disposeOnDetach: true })).browserContextId;
   const { targetId } = await browser.send("Target.createTarget", { url: "about:blank", browserContextId: ctx });
   const { sessionId } = await browser.send("Target.attachToTarget", { targetId, flatten: true });
@@ -91,7 +91,9 @@ export async function newPage(browser, { context, cookie, url } = {}) {
     await send("Network.setCookie", { name, value, url });
   }
   // Nothing reaches Google from the rehearsal: Analytics requests are recorded and blocked.
-  await send("Fetch.enable", { patterns: [{ urlPattern: "*googletagmanager.com*" }, { urlPattern: "*google-analytics.com*" }] });
+  if (blockAnalytics) await send("Fetch.enable", { patterns: [{ urlPattern: "*googletagmanager.com*" }, { urlPattern: "*google-analytics.com*" }] });
+  page.responses = [];
+  browser.on((m) => { if (m.sessionId === sessionId && m.method === "Network.responseReceived") page.responses.push([m.params.response.url, m.params.response.status]); });
 
   page.goto = async (url, { wait = 400 } = {}) => {
     const loaded = new Promise((res) => { const off = page.on("Page.loadEventFired", () => { off(); res(); }); });
@@ -112,7 +114,7 @@ export async function newPage(browser, { context, cookie, url } = {}) {
   };
   page.viewport = async ({ width, height, mobile = false, dark = false }) => {
     await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: mobile ? 2 : 1, mobile });
-    await send("Emulation.setTouchEmulationEnabled", { enabled: mobile, maxTouchPoints: mobile ? 5 : 0 });
+    await send("Emulation.setTouchEmulationEnabled", mobile ? { enabled: true, maxTouchPoints: 5 } : { enabled: false });
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
   };
   page.shot = async (file, full = false) => {

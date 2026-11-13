@@ -252,8 +252,9 @@ function dumitru_link_attrs( $url ) {
  */
 function dumitru_newsletter_form( $context ) {
 	if ( function_exists( 'dumitru_newsletter_settings' ) && null !== dumitru_home_widget( 'dumitru-newsletter' ) ) {
-		$settings = dumitru_newsletter_settings();
-		return $settings ? dumitru_render_newsletter( $settings['shortcode'], $context ) : '';
+		// The Newsletter widget puts one form in the band above the footer
+		// (footer.php); the older spots in the intro stay empty.
+		return '';
 	}
 	$shortcode = dumitru_mod( 'newsletter_shortcode' );
 	if ( '' === $shortcode || ! dumitru_newsletter_enabled() ) {

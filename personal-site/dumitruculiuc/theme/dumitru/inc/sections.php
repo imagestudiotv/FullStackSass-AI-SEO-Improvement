@@ -54,9 +54,15 @@ function dumitru_intro_section( $args ) {
 			<div class="hero__grid">
 				<div class="hero__copy">
 					<h1 class="display-1">
-						<?php if ( '' !== $a['greeting'] ) : ?>
-							<?php echo esc_html( $a['greeting'] ); ?>
-							<span class="marker"><?php echo esc_html( '' !== $a['greeting_name'] ? $a['greeting_name'] : dumitru_first_name() ); ?></span>
+						<?php
+						if ( '' !== $a['greeting'] ) :
+							// Two lines: "Hello! My name" / "is Dumitru". The greeting's last
+							// word stays with the name.
+							$dumitru_words = preg_split( '/s+/u', trim( $a['greeting'] ) );
+							$dumitru_last  = count( $dumitru_words ) > 1 ? array_pop( $dumitru_words ) : '';
+							?>
+							<?php echo esc_html( implode( ' ', $dumitru_words ) ); ?>
+							<span class="hello__last"><?php echo esc_html( $dumitru_last ); ?> <span class="marker"><?php echo esc_html( '' !== $a['greeting_name'] ? $a['greeting_name'] : dumitru_first_name() ); ?></span></span>
 						<?php else : ?>
 							<span class="marker"><?php echo esc_html( dumitru_name() ); ?></span>
 						<?php endif; ?>

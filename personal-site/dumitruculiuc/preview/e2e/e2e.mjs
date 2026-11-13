@@ -47,7 +47,9 @@ try {
   check("home", "title from the Intro widget's SEO title", h.title.startsWith("Dumitru Culiuc: Image Studio founder"), h.title);
   check("home", "one meta description, from the widget", h.description.length === 1 && h.description[0].includes("RepGet"), h.description);
   check("home", "one canonical", h.canonical.length === 1, h.canonical);
-  check("home", "hreflang en/it/ro + x-default", ["en", "it", "ro", "x-default"].every((k) => h.hreflang[k]), JSON.stringify(h.hreflang));
+  check("home", "hreflang en/it/ro", ["en", "it", "ro"].every((k) => h.hreflang[k]), JSON.stringify(h.hreflang));
+  check("home", "Italian and Romanian home at /it/ and /ro/", h.hreflang.it === `${base}/it/` && h.hreflang.ro === `${base}/ro/`, JSON.stringify(h.hreflang));
+  console.log("info: x-default", h.hreflang["x-default"] || "(not printed by Polylang free in this mode)");
   check("home", "share image", h.ogImage.length === 1, h.ogImage);
   check("home", "Person structured data", h.ld.includes("Person"), h.ld);
   check("home", "favicon links", h.icons.some((u) => /favicon/.test(u)), h.icons);
@@ -83,6 +85,8 @@ try {
   check("home", "language switcher en/it/ro", home.langs.length === 3, JSON.stringify(home.langs));
   check("home", "no consent bar off production", !home.consent);
   check("home", "no sideways scroll (desktop)", !home.overflow);
+  const lines = await anon.eval(`(() => { const h = document.querySelector(".hero .display-1"); return Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)); })()`);
+  check("home", "title in two lines (desktop)", lines === 2, `${lines} lines`);
   await anon.shot(path.join(out, "home-desktop-light.png"), true);
 
   // ---------------------------------------------------------------- portrait
@@ -110,10 +114,19 @@ try {
   await phone.goto(`${base}/`, { wait: 1500 });
   await phone.waitFor(`!!document.querySelector(".dc-portrait.is-live")`, 20000);
   const pbox = await phone.eval(`(() => { const r = document.querySelector(".dc-portrait__stage").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.45 }; })()`);
-  await phone.send("Input.synthesizeScrollGesture", { x: Math.round(pbox.x), y: Math.round(pbox.y), yDistance: -300, gestureSourceType: "touch", speed: 600 });
-  await sleep(500);
-  const scrolled = await phone.eval(`scrollY`);
-  check("portrait", "touch: vertical swipe over the portrait scrolls the page", scrolled > 100, `scrollY ${scrolled}`);
+  // A finger swiping up: real touch events, so the browser decides (touch-action: pan-y).
+  const swipe = async (x, y) => {
+    await phone.eval(`scrollTo(0, 0)`); await sleep(300);
+    await phone.touch("touchStart", [{ x, y, id: 1 }]); await sleep(30);
+    for (let i = 1; i <= 12; i++) { await phone.touch("touchMove", [{ x, y: y - i * 25, id: 1 }]); await sleep(16); }
+    await phone.touch("touchEnd", []); await sleep(700);
+    return phone.eval(`scrollY`);
+  };
+  const tbox = await phone.eval(`(() => { const r = document.querySelector(".hero__intro").getBoundingClientRect(); return { x: r.left + 40, y: Math.min(r.top + 60, innerHeight - 40) }; })()`);
+  const control = await swipe(tbox.x, tbox.y);
+  const scrolled = await swipe(pbox.x, pbox.y);
+  console.log(`info: swipe on text scrolled ${control}px, on the portrait ${scrolled}px`);
+  check("portrait", "touch: vertical swipe over the portrait scrolls the page", scrolled > 100, `portrait ${scrolled}px, text ${control}px`);
   await phone.eval(`scrollTo(0, 0)`); await sleep(400);
   const qbox = await phone.eval(`(() => { const r = document.querySelector(".dc-portrait__stage").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height * 0.45 }; })()`);
   await phone.touch("touchStart", [{ x: qbox.x, y: qbox.y, id: 1 }]); await sleep(60);
@@ -123,6 +136,9 @@ try {
   check("portrait", "touch: sideways drag grabs the face", grabbedTouch);
   const mob = await phone.eval(`({ overflow: document.documentElement.scrollWidth > innerWidth, w: document.documentElement.scrollWidth })`);
   check("home", "no sideways scroll (phone)", !mob.overflow, mob.w);
+  const plines = await phone.eval(`(() => { const h = document.querySelector(".hero .display-1"); return Math.round(h.getBoundingClientRect().height / parseFloat(getComputedStyle(h).lineHeight)); })()`);
+  check("home", "title in two lines (phone)", plines === 2, `${plines} lines`);
+  check("home", "one newsletter form on the page", (await phone.eval(`document.querySelectorAll("input[name=ne]").length`)) === 1);
   await phone.shot(path.join(out, "home-mobile-light.png"), true);
   await phone.viewport({ ...MOBILE, dark: true });
   await sleep(400);
@@ -143,7 +159,7 @@ try {
 
   // ---------------------------------------------------------------- blog
   await anon.goto(`${base}/blog/`);
-  const blog = await anon.eval(`({ rows: document.querySelectorAll(".post-row").length, dates: document.querySelectorAll(".post-row time, .post-row__date").length, excerpts: document.querySelectorAll(".post-row__excerpt").length, next: [...document.querySelectorAll(".pagination a, .nav-links a")].map((a) => a.href), first: document.querySelector(".post-row a")?.href, title: document.title })`);
+  const blog = await anon.eval(`({ rows: document.querySelectorAll(".post-row").length, dates: document.querySelectorAll(".post-row time, .post-row__date").length, excerpts: document.querySelectorAll(".post-row__excerpt").length, next: [...document.querySelectorAll(".pagination a, .nav-links a")].map((a) => a.href), first: document.querySelector("a.post-row, .post-row a")?.href, title: document.title })`);
   check("blog", "/blog/ lists posts", blog.rows === 10, `${blog.rows} rows, ${blog.title}`);
   check("blog", "dates and excerpts", blog.dates >= 10 && blog.excerpts >= 10, `${blog.dates} dates, ${blog.excerpts} excerpts`);
   check("blog", "pagination to page 2", blog.next.includes(`${base}/blog/page/2/`), blog.next);
