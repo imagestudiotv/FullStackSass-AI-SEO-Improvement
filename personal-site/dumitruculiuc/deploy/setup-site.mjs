@@ -32,13 +32,29 @@ const DRY = flags.includes("--dry-run"), INDEX = flags.includes("--index"), KEEP
 const cred = JSON.parse(readFileSync(credFile, "utf8"));
 const content = JSON.parse(readFileSync(path.join(here, "content.json"), "utf8"));
 const base = cred.url.replace(/\/$/, "");
-const auth = "Basic " + Buffer.from(`${cred.user}:${cred.password}`).toString("base64");
+// Hosts that drop the Authorization header (some LiteSpeed set-ups) can use a
+// browser session instead: deploy/browser-login.mjs writes { url, cookie, nonce }.
+const auth = cred.password ? { Authorization: "Basic " + Buffer.from(`${cred.user}:${cred.password}`).toString("base64") } : {};
 const log = (...a) => console.log(DRY ? "[dry-run]" : "", ...a);
 
+// Retries when the host is slow to accept the connection (nothing was sent,
+// so it is safe for writes too); reads also retry on any network error.
+async function send(url, init) {
+  for (let attempt = 1; ; attempt++) {
+    try { return await fetch(url, init); } catch (err) {
+      const code = err.cause?.code || "";
+      const safe = init.method === "GET" || ["UND_ERR_CONNECT_TIMEOUT", "ECONNREFUSED", "ENOTFOUND", "EAI_AGAIN"].includes(code);
+      if (!safe || attempt >= 5) throw err;
+      console.log(`  (network: ${code || err.message}; retry ${attempt})`);
+      await new Promise((r) => setTimeout(r, 3000 * attempt));
+    }
+  }
+}
+
 async function api(method, route, body, { raw = false, headers = {} } = {}) {
-  const res = await fetch(`${base}/wp-json${route}`, {
+  const res = await send(`${base}/wp-json${route}`, {
     method,
-    headers: { Authorization: auth, ...(cred.cookie ? { Cookie: cred.cookie } : {}), ...(body && !raw ? { "Content-Type": "application/json" } : {}), ...headers },
+    headers: { ...auth, ...(cred.cookie ? { Cookie: cred.cookie } : {}), ...(cred.nonce ? { "X-WP-Nonce": cred.nonce } : {}), ...(body && !raw ? { "Content-Type": "application/json" } : {}), ...headers },
     body: body ? (raw ? body : JSON.stringify(body)) : undefined,
   });
   const text = await res.text();
@@ -112,17 +128,24 @@ function homeData(src, lang) {
   const work = findWidget(data, "dumitru-projects");
   if (work) {
     const s = work.settings;
-    const rows = (s.projects || []).map((r) => ({ ...r }));
+    // Elementor leaves out values equal to the control's default ("Big card"
+    // is on by default), so a missing value means "yes".
+    let rows = (s.projects || []).map((r) => ({ ...r, big: r.big === undefined ? "yes" : r.big }));
     let n = 0;
     for (const r of rows) {
-      if (lang !== "en" && knownDescriptions[r.description]) r.description = knownDescriptions[r.description][lang];
+      const known = knownDescriptions[String(r.description || "").trim()];
+      if (lang !== "en" && known) r.description = known[lang];
       if (r.placeholder === "yes") {
         if (r.big === "yes") Object.assign(r, { name: t.dummy_card.name, description: t.dummy_card.description });
         else r.name = `${t.dummy_small} ${++n}`;
       }
     }
     if (!rows.some((r) => /groweco/i.test(r.name || ""))) rows.push({ _id: eid(), name: "GrowEco", big: "", description: "" });
-    const big = rows.filter((r) => r.big === "yes").length;
+    // Three big cards: drop surplus big placeholders (never a real project).
+    let big = rows.filter((r) => r.big === "yes").length;
+    for (let i = rows.length - 1; i >= 0 && big > 3; i--) {
+      if (rows[i].big === "yes" && rows[i].placeholder === "yes") { rows.splice(i, 1); big--; }
+    }
     for (let k = big; k < 3; k++) rows.push({ _id: eid(), name: t.dummy_card.name, description: t.dummy_card.description, big: "yes", placeholder: "yes", fill: "yes", logo: { id: cardPhoto.id, url: cardPhoto.url }, year: "" });
     const small = rows.filter((r) => r.big !== "yes" && r.placeholder === "yes").length;
     for (let k = small; k < 4; k++) rows.push({ _id: eid(), name: `${t.dummy_small} ${k + 1}`, big: "", placeholder: "yes" });
