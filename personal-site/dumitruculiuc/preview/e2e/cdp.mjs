@@ -85,6 +85,9 @@ export async function newPage(browser, { context, cookie, url, blockAnalytics = 
     events.push(m);
   });
   await send("Page.enable"); await send("Runtime.enable"); await send("Network.enable"); await send("Log.enable");
+  // Present as an ordinary Chrome: plugins (e.g. Newsletter's unsubscribe) refuse "HeadlessChrome" as a bot.
+  const { userAgent } = await browser.send("Browser.getVersion");
+  await send("Network.setUserAgentOverride", { userAgent: userAgent.replace("HeadlessChrome", "Chrome") });
   // Rehearsal only: Playground's marker cookie keeps it from logging visitors in.
   if (cookie && url) {
     const [name, value] = cookie.split("=");

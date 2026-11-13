@@ -291,7 +291,7 @@ function dumitru_blog_url() {
 	if ( $blog && 'publish' === $blog->post_status ) {
 		return get_permalink( function_exists( 'dumitru_translated' ) ? dumitru_translated( $blog->ID ) : $blog->ID );
 	}
-	return home_url( '/#writing' );
+	return home_url( '/' ) . '#writing';
 }
 
 /**
@@ -328,7 +328,7 @@ function dumitru_has_text( $html ) {
 function dumitru_default_tabs() {
 	$tabs = array();
 	if ( dumitru_has_about() ) {
-		$tabs[] = array( __( 'About', 'dumitru' ), home_url( '/#about' ), false );
+		$tabs[] = array( __( 'About', 'dumitru' ), home_url( '/' ) . '#about', false );
 	}
 	$tabs[] = array( __( 'Blog', 'dumitru' ), dumitru_blog_url(), is_home() || is_singular( 'post' ) || is_archive() );
 	echo '<ul class="tabs">';

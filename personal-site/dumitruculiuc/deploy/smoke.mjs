@@ -68,6 +68,8 @@ try {
   check("seo", "/favicon.ico", ico.ok, ico.status);
   const sm = await fetch(`${base}/wp-sitemap.xml`);
   check("seo", "sitemap", sm.ok, sm.status);
+  const smIt = await fetch(`${base}/it/wp-sitemap-posts-page-1.xml`);
+  check("seo", "Italian page sitemap (rewrite rules rebuilt)", smIt.ok && (await smIt.text()).includes("/it/progetti/"), smIt.status);
   await p.goto(`${base}/blog/`, { wait: 800 });
   const first = await p.eval(`document.querySelector("a.post-row, .post-row a")?.href || ""`);
   check("blog", "lists posts", !!first, first);

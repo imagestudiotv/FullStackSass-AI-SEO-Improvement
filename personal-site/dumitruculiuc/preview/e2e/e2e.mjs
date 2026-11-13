@@ -262,12 +262,11 @@ try {
     // The welcome email links to the subscriber's profile page, which has the unsubscribe link.
     const profile = all.map((m) => (String(m.message).match(/https?:[^"'\s<>]+na=p[^"'\s<>]*/) || [])[0]).find(Boolean);
     if (!unsub && profile) {
-      await sub.goto(profile.replace(/&amp;/g, "&"));
-      await sub.waitFor(`document.readyState === "complete" && !!document.querySelector("a[href*='na=u']")`, 120000);
-      unsub = await sub.eval(`document.querySelector("a[href*='na=u']")?.href || ""`);
-      await sub.shot(path.join(out, "newsletter-profile.png"));
+      // No newsletter is sent in the rehearsal (the welcome email links the profile
+      // page): ask the plugin for the {unsubscription_url} every newsletter carries.
+      unsub = (await rest("GET", `/rehearsal/v1/unsubscribe-url?email=${encodeURIComponent(testAddress)}`)).url;
     }
-    check("newsletter", "unsubscribe link in an email", !!unsub, unsub || all.map((m) => m.subject).join(" | "));
+    check("newsletter", "unsubscribe link (the {unsubscription_url} every newsletter carries)", !!unsub, unsub || all.map((m) => m.subject).join(" | "));
     if (unsub) {
       await sub.goto(unsub.replace(/&amp;/g, "&"));
       await sub.waitFor(`document.readyState === "complete"`, 60000);

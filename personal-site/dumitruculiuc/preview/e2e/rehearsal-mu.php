@@ -45,3 +45,25 @@ add_action(
 		);
 	}
 );
+
+// The {unsubscription_url} the Newsletter plugin puts in every newsletter for a
+// subscriber (no newsletter is sent in the rehearsal): GET /wp-json/rehearsal/v1/unsubscribe-url?email=…
+add_action(
+	'rest_api_init',
+	function () {
+		register_rest_route(
+			'rehearsal/v1',
+			'/unsubscribe-url',
+			array(
+				'methods'             => 'GET',
+				'permission_callback' => function () {
+					return current_user_can( 'manage_options' );
+				},
+				'callback'            => function ( $request ) {
+					$user = Newsletter::instance()->get_user( sanitize_email( (string) $request->get_param( 'email' ) ) );
+					return array( 'url' => $user ? NewsletterUnsubscription::instance()->get_unsubscribe_url( $user ) : '' );
+				},
+			)
+		);
+	}
+);
