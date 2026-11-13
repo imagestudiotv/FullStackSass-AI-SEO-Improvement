@@ -1,0 +1,411 @@
+<?php
+/**
+ * Site-wide extras (theme 1.4.0):
+ * - the favicon (Daniel's face) while no Site Icon is set;
+ * - languages through Polylang when it is active (switcher, translated
+ *   pages, the blog and projects pages in the visitor's language);
+ * - Google Analytics 4 behind a consent banner;
+ * - the newsletter band's settings from the home page's Newsletter widget.
+ *
+ * @package Dumitru
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/*
+ * Favicon.
+ */
+
+/**
+ * Theme favicons, printed while no Site Icon is chosen in
+ * Appearance → Customize → Site Identity (WordPress prints that one itself).
+ */
+function dumitru_favicon_links() {
+	if ( has_site_icon() ) {
+		return;
+	}
+	$base = get_template_directory_uri() . '/assets/images/favicon/';
+	$v    = '?v=' . DUMITRU_VERSION;
+	printf( '<link rel="icon" href="%s" sizes="48x48">' . "\n", esc_url( $base . 'favicon.ico' . $v ) );
+	printf( '<link rel="icon" href="%s" type="image/png" sizes="32x32">' . "\n", esc_url( $base . 'favicon-32.png' . $v ) );
+	printf( '<link rel="icon" href="%s" type="image/png" sizes="192x192">' . "\n", esc_url( $base . 'icon-192.png' . $v ) );
+	printf( '<link rel="apple-touch-icon" href="%s">' . "\n", esc_url( $base . 'apple-touch-icon.png' . $v ) );
+}
+add_action( 'wp_head', 'dumitru_favicon_links', 2 );
+
+/**
+ * Browsers ask for /favicon.ico on their own: send the theme's while no Site
+ * Icon is set (WordPress handles it when one is).
+ */
+function dumitru_do_favicon() {
+	if ( has_site_icon() ) {
+		return;
+	}
+	wp_safe_redirect( get_template_directory_uri() . '/assets/images/favicon/favicon.ico', 302 );
+	exit;
+}
+add_action( 'do_favicon', 'dumitru_do_favicon', 1 );
+
+/*
+ * Languages (Polylang).
+ */
+
+/**
+ * Is Polylang active?
+ *
+ * @return bool
+ */
+function dumitru_has_languages() {
+	return function_exists( 'pll_current_language' ) && function_exists( 'pll_get_post' );
+}
+
+/**
+ * A page in the visitor's language, when it has been translated.
+ *
+ * @param int $page_id Page ID (any language).
+ * @return int
+ */
+function dumitru_translated( $page_id ) {
+	if ( $page_id && dumitru_has_languages() ) {
+		$translated = pll_get_post( $page_id );
+		if ( $translated ) {
+			return (int) $translated;
+		}
+	}
+	return (int) $page_id;
+}
+
+/**
+ * The first published page using a page template (in the visitor's language).
+ *
+ * @param string $template Template file, e.g. templates/projects.php.
+ * @return int Page ID or 0.
+ */
+function dumitru_page_with_template( $template ) {
+	$pages = get_posts(
+		array(
+			'post_type'      => 'page',
+			'post_status'    => 'publish',
+			'meta_key'       => '_wp_page_template', // phpcs:ignore WordPress.DB.SlowDBQuery -- one small lookup.
+			'meta_value'     => $template, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'posts_per_page' => 20,
+			'fields'         => 'ids',
+			'lang'           => '', // all languages (Polylang)
+		)
+	);
+	if ( ! $pages ) {
+		return 0;
+	}
+	if ( dumitru_has_languages() ) {
+		$current = pll_current_language();
+		foreach ( $pages as $id ) {
+			if ( function_exists( 'pll_get_post_language' ) && pll_get_post_language( $id ) === $current ) {
+				return (int) $id;
+			}
+		}
+		return dumitru_translated( (int) $pages[0] );
+	}
+	return (int) $pages[0];
+}
+
+/**
+ * Address of the projects page (template "Projects page"), else /projects/.
+ *
+ * @return string
+ */
+function dumitru_projects_url() {
+	$id = dumitru_page_with_template( 'templates/projects.php' );
+	return $id ? get_permalink( $id ) : home_url( '/projects/' );
+}
+
+/**
+ * Language links for the header: the current page in each language that has
+ * it, else that language's home page.
+ *
+ * @return array[] Each: slug, name, url, current.
+ */
+function dumitru_language_links() {
+	if ( ! function_exists( 'pll_the_languages' ) ) {
+		return array();
+	}
+	$raw = pll_the_languages(
+		array(
+			'raw'           => 1,
+			'hide_if_empty' => 0,
+			'force_home'    => 0,
+		)
+	);
+	$out = array();
+	foreach ( (array) $raw as $lang ) {
+		$out[] = array(
+			'slug'    => $lang['slug'],
+			'name'    => $lang['name'],
+			'url'     => ! empty( $lang['no_translation'] ) && function_exists( 'pll_home_url' ) ? pll_home_url( $lang['slug'] ) : $lang['url'],
+			'current' => ! empty( $lang['current_lang'] ),
+		);
+	}
+	return count( $out ) > 1 ? $out : array();
+}
+
+/**
+ * The language switcher in the header.
+ */
+function dumitru_language_switcher() {
+	$links = dumitru_language_links();
+	if ( ! $links ) {
+		return;
+	}
+	echo '<nav class="langs" aria-label="' . esc_attr__( 'Language', 'dumitru' ) . '"><ul>';
+	foreach ( $links as $link ) {
+		printf(
+			'<li><a href="%1$s" hreflang="%2$s" lang="%2$s"%3$s title="%4$s">%5$s</a></li>',
+			esc_url( $link['url'] ),
+			esc_attr( $link['slug'] ),
+			$link['current'] ? ' aria-current="true" class="is-current"' : '',
+			esc_attr( $link['name'] ),
+			esc_html( strtoupper( $link['slug'] ) )
+		);
+	}
+	echo '</ul></nav>';
+}
+
+/*
+ * Newsletter (home page "Newsletter" widget, else the Customizer).
+ */
+
+/**
+ * The newsletter band's texts and form.
+ *
+ * @return array|null title, text, note, shortcode; null when switched off.
+ */
+function dumitru_newsletter_settings() {
+	$widget = function_exists( 'dumitru_home_widget' ) ? dumitru_home_widget( 'dumitru-newsletter' ) : null;
+	if ( null !== $widget ) {
+		$shortcode = dumitru_sanitize_shortcode( dumitru_el_text( $widget, 'shortcode' ) );
+		if ( '' === $shortcode || 'yes' !== dumitru_el_text( $widget, 'enabled' ) ) {
+			return null;
+		}
+		return array(
+			'kicker'    => dumitru_el_text( $widget, 'kicker' ),
+			'title'     => dumitru_el_text( $widget, 'title' ),
+			'text'      => dumitru_el_text( $widget, 'text' ),
+			'note'      => dumitru_el_text( $widget, 'note' ),
+			'shortcode' => $shortcode,
+		);
+	}
+	if ( ! dumitru_newsletter_enabled() || '' === dumitru_mod( 'newsletter_band_title' ) ) {
+		return null;
+	}
+	return array(
+		'kicker'    => '',
+		'title'     => dumitru_mod( 'newsletter_band_title' ),
+		'text'      => dumitru_mod( 'newsletter_band_text' ),
+		'note'      => '',
+		'shortcode' => dumitru_mod( 'newsletter_shortcode' ),
+	);
+}
+
+/**
+ * The newsletter plugin's form for a shortcode, or '' when it renders nothing
+ * (plugin missing or wrong shortcode): never a form that goes nowhere.
+ *
+ * @param string $shortcode A single shortcode.
+ * @param string $context   band | hero | pitch.
+ * @return string
+ */
+function dumitru_render_newsletter( $shortcode, $context ) {
+	$tag = preg_match( '/^\[([a-zA-Z0-9_-]+)/', $shortcode, $m ) ? $m[1] : '';
+	if ( '' === $tag || ! shortcode_exists( $tag ) ) {
+		return '';
+	}
+	$html = do_shortcode( $shortcode );
+	if ( false === stripos( $html, '<form' ) ) {
+		return '';
+	}
+	return '<div class="newsletter newsletter--' . esc_attr( $context ) . '">' . $html . '</div>';
+}
+
+/*
+ * Google Analytics 4, only after consent.
+ */
+
+/**
+ * The GA4 measurement ID (Settings → General, or the REST setting
+ * dumitru_ga4_id), e.g. G-ABC123XYZ.
+ *
+ * @return string
+ */
+function dumitru_ga4_id() {
+	$id = strtoupper( trim( (string) get_option( 'dumitru_ga4_id', '' ) ) );
+	return preg_match( '/^G-[A-Z0-9]{4,20}$/', $id ) ? $id : '';
+}
+
+/**
+ * Registers the settings this theme reads (also editable over the REST API
+ * by administrators: /wp-json/wp/v2/settings).
+ */
+function dumitru_register_settings() {
+	register_setting(
+		'general',
+		'dumitru_ga4_id',
+		array(
+			'type'              => 'string',
+			'description'       => __( 'Google Analytics 4 measurement ID (G-…). Loaded only after a visitor accepts analytics cookies.', 'dumitru' ),
+			'sanitize_callback' => function ( $value ) {
+				$value = strtoupper( trim( (string) $value ) );
+				return preg_match( '/^G-[A-Z0-9]{4,20}$/', $value ) ? $value : '';
+			},
+			'show_in_rest'      => true,
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'general',
+		'dumitru_setup_api',
+		array(
+			'type'         => 'boolean',
+			'description'  => __( 'Temporarily allows the theme\'s administrator setup endpoints (/wp-json/dumitru/v1/…). Switch off after setup.', 'dumitru' ),
+			'show_in_rest' => true,
+			'default'      => false,
+		)
+	);
+}
+add_action( 'init', 'dumitru_register_settings' );
+add_action( 'rest_api_init', 'dumitru_register_settings' );
+
+/**
+ * Settings → General: the GA4 field.
+ */
+function dumitru_settings_fields() {
+	add_settings_field(
+		'dumitru_ga4_id',
+		__( 'Google Analytics 4 ID', 'dumitru' ),
+		function () {
+			printf(
+				'<input type="text" class="regular-text" name="dumitru_ga4_id" value="%s" placeholder="G-XXXXXXXXXX"><p class="description">%s</p>',
+				esc_attr( get_option( 'dumitru_ga4_id', '' ) ),
+				esc_html__( 'Loaded only after a visitor accepts analytics cookies in the banner. Empty: no analytics and no banner.', 'dumitru' )
+			);
+		},
+		'general'
+	);
+}
+add_action( 'admin_init', 'dumitru_settings_fields' );
+
+/**
+ * GA4 loader and the consent banner. Nothing from Google loads until the
+ * visitor accepts; the choice is kept in this browser, and "Cookie settings"
+ * in the footer reopens the banner. Not for logged-in editors, previews or
+ * the Elementor editor, and never on a non-production address.
+ */
+function dumitru_analytics() {
+	$id = dumitru_ga4_id();
+	if ( '' === $id || is_user_logged_in() || is_preview() || ! dumitru_is_production() || ( function_exists( 'dumitru_is_elementor_editor' ) && dumitru_is_elementor_editor() ) ) {
+		return;
+	}
+	$privacy = get_privacy_policy_url();
+	?>
+	<div class="consent" data-dc-consent hidden role="dialog" aria-live="polite" aria-label="<?php esc_attr_e( 'Cookies', 'dumitru' ); ?>">
+		<p><?php esc_html_e( 'May I use analytics cookies (Google Analytics) to see how the site is used? Nothing is shared for advertising.', 'dumitru' ); ?>
+			<?php if ( $privacy ) : ?>
+				<a href="<?php echo esc_url( $privacy ); ?>"><?php esc_html_e( 'Privacy policy', 'dumitru' ); ?></a>
+			<?php endif; ?>
+		</p>
+		<div class="consent__actions">
+			<button type="button" class="key" data-dc-consent-choice="denied"><?php esc_html_e( 'No, thanks', 'dumitru' ); ?></button>
+			<button type="button" class="key key--orange" data-dc-consent-choice="granted"><?php esc_html_e( 'Accept', 'dumitru' ); ?></button>
+		</div>
+	</div>
+	<script>
+	(function () {
+		var KEY = "dumitru-analytics", ID = <?php echo wp_json_encode( $id ); ?>;
+		var box = document.querySelector("[data-dc-consent]");
+		function load() {
+			if (window.__dcGa) return;
+			window.__dcGa = true;
+			window.dataLayer = window.dataLayer || [];
+			window.gtag = function () { dataLayer.push(arguments); };
+			gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
+			gtag("js", new Date());
+			gtag("config", ID);
+			var s = document.createElement("script");
+			s.async = true;
+			s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(ID);
+			document.head.appendChild(s);
+		}
+		function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
+		function set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
+		var choice = get();
+		if (choice === "granted") load(); else if (choice !== "denied" && box) box.hidden = false;
+		document.addEventListener("click", function (e) {
+			var b = e.target.closest && e.target.closest("[data-dc-consent-choice]");
+			if (b) {
+				var v = b.getAttribute("data-dc-consent-choice");
+				set(v);
+				box.hidden = true;
+				if (v === "granted") load();
+				else if (window.__dcGa) location.reload(); // stop a running tag
+				return;
+			}
+			if (e.target.closest && e.target.closest("[data-dc-consent-open]")) { e.preventDefault(); box.hidden = false; }
+		});
+	})();
+	</script>
+	<?php
+}
+add_action( 'wp_footer', 'dumitru_analytics', 50 );
+
+/**
+ * Is this the live site? Search engines and analytics only there: a copy on
+ * another address (staging, local test) gets noindex and no tracking.
+ *
+ * @return bool
+ */
+function dumitru_is_production() {
+	$host = wp_parse_url( home_url(), PHP_URL_HOST );
+	$live = apply_filters( 'dumitru_production_host', 'dumitruculiuc.com' );
+	return $host === $live || 'www.' . $live === $host;
+}
+
+/**
+ * Not the live address: ask search engines not to index it.
+ *
+ * @param array $robots Robots directives.
+ * @return array
+ */
+function dumitru_staging_noindex( $robots ) {
+	if ( ! dumitru_is_production() ) {
+		$robots['noindex']  = true;
+		$robots['nofollow'] = true;
+	}
+	return $robots;
+}
+add_filter( 'wp_robots', 'dumitru_staging_noindex' );
+
+/*
+ * Footer social icons: simple marks drawn for the knobs (not the networks'
+ * logo files), in the knob's ink colour.
+ */
+
+/**
+ * @param string $key Network key (dumitru_social_networks()), or "other".
+ * @return string SVG.
+ */
+function dumitru_social_icon( $key ) {
+	$paths = array(
+		'x'         => '<path d="M5 5l14 14M19 5L5 19" stroke-width="2.2"/>',
+		'linkedin'  => '<path d="M6.5 10v7.5M6.5 6.6v.1M10.5 17.5V10m0 3.3c0-2 1.3-3.3 3-3.3s3 1.1 3 3.3v4.2" stroke-width="2.2"/>',
+		'instagram' => '<rect x="4.5" y="4.5" width="15" height="15" rx="4.5" stroke-width="2"/><circle cx="12" cy="12" r="3.6" stroke-width="2"/><path d="M16.9 7.1v.1" stroke-width="2.4"/>',
+		'github'    => '<path d="M8.5 7.5L4 12l4.5 4.5M15.5 7.5L20 12l-4.5 4.5M13.2 6l-2.4 12" stroke-width="2"/>',
+		'youtube'   => '<rect x="3.5" y="6" width="17" height="12" rx="3.5" stroke-width="2"/><path d="M10.5 9.6v4.8l4-2.4z" fill="currentColor" stroke-width="1.2"/>',
+		'facebook'  => '<path d="M13.5 20v-7.5h2.6M13.5 20V9.6c0-1.7.9-2.6 2.6-2.6H17M10.6 12.5h5.5" stroke-width="2.2"/>',
+		'tiktok'    => '<path d="M13 4.5v10.2a3.3 3.3 0 1 1-3.3-3.3M13 4.5c.4 2.3 1.9 3.8 4.5 4" stroke-width="2.2"/>',
+		'threads'   => '<path d="M15.6 11.3c-.4-2.6-2-3.8-4-3.8-2.3 0-3.7 1.6-3.7 4.5s1.6 4.6 4 4.6c2.3 0 3.6-1.3 3.6-3 0-2.5-3.3-2.9-4.8-1.9" stroke-width="2"/>',
+		'bluesky'   => '<path d="M12 11.5C10.5 8.3 7.6 6 5.5 6c-.9 0-1 1.6-.6 3.4.5 2 2.3 3 4.6 2.8-2.6.6-3.2 2.4-1.5 3.9 2 1.7 3.4-.6 4-2.4.6 1.8 2 4.1 4 2.4 1.7-1.5 1.1-3.3-1.5-3.9 2.3.2 4.1-.8 4.6-2.8.4-1.8.3-3.4-.6-3.4-2.1 0-5 2.3-6.5 5.5z" stroke-width="1.6"/>',
+		'medium'    => '<circle cx="8.5" cy="12" r="4.5" stroke-width="2"/><ellipse cx="16" cy="12" rx="2" ry="4.3" stroke-width="2"/><path d="M20 8v8" stroke-width="2"/>',
+	);
+	$path = isset( $paths[ $key ] ) ? $paths[ $key ] : '<path d="M10 14a4 4 0 0 0 5.7 0l2.8-2.8a4 4 0 0 0-5.7-5.7L11.5 6.8M14 10a4 4 0 0 0-5.7 0l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.3-1.3" stroke-width="2"/>';
+	return '<svg class="knob__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' . $path . '</svg>';
+}

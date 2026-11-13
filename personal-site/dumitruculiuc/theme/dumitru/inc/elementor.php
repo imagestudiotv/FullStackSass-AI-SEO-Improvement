@@ -31,8 +31,9 @@ function dumitru_elementor_widget_classes() {
 		'dumitru-press'    => 'Dumitru_Widget_Press',
 		'dumitru-projects' => 'Dumitru_Widget_Projects',
 		'dumitru-about'    => 'Dumitru_Widget_About',
-		'dumitru-posts'    => 'Dumitru_Widget_Posts',
-		'dumitru-contact'  => 'Dumitru_Widget_Contact',
+		'dumitru-posts'      => 'Dumitru_Widget_Posts',
+		'dumitru-newsletter' => 'Dumitru_Widget_Newsletter',
+		'dumitru-contact'    => 'Dumitru_Widget_Contact',
 	);
 }
 
@@ -259,7 +260,7 @@ function dumitru_elementor_intro_args( $s ) {
 function dumitru_elementor_press_args( $s ) {
 	$press = array();
 	foreach ( dumitru_el_rows( $s, 'mentions' ) as $row ) {
-		$press[] = array( dumitru_el_text( $row, 'name' ), dumitru_el_url( $row, 'link' ) );
+		$press[] = array( dumitru_el_text( $row, 'name' ), dumitru_el_url( $row, 'link' ), dumitru_el_media( $row, 'logo' ) );
 	}
 	return $press;
 }
@@ -280,6 +281,8 @@ function dumitru_elementor_work_args( $s ) {
 			'year' => dumitru_el_text( $row, 'year' ),
 			'code' => dumitru_el_text( $row, 'code' ),
 			'logo' => dumitru_el_media( $row, 'logo' ),
+			'fill' => 'yes' === dumitru_el_text( $row, 'fill' ),
+			'temp' => 'yes' === dumitru_el_text( $row, 'placeholder' ),
 		);
 		if ( '' === $project['name'] ) {
 			continue;
@@ -300,8 +303,20 @@ function dumitru_elementor_work_args( $s ) {
 		'cards'      => $cards,
 		'shelf'      => $shelf,
 		'more_label' => dumitru_el_text( $s, 'more_label' ),
-		'more_url'   => dumitru_el_url( $s, 'more_url' ),
+		'more_url'   => '' !== dumitru_el_url( $s, 'more_url' ) ? dumitru_el_url( $s, 'more_url' ) : ( '' !== dumitru_el_text( $s, 'more_label' ) ? dumitru_projects_url() : '' ),
 	);
+}
+
+/**
+ * All projects of the home page's Projects widget (current language), for
+ * the projects page.
+ *
+ * @return array { cards: array[], shelf: array[] }
+ */
+function dumitru_all_projects() {
+	$widget = dumitru_home_widget( 'dumitru-projects' );
+	$args   = null !== $widget ? dumitru_elementor_work_args( $widget ) : array( 'cards' => dumitru_projects( true ), 'shelf' => dumitru_projects( false ) );
+	return array( 'cards' => $args['cards'], 'shelf' => $args['shelf'] );
 }
 
 /**
@@ -331,6 +346,7 @@ function dumitru_elementor_posts_args( $s ) {
 	return array(
 		'title' => dumitru_el_text( $s, 'title' ),
 		'count' => '' !== $count ? (int) $count : 4,
+		'more'  => dumitru_el_text( $s, 'more_label' ),
 	);
 }
 

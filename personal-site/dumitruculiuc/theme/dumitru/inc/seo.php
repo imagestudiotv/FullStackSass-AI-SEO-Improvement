@@ -31,8 +31,10 @@ function dumitru_seo_plugin_active() {
  */
 function dumitru_meta_description() {
 	if ( is_front_page() ) {
-		// The home page is described by the tagline (Settings → General).
-		$text = get_bloginfo( 'description' );
+		// The home page: its Intro widget's description (per language), else
+		// the tagline (Settings → General).
+		$intro = function_exists( 'dumitru_home_widget' ) ? dumitru_home_widget( 'dumitru-intro' ) : null;
+		$text  = null !== $intro && '' !== dumitru_el_text( $intro, 'seo_description' ) ? dumitru_el_text( $intro, 'seo_description' ) : get_bloginfo( 'description' );
 	} elseif ( is_singular() ) {
 		$post = get_queried_object();
 		$text = has_excerpt( $post ) ? get_the_excerpt( $post ) : wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 30, '…' );
@@ -89,6 +91,13 @@ function dumitru_seo_tags() {
 			printf( '<meta property="%s" content="%s">' . "\n", esc_attr( $property ), esc_attr( $content ) );
 		}
 	}
+	if ( function_exists( 'pll_languages_list' ) ) {
+		foreach ( pll_languages_list( array( 'fields' => 'locale' ) ) as $locale ) {
+			if ( $locale !== get_locale() ) {
+				printf( '<meta property="og:locale:alternate" content="%s">' . "\n", esc_attr( $locale ) );
+			}
+		}
+	}
 	if ( is_singular( 'post' ) ) {
 		printf( '<meta property="article:published_time" content="%s">' . "\n", esc_attr( get_the_date( DATE_W3C ) ) );
 		printf( '<meta property="article:modified_time" content="%s">' . "\n", esc_attr( get_the_modified_date( DATE_W3C ) ) );
@@ -109,8 +118,45 @@ function dumitru_seo_tags() {
 		}
 		echo '<script type="application/ld+json">' . wp_json_encode( $person, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "</script>\n";
 	}
+
+	if ( is_singular( 'post' ) ) {
+		$article = array(
+			'@context'         => 'https://schema.org',
+			'@type'            => 'BlogPosting',
+			'headline'         => wp_strip_all_tags( get_the_title() ),
+			'description'      => $description,
+			'datePublished'    => get_the_date( DATE_W3C ),
+			'dateModified'     => get_the_modified_date( DATE_W3C ),
+			'inLanguage'       => str_replace( '_', '-', get_locale() ),
+			'mainEntityOfPage' => get_permalink(),
+			'image'            => $image,
+			'author'           => array(
+				'@type' => 'Person',
+				'name'  => dumitru_name(),
+				'url'   => home_url( '/' ),
+			),
+		);
+		echo '<script type="application/ld+json">' . wp_json_encode( $article, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "</script>\n";
+	}
 }
 add_action( 'wp_head', 'dumitru_seo_tags', 5 );
+
+/**
+ * The home page's title in search results: its Intro widget's "Page title
+ * in Google" (per language), else WordPress's "Site title – Tagline".
+ *
+ * @param string $title Title so far (empty: let WordPress build it).
+ * @return string
+ */
+function dumitru_front_title( $title ) {
+	if ( ! is_front_page() || dumitru_seo_plugin_active() || ! function_exists( 'dumitru_home_widget' ) ) {
+		return $title;
+	}
+	$intro = dumitru_home_widget( 'dumitru-intro' );
+	$seo   = null !== $intro ? dumitru_el_text( $intro, 'seo_title' ) : '';
+	return '' !== $seo ? $seo : $title;
+}
+add_filter( 'pre_get_document_title', 'dumitru_front_title' );
 
 /**
  * WordPress adds its own canonical on singular views; the home page above.

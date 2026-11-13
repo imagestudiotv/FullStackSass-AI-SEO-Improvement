@@ -45,6 +45,7 @@ $dumitru_handle = dumitru_site_value( 'handle' );
 				}
 				?>
 			</nav>
+			<?php dumitru_language_switcher(); ?>
 			<button class="switch" type="button" data-dc-theme-switch aria-pressed="false">
 				<span class="screen-reader-text"><?php esc_html_e( 'Dark mode', 'dumitru' ); ?></span>
 				<span class="switch__thumb" aria-hidden="true"></span>

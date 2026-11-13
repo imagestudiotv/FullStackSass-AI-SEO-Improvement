@@ -1,0 +1,163 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Dumitru theme\n"
+"Language: it_IT\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"X-Domain: dumitru\n"
+
+msgid "Skip to content"
+msgstr "Vai al contenuto"
+
+msgid "Main"
+msgstr "Principale"
+
+msgid "Dark mode"
+msgstr "Modalità scura"
+
+msgid "Newsletter"
+msgstr "Newsletter"
+
+msgid "Write to me"
+msgstr "Scrivimi"
+
+msgid "Cookie settings"
+msgstr "Impostazioni cookie"
+
+msgid "Blog"
+msgstr "Blog"
+
+msgid "Search: %s"
+msgstr "Ricerca: %s"
+
+msgid "Categories"
+msgstr "Categorie"
+
+msgid "All"
+msgstr "Tutti"
+
+msgid "Newer"
+msgstr "Più recenti"
+
+msgid "Older"
+msgstr "Meno recenti"
+
+msgid "More posts"
+msgstr "Altri articoli"
+
+msgid "Nothing matched that search."
+msgstr "Nessun risultato per questa ricerca."
+
+msgid "No posts here yet."
+msgstr "Ancora nessun articolo qui."
+
+msgid "Back home"
+msgstr "Torna alla home"
+
+msgid "All posts"
+msgstr "Tutti gli articoli"
+
+msgid "Pages:"
+msgstr "Pagine:"
+
+msgid "Link copied"
+msgstr "Link copiato"
+
+msgid "Copy link"
+msgstr "Copia link"
+
+msgid "Previous"
+msgstr "Precedente"
+
+msgid "Next"
+msgstr "Successivo"
+
+msgid "Error 404"
+msgstr "Errore 404"
+
+msgid "This page does not exist"
+msgstr "Questa pagina non esiste"
+
+msgid "The link may be old, or the address mistyped."
+msgstr "Il link potrebbe essere vecchio, oppure l'indirizzo è scritto male."
+
+msgid "Home"
+msgstr "Home"
+
+msgid "Comments are closed."
+msgstr "I commenti sono chiusi."
+
+msgid "More projects"
+msgstr "Altri progetti"
+
+msgid "Placeholder"
+msgstr "Provvisorio"
+
+msgid "No projects yet."
+msgstr "Ancora nessun progetto."
+
+msgid "Introduction"
+msgstr "Introduzione"
+
+msgid "Grab my face"
+msgstr "Afferra la mia faccia"
+
+msgid "As featured in"
+msgstr "Ne hanno parlato"
+
+msgid "Things I've built"
+msgstr "Cose che ho creato"
+
+msgid "Previous projects"
+msgstr "Progetti precedenti"
+
+msgid "Next projects"
+msgstr "Progetti successivi"
+
+msgid "About"
+msgstr "Chi sono"
+
+msgid "Fig. 1"
+msgstr "Fig. 1"
+
+msgid "See all my posts"
+msgstr "Vedi tutti i miei articoli"
+
+msgid "Poke %s"
+msgstr "Punzecchia %s"
+
+msgid "Language"
+msgstr "Lingua"
+
+msgid "Cookies"
+msgstr "Cookie"
+
+msgid "May I use analytics cookies (Google Analytics) to see how the site is used? Nothing is shared for advertising."
+msgstr "Posso usare cookie di analisi (Google Analytics) per capire come viene usato il sito? Nulla viene condiviso per la pubblicità."
+
+msgid "Privacy policy"
+msgstr "Informativa sulla privacy"
+
+msgid "No, thanks"
+msgstr "No, grazie"
+
+msgid "Accept"
+msgstr "Accetta"
+
+msgid "%d minute read"
+msgid_plural "%d minutes read"
+msgstr[0] "%d minuto di lettura"
+msgstr[1] "%d minuti di lettura"
+
+msgid "%s comment"
+msgid_plural "%s comments"
+msgstr[0] "%s commento"
+msgstr[1] "%s commenti"
+
+msgid "%d project"
+msgid_plural "%d projects"
+msgstr[0] "%d progetto"
+msgstr[1] "%d progetti"
+

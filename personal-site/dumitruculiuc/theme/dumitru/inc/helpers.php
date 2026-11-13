@@ -251,6 +251,10 @@ function dumitru_link_attrs( $url ) {
  * @return string HTML or ''.
  */
 function dumitru_newsletter_form( $context ) {
+	if ( function_exists( 'dumitru_newsletter_settings' ) && null !== dumitru_home_widget( 'dumitru-newsletter' ) ) {
+		$settings = dumitru_newsletter_settings();
+		return $settings ? dumitru_render_newsletter( $settings['shortcode'], $context ) : '';
+	}
 	$shortcode = dumitru_mod( 'newsletter_shortcode' );
 	if ( '' === $shortcode || ! dumitru_newsletter_enabled() ) {
 		return '';
@@ -278,9 +282,13 @@ function dumitru_newsletter_enabled() {
  * @return string
  */
 function dumitru_blog_url() {
-	$page = (int) get_option( 'page_for_posts' );
+	$page = function_exists( 'dumitru_translated' ) ? dumitru_translated( (int) get_option( 'page_for_posts' ) ) : (int) get_option( 'page_for_posts' );
 	if ( $page && 'publish' === get_post_status( $page ) ) {
 		return get_permalink( $page );
+	}
+	$blog = get_page_by_path( 'blog' );
+	if ( $blog && 'publish' === $blog->post_status ) {
+		return get_permalink( function_exists( 'dumitru_translated' ) ? dumitru_translated( $blog->ID ) : $blog->ID );
 	}
 	return home_url( '/#writing' );
 }

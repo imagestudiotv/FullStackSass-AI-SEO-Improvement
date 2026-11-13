@@ -191,6 +191,19 @@ class Dumitru_Widget_Intro extends Dumitru_Widget {
 		$this->add_control( 'follow_label', $this->text( __( 'Link under the portrait: text', 'dumitru' ), __( 'e.g. "Follow me on LinkedIn". Hidden without an address.', 'dumitru' ) ) );
 		$this->add_control( 'follow_url', $this->url( __( 'Link under the portrait: address', 'dumitru' ) ) );
 		$this->end_controls_section();
+
+		$this->group( 'section_seo', __( 'Search engines (this language)', 'dumitru' ) );
+		$this->add_control( 'seo_title', $this->text( __( 'Page title in Google', 'dumitru' ), __( 'About 50-60 characters, e.g. "Dumitru Culiuc - founder of Image Studio and RepGet". Empty: site title and tagline.', 'dumitru' ) ) );
+		$this->add_control(
+			'seo_description',
+			array(
+				'label'       => __( 'Description in Google', 'dumitru' ),
+				'type'        => Controls_Manager::TEXTAREA,
+				'rows'        => 3,
+				'description' => __( 'About 140-160 characters. Empty: the tagline (Settings → General).', 'dumitru' ),
+			)
+		);
+		$this->end_controls_section();
 	}
 
 	protected function render() {
@@ -221,6 +234,14 @@ class Dumitru_Widget_Press extends Dumitru_Widget {
 		$repeater = new Repeater();
 		$repeater->add_control( 'name', $this->text( __( 'Publication', 'dumitru' ), __( 'e.g. Forbes', 'dumitru' ) ) );
 		$repeater->add_control( 'link', $this->url( __( 'Address of the article', 'dumitru' ) ) );
+		$repeater->add_control(
+			'logo',
+			array(
+				'label'       => __( 'Logo (optional)', 'dumitru' ),
+				'type'        => Controls_Manager::MEDIA,
+				'description' => __( 'The publication\'s logo, ideally a dark SVG or PNG on transparent. Empty: its name in letters.', 'dumitru' ),
+			)
+		);
 		$this->add_control(
 			'mentions',
 			array(
@@ -275,6 +296,16 @@ class Dumitru_Widget_Projects extends Dumitru_Widget {
 				'description' => __( 'A white or transparent PNG, SVG or WebP looks best. Empty: the first letter of the name.', 'dumitru' ),
 			)
 		);
+		$repeater->add_control(
+			'fill',
+			array(
+				'label'        => __( 'Picture fills the card', 'dumitru' ),
+				'type'         => Controls_Manager::SWITCHER,
+				'return_value' => 'yes',
+				'default'      => '',
+				'description'  => __( 'On: a photo (e.g. of you at work) covers the top of the card. Off: a logo sits in the middle.', 'dumitru' ),
+			)
+		);
 		$repeater->add_control( 'name', $this->text( __( 'Name', 'dumitru' ), __( 'Required: a project without a name is not shown.', 'dumitru' ) ) );
 		$repeater->add_control(
 			'description',
@@ -298,6 +329,16 @@ class Dumitru_Widget_Projects extends Dumitru_Widget {
 		);
 		$repeater->add_control( 'year', $this->text( __( 'Year', 'dumitru' ), __( 'Optional, printed small in the card\'s corner.', 'dumitru' ) ) );
 		$repeater->add_control( 'code', $this->text( __( 'Short code', 'dumitru' ), __( 'Optional, printed small in the card\'s corner, e.g. "RG-24".', 'dumitru' ) ) );
+		$repeater->add_control(
+			'placeholder',
+			array(
+				'label'        => __( 'Placeholder', 'dumitru' ),
+				'type'         => Controls_Manager::SWITCHER,
+				'return_value' => 'yes',
+				'default'      => '',
+				'description'  => __( 'On: the project is labelled "Placeholder" on the site. Switch it off when you replace it with a real project.', 'dumitru' ),
+			)
+		);
 		$this->add_control(
 			'projects',
 			array(
@@ -311,8 +352,8 @@ class Dumitru_Widget_Projects extends Dumitru_Widget {
 		$this->end_controls_section();
 
 		$this->group( 'section_more', __( 'Button under the projects', 'dumitru' ) );
-		$this->add_control( 'more_label', $this->text( __( 'Text', 'dumitru' ), __( 'Hidden without an address.', 'dumitru' ) ) );
-		$this->add_control( 'more_url', $this->url( __( 'Address', 'dumitru' ) ) );
+		$this->add_control( 'more_label', $this->text( __( 'Text', 'dumitru' ), __( 'e.g. "+30 other projects". Hidden while empty.', 'dumitru' ) ) );
+		$this->add_control( 'more_url', $this->url( __( 'Address', 'dumitru' ), __( 'Empty: your Projects page.', 'dumitru' ) ) );
 		$this->end_controls_section();
 	}
 
@@ -407,6 +448,7 @@ class Dumitru_Widget_Posts extends Dumitru_Widget {
 		$this->group( 'section_posts', __( 'Latest posts', 'dumitru' ) );
 		$this->help( 'posts_help', __( 'Shows your latest blog posts (admin menu "Posts"). Hidden while there are none.', 'dumitru' ) );
 		$this->add_control( 'title', $this->text( __( 'Section title', 'dumitru' ), __( 'Empty: "Blog".', 'dumitru' ) ) );
+		$this->add_control( 'more_label', $this->text( __( 'Button to the blog', 'dumitru' ), __( 'Empty: "See all my posts". Links to your blog page.', 'dumitru' ) ) );
 		$this->add_control(
 			'count',
 			array(
@@ -511,6 +553,65 @@ class Dumitru_Widget_Contact extends Dumitru_Widget {
 				is_email( $email ) ? __( 'set', 'dumitru' ) : __( 'empty', 'dumitru' ),
 				$count
 			)
+		);
+	}
+}
+
+/**
+ * Newsletter: the dark band above the footer of every page, with the
+ * newsletter plugin's form. Prints nothing on the page itself (like Contact
+ * and social): it is shown in the footer area, site-wide.
+ */
+class Dumitru_Widget_Newsletter extends Dumitru_Widget {
+
+	public function get_name() {
+		return 'dumitru-newsletter';
+	}
+
+	public function get_title() {
+		return __( 'Newsletter', 'dumitru' );
+	}
+
+	public function get_icon() {
+		return 'eicon-mail';
+	}
+
+	protected function register_controls() {
+		$this->group( 'section_newsletter', __( 'Newsletter', 'dumitru' ) );
+		$this->help( 'newsletter_help', __( 'The band appears above the footer of every page once it is switched on and the shortcode works. Subscribers, confirmation and unsubscribe emails are handled by the newsletter plugin (admin menu "Newsletter").', 'dumitru' ) );
+		$this->add_control(
+			'enabled',
+			array(
+				'label'        => __( 'Show the newsletter band', 'dumitru' ),
+				'type'         => Controls_Manager::SWITCHER,
+				'return_value' => 'yes',
+				'default'      => '',
+			)
+		);
+		$this->add_control( 'kicker', $this->text( __( 'Small line above the title', 'dumitru' ), __( 'Empty: "Newsletter".', 'dumitru' ) ) );
+		$this->add_control( 'title', $this->text( __( 'Title', 'dumitru' ), __( 'e.g. "Get an email when I write a new post". Required.', 'dumitru' ) ) );
+		$this->add_control(
+			'text',
+			array(
+				'label' => __( 'Text', 'dumitru' ),
+				'type'  => Controls_Manager::TEXTAREA,
+				'rows'  => 3,
+			)
+		);
+		$this->add_control( 'shortcode', $this->text( __( 'Form shortcode', 'dumitru' ), __( 'From the newsletter plugin, e.g. [newsletter_form type="minimal"].', 'dumitru' ) ) );
+		$this->add_control( 'note', $this->text( __( 'Line under the form', 'dumitru' ), __( 'e.g. "One click to unsubscribe, any time."', 'dumitru' ) ) );
+		$this->end_controls_section();
+	}
+
+	protected function render() {
+		if ( ! dumitru_is_elementor_editor() ) {
+			return;
+		}
+		$settings = dumitru_newsletter_settings();
+		$this->editor_note(
+			$settings && '' !== dumitru_render_newsletter( $settings['shortcode'], 'band' )
+				? __( 'Newsletter: shown above the footer of every page.', 'dumitru' )
+				: __( 'Newsletter: hidden (switch it on, write a title and paste a working form shortcode).', 'dumitru' )
 		);
 	}
 }
