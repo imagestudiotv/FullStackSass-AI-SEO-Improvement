@@ -204,6 +204,8 @@ try {
       if (u === "/it/") {
         check("languages", "Italian home: Italian title and texts", x.title.includes("fondatore") && x.text.includes("Amo creare cose."), x.title);
         check("languages", "Italian theme words (switcher/footer)", /Progetti|Iscriviti|Newsletter/.test(x.text));
+        const itLinks = await anon.eval(`({ about: [...document.querySelectorAll(".masthead a")].map((a) => a.href).filter((h) => h.includes("#about")), more: [...document.querySelectorAll("a")].filter((a) => a.textContent.includes("+30")).map((a) => a.href) })`);
+        check("languages", "Italian links stay Italian (About tab, +30 projects)", itLinks.about.length > 0 && itLinks.about.every((h) => h === `${base}/it/#about`) && itLinks.more[0] === `${base}/it/progetti/`, JSON.stringify(itLinks));
         await anon.shot(path.join(out, "home-it.png"), true);
       }
       if (u === "/ro/") {
