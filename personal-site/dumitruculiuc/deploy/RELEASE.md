@@ -29,10 +29,11 @@ Do the steps in order. **Owner** marks a step only the site owner can do; the re
    - home widgets;
    - Blog as the posts page;
    - the Projects page;
-   - the Italian and Romanian pages.
+   - the Italian and Romanian pages;
+   - a small **Newsletter** page per language (`/newsletter/`, `/it/newsletter-it/`, `/ro/newsletter-ro/`) where the plugin shows "check your email", "confirmed" and "unsubscribed".
 
    Before changing anything, it saves the Home page's current Elementor content next to `cred.json`.
-3. *Languages → Settings → URL modifications* should be "The language is set from the directory name in pretty permalinks", with "Hide URL language information for default language" ticked (Polylang's defaults).
+3. *Languages → Settings → URL modifications* should show: "The language is set from the directory name in pretty permalinks", "Hide URL language information for default language" ticked (Polylang defaults), and "The front page URL contains the language code instead of the page name" ticked (set by the script, so the Italian home page is `/it/`).
 4. **Owner, optional:** publish the *Privacy Policy* page (*Settings → Privacy*). The newsletter's consent box then links to it. Run the newsletter step again: `setup-site.mjs` is safe to rerun.
 
 ## 4. Newsletter delivery test (owner gives one test address)

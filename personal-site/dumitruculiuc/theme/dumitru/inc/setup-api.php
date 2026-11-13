@@ -223,6 +223,17 @@ function dumitru_setup_languages( $request ) {
 		$added[] = $slug;
 		$model->clean_languages_cache();
 	}
+	// Each language's home page at /it/ and /ro/, not /it/<page name>/
+	// (Polylang: "The front page URL contains the language code").
+	if ( PLL()->options instanceof \WP_Syntex\Polylang\Options\Options ) {
+		PLL()->options->set( 'redirect_lang', true );
+		PLL()->options->save();
+	} else {
+		$options                  = (array) get_option( 'polylang', array() );
+		$options['redirect_lang'] = 1;
+		update_option( 'polylang', $options );
+	}
+	$model->clean_languages_cache();
 	// Content created before the languages has none: give it the default
 	// (Polylang 3.4+ does every post and term itself; older versions per type).
 	if ( version_compare( POLYLANG_VERSION, '3.4', '>=' ) ) {
@@ -312,6 +323,7 @@ function dumitru_setup_translation( $request ) {
 	}
 	pll_save_post_translations( $translations );
 	delete_post_meta( $id, '_elementor_css' );
+	delete_post_meta( $id, '_elementor_element_cache' );
 	// Polylang keeps each language's front and posts page in its cached
 	// language list: rebuild it, or /it/ would not find the Italian home page.
 	PLL()->model->clean_languages_cache();
@@ -386,7 +398,11 @@ function dumitru_setup_options( $request ) {
  * before anyone is added), a required consent checkbox linked to the privacy
  * page when one is published, and the sender's address and name.
  *
- * @param WP_REST_Request $request Request: { sender_email, sender_name }.
+ * With "pages" ({ "en": id, "it": id, … }), each language's page carrying the
+ * [newsletter] shortcode shows the plugin's messages ("check your email",
+ * "confirmed", "unsubscribed") instead of the bare home page.
+ *
+ * @param WP_REST_Request $request Request: { sender_email, sender_name, pages? }.
  * @return array|WP_Error
  */
 function dumitru_setup_newsletter( $request ) {
@@ -415,6 +431,21 @@ function dumitru_setup_newsletter( $request ) {
 	if ( '' !== $name ) {
 		$main['sender_name'] = $name;
 	}
+	$pages = (array) $request->get_param( 'pages' );
+	$default = function_exists( 'pll_default_language' ) ? pll_default_language() : '';
+	foreach ( $pages as $lang => $page_id ) {
+		$lang = sanitize_key( $lang );
+		if ( ! $page_id || 'page' !== get_post_type( (int) $page_id ) ) {
+			continue;
+		}
+		if ( $lang === $default || '' === $default ) {
+			$main['page'] = (int) $page_id;
+		} else {
+			$per         = (array) get_option( 'newsletter_main_' . $lang, array() );
+			$per['page'] = (int) $page_id;
+			update_option( 'newsletter_main_' . $lang, $per );
+		}
+	}
 	update_option( 'newsletter_main', $main );
 
 	return array(
@@ -422,5 +453,6 @@ function dumitru_setup_newsletter( $request ) {
 		'consent_checkbox' => true,
 		'privacy_link'     => (bool) $form['privacy_use_wp_url'],
 		'sender'           => isset( $main['sender_email'] ) ? $main['sender_email'] : '',
+		'message_pages'    => $pages,
 	);
 }

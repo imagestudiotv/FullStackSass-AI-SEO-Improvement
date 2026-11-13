@@ -58,7 +58,7 @@ function dumitru_intro_section( $args ) {
 						if ( '' !== $a['greeting'] ) :
 							// Two lines: "Hello! My name" / "is Dumitru". The greeting's last
 							// word stays with the name.
-							$dumitru_words = preg_split( '/s+/u', trim( $a['greeting'] ) );
+							$dumitru_words = preg_split( '/\s+/u', trim( $a['greeting'] ) );
 							$dumitru_last  = count( $dumitru_words ) > 1 ? array_pop( $dumitru_words ) : '';
 							?>
 							<?php echo esc_html( implode( ' ', $dumitru_words ) ); ?>

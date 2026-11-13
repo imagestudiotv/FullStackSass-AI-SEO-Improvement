@@ -106,6 +106,8 @@ function homeData(src, lang) {
   const data = JSON.parse(JSON.stringify(src));
   const intro = findWidget(data, "dumitru-intro");
   if (intro) Object.assign(intro.settings, { greeting: t.greeting, greeting_name: t.greeting_name, intro: t.intro, seo_title: t.seo_title, seo_description: t.seo_description });
+  // The portrait's speech bubble: English stays as Daniel has it; the others get theirs.
+  if (intro && t.pitch) Object.assign(intro.settings, { pitch_kicker: t.pitch.kicker, pitch_hurt: t.pitch.hurt, pitch_line: t.pitch.line });
 
   const work = findWidget(data, "dumitru-projects");
   if (work) {
@@ -207,7 +209,22 @@ for (const lang of ["it", "ro"]) {
   await write("POST", "/dumitru/v1/strings", { lang, strings: { [content.text.en.tagline]: t.tagline } });
 }
 
-// --- 8. Search engines, and the setup endpoints off ---
+// --- 8. Newsletter message pages ("check your email", "confirmed", …) per language ---
+const np = content.text.en.news_page;
+let newsPage = await pageBySlug(np.slug);
+if (!newsPage) {
+  log("create the Newsletter page");
+  newsPage = await write("POST", "/wp/v2/pages", { title: np.title, slug: np.slug, status: "publish", content: "[newsletter]" });
+}
+const newsPages = { en: newsPage.id };
+for (const lang of ["it", "ro"]) {
+  const tr = await write("POST", "/dumitru/v1/translation", { source: newsPage.id, lang, title: content.text[lang].news_page.title, slug: content.text[lang].news_page.slug });
+  newsPages[lang] = tr.id;
+}
+log("newsletter message pages", JSON.stringify(newsPages));
+await write("POST", "/dumitru/v1/newsletter", { sender_email: content.email, sender_name: "Dumitru Culiuc", pages: newsPages });
+
+// --- 9. Search engines, and the setup endpoints off ---
 if (INDEX) { log("search engines: allowed"); await write("POST", "/dumitru/v1/options", { blog_public: 1 }); }
 log("done");
 } finally {

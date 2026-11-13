@@ -37,6 +37,8 @@ const head = (page) => page.eval(`(() => {
 })()`);
 
 const browser = await launch();
+// The checks below read the set-up state; the set-up script leaves the endpoints off.
+await rest("POST", "/wp/v2/settings", { dumitru_setup_api: true });
 try {
   // ---------------------------------------------------------------- home (en)
   const anon = await newPage(browser, { cookie: cred.cookie, url: base });
@@ -211,34 +213,36 @@ try {
   const mailDir = path.join(rehearsal, "mail");
   const mails = () => (existsSync(mailDir) ? readdirSync(mailDir).sort().map((f) => JSON.parse(readFileSync(path.join(mailDir, f), "utf8"))) : []);
   const before = mails().length;
+  const testAddress = `rehearsal.subscriber+${Date.now()}@example.test`;
   const sub = await newPage(browser, { cookie: cred.cookie, url: base });
   await sub.viewport(DESKTOP);
   await sub.goto(`${base}/`);
   const v = await sub.eval(`(() => {
     const f = document.querySelector(".band__form form"), e = f.querySelector("input[name=ne]"), c = f.querySelector("input[name=ny]");
     e.value = "not-an-email"; c.checked = true; const bad = f.checkValidity();
-    e.value = "rehearsal.subscriber@example.test"; c.checked = false; const noConsent = f.checkValidity();
+    e.value = ${JSON.stringify(testAddress)}; c.checked = false; const noConsent = f.checkValidity();
     c.checked = true; const good = f.checkValidity();
     return { bad, noConsent, good };
   })()`);
   check("newsletter", "rejects an invalid address", v.bad === false);
   check("newsletter", "requires consent", v.noConsent === false);
   check("newsletter", "accepts a valid address with consent", v.good === true);
-  const nav = new Promise((r) => { const off = sub.on("Page.loadEventFired", () => { off(); r(); }); });
   await sub.eval(`document.querySelector(".band__form form").submit()`);
-  await nav; await sleep(800);
-  const after = await sub.eval(`document.body.innerText`);
-  check("newsletter", "after sign-up: asks to confirm by email (no instant success)", /confirm|check your|email/i.test(after), after.slice(0, 200));
+  // The plugin's anti-bot step passes by itself in a browser, then it redirects to its message page.
+  const landed = await sub.waitFor(`/[?&]nm=/.test(location.search) && document.readyState === "complete"`, 240000);
+  const after = landed ? await sub.eval(`location.pathname + location.search + " :: " + document.body.innerText`) : await sub.eval(`location.href`);
+  check("newsletter", "after sign-up: the Newsletter page asks to confirm by email (no instant success)", landed && after.startsWith("/newsletter/") &&/confirmation email is on the way/i.test(after) && !/Log In/.test(after), after.slice(0, 220));
+  await sub.shot(path.join(out, "newsletter-confirm-needed.png"));
   await sleep(1000);
   const sent = mails().slice(before);
-  const confirmMail = sent.find((m) => String(m.to).includes("rehearsal.subscriber@example.test"));
+  const confirmMail = sent.find((m) => String(m.to).includes(testAddress));
   check("newsletter", "confirmation email sent to the subscriber", !!confirmMail, confirmMail?.subject);
   const confirmUrl = confirmMail && (String(confirmMail.message).match(/https?:[^"'\s<>]+na=c[^"'\s<>]*/) || [])[0];
   check("newsletter", "confirmation link in the email", !!confirmUrl, confirmUrl);
   if (confirmUrl) {
     await sub.goto(confirmUrl.replace(/&amp;/g, "&"));
     const ctext = await sub.eval(`document.body.innerText`);
-    check("newsletter", "confirmation page", /confirm|thank|subscri/i.test(ctext), ctext.slice(0, 200));
+    check("newsletter", "confirmation page", /subscription has been confirmed/i.test(ctext), ctext.slice(0, 200));
     await sleep(1000);
     const all = mails().slice(before);
     const unsub = all.map((m) => (String(m.message).match(/https?:[^"'\s<>]+na=u[^"'\s<>]*/) || [])[0]).find(Boolean);
@@ -248,7 +252,7 @@ try {
       const btn = await sub.eval(`(() => { const b = [...document.querySelectorAll("form button, form input[type=submit], a")].find((e) => /unsubscribe/i.test(e.textContent || e.value)); if (b) { b.click(); return true; } return false; })()`);
       await sleep(2000);
       const utext = await sub.eval(`document.body.innerText`);
-      check("newsletter", "unsubscribe works", /unsubscribed|removed|no longer|cancel/i.test(utext) || btn, utext.slice(0, 200));
+      check("newsletter", "unsubscribe works", /subscription has been deleted/i.test(utext), (btn ? "clicked; " : "no button; ") + utext.slice(0, 200));
     }
   }
   // Without the plugin: no form, and nothing that looks like a working sign-up.
@@ -351,6 +355,7 @@ try {
   check("run", "the test ran to the end", false, e.stack);
 } finally {
   await browser.close();
+  await rest("POST", "/wp/v2/settings", { dumitru_setup_api: false }).catch((e) => console.log("could not switch the setup endpoints off:", e.message));
   writeFileSync(path.join(out, "results.json"), JSON.stringify(results, null, 2));
   const failed = results.filter((r) => !r.ok);
   console.log(`\n${results.length - failed.length}/${results.length} passed`);

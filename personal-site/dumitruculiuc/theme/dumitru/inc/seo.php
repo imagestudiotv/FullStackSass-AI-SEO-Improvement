@@ -58,6 +58,10 @@ function dumitru_seo_tags() {
 	$description = dumitru_meta_description();
 	$title       = wp_get_document_title();
 	$url         = is_singular() ? get_permalink() : ( is_front_page() ? home_url( '/' ) : '' );
+	if ( '' === $url && ( is_home() || is_archive() ) ) {
+		// The blog list (and its page 2, 3…) or an archive: its own address.
+		$url = strtok( get_pagenum_link( max( 1, (int) get_query_var( 'paged' ) ), false ), '?' );
+	}
 	$image       = dumitru_image( 'portrait/og-1200x630.jpg' );
 	$image_w     = 1200;
 	$image_h     = 630;
@@ -74,6 +78,9 @@ function dumitru_seo_tags() {
 	// WordPress prints the canonical itself when the home page is a static page.
 	if ( is_front_page() && ! is_singular() && ! is_paged() ) {
 		printf( '<link rel="canonical" href="%s">' . "\n", esc_url( home_url( '/' ) ) );
+	} elseif ( ! is_singular() && '' !== $url ) {
+		// WordPress prints none on the posts page and archives.
+		printf( '<link rel="canonical" href="%s">' . "\n", esc_url( $url ) );
 	}
 	$og = array(
 		'og:type'        => is_singular( 'post' ) ? 'article' : 'website',

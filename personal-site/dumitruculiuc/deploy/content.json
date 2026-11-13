@@ -54,7 +54,11 @@
         "name": "Your next project",
         "description": "Placeholder: replace with a real project"
       },
-      "dummy_small": "Placeholder project"
+      "dummy_small": "Placeholder project",
+      "news_page": {
+        "title": "Newsletter",
+        "slug": "newsletter"
+      }
     },
     "it": {
       "tagline": "Fotografia, cinema e progetti online",
@@ -87,7 +91,16 @@
         "name": "Il tuo prossimo progetto",
         "description": "Provvisorio: sostituiscilo con un progetto reale"
       },
-      "dummy_small": "Progetto provvisorio"
+      "dummy_small": "Progetto provvisorio",
+      "pitch": {
+        "kicker": "Psst.",
+        "hurt": "Ahi! Va bene,",
+        "line": "Prova RepGet"
+      },
+      "news_page": {
+        "title": "Newsletter",
+        "slug": "newsletter-it"
+      }
     },
     "ro": {
       "tagline": "Fotografie, film și proiecte online",
@@ -120,7 +133,16 @@
         "name": "Următorul tău proiect",
         "description": "Provizoriu: înlocuiește-l cu un proiect real"
       },
-      "dummy_small": "Proiect provizoriu"
+      "dummy_small": "Proiect provizoriu",
+      "pitch": {
+        "kicker": "Psst.",
+        "hurt": "Au! Bine,",
+        "line": "Încearcă RepGet"
+      },
+      "news_page": {
+        "title": "Newsletter",
+        "slug": "newsletter-ro"
+      }
     }
   }
 }
