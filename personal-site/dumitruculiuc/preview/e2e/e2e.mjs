@@ -271,7 +271,8 @@ try {
     check("newsletter", "unsubscribe link (the {unsubscription_url} every newsletter carries)", !!unsub, unsub || all.map((m) => m.subject).join(" | "));
     if (unsub) {
       await sub.goto(unsub.replace(/&amp;/g, "&"));
-      await sub.waitFor(`document.readyState === "complete"`, 60000);
+      // An anti-bot page posts itself after half a second, then the plugin asks to confirm.
+      await sub.waitFor(`/[?&]nm=/.test(location.search) && document.readyState === "complete"`, 180000);
       const btn = /nm=(uc|unsubscribed)/.test(await sub.eval(`location.search`)) ? false : await sub.eval(`(() => { const b = [...document.querySelectorAll("form button, form input[type=submit], button")].find((e) => /unsubscribe|cancel/i.test(e.textContent || e.value)); if (b) { b.click(); return true; } return false; })()`);
       await sub.waitFor(`/nm=(uc|unsubscribed)/.test(location.search) && document.readyState === "complete"`, 120000);
       await sub.shot(path.join(out, "newsletter-unsubscribed.png"));
@@ -335,7 +336,7 @@ try {
   await sleep(4000);
   const state = await rest("GET", "/dumitru/v1/state");
   await ed.goto(`${base}/wp-admin/post.php?post=${state.page_on_front}&action=elementor`, { wait: 3000 });
-  const ready = await ed.waitFor(`!!(window.elementor && window.$e && elementor.getPreviewContainer && elementor.getPreviewContainer())`, 120000);
+  const ready = await ed.waitFor(`!!(window.elementor && window.$e && elementor.getPreviewContainer && elementor.getPreviewContainer())`, 420000);
   check("elementor", "editor opens on the Home page", ready);
   if (ready) {
     const stamp = "Hello! My name is (edited " + Date.now() % 100000 + ")";

@@ -1043,7 +1043,9 @@
       setHandled(true);
       stage.classList.add("is-grabbing");
       try { stage.setPointerCapture(e.pointerId); } catch (err) { /* already released */ }
-      if (navigator.vibrate && e.pointerType === "touch") navigator.vibrate(8);
+      // Browsers only allow vibration after the visitor has tapped the page (a long
+      // press alone is not enough, and Chrome logs a warning), so ask first.
+      if (navigator.vibrate && e.pointerType === "touch" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(8);
       mood.grabbed(true);
       wake();
     }
