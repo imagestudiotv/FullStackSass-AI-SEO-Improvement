@@ -1,6 +1,6 @@
 # dumitruculiuc.com
 
-Dumitru Culiuc's personal site: one home page with a portrait you can grab and stretch, plus a blog. It's a small WordPress theme written for this site (`theme/dumitru`). Daniel edits the home page himself with **Elementor (the free version)**, using the theme's own "Dumitru" blocks. No paid plugin is needed. If Elementor is ever switched off, the site still works: the home page is then filled from *Appearance → Customize*.
+Dumitru Culiuc's personal site: one home page with a portrait you can grab and stretch, a Projects page, a blog and a newsletter, in English, Italian and Romanian. It's a small WordPress theme written for this site (`theme/dumitru`). Daniel edits the home page himself with **Elementor (the free version)**, using the theme's own "Dumitru" blocks. No paid plugin is needed. If Elementor is ever switched off, the site still works: the home page is then filled from *Appearance → Customize*.
 
 The site deploys on its own, to Namecheap hosting. It has nothing to do with RepGet's Vercel build.
 
@@ -17,6 +17,12 @@ The site deploys on its own, to Namecheap hosting. It has nothing to do with Rep
 | `tools/make-portrait.mjs` | Rebuilds the portrait crops from the original photo |
 | `tools/prepare-expressions.mjs` | Lines AI-edited masters of the photo up with it and keeps only the part that changes (face or eyes) |
 | `tools/make-expressions.mjs` | Builds the faces and the eye sheet (`assets/images/portrait/expressions/`) from the photos |
+| `theme/dumitru/templates/projects.php` | The Projects page (all projects, cards plus the smaller ones) |
+| `theme/dumitru/inc/extras.php` | Favicon, language switcher, newsletter band, Google Analytics with consent, staging noindex, social icons |
+| `theme/dumitru/inc/setup-api.php` | Admin-only set-up endpoints used by `deploy/setup-site.mjs`; switched off unless the setting `dumitru_setup_api` is on |
+| `theme/dumitru/languages/` | The theme's own words in Italian and Romanian, built by `tools/make-translations.mjs` from `tools/i18n/` |
+| `deploy/setup-site.mjs`, `deploy/content.json` | One-time set-up of plugins, languages, pages and texts over the REST API with an Application Password; the texts are in `content.json` |
+| `tools/make-favicon.mjs`, `tools/make-placeholders.mjs` | Build the site icons from the portrait, and the two placeholder pictures |
 | `preview/portrait.html` | A stand-alone page to try the portrait locally |
 | `preview/blueprint.json`, `preview/seed.php` | A local WordPress Playground preview with clearly marked **test** content. Never run on the live site |
 
@@ -27,7 +33,9 @@ The site deploys on its own, to Namecheap hosting. It has nothing to do with Rep
 - **Optional:**
   - **LiteSpeed Cache** (free): caching and image optimisation. The Namecheap server runs LiteSpeed.
   - **Yoast SEO** (free), only if wanted. The theme already prints a description, sharing tags and a Person record, and switches these off by itself when Yoast, Rank Math, SEOPress or All in One SEO is active, so nothing is printed twice.
-- There is no newsletter (Daniel's decision). The theme's dormant newsletter code stays switched off.
+- **Polylang** (free): the Italian and Romanian versions (`/it/`, `/ro/`), the language switcher, `hreflang` links.
+- **Newsletter** by Stefano Lissa (free, "The Newsletter Plugin"): sign-up form, double opt-in confirmation email, unsubscribe link in every email, subscriber list under *Newsletter → Subscribers*.
+- No Analytics plugin: the theme loads Google Analytics 4 itself, only after the visitor accepts (see *Settings → General → Google Analytics 4 ID*).
 
 ## Install (about 20 minutes)
 
@@ -71,6 +79,17 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 | Email and social buttons in the footer of every page | *Contact and social*. It shows nothing on the home page itself; its values appear in the footer on every page after you click *Update* |
 | Header tabs | Automatic (About, Blog), or *Appearance → Menus → "Header tabs"* |
 | Light/dark | Visitors switch it; it follows their device until they do |
+| Google title and description of the home page (per language) | *Intro and portrait* → *Search engines (this language)* |
+| "As featured in" logos | *As featured in* → each article → *Logo (optional)*. Hidden until there is at least one real article |
+| A card's picture filling the whole card | *Projects* → the project → *Logo* (any picture) and *Picture fills the card* on |
+| The "Placeholder" label on dummy projects | *Projects* → the project → *Placeholder* on. Turn it off (or delete the item) when a real project goes in |
+| "+30 other projects" | *Projects* → *More projects button*. Leave the address empty to go to the Projects page |
+| "See all my posts" | *Latest posts* → *Button text*. It goes to the Blog page |
+| Newsletter band above the footer (every page) | *Newsletter* section on the Home page: on/off, texts, form shortcode |
+| Footer email and social icons | *Contact and social* (choose the network per link; the icon follows) |
+| Favicon | Automatic from the portrait. *Appearance → Customize → Site Identity → Site Icon* replaces it |
+| Projects page intro | *Pages → Projects* (the page's own text) |
+| Italian / Romanian texts | The same sections on the Italian and Romanian Home pages (*Pages*, filter by language, or the flags in the page list). Menu words and buttons come from the theme |
 
 **What stays fixed:** the portrait itself (only its speech bubble and the link under it are editable), the section design and the page header and footer layout. Elementor's free version can't edit headers or footers, which is why the footer's email and links are entered in the *Contact and social* section on the Home page.
 
@@ -81,6 +100,13 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 **Changing the photo:**
 1. Run `node tools/make-portrait.mjs "<new photo.png>" <folder with sharp installed>`.
 2. If the face sits somewhere else in the new photo, adjust `CROP` in the tool, and the circle/head numbers at the top of `portrait.js` and `portrait.css`.
+
+## Languages, newsletter, Analytics (1.4.0)
+
+- **Languages:** *Languages* (Polylang). English is the default at `/`; Italian at `/it/`, Romanian at `/ro/`. Each language has its own Home, Blog and Projects page, linked as translations. A post written only in English stays in English and is not shown as translated; to translate a post, use the "+" next to the flag in *Posts*.
+- **Newsletter:** subscribers confirm by email before they are added. The Newsletter plugin sends the emails (*Newsletter → Settings*: the sender should be `info@dumitruculiuc.com`). The form says so on screen if it can't be shown, and never fakes success.
+- **Google Analytics 4:** paste the Measurement ID (`G-…`) in *Settings → General → Google Analytics 4 ID*. Visitors see a small consent bar; nothing is sent until they click *Accept*. Logged-in users, previews and non-production addresses are never tracked. "Cookie settings" in the footer reopens the bar.
+- **Search engines:** the theme prints the title, description, sharing image, canonical, `hreflang` and Person/BlogPosting data (or steps aside if an SEO plugin is installed). Copies of the site on other addresses are `noindex`.
 
 ## Deployment plan
 

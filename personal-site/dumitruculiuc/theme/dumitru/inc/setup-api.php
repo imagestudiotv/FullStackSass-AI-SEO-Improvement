@@ -3,7 +3,7 @@
  * Administrator setup endpoints (/wp-json/dumitru/v1/…), used to set the site
  * up remotely with an Application Password instead of clicking through the
  * admin: Elementor page content, Polylang languages and translated pages,
- * and a few WordPress options.
+ * the Newsletter plugin's sign-up rules, and a few WordPress options.
  *
  * Off by default: they answer only while the setting dumitru_setup_api is on
  * (PUT /wp-json/wp/v2/settings {"dumitru_setup_api": true}), and only to a
@@ -95,6 +95,15 @@ function dumitru_setup_routes() {
 			'methods'             => 'POST',
 			'permission_callback' => 'dumitru_setup_permission',
 			'callback'            => 'dumitru_setup_options',
+		)
+	);
+	register_rest_route(
+		$ns,
+		'/newsletter',
+		array(
+			'methods'             => 'POST',
+			'permission_callback' => 'dumitru_setup_permission',
+			'callback'            => 'dumitru_setup_newsletter',
 		)
 	);
 }
@@ -214,9 +223,17 @@ function dumitru_setup_languages( $request ) {
 		$added[] = $slug;
 		$model->clean_languages_cache();
 	}
-	// Content created before the languages has none: give it the default.
-	if ( method_exists( $model, 'set_language_in_mass' ) && function_exists( 'pll_default_language' ) ) {
-		$model->set_language_in_mass( 'post', $model->get_objects_with_no_lang( 1000 )['posts'] ?? array(), pll_default_language() );
+	// Content created before the languages has none: give it the default
+	// (Polylang 3.4+ does every post and term itself; older versions per type).
+	if ( version_compare( POLYLANG_VERSION, '3.4', '>=' ) ) {
+		$model->set_language_in_mass();
+	} elseif ( method_exists( $model, 'set_language_in_mass' ) && function_exists( 'pll_default_language' ) ) {
+		$nolang = $model->get_objects_with_no_lang( 1000 );
+		foreach ( array( 'post', 'term' ) as $type ) {
+			if ( ! empty( $nolang[ $type . 's' ] ) ) {
+				$model->set_language_in_mass( $type, $nolang[ $type . 's' ], pll_default_language() );
+			}
+		}
 	}
 	return array(
 		'added'     => $added,
@@ -241,8 +258,25 @@ function dumitru_setup_translation( $request ) {
 	if ( ! $source || '' === $lang ) {
 		return new WP_Error( 'dumitru_bad_request', 'source and lang are needed.', array( 'status' => 400 ) );
 	}
+	if ( ! pll_get_post_language( $source->ID ) ) {
+		pll_set_post_language( $source->ID, pll_default_language() );
+	}
 	$translations = pll_get_post_translations( $source->ID );
 	$id           = isset( $translations[ $lang ] ) ? (int) $translations[ $lang ] : 0;
+	if ( ! $id ) {
+		// A page left unlinked by an earlier run: reuse it rather than make a second one.
+		$same = get_posts(
+			array(
+				'name'        => sanitize_title( (string) $request->get_param( 'slug' ) ),
+				'post_type'   => $source->post_type,
+				'post_status' => 'any',
+				'lang'        => $lang,
+				'numberposts' => 1,
+				'fields'      => 'ids',
+			)
+		);
+		$id = $same ? (int) $same[0] : 0;
+	}
 	$postarr      = array(
 		'post_type'    => $source->post_type,
 		'post_status'  => $source->post_status,
@@ -339,4 +373,48 @@ function dumitru_setup_options( $request ) {
 		flush_rewrite_rules( false );
 	}
 	return $done;
+}
+
+/**
+ * The Newsletter plugin's sign-up rules: double opt-in (a confirmation email
+ * before anyone is added), a required consent checkbox linked to the privacy
+ * page when one is published, and the sender's address and name.
+ *
+ * @param WP_REST_Request $request Request: { sender_email, sender_name }.
+ * @return array|WP_Error
+ */
+function dumitru_setup_newsletter( $request ) {
+	if ( ! defined( 'NEWSLETTER_VERSION' ) ) {
+		return new WP_Error( 'dumitru_no_newsletter', 'The Newsletter plugin is not active.', array( 'status' => 409 ) );
+	}
+	$privacy = (int) get_option( 'wp_page_for_privacy_policy' );
+
+	$subscription                   = (array) get_option( 'newsletter_subscription', array() );
+	$subscription['noconfirmation'] = 0;
+	update_option( 'newsletter_subscription', $subscription );
+
+	$form                       = (array) get_option( 'newsletter_form', array() );
+	$form['privacy_status']     = 1;
+	$form['privacy_use_wp_url'] = $privacy && 'publish' === get_post_status( $privacy ) ? 1 : 0;
+	update_option( 'newsletter_form', $form );
+
+	$main  = (array) get_option( 'newsletter_main', array() );
+	$email = sanitize_email( (string) $request->get_param( 'sender_email' ) );
+	if ( '' !== $email ) {
+		$main['sender_email'] = $email;
+		$main['return_path']  = '';
+		$main['reply_to']     = $email;
+	}
+	$name = sanitize_text_field( (string) $request->get_param( 'sender_name' ) );
+	if ( '' !== $name ) {
+		$main['sender_name'] = $name;
+	}
+	update_option( 'newsletter_main', $main );
+
+	return array(
+		'double_opt_in'    => true,
+		'consent_checkbox' => true,
+		'privacy_link'     => (bool) $form['privacy_use_wp_url'],
+		'sender'           => isset( $main['sender_email'] ) ? $main['sender_email'] : '',
+	);
 }
