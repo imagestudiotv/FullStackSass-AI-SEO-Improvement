@@ -252,6 +252,17 @@ class Dumitru_Widget_Press extends Dumitru_Widget {
 				'title_field' => '{{{ name }}}',
 			)
 		);
+		$this->add_control(
+			'logo_height',
+			array(
+				'label'       => __( 'Logo height', 'dumitru' ),
+				'type'        => Controls_Manager::SLIDER,
+				'size_units'  => array( 'px' ),
+				'range'       => array( 'px' => array( 'min' => 24, 'max' => 140, 'step' => 2 ) ),
+				'description' => __( 'Empty: 72 px (56 on phones). Tall logos with small text (a crest with a name under it) need more.', 'dumitru' ),
+				'selectors'   => array( '{{WRAPPER}} .press__logo' => 'height: {{SIZE}}{{UNIT}};' ),
+			)
+		);
 		$this->end_controls_section();
 	}
 

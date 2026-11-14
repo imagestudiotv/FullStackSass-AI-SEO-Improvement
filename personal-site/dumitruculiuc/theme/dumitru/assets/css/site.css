@@ -311,7 +311,8 @@ p { margin: 0 0 1em; }
 /* ---------- Hero ----------------------------------------------------------------------- */
 .front { padding-top: 0.25rem; }
 .hero { padding: clamp(2rem, 5vw, 4.5rem) clamp(1.25rem, 5vw, 4.5rem); overflow: visible; }
-.hero__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); align-items: center; }
+/* The portrait stays level with the title however long the intro gets. */
+.hero__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: clamp(2rem, 5vw, 5rem); align-items: start; }
 .hero__intro { max-width: 28rem; margin-top: 1.75rem; }
 .hero__intro p { margin-bottom: 1rem; }
 .hero__intro a { text-decoration-color: var(--dc-accent); text-underline-offset: 0.2em; }
@@ -678,8 +679,10 @@ a.product:hover { transform: translateY(-2px); }
 
 /* Press logos (optional; the name in letters otherwise). */
 .press__link--logo { display: inline-flex; align-items: center; }
-.press__logo { max-height: 1.7rem; width: auto; filter: grayscale(1); opacity: 0.75; transition: opacity 0.15s ease; }
+/* Height set in Elementor (As featured in → Logo height); this is the default. */
+.press .press__logo { height: 4.5rem; width: auto; max-width: 16rem; object-fit: contain; filter: grayscale(1); opacity: 0.8; transition: opacity 0.15s ease; }
 .press__link--logo:hover .press__logo { opacity: 1; }
+@media (max-width: 860px) { .press .press__logo { height: 3.5rem; } }
 :root[data-theme="dark"] .press__logo { filter: grayscale(1) invert(1); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .press__logo { filter: grayscale(1) invert(1); } }
 
