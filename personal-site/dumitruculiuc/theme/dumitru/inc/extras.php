@@ -4,7 +4,7 @@
  * - the favicon (Daniel's face) while no Site Icon is set;
  * - languages through Polylang when it is active (switcher, translated
  *   pages, the blog and projects pages in the visitor's language);
- * - Google Analytics 4 behind a consent banner;
+ * - Google Analytics 4 (Google's standard tag, in the page head);
  * - the newsletter band's settings from the home page's Newsletter widget.
  *
  * @package Dumitru
@@ -228,7 +228,7 @@ function dumitru_render_newsletter( $shortcode, $context ) {
 }
 
 /*
- * Google Analytics 4, only after consent.
+ * Google Analytics 4.
  */
 
 /**
@@ -252,7 +252,7 @@ function dumitru_register_settings() {
 		'dumitru_ga4_id',
 		array(
 			'type'              => 'string',
-			'description'       => __( 'Google Analytics 4 measurement ID (G-…). Loaded only after a visitor accepts analytics cookies.', 'dumitru' ),
+			'description'       => __( 'Google Analytics 4 measurement ID (G-…), loaded on every page for visitors who are not logged in.', 'dumitru' ),
 			'sanitize_callback' => function ( $value ) {
 				$value = strtoupper( trim( (string) $value ) );
 				return preg_match( '/^G-[A-Z0-9]{4,20}$/', $value ) ? $value : '';
@@ -297,7 +297,7 @@ function dumitru_settings_fields() {
 			printf(
 				'<input type="text" class="regular-text" name="dumitru_ga4_id" value="%s" placeholder="G-XXXXXXXXXX"><p class="description">%s</p>',
 				esc_attr( get_option( 'dumitru_ga4_id', '' ) ),
-				esc_html__( 'Loaded only after a visitor accepts analytics cookies in the banner. Empty: no analytics and no banner.', 'dumitru' )
+				esc_html__( 'Google\'s tag goes in the head of every page for visitors who are not logged in (you are not counted while logged in). Empty: no analytics.', 'dumitru' )
 			);
 		},
 		'general'
@@ -345,67 +345,29 @@ function dumitru_gsc_meta() {
 add_action( 'wp_head', 'dumitru_gsc_meta', 1 );
 
 /**
- * GA4 loader and the consent banner. Nothing from Google loads until the
- * visitor accepts; the choice is kept in this browser, and "Cookie settings"
- * in the footer reopens the banner. Not for logged-in editors, previews or
- * the Elementor editor, and never on a non-production address.
+ * GA4: Google's standard tag, unchanged, in the head of every page, so
+ * Search Console can also verify the site through Google Analytics. Owner's
+ * choice (2026-11-18): no cookie banner. Not for logged-in editors, previews
+ * or the Elementor editor, and never on a non-production address.
  */
 function dumitru_analytics() {
 	$id = dumitru_ga4_id();
 	if ( '' === $id || is_user_logged_in() || is_preview() || ! dumitru_is_production() || ( function_exists( 'dumitru_is_elementor_editor' ) && dumitru_is_elementor_editor() ) ) {
 		return;
 	}
-	$privacy = get_privacy_policy_url();
 	?>
-	<div class="consent" data-dc-consent hidden role="dialog" aria-live="polite" aria-label="<?php esc_attr_e( 'Cookies', 'dumitru' ); ?>">
-		<p><?php esc_html_e( 'May I use analytics cookies (Google Analytics) to see how the site is used? Nothing is shared for advertising.', 'dumitru' ); ?>
-			<?php if ( $privacy ) : ?>
-				<a href="<?php echo esc_url( $privacy ); ?>"><?php esc_html_e( 'Privacy policy', 'dumitru' ); ?></a>
-			<?php endif; ?>
-		</p>
-		<div class="consent__actions">
-			<button type="button" class="key" data-dc-consent-choice="denied"><?php esc_html_e( 'No, thanks', 'dumitru' ); ?></button>
-			<button type="button" class="key key--orange" data-dc-consent-choice="granted"><?php esc_html_e( 'Accept', 'dumitru' ); ?></button>
-		</div>
-	</div>
-	<script>
-	(function () {
-		var KEY = "dumitru-analytics", ID = <?php echo wp_json_encode( $id ); ?>;
-		var box = document.querySelector("[data-dc-consent]");
-		function load() {
-			if (window.__dcGa) return;
-			window.__dcGa = true;
-			window.dataLayer = window.dataLayer || [];
-			window.gtag = function () { dataLayer.push(arguments); };
-			gtag("consent", "default", { ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied", analytics_storage: "granted" });
-			gtag("js", new Date());
-			gtag("config", ID);
-			var s = document.createElement("script");
-			s.async = true;
-			s.src = "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(ID);
-			document.head.appendChild(s);
-		}
-		function get() { try { return localStorage.getItem(KEY); } catch (e) { return null; } }
-		function set(v) { try { localStorage.setItem(KEY, v); } catch (e) {} }
-		var choice = get();
-		if (choice === "granted") load(); else if (choice !== "denied" && box) box.hidden = false;
-		document.addEventListener("click", function (e) {
-			var b = e.target.closest && e.target.closest("[data-dc-consent-choice]");
-			if (b) {
-				var v = b.getAttribute("data-dc-consent-choice");
-				set(v);
-				box.hidden = true;
-				if (v === "granted") load();
-				else if (window.__dcGa) location.reload(); // stop a running tag
-				return;
-			}
-			if (e.target.closest && e.target.closest("[data-dc-consent-open]")) { e.preventDefault(); box.hidden = false; }
-		});
-	})();
-	</script>
+<!-- Google tag (gtag.js) -->
+<script async src="https://www.googletagmanager.com/gtag/js?id=<?php echo esc_attr( $id ); ?>"></script>
+<script>
+  window.dataLayer = window.dataLayer || [];
+  function gtag(){dataLayer.push(arguments);}
+  gtag('js', new Date());
+
+  gtag('config', '<?php echo esc_js( $id ); ?>');
+</script>
 	<?php
 }
-add_action( 'wp_footer', 'dumitru_analytics', 50 );
+add_action( 'wp_head', 'dumitru_analytics', 2 );
 
 /**
  * Is this the live site? Search engines and analytics only there: a copy on

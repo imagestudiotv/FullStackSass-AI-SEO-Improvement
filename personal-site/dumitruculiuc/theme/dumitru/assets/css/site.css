@@ -742,18 +742,6 @@ a.project-tile:hover { background: var(--dc-sheet); }
 .newsletter .tnp-privacy-field a, .newsletter .tnp-field-privacy a { color: inherit; }
 .band .newsletter .tnp-privacy-field, .band .newsletter .tnp-field-privacy { color: color-mix(in srgb, var(--dc-on-contrast) 70%, transparent); }
 
-/* Consent banner (only when Google Analytics is set). Bottom LEFT, inside the
-   text column on wide screens, so it never covers the portrait you can grab. */
-.consent {
-  position: fixed; z-index: 60; left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom));
-  max-width: 34rem; margin-right: auto; padding: 1rem 1.1rem; border-radius: var(--dc-radius);
-  background: var(--dc-paper); color: var(--dc-text); box-shadow: var(--dc-shadow), 0 0 0 1px var(--dc-groove), 0 12px 30px -10px rgb(0 0 0 / 0.35);
-}
-.consent[hidden] { display: none; }
-.consent p { margin: 0 0 0.75rem; font-size: 0.88rem; }
-.consent a { color: inherit; }
-.consent__actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
-@media (min-width: 861px) { .consent { max-width: min(30rem, calc(50vw - 3rem)); } }
 .footer-copy a { color: inherit; }
 
 @media (max-width: 480px) {

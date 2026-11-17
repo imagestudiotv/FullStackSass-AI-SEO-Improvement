@@ -4,8 +4,7 @@
 //
 // Pages in all three languages, titles, canonical, hreflang, favicon, footer,
 // projects, blog and one post, the newsletter form (not submitted), visible PHP
-// notices, and, with --ga, the consent flow: nothing before Accept, then one
-// GA4 tag with that ID and a real page_view sent to Google (see it in GA4 →
+// notices, and, with --ga: one GA4 tag with that ID in the page head and a real page_view sent to Google (see it in GA4 →
 // Reports → Realtime). Exits 1 if anything fails.
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -83,9 +82,8 @@ try {
     await v.goto(`${base}/?smoke=${Date.now()}`, { wait: 1500 });
     const tag = () => v.responses.filter(([u]) => /googletagmanager\.com\/gtag\/js/.test(u));
     const hits = () => v.responses.filter(([u]) => /google-analytics\.com\/(g\/)?collect|analytics\.google\.com\/g\/collect/.test(u));
-    check("analytics", "consent bar for a new visitor", await v.eval(`!document.querySelector("[data-dc-consent]")?.hidden`));
-    check("analytics", "nothing sent before consent", tag().length === 0 && hits().length === 0);
-    await v.eval(`document.querySelector('[data-dc-consent-choice="granted"]').click()`);
+    check("analytics", "tag in the page head (Search Console can verify through GA)", await v.eval(`!!document.head.querySelector('script[src*="googletagmanager.com/gtag/js?id=${ga}"]')`));
+    check("analytics", "no cookie banner", !home.consent);
     await sleep(5000);
     check("analytics", `GA4 tag ${ga} loaded once`, tag().length === 1 && tag()[0][0].includes(ga), tag().map((t) => t[0]).join(" "));
     check("analytics", "page_view reached Google", hits().some(([, s]) => s >= 200 && s < 300), hits().map((h) => h[1]).join(","));

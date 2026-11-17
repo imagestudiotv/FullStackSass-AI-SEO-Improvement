@@ -62,7 +62,7 @@ $dumitru_band   = $dumitru_news ? dumitru_render_newsletter( $dumitru_news['shor
 				</ul>
 			<?php endif; ?>
 
-			<p class="footer-copy silk">© <?php echo esc_html( wp_date( 'Y' ) . ' ' . dumitru_name() ); ?><?php if ( function_exists( 'dumitru_ga4_id' ) && '' !== dumitru_ga4_id() ) : ?> · <a href="#" data-dc-consent-open><?php esc_html_e( 'Cookie settings', 'dumitru' ); ?></a><?php endif; ?></p>
+			<p class="footer-copy silk">© <?php echo esc_html( wp_date( 'Y' ) . ' ' . dumitru_name() ); ?></p>
 		</div>
 	</div>
 </footer>

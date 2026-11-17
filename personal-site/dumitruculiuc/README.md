@@ -105,7 +105,7 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 
 - **Languages:** *Languages* (Polylang). English is the default at `/`; Italian at `/it/`, Romanian at `/ro/`. Each language has its own Home, Blog and Projects page, linked as translations. A post written only in English stays in English and is not shown as translated; to translate a post, use the "+" next to the flag in *Posts*.
 - **Newsletter:** subscribers confirm by email before they are added. The Newsletter plugin sends the emails (*Newsletter → Settings*: the sender should be `info@dumitruculiuc.com`). The form says so on screen if it can't be shown, and never fakes success.
-- **Google Analytics 4:** paste the Measurement ID (`G-…`) in *Settings → General → Google Analytics 4 ID*. Visitors see a small consent bar; nothing is sent until they click *Accept*. Logged-in users, previews and non-production addresses are never tracked. "Cookie settings" in the footer reopens the bar.
+- **Google Analytics 4:** paste the Measurement ID (`G-…`) in *Settings → General → Google Analytics 4 ID*. Google's standard tag goes in the head of every page (no cookie banner, the owner's choice of 2026-11-18), so Search Console can verify the site through Google Analytics. Logged-in users, previews and non-production addresses are never tracked.
 - **Search engines:** the theme prints the title, description, sharing image, canonical, `hreflang` and Person/BlogPosting data (or steps aside if an SEO plugin is installed). Copies of the site on other addresses are `noindex`.
 
 ## Deployment plan
