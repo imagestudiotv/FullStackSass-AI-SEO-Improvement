@@ -263,6 +263,17 @@ function dumitru_register_settings() {
 	);
 	register_setting(
 		'general',
+		'dumitru_gsc_verification',
+		array(
+			'type'              => 'string',
+			'description'       => __( 'Google Search Console "HTML tag" verification code.', 'dumitru' ),
+			'sanitize_callback' => 'dumitru_sanitize_gsc_verification',
+			'show_in_rest'      => true,
+			'default'           => '',
+		)
+	);
+	register_setting(
+		'general',
 		'dumitru_setup_api',
 		array(
 			'type'         => 'boolean',
@@ -291,8 +302,47 @@ function dumitru_settings_fields() {
 		},
 		'general'
 	);
+	add_settings_field(
+		'dumitru_gsc_verification',
+		__( 'Google Search Console verification', 'dumitru' ),
+		function () {
+			printf(
+				'<input type="text" class="regular-text" name="dumitru_gsc_verification" value="%s" placeholder="&lt;meta name=&quot;google-site-verification&quot; content=&quot;…&quot; /&gt;"><p class="description">%s</p>',
+				esc_attr( get_option( 'dumitru_gsc_verification', '' ) ),
+				esc_html__( 'Search Console → Add property → URL prefix → HTML tag: paste the whole tag (or just its code) here, save, then click Verify there. Keep it after verifying.', 'dumitru' )
+			);
+		},
+		'general'
+	);
 }
 add_action( 'admin_init', 'dumitru_settings_fields' );
+
+/**
+ * Keeps only the code of a Search Console "HTML tag": the whole
+ * <meta name="google-site-verification" content="…"> or the code alone.
+ *
+ * @param mixed $value What was pasted.
+ * @return string
+ */
+function dumitru_sanitize_gsc_verification( $value ) {
+	$value = trim( (string) $value );
+	if ( preg_match( '/content\s*=\s*["\']([^"\']*)["\']/i', $value, $m ) ) {
+		$value = trim( $m[1] );
+	}
+	return preg_match( '/^[A-Za-z0-9_-]{10,100}$/', $value ) ? $value : '';
+}
+
+/**
+ * The Search Console verification tag, on the home page (where Google
+ * looks for it), always in the page itself and not behind the cookie banner.
+ */
+function dumitru_gsc_meta() {
+	$code = dumitru_sanitize_gsc_verification( get_option( 'dumitru_gsc_verification', '' ) );
+	if ( '' !== $code && is_front_page() && dumitru_is_production() ) {
+		printf( '<meta name="google-site-verification" content="%s" />' . "\n", esc_attr( $code ) );
+	}
+}
+add_action( 'wp_head', 'dumitru_gsc_meta', 1 );
 
 /**
  * GA4 loader and the consent banner. Nothing from Google loads until the

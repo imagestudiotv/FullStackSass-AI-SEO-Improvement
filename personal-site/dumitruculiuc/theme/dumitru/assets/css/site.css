@@ -526,7 +526,9 @@ a:hover > .seat, a:hover .product__go { background: var(--dc-accent); color: var
 /* Reading typography. */
 .prose { max-width: var(--dc-reading); margin: 0 auto; font-size: 1.125rem; line-height: 1.75; color: var(--dc-text); overflow-wrap: break-word; }
 .prose > * + * { margin-top: 1.25em; }
-.prose p { margin: 0; }
+/* Only the bottom margin: the gap between paragraphs comes from ".prose > * + *",
+   which a plain "margin: 0" here used to outrank (text ran together, 1.4.1). */
+.prose p { margin-bottom: 0; }
 .prose h2 { font: 900 1.75rem/1.15 var(--dc-display); letter-spacing: -0.025em; margin-top: 2.2em; }
 .prose h3 { font: 800 1.3rem/1.25 var(--dc-display); letter-spacing: -0.015em; margin-top: 1.8em; }
 .prose h4 { font-size: 1.05rem; margin-top: 1.6em; }
@@ -740,16 +742,18 @@ a.project-tile:hover { background: var(--dc-sheet); }
 .newsletter .tnp-privacy-field a, .newsletter .tnp-field-privacy a { color: inherit; }
 .band .newsletter .tnp-privacy-field, .band .newsletter .tnp-field-privacy { color: color-mix(in srgb, var(--dc-on-contrast) 70%, transparent); }
 
-/* Consent banner (only when Google Analytics is set). */
+/* Consent banner (only when Google Analytics is set). Bottom LEFT, inside the
+   text column on wide screens, so it never covers the portrait you can grab. */
 .consent {
   position: fixed; z-index: 60; left: max(1rem, env(safe-area-inset-left)); right: max(1rem, env(safe-area-inset-right)); bottom: max(1rem, env(safe-area-inset-bottom));
-  max-width: 34rem; margin-left: auto; padding: 1rem 1.1rem; border-radius: var(--dc-radius);
+  max-width: 34rem; margin-right: auto; padding: 1rem 1.1rem; border-radius: var(--dc-radius);
   background: var(--dc-paper); color: var(--dc-text); box-shadow: var(--dc-shadow), 0 0 0 1px var(--dc-groove), 0 12px 30px -10px rgb(0 0 0 / 0.35);
 }
 .consent[hidden] { display: none; }
 .consent p { margin: 0 0 0.75rem; font-size: 0.88rem; }
 .consent a { color: inherit; }
 .consent__actions { display: flex; gap: 0.5rem; justify-content: flex-end; flex-wrap: wrap; }
+@media (min-width: 861px) { .consent { max-width: min(30rem, calc(50vw - 3rem)); } }
 .footer-copy a { color: inherit; }
 
 @media (max-width: 480px) {
