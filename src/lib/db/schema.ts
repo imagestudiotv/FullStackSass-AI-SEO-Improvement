@@ -1326,6 +1326,17 @@ export const siteDailyMetrics = pgTable(
   ],
 );
 
+/** One assistant's answer behind a geo_results row (geo_results.answers). */
+export type GeoAnswerRecord = {
+  engine: string;
+  model: string;
+  webSearch: boolean;
+  language: string;
+  region: string | null;
+  mentioned: boolean;
+  position: number | null;
+};
+
 export const geoPrompts = pgTable(
   "geo_prompts",
   {
@@ -1336,6 +1347,16 @@ export const geoPrompts = pgTable(
     /** Set when we suggested it rather than the customer typing it. */
     isSuggested: boolean("is_suggested").default(false).notNull(),
     active: boolean("active").default(true).notNull(),
+    /**
+     * The language a suggested question was written in ("Ukrainian"): the
+     * website's article language when it was written. Null for one the
+     * customer typed, or a suggestion written before 2026-11-27 (always
+     * English then). A suggestion in another language than the website's is
+     * offered for regeneration (lib/geo/regenerate.ts).
+     */
+    language: text("language"),
+    /** The market it was written for (websites.country at the time); null as above. */
+    region: text("region"),
     ...timestamps,
   },
   (table) => [
@@ -1379,6 +1400,20 @@ export const geoResults = pgTable(
     competitors: jsonb("competitors").$type<string[]>().default([]).notNull(),
     /** The sentence naming the brand, so the customer sees the evidence. */
     excerpt: text("excerpt"),
+    /**
+     * Since 2026-11-27 one row is one QUESTION in one check: every assistant
+     * is asked it several times (lib/geo/engines.ts runsPerQuestion) and the
+     * row keeps the share - "named in 2 of 3 answers". Null on older rows,
+     * which were one answer each.
+     */
+    samples: integer("samples"),
+    mentionCount: integer("mention_count"),
+    /** Mean position credit over every answer, 0-1 (lib/geo/score.ts positionWeight): what the score is built from. */
+    weight: real("weight"),
+    /** Mean position over the answers that named the business; null when none did. */
+    averagePosition: real("average_position"),
+    /** Every answer behind the row: assistant, model, web search, language, region, named, position. */
+    answers: jsonb("answers").$type<GeoAnswerRecord[]>(),
     checkedAt: timestamp("checked_at").defaultNow().notNull(),
   },
   (table) => [
@@ -4440,9 +4475,17 @@ export const emailBroadcasts = pgTable(
   "email_broadcasts",
   {
     id: pk(),
-    /** BROADCAST_AUDIENCES (lib/broadcasts/shared.ts): all | free | paid | inactive. */
+    /** BROADCAST_AUDIENCES (lib/broadcasts/shared.ts): all | free | paid | inactive | person. */
     audience: text("audience").default("all").notNull(),
+    /**
+     * The one account a "person" broadcast goes to (owner, 2026-11-27: email
+     * one person from Admin -> Users). Null for every other audience, and once
+     * that account is deleted - a draft for a deleted account reaches nobody.
+     */
+    personId: text("person_id").references(() => user.id, { onDelete: "set null" }),
     subject: text("subject").notNull(),
+    /** The large title inside the email; empty means the subject. */
+    heading: text("heading").default("").notNull(),
     /** The grey line after the subject in an inbox list. */
     previewText: text("preview_text").default("").notNull(),
     /** Sanitised HTML: paragraphs, bold, italic, lists and links only (lib/broadcasts/content.ts). */
@@ -4473,7 +4516,7 @@ export const emailBroadcasts = pgTable(
     index("email_broadcasts_status_idx").on(table.status, table.scheduledFor),
     index("email_broadcasts_created_idx").on(table.createdAt),
     check("email_broadcasts_status_check", sql`${table.status} in ('draft', 'scheduled', 'sending', 'sent', 'cancelled')`),
-    check("email_broadcasts_audience_check", sql`${table.audience} in ('all', 'free', 'paid', 'inactive')`),
+    check("email_broadcasts_audience_check", sql`${table.audience} in ('all', 'free', 'paid', 'inactive', 'person')`),
     check("email_broadcasts_scheduled_check", sql`${table.status} <> 'scheduled' or ${table.scheduledFor} is not null`),
   ],
 );

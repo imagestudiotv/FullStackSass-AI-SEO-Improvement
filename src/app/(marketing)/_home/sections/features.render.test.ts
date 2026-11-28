@@ -76,4 +76,10 @@ describe("top features on the homepage", () => {
       for (const text of [english.home.title, english.home.seeAll, english.tools.websiteHealth.tagline]) expect(html).not.toContain(esc(text));
     }
   });
+
+  it.each(LOCALES)("%s: claims only what RepGet does", (locale) => {
+    const text = render(locale).replace(/<[^>]*>/g, " ");
+    // AI visibility never asks Perplexity (lib/geo/engines.ts); the audit has no schema check (lib/audit/rules.ts).
+    for (const unsupported of ["Perplexity", "schema", "Schema"]) expect(text).not.toContain(unsupported);
+  });
 });

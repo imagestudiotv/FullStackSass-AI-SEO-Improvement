@@ -65,7 +65,7 @@ const en: HomeRedesignCopy = {
         sub: "Earn mentions",
         kicker: "AI search visibility",
         heading: "Be part of the answer.",
-        body: "See whether AI assistants name your business for your customers' questions, and find ways to become more discoverable.",
+        body: "Every week RepGet asks {assistants}, with web search, the questions your customers ask: see whether your business is named, and find ways to become more discoverable.",
         steps: ["Monitor", "Understand", "Improve"],
       },
       {
@@ -111,7 +111,7 @@ const es: HomeRedesignCopy = {
     tools: [
       { title: "Artículos", sub: "Planificar y publicar", kicker: "Contenido y publicación", heading: "De la idea a la publicación.", body: "Un motor de contenido constante: planificación de temas, borradores con IA, revisión y publicación en su sitio.", steps: ["Planificar", "Revisar", "Publicar"] },
       { title: "Backlinks", sub: "Ganar autoridad", kicker: "Backlinks y autoridad", heading: "Autoridad que perdura.", body: "Encuentre oportunidades de colocación relevantes, gestione revisiones de calidad y refuerce su sitio con referencias útiles.", steps: ["Descubrir", "Validar", "Construir"] },
-      { title: "Visibilidad en IA", sub: "Ganar menciones", kicker: "Visibilidad en IA", heading: "Forme parte de la respuesta.", body: "Vea si los asistentes de IA nombran su negocio ante las preguntas de sus clientes y descubra cómo ser más visible.", steps: ["Vigilar", "Entender", "Mejorar"] },
+      { title: "Visibilidad en IA", sub: "Ganar menciones", kicker: "Visibilidad en IA", heading: "Forme parte de la respuesta.", body: "Cada semana RepGet hace a {assistants}, con búsqueda web, las preguntas de sus clientes: vea si se nombra su negocio y descubra cómo ser más visible.", steps: ["Vigilar", "Entender", "Mejorar"] },
       { title: "Redes", sub: "Crear y distribuir", kicker: "Contenido social", heading: "Cree una vez. Aparezca en todas partes.", body: "Convierta las ideas de su marca en contenido social listo para publicar, adáptelo a cada red y gestione su calendario de publicación.", steps: ["Crear", "Adaptar", "Programar"] },
       { title: "Salud del sitio", sub: "Auditar y corregir", kicker: "Salud del sitio", heading: "Que le encuentren los clientes adecuados.", body: "Conozca la salud de su sitio, descubra oportunidades de búsqueda y vea qué mejorar primero.", steps: ["Auditar", "Priorizar", "Mejorar"] },
     ],
@@ -141,7 +141,7 @@ const fr: HomeRedesignCopy = {
     tools: [
       { title: "Articles", sub: "Planifier et publier", kicker: "Contenu et publication", heading: "De l’idée à la publication.", body: "Un moteur de contenu régulier : planification des sujets, brouillons assistés par l’IA, relecture et publication sur votre site.", steps: ["Planifier", "Relire", "Publier"] },
       { title: "Backlinks", sub: "Gagner en autorité", kicker: "Backlinks et autorité", heading: "Une autorité qui dure.", body: "Trouvez des opportunités de placement pertinentes, gérez les contrôles qualité et renforcez votre site avec des références utiles.", steps: ["Découvrir", "Qualifier", "Construire"] },
-      { title: "Visibilité IA", sub: "Être cité", kicker: "Visibilité dans l’IA", heading: "Faites partie de la réponse.", body: "Voyez si les assistants d’IA citent votre entreprise pour les questions de vos clients, et repérez les occasions d’être plus visible.", steps: ["Suivre", "Comprendre", "Améliorer"] },
+      { title: "Visibilité IA", sub: "Être cité", kicker: "Visibilité dans l’IA", heading: "Faites partie de la réponse.", body: "Chaque semaine, RepGet pose à {assistants}, avec la recherche web, les questions de vos clients : voyez si votre entreprise est citée, et repérez les occasions d’être plus visible.", steps: ["Suivre", "Comprendre", "Améliorer"] },
       { title: "Réseaux", sub: "Créer et diffuser", kicker: "Contenu social", heading: "Créez une fois. Soyez partout.", body: "Transformez les idées de votre marque en contenu social prêt à publier, adaptez-le à chaque réseau et gérez votre calendrier de publication.", steps: ["Créer", "Adapter", "Programmer"] },
       { title: "Santé du site", sub: "Auditer et corriger", kicker: "Santé du site", heading: "Soyez trouvé par les bons clients.", body: "Comprenez la santé de votre site, découvrez des opportunités et voyez quoi améliorer d’abord.", steps: ["Auditer", "Prioriser", "Améliorer"] },
     ],
@@ -171,7 +171,7 @@ const it: HomeRedesignCopy = {
     tools: [
       { title: "Articoli", sub: "Pianificare e pubblicare", kicker: "Contenuti e pubblicazione", heading: "Dall’idea alla pubblicazione.", body: "Un motore di contenuti costante: pianificazione dei temi, bozze con l’IA, revisione e pubblicazione sul Suo sito.", steps: ["Pianificare", "Rivedere", "Pubblicare"] },
       { title: "Backlink", sub: "Costruire autorevolezza", kicker: "Backlink e autorevolezza", heading: "Un’autorevolezza che dura.", body: "Trovi opportunità di inserimento pertinenti, gestisca le verifiche di qualità e rafforzi il sito con riferimenti utili.", steps: ["Scoprire", "Valutare", "Costruire"] },
-      { title: "Visibilità IA", sub: "Ottenere menzioni", kicker: "Visibilità nell’IA", heading: "Entri nella risposta.", body: "Veda se gli assistenti IA nominano la Sua attività per le domande dei Suoi clienti e individui le occasioni per farsi trovare di più.", steps: ["Monitorare", "Capire", "Migliorare"] },
+      { title: "Visibilità IA", sub: "Ottenere menzioni", kicker: "Visibilità nell’IA", heading: "Entri nella risposta.", body: "Ogni settimana RepGet pone a {assistants}, con la ricerca web, le domande dei Suoi clienti: veda se la Sua attività viene nominata e individui le occasioni per farsi trovare di più.", steps: ["Monitorare", "Capire", "Migliorare"] },
       { title: "Social", sub: "Creare e distribuire", kicker: "Contenuti social", heading: "Crei una volta. Sia ovunque.", body: "Trasformi le idee del Suo marchio in contenuti social pronti da pubblicare, li adatti a ogni piattaforma e gestisca il calendario di pubblicazione.", steps: ["Creare", "Adattare", "Programmare"] },
       { title: "Salute del sito", sub: "Analizzare e correggere", kicker: "Salute del sito", heading: "Si faccia trovare dai clienti giusti.", body: "Capisca la salute del Suo sito, scopra opportunità di ricerca e veda cosa migliorare prima.", steps: ["Analizzare", "Dare priorità", "Migliorare"] },
     ],
@@ -201,7 +201,7 @@ const de: HomeRedesignCopy = {
     tools: [
       { title: "Artikel", sub: "Planen und veröffentlichen", kicker: "Inhalte und Veröffentlichung", heading: "Von der Idee zur Veröffentlichung.", body: "Ein verlässlicher Inhaltsmotor: Themenplanung, KI-gestützte Entwürfe, Prüfung und Veröffentlichung auf Ihrer Website.", steps: ["Planen", "Prüfen", "Veröffentlichen"] },
       { title: "Backlinks", sub: "Autorität aufbauen", kicker: "Backlinks und Autorität", heading: "Autorität, die bleibt.", body: "Finden Sie relevante Platzierungsmöglichkeiten, steuern Sie Qualitätsprüfungen und stärken Sie Ihre Website mit nützlichen Verweisen.", steps: ["Entdecken", "Bewerten", "Aufbauen"] },
-      { title: "KI-Sichtbarkeit", sub: "Erwähnt werden", kicker: "Sichtbarkeit in der KI", heading: "Teil der Antwort werden.", body: "Sehen Sie, ob KI-Assistenten Ihr Unternehmen bei den Fragen Ihrer Kunden nennen, und erkennen Sie Chancen, leichter gefunden zu werden.", steps: ["Beobachten", "Verstehen", "Verbessern"] },
+      { title: "KI-Sichtbarkeit", sub: "Erwähnt werden", kicker: "Sichtbarkeit in der KI", heading: "Teil der Antwort werden.", body: "Jede Woche stellt RepGet {assistants} mit Websuche die Fragen Ihrer Kunden: Sehen Sie, ob Ihr Unternehmen genannt wird, und erkennen Sie Chancen, leichter gefunden zu werden.", steps: ["Beobachten", "Verstehen", "Verbessern"] },
       { title: "Social Media", sub: "Erstellen und verteilen", kicker: "Social-Media-Inhalte", heading: "Einmal erstellen. Überall präsent sein.", body: "Machen Sie aus den Ideen Ihrer Marke fertige Social-Media-Inhalte, passen Sie sie an jede Plattform an und verwalten Sie Ihren Veröffentlichungsplan.", steps: ["Erstellen", "Anpassen", "Planen"] },
       { title: "Website-Zustand", sub: "Prüfen und beheben", kicker: "Website-Zustand", heading: "Von den richtigen Kunden gefunden werden.", body: "Verstehen Sie den Zustand Ihrer Website, entdecken Sie Suchchancen und sehen Sie, was Sie zuerst verbessern sollten.", steps: ["Prüfen", "Priorisieren", "Verbessern"] },
     ],

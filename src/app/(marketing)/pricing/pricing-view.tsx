@@ -3,16 +3,17 @@ import { Fragment, type ReactNode } from "react";
 
 import { formatPrice, type PlanRow } from "@/lib/billing-shared";
 import { localePath, type Locale } from "@/lib/i18n/config";
+import { assistantWords, notCheckedWords } from "@/lib/geo/engine-words";
 import { format } from "@/lib/i18n/format";
 import { pricingPageCopy, type PricingTierId } from "@/lib/i18n/pricing-page";
 import type { Testimonial } from "@/lib/marketing/testimonials";
-import { GROW_VISIBILITY_COMPARE_AT_CENTS, GROW_VISIBILITY_TIER, signUpForPlan } from "@/lib/plans/features";
+import { GROW_VISIBILITY_TIER, signUpForPlan } from "@/lib/plans/features";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
 import { FREE_PLAN, freePlanDisplay, freePlanValues, type FreePlanCounter } from "@/lib/plans/free-plan";
 
 import { Reviews } from "../_home/sections/reviews";
 import { PlansBilling } from "./plans-billing";
-import { bundleSavingPercent, cardPrices } from "./prices";
+import { cardPrices } from "./prices";
 import styles from "./pricing.module.css";
 
 /** The design's class names, through the module: c("plan popular"). */
@@ -111,6 +112,9 @@ export function PricingView({
   freeCounter?: FreePlanCounter | null;
 }) {
   const t = pricingPageCopy(locale);
+  // The assistants the AI visibility check asks on this deployment, for the FAQ (lib/geo/engine-words.ts).
+  const assistants = assistantWords(locale);
+  const notChecked = notCheckedWords(locale);
   const free = freePlanDisplay(locale);
   const href = (path: string) => localePath(locale, path);
   const number = (n: number) => n.toLocaleString(locale === "en" ? "en-IE" : locale);
@@ -162,9 +166,8 @@ export function PricingView({
               <div className={c("growth-main")}>
                 <div className={c("lifetime-flag-row")}>
                   <span className={c("lifetime-flag")}>{t.bundle.flag}</span>
-                  <span className={c("lifetime-sale")}>
-                    {format(t.bundle.sale, { pct: bundleSavingPercent(bundle.priceCents, GROW_VISIBILITY_COMPARE_AT_CENTS) })}
-                  </span>
+                  {/* What it includes, never a saving: no struck EUR 299 and no "save 57%" (owner, 2026-11-27). */}
+                  <span className={c("lifetime-sale")}>{t.bundle.includes}</span>
                 </div>
                 <h2 className={c("lifetime-title")} id="growth-offer-title">
                   Grow <span className={c("growth-plus")}>+</span>
@@ -174,12 +177,8 @@ export function PricingView({
                 <p className={c("growth-lede")}>{t.bundle.lede}</p>
                 <div
                   className={c("lifetime-price")}
-                  aria-label={format(t.bundle.priceLabel, {
-                    regular: formatPrice(GROW_VISIBILITY_COMPARE_AT_CENTS, bundle.currency),
-                    price: bundlePrice,
-                  })}
+                  aria-label={format(t.bundle.priceLabel, { price: bundlePrice })}
                 >
-                  <del>{formatPrice(GROW_VISIBILITY_COMPARE_AT_CENTS, bundle.currency)}</del>
                   <strong>{bundlePrice}</strong>
                   <span>{t.bundle.perMonth}</span>
                 </div>
@@ -469,7 +468,7 @@ export function PricingView({
                           </span>
                         </summary>
                         <p>
-                          {format(item.a, { price: bundlePrice ?? "" })}
+                          {format(item.a, { price: bundlePrice ?? "", assistants, notChecked })}
                           {item.link ? (
                             <>
                               {" "}
