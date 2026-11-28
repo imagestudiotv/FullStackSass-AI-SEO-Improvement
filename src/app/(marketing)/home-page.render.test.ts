@@ -9,6 +9,7 @@ import { heroCopy } from "@/lib/i18n/home/hero";
 import { copilotFounderReviewsCopy } from "@/lib/i18n/home/copilot-founder-reviews";
 import { faqCopy } from "@/lib/i18n/home/faq";
 import { pricingCopy } from "@/lib/i18n/home/pricing";
+import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { getMessages } from "@/lib/i18n/messages";
 import type { Testimonial } from "@/lib/marketing/testimonials";
 import { FREE_PLAN, freePlanDisplay } from "@/lib/plans/free-plan";
@@ -70,10 +71,15 @@ const REVIEW: Testimonial = { name: "Fixture Studio", role: "Fixture role", quot
 
 function renderHome(
   locale: Locale,
-  { testimonials = [], contentCount = null, plans = ON_SALE }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[] } = {},
+  {
+    testimonials = [],
+    contentCount = null,
+    plans = ON_SALE,
+    offer = false,
+  }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean } = {},
 ) {
   const href = (path: string) => (locale === "en" ? path : localePath(locale, path));
-  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans }));
+  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer }));
 }
 
 /** Where each marker first appears, so the order can be compared. */
@@ -123,6 +129,25 @@ describe("homepage sections", () => {
     const english = sectionIds(renderHome("en"));
     expect(english).toEqual(["features", "growth-engines", "repget-demo-video", "how-it-works", "repget-copilot-connect", "repget-founder", "pricing", "repget-faq", "repget-final-cta"]);
     for (const locale of LOCALES) expect(sectionIds(renderHome(locale))).toEqual(english);
+  });
+
+  it.each(LOCALES)("%s: counts the tools once - five - and never the old six, nine or four", (locale) => {
+    const text = words(renderHome(locale, { testimonials: [REVIEW], contentCount: 1234 }));
+    // The menu said "Six tools", the platform section "9 capabilities", the engines band "Four growth engines" (until 2026-11-27).
+    for (const retired of [
+      /six tools|9 capabilities|four growth engines/i,
+      /seis herramientas|9 capacidades|cuatro motores/i,
+      /six outils|9 fonctionnalités|quatre moteurs/i,
+      /sei strumenti|9 funzionalità|quattro motori/i,
+      /sechs werkzeuge|9 funktionen|vier wachstumsmotoren/i,
+    ]) {
+      expect(text).not.toMatch(retired);
+    }
+    expect(text).not.toContain("Explore the platform");
+    // "Top features", right after Meet, before the engines band.
+    const html = renderHome(locale);
+    expect(html.indexOf('id="home-meet-title"')).toBeLessThan(html.indexOf('id="home-features-heading"'));
+    expect(html.indexOf('id="home-features-heading"')).toBeLessThan(html.indexOf('id="growth-engines"'));
   });
 
   it("keeps the anchors the header and the hero link to", () => {
@@ -250,7 +275,7 @@ describe("homepage sections", () => {
     const t = guestCopilotCopy(locale);
     const section = html.slice(html.indexOf('id="repget-copilot-connect"'), html.indexOf('id="repget-founder"'));
     expect(section).toContain(esc(t.section.titleAccent));
-    expect(section).toMatch(new RegExp(`<a[^>]*href="${localePath(locale, "/tools/growth-copilot")}"[^>]*>${esc(t.section.tryFree).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}`));
+    expect(section).toMatch(new RegExp(`<a[^>]*href="${localePath(locale, "/tools/growth-copilot")}"[^>]*><span>${esc(t.section.tryFree).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}`));
     expect(section).toMatch(new RegExp(`<a[^>]*href="/sign-up"[^>]*>${esc(t.section.unlock)}`));
     expect(section).toContain(`aria-label="${esc(t.chat.label)}"`);
     expect(section).toContain(`aria-label="${esc(t.chat.inputLabel)}"`);
@@ -277,6 +302,24 @@ describe("homepage sections", () => {
     expect(html).not.toContain(esc(packages.launch.label));
     expect(card(html, packages.grow.label)).toMatch(/Grow .*€ 149 .* 30 .* 90 /);
     expect(card(html, packages.scale.label)).toMatch(/Scale .*€ 349 .* 60 .* 180 /);
+  });
+
+  it.each(LOCALES)("%s: with the launch price on, shows /pricing's price: the regular one struck, the one charged large", (locale) => {
+    const html = renderHome(locale, { offer: true });
+    const { packages } = pricingCopy(locale);
+    const page = pricingPageCopy(locale).card;
+    const grow = card(html, packages.grow.label);
+    // EUR 149 -> 89, EUR 349 -> 209: planDisplayPrice, the figures /pricing, Billing and checkout use.
+    expect(grow).toMatch(/€ ?149 .*€ ?89 /);
+    expect(grow).toContain(words(esc(page.offerBadge)));
+    expect(card(html, packages.scale.label)).toMatch(/€ ?349 .*€ ?209 /);
+    expect(html).toContain("<del>€149</del>");
+  });
+
+  it("with the launch price off, strikes nothing", () => {
+    const html = renderHome("en", { offer: false });
+    expect(html).not.toContain("<del>");
+    expect(html).not.toContain(pricingPageCopy("en").card.offerBadge);
   });
 
   it("shows what the plans table charges, not a figure of its own", () => {
@@ -473,18 +516,4 @@ describe("testimonials", () => {
     expect(html).not.toContain("/success-stories/image-studio");
     expect(html).not.toContain(esc(t.testimonialsCaseStudy));
   });
-});
-
-describe("the headline's moving last word (client, 2026-10-13)", () => {
-
-  it.each(LOCALES)("%s: the template ends with {engine}, so a short name never leaves a gap", (locale) => {
-
-    const template = getMessages(locale).home.titleAccentTemplate;
-
-    expect(template.split("{engine}")).toHaveLength(2);
-
-    expect(template).toMatch(/\{engine\}[.!?]?$/);
-
-  });
-
 });

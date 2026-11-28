@@ -7,6 +7,9 @@ import { usePathname } from "next/navigation";
 import { useState, useSyncExternalStore } from "react";
 
 import type { LaunchStep } from "@/lib/onboarding/launch";
+import { countedSteps, setupProgress } from "@/lib/onboarding/progress";
+
+import { useBottomClearOfChat } from "./chat-clearance";
 
 /**
  * The floating "Set up · Step 3 of 7" panel, above the chat launcher.
@@ -45,6 +48,9 @@ import type { LaunchStep } from "@/lib/onboarding/launch";
  * under the new logic too. A new key means those browsers start fresh; the
  * cleanup below removes the stale one so it is not left lying there.
  */
+/** The least distance from the bottom: clear of Crisp's default launcher (14px to 68px) and its hover halo. */
+const LAUNCHER_CLEARANCE = 112;
+
 const STORAGE_KEY = "repget:setup-tracker-hidden";
 
 /** The permanent key this replaced, cleared on sight. */
@@ -150,6 +156,8 @@ export function SetupTracker({
     article's page starts on the badge again, for its Publish button.
   */
   const pathname = usePathname();
+  // Above the chat launcher and any message preview it shows, wherever Crisp puts them (components/chat-clearance.ts).
+  const bottom = useBottomClearOfChat(LAUNCHER_CLEARANCE);
   const [openedHere, setOpenedHere] = useState<string | null>(null);
   const coversPublish = /^\/websites\/[^/]+\/articles\/[^/]+/.test(pathname ?? "") && openedHere !== pathname;
   const dismissed = dismissedBefore || dismissedNow || openedHere === null || coversPublish;
@@ -184,7 +192,8 @@ export function SetupTracker({
   }
 
   const remaining = steps.filter((step) => !step.done && !step.optional);
-  const doneCount = steps.filter((step) => step.done).length;
+  // The one count (lib/onboarding/progress.ts), as the sidebar and Setup show it.
+  const progress = setupProgress(steps);
 
   /**
    * Nothing required left: gone for good, and rightly so.
@@ -212,7 +221,8 @@ export function SetupTracker({
   */
 
   const current = remaining[0];
-  const currentIndex = steps.findIndex((step) => step.id === current.id);
+  // Its place among the counted steps, so "Step n of total" uses the same total as everywhere else.
+  const currentIndex = countedSteps(steps).findIndex((step) => step.id === current.id);
 
   /**
    * HIDDEN COLLAPSES TO AN ICON. It does not disappear.
@@ -235,15 +245,16 @@ export function SetupTracker({
    */
   if (dismissed) {
     return (
-      <div data-slot="setup-tracker" className="fixed right-4 bottom-28 z-[999999] hidden sm:block">
+      <div data-slot="setup-tracker" className="fixed right-4 z-[999999] hidden sm:block" style={{ bottom }}>
         <button
           type="button"
           onClick={restore}
-          aria-label={`Show setup steps - ${remaining.length} left`}
+          aria-label={`Show setup steps - ${progress.remaining} left`}
           className="flex items-center gap-2 rounded-full border bg-card py-2 pr-4 pl-2.5 shadow-lg transition-colors hover:bg-accent"
         >
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
-            {remaining.length}
+            {/* The one count, as the sidebar and Setup show it: never "Launched live". */}
+            {progress.remaining}
           </span>
           <span className="text-sm font-medium">{t.setUp}</span>
           <ChevronUp className="size-4 text-muted-foreground" aria-hidden="true" />
@@ -265,15 +276,21 @@ export function SetupTracker({
       here for exactly one reason: the thing being escaped is not ours to
       renumber.
 
-      bottom-28 rather than bottom-24: Crisp's launcher occupies the band 14px
+      At least 112px from the bottom (LAUNCHER_CLEARANCE), and higher when Crisp
+      shows more in the corner (a message preview, a moved launcher): measured,
+      not assumed (components/chat-clearance.ts). 112 rather than 96: Crisp's launcher occupies the band 14px
       to 68px from the bottom, and 96px left only a 28px gap that its hover
       halo still reached into.
     */
-    <div data-slot="setup-tracker" className="fixed right-4 bottom-28 z-[999999] hidden max-h-[calc(100dvh-8rem)] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl sm:block">
+    <div
+      data-slot="setup-tracker"
+      className="fixed right-4 z-[999999] hidden w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl sm:block"
+      style={{ bottom, maxHeight: `calc(100dvh - ${bottom + 16}px)` }}
+    >
       <div className="overflow-hidden rounded-2xl border bg-card shadow-lg">
         <div className="flex items-center gap-2 border-b px-4 py-3">
           <p className="min-w-0 flex-1 text-sm font-semibold">
-            Set up &middot; Step {currentIndex + 1} of {steps.length}
+            Set up &middot; Step {currentIndex + 1} of {progress.total}
           </p>
           <button
             type="button"
@@ -347,7 +364,7 @@ export function SetupTracker({
 
             <div className="border-t px-4 py-3">
               <p className="text-xs text-muted-foreground">
-                {doneCount} of {steps.length} done. This closes itself when the
+                {progress.done} of {progress.total} done. This closes itself when the
                 required steps are finished.
               </p>
               {/*

@@ -29,7 +29,8 @@ import type { SectionProps } from "./_home/types";
  * The order and the look are the client's approved design (2026-11-04,
  * RepGet_Full_Homepage_Back_To_Top.html): the promise and the free start, the
  * platforms with a real count of what RepGet has made, "Meet RepGet."
- * (2026-11-24), the top features, the four growth engines, the walkthrough video, the three steps to start,
+ * (2026-11-24), the five tools' "Top features" with their dashboard recordings (2026-11-27), the growth
+ * engines band, the walkthrough video, the three steps to start,
  * the guest Growth Copilot (three free questions), the founder, what customers say (only when there are
  * published reviews), pricing, questions, and the closing call.
  *
@@ -44,6 +45,7 @@ export function HomePageSections({
   plans,
   customerStories = null,
   freeCounter = null,
+  offer = false,
 }: {
   locale: Locale;
   /** Builds locale-aware paths: unchanged on English, prefixed elsewhere. */
@@ -62,6 +64,8 @@ export function HomePageSections({
   customerStories?: { stories: HomeCustomerStory[]; viewAllHref: string } | null;
   /** The Free plan's launch counter (lib/plans/free-plan-server.ts), on its pricing card; null leaves it out. */
   freeCounter?: FreePlanCounter | null;
+  /** Whether the REPGET launch price is on (REPGET_OFFER_ENABLED), so the pricing cards show what /pricing and checkout charge. */
+  offer?: boolean;
 }) {
   const props: SectionProps = { locale, href };
 
@@ -83,7 +87,7 @@ export function HomePageSections({
       ) : null}
       <Founder {...props} />
       <Reviews {...props} testimonials={testimonials} />
-      <Pricing {...props} plans={plans} freeCounter={freeCounter} />
+      <Pricing {...props} plans={plans} freeCounter={freeCounter} offer={offer} />
       <Faq {...props} />
       <FinalCta {...props} />
     </div>

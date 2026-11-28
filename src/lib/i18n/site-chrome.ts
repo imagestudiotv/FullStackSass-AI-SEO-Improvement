@@ -1,5 +1,6 @@
 import "server-only";
 
+import { assistantNames, withAssistants } from "@/lib/geo/engine-words";
 import { AI_BLOG_WRITER_LINK_LABEL } from "@/lib/i18n/ai-blog-writer";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { homeMenuCopy, type HomeRedesignCopy } from "@/lib/i18n/home-redesign";
@@ -49,7 +50,7 @@ export type SiteChrome = Record<
     /** The footer's words, plus the AI Blog Writer page's name (lib/i18n/ai-blog-writer.ts, its own file rather than messages.ts). */
     footer: Messages["footer"] & { aiBlogWriter: string };
     a11y: SiteChromeA11y;
-    menu: HomeRedesignCopy["menu"];
+    menu: HomeRedesignCopy["menu"] & { assistants: string[] };
     site: SiteFrameCopy;
   }
 >;
@@ -78,7 +79,8 @@ export function siteChrome(): SiteChrome {
           footer: { ...t.footer, aiBlogWriter: AI_BLOG_WRITER_LINK_LABEL[locale] },
           consent: t.consent,
           a11y: { openMenu, changeLanguage, brandHome, close, darkMode },
-          menu: homeMenuCopy(locale),
+          // {assistants} filled in, and the names for the menu drawings: what this deployment asks (lib/geo/engine-words.ts).
+          menu: { ...withAssistants(homeMenuCopy(locale), locale), assistants: assistantNames() },
           site: siteFrameCopy(locale),
         },
       ];

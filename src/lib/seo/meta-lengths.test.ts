@@ -12,6 +12,7 @@ import { SITEMAP_COPY } from "@/app/(marketing)/tools/sitemap-checker/copy";
 import { SNIPPET_COPY } from "@/app/(marketing)/tools/snippet-preview/copy";
 import { LIMITS } from "@/lib/audit/rules";
 import { socialPostGeneratorCopy } from "@/lib/i18n/social-post-generator";
+import { blogWriterCopy } from "@/lib/i18n/blog-writer";
 import { WEBSITE_CREATION_COPY } from "@/lib/marketing/website-creation/copy";
 import { BLOG_CHROME } from "@/lib/blog/locale";
 import { pageSuffix } from "@/lib/blog/pagination";
@@ -21,6 +22,7 @@ import { getMessages } from "@/lib/i18n/messages";
 import { CASE_STUDY_COPY, CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
 import { partnerCopy } from "@/lib/partners/presentation/copy";
 import { featurePageContent } from "@/lib/marketing/feature-pages";
+import { featuresPageCopy } from "@/lib/i18n/features-page";
 import { docsUi, integrationDocs } from "@/lib/publishing/docs";
 import { HOME_META } from "@/lib/seo/home-metadata";
 import { buildSiteLlmsTxt, PAGE_NOTES } from "@/lib/site-llms-txt";
@@ -47,6 +49,7 @@ const TOOL_DESCRIPTIONS: Record<string, Record<Locale, { metaDescription: string
   "/tools/keyword-density": KEYWORD_DENSITY_COPY,
   "/tools/meta-description-generator": META_DESCRIPTION_COPY,
   "/tools/social-media-post-generator": { en: socialPostGeneratorCopy("en"), es: socialPostGeneratorCopy("es"), fr: socialPostGeneratorCopy("fr"), it: socialPostGeneratorCopy("it"), de: socialPostGeneratorCopy("de") },
+  "/tools/blog-writer": { en: blogWriterCopy("en"), es: blogWriterCopy("es"), fr: blogWriterCopy("fr"), it: blogWriterCopy("it"), de: blogWriterCopy("de") },
 };
 
 function pagesIn(locale: Locale): Meta[] {
@@ -80,6 +83,7 @@ function pagesIn(locale: Locale): Meta[] {
     const { page } = featurePageContent(path, locale);
     add(path, page.metaTitle, page.metaDescription);
   }
+  add("/features", featuresPageCopy(locale).metaTitle, featuresPageCopy(locale).metaDescription);
   add(AI_BLOG_WRITER_PATH, aiBlogWriterCopy(locale).metaTitle, aiBlogWriterCopy(locale).metaDescription);
   add("/audit", AUDIT_COPY[locale].metaTitle, AUDIT_COPY[locale].metaDescription);
   add("/website-creation", WEBSITE_CREATION_COPY[locale].metaTitle, WEBSITE_CREATION_COPY[locale].metaDescription);

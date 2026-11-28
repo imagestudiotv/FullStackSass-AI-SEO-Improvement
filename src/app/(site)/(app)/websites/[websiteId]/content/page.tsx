@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/ui/page-header";
 import { requireWebsitePage } from "@/lib/tenant";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { listArticles } from "@/lib/articles/actions";
@@ -9,6 +10,7 @@ import { ResearchTabs } from "../research-tabs";
 import { requireWebsitePlan } from "@/lib/billing/require-plan";
 import { ResearchStatus } from "@/components/articles/research-status";
 import { researchMode } from "@/lib/articles/research-types";
+import { keywordExamples } from "@/lib/keywords/placeholder";
 
 export const metadata = { title: "Planned articles" };
 
@@ -36,6 +38,8 @@ export default async function WebsiteContentPage({
 
   return (
     <>
+      {/* The page's heading first, then the research notice (outside review, 2026-11-27: it opened on the banner, with no heading). */}
+      <PageHeader title={t.app.nav.plannedArticles} />
       <ResearchStatus mode={researchMode(site.id)} locale={locale} />
       <ResearchTabs
         websiteId={site.id}
@@ -44,6 +48,7 @@ export default async function WebsiteContentPage({
         articles={articles.map((article) => ({ ...article, title: articleTitleText(article.title, locale) }))}
         researching={researchInFlight(site)}
         monthUsedUp={allowance.usedUp}
+        keywordExamples={keywordExamples(site)}
         t={t.app.research}
         tCalendar={t.app.calendar}
         tCommon={t.app.common}

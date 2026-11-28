@@ -84,6 +84,8 @@ export type Messages = {
     /** /backlinks and /rank-on-chatgpt: English pages, linked from every language. */
     backlinks: string;
     rankOnChatgpt: string;
+    /** /features: the five tools with their dashboard recordings (2026-11-27). */
+    features: string;
     /** The cash Affiliate Program (/partners); the credit referral (/affiliate) is not in the footer. */
     partners: string;
     /** /discover, the customer directory (client, 2026-11-12: "insert this page also on footer"). */
@@ -121,12 +123,6 @@ export type Messages = {
     subtitle: string;
     checkFree: string;
     getStarted: string;
-    /**
-     * The three reassurances under the hero buttons, shown with a dot between
-     * them. A list rather than one sentence so a phone can wrap between items
-     * instead of leaving a dot at the start of a line.
-     */
-    heroAssurances: string[];
     /** "Free with your audit" band. */
     auditBand: string;
     auditItems: { title: string; body: string }[];
@@ -220,15 +216,6 @@ export type Messages = {
       scheduled: string;
     };
     /**
-     * The cards floating either side of the headline.
-     *
-     * Separate from `tracked`, which feeds the "what you see" section further
-     * down the page. They started as the same four, but the hero now shows six
-     * and growing `tracked` would have silently added two cards to a section
-     * that is not about them.
-     */
-    heroCards: { label: string; detail: string }[];
-    /**
      * The headline, split so the second half can be coloured.
      *
      * Two keys rather than one string with markup in it, and rather than
@@ -239,14 +226,6 @@ export type Messages = {
      */
     titleLead: string;
     titleAccent: string;
-    /**
-     * The headline's second line as it is shown: {engine} is replaced, in
-     * turn, by each AI assistant (Hero in app/(marketing)/home-sections.tsx).
-     * It must END with {engine} plus at most punctuation, so the changing
-     * word never leaves a gap before the rest of the line. titleAccent stays
-     * the sentence screen readers and search engines read.
-     */
-    titleAccentTemplate: string;
     /** The four columns under the product shot. */
     pillars: { title: string; body: string }[];
     /** Heading over the dashboard preview. */
@@ -1629,6 +1608,8 @@ export type Messages = {
       addKeywordsLabel: string;
       addKeywordsButton: string;
       addKeywordsPlaceholder: string;
+      /** The field's example, from the website's own services: {examples}. */
+      addKeywordsExample: string;
       addKeywordsHelp: string;
       keyword: string;
       opportunity: string;
@@ -1725,6 +1706,11 @@ export type Messages = {
       /** {count} is the plan's allowance. */
       errAllowance: string;
       errDuplicate: string;
+      /** {date}: when the next check is available (the seven days roll; not a fixed weekday). */
+      errWeeklyCap: string;
+      errWeeklyCapNoDate: string;
+      errRegenerateLimit: string;
+      errRegenerateFailed: string;
       errAddFirst: string;
       errUnexpected: string;
       /* A check in progress or just ended. */
@@ -1824,6 +1810,11 @@ export type Messages = {
       named: string;
       /** {position}. */
       namedAt: string;
+      /** {named} of {total} answers (several per question since 2026-11-27). */
+      namedShare: string;
+      notNamedShare: string;
+      /** {named}, {answers}: answers behind the latest check. */
+      answersNamed: string;
       /** {date}. */
       checkedOn: string;
       /** {date}. */
@@ -1864,20 +1855,49 @@ export type Messages = {
       methodTitle: string;
       methodHelp: string;
       methodAskTitle: string;
+      /** {runs}: times each question is put to each assistant. */
       methodAskBody: string;
       methodRecordTitle: string;
       methodRecordBody: string;
       methodScoreTitle: string;
-      /** {second}, {third}, {fourth}: points for those positions. */
+      /** {second}, {third}, {fourth}: points for those positions; {runs} answers, {share}: points for first in one of them. */
       methodScoreBody: string;
       methodCompareTitle: string;
       methodCompareBody: string;
       methodScheduleTitle: string;
-      /** {action} is the Check now button's label. */
+      /** {action} is the Check now button's label; {weekly} checks in seven days. */
       methodScheduleBody: string;
       methodAssistantsTitle: string;
       /** {names}. */
       methodAssistantsBody: string;
+      /** {names}: engineList, "Claude (claude-sonnet-5, web search on), ...". */
+      methodEnginesTitle: string;
+      methodEnginesBody: string;
+      /** {name}, {model}, {search}: methodSearchOn, methodSearchOff or methodSearchPartly, as the latest check stored it. */
+      methodEngine: string;
+      methodSearchOn: string;
+      /** Web search was off for every answer of the latest check (the provider refused it). */
+      methodSearchOff: string;
+      /** Off for some of its answers only. */
+      methodSearchPartly: string;
+      methodNoEngines: string;
+      methodLanguageTitle: string;
+      /** {language}, {region} (or methodNoRegion). */
+      methodLanguageBody: string;
+      methodNoRegion: string;
+      /* Writing the questions again (ai-visibility/regenerate-questions.tsx). */
+      regenerate: string;
+      regenerateTitle: string;
+      /** {language}, {region}. */
+      regenerateBody: string;
+      regenerateKeep: string;
+      regenerateAll: string;
+      regenerating: string;
+      /** {count} questions written; {action} is the Check now button's label. */
+      regenerated: string;
+      rewriteTitle: string;
+      /** {count}, {language}, {region}. */
+      rewriteNotice: string;
     };
     backlinks: {
       title: string;
@@ -1971,6 +1991,9 @@ export type Messages = {
       inviteAccepted: string;
     };
     calendar: {
+      /** A planned topic's metrics on its card: "Difficulty 34 · Volume 900"; an unmeasured difficulty shows as "-". */
+      difficulty: string;
+      volume: string;
       changeTopic: string;
       addInstructions: string;
       removeFromPlan: string;
@@ -2451,6 +2474,8 @@ export type Messages = {
       websiteHealth: string;
       websiteHealthHelp: string;
       noSeries: string;
+      /** Dashboard chart, Backlinks: no verified link in the period, so the chart is not drawn (outside review, 2026-11-27). */
+      noBacklinksYet: string;
       utcDays: string;
       unitArticles: string;
       unitClicks: string;
@@ -2626,6 +2651,11 @@ export type Messages = {
       stepsLeft: string;
     };
     common: {
+      /** A keyword's search intent, wherever it is shown as a badge or label (lib/keywords/intent-label.ts). */
+      intentCommercial: string;
+      intentTransactional: string;
+      intentInformational: string;
+      intentNavigational: string;
       cancel: string;
       done: string;
       edit: string;
@@ -3374,7 +3404,7 @@ const en: Messages = {
       {
         title: "AI Presence",
         detail:
-          "Monitor how often your brand appears across ChatGPT, Claude, Perplexity and AI search.",
+          "Monitor how often AI answers name your brand, asked with web search.",
       },
       {
         title: "Traffic Recovery",
@@ -3383,7 +3413,7 @@ const en: Messages = {
     ],
   },
   footer: {
-    tagline: "SEO results for small businesses, without the agency.",
+    tagline: "SEO and AI visibility on autopilot, for businesses and publishers.",
     product: "Product",
     company: "Company",
     legal: "Legal",
@@ -3398,6 +3428,7 @@ const en: Messages = {
     feedback: "Send feedback",
     backlinks: "Backlinks",
     rankOnChatgpt: "Rank on ChatGPT",
+    features: "Features",
     partners: "Affiliate Program",
     discover: "Customer directory",
     privacy: "Privacy",
@@ -3423,7 +3454,6 @@ const en: Messages = {
       "RepGet publishes SEO content, earns quality backlinks, and builds the authority that gets your business discovered.",
     checkFree: "Check my website for free",
     getStarted: "Get Started",
-    heroAssurances: ["Free website check", "No credit card required", "Results in minutes"],
     auditBand: "Free with your audit",
     auditItems: [
       {
@@ -3492,7 +3522,7 @@ const en: Messages = {
       },
       {
         problem: "AI assistants recommend your competitors, and you never find out.",
-        solution: "AI visibility tracking shows whether ChatGPT, Gemini, Perplexity and others mention you.",
+        solution: "AI visibility tracking checks, with web search, whether AI answers to your customers' questions name you.",
       },
       {
         problem: "Pages quietly lose rankings, and you only notice when enquiries slow down.",
@@ -3617,15 +3647,6 @@ const en: Messages = {
       "An example dashboard. Your own figures start at zero and grow from there.",
     titleLead: "Rank on Google.",
     titleAccent: "Show up in AI answers.",
-    titleAccentTemplate: "Get recommended by {engine}.",
-    heroCards: [
-      { label: "Rankings and clicks", detail: "From Search Console" },
-      { label: "AI visibility", detail: "Whether assistants name you" },
-      { label: "Traffic growth", detail: "Reach more customers" },
-      { label: "Visible in AI answers", detail: "Show up where it matters" },
-      { label: "Quality backlinks", detail: "Get cited by real websites" },
-      { label: "Keyword tracking", detail: "See what is working" },
-    ],
     joinGoogle: "Join with Google",
     seeHow: "See how it works",
     videoTitle: "See RepGet in two minutes",
@@ -3750,7 +3771,7 @@ const en: Messages = {
       },
       {
         label: "AI visibility",
-        body: "Whether Claude names your business when someone asks for what you sell. Asked weekly through its API, on your own questions.",
+        body: "Whether AI answers name your business when someone asks for what you sell. Asked weekly through the assistants' APIs with web search, on questions in your language.",
       },
       {
         label: "Articles published",
@@ -4952,7 +4973,8 @@ const en: Messages = {
       keywordsHelp: "Ranked by what you can realistically win. A term with fewer searches you can rank for beats a popular one you cannot.",
       addKeywordsLabel: "Add your own keywords",
       addKeywordsButton: "Add",
-      addKeywordsPlaceholder: "wedding videographer tuscany, elopement film italy",
+      addKeywordsPlaceholder: "Terms your customers search for, separated by commas",
+      addKeywordsExample: "For example: {examples}",
       addKeywordsHelp: "Separate with commas or new lines. Terms you add have no search data of their own, but they still shape your topics and content plan.",
       keyword: "Keyword",
       opportunity: "Opportunity",
@@ -5046,6 +5068,10 @@ const en: Messages = {
       errTooShort: "Write a question of at least a few words.",
       errAllowance: "Your plan tracks up to {count} questions. Remove one to add another.",
       errDuplicate: "You are already tracking that question.",
+      errWeeklyCap: "This website's AI visibility checks for the last seven days are used. The next check is available from {date}.",
+      errWeeklyCapNoDate: "This website's AI visibility checks for the last seven days are used. Try again in a few days.",
+      errRegenerateLimit: "Questions can be written again a few times a day. Please try again tomorrow.",
+      errRegenerateFailed: "Could not write new questions. Your questions are unchanged. Try again.",
       errAddFirst: "Add a question first.",
       errUnexpected: "Something went wrong. Please try again.",
       statusQueuedTitle: "Check queued",
@@ -5119,6 +5145,9 @@ const en: Messages = {
       noQuestionsViewer: "No questions are tracked yet. An owner or an editor can add them.",
       named: "Named",
       namedAt: "Named #{position}",
+      namedShare: "Named in {named} of {total} answers",
+      notNamedShare: "Not named in {total} answers",
+      answersNamed: "{named} of {answers} answers named you.",
       checkedOn: "Checked {date}",
       fromEarlierCheck: "From an earlier check ({date})",
       checkingNow: "Checking now…",
@@ -5151,17 +5180,36 @@ const en: Messages = {
       methodTitle: "What is measured",
       methodHelp: "How a check works and what each number means.",
       methodAskTitle: "How a check works",
-      methodAskBody: "Each tracked question is put to an AI assistant as a new conversation, without naming your business. The answer is then read to list the businesses it recommends, in order.",
+      methodAskBody: "Each tracked question is put to every assistant listed here as a new conversation, with web search on and without naming your business, {runs} times each, because the same question can get a different answer every time. Each answer is then read to list the businesses it recommends, in order.",
       methodRecordTitle: "What is recorded",
-      methodRecordBody: "Whether your business is among them and at what position, the sentence that names it, the other businesses named, and whether your website address appears. The full answer is not stored.",
+      methodRecordBody: "For each question: in how many answers your business is named and at what position, the sentence that names it, the other businesses named that serve your market (never your own, and not businesses of another country or language), and whether your website address appears. The full answers are not stored.",
       methodScoreTitle: "How the score is worked out",
-      methodScoreBody: "A checked question scores 100 when you are named first, less further down the list (about {second} for second, {third} for third and {fourth} for fourth) and 0 when you are not named. The visibility score is the average over the latest answer to each checked question. Questions never checked are left out.",
+      methodScoreBody: "Each answer scores 100 when you are named first, less further down the list (about {second} for second, {third} for third and {fourth} for fourth) and 0 when you are not named. A question scores the average over all its answers in a check, so being named first in one of {runs} answers gives about {share}. The visibility score is the average over each checked question's latest check. Questions never checked are left out.",
       methodCompareTitle: "Comparisons",
       methodCompareBody: "The change is measured against the previous check, scored from that check's own answers. Answers more than an hour apart belong to different checks. If the two checks covered different questions, part of the change comes from that.",
       methodScheduleTitle: "When checks run",
-      methodScheduleBody: "When an owner or an editor presses {action}, a limited number of times per hour, and automatically once a week. Answers arrive one question at a time over a few minutes.",
+      methodScheduleBody: "Automatically once a week, on Monday, and when an owner or an editor presses {action}: at most {weekly} checks in any seven days, the weekly one included, and a limited number per hour. Answers arrive one question at a time over several minutes.",
       methodAssistantsTitle: "Assistants asked",
       methodAssistantsBody: "The stored answers so far come from: {names}.",
+      methodEnginesTitle: "Assistants and models",
+      methodEnginesBody: "{names}. Each is asked through its API.",
+      methodEngine: "{name} ({model}, {search})",
+      methodSearchOn: "web search on",
+      methodSearchOff: "web search was not available in this check",
+      methodSearchPartly: "web search was not available for some answers in this check",
+      methodNoEngines: "No AI assistant is configured on this deployment, so no check runs.",
+      methodLanguageTitle: "Language and market",
+      methodLanguageBody: "Questions are written and asked in {language}, for {region}: the language of your articles and the market in your business profile. Assistants that accept a location are told the person asking is in that country; the others answer from the language of the question.",
+      methodNoRegion: "no country set",
+      regenerate: "Regenerate questions",
+      regenerateTitle: "Write the questions again?",
+      regenerateBody: "New questions are written in {language} for {region}, from your content plan, with two or three about your kind of business. The questions we suggested are replaced, with their stored answers. The ones you wrote yourself are kept unless you replace all. This does not use your question allowance.",
+      regenerateKeep: "Keep mine, write the rest",
+      regenerateAll: "Replace all",
+      regenerating: "Writing questions…",
+      regenerated: "{count} new questions written. Press {action} to check them.",
+      rewriteTitle: "Questions to update",
+      rewriteNotice: "{count} of the questions we suggested are not in {language}, the language of your articles, or were written before questions followed your content plan. You can write them again for {region}.",
     },
     backlinks: {
       title: "Links from other websites",
@@ -5235,6 +5283,8 @@ const en: Messages = {
       inviteAccepted: "You now have access to {domain}",
     },
     calendar: {
+      difficulty: "Difficulty",
+      volume: "Volume",
       changeTopic: "Change topic",
       addInstructions: "Add instructions",
       removeFromPlan: "Remove from plan",
@@ -5352,7 +5402,7 @@ const en: Messages = {
       enabled: "Enabled",
       disabled: "Disabled",
       whatTitle: "What this does",
-      whatBody: "The RepGet team places relevant links from partners' articles to the pages you list, and may place partners' links in your articles before they are published. Your workspace earns credits for each link you host and spends credits for each link you receive, only once a link is verified live. You never have to choose partners or approve each link.",
+      whatBody: "The RepGet team places relevant links from partners' articles to the pages you list, and may place partners' links in your articles before they are published. Your workspace earns credits for each link you host and spends credits for each link you receive, only once a link is verified live. Automatic partner links are added to your articles only if you switch on the Backlink Exchange below.",
       offNote: "Turning this off stops new links being arranged. Links already placed stay as they are, and are still verified and credited.",
       inReview: "{n} of your articles are with the RepGet team for review.",
       ratingTitle: "Minimum authority",
@@ -5452,7 +5502,7 @@ const en: Messages = {
       recoverFromArticles: "Recover credits from {count} article|Recover credits from {count} articles",
       buyCredits: "Buy credits",
       creditsHowItWorks: "You earn credits when a partner's link in your article is verified live, and spend them when a link to your site is verified live. While a link is being placed its credits are reserved; if a verified link is later removed, they are returned.",
-      creditsScopeNote: "Credits belong to your workspace and are shared by all its websites.",
+      creditsScopeNote: "Credits belong to your workspace, not to one subscription: each website (one per subscription) spends from the same balance.",
       creditsOwnerOnly: "Credits belong to the workspace that owns this website and are shown to its members only.",
       receivedSectionTitle: "Links to your site",
       receivedFlow: "Placed in partners' articles → verified → credits spent",
@@ -5704,6 +5754,7 @@ const en: Messages = {
       websiteHealth: "Website health",
       websiteHealthHelp: "Your latest technical audit - separate from authority",
       noSeries: "No data for this metric in the period yet.",
+      noBacklinksYet: "No verified links to your site in this period, so there is nothing to chart yet. Links you get through RepGet's backlink exchange appear here once they are checked.",
       utcDays: "Days are UTC calendar days.",
       unitArticles: "articles",
       unitClicks: "clicks",
@@ -5780,7 +5831,7 @@ const en: Messages = {
       identityTitle: "Business identity",
       identityHelp: "Who you are and what you do.",
       marketTitle: "Market and audience",
-      marketHelp: "Where you sell, who you want to reach, and the language your articles are written in.",
+      marketHelp: "Where your customers or readers are, who you want to reach, and the language your articles are written in.",
       descriptionTitle: "Business description",
       descriptionHelp: "What the business does and what sets it apart, in your own words.",
       competitorsTitle: "Competitors",
@@ -5788,7 +5839,7 @@ const en: Messages = {
       brandNameHint: "The name your customers know you by.",
       industryHint: "What you do, in a few words.",
       marketPlaceholder: "Ireland",
-      countryHint: "The country you mainly sell in, written in English (for example Spain), so keyword research looks at the right country.",
+      countryHint: "The country where most of your customers or readers are, written in English (for example Spain), so keyword research looks at the right country.",
       marketNotEnglish: "Keyword research only recognises country names written in English.",
       marketUseEnglish: "Use {country}",
       articleLanguage: "Article language",
@@ -5853,6 +5904,10 @@ const en: Messages = {
       stepsLeft: "{n} step left before everything runs on its own.|{n} steps left before everything runs on its own.",
     },
     common: {
+      intentCommercial: "Commercial",
+      intentTransactional: "Transactional",
+      intentInformational: "Informational",
+      intentNavigational: "Navigational",
       cancel: "Cancel",
       done: "Done",
       edit: "Edit",
@@ -6153,7 +6208,7 @@ const en: Messages = {
     },
     credits: {
       title: "Credits",
-      intro: "One credit balance for your whole workspace, shared by all your websites. Spend it on backlinks, services and everything else in RepGet.",
+      intro: "One credit balance for your whole workspace. Each subscription covers one website; if you add more websites, each with its own plan, they all spend from this balance. Use it for backlinks, services and everything else in RepGet.",
       buy: "Buy credits",
       availableHelp: "Credits you can spend now.",
       daily: "Daily credits",
@@ -6545,7 +6600,7 @@ const es: Messages = {
       {
         title: "Presencia en IA",
         detail:
-          "Compruebe con qué frecuencia aparece su marca en ChatGPT, Claude, Perplexity y la búsqueda con IA.",
+          "Compruebe con qué frecuencia las respuestas de IA nombran su marca, consultadas con búsqueda web.",
       },
       {
         title: "Recuperación de tráfico",
@@ -6554,7 +6609,7 @@ const es: Messages = {
     ],
   },
   footer: {
-    tagline: "Resultados SEO para pequeñas empresas, sin agencia.",
+    tagline: "SEO y visibilidad en IA en piloto automático, para empresas y editores.",
     product: "Producto",
     company: "Empresa",
     legal: "Legal",
@@ -6569,6 +6624,7 @@ const es: Messages = {
     feedback: "Enviar comentarios",
     backlinks: "Backlinks",
     rankOnChatgpt: "Aparecer en ChatGPT",
+    features: "Funciones",
     partners: "Programa de afiliados",
     discover: "Directorio de clientes",
     privacy: "Privacidad",
@@ -6594,7 +6650,6 @@ const es: Messages = {
       "RepGet publica contenido SEO, consigue enlaces de calidad y construye la autoridad que hace que descubran su negocio.",
     checkFree: "Analizar mi web gratis",
     getStarted: "Empezar",
-    heroAssurances: ["Análisis web gratuito", "Sin tarjeta de crédito", "Resultados en minutos"],
     auditBand: "Gratis con su análisis",
     auditItems: [
       {
@@ -6663,7 +6718,7 @@ const es: Messages = {
       },
       {
         problem: "Los asistentes de IA recomiendan a su competencia, y usted nunca se entera.",
-        solution: "El seguimiento de visibilidad en IA muestra si ChatGPT, Gemini, Perplexity y otros le mencionan.",
+        solution: "El seguimiento de visibilidad en IA comprueba, con búsqueda web, si las respuestas de IA a las preguntas de sus clientes le nombran.",
       },
       {
         problem: "Las páginas pierden posiciones poco a poco, y solo lo nota cuando bajan las consultas.",
@@ -6799,18 +6854,6 @@ const es: Messages = {
       "Un panel de ejemplo. Sus cifras empiezan en cero y crecen desde ahí.",
     titleLead: "Posiciónese en Google.",
     titleAccent: "Aparezca en las respuestas de IA.",
-    titleAccentTemplate: "Sea recomendado por {engine}.",
-    heroCards: [
-      { label: "Posiciones y clics", detail: "Desde Search Console" },
-      { label: "Visibilidad en IA", detail: "Si los asistentes le nombran" },
-      { label: "Crecimiento de tráfico", detail: "Llegue a más clientes" },
-      {
-        label: "Presente en respuestas de IA",
-        detail: "Apareciendo donde importa",
-      },
-      { label: "Enlaces de calidad", detail: "Citado por webs reales" },
-      { label: "Seguimiento de palabras clave", detail: "Vea qué funciona" },
-    ],
     joinGoogle: "Entrar con Google",
     seeHow: "Vea cómo funciona",
     videoTitle: "Vea RepGet en dos minutos",
@@ -6936,7 +6979,7 @@ const es: Messages = {
       },
       {
         label: "Visibilidad en IA",
-        body: "Si Claude nombra su negocio cuando alguien pregunta por lo que usted vende. Preguntado cada semana a través de su API, con sus propias preguntas.",
+        body: "Si las respuestas de IA nombran su negocio cuando alguien pregunta por lo que usted vende. Preguntado cada semana a través de las API de los asistentes con búsqueda web, con preguntas en su idioma.",
       },
       {
         label: "Artículos publicados",
@@ -8139,7 +8182,8 @@ const es: Messages = {
       keywordsHelp: "Ordenadas por lo que puede ganar de forma realista. Un término con menos búsquedas en el que puede posicionarse vale más que uno popular en el que no.",
       addKeywordsLabel: "Añada sus propias palabras clave",
       addKeywordsButton: "Añadir",
-      addKeywordsPlaceholder: "videografo de bodas toscana, film de fuga italia",
+      addKeywordsPlaceholder: "Términos que buscan sus clientes, separados por comas",
+      addKeywordsExample: "Por ejemplo: {examples}",
       addKeywordsHelp: "Sepárelas con comas o saltos de línea. Los términos que añada no tienen datos de búsqueda propios, pero igualmente dan forma a sus temas y a su plan de contenidos.",
       keyword: "Palabra clave",
       opportunity: "Oportunidad",
@@ -8233,6 +8277,10 @@ const es: Messages = {
       errTooShort: "Escriba una pregunta de al menos unas pocas palabras.",
       errAllowance: "Su plan sigue hasta {count} preguntas. Elimine una para añadir otra.",
       errDuplicate: "Ya está siguiendo esa pregunta.",
+      errWeeklyCap: "Ya se han usado las comprobaciones de visibilidad en IA de este sitio de los últimos siete días. La próxima comprobación estará disponible a partir del {date}.",
+      errWeeklyCapNoDate: "Ya se han usado las comprobaciones de visibilidad en IA de este sitio de los últimos siete días. Vuelva a intentarlo en unos días.",
+      errRegenerateLimit: "Las preguntas se pueden escribir de nuevo unas pocas veces al día. Inténtelo de nuevo mañana.",
+      errRegenerateFailed: "No se pudieron escribir preguntas nuevas. Sus preguntas no han cambiado. Inténtelo de nuevo.",
       errAddFirst: "Añada primero una pregunta.",
       errUnexpected: "Algo ha fallado. Inténtelo de nuevo.",
       statusQueuedTitle: "Comprobación en cola",
@@ -8306,6 +8354,9 @@ const es: Messages = {
       noQuestionsViewer: "Aún no se sigue ninguna pregunta. Un propietario o un editor puede añadirlas.",
       named: "Con mención",
       namedAt: "Mención n.º {position}",
+      namedShare: "Nombrado en {named} de {total} respuestas",
+      notNamedShare: "No nombrado en {total} respuestas",
+      answersNamed: "{named} de {answers} respuestas le nombraron.",
       checkedOn: "Comprobada el {date}",
       fromEarlierCheck: "De una comprobación anterior ({date})",
       checkingNow: "Comprobando…",
@@ -8338,17 +8389,36 @@ const es: Messages = {
       methodTitle: "Qué se mide",
       methodHelp: "Cómo funciona una comprobación y qué significa cada cifra.",
       methodAskTitle: "Cómo funciona una comprobación",
-      methodAskBody: "Cada pregunta seguida se plantea a un asistente de IA en una conversación nueva, sin nombrar su negocio. Después se lee la respuesta para listar, en orden, los negocios que recomienda.",
+      methodAskBody: "Cada pregunta seguida se plantea a cada asistente indicado aquí en una conversación nueva, con la búsqueda web activada y sin nombrar su negocio, {runs} veces cada uno, porque la misma pregunta puede recibir una respuesta distinta cada vez. Después se lee cada respuesta para listar, en orden, los negocios que recomienda.",
       methodRecordTitle: "Qué se guarda",
-      methodRecordBody: "Si su negocio está entre ellos y en qué posición, la frase que lo nombra, los demás negocios nombrados y si aparece la dirección de su sitio web. La respuesta completa no se guarda.",
+      methodRecordBody: "Para cada pregunta: en cuántas respuestas se nombra su negocio y en qué posición, la frase que lo nombra, los demás negocios nombrados que atienden a su mercado (nunca el suyo, ni negocios de otro país o idioma) y si aparece la dirección de su sitio web. Las respuestas completas no se guardan.",
       methodScoreTitle: "Cómo se calcula la puntuación",
-      methodScoreBody: "Una pregunta comprobada vale 100 cuando le nombran en primer lugar, menos cuanto más abajo en la lista (unos {second} en segundo lugar, {third} en tercero y {fourth} en cuarto) y 0 cuando no le nombran. La puntuación de visibilidad es la media de la última respuesta a cada pregunta comprobada. Las preguntas nunca comprobadas no cuentan.",
+      methodScoreBody: "Cada respuesta vale 100 cuando le nombran en primer lugar, menos cuanto más abajo en la lista (unos {second} en segundo lugar, {third} en tercero y {fourth} en cuarto) y 0 cuando no le nombran. Una pregunta vale la media de todas sus respuestas en una comprobación, así que ser nombrado primero en una de {runs} respuestas da unos {share}. La puntuación de visibilidad es la media de la última comprobación de cada pregunta comprobada. Las preguntas nunca comprobadas no cuentan.",
       methodCompareTitle: "Comparaciones",
       methodCompareBody: "El cambio se mide frente a la comprobación anterior, puntuada con sus propias respuestas. Las respuestas separadas por más de una hora pertenecen a comprobaciones distintas. Si las dos comprobaciones cubrieron preguntas diferentes, parte del cambio se debe a eso.",
       methodScheduleTitle: "Cuándo se hacen las comprobaciones",
-      methodScheduleBody: "Cuando un propietario o un editor pulsa {action}, un número limitado de veces por hora, y automáticamente una vez por semana. Las respuestas llegan pregunta a pregunta en unos minutos.",
+      methodScheduleBody: "Automáticamente una vez por semana, el lunes, y cuando un propietario o un editor pulsa {action}: como máximo {weekly} comprobaciones en siete días, la semanal incluida, y un número limitado por hora. Las respuestas llegan pregunta a pregunta en varios minutos.",
       methodAssistantsTitle: "Asistentes consultados",
       methodAssistantsBody: "Las respuestas guardadas hasta ahora proceden de: {names}.",
+      methodEnginesTitle: "Asistentes y modelos",
+      methodEnginesBody: "{names}. Cada uno se consulta a través de su API.",
+      methodEngine: "{name} ({model}, {search})",
+      methodSearchOn: "búsqueda web activada",
+      methodSearchOff: "la búsqueda web no estuvo disponible en esta comprobación",
+      methodSearchPartly: "la búsqueda web no estuvo disponible para algunas respuestas de esta comprobación",
+      methodNoEngines: "No hay ningún asistente de IA configurado en esta instalación, así que no se hace ninguna comprobación.",
+      methodLanguageTitle: "Idioma y mercado",
+      methodLanguageBody: "Las preguntas se escriben y se plantean en {language}, para {region}: el idioma de sus artículos y el mercado de su perfil de empresa. A los asistentes que admiten una ubicación se les indica que quien pregunta está en ese país; los demás responden según el idioma de la pregunta.",
+      methodNoRegion: "ningún país indicado",
+      regenerate: "Regenerar preguntas",
+      regenerateTitle: "¿Escribir de nuevo las preguntas?",
+      regenerateBody: "Se escriben preguntas nuevas en {language} para {region}, a partir de su plan de contenidos, con dos o tres sobre su tipo de negocio. Las preguntas que sugerimos se sustituyen, junto con sus respuestas guardadas. Las que escribió usted se conservan, salvo que lo sustituya todo. No consume su cupo de preguntas.",
+      regenerateKeep: "Conservar las mías y escribir el resto",
+      regenerateAll: "Sustituir todas",
+      regenerating: "Escribiendo preguntas…",
+      regenerated: "{count} preguntas nuevas escritas. Pulse {action} para comprobarlas.",
+      rewriteTitle: "Preguntas por actualizar",
+      rewriteNotice: "{count} de las preguntas que sugerimos no están en {language}, el idioma de sus artículos, o se escribieron antes de que las preguntas siguieran su plan de contenidos. Puede escribirlas de nuevo para {region}.",
     },
     backlinks: {
       title: "Enlaces desde otros sitios web",
@@ -8422,6 +8492,8 @@ const es: Messages = {
       inviteAccepted: "Ahora tiene acceso a {domain}",
     },
     calendar: {
+      difficulty: "Dificultad",
+      volume: "Volumen",
       changeTopic: "Cambiar tema",
       addInstructions: "Añadir instrucciones",
       removeFromPlan: "Quitar del plan",
@@ -8539,7 +8611,7 @@ const es: Messages = {
       enabled: "Activada",
       disabled: "Desactivada",
       whatTitle: "Qué hace",
-      whatBody: "El equipo de RepGet coloca enlaces relevantes desde artículos de socios hacia las páginas que indiques, y puede colocar enlaces de socios en tus artículos antes de publicarlos. Tu espacio gana créditos por cada enlace que alojas y gasta créditos por cada enlace que recibes, solo cuando el enlace se verifica publicado. No tienes que elegir socios ni aprobar cada enlace.",
+      whatBody: "El equipo de RepGet coloca enlaces relevantes desde artículos de socios hacia las páginas que indiques, y puede colocar enlaces de socios en tus artículos antes de publicarlos. Tu espacio gana créditos por cada enlace que alojas y gasta créditos por cada enlace que recibes, solo cuando el enlace se verifica publicado. Los enlaces automáticos de socios solo se añaden a tus artículos si activas el intercambio de backlinks más abajo.",
       offNote: "Si la desactivas, no se organizan enlaces nuevos. Los enlaces ya colocados se mantienen y se siguen verificando y acreditando.",
       inReview: "{n} de tus artículos están en revisión con el equipo de RepGet.",
       ratingTitle: "Autoridad mínima",
@@ -8639,7 +8711,7 @@ const es: Messages = {
       recoverFromArticles: "Recuperar créditos de {count} artículo|Recuperar créditos de {count} artículos",
       buyCredits: "Comprar créditos",
       creditsHowItWorks: "Ganas créditos cuando se verifica que el enlace de un socio en tu artículo está activo, y los gastas cuando se verifica un enlace a tu sitio. Mientras se coloca un enlace, sus créditos quedan reservados; si después se retira un enlace verificado, se devuelven.",
-      creditsScopeNote: "Los créditos pertenecen a tu espacio de trabajo y los comparten todos sus sitios.",
+      creditsScopeNote: "Los créditos pertenecen a tu espacio de trabajo, no a una suscripción: cada sitio (uno por suscripción) gasta del mismo saldo.",
       creditsOwnerOnly: "Los créditos pertenecen al espacio de trabajo propietario de este sitio y solo los ven sus miembros.",
       receivedSectionTitle: "Enlaces a tu sitio",
       receivedFlow: "Colocados en artículos de socios → verificados → créditos gastados",
@@ -8891,6 +8963,7 @@ const es: Messages = {
       websiteHealth: "Salud del sitio",
       websiteHealthHelp: "Tu última auditoría técnica; distinta de la autoridad",
       noSeries: "Aún no hay datos de esta métrica en el periodo.",
+      noBacklinksYet: "Aún no hay enlaces verificados a tu sitio en este periodo, así que no hay nada que mostrar. Los enlaces que consigas con la red de enlaces de RepGet aparecerán aquí cuando se comprueben.",
       utcDays: "Los días son días naturales en UTC.",
       unitArticles: "artículos",
       unitClicks: "clics",
@@ -8967,7 +9040,7 @@ const es: Messages = {
       identityTitle: "Identidad del negocio",
       identityHelp: "Quién es usted y a qué se dedica.",
       marketTitle: "Mercado y público",
-      marketHelp: "Dónde vende, a quién quiere llegar y el idioma en el que se escriben sus artículos.",
+      marketHelp: "Dónde están sus clientes o lectores, a quién quiere llegar y el idioma en el que se escriben sus artículos.",
       descriptionTitle: "Descripción del negocio",
       descriptionHelp: "Qué hace el negocio y qué lo distingue, con sus propias palabras.",
       competitorsTitle: "Competidores",
@@ -8975,7 +9048,7 @@ const es: Messages = {
       brandNameHint: "El nombre por el que le conocen sus clientes.",
       industryHint: "A qué se dedica, en pocas palabras.",
       marketPlaceholder: "Spain",
-      countryHint: "El país en el que vende principalmente, escrito en inglés (por ejemplo, Spain), para que la investigación de palabras clave analice el país correcto.",
+      countryHint: "El país donde están la mayoría de sus clientes o lectores, escrito en inglés (por ejemplo, Spain), para que la investigación de palabras clave analice el país correcto.",
       marketNotEnglish: "La investigación de palabras clave solo reconoce nombres de países escritos en inglés.",
       marketUseEnglish: "Usar {country}",
       articleLanguage: "Idioma de los artículos",
@@ -9041,6 +9114,10 @@ const es: Messages = {
         "Queda {n} paso para que todo funcione solo.|Quedan {n} pasos para que todo funcione solo.",
     },
     common: {
+      intentCommercial: "Comercial",
+      intentTransactional: "Transaccional",
+      intentInformational: "Informativo",
+      intentNavigational: "Navegacional",
       cancel: "Cancelar",
       done: "Hecho",
       edit: "Editar",
@@ -9341,7 +9418,7 @@ const es: Messages = {
     },
     credits: {
       title: "Créditos",
-      intro: "Un único saldo de créditos para todo su espacio de trabajo, compartido por todas sus webs. Úselo en backlinks, servicios y todo lo demás en RepGet.",
+      intro: "Un único saldo de créditos para todo su espacio de trabajo. Cada suscripción cubre una web; si añade más webs, cada una con su propio plan, todas gastan de este saldo. Úselo en backlinks, servicios y todo lo demás en RepGet.",
       buy: "Comprar créditos",
       availableHelp: "Créditos que puede gastar ahora.",
       daily: "Créditos diarios",
@@ -9733,7 +9810,7 @@ const fr: Messages = {
       {
         title: "Présence IA",
         detail:
-          "Mesurez la fréquence à laquelle votre marque apparaît sur ChatGPT, Claude, Perplexity et la recherche IA.",
+          "Mesurez la fréquence à laquelle les réponses des IA citent votre marque, interrogées avec la recherche web.",
       },
       {
         title: "Récupération de trafic",
@@ -9743,7 +9820,7 @@ const fr: Messages = {
     ],
   },
   footer: {
-    tagline: "Des résultats SEO pour les petites entreprises, sans agence.",
+    tagline: "SEO et visibilité dans l’IA en pilote automatique, pour les entreprises et les éditeurs.",
     product: "Produit",
     company: "Entreprise",
     legal: "Mentions légales",
@@ -9758,6 +9835,7 @@ const fr: Messages = {
     feedback: "Donner votre avis",
     backlinks: "Backlinks",
     rankOnChatgpt: "Apparaître dans ChatGPT",
+    features: "Fonctionnalités",
     partners: "Programme d’affiliation",
     discover: "Annuaire des clients",
     privacy: "Confidentialité",
@@ -9783,11 +9861,6 @@ const fr: Messages = {
       "RepGet publie du contenu SEO, obtient des backlinks de qualité et construit l'autorité qui fait découvrir votre entreprise.",
     checkFree: "Analyser mon site gratuitement",
     getStarted: "Commencer",
-    heroAssurances: [
-      "Analyse gratuite de votre site",
-      "Sans carte bancaire",
-      "Résultats en quelques minutes",
-    ],
     auditBand: "Offert avec votre analyse",
     auditItems: [
       {
@@ -9856,7 +9929,7 @@ const fr: Messages = {
       },
       {
         problem: "Les assistants IA recommandent vos concurrents, et vous ne le savez jamais.",
-        solution: "Le suivi de la visibilité dans l’IA montre si ChatGPT, Gemini, Perplexity et d’autres vous mentionnent.",
+        solution: "Le suivi de la visibilité dans l’IA vérifie, avec la recherche web, si les réponses des IA aux questions de vos clients vous citent.",
       },
       {
         problem: "Vos pages perdent des positions sans bruit, et vous ne le remarquez que lorsque les demandes ralentissent.",
@@ -9988,18 +10061,6 @@ const fr: Messages = {
       "Un tableau de bord d'exemple. Vos propres chiffres partent de zéro.",
     titleLead: "Positionnez-vous sur Google.",
     titleAccent: "Apparaissez dans les réponses IA.",
-    titleAccentTemplate: "Soyez recommandé par {engine}.",
-    heroCards: [
-      { label: "Positions et clics", detail: "Depuis Search Console" },
-      { label: "Visibilité IA", detail: "Si les assistants vous citent" },
-      { label: "Croissance du trafic", detail: "Touchez plus de clients" },
-      {
-        label: "Visible dans les réponses IA",
-        detail: "Présent là où ça compte",
-      },
-      { label: "Backlinks de qualité", detail: "Cité par de vrais sites" },
-      { label: "Suivi des mots-clés", detail: "Voyez ce qui fonctionne" },
-    ],
     joinGoogle: "Rejoindre avec Google",
     seeHow: "Voir comment ça marche",
     videoTitle: "Découvrez RepGet en deux minutes",
@@ -10124,7 +10185,7 @@ const fr: Messages = {
       },
       {
         label: "Visibilité IA",
-        body: "Si Claude cite votre entreprise quand on demande ce que vous vendez. Posé chaque semaine via son API, sur vos propres questions.",
+        body: "Si les réponses des IA citent votre entreprise quand on demande ce que vous vendez. Posé chaque semaine via les API des assistants avec la recherche web, sur des questions dans votre langue.",
       },
       {
         label: "Articles publiés",
@@ -11328,7 +11389,8 @@ const fr: Messages = {
       keywordsHelp: "Classés selon ce que vous pouvez réellement gagner. Un terme moins recherché sur lequel vous pouvez vous positionner vaut mieux qu\u2019un terme populaire hors de portée.",
       addKeywordsLabel: "Ajoutez vos propres mots-clés",
       addKeywordsButton: "Ajouter",
-      addKeywordsPlaceholder: "vidéaste mariage toscane, film d’élopement italie",
+      addKeywordsPlaceholder: "Termes que recherchent vos clients, séparés par des virgules",
+      addKeywordsExample: "Par exemple : {examples}",
       addKeywordsHelp: "Séparez-les par des virgules ou des retours à la ligne. Les termes que vous ajoutez n’ont pas de données de recherche propres, mais ils orientent tout de même vos thèmes et votre plan de contenu.",
       keyword: "Mot-clé",
       opportunity: "Opportunité",
@@ -11422,6 +11484,10 @@ const fr: Messages = {
       errTooShort: "Écrivez une question d’au moins quelques mots.",
       errAllowance: "Votre offre suit jusqu’à {count} questions. Retirez-en une pour en ajouter une autre.",
       errDuplicate: "Vous suivez déjà cette question.",
+      errWeeklyCap: "Les vérifications de visibilité IA de ce site des sept derniers jours sont utilisées. La prochaine vérification sera possible à partir du {date}.",
+      errWeeklyCapNoDate: "Les vérifications de visibilité IA de ce site des sept derniers jours sont utilisées. Réessayez dans quelques jours.",
+      errRegenerateLimit: "Les questions peuvent être réécrites quelques fois par jour. Réessayez demain.",
+      errRegenerateFailed: "Impossible de rédiger de nouvelles questions. Vos questions sont inchangées. Réessayez.",
       errAddFirst: "Ajoutez d’abord une question.",
       errUnexpected: "Un problème est survenu. Veuillez réessayer.",
       statusQueuedTitle: "Vérification en file d’attente",
@@ -11495,6 +11561,9 @@ const fr: Messages = {
       noQuestionsViewer: "Aucune question n’est encore suivie. Un propriétaire ou un éditeur peut en ajouter.",
       named: "Cité",
       namedAt: "Cité n° {position}",
+      namedShare: "Cité dans {named} réponses sur {total}",
+      notNamedShare: "Non cité dans {total} réponses",
+      answersNamed: "{named} réponses sur {answers} vous ont cité.",
       checkedOn: "Vérifiée le {date}",
       fromEarlierCheck: "D’une vérification antérieure ({date})",
       checkingNow: "Vérification en cours…",
@@ -11527,17 +11596,36 @@ const fr: Messages = {
       methodTitle: "Ce qui est mesuré",
       methodHelp: "Comment fonctionne une vérification et ce que signifie chaque chiffre.",
       methodAskTitle: "Comment fonctionne une vérification",
-      methodAskBody: "Chaque question suivie est posée à un assistant IA dans une nouvelle conversation, sans nommer votre entreprise. La réponse est ensuite lue pour lister, dans l’ordre, les entreprises qu’elle recommande.",
+      methodAskBody: "Chaque question suivie est posée à chaque assistant indiqué ici dans une nouvelle conversation, avec la recherche web activée et sans nommer votre entreprise, {runs} fois chacun, car la même question peut recevoir une réponse différente à chaque fois. Chaque réponse est ensuite lue pour lister, dans l’ordre, les entreprises qu’elle recommande.",
       methodRecordTitle: "Ce qui est enregistré",
-      methodRecordBody: "Si votre entreprise en fait partie et à quelle position, la phrase qui la cite, les autres entreprises citées et si l’adresse de votre site apparaît. La réponse complète n’est pas conservée.",
+      methodRecordBody: "Pour chaque question : dans combien de réponses votre entreprise est citée et à quelle position, la phrase qui la cite, les autres entreprises citées qui servent votre marché (jamais la vôtre, ni des entreprises d’un autre pays ou d’une autre langue) et si l’adresse de votre site apparaît. Les réponses complètes ne sont pas conservées.",
       methodScoreTitle: "Comment le score est calculé",
-      methodScoreBody: "Une question vérifiée vaut 100 quand vous êtes cité en premier, moins plus bas dans la liste (environ {second} en deuxième, {third} en troisième et {fourth} en quatrième position) et 0 quand vous n’êtes pas cité. Le score de visibilité est la moyenne de la dernière réponse à chaque question vérifiée. Les questions jamais vérifiées ne comptent pas.",
+      methodScoreBody: "Chaque réponse vaut 100 quand vous êtes cité en premier, moins plus bas dans la liste (environ {second} en deuxième, {third} en troisième et {fourth} en quatrième position) et 0 quand vous n’êtes pas cité. Une question vaut la moyenne de toutes ses réponses lors d’une vérification : être cité en premier dans une réponse sur {runs} donne environ {share}. Le score de visibilité est la moyenne de la dernière vérification de chaque question vérifiée. Les questions jamais vérifiées ne comptent pas.",
       methodCompareTitle: "Comparaisons",
       methodCompareBody: "L’évolution est mesurée par rapport à la vérification précédente, notée sur ses propres réponses. Des réponses espacées de plus d’une heure appartiennent à des vérifications différentes. Si les deux vérifications portaient sur des questions différentes, une partie de l’évolution vient de là.",
       methodScheduleTitle: "Quand les vérifications ont lieu",
-      methodScheduleBody: "Quand un propriétaire ou un éditeur clique sur {action}, un nombre limité de fois par heure, et automatiquement une fois par semaine. Les réponses arrivent question par question en quelques minutes.",
+      methodScheduleBody: "Automatiquement une fois par semaine, le lundi, et quand un propriétaire ou un éditeur clique sur {action} : au plus {weekly} vérifications sur sept jours, celle de la semaine comprise, et un nombre limité par heure. Les réponses arrivent question par question en plusieurs minutes.",
       methodAssistantsTitle: "Assistants interrogés",
       methodAssistantsBody: "Les réponses enregistrées jusqu’ici proviennent de : {names}.",
+      methodEnginesTitle: "Assistants et modèles",
+      methodEnginesBody: "{names}. Chacun est interrogé via son API.",
+      methodEngine: "{name} ({model}, {search})",
+      methodSearchOn: "recherche web activée",
+      methodSearchOff: "la recherche web n’était pas disponible lors de cette vérification",
+      methodSearchPartly: "la recherche web n’était pas disponible pour certaines réponses de cette vérification",
+      methodNoEngines: "Aucun assistant IA n’est configuré sur cette installation : aucune vérification n’a lieu.",
+      methodLanguageTitle: "Langue et marché",
+      methodLanguageBody: "Les questions sont rédigées et posées en {language}, pour {region} : la langue de vos articles et le marché de votre profil d’entreprise. Les assistants qui acceptent une localisation sont informés que la personne se trouve dans ce pays ; les autres répondent selon la langue de la question.",
+      methodNoRegion: "aucun pays indiqué",
+      regenerate: "Régénérer les questions",
+      regenerateTitle: "Réécrire les questions ?",
+      regenerateBody: "De nouvelles questions sont rédigées en {language} pour {region}, à partir de votre plan de contenu, dont deux ou trois sur votre type d’entreprise. Les questions que nous avions suggérées sont remplacées, avec leurs réponses enregistrées. Celles que vous avez écrites sont conservées, sauf si vous remplacez tout. Cela n’utilise pas votre quota de questions.",
+      regenerateKeep: "Garder les miennes, écrire le reste",
+      regenerateAll: "Tout remplacer",
+      regenerating: "Rédaction des questions…",
+      regenerated: "{count} nouvelles questions rédigées. Cliquez sur {action} pour les vérifier.",
+      rewriteTitle: "Questions à mettre à jour",
+      rewriteNotice: "{count} des questions que nous avons suggérées ne sont pas en {language}, la langue de vos articles, ou ont été rédigées avant que les questions suivent votre plan de contenu. Vous pouvez les réécrire pour {region}.",
     },
     backlinks: {
       title: "Liens depuis d\u2019autres sites",
@@ -11611,6 +11699,8 @@ const fr: Messages = {
       inviteAccepted: "Vous avez maintenant accès à {domain}",
     },
     calendar: {
+      difficulty: "Difficulté",
+      volume: "Volume",
       changeTopic: "Changer de sujet",
       addInstructions: "Ajouter des consignes",
       removeFromPlan: "Retirer du plan",
@@ -11728,7 +11818,7 @@ const fr: Messages = {
       enabled: "Activée",
       disabled: "Désactivée",
       whatTitle: "Ce que cela fait",
-      whatBody: "L’équipe RepGet place des liens pertinents depuis des articles de partenaires vers les pages que vous indiquez, et peut placer des liens de partenaires dans vos articles avant leur publication. Votre espace gagne des crédits pour chaque lien hébergé et en dépense pour chaque lien reçu, uniquement une fois le lien vérifié en ligne. Vous n’avez ni partenaire à choisir ni lien à approuver.",
+      whatBody: "L’équipe RepGet place des liens pertinents depuis des articles de partenaires vers les pages que vous indiquez, et peut placer des liens de partenaires dans vos articles avant leur publication. Votre espace gagne des crédits pour chaque lien hébergé et en dépense pour chaque lien reçu, uniquement une fois le lien vérifié en ligne. Des liens de partenaires ne sont ajoutés automatiquement à vos articles que si vous activez l’échange de backlinks ci-dessous.",
       offNote: "La désactiver arrête l’organisation de nouveaux liens. Les liens déjà placés restent, et sont toujours vérifiés et crédités.",
       inReview: "{n} de vos articles sont en relecture chez l’équipe RepGet.",
       ratingTitle: "Autorité minimale",
@@ -11828,7 +11918,7 @@ const fr: Messages = {
       recoverFromArticles: "Récupérer les crédits de {count} article|Récupérer les crédits de {count} articles",
       buyCredits: "Acheter des crédits",
       creditsHowItWorks: "Vous gagnez des crédits quand le lien d'un partenaire dans votre article est vérifié en ligne, et vous en dépensez quand un lien vers votre site est vérifié. Pendant le placement, les crédits sont réservés ; si un lien vérifié est ensuite retiré, ils sont restitués.",
-      creditsScopeNote: "Les crédits appartiennent à votre espace de travail et sont partagés par tous ses sites.",
+      creditsScopeNote: "Les crédits appartiennent à votre espace de travail, pas à un abonnement : chaque site (un par abonnement) puise dans le même solde.",
       creditsOwnerOnly: "Les crédits appartiennent à l'espace de travail propriétaire de ce site et ne sont visibles que par ses membres.",
       receivedSectionTitle: "Liens vers votre site",
       receivedFlow: "Placés dans des articles de partenaires → vérifiés → crédits dépensés",
@@ -12080,6 +12170,7 @@ const fr: Messages = {
       websiteHealth: "Santé du site",
       websiteHealthHelp: "Votre dernier audit technique - distinct de l'autorité",
       noSeries: "Pas encore de données pour cette mesure sur la période.",
+      noBacklinksYet: "Aucun lien vérifié vers votre site sur cette période : il n'y a encore rien à afficher. Les liens obtenus grâce à l'échange de backlinks de RepGet apparaîtront ici une fois vérifiés.",
       utcDays: "Les jours sont des jours calendaires UTC.",
       unitArticles: "articles",
       unitClicks: "clics",
@@ -12156,7 +12247,7 @@ const fr: Messages = {
       identityTitle: "Identité de l’entreprise",
       identityHelp: "Qui vous êtes et ce que vous faites.",
       marketTitle: "Marché et public",
-      marketHelp: "Où vous vendez, qui vous voulez toucher et la langue dans laquelle vos articles sont rédigés.",
+      marketHelp: "Où se trouvent vos clients ou lecteurs, qui vous voulez toucher et la langue dans laquelle vos articles sont rédigés.",
       descriptionTitle: "Description de l’entreprise",
       descriptionHelp: "Ce que fait l’entreprise et ce qui la distingue, avec vos propres mots.",
       competitorsTitle: "Concurrents",
@@ -12164,7 +12255,7 @@ const fr: Messages = {
       brandNameHint: "Le nom sous lequel vos clients vous connaissent.",
       industryHint: "Ce que vous faites, en quelques mots.",
       marketPlaceholder: "France",
-      countryHint: "Le pays où vous vendez principalement, écrit en anglais (par exemple Spain), pour que la recherche de mots-clés cible le bon pays.",
+      countryHint: "Le pays où se trouvent la plupart de vos clients ou lecteurs, écrit en anglais (par exemple Spain), pour que la recherche de mots-clés cible le bon pays.",
       marketNotEnglish: "La recherche de mots-clés ne reconnaît que les noms de pays écrits en anglais.",
       marketUseEnglish: "Utiliser {country}",
       articleLanguage: "Langue des articles",
@@ -12229,6 +12320,10 @@ const fr: Messages = {
       stepsLeft: "{n} étape restante avant que tout fonctionne seul.|{n} étapes restantes avant que tout fonctionne seul.",
     },
     common: {
+      intentCommercial: "Commercial",
+      intentTransactional: "Transactionnel",
+      intentInformational: "Informationnel",
+      intentNavigational: "Navigationnel",
       cancel: "Annuler",
       done: "Terminé",
       edit: "Modifier",
@@ -12529,7 +12624,7 @@ const fr: Messages = {
     },
     credits: {
       title: "Crédits",
-      intro: "Un seul solde de crédits pour tout votre espace de travail, partagé par tous vos sites. Utilisez-le pour les backlinks, les services et tout le reste dans RepGet.",
+      intro: "Un seul solde de crédits pour tout votre espace de travail. Chaque abonnement couvre un site ; si vous ajoutez d'autres sites, chacun avec son propre forfait, ils puisent tous dans ce solde. Utilisez-le pour les backlinks, les services et tout le reste dans RepGet.",
       buy: "Acheter des crédits",
       availableHelp: "Les crédits que vous pouvez dépenser maintenant.",
       daily: "Crédits quotidiens",
@@ -12921,7 +13016,7 @@ const it: Messages = {
       {
         title: "Presenza IA",
         detail:
-          "Controlli quanto spesso il suo brand compare su ChatGPT, Claude, Perplexity e nella ricerca IA.",
+          "Controlli quanto spesso le risposte delle IA citano il suo brand, interrogate con la ricerca web.",
       },
       {
         title: "Recupero del traffico",
@@ -12931,7 +13026,7 @@ const it: Messages = {
     ],
   },
   footer: {
-    tagline: "Risultati SEO per le piccole imprese, senza agenzia.",
+    tagline: "SEO e visibilità nell’IA con il pilota automatico, per aziende ed editori.",
     product: "Prodotto",
     company: "Azienda",
     legal: "Note legali",
@@ -12946,6 +13041,7 @@ const it: Messages = {
     feedback: "Invia un feedback",
     backlinks: "Backlink",
     rankOnChatgpt: "Comparire su ChatGPT",
+    features: "Funzioni",
     partners: "Programma di affiliazione",
     discover: "Directory dei clienti",
     privacy: "Privacy",
@@ -12971,11 +13067,6 @@ const it: Messages = {
       "RepGet pubblica contenuti SEO, ottiene backlink di qualità e costruisce l'autorevolezza che fa scoprire la sua azienda.",
     checkFree: "Controlla il mio sito gratis",
     getStarted: "Inizia",
-    heroAssurances: [
-      "Analisi gratuita del sito",
-      "Nessuna carta di credito",
-      "Risultati in pochi minuti",
-    ],
     auditBand: "Incluso con la sua analisi",
     auditItems: [
       {
@@ -13044,7 +13135,7 @@ const it: Messages = {
       },
       {
         problem: "Gli assistenti IA consigliano i suoi concorrenti, e lei non lo scopre mai.",
-        solution: "Il monitoraggio della visibilità nell’IA mostra se ChatGPT, Gemini, Perplexity e altri la citano.",
+        solution: "Il monitoraggio della visibilità nell’IA controlla, con la ricerca web, se le risposte delle IA alle domande dei suoi clienti la citano.",
       },
       {
         problem: "Le pagine perdono posizioni senza farsi notare, e se ne accorge solo quando le richieste calano.",
@@ -13180,15 +13271,6 @@ const it: Messages = {
       "Una dashboard di esempio. I suoi numeri partono da zero e crescono da lì.",
     titleLead: "Si posizioni su Google.",
     titleAccent: "Compaia nelle risposte IA.",
-    titleAccentTemplate: "Si faccia consigliare da {engine}.",
-    heroCards: [
-      { label: "Posizioni e clic", detail: "Da Search Console" },
-      { label: "Visibilità IA", detail: "Se gli assistenti la nominano" },
-      { label: "Crescita del traffico", detail: "Raggiunga più clienti" },
-      { label: "Presente nelle risposte IA", detail: "Dove conta davvero" },
-      { label: "Backlink di qualità", detail: "Citato da siti veri" },
-      { label: "Monitoraggio parole chiave", detail: "Veda cosa funziona" },
-    ],
     joinGoogle: "Entra con Google",
     seeHow: "Guarda come funziona",
     videoTitle: "RepGet in due minuti",
@@ -13313,7 +13395,7 @@ const it: Messages = {
       },
       {
         label: "Visibilità IA",
-        body: "Se Claude nomina la sua azienda quando qualcuno chiede ciò che lei vende. Chiesto ogni settimana tramite la sua API, sulle sue domande.",
+        body: "Se le risposte delle IA nominano la sua azienda quando qualcuno chiede ciò che lei vende. Chiesto ogni settimana tramite le API degli assistenti con la ricerca web, su domande nella sua lingua.",
       },
       {
         label: "Articoli pubblicati",
@@ -14515,7 +14597,8 @@ const it: Messages = {
       keywordsHelp: "Ordinate per ciò che può realisticamente ottenere. Un termine con meno ricerche su cui può posizionarsi vale più di uno popolare fuori portata.",
       addKeywordsLabel: "Aggiunga le sue parole chiave",
       addKeywordsButton: "Aggiungi",
-      addKeywordsPlaceholder: "videografo matrimoni toscana, film di fuga italia",
+      addKeywordsPlaceholder: "Termini che cercano i suoi clienti, separati da virgole",
+      addKeywordsExample: "Per esempio: {examples}",
       addKeywordsHelp: "Le separi con virgole o a capo. I termini che aggiunge non hanno dati di ricerca propri, ma orientano comunque i suoi temi e il suo piano editoriale.",
       keyword: "Parola chiave",
       opportunity: "Opportunità",
@@ -14609,6 +14692,10 @@ const it: Messages = {
       errTooShort: "Scriva una domanda di almeno qualche parola.",
       errAllowance: "Il suo piano segue fino a {count} domande. Ne rimuova una per aggiungerne un’altra.",
       errDuplicate: "Sta già seguendo questa domanda.",
+      errWeeklyCap: "I controlli di visibilità AI di questo sito degli ultimi sette giorni sono esauriti. Il prossimo controllo sarà disponibile dal {date}.",
+      errWeeklyCapNoDate: "I controlli di visibilità AI di questo sito degli ultimi sette giorni sono esauriti. Riprovi tra qualche giorno.",
+      errRegenerateLimit: "Le domande si possono riscrivere poche volte al giorno. Riprovi domani.",
+      errRegenerateFailed: "Non è stato possibile scrivere nuove domande. Le sue domande non sono cambiate. Riprovi.",
       errAddFirst: "Aggiunga prima una domanda.",
       errUnexpected: "Qualcosa è andato storto. Riprovi.",
       statusQueuedTitle: "Controllo in coda",
@@ -14682,6 +14769,9 @@ const it: Messages = {
       noQuestionsViewer: "Non è ancora seguita nessuna domanda. Un proprietario o un editor può aggiungerle.",
       named: "Citata",
       namedAt: "Citata n. {position}",
+      namedShare: "Citata in {named} risposte su {total}",
+      notNamedShare: "Non citata in {total} risposte",
+      answersNamed: "{named} risposte su {answers} l’hanno citata.",
       checkedOn: "Controllata il {date}",
       fromEarlierCheck: "Da un controllo precedente ({date})",
       checkingNow: "Controllo in corso…",
@@ -14714,17 +14804,36 @@ const it: Messages = {
       methodTitle: "Cosa viene misurato",
       methodHelp: "Come funziona un controllo e cosa significa ogni numero.",
       methodAskTitle: "Come funziona un controllo",
-      methodAskBody: "Ogni domanda seguita viene posta a un assistente IA in una nuova conversazione, senza nominare la sua attività. La risposta viene poi letta per elencare, in ordine, le attività che consiglia.",
+      methodAskBody: "Ogni domanda seguita viene posta a ciascun assistente indicato qui in una nuova conversazione, con la ricerca web attiva e senza nominare la sua attività, {runs} volte ciascuno, perché la stessa domanda può ricevere ogni volta una risposta diversa. Ogni risposta viene poi letta per elencare, in ordine, le attività che consiglia.",
       methodRecordTitle: "Cosa viene registrato",
-      methodRecordBody: "Se la sua attività è tra queste e in quale posizione, la frase che la cita, le altre attività citate e se compare l’indirizzo del suo sito. La risposta completa non viene conservata.",
+      methodRecordBody: "Per ogni domanda: in quante risposte la sua attività viene citata e in quale posizione, la frase che la cita, le altre attività citate che servono il suo mercato (mai la sua, né attività di un altro paese o lingua) e se compare l’indirizzo del suo sito. Le risposte complete non vengono conservate.",
       methodScoreTitle: "Come si calcola il punteggio",
-      methodScoreBody: "Una domanda controllata vale 100 quando lei è citata per prima, meno più in basso nella lista (circa {second} in seconda, {third} in terza e {fourth} in quarta posizione) e 0 quando non è citata. Il punteggio di visibilità è la media dell’ultima risposta a ogni domanda controllata. Le domande mai controllate non vengono contate.",
+      methodScoreBody: "Ogni risposta vale 100 quando lei è citata per prima, meno più in basso nella lista (circa {second} in seconda, {third} in terza e {fourth} in quarta posizione) e 0 quando non è citata. Una domanda vale la media di tutte le sue risposte in un controllo, quindi essere citata per prima in una risposta su {runs} vale circa {share}. Il punteggio di visibilità è la media dell’ultimo controllo di ogni domanda controllata. Le domande mai controllate non vengono contate.",
       methodCompareTitle: "Confronti",
       methodCompareBody: "La variazione è misurata rispetto al controllo precedente, valutato sulle sue stesse risposte. Le risposte a più di un’ora di distanza appartengono a controlli diversi. Se i due controlli riguardavano domande diverse, parte della variazione dipende da questo.",
       methodScheduleTitle: "Quando avvengono i controlli",
-      methodScheduleBody: "Quando un proprietario o un editor preme {action}, un numero limitato di volte all’ora, e automaticamente una volta alla settimana. Le risposte arrivano una domanda alla volta nel giro di pochi minuti.",
+      methodScheduleBody: "Automaticamente una volta alla settimana, il lunedì, e quando un proprietario o un editor preme {action}: al massimo {weekly} controlli in sette giorni, quello settimanale compreso, e un numero limitato all’ora. Le risposte arrivano una domanda alla volta nel giro di diversi minuti.",
       methodAssistantsTitle: "Assistenti interpellati",
       methodAssistantsBody: "Le risposte registrate finora provengono da: {names}.",
+      methodEnginesTitle: "Assistenti e modelli",
+      methodEnginesBody: "{names}. Ognuno viene interrogato tramite la sua API.",
+      methodEngine: "{name} ({model}, {search})",
+      methodSearchOn: "ricerca web attiva",
+      methodSearchOff: "la ricerca web non era disponibile in questo controllo",
+      methodSearchPartly: "la ricerca web non era disponibile per alcune risposte di questo controllo",
+      methodNoEngines: "Nessun assistente AI è configurato in questa installazione, quindi non viene eseguito alcun controllo.",
+      methodLanguageTitle: "Lingua e mercato",
+      methodLanguageBody: "Le domande vengono scritte e poste in {language}, per {region}: la lingua dei suoi articoli e il mercato del suo profilo aziendale. Agli assistenti che accettano una posizione viene indicato che chi chiede si trova in quel paese; gli altri rispondono in base alla lingua della domanda.",
+      methodNoRegion: "nessun paese indicato",
+      regenerate: "Rigenera le domande",
+      regenerateTitle: "Riscrivere le domande?",
+      regenerateBody: "Vengono scritte nuove domande in {language} per {region}, a partire dal suo piano dei contenuti, con due o tre sul suo tipo di attività. Le domande che avevamo suggerito vengono sostituite, insieme alle risposte registrate. Quelle scritte da lei restano, a meno che non sostituisca tutto. Non usa la sua quota di domande.",
+      regenerateKeep: "Tieni le mie, scrivi le altre",
+      regenerateAll: "Sostituisci tutte",
+      regenerating: "Scrittura delle domande…",
+      regenerated: "{count} nuove domande scritte. Prema {action} per controllarle.",
+      rewriteTitle: "Domande da aggiornare",
+      rewriteNotice: "{count} delle domande che abbiamo suggerito non sono in {language}, la lingua dei suoi articoli, o sono state scritte prima che le domande seguissero il suo piano dei contenuti. Può riscriverle per {region}.",
     },
     backlinks: {
       title: "Link da altri siti web",
@@ -14798,6 +14907,8 @@ const it: Messages = {
       inviteAccepted: "Ora ha accesso a {domain}",
     },
     calendar: {
+      difficulty: "Difficoltà",
+      volume: "Volume",
       changeTopic: "Cambia argomento",
       addInstructions: "Aggiungi istruzioni",
       removeFromPlan: "Togli dal piano",
@@ -14915,7 +15026,7 @@ const it: Messages = {
       enabled: "Attiva",
       disabled: "Disattiva",
       whatTitle: "Cosa fa",
-      whatBody: "Il team RepGet inserisce link pertinenti dagli articoli dei partner verso le pagine che indichi, e può inserire link dei partner nei tuoi articoli prima della pubblicazione. Il tuo spazio guadagna crediti per ogni link ospitato e li spende per ogni link ricevuto, solo quando il link è verificato online. Non devi scegliere partner né approvare ogni link.",
+      whatBody: "Il team RepGet inserisce link pertinenti dagli articoli dei partner verso le pagine che indichi, e può inserire link dei partner nei tuoi articoli prima della pubblicazione. Il tuo spazio guadagna crediti per ogni link ospitato e li spende per ogni link ricevuto, solo quando il link è verificato online. I link automatici dei partner vengono aggiunti ai tuoi articoli solo se attivi lo scambio di backlink qui sotto.",
       offNote: "Disattivandola non vengono più organizzati nuovi link. I link già inseriti restano e continuano a essere verificati e accreditati.",
       inReview: "{n} dei tuoi articoli sono in revisione presso il team RepGet.",
       ratingTitle: "Autorità minima",
@@ -15015,7 +15126,7 @@ const it: Messages = {
       recoverFromArticles: "Recupera i crediti da {count} articolo|Recupera i crediti da {count} articoli",
       buyCredits: "Acquista crediti",
       creditsHowItWorks: "Guadagni crediti quando il link di un partner nel tuo articolo è verificato online e li spendi quando viene verificato un link al tuo sito. Durante l'inserimento i crediti restano riservati; se un link verificato viene poi rimosso, vengono restituiti.",
-      creditsScopeNote: "I crediti appartengono al tuo spazio di lavoro e sono condivisi da tutti i suoi siti.",
+      creditsScopeNote: "I crediti appartengono al tuo spazio di lavoro, non a un abbonamento: ogni sito (uno per abbonamento) usa lo stesso saldo.",
       creditsOwnerOnly: "I crediti appartengono allo spazio di lavoro proprietario di questo sito e sono visibili solo ai suoi membri.",
       receivedSectionTitle: "Link al tuo sito",
       receivedFlow: "Inseriti negli articoli dei partner → verificati → crediti spesi",
@@ -15267,6 +15378,7 @@ const it: Messages = {
       websiteHealth: "Salute del sito",
       websiteHealthHelp: "Il tuo ultimo audit tecnico, distinto dall'autorità",
       noSeries: "Ancora nessun dato per questa metrica nel periodo.",
+      noBacklinksYet: "Ancora nessun link verificato al tuo sito in questo periodo, quindi non c'è nulla da mostrare. I link ottenuti con lo scambio di backlink di RepGet compariranno qui una volta verificati.",
       utcDays: "I giorni sono giorni di calendario UTC.",
       unitArticles: "articoli",
       unitClicks: "clic",
@@ -15343,7 +15455,7 @@ const it: Messages = {
       identityTitle: "Identità dell’attività",
       identityHelp: "Chi è e di cosa si occupa.",
       marketTitle: "Mercato e pubblico",
-      marketHelp: "Dove vende, chi vuole raggiungere e la lingua in cui vengono scritti i suoi articoli.",
+      marketHelp: "Dove si trovano i suoi clienti o lettori, chi vuole raggiungere e la lingua in cui vengono scritti i suoi articoli.",
       descriptionTitle: "Descrizione dell’attività",
       descriptionHelp: "Cosa fa l’attività e cosa la distingue, con parole sue.",
       competitorsTitle: "Concorrenti",
@@ -15351,7 +15463,7 @@ const it: Messages = {
       brandNameHint: "Il nome con cui la conoscono i suoi clienti.",
       industryHint: "Di cosa si occupa, in poche parole.",
       marketPlaceholder: "Italy",
-      countryHint: "Il paese in cui vende principalmente, scritto in inglese (per esempio Spain), così la ricerca delle parole chiave considera il paese giusto.",
+      countryHint: "Il paese in cui si trova la maggior parte dei suoi clienti o lettori, scritto in inglese (per esempio Spain), così la ricerca delle parole chiave considera il paese giusto.",
       marketNotEnglish: "La ricerca delle parole chiave riconosce solo i nomi dei paesi scritti in inglese.",
       marketUseEnglish: "Usa {country}",
       articleLanguage: "Lingua degli articoli",
@@ -15417,6 +15529,10 @@ const it: Messages = {
         "Manca {n} passaggio prima che tutto funzioni da solo.|Mancano {n} passaggi prima che tutto funzioni da solo.",
     },
     common: {
+      intentCommercial: "Commerciale",
+      intentTransactional: "Transazionale",
+      intentInformational: "Informativo",
+      intentNavigational: "Navigazionale",
       cancel: "Annulla",
       done: "Fatto",
       edit: "Modifica",
@@ -15717,7 +15833,7 @@ const it: Messages = {
     },
     credits: {
       title: "Crediti",
-      intro: "Un unico saldo di crediti per tutto il Suo spazio di lavoro, condiviso da tutti i Suoi siti. Lo usi per backlink, servizi e tutto il resto in RepGet.",
+      intro: "Un unico saldo di crediti per tutto il Suo spazio di lavoro. Ogni abbonamento copre un sito; se aggiunge altri siti, ciascuno con il proprio piano, tutti usano questo saldo. Lo usi per backlink, servizi e tutto il resto in RepGet.",
       buy: "Acquista crediti",
       availableHelp: "I crediti che può spendere ora.",
       daily: "Crediti giornalieri",
@@ -16110,7 +16226,7 @@ const de: Messages = {
       {
         title: "KI-Präsenz",
         detail:
-          "Sehen Sie, wie oft Ihre Marke in ChatGPT, Claude, Perplexity und der KI-Suche erscheint.",
+          "Sehen Sie, wie oft KI-Antworten Ihre Marke nennen, gefragt mit Websuche.",
       },
       {
         title: "Traffic-Rückgewinnung",
@@ -16120,7 +16236,7 @@ const de: Messages = {
     ],
   },
   footer: {
-    tagline: "SEO-Ergebnisse für kleine Unternehmen, ohne Agentur.",
+    tagline: "SEO und KI-Sichtbarkeit auf Autopilot, für Unternehmen und Publisher.",
     product: "Produkt",
     company: "Unternehmen",
     legal: "Rechtliches",
@@ -16135,6 +16251,7 @@ const de: Messages = {
     feedback: "Feedback senden",
     backlinks: "Backlinks",
     rankOnChatgpt: "In ChatGPT erscheinen",
+    features: "Funktionen",
     partners: "Affiliate-Programm",
     discover: "Kundenverzeichnis",
     privacy: "Datenschutz",
@@ -16160,7 +16277,6 @@ const de: Messages = {
       "RepGet veröffentlicht SEO-Inhalte, gewinnt hochwertige Backlinks und baut die Autorität auf, durch die Ihr Unternehmen gefunden wird.",
     checkFree: "Website kostenlos prüfen",
     getStarted: "Loslegen",
-    heroAssurances: ["Kostenloser Website-Check", "Keine Kreditkarte nötig", "Ergebnisse in Minuten"],
     auditBand: "Kostenlos zu Ihrer Analyse",
     auditItems: [
       {
@@ -16229,7 +16345,7 @@ const de: Messages = {
       },
       {
         problem: "KI-Assistenten empfehlen Ihre Wettbewerber, und Sie erfahren es nie.",
-        solution: "Das KI-Sichtbarkeits-Tracking zeigt, ob ChatGPT, Gemini, Perplexity und andere Sie erwähnen.",
+        solution: "Das KI-Sichtbarkeits-Tracking prüft mit Websuche, ob KI-Antworten auf die Fragen Ihrer Kunden Sie nennen.",
       },
       {
         problem: "Seiten verlieren unbemerkt an Rankings - und Sie merken es erst, wenn die Anfragen ausbleiben.",
@@ -16362,15 +16478,6 @@ const de: Messages = {
       "Ein Beispiel-Dashboard. Ihre eigenen Zahlen starten bei null.",
     titleLead: "Bei Google ranken.",
     titleAccent: "In KI-Antworten erscheinen.",
-    titleAccentTemplate: "Empfohlen von {engine}.",
-    heroCards: [
-      { label: "Positionen und Klicks", detail: "Aus der Search Console" },
-      { label: "KI-Sichtbarkeit", detail: "Ob Assistenten Sie nennen" },
-      { label: "Traffic-Wachstum", detail: "Mehr Kunden erreichen" },
-      { label: "Sichtbar in KI-Antworten", detail: "Dort, wo es zählt" },
-      { label: "Hochwertige Backlinks", detail: "Von echten Websites zitiert" },
-      { label: "Keyword-Tracking", detail: "Sehen, was funktioniert" },
-    ],
     joinGoogle: "Mit Google beitreten",
     seeHow: "So funktioniert es",
     videoTitle: "RepGet in zwei Minuten",
@@ -16497,7 +16604,7 @@ const de: Messages = {
       },
       {
         label: "KI-Sichtbarkeit",
-        body: "Ob Claude Ihr Unternehmen nennt, wenn jemand nach dem fragt, was Sie anbieten. Wöchentlich über die API gefragt, anhand Ihrer eigenen Fragen.",
+        body: "Ob KI-Antworten Ihr Unternehmen nennen, wenn jemand nach dem fragt, was Sie anbieten. Wöchentlich über die APIs der Assistenten mit Websuche gefragt, mit Fragen in Ihrer Sprache.",
       },
       {
         label: "Veröffentlichte Artikel",
@@ -17700,7 +17807,8 @@ const de: Messages = {
       keywordsHelp: "Sortiert danach, was Sie realistisch gewinnen können. Ein Begriff mit weniger Suchanfragen, für den Sie ranken können, schlägt einen beliebten, für den Sie es nicht können.",
       addKeywordsLabel: "Eigene Suchbegriffe hinzufügen",
       addKeywordsButton: "Hinzufügen",
-      addKeywordsPlaceholder: "hochzeitsvideograf toskana, elopement film italien",
+      addKeywordsPlaceholder: "Begriffe, nach denen Ihre Kunden suchen, durch Kommas getrennt",
+      addKeywordsExample: "Zum Beispiel: {examples}",
       addKeywordsHelp: "Mit Komma oder Zeilenumbruch trennen. Begriffe, die Sie hinzufügen, haben keine eigenen Suchdaten, prägen aber trotzdem Ihre Themen und Ihren Contentplan.",
       keyword: "Suchbegriff",
       opportunity: "Chance",
@@ -17794,6 +17902,10 @@ const de: Messages = {
       errTooShort: "Schreiben Sie eine Frage aus mindestens ein paar Wörtern.",
       errAllowance: "Ihr Tarif verfolgt bis zu {count} Fragen. Entfernen Sie eine, um eine andere hinzuzufügen.",
       errDuplicate: "Sie verfolgen diese Frage bereits.",
+      errWeeklyCap: "Die KI-Sichtbarkeitsprüfungen dieser Website der letzten sieben Tage sind aufgebraucht. Die nächste Prüfung ist ab {date} möglich.",
+      errWeeklyCapNoDate: "Die KI-Sichtbarkeitsprüfungen dieser Website der letzten sieben Tage sind aufgebraucht. Versuchen Sie es in ein paar Tagen erneut.",
+      errRegenerateLimit: "Fragen können nur wenige Male am Tag neu geschrieben werden. Bitte versuchen Sie es morgen wieder.",
+      errRegenerateFailed: "Es konnten keine neuen Fragen geschrieben werden. Ihre Fragen sind unverändert. Bitte versuchen Sie es erneut.",
       errAddFirst: "Fügen Sie zuerst eine Frage hinzu.",
       errUnexpected: "Etwas ist schiefgelaufen. Bitte versuchen Sie es erneut.",
       statusQueuedTitle: "Prüfung in der Warteschlange",
@@ -17867,6 +17979,9 @@ const de: Messages = {
       noQuestionsViewer: "Es werden noch keine Fragen verfolgt. Ein Inhaber oder ein Bearbeiter kann sie hinzufügen.",
       named: "Genannt",
       namedAt: "Genannt auf Nr. {position}",
+      namedShare: "In {named} von {total} Antworten genannt",
+      notNamedShare: "In {total} Antworten nicht genannt",
+      answersNamed: "{named} von {answers} Antworten haben Sie genannt.",
       checkedOn: "Geprüft am {date}",
       fromEarlierCheck: "Aus einer früheren Prüfung ({date})",
       checkingNow: "Wird geprüft…",
@@ -17899,17 +18014,36 @@ const de: Messages = {
       methodTitle: "Was gemessen wird",
       methodHelp: "Wie eine Prüfung abläuft und was jede Zahl bedeutet.",
       methodAskTitle: "So läuft eine Prüfung ab",
-      methodAskBody: "Jede verfolgte Frage wird einem KI-Assistenten in einem neuen Gespräch gestellt, ohne Ihr Unternehmen zu nennen. Danach wird die Antwort ausgewertet und die empfohlenen Unternehmen werden der Reihe nach erfasst.",
+      methodAskBody: "Jede verfolgte Frage wird jedem hier genannten Assistenten in einem neuen Gespräch gestellt, mit eingeschalteter Websuche und ohne Ihr Unternehmen zu nennen, jeweils {runs}-mal, weil dieselbe Frage jedes Mal anders beantwortet werden kann. Danach wird jede Antwort ausgewertet und die empfohlenen Unternehmen werden der Reihe nach erfasst.",
       methodRecordTitle: "Was gespeichert wird",
-      methodRecordBody: "Ob Ihr Unternehmen darunter ist und an welcher Position, der Satz, der es nennt, die anderen genannten Unternehmen und ob Ihre Website-Adresse vorkommt. Die vollständige Antwort wird nicht gespeichert.",
+      methodRecordBody: "Für jede Frage: in wie vielen Antworten Ihr Unternehmen genannt wird und an welcher Position, der Satz, der es nennt, die anderen genannten Unternehmen, die Ihren Markt bedienen (nie Ihr eigenes und keine Unternehmen aus einem anderen Land oder Sprachraum), und ob Ihre Website-Adresse vorkommt. Die vollständigen Antworten werden nicht gespeichert.",
       methodScoreTitle: "So wird der Wert berechnet",
-      methodScoreBody: "Eine geprüfte Frage zählt 100, wenn Sie als Erstes genannt werden, weiter unten in der Liste weniger (etwa {second} auf Platz zwei, {third} auf Platz drei und {fourth} auf Platz vier) und 0, wenn Sie nicht genannt werden. Der Sichtbarkeitswert ist der Durchschnitt über die neueste Antwort auf jede geprüfte Frage. Nie geprüfte Fragen zählen nicht mit.",
+      methodScoreBody: "Eine Antwort zählt 100, wenn Sie als Erstes genannt werden, weiter unten in der Liste weniger (etwa {second} auf Platz zwei, {third} auf Platz drei und {fourth} auf Platz vier) und 0, wenn Sie nicht genannt werden. Eine Frage zählt den Durchschnitt aller ihrer Antworten in einer Prüfung: Als Erstes genannt in einer von {runs} Antworten ergibt etwa {share}. Der Sichtbarkeitswert ist der Durchschnitt über die neueste Prüfung jeder geprüften Frage. Nie geprüfte Fragen zählen nicht mit.",
       methodCompareTitle: "Vergleiche",
       methodCompareBody: "Die Veränderung wird gegenüber der vorigen Prüfung gemessen, bewertet anhand ihrer eigenen Antworten. Antworten, die mehr als eine Stunde auseinanderliegen, gehören zu verschiedenen Prüfungen. Haben die beiden Prüfungen unterschiedliche Fragen abgedeckt, geht ein Teil der Veränderung darauf zurück.",
       methodScheduleTitle: "Wann geprüft wird",
-      methodScheduleBody: "Wenn ein Inhaber oder ein Bearbeiter auf {action} klickt (nur begrenzt oft pro Stunde), und automatisch einmal pro Woche. Die Antworten treffen Frage für Frage innerhalb weniger Minuten ein.",
+      methodScheduleBody: "Automatisch einmal pro Woche, am Montag, und wenn ein Inhaber oder ein Bearbeiter auf {action} klickt: höchstens {weekly} Prüfungen in sieben Tagen, die wöchentliche eingeschlossen, und nur begrenzt oft pro Stunde. Die Antworten treffen Frage für Frage innerhalb mehrerer Minuten ein.",
       methodAssistantsTitle: "Gefragte Assistenten",
       methodAssistantsBody: "Die bisher gespeicherten Antworten stammen von: {names}.",
+      methodEnginesTitle: "Assistenten und Modelle",
+      methodEnginesBody: "{names}. Jeder wird über seine API gefragt.",
+      methodEngine: "{name} ({model}, {search})",
+      methodSearchOn: "Websuche an",
+      methodSearchOff: "die Websuche war bei dieser Prüfung nicht verfügbar",
+      methodSearchPartly: "die Websuche war bei dieser Prüfung für einige Antworten nicht verfügbar",
+      methodNoEngines: "Auf dieser Installation ist kein KI-Assistent eingerichtet, daher läuft keine Prüfung.",
+      methodLanguageTitle: "Sprache und Markt",
+      methodLanguageBody: "Die Fragen werden auf {language} geschrieben und gestellt, für {region}: die Sprache Ihrer Artikel und der Markt in Ihrem Unternehmensprofil. Assistenten, die einen Standort annehmen, wird mitgeteilt, dass die fragende Person in diesem Land ist; die anderen antworten nach der Sprache der Frage.",
+      methodNoRegion: "kein Land angegeben",
+      regenerate: "Fragen neu erstellen",
+      regenerateTitle: "Fragen neu schreiben?",
+      regenerateBody: "Neue Fragen werden auf {language} für {region} geschrieben, auf Grundlage Ihres Content-Plans, dazu zwei oder drei zu Ihrer Art von Unternehmen. Die von uns vorgeschlagenen Fragen werden ersetzt, mit ihren gespeicherten Antworten. Ihre selbst geschriebenen bleiben, außer Sie ersetzen alle. Ihr Fragenkontingent wird dabei nicht verbraucht.",
+      regenerateKeep: "Meine behalten, Rest schreiben",
+      regenerateAll: "Alle ersetzen",
+      regenerating: "Fragen werden geschrieben…",
+      regenerated: "{count} neue Fragen geschrieben. Klicken Sie auf {action}, um sie zu prüfen.",
+      rewriteTitle: "Fragen zum Aktualisieren",
+      rewriteNotice: "{count} der von uns vorgeschlagenen Fragen sind nicht auf {language}, der Sprache Ihrer Artikel, oder wurden geschrieben, bevor die Fragen Ihrem Content-Plan folgten. Sie können sie für {region} neu schreiben lassen.",
     },
     backlinks: {
       title: "Links von anderen Websites",
@@ -17983,6 +18117,8 @@ const de: Messages = {
       inviteAccepted: "Sie haben jetzt Zugriff auf {domain}",
     },
     calendar: {
+      difficulty: "Schwierigkeit",
+      volume: "Suchvolumen",
       changeTopic: "Thema ändern",
       addInstructions: "Anweisungen hinzufügen",
       removeFromPlan: "Aus dem Plan entfernen",
@@ -18100,7 +18236,7 @@ const de: Messages = {
       enabled: "Aktiviert",
       disabled: "Deaktiviert",
       whatTitle: "Was das bewirkt",
-      whatBody: "Das RepGet-Team setzt relevante Links aus Partnerartikeln auf die von Ihnen genannten Seiten und kann Partnerlinks in Ihre Artikel setzen, bevor diese veröffentlicht werden. Ihr Workspace verdient Credits für jeden gehosteten Link und gibt Credits für jeden erhaltenen Link aus – erst wenn der Link live bestätigt ist. Sie müssen weder Partner auswählen noch jeden Link freigeben.",
+      whatBody: "Das RepGet-Team setzt relevante Links aus Partnerartikeln auf die von Ihnen genannten Seiten und kann Partnerlinks in Ihre Artikel setzen, bevor diese veröffentlicht werden. Ihr Workspace verdient Credits für jeden gehosteten Link und gibt Credits für jeden erhaltenen Link aus – erst wenn der Link live bestätigt ist. Automatische Partnerlinks werden nur in Ihre Artikel gesetzt, wenn Sie unten den Backlink-Austausch einschalten.",
       offNote: "Wenn Sie das ausschalten, werden keine neuen Links mehr arrangiert. Bereits gesetzte Links bleiben bestehen und werden weiter geprüft und gutgeschrieben.",
       inReview: "{n} Ihrer Artikel werden vom RepGet-Team geprüft.",
       ratingTitle: "Mindestautorität",
@@ -18200,7 +18336,7 @@ const de: Messages = {
       recoverFromArticles: "Credits aus {count} Artikel zurückholen|Credits aus {count} Artikeln zurückholen",
       buyCredits: "Credits kaufen",
       creditsHowItWorks: "Sie verdienen Credits, wenn der Link eines Partners in Ihrem Artikel als live bestätigt ist, und verbrauchen sie, wenn ein Link zu Ihrer Website bestätigt ist. Während ein Link platziert wird, sind die Credits reserviert; wird ein bestätigter Link später entfernt, werden sie zurückgebucht.",
-      creditsScopeNote: "Credits gehören zu Ihrem Arbeitsbereich und werden von allen seinen Websites geteilt.",
+      creditsScopeNote: "Credits gehören zu Ihrem Arbeitsbereich, nicht zu einem Abonnement: Jede Website (eine pro Abonnement) nutzt dasselbe Guthaben.",
       creditsOwnerOnly: "Credits gehören dem Arbeitsbereich, dem diese Website gehört, und sind nur für dessen Mitglieder sichtbar.",
       receivedSectionTitle: "Links zu Ihrer Website",
       receivedFlow: "In Partnerartikeln platziert → bestätigt → Credits verbraucht",
@@ -18384,7 +18520,7 @@ const de: Messages = {
       intentCommercial: "Kommerziell",
       intentTransactional: "Transaktional",
       intentInformational: "Informativ",
-      intentNavigational: "Navigational",
+      intentNavigational: "Navigation",
       whyThisTopic: "Warum dieses Thema?",
       whyWithVolume: "Es zielt auf „{keyword}“, etwa {volume}-mal im Monat gesucht.",
       whyKeyword: "Es zielt auf „{keyword}“.",
@@ -18452,6 +18588,7 @@ const de: Messages = {
       websiteHealth: "Website-Gesundheit",
       websiteHealthHelp: "Ihr letztes technisches Audit - getrennt von der Autorität",
       noSeries: "Für diese Kennzahl gibt es im Zeitraum noch keine Daten.",
+      noBacklinksYet: "In diesem Zeitraum gibt es noch keine bestätigten Links zu Ihrer Website, daher ist noch nichts darzustellen. Links aus dem Backlink-Tausch von RepGet erscheinen hier, sobald sie geprüft sind.",
       utcDays: "Tage sind Kalendertage in UTC.",
       unitArticles: "Artikel",
       unitClicks: "Klicks",
@@ -18528,7 +18665,7 @@ const de: Messages = {
       identityTitle: "Unternehmens­identität",
       identityHelp: "Wer Sie sind und was Sie tun.",
       marketTitle: "Markt und Zielgruppe",
-      marketHelp: "Wo Sie verkaufen, wen Sie erreichen möchten und in welcher Sprache Ihre Artikel geschrieben werden.",
+      marketHelp: "Wo Ihre Kunden oder Leser sind, wen Sie erreichen möchten und in welcher Sprache Ihre Artikel geschrieben werden.",
       descriptionTitle: "Unternehmens­beschreibung",
       descriptionHelp: "Was das Unternehmen tut und was es auszeichnet, in Ihren eigenen Worten.",
       competitorsTitle: "Wettbewerber",
@@ -18536,7 +18673,7 @@ const de: Messages = {
       brandNameHint: "Der Name, unter dem Ihre Kunden Sie kennen.",
       industryHint: "Was Sie tun, in wenigen Worten.",
       marketPlaceholder: "Germany",
-      countryHint: "Das Land, in dem Sie hauptsächlich verkaufen, auf Englisch geschrieben (zum Beispiel Spain), damit die Keyword-Recherche das richtige Land betrachtet.",
+      countryHint: "Das Land, in dem die meisten Ihrer Kunden oder Leser sind, auf Englisch geschrieben (zum Beispiel Spain), damit die Keyword-Recherche das richtige Land betrachtet.",
       marketNotEnglish: "Die Keyword-Recherche erkennt nur Ländernamen, die auf Englisch geschrieben sind.",
       marketUseEnglish: "{country} verwenden",
       articleLanguage: "Artikelsprache",
@@ -18601,6 +18738,10 @@ const de: Messages = {
       stepsLeft: "Noch {n} Schritt, bis alles von selbst läuft.|Noch {n} Schritte, bis alles von selbst läuft.",
     },
     common: {
+      intentCommercial: "Kommerziell",
+      intentTransactional: "Transaktional",
+      intentInformational: "Informativ",
+      intentNavigational: "Navigation",
       cancel: "Abbrechen",
       done: "Fertig",
       edit: "Bearbeiten",
@@ -18901,7 +19042,7 @@ const de: Messages = {
     },
     credits: {
       title: "Credits",
-      intro: "Ein Credit-Guthaben für Ihren gesamten Arbeitsbereich, das alle Ihre Websites teilen. Setzen Sie es für Backlinks, Leistungen und alles andere in RepGet ein.",
+      intro: "Ein Credit-Guthaben für Ihren gesamten Arbeitsbereich. Jedes Abonnement gilt für eine Website; fügen Sie weitere Websites mit jeweils eigenem Plan hinzu, nutzen alle dieses Guthaben. Setzen Sie es für Backlinks, Leistungen und alles andere in RepGet ein.",
       buy: "Credits kaufen",
       availableHelp: "Credits, die Sie jetzt ausgeben können.",
       daily: "Tägliche Credits",
