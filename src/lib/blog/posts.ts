@@ -170,9 +170,10 @@ export type SitemapPost = { locale: Locale; slug: string; categorySlug: string; 
  * worked out as toBlogPost works them out, so the addresses and dates are
  * the same (app/sitemap.test.ts compares the two).
  *
- * No database configured (CI, a fresh clone building the prebuilt sitemap):
- * none, as listPlansForPrebuiltPage does. A database that fails throws, so a
- * refresh keeps the last good sitemap instead of one without posts.
+ * No database configured (CI, a fresh clone): none, as
+ * listPlansForPrebuiltPage does. A database that fails throws, so the
+ * request fails and a crawler retries later, instead of reading a sitemap
+ * without posts.
  */
 export async function listSitemapPosts(): Promise<SitemapPost[]> {
   if (!isDatabaseConfigured()) return [];
