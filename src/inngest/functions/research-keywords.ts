@@ -14,11 +14,24 @@ import { MODELS } from "@/lib/ai/client";
 import { db } from "@/lib/db";
 import { clusters, keywords, websites } from "@/lib/db/schema";
 import { planCalendar } from "@/lib/keywords/calendar";
-import { articlesToPlan, keptDates, replaceUnstartedPlan } from "@/lib/keywords/replan";
+import { articlesToPlan, keptDates, planSchedule, replaceUnstartedPlan } from "@/lib/keywords/replan";
 import { clusterKeywords } from "@/lib/keywords/cluster";
 import { brandMarks, isBrandSearch } from "@/lib/keywords/brand";
-import { rankKeywords, type SearchIntent } from "@/lib/keywords/score";
+import { knownDifficulty, rankKeywords, type SearchIntent } from "@/lib/keywords/score";
 import { generateSeedKeywords } from "@/lib/keywords/seeds";
+import { applyIntents, classifyKeywordIntents, dropOffTopic, providerIntentsTrustworthy, termsToCheckTopic, termsToClassify } from "@/lib/keywords/intent";
+import { inferSiteType } from "@/lib/keywords/site-type";
+import { foldKeywordVariants, protectedKeywordTerms } from "@/lib/keywords/dedupe";
+import { normalizeTerm } from "@/lib/keywords/variants";
+import {
+  isEmptyProfile,
+  mergeProfile,
+  profileFromSignals,
+  readSiteProfile,
+  saveInferredProfile,
+  seedsFromQueries,
+  topSearchQueries,
+} from "@/lib/keywords/fallback-profile";
 import {
   isDataForSeoConfigured,
   keywordIdeas,
@@ -74,6 +87,8 @@ export const researchKeywords = inngest.createFunction(
        * Without this the status quietly returns to "ready" and the customer is
        * left believing research ran, with no keywords and no explanation.
        */
+      // A first plan RepGet started by itself is tried again by itself (first-plan.ts): nothing for the customer to do.
+      if (event.data.event.data.trigger === "first") return;
       await notify({
         organizationId: event.data.event.data.organizationId as string,
         type: "keywords.failed",
@@ -91,8 +106,8 @@ export const researchKeywords = inngest.createFunction(
       /** The website's owner: whoever pays. */
       organizationId: string;
       reservations?: Reservation[];
-      /** "renewal" when the month's automatic re-plan started it (lib/keywords/renewal.ts). */
-      trigger?: "renewal";
+      /** "renewal": the month's automatic re-plan (lib/keywords/renewal.ts). "first": a new website's first plan (first-plan.ts). */
+      trigger?: "renewal" | "first";
     };
 
     /*
@@ -158,7 +173,7 @@ export const researchKeywords = inngest.createFunction(
     });
 
     const seeds = await step.run("generate-seeds", async () => {
-      const generated = await spend(() => generateSeedKeywords({
+      let profile = {
         brandName: site.brandName,
         industry: site.industry,
         country: site.country,
@@ -168,7 +183,80 @@ export const researchKeywords = inngest.createFunction(
         services: Array.isArray(site.services)
           ? (site.services as string[])
           : [],
-      }));
+      };
+
+      /*
+        A site RepGet could not read (lib/keywords/fallback-profile.ts): the
+        profile is built from its address and its Search Console searches, and
+        saved where empty, instead of ending the run with nothing to plan.
+      */
+      let generated = await spend(() => generateSeedKeywords(profile));
+      let queries: string[] = [];
+      const unread = generated.length === 0 && isEmptyProfile(profile);
+      if (unread) {
+        // First the site itself again: it may simply not have answered at sign-up.
+        try {
+          const reread = await spend(() => readSiteProfile(site.url));
+          if (reread) {
+            const price = PRICING.llm[MODELS.EXTRACTION];
+            await track(organizationId, {
+              kind: "llm",
+              websiteId,
+              provider: "anthropic",
+              model: MODELS.EXTRACTION,
+              costUsd: (reread.textLength / 4 / 1000) * price.inputPer1k + 0.5 * price.outputPer1k,
+              metadata: { purpose: "onboarding_extraction", reread: true },
+            });
+            await saveInferredProfile(websiteId, reread.profile);
+            profile = mergeProfile(profile, reread.profile);
+            logger.warn({ step: "generate-seeds", websiteId, industry: Boolean(profile.industry) }, "Empty profile - the website was read again");
+          }
+        } catch (error) {
+          logger.warn(
+            { step: "generate-seeds", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" },
+            "The website could not be read again",
+          );
+        }
+      }
+      if (unread && isEmptyProfile(profile)) {
+        queries = await topSearchQueries(websiteId);
+        try {
+          const inferred = await spend(() => profileFromSignals({ url: site.url, domain: site.domain, queries }));
+          const price = PRICING.llm[MODELS.EXTRACTION];
+          await track(organizationId, {
+            kind: "llm",
+            websiteId,
+            provider: "anthropic",
+            model: MODELS.EXTRACTION,
+            costUsd: 1 * price.inputPer1k + 0.5 * price.outputPer1k,
+            metadata: { purpose: "profile_from_signals", queries: queries.length },
+          });
+          await saveInferredProfile(websiteId, inferred);
+          profile = mergeProfile(profile, inferred);
+          logger.warn(
+            {
+              step: "generate-seeds",
+              websiteId,
+              queries: queries.length,
+              industry: Boolean(profile.industry),
+              hasDescription: Boolean(profile.description),
+              services: profile.services.length,
+            },
+            "Empty profile - built from the address and Search Console searches",
+          );
+        } catch (error) {
+          logger.warn(
+            { step: "generate-seeds", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" },
+            "Profile from the address and searches could not be built",
+          );
+        }
+      }
+
+      if (unread && !isEmptyProfile(profile)) generated = await spend(() => generateSeedKeywords(profile));
+      if (generated.length === 0 && queries.length > 0) {
+        generated = seedsFromQueries(queries, profile.brandName);
+        logger.warn({ step: "generate-seeds", websiteId, seedCount: generated.length }, "No seeds from the model - using Search Console searches");
+      }
 
       const price = PRICING.llm[MODELS.EXTRACTION];
       await track(organizationId, {
@@ -223,6 +311,18 @@ export const researchKeywords = inngest.createFunction(
       );
     }
 
+    /*
+      The profile as it is now. generate-seeds may have just filled an empty
+      one (lib/keywords/fallback-profile.ts); every step below - the market
+      (country and language), the site's own keywords, the brand to leave out -
+      must use it. Using the one loaded at the start sent an Italian herbalist's
+      seeds to the US English market (2026-11-27: "carmi il dentist").
+    */
+    const profiled = await step.run("reload-profile", async () => {
+      const [row] = await db.select().from(websites).where(eq(websites.id, websiteId)).limit(1);
+      return row ?? site;
+    });
+
     /**
      * Provider metrics. Skipped entirely when unconfigured, so the pipeline
      * still completes with seed keywords and null metrics rather than failing.
@@ -256,13 +356,13 @@ export const researchKeywords = inngest.createFunction(
         used when it can be; see labsMarket for why it sometimes cannot.
       */
       const market = labsMarket(
-        site.country || "United States",
-        site.language || "English",
+        profiled.country || "United States",
+        profiled.language || "English",
       );
       const { location, language } = market;
       if (market.fallback) {
         logger.warn(
-          { step: "fetch-metrics", websiteId, country: site.country, language: site.language, location, marketLanguage: language },
+          { step: "fetch-metrics", websiteId, country: profiled.country, language: profiled.language, location, marketLanguage: language },
           `Keyword market fallback: ${market.fallback}`,
         );
       }
@@ -296,9 +396,9 @@ export const researchKeywords = inngest.createFunction(
           return { metrics: [] as KeywordMetrics[], cached: true, failed: true };
         }),
         // Terms the site already ranks for are usually the cheapest wins.
-        keywordsForSite(site.domain, location, language).catch((error) => {
+        keywordsForSite(profiled.domain, location, language).catch((error) => {
           logger.error(
-            { step: "fetch-metrics", websiteId, provider: "dataforseo", call: "keywordsForSite", domain: site.domain, err: error },
+            { step: "fetch-metrics", websiteId, provider: "dataforseo", call: "keywordsForSite", domain: profiled.domain, err: error },
             "keywordsForSite failed - continuing without its metrics",
           );
           return { metrics: [] as KeywordMetrics[], cached: true };
@@ -386,6 +486,95 @@ export const researchKeywords = inngest.createFunction(
       return { configured: true, rows };
     });
 
+    /**
+     * Intent, as the searcher means it, and the kind of site (lib/keywords/
+     * intent.ts): one Haiku call over the keywords whose label is not a
+     * provider's measurement - the seeds, the rows the provider left blank,
+     * and every row when the provider's labels are all the same (2026-11-27:
+     * 257 of 257 "transactional" on a Ukrainian publisher).
+     *
+     * Only when the provider answered: seed-only rows already carry the seed
+     * model's label, and a second opinion on 30 terms is not worth a call.
+     * A failure never fails research - the labels it had are kept, minus
+     * provider labels that were not trusted.
+     *
+     * The same call marks each provider idea on- or off-topic for this site
+     * (Daniel, 2026-11-27: an interior-design site got articles about irons),
+     * and off-topic ideas are dropped here, before scoring and clustering.
+     * Never dropped, and so never asked about: the seeds made from the
+     * profile, the customer's own keywords and the ones an article or a
+     * planned topic targets. Without a key, or when the call fails, nothing is
+     * filtered - as before.
+     */
+    const labelled = await step.run("classify-intent", async () => {
+      const profile = {
+        brandName: profiled.brandName,
+        industry: profiled.industry,
+        country: profiled.country,
+        language: profiled.language,
+        description: profiled.description,
+        targetAudience: profiled.targetAudience,
+        services: Array.isArray(profiled.services) ? (profiled.services as string[]) : [],
+      };
+      const fallback = inferSiteType(profile);
+      const trusted = providerIntentsTrustworthy(metrics.rows);
+      const untrusted = () =>
+        trusted ? metrics.rows : metrics.rows.map((row) => (row.source === "ai_seed" ? row : { ...row, intent: null }));
+      const forIntent = metrics.configured ? termsToClassify(metrics.rows) : [];
+      // The seeds keep their protection when the provider returned the same term (its row replaced the seed's).
+      const protectedTerms = metrics.configured ? await protectedKeywordTerms(websiteId) : new Set<string>();
+      for (const seed of seeds) protectedTerms.add(normalizeTerm(seed.term));
+      const forTopic = metrics.configured ? termsToCheckTopic(metrics.rows, protectedTerms) : [];
+      const sent = [...new Set([...forIntent, ...forTopic])];
+      if (sent.length === 0) {
+        logger.info({ step: "classify-intent", websiteId, siteType: fallback, classified: 0, providerLabelsTrusted: trusted }, "Intent kept as labelled");
+        return { siteType: fallback, rows: untrusted(), classified: 0 };
+      }
+      try {
+        const result = await spend(() => classifyKeywordIntents(profile, sent));
+        const price = PRICING.llm[MODELS.EXTRACTION];
+        await track(organizationId, {
+          kind: "llm",
+          websiteId,
+          provider: "anthropic",
+          model: MODELS.EXTRACTION,
+          quantity: result.usage.inputTokens + result.usage.outputTokens,
+          costUsd: (result.usage.inputTokens / 1000) * price.inputPer1k + (result.usage.outputTokens / 1000) * price.outputPer1k,
+          metadata: { purpose: "keyword_intent", keywords: sent.length, labelled: result.intents.size, offTopic: result.offTopic.size },
+        });
+        // A term sent only for its topic keeps the provider's (trusted) intent.
+        const intentSet = new Set(forIntent);
+        const intents = new Map([...result.intents].filter(([term]) => intentSet.has(term)));
+        const relevant = dropOffTopic(applyIntents(metrics.rows, intents, intentSet), result.offTopic, protectedTerms);
+        const rows = relevant.rows;
+        logger.info(
+          {
+            step: "classify-intent",
+            websiteId,
+            siteType: result.siteType,
+            inferredSiteType: fallback,
+            sent: sent.length,
+            classified: result.intents.size,
+            providerLabelsTrusted: trusted,
+            topicChecked: forTopic.length,
+            offTopicDropped: relevant.dropped.length,
+            offTopicExamples: relevant.dropped.slice(0, 5),
+            intents: Object.fromEntries(
+              ["informational", "commercial", "transactional", "navigational"].map((intent) => [intent, rows.filter((row) => row.intent === intent).length]),
+            ),
+          },
+          "Keyword intent classified",
+        );
+        return { siteType: result.siteType, rows, classified: result.intents.size };
+      } catch (error) {
+        logger.warn(
+          { step: "classify-intent", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown", providerLabelsTrusted: trusted },
+          "Intent could not be classified - keeping the labels research had",
+        );
+        return { siteType: fallback, rows: untrusted(), classified: 0 };
+      }
+    });
+
     const stored = await step.run("score-and-store", async () => {
       /*
         A search that names the website - its own name or a namesake's,
@@ -393,10 +582,25 @@ export const researchKeywords = inngest.createFunction(
         labelled it (lib/keywords/brand.ts): scored as such, and kept out of
         the plan below.
       */
-      const marks = brandMarks(site);
-      const ranked = rankKeywords(
-        metrics.rows.map((row) => (isBrandSearch(row.term, marks) ? { ...row, intent: "navigational" as const } : row)),
+      const marks = brandMarks(profiled);
+      /*
+        One row per search, not per spelling (lib/keywords/dedupe.ts): an
+        inflection, typo or reordering of a keyword - found now or stored by an
+        earlier run - folds into the most searched form. Before the allowance
+        is counted, so a removed duplicate frees its place.
+      */
+      const folded = await foldKeywordVariants(
+        websiteId,
+        labelled.rows.map((row) => (isBrandSearch(row.term, marks) ? { ...row, intent: "navigational" as const } : row)),
       );
+      if (folded.removed.length + folded.dropped.length > 0) {
+        logger.info(
+          { step: "score-and-store", websiteId, removed: folded.removed.length, dropped: folded.dropped.length, examples: [...folded.removed, ...folded.dropped].slice(0, 5) },
+          "Keyword variants folded into one form",
+        );
+      }
+      // For a publisher, informational searches are the audience, not a penalty (lib/keywords/score.ts).
+      const ranked = rankKeywords(folded.rows, labelled.siteType);
 
       const limit = await checkLimit(websiteId, "keywords");
 
@@ -450,7 +654,11 @@ export const researchKeywords = inngest.createFunction(
         limit.limit === UNLIMITED
           ? ranked.length
           : Math.max(limit.limit - limit.used, 0);
-      const selected = ranked.slice(0, allowance);
+      /*
+        Searches for a business by name last: the plan leaves them out, and a
+        small allowance (Free's 10) spent on them had nothing left to plan.
+      */
+      const selected = [...ranked.filter((k) => k.intent !== "navigational"), ...ranked.filter((k) => k.intent === "navigational")].slice(0, allowance);
 
       if (selected.length > 0) {
         await db
@@ -460,7 +668,8 @@ export const researchKeywords = inngest.createFunction(
               websiteId,
               term: keyword.term,
               volume: keyword.volume,
-              difficulty: keyword.difficulty,
+              // The provider's "nothing measured" 0 is stored as unknown (lib/keywords/score.ts).
+              difficulty: knownDifficulty(keyword.difficulty),
               cpc: keyword.cpc === null ? null : keyword.cpc.toFixed(2),
               intent: keyword.intent,
               priorityScore: keyword.priorityScore,
@@ -497,6 +706,7 @@ export const researchKeywords = inngest.createFunction(
           truncatedByPlan: ranked.length > selected.length,
           planLimit: limit.limit === UNLIMITED ? "unlimited" : limit.limit,
           planUsed: limit.used,
+          siteType: labelled.siteType,
         },
         "Keywords scored and stored",
       );
@@ -541,10 +751,12 @@ export const researchKeywords = inngest.createFunction(
         label. They stay in the keyword list; only the automatic plan skips
         them. A term the customer typed in is theirs to plan, so it stays.
       */
-      const marks = brandMarks(site);
-      const all = everything.filter(
+      const marks = brandMarks(profiled);
+      const plannable = everything.filter(
         (keyword) => keyword.source === "manual" || (keyword.intent !== "navigational" && !isBrandSearch(keyword.term, marks)),
       );
+      // Nothing else at all (a plan spent on business names): a plan around those is better than none.
+      const all = plannable.length > 0 ? plannable : everything;
 
       /*
         A manually added term has no priority score — nothing measured it.
@@ -649,7 +861,13 @@ export const researchKeywords = inngest.createFunction(
         .where(eq(websites.id, websiteId))
         .limit(1);
       if (!row || !inventoryDue(row)) return { read: false };
-      return { read: true, ...(await refreshSiteInventory(websiteId)) };
+      // Reading the site helps the plan; failing to read it must not lose one already paid for.
+      try {
+        return { read: true, ...(await refreshSiteInventory(websiteId)) };
+      } catch (error) {
+        logger.warn({ step: "site-inventory", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "The site's own posts could not be read - planning without them");
+        return { read: false };
+      }
     });
 
     const planned = await step.run("plan-calendar", async () => {
@@ -670,6 +888,7 @@ export const researchKeywords = inngest.createFunction(
         return [];
       }
       const occupied = await keptDates(websiteId);
+      const layout = await planSchedule(websiteId);
 
       const intents = new Map(
         stored
@@ -685,7 +904,18 @@ export const researchKeywords = inngest.createFunction(
         ones take another angle (lib/sites/covered.ts).
       */
       const covered = await coveredTopics(websiteId);
-      const fresh = withoutCovered(grouped, covered);
+      let fresh = withoutCovered(grouped, covered);
+      /*
+        Everything left out: a small plan (Free keeps 10 search terms) on a
+        site whose blog already has an article on each. No plan at all was the
+        answer, and a website that never got its first article. Only what
+        RepGet itself wrote is then left out; the planner still sees the
+        site's own titles and takes another angle.
+      */
+      if (fresh.clusters.length === 0 && grouped.length > 0) {
+        fresh = withoutCovered(grouped, { ...covered, siteTitles: [] });
+        logger.warn({ step: "plan-calendar", websiteId, clusters: grouped.length, replanned: fresh.clusters.length }, "The site's own articles cover every keyword - planning other angles on them");
+      }
       if (fresh.dropped.length > 0) {
         logger.info({ step: "plan-calendar", websiteId, covered: fresh.dropped.length, examples: fresh.dropped.slice(0, 5) }, "Keywords the site already covers were left out of the plan");
       }
@@ -694,7 +924,10 @@ export const researchKeywords = inngest.createFunction(
         planCalendar(fresh.clusters, allowance.count, intents, {
           perMonth: allowance.perMonth,
           occupied,
+          ...layout,
           existingTitles: [...covered.siteTitles, ...covered.writtenTitles],
+          // Titles keep the dashes this language's grammar needs (lib/articles/dashes.ts).
+          language: profiled.language,
         }),
       );
 

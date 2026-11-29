@@ -1,8 +1,9 @@
 "use server";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
+import { DROPPED_TOPIC_STATUS } from "@/lib/admin/draft-deletion-rules.mjs";
 import { db } from "@/lib/db";
 import { calendarItems, clusters, keywords } from "@/lib/db/schema";
 import { requireWebsite } from "@/lib/tenant";
@@ -10,6 +11,7 @@ import { requireEditor } from "@/lib/websites/require-editor";
 import { articlesToPlan } from "@/lib/keywords/replan";
 import { startResearchJob } from "@/lib/keywords/research-job";
 import { checkLimit } from "@/lib/usage";
+import { variantOf } from "@/lib/keywords/variants";
 import { UNLIMITED } from "@/lib/usage-shared";
 import type { ActionResult } from "@/lib/websites/actions";
 
@@ -100,7 +102,8 @@ export async function listCalendar(websiteId: string): Promise<CalendarRow[]> {
           eq(keywords.term, calendarItems.targetKeyword),
         ),
       )
-      .where(eq(calendarItems.websiteId, site.id))
+      // Not a topic whose draft the team deleted on purpose: it is never written again (lib/admin/review-drafts.ts).
+      .where(and(eq(calendarItems.websiteId, site.id), ne(calendarItems.status, DROPPED_TOPIC_STATUS)))
       .orderBy(asc(calendarItems.scheduledFor))
   );
 }
@@ -327,7 +330,20 @@ export async function addKeywords(
     };
   }
 
-  const accepted = terms.slice(0, room);
+  /*
+    Another spelling, ending or word order of a keyword the website already
+    has - or of one earlier in this list - is the same search: skipped, and
+    counted as such, rather than stored as a second row (lib/keywords/
+    variants.ts).
+  */
+  const known = (
+    await db.select({ term: keywords.term }).from(keywords).where(eq(keywords.websiteId, site.id))
+  ).map((row) => row.term);
+  const distinct: string[] = [];
+  for (const term of terms) {
+    if (known.includes(term) || !variantOf(term, [...known, ...distinct])) distinct.push(term);
+  }
+  const accepted = distinct.slice(0, room);
 
   /**
    * onConflictDoNothing, not an error.
@@ -337,7 +353,7 @@ export async function addKeywords(
    * not fail and make them work out which two. The count returned below says
    * what actually happened.
    */
-  const inserted = await db
+  const inserted = accepted.length === 0 ? [] : await db
     .insert(keywords)
     .values(
       accepted.map((term) => ({

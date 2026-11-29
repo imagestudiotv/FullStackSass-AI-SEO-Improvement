@@ -41,6 +41,11 @@ import { seedWebsite } from "@/test/fixtures";
  */
 
 const state = vi.hoisted(() => ({ db: null as unknown, session: null as unknown }));
+// The format is read by a model call (lib/articles/format.ts): none here, a plain guide.
+vi.mock("@/lib/articles/format", async (original) => ({
+  ...(await original<object>()),
+  classifyArticleFormat: async () => ({ format: "guide", minItems: null, basis: "keyword", results: 0 }),
+}));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }) }));
 vi.mock("@/lib/auth-guard", () => ({ getSession: async () => state.session }));
 vi.mock("@/lib/auth", () => ({ ensureOrganization: async () => {} }));
@@ -79,7 +84,7 @@ vi.mock("@/lib/notifications/create", () => ({
     return true;
   }),
 }));
-vi.mock("@/lib/email/lifecycle-triggers", () => ({ emailArticlePublished: vi.fn(), emailArticleFailed: vi.fn() }));
+vi.mock("@/lib/email/lifecycle-triggers", () => ({ emailArticlePublished: vi.fn(), emailArticleFailed: vi.fn(), emailFirstArticleReady: vi.fn() }));
 vi.mock("@/lib/publishing/credentials", () => ({
   resolveIntegration: vi.fn(async () => ({ integrationId: cms.integrationId, providerId: "wordpress" })),
   loadCredentialsById: vi.fn(async () => ({ integrationId: cms.integrationId, providerId: "wordpress", credentials: {} })),

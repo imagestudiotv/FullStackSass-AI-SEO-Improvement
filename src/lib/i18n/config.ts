@@ -113,11 +113,15 @@ export const TOOL_SLUGS = [
   "growth-copilot",
   // The free AI Social Media Post Generator (client, 2026-11-13).
   "social-media-post-generator",
+  // The free AI Blog Writer (owner, 2026-11-27).
+  "blog-writer",
 ] as const;
 
 export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/",
   "/pricing",
+  // Everything RepGet does, tool by tool (client, 2026-11-27; lib/marketing/product-tools.ts).
+  "/features",
   "/about",
   "/faq",
   "/contact",
@@ -126,16 +130,16 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/success-stories/image-studio",
   // The customer directory (client, 2026-11-11 round 2); its profiles, /discover/<slug>, are database pages (lib/discover/paths.ts).
   "/discover",
-  "/publishers",
   "/affiliate",
   // The cash partner program (lib/partners/presentation/copy.ts).
   "/partners",
-  "/backlink-exchange",
   "/blog",
   // lib/blog/shared.ts TEAM_AUTHOR_PATH (client, 2026-10-15: the author page in every language).
   "/blog/author/repget-team",
   "/backlinks",
   "/rank-on-chatgpt",
+  // The AI Blog Writer product page (lib/i18n/ai-blog-writer.ts, client 2026-11-27).
+  "/ai-blog-writer",
   "/docs/integrations",
   ...INTEGRATION_GUIDE_SLUGS.map((slug) => `/docs/integrations/${slug}`),
   "/tools",

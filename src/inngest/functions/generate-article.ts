@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { load } from "cheerio";
 
 import { and, eq, lt, notInArray, or, sql } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
@@ -8,15 +7,19 @@ import { inngest } from "@/inngest/client";
 import { articleTask, articleModelExperiment, estimatedAiCost, type MeasureAi } from "@/lib/ai/article-tasks";
 import { planResearchSearch, rankResearchSources, collectResearchSources, synthesizeResearch, checkResearchEvidence } from "@/lib/articles/research";
 import { correctResearchDraft, needsEvidenceCorrection } from "@/lib/articles/evidence-correction";
-import { articleSearch } from "@/lib/providers/dataforseo";
+import { articleSearch, isDataForSeoConfigured } from "@/lib/providers/dataforseo";
+import { checkArticleFormat, classifyArticleFormat, correctArticleFormat, formatHoldWarning, formatOutcome, formatSearchMarket, needsFormatCheck, type SerpResult } from "@/lib/articles/format";
 import { researchMode, researchNeedsReview, type ResearchBrief } from "@/lib/articles/research-types";
 import { db } from "@/lib/db";
+import type { Executor } from "@/lib/billing/spend-quota";
+import { utcDayStart } from "@/lib/keywords/cadence";
 import {
   articles,
   articleVersions,
   brandVoice,
   calendarItems,
   keywords,
+  spendReservations,
   subscriptions,
   websites,
 } from "@/lib/db/schema";
@@ -25,15 +28,19 @@ import {
   generateOutline,
   type ArticleBrief,
 } from "@/lib/articles/generate";
+import { cleanDashes } from "@/lib/articles/dashes";
+import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
 import { articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
 import { backlinkRequests, placements } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
+import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
 import {
   linkGeneratedArticle,
   stripUnverifiedLinks,
   summarize,
 } from "@/lib/articles/internal-links";
 import { applyTableOfContents } from "@/lib/articles/toc";
+import { emailFirstArticleReady } from "@/lib/email/lifecycle-triggers";
 import { emailTeamArticleHeld } from "@/lib/articles/team-notify";
 import { checkReleasable, heldFromCustomer, PREPARING_MESSAGE, reviewStatusForNewDraft, twoStepArticles } from "@/lib/articles/review";
 import { ArticleInFlightError, lockForEdit } from "@/lib/publishing/dispatch";
@@ -240,6 +247,11 @@ export const generateArticle = inngest.createFunction(
       /**
        * A backlink waiting on this site. Taken at brief time so the same
        * placement cannot be handed to two articles running concurrently.
+       *
+       * Only with the website's Backlink Exchange switched ON: an automatic
+       * partner link is opt-in (lib/backlinks/exchange-switch.ts). The RepGet
+       * team's own placements are not "pending" - they are written into the
+       * draft by an administrator (lib/backlinks/managed.ts).
        */
       const [pending] = await db
         .select({
@@ -253,6 +265,8 @@ export const generateArticle = inngest.createFunction(
           and(
             eq(placements.hostWebsiteId, article.websiteId),
             eq(placements.status, "pending"),
+            eq(placements.managed, false),
+            backlinkExchangeOnSql(placements.hostWebsiteId),
           ),
         )
         .limit(1);
@@ -422,7 +436,49 @@ export const generateArticle = inngest.createFunction(
         .where(eq(articles.id, articleId));
       return result;
     });
-    const writingBrief: ArticleBrief = { ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null };
+    /**
+     * The format the reader expects, read from Google's top results for the
+     * keyword (lib/articles/format.ts): "wishes for a son-in-law" ranks
+     * collections of wishes, so the article must be one (review of
+     * 2026-11-27). One search - cached for three days and often already
+     * paid for by research - and one Haiku call, both metered. Anything that
+     * fails leaves the format unknown and the article is written as before.
+     *
+     * Entitlement is checked before each call (beforeSpend), but the article's
+     * reservation is not consumed here: a fraction of a cent spent before the
+     * outline must not cost the customer the article's slot when the outline
+     * then fails - that slot is given back, as before, until the writing
+     * itself has been paid for.
+     */
+    const formatPlan = await step.run("article-format", async () => {
+      const startedAt = Date.now();
+      try {
+        await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+        const market = isDataForSeoConfigured() ? formatSearchMarket(brief.brief.country, brief.brief.language) : null;
+        let results: SerpResult[] = [];
+        if (market) {
+          try {
+            const found = await paidCall(undefined, () => articleSearch(brief.brief.targetKeyword, market.location, market.language, costUsd =>
+              track(organizationId, {
+                kind: "seo_api", provider: "dataforseo", websiteId: brief.websiteId, costUsd,
+                metadata: { purpose: "article_format_search", articleId, costBasis: costUsd === undefined ? "unknown" : "provider_reported" },
+              })), { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+            results = found.items;
+          } catch {
+            logger.warn({ articleId, step: "article-format" }, "Search results for the format unavailable; judging from the keyword");
+          }
+        }
+        const plan = await paidCall(undefined, () => classifyArticleFormat(brief.brief, results, meter),
+          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        logger.info({ step: "article-format", articleId, format: plan.format, minItems: plan.minItems, basis: plan.basis, results: plan.results, durationMs: Date.now() - startedAt }, "Article format chosen");
+        return plan;
+      } catch (error) {
+        if (error instanceof NonRetriableError) throw error;
+        logger.warn({ articleId, step: "article-format", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Article format could not be chosen; writing without one");
+        return null;
+      }
+    });
+    const writingBrief: ArticleBrief = { ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null, format: formatPlan };
 
     const outline = await step.run("write-outline", async () => {
       const startedAt = Date.now();
@@ -462,7 +518,7 @@ export const generateArticle = inngest.createFunction(
       return { ...result, modelExperiment };
     });
 
-    const draft = await step.run("write-body", async () => {
+    const firstDraft = await step.run("write-body", async () => {
       const startedAt = Date.now();
       const modelExperiment = articleModelExperiment();
       const result = await paidCall(
@@ -495,6 +551,63 @@ export const generateArticle = inngest.createFunction(
 
       return { ...result, modelExperiment };
     });
+
+    /*
+      Does the draft deliver its format? A Haiku check, then at most ONE
+      correction, each its own memoized paid step - a retry never repeats a
+      finished one, and a "no" never starts a loop. Before the evidence
+      checks, so a researched article's corrected text is the one they check.
+      A failed check or correction keeps the draft as written.
+    */
+    const formatReview = await step.run("check-format", async () => {
+      if (!needsFormatCheck(formatPlan, firstDraft.bodyHtml)) return null;
+      try {
+        return await paidCall(reservations, () => checkArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, meter),
+          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+      } catch (error) {
+        if (error instanceof NonRetriableError) throw error;
+        logger.warn({ articleId, step: "check-format" }, "Format check unavailable; keeping the draft");
+        return null;
+      }
+    });
+    const formatFix = await step.run("correct-format", async () => {
+      if (!formatPlan || !formatReview || formatReview.delivers) return null;
+      const modelExperiment = articleModelExperiment();
+      try {
+        const result = await paidCall(reservations, () => correctArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, formatReview, meter),
+          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        logger.info({ step: "correct-format", articleId, format: formatPlan.format, problems: formatReview.problems.length, wordsBefore: firstDraft.wordCount, wordsAfter: result.wordCount }, "Draft corrected to its format");
+        return { ...result, modelExperiment };
+      } catch (error) {
+        if (error instanceof NonRetriableError) throw error;
+        logger.warn({ articleId, step: "correct-format", format: formatPlan.format }, "Format correction could not finish; keeping the draft");
+        return null;
+      }
+    });
+    /*
+      The correction is checked once more, by the same Haiku check. There is
+      no second correction: a "no" here holds the article for a person
+      (formatOutcome) instead of starting a loop. Its own memoized step.
+    */
+    const formatRecheck = await step.run("recheck-format", async () => {
+      if (!formatPlan || !formatFix) return null;
+      try {
+        return await paidCall(reservations, () => checkArticleFormat(formatFix.bodyHtml, writingBrief, formatPlan, meter),
+          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+      } catch (error) {
+        if (error instanceof NonRetriableError) throw error;
+        logger.warn({ articleId, step: "recheck-format" }, "Corrected draft could not be re-checked; holding it for review");
+        return null;
+      }
+    });
+    const formatResult = formatOutcome(formatReview, Boolean(formatFix), formatRecheck);
+    if (formatResult.held && formatPlan) {
+      logger.warn({ articleId, step: "recheck-format", format: formatPlan.format, corrected: Boolean(formatFix),
+        rechecked: Boolean(formatRecheck), problems: formatResult.problems.length }, "Draft still misses its format; held for review");
+    }
+    const draft = formatFix
+      ? { ...firstDraft, bodyHtml: formatFix.bodyHtml, wordCount: formatFix.wordCount, modelExperiment: firstDraft.modelExperiment || formatFix.modelExperiment }
+      : firstDraft;
 
     const checkedResearch = await step.run("check-evidence", async () => {
       if (!research) return null;
@@ -646,7 +759,7 @@ export const generateArticle = inngest.createFunction(
       }
       // The site's own photograph: nothing to make or store.
       if (library?.cover) {
-        return { url: library.cover.url, alt: library.cover.alt, scene: null };
+        return { url: library.cover.url, alt: cleanDashes(library.cover.alt, { language: brief.brief.language }), scene: null };
       }
 
       if (!isImageGenerationConfigured() || !isImageStorageConfigured()) {
@@ -726,7 +839,7 @@ export const generateArticle = inngest.createFunction(
           "Header image generated and saved",
         );
 
-        return { url, alt: generated.alt, scene: scene?.scene ?? null };
+        return { url, alt: cleanDashes(generated.alt, { language: brief.brief.language }), scene: scene?.scene ?? null };
       } catch (error) {
         /*
           The swallow is the point of this log. The catch is deliberate - an
@@ -839,7 +952,10 @@ export const generateArticle = inngest.createFunction(
       if (placed) placedImages.push(placed);
     }
     // Pure, so it is the same on every replay of the steps above.
-    const bodyHtml = placedImages.length > 0 ? placeBodyImages(written.bodyHtml, placedImages) : written.bodyHtml;
+    const bodyHtml =
+      placedImages.length > 0
+        ? placeBodyImages(written.bodyHtml, placedImages.map((picture) => ({ ...picture, alt: cleanDashes(picture.alt, { language: brief.brief.language }) })))
+        : written.bodyHtml;
 
     /**
      * Internal links are chosen here, never by the writer: asked to link, a
@@ -873,6 +989,8 @@ export const generateArticle = inngest.createFunction(
           html: structured,
           internalLinkTarget: brief.brief.internalLinkTarget ?? 0,
           backlinkUrl: brief.brief.backlink?.url ?? null,
+          // No links to other websites but these (lib/articles/outside-links.ts).
+          socialUrls: brief.brief.socialLinks.map((link) => link.url),
         });
         html = result.html;
         linked = result.inserted;
@@ -889,7 +1007,9 @@ export const generateArticle = inngest.createFunction(
           .from(websites)
           .where(eq(websites.id, brief.websiteId))
           .limit(1);
-        html = site ? stripUnverifiedLinks(structured, site, brief.brief.backlink?.url) : structured;
+        html = site
+          ? stripUnverifiedLinks(structured, site, brief.brief.backlink?.url, brief.brief.socialLinks.map((link) => link.url))
+          : structured;
         linked = [];
         logger.warn(
           {
@@ -934,17 +1054,22 @@ export const generateArticle = inngest.createFunction(
     });
 
     await step.run("save-article", async () => {
-      let finalResearch = reviewedResearch;
-      if (finalResearch?.claims.length) {
-        const $ = load(linkedHtml.html);
-        const links = new Set($("a[href]").map((_, node) => $(node).attr("href")).get());
-        if (!finalResearch.sources.some(source => links.has(source.url))) {
-          finalResearch = { ...finalResearch, quality: {
-            checked: finalResearch.quality?.checked ?? false,
-            issues: [...(finalResearch.quality?.issues ?? []), "Research citations were removed during formatting. Review the saved article."],
-          } };
-        }
-      }
+      /*
+        No check that the research sources are still linked: client articles
+        name their sources in plain text and link no other website (Daniel,
+        2026-11-26; lib/articles/outside-links.ts), so a stored article never
+        links one. The evidence check itself is unchanged.
+      */
+      /*
+        A draft that still misses its format after the one correction is held
+        like one with evidence warnings (researchReviewRequired): no publishing
+        path sends it, and the two-step flow does not call it checked, until a
+        person approves the saved version. A researched article also carries
+        the reason among its warnings, which its review panel shows.
+      */
+      const finalResearch = reviewedResearch && formatResult.held && formatPlan
+        ? { ...reviewedResearch, warnings: [...reviewedResearch.warnings, formatHoldWarning(formatPlan, formatResult.problems)] }
+        : reviewedResearch;
       /*
         The managed Partner Network's review gate: a website accepting network
         links has every new draft held for the RepGet team, who place links
@@ -960,7 +1085,7 @@ export const generateArticle = inngest.createFunction(
           .set({
             reviewStatus,
             research: finalResearch,
-            researchReviewRequired: researchNeedsReview(finalResearch) || outline.modelExperiment || written.modelExperiment || articleModelExperiment(),
+            researchReviewRequired: formatResult.held || researchNeedsReview(finalResearch) || outline.modelExperiment || written.modelExperiment || articleModelExperiment(),
             researchApprovedHash: null,
             researchApprovedAt: null,
             researchApprovedBy: null,
@@ -1272,6 +1397,9 @@ export const generateArticle = inngest.createFunction(
       });
     });
 
+    // "Your first article is ready to publish", once per website; held for the team, it goes with their approval (lib/articles/release.ts).
+    await step.run("email-first-article", () => emailFirstArticleReady({ articleId, publishing: autoPublished, written: true }));
+
     /*
       A LEGACY free-articles trial's last free article starts its plan (lib/
       billing/free-articles.ts) - by card; through PayPal the customer is
@@ -1336,9 +1464,29 @@ type QueueOutcome =
   | { ok: true; articleId: string }
   | { ok: false; error: string };
 
+/** Who starts the article: RepGet by itself (the scheduler, which keeps the pace) or a person. */
+type StartOptions = { automatic?: boolean; now?: Date };
+
+/** The scheduler's answer when the website's pace has no room left (lib/articles/pace.ts). */
+export const PACE_REACHED = "The pace of this website's plan allows no more articles for now";
+
+/**
+ * How often an article whose writing failed is tried again BY ITSELF. Before
+ * this the scheduler re-queued a failed topic on every run, for ever: a topic
+ * that could not be written was paid for twice a day and kept every topic
+ * after it from being written at all.
+ *
+ *  - spent: tries that reached a paid call;
+ *  - total: every try, including those that failed before spending (a
+ *    provider outage), which cost nothing but must end too.
+ */
+export const AUTO_RETRIES = { spent: 2, total: 5 } as const;
+
 const NOT_ENTITLED =
   "This workspace has no active plan. Choose one to keep writing.";
 const ALREADY_WRITING = "This article is already being written";
+/** Every automatic try of a failed article is used (AUTO_RETRIES): it waits for a person. */
+export const RETRIES_USED = "This article could not be written after several tries";
 
 function isInactive(reason: string | null): boolean {
   return reason === "no_active_plan" || reason === "subscription_inactive";
@@ -1394,6 +1542,7 @@ function generationJob(data: {
 export async function queueArticleForCalendarItem(
   websiteId: string,
   calendarItemId: string,
+  options: StartOptions = {},
 ): Promise<QueueOutcome> {
   const [item] = await db
     .select()
@@ -1425,8 +1574,13 @@ export async function queueArticleForCalendarItem(
     .limit(1);
 
   if (existing) {
+    // The scheduler takes topics without an article; a second try of a failed one is retryFailedArticle.
+    if (options.automatic) return { ok: false, error: ALREADY_WRITING };
     return requeueArticle({ websiteId, articleId: existing.id, status: "queued" });
   }
+
+  // The title keeps the dashes its language's grammar needs (lib/articles/dashes.ts).
+  const [site] = await db.select({ language: websites.language }).from(websites).where(eq(websites.id, websiteId)).limit(1);
 
   /**
    * A NEW article: one slot of this period's allowance, reserved in the same
@@ -1441,6 +1595,9 @@ export async function queueArticleForCalendarItem(
       sql`select pg_advisory_xact_lock(hashtextextended(${`article-item:${calendarItemId}`}, 0))`,
     );
 
+    // Every start waits here for the website's others, so the count below includes them.
+    await lockPace(tx, websiteId);
+
     // Another request may have created it while this one waited.
     const [raced] = await tx
       .select({ id: articles.id })
@@ -1448,6 +1605,18 @@ export async function queueArticleForCalendarItem(
       .where(eq(articles.calendarItemId, calendarItemId))
       .limit(1);
     if (raced) return { ok: false as const, error: ALREADY_WRITING };
+
+    /*
+      The pace, counted under the lock: two overlapping scheduler runs (the
+      cron, and the one a finished research wakes) cannot both take the day's
+      article. A person's press is not refused, and it counts.
+    */
+    if (options.automatic) {
+      if ((await startsLeft(websiteId, options.now, tx)).left === 0) return { ok: false as const, error: PACE_REACHED };
+      // Only a topic still planned: never one dropped since ("skipped", lib/admin/draft-deletion-rules.mjs).
+      const [topic] = await tx.select({ status: calendarItems.status }).from(calendarItems).where(eq(calendarItems.id, calendarItemId)).limit(1);
+      if (topic?.status !== "planned") return { ok: false as const, error: "This topic is not planned any more" };
+    }
 
     const allowance = await articleAllowanceRule(websiteId, tx);
     if (!allowance.ok) return { ok: false as const, error: NOT_ENTITLED };
@@ -1503,7 +1672,8 @@ export async function queueArticleForCalendarItem(
         id: articleId,
         websiteId,
         calendarItemId,
-        title: item.title,
+        // A topic planned before the titles were written without dashes (lib/articles/dashes.ts).
+        title: cleanDashes(item.title, { kind: "title", language: site?.language }),
         targetKeyword: item.targetKeyword,
         status: "queued",
       })
@@ -1571,6 +1741,9 @@ export async function requeueArticle(input: {
   articleId: string;
   /** What the row shows while waiting: a refresh shows "generating" at once. */
   status: "queued" | "generating";
+  /** A second try RepGet makes by itself (retryFailedArticle): bounded, and within the pace. */
+  automatic?: boolean;
+  now?: Date;
 }): Promise<QueueOutcome> {
   const { websiteId, articleId } = input;
 
@@ -1618,22 +1791,29 @@ export async function requeueArticle(input: {
     return { ok: false, error: freePlanMessage("rewriteLocked") };
   }
 
-  const slot = await reserveAll(
-    [
-      {
-        key: `article-rewrite:${websiteId}`,
-        limit: REWRITES_PER_WEBSITE_PER_DAY,
-        window: { seconds: 24 * 60 * 60 },
-      },
-    ],
+  const rules: QuotaRule[] = [
     {
-      operation: "article.rewrite",
-      organizationId,
-      websiteId,
-      metadata: { articleId },
+      key: `article-rewrite:${websiteId}`,
+      limit: REWRITES_PER_WEBSITE_PER_DAY,
+      window: { seconds: 24 * 60 * 60 },
     },
-  );
+  ];
+  const reserveContext = { operation: "article.rewrite", organizationId, websiteId, metadata: { articleId } };
+  const slot = input.automatic
+    ? await db.transaction(async (tx) => {
+        // As a new article's start: the pace is counted, and the attempts, with every other start waiting.
+        await lockPace(tx, websiteId);
+        const refused = await automaticRetryRefused(tx, websiteId, articleId, input.now);
+        if (refused) return { ok: false as const, refused };
+        return reserveAll(
+          [...rules, { key: autoRetryKey(websiteId), limit: REWRITES_PER_WEBSITE_PER_DAY, window: { seconds: 24 * 60 * 60 } }],
+          reserveContext,
+          { executor: tx, now: input.now },
+        );
+      })
+    : await reserveAll(rules, reserveContext);
   if (!slot.ok) {
+    if ("refused" in slot) return { ok: false, error: slot.refused };
     return {
       ok: false,
       error: `This website has rewritten ${REWRITES_PER_WEBSITE_PER_DAY} articles in the last day. Try again later.`,
@@ -1694,4 +1874,39 @@ export async function requeueArticle(input: {
 
   await deliverNow(job.id);
   return { ok: true, articleId };
+}
+
+/**
+ * Why the scheduler may not try a failed article again now, or null when it
+ * may. Read under lockPace. An article that already counts for today (it
+ * failed today) takes no more of the day's pace.
+ */
+async function automaticRetryRefused(
+  tx: Executor,
+  websiteId: string,
+  articleId: string,
+  now: Date = new Date(),
+): Promise<string | null> {
+  const [tries] = await tx
+    .select({
+      total: sql<number>`count(*)::int`,
+      spent: sql<number>`(count(*) filter (where ${spendReservations.state} = 'consumed'))::int`,
+      today: sql<number>`(count(*) filter (where ${spendReservations.countedAt} >= ${utcDayStart(now).toISOString()}::timestamp))::int`,
+    })
+    .from(spendReservations)
+    .where(and(eq(spendReservations.key, autoRetryKey(websiteId)), sql`${spendReservations.metadata} ->> 'articleId' = ${articleId}`));
+  if (Number(tries?.spent ?? 0) >= AUTO_RETRIES.spent || Number(tries?.total ?? 0) >= AUTO_RETRIES.total) return RETRIES_USED;
+
+  const [row] = await tx.select({ createdAt: articles.createdAt }).from(articles).where(eq(articles.id, articleId)).limit(1);
+  if (!row) return "Article not found";
+  const countsToday = row.createdAt >= utcDayStart(now) || Number(tries?.today ?? 0) > 0;
+  if (!countsToday && (await startsLeft(websiteId, now, tx)).left === 0) return PACE_REACHED;
+  return null;
+}
+
+/** An article whose writing failed, tried again by itself: bounded (AUTO_RETRIES), and within the website's pace. */
+export async function retryFailedArticle(websiteId: string, articleId: string, now?: Date): Promise<QueueOutcome> {
+  const entitled = await isEntitledToSpend(websiteId, { freeArticles: true });
+  if (!entitled.ok) return { ok: false, error: entitled.error };
+  return requeueArticle({ websiteId, articleId, status: "queued", automatic: true, now });
 }

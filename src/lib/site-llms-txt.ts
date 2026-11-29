@@ -1,3 +1,5 @@
+import { featuresPageCopy } from "@/lib/i18n/features-page";
+import { AI_BLOG_WRITER_LINK_LABEL, AI_BLOG_WRITER_PATH, aiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
 import { getMessages } from "@/lib/i18n/messages";
 import { CASE_STUDY_COPY, CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
 import { DOCS_UI_EN, INTEGRATION_DOCS } from "@/lib/publishing/docs";
@@ -24,14 +26,16 @@ import { TOOLS } from "@/lib/tools/registry";
  * i18n ones read from the English messages (the guides' from lib/publishing/docs.ts, the tools hub's from lib/tools/i18n/common.ts), the rest kept identical to the
  * page (site-llms-txt.test.ts checks each against its page file).
  *
- * Left out for now: /backlink-exchange and /publishers. Their descriptions use
- * the link-exchange framing the client asked to reword, and this file would
- * repeat it to every assistant. Add them back once the new wording is approved.
+ * Never listed: /backlink-exchange and /publishers. Their link-exchange
+ * framing was being reworded, and since 2026-11-21 both pages are gone - they
+ * redirect to /backlinks and /partners (lib/seo/moved-pages.ts).
  */
 
 export type LlmsPost = { slug: string; title: string; description: string };
 
 type Link = { label: string; path: string; note?: string | null };
+
+const FEATURES_EN = featuresPageCopy("en");
 
 /** The homepage's title, as a sentence, and its description (lib/seo/home-metadata.ts), as one summary. */
 const SUMMARY = `RepGet is an AI SEO platform for articles, social posts and videos. ${HOME_META.en.description}`;
@@ -41,7 +45,7 @@ const SUMMARY = `RepGet is an AI SEO platform for articles, social posts and vid
  * in the messages. Each must stay identical to that page's meta description.
  */
 export const PAGE_NOTES = {
-  "/pricing": "Simple monthly pricing. Every plan includes everything; plans differ in how much we write for you and how many backlinks you get. Cancel any time.",
+  "/pricing": "Simple monthly pricing. Plans differ in how much we write for you, how many backlinks you get and whether RepGet promotes you. Cancel any time.",
   "/blog":
     "Guides, comparisons and playbooks for getting found on Google and cited by AI assistants - written for people who run a business, not marketers.",
   "/privacy": "What data RepGet collects, why, how it is stored and protected, who we share it with, how long we keep it and your rights.",
@@ -83,7 +87,10 @@ export function buildSiteLlmsTxt(siteUrl: string, posts: LlmsPost[]): string {
     "",
     `> ${SUMMARY}`,
     ...section(site, "Product", [
+      // The five tools and Growth Copilot (lib/marketing/product-tools.ts), in the page's own description.
+      { label: FEATURES_EN.metaTitle, path: "/features", note: FEATURES_EN.metaDescription },
       { label: "Pricing", path: "/pricing", note: PAGE_NOTES["/pricing"] },
+      { label: AI_BLOG_WRITER_LINK_LABEL.en, path: AI_BLOG_WRITER_PATH, note: aiBlogWriterCopy("en").metaDescription },
       { label: t.faq.metaTitle, path: "/faq", note: t.faq.metaDescription },
       { label: t.successStories.metaTitle, path: "/success-stories", note: t.successStories.metaDescription },
       { label: CASE_STUDY_COPY.en.metaTitle, path: CASE_STUDY_PATH, note: CASE_STUDY_COPY.en.metaDescription },

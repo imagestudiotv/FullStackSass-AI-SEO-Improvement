@@ -33,6 +33,8 @@ export type AdminAction =
   | "user.deleted"
   | "organization.deleted"
   | "website.deleted"
+  /* Articles per day for one website (lib/admin/daily-limits.ts). */
+  | "website.articles_per_day_changed"
   /* The managed Partner Network (lib/backlinks/managed.ts). */
   | "network.placement_added"
   | "network.placement_removed"
@@ -65,6 +67,7 @@ export type AdminAction =
   | "blog.autopilot_run_started"
   /* Feedback from customers and visitors (lib/admin/feedback.ts). */
   | "feedback.status_changed"
+  | "feedback.marked_all_read"
   | "feedback.replied"
   | "feedback.deleted"
   | "testimonial.created"
@@ -89,6 +92,9 @@ export type AdminAction =
   | "free_plan.cap_changed"
   /* The bar above the public site's header (lib/admin/site-banner.ts). */
   | "site.banner_saved"
+  /* The free tools' switches and daily AI caps (lib/admin/free-tools.ts). */
+  | "free_tool.switched"
+  | "free_tool.cap_changed"
   /* Earn Credits claims (lib/earn/admin.ts). */
   | "earn.approved"
   | "earn.declined"
@@ -96,6 +102,16 @@ export type AdminAction =
   | "website_project.quoted"
   | "website_project.declined"
   | "website_project.fulfilled"
+  /* Service orders delivered by hand (lib/admin/service-orders.ts). */
+  | "service_order.delivered"
+  /* Email broadcasts (lib/admin/broadcasts.ts, lib/broadcasts). */
+  | "broadcast.saved"
+  | "broadcast.deleted"
+  | "broadcast.test_sent"
+  | "broadcast.scheduled"
+  | "broadcast.sent"
+  | "broadcast.returned"
+  | "broadcast.cancelled"
   /* The cash partner program (lib/partners). */
   | PartnerAuditAction;
 

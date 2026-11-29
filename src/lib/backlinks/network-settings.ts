@@ -7,11 +7,15 @@ import { siteScope } from "@/lib/articles/link-guard";
 import { verifyUrl } from "@/lib/articles/link-verify";
 import { twoStepArticles } from "@/lib/articles/review";
 import { DEFAULT_MONTHLY_CAP } from "@/lib/backlinks/network-defaults";
+import { backlinkExchangeOn, writeBacklinkExchange } from "@/lib/backlinks/exchange-switch";
 import { db } from "@/lib/db";
+import { BACKLINK_EXCHANGE_COPY } from "@/lib/i18n/backlink-exchange";
+import { resolveAppLocale } from "@/lib/i18n/app-locale";
 import { articles, backlinkRequests, backlinkTargets, domainMetrics, networkSites, placements } from "@/lib/db/schema";
 import { AUTHORITY_METRIC } from "@/lib/authority/metric";
 import { effectiveMinSourceRank, minRankCapFor } from "@/lib/backlinks/authority-cap";
 import { isDataForSeoConfigured } from "@/lib/providers/dataforseo";
+import { isWebsiteConnected } from "@/lib/publishing/website-connection";
 import { requireWebsite } from "@/lib/tenant";
 import type { ActionResult } from "@/lib/websites/actions";
 import { checkTargetUrl } from "@/lib/websites/ownership";
@@ -34,7 +38,19 @@ export type TargetPriority = (typeof PRIORITIES)[number];
 export type NetworkTarget = { id: string; url: string; note: string | null; priority: string; position: number };
 
 export type PartnerNetwork = {
+  /**
+   * The website is connected to RepGet (lib/publishing/website-connection.ts).
+   * Until it is, it is not in the network whatever is stored, and every
+   * setting below waits (Daniel, 2026-11-24).
+   */
+  connected: boolean;
   participating: boolean;
+  /**
+   * The Backlink Exchange: automatic partner links in this website's
+   * articles, OPT-IN and off by default (lib/backlinks/exchange-switch.ts).
+   * Only while participating; the RepGet team's own placements do not read it.
+   */
+  exchange: boolean;
   monthlyCap: number;
   targets: NetworkTarget[];
   /** Articles of this website still waiting for the RepGet team's review. */
@@ -88,8 +104,12 @@ export async function getPartnerNetwork(websiteId: string): Promise<PartnerNetwo
       ),
     );
   const maxMinSourceRank = await minRankCapFor(site.id);
+  const connected = await isWebsiteConnected(site.id);
+  const participating = connected && Boolean(row?.acceptingLinks);
   return {
-    participating: Boolean(row?.acceptingLinks),
+    connected,
+    participating,
+    exchange: participating && (await backlinkExchangeOn(site.id)),
     monthlyCap: row?.monthlyCap ?? DEFAULT_MONTHLY_CAP,
     targets,
     inReview: review?.n ?? 0,
@@ -120,6 +140,13 @@ async function authorityAvailability(): Promise<PartnerNetwork["authority"]> {
   return (denied?.n ?? 0) > 0 ? "no_access" : "available";
 }
 
+/** Said by every action below while the website is not connected; the page offers none of them. */
+const NOT_CONNECTED = "Connect your website first, in Integrations. Then you can join the Partner Network.";
+
+async function notConnected(websiteId: string): Promise<{ ok: false; error: string } | null> {
+  return (await isWebsiteConnected(websiteId)) ? null : { ok: false, error: NOT_CONNECTED };
+}
+
 /**
  * The minimum DataForSEO Rank (0-100, whole numbers) this website accepts
  * for sites linking to it; null clears it. Only when the metric is available.
@@ -130,6 +157,8 @@ export async function setMinSourceRank(
 ): Promise<ActionResult<{ minSourceRank: number | null }>> {
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
+  const waiting = await notConnected(guard.context.site.id);
+  if (waiting) return waiting;
   if (value !== null && (!Number.isInteger(value) || value < 0 || value > AUTHORITY_METRIC.scaleMax)) {
     return { ok: false, error: `Choose a whole number from 0 to ${AUTHORITY_METRIC.scaleMax}` };
   }
@@ -151,7 +180,8 @@ export async function setMinSourceRank(
 }
 
 /**
- * Turns participation on or off.
+ * Turns participation on or off. ON needs a connected website; OFF never
+ * does, so nobody is kept in the network by a lost connection.
  *
  * OFF stops new placements - the RepGet team can no longer place links in
  * this website's articles or to its pages - and releases its articles that
@@ -171,6 +201,10 @@ export async function setParticipation(
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
+  if (enabled) {
+    const waiting = await notConnected(site.id);
+    if (waiting) return waiting;
+  }
 
   const result = await db.transaction(async (tx) => {
     await tx
@@ -178,6 +212,8 @@ export async function setParticipation(
       .values({ websiteId: site.id, acceptingLinks: enabled, monthlyCap: DEFAULT_MONTHLY_CAP })
       .onConflictDoUpdate({ target: networkSites.websiteId, set: { acceptingLinks: enabled, updatedAt: new Date() } });
     if (enabled) return { released: 0, keptInReview: 0 };
+    // Leaving the network switches the Backlink Exchange off too: joining again never turns automatic links back on by itself.
+    await writeBacklinkExchange(site.id, false, `user:${guard.context.userId}`, tx);
 
     /*
       Leaving the network ends the Partner Network's review. It does not end
@@ -220,6 +256,28 @@ export async function setParticipation(
 }
 
 /**
+ * The Backlink Exchange switch (lib/backlinks/exchange-switch.ts): automatic
+ * partner links in this website's articles, opt-in. ON needs a connected
+ * website that takes part in the Partner Network; OFF never needs anything.
+ * The RepGet team's own placements are not affected either way.
+ */
+export async function setBacklinkExchange(websiteId: string, enabled: boolean): Promise<ActionResult<{ exchange: boolean }>> {
+  const guard = await requireEditor(websiteId);
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const { site } = guard.context;
+  if (enabled) {
+    // Refusals in the reader's language, as the switch's own words are (partner-network-card.tsx).
+    const words = async () => BACKLINK_EXCHANGE_COPY[await resolveAppLocale(guard.context.userId)];
+    if (!(await isWebsiteConnected(site.id))) return { ok: false, error: (await words()).connectFirst };
+    const [row] = await db.select({ accepting: networkSites.acceptingLinks }).from(networkSites).where(eq(networkSites.websiteId, site.id)).limit(1);
+    if (!row?.accepting) return { ok: false, error: (await words()).participationFirst };
+  }
+  await writeBacklinkExchange(site.id, enabled, `user:${guard.context.userId}`);
+  revalidatePath(`/websites/${site.id}/backlinks`);
+  return { ok: true, data: { exchange: enabled } };
+}
+
+/**
  * Adds a page this website wants links to: on its OWN site (by hostname, not
  * substring) and verified to exist right now, through the SSRF-safe layer.
  */
@@ -230,6 +288,8 @@ export async function addTarget(
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
+  const waiting = await notConnected(site.id);
+  if (waiting) return waiting;
 
   const typed = input.url.trim();
   const checked = checkTargetUrl(/^https?:\/\//i.test(typed) ? typed : `https://${typed}`, site.domain);
@@ -278,6 +338,8 @@ export async function removeTarget(websiteId: string, targetId: string): Promise
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
+  const waiting = await notConnected(site.id);
+  if (waiting) return waiting;
   const removed = await db
     .delete(backlinkTargets)
     .where(and(eq(backlinkTargets.id, targetId), eq(backlinkTargets.websiteId, site.id)))
@@ -291,6 +353,8 @@ export async function setTargetPriority(websiteId: string, targetId: string, pri
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
+  const waiting = await notConnected(site.id);
+  if (waiting) return waiting;
   if (!PRIORITIES.includes(priority as TargetPriority)) return { ok: false, error: "Unknown priority" };
   const updated = await db
     .update(backlinkTargets)
@@ -307,6 +371,8 @@ export async function moveTarget(websiteId: string, targetId: string, direction:
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
+  const waiting = await notConnected(site.id);
+  if (waiting) return waiting;
   return db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`targets:${site.id}`}))`);
     const rows = await tx

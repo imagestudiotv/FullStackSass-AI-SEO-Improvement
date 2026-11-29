@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, not, sql } from "drizzle-orm";
 import type { Metadata } from "next";
 
 import { queueJob } from "@/inngest/send";
@@ -10,9 +10,10 @@ import { readCreditSettings } from "@/lib/credits/prices";
 import { db } from "@/lib/db";
 import { socialAccounts, videoIdeaBatches, videoIdeas, videoMedia } from "@/lib/db/schema";
 import { getAppMessages } from "@/lib/i18n/app-locale";
-import { plural } from "@/lib/i18n/format";
+import { format, plural } from "@/lib/i18n/format";
 import { VIDEOS_COPY } from "@/lib/i18n/videos";
 import { isBundleConfigured } from "@/lib/social/bundle";
+import { pauseKind } from "@/lib/social/pause";
 import { requireWebsitePage } from "@/lib/tenant";
 import {
   CAPTION_STYLES,
@@ -36,18 +37,26 @@ import {
   type VideoScript,
   type VideoStyle,
 } from "@/lib/video/formats";
+import { customerDestinations, customerNote, customerStatus, isReturned } from "@/lib/video/customer-view";
 import { totalViews } from "@/lib/video/followup";
-import { MUSIC_TRACKS } from "@/lib/video/music";
+import { moveMadeClipsOffPendingIdeas } from "@/lib/video/ideas";
+import { returnedSql, savedVideosWhere, todaysIdeasWhere } from "@/lib/video/lists";
+import { productionChoicesOf } from "@/lib/video/cost";
+import { MUSIC_TRACKS, MUSIC_VOLUME, ideaTrack, musicUrl } from "@/lib/video/music";
 import { brandLook, readVideoSettings, videoAccess, type VideoSettings } from "@/lib/video/settings";
+import { trialFreeVideos } from "@/lib/video/trial-free";
 import type { ProductionReelProps } from "@/remotion/props";
 
 import { DAILY_MAX_ATTEMPTS, ideaAllowance } from "@/lib/video/batches";
-import { readDestinations } from "@/lib/video/destinations";
 import { readNativeAudio } from "@/lib/video/native-audio";
 import { videoPublishingStatus } from "@/lib/video/publish-actions";
 import { reviewBlocksAutoPublish } from "@/lib/video/review";
+import { previewClips, previewSceneProps } from "@/lib/video/preview-media";
 import { videoProfile } from "@/lib/video/strategy/profile";
+import { readTags, YOUTUBE_TAGS_KEY } from "@/lib/video/youtube-tags";
+import { cleanClipText } from "@/remotion/clip-text";
 
+import { POSTED_STATUSES } from "./logic";
 import { VideosPanel, type IdeaView, type VideoAccountView } from "./videos-panel";
 
 export const dynamic = "force-dynamic";
@@ -59,13 +68,13 @@ export async function generateMetadata({ params }: PageProps<"/websites/[website
   return { title: VIDEOS_COPY[locale].title };
 }
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** How often the page looks again while a video is being made or published. */
 const REFRESH_SECONDS = 10;
 
 /**
- * Videos (client, 2026-10-29; docs/videos.md): today's ideas to swipe, the
- * videos made from them, what was posted, and the settings, under a strip of
+ * Videos (client, 2026-10-29; docs/videos.md): today's ideas, one at a time,
+ * the saved videos made from them (not published yet), what is scheduled or
+ * posted, and the settings, under a strip of
  * three numbers (ideas ready, made today, credits available). Only reads - and
  * asks for today's ideas when the website has none yet, so the first visit
  * is not an empty page.
@@ -78,36 +87,41 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
 
   const now = new Date();
   const today = now.toISOString().slice(0, 10);
+  // An idea written before its clip went into a video (an older batch, another tab) gets the next clip in the
+  // website's order before it is shown (client, 2026-11-26: "same clips from saved and new suggestion").
+  await moveMadeClipsOffPendingIdeas(site.id, now).catch((error) => console.error("[video] clips not moved off made ones", { websiteId: site.id, error }));
   const [level, settings, ideas, made, posted, approvedToday, media, accounts, credits, wallet, { t, locale }, query, allowance, profile, publishingStatus] = await Promise.all([
     videoAccess(site.id),
     readVideoSettings(site.id),
     db
       .select()
       .from(videoIdeas)
-      .where(and(eq(videoIdeas.websiteId, site.id), eq(videoIdeas.day, today), eq(videoIdeas.status, "new")))
+      .where(todaysIdeasWhere(site.id, now))
       .orderBy(videoIdeas.createdAt),
+    // Saved Videos (client, 2026-11-21): approved, not scheduled or published yet.
+    db
+      .select()
+      .from(videoIdeas)
+      .where(savedVideosWhere(site.id, now))
+      .orderBy(desc(videoIdeas.approvedAt))
+      .limit(40),
+    // Posted: what is scheduled or on its way (any age), then what is out, newest first.
     db
       .select()
       .from(videoIdeas)
       .where(
         and(
           eq(videoIdeas.websiteId, site.id),
-          inArray(videoIdeas.status, ["approved", "making", "ready", "draft", "scheduled", "posting", "failed"]),
-          gte(videoIdeas.updatedAt, new Date(now.getTime() - 30 * DAY_MS)),
+          inArray(videoIdeas.status, [...POSTED_STATUSES]),
         ),
       )
-      .orderBy(desc(videoIdeas.approvedAt))
+      .orderBy(sql`case when ${videoIdeas.status} = 'posted' then 1 else 0 end`, desc(sql`coalesce(${videoIdeas.postedAt}, ${videoIdeas.scheduledFor}, ${videoIdeas.updatedAt})`))
       .limit(40),
-    db
-      .select()
-      .from(videoIdeas)
-      .where(and(eq(videoIdeas.websiteId, site.id), eq(videoIdeas.status, "posted")))
-      .orderBy(desc(videoIdeas.postedAt))
-      .limit(30),
     db
       .select({ n: sql<number>`count(*)::int` })
       .from(videoIdeas)
-      .where(and(eq(videoIdeas.websiteId, site.id), gte(videoIdeas.approvedAt, new Date(`${today}T00:00:00Z`)))),
+      // A make that failed made nothing (its idea is back in the deck).
+      .where(and(eq(videoIdeas.websiteId, site.id), gte(videoIdeas.approvedAt, new Date(`${today}T00:00:00Z`)), not(returnedSql))),
     db.select().from(videoMedia).where(eq(videoMedia.websiteId, site.id)).orderBy(desc(videoMedia.createdAt)),
     db.select().from(socialAccounts).where(eq(socialAccounts.websiteId, site.id)),
     readCreditSettings(),
@@ -151,10 +165,26 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
     tonePreset: profile?.tonePreset ?? settings.tonePreset,
   };
   const brand = brandLook(site, settings.logoUrl);
+  // The clip each idea's preview plays before it is made (client, 2026-11-21): its POV clip or the hook clip picked for it.
+  const clips = await previewClips(ideas.map((row) => row.plan as ShotPlan | null));
+  const previewClipOf = new Map(ideas.map((row, i) => [row.id, clips[i]]));
   const view = (row: (typeof ideas)[number]): IdeaView => {
     const script = row.script as VideoScript;
     const timing = row.timing as { words: ReelProps["words"]; sceneStartsMs: number[] } | null;
     const voiced = Boolean(row.voiceUrl && timing);
+    const plan = row.plan as ShotPlan | null;
+    // The music it is (or will be) made with, so the preview is heard as the video will be (client, 2026-11-23).
+    const direction = plan && Array.isArray(plan.scenes) && isCreativeDirection(row.direction) ? row.direction : "animated";
+    const track = ideaTrack({
+      id: row.id,
+      style: row.style,
+      musicTrack: row.musicTrack,
+      direction,
+      hasProduction: Boolean(row.production),
+      music: productionChoicesOf(row).music,
+      planMood: plan?.musicMood ?? null,
+      websiteMusic: settings.music,
+    });
     const props: ProductionReelProps = {
       style: row.style as VideoStyle,
       brand,
@@ -163,25 +193,30 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
       words: voiced ? timing!.words : [],
       sceneStartsMs: voiced ? timing!.sceneStartsMs : silentTiming(script).sceneStartsMs,
       voiceMs: voiced ? Math.min(row.durationMs ?? 0, MAX_REEL_SECONDS * 1000) : 0,
-      music: null,
+      music: track ? { url: musicUrl(track, ""), volume: voiced ? MUSIC_VOLUME.underVoice : MUSIC_VOLUME.alone } : null,
       media: (row.media as MediaItem[]) ?? [],
       captions: row.captions,
       // The idea's own production (direction, shots, audio, captions), so the preview shows what will be made;
-      // before it is made, footage, voice and music are not chosen yet: the templates say it is a concept.
+      // before it is made, footage and voice are not chosen yet: the templates say it is a concept.
       direction: isCreativeDirection(row.direction) ? row.direction : "animated",
       plan: (row.plan as ShotPlan | null) ?? null,
       production: (row.production as ProductionChoices | null) ?? null,
       format: isVideoFormat(row.format) ? row.format : "reel",
       concept: !voiced,
       language: row.language,
+      ...previewSceneProps(voiced, plan, script, productionChoicesOf(row), row.format, previewClipOf.get(row.id)),
     };
     return {
       id: row.id,
+      // An idea a failed make brought back is another card of the deck: the one approved here stays handled.
+      deckKey: isReturned(row) ? `${row.id}@${row.updatedAt.getTime()}` : row.id,
+      returned: isReturned(row),
       format: row.format,
       style: row.style,
       title: row.title,
       caption: row.caption,
-      status: row.status,
+      // What failed is the team's to know: the customer sees the idea back, or the video ready (customer-view.ts).
+      status: customerStatus(row),
       voice: row.voice,
       musicTrack: row.musicTrack,
       captions: row.captions,
@@ -196,18 +231,19 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
       stats: row.stats ?? {},
       statsAt: row.statsAt?.toISOString() ?? null,
       views: totalViews(row.stats),
-      error: row.error,
+      error: customerNote(row.error),
       category: isIdeaCategory(row.category) ? row.category : "educational",
       direction: isCreativeDirection(row.direction) ? row.direction : "animated",
       why: row.why,
       techniques: row.techniques ?? [],
       production: productionOf(row, settings),
-      overrides: (row.overrides ?? {}) as IdeaOverrides,
+      overrides: Object.fromEntries(Object.entries(row.overrides ?? {}).filter(([key]) => key !== YOUTUBE_TAGS_KEY)) as IdeaOverrides,
+      youtubeTags: readTags(row.overrides),
       reviewStatus: row.reviewStatus,
       reviewReasons: row.reviewReasons ?? [],
       claims: (row.claims ?? []) as FactClaim[],
       reviewBlocks: reviewBlocksAutoPublish(row),
-      destinations: readDestinations(row.destinations) as Record<string, DestinationState>,
+      destinations: customerDestinations(row.destinations) as Record<string, DestinationState>,
       nativeAudio: readNativeAudio(row.nativeAudio),
     };
   };
@@ -218,12 +254,23 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
       platform: account.platform,
       username: account.username,
       connected: Boolean(account.bundleAccountId),
-      pausedReason: account.pausedAt ? (account.pausedReason ?? "") : null,
+      // Never the reason. Only a platform's refusal is the customer's to resume; RepGet's own provider limits end by themselves (lib/social/pause.ts).
+      paused: account.pausedAt !== null,
+      resumable: account.pausedAt !== null && pauseKind(account.pausedReason) === "platform",
       // Pinterest's board, shared with the social Pins (chosen on Opportunities).
       board: account.target?.trim() || null,
     }));
 
   const price = credits.prices.video_post;
+  // The free trial's free videos (lib/video/trial-free.ts): the button says what approveVideoIdea will charge.
+  const trialFree = price > 0 ? await trialFreeVideos(site.id).catch(() => null) : null;
+  const priceLabel =
+    trialFree && trialFree.left > 0
+      ? format(VIDEOS_COPY[locale].flow.deck.trialFree, { left: String(trialFree.left), total: String(trialFree.total) })
+      : price > 0
+        ? plural(t.app.credits.creditsCount, price)
+        : t.app.social.free;
+  const ideasPrice = credits.prices.video_ideas;
   const tab = typeof query.tab === "string" && ["ideas", "videos", "posted", "settings"].includes(query.tab) ? query.tab : "ideas";
   const notice = typeof query.social === "string" ? query.social : null;
   const noticePlatform = typeof query.platform === "string" ? query.platform : null;
@@ -258,7 +305,9 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
         busy: allowance.busy,
         tooSoon: Boolean(allowance.nextAllowedAt && allowance.nextAllowedAt.getTime() > now.getTime()),
       }}
-      priceLabel={price > 0 ? plural(t.app.credits.creditsCount, price) : t.app.social.free}
+      priceLabel={priceLabel}
+      ideasPrice={ideasPrice}
+      ideasPriceLabel={ideasPrice > 0 ? plural(t.app.credits.creditsCount, ideasPrice) : t.app.social.free}
       credits={wallet ? { available: wallet.available, label: plural(t.app.credits.creditsCount, wallet.available) } : null}
       settings={settings}
       profile={profileForm}
@@ -287,6 +336,7 @@ function productionOf(
   settings: VideoSettings,
 ): ProductionChoices {
   const saved = (row.production ?? {}) as Partial<ProductionChoices>;
+  const textStyle = cleanClipText(saved.textStyle);
   return {
     audio: saved.audio === "voiceover" || saved.audio === "text_music" ? saved.audio : row.voice ? "voiceover" : "text_music",
     narration: pick(NARRATION_STYLES, saved.narration, settings.narration),
@@ -296,5 +346,6 @@ function productionOf(
     showHook: typeof saved.showHook === "boolean" ? saved.showHook : true,
     includeCta: typeof saved.includeCta === "boolean" ? saved.includeCta : true,
     ctaText: typeof saved.ctaText === "string" && saved.ctaText.trim() ? saved.ctaText : null,
+    ...(textStyle ? { textStyle } : {}),
   };
 }

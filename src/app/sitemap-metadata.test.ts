@@ -81,6 +81,8 @@ const inLanguage = (locale = "en") => (POSTS as MockPost[]).filter((post) => (po
 // Blog pages read the database; these stand in for published posts.
 vi.mock("@/lib/blog/posts", () => ({
   listPosts: async (locale = "en") => inLanguage(locale),
+  listSitemapPosts: async () =>
+    (POSTS as MockPost[]).map((post) => ({ locale: post.locale ?? "en", slug: post.slug, categorySlug: post.categorySlug, publishedAt: post.publishedAt, updatedAt: post.updatedAt })),
   publishedLocales: async () => ["it"],
   postVersions: async () => [],
   listPostPage: async (_page: number, filter: { locale?: string; category?: string } = {}) => {
@@ -208,6 +210,16 @@ describe("every page in the sitemap", () => {
     // The team's author page in every language (client, 2026-10-15).
     expect(paths).toEqual(expect.arrayContaining(["/blog/author/repget-team", "/it/blog/author/repget-team", "/de/blog/author/repget-team"]));
     expect(paths).not.toContain("/it/blog/category/comparisons");
+  });
+
+  it("lists the AI Blog Writer page in every language, each naming all five as alternates", () => {
+    const all = { en: "/ai-blog-writer", es: "/es/ai-blog-writer", fr: "/fr/ai-blog-writer", it: "/it/ai-blog-writer", de: "/de/ai-blog-writer", "x-default": "/ai-blog-writer" };
+    for (const pathname of Object.values(all)) {
+      const page = pages.find((entry) => entry.pathname === pathname);
+      expect(page, pathname).toBeDefined();
+      expect(page!.metadata.alternates?.languages, pathname).toEqual(all);
+      expect(page!.metadata.alternates?.canonical, pathname).toBe(pathname);
+    }
   });
 
   it("a category's pages in two languages name each other, and themselves, as alternates", () => {

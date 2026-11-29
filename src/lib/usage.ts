@@ -335,7 +335,7 @@ async function resolvePlan(
   /*
     The free trial (lib/plans/features.ts TRIAL_DAYS, 2026-11-13): the plan's
     normal service at the plan's daily pace - every MONTHLY allowance
-    pro-rated to the trial (Grow's 60 articles: 6 in 3 days). Articles are the
+    pro-rated to the trial (Scale's 60 articles: 6 in 3 days). Articles are the
     one monthly count kept here. The keyword limit is not monthly (topics
     kept, not used up), so it is the plan's; social posts and videos are paid
     in credits, which the trial's daily credits cover (lib/credits/daily.ts).
@@ -492,6 +492,8 @@ export async function articleAllowanceRule(
       trial: boolean;
       /** On the Free plan (lib/plans/free-plan.ts): rule.limit is FREE_PLAN's monthly articles. */
       free: boolean;
+      /** The plan's MONTHLY allowance, even in the free trial, where rule.limit is pro-rated to it: what the pace reads. */
+      perMonth: number;
     }
   | { ok: false; reason: "no_active_plan" | "subscription_inactive" }
 > {
@@ -503,6 +505,7 @@ export async function articleAllowanceRule(
     freeArticles: plan.freeArticles,
     trial: plan.trial,
     free: plan.free,
+    perMonth: plan.monthlyArticles,
     rule: {
       key: articleAllowanceKey(websiteId),
       limit: plan.planLimits.articles,

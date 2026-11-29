@@ -4,10 +4,12 @@ import type Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { aiVisibilityWords } from "@/lib/geo/engines";
 import { paidCall, releaseUnspent, reserveAll, usedInWindow, type QuotaRule } from "@/lib/billing/spend-quota";
 import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import type { Locale } from "@/lib/i18n/config";
 import { readCache, writeCache } from "@/lib/providers/cache";
+import { recordFailedCall, recordToolUse, toolServerGate } from "@/lib/tools/tool-tracking";
 import { fetchHomepage, type PageSnapshot } from "@/lib/websites/crawl";
 import { isPublicWebsiteUrl, normalizeWebsiteUrl } from "@/lib/websites/url";
 
@@ -110,7 +112,9 @@ export function systemPrompt(locale: Locale, site: { domain: string; page: PageS
     "",
     "Rules:",
     `- Answer in the language the visitor writes in. If you cannot tell, write in ${LANGUAGE_NAMES_EN[locale]}.`,
-    "- Help with growing a business online: SEO and Google rankings, content, AI search visibility (ChatGPT, Gemini, Perplexity), backlinks, social media, websites and marketing. For anything else, say in one sentence that you help with online growth, and suggest a growth question.",
+    "- Help with growing a business online: SEO and Google rankings, content, AI search visibility (being named by AI assistants), backlinks, social media, websites and marketing. For anything else, say in one sentence that you help with online growth, and suggest a growth question.",
+    // From the engine list the checker uses (lib/geo/engines.ts), so it stays true when one is added (owner review, 2026-11-27).
+    `- About RepGet's own AI visibility check: ${aiVisibilityWords()}.`,
     "- Be short and concrete: the direct answer first, then at most 5 bullet points or numbered steps. Plain Markdown only: **bold**, lists, short paragraphs. No headings, tables, images or links, and no web addresses.",
     "- You have no access to the visitor's analytics, Search Console, rankings, traffic or accounts. Never claim to have checked them, and never invent figures, rankings or results. When an answer needs that data, say so, and say that a RepGet account can connect it.",
     "- Mention RepGet only where it genuinely helps, in at most one sentence, and never promise prices, results or features.",
@@ -178,6 +182,11 @@ export async function askGuestCopilot(
 
   if (!isAiConfigured()) return { ok: false, reason: "unavailable" };
 
+  // Admin -> Free tools ("AI Growth Copilot"): switched off, or today's AI cap reached (lib/tools/tool-tracking.ts).
+  const gate = await toolServerGate("growth-copilot").catch(() => "disabled" as const);
+  if (gate === "disabled") return { ok: false, reason: "unavailable" };
+  if (gate === "cap") return { ok: false, reason: "busy" };
+
   const slot = await reserveAll(rules(visitor), { operation: "public.guest_copilot", metadata: { visitor } });
   if (!slot.ok) {
     return slot.rule.key === "guest-copilot:global" ? { ok: false, reason: "busy" } : { ok: false, reason: "limit", remaining: 0 };
@@ -185,25 +194,38 @@ export async function askGuestCopilot(
 
   let reply = "";
   let website: string | null = null;
+  let reached = false;
   try {
     const page = site ? await readHomepage(site.url) : null;
     website = page ? site!.domain : null;
     const messages: Anthropic.MessageParam[] = [...cleanHistory(input.history), { role: "user", content: question }];
-    const response = await paidCall(slot.reservations, () =>
-      create({
+    const response = await paidCall(slot.reservations, () => {
+      reached = true;
+      return create({
         model: MODEL,
         max_tokens: MAX_TOKENS,
         system: systemPrompt(input.locale, site ? { domain: site.domain, page } : null),
         messages,
-      }),
-    );
+      });
+    });
     reply = response.content
       .filter((block): block is Anthropic.TextBlock => block.type === "text")
       .map((block) => block.text)
       .join("\n\n")
       .trim();
+    // One use for Admin -> Free tools ("AI Growth Copilot"), with its cost (never throws).
+    await recordToolUse({
+      tool: "growth-copilot",
+      path: "server",
+      visitor,
+      locale: input.locale,
+      usage: response.usage ? { model: MODEL, inputTokens: response.usage.input_tokens ?? 0, outputTokens: response.usage.output_tokens ?? 0 } : null,
+      failed: !reply,
+    });
   } catch (error) {
     console.warn("[guest-copilot] no answer", error);
+    // Sent, then thrown: counted as a failed call, at no known cost (the error has no usage).
+    if (reached) await recordFailedCall({ tool: "growth-copilot", visitor, locale: input.locale });
   } finally {
     /*
       Only a question that never reached the model comes back: a call that

@@ -12,7 +12,7 @@ import styles from "./site-header.module.css";
 
 /**
  * What the header's Features and Integrations menus show (client's design,
- * 2026-11-03): the six-tool showcase with its "demo preview" windows, and
+ * 2026-11-03): the five-tool showcase with its "demo preview" windows, and
  * the channels RepGet creates for and the website/data connections.
  *
  * Each is ONE piece of markup that the header places either in its desktop
@@ -41,31 +41,33 @@ export const c = (names: string) =>
     .join(" ");
 
 /**
- * The six tools, in the copy's order, and where each one's heading leads.
+ * The five tools (lib/marketing/product-tools.ts: Articles, Backlinks, AI
+ * Visibility, Social, Website Health - client, 2026-11-27), in the copy's
+ * order, and where each one's heading leads. The "Growth" tab went with the
+ * single count: Growth Copilot runs the five and is not a tool of its own.
  *
- * Only pages that exist. Three tools have a page of their own (/audit,
- * /backlinks, /rank-on-chatgpt). The other three do not yet, so they point at
- * the nearest real page rather than an address made up to fill the menu:
- *  - Content: the Image Studio case study, which walks through exactly that
- *    plan-write-publish loop on a real site;
- *  - Social: the homepage's feature selector, the only public page that
- *    shows the social side;
- *  - Growth: success stories, which shows what the product measures.
- * A missing entry falls back rather than throwing, so a seventh translated
- * tool never breaks the header.
+ * Only pages that exist. Four tools have a page of their own (/ai-blog-writer
+ * for Articles since 2026-11-27, /audit for Website Health, /backlinks,
+ * /rank-on-chatgpt). Social points at its part of /features, with the
+ * dashboard recordings, rather than an address made up to fill the menu.
+ * The menu's "See all features" leads to /features itself. A missing entry
+ * falls back rather than throwing, so a sixth translated tool never breaks
+ * the header.
  */
 export const FEATURE_TOOLS: { key: Exclude<FeatureIconName, "arrow">; href: string }[] = [
-  { key: "content", href: "/success-stories/image-studio" },
-  { key: "social", href: "/#features" },
-  { key: "seo", href: "/audit" },
+  { key: "content", href: "/ai-blog-writer" },
   { key: "backlinks", href: "/backlinks" },
   { key: "ai", href: "/rank-on-chatgpt" },
-  { key: "growth", href: "/success-stories" },
+  { key: "social", href: "/features#social" },
+  { key: "seo", href: "/audit" },
 ];
 
 export function featureTool(index: number) {
   return FEATURE_TOOLS[index] ?? { key: "content" as const, href: "/" };
 }
+
+/** Each assistant's mark in the AI visibility drawing. */
+const GLYPHS: Record<string, string> = { ChatGPT: "✺", Gemini: "✦", Claude: "✳" };
 
 type ChannelKey = keyof SiteMenuCopy["channels"];
 export type Channel = {
@@ -79,8 +81,12 @@ export type Channel = {
 };
 
 /**
- * The social channels, as the design lists them (twelve, three columns).
- * None has a public page of its own, so each previews its line in the
+ * The social channels RepGet really works with, in the design's order and
+ * three columns: Opportunities' platforms (lib/social/platforms.ts) and the
+ * Videos page's (lib/video/formats.ts). The design also drew Google Business
+ * Profile, which the product does not connect to, so it is not listed (the
+ * pill said "12 platforms"). Each one's footer line says what RepGet does
+ * there. None has a public page of its own, so each previews its line in the
  * menu's footer rather than linking anywhere.
  */
 export const SOCIAL_PLATFORMS: Channel[] = [
@@ -92,7 +98,6 @@ export const SOCIAL_PLATFORMS: Channel[] = [
   { key: "youtube", name: "YouTube", icon: "youtube", tile: "youtube" },
   { key: "threads", name: "Threads", icon: "threads", tile: "threads" },
   { key: "pinterest", name: "Pinterest", icon: "pinterest", tile: "pinterest" },
-  { key: "gbp", name: "Google Business Profile", icon: "gbp", tile: "google-business" },
   { key: "bluesky", name: "Bluesky", icon: "bluesky", tile: "bluesky" },
   { key: "reddit", name: "Reddit", icon: "reddit", tile: "reddit" },
   { key: "quora", name: "Quora", icon: "quora", tile: "quora" },
@@ -128,7 +133,7 @@ export function countLabel(template: string, count: number) {
 /* ------------------------------------------------------------------ */
 
 /**
- * The six tools as tabs (roving tabindex, arrow keys, Home/End), the
+ * The five tools as tabs (roving tabindex, arrow keys, Home/End), the
  * selected one described below with its steps, "Next feature" and an
  * illustrative product window. Hovering a card selects it on a fine pointer,
  * as in the design. The heading is the link to the tool's page.
@@ -221,7 +226,7 @@ export function FeaturesShowcase({
                   </div>
                   <span className={c("rgf-iconbox")}>{awake ? <FeatureIcon name={key} className={c("rgf-svg")} /> : null}</span>
                 </div>
-                {drawings ? <MiniCard tool={key} site={drawings} /> : null}
+                {drawings ? <MiniCard tool={key} site={drawings} assistants={menu.assistants} /> : null}
               </button>
             );
           })}
@@ -257,7 +262,7 @@ export function FeaturesShowcase({
                   </button>
                 </div>
                 <div className={c("rgf-detail-preview")}>
-                  {drawings ? <PreviewWindow tool={key} site={drawings} /> : null}
+                  {drawings ? <PreviewWindow tool={key} site={drawings} assistants={menu.assistants} /> : null}
                 </div>
               </div>
             );
@@ -266,6 +271,10 @@ export function FeaturesShowcase({
 
         <div className={c("rgf-bottom")}>
           <span>{menu.bottom}</span>
+          {/* /features: every tool with its dashboard recordings (client, 2026-11-27). */}
+          <Link prefetch={false} href={href("/features")} onClick={onNavigate} className={c("rgf-all")}>
+            {menu.allFeatures} →
+          </Link>
           <span>{site.illustrations}</span>
         </div>
       </div>
@@ -274,7 +283,7 @@ export function FeaturesShowcase({
 }
 
 /** The little drawing at the foot of each tool card. */
-function MiniCard({ tool, site }: { tool: Exclude<FeatureIconName, "arrow">; site: SiteMenuCopy }) {
+function MiniCard({ tool, site, assistants }: { tool: Exclude<FeatureIconName, "arrow">; site: SiteMenuCopy; assistants: string[] }) {
   const m = site.mini;
   const kicker = (text: string) => (
     <div className={c("rgf-mini-kicker")}>
@@ -363,37 +372,15 @@ function MiniCard({ tool, site }: { tool: Exclude<FeatureIconName, "arrow">; sit
       body = (
         <>
           {kicker(m.ai.kicker)}
-          {/* The one assistant the weekly check asks (lib/geo/check.ts ENGINE). */}
+          {/* The assistants this deployment asks, named by the server (lib/i18n/site-chrome.ts menu.assistants). */}
           <div className={c("rgf-ai-mini-row")}>
             <span className={c("rgf-ai-mark")}>✳</span>
-            <b>Claude</b>
+            <b>{assistants.join(" · ")}</b>
             <i className={c("rgf-ai-signal")} />
           </div>
           <div className={c("rgf-mini-bottom")}>
             <span>{m.ai.bottom}</span>
             <span className={c("rgf-mini-tag")}>AI</span>
-          </div>
-        </>
-      );
-      break;
-    case "growth":
-      body = (
-        <>
-          {kicker(m.growth.kicker)}
-          <svg aria-hidden="true" className={c("rgf-mini-chart")} preserveAspectRatio="none" viewBox="0 0 160 54">
-            <path
-              d="M0 48L20 41L39 44L57 32L76 35L96 27L114 29L135 14L160 6"
-              fill="none"
-              stroke="#5c86d7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth="2.5"
-            />
-            <path d="M0 48L20 41L39 44L57 32L76 35L96 27L114 29L135 14L160 6V54H0Z" fill="#8db2f5" opacity=".15" />
-          </svg>
-          <div className={c("rgf-mini-bottom")}>
-            <span>{m.growth.bottom}</span>
-            <span className={c("rgf-mini-tag")}>↗</span>
           </div>
         </>
       );
@@ -407,8 +394,7 @@ function MiniCard({ tool, site }: { tool: Exclude<FeatureIconName, "arrow">; sit
 }
 
 /** The "demo preview" product window beside each tool's description. */
-function PreviewWindow({ tool, site }: { tool: Exclude<FeatureIconName, "arrow">; site: SiteMenuCopy }) {
-  const gradient = useId();
+function PreviewWindow({ tool, site, assistants }: { tool: Exclude<FeatureIconName, "arrow">; site: SiteMenuCopy; assistants: string[] }) {
   const w = site.windows;
   const kicker = (text: string) => <div className={c("rgf-form-kicker")}>{text}</div>;
   let app: string;
@@ -559,58 +545,14 @@ function PreviewWindow({ tool, site }: { tool: Exclude<FeatureIconName, "arrow">
           </div>
           <div className={c("rgf-ai-results")}>
             {kicker(w.ai.channels)}
-            {/* Only Claude is asked (lib/geo/check.ts ENGINE); ChatGPT, Gemini and Perplexity are not. */}
-            {([["✳", "Claude"]] as const).map(([glyph, name]) => (
+            {/* The assistants this deployment asks, named by the server (lib/i18n/site-chrome.ts menu.assistants). */}
+            {assistants.map((name) => [GLYPHS[name] ?? "✳", name] as const).map(([glyph, name]) => (
               <div key={name}>
                 <span>{glyph}</span>
                 <b>{name}</b>
                 <em>{w.ai.status}</em>
               </div>
             ))}
-          </div>
-        </>
-      );
-      break;
-    case "growth":
-      app = w.growth.app;
-      content = (
-        <>
-          <div className={c("rgf-growth-graph")}>
-            <div className={c("rgf-graph-title")}>
-              <div>
-                {kicker(w.growth.head)}
-                <strong>{w.growth.title}</strong>
-              </div>
-              <span>{w.growth.range}</span>
-            </div>
-            <svg aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 290 116">
-              <defs>
-                <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-                  <stop offset="0" stopColor="#638ce1" stopOpacity=".27" />
-                  <stop offset="1" stopColor="#638ce1" stopOpacity="0" />
-                </linearGradient>
-              </defs>
-              <path d="M0 95H290M0 61H290M0 28H290" stroke="#e9eef8" strokeWidth="1" />
-              <path d="M0 91L30 82L52 86L80 71L108 78L138 59L162 65L186 45L218 50L247 29L290 12V116H0Z" fill={`url(#${gradient})`} />
-              <path
-                d="M0 91L30 82L52 86L80 71L108 78L138 59L162 65L186 45L218 50L247 29L290 12"
-                fill="none"
-                stroke="#4f7fdf"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                strokeWidth="3"
-              />
-            </svg>
-          </div>
-          <div className={c("rgf-growth-side")}>
-            {kicker(w.growth.channels)}
-            {(["orange", "purple", "blue"] as const).map((dot, index) => (
-              <div key={dot}>
-                <span className={c(`rgf-channel-dot ${dot}`)} />
-                {w.growth.rows[index]}
-              </div>
-            ))}
-            <div className={c("rgf-queue-footer")}>{w.growth.footer}</div>
           </div>
         </>
       );

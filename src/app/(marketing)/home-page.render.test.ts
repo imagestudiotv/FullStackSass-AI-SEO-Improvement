@@ -9,6 +9,7 @@ import { heroCopy } from "@/lib/i18n/home/hero";
 import { copilotFounderReviewsCopy } from "@/lib/i18n/home/copilot-founder-reviews";
 import { faqCopy } from "@/lib/i18n/home/faq";
 import { pricingCopy } from "@/lib/i18n/home/pricing";
+import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { getMessages } from "@/lib/i18n/messages";
 import type { Testimonial } from "@/lib/marketing/testimonials";
 import { FREE_PLAN, freePlanDisplay } from "@/lib/plans/free-plan";
@@ -31,6 +32,7 @@ vi.mock("next/image", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/" }));
 
+import { plain } from "./_home/text";
 import { HomePageSections } from "./home-page";
 import { PricingPreview } from "./pricing-preview";
 import { Testimonials } from "./testimonials-section";
@@ -69,10 +71,15 @@ const REVIEW: Testimonial = { name: "Fixture Studio", role: "Fixture role", quot
 
 function renderHome(
   locale: Locale,
-  { testimonials = [], contentCount = null, plans = ON_SALE }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[] } = {},
+  {
+    testimonials = [],
+    contentCount = null,
+    plans = ON_SALE,
+    offer = false,
+  }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean } = {},
 ) {
   const href = (path: string) => (locale === "en" ? path : localePath(locale, path));
-  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans }));
+  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer }));
 }
 
 /** Where each marker first appears, so the order can be compared. */
@@ -84,6 +91,13 @@ function positions(html: string, markers: string[]) {
   });
 }
 
+/** What a screen reader and a search engine read of a piece of markup: its words, apart. */
+const words = (html: string) =>
+  html
+    .replace(/<[^>]+>/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+
 const sectionIds = (html: string) => [...html.matchAll(/<section[^>]*?id="([^"]+)"/g)].map((m) => m[1]);
 
 describe("homepage sections", () => {
@@ -92,6 +106,7 @@ describe("homepage sections", () => {
     const order = positions(html, [
       "<h1",
       esc(heroCopy(locale).ribbon.counterLabel),
+      'id="home-meet-title"',
       'id="features"',
       'id="growth-engines"',
       'id="repget-demo-video"',
@@ -116,6 +131,25 @@ describe("homepage sections", () => {
     for (const locale of LOCALES) expect(sectionIds(renderHome(locale))).toEqual(english);
   });
 
+  it.each(LOCALES)("%s: counts the tools once - five - and never the old six, nine or four", (locale) => {
+    const text = words(renderHome(locale, { testimonials: [REVIEW], contentCount: 1234 }));
+    // The menu said "Six tools", the platform section "9 capabilities", the engines band "Four growth engines" (until 2026-11-27).
+    for (const retired of [
+      /six tools|9 capabilities|four growth engines/i,
+      /seis herramientas|9 capacidades|cuatro motores/i,
+      /six outils|9 fonctionnalités|quatre moteurs/i,
+      /sei strumenti|9 funzionalità|quattro motori/i,
+      /sechs werkzeuge|9 funktionen|vier wachstumsmotoren/i,
+    ]) {
+      expect(text).not.toMatch(retired);
+    }
+    expect(text).not.toContain("Explore the platform");
+    // "Top features", right after Meet, before the engines band.
+    const html = renderHome(locale);
+    expect(html.indexOf('id="home-meet-title"')).toBeLessThan(html.indexOf('id="home-features-heading"'));
+    expect(html.indexOf('id="home-features-heading"')).toBeLessThan(html.indexOf('id="growth-engines"'));
+  });
+
   it("keeps the anchors the header and the hero link to", () => {
     const html = renderHome("en", { testimonials: [REVIEW] });
     // Header "How it works" (/#how-it-works), the hero's watch link, the Social tool (/#features), the reviews.
@@ -123,21 +157,36 @@ describe("homepage sections", () => {
     expect(html).toContain('href="#repget-demo-video"');
   });
 
-  it.each(LOCALES)("%s: the hero's one heading says the name and the promise; the mascots are decoration", (locale) => {
+  it.each(LOCALES)("%s: the hero's one heading says the opening and the promise", (locale) => {
     const t = heroCopy(locale).hero;
     const html = renderHome(locale);
     const h1 = html.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
-    // What a screen reader and a search engine read: the visible words, apart, without the mascots' own.
-    const words = h1
-      .replace(/<span[^>]*aria-hidden="true"[\s\S]*?(?=<span[^>]*>RepGet\.<\/span>)/, " ")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\s+/g, " ")
-      .trim();
-    expect(words).toBe(esc(`${t.meet} RepGet. ${t.subtitleLine1} ${t.subtitleLine2}`));
-    expect(h1).toMatch(/<span[^>]*aria-hidden="true"[^>]*>/);
-    expect(h1).not.toContain("<button");
+    expect(words(h1)).toBe(esc(`${t.opening} ${plain(t.promise)}`));
+    // The promise's last word is the accented one; the streams keep clear of both lines.
+    expect(h1).toMatch(/<em[^>]*>[^<]+<\/em><\/span><\/h1>$/);
+    expect(h1.match(/data-stream-text/g)).toHaveLength(2);
+    // The pill and "Meet RepGet." are no longer in the hero.
+    expect(h1).not.toContain("RepGet");
     // The old hero's floating cards and rating pill are gone.
     expect(html).not.toContain("growth features");
+  });
+
+  it.each(LOCALES)("%s: Meet RepGet comes after the ribbon, small, with the mascots as still decoration", (locale) => {
+    const { eyebrow, meet } = heroCopy(locale).meet;
+    const html = renderHome(locale);
+    const h2 = html.match(/<h2 id="home-meet-title"[\s\S]*?<\/h2>/)?.[0] ?? "";
+    const spoken = h2.replace(/<span[^>]*aria-hidden="true"[\s\S]*?(?=<span[^>]*>RepGet\.<\/span>)/, " ");
+    expect(words(spoken)).toBe(esc(`${meet} RepGet.`));
+    expect(h2.match(/<img/g)).toHaveLength(2);
+    expect(h2).not.toContain("<button");
+    expect(html).toContain(`>${esc(eyebrow)}</p>`);
+  });
+
+  it.each(LOCALES)("%s: the signal streams are empty decoration until the browser draws them", (locale) => {
+    const html = renderHome(locale);
+    expect(html.match(/<div class="[^"]*streams[^"]*" aria-hidden="true"><svg[^>]*><\/svg><\/div>/g)).toHaveLength(1);
+    // Behind the words and the field: before them in the page, and out of the form.
+    expect(html.indexOf("streams")).toBeLessThan(html.indexOf("<h1"));
   });
 
   it("loads nothing from YouTube on the first paint, and still links to the video", () => {
@@ -226,7 +275,7 @@ describe("homepage sections", () => {
     const t = guestCopilotCopy(locale);
     const section = html.slice(html.indexOf('id="repget-copilot-connect"'), html.indexOf('id="repget-founder"'));
     expect(section).toContain(esc(t.section.titleAccent));
-    expect(section).toMatch(new RegExp(`<a[^>]*href="${localePath(locale, "/tools/growth-copilot")}"[^>]*>${esc(t.section.tryFree).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}`));
+    expect(section).toMatch(new RegExp(`<a[^>]*href="${localePath(locale, "/tools/growth-copilot")}"[^>]*><span>${esc(t.section.tryFree).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}`));
     expect(section).toMatch(new RegExp(`<a[^>]*href="/sign-up"[^>]*>${esc(t.section.unlock)}`));
     expect(section).toContain(`aria-label="${esc(t.chat.label)}"`);
     expect(section).toContain(`aria-label="${esc(t.chat.inputLabel)}"`);
@@ -251,8 +300,26 @@ describe("homepage sections", () => {
     // Free replaced Launch on sale (2026-11-19): its card, from FREE_PLAN; Launch's is gone even though its rows are active.
     expect(card(html, freePlanDisplay(locale).name)).toMatch(/Free .*€ 0 .* 4 .* 8 /);
     expect(html).not.toContain(esc(packages.launch.label));
-    expect(card(html, packages.grow.label)).toMatch(/Grow .*€ 149 .* 60 .* 90 /);
-    expect(card(html, packages.scale.label)).toMatch(/Scale .*€ 349 .* 100 .* 240 /);
+    expect(card(html, packages.grow.label)).toMatch(/Grow .*€ 149 .* 30 .* 90 /);
+    expect(card(html, packages.scale.label)).toMatch(/Scale .*€ 349 .* 60 .* 180 /);
+  });
+
+  it.each(LOCALES)("%s: with the launch price on, shows /pricing's price: the regular one struck, the one charged large", (locale) => {
+    const html = renderHome(locale, { offer: true });
+    const { packages } = pricingCopy(locale);
+    const page = pricingPageCopy(locale).card;
+    const grow = card(html, packages.grow.label);
+    // EUR 149 -> 89, EUR 349 -> 209: planDisplayPrice, the figures /pricing, Billing and checkout use.
+    expect(grow).toMatch(/€ ?149 .*€ ?89 /);
+    expect(grow).toContain(words(esc(page.offerBadge)));
+    expect(card(html, packages.scale.label)).toMatch(/€ ?349 .*€ ?209 /);
+    expect(html).toContain("<del>€149</del>");
+  });
+
+  it("with the launch price off, strikes nothing", () => {
+    const html = renderHome("en", { offer: false });
+    expect(html).not.toContain("<del>");
+    expect(html).not.toContain(pricingPageCopy("en").card.offerBadge);
   });
 
   it("shows what the plans table charges, not a figure of its own", () => {
@@ -449,18 +516,4 @@ describe("testimonials", () => {
     expect(html).not.toContain("/success-stories/image-studio");
     expect(html).not.toContain(esc(t.testimonialsCaseStudy));
   });
-});
-
-describe("the headline's moving last word (client, 2026-10-13)", () => {
-
-  it.each(LOCALES)("%s: the template ends with {engine}, so a short name never leaves a gap", (locale) => {
-
-    const template = getMessages(locale).home.titleAccentTemplate;
-
-    expect(template.split("{engine}")).toHaveLength(2);
-
-    expect(template).toMatch(/\{engine\}[.!?]?$/);
-
-  });
-
 });

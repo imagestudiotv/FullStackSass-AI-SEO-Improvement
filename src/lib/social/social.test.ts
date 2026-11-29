@@ -54,7 +54,11 @@ vi.mock("@/lib/providers/dataforseo", () => ({ isDataForSeoConfigured: () => tru
 import { recordCredit } from "@/lib/backlinks/credits";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { connectSocialUsername, editScheduledPost, postSocialSuggestion, saveSocialDraft, skipSocialSuggestion } from "./actions";
+import type { SocialPlatform } from "./platforms";
+import { postTarget, postText } from "./post-target";
+import { dailySuggestionWebsites } from "./daily";
 import { checkPublished, publishSuggestion } from "./publish";
+import { resumeQuotaPauses } from "./recover";
 import { suggestForWebsite, type SuggestDeps } from "./suggest";
 import type { Drafts } from "./write";
 
@@ -125,6 +129,8 @@ const search: SuggestDeps["search"] = vi.fn(async (query: string) => {
   const prefix = Object.keys(RESULTS).find((key) => query.startsWith(key)) ?? "";
   return { cached: false, items: (RESULTS[prefix] ?? []).map((url) => ({ url, title: `About ${url}`, description: "A question.", postedAt: null })) };
 });
+/** The same results, counted for one test. */
+const spySearch = () => vi.fn<SuggestDeps["search"]>((...args) => search(...args));
 const writer = (drafts: Drafts): SuggestDeps["write"] =>
   vi.fn(async () => ({ drafts, usage: { inputTokens: 100, outputTokens: 50, model: "claude-sonnet-5" } }));
 
@@ -192,11 +198,11 @@ describe("the day's suggestions", () => {
     const write = writer({ posts: [], replies: [{ thread: 1, body: "See https://example.com" }] });
     const result = await suggestForWebsite(websiteId, { now: NOW, search, write });
     const [, threads] = vi.mocked(write).mock.calls[0];
-    expect(threads).toEqual([]);
+    expect(threads.filter((thread) => thread.platform === "reddit")).toEqual([]);
     expect(result.created).toBe(0);
   });
 
-  it("name the business in a reply only with a disclosure, added at the end", async () => {
+  it("never name the business in a reply by default: a disclosure on a discussion that did not ask is dropped", async () => {
     const { websiteId } = await site();
     await account(websiteId, "reddit");
     await account(websiteId, "x");
@@ -210,9 +216,91 @@ describe("the day's suggestions", () => {
     });
     await suggestForWebsite(websiteId, { now: NOW, search, write });
     const rows = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.websiteId, websiteId));
-    expect(rows.map((row) => [row.platform, row.body])).toEqual([
-      ["x", "In my studio we always shoot a test session first.\n\nDisclosure: I run Image Studio."],
+    expect(rows.map((row) => [row.platform, row.body])).toEqual([["x", "In my studio we always shoot a test session first."]]);
+    const [, threads] = vi.mocked(write).mock.calls[0];
+    expect(threads.every((thread) => thread.mayMention === false)).toBe(true);
+  });
+
+  it("name the business, with its disclosure, only where the discussion asks, the community allows it and one reply in ten leaves room", async () => {
+    const { websiteId } = await site();
+    await account(websiteId, "x");
+    const asking = vi.fn<SuggestDeps["search"]>(async (query: string) => ({
+      cached: false,
+      items: query.startsWith("site:x.com")
+        ? [
+            { url: "https://x.com/someone/status/1234567890", title: "Can anyone recommend a wedding photographer in Cork?", description: "Getting married in May.", postedAt: null },
+            { url: "https://x.com/other/status/2234567890", title: "Any photographer recommendations for Galway?", description: "Small wedding.", postedAt: null },
+          ]
+        : [],
+    }));
+    const replies = [
+      { thread: 1, body: "Ask to see two full galleries, not a highlights reel.", disclosure: "Disclosure: I run Image Studio." },
+      { thread: 2, body: "Meet them in person first, the chemistry shows in the photos.", disclosure: "Disclosure: I run Image Studio." },
+    ];
+
+    // Nine plain replies posted on X in the window: the tenth may name the business, once.
+    await test.db.insert(socialSuggestions).values(
+      Array.from({ length: 9 }, (_, i) => ({
+        websiteId,
+        platform: "x",
+        kind: "reply",
+        day: "2026-10-20",
+        status: "posted",
+        body: `plain answer ${i}`,
+        postedAt: new Date(NOW.getTime() - 5 * DAY),
+        createdAt: new Date(NOW.getTime() - 5 * DAY),
+      })),
+    );
+    const write = writer({ posts: [], replies });
+    await suggestForWebsite(websiteId, { now: NOW, search: asking, write });
+    const [, threads] = vi.mocked(write).mock.calls[0];
+    expect(threads.filter((thread) => thread.platform === "x").map((thread) => thread.mayMention)).toEqual([true, false]);
+    const rows = await test.db
+      .select()
+      .from(socialSuggestions)
+      .where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.status, "new"), eq(socialSuggestions.kind, "reply")));
+    expect(rows.map((row) => row.body).sort()).toEqual([
+      "Ask to see two full galleries, not a highlights reel.\n\nDisclosure: I run Image Studio.",
+      "Meet them in person first, the chemistry shows in the photos.",
     ]);
+  });
+
+  it("never name the business where the rate is used up, even when the discussion asks", async () => {
+    const { websiteId } = await site();
+    await account(websiteId, "x");
+    const asking = vi.fn<SuggestDeps["search"]>(async (query: string) => ({
+      cached: false,
+      items: query.startsWith("site:x.com")
+        ? [{ url: "https://x.com/someone/status/1234567890", title: "Which studio would you recommend?", description: "", postedAt: null }]
+        : [],
+    }));
+    // Three replies posted, none named it: too few for a mention.
+    await test.db.insert(socialSuggestions).values(
+      Array.from({ length: 3 }, (_, i) => ({ websiteId, platform: "x", kind: "reply", day: "2026-10-20", status: "posted", body: `plain ${i}`, postedAt: new Date(NOW.getTime() - DAY) })),
+    );
+    const write = writer({ posts: [], replies: [{ thread: 1, body: "Look for full galleries.", disclosure: "Disclosure: I run Image Studio." }] });
+    await suggestForWebsite(websiteId, { now: NOW, search: asking, write });
+    const rows = await test.db
+      .select()
+      .from(socialSuggestions)
+      .where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.status, "new"), eq(socialSuggestions.kind, "reply")));
+    expect(rows.map((row) => row.body)).toEqual(["Look for full galleries."]);
+  });
+
+  it("drop a reply that sells, and write the rest the way people type", async () => {
+    const { websiteId } = await site();
+    await account(websiteId, "reddit");
+    await account(websiteId, "x");
+    const write = writer({
+      posts: [],
+      replies: [
+        { thread: 1, body: "DM me and I'll send our price list." },
+        { thread: 2, body: "Shade works — even at noon — if you face the light." },
+      ],
+    });
+    await suggestForWebsite(websiteId, { now: NOW, search, write });
+    const rows = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.websiteId, websiteId));
+    expect(rows.filter((row) => row.kind === "reply").map((row) => row.body)).toEqual(["Shade works - even at noon - if you face the light."]);
   });
 
   it("pin each article image once, newest first", async () => {
@@ -242,7 +330,9 @@ describe("the day's suggestions", () => {
     const write = writer({ posts: [{ slot: 1, title: "Soft light at home", body: "Three ways to get soft light at home." }], replies: [] });
     await suggestForWebsite(websiteId, { now: NOW, search, write });
     const [, , slots] = vi.mocked(write).mock.calls[0];
-    expect(slots).toEqual([expect.objectContaining({ platform: "pinterest", imageUrl: "https://cdn.example.com/older.webp", topic: "older" })]);
+    expect(slots.filter((slot) => slot.platform === "pinterest")).toEqual([
+      expect.objectContaining({ platform: "pinterest", imageUrl: "https://cdn.example.com/older.webp", topic: "older" }),
+    ]);
     const pins = await test.db
       .select({ imageUrl: socialSuggestions.imageUrl })
       .from(socialSuggestions)
@@ -252,7 +342,8 @@ describe("the day's suggestions", () => {
     // Every picture pinned: no Pin until the next article.
     const next = writer({ posts: [], replies: [] });
     await suggestForWebsite(websiteId, { now: new Date(NOW.getTime() + DAY), search, write: next });
-    expect(next).not.toHaveBeenCalled();
+    const [, , later] = vi.mocked(next).mock.calls[0];
+    expect(later.map((slot) => slot.platform)).not.toContain("pinterest");
   });
 
   it("count a discussion for its own platform, whichever search found it, in the website's language", async () => {
@@ -295,7 +386,14 @@ describe("the day's suggestions", () => {
     const write = writer({ posts: [], replies: [] });
     await suggestForWebsite(websiteId, { now: NOW, search: dated, write });
     const options = vi.mocked(dated).mock.calls.map(([query, , , , opts]) => [query.split(" ")[0], opts]);
-    expect(options.filter(([prefix]) => prefix === "site:reddit.com").every(([, opts]) => (opts as { maxAgeMonths?: number }).maxAgeMonths === 5)).toBe(true);
+    // The first search uses Google's filter; the wider ones carry the date in the query.
+    expect(options.find(([prefix]) => prefix === "site:reddit.com")![1]).toEqual({ maxAgeMonths: 5 });
+    expect(
+      vi
+        .mocked(dated)
+        .mock.calls.filter(([query, , , , opts]) => /reddit/.test(query) && !(opts as { maxAgeMonths?: number }).maxAgeMonths)
+        .every(([query]) => query.includes("after:2026-05-31")),
+    ).toBe(true);
     expect(options.filter(([prefix]) => prefix === "site:quora.com").every(([, opts]) => !(opts as { maxAgeMonths?: number }).maxAgeMonths)).toBe(true);
     const [, threads] = vi.mocked(write).mock.calls[0];
     // Quora questions take answers at any age; Reddit's old thread is gone.
@@ -328,6 +426,145 @@ describe("the day's suggestions", () => {
     expect(on("site:quora.com")).toHaveLength(3);
     expect(new Set(on("site:quora.com")).size).toBe(3);
     expect(on("site:reddit.com")).toHaveLength(2);
+  });
+
+  it("find Reddit discussions to reply to when the narrow searches are empty (Daniel, 2026-11-24)", async () => {
+    const { websiteId } = await site();
+    await test.db.insert(keywords).values([{ websiteId, term: "how to choose the best wedding photographer near me in 2026", priorityScore: 20 }]);
+    for (const platform of ["reddit", "x", "bluesky", "pinterest"]) await account(websiteId, platform, { bundle: true });
+    // What DataForSEO answers for a long keyword, inside one site, inside five months: 40102, an error.
+    const empty: SuggestDeps["search"] = vi.fn(async (query: string) => {
+      if (query.startsWith("site:")) throw new Error("DataForSEO task error 40102: No Search Results.");
+      return {
+        cached: false,
+        items: [
+          { url: "https://www.reddit.com/r/weddingplanning/comments/zz99aa/lost/", title: "We are lost, every photographer looks the same", description: "Help.", postedAt: new Date(NOW.getTime() - 10 * DAY) },
+          { url: "https://www.reddit.com/r/weddingplanning/comments/zz00aa/old/", title: "Archived", description: "", postedAt: new Date(NOW.getTime() - 300 * DAY) },
+        ],
+      };
+    });
+    const write = writer({ posts: [], replies: [{ thread: 1, body: "Ask each one for a full gallery from one day." }] });
+    const result = await suggestForWebsite(websiteId, { now: NOW, search: empty, write });
+    const rows = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.websiteId, websiteId));
+    expect(rows).toEqual([
+      expect.objectContaining({ platform: "reddit", kind: "reply", status: "new", threadUrl: "https://www.reddit.com/r/weddingplanning/comments/zz99aa/" }),
+    ]);
+    expect(result.discussions!.reddit).toMatchObject({ searches: 3, failed: 2, found: 2, old: 1, offered: 1, written: 1, kept: 1 });
+    // Two searches a replying platform, as before (Reddit, X, Bluesky, and Quora although it has no account).
+    expect(vi.mocked(empty).mock.calls.length).toBeLessThanOrEqual(8);
+    // A reply is always the customer's click, whatever the account.
+    expect(result.scheduled).toEqual([]);
+  });
+
+  it("offer several Reddit discussions, so the model skipping some still leaves a reply", async () => {
+    const { websiteId } = await site();
+    for (const platform of ["quora", "x", "threads", "bluesky", "reddit"]) await account(websiteId, platform);
+    const plenty: SuggestDeps["search"] = vi.fn(async (query: string) => ({
+      cached: false,
+      items: Array.from({ length: 8 }, (_, i) => ({
+        url: query.startsWith("site:reddit.com")
+          ? `https://www.reddit.com/r/photography/comments/many0${i}/t/`
+          : query.startsWith("site:quora.com")
+            ? `https://www.quora.com/Question-number-${i}`
+            : query.startsWith("site:x.com")
+              ? `https://x.com/a/status/5550${i}`
+              : `https://bsky.app/profile/a.bsky.social/post/abcdef${i}`,
+        title: `T${i}`,
+        description: "",
+        postedAt: null,
+      })),
+    }));
+    const write = writer({ posts: [], replies: [] });
+    await suggestForWebsite(websiteId, { now: NOW, search: plenty, write });
+    const [, threads, , wanted] = vi.mocked(write).mock.calls[0];
+    expect(threads[0].platform).toBe("reddit");
+    expect(threads.filter((thread) => thread.platform === "reddit")).toHaveLength(5);
+    // Five own posts (LinkedIn's among them; no picture to pin yet), five replies.
+    expect(wanted).toBe(5);
+  });
+
+  it("need no connected account: own posts and discussions by hand, written as in a warm-up", async () => {
+    const { websiteId } = await site();
+    const write = writer({
+      posts: [
+        { slot: 1, title: "Soft light", body: "What is your go-to setup for soft light indoors?" },
+        // A new account's rules: RepGet knows nothing about the account this goes out on.
+        { slot: 2, title: null, body: "More at imagestudio.io" },
+      ],
+      replies: [
+        { thread: 1, body: "Shoot a test session first, then decide." },
+        { thread: 2, body: "Image Studio does this well." },
+      ],
+    });
+    const counted = spySearch();
+    const result = await suggestForWebsite(websiteId, { now: NOW, search: counted, write });
+    const [, threads, slots] = vi.mocked(write).mock.calls[0];
+    // No image to pin yet, so no Pin.
+    expect(slots.map((slot) => slot.platform)).toEqual(["reddit", "x", "threads", "bluesky", "linkedin"]);
+    expect(slots.every((slot) => slot.warmup && !slot.link)).toBe(true);
+    expect(threads.every((thread) => thread.warmup)).toBe(true);
+    const rows = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.websiteId, websiteId));
+    expect(rows.map((row) => [row.platform, row.kind, row.status, row.warmup]).sort()).toEqual([
+      ["reddit", "post", "new", true],
+      ["reddit", "reply", "new", true],
+    ]);
+    expect(result.scheduled).toEqual([]);
+    // Reddit and Quora only, two searches each.
+    expect(counted.mock.calls.every(([query]) => /reddit|quora/.test(query))).toBe(true);
+    expect(counted.mock.calls.length).toBeLessThanOrEqual(4);
+  });
+
+  it("fall back to what the analysis found when there are no keywords yet", async () => {
+    const { websiteId } = await site();
+    await test.db.delete(keywords).where(eq(keywords.websiteId, websiteId));
+    await test.db.update(websites).set({ industry: "Wedding photography", services: ["Album design"] }).where(eq(websites.id, websiteId));
+    const counted = spySearch();
+    await suggestForWebsite(websiteId, { now: NOW, search: counted, write: writer({ posts: [], replies: [] }) });
+    expect(counted.mock.calls.map(([query]) => query).join("\n")).toMatch(/wedding photography|album design/i);
+  });
+
+  it("wait for the website's analysis", async () => {
+    const { websiteId } = await site();
+    await test.db.update(websites).set({ status: "crawling" }).where(eq(websites.id, websiteId));
+    const write = writer({ posts: [], replies: [] });
+    expect(await suggestForWebsite(websiteId, { now: NOW, search, write })).toMatchObject({ created: 0, reason: "website not ready" });
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("are not written every morning for a page nobody uses, but are when asked for", async () => {
+    const { websiteId } = await site();
+    await test.db.insert(socialSuggestions).values(
+      Array.from({ length: 10 }, (_, i) => ({ websiteId, platform: "x", kind: "post", day: "2026-10-26", body: `waiting ${i}` })),
+    );
+    const counted = spySearch();
+    const write = writer({ posts: [], replies: [] });
+    expect(await suggestForWebsite(websiteId, { now: NOW, search: counted, write }, { daily: true })).toMatchObject({ reason: "earlier suggestions are still waiting" });
+    expect(counted).not.toHaveBeenCalled();
+    await suggestForWebsite(websiteId, { now: NOW, search: counted, write });
+    expect(write).toHaveBeenCalledTimes(1);
+    // A week later they are off the page: one new run.
+    await suggestForWebsite(websiteId, { now: new Date(NOW.getTime() + 8 * DAY), search: counted, write }, { daily: true });
+    expect(write).toHaveBeenCalledTimes(2);
+    // With an account connected the morning run goes on as before.
+    await account(websiteId, "x");
+    await suggestForWebsite(websiteId, { now: NOW, search: counted, write }, { daily: true });
+    expect(write).toHaveBeenCalledTimes(3);
+  });
+
+  it("keep a Free website without accounts inside its month, and write nothing once its AI budget is spent", async () => {
+    const { websiteId } = await freeSite();
+    for (let n = 0; n < FREE_PLAN.socialSuggestionsPerMonth - 1; n += 1) {
+      await suggestion(websiteId, { platform: "reddit", threadUrl: `https://www.reddit.com/r/photography/comments/g${n}aaa/x/`, day: "2026-10-02", status: "dismissed" });
+    }
+    const write = writer({
+      posts: [{ slot: 1, title: "Soft light", body: "What is your go-to setup for soft light indoors?" }, { slot: 2, title: null, body: "Shade beats golden hour." }],
+      replies: [],
+    });
+    expect((await suggestForWebsite(websiteId, { now: NOW, search, write })).created).toBe(1);
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "0");
+    const other = await freeSite();
+    expect(await suggestForWebsite(other.websiteId, { now: NOW, search, write })).toMatchObject({ created: 0, reason: "no plan" });
+    expect(write).toHaveBeenCalledTimes(1);
   });
 
   it("on a trial use Quora only", async () => {
@@ -377,6 +614,51 @@ describe("the one-click post", () => {
     expect(saved).toMatchObject({ status: "posted", body: "Shoot a test session first!" });
   });
 
+  it("refuses a reply edited to name the business where the discussion did not ask for it", async () => {
+    const { orgId, websiteId } = await site();
+    await account(websiteId, "x");
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { threadTitle: "How do I get softer light indoors?" });
+    expect(await postSocialSuggestion(websiteId, row.id, { body: "Image Studio can help, we do this daily." })).toEqual({ ok: false, error: "mention_not_allowed" });
+    const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+    expect(saved.status).toBe("new");
+    // Without the name it goes out.
+    expect((await postSocialSuggestion(websiteId, row.id, { body: "Bounce the window light off a white wall." })).ok).toBe(true);
+  });
+
+  it("refuses a business name in a community that removes self-promotion, even when the thread asks", async () => {
+    const { orgId, websiteId } = await site();
+    await account(websiteId, "reddit");
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    await test.db.insert(socialSuggestions).values(
+      Array.from({ length: 20 }, (_, i) => ({ websiteId, platform: "reddit", kind: "reply", day: "2026-11-20", status: "posted", body: `plain ${i}`, postedAt: new Date() })),
+    );
+    const row = await suggestion(websiteId, {
+      platform: "reddit",
+      threadUrl: "https://www.reddit.com/r/smallbusiness/comments/abc123/",
+      threadTitle: "Can anyone recommend a photographer for product shots?",
+    });
+    expect(await saveSocialDraft(websiteId, row.id, { body: "Full disclosure, I run Image Studio." })).toEqual({ ok: false, error: "mention_not_allowed" });
+  });
+
+  it("refuses a reply or own post edited into an advert, and saves no such draft, charging nothing", async () => {
+    const { orgId, websiteId } = await site();
+    await account(websiteId, "x");
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const reply = await suggestion(websiteId);
+    expect(await postSocialSuggestion(websiteId, reply.id, { body: "Happy to help, DM me for a discount code." })).toEqual({ ok: false, error: "promotional" });
+    expect(await saveSocialDraft(websiteId, reply.id, { body: "Sign up for a free trial and see." })).toEqual({ ok: false, error: "promotional" });
+    const post = await suggestion(websiteId, { kind: "post", threadUrl: null, body: "Shade beats golden hour." });
+    expect(await postSocialSuggestion(websiteId, post.id, { body: "Shade beats golden hour. Book a call with us today!" })).toEqual({ ok: false, error: "promotional" });
+    const scheduled = await suggestion(websiteId, { kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "Shade beats golden hour." });
+    expect(await editScheduledPost(websiteId, scheduled.id, { body: "Limited-time offer: shade beats golden hour." })).toEqual({ ok: false, error: "promotional" });
+    expect(await test.db.select().from(creditSpends).where(eq(creditSpends.organizationId, orgId))).toEqual([]);
+    const rows = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.websiteId, websiteId));
+    expect(rows.map((row) => [row.status, row.body]).sort()).toEqual(
+      [["new", "Shade beats golden hour."], ["new", "Shoot a test session first."], ["scheduled", "Shade beats golden hour."]].sort(),
+    );
+  });
+
   it("is refused without the credit, changing nothing", async () => {
     const { websiteId } = await site();
     await account(websiteId, "x");
@@ -414,6 +696,148 @@ describe("the one-click post", () => {
     expect(await postSocialSuggestion(websiteId, row.id, { body: "More on my site: imagestudio.io" })).toEqual({ ok: false, error: "warmup_link" });
     expect(await postSocialSuggestion(websiteId, row.id, { body: "At Image Studio we test first." })).toEqual({ ok: false, error: "warmup_brand" });
     expect(await postSocialSuggestion(websiteId, row.id, { body: "x".repeat(281) })).toEqual({ ok: false, error: "too_long" });
+  });
+});
+
+describe("the address the page opens in the click", () => {
+  // The page works it out from what it was given (SuggestionView), before the server answers.
+  it.each([
+    ["reddit", "reply", "https://old.reddit.com/r/Photography/comments/1ABC23/best_lens/?share=1", {}],
+    ["reddit", "post", null, { title: " Soft light & shade? " }],
+    ["reddit", "post", null, { title: "A long one", body: "long text ".repeat(390) }],
+    ["quora", "reply", "https://www.quora.com/unanswered/How-do-I-choose-a-photographer", {}],
+    ["quora", "post", null, {}],
+    ["x", "reply", "https://twitter.com/someone/status/1234567890?s=20", {}],
+    ["x", "post", null, {}],
+    ["threads", "reply", "https://www.threads.net/@someone/post/C9abcDEF12x", {}],
+    ["threads", "post", null, {}],
+    ["pinterest", "post", null, { title: "A Pin", link: "https://DOMAIN/lights?a=1&b=2", imageUrl: "https://DOMAIN/i.jpg" }],
+    ["bluesky", "reply", "https://bsky.app/profile/someone.bsky.social/post/3kabcdefg2x", {}],
+    ["bluesky", "post", null, {}],
+  ] as const)("is the server's: %s, a %s (%s)", async (platform: SocialPlatform, kind, threadUrl, values: { title?: string; body?: string; link?: string; imageUrl?: string }) => {
+    const { orgId, websiteId } = await site();
+    const [{ domain }] = await test.db.select({ domain: websites.domain }).from(websites).where(eq(websites.id, websiteId));
+    const here = (value?: string) => value?.replace("DOMAIN", domain) ?? null;
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { ...values, platform, kind, threadUrl, warmup: false, link: here(values.link), imageUrl: here(values.imageUrl) });
+
+    // Typed in the drawer: spaces around it are not posted.
+    const edit = { body: `  ${row.body} & more #1  `, title: row.title ?? undefined };
+    const text = postText(platform, row.title, edit);
+    if (!text.ok) throw new Error(text.error);
+    const target = postTarget({ platform, threadUrl: row.threadUrl, link: row.link, imageUrl: row.imageUrl }, text);
+    expect(new URL(target.url).protocol).toBe("https:");
+    expect(await postSocialSuggestion(websiteId, row.id, edit)).toEqual({ ok: true, data: target });
+    const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+    expect(saved).toMatchObject({ status: "posted", body: text.body, title: text.title });
+  });
+});
+
+describe("the websites the morning run asks for", () => {
+  it("are analysed, on a plan or Free - with or without accounts; a Free one without an account once a week", async () => {
+    const paid = await site();
+    const analysing = await site();
+    await test.db.update(websites).set({ status: "crawling" }).where(eq(websites.id, analysing.websiteId));
+    const none = await seedWebsite(test, { status: null });
+    const ended = await seedWebsite(test, { status: "canceled" });
+    const free = await freeSite();
+    const freeConnected = await freeSite();
+    await account(freeConnected.websiteId, "x");
+    await test.db.update(websites).set({ createdAt: new Date(NOW.getTime() - 30 * DAY) }).where(eq(websites.id, free.websiteId));
+
+    const days = await Promise.all(Array.from({ length: 7 }, (_, i) => dailySuggestionWebsites(new Date(NOW.getTime() + i * DAY))));
+    for (const day of days) {
+      expect(day).toContain(paid.websiteId);
+      expect(day).toContain(freeConnected.websiteId);
+      for (const id of [analysing.websiteId, none.websiteId, ended.websiteId]) expect(day).not.toContain(id);
+      expect(new Set(day).size).toBe(day.length);
+    }
+    expect(days.filter((day) => day.includes(free.websiteId))).toHaveLength(1);
+    // A new Free website does not wait for its weekday.
+    await test.db.update(websites).set({ createdAt: new Date(NOW.getTime() - DAY) }).where(eq(websites.id, free.websiteId));
+    expect(await dailySuggestionWebsites(NOW)).toContain(free.websiteId);
+  });
+});
+
+describe("a post RepGet could not publish", () => {
+  async function refused(error: { status: number; message: string }) {
+    await test.db.delete(socialAccounts);
+    const { orgId, websiteId } = await site();
+    await account(websiteId, "bluesky", { bundle: true });
+    await test.db.insert(socialTeams).values({ websiteId, teamId: `team_${websiteId}` });
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { platform: "bluesky", kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "Shade beats golden hour." });
+    const waiting = await suggestion(websiteId, { platform: "bluesky", kind: "post", threadUrl: null, status: "scheduled", scheduledFor: new Date(NOW.getTime() + DAY), body: "Second tip." });
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ message: error.message }), { status: error.status })));
+    expect(await publishSuggestion(row.id, NOW)).toBe("failed");
+    const balance = async () => (await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId))).reduce((sum, entry) => sum + entry.amount, 0);
+    const read = async (id: string) => (await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, id)))[0];
+    const acct = async () => (await test.db.select().from(socialAccounts).where(eq(socialAccounts.websiteId, websiteId)))[0];
+    return { orgId, websiteId, row, waiting, balance, read, acct };
+  }
+  const LIMIT = { status: 403, message: "Monthly post limit reached. Limit for this month is 20 posts." };
+
+  it("keeps its text and error, gives the credit back, and is charged once when posted by hand", async () => {
+    const { orgId, websiteId, row, balance, read } = await refused(LIMIT);
+    // For administrators: the status and the provider's words stay on the row.
+    expect(await read(row.id)).toMatchObject({ status: "failed", body: row.body, postedAt: null, error: expect.stringContaining("Monthly post limit reached") });
+    expect(await balance()).toBe(5);
+
+    expect((await postSocialSuggestion(websiteId, row.id, { body: row.body })).ok).toBe(true);
+    expect(await balance()).toBe(4);
+    // Clicked again (a closed tab): nothing more.
+    expect((await postSocialSuggestion(websiteId, row.id, { body: row.body })).ok).toBe(true);
+    expect(await balance()).toBe(4);
+    expect(await read(row.id)).toMatchObject({ status: "posted", error: null, creditSpendKey: `social:${row.id}:hand` });
+    expect((await test.db.select().from(creditSpends).where(eq(creditSpends.organizationId, orgId))).filter((spend) => !spend.refundedAt)).toHaveLength(1);
+  });
+
+  it("hands the account's other waiting posts to the customer, and can be kept as a draft", async () => {
+    const { websiteId, row, waiting, balance, read } = await refused(LIMIT);
+    expect(await read(waiting.id)).toMatchObject({ status: "new", scheduledFor: null, body: "Second tip." });
+    expect(await saveSocialDraft(websiteId, row.id, { body: "Shade beats golden hour, always." })).toEqual({ ok: true, data: null });
+    // The error stays for administrators (lib/admin/social-posting.ts).
+    expect(await read(row.id)).toMatchObject({ status: "draft", body: "Shade beats golden hour, always.", error: expect.stringContaining("limit") });
+    expect(await balance()).toBe(5);
+  });
+
+  it("starts again by itself after a provider limit, once, and pauses again if it is still there", async () => {
+    const { websiteId, acct } = await refused(LIMIT);
+    expect((await acct()).pausedReason).toContain("Monthly post limit reached");
+    expect(await resumeQuotaPauses(new Date(NOW.getTime() + 2 * DAY))).toEqual([]);
+    const resumed = await resumeQuotaPauses(new Date(NOW.getTime() + 3 * DAY));
+    expect(resumed).toEqual([expect.objectContaining({ websiteId, platform: "bluesky" })]);
+    expect(await acct()).toMatchObject({ pausedAt: null, pausedReason: null, autoPost: true });
+    const again = await suggestion(websiteId, { platform: "bluesky", kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "Third tip." });
+    const later = new Date(NOW.getTime() + 3 * DAY);
+    expect(await publishSuggestion(again.id, later)).toBe("failed");
+    expect((await acct()).pausedAt).toEqual(later);
+  });
+
+  it("never starts again by itself after the platform's own refusal", async () => {
+    const { acct } = await refused({ status: 403, message: "This account is suspended for spam" });
+    expect(await resumeQuotaPauses(new Date(NOW.getTime() + 60 * DAY))).toEqual([]);
+    expect((await acct()).pausedReason).toContain("suspended for spam");
+  });
+});
+
+describe("a scheduled post the customer posts by hand", () => {
+  it("goes out once: charged once, and RepGet no longer publishes it", async () => {
+    const { orgId, websiteId } = await site();
+    await account(websiteId, "x", { bundle: true });
+    await test.db.insert(socialTeams).values({ websiteId, teamId: "team_hand" });
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "Shade beats golden hour." });
+    expect(await postSocialSuggestion(websiteId, row.id, { body: row.body })).toMatchObject({ ok: true, data: { filled: true } });
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(await publishSuggestion(row.id, NOW)).toBe("skipped");
+    expect(fetch).not.toHaveBeenCalled();
+    expect(await test.db.select().from(creditSpends).where(eq(creditSpends.organizationId, orgId))).toHaveLength(1);
+
+    // One RepGet is handing over right now is not: it would go out twice.
+    const handed = await suggestion(websiteId, { kind: "post", threadUrl: null, status: "posting", body: "Being published." });
+    expect(await postSocialSuggestion(websiteId, handed.id, { body: handed.body })).toEqual({ ok: false, error: "already_handled" });
   });
 });
 
@@ -514,7 +938,7 @@ describe("a saved draft", () => {
   it("is only for a suggestion waiting for the customer", async () => {
     const { websiteId } = await site();
     await account(websiteId, "x", { bundle: true });
-    for (const status of ["scheduled", "posting", "failed", "dismissed"]) {
+    for (const status of ["scheduled", "posting", "dismissed"]) {
       const row = await suggestion(websiteId, { kind: "post", threadUrl: null, status });
       expect(await saveSocialDraft(websiteId, row.id, { body: "An edit." })).toEqual({ ok: false, error: "already_handled" });
       const [kept] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
@@ -661,6 +1085,51 @@ describe("publishing own posts", () => {
     expect(fallback.status).toBe("new");
   });
 
+  it("publishes a LinkedIn post through bundle.social to the profile or page chosen when connecting (opted in)", async () => {
+    vi.stubEnv("SOCIAL_LINKEDIN_AUTOPOST", "1");
+    const { orgId, websiteId } = await site();
+    await test.db.insert(socialAccounts).values({
+      websiteId,
+      platform: "linkedin",
+      username: "Example Ltd",
+      bundleAccountId: "acc_li",
+      target: "organization",
+      warmupEndsAt: new Date(NOW.getTime() - DAY),
+    });
+    await test.db.insert(socialTeams).values({ websiteId, teamId: "team_li" });
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { platform: "linkedin", kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "One lesson from 200 weddings." });
+    const fetch = bundleReplies(
+      { id: "post_li", status: "SCHEDULED", error: null, errors: null, externalData: null },
+      { id: "post_li", status: "POSTED", error: null, errors: null, externalData: { LINKEDIN: { id: "urn:li:share:7", permalink: "https://www.linkedin.com/feed/update/urn:li:share:7" } } },
+    );
+    expect(await publishSuggestion(row.id, NOW)).toBe("posting");
+    const [url, init] = fetch.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://api.bundle.social/api/v1/post/");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      teamId: "team_li",
+      socialAccountTypes: ["LINKEDIN"],
+      data: { LINKEDIN: { text: "One lesson from 200 weddings.", privacy: "PUBLIC" } },
+    });
+    expect(await checkPublished(row.id, NOW)).toBe("posted");
+    const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+    expect(saved).toMatchObject({ status: "posted", postedUrl: "https://www.linkedin.com/feed/update/urn:li:share:7" });
+  });
+
+  it("does not publish to LinkedIn before a profile or page is chosen, and gives the credit back", async () => {
+    vi.stubEnv("SOCIAL_LINKEDIN_AUTOPOST", "1");
+    const { orgId, websiteId } = await site();
+    await test.db.insert(socialAccounts).values({ websiteId, platform: "linkedin", username: "someone", bundleAccountId: "acc_li", warmupEndsAt: new Date(NOW.getTime() - DAY) });
+    await test.db.insert(socialTeams).values({ websiteId, teamId: "team_li2" });
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { platform: "linkedin", kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "A tip." });
+    const fetch = bundleReplies();
+    expect(await publishSuggestion(row.id, NOW)).toBe("failed");
+    expect(fetch).not.toHaveBeenCalled();
+    const ledger = await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId));
+    expect(ledger.reduce((sum, entry) => sum + entry.amount, 0)).toBe(5);
+  });
+
   it("is not charged without the credit", async () => {
     const { websiteId } = await site();
     await account(websiteId, "x", { bundle: true });
@@ -675,5 +1144,95 @@ describe("publishing own posts", () => {
     const { websiteId, row } = await scheduled();
     expect(await editScheduledPost(websiteId, row.id, { body: "Shade beats golden hour, every time." })).toEqual({ ok: true, data: null });
     expect(await editScheduledPost(websiteId, row.id, { body: "See other.com" })).toEqual({ ok: false, error: "bad_link" });
+  });
+});
+
+describe("LinkedIn in Social", () => {
+  /** A website that connected LinkedIn for Videos: through bundle.social, auto_post on (the default), a page chosen. */
+  async function linkedinSite() {
+    const seeded = await site();
+    await test.db.insert(socialAccounts).values({
+      websiteId: seeded.websiteId,
+      platform: "linkedin",
+      username: "Example Ltd",
+      bundleAccountId: "acc_li",
+      target: "organization",
+      warmupEndsAt: new Date(NOW.getTime() - DAY),
+    });
+    await test.db.insert(socialTeams).values({ websiteId: seeded.websiteId, teamId: `team_${seeded.websiteId}` });
+    return seeded;
+  }
+  /** The model writes one own post, for the LinkedIn slot. */
+  const linkedinWriter = vi.fn<SuggestDeps["write"]>(async (_profile, _threads, slots) => ({
+    drafts: { replies: [], posts: [{ slot: slots.findIndex((slot) => slot.platform === "linkedin") + 1, title: null, body: "One lesson from 200 weddings: shade beats golden hour." }] },
+    usage: { inputTokens: 100, outputTokens: 50, model: "claude-sonnet-5" },
+  }));
+
+  it("does not suggest an own post that reads like an advert", async () => {
+    vi.stubEnv("SOCIAL_LINKEDIN_AUTOPOST", "1");
+    const { websiteId } = await linkedinSite();
+    const advert = vi.fn<SuggestDeps["write"]>(async (_profile, _threads, slots) => ({
+      drafts: { replies: [], posts: [{ slot: slots.findIndex((slot) => slot.platform === "linkedin") + 1, title: null, body: "Shade beats golden hour. Book a consultation with us today." }] },
+      usage: { inputTokens: 100, outputTokens: 50, model: "claude-sonnet-5" },
+    }));
+    const result = await suggestForWebsite(websiteId, { now: NOW, random: () => 0.5, search, write: advert });
+    expect(await test.db.select().from(socialSuggestions).where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.platform, "linkedin")))).toEqual([]);
+    expect(result.scheduled).toEqual([]);
+  });
+
+  it("is one click only: an account with auto-post on gets a suggestion to post, never a scheduled post (owner, 2026-11-28)", async () => {
+    const { websiteId } = await linkedinSite();
+    const [linkedin] = await test.db.select().from(socialAccounts).where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "linkedin")));
+    expect(linkedin.autoPost).toBe(true);
+
+    const result = await suggestForWebsite(websiteId, { now: NOW, random: () => 0.5, search, write: linkedinWriter });
+    const rows = await test.db.select().from(socialSuggestions).where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.platform, "linkedin")));
+    expect(rows).toEqual([expect.objectContaining({ kind: "post", status: "new", scheduledFor: null })]);
+    expect(result.scheduled).toEqual([]);
+  });
+
+  it("is scheduled only when SOCIAL_LINKEDIN_AUTOPOST=1 is set deliberately", async () => {
+    vi.stubEnv("SOCIAL_LINKEDIN_AUTOPOST", "1");
+    const { websiteId } = await linkedinSite();
+    const result = await suggestForWebsite(websiteId, { now: NOW, random: () => 0.5, search, write: linkedinWriter });
+    const [row] = await test.db.select().from(socialSuggestions).where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.platform, "linkedin")));
+    expect(row.status).toBe("scheduled");
+    expect(result.scheduled).toEqual([{ id: row.id, at: row.scheduledFor }]);
+  });
+
+  it("is never published by RepGet without the opt-in: a post scheduled before goes back to one click, uncharged", async () => {
+    const { orgId, websiteId } = await linkedinSite();
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { platform: "linkedin", kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "A tip." });
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    expect(await publishSuggestion(row.id, NOW)).toBe("skipped");
+    expect(fetch).not.toHaveBeenCalled();
+    const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+    expect(saved).toMatchObject({ status: "new", scheduledFor: null });
+    const ledger = await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId));
+    expect(ledger.reduce((sum, entry) => sum + entry.amount, 0)).toBe(5);
+  });
+
+  it("gets an own post (never a conversation search) when bundle.social is set up", async () => {
+    const { websiteId } = await site();
+    const counted = spySearch();
+    const write = writer({ posts: [], replies: [] });
+    await suggestForWebsite(websiteId, { now: NOW, search: counted, write });
+    const [, threads, slots] = vi.mocked(write).mock.calls[0];
+    expect(slots.map((slot) => slot.platform)).toContain("linkedin");
+    expect(threads.some((thread) => thread.platform === "linkedin")).toBe(false);
+    expect(counted.mock.calls.some(([query]) => query.includes("linkedin.com"))).toBe(false);
+  });
+
+  it("is hidden and never written for while bundle.social is not set up", async () => {
+    vi.stubEnv("BUNDLE_SOCIAL_API_KEY", "");
+    const { websiteId } = await site();
+    const write = writer({ posts: [], replies: [] });
+    await suggestForWebsite(websiteId, { now: NOW, search, write });
+    const [, , slots] = vi.mocked(write).mock.calls[0];
+    expect(slots.map((slot) => slot.platform)).not.toContain("linkedin");
+    const { socialAccess } = await import("./accounts");
+    expect((await socialAccess(websiteId)).platforms).not.toContain("linkedin");
   });
 });

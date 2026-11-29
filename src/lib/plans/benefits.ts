@@ -13,7 +13,7 @@ import { IDEAS_PER_DAY } from "@/lib/video/formats";
  * THE PRICING PAGE'S OWN LISTS, in the reader's language
  * (lib/i18n/pricing-page.ts): the articles, social posts and search terms from
  * the plan row (scripts/plan-catalog.mjs), the website, AI visibility, audits,
- * publishing, AI Growth Copilot and AI Social Opportunities, and each plan's
+ * publishing, AI Growth Copilot and AI Social Opportunities, and Scale's
  * visibility perks; for Grow + Visibility its bundle card's figures, features
  * and bonuses. So a plan reads the same before and after sign-up, and a new
  * line on /pricing reaches these screens too.
@@ -26,7 +26,12 @@ import { IDEAS_PER_DAY } from "@/lib/video/formats";
  * Null for a tier the pricing page does not describe (an older plan); the
  * screen then keeps its own lines. `**words**` are bold.
  */
-export type PlanBenefits = { features: string[]; perks: PerkItem[] };
+export type PlanBenefits = {
+  features: string[];
+  /** The lines a short card shows first (Billing, 2026-11-24): the figures, then what makes the plan its own. All of them are in `features`. */
+  highlights: string[];
+  perks: PerkItem[];
+};
 
 export type BenefitPlan = {
   tier: string;
@@ -49,6 +54,8 @@ export function planBenefits(plan: BenefitPlan, locale: Locale, extra: { credits
     // The design's order: articles, posts, [videos], terms, website, [credits], then the platform.
     return {
       features: [...lines.slice(0, 2), videos, ...lines.slice(2, 4), ...credits, ...lines.slice(4)],
+      // Articles, posts, terms, [credits], [videos], AI Growth Copilot, then the line the tiers differ in (publishing, custom requests).
+      highlights: [...lines.slice(0, 3), ...credits, videos, lines[7], lines[6]].filter(Boolean),
       perks: words.perks ?? [],
     };
   }
@@ -58,6 +65,8 @@ export function planBenefits(plan: BenefitPlan, locale: Locale, extra: { credits
     const stats = page.bundle.stats.map((stat, index) => `**${formatNumber(figures[index], locale)} ${stat.strong}** · ${stat.small}`);
     return {
       features: [...stats.slice(0, 2), videos, ...stats.slice(2), ...credits, ...page.bundle.coreFeatures],
+      // The three figures, [credits], [videos], AI Growth Copilot, publishing and the partner network.
+      highlights: [...stats, ...credits, videos, ...[6, 1, 4].map((index) => page.bundle.coreFeatures[index])].filter(Boolean),
       perks: [...page.bundle.bonuses],
     };
   }
@@ -68,8 +77,9 @@ export function planBenefits(plan: BenefitPlan, locale: Locale, extra: { credits
 /**
  * Whether the pricing page lists visibility perks (a RepGet blog feature,
  * social channels, an email spotlight) for this tier: the same lists as
- * planBenefits, so today Grow, Scale and the Grow + Visibility bundle, never
- * Launch. The trial-ending email reads it, so a plan is not told of a perk its
+ * planBenefits, so today Scale and the Grow + Visibility bundle, never Launch,
+ * nor Grow since 2026-11-24 (Grow customers from before keep theirs by hand,
+ * no code). The trial-ending email reads it, so a plan is not told of a perk its
  * card does not list (lib/email/lifecycle-copy.ts).
  */
 export function planHasVisibilityPerks(tier: string | null | undefined): boolean {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import type { PlanRow } from "@/lib/billing-shared";
 
-import { breadcrumbList, entityIds, softwareApplication } from "./structured-data";
+import { breadcrumbList, entityIds, organizationRef, softwareApplication } from "./structured-data";
 
 /**
  * The shared schema.org blocks (client's launch review, 2026-10-03). The price
@@ -42,6 +42,12 @@ describe("entityIds", () => {
       organization: `${SITE}/#organization`,
       software: `${SITE}/#software`,
     });
+  });
+});
+
+describe("organizationRef", () => {
+  it("names RepGet as well as pointing at the homepage's node, so a page without that node still has a named author", () => {
+    expect(organizationRef(`${SITE}/`)).toEqual({ "@type": "Organization", "@id": `${SITE}/#organization`, name: "RepGet", url: `${SITE}/` });
   });
 });
 
@@ -105,6 +111,15 @@ describe("softwareApplication", () => {
       },
     });
     expect(offers[1].price).toBe(299);
+  });
+
+  it("quotes the price charged, as the cards show it: the REPGET launch price while it is on", () => {
+    const grow = plan({ name: "Grow", tier: "grow", priceCents: 14900 });
+    const bundle = plan({ name: "Grow + Visibility", tier: "grow_visibility", priceCents: 12900 });
+    const on = softwareApplication(SITE, [grow, bundle], true).offers as { price: number }[];
+    expect(on.map((offer) => offer.price)).toEqual([89, 129]);
+    const off = softwareApplication(SITE, [grow, bundle], false).offers as { price: number }[];
+    expect(off.map((offer) => offer.price)).toEqual([149, 129]);
   });
 
   it("keeps cents exact", () => {

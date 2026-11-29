@@ -19,7 +19,10 @@ import { requireEditor } from "@/lib/websites/require-editor";
 import { writeSelectedWebsite } from "@/lib/websites/selected";
 import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
 import { verifyDomain } from "@/lib/websites/verify-domain";
+import { DISMISSED_SOURCE } from "@/lib/geo/competitor-sources";
 import { normalizeLanguage } from "@/lib/websites/languages";
+import { queueJobDurably } from "@/lib/jobs/outbox";
+import { GEO_REGENERATE_EVENT } from "@/lib/geo/shared";
 import { pendingInvitationsFor } from "@/lib/websites/pending-invitations";
 
 /**
@@ -301,6 +304,19 @@ export async function updateWebsiteDetails(
 
   await db.update(websites).set(patch).where(eq(websites.id, site.id));
 
+  /*
+    A new article language: the AI visibility questions we wrote are in the
+    old one, so they are written again in the new one (lib/geo/regenerate.ts,
+    the customer's own questions kept). Queued, not awaited: it is a model
+    call, and a failure to queue must not fail the profile's save.
+  */
+  if (patch.language !== undefined && patch.language && patch.language !== site.language) {
+    await queueJobDurably({
+      name: GEO_REGENERATE_EVENT,
+      data: { websiteId: site.id, reason: "language" },
+    }).catch((error) => console.error("[websites] could not queue AI visibility questions", error));
+  }
+
   revalidatePath("/websites");
   revalidatePath(`/websites/${site.id}`);
   return { ok: true, data: null };
@@ -516,8 +532,16 @@ export async function addCompetitor(
   await db
     .insert(competitors)
     .values({ websiteId: site.id, domain, source: "manual" })
-    // The unique index makes re-adding a no-op rather than a duplicate.
-    .onConflictDoNothing();
+    /*
+      The unique index makes re-adding a no-op rather than a duplicate - but
+      a suggestion the customer removed earlier (DISMISSED_SOURCE) is theirs
+      again once they add it themselves.
+    */
+    .onConflictDoUpdate({
+      target: [competitors.websiteId, competitors.domain],
+      set: { source: "manual", updatedAt: new Date() },
+      setWhere: eq(competitors.source, DISMISSED_SOURCE),
+    });
 
   revalidatePath(`/websites/${site.id}`);
   return { ok: true, data: null };
@@ -532,11 +556,17 @@ export async function removeCompetitor(
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
 
+  /*
+    The customer's own entry goes. A suggestion stays behind as a hidden
+    marker (DISMISSED_SOURCE), so neither re-analysis nor AI visibility
+    (lib/geo/competitors.ts) suggests the same rival again.
+  */
+  const where = and(eq(competitors.websiteId, site.id), eq(competitors.domain, domain));
+  await db.delete(competitors).where(and(where, eq(competitors.source, "manual")));
   await db
-    .delete(competitors)
-    .where(
-      and(eq(competitors.websiteId, site.id), eq(competitors.domain, domain)),
-    );
+    .update(competitors)
+    .set({ source: DISMISSED_SOURCE, updatedAt: new Date() })
+    .where(where);
 
   revalidatePath(`/websites/${site.id}`);
   return { ok: true, data: null };

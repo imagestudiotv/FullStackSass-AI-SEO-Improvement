@@ -1,28 +1,23 @@
 "use server";
 
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, gte, inArray, ne } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { queueJob } from "@/inngest/send";
 import { spendCredits } from "@/lib/credits/spend";
 import { db } from "@/lib/db";
-import { socialAccounts, socialSuggestions, socialTeams, websites } from "@/lib/db/schema";
+import { creditSpends, socialAccounts, socialSuggestions, socialTeams, websites } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
 import { isFreePlanWebsite, takeFreePlanPost } from "@/lib/plans/free-plan-server";
 import { siteUrl } from "@/lib/site-url";
 import { requireEditor } from "@/lib/websites/require-editor";
 
 import { connectUsername, ensureTeam, inWarmup, removeAccount, socialAccess } from "./accounts";
 import { disconnectAccount, isBundleConfigured, portalLink } from "./bundle";
-import {
-  cleanUsername,
-  composeUrl,
-  isSocialPlatform,
-  PLATFORMS,
-  replyUrl,
-  threadFromUrl,
-  type SocialPlatform,
-} from "./platforms";
-import { checkDraft } from "./rules";
+import { cleanUsername, isSocialPlatform, PLATFORMS, type SocialPlatform } from "./platforms";
+import { postTarget, postText, type PostEdit as Edit } from "./post-target";
+import { asksForRecommendations, communityOf, mayMention, mentionHistory, MENTION_WINDOW_DAYS, soundsPromotional } from "./mention";
+import { checkDraft, namesBrand } from "./rules";
 
 /**
  * The Social page's actions. Each checks, on the server: an editor of the
@@ -46,6 +41,8 @@ export type SocialError =
   | "too_long"
   | "warmup_link"
   | "warmup_brand"
+  | "mention_not_allowed"
+  | "promotional"
   | "bad_link"
   | "not_enough_credits"
   | "free_posts_used"
@@ -179,15 +176,31 @@ export async function findSocialSuggestions(websiteId: string): Promise<SocialRe
 
 // ------------------------------------------------------------- suggestions
 
-type Edit = { body: string; title?: string | null };
-
 /**
  * Waiting for the customer's one click: a new suggestion, one they edited and
  * saved as a draft (client's design, 2026-11-03: the Drafts stage), one
- * RepGet could not publish, and a posted one clicked again (a closed tab).
- * Never "scheduled": that one is RepGet's to publish.
+ * RepGet could not publish, a posted one clicked again (a closed tab), and
+ * an own post RepGet has scheduled: posting that one by hand takes it out of
+ * RepGet's hands under the row's lock (publish.ts finds it no longer
+ * scheduled), so it goes out once. Never "posting": RepGet has handed that
+ * one over, and posting it by hand would publish it twice.
  */
-const ONE_CLICK = ["new", "draft", "failed", "posted"];
+const ONE_CLICK = ["new", "draft", "failed", "posted", "scheduled"];
+
+/** What can be kept as a draft: waiting for the customer, or not published by RepGet. */
+const DRAFTABLE = ["new", "draft", "failed"];
+
+/**
+ * The spend a post by hand is charged under. Normally the suggestion's own
+ * (a second click finds it and costs nothing). After RepGet's own try was
+ * refused that spend was given back, and charging its key again would return
+ * the refunded spend and take nothing: the post by hand has its own key.
+ */
+async function handSpendKey(tx: Executor, id: string): Promise<string> {
+  const key = `social:${id}`;
+  const [spend] = await tx.select({ refundedAt: creditSpends.refundedAt }).from(creditSpends).where(eq(creditSpends.idempotencyKey, key));
+  return spend?.refundedAt ? `${key}:hand` : key;
+}
 
 async function suggestionFor(websiteId: string, id: string) {
   const [row] = await db
@@ -204,12 +217,9 @@ async function checkEdit(
   edit: Edit,
 ): Promise<SocialResult<{ body: string; title: string | null }>> {
   const platform = row.platform as SocialPlatform;
-  const body = edit.body.trim();
-  const title = edit.title === undefined ? row.title : edit.title?.trim() || null;
-  if (!body) return fail("empty");
-  if (body.length > PLATFORMS[platform].maxLength || (title && PLATFORMS[platform].titleMax && title.length > PLATFORMS[platform].titleMax!)) {
-    return fail("too_long");
-  }
+  const text = postText(platform, row.title, edit);
+  if (!text.ok) return fail(text.error);
+  const { body, title } = text;
   const [site] = await db.select({ brandName: websites.brandName, domain: websites.domain }).from(websites).where(eq(websites.id, websiteId));
   const [account] = await db
     .select({ warmupEndsAt: socialAccounts.warmupEndsAt })
@@ -224,7 +234,50 @@ async function checkEdit(
     if (check.reason === "empty") return fail("empty");
     return fail("bad_link");
   }
+  // Sales words or a call to action, in a reply or an own post, edited in or not (lib/social/mention.ts).
+  if (soundsPromotional(`${title ?? ""}
+${body}`)) return fail("promotional");
+  // A reply that names the business, edited in by the customer or not, only where lib/social/mention.ts allows it.
+  if (row.kind === "reply" && site && namesBrand(`${title ?? ""}
+${body}`, site) && !(await replyMayMention(websiteId, row, site, warmup))) {
+    return fail("mention_not_allowed");
+  }
   return { ok: true, data: { body, title } };
+}
+
+/**
+ * Whether this reply may name the business (lib/social/mention.ts): past the
+ * warm-up, in a discussion that asks for recommendations, in a community that
+ * allows it, and within the platform's one reply in ten of the window - this
+ * reply left out of the count it is checked against.
+ */
+async function replyMayMention(
+  websiteId: string,
+  row: typeof socialSuggestions.$inferSelect,
+  brand: { brandName: string | null; domain: string },
+  warmup: boolean,
+): Promise<boolean> {
+  const now = new Date();
+  const posted = await db
+    .select({ body: socialSuggestions.body, postedAt: socialSuggestions.postedAt })
+    .from(socialSuggestions)
+    .where(
+      and(
+        eq(socialSuggestions.websiteId, websiteId),
+        eq(socialSuggestions.platform, row.platform),
+        eq(socialSuggestions.kind, "reply"),
+        eq(socialSuggestions.status, "posted"),
+        ne(socialSuggestions.id, row.id),
+        gte(socialSuggestions.postedAt, new Date(now.getTime() - MENTION_WINDOW_DAYS * 24 * 60 * 60 * 1000)),
+      ),
+    );
+  return mayMention({
+    warmup,
+    asks: asksForRecommendations(`${row.threadTitle ?? ""}
+${row.threadSnippet ?? ""}`),
+    noPromotion: communityOf(row.platform, row.threadUrl).noPromotion,
+    history: mentionHistory(posted, brand, now),
+  });
 }
 
 /**
@@ -232,8 +285,10 @@ async function checkEdit(
  * suggestion is free; on the Free plan it takes one of the month's posts
  * instead, lib/plans/free-plan-server.ts takeFreePlanPost) and returns where
  * to post it, and whether that page has the text filled in (X, Threads) or the customer pastes it (Quora, and
- * replies on Reddit and Bluesky). The page has already copied the text and
- * opened a window; it sends that window here.
+ * replies on Reddit and Bluesky). The page waits for this answer before it
+ * copies the text or sends the tab opened in the click to that same address
+ * (one-click.ts, post-target.ts): a refusal here charges, copies and moves
+ * nothing, and the tab is closed.
  */
 export async function postSocialSuggestion(
   websiteId: string,
@@ -250,15 +305,14 @@ export async function postSocialSuggestion(
   const text = await checkEdit(websiteId, row, edit);
   if (!text.ok) return text;
   const { body, title } = text.data;
-  const thread = row.threadUrl ? threadFromUrl(platform, row.threadUrl) : null;
-  const url = thread ? replyUrl(thread, body) : composeUrl(platform, { title, body, link: row.link, imageUrl: row.imageUrl });
-  // replyUrl falls back to the discussion itself, and Quora has no compose link: there the text is pasted.
-  const filled = thread ? url !== thread.url : platform !== "quora";
+  const { url, filled } = postTarget({ platform, threadUrl: row.threadUrl, link: row.link, imageUrl: row.imageUrl }, { body, title });
 
   const result = await db.transaction(async (tx) => {
     const [locked] = await tx.select().from(socialSuggestions).where(eq(socialSuggestions.id, id)).for("update");
     if (!locked || !ONE_CLICK.includes(locked.status)) return fail("already_handled");
     const free = await isFreePlanWebsite(websiteId, tx);
+    // Already posted: the spend it was charged under, whichever that was.
+    const key = locked.status === "posted" && locked.creditSpendKey ? locked.creditSpendKey : await handSpendKey(tx, id);
     if (free) {
       // A second click on a post already counted takes nothing more, as it charges nothing more on a paid plan.
       if (locked.status !== "posted" && !(await takeFreePlanPost(tx, websiteId))) return fail("free_posts_used");
@@ -266,7 +320,7 @@ export async function postSocialSuggestion(
       const spent = await spendCredits(tx, {
         organizationId: checked.site.organizationId,
         action: "social_post",
-        key: `social:${id}`,
+        key,
         websiteId,
       });
       if (!spent.ok) return { ok: false as const, error: "not_enough_credits" as const, price: spent.price, available: spent.available };
@@ -279,7 +333,8 @@ export async function postSocialSuggestion(
         title,
         error: null,
         // Free charges nothing: a key left from an earlier, paid charge stays with it.
-        creditSpendKey: free ? locked.creditSpendKey : `social:${id}`,
+        creditSpendKey: free ? locked.creditSpendKey : key,
+        scheduledFor: null,
         postedAt: locked.postedAt ?? new Date(),
         updatedAt: new Date(),
       })
@@ -329,21 +384,23 @@ export async function skipSocialSuggestion(websiteId: string, id: string): Promi
  * Drafts (client's design, 2026-11-03: "Save draft"). Held to the same rules
  * as a post, so a draft can always be posted as saved. A draft stays
  * one-click: RepGet never publishes it, whatever the account's settings
- * (publish.ts takes "scheduled" only).
+ * (publish.ts takes "scheduled" only). One RepGet could not publish is a
+ * suggestion like any other to the customer, so it can be kept too; its error
+ * stays on the row for administrators.
  */
 export async function saveSocialDraft(websiteId: string, id: string, edit: Edit): Promise<SocialResult> {
   const row = await suggestionFor(websiteId, id);
   if (!row) return fail("not_found");
   const checked = await guard(websiteId, row.platform as SocialPlatform);
   if (!checked.ok) return fail(checked.error);
-  if (row.status !== "new" && row.status !== "draft") return fail("already_handled");
+  if (!DRAFTABLE.includes(row.status)) return fail("already_handled");
   const text = await checkEdit(websiteId, row, edit);
   if (!text.ok) return text;
   const saved = await db
     .update(socialSuggestions)
     .set({ status: "draft", body: text.data.body, title: text.data.title, updatedAt: new Date() })
     .where(
-      and(eq(socialSuggestions.id, id), eq(socialSuggestions.websiteId, websiteId), inArray(socialSuggestions.status, ["new", "draft"])),
+      and(eq(socialSuggestions.id, id), eq(socialSuggestions.websiteId, websiteId), inArray(socialSuggestions.status, DRAFTABLE)),
     )
     .returning({ id: socialSuggestions.id });
   // Posted or skipped in another tab in the meantime.

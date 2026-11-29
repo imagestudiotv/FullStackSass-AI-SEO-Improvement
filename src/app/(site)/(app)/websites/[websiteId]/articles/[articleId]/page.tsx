@@ -158,6 +158,12 @@ export default async function ArticlePage({
     locale,
   });
 
+  /*
+    No popup over the article (2026-11-27): reading an article is never
+    blocked. A website with nowhere to publish is asked to connect by the
+    publishing panel's own banner beside the article (article-publishing.tsx,
+    "Connect your website to publish"), which does not stand in the way.
+  */
   return (
     <>
     <ResearchPanel websiteId={websiteId} articleId={articleId} locale={locale} />

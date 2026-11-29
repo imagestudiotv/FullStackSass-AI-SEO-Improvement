@@ -1,17 +1,18 @@
 import "server-only";
 
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
-import { and, desc, eq, gte, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { customerTitleSql, publicRevisionSql, publicFieldSql } from "@/lib/articles/review";
 import { mainLanguageCode } from "@/lib/articles/translation-languages";
 import { db } from "@/lib/db";
 import { articles, brandVoice, videoIdeaBatches, videoIdeas, videoMedia, websites } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
 import { PRICING, track } from "@/lib/usage";
 import { normalizeLanguage } from "@/lib/websites/languages";
 
-import { claimBatch, dailyBatch, dailyWritten, releaseBatch, utcDay, type BatchRow } from "./batches";
+import { claimBatch, dailyBatch, dailyWritten, refundEmptyBatch, releaseBatch, utcDay, type BatchRow } from "./batches";
 import {
   DAILY_BATCH_SIZE,
   EXTRA_BATCH_SIZE,
@@ -42,10 +43,16 @@ import {
 import { assertsTrend, assessReview, checkClaims, isClaimHashtag, withoutClaimsOfTrendOrPromise } from "./review";
 import { readVideoSettings, videoAccess, type VideoSettings } from "./settings";
 import { batchCategories, durationFor, formatAt, type CategoryCounts } from "./strategy/allocation";
-import { allowedDirections, assignDirections, buildPlan, enforceRecipes, settleDirections, stableHash, type Slot } from "./strategy/creative";
+import { allowedDirections, assignDirections, buildPlan, enforceRecipes, isEditorialSlot, settleDirections, stableHash, type Slot } from "./strategy/creative";
+import { picturesForIdea, plainScript, plainText, pointTitleMax, type SitePicture } from "./editorial-images";
+import { collectSitePictures, type PictureSource } from "./editorial-pictures";
 import { lengthPlan, maxPointsFor, MIN_POINTS, TEMPLATE_MAX_POINTS } from "./strategy/duration";
 import { canHook, hookQuery, hookTypeFor, withOneHook, withoutHooks } from "./strategy/hooks";
 import { LEARNING_DAYS, learnFrom, NO_LEARNING, type Learning } from "./strategy/learning";
+import { hookPick, hookPickKey, movesOffMadeClips, pickPovClip, POV_LENGTH, povClipsOffered, povLook, povScript, povSlots } from "./strategy/pov";
+import { AI_POV_LIBRARY, type AiPovClip } from "./footage/ai-library";
+import type { ClipUse, SiteClips } from "./footage/hooks";
+import { hasFilesSql, todaysIdeasWhere } from "./lists";
 import { ideaSchema, maxTokensFor, systemPrompt, userContent, type IdeaInput, type SlotBrief, type WrittenIdea } from "./strategy/prompt";
 
 /**
@@ -80,12 +87,12 @@ const listOf = (value: unknown, max: number): string[] =>
 const clip = (text: string, max: number) => text.replace(/\s+/g, " ").trim().slice(0, max);
 
 /** A script as the templates can show it: the right number of points, each text within its space. */
-export function cleanScript(idea: Pick<WrittenIdea, "hook" | "points" | "proof" | "cta">, maxPoints = TEMPLATE_MAX_POINTS): VideoScript | null {
+export function cleanScript(idea: Pick<WrittenIdea, "hook" | "points" | "proof" | "cta">, maxPoints = TEMPLATE_MAX_POINTS, titleMax = 48): VideoScript | null {
   const points = idea.points
     .filter((point) => point.title.trim())
     .slice(0, maxPoints)
     .map((point) => ({
-      title: clip(point.title, 48),
+      title: clip(point.title, titleMax),
       detail: clip(point.detail, 180),
       stat:
         point.stat && Number.isFinite(point.stat.value) && point.stat.value >= 0 && point.stat.value < 1e9
@@ -119,6 +126,10 @@ export function formatFor(index: number): VideoFormat {
 
 export type IdeaDeps = {
   write: typeof writeIdeas;
+  /** The AI POV clips (client, 2026-11-21); tests inject their own. */
+  povLibrary: readonly AiPovClip[];
+  /** The website's own pictures for its editorial ideas (client, 2026-11-26; editorial-pictures.ts); tests inject their own. */
+  pictures: PictureSource;
 };
 
 /* ---------------------------------------------------------------- material */
@@ -141,6 +152,8 @@ type Material = {
   languageName: string;
   /** The idea rows' language code ("ro"). */
   languageCode: string;
+  /** The website's own pictures (copies of ours), articles' first: with MIN_EDITORIAL_PICTURES its non-viral ideas are editorial. */
+  pictures: SitePicture[];
 };
 
 async function readLearning(websiteId: string, now: Date): Promise<Learning> {
@@ -159,7 +172,7 @@ async function readLearning(websiteId: string, now: Date): Promise<Learning> {
   return rows.length > 0 ? learnFrom(rows) : NO_LEARNING;
 }
 
-async function loadMaterial(site: Site, now: Date): Promise<Material> {
+async function loadMaterial(site: Site, now: Date, pictureSource: PictureSource): Promise<Material> {
   const websiteId = site.id;
   const since = new Date(now.getTime() - 7 * 86_400_000);
   const [settings, live, own, recent, recipes, [voice], learning] = await Promise.all([
@@ -183,6 +196,10 @@ async function loadMaterial(site: Site, now: Date): Promise<Material> {
       .where(eq(brandVoice.websiteId, websiteId)),
     readLearning(websiteId, now),
   ]);
+  // Never a failed batch for want of pictures: none = the usual directions.
+  // Its industry, services and newest article keywords: the stock top-up's searches when it has few pictures of its own.
+  const topics = [site.industry, ...servicesOf(site).slice(0, 2), ...live.slice(0, 3).map((article) => article.keyword)];
+  const pictures = await pictureSource(site, topics).catch(() => [] as SitePicture[]);
   const recentDirections: Partial<Record<CreativeDirection, number>> = {};
   for (const row of recipes) if (isCreativeDirection(row.direction)) recentDirections[row.direction] = (recentDirections[row.direction] ?? 0) + 1;
   const services = servicesOf(site);
@@ -200,6 +217,7 @@ async function loadMaterial(site: Site, now: Date): Promise<Material> {
     services,
     languageName,
     languageCode: mainLanguageCode(site.language),
+    pictures,
     profile: {
       brandName: site.brandName,
       domain: site.domain,
@@ -221,7 +239,8 @@ async function loadMaterial(site: Site, now: Date): Promise<Material> {
 
 /* ---------------------------------------------------------------- planning */
 
-type PlannedSlot = Slot & { slot: number; index: number; techniques: ViralTechnique[] };
+/** `pov`: a POV clip video slot (strategy/pov.ts; client, 2026-11-21). */
+type PlannedSlot = Slot & { slot: number; index: number; techniques: ViralTechnique[]; pov: boolean };
 
 /**
  * The chosen techniques, in turn, for the viral slots (trend-inspired only
@@ -240,23 +259,49 @@ function techniquesFor(settings: VideoSettings, viralIndex: number, weights: Lea
   return withOneHook(second && second !== first ? [first, second] : [first]);
 }
 
-function planSlots(categories: IdeaCategory[], formatOffset: number, material: Material): PlannedSlot[] {
+/**
+ * The batch's slots: category, format and techniques; half of the viral reels
+ * and Stories are POV clip videos (client, 2026-11-21: "POV clip: 5, others:
+ * 5"), which never open on a visual hook.
+ */
+function planSlots(categories: IdeaCategory[], formatOffset: number, material: Material, povLibrary: readonly AiPovClip[]): PlannedSlot[] {
   let viral = 0;
+  const formats = categories.map((_, index) => formatAt(formatOffset + index, material.settings.formats));
+  const pov = povSlots(
+    categories.map((category, index) => ({ category, format: formats[index] })),
+    povLibrary,
+  );
   return categories.map((category, index) => {
-    const format = formatAt(formatOffset + index, material.settings.formats);
+    const format = formats[index];
+    const techniques = category === "viral" ? techniquesFor(material.settings, viral++, material.learning.techniqueWeights, format) : [];
     return {
       slot: index + 1,
       index: formatOffset + index,
       category,
       format,
-      techniques: category === "viral" ? techniquesFor(material.settings, viral++, material.learning.techniqueWeights, format) : [],
+      techniques: pov[index] ? withoutHooks(techniques) : techniques,
+      pov: pov[index],
+      editorial: !pov[index] && isEditorialSlot(category, material.pictures.length),
     };
   });
+}
+
+/** The batch's directions: assigned for the ideas, meme for the POV clip videos, which count apart (they have no alternatives). */
+function planDirections(slots: PlannedSlot[], material: Material, seed: number): CreativeDirection[] {
+  const assigned = assignDirections(
+    slots.filter((slot) => !slot.pov),
+    material.audioMode,
+    { seed, weights: material.learning.directionWeights, recent: material.recentDirections },
+  );
+  let next = 0;
+  return slots.map((slot) => (slot.pov ? "meme" : assigned[next++]));
 }
 
 /** The audio of an idea: fixed by the settings or the direction, or the writer's choice under Auto. Carousels have none. */
 function resolveAudio(direction: CreativeDirection, format: VideoFormat, mode: AudioMode, written: ResolvedAudio | null): ResolvedAudio {
   if (format === "carousel") return "text_music";
+  // Editorial: the words on the pictures and music, unless the customer asked for a voice (no voice cost by default).
+  if (direction === "editorial") return mode === "voiceover" ? "voiceover" : "text_music";
   if (direction === "text_music") return "text_music";
   if (direction === "voiceover") return "voiceover";
   if (mode !== "auto") return mode;
@@ -266,23 +311,38 @@ function resolveAudio(direction: CreativeDirection, format: VideoFormat, mode: A
 function briefs(slots: PlannedSlot[], directions: CreativeDirection[], material: Material): SlotBrief[] {
   return slots.map((slot, k) => {
     const direction = directions[k];
+    if (slot.pov) {
+      // A POV clip video: one line over the clip, music and no voice, no other direction.
+      return { slot: slot.slot, category: slot.category, direction: "meme", alternatives: [], format: slot.format, audio: "text_music", techniques: slot.techniques, length: POV_LENGTH, pov: true };
+    }
     const fixed: ResolvedAudio | "choose" =
-      slot.format === "carousel" || direction === "text_music" ? "text_music" : direction === "voiceover" ? "voiceover" : material.audioMode === "auto" ? "choose" : material.audioMode;
+      direction === "editorial"
+        ? resolveAudio(direction, slot.format, material.audioMode, null)
+        : slot.format === "carousel" || direction === "text_music" ? "text_music" : direction === "voiceover" ? "voiceover" : material.audioMode === "auto" ? "choose" : material.audioMode;
     return {
       slot: slot.slot,
       category: slot.category,
       direction,
       // A hook slot never switches to the animated templates: they have no clip to open on.
-      alternatives: allowedDirections(slot.category, slot.format, material.audioMode)
+      alternatives: allowedDirections(slot.category, slot.format, material.audioMode, slot.editorial)
         .filter((other) => other !== direction && (other !== "animated" || !slot.techniques.some(isHookTechnique)))
         .slice(0, 2),
       format: slot.format,
       audio: fixed,
       techniques: slot.techniques,
       length: lengthPlan(durationFor(slot.format, material.settings.duration), fixed === "choose" ? "voiceover" : fixed, slot.format, direction),
+      pov: false,
     };
   });
 }
+
+/**
+ * The POV clips the writer picks from, when the batch has a POV slot (client,
+ * 2026-11-21): only the website's next ones in its clip order (client,
+ * 2026-11-26: "We don't want same client to having same clips").
+ */
+const povClipsFor = (slots: PlannedSlot[], library: readonly AiPovClip[], clips: SiteClips) =>
+  povClipsOffered(slots.filter((slot) => slot.pov).length, library, clips.pov);
 
 function writerStrategy(settings: VideoSettings): IdeaInput["strategy"] {
   return {
@@ -341,23 +401,32 @@ function acceptIdeas(ideas: WrittenIdea[], slots: PlannedSlot[], planned: Creati
     const written = bySlot.get(slot.slot);
     if (written) accepted.push({ slot, written, k });
   });
-  const proposals = accepted.map(({ written }) => (isCreativeDirection(written.direction) ? written.direction : null));
-  const settled = settleDirections(
-    accepted.map(({ slot }) => slot),
-    accepted.map(({ k }) => planned[k]),
-    proposals,
+  // A POV clip video stays a meme; the other ideas' directions are settled among themselves.
+  const regular = accepted.filter(({ slot }) => !slot.pov);
+  const settledRegular = settleDirections(
+    regular.map(({ slot }) => slot),
+    regular.map(({ k }) => planned[k]),
+    regular.map(({ written }) => (isCreativeDirection(written.direction) ? written.direction : null)),
     material.audioMode,
   );
+  let next = 0;
+  const settled = accepted.map(({ slot }): CreativeDirection => (slot.pov ? "meme" : settledRegular[next++]));
   return accepted.flatMap(({ slot, written }, j) => {
     const checked = checkIdea(written, slot, settled[j], seenTitles, hooks);
     return checked ? [checked] : [];
   });
 }
 
-/** One written idea held to its slot: a script that fits, a new title and hook, no trend claim in what is shown big. */
+/**
+ * One written idea held to its slot: a script that fits, a new title and hook,
+ * no trend claim in what is shown big. A POV clip video's script is its POV
+ * line and closing line only: no points, no proof (client, 2026-11-21).
+ */
 function checkIdea(written: WrittenIdea, slot: PlannedSlot, direction: CreativeDirection, seenTitles: Set<string>, hooks: Set<string>): Composed | null {
-  const script = cleanScript(written, maxPointsFor(direction, slot.format));
-  const title = clip(written.title ?? "", 90);
+  const raw = slot.pov ? povScript(written) : cleanScript(written, maxPointsFor(direction, slot.format), pointTitleMax(direction));
+  // The *highlight* marks are an editorial video's alone (editorial-images.ts); a title never has them.
+  const script = raw && direction !== "editorial" ? plainScript(raw) : raw;
+  const title = clip(plainText(written.title ?? ""), 90);
   if (!script || !title || seenTitles.has(title.toLowerCase())) return null;
   // Left out rather than rewritten into something odd.
   if ([title, script.hook, ...script.points.map((point) => point.title)].some(assertsTrend)) return null;
@@ -383,20 +452,33 @@ type RowContext = {
   material: Material;
   seed: number;
   ledger: (count: number) => CostLedger;
+  /** The AI POV clips (client, 2026-11-21). */
+  povLibrary: readonly AiPovClip[];
+  /** The clips the website already used, read once per batch (readSiteClips; client, 2026-11-26). */
+  clips: SiteClips;
 };
 
 function composeRows(composed: Composed[], context: RowContext): (typeof videoIdeas.$inferInsert)[] {
   const { material } = context;
   const { settings } = material;
   const pictures = material.live.flatMap((article) => (article.imageUrl ? [article.imageUrl] : []));
-  const parts = composed.map((item) => {
-    const { slot, written, script, direction } = item;
+  // One POV clip per POV clip video, none twice in a batch, in the website's clip order; a POV idea without a clip is left out.
+  const usedPov = new Set<string>();
+  const parts = composed.flatMap((item) => {
+    const { slot, written, script } = item;
+    const povClip = slot.pov ? pickPovClip(written.povClip ?? null, script.hook, usedPov, context.povLibrary, context.clips.pov) : null;
+    if (slot.pov && !povClip) return [];
+    if (povClip) usedPov.add(povClip);
+    const direction: CreativeDirection = povClip ? "meme" : item.direction;
     const article = written.article && written.article >= 1 ? material.live[written.article - 1] : undefined;
     const techniques = usedTechniques(slot, written);
     // A visual hook opens on a stock clip: the writer's search words when safe, else a safe one of its type.
-    const hookType = hookTypeFor(techniques, slot.format, direction);
+    const hookType = povClip ? null : hookTypeFor(techniques, slot.format, direction);
     const hook = hookType ? { type: hookType, query: hookQuery(hookType, written.visualHook?.clip, stableHash(item.title)) } : null;
-    const audio = resolveAudio(direction, slot.format, material.audioMode, written.audio === "text_music" || written.audio === "voiceover" ? written.audio : null);
+    // A POV clip video has music and no voice.
+    const audio: ResolvedAudio = povClip
+      ? "text_music"
+      : resolveAudio(direction, slot.format, material.audioMode, written.audio === "text_music" || written.audio === "voiceover" ? written.audio : null);
     const production: ProductionChoices = {
       audio,
       narration: settings.narration,
@@ -404,15 +486,22 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
       music: settings.musicDirection,
       duration: durationFor(slot.format, settings.duration),
       showHook: settings.showHook,
-      includeCta: settings.includeCta,
-      ctaText: settings.includeCta ? settings.defaultCta : null,
+      // A Viral idea has no closing line (client, 2026-11-23: "delete also the Closing line part completely");
+      // a video ending on its clip never can (formats.ts endsOnClip), the others' switch is in the editor.
+      includeCta: settings.includeCta && slot.category !== "viral",
+      ctaText: settings.includeCta && slot.category !== "viral" ? settings.defaultCta : null,
     };
-    const planFor = (variant?: { pacing: number; transitions: number; mood: number }) =>
-      buildPlan({
+    // A POV clip video's one scene is its clip, with the POV line on top.
+    const shows = povClip ? context.povLibrary.find((clip) => clip.id === povClip)?.shows ?? item.title : null;
+    const scenes = shows !== null ? [{ query: shows, kind: "video" as const, overlay: script.hook, reaction: null }] : Array.isArray(written.scenes) ? written.scenes : [];
+    // An editorial idea's pictures: its article's first, then the website's others (client, 2026-11-26).
+    const images = direction === "editorial" ? picturesForIdea(material.pictures, article?.id ?? null, slot.index, undefined, `${item.title} ${article?.keyword ?? ""}`) : null;
+    const planFor = (variant?: { pacing: number; transitions: number; mood: number }): ShotPlan => {
+      const plan = buildPlan({
         direction,
         format: slot.format,
         script,
-        scenes: Array.isArray(written.scenes) ? written.scenes : [],
+        scenes,
         captionStyle: production.captionStyle,
         music: production.music,
         ownMedia: material.ownMedia.length > 0,
@@ -420,19 +509,31 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
         variant,
         fallbackQuery: item.title,
         hook,
+        images,
       });
-    return { item, article, audio, production, planFor, techniques };
+      // Its own recipe, so the variety rules never count it as one of the memes.
+      return povClip ? { ...plan, recipe: `${plan.recipe}|pov` } : plan;
+    };
+    return { item: { ...item, direction }, article, audio, production, planFor, techniques, povClip, hookType: hook?.type ?? null, hookQuery: hook?.query ?? "", images };
   });
   const plans = enforceRecipes(parts, (part) => part.planFor(), (part, variant) => part.planFor(variant), material.recentRecipes, context.seed);
   const ledger = context.ledger(parts.length);
+  // Hook clips are chosen now, so the idea's preview plays the clip the video is made with (client, 2026-11-21).
+  const usedHooks = new Set<string>();
 
   return parts.map((part, j) => {
-    const { item, article, audio, production, techniques } = part;
+    const { item, article, audio, production, techniques, povClip } = part;
     const { slot, written, script, direction } = item;
-    const plan: ShotPlan = plans[j];
+    const plan: ShotPlan = { ...plans[j] };
+    if (povClip) plan.povClip = { id: povClip, ...povLook(stableHash(item.title)) };
+    if (part.hookType) {
+      const pick = hookPick(part.hookType, part.hookQuery, stableHash(item.title), usedHooks, undefined, undefined, context.clips.hooks);
+      if (pick) usedHooks.add(hookPickKey(pick));
+      plan.hookClip = { type: part.hookType, pick };
+    }
     const index = slot.index;
-    const caption = captionText(withoutClaimsOfTrendOrPromise(written.caption) ?? "", Array.isArray(written.hashtags) ? written.hashtags : []);
-    const claims = checkClaims(Array.isArray(written.claims) ? written.claims : [], {
+    const caption = captionText(plainText(withoutClaimsOfTrendOrPromise(written.caption) ?? ""), Array.isArray(written.hashtags) ? written.hashtags : []);
+    const claims = checkClaims((Array.isArray(written.claims) ? written.claims : []).map((claim) => ({ ...claim, text: plainText(claim.text) })), {
       articles: material.live.map((article) => [article.title, article.keyword, article.summary].filter(Boolean).join(" ")),
       profile: JSON.stringify(material.profile),
     });
@@ -446,6 +547,8 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
       ...material.ownMedia.slice(index % Math.max(1, material.ownMedia.length)).concat(material.ownMedia).slice(0, 3),
       ...pictures.filter((url) => url !== article?.imageUrl).slice(index % 5, (index % 5) + 3).map((url) => ({ url, kind: "image" as const })),
     ].slice(0, 5);
+    // An editorial idea shows its own pictures (the copies in plan.images), nothing else.
+    const ideaMedia: MediaItem[] = part.images ? part.images.map((image) => ({ url: image.url, kind: "image" as const })) : media;
     return {
       websiteId: context.websiteId,
       day: context.day,
@@ -458,14 +561,14 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
       script,
       caption,
       articleId: article?.id ?? null,
-      media,
+      media: ideaMedia,
       // The legacy columns follow the production choice: no narration, no voice.
       voice: audio === "voiceover" ? (settings.voice ?? VOICES[0]) : null,
       captions: settings.captions,
       musicTrack: production.music === "none" ? "none" : null,
       category: slot.category,
       direction,
-      why: slot.category === "viral" ? (withoutClaimsOfTrendOrPromise(written.why ?? null)?.slice(0, 240) ?? null) : null,
+      why: slot.category === "viral" ? (withoutClaimsOfTrendOrPromise(written.why ? plainText(written.why) : null)?.slice(0, 240) ?? null) : null,
       techniques,
       plan,
       production,
@@ -486,15 +589,18 @@ async function writeBatchIdeas(
   categories: IdeaCategory[],
   formatOffset: number,
   seed: number,
-  write: typeof writeIdeas,
+  deps: IdeaDeps,
   meta: { kind: BatchKind; batchId: string | null; day: string; now: Date },
 ): Promise<(typeof videoIdeas.$inferInsert)[]> {
-  const base = planSlots(categories, formatOffset, material);
-  const planned = assignDirections(base, material.audioMode, { seed, weights: material.learning.directionWeights, recent: material.recentDirections });
+  const { write, povLibrary } = deps;
+  const base = planSlots(categories, formatOffset, material, povLibrary);
+  const planned = planDirections(base, material, seed);
   // A slot planned as the animated templates keeps its other techniques: no clip to open on.
   const slots = base.map((slot, k) =>
     canHook(slot.format, planned[k]) ? slot : { ...slot, techniques: slot.category === "viral" ? withoutHooks(slot.techniques) : slot.techniques },
   );
+  // The clips the website already used, once for the batch (client, 2026-11-26).
+  const clips = await readSiteClips(site.id);
   const { ideas, usage } = await write({
     count: slots.length,
     language: material.languageName,
@@ -504,6 +610,7 @@ async function writeBatchIdeas(
     slots: briefs(slots, planned, material),
     strategy: writerStrategy(material.settings),
     learning: material.learning.summary,
+    povClips: povClipsFor(slots, povLibrary, clips),
   });
   const cost = usageCost(usage);
   await track(site.organizationId, {
@@ -525,8 +632,17 @@ async function writeBatchIdeas(
     material,
     seed,
     ledger: (count) => planningLedger(cost, count, meta.now),
+    povLibrary,
+    clips,
   });
 }
+
+/** The writer and the POV clips, the real ones unless a test gives its own. */
+const depsOf = (deps: Partial<IdeaDeps>): IdeaDeps => ({
+  write: deps.write ?? writeIdeas,
+  povLibrary: deps.povLibrary ?? AI_POV_LIBRARY,
+  pictures: deps.pictures ?? collectSitePictures,
+});
 
 async function readySite(websiteId: string): Promise<{ site: Site } | { reason: string }> {
   const [site] = await db.select().from(websites).where(eq(websites.id, websiteId));
@@ -572,7 +688,7 @@ export async function suggestVideoIdeas(
   deps: Partial<IdeaDeps> = {},
   options: JobOptions = {},
 ): Promise<SuggestVideoResult> {
-  const write = deps.write ?? writeIdeas;
+  const resolved = depsOf(deps);
   const ready = await readySite(websiteId);
   if ("reason" in ready) return { created: 0, reason: ready.reason };
   const { site } = ready;
@@ -586,7 +702,7 @@ export async function suggestVideoIdeas(
   if (!claimed) return { created: 0, reason: "busy" };
 
   try {
-    const material = await loadMaterial(site, now);
+    const material = await loadMaterial(site, now, resolved.pictures);
     const existing = await db
       .select({ category: videoIdeas.category, n: sql<number>`count(*)::int` })
       .from(videoIdeas)
@@ -604,7 +720,7 @@ export async function suggestVideoIdeas(
       wanted,
     });
     const seed = stableHash(`${websiteId}:${day}:0:${written}`);
-    const rows = (await writeBatchIdeas(site, material, categories, written, seed, write, { kind: "daily", batchId: batch.id, day, now })).slice(0, wanted);
+    const rows = (await writeBatchIdeas(site, material, categories, written, seed, resolved, { kind: "daily", batchId: batch.id, day, now })).slice(0, wanted);
     const stored = await storeBatch(claimed, rows, written + rows.length, now);
     return { created: stored };
   } catch (error) {
@@ -620,7 +736,7 @@ export async function writeExtraBatch(
   deps: Partial<IdeaDeps> = {},
   options: JobOptions = {},
 ): Promise<SuggestVideoResult> {
-  const write = deps.write ?? writeIdeas;
+  const resolved = depsOf(deps);
   const [batch] = await db.select().from(videoIdeaBatches).where(eq(videoIdeaBatches.id, batchId));
   if (!batch || batch.slot === 0) return { created: 0, reason: "not an extra batch" };
   const ready = await readySite(batch.websiteId);
@@ -629,20 +745,24 @@ export async function writeExtraBatch(
       .update(videoIdeaBatches)
       .set({ status: "failed", error: ready.reason, finishedAt: now, updatedAt: now })
       .where(and(eq(videoIdeaBatches.id, batchId), eq(videoIdeaBatches.status, "reserved")));
+    // Paid for and never written: the credits come back.
+    await refundEmptyBatch(batchId, now);
     return { created: 0, reason: ready.reason };
   }
   const claimed = await claimBatch(batchId, now, options);
   if (!claimed) return { created: 0, reason: "not to be written" };
   const kind = (["mixed", "viral", "website"] as const).find((k) => k === claimed.kind) ?? "mixed";
   try {
-    const material = await loadMaterial(ready.site, now);
+    const material = await loadMaterial(ready.site, now, resolved.pictures);
     const categories = batchCategories({ kind, viralMix: material.settings.viralMix, goal: material.settings.goal, services: material.services.length });
     const offset = DAILY_BATCH_SIZE + (claimed.slot - 1) * EXTRA_BATCH_SIZE;
     const seed = stableHash(`${claimed.websiteId}:${claimed.day}:${claimed.slot}:${claimed.attempts}`);
-    const rows = (await writeBatchIdeas(ready.site, material, categories, offset, seed, write, { kind, batchId, day: claimed.day, now })).slice(0, claimed.size);
+    const rows = (await writeBatchIdeas(ready.site, material, categories, offset, seed, resolved, { kind, batchId, day: claimed.day, now })).slice(0, claimed.size);
     // Nothing usable: the job tries again while it has an attempt left.
     if (rows.length === 0 && !(options.final ?? true)) throw new Error("no usable ideas");
     const stored = await storeBatch(claimed, rows, rows.length, now);
+    // No usable idea on the last attempt: the batch failed, and what it cost comes back.
+    if (stored === 0) await refundEmptyBatch(batchId, now);
     return { created: stored };
   } catch (error) {
     await releaseBatch(batchId, error instanceof Error ? error.message : "failed", options.final ?? true, now);
@@ -656,12 +776,12 @@ export async function writeExtraBatch(
  * which counts the day's free rewrites first.
  */
 export async function rewriteIdea(websiteId: string, ideaId: string, now: Date = new Date(), deps: Partial<IdeaDeps> = {}): Promise<{ ok: boolean; reason?: string }> {
-  const write = deps.write ?? writeIdeas;
+  const { write, povLibrary, pictures } = depsOf(deps);
   const ready = await readySite(websiteId);
   if ("reason" in ready) return { ok: false, reason: ready.reason };
   const [row] = await db.select().from(videoIdeas).where(and(eq(videoIdeas.id, ideaId), eq(videoIdeas.websiteId, websiteId)));
   if (!row || !["new", "failed"].includes(row.status)) return { ok: false, reason: "already_handled" };
-  const material = await loadMaterial(ready.site, now);
+  const loaded = await loadMaterial(ready.site, now, pictures);
   const category: IdeaCategory = isIdeaCategory(row.category) ? row.category : "educational";
   const format: VideoFormat = isVideoFormat(row.format) ? row.format : "reel";
   const direction: CreativeDirection = isCreativeDirection(row.direction) ? row.direction : "animated";
@@ -669,19 +789,31 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
   const audio: ResolvedAudio = production?.audio ?? (row.voice ? "voiceover" : "text_music");
   const techniques = (row.techniques ?? []).filter((t): t is ViralTechnique => (VIRAL_TECHNIQUES as readonly string[]).includes(t));
   const overrides = (row.overrides ?? {}) as IdeaOverrides;
-  const chosen = category === "viral" && techniques.length === 0 ? techniquesFor(material.settings, 0, {}, format) : techniques;
-  const fitted = canHook(format, direction) ? withOneHook(chosen) : category === "viral" ? withoutHooks(chosen) : chosen;
-  const slot: PlannedSlot = { slot: 1, index: 0, category, format, techniques: fitted };
-  const brief: SlotBrief = {
-    slot: 1,
-    category,
-    direction,
-    alternatives: [],
-    format,
-    audio: format === "carousel" ? "text_music" : audio,
-    techniques: slot.techniques,
-    length: lengthPlan(production?.duration ?? durationFor(format, material.settings.duration), audio, format, direction),
-  };
+  const chosen = category === "viral" && techniques.length === 0 ? techniquesFor(loaded.settings, 0, {}, format) : techniques;
+  // A POV clip video is rewritten as one (client, 2026-11-21), while there are clips to pick from.
+  const povClip = (row.plan as ShotPlan | null)?.povClip ?? null;
+  const pov = Boolean(povClip) && povLibrary.length > 0;
+  const fitted = pov || !canHook(format, direction) ? (category === "viral" ? withoutHooks(chosen) : chosen) : withOneHook(chosen);
+  // An editorial idea stays one; with no pictures to collect now it keeps the ones it had.
+  const editorial = !pov && direction === "editorial";
+  const kept = ((row.plan as ShotPlan | null)?.images ?? []).map((image) => ({ ...image, articleId: row.articleId }));
+  const material: Material = editorial && loaded.pictures.length === 0 ? { ...loaded, pictures: kept } : loaded;
+  const slot: PlannedSlot = { slot: 1, index: 0, category, format, techniques: fitted, pov, editorial };
+  const brief: SlotBrief = pov
+    ? { slot: 1, category, direction: "meme", alternatives: [], format, audio: "text_music", techniques: slot.techniques, length: POV_LENGTH, pov: true }
+    : {
+        slot: 1,
+        category,
+        direction,
+        alternatives: [],
+        format,
+        audio: format === "carousel" ? "text_music" : audio,
+        techniques: slot.techniques,
+        length: lengthPlan(production?.duration ?? durationFor(format, material.settings.duration), audio, format, direction),
+        pov: false,
+      };
+  // The clips the website used, this idea's own left out: it may keep its clip while no other idea of the website has it (client, 2026-11-26).
+  const clips = await readSiteClips(websiteId, ideaId);
   const { ideas, usage } = await write({
     count: 1,
     language: material.languageName,
@@ -692,6 +824,7 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
     strategy: writerStrategy({ ...material.settings, tonePreset: overrides.tonePreset ?? material.settings.tonePreset }),
     learning: [],
     rewrite: { title: row.title, hook: (row.script as VideoScript).hook, overrides },
+    povClips: povClipsFor([slot], povLibrary, clips),
   });
   const cost = usageCost(usage);
   await track(ready.site.organizationId, {
@@ -705,7 +838,9 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
   });
   // The idea's own production stays: only its words, shots and claims are new.
   const materialForIdea: Material = { ...material, audioMode: audio === "text_music" ? "text_music" : "voiceover" };
-  const checked = ideas[0] ? checkIdea(ideas[0], slot, direction, new Set(), new Set()) : null;
+  // A rewritten POV clip video keeps its clip unless the writer picked another.
+  const written = ideas[0] && pov ? { ...ideas[0], povClip: ideas[0].povClip ?? povClip?.id ?? null } : ideas[0];
+  const checked = written ? checkIdea(written, slot, pov ? "meme" : direction, new Set(), new Set()) : null;
   if (!checked) return { ok: false, reason: "bad_script" };
   const composed = [checked];
   const others = material.recentRecipes.filter((recipe) => recipe !== (row.plan as ShotPlan | null)?.recipe);
@@ -717,7 +852,10 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
     material: { ...materialForIdea, recentRecipes: others },
     seed: stableHash(`${ideaId}:${now.toISOString()}`),
     ledger: () => planningLedger(cost, 1, now, row.cost as CostLedger | null),
+    povLibrary,
+    clips,
   });
+  if (!next) return { ok: false, reason: "bad_script" };
   const [updated] = await db
     .update(videoIdeas)
     .set({
@@ -744,6 +882,94 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
     .where(and(eq(videoIdeas.id, ideaId), inArray(videoIdeas.status, ["new", "failed"])))
     .returning({ id: videoIdeas.id });
   return updated ? { ok: true } : { ok: false, reason: "already_handled" };
+}
+
+/* ------------------------------------------------- a website's clip order */
+
+/**
+ * An idea that made a video, or is being made into one: it holds its clip for
+ * good. A deleted video counts by its files or its posting (deleteVideo keeps
+ * those columns); an approval undone or deleted before its make never does.
+ */
+const madeSql = sql`(${videoIdeas.status} in ('approved', 'making', 'ready', 'draft', 'scheduled', 'posting', 'posted') or ${videoIdeas.postedAt} is not null or ${hasFilesSql})`;
+
+/**
+ * The clips a website has used (client, 2026-11-26: "We don't want same
+ * client to having same clips"), with the last time it did and whether it
+ * made a video with one, in one query on video_ideas. Every idea whose plan
+ * holds a clip counts - written, waiting, made, scheduled or posted - except
+ * one skipped or deleted that was never made: that clip is free again. An
+ * idea left out (`exceptIdeaId`) is the one being rewritten.
+ */
+export async function readSiteClips(websiteId: string, exceptIdeaId?: string, executor: Executor = db): Promise<SiteClips> {
+  const povId = sql<string | null>`${videoIdeas.plan}->'povClip'->>'id'`;
+  const hookProvider = sql<string | null>`${videoIdeas.plan}->'hookClip'->'pick'->>'provider'`;
+  const hookId = sql<string | null>`${videoIdeas.plan}->'hookClip'->'pick'->>'id'`;
+  const rows = await executor
+    .select({
+      povId,
+      hookProvider,
+      hookId,
+      lastUsedAt: sql<number>`(extract(epoch from max(greatest(${videoIdeas.createdAt}, ${videoIdeas.approvedAt}))) * 1000)::float8`,
+      made: sql<boolean>`bool_or(${madeSql})`,
+    })
+    .from(videoIdeas)
+    .where(
+      and(
+        eq(videoIdeas.websiteId, websiteId),
+        exceptIdeaId ? ne(videoIdeas.id, exceptIdeaId) : undefined,
+        or(sql`${povId} is not null`, sql`${hookId} is not null`),
+        or(notInArray(videoIdeas.status, ["skipped", "deleted"]), madeSql),
+      ),
+    )
+    .groupBy(sql`1`, sql`2`, sql`3`);
+  const pov = new Map<string, ClipUse>();
+  const hooks = new Map<string, ClipUse>();
+  const add = (map: Map<string, ClipUse>, key: string, use: ClipUse) => {
+    const known = map.get(key);
+    map.set(key, known ? { lastUsedAt: Math.max(known.lastUsedAt, use.lastUsedAt), made: known.made || use.made } : use);
+  };
+  for (const row of rows) {
+    const use: ClipUse = { lastUsedAt: Number(row.lastUsedAt) || 0, made: Boolean(row.made) };
+    if (row.povId) add(pov, row.povId, use);
+    if (row.hookProvider && row.hookId) add(hooks, `${row.hookProvider}:${row.hookId}`, use);
+  }
+  return { pov, hooks };
+}
+
+/**
+ * After an idea is approved (made): the website's other ideas still on Today's
+ * ideas that hold a clip it has now made a video with get the next clip in
+ * its order (strategy/pov.ts movesOffMadeClips), so the dashboard never offers
+ * a clip already in one of its videos (client, 2026-11-26: "is recreating the
+ * same clips ... but I have it already saved and publish a very similar
+ * video"). Only what Today's ideas shows (lists.ts todaysIdeasWhere): older
+ * ideas are no longer offered. A stored copy of the old clip (a failed make
+ * keeps its assets) is dropped, so a retry loads the new one. How many moved.
+ */
+export async function moveMadeClipsOffPendingIdeas(websiteId: string, now: Date = new Date()): Promise<number> {
+  return db.transaction(async (tx) => {
+    const pending = await tx
+      .select({ id: videoIdeas.id, title: videoIdeas.title, script: videoIdeas.script, plan: videoIdeas.plan, assets: videoIdeas.assets })
+      .from(videoIdeas)
+      .where(and(todaysIdeasWhere(websiteId, now), or(sql`${videoIdeas.plan}->'povClip'->>'id' is not null`, sql`${videoIdeas.plan}->'hookClip'->'pick'->>'id' is not null`)))
+      .orderBy(videoIdeas.createdAt, videoIdeas.id)
+      // An idea another request holds is being approved or rewritten itself.
+      .for("update", { skipLocked: true });
+    if (pending.length === 0) return 0;
+    const moves = movesOffMadeClips(
+      pending.map((row) => ({ id: row.id, line: (row.script as VideoScript | null)?.hook ?? row.title, seed: stableHash(row.title), plan: row.plan as ShotPlan })),
+      await readSiteClips(websiteId, undefined, tx),
+      now.getTime(),
+    );
+    for (const move of moves) {
+      const row = pending.find((entry) => entry.id === move.id)!;
+      const assets = (row.assets ?? []).filter((asset) => !(asset.provider === move.from.provider && asset.providerId === move.from.id));
+      // updatedAt stays: it decides how long a failed make stays on Today's ideas (lists.ts).
+      await tx.update(videoIdeas).set({ plan: move.plan, assets, updatedAt: sql`${videoIdeas.updatedAt}` }).where(eq(videoIdeas.id, move.id));
+    }
+    return moves.length;
+  });
 }
 
 /** Slots one model call writes. A day's twenty in one answer ran past its output limit and past the SDK's ten-minute non-streaming cap. */

@@ -43,6 +43,7 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
     endsOn: new Date("2026-12-01T00:00:00Z"),
     trial: false,
   },
+  first_article_ready: { kind: "first_article_ready", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", publishing: false, connected: false },
   article_published: { kind: "article_published", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", url: "https://example.com/hello" },
   article_failed: { kind: "article_failed", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", error: "401 Unauthorized" },
   video_views: { kind: "video_views", websiteId: "w1", domain: "example.com", title: "Clip", views: 500 },
@@ -163,11 +164,14 @@ describe("the Email Autopilot additions (2026-11-11)", () => {
       const launch = ending("Launch", "launch");
       for (const sentence of [c.blogPost, c.social]) expect(launch.text, locale).not.toContain(sentence);
       for (const sentence of [c.body.split("{")[0], c.backlink, c.cancel]) expect(launch.text, locale).toContain(sentence);
-      for (const tier of ["grow", "scale"]) {
-        const email = ending("Grow", tier);
+      const grow = ending("Grow", "grow");
+      for (const sentence of [c.blogPost, c.social]) expect(grow.text, locale).not.toContain(sentence);
+      expect(grow.text, locale).toContain(c.backlink);
+      for (const tier of ["scale", "grow_visibility"]) {
+        const email = ending("Scale", tier);
         for (const sentence of [c.blogPost, c.social, c.backlink]) expect(email.text, `${locale} ${tier}`).toContain(sentence);
       }
-      for (const email of [launch, ending("Grow", "grow")]) {
+      for (const email of [launch, grow, ending("Scale", "scale")]) {
         expect(email.text, locale).not.toMatch(/DR ?60|dofollow/i);
         expect(email.html, locale).not.toMatch(/DR ?60|dofollow/i);
       }

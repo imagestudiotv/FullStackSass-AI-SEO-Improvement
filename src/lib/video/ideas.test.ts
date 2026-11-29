@@ -1,7 +1,9 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { brandVoice, videoIdeaBatches, videoIdeas, videoSettings, websites } from "@/lib/db/schema";
+import { recordCredit } from "@/lib/backlinks/credits";
+import { walletOf } from "@/lib/credits/spend";
+import { brandVoice, creditSettings, videoIdeaBatches, videoIdeas, videoSettings, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -43,6 +45,7 @@ vi.mock("@/lib/ai/client", () => ({
 }));
 
 import {
+  approveVideoIdea,
   approveVideoReview,
   editVideoIdea,
   requestVideoIdeas,
@@ -52,7 +55,9 @@ import {
   saveVideoSettingsAction,
 } from "./actions";
 import { HOOK_TECHNIQUES, HOOK_TECHNIQUES_FROM, hookTypeOf, isHookTechnique, type ProductionChoices, type ShotPlan, type VideoScript } from "./formats";
-import { suggestVideoIdeas, WRITE_CHUNK, writeChunks, writeExtraBatch, type IdeaInput } from "./ideas";
+import { AI_POV_LIBRARY, type AiPovClip } from "./footage/ai-library";
+import { moveMadeClipsOffPendingIdeas, suggestVideoIdeas, WRITE_CHUNK, writeChunks, writeExtraBatch, type IdeaInput } from "./ideas";
+import { POV_OFFER_SPARE } from "./strategy/pov";
 import { maxTokensFor } from "./strategy/prompt";
 import { contentHash, reviewBlocksAutoPublish } from "./review";
 import { readVideoSettings } from "./settings";
@@ -99,6 +104,8 @@ function writer(options: { audio?: "voiceover" | "text_music"; tag?: string } = 
       techniques: slot.techniques,
       // As the model does: a clip for a slot with a visual hook.
       visualHook: slot.techniques.map(hookTypeOf).find(Boolean) ? { type: slot.techniques.map(hookTypeOf).find(Boolean)!, clip: "domino chain falling close-up" } : null,
+      // The answer format asks every idea for one (client, 2026-11-21); null outside a POV clip slot.
+      povClip: null,
       scenes: Array.from({ length: POINTS.length + 3 }, () => ({ query: "photographer adjusting softbox in studio", kind: "video" as const, overlay: "POV: your first shoot", reaction: "wait..." })),
       claims: [],
       controversial: false,
@@ -134,7 +141,8 @@ describe("the day's ideas", () => {
     for (const count of byDirection.values()) expect(count).toBeLessThanOrEqual(8);
     for (const row of rows) {
       expect(row.caption).not.toMatch(/trending/i);
-      expect((row.plan as ShotPlan).scenes).toHaveLength(6);
+      // A POV clip video (client, 2026-11-21) has no points: hook, proof and CTA scenes.
+      expect((row.plan as ShotPlan).scenes).toHaveLength((row.plan as ShotPlan).povClip ? 3 : 6);
       expect(row.batchId).not.toBeNull();
       expect(row.cost).toMatchObject({ budgetUsd: 0.3, reservedUsd: 0, items: [{ kind: "planning", provider: "anthropic", basis: "measured" }] });
       const production = row.production as ProductionChoices;
@@ -186,9 +194,172 @@ describe("the day's ideas", () => {
   });
 });
 
-describe("extra ideas", () => {
-  it("are three free batches of ten a day, each written once, never counted in the day's twenty", async () => {
+describe("POV clip videos", () => {
+  const LIBRARY: AiPovClip[] = Array.from({ length: 10 }, (_, i) => ({
+    id: `2026-11-21-pov-clip-${i}`,
+    shows: `A cartoon character number ${i} reacts to a surprise.`,
+    tags: ["surprise", `clip${i}`],
+    durationMs: 10_000,
+    prompt: "p",
+    costUsd: 0.7,
+    madeOn: "2026-11-21",
+  }));
+
+  /** The writer as the model answers a POV slot: a POV line, no points or proof, one scene; every POV idea asks for the same clip. */
+  function povWriter() {
+    const base = writer({ tag: "Pov" });
+    return vi.fn(async (input: IdeaInput) => {
+      const answer = await base(input);
+      return {
+        ...answer,
+        ideas: answer.ideas.map((idea, index) =>
+          input.slots[index].pov
+            ? { ...idea, direction: "storytelling" as const, audio: "voiceover" as const, hook: `POV: customer number ${index + 1} found you`, points: [], proof: "", visualHook: null, povClip: input.povClips![0].id, scenes: [{ query: "x", kind: "video" as const, overlay: "POV", reaction: null }] }
+            : { ...idea, povClip: null },
+        ),
+      };
+    });
+  }
+
+  it("are half of the viral reels and Stories, accepted without points or proof, each with its own clip", async () => {
     const { websiteId } = await site();
+    await test.db.insert(videoSettings).values({ websiteId, viralMix: 100, techniques: [...HOOK_TECHNIQUES], updatedAt: HOOK_TECHNIQUES_FROM });
+    const write = povWriter();
+    expect(await suggestVideoIdeas(websiteId, NOW, { write, povLibrary: LIBRARY })).toEqual({ created: 20 });
+    const input = write.mock.calls[0][0];
+    const clipSlots = input.slots.filter((slot) => slot.format !== "carousel");
+    const povSlots = input.slots.filter((slot) => slot.pov);
+    expect(povSlots).toHaveLength(Math.ceil(clipSlots.length / 2));
+    for (const slot of povSlots) {
+      expect(slot).toMatchObject({ direction: "meme", alternatives: [], audio: "text_music" });
+      expect(slot.techniques.some(isHookTechnique)).toBe(false);
+    }
+    // Since 2026-11-26 only the website's next clips in order (a new website: the library's first), one per POV slot and a few spare.
+    expect(input.povClips).toEqual(LIBRARY.slice(0, povSlots.length + POV_OFFER_SPARE).map(({ id, shows }) => ({ id, shows })));
+
+    const rows = await ideasOf(websiteId);
+    const povRows = rows.filter((row) => (row.plan as ShotPlan).povClip);
+    expect(povRows).toHaveLength(povSlots.length);
+    for (const row of povRows) {
+      const plan = row.plan as ShotPlan;
+      expect(row).toMatchObject({ direction: "meme", voice: null, format: expect.not.stringMatching(/carousel/) });
+      expect((row.production as ProductionChoices).audio).toBe("text_music");
+      expect(row.script).toMatchObject({ points: [], proof: "" });
+      expect((row.script as VideoScript).hook).toMatch(/^POV: /);
+      expect(plan.direction).toBe("meme");
+      expect(plan.recipe).toMatch(/|pov$/);
+      expect(plan.hookClip).toBeUndefined();
+      expect(plan.povClip!.zoom).toBeGreaterThanOrEqual(1);
+      expect(plan.povClip!.zoom).toBeLessThanOrEqual(1.12);
+    }
+    // The writer asked for one clip every time: each POV video still has its own.
+    expect(new Set(povRows.map((row) => (row.plan as ShotPlan).povClip!.id)).size).toBe(povRows.length);
+    expect(povRows.map((row) => (row.plan as ShotPlan).povClip!.id)).toContain(LIBRARY[0].id);
+
+    // The other viral reels open on a hook clip chosen now, none twice.
+    const hooked = rows.filter((row) => (row.plan as ShotPlan).hookClip);
+    expect(hooked.length).toBeGreaterThan(0);
+    const picks = hooked.map((row) => (row.plan as ShotPlan).hookClip!.pick!);
+    for (const pick of picks) expect(["ai", "pixabay"]).toContain(pick.provider);
+    expect(new Set(picks.map((pick) => `${pick.provider}:${pick.id}`)).size).toBe(picks.length);
+  });
+
+  it("are none while the library is empty", async () => {
+    const { websiteId } = await site();
+    await test.db.insert(videoSettings).values({ websiteId, viralMix: 100 });
+    const write = writer();
+    await suggestVideoIdeas(websiteId, NOW, { write, povLibrary: [] });
+    expect(write.mock.calls[0][0].slots.some((slot) => slot.pov)).toBe(false);
+    expect(write.mock.calls[0][0].povClips).toEqual([]);
+    expect((await ideasOf(websiteId)).some((row) => (row.plan as ShotPlan).povClip)).toBe(false);
+  });
+
+  /* A website's clip order (client, 2026-11-26: "We don't want same client to having same clips"). */
+
+  const povPlan = (clip: { id: string; shows: string }): ShotPlan =>
+    ({
+      direction: "meme",
+      pacing: "fast",
+      captionStyle: "bold",
+      musicMood: null,
+      recipe: "r|pov",
+      scenes: [{ visual: { source: "stock", query: clip.shows, kind: "video" }, transition: "cut", reaction: null, overlay: "POV: x" }],
+      povClip: { id: clip.id, mirror: false, zoom: 1, hue: 0 },
+    }) as ShotPlan;
+  const POV_SCRIPT: VideoScript = { hook: "POV: a customer found you", points: [], proof: "", cta: "" };
+  async function stored(websiteId: string, clip: { id: string; shows: string }, values: Partial<typeof videoIdeas.$inferInsert> = {}) {
+    const [row] = await test.db
+      .insert(videoIdeas)
+      .values({ websiteId, day: "2026-11-12", style: "bold", language: "en", title: `Stored ${Math.random()}`, script: POV_SCRIPT, caption: "c", direction: "meme", category: "viral", plan: povPlan(clip), ...values })
+      .returning();
+    return row;
+  }
+
+  it("follow the website's clip order: never a clip it used, except one skipped or deleted before it was made", async () => {
+    const BIG: AiPovClip[] = Array.from({ length: 14 }, (_, i) => ({ ...LIBRARY[0], id: `2026-11-26-pov-clip-${String(i).padStart(2, "0")}`, shows: `Clip number ${i}.` }));
+    const { websiteId } = await site();
+    await test.db.insert(videoSettings).values({ websiteId, viralMix: 100, techniques: [...HOOK_TECHNIQUES], updatedAt: HOOK_TECHNIQUES_FROM });
+    await stored(websiteId, BIG[0], { day: "2026-11-10", status: "ready", videoUrl: "https://files.example/v.mp4" });
+    await stored(websiteId, BIG[1], { day: "2026-11-11", status: "skipped" });
+    await stored(websiteId, BIG[2], { day: "2026-11-11", status: "deleted" });
+    await stored(websiteId, BIG[3], { day: "2026-11-11", status: "deleted", videoUrl: "https://files.example/w.mp4", approvedAt: new Date("2026-11-11T08:00:00Z") });
+    await stored(websiteId, BIG[4], { day: "2026-11-11", status: "new" });
+    await stored(websiteId, BIG[5], { day: "2026-11-09", status: "posted", postedAt: new Date("2026-11-09T10:00:00Z") });
+    const write = povWriter();
+    await suggestVideoIdeas(websiteId, NOW, { write, povLibrary: BIG });
+    const input = write.mock.calls[0][0];
+    const povCount = input.slots.filter((slot) => slot.pov).length;
+    // Free: never used (6-13), and skipped or deleted before a make (1, 2); then the one only shown in an idea (4).
+    const order = [1, 2, 6, 7, 8, 9, 10, 11, 12, 13, 4].map((i) => BIG[i].id);
+    expect(povCount).toBeGreaterThan(0);
+    expect(povCount).toBeLessThanOrEqual(order.length);
+    expect(input.povClips!.map((clip) => clip.id)).toEqual(order.slice(0, Math.min(order.length, povCount + POV_OFFER_SPARE)));
+    const written = (await ideasOf(websiteId)).filter((row) => row.day === "2026-11-12" && (row.plan as ShotPlan).povClip);
+    // The writer asked for the first clip every time: the others follow the order.
+    expect(new Set(written.map((row) => (row.plan as ShotPlan).povClip!.id))).toEqual(new Set(order.slice(0, povCount)));
+  });
+
+  it("move off a clip once it is made: the website's other waiting ideas with it get the next one", async () => {
+    const { websiteId, orgId } = await site();
+    await recordCredit(orgId, { type: "adjustment", amount: 2, note: "test" });
+    const [c0, c1, c2, c3] = AI_POV_LIBRARY;
+    const approved = await stored(websiteId, c0, { status: "new" });
+    const waiting = await stored(websiteId, c0, { status: "new", createdAt: new Date(NOW.getTime() - 3000) });
+    const other = await stored(websiteId, c1, { status: "new", createdAt: new Date(NOW.getTime() - 2000) });
+    const earlier = new Date(NOW.getTime() - 3_600_000);
+    const failed = await stored(websiteId, c0, {
+      status: "failed",
+      createdAt: new Date(NOW.getTime() - 1000),
+      updatedAt: earlier,
+      assets: [
+        { sceneIndex: 0, provider: "ai", providerId: c0.id, url: "u0" },
+        { sceneIndex: 1, provider: "pixabay", providerId: "77", url: "u1" },
+      ],
+    });
+    // Yesterday's idea is no longer offered: left as it is.
+    const old = await stored(websiteId, c0, { day: "2026-11-11", status: "new" });
+    expect((await approveVideoIdea(websiteId, approved.id)).ok).toBe(true);
+    const plans = new Map((await ideasOf(websiteId)).map((row) => [row.id, row]));
+    expect((plans.get(approved.id)!.plan as ShotPlan).povClip!.id).toBe(c0.id);
+    expect((plans.get(waiting.id)!.plan as ShotPlan).povClip!.id).toBe(c2.id);
+    expect((plans.get(waiting.id)!.plan as ShotPlan).scenes[0].visual.query).toBe(c2.shows);
+    expect((plans.get(other.id)!.plan as ShotPlan).povClip!.id).toBe(c1.id);
+    expect((plans.get(failed.id)!.plan as ShotPlan).povClip!.id).toBe(c3.id);
+    // Its stored copy of the old clip goes, so a retry loads the new one; how long it stays offered does not change.
+    expect(plans.get(failed.id)!.assets).toEqual([{ sceneIndex: 1, provider: "pixabay", providerId: "77", url: "u1" }]);
+    expect(plans.get(failed.id)!.updatedAt.getTime()).toBe(earlier.getTime());
+    expect((plans.get(old.id)!.plan as ShotPlan).povClip!.id).toBe(c0.id);
+    // Nothing left to move.
+    expect(await moveMadeClipsOffPendingIdeas(websiteId, NOW)).toBe(0);
+  });
+});
+
+describe("extra ideas", () => {
+  it("are three batches of ten a day at the new-ideas price, each written and paid once, never counted in the day's twenty", async () => {
+    const { websiteId, orgId } = await site();
+    // No admin price saved: a batch costs 1 credit (PRICE_DEFAULTS, client 2026-11-21).
+    await test.db.delete(creditSettings);
+    await recordCredit(orgId, { type: "adjustment", amount: 3, note: "test" });
     await suggestVideoIdeas(websiteId, NOW, { write: writer() });
     expect(await requestVideoIdeas(websiteId)).toEqual({ ok: false, error: "day_full" });
 
@@ -198,6 +369,8 @@ describe("extra ideas", () => {
     expect(queue.queueJob).toHaveBeenCalledWith({ id: `video-ideas-batch:${batchId}:0`, name: "video/ideas.requested", data: { websiteId, batchId } });
     // The same click again: the same batch.
     expect(await requestVideoIdeas(websiteId, "viral", "click-1")).toMatchObject({ ok: true, data: { batchId, reused: true } });
+    // The daily twenty were free; the click was charged once, not twice.
+    expect((await walletOf(test.db, orgId)).available).toBe(2);
     // Another click while it is being written.
     expect(await requestVideoIdeas(websiteId, "mixed", "click-2")).toMatchObject({ ok: false, error: "busy" });
 
@@ -222,6 +395,7 @@ describe("extra ideas", () => {
     vi.setSystemTime(new Date(NOW.getTime() + 5 * 60_000));
     expect(await requestVideoIdeas(websiteId, "viral")).toEqual({ ok: false, error: "extra_used_up" });
     expect(await ideasOf(websiteId)).toHaveLength(50);
+    expect((await walletOf(test.db, orgId)).available).toBe(0);
   });
 
   it("are not for a viewer", async () => {
@@ -236,7 +410,7 @@ describe("one video's changes", () => {
   async function oneIdea() {
     const { websiteId } = await site();
     await suggestVideoIdeas(websiteId, NOW, { write: writer() });
-    const [row] = (await ideasOf(websiteId)).filter((idea) => idea.format === "reel");
+    const [row] = (await ideasOf(websiteId)).filter((idea) => idea.format === "reel" && !(idea.plan as ShotPlan).povClip);
     return { websiteId, row };
   }
 

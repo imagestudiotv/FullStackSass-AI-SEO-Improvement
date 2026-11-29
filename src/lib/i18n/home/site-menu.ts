@@ -34,7 +34,6 @@ export type SiteMenuCopy = {
     seo: { kicker: string; checks: [string, string]; bottom: string };
     backlinks: { kicker: string; bottom: string };
     ai: { kicker: string; bottom: string };
-    growth: { kicker: string; bottom: string };
   };
   /** The "demo preview" product window beside each tool's description. */
   windows: {
@@ -43,7 +42,6 @@ export type SiteMenuCopy = {
     seo: { app: string; ring: [string, string]; summary: [string, string]; head: string; rows: [string, string][]; footer: string };
     backlinks: { app: string; head: string; rows: [string, string][]; flowHead: string; flow: [string, string, string]; footer: string };
     ai: { app: string; head: string; quote: string; tags: [string, string]; channels: string; status: string };
-    growth: { app: string; head: string; title: string; range: string; channels: string; rows: [string, string, string]; footer: string };
   };
   /** What hovering or focusing a channel says about it, in the Integrations menu's footer. */
   channels: Record<
@@ -55,7 +53,6 @@ export type SiteMenuCopy = {
     | "youtube"
     | "threads"
     | "pinterest"
-    | "gbp"
     | "bluesky"
     | "reddit"
     | "quora"
@@ -89,7 +86,6 @@ const en: SiteMenuCopy = {
     seo: { kicker: "Site audit", checks: ["On-page", "Technical"], bottom: "Issues prioritized" },
     backlinks: { kicker: "Link opportunities", bottom: "Relevant placements" },
     ai: { kicker: "AI discovery", bottom: "Visibility insights" },
-    growth: { kicker: "Growth insights", bottom: "Connected reporting" },
   },
   windows: {
     content: {
@@ -131,29 +127,19 @@ const en: SiteMenuCopy = {
       channels: "Assistant checked weekly",
       status: "Monitor",
     },
-    growth: {
-      app: "Growth Reports",
-      head: "Performance overview",
-      title: "Visibility over time",
-      range: "Last 30 days",
-      channels: "Connected channels",
-      rows: ["Search", "AI discovery", "Social"],
-      footer: "One clear overview",
-    },
   },
   channels: {
-    instagram: "Prepare visual posts, Reels and carousels tailored for Instagram.",
-    facebook: "Repurpose campaigns for Facebook feeds, pages and stories.",
-    tiktok: "Turn content ideas into short-form, mobile-first creative.",
-    linkedin: "Adapt articles and insights into professional, business-focused posts.",
-    x: "Shape concise, timely posts and useful discussion threads.",
-    youtube: "Plan Shorts and community content from your existing topics.",
-    threads: "Create conversational micro-content made for Threads.",
-    pinterest: "Develop searchable visual pins and evergreen discovery content.",
-    gbp: "Give local discovery a dedicated place in your growth workflow.",
-    bluesky: "Adapt social conversations for emerging communities.",
-    reddit: "Prepare authentic, useful community discussions and relevant answers.",
-    quora: "Turn expertise into helpful answers to questions from potential customers.",
+    instagram: "Videos and carousels from your topics, published to Instagram.",
+    facebook: "Videos and carousels published to your Facebook page.",
+    tiktok: "Short videos and carousels from your topics, published to TikTok.",
+    linkedin: "Your own posts and videos, on your profile or company page.",
+    x: "Your own posts and videos, and reply suggestions you post yourself.",
+    youtube: "Shorts made from your topics, published to YouTube.",
+    threads: "Your own posts, and reply suggestions you post yourself.",
+    pinterest: "Pins from your articles' pictures, and video Pins.",
+    bluesky: "Your own posts, and reply suggestions you post yourself.",
+    reddit: "Helpful reply suggestions you post yourself, and posts on your profile.",
+    quora: "Answer suggestions for real questions, posted by you.",
     wordpress: "Connect WordPress and publish articles to your website.",
     shopify: "Bring search content into your Shopify storefront.",
     webflow: "Connect a Webflow website to the RepGet publishing workflow.",
@@ -181,7 +167,6 @@ const es: SiteMenuCopy = {
     seo: { kicker: "Auditoría del sitio", checks: ["On-page", "Técnico"], bottom: "Problemas priorizados" },
     backlinks: { kicker: "Oportunidades de enlaces", bottom: "Colocaciones relevantes" },
     ai: { kicker: "Descubrimiento en IA", bottom: "Datos de visibilidad" },
-    growth: { kicker: "Datos de crecimiento", bottom: "Informes conectados" },
   },
   windows: {
     content: {
@@ -223,29 +208,19 @@ const es: SiteMenuCopy = {
       channels: "Asistente comprobado cada semana",
       status: "Vigilar",
     },
-    growth: {
-      app: "Informes de crecimiento",
-      head: "Resumen de rendimiento",
-      title: "Visibilidad en el tiempo",
-      range: "Últimos 30 días",
-      channels: "Canales conectados",
-      rows: ["Búsqueda", "Descubrimiento en IA", "Redes"],
-      footer: "Una visión clara",
-    },
   },
   channels: {
-    instagram: "Prepare publicaciones visuales, Reels y carruseles pensados para Instagram.",
-    facebook: "Reutilice sus campañas en el feed, las páginas y las historias de Facebook.",
-    tiktok: "Convierta ideas de contenido en piezas cortas pensadas para el móvil.",
-    linkedin: "Adapte artículos e ideas a publicaciones profesionales orientadas a negocio.",
-    x: "Dé forma a publicaciones breves y oportunas y a hilos de conversación útiles.",
-    youtube: "Planifique Shorts y contenido para la comunidad a partir de sus temas.",
-    threads: "Cree microcontenido conversacional pensado para Threads.",
-    pinterest: "Cree pines visuales fáciles de buscar y contenido de descubrimiento duradero.",
-    gbp: "Dé a la búsqueda local su propio lugar en su proceso de crecimiento.",
-    bluesky: "Adapte sus conversaciones sociales a comunidades emergentes.",
-    reddit: "Prepare conversaciones auténticas y útiles y respuestas relevantes.",
-    quora: "Convierta su experiencia en respuestas útiles para posibles clientes.",
+    instagram: "Vídeos y carruseles a partir de sus temas, publicados en Instagram.",
+    facebook: "Vídeos y carruseles publicados en su página de Facebook.",
+    tiktok: "Vídeos cortos y carruseles a partir de sus temas, publicados en TikTok.",
+    linkedin: "Sus propias publicaciones y vídeos, en su perfil o en la página de su empresa.",
+    x: "Sus propias publicaciones y vídeos, y respuestas sugeridas que usted publica.",
+    youtube: "Shorts creados a partir de sus temas, publicados en YouTube.",
+    threads: "Sus propias publicaciones y respuestas sugeridas que usted publica.",
+    pinterest: "Pines con las imágenes de sus artículos y pines de vídeo.",
+    bluesky: "Sus propias publicaciones y respuestas sugeridas que usted publica.",
+    reddit: "Respuestas útiles sugeridas que usted publica y publicaciones en su perfil.",
+    quora: "Respuestas sugeridas a preguntas reales, publicadas por usted.",
     wordpress: "Conecte WordPress y publique artículos en su sitio web.",
     shopify: "Lleve contenido pensado para la búsqueda a su tienda Shopify.",
     webflow: "Conecte un sitio de Webflow al proceso de publicación de RepGet.",
@@ -273,7 +248,6 @@ const fr: SiteMenuCopy = {
     seo: { kicker: "Audit du site", checks: ["On-page", "Technique"], bottom: "Problèmes priorisés" },
     backlinks: { kicker: "Opportunités de liens", bottom: "Placements pertinents" },
     ai: { kicker: "Découverte par l’IA", bottom: "Indicateurs de visibilité" },
-    growth: { kicker: "Indicateurs de croissance", bottom: "Rapports connectés" },
   },
   windows: {
     content: {
@@ -315,29 +289,19 @@ const fr: SiteMenuCopy = {
       channels: "Assistant vérifié chaque semaine",
       status: "Suivi",
     },
-    growth: {
-      app: "Rapports de croissance",
-      head: "Vue d’ensemble",
-      title: "Visibilité dans le temps",
-      range: "30 derniers jours",
-      channels: "Canaux connectés",
-      rows: ["Recherche", "Découverte par l’IA", "Réseaux"],
-      footer: "Une vue d’ensemble claire",
-    },
   },
   channels: {
-    instagram: "Préparez des visuels, des Reels et des carrousels pensés pour Instagram.",
-    facebook: "Réutilisez vos campagnes dans le fil, les pages et les stories Facebook.",
-    tiktok: "Transformez vos idées en contenus courts, pensés pour le mobile.",
-    linkedin: "Adaptez articles et analyses en publications professionnelles.",
-    x: "Rédigez des publications concises et opportunes et des fils de discussion utiles.",
-    youtube: "Planifiez des Shorts et du contenu communautaire à partir de vos sujets.",
-    threads: "Créez du micro-contenu conversationnel pensé pour Threads.",
-    pinterest: "Créez des épingles visuelles faciles à trouver et du contenu durable.",
-    gbp: "Donnez à la recherche locale une vraie place dans votre croissance.",
-    bluesky: "Adaptez vos échanges sociaux aux communautés émergentes.",
-    reddit: "Préparez des discussions authentiques et utiles et des réponses pertinentes.",
-    quora: "Transformez votre expertise en réponses utiles pour de futurs clients.",
+    instagram: "Des vidéos et des carrousels tirés de vos sujets, publiés sur Instagram.",
+    facebook: "Des vidéos et des carrousels publiés sur votre page Facebook.",
+    tiktok: "Des vidéos courtes et des carrousels tirés de vos sujets, publiés sur TikTok.",
+    linkedin: "Vos propres publications et vidéos, sur votre profil ou la page de votre entreprise.",
+    x: "Vos propres publications et vidéos, et des réponses suggérées que vous publiez vous-même.",
+    youtube: "Des Shorts tirés de vos sujets, publiés sur YouTube.",
+    threads: "Vos propres publications, et des réponses suggérées que vous publiez vous-même.",
+    pinterest: "Des épingles avec les images de vos articles, et des épingles vidéo.",
+    bluesky: "Vos propres publications, et des réponses suggérées que vous publiez vous-même.",
+    reddit: "Des réponses utiles suggérées que vous publiez vous-même, et des publications sur votre profil.",
+    quora: "Des réponses suggérées à de vraies questions, publiées par vous.",
     wordpress: "Connectez WordPress et publiez des articles sur votre site.",
     shopify: "Apportez du contenu pensé pour la recherche à votre boutique Shopify.",
     webflow: "Connectez un site Webflow au processus de publication de RepGet.",
@@ -365,7 +329,6 @@ const it: SiteMenuCopy = {
     seo: { kicker: "Analisi del sito", checks: ["On-page", "Tecnico"], bottom: "Problemi in ordine di priorità" },
     backlinks: { kicker: "Opportunità di link", bottom: "Inserimenti pertinenti" },
     ai: { kicker: "Scoperta nell’IA", bottom: "Dati sulla visibilità" },
-    growth: { kicker: "Dati sulla crescita", bottom: "Report collegati" },
   },
   windows: {
     content: {
@@ -407,29 +370,19 @@ const it: SiteMenuCopy = {
       channels: "Assistente controllato ogni settimana",
       status: "Monitorare",
     },
-    growth: {
-      app: "Report di crescita",
-      head: "Panoramica dei risultati",
-      title: "Visibilità nel tempo",
-      range: "Ultimi 30 giorni",
-      channels: "Canali collegati",
-      rows: ["Ricerca", "Scoperta nell’IA", "Social"],
-      footer: "Una panoramica chiara",
-    },
   },
   channels: {
-    instagram: "Prepari post visivi, Reel e caroselli pensati per Instagram.",
-    facebook: "Riutilizzi le campagne per il feed, le pagine e le storie di Facebook.",
-    tiktok: "Trasformi le idee in contenuti brevi pensati per lo smartphone.",
-    linkedin: "Adatti articoli e analisi in post professionali orientati al business.",
-    x: "Crei post concisi e tempestivi e thread di discussione utili.",
-    youtube: "Pianifichi Shorts e contenuti per la community a partire dai Suoi temi.",
-    threads: "Crei micro-contenuti colloquiali pensati per Threads.",
-    pinterest: "Sviluppi pin visivi facili da cercare e contenuti di scoperta duraturi.",
-    gbp: "Dia alla ricerca locale uno spazio dedicato nel Suo processo di crescita.",
-    bluesky: "Adatti le conversazioni social alle community emergenti.",
-    reddit: "Prepari discussioni autentiche e utili e risposte pertinenti.",
-    quora: "Trasformi la Sua esperienza in risposte utili per potenziali clienti.",
+    instagram: "Video e caroselli dai Suoi argomenti, pubblicati su Instagram.",
+    facebook: "Video e caroselli pubblicati sulla Sua pagina Facebook.",
+    tiktok: "Video brevi e caroselli dai Suoi argomenti, pubblicati su TikTok.",
+    linkedin: "I Suoi post e video, sul Suo profilo o sulla pagina della Sua azienda.",
+    x: "I Suoi post e video, e risposte suggerite che pubblica Lei.",
+    youtube: "Shorts creati dai Suoi argomenti, pubblicati su YouTube.",
+    threads: "I Suoi post e risposte suggerite che pubblica Lei.",
+    pinterest: "Pin con le immagini dei Suoi articoli e Pin video.",
+    bluesky: "I Suoi post e risposte suggerite che pubblica Lei.",
+    reddit: "Risposte utili suggerite che pubblica Lei, e post sul Suo profilo.",
+    quora: "Risposte suggerite a domande reali, pubblicate da Lei.",
     wordpress: "Colleghi WordPress e pubblichi articoli sul Suo sito.",
     shopify: "Porti contenuti pensati per la ricerca nel Suo negozio Shopify.",
     webflow: "Colleghi un sito Webflow al processo di pubblicazione di RepGet.",
@@ -457,7 +410,6 @@ const de: SiteMenuCopy = {
     seo: { kicker: "Website-Check", checks: ["On-Page", "Technik"], bottom: "Probleme priorisiert" },
     backlinks: { kicker: "Link-Chancen", bottom: "Relevante Platzierungen" },
     ai: { kicker: "KI-Sichtbarkeit", bottom: "Sichtbarkeitsdaten" },
-    growth: { kicker: "Wachstumsdaten", bottom: "Vernetzte Berichte" },
   },
   windows: {
     content: {
@@ -499,29 +451,19 @@ const de: SiteMenuCopy = {
       channels: "Wöchentlich geprüfter Assistent",
       status: "Beobachten",
     },
-    growth: {
-      app: "Wachstumsberichte",
-      head: "Leistungsübersicht",
-      title: "Sichtbarkeit im Zeitverlauf",
-      range: "Letzte 30 Tage",
-      channels: "Verbundene Kanäle",
-      rows: ["Suche", "KI-Sichtbarkeit", "Social Media"],
-      footer: "Ein klarer Überblick",
-    },
   },
   channels: {
-    instagram: "Bereiten Sie Bildbeiträge, Reels und Karussells passend für Instagram vor.",
-    facebook: "Nutzen Sie Kampagnen für Facebook-Feed, Seiten und Storys weiter.",
-    tiktok: "Machen Sie aus Ideen kurze Inhalte, gedacht fürs Smartphone.",
-    linkedin: "Verwandeln Sie Artikel und Erkenntnisse in professionelle Business-Beiträge.",
-    x: "Formulieren Sie knappe, aktuelle Beiträge und nützliche Diskussions-Threads.",
-    youtube: "Planen Sie Shorts und Community-Inhalte aus Ihren bestehenden Themen.",
-    threads: "Erstellen Sie gesprächige Kurzinhalte speziell für Threads.",
-    pinterest: "Entwickeln Sie auffindbare Bild-Pins und dauerhaft relevante Inhalte.",
-    gbp: "Geben Sie der lokalen Suche einen festen Platz in Ihrem Wachstum.",
-    bluesky: "Passen Sie Ihre Social-Media-Gespräche an neue Communitys an.",
-    reddit: "Bereiten Sie authentische, nützliche Diskussionen und passende Antworten vor.",
-    quora: "Machen Sie aus Ihrem Fachwissen hilfreiche Antworten für künftige Kunden.",
+    instagram: "Videos und Karussells aus Ihren Themen, auf Instagram veröffentlicht.",
+    facebook: "Videos und Karussells, auf Ihrer Facebook-Seite veröffentlicht.",
+    tiktok: "Kurzvideos und Karussells aus Ihren Themen, auf TikTok veröffentlicht.",
+    linkedin: "Ihre eigenen Beiträge und Videos, auf Ihrem Profil oder Ihrer Unternehmensseite.",
+    x: "Ihre eigenen Beiträge und Videos sowie Antwortvorschläge, die Sie selbst posten.",
+    youtube: "Shorts aus Ihren Themen, auf YouTube veröffentlicht.",
+    threads: "Ihre eigenen Beiträge und Antwortvorschläge, die Sie selbst posten.",
+    pinterest: "Pins mit den Bildern Ihrer Artikel und Video-Pins.",
+    bluesky: "Ihre eigenen Beiträge und Antwortvorschläge, die Sie selbst posten.",
+    reddit: "Hilfreiche Antwortvorschläge, die Sie selbst posten, und Beiträge auf Ihrem Profil.",
+    quora: "Antwortvorschläge zu echten Fragen, von Ihnen gepostet.",
     wordpress: "Verbinden Sie WordPress und veröffentlichen Sie Artikel auf Ihrer Website.",
     shopify: "Bringen Sie suchstarke Inhalte in Ihren Shopify-Shop.",
     webflow: "Verbinden Sie eine Webflow-Website mit dem Veröffentlichungsablauf von RepGet.",

@@ -3,12 +3,14 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
+import { startedDashboardPath } from "@/lib/billing/return-to";
 import { db } from "@/lib/db";
 import { user } from "@/lib/db/auth-tables";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { LOCALES, localePath } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
+import { planFirstIfDue } from "@/lib/keywords/first-plan";
 import { freePlanValues } from "@/lib/plans/free-plan";
 import { recordFreePlanEvent, startFreePlan, type StartFreePlanRefusal } from "@/lib/plans/free-plan-server";
 import { requireOrg } from "@/lib/tenant";
@@ -36,8 +38,8 @@ export type StartFreePlanActionResult =
  * so may the growth-plan flow's last step. Idempotent: pressing it twice, or
  * after Free started, answers ok again.
  *
- * `next` is where setup continues, as after a paid plan's checkout: Connect
- * Google (/onboarding/google), for this website.
+ * `next` is the dashboard for this website, as after a paid plan's checkout:
+ * onboarding ends at the plan (Daniel, 2026-11-24).
  */
 export async function startFreePlanAction(websiteId: string): Promise<StartFreePlanActionResult> {
   const { orgId, userId } = await requireOrg();
@@ -54,13 +56,18 @@ export async function startFreePlanAction(websiteId: string): Promise<StartFreeP
   });
 
   if (result.ok) {
+    /*
+      The first content plan starts now (lib/keywords/first-plan.ts). Never
+      fails the start: the every-10-minutes sweep tries again.
+    */
+    await planFirstIfDue(websiteId).catch((error) => console.error("[free-plan] first content plan not started", error));
     revalidatePath("/dashboard");
     // The launch counter (taken / cap) on the homepages and pricing pages, built ahead: one more spot taken.
     for (const locale of LOCALES) {
       revalidatePath(localePath(locale, "/"));
       revalidatePath(localePath(locale, "/pricing"));
     }
-    return { ok: true, next: `/onboarding/google?site=${encodeURIComponent(websiteId)}` };
+    return { ok: true, next: startedDashboardPath(websiteId) };
   }
 
   const t = freePlanCopy(locale);

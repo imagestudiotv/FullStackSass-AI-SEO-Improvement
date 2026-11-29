@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { socialAccounts, socialSuggestions, socialTeams, websites } from "@/lib/db/schema";
 import { isFreePlanWebsite, takeFreePlanPost } from "@/lib/plans/free-plan-server";
 
-import { socialAccess } from "./accounts";
+import { autoPostAllowed, socialAccess } from "./accounts";
 import { BundleError, createPost, getPost, isBundleConfigured, uploadFromUrl, type BundlePost } from "./bundle";
 import { PLATFORMS, type SocialPlatform } from "./platforms";
 
@@ -27,7 +27,9 @@ import { PLATFORMS, type SocialPlatform } from "./platforms";
  * A REFUSAL PAUSES THE ACCOUNT'S AUTOMATIC POSTING (the anti-ban rule): a
  * platform that refused a post - spam filter, rate limit, suspended account -
  * would refuse the next one too, and every further try makes a ban more
- * likely. The customer sees why, and resumes it on the Social page.
+ * likely. The reason stays in social_accounts for administrators; the
+ * customer sees only that the post is ready to post by hand, as are the
+ * account's other waiting posts. What starts it again, and when: pause.ts.
  */
 
 export type PublishOutcome = "posting" | "posted" | "skipped" | "failed" | "no_credits" | "free_posts_used";
@@ -51,6 +53,11 @@ async function pause(websiteId: string, platform: string, reason: string, now: D
     .update(socialAccounts)
     .set({ pausedAt: now, pausedReason: shortReason(reason), updatedAt: now })
     .where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, platform)));
+  // Its other waiting posts are the customer's to post: the page must not promise a time RepGet will not keep.
+  await db
+    .update(socialSuggestions)
+    .set({ status: "new", scheduledFor: null, updatedAt: now })
+    .where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.platform, platform), eq(socialSuggestions.status, "scheduled")));
 }
 
 async function fail(id: string, reason: string, now: Date) {
@@ -87,6 +94,8 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
       !isBundleConfigured() ||
       !account?.bundleAccountId ||
       !account.autoPost ||
+      // A LinkedIn post scheduled while SOCIAL_LINKEDIN_AUTOPOST was on, once it is off (accounts.ts).
+      !autoPostAllowed(platform) ||
       account.pausedAt ||
       !team ||
       !access.platforms.includes(platform)
@@ -131,6 +140,11 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
     await fail(id, !account.target ? "Choose a Pinterest board first" : "This Pin has no picture", now);
     return "failed";
   }
+  if (platform === "linkedin" && !account.target) {
+    // bundle.social asks which profile or page after LinkedIn's login; without one LinkedIn refuses the post.
+    await fail(id, "Choose your LinkedIn profile or page first", now);
+    return "failed";
+  }
   try {
     const data: Record<string, unknown> =
       platform === "reddit"
@@ -144,7 +158,10 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
               uploadIds: row.imageUrl ? [await uploadFromUrl(teamId, row.imageUrl)] : [],
               ...(row.link ? { link: row.link } : {}),
             }
-          : { text: row.body };
+          : platform === "linkedin"
+            ? // A text post (a link in it gets LinkedIn's own preview), public, to the profile or page chosen when connecting.
+              { text: row.body, privacy: "PUBLIC" }
+            : { text: row.body };
     const post = await createPost({ teamId, type, data, title: row.title ?? row.body.slice(0, 80), referenceKey: id, now });
     await db.update(socialSuggestions).set({ bundlePostId: post.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
     return settle(id, row.websiteId, platform, post, now);

@@ -2,6 +2,8 @@ import { anthropic, isAiConfigured } from "@/lib/ai/client";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import type { ResearchBrief } from "./research-types";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { cleanDashes, cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
+import { formatInstruction, type FormatPlan } from "./format-plan";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { styleHint } from "@/lib/websites/article-options";
 import { isSupportedLanguage } from "@/lib/websites/languages";
@@ -27,6 +29,12 @@ export type ArticleBrief = {
   title: string;
   targetKeyword: string;
   intent: string | null;
+  /**
+   * What the pages ranking for the keyword are - a collection of examples,
+   * steps, a comparison... (lib/articles/format.ts). Absent or null: no
+   * format was read, and the prompts' general rules apply as before.
+   */
+  format?: FormatPlan | null;
   /** Related terms from the keyword cluster, worked in naturally. */
   relatedKeywords: string[];
   brandName: string | null;
@@ -245,6 +253,10 @@ export function briefContext(brief: ArticleBrief): string {
     `Title: ${brief.title}`,
     `Target keyword: ${brief.targetKeyword}`,
     brief.intent ? `Search intent: ${brief.intent}` : null,
+    // The format the search results show readers expect, with what it requires (lib/articles/format-plan.ts).
+    formatInstruction(brief.format),
+    // A language whose grammar needs the dash keeps it (lib/articles/dashes.ts).
+    dashRuleFor(brief.language),
     brief.relatedKeywords.length
       ? `${brief.research?.status === "ready" ? "Optional related terms, only when relevant and supported" : "Related terms to cover"}: ${brief.relatedKeywords.join(", ")}`
       : null,
@@ -374,6 +386,7 @@ Rules:
   supports that platform's workflow, not a universal rule. Narrow sections
   to the supported platform or method when the sources cannot answer generally.
 - The meta description must read as a sentence, not a list of keywords.
+- ${NO_DASH_RULE}
 - ${dataRule("business_profile")}
 - ${dataRule("website_page")}`;
 
@@ -399,11 +412,16 @@ Structure rules:
 Link rules:
 - Do NOT link to pages of the business's own website. Those links are added
   afterwards, only to pages checked to exist. Never guess one of its URLs.
-- Only link to an address given in the brief (a required link, a social
-  profile, or a research source) or to a "#id" of a heading in this article.
-- Cite research sources next to the claims they support using their exact
-  supplied URLs. Use only relevant evidence, paraphrase rather than copy,
-  and never cite a source for something its excerpt does not establish.
+- Do NOT link to any other website either: no links to research sources,
+  studies, publishers, tools, products or references, and no bare web
+  addresses in the text.
+- The only links allowed are an address the brief tells you to include (the
+  required link and the business's own social profiles) and a "#id" of a
+  heading in this article.
+- Attribute a researched fact by naming its source in plain text next to the
+  claim it supports, for example "According to <publisher>'s guide (April
+  2026), ...". Use only relevant evidence, paraphrase rather than copy, and
+  never attribute to a source something its excerpt does not establish.
 - Never write a link without a real destination: no href="#", no empty or
   placeholder addresses. If there is nothing real to link to, write plain
   text.
@@ -422,7 +440,7 @@ Writing rules:
   Wix/Squarespace-specific setup advice into a universal Google requirement,
   or confuse ownership verification with crawling or indexing. If research
   warns of missing coverage, explain the limitation instead of filling it
-  with unsupported steps. Match every citation to the scope of its source.
+  with unsupported steps. Match every attribution to the scope of its source.
 - Simplify wording without changing what a feature covers. An identifier,
   address or example can represent a collection, not just one item. For
   example, a Search Console URL-prefix property covers matching URLs, not
@@ -431,6 +449,7 @@ Writing rules:
 - No filler openings ("In today's fast-paced world"), no restating the title,
   no concluding summary that repeats the article back.
 - Do not claim the business offers something not listed in its services.
+- ${NO_DASH_RULE}
 - ${dataRule("business_profile")}
 - ${dataRule("website_page")}`;
 
@@ -667,7 +686,8 @@ export async function generateBody(
       throw new Error("The researched article did not return a valid HTML response");
     }
   }
-  const bodyHtml = sanitizeHtml(body);
+  // Without dashes as punctuation, before anything reads, checks or hashes it (lib/articles/dashes.ts).
+  const bodyHtml = cleanDashesHtml(sanitizeHtml(body), { language: brief.language });
   if (!bodyHtml) {
     throw new Error("Generated article was empty");
   }
@@ -681,7 +701,7 @@ export async function generateBody(
 
   return {
     bodyHtml,
-    metaDescription: outline.metaDescription,
+    metaDescription: cleanDashes(outline.metaDescription, { language: brief.language }),
     slug: slugify(brief.title),
     wordCount: countWords(bodyHtml),
   };

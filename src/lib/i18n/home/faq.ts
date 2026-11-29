@@ -80,7 +80,7 @@ const en: FaqCopy = {
         {
           question: "Can I approve social posts before publishing?",
           answer:
-            "Yes, the planned social workflow allows you to review content, edit captions and media, and control scheduling or publishing settings.",
+            "Yes. In Social Distribution you review each post, edit its caption and media, and control when and where it is scheduled or published.",
         },
         {
           question: "Can one article become content for several social platforms?",
@@ -90,7 +90,7 @@ const en: FaqCopy = {
         {
           question: "How do my monthly social posts work?",
           answer:
-            "Free offers 8 social posts a month, Grow 90 and Scale 240. Each post uses 1 credit from your plan's monthly credits, which cover these amounts and can also be spent on other tools. Exact channel rules and usage are displayed during setup.",
+            "Free offers 8 social posts a month, Grow 90 and Scale 180. Each post uses 1 credit from your plan's monthly credits, which cover these amounts and can also be spent on other tools. Exact channel rules and usage are displayed during setup.",
         },
         {
           question: "What does Growth AI Chat Copilot do?",
@@ -173,7 +173,7 @@ const es: FaqCopy = {
         {
           question: "¿Puedo aprobar las publicaciones antes de que se publiquen?",
           answer:
-            "Sí. El flujo de redes sociales previsto le permite revisar el contenido, editar textos e imágenes y controlar la programación o la publicación.",
+            "Sí. En la página Distribución social revisa cada publicación, edita su texto e imágenes y controla cuándo y dónde se programa o se publica.",
         },
         {
           question: "¿Un artículo puede convertirse en contenido para varias redes sociales?",
@@ -183,7 +183,7 @@ const es: FaqCopy = {
         {
           question: "¿Cómo funcionan mis publicaciones mensuales en redes?",
           answer:
-            "Free ofrece 8 publicaciones en redes al mes, Grow 90 y Scale 240. Cada publicación usa 1 crédito de los créditos mensuales de su plan, que cubren estas cantidades y también pueden usarse en otras herramientas. Las reglas exactas de cada canal y el uso se muestran durante la configuración.",
+            "Free ofrece 8 publicaciones en redes al mes, Grow 90 y Scale 180. Cada publicación usa 1 crédito de los créditos mensuales de su plan, que cubren estas cantidades y también pueden usarse en otras herramientas. Las reglas exactas de cada canal y el uso se muestran durante la configuración.",
         },
         {
           question: "¿Qué hace Growth AI Chat Copilot?",
@@ -266,7 +266,7 @@ const fr: FaqCopy = {
         {
           question: "Puis-je valider les publications avant leur diffusion ?",
           answer:
-            "Oui. Le flux social prévu vous permet de relire les contenus, de modifier les légendes et les visuels, et de contrôler la programmation ou la publication.",
+            "Oui. Sur la page Diffusion sociale, vous relisez chaque publication, modifiez sa légende et ses visuels, et choisissez quand et où elle est programmée ou publiée.",
         },
         {
           question: "Un article peut-il devenir du contenu pour plusieurs réseaux sociaux ?",
@@ -276,7 +276,7 @@ const fr: FaqCopy = {
         {
           question: "Comment fonctionnent mes publications sociales mensuelles ?",
           answer:
-            "Free propose 8 publications sociales par mois, Grow 90 et Scale 240. Chaque publication utilise 1 crédit sur les crédits mensuels de votre offre, qui couvrent ces quantités et peuvent aussi servir pour d’autres outils. Les règles précises de chaque canal et votre utilisation s’affichent lors de la configuration.",
+            "Free propose 8 publications sociales par mois, Grow 90 et Scale 180. Chaque publication utilise 1 crédit sur les crédits mensuels de votre offre, qui couvrent ces quantités et peuvent aussi servir pour d’autres outils. Les règles précises de chaque canal et votre utilisation s’affichent lors de la configuration.",
         },
         {
           question: "Que fait Growth AI Chat Copilot ?",
@@ -359,7 +359,7 @@ const it: FaqCopy = {
         {
           question: "Posso approvare i post prima della pubblicazione?",
           answer:
-            "Sì. Il flusso social previsto Le permette di rivedere i contenuti, modificare testi e immagini e controllare la programmazione o la pubblicazione.",
+            "Sì. Nella pagina Distribuzione social Lei rivede ogni post, ne modifica testo e immagini e decide quando e dove viene programmato o pubblicato.",
         },
         {
           question: "Un articolo può diventare contenuto per più piattaforme social?",
@@ -369,7 +369,7 @@ const it: FaqCopy = {
         {
           question: "Come funzionano i miei post social mensili?",
           answer:
-            "Free offre 8 post social al mese, Grow 90 e Scale 240. Ogni post utilizza 1 credito dei crediti mensili del Suo piano, che coprono queste quantità e possono essere usati anche per altri strumenti. Le regole esatte dei canali e l’utilizzo vengono mostrati durante la configurazione.",
+            "Free offre 8 post social al mese, Grow 90 e Scale 180. Ogni post utilizza 1 credito dei crediti mensili del Suo piano, che coprono queste quantità e possono essere usati anche per altri strumenti. Le regole esatte dei canali e l’utilizzo vengono mostrati durante la configurazione.",
         },
         {
           question: "Cosa fa Growth AI Chat Copilot?",
@@ -452,7 +452,7 @@ const de: FaqCopy = {
         {
           question: "Kann ich Social-Posts vor der Veröffentlichung freigeben?",
           answer:
-            "Ja. Der geplante Social-Workflow ermöglicht es Ihnen, Inhalte zu prüfen, Texte und Medien zu bearbeiten und Planung oder Veröffentlichung zu steuern.",
+            "Ja. Auf der Seite Social-Verbreitung prüfen Sie jeden Beitrag, bearbeiten Text und Medien und legen fest, wann und wo er geplant oder veröffentlicht wird.",
         },
         {
           question: "Kann aus einem Artikel Content für mehrere Social-Media-Plattformen werden?",
@@ -462,7 +462,7 @@ const de: FaqCopy = {
         {
           question: "Wie funktionieren meine monatlichen Social-Posts?",
           answer:
-            "Free bietet 8 Social-Posts pro Monat, Grow 90 und Scale 240. Jeder Post verbraucht 1 Credit aus den monatlichen Credits Ihres Pakets, die diese Mengen abdecken und auch für andere Tools genutzt werden können. Die genauen Kanalregeln und Ihre Nutzung werden bei der Einrichtung angezeigt.",
+            "Free bietet 8 Social-Posts pro Monat, Grow 90 und Scale 180. Jeder Post verbraucht 1 Credit aus den monatlichen Credits Ihres Pakets, die diese Mengen abdecken und auch für andere Tools genutzt werden können. Die genauen Kanalregeln und Ihre Nutzung werden bei der Einrichtung angezeigt.",
         },
         {
           question: "Was macht der Growth AI Chat Copilot?",

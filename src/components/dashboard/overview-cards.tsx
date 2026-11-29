@@ -10,6 +10,9 @@ import type { Locale } from "@/lib/i18n/config";
 import { ARTICLE_DELIVERY, articleTitleText } from "@/lib/i18n/article-delivery";
 import { CONTENT_COPY } from "@/lib/i18n/content-improvements";
 import type { Messages } from "@/lib/i18n/messages";
+// The provider's 0 is "not measured", shown as a dash (lib/keywords/score.ts).
+import { knownDifficulty } from "@/lib/keywords/score";
+import { intentLabel } from "@/lib/keywords/labels";
 import { cn } from "@/lib/utils";
 
 type Text = Messages["app"]["reports"];
@@ -55,7 +58,7 @@ export function AuthorityCard({ overview, t, locale }: { overview: DashboardOver
               OWN workspace with credits this site can never use.
             */}
             {overview.ownerView ? (
-              <Link href="/billing#addons" className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-950/40">
+              <Link href="/credits/buy" className="rounded-full border px-2.5 py-0.5 text-xs font-medium text-violet-700 hover:bg-violet-50 dark:text-violet-300 dark:hover:bg-violet-950/40">
                 {t.getCredits}
               </Link>
             ) : null}
@@ -89,7 +92,15 @@ export function AuthorityCard({ overview, t, locale }: { overview: DashboardOver
               </dd>
             </div>
           </dl>
-          {history ? (
+          {history && history.undated === 0 && !history.points.some((p) => p.active > 0) ? (
+            /* A month of zeros drew an empty flat line (outside review, 2026-11-27): say why, as the Achievements chart does. */
+            <div className="mt-3 flex flex-col items-center gap-2 rounded-lg border border-dashed p-4 text-center">
+              <p className="text-sm text-muted-foreground">{t.noBacklinksYet}</p>
+              <Link href={base} className="text-sm font-medium text-primary hover:underline">
+                {t.openBacklinks}
+              </Link>
+            </div>
+          ) : history ? (
             <div className="mt-3">
               <LineChart
                 points={history.points.map((p) => ({ day: p.day, value: p.active }))}
@@ -205,7 +216,7 @@ export function TodaysArticleCard({ overview, t, locale }: { overview: Dashboard
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t.difficulty}</dt>
-          <dd className="mt-1 font-semibold tabular-nums">{article.difficulty !== null ? `${article.difficulty}/100` : "-"}</dd>
+          <dd className="mt-1 font-semibold tabular-nums">{knownDifficulty(article.difficulty) !== null ? `${knownDifficulty(article.difficulty)}/100` : "-"}</dd>
         </div>
         <div>
           <dt className="text-xs text-muted-foreground">{t.articleType}</dt>
@@ -222,21 +233,6 @@ export function TodaysArticleCard({ overview, t, locale }: { overview: Dashboard
       ) : null}
     </section>
   );
-}
-
-function intentLabel(intent: string, t: Text): string {
-  switch (intent) {
-    case "commercial":
-      return t.intentCommercial;
-    case "transactional":
-      return t.intentTransactional;
-    case "informational":
-      return t.intentInformational;
-    case "navigational":
-      return t.intentNavigational;
-    default:
-      return intent;
-  }
 }
 
 /* ------------------------------------------------------------------------ */

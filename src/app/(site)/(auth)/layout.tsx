@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { AuthAside } from "@/components/auth-aside";
 import { AuthShowcase } from "@/components/auth-showcase";
+import { assistantWords, notCheckedWords } from "@/lib/geo/engine-words";
 import { ConsentBanner } from "@/components/consent-banner";
 import { SignUpShowcase } from "@/components/signup-showcase";
 import { getAuthMessages } from "@/lib/i18n/app-locale";
@@ -42,7 +43,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
         The analytics cookie banner: sign-in and sign-up count as public pages
         (components/consent-banner.tsx). First, so it is read before the form.
       */}
-      <ConsentBanner copy={{ [locale]: t.consent }} locale={locale} />
+      <ConsentBanner copy={{ [locale]: t.consent }} locale={locale} clearOfForm />
       {/*
         Form side.
 
@@ -78,7 +79,8 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
           design asks for on a page this short.
         */
         id="auth-form-column"
-        className="flex flex-col px-6 py-12 sm:px-12 lg:px-16"
+        // Below lg the cookie banner lies over the foot of this column: room to scroll "Create account" clear of it.
+        className="flex flex-col px-6 py-12 in-data-consent-open:max-lg:pb-64 sm:px-12 lg:px-16"
       >
         <div className="mx-auto my-auto w-full max-w-sm">
           {/*
@@ -93,7 +95,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
         </div>
       </div>
 
-      <AuthAside signIn={<AuthShowcase />} signUp={<SignUpShowcase locale={locale} />} />
+      <AuthAside signIn={<AuthShowcase assistants={assistantWords("en")} notChecked={notCheckedWords("en")} />} signUp={<SignUpShowcase locale={locale} />} />
     </div>
   );
 }

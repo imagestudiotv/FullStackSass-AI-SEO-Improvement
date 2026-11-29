@@ -3,14 +3,20 @@
 import { and, desc, eq, inArray, sql as raw } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
-import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { isAiConfigured } from "@/lib/ai/client";
 import { db } from "@/lib/db";
 import { geoPrompts, geoResults } from "@/lib/db/schema";
 import { summarise } from "@/lib/geo/score";
+import { lastCheckEngines } from "@/lib/geo/last-check";
 import { maxPromptsFor } from "@/lib/geo/allowance";
+import { cleanPrompt, suggestQuestions } from "@/lib/geo/suggest";
+import { weeklyCheckRule } from "@/lib/geo/check-limits";
+import { regenerateQuestions } from "@/lib/geo/regenerate";
 import {
   MAX_PROMPT_LENGTH,
+  REGENERATE_FAILED_ERROR,
+  REGENERATE_LIMIT_ERROR,
+  weeklyCapError,
   type GeoOverview,
   type GeoPromptView,
 } from "@/lib/geo/shared";
@@ -18,19 +24,11 @@ import { requireWebsite } from "@/lib/tenant";
 import { requireEditor } from "@/lib/websites/require-editor";
 import type { ActionResult } from "@/lib/websites/actions";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
-import { paidCall, releaseUnspent, reserve } from "@/lib/billing/spend-quota";
 import { reserveAndQueue } from "@/lib/jobs/outbox";
-import { PRICING, track } from "@/lib/usage";
+import { nextFreeSlotAt } from "@/lib/billing/spend-quota";
 import { calendarMonth } from "@/lib/billing/entitlement-period";
 import { FREE_PLAN, freePlanMessage } from "@/lib/plans/free-plan";
 import { freePlanSnapshotsThisMonth, isFreePlanWebsite } from "@/lib/plans/free-plan-server";
-
-/**
- * Suggestion requests per workspace per hour. Onboarding fills a list once and
- * "suggest more" is pressed a handful of times; thirty is room for both and a
- * ceiling on a loop.
- */
-const SUGGESTIONS_PER_WORKSPACE_PER_HOUR = 30;
 
 /** Tracked questions quoted back to the model; the largest plan tracks 50. */
 const MAX_EXISTING_SENT = 60;
@@ -90,6 +88,21 @@ function rowsBeforeLatestRun<T extends { checkedAt: Date }>(rows: T[]): T[] {
   return previous;
 }
 
+/** A stored row as the score reads it: its share of answers, or one answer for an older row. */
+function scored(r: typeof geoResults.$inferSelect) {
+  return {
+    mentioned: r.mentioned,
+    position: r.position,
+    competitors: r.competitors ?? [],
+    excerpt: r.excerpt,
+    cited: r.cited,
+    samples: r.samples,
+    mentionCount: r.mentionCount,
+    weight: r.weight,
+    averagePosition: r.averagePosition,
+  };
+}
+
 /**
  * Overview for the panel: the score, and every tracked prompt with its most
  * recent result.
@@ -111,11 +124,14 @@ export async function getGeoOverview(websiteId: string): Promise<GeoOverview> {
       score: 0,
       mentions: 0,
       total: 0,
+      answers: 0,
+      answersNamed: 0,
       averagePosition: null,
       topCompetitors: [],
       prompts: [],
       lastCheckedAt: null,
       previousScore: null,
+      lastCheck: [],
     };
   }
 
@@ -150,12 +166,16 @@ export async function getGeoOverview(websiteId: string): Promise<GeoOverview> {
       prompt: p.prompt,
       isSuggested: p.isSuggested,
       active: p.active,
+      language: p.language,
       latest: latest
         ? {
             mentioned: latest.mentioned,
             position: latest.position,
             excerpt: latest.excerpt,
             checkedAt: latest.checkedAt,
+            samples: latest.samples ?? 1,
+            mentionCount: latest.mentionCount ?? (latest.mentioned ? 1 : 0),
+            averagePosition: latest.averagePosition ?? (latest.mentioned ? latest.position : null),
           }
         : null,
     };
@@ -167,15 +187,7 @@ export async function getGeoOverview(websiteId: string): Promise<GeoOverview> {
    * never asked.
    */
   const checked = [...latestByPrompt.values()];
-  const summary = summarise(
-    checked.map((r) => ({
-      mentioned: r.mentioned,
-      position: r.position,
-      competitors: r.competitors ?? [],
-      excerpt: r.excerpt,
-      cited: r.cited,
-    })),
-  );
+  const summary = summarise(checked.map(scored));
 
   /**
    * The run before this one, scored the same way.
@@ -193,15 +205,7 @@ export async function getGeoOverview(websiteId: string): Promise<GeoOverview> {
   const previousRun = rowsBeforeLatestRun(rows);
   const previousScore =
     previousRun.length > 0
-      ? summarise(
-          previousRun.map((r) => ({
-            mentioned: r.mentioned,
-            position: r.position,
-            competitors: r.competitors ?? [],
-            excerpt: r.excerpt,
-            cited: r.cited,
-          })),
-        ).score
+      ? summarise(previousRun.map(scored)).score
       : null;
 
   return {
@@ -209,14 +213,9 @@ export async function getGeoOverview(websiteId: string): Promise<GeoOverview> {
     prompts,
     lastCheckedAt: rows[0]?.checkedAt ?? null,
     previousScore,
+    // How the latest check was really asked: models and web search, per stored answer.
+    lastCheck: lastCheckEngines(rows, RUN_GAP_MS),
   };
-}
-
-/** Trims and rejects a prompt that is empty or over-long. */
-function cleanPrompt(value: string): string | null {
-  const trimmed = value.trim().replace(/\s+/g, " ");
-  if (trimmed.length < 5) return null;
-  return trimmed.slice(0, MAX_PROMPT_LENGTH);
 }
 
 export async function addGeoPrompt(
@@ -341,6 +340,8 @@ export async function runGeoCheck(
         limit: GEO_CHECKS_PER_WORKSPACE_PER_HOUR,
         window: { seconds: 60 * 60 },
       },
+      // At most a few checks a week, the Monday run included (lib/geo/check-limits.ts).
+      weeklyCheckRule(site.id),
       // Free: its one snapshot this month, so two presses cannot both take it.
       ...(free ? [{ key: `free-plan:geo:${site.id}`, limit: FREE_PLAN.visibilitySnapshotsPerMonth, window: { since: calendarMonth().start } }] : []),
     ],
@@ -353,6 +354,11 @@ export async function runGeoCheck(
     }),
   );
   if (!slot.ok) {
+    if (slot.rule?.key.startsWith("geo-check:week:")) {
+      // When the oldest check of the last seven days ages out: the window rolls, it is not "Monday".
+      const next = await nextFreeSlotAt(weeklyCheckRule(site.id)).catch(() => null);
+      return { ok: false, error: weeklyCapError(next) };
+    }
     return {
       ok: false,
       error:
@@ -396,8 +402,6 @@ export async function suggestGeoPrompts(
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
-  // Billed to the website's owner, not an invited editor's own workspace.
-  const ownerOrgId = site.organizationId;
 
   if (!isAiConfigured()) {
     return { ok: false, error: "AI is not configured on this deployment" };
@@ -416,191 +420,39 @@ export async function suggestGeoPrompts(
     .slice(0, MAX_EXISTING_SENT)
     .map((e) => e.slice(0, MAX_PROMPT_LENGTH));
 
-  const slot = await reserve(
-    {
-      key: `geo-suggest:org:${ownerOrgId}`,
-      limit: SUGGESTIONS_PER_WORKSPACE_PER_HOUR,
-      window: { seconds: 60 * 60 },
-    },
-    { operation: "geo.suggest", organizationId: ownerOrgId, websiteId: site.id },
-  );
-  if (!slot) {
-    return {
-      ok: false,
-      error: "You have asked for suggestions many times this hour. Please try again shortly.",
-    };
-  }
-
-  // As material (lib/ai/untrusted.ts): the profile was first filled from the crawled homepage.
-  const facts = [
-    site.industry && `Industry: ${site.industry}`,
-    site.country && `Country: ${site.country}`,
-    site.description && `About: ${site.description}`,
-  ]
-    .filter(Boolean)
-    .join("\n");
-  const description = facts ? dataBlock("business_profile", facts) : "";
-
-  /**
-   * Questions already tracked, listed so the model does not return them
-   * again. Without this, "suggest more" comes back with rephrasings of what
-   * is already on screen and the button looks broken.
-   */
-  const avoid = tracked.length
-    ? [
-        "- Do NOT repeat or rephrase any of these, which are already tracked:",
-        ...tracked.map((e) => `  - ${e}`),
-      ].join("\n")
-    : "";
-
-  let response;
-  try {
-    response = await paidCall([slot], () => anthropic.messages.create({
-      model: MODELS.EXTRACTION,
-      // ~60 tokens a question plus overhead; 50 questions needs real room.
-      max_tokens: Math.min(4000, 400 + count * 70),
-      messages: [
-        {
-          role: "user",
-          content: `A business has this website: ${site.domain}
-${description}
-
-Write ${count} questions a potential customer might ask an AI assistant when looking for a business like this one.
-
-Rules:
-- Never name this business. The question must be one someone asks BEFORE they know it exists.
-- Ask the way a real person types, not like a search query.
-- Be specific to the industry and, where it matters, the location.
-- Vary the intent: some comparing options, some asking about price, some about a specific service or place.
-- ${dataRule("business_profile")}
-${avoid}
-
-Reply with JSON only: {"prompts": ["...", "..."]}`,
-        },
-      ],
-    }));
-  } catch {
-    /*
-      A provider refusal was not billed, so its slot goes back; a timeout may
-      have been, and paidCall has already recorded it as spent - releasing a
-      consumed reservation changes nothing.
-    */
-    await releaseUnspent([slot], "provider_refused");
-    return { ok: false, error: "Could not suggest questions. Try again." };
-  }
-
-  const price = PRICING.llm[MODELS.EXTRACTION];
-  await track(ownerOrgId, {
-    kind: "llm",
-    websiteId: site.id,
-    provider: "anthropic",
-    model: MODELS.EXTRACTION,
-    costUsd:
-      (response.usage.input_tokens / 1000) * price.inputPer1k +
-      (response.usage.output_tokens / 1000) * price.outputPer1k,
-    metadata: { purpose: "geo_suggest", wanted: count },
-  }).catch(() => {});
-
-  try {
-    const text = response.content
-      .filter((b) => b.type === "text")
-      .map((b) => (b.type === "text" ? b.text : ""))
-      .join("")
-      .trim()
-      .replace(/^```(?:json)?\s*/i, "")
-      .replace(/\s*```$/, "");
-
-    const parsed = JSON.parse(text) as { prompts?: unknown };
-    const suggestions = Array.isArray(parsed.prompts)
-      ? parsed.prompts
-          .filter((p): p is string => typeof p === "string")
-          .map((p) => cleanPrompt(p))
-          .filter((p): p is string => p !== null)
-          .slice(0, count)
-      : [];
-
-    if (suggestions.length === 0) {
-      return { ok: false, error: "Could not suggest questions. Try again." };
-    }
-
-    return { ok: true, data: suggestions };
-  } catch {
-    return { ok: false, error: "Could not suggest questions. Try again." };
-  }
+  const suggested = await suggestQuestions({ site, count, tracked });
+  if (suggested.ok) return { ok: true, data: suggested.questions };
+  return {
+    ok: false,
+    error:
+      suggested.reason === "limited"
+        ? "You have asked for suggestions many times this hour. Please try again shortly."
+        : "Could not suggest questions. Try again.",
+  };
 }
 
 /**
- * Fills an empty list with a plan's worth of questions, already saved.
- *
- * THIS IS THE FIX FOR THE CLIENT'S MAIN COMPLAINT: "This was the most
- * confusing part for me when firstly I joined this platforms. So it will be
- * nice to having it simple that we generate prompts without people click
- * suggest question … we want to be able to cancel prompts and also having
- * them selected from first glance."
- *
- * Before this, the screen opened empty and nothing happened until somebody
- * found the "Suggest questions" button — so the step read as broken. Now the
- * page calls this on arrival and the customer edits a finished list instead
- * of building one.
- *
- * Idempotent by design: it returns what is already there if the website has
- * any prompts, so a refresh, a double render in development, or two tabs open
- * cannot produce two sets. The unique index on (website, prompt) is the
- * backstop.
+ * Writes the website's questions again, in its article language and from
+ * its content plan (lib/geo/regenerate.ts). Keeps the questions the customer
+ * typed unless `replaceAll`. Uses no question allowance: what it writes
+ * replaces what was suggested before.
  */
-export async function ensureGeoPrompts(
+export async function regenerateGeoPrompts(
   websiteId: string,
-): Promise<ActionResult<GeoPromptView[]>> {
-  const { site } = await requireWebsite(websiteId);
-
-  const existing = await db
-    .select()
-    .from(geoPrompts)
-    .where(eq(geoPrompts.websiteId, site.id))
-    .orderBy(desc(geoPrompts.createdAt));
-
-  // Already populated: never top up silently, because the customer may have
-  // deliberately removed the ones they did not want.
-  if (existing.length > 0) {
-    return { ok: true, data: existing.map(toView) };
-  }
+  replaceAll = false,
+): Promise<ActionResult<{ added: number; removed: number }>> {
+  const guard = await requireEditor(websiteId);
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const { site } = guard.context;
 
   if (!isAiConfigured()) {
     return { ok: false, error: "AI is not configured on this deployment" };
   }
+  const entitled = await isEntitledToSpend(site.id, { free: true });
+  if (!entitled.ok) return { ok: false, error: entitled.error };
 
-  const allowance = await maxPromptsFor(site.id);
-  const suggested = await suggestGeoPrompts(websiteId, allowance);
-  if (!suggested.ok) return suggested;
-
-  /**
-   * Inserted in one statement, marked isSuggested so the UI can tell ours
-   * apart from the customer's own. onConflictDoNothing covers the race where
-   * two tabs arrive at once.
-   */
-  const rows = await db
-    .insert(geoPrompts)
-    .values(
-      suggested.data.slice(0, allowance).map((prompt) => ({
-        websiteId: site.id,
-        prompt,
-        isSuggested: true,
-      })),
-    )
-    .onConflictDoNothing()
-    .returning();
-
+  const outcome = await regenerateQuestions(site.id, { replaceAll: replaceAll === true, reason: "manual" });
   revalidatePath(`/websites/${site.id}/ai-visibility`);
-  return { ok: true, data: rows.map(toView) };
-}
-
-/** A stored row as the client component wants it. */
-function toView(row: typeof geoPrompts.$inferSelect): GeoPromptView {
-  return {
-    id: row.id,
-    prompt: row.prompt,
-    isSuggested: row.isSuggested,
-    active: row.active,
-    latest: null,
-  };
+  if (outcome.ok) return { ok: true, data: { added: outcome.added, removed: outcome.removed } };
+  return { ok: false, error: outcome.reason === "limited" ? REGENERATE_LIMIT_ERROR : REGENERATE_FAILED_ERROR };
 }

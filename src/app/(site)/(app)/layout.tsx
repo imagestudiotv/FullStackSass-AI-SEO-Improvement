@@ -21,6 +21,7 @@ import { requireSession } from "@/lib/auth-guard";
 import { pendingConversions } from "@/lib/conversions/conversions";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { db } from "@/lib/db";
+import { BUY_CREDITS_PATH } from "@/lib/credits/buy-credits";
 import { addons, notifications, organization } from "@/lib/db/schema";
 import { ConversionEvents } from "@/components/conversion-events";
 import { ReferralClaim } from "@/components/referral-claim";
@@ -40,6 +41,8 @@ import {
   listAccessibleWebsites,
 } from "@/lib/websites/accessible";
 import { readSelectedWebsite, resolveWebsiteId } from "@/lib/websites/selected";
+import { addonsForMarket } from "@/lib/addons/market";
+import { websiteMarket } from "@/lib/addons/market-server";
 
 /**
  * Every authenticated route is per-request by definition: it reads the
@@ -150,8 +153,9 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    * and on a shared site, where the steps are for the owner to take.
    */
   const onboardingComplete = ownedLaunch ? ownedLaunch.live : true;
+  // The one count (lib/onboarding/progress.ts): Setup, the tracker and Tasks show the same.
   const setupProgress = ownedLaunch
-    ? { done: ownedLaunch.doneCount, total: ownedLaunch.steps.length }
+    ? { done: ownedLaunch.progress.done, total: ownedLaunch.progress.total }
     : null;
 
   /**
@@ -229,11 +233,15 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    * through listAddons() because this is a render, not an action, and the
    * sidebar needs only the name.
    */
-  const addonRows = await db
-    .select({ id: addons.id, slug: addons.slug, name: addons.name, kind: addons.kind })
-    .from(addons)
-    .where(eq(addons.isActive, true))
-    .orderBy(asc(addons.sortOrder));
+  const addonRows = addonsForMarket(
+    await db
+      .select({ id: addons.id, slug: addons.slug, name: addons.name, kind: addons.kind })
+      .from(addons)
+      .where(eq(addons.isActive, true))
+      .orderBy(asc(addons.sortOrder)),
+    // An add-on for one country only (USA Local Citations): for a website in that market, or with none set (lib/addons/market.ts).
+    selectedOwned ? await websiteMarket(fallbackWebsiteId) : null,
+  );
 
   /**
    * The credit packs collapse into one entry.
@@ -246,7 +254,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    */
   const creditPack = addonRows.find((row) => row.kind === "credits");
   const sidebarAddons = [
-    ...(creditPack ? [{ id: creditPack.id, name: t.app.nav.creditPacks }] : []),
+    ...(creditPack ? [{ id: creditPack.id, name: t.app.nav.creditPacks, href: BUY_CREDITS_PATH }] : []),
     ...addonRows
       .filter((row) => row.kind !== "credits")
       .map((row) => {
@@ -261,7 +269,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   /**
    * Credits are shown beside an owned site only - see SidebarUsage's
    * showCredits. The same answer decides the pill beside the logo, the phone
-   * header's pill and the line under "Earn Credits".
+   * header's pill and the check-in under "Earn Credits".
    */
   const showCredits = !selectedShared && !sharedWorkOnly;
   /*
@@ -324,14 +332,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         }
         footer={
           /*
-            "Earn Credits" and the balance, pinned under the menu. No credit
-            figure on a shared site or for someone who owns nothing: `orgId`
-            is this person's own workspace, so the number would be THEIR
-            balance beside credits they cannot spend there.
+            "Earn Credits" and the daily check-in, pinned under the menu. No
+            check-in on a shared site or for someone who owns nothing: `orgId`
+            is this person's own workspace, so it would offer THEM credits
+            they cannot spend there.
           */
           <>
             {freeIndicator}
-            <SidebarUsage organizationId={orgId} showCredits={showCredits} locale={locale} t={t.app.nav} tc={creditWords} />
+            <SidebarUsage organizationId={orgId} showCredits={showCredits} locale={locale} t={t.app.nav} />
           </>
         }
       >
@@ -340,6 +348,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           onboardingComplete={onboardingComplete}
           setupProgress={setupProgress}
           selectedWebsiteId={fallbackWebsiteId}
+          defaultWebsiteId={accessibleWebsites[0]?.id ?? null}
           addons={sidebarAddons}
           hideAddons={hideAddons}
           hideCredits={sharedWorkOnly}
@@ -357,13 +366,14 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             onboardingComplete={onboardingComplete}
             setupProgress={setupProgress}
             selectedWebsiteId={fallbackWebsiteId}
+            defaultWebsiteId={accessibleWebsites[0]?.id ?? null}
             addons={sidebarAddons}
             hideAddons={hideAddons}
             hideCredits={sharedWorkOnly}
             footer={
               <>
                 {freeIndicator}
-                <SidebarUsage organizationId={orgId} showCredits={showCredits} locale={locale} t={t.app.nav} tc={creditWords} />
+                <SidebarUsage organizationId={orgId} showCredits={showCredits} locale={locale} t={t.app.nav} />
               </>
             }
           />

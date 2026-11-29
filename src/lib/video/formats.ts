@@ -1,3 +1,5 @@
+import type { ClipTextStyle } from "../../remotion/clip-text";
+
 /**
  * Videos (client, 2026-10-29; docs/videos.md): short animated reels and photo
  * carousels made from the website's own content, in the style of the Ootto
@@ -286,9 +288,12 @@ export function isIdeaCategory(value: unknown): value is IdeaCategory {
  *  - storytelling: situation -> development -> resolution over footage/pictures;
  *  - text_music: fast animated typography over visuals, no narration;
  *  - voiceover: narration over relevant footage with transitions, captions and music;
- *  - animated: the original motion-graphics templates (VideoStyle bold/numbers/story).
+ *  - animated: the original motion-graphics templates (VideoStyle bold/numbers/story);
+ *  - editorial: the premium look for the non-viral ideas (client, 2026-11-26: "reads images from
+ *    blog posts and website and create a clean carousel"): the website's own pictures
+ *    (ShotPlan.images) under big, editable type, as a carousel or a reel.
  */
-export const CREATIVE_DIRECTIONS = ["meme", "footage", "storytelling", "text_music", "voiceover", "animated"] as const;
+export const CREATIVE_DIRECTIONS = ["meme", "footage", "storytelling", "text_music", "voiceover", "animated", "editorial"] as const;
 export type CreativeDirection = (typeof CREATIVE_DIRECTIONS)[number];
 
 export function isCreativeDirection(value: unknown): value is CreativeDirection {
@@ -443,6 +448,38 @@ export type ShotScene = {
   overlay: string | null;
 };
 
+/**
+ * The hook clip chosen when the idea is written (client, 2026-11-21: the new
+ * viral videos must show on the dashboard), so the idea's preview plays it
+ * and the video is made with it: one of RepGet's AI clips ("ai") or a Pixabay
+ * library clip, about AI_HOOK_SHARE of them AI (footage/hooks.ts).
+ */
+export type HookClipPick = { provider: "ai" | "pixabay"; id: string };
+
+/** A POV clip video's clip and its per-video look: mirrored or not, a zoom of 1-1.12, a hue turn of -8..8 degrees. */
+export type PovClipPlan = { id: string; mirror: boolean; zoom: number; hue: number };
+
+/**
+ * A picture for an editorial video (client, 2026-11-26): the customer's own -
+ * from one of its articles (the featured picture or one in the text) or from a
+ * page of its website - or, for a website with too few of those, a licensed
+ * stock photo ("stock", with its credit). Chosen and copied at idea time, so
+ * the idea's preview shows the very pictures the video is made with; never AI.
+ */
+export type EditorialImage = {
+  url: string;
+  alt: string | null;
+  source: "article" | "website" | "stock";
+  /** The page it was found on (the article's, the website's, or the stock photo's), for the record. */
+  pageUrl: string | null;
+  width: number | null;
+  height: number | null;
+  /** A diagram, chart or screenshot rather than a photograph (normalizePicture): shown framed, never under the words. */
+  graphic?: boolean;
+  /** A stock photo's provider, id, author and licence (source "stock" only). */
+  credit?: { provider: string; providerId: string; author: string | null; licence: string } | null;
+};
+
 export type ShotPlan = {
   direction: CreativeDirection;
   pacing: Pacing;
@@ -455,7 +492,17 @@ export type ShotPlan = {
    * screen, runs small in a corner during the points and pays off behind the
    * proof (src/remotion/directions/HookClip.tsx). Absent = no visual hook.
    */
-  hookClip?: { type: HookType } | null;
+  hookClip?: { type: HookType; pick?: HookClipPick | null } | null;
+  /**
+   * A POV clip video (client, 2026-11-21): one of RepGet's AI POV clips
+   * (footage/ai-library.ts AI_POV_LIBRARY) full screen for its whole length,
+   * the idea's POV line (script.hook) on top, music, no voice. The look is
+   * varied per video so two customers' copies of a clip never match
+   * (src/remotion/directions/PovClip.tsx). Absent = not a POV clip video.
+   */
+  povClip?: PovClipPlan | null;
+  /** An editorial video's pictures, in the order the slides or scenes use them (direction "editorial"); absent otherwise. */
+  images?: EditorialImage[] | null;
   /**
    * A fingerprint of the production recipe (direction/pacing/transition set/
    * caption style/music mood/visual mix) the variety rules compare, so a day
@@ -463,6 +510,17 @@ export type ShotPlan = {
    */
   recipe: string;
 };
+
+/**
+ * Whether a video ends on its clip, with no closing card: a Viral video - a
+ * POV clip video or one opening on a visual hook clip (client, 2026-11-23:
+ * "maybe we need to delete also the Closing line part completely, we want to
+ * keep only the viral video with text on it"). Its CTA is never shown,
+ * whatever includeCta says; a web address goes in the hook.
+ */
+export function endsOnClip(plan: Pick<ShotPlan, "povClip" | "hookClip"> | null | undefined): boolean {
+  return Boolean(plan?.povClip || plan?.hookClip);
+}
 
 /** A real asset used in a video, with where it came from and its licence (kept for the record). */
 export type ResolvedAsset = {
@@ -493,6 +551,8 @@ export type ProductionChoices = {
   includeCta: boolean;
   /** The closing call to action; null = the idea's own. */
   ctaText: string | null;
+  /** The customer's own text style and place on a Viral clip (src/remotion/clip-text.ts; client, 2026-11-24); absent or null = the look picked for the video. */
+  textStyle?: ClipTextStyle | null;
 };
 
 /** Per-video overrides of the global profile/brand voice; they never change the global settings. */
@@ -524,6 +584,8 @@ export type DestinationState = {
   url: string | null;
   error: string | null;
   attempts: number;
+  /** Posted by the customer themselves and marked so in the publishing window (client, 2026-11-21): no bundle.social post, no stats. */
+  manual?: boolean;
 };
 
 /** Instagram native audio chosen for a reel (bundle.social Instagram audio). */

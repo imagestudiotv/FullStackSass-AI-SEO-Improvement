@@ -433,20 +433,24 @@ export function MarketingFooterLinks({ chrome }: { chrome: SiteChrome }) {
     {
       title: t.footer.product,
       items: [
+        // Every tool, with the dashboard recordings (client, 2026-11-27).
+        { href: href("/features"), label: t.footer.features },
         { href: href("/website-creation"), label: t.footer.websiteCreation },
         { href: href("/audit"), label: t.footer.freeCheck },
         { href: href("/tools"), label: t.footer.freeTools },
         { href: href("/pricing"), label: t.footer.pricing },
-        // English-only pages for now: href() leaves them on their own path.
+        // The product pages, each in the visitor's language.
+        { href: href("/ai-blog-writer"), label: t.footer.aiBlogWriter },
         { href: href("/backlinks"), label: t.footer.backlinks },
         { href: href("/rank-on-chatgpt"), label: t.footer.rankOnChatgpt },
-        { href: href("/backlink-exchange"), label: t.footer.backlinkExchange },
-        { href: href("/publishers"), label: t.footer.publishers },
         /*
           The cash Affiliate Program only (client, 2026-10-23: two
           "partner" links side by side confused visitors). The credit
           referral page, /affiliate, is still linked from /partners and
           customers keep their referral link in Settings.
+          "Backlink exchange" and "Monetize your blog" are gone (client,
+          2026-11-21): their pages now open /backlinks and this program
+          (lib/seo/moved-pages.ts).
         */
         { href: href("/partners"), label: t.footer.partners },
       ],

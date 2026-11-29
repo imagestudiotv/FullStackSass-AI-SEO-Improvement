@@ -1,7 +1,6 @@
 "use client";
 
-import { Clapperboard, Download, Eye, Loader2, Music2, RefreshCw, Search, Send } from "lucide-react";
-import Link from "next/link";
+import { Clapperboard, Download, Eye, Loader2, Music2, Search, Send, Trash2 } from "lucide-react";
 import { useState } from "react";
 
 import { NativeLikeSelect } from "@/components/ui/native-like-select";
@@ -13,39 +12,15 @@ import { Notice } from "@/components/workspace/notice";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate } from "@/lib/i18n/format";
 import type { InstagramAudio } from "@/lib/social/bundle";
-import { approveVideoIdea } from "@/lib/video/actions";
-import { compatibility } from "@/lib/video/destinations";
-import { isVideoFormat, isVideoPlatform, REEL, slideCount, VIDEO_PLATFORM_SPECS, type VideoPlatform } from "@/lib/video/formats";
-import {
-  connectVideoPlatform,
-  publishVideoIdea,
-  searchInstagramAudio,
-  setNativeAudio,
-  unscheduleVideoIdea,
-  type VideoPublishingStatus,
-} from "@/lib/video/publish-actions";
+import { REEL, slideCount } from "@/lib/video/formats";
+import { connectVideoPlatform, searchInstagramAudio, setNativeAudio, type VideoPublishingStatus } from "@/lib/video/publish-actions";
 import type { VideoSettings } from "@/lib/video/settings";
 import { COVER_FALLBACK_SECONDS, coverSeconds } from "@/remotion/cover";
 
-import { compatText } from "./edit-dialog";
-import type { FormatFilter } from "./logic";
+import { DeleteDialog, SelectBar, SelectBox, useDeletion, type Deletion } from "./delete-videos";
+import { downloadUrl, type FormatFilter } from "./logic";
 import { reelFrames } from "./preview";
-import {
-  DestinationChips,
-  EmptyState,
-  errorNote,
-  errorText,
-  isCode,
-  opportunitiesHref,
-  platformName,
-  selectClass,
-  startWith,
-  type IdeaView,
-  type Run,
-  type T,
-  type VideoAccountView,
-  xWords,
-} from "./shared";
+import { DestinationChips, EmptyState, errorText, type IdeaView, type OpenPublish, selectClass, type Run, type T, type VideoAccountView } from "./shared";
 
 /** A made video's length, as its render works it out (voice, scenes and closing card), in seconds. */
 const reelSeconds = (idea: IdeaView) => Math.round(reelFrames(idea.props) / REEL.fps);
@@ -63,8 +38,6 @@ function coverMoment(idea: IdeaView): number {
   }
 }
 const formatLabel = (t: T, format: string) => (format === "carousel" ? t.carousel : format === "story" ? t.viral.formats.story : t.reel);
-/** "Save as draft": a ready video waits as a draft, sent nowhere until the customer publishes it. */
-const isDraft = (idea: IdeaView, settings: VideoSettings) => idea.status === "draft" || (idea.status === "ready" && settings.publishMode === "draft");
 
 type ListProps = {
   websiteId: string;
@@ -77,25 +50,33 @@ type ListProps = {
   priceLabel: string;
   run: Run;
   pending: boolean;
-  onSettings: () => void;
+  /** The publishing window (publish-popup.tsx), the same as after Approve. */
+  onPublish: OpenPublish;
   locale: Locale;
   t: T;
 };
 
-/** Your videos: search and filter, then a card per video - Preview, Download, Publish, Unschedule, Try again. */
+/**
+ * Saved Videos (client, 2026-11-21; "Your videos" before): the approved
+ * videos not scheduled or published yet - being made, or ready. Search,
+ * filter and select, then a card per video: Preview, Download, Publish (the
+ * publishing window), Delete - always in the same place, straight under the
+ * title and status (2026-11-24); what else there is to say comes after them.
+ * Scheduled and published videos are on Posted.
+ */
 export function MadeList(props: ListProps) {
   const { t } = props;
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<FormatFilter>("all");
-  if (props.made.length === 0) return <EmptyState icon={<Clapperboard className="size-6" aria-hidden="true" />} title={t.noVideos} body={t.noVideosBody} />;
-  const connected = props.accounts.filter((account) => account.connected && !account.pausedReason);
+  const deletion = useDeletion({ websiteId: props.websiteId, ideas: props.made, t });
+  if (deletion.left.length === 0) return <EmptyState icon={<Clapperboard className="size-6" aria-hidden="true" />} title={t.flow.saved.emptyTitle} body={t.flow.saved.emptyBody} />;
+  const connected = props.accounts.filter((account) => account.connected && !account.paused);
   const words = query.trim().toLocaleLowerCase(props.locale);
-  const shown = props.made.filter(
+  const shown = deletion.left.filter(
     (idea) => (kind === "all" || idea.format === kind) && (!words || `${idea.title} ${idea.caption}`.toLocaleLowerCase(props.locale).includes(words)),
   );
   return (
     <div className="space-y-4">
-      {props.bundle && connected.length === 0 ? <Notice>{t.connectFirst}</Notice> : null}
       <div className="flex flex-col gap-2 rounded-xl border bg-card p-2 sm:flex-row sm:items-center">
         <div className="relative min-w-0 flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -109,58 +90,60 @@ export function MadeList(props: ListProps) {
             <option value="carousel">{t.list.carousels}</option>
           </NativeLikeSelect>
           <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" aria-live="polite">
-            {format(t.list.count, { shown: String(shown.length), total: String(props.made.length) })}
+            {format(t.list.count, { shown: String(shown.length), total: String(deletion.left.length) })}
           </span>
         </div>
+        {props.canEdit ? <SelectBar deletion={deletion} shown={shown} t={t} /> : null}
       </div>
       {shown.length === 0 ? (
-        <EmptyState icon={<Search className="size-6" aria-hidden="true" />} title={t.list.empty} body={t.noVideosBody} />
+        <EmptyState icon={<Search className="size-6" aria-hidden="true" />} title={t.list.empty} body={t.flow.saved.emptyBody} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {shown.map((idea) => (
-            <MadeCard key={idea.id} {...props} idea={idea} connected={connected} />
+            <MadeCard key={idea.id} {...props} idea={idea} connected={connected} deletion={deletion} />
           ))}
         </div>
       )}
+      <DeleteDialog deletion={deletion} t={t} />
     </div>
   );
 }
 
-function MadeCard(props: ListProps & { idea: IdeaView; connected: VideoAccountView[] }) {
+function MadeCard(props: ListProps & { idea: IdeaView; connected: VideoAccountView[]; deletion: Deletion }) {
   const { idea, t, websiteId } = props;
   const v = t.viral;
-  const [dialog, setDialog] = useState<"preview" | "publish" | "audio" | null>(null);
+  const [dialog, setDialog] = useState<"preview" | "audio" | null>(null);
   const carousel = idea.format === "carousel";
-  const available = props.connected.filter((account) => isVideoPlatform(account.platform) && (!carousel || VIDEO_PLATFORM_SPECS[account.platform].carousel));
   const working = ["approved", "making", "posting"].includes(idea.status);
-  const draft = isDraft(idea, props.settings);
-  const tone = idea.status === "failed" ? "destructive" : idea.status === "ready" && !draft ? "default" : "secondary";
+  const tone = idea.status === "ready" || idea.status === "draft" ? "default" : "secondary";
   const files = Boolean(idea.videoUrl || idea.slideUrls.length > 0);
-  const publishable = props.canEdit && ["ready", "draft", "scheduled", "failed"].includes(idea.status) && files;
+  // The window opens while it is being made too: it shows the making, then the video.
+  const publishable = props.canEdit && (files || working);
   const length = carousel ? format(t.list.slides, { count: String(idea.slideUrls.length || slideCount(idea.props.script)) }) : format(t.list.seconds, { seconds: String(reelSeconds(idea)) });
   // Instagram's own audio: reels only, once made, and only where Instagram is connected.
   const instagram = props.connected.some((account) => account.platform === "instagram");
   const audioChoice = props.canEdit && idea.format === "reel" && files && ["ready", "draft", "scheduled"].includes(idea.status) && instagram;
-  const statusWords = draft ? v.draft.badge : (t.status[idea.status as keyof T["status"]] ?? idea.status);
+  const statusWords = idea.status === "ready" || idea.status === "draft" ? t.flow.saved.ready : (t.status[idea.status as keyof T["status"]] ?? idea.status);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border bg-card">
-      <div className="relative aspect-[4/5] bg-muted">
+      {/* The picture is laid over the frame, never in it: in it, a reel's 9:16 stretched the frame past 4:5 and left its neighbours' cards with an empty end. */}
+      <div className="relative aspect-[4/5] shrink-0 overflow-hidden bg-muted">
         {working ? (
           <div className="flex size-full flex-col items-center justify-center gap-2 p-4 text-center text-sm text-muted-foreground">
             <Loader2 className="size-6 animate-spin" aria-hidden="true" />
-            <p className="max-w-[220px]">{idea.status === "posting" ? t.publishing : t.makingBody}</p>
+            <p className="max-w-[220px]">{idea.status === "posting" ? t.publishing : idea.format === "carousel" ? t.makingSlides : t.makingBody}</p>
           </div>
         ) : idea.videoUrl && idea.coverUrl ? (
           // The reel's cover still: its opening fully drawn, without captions (src/remotion/cover.ts). Preview plays it.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={idea.coverUrl} alt="" className="size-full object-cover" />
+          <img src={idea.coverUrl} alt="" className="absolute inset-0 size-full object-cover" />
         ) : idea.videoUrl ? (
           // A video made before covers: the browser shows the MP4 at the cover's moment (#t), the opening fully drawn.
-          <video src={`${idea.videoUrl}#t=${coverMoment(idea)}`} muted playsInline preload="metadata" aria-hidden="true" className="size-full object-cover" />
+          <video src={`${idea.videoUrl}#t=${coverMoment(idea)}`} muted playsInline preload="metadata" aria-hidden="true" className="absolute inset-0 size-full object-cover" />
         ) : idea.slideUrls[0] ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={idea.slideUrls[0]} alt="" className="size-full object-cover" />
+          <img src={idea.slideUrls[0]} alt="" className="absolute inset-0 size-full object-cover" />
         ) : (
           <div className="flex size-full items-center justify-center text-muted-foreground">
             <Clapperboard className="size-8" aria-hidden="true" />
@@ -169,48 +152,43 @@ function MadeCard(props: ListProps & { idea: IdeaView; connected: VideoAccountVi
         <span className="absolute top-2 left-2 rounded-md bg-background/90 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-foreground uppercase shadow-sm">
           {formatLabel(t, idea.format)}
         </span>
+        <SelectBox idea={idea} deletion={props.deletion} t={t} className="absolute top-2 right-2" />
       </div>
 
+      {/* The title keeps two lines and the status one, what only some cards have comes next, and the buttons are at the card's end: level along a row, with nothing empty under them. */}
       <div className="flex flex-1 flex-col gap-3 p-3">
         <div className="space-y-1.5">
-          <h3 className="line-clamp-2 font-medium leading-snug">{idea.title}</h3>
-          <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <Badge variant={tone as "default"}>{statusWords}</Badge>
+          <h3 className="line-clamp-2 min-h-[2.75em] leading-snug font-medium" title={idea.title}>
+            {idea.title}
+          </h3>
+          <div className="flex h-5 items-center gap-2 overflow-hidden text-xs whitespace-nowrap text-muted-foreground">
+            <Badge variant={tone}>{statusWords}</Badge>
             {files ? <span className="tabular-nums">{length}</span> : null}
           </div>
-          {draft ? <p className="text-xs text-muted-foreground">{v.draft.body}</p> : null}
         </div>
 
-        {idea.status === "failed" ? (
-          <Notice tone="danger">
-            {idea.error ? `${errorNote(t, idea.error)} ` : ""}
-            {!files ? t.failedBody : ""}
-          </Notice>
-        ) : idea.error && isCode(t, idea.error) ? (
-          <Notice tone="warning">{errorNote(t, idea.error)}</Notice>
+        {audioChoice ? (
+          <Button variant="ghost" size="sm" className="self-start" onClick={() => setDialog("audio")}>
+            <Music2 aria-hidden="true" />
+            {v.nativeAudio.button}
+          </Button>
         ) : null}
-        {idea.status === "scheduled" && idea.scheduledFor ? (
-          <p className="text-sm text-muted-foreground">
-            {format(t.scheduledFor, { date: formatDate(idea.scheduledFor, props.locale, { dateStyle: "medium", timeStyle: "short" }) })} ·{" "}
-            {idea.platforms.map(platformName).join(", ")}
-          </p>
-        ) : null}
-        <DestinationChips destinations={idea.destinations} postedUrls={idea.postedUrls} t={t} />
         {idea.nativeAudio ? (
           <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Music2 className="size-3.5 shrink-0" aria-hidden="true" />
             {format(v.nativeAudio.chosen, { title: idea.nativeAudio.title, artist: idea.nativeAudio.artist ?? "" })}
           </p>
         ) : null}
+        <DestinationChips destinations={idea.destinations} postedUrls={idea.postedUrls} t={t} />
 
-        <div className="mt-auto flex flex-wrap gap-2">
+        <div className="mt-auto grid grid-cols-2 gap-2">
           <Button variant="outline" size="sm" disabled={!files} onClick={() => setDialog("preview")}>
             <Eye aria-hidden="true" />
             {t.list.preview}
           </Button>
           {idea.videoUrl ? (
             <Button asChild variant="outline" size="sm">
-              <a href={idea.videoUrl} download target="_blank" rel="noreferrer">
+              <a href={downloadUrl(idea.videoUrl, idea.title)} download target="_blank" rel="noreferrer">
                 <Download aria-hidden="true" />
                 {t.download}
               </a>
@@ -222,37 +200,26 @@ function MadeCard(props: ListProps & { idea: IdeaView; connected: VideoAccountVi
               {t.download}
             </Button>
           )}
-          <Button
-            size="sm"
-            disabled={!publishable || props.pending}
-            // No account to publish to yet: Settings is where they are connected.
-            onClick={() => (available.length > 0 ? setDialog("publish") : props.onSettings())}
-          >
+          <Button size="sm" disabled={!publishable} onClick={() => props.onPublish(idea)}>
             <Send aria-hidden="true" />
             {t.list.publish}
           </Button>
-          {audioChoice ? (
-            <Button variant="outline" size="sm" onClick={() => setDialog("audio")}>
-              <Music2 aria-hidden="true" />
-              {v.nativeAudio.button}
+          {props.canEdit ? (
+            <Button
+              variant="outline"
+              size="sm"
+              aria-label={format(t.flow.library.remove.buttonFor, { title: idea.title })}
+              className="text-muted-foreground hover:text-destructive"
+              onClick={() => props.deletion.ask([idea])}
+            >
+              <Trash2 aria-hidden="true" />
+              {t.flow.library.remove.button}
             </Button>
           ) : null}
         </div>
-        {props.canEdit && idea.status === "failed" && !files ? (
-          <Button size="sm" disabled={props.pending} onClick={() => props.run(() => approveVideoIdea(websiteId, idea.id, {}, "retry"), t.approved)}>
-            <RefreshCw aria-hidden="true" />
-            {t.retry} · {props.priceLabel}
-          </Button>
-        ) : null}
-        {props.canEdit && idea.status === "scheduled" ? (
-          <Button variant="ghost" size="sm" disabled={props.pending} onClick={() => props.run(() => unscheduleVideoIdea(websiteId, idea.id))}>
-            {t.unschedule}
-          </Button>
-        ) : null}
       </div>
 
       {dialog === "preview" ? <PreviewDialog idea={idea} length={length} locale={props.locale} t={t} onClose={() => setDialog(null)} /> : null}
-      {dialog === "publish" ? <PublishDialog {...props} available={available} onClose={() => setDialog(null)} /> : null}
       {dialog === "audio" ? <NativeAudioDialog idea={idea} websiteId={websiteId} publishing={props.publishing} run={props.run} pending={props.pending} locale={props.locale} t={t} onClose={() => setDialog(null)} /> : null}
     </article>
   );
@@ -294,7 +261,7 @@ function PreviewDialog({ idea, length, locale, t, onClose }: { idea: IdeaView; l
             <div className="flex flex-wrap gap-2">
               {idea.videoUrl ? (
                 <Button asChild variant="outline" size="sm">
-                  <a href={idea.videoUrl} download target="_blank" rel="noreferrer">
+                  <a href={downloadUrl(idea.videoUrl, idea.title)} download target="_blank" rel="noreferrer">
                     <Download aria-hidden="true" />
                     {t.download}
                   </a>
@@ -302,7 +269,7 @@ function PreviewDialog({ idea, length, locale, t, onClose }: { idea: IdeaView; l
               ) : null}
               {idea.slideUrls.map((url, index) => (
                 <Button key={url} asChild variant="outline" size="sm">
-                  <a href={url} download target="_blank" rel="noreferrer">
+                  <a href={downloadUrl(url, idea.title, index)} download target="_blank" rel="noreferrer">
                     <Download aria-hidden="true" />
                     {format(t.downloadSlide, { index: String(index + 1) })}
                   </a>
@@ -316,136 +283,6 @@ function PreviewDialog({ idea, length, locale, t, onClose }: { idea: IdeaView; l
             {t.list.close}
           </Button>
         </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/**
- * Publish a made video: the connected platforms it can go to - a Story is
- * never sent where there are no Stories, a video never past a platform's
- * length, X only within its spending limit, each said in words - then now,
- * at the best time, or at a chosen time.
- */
-function PublishDialog(props: {
-  idea: IdeaView;
-  available: VideoAccountView[];
-  websiteId: string;
-  settings: VideoSettings;
-  publishing: VideoPublishingStatus;
-  run: Run;
-  pending: boolean;
-  locale: Locale;
-  t: T;
-  onClose: () => void;
-}) {
-  const { idea, t, websiteId } = props;
-  const v = t.viral;
-  const carousel = idea.format === "carousel";
-  const platforms = props.available.map((account) => account.platform).filter(isVideoPlatform);
-  // The made video's own length where it is known, else the length chosen for it.
-  const length = carousel ? null : idea.videoUrl ? reelSeconds(idea) : idea.production.duration;
-  const check = compatibility({ format: isVideoFormat(idea.format) ? idea.format : "reel", duration: length, platforms, xAvailable: props.publishing.x.available });
-  // The server has the last word: an "incompatible" answer names its platforms, and they are blocked here too.
-  const [refused, setRefused] = useState<Partial<Record<VideoPlatform, string>>>({});
-  const blocked = new Map<VideoPlatform, string>();
-  for (const [platform, code] of Object.entries({ ...check.problems, ...refused }) as [VideoPlatform, string][]) {
-    blocked.set(platform, code === "x_not_configured" ? xWords(t, props.publishing) : compatText(t, { platform, code }, idea.production.duration));
-  }
-  // LinkedIn without a profile or page chosen is refused by the server (linkedin_no_target): said here first.
-  if (platforms.includes("linkedin") && !props.publishing.linkedin.target) blocked.set("linkedin", v.linkedin.noTarget);
-  const publish = (when: string) => async () => {
-    const result = await publishVideoIdea(websiteId, idea.id, { platforms: send, when });
-    if (!result.ok && result.problems) setRefused(result.problems);
-    return result;
-  };
-  const usable = platforms.filter((platform) => !blocked.has(platform));
-  const [chosen, setChosen] = useState<string[]>(() => {
-    const wanted = idea.platforms.length > 0 ? idea.platforms : props.settings.platforms;
-    const picked = usable.filter((platform) => (wanted as string[]).includes(platform));
-    return picked.length > 0 ? picked : usable;
-  });
-  const [at, setAt] = useState("");
-  const scheduled = (result: { at: string }) => format(t.scheduledToast, { date: formatDate(result.at, props.locale, { dateStyle: "medium", timeStyle: "short" }) });
-  const send = chosen.filter((platform) => usable.includes(platform as VideoPlatform));
-
-  return (
-    <Dialog open onOpenChange={(open) => !open && props.onClose()}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="pr-6 leading-snug">{idea.title}</DialogTitle>
-        </DialogHeader>
-        <fieldset className="space-y-2">
-          <legend className="mb-2 text-xs font-medium text-muted-foreground">{t.publishTo}</legend>
-          <div className="flex flex-wrap gap-2">
-            {props.available.map((account) => {
-              const reason = isVideoPlatform(account.platform) ? blocked.get(account.platform) : undefined;
-              return (
-                <label key={account.platform} className={`flex items-center gap-1.5 rounded-lg border px-2 py-1 text-sm ${reason ? "opacity-60" : ""}`} title={reason}>
-                  <input
-                    type="checkbox"
-                    disabled={Boolean(reason)}
-                    checked={!reason && chosen.includes(account.platform)}
-                    onChange={(event) =>
-                      setChosen((list) => (event.target.checked ? [...list, account.platform] : list.filter((entry) => entry !== account.platform)))
-                    }
-                  />
-                  {platformName(account.platform)}
-                </label>
-              );
-            })}
-          </div>
-          {blocked.size > 0 ? (
-            <Notice tone="warning" title={v.compat.title}>
-              <ul className="list-disc space-y-0.5 pl-5">
-                {[...blocked.values()].map((reason) => (
-                  <li key={reason}>{reason}</li>
-                ))}
-              </ul>
-            </Notice>
-          ) : null}
-          {/* A Pin needs its board: said here, and refused by the server too (errors.no_board). */}
-          {props.available.some((account) => isVideoPlatform(account.platform) && VIDEO_PLATFORM_SPECS[account.platform].board && !account.board) ? (
-            <Notice tone="warning">
-              {t.pinterest.noBoard}{" "}
-              <Link href={opportunitiesHref(websiteId)} className="font-medium underline underline-offset-2">
-                {t.pinterest.chooseBoard}
-              </Link>
-            </Notice>
-          ) : null}
-          {carousel ? <p className="text-xs text-muted-foreground">{t.carouselNote}</p> : null}
-          {idea.nativeAudio && send.includes("instagram") ? <p className="text-xs text-muted-foreground">{v.nativeAudio.honest}</p> : null}
-        </fieldset>
-        <div className="space-y-3">
-          <div className="flex flex-wrap gap-2">
-            <Button
-              size="sm"
-              disabled={props.pending || send.length === 0}
-              onClick={() => props.run(publish("now"), t.published, props.onClose)}
-            >
-              {t.publishNow}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={props.pending || send.length === 0}
-              onClick={() => startWith(props.run, publish("best"), scheduled, props.onClose)}
-            >
-              {t.publishBest}
-            </Button>
-          </div>
-          <div className="flex gap-2">
-            <Input type="datetime-local" value={at} onChange={(event) => setAt(event.target.value)} className="h-8 min-w-0" aria-label={t.publishAt} />
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={props.pending || !at || send.length === 0}
-              onClick={() => startWith(props.run, publish(new Date(at).toISOString()), scheduled, props.onClose)}
-            >
-              {t.schedule}
-            </Button>
-          </div>
-        </div>
       </DialogContent>
     </Dialog>
   );

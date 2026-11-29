@@ -1,4 +1,5 @@
 import {
+  Activity,
   Award,
   Banknote,
   Building2,
@@ -19,14 +20,18 @@ import {
   MessageSquare,
   Network,
   Newspaper,
+  PackageCheck,
   PanelsTopLeft,
   Quote,
   Receipt,
   Rocket,
   ScrollText,
+  Send,
+  Share2,
   ShieldAlert,
   TicketPercent,
   UserCheck,
+  Wrench,
   Users,
   type LucideIcon,
 } from "lucide-react";
@@ -104,6 +109,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         description: "People with an account",
       },
       {
+        // Owner, 2026-11-26: "I have to check the activities of the new customers in real time."
+        href: "/admin/customer-activity",
+        label: "Customer activity",
+        icon: Activity,
+        keywords: ["live", "feed", "timeline", "trial", "new customers", "signups", "stuck", "attention", "real time"],
+        description: "Live feed of what customers do, their timelines, and trials that need attention",
+      },
+      {
         href: "/admin/feedback",
         label: "Feedback",
         icon: MessageSquare,
@@ -137,6 +150,20 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: PanelsTopLeft,
         keywords: ["website", "redesign", "build", "quote", "service", "order", "fulfil"],
         description: "Website builds and redesigns: quote, price and deliver",
+      },
+      {
+        href: "/admin/service-orders",
+        label: "Service orders",
+        icon: PackageCheck,
+        keywords: ["add-ons", "citations", "orders", "deliver", "fulfil", "services"],
+        description: "Services customers bought with credits, to deliver by hand",
+      },
+      {
+        href: "/admin/email-broadcasts",
+        label: "Email broadcasts",
+        icon: Send,
+        keywords: ["newsletter", "bulk email", "campaign", "announcement", "all users", "marketing"],
+        description: "Write one email and send it to all registered users",
       },
     ],
   },
@@ -199,6 +226,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Clapperboard,
         keywords: ["veo", "gemini", "ai video", "hook clips", "viral", "spend", "cost"],
         description: "RepGet's AI-made hook clips for viral videos and what they cost",
+      },
+      {
+        // Owner, 2026-11-27: "how much we spend ... to keep only the true value tools".
+        href: "/admin/free-tools",
+        label: "Free tools",
+        icon: Wrench,
+        keywords: ["tools", "blog writer", "social post generator", "usage", "ai cost", "spend", "cap", "signups", "switch", "off"],
+        description: "Each free tool's uses, AI cost and sign-ups, with an on/off switch and a daily AI cap",
       },
     ],
   },
@@ -290,6 +325,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Mail,
         keywords: ["lifecycle", "welcome", "reminders", "weekly summary", "unsubscribe", "kill switch", "resend"],
         description: "The automatic customer emails: on/off, and what they sent",
+      },
+      {
+        // Ticket 2026-11-24: customers no longer see these problems, so the team must.
+        href: "/admin/social-posting",
+        label: "Social posting",
+        icon: Share2,
+        keywords: ["paused", "bundle.social", "failed posts", "videos", "accounts", "publishing"],
+        description: "Automatic social posting paused or refused by the provider",
       },
       {
         href: "/admin/payments",

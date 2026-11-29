@@ -5,10 +5,11 @@ import { slideCount, type ReelProps, type VideoPoint } from "../lib/video/format
 import { BrandShapes, KenBurns, MediaShade } from "./components/Media";
 import { PopWords } from "./components/PopWords";
 import { Ring } from "./components/Ring";
-import { AccentBar, ArrowIcon, CheckIcon, DomainPill, LogoTile, QuoteIcon, TEXT_SAFE, cleanDomain } from "./components/ui";
+import { AccentBar, ArrowIcon, CheckIcon, LogoTile, QuoteIcon, TEXT_SAFE } from "./components/ui";
 import { ProductionSlide, productionSlideParts } from "./directions/Slides";
 import { FONT } from "./fonts";
 import { isProduction, type ProductionReelProps } from "./props";
+import { withoutStars } from "./editorial";
 import { figureWords } from "./scenes/Bold";
 import { BoxedText } from "./scenes/Story";
 import { breakFits, decimalsOf, emphasis, findFigure, fitFontSize, formatNumber, splitHeadline, splitWords } from "./text";
@@ -37,7 +38,9 @@ const CONTENT = W - PADDING * 2;
 /** Springs in shared components are settled by then: a still shows them finished. */
 const SETTLED = -600;
 
-export function Slide(props: SlideProps) {
+export function Slide(input: SlideProps) {
+  // The *stars* around highlighted words show only as the editorial look's colour (client, 2026-11-26).
+  const props = withoutStars(input);
   if (isProduction(props)) return <ProductionSlide {...(props as ProductionReelProps & { index: number })} />;
   return <AnimatedSlide {...props} />;
 }
@@ -69,7 +72,7 @@ function AnimatedSlide(props: SlideProps) {
       {body}
       <div style={{ position: "absolute", left: PADDING, bottom: 64, display: "flex", alignItems: "center", gap: 12, fontSize: 28, fontWeight: 700, color: pal.ink, opacity: 0.85 }}>
         <span style={{ width: 12, height: 12, borderRadius: 6, background: pal.highlight }} />
-        {cleanDomain(props.brand.domain)}
+        {props.brand.name}
       </div>
       {index === 0 ? <SwipeHint pal={pal} /> : null}
     </AbsoluteFill>
@@ -318,9 +321,6 @@ function CtaSlide({ brand, script, pal }: SlideProps & { pal: Palette }) {
             <span style={{ color: pal.highlight }}>{second}</span>
           </>
         ) : null}
-      </div>
-      <div style={{ marginTop: 56 }}>
-        <DomainPill domain={brand.domain} pal={pal} />
       </div>
     </Centre>
   );

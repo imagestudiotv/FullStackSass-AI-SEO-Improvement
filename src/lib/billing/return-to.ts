@@ -4,7 +4,7 @@
  * Every checkout used to send them to /billing regardless of where they
  * started. For someone part-way through setup that is the wrong place twice
  * over: they are dropped into the dashboard's billing screen — the sidebar,
- * the whole app — when they were three steps into a guided flow that
+ * the whole app — when they were part-way through a guided flow that
  * deliberately hides all of it, and the flow itself just stops with no sign
  * of what to do next.
  *
@@ -17,25 +17,59 @@
  * resolved on the server cannot be pointed anywhere we did not write.
  */
 
-/** Where the customer was when they started paying. */
-export type CheckoutOrigin = "onboarding" | "billing";
+/**
+ * Where the customer was when they started paying.
+ *
+ * "onboarding" (the plan step) and "growth-plan" (the public growth plan
+ * flow, which ends in its own billing step) both start a website's plan, and
+ * both go straight to the dashboard: onboarding ends at the plan (Daniel,
+ * 2026-11-21 for the growth plan, 2026-11-24 for everyone). What the steps
+ * after it used to ask for - Connect Google, AI visibility, the content plan -
+ * waits on the Tasks page (lib/tasks/tasks.ts ONBOARDING_STEP_TASKS).
+ * "billing" is an existing customer's Billing page.
+ */
+export type CheckoutOrigin = "onboarding" | "billing" | "growth-plan";
 
 export function isCheckoutOrigin(value: unknown): value is CheckoutOrigin {
-  return value === "onboarding" || value === "billing";
+  return value === "onboarding" || value === "billing" || value === "growth-plan";
+}
+
+/**
+ * The dashboard for a website whose plan has just started, saying so
+ * (`welcome=1`: the dashboard's note pointing to Tasks). Where someone goes who
+ * started Free, or whose plan is already in place: nothing to wait for.
+ */
+export function startedDashboardPath(websiteId: string): string {
+  return `/dashboard?site=${encodeURIComponent(websiteId)}&welcome=1`;
+}
+
+/** A return from a checkout, as a page's ?checkout= (Stripe) or ?paypal= says it. */
+export type CheckoutReturn = { provider: "stripe" | "paypal"; outcome: "success" | "cancelled" };
+
+/** What a page's ?checkout= / ?paypal= say, or null when neither is a return. */
+export function readCheckoutReturn(params: Record<string, string | string[] | undefined>): CheckoutReturn | null {
+  const outcome = (value: unknown) => (value === "success" || value === "cancelled" ? value : null);
+  const paypal = outcome(params.paypal);
+  if (paypal) return { provider: "paypal", outcome: paypal };
+  const stripe = outcome(params.checkout);
+  return stripe ? { provider: "stripe", outcome: stripe } : null;
 }
 
 /**
  * The path to come back to, by origin and outcome.
  *
- * Onboarding returns to /onboarding/plan rather than jumping ahead to the
- * next step. That page already forwards a paid customer onward, so the
- * forward happens in ONE place — and it is the place that reads real
- * subscription state rather than trusting a success redirect. Stripe's
- * success_url fires as soon as the browser is sent back; the subscription is
- * only real once the webhook has been processed, which may be a moment later.
- * Landing on a page that checks, rather than one that assumes, means a
- * customer who arrives early sees the plan step again for a second instead of
- * a broken screen further on.
+ * A plan that was paid for returns to the DASHBOARD for that website, which
+ * reads real subscription state rather than trusting a success redirect:
+ * Stripe's success_url fires as soon as the browser is sent back, while the
+ * subscription is only real once the webhook has been processed, a moment
+ * later. Until then the dashboard shows the waiting screen
+ * (lib/dashboard/checkout-wait.ts), so a customer who arrives early is never
+ * asked to pay again.
+ *
+ * A checkout walked away from returns to the plan step for that website,
+ * which releases an abandoned PayPal approval and offers the plans again (the
+ * growth plan's own page needs the address typed on the homepage, which this
+ * return does not carry).
  */
 export function checkoutReturnPath(
   origin: CheckoutOrigin,
@@ -54,8 +88,9 @@ export function checkoutReturnPath(
 ): string {
   const key = provider === "paypal" ? "paypal" : "checkout";
   const site = websiteId ? `&site=${websiteId}` : "";
-  if (origin === "onboarding") {
-    return `/onboarding/plan?${key}=${outcome}${site}`;
+  if (origin === "growth-plan" || origin === "onboarding") {
+    // Without a website the dashboard has nothing to wait for: the plan step waits instead.
+    return outcome === "success" && websiteId ? `/dashboard?${key}=success${site}` : `/onboarding/plan?${key}=${outcome}${site}`;
   }
   /*
     PayPal's billing return names the website too: the page settles the

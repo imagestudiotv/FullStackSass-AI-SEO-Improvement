@@ -6,6 +6,7 @@ import {
   Gauge,
   Globe,
   Handshake,
+  Mail,
   Megaphone,
   MessageSquare,
   Network,
@@ -46,6 +47,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "credits.adjusted": { label: "Credits adjusted", icon: Coins },
   "credits.settings_saved": { label: "Credit prices changed", icon: Coins },
   "site.banner_saved": { label: "Site banner changed", icon: Megaphone },
+  "free_tool.switched": { label: "Free tool switched on or off", icon: Gauge },
+  "free_tool.cap_changed": { label: "Free tool daily AI cap changed", icon: Gauge },
   "earn.approved": { label: "Earn Credits claim approved", icon: Coins },
   "earn.declined": { label: "Earn Credits claim declined", icon: Coins },
   "website_project.quoted": { label: "Website project quoted", icon: Globe },
@@ -57,6 +60,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "organization.reactivated": { label: "Workspace reactivated", icon: Building2 },
   "organization.deleted": { label: "Workspace deleted", icon: Trash2, removal: true },
   "website.deleted": { label: "Website deleted", icon: Trash2, removal: true },
+  "website.articles_per_day_changed": { label: "Articles per day changed", icon: Gauge },
   "user.deleted": { label: "User deleted", icon: Trash2, removal: true },
 
   "article.updated": { label: "Article edited", icon: FileText },
@@ -90,6 +94,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.autopilot_topic_deleted": { label: "Blog autopilot topic removed", icon: Trash2, removal: true },
   "blog.autopilot_run_started": { label: "Blog autopilot article started", icon: Newspaper },
   "feedback.status_changed": { label: "Feedback status changed", icon: MessageSquare },
+  "feedback.marked_all_read": { label: "Feedback marked read", icon: MessageSquare },
   "feedback.replied": { label: "Feedback replied to", icon: MessageSquare },
   "feedback.deleted": { label: "Feedback deleted", icon: Trash2, removal: true },
   "testimonial.created": { label: "Testimonial added", icon: Quote },
@@ -103,6 +108,16 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "success_story.published": { label: "Success story published", icon: Award },
   "success_story.unpublished": { label: "Success story unpublished", icon: Award },
   "success_story.deleted": { label: "Success story deleted", icon: Trash2, removal: true },
+
+  "service_order.delivered": { label: "Service order delivered", icon: Coins },
+
+  "broadcast.saved": { label: "Email broadcast saved", icon: Mail },
+  "broadcast.deleted": { label: "Email broadcast draft deleted", icon: Trash2, removal: true },
+  "broadcast.test_sent": { label: "Email broadcast test sent", icon: Mail },
+  "broadcast.scheduled": { label: "Email broadcast scheduled", icon: Mail },
+  "broadcast.sent": { label: "Email broadcast started", icon: Mail },
+  "broadcast.returned": { label: "Scheduled email broadcast not sent", icon: Mail },
+  "broadcast.cancelled": { label: "Email broadcast cancelled", icon: Mail },
 
   "platform.control_changed": { label: "Platform control changed", icon: Gauge },
   "publication.dispatch_resolved": { label: "Delivery resolved", icon: Gauge },
@@ -170,6 +185,8 @@ const TARGET_LABELS: Record<string, string> = {
   publication_dispatch: "Delivery",
   authority: "Domain Authority",
   valuation_policy: "Valuation policy",
+  broadcast: "Email broadcast",
+  service_order: "Service order",
   partner: "Partner",
   partner_application: "Partner application",
   partner_attribution: "Partner referral",
@@ -214,6 +231,10 @@ export function targetLink(row: Pick<AuditRow, "action" | "targetType" | "target
       return { href: "/admin/network", destination: "the Partner Network" };
     case "earn_submission":
       return { href: "/admin/earn-credits", destination: "Earn Credits claims" };
+    case "broadcast":
+      return { href: "/admin/email-broadcasts", destination: "email broadcasts" };
+    case "service_order":
+      return { href: "/admin/service-orders", destination: "service orders" };
     case "platform_control":
     case "publication_dispatch":
     case "authority":
