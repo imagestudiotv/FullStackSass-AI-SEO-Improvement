@@ -28,7 +28,7 @@ import { siteUrl } from "@/lib/site-url";
 import { successStoryPath } from "@/lib/success-stories/fields";
 import { listPublishedSuccessStories } from "@/lib/success-stories/stories";
 
-import sitemap, { revalidate } from "./sitemap";
+import sitemap, { dynamic } from "./sitemap";
 
 /** The sitemap as it was before 2026-11-28 (app/sitemap.ts at 89604a23), comments removed. */
 async function legacySitemap(): Promise<MetadataRoute.Sitemap> {
@@ -177,7 +177,7 @@ describe("the sitemap", () => {
     expect(urls.filter((url, i) => urls.indexOf(url) !== i)).toEqual([]);
   });
 
-  it("is built ahead and refreshed hourly, not rendered for every crawl", () => {
-    expect(revalidate).toBe(3600);
+  it("is built per request, so a new post is listed at once (revalidate left it stuck at the deploy on Vercel)", () => {
+    expect(dynamic).toBe("force-dynamic");
   });
 });

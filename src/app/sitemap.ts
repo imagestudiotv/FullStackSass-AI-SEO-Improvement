@@ -26,14 +26,18 @@ function baseUrl(): string {
 }
 
 /**
- * Built ahead and refreshed in the background at most hourly (live,
- * 2026-11-28: 3.4-6.5 s a request when it was rendered for every crawl), as
- * the homepage is. A post published in Admin -> Blog is listed within the
- * hour. A refresh whose database read fails keeps the last good sitemap
- * (lib/blog/posts.ts listSitemapPosts); a build without a database lists no
- * posts, profiles or stories until the first refresh.
+ * Built per request, like the blog, so a post published in Admin -> Blog is
+ * listed at once. It is fast because every read below is light and runs at
+ * the same time (it took 3.4-6.5 s live when it read the whole blog five
+ * times, one language after another).
+ *
+ * Not `revalidate`: with `revalidate = 3600` (PR #186) Vercel served the
+ * sitemap built at deploy time for good - live 2026-11-29: Age 28 400 s,
+ * X-Vercel-Cache HIT, no X-Nextjs-Prerender, the day's new post missing in
+ * all five languages - while route handlers and pages with the same setting
+ * refreshed. The background refresh never ran for this metadata route.
  */
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = baseUrl();
