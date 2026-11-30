@@ -10,6 +10,7 @@ import { Extension, type Extensions } from "@tiptap/core";
 import {
   Bold,
   Code,
+  CodeXml,
   ImagePlus,
   Loader2,
   Heading2,
@@ -38,6 +39,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { HtmlBlock, HtmlBlockDialog, looksLikeDesignCode } from "@/components/html-block-editor";
 import { ImagePicker, type PickerImage, type PickerScopes } from "@/components/image-picker";
 import { cn } from "@/lib/utils";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
@@ -149,12 +151,15 @@ function promptForLink(editor: Editor) {
 function Toolbar({
   editor,
   onInsertImage,
+  onInsertHtmlBlock,
   uploading,
   t,
 }: {
   editor: Editor;
   /** Opens the file picker. Absent when the page cannot store images. */
   onInsertImage?: () => void;
+  /** Opens the designed-block dialog (components/html-block-editor.tsx). */
+  onInsertHtmlBlock: () => void;
   uploading: boolean;
   /** The toolbar's wording. */
   t: Messages["app"]["editorUi"];
@@ -285,6 +290,11 @@ function Toolbar({
           <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
         </>
       ) : null}
+
+      <ToolbarButton label={t.htmlBlockButton} onClick={onInsertHtmlBlock}>
+        <CodeXml className="size-4" />
+      </ToolbarButton>
+      <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
 
       <ToolbarButton
         label={t.undo}
@@ -565,6 +575,7 @@ type ToolItem = {
 function WorkspaceToolbar({
   editor,
   onInsertImage,
+  onInsertHtmlBlock,
   onEditLink,
   uploading,
   disabled,
@@ -572,6 +583,7 @@ function WorkspaceToolbar({
 }: {
   editor: Editor;
   onInsertImage?: () => void;
+  onInsertHtmlBlock: () => void;
   onEditLink: () => void;
   uploading: boolean;
   /** Everything off: HTML mode, or editing paused. */
@@ -637,11 +649,11 @@ function WorkspaceToolbar({
         },
       ],
     },
-    ...(onInsertImage
-      ? [
-          {
-            label: t.groupMedia,
-            items: [
+    {
+      label: t.groupMedia,
+      items: [
+        ...(onInsertImage
+          ? [
               {
                 key: "image",
                 label: t.insertImage,
@@ -650,10 +662,11 @@ function WorkspaceToolbar({
                 disabled: uploading,
                 onClick: onInsertImage,
               },
-            ],
-          },
-        ]
-      : []),
+            ]
+          : []),
+        { key: "htmlBlock", label: t.htmlBlockButton, icon: CodeXml, onClick: onInsertHtmlBlock },
+      ],
+    },
     {
       label: t.groupHistory,
       items: [
@@ -1048,6 +1061,16 @@ export function RichTextEditor({
    */
   const openPickerRef = useRef<((replacing?: string, alt?: string | null) => void) | null>(null);
 
+  /**
+   * The designed-block dialog (components/html-block-editor.tsx): open, the
+   * code it starts with, and the block being changed (null adds one at the
+   * caret). A state setter is stable, so the paste handler and the node's
+   * Edit button can call it. The key starts the dialog afresh on each opening.
+   */
+  const [htmlBlock, setHtmlBlock] = useState<{ open: boolean; code: string; pos: number | null; key: number }>({ open: false, code: "", pos: null, key: 0 });
+  const openHtmlBlock = useCallback((pos: number | null, code: string) => setHtmlBlock((previous) => ({ open: true, code, pos, key: previous.key + 1 })), []);
+  const closeHtmlBlock = useCallback(() => setHtmlBlock((previous) => ({ ...previous, open: false })), []);
+
   const insertUploaded = useCallback(
     async (file: File) => {
       if (!onUploadImage) return;
@@ -1138,6 +1161,14 @@ export function RichTextEditor({
       */
       TableKit.configure({ table: { resizable: false } }),
       HeadingIds,
+      /*
+        In every full editor, the customer's too: without the node, opening an
+        article that has a block and saving it would drop the block.
+      */
+      HtmlBlock.configure({
+        words: t,
+        onEdit: openHtmlBlock,
+      }),
     ],
     content: value,
     // Next renders this on the server first; without it React reports a
@@ -1170,6 +1201,18 @@ export function RichTextEditor({
       handlePaste(view, event) {
         const files = Array.from(event.clipboardData?.files ?? []);
         const image = files.find((file) => file.type.startsWith("image/"));
+        /*
+          Code for a designed piece (a banner's HTML and CSS), pasted as text,
+          used to land as paragraphs of code. It opens the designed-block
+          dialog instead, with its preview. Not inside a code block, where code
+          as text is the point.
+        */
+        const text = event.clipboardData?.getData("text/plain") ?? "";
+        if (!image && !compact && view.editable && view.state.selection.$from.parent.type.name !== "codeBlock" && looksLikeDesignCode(text)) {
+          event.preventDefault();
+          openHtmlBlock(null, text);
+          return true;
+        }
         if (!image || !onUploadImage || !view.editable) return false;
 
         event.preventDefault();
@@ -1342,13 +1385,44 @@ export function RichTextEditor({
     setPickerOpen(false);
   }
 
+  /** Adds the designed block at the caret, or replaces the one being edited. */
+  function applyHtmlBlock(html: string) {
+    if (!editor) return;
+    const at = htmlBlock.pos;
+    const node = at === null ? null : editor.state.doc.nodeAt(at);
+    if (at !== null && node?.type.name === "htmlBlock") {
+      editor.chain().focus().command(({ tr }) => {
+        tr.setNodeMarkup(at, undefined, { ...node.attrs, html });
+        return true;
+      }).run();
+    } else {
+      editor.chain().focus().insertContent({ type: "htmlBlock", attrs: { html } }).run();
+    }
+    closeHtmlBlock();
+  }
+
+  const htmlBlockDialog = compact ? null : (
+    <HtmlBlockDialog
+      key={htmlBlock.key}
+      open={htmlBlock.open}
+      initialCode={htmlBlock.code}
+      editing={htmlBlock.pos !== null}
+      onUploadImage={onUploadImage}
+      onApply={applyHtmlBlock}
+      onClose={closeHtmlBlock}
+      t={t}
+    />
+  );
+
   return (
     <div>
+      {htmlBlockDialog}
       {workspace ? (
         <WorkspaceToolbar
           editor={editor}
           uploading={uploading}
           onInsertImage={onUploadImage ? openPickerAtCaret : undefined}
+          onInsertHtmlBlock={() => openHtmlBlock(null, "")}
           onEditLink={openLinkDialog}
           disabled={!editable || showSource}
           t={t}
@@ -1362,6 +1436,7 @@ export function RichTextEditor({
           onInsertImage={
             onUploadImage ? openPickerAtCaret : undefined
           }
+          onInsertHtmlBlock={() => openHtmlBlock(null, "")}
           t={t}
         />
       )}

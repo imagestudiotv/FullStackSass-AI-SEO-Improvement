@@ -3,6 +3,7 @@ import * as cheerio from "cheerio";
 import { repairSectionLinks } from "@/lib/articles/toc";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { comparableLinkUrl, followedRel } from "@/lib/backlinks/follow";
+import { HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
 import { siteUrl } from "@/lib/site-url";
 
 /**
@@ -91,8 +92,9 @@ export function prepareForDelivery(html: string, options: DeliveryOptions): stri
     if (index === 0) $(image).attr("loading", "eager");
     else if (!$(image).attr("loading")) $(image).attr("loading", "lazy");
     if (!$(image).attr("decoding")) $(image).attr("decoding", "async");
-    // Last, so repeated delivery has stable attribute ordering too.
-    $(image).attr("style", "max-width:100%;height:auto");
+    // Last, so repeated delivery has stable attribute ordering too. A
+    // picture in an HTML block keeps the size its design gives it.
+    if ($(image).closest(HTML_BLOCK_SELECTOR).length === 0) $(image).attr("style", "max-width:100%;height:auto");
   });
 
   for (const cell of $("td, th").toArray()) {

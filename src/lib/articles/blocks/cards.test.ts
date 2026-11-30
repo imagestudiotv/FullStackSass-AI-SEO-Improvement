@@ -55,6 +55,21 @@ describe("the cards survive the article sanitizer", () => {
     );
     expect(html).toBe('<div data-repget-block="map" style="color:#111111"><p>x</p></div>');
   });
+
+  it("keeps a card and a customer's HTML block side by side, each by its own rules", () => {
+    const card = mapCardHtml(map)!;
+    const customer = '<div data-repget-block="html" style="overflow:hidden"><div style="background:linear-gradient(115deg, #e6f3f9, #eef5ff);padding:clamp(10px, 2vw, 22px)"><p style="margin:0">Offer</p></div></div>';
+    const body = `<p>Intro</p>${card}<div><p>loose</p></div>${customer}<div style="color:red"><p>after</p></div>`;
+    const saved = sanitizeHtml(body);
+    // The card's styles stay as built; the customer's gradient and clamp() too, which the card's stricter rules would drop.
+    expect(saved).toBe(`<p>Intro</p>${card}<p>loose</p>${customer}<p>after</p>`);
+    expect(sanitizeHtml(saved)).toBe(saved);
+    // A card's rules do not let a customer's style through, and the reverse.
+    expect(sanitizeHtml('<div data-repget-block="map"><p style="background:linear-gradient(#fff, #000);color:#111111">x</p></div>')).toBe(
+      '<div data-repget-block="map"><p style="color:#111111">x</p></div>',
+    );
+    expect(sanitizeHtml('<figure data-repget-block="html" style="color:#111111"><p>x</p></figure>')).toBe("<p>x</p>");
+  });
 });
 
 describe("escaping and addresses", () => {
