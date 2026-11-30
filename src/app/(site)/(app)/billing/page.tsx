@@ -23,7 +23,7 @@ import {
   type PaymentRow,
 } from "@/lib/billing";
 import { hasUnfinishedPayPalApproval, isTrialEligible, planScreenOffer } from "@/lib/billing/checkouts";
-import { onLaunchPrice } from "@/lib/billing/launch-price";
+import { launchPriceOf } from "@/lib/billing/launch-price";
 import { repgetOfferEnabled } from "@/lib/billing/repget-offer";
 import { ADDON_SERVICES_HREF } from "@/lib/credits/buy-credits";
 import { QUOTE_CREDITS_SLUG } from "@/lib/credits/quote-topup-shared";
@@ -224,16 +224,23 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
   */
   const entitled = isEntitled(current?.status);
   const switching = entitled && !(current?.provider === "paypal" && current.status === "trialing");
-  // Whether this website's own subscription has the launch price: what it is charged on, whether the offer is on now or not.
-  const ownLaunchPrice = entitled && websiteId ? await onLaunchPrice(db, websiteId) : false;
-  const launchPrice = switching && ownLaunchPrice;
+  /*
+    Whether this website's own subscription has the launch price, whether the
+    offer is on now or not (lib/billing/launch-price.ts): `own`, what it is
+    charged on - also an LP40_* coupon put on by hand in Stripe; `kept`, what
+    a plan change keeps (its checkout or its Stripe metadata took the offer).
+  */
+  const launch = entitled && websiteId ? await launchPriceOf(db, websiteId) : { kept: false, own: false };
+  const ownLaunchPrice = launch.own;
+  const launchPrice = switching && launch.kept;
   /*
     A subscription started without the launch price is charged the regular
     price, and so is a plan change, while new checkouts (and /pricing) show the
     launch price: said beside the cards, so the two do not read as a mistake
     (eval 2026-11-28: "Billing shows Grow EUR 149, /pricing EUR 89").
   */
-  const regularPrice = switching && !launchPrice && repgetOfferEnabled();
+  // Never for a subscription whose own payments are at the launch price (a coupon put on by hand): it is not "started without" it.
+  const regularPrice = switching && !ownLaunchPrice && repgetOfferEnabled();
 
   /*
     The plan cards' prices, terms and benefits (plan-cards.ts): the price

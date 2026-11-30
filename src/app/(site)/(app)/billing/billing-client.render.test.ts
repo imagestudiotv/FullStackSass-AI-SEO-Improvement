@@ -132,6 +132,24 @@ describe("a website on a plan row no longer sold", () => {
   });
 });
 
+// Live test 2026-11-29: LP40_GROW_M put on by hand in Stripe's dashboard; the checkout never carried the offer.
+describe("a subscription whose own payments are at the launch price, which a plan change does not keep", () => {
+  it("shows its own plan at the launch price, and every other plan at the regular price a change is billed at", () => {
+    const plans = [{ ...GROW, priceCents: 14900 }, { ...SCALE, priceCents: 34900 }];
+    const cards = planCardsFor(plans, {
+      offerOn: true,
+      trialEligible: false,
+      switching: true,
+      launchPrice: false,
+      current: { planId: GROW.id, interval: "month", status: "active", launchPrice: true },
+      locale: "en",
+      t,
+    });
+    expect(cards[GROW.id]).toMatchObject({ payment: "€89", strike: "€149" });
+    expect(cards[SCALE.id]).toMatchObject({ payment: "€349", strike: null });
+  });
+});
+
 describe("billing, on the free articles through PayPal", () => {
   it("says when PayPal starts the plan, offers to start it now, and that a plan chosen below starts today", () => {
     const html = render(onPayPal("trialing"));
