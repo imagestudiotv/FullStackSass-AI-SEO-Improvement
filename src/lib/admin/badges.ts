@@ -66,8 +66,12 @@ const one = async (query: PromiseLike<{ n: number }[]>) => Number((await query)[
 
 /** Where a count is dealt with, for the page that explains its own badge (getBadgeNotice). */
 type Handled = { one: string; href: string; label: string };
-type WaitingSource = { href: string; what: string; handled?: Handled; count: (now: Date) => Promise<number> };
-type NewSource = { href: string; what: string; seen: SeenPath; handled?: Handled; count: (since: Date) => Promise<number> };
+/** `one`: `what` for a count of 1, where it differs and there is no `handled` to say it ("1 claim to decide"). */
+type WaitingSource = { href: string; what: string; one?: string; handled?: Handled; count: (now: Date) => Promise<number> };
+type NewSource = { href: string; what: string; one?: string; seen: SeenPath; handled?: Handled; count: (since: Date) => Promise<number> };
+
+/** The words for a count of 1. */
+const oneOf = (source: { one?: string; handled?: Handled }): string | undefined => source.one ?? source.handled?.one;
 
 /** The environment the partner program runs in here; its other one's rows are never shown on these pages. */
 const partnerEnvironment = () => partnerDeps().settings.environment();
@@ -92,12 +96,14 @@ export const WAITING_SOURCES: WaitingSource[] = [
   {
     href: "/admin/earn-credits",
     what: "claims to decide",
+    one: "claim to decide",
     count: () => one(db.select({ n: count() }).from(earnSubmissions).where(eq(earnSubmissions.status, "pending"))),
   },
   {
     // The same claims, for the page a story ends up on; it links to Earn Credits, where they are decided.
     href: "/admin/success-stories",
     what: "customer stories sent through Earn Credits",
+    one: "customer story sent through Earn Credits",
     count: () =>
       one(db.select({ n: count() }).from(earnSubmissions).where(and(eq(earnSubmissions.status, "pending"), eq(earnSubmissions.kind, "story")))),
   },
@@ -118,16 +124,19 @@ export const WAITING_SOURCES: WaitingSource[] = [
   {
     href: "/admin/network",
     what: "articles to review",
+    one: "article to review",
     count: () => one(db.select({ n: count() }).from(articles).where(waitingForReviewSql)),
   },
   {
     href: "/admin/network",
     what: "links reported missing",
+    one: "link reported missing",
     count: async () => (await missingPlacements(100)).length,
   },
   {
     href: "/admin/network/operations",
     what: "deliveries with no known outcome",
+    one: "delivery with no known outcome",
     count: (now) =>
       one(
         db
@@ -179,21 +188,25 @@ export const WAITING_SOURCES: WaitingSource[] = [
   {
     href: "/admin/social-posting",
     what: "accounts paused by the provider",
+    one: "account paused by the provider",
     count: () => one(db.select({ n: count() }).from(socialAccounts).where(isNotNull(socialAccounts.pausedAt))),
   },
   {
     href: "/admin/partners",
     what: "Stripe events that failed",
+    one: "Stripe event that failed",
     count: () => one(db.select({ n: count() }).from(partnerProviderEvents).where(eq(partnerProviderEvents.status, "failed"))),
   },
   {
     href: "/admin/partners/applications",
     what: "applications to review",
+    one: "application to review",
     count: () => one(db.select({ n: count() }).from(partnerApplications).where(eq(partnerApplications.status, "submitted"))),
   },
   {
     href: "/admin/partners/commissions",
     what: "commissions to review",
+    one: "commission to review",
     count: async () => {
       const environment = partnerEnvironment();
       if (!environment) return 0;
@@ -208,6 +221,7 @@ export const WAITING_SOURCES: WaitingSource[] = [
   {
     href: "/admin/partners/payouts",
     what: "payouts to look at",
+    one: "payout to look at",
     count: async () => {
       const environment = partnerEnvironment();
       if (!environment) return 0;
@@ -222,6 +236,7 @@ export const WAITING_SOURCES: WaitingSource[] = [
   {
     href: "/admin/partners/reviews",
     what: "cases to decide",
+    one: "case to decide",
     count: () => one(db.select({ n: count() }).from(partnerReviewCases).where(eq(partnerReviewCases.status, "open"))),
   },
 ];
@@ -274,12 +289,14 @@ export const NEW_SOURCES: NewSource[] = [
   {
     href: "/admin/social-posting",
     what: "new failed posts",
+    one: "new failed post",
     seen: "/admin/social-posting",
     count: (since) => one(db.select({ n: count() }).from(socialSuggestions).where(and(failedPostSql, gt(socialSuggestions.updatedAt, since)))),
   },
   {
     href: "/admin/social-posting",
     what: "new failed videos",
+    one: "new failed video",
     seen: "/admin/social-posting",
     count: (since) => one(db.select({ n: count() }).from(videoIdeas).where(and(failedVideoSql, gt(videoIdeas.updatedAt, since)))),
   },
@@ -306,6 +323,7 @@ function waitingParts(now: Date, fresh: boolean): Promise<BadgePart[]> {
       href: source.href,
       kind: "waiting",
       what: source.what,
+      one: oneOf(source),
       count: await soft(source.href, () => source.count(now)),
     })),
   );
@@ -325,6 +343,7 @@ export async function getAdminBadges(seen: Seen, options: { fresh?: boolean; now
         href: source.href,
         kind: "new",
         what: source.what,
+        one: oneOf(source),
         count: await soft(source.href, () => source.count(seen[source.seen] ?? firstLook)),
       })),
     ),
