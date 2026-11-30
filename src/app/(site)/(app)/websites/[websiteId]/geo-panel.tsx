@@ -25,6 +25,7 @@ import { format, formatNumber, plural } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 
 import { CheckStatus } from "./ai-visibility/check-status";
+import { nextCheckDate } from "./ai-visibility/format-when";
 import { MethodSection } from "./ai-visibility/method-section";
 import { PerformanceSection } from "./ai-visibility/performance-section";
 import { AddQuestionForm, NEW_QUESTION_INPUT_ID, SuggestionPicker } from "./ai-visibility/question-editor";
@@ -53,6 +54,7 @@ const SUGGEST_BATCH = 6;
 const POLL_MS = 5000;
 
 const BLOCKED_NOTICE_ID = "geo-blocked-reason";
+const NEXT_CHECK_NOTICE_ID = "geo-next-check";
 
 /**
  * Visibility inside AI assistants.
@@ -79,6 +81,7 @@ export function GeoPanel({
   allowance,
   canEdit,
   blockedReason,
+  nextCheckAt = null,
   initialFilter,
   locale,
   method,
@@ -97,6 +100,12 @@ export function GeoPanel({
   canEdit: boolean;
   /** Why checks and suggestions would be refused (no live plan, AI unavailable), translated; null when they are allowed. */
   blockedReason: string | null;
+  /**
+   * When the next check is available, if the ones this website may have are
+   * used (lib/geo/next-check.ts, the counts runGeoCheck refuses on); null
+   * when Check now would be accepted.
+   */
+  nextCheckAt?: Date | null;
   initialFilter: QuestionFilter;
   locale: Locale;
   /** How this deployment checks: assistants, models, runs, language, market, weekly cap (built on the server). */
@@ -394,13 +403,16 @@ export function GeoPanel({
     latestRunStartedAt: details.latestRunStartedAt,
   });
 
-  const runDisabled = running || awaitingResults || blockedReason !== null;
+  // Later than now when the page was built (lib/geo/next-check.ts); a reload after that date clears it.
+  const checksUsed = nextCheckAt !== null;
+  const runDisabled = running || awaitingResults || blockedReason !== null || checksUsed;
+  const runDescribedBy = blockedReason ? BLOCKED_NOTICE_ID : checksUsed ? NEXT_CHECK_NOTICE_ID : undefined;
   const runButton =
     canEdit && tracked > 0 ? (
       <Button
         onClick={handleRun}
         disabled={runDisabled}
-        aria-describedby={blockedReason ? BLOCKED_NOTICE_ID : undefined}
+        aria-describedby={runDescribedBy}
       >
         {running || awaitingResults ? (
           <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
@@ -424,6 +436,13 @@ export function GeoPanel({
         <div id={BLOCKED_NOTICE_ID}>
           <Notice tone="warning" title={t.checksUnavailableTitle}>
             {blockedReason}
+          </Notice>
+        </div>
+      ) : null}
+      {runButton && !blockedReason && nextCheckAt ? (
+        <div id={NEXT_CHECK_NOTICE_ID}>
+          <Notice tone="info" title={t.checksUsedTitle}>
+            {format(t.nextCheckOn, { date: nextCheckDate(nextCheckAt, locale) })}
           </Notice>
         </div>
       ) : null}

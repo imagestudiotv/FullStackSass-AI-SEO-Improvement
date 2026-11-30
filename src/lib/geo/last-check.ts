@@ -11,8 +11,10 @@ import type { GeoCheckEngine } from "@/lib/geo/shared";
  * without it (lib/geo/assistants.ts) and that answer is stored with
  * webSearch false. This is what the page reads instead.
  *
- * A row from before 2026-11-27 has no answers: it was one Claude answer with
- * no web search, and is counted as such with its model unknown.
+ * A row from before 2026-11-27 has no answers: nothing says how it was
+ * asked, so its web search is "unknown" (the page then states none) and its
+ * model is unknown too. It used to count as "off", which told the customer
+ * web search was not available - a claim the row cannot back.
  *
  * `rows` must be newest first; the latest check is the cluster of rows
  * written within `gapMs` of each other (as getGeoOverview splits runs).
@@ -35,8 +37,8 @@ export function lastCheckEngines(
     if (i > 0 && rows[i - 1].checkedAt.getTime() - rows[i].checkedAt.getTime() > gapMs) break;
     const row = rows[i];
     if (!row.answers || row.answers.length === 0) {
-      // An older row: one answer, asked without web search.
-      for (const engine of row.engine.split(",").filter(Boolean)) entry(engine).withoutSearch += 1;
+      // An older row: the assistant is known, how it was asked is not.
+      for (const engine of row.engine.split(",").filter(Boolean)) entry(engine);
       continue;
     }
     for (const answer of row.answers) {
@@ -50,6 +52,13 @@ export function lastCheckEngines(
   return [...byEngine.entries()].map(([engine, e]) => ({
     engine,
     models: [...e.models].sort(),
-    webSearch: e.withoutSearch === 0 ? "on" : e.withSearch === 0 ? "off" : "partly",
+    webSearch:
+      e.withSearch === 0 && e.withoutSearch === 0
+        ? "unknown"
+        : e.withoutSearch === 0
+          ? "on"
+          : e.withSearch === 0
+            ? "off"
+            : "partly",
   }));
 }

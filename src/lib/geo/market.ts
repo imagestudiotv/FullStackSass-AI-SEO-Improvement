@@ -100,18 +100,25 @@ export function marketOf(site: { language: string | null; country: string | null
   return { language: questionLanguage(site.language), region, countryCode: countryCode(region) };
 }
 
+/** The language every suggested question was written in before they recorded one. */
+const LEGACY_QUESTION_LANGUAGE = "English";
+
 /**
- * How many of the questions we wrote are not in the website's language, or
- * were written before questions had one (2026-11-27: always English, from
- * the domain alone). The page offers to write them again when this is above
- * zero; the customer's own questions are never counted.
+ * How many of the questions we wrote are not in the website's language. The
+ * page offers to write them again when this is above zero; the customer's
+ * own questions are never counted.
+ *
+ * A question with no language was written before questions had one
+ * (2026-11-27), and those were always English: it counts as English, so an
+ * English website's older questions are not flagged as "not in English"
+ * (live test of 2026-11-29). Regenerate stays offered either way.
  */
 export function questionsToRewrite(
   prompts: { isSuggested: boolean; language?: string | null }[],
   siteLanguage: string | null,
 ): number {
   const wanted = questionLanguage(siteLanguage);
-  return prompts.filter((p) => p.isSuggested && (p.language ?? null) !== wanted).length;
+  return prompts.filter((p) => p.isSuggested && (p.language || LEGACY_QUESTION_LANGUAGE) !== wanted).length;
 }
 
 /** Top-level domains that say nothing about a country, though some are country codes. */

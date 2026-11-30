@@ -35,10 +35,22 @@ describe("how the latest check was asked", () => {
     expect(lastCheckEngines(rows, HOUR)).toEqual([{ engine: "claude", models: ["claude-haiku-5-5"], webSearch: "on" }]);
   });
 
-  it("counts a row from before the stored answers as Claude without web search", () => {
+  it("says nothing about web search for a row from before the stored answers", () => {
+    // Not "off": that reads as "web search was not available", which the row cannot back.
     expect(lastCheckEngines([{ checkedAt: at(0), engine: "claude", answers: null }], HOUR)).toEqual([
-      { engine: "claude", models: [], webSearch: "off" },
+      { engine: "claude", models: [], webSearch: "unknown" },
+    ]);
+    expect(lastCheckEngines([{ checkedAt: at(0), engine: "claude", answers: [] }], HOUR)).toEqual([
+      { engine: "claude", models: [], webSearch: "unknown" },
     ]);
     expect(lastCheckEngines([], HOUR)).toEqual([]);
+  });
+
+  it("reads web search from the answers that recorded it when older rows sit in the same check", () => {
+    const rows = [
+      { checkedAt: at(0), engine: "claude", answers: [answer("claude", "claude-haiku-5-5", true)] },
+      { checkedAt: at(1), engine: "claude", answers: null },
+    ];
+    expect(lastCheckEngines(rows, HOUR)).toEqual([{ engine: "claude", models: ["claude-haiku-5-5"], webSearch: "on" }]);
   });
 });

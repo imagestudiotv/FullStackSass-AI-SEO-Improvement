@@ -8,6 +8,7 @@ import { maxPromptsFor } from "@/lib/geo/allowance";
 import { weeklyChecks } from "@/lib/geo/check-limits";
 import { engineName, enginesInUse, runsPerQuestion } from "@/lib/geo/engines";
 import { marketOf, questionsToRewrite } from "@/lib/geo/market";
+import { nextCheckAt } from "@/lib/geo/next-check";
 import type { GeoMethod } from "@/lib/geo/shared";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { requireWebsitePage } from "@/lib/tenant";
@@ -51,12 +52,14 @@ export default async function WebsiteAiVisibilityPage({
     an unpaid second site because the workspace gate passed, and Check now /
     Suggest would then be refused - so the page says why up front instead.
   */
-  const [overview, details, allowance, entitlement, { t, locale }, query] = await Promise.all([
+  const [overview, details, allowance, entitlement, nextCheck, { t, locale }, query] = await Promise.all([
     getGeoOverview(site.id),
     loadVisibilityDetails(site.id),
     maxPromptsFor(site.id),
     // The Free plan takes its monthly snapshot here too (lib/geo/actions.ts runGeoCheck).
     canEdit ? isEntitledToSpend(site.id, { free: true }) : Promise.resolve(null),
+    // When the checks this website may have are used: the same counts runGeoCheck refuses on.
+    canEdit ? nextCheckAt(site.id) : Promise.resolve(null),
     getAppMessages(userId),
     searchParams,
   ]);
@@ -79,14 +82,16 @@ export default async function WebsiteAiVisibilityPage({
     The assistants as the latest check really asked them, from its stored
     answers: a provider that refused web search was asked without it, and
     the page says so rather than "web search on" (review of 2026-11-28).
-    Before the first check, what this deployment will ask.
+    Before the first check, the assistants and models this deployment will
+    ask, with nothing said about web search: no answer says yet whether a
+    provider allowed it.
   */
   const lastCheck = overview.lastCheck ?? [];
   const method: GeoMethod = {
     engines:
       lastCheck.length > 0
         ? lastCheck.map((e) => ({ name: engineName(e.engine), model: e.models.join(", "), webSearch: e.webSearch }))
-        : enginesInUse().map(({ name, model }) => ({ name, model, webSearch: "on" as const })),
+        : enginesInUse().map(({ name, model }) => ({ name, model, webSearch: "unknown" as const })),
     runs: runsPerQuestion(),
     language: market.language,
     region: market.region,
@@ -101,6 +106,7 @@ export default async function WebsiteAiVisibilityPage({
       allowance={allowance}
       canEdit={canEdit}
       blockedReason={blockedReason}
+      nextCheckAt={blockedReason ? null : nextCheck}
       initialFilter={parseFilter(query.show)}
       locale={locale}
       method={method}

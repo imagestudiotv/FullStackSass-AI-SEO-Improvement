@@ -26,7 +26,7 @@ import {
   type Thread,
 } from "./platforms";
 import { asksForRecommendations, communityOf, mayMention, mentionHistory, MENTION_WINDOW_DAYS, naturalise, soundsPromotional, type MentionHistory } from "./mention";
-import { checkDraft, isRepeat, linksIn, mayLink, namesBrand, OWN_POSTS_PER_ACCOUNT, postingTime, replyText } from "./rules";
+import { checkDraft, isRepeat, isSimilar, linksIn, looksCorrupt, mayLink, namesBrand, OWN_POSTS_PER_ACCOUNT, postingTime, replyText } from "./rules";
 import { writeDrafts, type BusinessProfile, type PostSlot, type ThreadInput } from "./write";
 
 /**
@@ -68,6 +68,10 @@ const REDDIT_THREADS = 5;
 export const DORMANT_WAITING = SUGGESTIONS_PER_DAY;
 /** How long a suggestion stays on the Opportunities page. */
 const WAITING_MS = 7 * DAY_MS;
+/** A suggestion not yet posted or skipped: a new one with the same idea is not added beside it (isSimilar). */
+const PENDING_STATUSES = ["new", "draft", "scheduled", "failed"];
+/** How far back a waiting suggestion is compared with the new ones. */
+const PENDING_SIMILAR_DAYS = 30;
 
 export type SuggestDeps = {
   search: typeof discussionSearch;
@@ -281,10 +285,31 @@ ${candidate.snippet}`);
 
   // ---- Checked in code, then saved.
   const earlier = recent.map((row) => row.body);
+  /*
+    The same idea is not suggested twice while the first still waits: an
+    exact repeat is caught by isRepeat over any status, a reworded one by
+    isSimilar against the suggestions not yet posted or skipped of the last
+    PENDING_SIMILAR_DAYS days - and this run's own - of the same platform
+    and kind (live test of 2026-11-29: two waiting replies with one idea).
+  */
+  const pending = await db
+    .select({ platform: socialSuggestions.platform, kind: socialSuggestions.kind, body: socialSuggestions.body })
+    .from(socialSuggestions)
+    .where(
+      and(
+        eq(socialSuggestions.websiteId, websiteId),
+        inArray(socialSuggestions.status, PENDING_STATUSES),
+        gte(socialSuggestions.createdAt, new Date(now.getTime() - PENDING_SIMILAR_DAYS * DAY_MS)),
+      ),
+    )
+    .orderBy(desc(socialSuggestions.createdAt))
+    .limit(500);
   type Row = typeof socialSuggestions.$inferInsert;
   const rows: Row[] = [];
   const keep = (row: Row) => {
     if (isRepeat(row.body, earlier)) return;
+    const sameKind = (other: { platform?: string; kind?: string }) => other.platform === row.platform && other.kind === row.kind;
+    if ([...pending, ...rows].some((other) => sameKind(other) && isSimilar(row.body, other.body))) return;
     earlier.push(row.body);
     rows.push(row);
   };
@@ -297,6 +322,8 @@ ${candidate.snippet}`);
     const link = slot.platform === "pinterest" ? (slot.link?.url ?? null) : null;
     const body = draft.body.trim();
     if (!checkDraft({ platform: slot.platform, title, body, link }, { ...brand, warmup: slot.warmup }).ok) continue;
+    // Broken model output (JSON fragments, a garbled ending) is dropped, not retried: a retry is another paid call.
+    if (looksCorrupt(body) || (title && looksCorrupt(title))) continue;
     // An own post with sales words or a call to action is not suggested either (as replies, below).
     if (soundsPromotional(`${title ?? ""}
 ${body}`)) continue;
@@ -348,6 +375,8 @@ ${body}`)) continue;
     // A reply never carries a link: that is what gets an account banned from a community.
     if (linksIn(body).length > 0) continue;
     if (!checkDraft({ platform: thread.platform, body }, { ...brand, warmup: thread.warmup }).ok) continue;
+    // Broken model output in the reply or its disclosure: dropped, no second paid call.
+    if (looksCorrupt(body)) continue;
     keep({
       websiteId,
       platform: thread.platform,

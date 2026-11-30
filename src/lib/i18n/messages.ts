@@ -1696,6 +1696,10 @@ export type Messages = {
       alreadyTracking: string;
       /* The redesigned page (ai-visibility/). Refusals mapped from the server's English. */
       checksUnavailableTitle: string;
+      /** "Check now" is disabled: the checks this website may have are used (lib/geo/next-check.ts). */
+      checksUsedTitle: string;
+      /** {date}: when the next check is available. */
+      nextCheckOn: string;
       errAiUnavailable: string;
       errNoPlan: string;
       errPlanInactive: string;
@@ -5077,6 +5081,8 @@ const en: Messages = {
       checkQueued: "Checking - results appear here in a few minutes",
       alreadyTracking: "You are already tracking the questions we would suggest",
       checksUnavailableTitle: "Checks and suggestions are paused for this website",
+      checksUsedTitle: "No check left for now",
+      nextCheckOn: "Next check on {date}.",
       errAiUnavailable: "AI checks are not available at the moment. Please try again later.",
       errNoPlan: "Choose a plan for this website to run checks and get suggestions.",
       errPlanInactive: "This website's subscription is not active. Update billing to run checks and get suggestions.",
@@ -5198,7 +5204,7 @@ const en: Messages = {
       methodTitle: "What is measured",
       methodHelp: "How a check works and what each number means.",
       methodAskTitle: "How a check works",
-      methodAskBody: "Each tracked question is put to every assistant listed here as a new conversation, with web search on and without naming your business, {runs} times each, because the same question can get a different answer every time. Each answer is then read to list the businesses it recommends, in order.",
+      methodAskBody: "Each tracked question is put to every assistant listed here as a new conversation, without naming your business, {runs} times each, because the same question can get a different answer every time. Each answer is then read to list the businesses it recommends, in order.",
       methodRecordTitle: "What is recorded",
       methodRecordBody: "For each question: in how many answers your business is named and at what position, the sentence that names it, the other businesses named that serve your market (never your own, and not businesses of another country or language), and whether your website address appears. The full answers are not stored.",
       methodScoreTitle: "How the score is worked out",
@@ -5227,7 +5233,7 @@ const en: Messages = {
       regenerating: "Writing questions…",
       regenerated: "{count} new questions written. Press {action} to check them.",
       rewriteTitle: "Questions to update",
-      rewriteNotice: "{count} of the questions we suggested are not in {language}, the language of your articles, or were written before questions followed your content plan. You can write them again for {region}.",
+      rewriteNotice: "{count} of the questions we suggested are not in {language}, the language of your articles. You can write them again for {region}.",
     },
     backlinks: {
       title: "Links from other websites",
@@ -8298,6 +8304,8 @@ const es: Messages = {
       checkQueued: "Comprobando - los resultados aparecerán aquí en unos minutos",
       alreadyTracking: "Ya está siguiendo las preguntas que le sugeriríamos",
       checksUnavailableTitle: "Las comprobaciones y sugerencias están en pausa para este sitio web",
+      checksUsedTitle: "No quedan comprobaciones por ahora",
+      nextCheckOn: "Próxima comprobación el {date}.",
       errAiUnavailable: "Las comprobaciones con IA no están disponibles en este momento. Inténtelo de nuevo más tarde.",
       errNoPlan: "Elija un plan para este sitio web para hacer comprobaciones y recibir sugerencias.",
       errPlanInactive: "La suscripción de este sitio web no está activa. Actualice la facturación para hacer comprobaciones y recibir sugerencias.",
@@ -8419,7 +8427,7 @@ const es: Messages = {
       methodTitle: "Qué se mide",
       methodHelp: "Cómo funciona una comprobación y qué significa cada cifra.",
       methodAskTitle: "Cómo funciona una comprobación",
-      methodAskBody: "Cada pregunta seguida se plantea a cada asistente indicado aquí en una conversación nueva, con la búsqueda web activada y sin nombrar su negocio, {runs} veces cada uno, porque la misma pregunta puede recibir una respuesta distinta cada vez. Después se lee cada respuesta para listar, en orden, los negocios que recomienda.",
+      methodAskBody: "Cada pregunta seguida se plantea a cada asistente indicado aquí en una conversación nueva, sin nombrar su negocio, {runs} veces cada uno, porque la misma pregunta puede recibir una respuesta distinta cada vez. Después se lee cada respuesta para listar, en orden, los negocios que recomienda.",
       methodRecordTitle: "Qué se guarda",
       methodRecordBody: "Para cada pregunta: en cuántas respuestas se nombra su negocio y en qué posición, la frase que lo nombra, los demás negocios nombrados que atienden a su mercado (nunca el suyo, ni negocios de otro país o idioma) y si aparece la dirección de su sitio web. Las respuestas completas no se guardan.",
       methodScoreTitle: "Cómo se calcula la puntuación",
@@ -8448,7 +8456,7 @@ const es: Messages = {
       regenerating: "Escribiendo preguntas…",
       regenerated: "{count} preguntas nuevas escritas. Pulse {action} para comprobarlas.",
       rewriteTitle: "Preguntas por actualizar",
-      rewriteNotice: "{count} de las preguntas que sugerimos no están en {language}, el idioma de sus artículos, o se escribieron antes de que las preguntas siguieran su plan de contenidos. Puede escribirlas de nuevo para {region}.",
+      rewriteNotice: "{count} de las preguntas que sugerimos no están en {language}, el idioma de sus artículos. Puede escribirlas de nuevo para {region}.",
     },
     backlinks: {
       title: "Enlaces desde otros sitios web",
@@ -11517,6 +11525,8 @@ const fr: Messages = {
       checkQueued: "Vérification - les résultats apparaîtront ici dans quelques minutes",
       alreadyTracking: "Vous suivez déjà les questions que nous suggérerions",
       checksUnavailableTitle: "Les vérifications et suggestions sont suspendues pour ce site",
+      checksUsedTitle: "Plus aucune vérification disponible pour le moment",
+      nextCheckOn: "Prochaine vérification le {date}.",
       errAiUnavailable: "Les vérifications par IA ne sont pas disponibles pour le moment. Veuillez réessayer plus tard.",
       errNoPlan: "Choisissez une offre pour ce site afin de lancer des vérifications et d’obtenir des suggestions.",
       errPlanInactive: "L’abonnement de ce site n’est pas actif. Mettez à jour la facturation pour lancer des vérifications et obtenir des suggestions.",
@@ -11638,7 +11648,7 @@ const fr: Messages = {
       methodTitle: "Ce qui est mesuré",
       methodHelp: "Comment fonctionne une vérification et ce que signifie chaque chiffre.",
       methodAskTitle: "Comment fonctionne une vérification",
-      methodAskBody: "Chaque question suivie est posée à chaque assistant indiqué ici dans une nouvelle conversation, avec la recherche web activée et sans nommer votre entreprise, {runs} fois chacun, car la même question peut recevoir une réponse différente à chaque fois. Chaque réponse est ensuite lue pour lister, dans l’ordre, les entreprises qu’elle recommande.",
+      methodAskBody: "Chaque question suivie est posée à chaque assistant indiqué ici dans une nouvelle conversation, sans nommer votre entreprise, {runs} fois chacun, car la même question peut recevoir une réponse différente à chaque fois. Chaque réponse est ensuite lue pour lister, dans l’ordre, les entreprises qu’elle recommande.",
       methodRecordTitle: "Ce qui est enregistré",
       methodRecordBody: "Pour chaque question : dans combien de réponses votre entreprise est citée et à quelle position, la phrase qui la cite, les autres entreprises citées qui servent votre marché (jamais la vôtre, ni des entreprises d’un autre pays ou d’une autre langue) et si l’adresse de votre site apparaît. Les réponses complètes ne sont pas conservées.",
       methodScoreTitle: "Comment le score est calculé",
@@ -11667,7 +11677,7 @@ const fr: Messages = {
       regenerating: "Rédaction des questions…",
       regenerated: "{count} nouvelles questions rédigées. Cliquez sur {action} pour les vérifier.",
       rewriteTitle: "Questions à mettre à jour",
-      rewriteNotice: "{count} des questions que nous avons suggérées ne sont pas en {language}, la langue de vos articles, ou ont été rédigées avant que les questions suivent votre plan de contenu. Vous pouvez les réécrire pour {region}.",
+      rewriteNotice: "{count} des questions que nous avons suggérées ne sont pas en {language}, la langue de vos articles. Vous pouvez les réécrire pour {region}.",
     },
     backlinks: {
       title: "Liens depuis d\u2019autres sites",
@@ -14737,6 +14747,8 @@ const it: Messages = {
       checkQueued: "Controllo in corso - i risultati compariranno qui tra pochi minuti",
       alreadyTracking: "Sta già seguendo le domande che suggeriremmo",
       checksUnavailableTitle: "Controlli e suggerimenti sono sospesi per questo sito",
+      checksUsedTitle: "Nessun controllo disponibile per ora",
+      nextCheckOn: "Prossimo controllo il {date}.",
       errAiUnavailable: "I controlli con l’IA non sono disponibili al momento. Riprovi più tardi.",
       errNoPlan: "Scelga un piano per questo sito per avviare controlli e ricevere suggerimenti.",
       errPlanInactive: "L’abbonamento di questo sito non è attivo. Aggiorni la fatturazione per avviare controlli e ricevere suggerimenti.",
@@ -14858,7 +14870,7 @@ const it: Messages = {
       methodTitle: "Cosa viene misurato",
       methodHelp: "Come funziona un controllo e cosa significa ogni numero.",
       methodAskTitle: "Come funziona un controllo",
-      methodAskBody: "Ogni domanda seguita viene posta a ciascun assistente indicato qui in una nuova conversazione, con la ricerca web attiva e senza nominare la sua attività, {runs} volte ciascuno, perché la stessa domanda può ricevere ogni volta una risposta diversa. Ogni risposta viene poi letta per elencare, in ordine, le attività che consiglia.",
+      methodAskBody: "Ogni domanda seguita viene posta a ciascun assistente indicato qui in una nuova conversazione, senza nominare la sua attività, {runs} volte ciascuno, perché la stessa domanda può ricevere ogni volta una risposta diversa. Ogni risposta viene poi letta per elencare, in ordine, le attività che consiglia.",
       methodRecordTitle: "Cosa viene registrato",
       methodRecordBody: "Per ogni domanda: in quante risposte la sua attività viene citata e in quale posizione, la frase che la cita, le altre attività citate che servono il suo mercato (mai la sua, né attività di un altro paese o lingua) e se compare l’indirizzo del suo sito. Le risposte complete non vengono conservate.",
       methodScoreTitle: "Come si calcola il punteggio",
@@ -14887,7 +14899,7 @@ const it: Messages = {
       regenerating: "Scrittura delle domande…",
       regenerated: "{count} nuove domande scritte. Prema {action} per controllarle.",
       rewriteTitle: "Domande da aggiornare",
-      rewriteNotice: "{count} delle domande che abbiamo suggerito non sono in {language}, la lingua dei suoi articoli, o sono state scritte prima che le domande seguissero il suo piano dei contenuti. Può riscriverle per {region}.",
+      rewriteNotice: "{count} delle domande che abbiamo suggerito non sono in {language}, la lingua dei suoi articoli. Può riscriverle per {region}.",
     },
     backlinks: {
       title: "Link da altri siti web",
@@ -17959,6 +17971,8 @@ const de: Messages = {
       checkQueued: "Wird geprüft - Ergebnisse erscheinen hier in wenigen Minuten",
       alreadyTracking: "Sie verfolgen bereits die Fragen, die wir vorschlagen würden",
       checksUnavailableTitle: "Prüfungen und Vorschläge sind für diese Website pausiert",
+      checksUsedTitle: "Derzeit keine Prüfung mehr verfügbar",
+      nextCheckOn: "Nächste Prüfung am {date}.",
       errAiUnavailable: "KI-Prüfungen sind im Moment nicht verfügbar. Bitte versuchen Sie es später erneut.",
       errNoPlan: "Wählen Sie einen Tarif für diese Website, um Prüfungen zu starten und Vorschläge zu erhalten.",
       errPlanInactive: "Das Abonnement dieser Website ist nicht aktiv. Aktualisieren Sie die Abrechnung, um Prüfungen zu starten und Vorschläge zu erhalten.",
@@ -18080,7 +18094,7 @@ const de: Messages = {
       methodTitle: "Was gemessen wird",
       methodHelp: "Wie eine Prüfung abläuft und was jede Zahl bedeutet.",
       methodAskTitle: "So läuft eine Prüfung ab",
-      methodAskBody: "Jede verfolgte Frage wird jedem hier genannten Assistenten in einem neuen Gespräch gestellt, mit eingeschalteter Websuche und ohne Ihr Unternehmen zu nennen, jeweils {runs}-mal, weil dieselbe Frage jedes Mal anders beantwortet werden kann. Danach wird jede Antwort ausgewertet und die empfohlenen Unternehmen werden der Reihe nach erfasst.",
+      methodAskBody: "Jede verfolgte Frage wird jedem hier genannten Assistenten in einem neuen Gespräch gestellt, ohne Ihr Unternehmen zu nennen, jeweils {runs}-mal, weil dieselbe Frage jedes Mal anders beantwortet werden kann. Danach wird jede Antwort ausgewertet und die empfohlenen Unternehmen werden der Reihe nach erfasst.",
       methodRecordTitle: "Was gespeichert wird",
       methodRecordBody: "Für jede Frage: in wie vielen Antworten Ihr Unternehmen genannt wird und an welcher Position, der Satz, der es nennt, die anderen genannten Unternehmen, die Ihren Markt bedienen (nie Ihr eigenes und keine Unternehmen aus einem anderen Land oder Sprachraum), und ob Ihre Website-Adresse vorkommt. Die vollständigen Antworten werden nicht gespeichert.",
       methodScoreTitle: "So wird der Wert berechnet",
@@ -18109,7 +18123,7 @@ const de: Messages = {
       regenerating: "Fragen werden geschrieben…",
       regenerated: "{count} neue Fragen geschrieben. Klicken Sie auf {action}, um sie zu prüfen.",
       rewriteTitle: "Fragen zum Aktualisieren",
-      rewriteNotice: "{count} der von uns vorgeschlagenen Fragen sind nicht auf {language}, der Sprache Ihrer Artikel, oder wurden geschrieben, bevor die Fragen Ihrem Content-Plan folgten. Sie können sie für {region} neu schreiben lassen.",
+      rewriteNotice: "{count} der von uns vorgeschlagenen Fragen sind nicht auf {language}, der Sprache Ihrer Artikel. Sie können sie für {region} neu schreiben lassen.",
     },
     backlinks: {
       title: "Links von anderen Websites",

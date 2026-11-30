@@ -88,6 +88,7 @@ function render({
   details = {},
   canEdit = true,
   blockedReason = null,
+  nextCheckAt = null,
   allowance = 20,
   filter = "all",
   locale = "en",
@@ -97,6 +98,7 @@ function render({
   details?: Partial<VisibilityDetails>;
   canEdit?: boolean;
   blockedReason?: string | null;
+  nextCheckAt?: Date | null;
   allowance?: number;
   filter?: "all" | "named" | "not-named" | "not-checked";
   locale?: Locale;
@@ -110,6 +112,7 @@ function render({
       allowance,
       canEdit,
       blockedReason,
+      nextCheckAt,
       initialFilter: filter,
       locale,
       method: { engines: [{ name: "Claude", model: "claude-sonnet-5", webSearch: "on" }], runs: 3, language: "English", region: "Netherlands", weeklyChecks: 3 },
@@ -157,6 +160,31 @@ describe("roles", () => {
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Suggest<\/button>/);
     // The disabled Suggest beside the add field is described by the reason, too.
     expect(html).toMatch(/<button[^>]*aria-describedby="geo-blocked-reason"[^>]*>(?:(?!<\/button>).)*Suggest<\/button>/);
+  });
+
+  it("disables Check now and says when the next check is, once this website's checks are used", () => {
+    // The rolling weekly cap: with a time of day. Suggest is not a check and stays on.
+    const next = new Date("2026-10-09T14:30:00Z");
+    const html = unescape(render({ prompts, nextCheckAt: next }));
+    expect(html).toContain(t.checksUsedTitle);
+    expect(html).toContain(t.nextCheckOn.replace("{date}", formatWhen(next, "en", true)));
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-describedby="geo-next-check"[^>]*>.*?Check now/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Suggest<\/button>/);
+  });
+
+  it.each(["en", "es", "fr", "it", "de"] as const)("states the Free plan's next month by date alone, in %s", (locale) => {
+    const tl = getMessages(locale).app.geo;
+    const next = new Date("2026-11-01T00:00:00Z");
+    const html = unescape(render({ prompts, nextCheckAt: next, locale }));
+    expect(html).toContain(tl.checksUsedTitle);
+    expect(html).toContain(tl.nextCheckOn.replace("{date}", formatWhen(next, locale)));
+    expect(html).not.toMatch(/\{date\}/);
+  });
+
+  it("leaves Check now on when a check is left", () => {
+    const html = unescape(render({ prompts }));
+    expect(html).not.toContain(t.checksUsedTitle);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Check now/);
   });
 });
 

@@ -202,6 +202,69 @@ describe("the day's suggestions", () => {
     expect(result.created).toBe(0);
   });
 
+  it("drop a garbled reply or post before saving, without asking the model again", async () => {
+    const { websiteId } = await site();
+    await account(websiteId, "reddit");
+    await account(websiteId, "x");
+    // Slots go reddit then x; threads: reddit's, then x's.
+    const write = writer({
+      posts: [
+        { slot: 1, title: "Soft light for portraits", body: "Export at full size so nothing is compressed, without losing quality.y.ewwer the edit for in.g." },
+        { slot: 2, title: null, body: 'Shade does more for portraits than golden hour."}, {' },
+      ],
+      replies: [
+        { thread: 1, body: "Export at full size so nothing is compressed, without losing quality.y.ewwer the edit for in.g." },
+        { thread: 2, body: 'Start with the light you have and a reflector, it does more than a new lens."}, {' },
+      ],
+    });
+    const result = await suggestForWebsite(websiteId, { now: NOW, search, write });
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(result.created).toBe(0);
+    expect(await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.websiteId, websiteId))).toEqual([]);
+  });
+
+  it("do not add an idea that is already waiting, reworded; one already posted may come back", async () => {
+    const { websiteId } = await site();
+    await account(websiteId, "reddit");
+    await account(websiteId, "x");
+    await test.db.insert(socialSuggestions).values([
+      // Waiting on X: the new X reply below says the same thing.
+      {
+        websiteId,
+        platform: "x",
+        kind: "reply",
+        day: "2026-10-27",
+        threadUrl: "https://x.com/other/status/1",
+        body: "Shoot a short test session with the couple before the wedding day, so they get used to the camera.",
+        status: "new",
+      },
+      // Posted on Reddit: no longer waiting, so the idea is not blocked there.
+      {
+        websiteId,
+        platform: "reddit",
+        kind: "reply",
+        day: "2026-10-20",
+        threadUrl: "https://www.reddit.com/r/photography/comments/old111/",
+        body: "Ask the couple for a list of the family photos they want, and a guest who knows everyone there.",
+        status: "posted",
+      },
+    ]);
+    const write = writer({
+      posts: [],
+      replies: [
+        { thread: 1, body: "Ask the couple for a list of the family photos they want, and one guest who knows everyone." },
+        { thread: 2, body: "Shoot a short test session with the couple before the wedding, so they get used to your camera." },
+      ],
+    });
+    const result = await suggestForWebsite(websiteId, { now: NOW, search, write });
+    expect(result.created).toBe(1);
+    const fresh = await test.db
+      .select()
+      .from(socialSuggestions)
+      .where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.day, "2026-10-28")));
+    expect(fresh).toEqual([expect.objectContaining({ platform: "reddit", kind: "reply" })]);
+  });
+
   it("never name the business in a reply by default: a disclosure on a discussion that did not ask is dropped", async () => {
     const { websiteId } = await site();
     await account(websiteId, "reddit");
