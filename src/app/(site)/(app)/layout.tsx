@@ -28,6 +28,7 @@ import { ReferralClaim } from "@/components/referral-claim";
 import { ResearchWatcher } from "@/components/research-watcher";
 import { readReferralCookie } from "@/lib/referrals/cookie";
 import { getLaunchState } from "@/lib/onboarding/launch";
+import { localizeLaunchSteps } from "@/lib/onboarding/launch-copy";
 import { FreePlanIndicator } from "@/components/free-plan/free-plan-indicator";
 import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { websiteProjectKindOf, websiteProjectsHref } from "@/lib/website-projects/shared";
@@ -153,6 +154,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    * and on a shared site, where the steps are for the owner to take.
    */
   const onboardingComplete = ownedLaunch ? ownedLaunch.live : true;
+  /** The floating set-up panel shows: an owned site with required steps left (it renders nothing once live). */
+  const showTracker = Boolean(ownedLaunch && fallbackWebsiteId && !ownedLaunch.live);
   // The one count (lib/onboarding/progress.ts): Setup, the tracker and Tasks show the same.
   const setupProgress = ownedLaunch
     ? { done: ownedLaunch.progress.done, total: ownedLaunch.progress.total }
@@ -420,7 +423,13 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           client found white-on-white pages "too white". Pages centre
           themselves (PageShell).
         */}
-        <main className="min-w-0 flex-1 bg-muted/40 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        {/*
+          Room under the page for the floating "Set up" pill, which is fixed
+          112px+ from the bottom right (components/setup-tracker.tsx): without
+          it, the end of a page sat underneath. Only while the tracker shows,
+          and only from sm, where it is drawn at all.
+        */}
+        <main className={`min-w-0 flex-1 bg-muted/40 px-4 py-6 md:px-8 md:py-8 ${showTracker ? "sm:pb-44 md:pb-44" : ""}`}>{children}</main>
       </div>
 
       {/*
@@ -439,8 +448,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         the owner's to take, and several (connecting the site, the exchange)
         are refused to anyone but the owner anyway.
       */}
-      {ownedLaunch && fallbackWebsiteId ? (
-        <SetupTracker steps={ownedLaunch.steps} t={t.app.common} />
+      {ownedLaunch && showTracker ? (
+        <SetupTracker steps={localizeLaunchSteps(ownedLaunch.steps, locale)} t={t.app.common} />
       ) : null}
       {/*
         Every screen follows a content plan being built, not only Planned
