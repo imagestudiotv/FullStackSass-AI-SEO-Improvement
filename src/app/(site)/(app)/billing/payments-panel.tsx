@@ -96,56 +96,56 @@ export function PaymentsPanel({
               {payments.map((payment) => {
                 const line = paymentLine(payment, tBilling);
                 return (
-                <TableRow key={payment.id}>
-                  <TableCell className="px-4 tabular-nums">
-                    {/* Stored timestamps in UTC, as on the rest of the page. */}
-                    {formatDate(payment.paidAt, locale, {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                      timeZone: "UTC",
-                    })}
-                  </TableCell>
-                  <TableCell className="max-w-[16rem] truncate text-muted-foreground" title={line ?? undefined}>
-                    {line ?? "—"}
-                  </TableCell>
-                  <TableCell>{payment.provider === "paypal" ? "PayPal" : tBilling.paidByCard}</TableCell>
-                  <TableCell className="text-right font-medium tabular-nums">
-                    {formatMoney(payment.amountCents, payment.currency, locale)}
-                  </TableCell>
-                  <TableCell>
-                    {payment.status === "failed" ? (
-                      <StatusBadge status="failed" label={t.failed} />
-                    ) : payment.status === "refunded" ? (
-                      <StatusBadge status="refunded" t={tStatus} />
-                    ) : isNoCharge(payment) ? (
-                      // A free trial's zero invoice: nothing was taken.
-                      <StatusBadge status="paid" label={t.noCharge} tone="neutral" />
-                    ) : (
-                      <StatusBadge status={payment.status} t={tStatus} />
-                    )}
-                  </TableCell>
-                  <TableCell className="px-4">
-                    {payment.invoiceUrl ? (
-                      <a
-                        href={payment.invoiceUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-                      >
-                        <Download className="size-3.5" aria-hidden="true" />
-                        {t.invoice}
-                        <span className="sr-only">{tBilling.newTab}</span>
-                      </a>
-                    ) : payment.provider === "paypal" ? (
-                      <span className="text-xs text-muted-foreground">{t.receiptInPayPal}</span>
-                    ) : portal !== "none" ? (
-                      <span className="text-xs text-muted-foreground">{tBilling.invoiceInPortal}</span>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                </TableRow>
+                  <TableRow key={payment.id}>
+                    <TableCell className="px-4 tabular-nums">
+                      {/* Stored timestamps in UTC, as on the rest of the page. */}
+                      {formatDate(payment.paidAt, locale, {
+                        day: "numeric",
+                        month: "short",
+                        year: "numeric",
+                        timeZone: "UTC",
+                      })}
+                    </TableCell>
+                    <TableCell className="max-w-[16rem] truncate text-muted-foreground" title={line ?? undefined}>
+                      {line ?? "—"}
+                    </TableCell>
+                    <TableCell>{payment.provider === "paypal" ? "PayPal" : tBilling.paidByCard}</TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {formatMoney(payment.amountCents, payment.currency, locale)}
+                    </TableCell>
+                    <TableCell>
+                      {payment.status === "failed" ? (
+                        <StatusBadge status="failed" label={t.failed} />
+                      ) : payment.status === "refunded" ? (
+                        <StatusBadge status="refunded" t={tStatus} />
+                      ) : isNoCharge(payment) ? (
+                        // A free trial's zero invoice: nothing was taken.
+                        <StatusBadge status="paid" label={t.noCharge} tone="neutral" />
+                      ) : (
+                        <StatusBadge status={payment.status} t={tStatus} />
+                      )}
+                    </TableCell>
+                    <TableCell className="px-4">
+                      {payment.invoiceUrl ? (
+                        <a
+                          href={payment.invoiceUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-md text-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+                        >
+                          <Download className="size-3.5" aria-hidden="true" />
+                          {t.invoice}
+                          <span className="sr-only">{tBilling.newTab}</span>
+                        </a>
+                      ) : payment.provider === "paypal" ? (
+                        <span className="text-xs text-muted-foreground">{t.receiptInPayPal}</span>
+                      ) : portal !== "none" ? (
+                        <span className="text-xs text-muted-foreground">{tBilling.invoiceInPortal}</span>
+                      ) : (
+                        <span className="text-muted-foreground">—</span>
+                      )}
+                    </TableCell>
+                  </TableRow>
                 );
               })}
             </TableBody>
