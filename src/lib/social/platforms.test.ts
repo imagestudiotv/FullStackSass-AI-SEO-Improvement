@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checkDraft, isOwnLink, isRepeat, linksIn, mayLink, namesBrand, postingTime, replyText } from "./rules";
+import { checkDraft, isOwnLink, isRepeat, isSimilar, linksIn, looksCorrupt, mayLink, namesBrand, postingTime, replyText } from "./rules";
 import { cleanUsername, composeUrl, replyUrl, threadFromUrl } from "./platforms";
 
 describe("threadFromUrl", () => {
@@ -149,6 +149,51 @@ describe("the anti-ban rules", () => {
   it("never repeat a text", () => {
     expect(isRepeat("Soft light, always!", ["soft  light always"])).toBe(true);
     expect(isRepeat("Soft light, always!", ["Hard light"])).toBe(false);
+  });
+
+  it("catch the same idea reworded, but let different ideas on the same topic through", () => {
+    const first = "Shoot a short test session with the couple before the wedding day, so they get used to the camera.";
+    // Near-duplicates: words swapped, added or dropped.
+    expect(isSimilar(first, "Shoot a short test session with the couple before the wedding, so they get used to your camera.")).toBe(true);
+    expect(isSimilar(first, "Before the wedding day, shoot a short test session with the couple so they get used to the camera!")).toBe(true);
+    expect(isSimilar(first, "Do a short test session with the couple before the wedding day so they get used to the camera.")).toBe(true);
+    // Different ideas on the same topic (weddings, portraits, light).
+    expect(isSimilar(first, "Ask the couple for a list of the family photos they want, and a guest who knows everyone.")).toBe(false);
+    expect(isSimilar(first, "For wedding portraits, open shade beats golden hour: even light, no squinting.")).toBe(false);
+    expect(isSimilar("Soft window light makes portraits look calm and natural.", "Window light from the side gives portraits more depth than flash.")).toBe(false);
+    // Too few words to compare by share: only an exact repeat counts.
+    expect(isSimilar("Great tip!", "Great tips!")).toBe(false);
+    expect(isSimilar("Great tip!", "great tip")).toBe(true);
+  });
+
+  it("drop garbled or JSON-broken drafts, and keep normal ones", () => {
+    // Real cases (live test of 2026-11-29).
+    expect(looksCorrupt("Export at the size the platform shows, so it is not compressed again, without losing quality.y.ewwer the edit for in.g.")).toBe(true);
+    expect(looksCorrupt('Start with the light you have and a reflector, it does more than a new lens."}, {')).toBe(true);
+    // Other JSON left in a string.
+    expect(looksCorrupt('Good question. {"body": "Use a reflector"')).toBe(true);
+    expect(looksCorrupt('He said \\"use a reflector\\" and it worked.')).toBe(true);
+    expect(looksCorrupt("Use a reflector.\\n\\nIt helps.")).toBe(true);
+    // A garbled last word on its own.
+    expect(looksCorrupt("Keep the background simple and the light soft for in.g.")).toBe(true);
+
+    // Normal replies: abbreviations, initials, numbers, versions, links, file names, code.
+    for (const text of [
+      "Use a reflector, e.g. a white board, i.e. anything bright.",
+      "Most U.S. clients book 6-9 months ahead, e.g. for June.",
+      "I shoot at f/2.8 and 1/200s, then edit in Lightroom 13.2.1.",
+      "Version 2.0 fixed it for me. Try it at 9 a.m. or 5 p.m.",
+      "We built the gallery with Next.js and a README.md, nothing fancy.",
+      "J.R.R. Tolkien wrote it, and the F.A.Q. covers the rest.",
+      "Set `{\"quality\": 90}` in the export config and it stops compressing.",
+      "Check the settings, i.e.",
+      "It's a U.S.-based lab, and they're great.",
+      "Shoot RAW, not JPEG. Then fix the white balance later, it saves a lot of time.",
+      "Es gibt z.B. gute Reflektoren für wenig Geld.",
+      "Ask them what they want... then listen.",
+    ]) {
+      expect(looksCorrupt(text), text).toBe(false);
+    }
   });
 
   it("put a link in one own post out of three, never during the warm-up", () => {

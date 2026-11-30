@@ -12,7 +12,10 @@ import { PLATFORMS, type SocialPlatform } from "./platforms";
  *  - AFTER IT: at most one link, only to the customer's own website, and
  *    only in some own posts (LINK_EVERY), never in every one;
  *  - the platform's length limit;
- *  - never the same text twice (isRepeat);
+ *  - never the same text twice (isRepeat), nor the same idea twice while
+ *    the first still waits (isSimilar);
+ *  - never broken model output: JSON fragments or a garbled ending
+ *    (looksCorrupt);
  *  - A REPLY THAT MENTIONS THE BUSINESS SAYS IT IS THE WRITER'S OWN
  *    (replyText). Quora asks writers to disclose an affiliation and Bluesky
  *    bans undisclosed commercial content (checked 2026-10-28).
@@ -138,6 +141,120 @@ function normalised(text: string): string {
 export function isRepeat(text: string, earlier: string[]): boolean {
   const own = normalised(text);
   return earlier.some((other) => normalised(other) === own);
+}
+
+/** Words that say nothing about a post's idea, left out when comparing two (isSimilar). */
+const STOP_WORDS = new Set(
+  (
+    "the and for are but not you your yours with this that these those from have has had was were will would " +
+    "can could should what when where which who whom why how all any some more most much many very just " +
+    "than then them they their there here its into onto over under about also only even such our ours " +
+    "out off one two get got does did doing done been being because while whos ive youre dont isnt"
+  ).split(" "),
+);
+
+/** A text's content words: lower case, 3 letters or more, no stop words, a plural "s" dropped. */
+function contentWords(text: string): Set<string> {
+  const words = normalised(text.replace(/[’']/g, "")).split(" ");
+  return new Set(
+    words
+      .filter((word) => word.length >= 3 && !STOP_WORDS.has(word))
+      .map((word) => (word.length > 4 && word.endsWith("s") && !word.endsWith("ss") ? word.slice(0, -1) : word)),
+  );
+}
+
+/**
+ * How alike two drafts must be to count as the same idea: the share of
+ * content words they have in common (Jaccard). 0.6 catches the same post
+ * reworded - a word or two swapped, added or dropped - while two different
+ * ideas on the same topic (two lighting tips for portraits) share well under
+ * half their words and both pass. Tuned on the cases in platforms.test.ts.
+ */
+export const SIMILAR_THRESHOLD = 0.6;
+
+/**
+ * Whether two drafts say the same thing in nearly the same words - the
+ * same idea suggested twice, which isRepeat (exact text only) misses. A
+ * text of fewer than 3 content words is compared exactly instead: on so few
+ * words one in common is already a large share.
+ */
+export function isSimilar(a: string, b: string, threshold = SIMILAR_THRESHOLD): boolean {
+  const left = contentWords(a);
+  const right = contentWords(b);
+  if (left.size < 3 || right.size < 3) return normalised(a) === normalised(b);
+  let shared = 0;
+  for (const word of left) if (right.has(word)) shared += 1;
+  return shared / (left.size + right.size - shared) >= threshold;
+}
+
+/**
+ * Abbreviations and short forms with dots inside that are normal text, not
+ * a garbled ending (looksCorrupt). Compared in lower case without the final
+ * dot.
+ */
+const DOTTED_WORDS = new Set([
+  "e.g", "i.e", "u.s", "u.s.a", "u.k", "e.u", "a.m", "p.m", "a.k.a", "ph.d", "b.sc", "m.sc", "b.a", "m.a",
+  "n.b", "p.s", "d.c", "r.i.p", "w.r.t", "q.e.d", "d.i.y",
+  // German, French, Spanish, Italian.
+  "z.b", "d.h", "u.a", "u.u", "o.ä", "v.a", "s.o", "i.d.r", "s.v.p", "p.ej", "c.a",
+]);
+/** File types and names written after a dot ("Next.js", "README.md"), not fragments. */
+const DOTTED_ENDINGS = new Set([
+  "js", "ts", "jsx", "tsx", "md", "net", "io", "py", "rb", "php", "css", "html", "htm", "json", "yml", "yaml",
+  "txt", "pdf", "csv", "doc", "xls", "ppt", "png", "jpg", "jpeg", "gif", "svg", "mp3", "mp4", "mov", "zip",
+  "exe", "app", "com", "org", "sh", "go", "rs", "cpp", "ai", "co", "uk", "us", "eu", "de", "fr", "it", "es",
+]);
+
+/**
+ * Whether one word, with its outer punctuation removed, is a run of short
+ * fragments joined by dots ("in.g", "quality.y.ewwer") - what a model's
+ * output looks like when it breaks down near the end - rather than an
+ * abbreviation, initials, a number, a version, a link or a file name.
+ */
+function isGarbledWord(word: string): boolean {
+  const core = word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "");
+  if (!/\p{L}\.\p{L}/u.test(core)) return false;
+  // Numbers, versions, times, links, addresses and paths are not prose.
+  if (/[\p{N}@/:\\_]/u.test(core) || linksIn(core).length > 0) return false;
+  const lower = core.toLowerCase();
+  if (DOTTED_WORDS.has(lower)) return false;
+  const pieces = core.split(".").filter(Boolean);
+  // Initials and acronyms: "J.R.R", "F.A.Q", "EE.UU", "ASP.NET".
+  if (pieces.every((piece) => /^\p{Lu}{1,3}$/u.test(piece))) return false;
+  // A name with a file type or domain ending: "Next.js", "ASP.NET", "Booking.com".
+  if (pieces.length === 2 && DOTTED_ENDINGS.has(pieces[1].toLowerCase()) && pieces[0].length >= 2) return false;
+  return pieces.some((piece) => piece.length <= 3);
+}
+
+/** How far from the end a garbled ending is looked for, in words. */
+const GARBLED_TAIL_WORDS = 8;
+
+/**
+ * Whether a draft the model wrote is broken rather than text - dropped before
+ * it is saved, with no second paid call (the writer's output is
+ * schema-checked and complete, so the damage is inside valid strings):
+ *  - JSON from the reply itself ('"}, {', '{"body":', an escaped quote),
+ *    outside any `code` span a reply may legitimately quote;
+ *  - a garbled ending - "...without losing quality.y.ewwer the edit for
+ *    in.g." - where the last words are runs of 1-3 letter fragments joined
+ *    by dots: two such words among the last GARBLED_TAIL_WORDS, or the very
+ *    last word. "e.g.", "i.e.", "U.S.", initials, numbers and versions,
+ *    links and file names ("Next.js") are not counted.
+ */
+export function looksCorrupt(text: string): boolean {
+  // A short code snippet in backticks may hold braces and quotes on purpose.
+  const prose = text.replace(/```[\s\S]*?```/g, " ").replace(/`[^`\n]{1,200}`/g, " ");
+  if (/"\s*\}|\{\s*"|\}\s*,\s*\{|\[\s*\{|\\"/.test(prose)) return true;
+  if (/"[A-Za-z_][\w-]{0,39}"\s*:\s*["{[\d]/.test(prose)) return true;
+  // An escaped character left from the JSON: "\u00e9", or "\n" before another, a space, a capital or the end.
+  if (/\\u[0-9a-fA-F]{4}|\\n(?=\\n|[\s\p{Lu}]|$)/u.test(prose)) return true;
+
+  // Hyphens and dashes split words too: "U.S.-based" is "U.S." and "based".
+  const words = prose.trim().split(/[\s\u2013\u2014-]+/).filter(Boolean);
+  const tail = words.slice(-GARBLED_TAIL_WORDS);
+  if (tail.length === 0) return false;
+  if (isGarbledWord(tail[tail.length - 1])) return true;
+  return tail.filter(isGarbledWord).length >= 2;
 }
 
 /** Whether this own post may carry a link: after the warm-up, in one post out of LINK_EVERY. */
