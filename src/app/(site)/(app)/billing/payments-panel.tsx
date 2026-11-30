@@ -12,6 +12,22 @@ import type { Messages } from "@/lib/i18n/messages";
 import { formatMoney, lacksCardInvoice, type InvoicePortal } from "./billing-view";
 import { ManageBillingButton } from "./manage-billing-button";
 
+/**
+ * What a payment was for, in the page's language: "Free trial · Grow" for a
+ * free trial's zero invoice, else "Grow · Monthly" / "Grow · Annual". Built
+ * from our plan, not the provider's line, which is in the language of the
+ * customer's Stripe account. A payment of no plan keeps its stored line.
+ */
+export function paymentLine(
+  payment: Pick<PaymentRow, "amountCents" | "status" | "description" | "planName" | "planInterval">,
+  t: Pick<Messages["app"]["billing"], "freeTrialLine" | "monthly" | "annual">,
+): string | null {
+  if (!payment.planName) return payment.description;
+  if (isNoCharge(payment)) return format(t.freeTrialLine, { plan: payment.planName });
+  const period = payment.planInterval === "year" ? t.annual : payment.planInterval === "month" ? t.monthly : null;
+  return period ? `${payment.planName} · ${period}` : payment.planName;
+}
+
 /** listPayments() returns at most this many rows (LIMIT 24 in lib/billing.ts). */
 const PAYMENTS_SHOWN = 24;
 
@@ -77,7 +93,9 @@ export function PaymentsPanel({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {payments.map((payment) => (
+              {payments.map((payment) => {
+                const line = paymentLine(payment, tBilling);
+                return (
                 <TableRow key={payment.id}>
                   <TableCell className="px-4 tabular-nums">
                     {/* Stored timestamps in UTC, as on the rest of the page. */}
@@ -88,8 +106,8 @@ export function PaymentsPanel({
                       timeZone: "UTC",
                     })}
                   </TableCell>
-                  <TableCell className="max-w-[16rem] truncate text-muted-foreground" title={payment.description ?? undefined}>
-                    {payment.description ?? "—"}
+                  <TableCell className="max-w-[16rem] truncate text-muted-foreground" title={line ?? undefined}>
+                    {line ?? "—"}
                   </TableCell>
                   <TableCell>{payment.provider === "paypal" ? "PayPal" : tBilling.paidByCard}</TableCell>
                   <TableCell className="text-right font-medium tabular-nums">
@@ -128,7 +146,8 @@ export function PaymentsPanel({
                     )}
                   </TableCell>
                 </TableRow>
-              ))}
+                );
+              })}
             </TableBody>
           </Table>
         </div>
