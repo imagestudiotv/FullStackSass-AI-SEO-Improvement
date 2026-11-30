@@ -164,12 +164,13 @@ export function ChatPanel(props: Props) {
           <p className="max-w-2xl text-sm text-muted-foreground">{t.intro}</p>
         </div>
         {props.canUse ? (
-          <div className="flex items-center gap-2">
+          /* Icons only on a phone, as Send does: the Spanish labels made this row 404px on a 390px screen. */
+          <div className="flex flex-wrap items-center gap-2">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" disabled={loading}>
+                <Button variant="outline" size="sm" disabled={loading} aria-label={t.history} title={t.history}>
                   <History aria-hidden="true" />
-                  {t.history}
+                  <span className="hidden sm:inline">{t.history}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="max-h-80 w-72 overflow-y-auto">
@@ -192,9 +193,9 @@ export function ChatPanel(props: Props) {
                 <Trash2 aria-hidden="true" />
               </Button>
             ) : null}
-            <Button variant="outline" size="sm" onClick={newChat} disabled={sending || messages.length === 0}>
+            <Button variant="outline" size="sm" onClick={newChat} disabled={sending || messages.length === 0} aria-label={t.newChat} title={t.newChat}>
               <Plus aria-hidden="true" />
-              {t.newChat}
+              <span className="hidden sm:inline">{t.newChat}</span>
             </Button>
           </div>
         ) : null}

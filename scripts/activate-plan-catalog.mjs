@@ -13,7 +13,13 @@
  *
  * Subscribers are not touched: only is_active changes, so everyone keeps the
  * plan row they bought, with its limits and the price id Stripe bills them on.
- * It prints how many stay on each plan leaving sale.
+ * It prints how many stay on each plan leaving sale, and - before the switch
+ * and again after it - every live subscription (active, trialing, past_due) on
+ * a row off sale, per provider, with its provider subscription id: the owner's
+ * rule is that nobody stays on a removed plan's price, so each one is moved by
+ * hand onto the new plan's OWN price (live test 2026-11-29: one was missed,
+ * then moved in Stripe's dashboard onto an ad-hoc price RepGet did not know).
+ * Read-only; ids only, no names or emails.
  *
  * Writes to the database in DIRECT_URL; the host is printed first.
  */
@@ -73,6 +79,39 @@ if (leaving.length > 0) {
   console.table(leaving.map((r) => ({ ...r })));
 }
 
+/**
+ * The live subscriptions on plan rows matching `rowsOffSale`, per provider,
+ * with their provider ids. Read-only.
+ */
+async function reportLiveOnOldRows(heading, rowsOffSale) {
+  const live = await sql`
+    select s.provider,
+           coalesce(s.stripe_subscription_id, s.paypal_subscription_id, '(no provider id) ' || s.id::text) as subscription_id,
+           s.status, p.name as plan, p.interval, p.price_cents, p.catalog_version
+    from subscriptions s
+    join plans p on p.id = s.plan_id
+    where s.status in ('active', 'trialing', 'past_due') and ${rowsOffSale}
+    order by s.provider, p.sort_order, p.price_cents, s.created_at
+  `;
+  if (live.length === 0) {
+    console.log(`${heading}: none.\n`);
+    return;
+  }
+  const perProvider = {};
+  for (const row of live) perProvider[row.provider] = (perProvider[row.provider] ?? 0) + 1;
+  console.log(`${heading}: ${live.length} (${Object.entries(perProvider).map(([provider, n]) => `${provider} ${n}`).join(", ")})`);
+  console.table(live.map((r) => ({ ...r })));
+  console.log(
+    "Each one still pays the old price. Move it onto the new plan's OWN price (Stripe: the price on the plan row,\n" +
+      "never one made in the dashboard - an unknown price leaves RepGet on the old row; PayPal: a plan change).\n",
+  );
+}
+
+await reportLiveOnOldRows(
+  "Live subscriptions on rows leaving sale",
+  sql`p.is_active = true and p.catalog_version <> ${CATALOG_VERSION}`,
+);
+
 if (!APPLY) {
   console.log("Dry run: nothing was changed. Add --apply to put this catalog on sale.");
   await sql.end();
@@ -90,4 +129,5 @@ const onSale = await sql`
 `;
 console.log("On sale now:");
 console.table(onSale.map((r) => ({ ...r })));
+await reportLiveOnOldRows("Live subscriptions on rows no longer on sale", sql`p.is_active = false`);
 await sql.end();

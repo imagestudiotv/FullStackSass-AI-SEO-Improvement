@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { member, organization, payments, plans, subscriptions, user, websites } from "@/lib/db/schema";
+import { freePlanAccounts, member, organization, payments, plans, subscriptions, user, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -23,9 +23,9 @@ vi.mock("@/lib/db", () => ({
 vi.mock("@/lib/auth-guard", () => ({ getSession: async () => state.session }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
-import { listUsers, listWebsites } from "@/lib/admin/actions";
+import { listOrganizations, listUsers, listWebsites } from "@/lib/admin/actions";
 import { getAttention, parseActivityRange } from "@/lib/admin/dashboard";
-import { ADMIN_PAGE_SIZE } from "@/lib/admin/shared";
+import { ADMIN_PAGE_SIZE, showsFree } from "@/lib/admin/shared";
 
 const ADMIN = "admin@lists.test";
 let test: TestDb;
@@ -144,6 +144,36 @@ describe("admin lists with several subscriptions per workspace", () => {
     expect(people(first.rows)).toHaveLength(ADMIN_PAGE_SIZE);
     expect(people(second.rows)).toHaveLength(1);
     expect(new Set([...people(first.rows), ...people(second.rows)]).size).toBe(crowd.length);
+  });
+});
+
+// Live test 2026-11-29: a Free workspace read "No plan" in Users and Organizations.
+describe("a workspace on the Free plan", () => {
+  it("is marked onFree in Users and Organizations, and shown as Free while no subscription gives it a plan", async () => {
+    const grow = await plan("grow6", "Grow");
+    const { orgId } = await workspace("freebie", ["fay"], []);
+    const [site] = await test.db
+      .insert(websites)
+      .values({ organizationId: orgId, url: `https://freebie-${tag}.example.org`, domain: `freebie-${tag}.example.org`, status: "ready" })
+      .returning({ id: websites.id });
+    await test.db.insert(freePlanAccounts).values({ organizationId: orgId, websiteId: site!.id, domain: `freebie-${tag}.example.org`, userId: `usr_fay_${tag}` });
+    await workspace("paying", ["pat"], [{ status: "active", planId: grow, createdAt: new Date() }]);
+
+    const [fay] = (await listUsers(`fay.${tag}`)).rows;
+    expect(fay).toMatchObject({ organizationId: orgId, onFree: true, planName: null, organizationStatus: null });
+    const [pat] = (await listUsers(`pat.${tag}`)).rows;
+    expect(pat.onFree).toBe(false);
+
+    const orgs = (await listOrganizations(tag)).rows;
+    expect(orgs.find((row) => row.id === orgId)).toMatchObject({ onFree: true, planName: null });
+    expect(orgs.find((row) => row.id === `org_paying_${tag}`)).toMatchObject({ onFree: false, planName: "Grow" });
+
+    // What the pages show: Free without a live subscription; the plan once one gives it.
+    expect(showsFree(fay.organizationStatus, fay.onFree)).toBe(true);
+    expect(showsFree("canceled", true)).toBe(true);
+    expect(showsFree("active", true)).toBe(false);
+    expect(showsFree("trialing", true)).toBe(false);
+    expect(showsFree(null, false)).toBe(false);
   });
 });
 

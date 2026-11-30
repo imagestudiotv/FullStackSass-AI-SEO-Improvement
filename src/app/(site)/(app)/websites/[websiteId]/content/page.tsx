@@ -53,6 +53,7 @@ export default async function WebsiteContentPage({
         tCalendar={t.app.calendar}
         tCommon={t.app.common}
         tStatus={t.app.status}
+        locale={locale}
       />
     </>
   );

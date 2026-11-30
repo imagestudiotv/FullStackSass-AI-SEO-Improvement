@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, isNull, or } from "drizzle-orm";
 
 import { db, isDatabaseConfigured } from "@/lib/db";
 import {
@@ -212,6 +212,14 @@ export type PaymentRow = {
   invoiceUrl: string | null;
   description: string | null;
   paidAt: Date;
+  /**
+   * The plan of the subscription the payment belongs to ("Grow", without
+   * "(Annual)") and its period, so the history line is written in the page's
+   * language (payments-panel.tsx paymentLine). Null for a payment of no
+   * subscription, or one on a plan row that is gone: `description` is shown.
+   */
+  planName?: string | null;
+  planInterval?: string | null;
 };
 
 /**
@@ -224,7 +232,7 @@ export type PaymentRow = {
  * subscriber had before, which was nothing.
  */
 export async function listPayments(orgId: string): Promise<PaymentRow[]> {
-  return db
+  const rows = await db
     .select({
       id: payments.id,
       provider: payments.provider,
@@ -234,11 +242,39 @@ export async function listPayments(orgId: string): Promise<PaymentRow[]> {
       invoiceUrl: payments.invoiceUrl,
       description: payments.description,
       paidAt: payments.paidAt,
+      planName: plans.name,
+      planInterval: plans.interval,
     })
     .from(payments)
+    /*
+      The plan, from OUR records: Stripe's own invoice line is in the language
+      of the customer's Stripe account ("1 × Grow (a €99.00/mese)" on an
+      English page, live test 2026-11-29). The subscription's plan now: a plan
+      changed since names the new one. Rows recorded before subscription_id
+      was kept are matched by the provider's subscription id.
+    */
+    .leftJoin(
+      subscriptions,
+      and(
+        eq(subscriptions.organizationId, payments.organizationId),
+        or(
+          eq(subscriptions.id, payments.subscriptionId),
+          and(
+            isNull(payments.subscriptionId),
+            or(
+              and(eq(payments.provider, "stripe"), eq(subscriptions.stripeSubscriptionId, payments.providerSubscriptionId)),
+              and(eq(payments.provider, "paypal"), eq(subscriptions.paypalSubscriptionId, payments.providerSubscriptionId)),
+            ),
+          ),
+        ),
+      ),
+    )
+    .leftJoin(plans, eq(plans.id, subscriptions.planId))
     .where(eq(payments.organizationId, orgId))
     .orderBy(desc(payments.paidAt))
     // A year of monthly invoices plus retries; more than this belongs in the
     // processor's own dashboard rather than a panel on a billing page.
     .limit(24);
+  // "Grow (Annual)" is Grow: the period is said beside it (as toPickerPlan does).
+  return rows.map((row) => ({ ...row, planName: row.planName ? row.planName.replace(/\s*\(Annual\)\s*$/i, "") : null }));
 }

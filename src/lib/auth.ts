@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { emailOTP, organization } from "better-auth/plugins";
 import { sql } from "drizzle-orm";
 
+import { OTP_EXPIRES_IN_SECONDS } from "@/lib/auth/otp-lifetime";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
 import { AUTH_IP_HEADERS, authRateLimit, OTP_RATE_LIMIT } from "@/lib/auth/rate-limit";
 import { createAuthRateLimitStorage } from "@/lib/auth/rate-limit-store";
@@ -10,15 +11,8 @@ import { db } from "@/lib/db";
 import { sendOtpEmail } from "@/lib/email/otp";
 import * as schema from "@/lib/db/schema";
 
-/**
- * How long a one-time code lasts, in seconds.
- *
- * ONE constant, used by the plugin AND by the email that quotes it. Written
- * twice they drift, and the failure is a message that promises ten minutes
- * over a code that died after five — which reads as a broken product rather
- * than a stale code.
- */
-const OTP_EXPIRES_IN = 10 * 60;
+/** How long a one-time code lasts, in seconds: shared with the browser (lib/auth/otp-lifetime.ts). */
+const OTP_EXPIRES_IN = OTP_EXPIRES_IN_SECONDS;
 
 function required(name: string): string {
   const value = process.env[name];

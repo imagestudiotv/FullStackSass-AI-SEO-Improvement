@@ -3,12 +3,13 @@
 import { ArrowRight, Check, Loader2, MailCheck, Minus } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { authClient } from "@/lib/auth-client";
+import { codeSentRecently, forgetCodeSent, rememberCodeSent } from "@/lib/auth/email-code-memory";
 import { confirmEmail } from "@/lib/auth/confirm-email-actions";
 import type { FreePlanDisplay } from "@/lib/plans/free-plan";
 import { startFreePlanAction } from "@/lib/plans/free-plan-actions";
@@ -242,6 +243,18 @@ export function useEmailCode({
   const [code, setCodeValue] = useState("");
   const [busy, setBusy] = useState<"send" | "confirm" | null>(null);
 
+  /*
+    A reload keeps the code box while the code sent in this tab is still
+    valid (lib/auth/email-code-memory.ts), instead of offering to send
+    another. Read after mount, not in useState's initialiser: the server has
+    no sessionStorage, so reading it during render would hydrate a different
+    markup from the one the server sent.
+  */
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- browser-only storage, read once after hydration
+    if (!emailVerified && codeSentRecently(email)) setCodeSent(true);
+  }, [email, emailVerified]);
+
   async function sendCode() {
     setBusy("send");
     const { error } = await authClient.emailOtp.sendVerificationOtp({ email, type: "email-verification" });
@@ -252,6 +265,7 @@ export function useEmailCode({
     }
     setCodeSent(true);
     setCodeValue("");
+    rememberCodeSent(email);
     onNotice("sent");
   }
 
@@ -261,10 +275,13 @@ export function useEmailCode({
     const result = await confirmEmail(code);
     setBusy(null);
     if (result.ok) {
+      forgetCodeSent();
       setVerified(true);
       onNotice("confirmed");
       return;
     }
+    // A mistyped code can be typed again; an expired one needs a new send, so the reload memory goes.
+    if (result.error !== "INVALID") forgetCodeSent();
     onNotice(result.error === "INVALID" ? "invalid" : "expired");
   }
 

@@ -1035,6 +1035,8 @@ export type Messages = {
       invoiceInPortal: string;
       dateColumn: string;
       descriptionColumn: string;
+      /** Billing history: a free trial's zero invoice, "Free trial · Grow". The other lines are "Grow · Monthly" (monthly/annual). */
+      freeTrialLine: string;
       methodColumn: string;
       amountColumn: string;
       receiptColumn: string;
@@ -1696,6 +1698,10 @@ export type Messages = {
       alreadyTracking: string;
       /* The redesigned page (ai-visibility/). Refusals mapped from the server's English. */
       checksUnavailableTitle: string;
+      /** "Check now" is disabled: the checks this website may have are used (lib/geo/next-check.ts). */
+      checksUsedTitle: string;
+      /** {date}: when the next check is available. */
+      nextCheckOn: string;
       errAiUnavailable: string;
       errNoPlan: string;
       errPlanInactive: string;
@@ -2124,6 +2130,7 @@ export type Messages = {
       whatTitle: string;
       whatBody: string;
       offNote: string;
+      /** "one|many" (plural()): the verb agrees with the count. {n}. */
       inReview: string;
       ratingTitle: string;
       ratingHelp: string;
@@ -2706,6 +2713,15 @@ export type Messages = {
       darkMode: string;
       skipped: string;
       hideSetupSteps: string;
+      /** The set-up checklist's row controls and floating panel (components/setup-steps.tsx, setup-tracker.tsx). {title}, {n}, {total}, {done}. */
+      showStepNamed: string;
+      hideStepNamed: string;
+      openStepNamed: string;
+      setupStepOf: string;
+      showSteps: string;
+      hideSteps: string;
+      showSetupStepsLeft: string;
+      setupDoneNote: string;
       setupProgress: string;
       secureCheckout: string;
       skipForNow: string;
@@ -2883,6 +2899,8 @@ export type Messages = {
       titleLabel: string;
       characters: string;
       post: string;
+      /** The Post button where a post costs no credit (a Free website): never "Post · Free". */
+      postFree: string;
       posting: string;
       copied: string;
       popupBlocked: string;
@@ -4455,6 +4473,7 @@ const en: Messages = {
       invoiceInPortal: "Invoice in Manage billing",
       dateColumn: "Date",
       descriptionColumn: "Description",
+      freeTrialLine: "Free trial · {plan}",
       methodColumn: "Paid with",
       amountColumn: "Amount",
       receiptColumn: "Receipt",
@@ -5065,6 +5084,8 @@ const en: Messages = {
       checkQueued: "Checking - results appear here in a few minutes",
       alreadyTracking: "You are already tracking the questions we would suggest",
       checksUnavailableTitle: "Checks and suggestions are paused for this website",
+      checksUsedTitle: "No check left for now",
+      nextCheckOn: "Next check on {date}.",
       errAiUnavailable: "AI checks are not available at the moment. Please try again later.",
       errNoPlan: "Choose a plan for this website to run checks and get suggestions.",
       errPlanInactive: "This website's subscription is not active. Update billing to run checks and get suggestions.",
@@ -5186,7 +5207,7 @@ const en: Messages = {
       methodTitle: "What is measured",
       methodHelp: "How a check works and what each number means.",
       methodAskTitle: "How a check works",
-      methodAskBody: "Each tracked question is put to every assistant listed here as a new conversation, with web search on and without naming your business, {runs} times each, because the same question can get a different answer every time. Each answer is then read to list the businesses it recommends, in order.",
+      methodAskBody: "Each tracked question is put to every assistant listed here as a new conversation, without naming your business, {runs} times each, because the same question can get a different answer every time. Each answer is then read to list the businesses it recommends, in order.",
       methodRecordTitle: "What is recorded",
       methodRecordBody: "For each question: in how many answers your business is named and at what position, the sentence that names it, the other businesses named that serve your market (never your own, and not businesses of another country or language), and whether your website address appears. The full answers are not stored.",
       methodScoreTitle: "How the score is worked out",
@@ -5215,7 +5236,7 @@ const en: Messages = {
       regenerating: "Writing questions…",
       regenerated: "{count} new questions written. Press {action} to check them.",
       rewriteTitle: "Questions to update",
-      rewriteNotice: "{count} of the questions we suggested are not in {language}, the language of your articles, or were written before questions followed your content plan. You can write them again for {region}.",
+      rewriteNotice: "{count} of the questions we suggested are not in {language}, the language of your articles. You can write them again for {region}.",
     },
     backlinks: {
       title: "Links from other websites",
@@ -5410,7 +5431,7 @@ const en: Messages = {
       whatTitle: "What this does",
       whatBody: "The RepGet team places relevant links from partners' articles to the pages you list, and may place partners' links in your articles before they are published. Your workspace earns credits for each link you host and spends credits for each link you receive, only once a link is verified live. Automatic partner links are added to your articles only if you switch on the Backlink Exchange below.",
       offNote: "Turning this off stops new links being arranged. Links already placed stay as they are, and are still verified and credited.",
-      inReview: "{n} of your articles are with the RepGet team for review.",
+      inReview: "One of your articles is with the RepGet team for review.|{n} of your articles are with the RepGet team for review.",
       ratingTitle: "Minimum authority",
       ratingHelp: "The lowest authority a site linking to you should have.",
       ratingUnconfigured: "Not available yet: authority is not measured for network sites, so a minimum cannot be enforced. The RepGet team checks every linking site by hand.",
@@ -5961,6 +5982,14 @@ const en: Messages = {
       darkMode: "Dark mode",
       skipped: "Skipped",
       hideSetupSteps: "Hide setup steps",
+      showStepNamed: "Show {title}",
+      hideStepNamed: "Hide {title}",
+      openStepNamed: "Open {title}",
+      setupStepOf: "Set up · Step {n} of {total}",
+      showSteps: "Show steps",
+      hideSteps: "Hide steps",
+      showSetupStepsLeft: "Show setup steps - {n} left",
+      setupDoneNote: "{done} of {total} done. This closes itself when the required steps are finished.",
       setupProgress: "Setup progress",
       secureCheckout: "Secure checkout",
       skipForNow: "Skip for now",
@@ -6124,6 +6153,7 @@ const en: Messages = {
       titleLabel: "Title",
       characters: "{count}/{max}",
       post: "Post · {price}",
+      postFree: "Post · no credits",
       posting: "Saving…",
       copied: "Text copied. Paste it on {platform} and post it.",
       popupBlocked: "Your browser blocked the new tab. The text is copied: open {platform} and paste it.",
@@ -7667,6 +7697,7 @@ const es: Messages = {
       invoiceInPortal: "Factura en Gestionar facturación",
       dateColumn: "Fecha",
       descriptionColumn: "Descripción",
+      freeTrialLine: "Prueba gratuita · {plan}",
       methodColumn: "Pagado con",
       amountColumn: "Importe",
       receiptColumn: "Recibo",
@@ -8277,6 +8308,8 @@ const es: Messages = {
       checkQueued: "Comprobando - los resultados aparecerán aquí en unos minutos",
       alreadyTracking: "Ya está siguiendo las preguntas que le sugeriríamos",
       checksUnavailableTitle: "Las comprobaciones y sugerencias están en pausa para este sitio web",
+      checksUsedTitle: "No quedan comprobaciones por ahora",
+      nextCheckOn: "Próxima comprobación el {date}.",
       errAiUnavailable: "Las comprobaciones con IA no están disponibles en este momento. Inténtelo de nuevo más tarde.",
       errNoPlan: "Elija un plan para este sitio web para hacer comprobaciones y recibir sugerencias.",
       errPlanInactive: "La suscripción de este sitio web no está activa. Actualice la facturación para hacer comprobaciones y recibir sugerencias.",
@@ -8398,7 +8431,7 @@ const es: Messages = {
       methodTitle: "Qué se mide",
       methodHelp: "Cómo funciona una comprobación y qué significa cada cifra.",
       methodAskTitle: "Cómo funciona una comprobación",
-      methodAskBody: "Cada pregunta seguida se plantea a cada asistente indicado aquí en una conversación nueva, con la búsqueda web activada y sin nombrar su negocio, {runs} veces cada uno, porque la misma pregunta puede recibir una respuesta distinta cada vez. Después se lee cada respuesta para listar, en orden, los negocios que recomienda.",
+      methodAskBody: "Cada pregunta seguida se plantea a cada asistente indicado aquí en una conversación nueva, sin nombrar su negocio, {runs} veces cada uno, porque la misma pregunta puede recibir una respuesta distinta cada vez. Después se lee cada respuesta para listar, en orden, los negocios que recomienda.",
       methodRecordTitle: "Qué se guarda",
       methodRecordBody: "Para cada pregunta: en cuántas respuestas se nombra su negocio y en qué posición, la frase que lo nombra, los demás negocios nombrados que atienden a su mercado (nunca el suyo, ni negocios de otro país o idioma) y si aparece la dirección de su sitio web. Las respuestas completas no se guardan.",
       methodScoreTitle: "Cómo se calcula la puntuación",
@@ -8427,7 +8460,7 @@ const es: Messages = {
       regenerating: "Escribiendo preguntas…",
       regenerated: "{count} preguntas nuevas escritas. Pulse {action} para comprobarlas.",
       rewriteTitle: "Preguntas por actualizar",
-      rewriteNotice: "{count} de las preguntas que sugerimos no están en {language}, el idioma de sus artículos, o se escribieron antes de que las preguntas siguieran su plan de contenidos. Puede escribirlas de nuevo para {region}.",
+      rewriteNotice: "{count} de las preguntas que sugerimos no están en {language}, el idioma de sus artículos. Puede escribirlas de nuevo para {region}.",
     },
     backlinks: {
       title: "Enlaces desde otros sitios web",
@@ -8622,7 +8655,7 @@ const es: Messages = {
       whatTitle: "Qué hace",
       whatBody: "El equipo de RepGet coloca enlaces relevantes desde artículos de socios hacia las páginas que indiques, y puede colocar enlaces de socios en tus artículos antes de publicarlos. Tu espacio gana créditos por cada enlace que alojas y gasta créditos por cada enlace que recibes, solo cuando el enlace se verifica publicado. Los enlaces automáticos de socios solo se añaden a tus artículos si activas el intercambio de backlinks más abajo.",
       offNote: "Si la desactivas, no se organizan enlaces nuevos. Los enlaces ya colocados se mantienen y se siguen verificando y acreditando.",
-      inReview: "{n} de tus artículos están en revisión con el equipo de RepGet.",
+      inReview: "Uno de tus artículos está en revisión con el equipo de RepGet.|{n} de tus artículos están en revisión con el equipo de RepGet.",
       ratingTitle: "Autoridad mínima",
       ratingHelp: "La autoridad mínima que debe tener un sitio que te enlace.",
       ratingUnconfigured: "Aún no disponible: la autoridad de los sitios de la red no se mide, así que no se puede exigir un mínimo. El equipo de RepGet revisa a mano cada sitio que enlaza.",
@@ -9174,6 +9207,14 @@ const es: Messages = {
       darkMode: "Modo oscuro",
       skipped: "Omitido",
       hideSetupSteps: "Ocultar los pasos",
+      showStepNamed: "Mostrar {title}",
+      hideStepNamed: "Ocultar {title}",
+      openStepNamed: "Abrir {title}",
+      setupStepOf: "Configuración · Paso {n} de {total}",
+      showSteps: "Mostrar los pasos",
+      hideSteps: "Ocultar los pasos",
+      showSetupStepsLeft: "Mostrar los pasos de configuración (pendientes: {n})",
+      setupDoneNote: "{done} de {total} completados. Esto se cierra solo cuando termine los pasos necesarios.",
       setupProgress: "Progreso de la configuración",
       secureCheckout: "Pago seguro",
       skipForNow: "Omitir por ahora",
@@ -9337,6 +9378,7 @@ const es: Messages = {
       titleLabel: "Título",
       characters: "{count}/{max}",
       post: "Publicar · {price}",
+      postFree: "Publicar · sin créditos",
       posting: "Guardando…",
       copied: "Texto copiado. Péguelo en {platform} y publíquelo.",
       popupBlocked: "Su navegador bloqueó la nueva pestaña. El texto está copiado: abra {platform} y péguelo.",
@@ -10877,6 +10919,7 @@ const fr: Messages = {
       invoiceInPortal: "Facture dans Gérer la facturation",
       dateColumn: "Date",
       descriptionColumn: "Description",
+      freeTrialLine: "Essai gratuit · {plan}",
       methodColumn: "Payé avec",
       amountColumn: "Montant",
       receiptColumn: "Reçu",
@@ -11487,6 +11530,8 @@ const fr: Messages = {
       checkQueued: "Vérification - les résultats apparaîtront ici dans quelques minutes",
       alreadyTracking: "Vous suivez déjà les questions que nous suggérerions",
       checksUnavailableTitle: "Les vérifications et suggestions sont suspendues pour ce site",
+      checksUsedTitle: "Plus aucune vérification disponible pour le moment",
+      nextCheckOn: "Prochaine vérification le {date}.",
       errAiUnavailable: "Les vérifications par IA ne sont pas disponibles pour le moment. Veuillez réessayer plus tard.",
       errNoPlan: "Choisissez une offre pour ce site afin de lancer des vérifications et d’obtenir des suggestions.",
       errPlanInactive: "L’abonnement de ce site n’est pas actif. Mettez à jour la facturation pour lancer des vérifications et obtenir des suggestions.",
@@ -11608,7 +11653,7 @@ const fr: Messages = {
       methodTitle: "Ce qui est mesuré",
       methodHelp: "Comment fonctionne une vérification et ce que signifie chaque chiffre.",
       methodAskTitle: "Comment fonctionne une vérification",
-      methodAskBody: "Chaque question suivie est posée à chaque assistant indiqué ici dans une nouvelle conversation, avec la recherche web activée et sans nommer votre entreprise, {runs} fois chacun, car la même question peut recevoir une réponse différente à chaque fois. Chaque réponse est ensuite lue pour lister, dans l’ordre, les entreprises qu’elle recommande.",
+      methodAskBody: "Chaque question suivie est posée à chaque assistant indiqué ici dans une nouvelle conversation, sans nommer votre entreprise, {runs} fois chacun, car la même question peut recevoir une réponse différente à chaque fois. Chaque réponse est ensuite lue pour lister, dans l’ordre, les entreprises qu’elle recommande.",
       methodRecordTitle: "Ce qui est enregistré",
       methodRecordBody: "Pour chaque question : dans combien de réponses votre entreprise est citée et à quelle position, la phrase qui la cite, les autres entreprises citées qui servent votre marché (jamais la vôtre, ni des entreprises d’un autre pays ou d’une autre langue) et si l’adresse de votre site apparaît. Les réponses complètes ne sont pas conservées.",
       methodScoreTitle: "Comment le score est calculé",
@@ -11637,7 +11682,7 @@ const fr: Messages = {
       regenerating: "Rédaction des questions…",
       regenerated: "{count} nouvelles questions rédigées. Cliquez sur {action} pour les vérifier.",
       rewriteTitle: "Questions à mettre à jour",
-      rewriteNotice: "{count} des questions que nous avons suggérées ne sont pas en {language}, la langue de vos articles, ou ont été rédigées avant que les questions suivent votre plan de contenu. Vous pouvez les réécrire pour {region}.",
+      rewriteNotice: "{count} des questions que nous avons suggérées ne sont pas en {language}, la langue de vos articles. Vous pouvez les réécrire pour {region}.",
     },
     backlinks: {
       title: "Liens depuis d\u2019autres sites",
@@ -11832,7 +11877,7 @@ const fr: Messages = {
       whatTitle: "Ce que cela fait",
       whatBody: "L’équipe RepGet place des liens pertinents depuis des articles de partenaires vers les pages que vous indiquez, et peut placer des liens de partenaires dans vos articles avant leur publication. Votre espace gagne des crédits pour chaque lien hébergé et en dépense pour chaque lien reçu, uniquement une fois le lien vérifié en ligne. Des liens de partenaires ne sont ajoutés automatiquement à vos articles que si vous activez l’échange de backlinks ci-dessous.",
       offNote: "La désactiver arrête l’organisation de nouveaux liens. Les liens déjà placés restent, et sont toujours vérifiés et crédités.",
-      inReview: "{n} de vos articles sont en relecture chez l’équipe RepGet.",
+      inReview: "Un de vos articles est en relecture chez l’équipe RepGet.|{n} de vos articles sont en relecture chez l’équipe RepGet.",
       ratingTitle: "Autorité minimale",
       ratingHelp: "L’autorité minimale d’un site qui vous fait un lien.",
       ratingUnconfigured: "Pas encore disponible : l’autorité des sites du réseau n’est pas mesurée, donc un minimum ne peut pas être imposé. L’équipe RepGet vérifie chaque site à la main.",
@@ -12383,6 +12428,14 @@ const fr: Messages = {
       darkMode: "Mode sombre",
       skipped: "Ignoré",
       hideSetupSteps: "Masquer les étapes",
+      showStepNamed: "Afficher {title}",
+      hideStepNamed: "Masquer {title}",
+      openStepNamed: "Ouvrir {title}",
+      setupStepOf: "Configuration · Étape {n} sur {total}",
+      showSteps: "Afficher les étapes",
+      hideSteps: "Masquer les étapes",
+      showSetupStepsLeft: "Afficher les étapes de configuration (restantes : {n})",
+      setupDoneNote: "{done} sur {total} terminées. Ce panneau se ferme de lui-même une fois les étapes obligatoires terminées.",
       setupProgress: "Progression de la configuration",
       secureCheckout: "Paiement sécurisé",
       skipForNow: "Ignorer pour l’instant",
@@ -12546,6 +12599,7 @@ const fr: Messages = {
       titleLabel: "Titre",
       characters: "{count}/{max}",
       post: "Publier · {price}",
+      postFree: "Publier · sans crédits",
       posting: "Enregistrement…",
       copied: "Texte copié. Collez-le sur {platform} et publiez-le.",
       popupBlocked: "Votre navigateur a bloqué le nouvel onglet. Le texte est copié : ouvrez {platform} et collez-le.",
@@ -14088,6 +14142,7 @@ const it: Messages = {
       invoiceInPortal: "Fattura in Gestisci fatturazione",
       dateColumn: "Data",
       descriptionColumn: "Descrizione",
+      freeTrialLine: "Prova gratuita · {plan}",
       methodColumn: "Pagato con",
       amountColumn: "Importo",
       receiptColumn: "Ricevuta",
@@ -14698,6 +14753,8 @@ const it: Messages = {
       checkQueued: "Controllo in corso - i risultati compariranno qui tra pochi minuti",
       alreadyTracking: "Sta già seguendo le domande che suggeriremmo",
       checksUnavailableTitle: "Controlli e suggerimenti sono sospesi per questo sito",
+      checksUsedTitle: "Nessun controllo disponibile per ora",
+      nextCheckOn: "Prossimo controllo il {date}.",
       errAiUnavailable: "I controlli con l’IA non sono disponibili al momento. Riprovi più tardi.",
       errNoPlan: "Scelga un piano per questo sito per avviare controlli e ricevere suggerimenti.",
       errPlanInactive: "L’abbonamento di questo sito non è attivo. Aggiorni la fatturazione per avviare controlli e ricevere suggerimenti.",
@@ -14819,7 +14876,7 @@ const it: Messages = {
       methodTitle: "Cosa viene misurato",
       methodHelp: "Come funziona un controllo e cosa significa ogni numero.",
       methodAskTitle: "Come funziona un controllo",
-      methodAskBody: "Ogni domanda seguita viene posta a ciascun assistente indicato qui in una nuova conversazione, con la ricerca web attiva e senza nominare la sua attività, {runs} volte ciascuno, perché la stessa domanda può ricevere ogni volta una risposta diversa. Ogni risposta viene poi letta per elencare, in ordine, le attività che consiglia.",
+      methodAskBody: "Ogni domanda seguita viene posta a ciascun assistente indicato qui in una nuova conversazione, senza nominare la sua attività, {runs} volte ciascuno, perché la stessa domanda può ricevere ogni volta una risposta diversa. Ogni risposta viene poi letta per elencare, in ordine, le attività che consiglia.",
       methodRecordTitle: "Cosa viene registrato",
       methodRecordBody: "Per ogni domanda: in quante risposte la sua attività viene citata e in quale posizione, la frase che la cita, le altre attività citate che servono il suo mercato (mai la sua, né attività di un altro paese o lingua) e se compare l’indirizzo del suo sito. Le risposte complete non vengono conservate.",
       methodScoreTitle: "Come si calcola il punteggio",
@@ -14848,7 +14905,7 @@ const it: Messages = {
       regenerating: "Scrittura delle domande…",
       regenerated: "{count} nuove domande scritte. Prema {action} per controllarle.",
       rewriteTitle: "Domande da aggiornare",
-      rewriteNotice: "{count} delle domande che abbiamo suggerito non sono in {language}, la lingua dei suoi articoli, o sono state scritte prima che le domande seguissero il suo piano dei contenuti. Può riscriverle per {region}.",
+      rewriteNotice: "{count} delle domande che abbiamo suggerito non sono in {language}, la lingua dei suoi articoli. Può riscriverle per {region}.",
     },
     backlinks: {
       title: "Link da altri siti web",
@@ -15043,7 +15100,7 @@ const it: Messages = {
       whatTitle: "Cosa fa",
       whatBody: "Il team RepGet inserisce link pertinenti dagli articoli dei partner verso le pagine che indichi, e può inserire link dei partner nei tuoi articoli prima della pubblicazione. Il tuo spazio guadagna crediti per ogni link ospitato e li spende per ogni link ricevuto, solo quando il link è verificato online. I link automatici dei partner vengono aggiunti ai tuoi articoli solo se attivi lo scambio di backlink qui sotto.",
       offNote: "Disattivandola non vengono più organizzati nuovi link. I link già inseriti restano e continuano a essere verificati e accreditati.",
-      inReview: "{n} dei tuoi articoli sono in revisione presso il team RepGet.",
+      inReview: "Uno dei tuoi articoli è in revisione presso il team RepGet.|{n} dei tuoi articoli sono in revisione presso il team RepGet.",
       ratingTitle: "Autorità minima",
       ratingHelp: "L’autorità minima di un sito che ti linka.",
       ratingUnconfigured: "Non ancora disponibile: l’autorità dei siti della rete non viene misurata, quindi non si può imporre un minimo. Il team RepGet controlla a mano ogni sito che linka.",
@@ -15595,6 +15652,14 @@ const it: Messages = {
       darkMode: "Modalità scura",
       skipped: "Saltato",
       hideSetupSteps: "Nascondi i passaggi",
+      showStepNamed: "Mostra {title}",
+      hideStepNamed: "Nascondi {title}",
+      openStepNamed: "Apri {title}",
+      setupStepOf: "Configurazione · Passaggio {n} di {total}",
+      showSteps: "Mostra i passaggi",
+      hideSteps: "Nascondi i passaggi",
+      showSetupStepsLeft: "Mostra i passaggi di configurazione (mancanti: {n})",
+      setupDoneNote: "{done} di {total} completati. Si chiude da solo quando i passaggi obbligatori sono finiti.",
       setupProgress: "Avanzamento della configurazione",
       secureCheckout: "Pagamento sicuro",
       skipForNow: "Salta per ora",
@@ -15758,6 +15823,7 @@ const it: Messages = {
       titleLabel: "Titolo",
       characters: "{count}/{max}",
       post: "Pubblica · {price}",
+      postFree: "Pubblica · senza crediti",
       posting: "Salvataggio…",
       copied: "Testo copiato. Lo incolli su {platform} e lo pubblichi.",
       popupBlocked: "Il browser ha bloccato la nuova scheda. Il testo è copiato: apra {platform} e lo incolli.",
@@ -17301,6 +17367,7 @@ const de: Messages = {
       invoiceInPortal: "Rechnung unter Abrechnung verwalten",
       dateColumn: "Datum",
       descriptionColumn: "Beschreibung",
+      freeTrialLine: "Kostenloser Testzeitraum · {plan}",
       methodColumn: "Bezahlt mit",
       amountColumn: "Betrag",
       receiptColumn: "Beleg",
@@ -17911,6 +17978,8 @@ const de: Messages = {
       checkQueued: "Wird geprüft - Ergebnisse erscheinen hier in wenigen Minuten",
       alreadyTracking: "Sie verfolgen bereits die Fragen, die wir vorschlagen würden",
       checksUnavailableTitle: "Prüfungen und Vorschläge sind für diese Website pausiert",
+      checksUsedTitle: "Derzeit keine Prüfung mehr verfügbar",
+      nextCheckOn: "Nächste Prüfung am {date}.",
       errAiUnavailable: "KI-Prüfungen sind im Moment nicht verfügbar. Bitte versuchen Sie es später erneut.",
       errNoPlan: "Wählen Sie einen Tarif für diese Website, um Prüfungen zu starten und Vorschläge zu erhalten.",
       errPlanInactive: "Das Abonnement dieser Website ist nicht aktiv. Aktualisieren Sie die Abrechnung, um Prüfungen zu starten und Vorschläge zu erhalten.",
@@ -18032,7 +18101,7 @@ const de: Messages = {
       methodTitle: "Was gemessen wird",
       methodHelp: "Wie eine Prüfung abläuft und was jede Zahl bedeutet.",
       methodAskTitle: "So läuft eine Prüfung ab",
-      methodAskBody: "Jede verfolgte Frage wird jedem hier genannten Assistenten in einem neuen Gespräch gestellt, mit eingeschalteter Websuche und ohne Ihr Unternehmen zu nennen, jeweils {runs}-mal, weil dieselbe Frage jedes Mal anders beantwortet werden kann. Danach wird jede Antwort ausgewertet und die empfohlenen Unternehmen werden der Reihe nach erfasst.",
+      methodAskBody: "Jede verfolgte Frage wird jedem hier genannten Assistenten in einem neuen Gespräch gestellt, ohne Ihr Unternehmen zu nennen, jeweils {runs}-mal, weil dieselbe Frage jedes Mal anders beantwortet werden kann. Danach wird jede Antwort ausgewertet und die empfohlenen Unternehmen werden der Reihe nach erfasst.",
       methodRecordTitle: "Was gespeichert wird",
       methodRecordBody: "Für jede Frage: in wie vielen Antworten Ihr Unternehmen genannt wird und an welcher Position, der Satz, der es nennt, die anderen genannten Unternehmen, die Ihren Markt bedienen (nie Ihr eigenes und keine Unternehmen aus einem anderen Land oder Sprachraum), und ob Ihre Website-Adresse vorkommt. Die vollständigen Antworten werden nicht gespeichert.",
       methodScoreTitle: "So wird der Wert berechnet",
@@ -18061,7 +18130,7 @@ const de: Messages = {
       regenerating: "Fragen werden geschrieben…",
       regenerated: "{count} neue Fragen geschrieben. Klicken Sie auf {action}, um sie zu prüfen.",
       rewriteTitle: "Fragen zum Aktualisieren",
-      rewriteNotice: "{count} der von uns vorgeschlagenen Fragen sind nicht auf {language}, der Sprache Ihrer Artikel, oder wurden geschrieben, bevor die Fragen Ihrem Content-Plan folgten. Sie können sie für {region} neu schreiben lassen.",
+      rewriteNotice: "{count} der von uns vorgeschlagenen Fragen sind nicht auf {language}, der Sprache Ihrer Artikel. Sie können sie für {region} neu schreiben lassen.",
     },
     backlinks: {
       title: "Links von anderen Websites",
@@ -18256,7 +18325,7 @@ const de: Messages = {
       whatTitle: "Was das bewirkt",
       whatBody: "Das RepGet-Team setzt relevante Links aus Partnerartikeln auf die von Ihnen genannten Seiten und kann Partnerlinks in Ihre Artikel setzen, bevor diese veröffentlicht werden. Ihr Workspace verdient Credits für jeden gehosteten Link und gibt Credits für jeden erhaltenen Link aus – erst wenn der Link live bestätigt ist. Automatische Partnerlinks werden nur in Ihre Artikel gesetzt, wenn Sie unten den Backlink-Austausch einschalten.",
       offNote: "Wenn Sie das ausschalten, werden keine neuen Links mehr arrangiert. Bereits gesetzte Links bleiben bestehen und werden weiter geprüft und gutgeschrieben.",
-      inReview: "{n} Ihrer Artikel werden vom RepGet-Team geprüft.",
+      inReview: "Einer Ihrer Artikel wird vom RepGet-Team geprüft.|{n} Ihrer Artikel werden vom RepGet-Team geprüft.",
       ratingTitle: "Mindestautorität",
       ratingHelp: "Die Mindestautorität einer Website, die auf Sie verlinkt.",
       ratingUnconfigured: "Noch nicht verfügbar: Die Autorität der Netzwerk-Websites wird nicht gemessen, daher kann kein Minimum durchgesetzt werden. Das RepGet-Team prüft jede verlinkende Website von Hand.",
@@ -18807,6 +18876,14 @@ const de: Messages = {
       darkMode: "Dunkelmodus",
       skipped: "Übersprungen",
       hideSetupSteps: "Schritte ausblenden",
+      showStepNamed: "{title} anzeigen",
+      hideStepNamed: "{title} ausblenden",
+      openStepNamed: "{title} öffnen",
+      setupStepOf: "Einrichtung · Schritt {n} von {total}",
+      showSteps: "Schritte anzeigen",
+      hideSteps: "Schritte ausblenden",
+      showSetupStepsLeft: "Einrichtungsschritte anzeigen (offen: {n})",
+      setupDoneNote: "{done} von {total} erledigt. Dieses Feld schließt sich von selbst, sobald die erforderlichen Schritte erledigt sind.",
       setupProgress: "Fortschritt der Einrichtung",
       secureCheckout: "Sichere Zahlung",
       skipForNow: "Vorerst überspringen",
@@ -18970,6 +19047,7 @@ const de: Messages = {
       titleLabel: "Titel",
       characters: "{count}/{max}",
       post: "Posten · {price}",
+      postFree: "Posten · ohne Credits",
       posting: "Wird gespeichert…",
       copied: "Text kopiert. Fügen Sie ihn auf {platform} ein und posten Sie ihn.",
       popupBlocked: "Ihr Browser hat den neuen Tab blockiert. Der Text ist kopiert: Öffnen Sie {platform} und fügen Sie ihn ein.",

@@ -1,8 +1,10 @@
 # AI visibility check: engines, settings and cost
 
 The weekly AI visibility check (`src/inngest/functions/check-geo.ts`) puts each of a website's questions
-to the assistants this deployment is set up for, with web search on, a few times each, and stores the share
-of answers that name the business. Code: `src/lib/geo/engines.ts` (which engines, which models, how many runs),
+to the assistants this deployment is set up for, a few times each, and stores the share of answers that
+name the business. Web search is asked for, but an assistant that refuses it is asked again without it, and
+each answer stores whether it had web search (the page's method section reads that, `src/lib/geo/last-check.ts`).
+Code: `src/lib/geo/engines.ts` (which engines, which models, how many runs),
 `src/lib/geo/assistants.ts` (the calls and the price of each answer).
 
 ## Which assistants are asked

@@ -40,6 +40,7 @@ import { cn } from "@/lib/utils";
 
 import {
   annualSaving,
+  currentCardId,
   formatMoney,
   payPalForPlan,
   payPalIntervalBlocked,
@@ -166,6 +167,8 @@ export function PlanPicker({
     );
   /** "Grow" on both tabs: the yearly rows are named "Grow (Annual)", and the switch already says which. */
   const nameOf = (plan: PlanRow) => monthlyByTier.get(plan.tier)?.name ?? plan.name;
+  // The website's plan; for an older catalogue's row, the card of its tier and period (billing-view.ts).
+  const currentId = currentCardId(plans, subscription, entitled);
 
   function choose(plan: PlanRow) {
     setChosen(plan);
@@ -179,7 +182,7 @@ export function PlanPicker({
 
   function planCard(plan: PlanRow) {
     const view = planCards[plan.id] ?? null;
-    const isCurrent = subscription?.planId === plan.id && entitled;
+    const isCurrent = currentId === plan.id;
     const methods = planMethods(plan, options, subscription);
     const intervalBlocked = payPalIntervalBlocked(subscription, plan, options);
     const featured = isDirectPurchaseTier(plan.tier);

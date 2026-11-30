@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, ChevronUp, Lock, X } from "lucide-react";
+import { format } from "@/lib/i18n/format";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -249,7 +250,7 @@ export function SetupTracker({
         <button
           type="button"
           onClick={restore}
-          aria-label={`Show setup steps - ${progress.remaining} left`}
+          aria-label={format(t.showSetupStepsLeft, { n: progress.remaining })}
           className="flex items-center gap-2 rounded-full border bg-card py-2 pr-4 pl-2.5 shadow-lg transition-colors hover:bg-accent"
         >
           <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
@@ -290,12 +291,12 @@ export function SetupTracker({
       <div className="overflow-hidden rounded-2xl border bg-card shadow-lg">
         <div className="flex items-center gap-2 border-b px-4 py-3">
           <p className="min-w-0 flex-1 text-sm font-semibold">
-            Set up &middot; Step {currentIndex + 1} of {progress.total}
+            {format(t.setupStepOf, { n: currentIndex + 1, total: progress.total })}
           </p>
           <button
             type="button"
             onClick={() => setCollapsed((value) => !value)}
-            aria-label={collapsed ? "Show steps" : "Hide steps"}
+            aria-label={collapsed ? t.showSteps : t.hideSteps}
             className="rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
           >
             <ChevronDown
@@ -364,8 +365,7 @@ export function SetupTracker({
 
             <div className="border-t px-4 py-3">
               <p className="text-xs text-muted-foreground">
-                {progress.done} of {progress.total} done. This closes itself when the
-                required steps are finished.
+                {format(t.setupDoneNote, { done: progress.done, total: progress.total })}
               </p>
               {/*
                 The next action, not a link back to the checklist.

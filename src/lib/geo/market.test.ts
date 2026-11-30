@@ -41,7 +41,24 @@ describe("the language and market of a website's questions", () => {
       { isSuggested: false, language: null },
     ];
     expect(questionsToRewrite(prompts, "Ukrainian")).toBe(2);
-    expect(questionsToRewrite(prompts, null)).toBe(2);
+    // Only the Ukrainian one: an older question with no language was written in English.
+    expect(questionsToRewrite(prompts, null)).toBe(1);
+    expect(questionsToRewrite(prompts, "en")).toBe(1);
     expect(questionsToRewrite([{ isSuggested: false, language: null }], "Ukrainian")).toBe(0);
+  });
+
+  it("does not flag an English website's older English questions (live test of 2026-11-29)", () => {
+    const older = [{ isSuggested: true, language: null }, { isSuggested: true }, { isSuggested: true, language: "English" }];
+    expect(questionsToRewrite(older, "English")).toBe(0);
+    expect(questionsToRewrite(older, null)).toBe(0);
+  });
+
+  it("never says the questions were written before the content plan", async () => {
+    const { LOCALES } = await import("@/lib/i18n/config");
+    const { getMessages } = await import("@/lib/i18n/messages");
+    for (const locale of LOCALES) {
+      // The notice says only "not in {language}": it is shown only for questions that are not.
+      expect(getMessages(locale).app.geo.rewriteNotice).not.toMatch(/content plan|plan de conten|piano dei contenuti|Content-Plan/i);
+    }
   });
 });

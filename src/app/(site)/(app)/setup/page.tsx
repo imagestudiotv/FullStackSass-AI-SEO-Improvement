@@ -8,6 +8,7 @@ import { requireSession } from "@/lib/auth-guard";
 import { plural } from "@/lib/i18n/format";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { getLaunchState } from "@/lib/onboarding/launch";
+import { localizeLaunchSteps } from "@/lib/onboarding/launch-copy";
 import { countedSteps } from "@/lib/onboarding/progress";
 import { TASKS_COPY } from "@/lib/i18n/tasks";
 import { getOnboardingState } from "@/lib/onboarding/steps";
@@ -91,6 +92,8 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
   const launch = await getLaunchState(site.id);
   // The one count (lib/onboarding/progress.ts): the sidebar, the tracker and Tasks show the same.
   const { done, total } = launch.progress;
+  // getLaunchState is English for support; the customer reads their own language.
+  const steps = localizeLaunchSteps(launch.steps, locale);
 
   return (
     <div className="mx-auto w-full max-w-3xl">
@@ -167,7 +170,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
 
             {/* Segmented bar, one block per counted step, as drawn. */}
             <div className="mt-4 flex gap-1.5">
-              {countedSteps(launch.steps).map((step) => (
+              {countedSteps(steps).map((step) => (
                 <span
                   key={step.id}
                   title={step.title}
@@ -191,7 +194,7 @@ export default async function SetupPage({ searchParams }: PageProps<"/setup">) {
       </div>
 
       <SetupSteps
-        steps={launch.steps}
+        steps={steps}
         t={t.app.common}
         labels={{ optional: TASKS_COPY[locale].optional, toDo: TASKS_COPY[locale].toDo }}
       />

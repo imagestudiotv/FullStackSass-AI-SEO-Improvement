@@ -2,6 +2,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { getMessages } from "@/lib/i18n/messages";
+import { localizeLaunchSteps } from "@/lib/onboarding/launch-copy";
+
 import { SetupTracker } from "./setup-tracker";
 
 const state = vi.hoisted(() => ({ pathname: "/dashboard" }));
@@ -37,5 +40,16 @@ describe("the badge counts what Setup counts", () => {
     const html = renderToStaticMarkup(createElement(SetupTracker, { steps: withLaunch }));
     expect(html).toContain("Show setup steps - 1 left");
     expect(html).not.toContain("Show setup steps - 2 left");
+  });
+});
+
+describe("the panel speaks the account's language", () => {
+  it("labels the Spanish badge in Spanish", () => {
+    state.pathname = "/dashboard";
+    const html = renderToStaticMarkup(
+      createElement(SetupTracker, { steps: localizeLaunchSteps(steps, "es"), t: getMessages("es").app.common }),
+    );
+    expect(html).toContain("Mostrar los pasos de configuración (pendientes: 1)");
+    expect(html).not.toContain("Show setup steps");
   });
 });

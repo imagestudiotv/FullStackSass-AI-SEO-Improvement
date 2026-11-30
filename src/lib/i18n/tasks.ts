@@ -32,6 +32,8 @@ export type TasksCopy = {
   unavailable: string;
   work: Record<WorkTaskId, Row>;
   steps: Record<SetupTask["id"], Row>;
+  /** The checklist's closing "Launched live" row on /setup: its description before (pending) and after (live) everything required is done, and the expanded text. */
+  launched: { title: string; live: string; pending: string; detail: string };
   account: Record<"social" | "video", Row>;
   /**
    * The dashboard's note for a website whose plan has just started: onboarding
@@ -78,6 +80,7 @@ export const TASKS_COPY: Record<Locale, TasksCopy> = {
       backlinks: { title: "Activate the backlink exchange", help: "Host articles for related businesses and earn links back to you." },
       prompts: { title: "Generate prompts & start AI tracking", help: "The questions customers ask AI assistants, and whether you are named in the answer." },
     },
+    launched: { title: "Launched live", live: "Everything is running. Nothing more to set up.", pending: "Finish the steps above and everything starts running by itself.", detail: "Auto-publishing and AI visibility tracking are running for your site. Nothing more to set up - watch the results on your dashboard." },
     welcome: { title: "{domain} is ready, and RepGet has started", body: "Your content plan and AI visibility questions are being prepared. Connecting your website, Google and the rest of the set-up are in Tasks, whenever you have a minute.", cta: "Open Tasks" },
     account: {
       social: { title: "Connect your social media channels", help: "We suggest posts and replies for every channel you connect." },
@@ -120,6 +123,7 @@ export const TASKS_COPY: Record<Locale, TasksCopy> = {
       backlinks: { title: "Active el intercambio de backlinks", help: "Aloje artículos de negocios afines y consiga enlaces hacia su sitio." },
       prompts: { title: "Genere preguntas y active el seguimiento de IA", help: "Las preguntas que los clientes hacen a los asistentes de IA, y si usted aparece en la respuesta." },
     },
+    launched: { title: "En marcha", live: "Todo está funcionando. No queda nada por configurar.", pending: "Complete los pasos anteriores y todo empezará a funcionar solo.", detail: "La publicación automática y el seguimiento de visibilidad en IA ya funcionan para su sitio. No queda nada por configurar: vea los resultados en su panel." },
     welcome: { title: "{domain} está listo y RepGet ya ha empezado", body: "Estamos preparando su plan de contenido y sus preguntas de visibilidad en IA. Conectar su sitio web, Google y el resto de la configuración le esperan en Tareas, cuando tenga un minuto.", cta: "Abrir Tareas" },
     account: {
       social: { title: "Conecte sus redes sociales", help: "Le sugerimos publicaciones y respuestas para cada canal que conecte." },
@@ -162,6 +166,7 @@ export const TASKS_COPY: Record<Locale, TasksCopy> = {
       backlinks: { title: "Activez l’échange de backlinks", help: "Hébergez des articles d’entreprises proches et obtenez des liens vers votre site." },
       prompts: { title: "Générez des questions et lancez le suivi IA", help: "Les questions que les clients posent aux assistants IA, et si vous êtes cité dans la réponse." },
     },
+    launched: { title: "Lancé", live: "Tout fonctionne. Plus rien à configurer.", pending: "Terminez les étapes ci-dessus et tout se met en marche tout seul.", detail: "La publication automatique et le suivi de la visibilité IA fonctionnent pour votre site. Plus rien à configurer : suivez les résultats sur votre tableau de bord." },
     welcome: { title: "{domain} est prêt, et RepGet a commencé", body: "Votre plan de contenu et vos questions de visibilité IA sont en préparation. La connexion de votre site, de Google et le reste de la configuration vous attendent dans Tâches, quand vous aurez une minute.", cta: "Ouvrir les tâches" },
     account: {
       social: { title: "Connectez vos réseaux sociaux", help: "Nous suggérons des publications et des réponses pour chaque canal connecté." },
@@ -204,6 +209,7 @@ export const TASKS_COPY: Record<Locale, TasksCopy> = {
       backlinks: { title: "Attivi lo scambio di backlink", help: "Ospiti articoli di attività affini e ottenga link verso il suo sito." },
       prompts: { title: "Generi domande e avvii il monitoraggio IA", help: "Le domande che i clienti fanno agli assistenti IA, e se lei viene citato nella risposta." },
     },
+    launched: { title: "Attivo", live: "Tutto è in funzione. Non resta nulla da configurare.", pending: "Completi i passaggi qui sopra e tutto partirà da solo.", detail: "La pubblicazione automatica e il monitoraggio della visibilità IA sono attivi per il suo sito. Non resta nulla da configurare: segua i risultati nella sua dashboard." },
     welcome: { title: "{domain} è pronto e RepGet ha iniziato", body: "Stiamo preparando il Suo piano dei contenuti e le domande di visibilità IA. Il collegamento del sito web, di Google e il resto della configurazione La aspettano in Attività, quando ha un minuto.", cta: "Apri Attività" },
     account: {
       social: { title: "Colleghi i suoi social", help: "Suggeriamo post e risposte per ogni canale che collega." },
@@ -246,6 +252,7 @@ export const TASKS_COPY: Record<Locale, TasksCopy> = {
       backlinks: { title: "Aktivieren Sie den Backlink-Austausch", help: "Veröffentlichen Sie Artikel verwandter Unternehmen und erhalten Sie Links zu Ihrer Website." },
       prompts: { title: "Erstellen Sie Fragen und starten Sie das KI-Tracking", help: "Die Fragen, die Kunden KI-Assistenten stellen, und ob Sie in der Antwort genannt werden." },
     },
+    launched: { title: "Live gestartet", live: "Alles läuft. Es ist nichts mehr einzurichten.", pending: "Erledigen Sie die Schritte oben, dann läuft alles von selbst.", detail: "Automatisches Veröffentlichen und das KI-Sichtbarkeits-Tracking laufen für Ihre Website. Es ist nichts mehr einzurichten - verfolgen Sie die Ergebnisse auf Ihrem Dashboard." },
     welcome: { title: "{domain} ist bereit, und RepGet hat begonnen", body: "Ihr Content-Plan und Ihre Fragen zur KI-Sichtbarkeit werden vorbereitet. Die Verbindung Ihrer Website, Google und die übrige Einrichtung warten unter Aufgaben, sobald Sie eine Minute haben.", cta: "Aufgaben öffnen" },
     account: {
       social: { title: "Verbinden Sie Ihre sozialen Netzwerke", help: "Wir schlagen Beiträge und Antworten für jeden verbundenen Kanal vor." },

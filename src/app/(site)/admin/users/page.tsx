@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { listUsers, type AdminUser } from "@/lib/admin/actions";
 import { requireAdmin } from "@/lib/admin/guard";
-import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
+import { DATE_RANGES, pageFrom, showsFree } from "@/lib/admin/shared";
 
 import { AdminPage, AdminPageHeader } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
@@ -33,6 +33,7 @@ type Membership = {
   status: string | null;
   planName: string | null;
   planInterval: string | null;
+  onFree: boolean;
 };
 
 type Person = Pick<AdminUser, "id" | "name" | "email" | "createdAt" | "websites"> & {
@@ -73,6 +74,7 @@ function byPerson(rows: AdminUser[]): Person[] {
       status: row.organizationStatus,
       planName: row.planName,
       planInterval: row.planInterval,
+      onFree: row.onFree,
     };
     const index = person.workspaces.findIndex((entry) => entry.organizationId === row.organizationId);
     if (index === -1) person.workspaces.push(membership);
@@ -91,7 +93,10 @@ function PlanLine({ workspace }: { workspace: Membership }) {
         answer to what a customer pays for; "active" only says a subscription
         exists.
       */}
-      {workspace.planName ? (
+      {/* On the Free plan with no live subscription: "Free", not an old plan's name or "No plan". */}
+      {showsFree(workspace.status, workspace.onFree) ? (
+        <span>Free</span>
+      ) : workspace.planName ? (
         <span>
           {workspace.planName}
           {workspace.planInterval ? <span className="text-muted-foreground"> / {workspace.planInterval}</span> : null}

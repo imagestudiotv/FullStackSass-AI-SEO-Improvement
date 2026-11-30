@@ -2,7 +2,7 @@ import { BookOpen } from "lucide-react";
 
 import { WorkspaceSection } from "@/components/workspace/section";
 import { positionWeight } from "@/lib/geo/score";
-import type { GeoMethod } from "@/lib/geo/shared";
+import type { GeoMethod, GeoSearchUse } from "@/lib/geo/shared";
 import { format } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 
@@ -15,16 +15,24 @@ const points = (position: number) => Math.round(positionWeight(position) * 100);
  * "Claude (claude-haiku-5-5, web search on), ChatGPT (gpt-5-mini, web search
  * was not available in this check)": web search as the latest check stored
  * it for each answer, not as the settings intend. An older check that did
- * not record its model shows the assistant and web search only.
+ * not record its model shows the assistant and web search only. When web
+ * search is "unknown" (an older check, or none yet) nothing is said about it:
+ * "Claude (claude-haiku-5-5)", or just "Claude".
  */
 export function engineList(method: GeoMethod, t: GeoText): string {
-  const search = { on: t.methodSearchOn, off: t.methodSearchOff, partly: t.methodSearchPartly } as const;
+  const search: Record<GeoSearchUse, string | null> = {
+    on: t.methodSearchOn,
+    off: t.methodSearchOff,
+    partly: t.methodSearchPartly,
+    unknown: null,
+  };
   return method.engines
-    .map((engine) =>
-      engine.model
-        ? format(t.methodEngine, { name: engine.name, model: engine.model, search: search[engine.webSearch] })
-        : `${engine.name} (${search[engine.webSearch]})`,
-    )
+    .map((engine) => {
+      const phrase = search[engine.webSearch];
+      if (engine.model && phrase) return format(t.methodEngine, { name: engine.name, model: engine.model, search: phrase });
+      const detail = engine.model || phrase;
+      return detail ? `${engine.name} (${detail})` : engine.name;
+    })
     .join(", ");
 }
 

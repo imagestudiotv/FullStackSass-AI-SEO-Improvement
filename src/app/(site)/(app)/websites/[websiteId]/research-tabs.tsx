@@ -13,6 +13,7 @@ import {
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { format } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -78,6 +79,8 @@ type ResearchTabsProps = {
   tStatus: Messages["app"]["status"];
   /** The calendar's own slice, forwarded to it. */
   tCalendar: Messages["app"]["calendar"];
+  /** The reader's language, forwarded to the calendar for month and weekday names. */
+  locale?: Locale;
 };
 
 /** Rows per page on the Opportunities table; the first is the default. */
@@ -124,6 +127,7 @@ export function ResearchTabs({
   tCalendar,
   tCommon,
   tStatus,
+  locale,
 }: ResearchTabsProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -463,6 +467,7 @@ export function ResearchTabs({
               t={tCalendar}
               tCommon={tCommon}
               tStatus={tStatus}
+              locale={locale}
             />
           </CardContent>
         </Card>

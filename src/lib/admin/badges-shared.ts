@@ -40,7 +40,8 @@ export function seenPathOf(pathname: string): SeenPath | null {
   return SEEN_PATHS.find((path) => pathname === path || pathname.startsWith(`${path}/`)) ?? null;
 }
 
-export type BadgePart = { href: string; count: number; kind: "waiting" | "new"; what: string };
+/** `what` as the sidebar says many; `one` for a count of 1 ("1 website with a failed analysis"), else `what` is used. */
+export type BadgePart = { href: string; count: number; kind: "waiting" | "new"; what: string; one?: string };
 
 /** Puts the counts of each page together. */
 export function assembleBadges(parts: BadgePart[]): AdminBadges {
@@ -51,7 +52,7 @@ export function assembleBadges(parts: BadgePart[]): AdminBadges {
     badge.count += part.count;
     if (part.kind === "waiting") badge.waiting += part.count;
     else badge.fresh += part.count;
-    badge.detail = [badge.detail, `${part.count} ${part.what}`].filter(Boolean).join(", ");
+    badge.detail = [badge.detail, `${part.count} ${part.count === 1 ? (part.one ?? part.what) : part.what}`].filter(Boolean).join(", ");
   }
   for (const badge of Object.values(badges)) {
     badge.text = [badge.waiting > 0 ? `${badge.waiting} waiting` : "", badge.fresh > 0 ? `${badge.fresh} new` : ""].filter(Boolean).join(", ");

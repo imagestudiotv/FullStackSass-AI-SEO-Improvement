@@ -52,6 +52,7 @@ import { cn } from "@/lib/utils";
 import type { PlanCardView } from "./plan-cards";
 import { PlanPicker, type PlanPayment } from "./plan-picker";
 import {
+  onPlanNotShown,
   paymentOptions,
   subscriptionStatus,
   upgradeSentence,
@@ -645,7 +646,8 @@ export function BillingClient({
           websiteId={websiteId}
           websiteSubscriptions={websiteSubscriptions}
           processorNote={processorNote}
-          priceNote={payable && regularPrice ? copy.regularPrice : null}
+          // Not for a plan row no longer sold: its card is matched by tier (currentCardId), and "regular prices shown here" would not describe it.
+          priceNote={payable && regularPrice && !onPlanNotShown(plans, subscription) ? copy.regularPrice : null}
           offer={offer}
           annualNote={annualNote}
           selectedTier={selectedPlan?.tier ?? null}

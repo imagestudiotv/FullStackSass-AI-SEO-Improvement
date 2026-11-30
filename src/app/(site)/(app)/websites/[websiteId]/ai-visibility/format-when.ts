@@ -29,3 +29,15 @@ export function formatWhen(value: Date | string, locale: Locale, withTime = fals
     ...(withTime ? { hour: "2-digit", minute: "2-digit", timeZoneName: "short" } : {}),
   });
 }
+
+/**
+ * When the next check is available, in the reader's language and in UTC: the
+ * date alone for the Free plan's next month (midnight UTC), with the time for
+ * the rolling weekly cap, whose slot frees at the minute the oldest check of
+ * the last seven days ages out.
+ */
+export function nextCheckDate(value: Date | string, locale: Locale): string {
+  const date = new Date(value);
+  const midnight = date.getUTCHours() === 0 && date.getUTCMinutes() === 0;
+  return formatWhen(date, locale, !midnight);
+}
