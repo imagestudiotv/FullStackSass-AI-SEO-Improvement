@@ -21,7 +21,7 @@ export async function correctResearchDraft(
   html: string, brief: ArticleBrief, research: ResearchBrief, measure?: MeasureAi,
 ): Promise<{ bodyHtml: string; wordCount: number }> {
   if (!needsEvidenceCorrection(html, research)) throw new Error("Draft is not eligible for evidence correction");
-  const route = articleTask("evidence_correction");
+  const route = articleTask("evidence_correction", false, { qualityV2: brief.qualityV2 });
   const response = await measuredRequest("evidence_correction", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
     output_config: { format: { type: "json_schema", schema: {

@@ -51,10 +51,20 @@ describe("the writer's model on the quality switch", () => {
     }
   });
 
-  it("changes no other task, and an ARTICLE_MODEL_* value still wins", () => {
-    for (const task of ["research", "evidence_check", "evidence_correction", "format_check", "format_correction", "image_scene"] as const) {
+  it("is Opus 5.5 wherever Sonnet was used, keeps the Haiku tasks, and an ARTICLE_MODEL_* value still wins", () => {
+    // Owner decision 2026-11-30: every Sonnet step moves to Opus 5.5 on the switch.
+    for (const task of ["source_selection", "research", "evidence_correction", "format_correction"] as const) {
+      for (const researched of [false, true]) {
+        expect(articleTask(task, researched).model).toMatch(/^claude-sonnet-5/);
+        expect(articleTask(task, researched, { qualityV2: true })).toEqual({ ...articleTask(task, researched), model: QUALITY_WRITER_MODEL });
+      }
+    }
+    // Already Opus, or short sorting and labelling jobs on Haiku: unchanged.
+    for (const task of ["evidence_check", "research_plan", "image_scene", "body_scenes", "format_classify", "format_check", "visual_blocks"] as const) {
       expect(articleTask(task, true, { qualityV2: true })).toEqual(articleTask(task, true));
     }
+    vi.stubEnv("ARTICLE_MODEL_RESEARCH", "claude-sonnet-5-5");
+    expect(articleTask("research", false, { qualityV2: true }).model).toBe("claude-sonnet-5-5");
     vi.stubEnv("ARTICLE_MODEL_BODY", "claude-sonnet-5-5");
     expect(articleTask("body", true, { qualityV2: true }).model).toBe("claude-sonnet-5-5");
   });

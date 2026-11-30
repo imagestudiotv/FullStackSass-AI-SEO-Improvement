@@ -18,36 +18,45 @@ export type AiMeasurement = {
 };
 export type MeasureAi = (measurement: AiMeasurement) => Promise<void>;
 
-/** The outline and body writer for a website on the quality switch (lib/quality/switch.ts). */
+/**
+ * The model for every reasoning and writing step of a website on the quality
+ * switch (lib/quality/switch.ts): the outline and body, choosing and reading
+ * the sources, the evidence and format corrections, and the topic plan
+ * (lib/keywords/cluster.ts, calendar.ts). Owner decision 2026-11-30: Opus 5.5
+ * wherever Sonnet was used. Short sorting and labelling jobs stay on Haiku.
+ */
 export const QUALITY_WRITER_MODEL = "claude-opus-5-5";
 
 /**
  * Article experiments never change keyword research, GEO, or the marketing blog.
  *
- * `options.qualityV2`: the website is on the quality switch, so the outline
- * and the body default to QUALITY_WRITER_MODEL (quality plan, Step 3.1). An
- * ARTICLE_MODEL_* value still wins, and every other task is unchanged.
+ * `options.qualityV2`: the website is on the quality switch, so every task
+ * that otherwise runs on Sonnet (outline, body, source selection, research,
+ * evidence and format corrections) defaults to QUALITY_WRITER_MODEL. An
+ * ARTICLE_MODEL_* value still wins; the Haiku tasks are unchanged.
  */
 export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean } = {}) {
-  const writer = options.qualityV2 === true ? QUALITY_WRITER_MODEL : researched ? "claude-sonnet-5-5" : MODELS.GENERATION;
+  const quality = options.qualityV2 === true;
+  const writer = quality ? QUALITY_WRITER_MODEL : researched ? "claude-sonnet-5-5" : MODELS.GENERATION;
+  const reasoning = quality ? QUALITY_WRITER_MODEL : "claude-sonnet-5-5";
   const defaults = {
     research_plan: MODELS.EXTRACTION,
     // Matching a medium/method across ambiguous search results needs reasoning.
-    source_selection: "claude-sonnet-5-5",
+    source_selection: reasoning,
     // Relevance and factual scope require reasoning, not just extraction.
-    research: "claude-sonnet-5-5",
+    research: reasoning,
     outline: writer,
     body: writer,
     // Evidence reasoning is not simple extraction: preserve platform/date scope.
     evidence_check: "claude-opus-5-5",
-    evidence_correction: "claude-sonnet-5-5",
+    evidence_correction: reasoning,
     image_scene: MODELS.EXTRACTION,
     body_scenes: MODELS.EXTRACTION,
     // The article's format from the search results, and whether it was delivered (lib/articles/format.ts): short, structured.
     format_classify: MODELS.EXTRACTION,
     format_check: MODELS.EXTRACTION,
     // A rewrite of the article itself: the writer's own model.
-    format_correction: researched ? "claude-sonnet-5-5" : MODELS.GENERATION,
+    format_correction: writer,
     // The graphic, map card and contact card (lib/articles/blocks/plan.ts): choosing among given facts, short.
     visual_blocks: MODELS.EXTRACTION,
   };

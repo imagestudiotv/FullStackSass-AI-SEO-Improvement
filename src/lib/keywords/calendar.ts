@@ -248,6 +248,8 @@ export async function planCalendar(
     existingTitles?: string[];
     /** The website's language: its grammatical dashes stay in the titles (lib/articles/dashes.ts). */
     language?: string | null;
+    /** MODELS.GENERATION unless given: Opus 5.5 for a website on the quality switch (QUALITY_WRITER_MODEL). */
+    model?: string;
   } = {},
 ): Promise<PlannedArticle[]> {
   if (!isAiConfigured()) {
@@ -358,7 +360,7 @@ export async function planCalendar(
   */
   const response = await anthropic.messages
     .stream({
-      model: MODELS.GENERATION,
+      model: schedule.model ?? MODELS.GENERATION,
       max_tokens: maxTokens,
       /*
         No extended thinking. Sonnet 5 thinks by default, and the thinking

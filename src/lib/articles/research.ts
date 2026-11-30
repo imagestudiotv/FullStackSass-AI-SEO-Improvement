@@ -54,7 +54,7 @@ const candidateSelectionSchema = z.object({ ids: z.array(z.number().int().min(1)
 export async function rankResearchSources(brief: ArticleBrief, candidates: ResearchCandidate[], measure?: MeasureAi): Promise<ResearchCandidate[]> {
   const choices = candidates.slice(0, 60);
   if (choices.length < 2) return choices;
-  const route = articleTask("source_selection");
+  const route = articleTask("source_selection", false, { qualityV2: brief.qualityV2 });
   const response = await measuredRequest("source_selection", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
     output_config: { format: zodOutputFormat(candidateSelectionSchema) },
@@ -328,7 +328,7 @@ export async function synthesizeResearch(
   if (sources.length < 2) return { ...base, status: "incomplete", warnings: ["Not enough readable source material. Review the article before publishing."] };
   const passages = researchPassages(sources);
   if (!passages.length) return { ...base, status: "incomplete", warnings: ["No usable source passages. Review before publishing."] };
-  const route = articleTask("research");
+  const route = articleTask("research", false, { qualityV2: brief.qualityV2 });
   const response = await measuredRequest("research", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
     output_config: { format: zodOutputFormat(selectionSchema) },

@@ -52,6 +52,7 @@ vi.mock("@/lib/keywords/cluster", () => ({
 const calendar = vi.hoisted(() => ({ planCalendar: vi.fn() }));
 vi.mock("@/lib/keywords/calendar", async (original) => ({ ...(await original<object>()), planCalendar: calendar.planCalendar }));
 
+import { clusterKeywords } from "@/lib/keywords/cluster";
 import { researchKeywords } from "./research-keywords";
 
 let test: TestDb;
@@ -159,6 +160,8 @@ const intentOf = async (websiteId: string, term: string) =>
   (await test.db.select({ term: keywords.term, intent: keywords.intent }).from(keywords).where(eq(keywords.websiteId, websiteId))).find((row) => row.term === term)?.intent;
 const purposes = async (websiteId: string) =>
   (await test.db.select().from(usageEvents).where(eq(usageEvents.websiteId, websiteId))).map((event) => (event.metadata as { purpose?: string } | null)?.purpose);
+// The topic plan's model: the clustering's 3rd argument and the calendar's options.
+const plannerModels = () => [vi.mocked(clusterKeywords).mock.lastCall?.[2], (calendar.planCalendar.mock.lastCall?.[3] as { model?: string } | undefined)?.model];
 const plannedPillars = () => (calendar.planCalendar.mock.calls[0][0] as { pillarKeyword: string }[]).map((cluster) => cluster.pillarKeyword).sort();
 
 describe("keyword research with the quality switch OFF: today's run", () => {
@@ -191,6 +194,7 @@ describe("keyword research with the quality switch OFF: today's run", () => {
     expect(items.find((item) => item.targetKeyword === "fotografo matrimonio milano")?.title).toBe("Fotografo di matrimonio a New York: i costi");
     expect(await purposes(websiteId)).not.toEqual(expect.arrayContaining(["keyword_fit"]));
     expect(await purposes(websiteId)).not.toEqual(expect.arrayContaining(["topic_fit"]));
+    expect(plannerModels()).toEqual(["claude-sonnet-5", "claude-sonnet-5"]);
   });
 
   it("is off for every website not named, even with QUALITY_V2=on", async () => {
@@ -231,6 +235,8 @@ describe("keyword research with the quality switch ON", () => {
       { term: "las vegas wedding chapel", reason: 'market: names "las vegas" (US), market Italy' },
     ]));
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ step: "check-fit", removedStored: 3 }), expect.any(String));
+    // Owner decision 2026-11-30: the topic plan on Opus 5.5, as the writer.
+    expect(plannerModels()).toEqual(["claude-opus-5-5", "claude-opus-5-5"]);
   });
 
   it("merges small-word near-duplicates into one keyword", async () => {

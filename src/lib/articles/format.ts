@@ -135,7 +135,7 @@ export async function correctArticleFormat(
   measure?: MeasureAi,
 ): Promise<{ bodyHtml: string; wordCount: number }> {
   const researched = brief.research?.status === "ready";
-  const route = articleTask("format_correction", researched);
+  const route = articleTask("format_correction", researched, { qualityV2: brief.qualityV2 });
   const response = await measuredRequest("format_correction", () => anthropic.messages.create({
     model: route.model,
     max_tokens: route.maxTokens,

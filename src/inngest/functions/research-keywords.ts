@@ -11,6 +11,7 @@ import {
 } from "@/lib/billing/spend-quota";
 import { labsMarket } from "@/lib/providers/dataforseo-markets";
 import { MODELS } from "@/lib/ai/client";
+import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
 import { db } from "@/lib/db";
 import { clusters, keywords, websites } from "@/lib/db/schema";
 import { businessFactsFor } from "@/lib/quality/facts";
@@ -185,6 +186,8 @@ export const researchKeywords = inngest.createFunction(
       `site` came back through JSON on a replay, so its date may be a string.
     */
     const v2 = isQualityV2({ id: websiteId, createdAt: site.createdAt ? new Date(site.createdAt) : null });
+    // The topic plan (clustering and the calendar): Opus 5.5 on the quality switch, Sonnet 5 otherwise.
+    const plannerModel = v2 ? QUALITY_WRITER_MODEL : MODELS.GENERATION;
 
     const seeds = await step.run("generate-seeds", async () => {
       let profile = {
@@ -877,15 +880,16 @@ export const researchKeywords = inngest.createFunction(
             priorityScore: keyword.priorityScore ?? 0,
           })),
           target,
+          plannerModel,
         ),
       );
 
-      const price = PRICING.llm[MODELS.GENERATION];
+      const price = PRICING.llm[plannerModel];
       await track(organizationId, {
         kind: "llm",
         websiteId,
         provider: "anthropic",
-        model: MODELS.GENERATION,
+        model: plannerModel,
         costUsd: 1.5 * price.inputPer1k + 1.5 * price.outputPer1k,
         metadata: { purpose: "keyword_clustering", clusters: result.length },
       });
@@ -899,7 +903,7 @@ export const researchKeywords = inngest.createFunction(
           // Searches for a business by name, left out of the plan.
           businessNameSearches: everything.length - all.length,
           clusterCount: result.length,
-          model: MODELS.GENERATION,
+          model: plannerModel,
           names: result.slice(0, 8).map((c) => c.name),
         },
         "Keywords clustered",
@@ -1077,6 +1081,7 @@ export const researchKeywords = inngest.createFunction(
           existingTitles: [...covered.siteTitles, ...covered.writtenTitles],
           // Titles keep the dashes this language's grammar needs (lib/articles/dashes.ts).
           language: profiled.language,
+          model: plannerModel,
         }),
       );
       /*
@@ -1089,12 +1094,12 @@ export const researchKeywords = inngest.createFunction(
         ? titled.map((article) => (marketRejection(article.title, scope) && !marketRejection(article.targetKeyword, scope) ? { ...article, title: article.targetKeyword } : article))
         : titled;
 
-      const price = PRICING.llm[MODELS.GENERATION];
+      const price = PRICING.llm[plannerModel];
       await track(organizationId, {
         kind: "llm",
         websiteId,
         provider: "anthropic",
-        model: MODELS.GENERATION,
+        model: plannerModel,
         costUsd: 0.5 * price.inputPer1k + 0.5 * price.outputPer1k,
         metadata: { purpose: "calendar_planning", articles: articles.length },
       });
