@@ -116,8 +116,8 @@ describe("a website on a plan row no longer sold", () => {
 
   it("marks the card of the same tier and period as current, with no switch button onto the new price", () => {
     const html = render(onOldRow);
-    expect(html).toMatch(/id="plan-card-grow"(?:(?!<\/article>).)*Current plan/s);
-    expect(html).not.toMatch(/id="plan-card-scale"(?:(?!<\/article>).)*Current plan/s);
+    expect(html).toMatch(/id="plan-card-grow"(?:(?!<\/article>)[\s\S])*Current plan/);
+    expect(html).not.toMatch(/id="plan-card-scale"(?:(?!<\/article>)[\s\S])*Current plan/);
     // Scale keeps its button; Grow has none.
     expect(buttons(html)).toBe(1);
     // A yearly row on the old catalogue matches no monthly card.
