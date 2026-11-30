@@ -51,8 +51,12 @@ export type GeoOverview = {
   lastCheck?: GeoCheckEngine[];
 };
 
-/** Web search in a check: on for every answer, off for every answer, or off for some. */
-export type GeoSearchUse = "on" | "off" | "partly";
+/**
+ * Web search in a check: on for every answer, off for every answer, or off for
+ * some - or "unknown" when nothing stored says (a check from before answers
+ * were recorded, 2026-11-27, or none yet): the page then claims nothing.
+ */
+export type GeoSearchUse = "on" | "off" | "partly" | "unknown";
 
 /** One assistant as the latest check really asked it (geo_results.answers). */
 export type GeoCheckEngine = {

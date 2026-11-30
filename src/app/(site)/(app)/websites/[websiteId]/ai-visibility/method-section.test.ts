@@ -56,6 +56,25 @@ describe("what the AI visibility page says it measures", () => {
     expect(text.split(t.methodSearchOn)).toHaveLength(2);
   });
 
+  it.each(LOCALES)("does not claim web search for every check in how a check works, in %s", (locale) => {
+    const t = getMessages(locale).app.geo;
+    const ask = methodItems(METHOD, [], t).find((item) => item.title === t.methodAskTitle)?.body ?? "";
+    // Web search is stated per assistant (engineList), from what the check stored.
+    expect(ask).not.toMatch(/web search|búsqueda web|recherche web|ricerca web|Websuche/i);
+  });
+
+  it.each(LOCALES)("says nothing about web search when it is not known, in %s", (locale) => {
+    const t = getMessages(locale).app.geo;
+    const engines = [
+      // An older check, or before the first one: nothing stored says.
+      { name: "Claude", model: "claude-haiku-5-5", webSearch: "unknown" as const },
+      { name: "ChatGPT", model: "", webSearch: "unknown" as const },
+    ];
+    const text = engineList({ ...METHOD, engines }, t);
+    expect(text).toBe("Claude (claude-haiku-5-5), ChatGPT");
+    for (const phrase of [t.methodSearchOn, t.methodSearchOff, t.methodSearchPartly]) expect(text).not.toContain(phrase);
+  });
+
   it.each(LOCALES)("says plainly when no assistant is configured, in %s", (locale) => {
     const t = getMessages(locale).app.geo;
     const items = methodItems({ ...METHOD, engines: [], region: null }, [], t);

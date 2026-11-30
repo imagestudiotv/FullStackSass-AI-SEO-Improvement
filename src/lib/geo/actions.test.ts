@@ -53,6 +53,7 @@ import { deliverJobs, MAX_DELIVERY_ATTEMPTS } from "@/lib/jobs/outbox";
 import { geoPrompts } from "@/lib/db/schema";
 import { checkGeo } from "@/inngest/functions/check-geo";
 import { getGeoOverview, runGeoCheck, suggestGeoPrompts } from "./actions";
+import { nextCheckAt } from "./next-check";
 
 const REPLY = {
   content: [{ type: "text", text: JSON.stringify({ prompts: ["best dentist near me for implants"] }) }],
@@ -356,6 +357,26 @@ describe("the check-geo job, several answers per question", () => {
     const week = 7 * 24 * 60 * 60 * 1000;
     expect(next!.getTime()).toBeGreaterThan(before + week - 60_000);
     expect(next!.getTime()).toBeLessThan(Date.now() + week + 60_000);
+    // The page reads the same moment and disables Check now until then (lib/geo/next-check.ts).
+    expect((await nextCheckAt(websiteId))?.getTime()).toBe(next!.getTime());
+  });
+
+  it("leaves Check now on while a check is left, and for Free says the start of next month once the snapshot is taken", async () => {
+    const paid = await withPrompt();
+    expect(await nextCheckAt(paid.websiteId)).toBeNull();
+    expect((await runGeoCheck(paid.websiteId)).ok).toBe(true);
+    // One of the week's checks taken, others left.
+    expect(await nextCheckAt(paid.websiteId)).toBeNull();
+
+    const free = await withPrompt({ status: null });
+    await test.db.insert(freePlanAccounts).values({ organizationId: free.orgId, websiteId: free.websiteId, domain: `${free.orgId}.example` });
+    expect(await nextCheckAt(free.websiteId)).toBeNull();
+    expect((await runGeoCheck(free.websiteId)).ok).toBe(true);
+    // Counted from the reservation, before the job has written any result.
+    const { calendarMonth } = await import("@/lib/billing/entitlement-period");
+    expect(await nextCheckAt(free.websiteId)).toEqual(calendarMonth().end);
+    // And the server refuses the press the page now disables.
+    expect((await runGeoCheck(free.websiteId)).ok).toBe(false);
   });
 
   it("sends one run per website from the weekly cron", async () => {

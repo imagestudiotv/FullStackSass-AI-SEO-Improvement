@@ -10,7 +10,7 @@ import { summarise } from "@/lib/geo/score";
 import { lastCheckEngines } from "@/lib/geo/last-check";
 import { maxPromptsFor } from "@/lib/geo/allowance";
 import { cleanPrompt, suggestQuestions } from "@/lib/geo/suggest";
-import { weeklyCheckRule } from "@/lib/geo/check-limits";
+import { freeSnapshotRule, weeklyCheckRule } from "@/lib/geo/check-limits";
 import { regenerateQuestions } from "@/lib/geo/regenerate";
 import {
   MAX_PROMPT_LENGTH,
@@ -26,7 +26,6 @@ import type { ActionResult } from "@/lib/websites/actions";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { reserveAndQueue } from "@/lib/jobs/outbox";
 import { nextFreeSlotAt } from "@/lib/billing/spend-quota";
-import { calendarMonth } from "@/lib/billing/entitlement-period";
 import { FREE_PLAN, freePlanMessage } from "@/lib/plans/free-plan";
 import { freePlanSnapshotsThisMonth, isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 
@@ -343,7 +342,7 @@ export async function runGeoCheck(
       // At most a few checks a week, the Monday run included (lib/geo/check-limits.ts).
       weeklyCheckRule(site.id),
       // Free: its one snapshot this month, so two presses cannot both take it.
-      ...(free ? [{ key: `free-plan:geo:${site.id}`, limit: FREE_PLAN.visibilitySnapshotsPerMonth, window: { since: calendarMonth().start } }] : []),
+      ...(free ? [freeSnapshotRule(site.id)] : []),
     ],
     { operation: "geo.check", organizationId: ownerOrgId, websiteId: site.id },
     // Recorded with the slot; delivered now or retried (lib/jobs/outbox.ts).

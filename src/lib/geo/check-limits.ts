@@ -1,4 +1,6 @@
+import { calendarMonth } from "@/lib/billing/entitlement-period";
 import type { QuotaRule } from "@/lib/billing/spend-quota";
+import { FREE_PLAN } from "@/lib/plans/free-plan";
 
 /**
  * How often one website's AI visibility is checked, at most.
@@ -20,4 +22,18 @@ export function weeklyChecks(env: Record<string, string | undefined> = process.e
 /** The spend-ledger rule both the button (runGeoCheck) and the weekly run reserve under. */
 export function weeklyCheckRule(websiteId: string): QuotaRule {
   return { key: `geo-check:week:${websiteId}`, limit: weeklyChecks(), window: { seconds: 7 * 24 * 60 * 60 } };
+}
+
+/**
+ * The Free plan's snapshot rule: FREE_PLAN.visibilitySnapshotsPerMonth in the
+ * UTC calendar month, so two presses cannot both take the month's one. The
+ * button (runGeoCheck) reserves under it; the page (lib/geo/next-check.ts)
+ * counts it to show when the next is available.
+ */
+export function freeSnapshotRule(websiteId: string, now: Date = new Date()): QuotaRule {
+  return {
+    key: `free-plan:geo:${websiteId}`,
+    limit: FREE_PLAN.visibilitySnapshotsPerMonth,
+    window: { since: calendarMonth(now).start },
+  };
 }
