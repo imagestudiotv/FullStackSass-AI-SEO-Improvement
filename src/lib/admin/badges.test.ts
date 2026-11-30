@@ -212,7 +212,7 @@ describe("what waits for somebody", () => {
         ]),
       );
     });
-    expect(result).toEqual({ waiting: 2, fresh: 1, detail: "1 paid Get Featured requests, 1 failed autopilot topics, 1 new comments" });
+    expect(result).toEqual({ waiting: 2, fresh: 1, detail: "1 paid Get Featured request, 1 failed autopilot topic, 1 new comment" });
   });
 
   it("social posting: paused accounts and recent failures, with the reason on the page", async () => {
@@ -466,6 +466,28 @@ describe("the words", () => {
       "/b": { count: 3, waiting: 0, fresh: 3, text: "3 new", detail: "3 new" },
     });
     expect([1, 99, 100, 4000].map(badgeNumber)).toEqual(["1", "99", "99+", "99+"]);
+  });
+
+  // Live test 2026-11-29: "1 websites with a failed analysis".
+  it("says one in the singular, from the source's own words", () => {
+    expect(
+      assembleBadges([
+        { href: "/a", kind: "waiting", what: "websites with a failed analysis", one: "website with a failed analysis", count: 1 },
+        { href: "/a", kind: "new", what: "new websites", one: "new website", count: 2 },
+        { href: "/b", kind: "waiting", what: "to quote", count: 1 },
+      ]),
+    ).toMatchObject({
+      "/a": { detail: "1 website with a failed analysis, 2 new websites" },
+      "/b": { detail: "1 to quote" },
+    });
+    // Every source has its singular, but those whose words read right after "1" as they are.
+    const asTheyAre = new Set(["to quote", "to deliver", "unread", "failed in the last 30 days", "new"]);
+    for (const source of [...WAITING_SOURCES, ...NEW_SOURCES]) {
+      const one = source.one ?? source.handled?.one;
+      if (asTheyAre.has(source.what)) expect(one, source.what).toBeUndefined();
+      else expect(one, source.what).toBeTruthy();
+      if (one) expect(one, source.what).not.toBe(source.what);
+    }
   });
 
   it("every badge belongs to a page in the sidebar, and every page that clears one is counted", () => {

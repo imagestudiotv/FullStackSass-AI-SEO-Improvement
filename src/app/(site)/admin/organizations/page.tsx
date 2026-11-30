@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listOrganizations } from "@/lib/admin/actions";
-import { pageFrom } from "@/lib/admin/shared";
+import { pageFrom, showsFree } from "@/lib/admin/shared";
 
 import { AdminPage, AdminPageHeader } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
@@ -173,7 +173,9 @@ export default async function AdminOrganizationsPage({
                     <TableCell className="hidden sm:table-cell">
                       <div className="flex flex-col items-start gap-1">
                         {row.isAgency ? <AgencyBadge /> : null}
-                        {row.planName ? (
+                        {showsFree(row.status, row.onFree) ? (
+                          <span className="text-sm">Free</span>
+                        ) : row.planName ? (
                           <span className="text-sm">{row.planName}</span>
                         ) : row.isAgency ? null : (
                           <span className="text-sm text-muted-foreground">No plan</span>

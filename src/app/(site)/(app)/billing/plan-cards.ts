@@ -115,7 +115,9 @@ export function planCardsFor(
        - otherwise a new checkout: the launch price while the offer is on.
     */
     const own = context.current?.planId === plan.id && context.current.launchPrice !== undefined;
-    const discounted = context.switching ? Boolean(context.launchPrice) : own ? Boolean(context.current?.launchPrice) : context.offerOn;
+    // The plan the subscription is on, at the launch price it pays now: also when a plan change would not keep it (a coupon put on by hand).
+    const ownDiscounted = own && Boolean(context.current?.launchPrice);
+    const discounted = ownDiscounted || (context.switching ? Boolean(context.launchPrice) : own ? false : context.offerOn);
     const shown = planDisplayPrice(plan, discounted);
     const yearly = plan.interval === "year";
     const direct = isDirectPurchaseTier(plan.tier);

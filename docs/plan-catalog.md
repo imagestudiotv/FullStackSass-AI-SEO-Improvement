@@ -81,6 +81,8 @@ The client lowered the allowances without changing a price: Grow 30 articles / 9
 - Webhooks still map their price id to that row.
 - They can move to any plan on sale from Billing, including the new Grow.
 
+**Nobody stays on a removed plan's price (owner, 2026-11-30).** `npm run plans:activate` lists, in the dry run and again after `--apply`, every live subscription (active, trialing, past due) on a row leaving or off sale, per provider, with its provider subscription id. Move each one onto the new plan's own price: in Stripe, change the subscription's price to the one in that plan row's `stripe_price_id` (adding the plan's `LP40_*` coupon, and the `repget_offer` = `REPGET` metadata, if it is to keep the launch price) - never a price typed into the dashboard, which RepGet does not know: the subscription would stay on its old row, and the webhook now logs it and emails `ADMIN_EMAILS`. A PayPal one changes plan from Billing. Run the dry run again until the list is empty.
+
 ## Undoing it
 
 Run this in one transaction, then redeploy to refresh the homepage:

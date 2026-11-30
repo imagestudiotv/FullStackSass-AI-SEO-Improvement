@@ -86,3 +86,16 @@ export function sinceFrom(value: unknown): Date | null {
   if (!span) return null;
   return new Date(Date.now() - span * 60 * 60 * 1000);
 }
+
+/** Statuses that grant access: billing-shared.ts isEntitled, repeated so this file stays free of imports. */
+const ENTITLED_STATUSES = ["active", "trialing", "past_due"];
+
+/**
+ * A workspace is shown on "Free" (lib/plans/free-plan.ts, a free_plan_accounts
+ * row) when no subscription gives it a plan: the Users and Organizations
+ * lists said "No plan" for it (live test 2026-11-29). The same rule as
+ * Customer activity's planLabel (onboarding-help.ts).
+ */
+export function showsFree(status: string | null, onFree: boolean): boolean {
+  return onFree && !(status !== null && ENTITLED_STATUSES.includes(status));
+}

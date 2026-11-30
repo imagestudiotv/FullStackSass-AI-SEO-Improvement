@@ -1035,6 +1035,8 @@ export type Messages = {
       invoiceInPortal: string;
       dateColumn: string;
       descriptionColumn: string;
+      /** Billing history: a free trial's zero invoice, "Free trial · Grow". The other lines are "Grow · Monthly" (monthly/annual). */
+      freeTrialLine: string;
       methodColumn: string;
       amountColumn: string;
       receiptColumn: string;
@@ -4471,6 +4473,7 @@ const en: Messages = {
       invoiceInPortal: "Invoice in Manage billing",
       dateColumn: "Date",
       descriptionColumn: "Description",
+      freeTrialLine: "Free trial · {plan}",
       methodColumn: "Paid with",
       amountColumn: "Amount",
       receiptColumn: "Receipt",
@@ -7694,6 +7697,7 @@ const es: Messages = {
       invoiceInPortal: "Factura en Gestionar facturación",
       dateColumn: "Fecha",
       descriptionColumn: "Descripción",
+      freeTrialLine: "Prueba gratuita · {plan}",
       methodColumn: "Pagado con",
       amountColumn: "Importe",
       receiptColumn: "Recibo",
@@ -10915,6 +10919,7 @@ const fr: Messages = {
       invoiceInPortal: "Facture dans Gérer la facturation",
       dateColumn: "Date",
       descriptionColumn: "Description",
+      freeTrialLine: "Essai gratuit · {plan}",
       methodColumn: "Payé avec",
       amountColumn: "Montant",
       receiptColumn: "Reçu",
@@ -14137,6 +14142,7 @@ const it: Messages = {
       invoiceInPortal: "Fattura in Gestisci fatturazione",
       dateColumn: "Data",
       descriptionColumn: "Descrizione",
+      freeTrialLine: "Prova gratuita · {plan}",
       methodColumn: "Pagato con",
       amountColumn: "Importo",
       receiptColumn: "Ricevuta",
@@ -17361,6 +17367,7 @@ const de: Messages = {
       invoiceInPortal: "Rechnung unter Abrechnung verwalten",
       dateColumn: "Datum",
       descriptionColumn: "Beschreibung",
+      freeTrialLine: "Kostenloser Testzeitraum · {plan}",
       methodColumn: "Bezahlt mit",
       amountColumn: "Betrag",
       receiptColumn: "Beleg",

@@ -208,6 +208,34 @@ export function payPalIntervalBlocked(
 }
 
 /**
+ * The card that is the website's current plan, or null.
+ *
+ * Its own plan row when that is on screen. A row no longer sold (an older
+ * catalogue's, inactive, so not among the cards) is matched by tier and
+ * billing period instead: that card says "Current plan" and has no switch
+ * button, which would otherwise move the subscription onto the new price
+ * (live test 2026-11-29, an old Grow EUR 99 row beside the new Grow card).
+ */
+export function currentCardId(
+  plans: readonly Pick<PlanRow, "id" | "tier" | "interval">[],
+  subscription: Pick<CurrentSubscription, "planId" | "tier" | "interval"> | null,
+  entitled: boolean,
+): string | null {
+  if (!entitled || !subscription?.planId) return null;
+  if (plans.some((plan) => plan.id === subscription.planId)) return subscription.planId;
+  if (!subscription.tier || !subscription.interval) return null;
+  return plans.find((plan) => plan.tier === subscription.tier && plan.interval === subscription.interval)?.id ?? null;
+}
+
+/** The website's plan row is not one of the cards: an older catalogue's, kept for a subscription on it. */
+export function onPlanNotShown(
+  plans: readonly Pick<PlanRow, "id">[],
+  subscription: Pick<CurrentSubscription, "planId"> | null,
+): boolean {
+  return Boolean(subscription?.planId) && !plans.some((plan) => plan.id === subscription?.planId);
+}
+
+/**
  * Where a card payment's invoice is found when the webhook left no link:
  * Stripe's portal, behind "Manage billing".
  *  - "page": the plan section already has the button (paymentOptions'

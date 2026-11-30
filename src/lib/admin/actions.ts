@@ -113,6 +113,8 @@ export type AdminOrganization = {
   articleCount: number;
   planName: string | null;
   status: string | null;
+  /** The workspace has a Free plan row (free_plan_accounts): shown as "Free" without a live subscription (showsFree). */
+  onFree: boolean;
   ownerEmail: string | null;
   /** True when this is one of our own workspaces, not a customer's. */
   isAgency: boolean;
@@ -219,6 +221,10 @@ export async function listOrganizations(
       isAgency: raw<boolean>`exists(
         select 1 from agency_workspaces ag
         where ag.organization_id = ${organization.id}
+      )`,
+      onFree: raw<boolean>`exists(
+        select 1 from free_plan_accounts f
+        where f.organization_id = ${organization.id}
       )`,
       ownerEmail: raw<string | null>`(
         select u.email from member m
@@ -485,6 +491,8 @@ export type AdminUser = {
    */
   planName: string | null;
   planInterval: string | null;
+  /** The workspace has a Free plan row (free_plan_accounts): shown as "Free" without a live subscription (showsFree). */
+  onFree: boolean;
   /** Every site they can work on, both routes in. Empty for most people. */
   websites: AdminUserWebsite[];
 };
@@ -592,6 +600,10 @@ export async function listUsers(
               where s.organization_id = ${organization.id}
               order by (s.status = 'active') desc, s.created_at desc, s.id
               limit 1
+            )`,
+            onFree: raw<boolean>`exists(
+              select 1 from free_plan_accounts f
+              where f.organization_id = ${organization.id}
             )`,
           })
           .from(user)

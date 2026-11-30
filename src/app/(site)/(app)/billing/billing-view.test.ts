@@ -38,7 +38,7 @@ import {
   upgradeSentence,
   withoutReturnParams,
 } from "./billing-view";
-import { PaymentsPanel } from "./payments-panel";
+import { PaymentsPanel, paymentLine } from "./payments-panel";
 import { planMethods } from "./plan-picker";
 
 const en = getMessages("en").app;
@@ -519,6 +519,39 @@ describe("PaymentsPanel", () => {
     const none = panel("none", [row({})]);
     expect(none).not.toContain(en.billing.invoiceInPortal);
     expect(none).not.toContain("<button");
+  });
+
+  // Live test 2026-11-29: Stripe's Italian invoice lines on an English page.
+  it("writes each line from our plan in the page's language, not the provider's line", () => {
+    const stripeLine = "1 × Grow (a €99.00/mese)";
+    const lines = [
+      row({ description: stripeLine, planName: "Grow", planInterval: "month" }),
+      row({ description: "Prova gratuita per 1 × Grow", amountCents: 0, planName: "Grow", planInterval: "month" }),
+      row({ description: stripeLine, planName: "Scale", planInterval: "year" }),
+      // No plan: an add-on's own line, or a plan row that is gone.
+      row({ description: "Top-up: 50 credits" }),
+    ];
+    const panel = (locale: "en" | "de", app: typeof en) =>
+      html(createElement(PaymentsPanel, { payments: lines, portal: "page", t: app.common, tBilling: app.billing, tStatus: app.status, locale }));
+    const english = panel("en", en);
+    expect(english).toContain("Grow · Monthly");
+    expect(english).toContain("Free trial · Grow");
+    expect(english).toContain("Scale · Annual");
+    expect(english).toContain("Top-up: 50 credits");
+    expect(english).not.toContain("mese");
+    expect(english).not.toContain("Prova gratuita");
+    const german = panel("de", de);
+    expect(german).toContain("Grow · Monatlich");
+    expect(german).toContain("Kostenloser Testzeitraum · Grow");
+    // A failed zero is not a free trial.
+    expect(paymentLine({ ...lines[1], status: "failed" }, en.billing)).toBe("Grow · Monthly");
+    expect(paymentLine({ ...lines[3], description: null }, en.billing)).toBeNull();
+  });
+
+  it("has the free-trial line in every language, naming the plan", () => {
+    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+      expect(getMessages(locale).app.billing.freeTrialLine, locale).toContain("{plan}");
+    }
   });
 
   it("shows nothing when nothing has been charged", () => {

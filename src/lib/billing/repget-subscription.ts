@@ -1,7 +1,8 @@
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, isNotNull, notInArray, or, sql } from "drizzle-orm";
 import type Stripe from "stripe";
 
 import { adminEmails } from "@/lib/admin/guard";
+import { launchPriceRecordedSql } from "@/lib/billing/launch-price";
 import { ALL_REPGET_COUPONS, BUNDLE_COUPON_IDS, bundleCouponFor, REPGET_CODE, repgetCouponFor, type OfferPlan } from "@/lib/billing/repget-offer";
 import { db } from "@/lib/db";
 import { billingCheckouts, plans, subscriptions } from "@/lib/db/schema";
@@ -50,6 +51,18 @@ function couponIdOf(discount: string | Stripe.Discount | Stripe.DeletedDiscount)
   if (typeof discount === "string") return null;
   const coupon = discount.source.coupon;
   return typeof coupon === "string" ? coupon : (coupon?.id ?? null);
+}
+
+/**
+ * The REPGET launch-price coupon (LP40_*) among a subscription's discounts, or
+ * null. Only an expanded discount says its coupon: a bare id is not read as one.
+ */
+export function repgetCouponOn(discounts: readonly (string | Stripe.Discount | Stripe.DeletedDiscount)[] | null | undefined): string | null {
+  for (const discount of discounts ?? []) {
+    const coupon = couponIdOf(discount);
+    if (coupon && ALL_REPGET_COUPONS.includes(coupon)) return coupon;
+  }
+  return null;
 }
 
 /** Stripe answered and said no: the coupon is deleted, expired or does not fit. Trying again will not change that. */
@@ -121,21 +134,30 @@ export function bundleChangeRefusal(
   return null;
 }
 
-/** A website of this workspace pays by card on the launch price: a REPGET checkout started its subscription, which has not ended. */
+/**
+ * A website of this workspace pays by card on the launch price, which a plan
+ * change keeps: a REPGET checkout started its subscription, or Stripe's
+ * subscription took the offer (its repget_offer metadata, as the webhook sync
+ * recorded it: lib/billing/launch-price.ts). The subscription has not ended.
+ */
 export async function hasLaunchPrice(organizationId: string): Promise<boolean> {
   const [row] = await db
     .select({ id: subscriptions.id })
     .from(subscriptions)
-    .innerJoin(
+    .leftJoin(
       billingCheckouts,
-      and(eq(billingCheckouts.provider, "stripe"), eq(billingCheckouts.providerSubscriptionId, subscriptions.stripeSubscriptionId)),
+      and(
+        eq(billingCheckouts.provider, "stripe"),
+        eq(billingCheckouts.providerSubscriptionId, subscriptions.stripeSubscriptionId),
+        eq(billingCheckouts.status, "completed"),
+        sql`${billingCheckouts.requestParams} ->> 'offer' = ${REPGET_CODE}`,
+      ),
     )
     .where(
       and(
         eq(subscriptions.organizationId, organizationId),
         notInArray(subscriptions.status, ENDED),
-        eq(billingCheckouts.status, "completed"),
-        sql`${billingCheckouts.requestParams} ->> 'offer' = ${REPGET_CODE}`,
+        or(isNotNull(billingCheckouts.id), launchPriceRecordedSql(subscriptions.stripeSubscriptionId)),
       ),
     )
     .limit(1);

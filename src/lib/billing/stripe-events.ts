@@ -3,7 +3,9 @@ import type Stripe from "stripe";
 
 import { addonPaymentFailed, fulfilAddonPurchase } from "@/lib/addons/fulfil";
 import { cancellationOps } from "@/lib/billing/checkout-providers";
-import { matchOfferToPlan, OFFER_KEY } from "@/lib/billing/repget-subscription";
+import { adminEmails } from "@/lib/admin/guard";
+import { recordStripeLaunchPrice } from "@/lib/billing/launch-price";
+import { matchOfferToPlan, OFFER_KEY, repgetCouponOn } from "@/lib/billing/repget-subscription";
 import { grantWinbackBonus } from "@/lib/billing/winback";
 import {
   syncProviderSubscription,
@@ -15,6 +17,8 @@ import { reportFirstPayment } from "@/lib/conversions/conversions";
 import { reportMetaPurchase } from "@/lib/conversions/meta-purchases";
 import { db } from "@/lib/db";
 import type { Executor } from "@/lib/db/types";
+import { emailLayout, emailText, escapeHtml } from "@/lib/email/layout";
+import { sendEmail } from "@/lib/email/send";
 import { billingCustomers, organization, payments, plans, subscriptions } from "@/lib/db/schema";
 import { PARTNER_PLATFORM_EVENTS } from "@/lib/partners/infrastructure/stripe/event-normalizer";
 import { convertReferral } from "@/lib/referrals/core";
@@ -144,6 +148,8 @@ export async function syncStripeSubscription(
   subscriptionId: string,
   stripeSessionId: string | null = null,
 ): Promise<SyncResult> {
+  // What the load below read from Stripe, for the checks after the sync.
+  const seen: { last: { subscription: Stripe.Subscription; priceId: string | null; planId: string | null } | null } = { last: null };
   const result = await syncProviderSubscription(
     db,
     {
@@ -152,7 +158,8 @@ export async function syncStripeSubscription(
       load: async (tx): Promise<SubscriptionSnapshot | null> => {
         let subscription: Stripe.Subscription;
         try {
-          subscription = await stripe.subscriptions.retrieve(subscriptionId);
+          // Discounts expanded, so their coupon can be read (the launch price, below).
+          subscription = await stripe.subscriptions.retrieve(subscriptionId, { expand: ["discounts"] });
         } catch (error) {
           if (isNotFound(error)) return null;
           throw error;
@@ -162,6 +169,7 @@ export async function syncStripeSubscription(
             ? subscription.customer
             : subscription.customer.id;
         const planId = await planIdForSubscription(tx, subscription);
+        seen.last = { subscription, priceId: subscription.items.data[0]?.price?.id ?? null, planId };
         return {
           organizationId: await organizationIdFor(tx, subscription),
           claimedOrganizationId: subscription.metadata?.organizationId ?? null,
@@ -190,7 +198,48 @@ export async function syncStripeSubscription(
       }`,
     );
   }
+
+  const last = seen.last;
+  if (last) {
+    // The launch price as Stripe has it now, for the plan screen (lib/billing/launch-price.ts).
+    await recordStripeLaunchPrice(db, subscriptionId, {
+      offer: Boolean(last.subscription.metadata?.[OFFER_KEY]),
+      coupon: repgetCouponOn(last.subscription.discounts),
+    });
+    if (last.priceId && !last.planId && !ENDED_STATUSES.includes(last.subscription.status)) {
+      await alertUnknownPrice(subscriptionId, last.priceId);
+    }
+  }
   return result;
+}
+
+const ENDED_STATUSES: readonly string[] = ["canceled", "incomplete_expired"];
+
+/**
+ * A subscription on a Stripe price no plan row has: its row keeps its earlier
+ * plan, so the screens and the allowances say the old plan (live test
+ * 2026-11-29: a plan changed in Stripe's dashboard made an ad-hoc price, and
+ * the subscription silently stayed on the old row). Said loudly, to the log
+ * and to the administrators. Never throws: the rest of the sync stands.
+ */
+async function alertUnknownPrice(subscriptionId: string, priceId: string): Promise<void> {
+  const subject = "Action needed: a Stripe subscription is on a price RepGet does not know";
+  console.error(
+    `[stripe-webhook] subscription ${subscriptionId} is on price ${priceId}, which matches no plan's stripe_price_id: its plan was NOT updated`,
+  );
+  const lines = [
+    `Stripe subscription ${subscriptionId} is on price ${priceId}, which is not the Stripe price of any RepGet plan.`,
+    "RepGet kept the plan it had before, so Billing, the plan's allowances and Admin still show that plan.",
+    "What to do: in Stripe, move the subscription onto the plan's own price (Products, the plan's listed price), not a new one made in the dashboard.",
+  ];
+  try {
+    const html = emailLayout({ heading: "Unknown Stripe price", preheader: lines[0], body: lines.map((line) => emailText(escapeHtml(line))).join("") });
+    for (const address of adminEmails()) {
+      await sendEmail({ to: address, subject, html, text: lines.join("\n\n") });
+    }
+  } catch (error) {
+    console.error("[stripe-webhook] could not tell staff about an unknown Stripe price", error);
+  }
 }
 
 /** Where the subscription id lives on an invoice, old and new API shapes. */
