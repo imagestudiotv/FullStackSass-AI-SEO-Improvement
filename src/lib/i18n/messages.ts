@@ -5221,7 +5221,7 @@ const en: Messages = {
       regenerating: "Writing questions…",
       regenerated: "{count} new questions written. Press {action} to check them.",
       rewriteTitle: "Questions to update",
-      rewriteNotice: "{count} of the questions we suggested are not in {language}, the language of your articles, or were written before questions followed your content plan. You can write them again for {region}.",
+      rewriteNotice: "{count} of the questions we suggested are not in {language}, the language of your articles. You can write them again for {region}.",
     },
     backlinks: {
       title: "Links from other websites",
@@ -8435,7 +8435,7 @@ const es: Messages = {
       regenerating: "Escribiendo preguntas…",
       regenerated: "{count} preguntas nuevas escritas. Pulse {action} para comprobarlas.",
       rewriteTitle: "Preguntas por actualizar",
-      rewriteNotice: "{count} de las preguntas que sugerimos no están en {language}, el idioma de sus artículos, o se escribieron antes de que las preguntas siguieran su plan de contenidos. Puede escribirlas de nuevo para {region}.",
+      rewriteNotice: "{count} de las preguntas que sugerimos no están en {language}, el idioma de sus artículos. Puede escribirlas de nuevo para {region}.",
     },
     backlinks: {
       title: "Enlaces desde otros sitios web",
@@ -11647,7 +11647,7 @@ const fr: Messages = {
       regenerating: "Rédaction des questions…",
       regenerated: "{count} nouvelles questions rédigées. Cliquez sur {action} pour les vérifier.",
       rewriteTitle: "Questions à mettre à jour",
-      rewriteNotice: "{count} des questions que nous avons suggérées ne sont pas en {language}, la langue de vos articles, ou ont été rédigées avant que les questions suivent votre plan de contenu. Vous pouvez les réécrire pour {region}.",
+      rewriteNotice: "{count} des questions que nous avons suggérées ne sont pas en {language}, la langue de vos articles. Vous pouvez les réécrire pour {region}.",
     },
     backlinks: {
       title: "Liens depuis d\u2019autres sites",
@@ -14860,7 +14860,7 @@ const it: Messages = {
       regenerating: "Scrittura delle domande…",
       regenerated: "{count} nuove domande scritte. Prema {action} per controllarle.",
       rewriteTitle: "Domande da aggiornare",
-      rewriteNotice: "{count} delle domande che abbiamo suggerito non sono in {language}, la lingua dei suoi articoli, o sono state scritte prima che le domande seguissero il suo piano dei contenuti. Può riscriverle per {region}.",
+      rewriteNotice: "{count} delle domande che abbiamo suggerito non sono in {language}, la lingua dei suoi articoli. Può riscriverle per {region}.",
     },
     backlinks: {
       title: "Link da altri siti web",
@@ -18075,7 +18075,7 @@ const de: Messages = {
       regenerating: "Fragen werden geschrieben…",
       regenerated: "{count} neue Fragen geschrieben. Klicken Sie auf {action}, um sie zu prüfen.",
       rewriteTitle: "Fragen zum Aktualisieren",
-      rewriteNotice: "{count} der von uns vorgeschlagenen Fragen sind nicht auf {language}, der Sprache Ihrer Artikel, oder wurden geschrieben, bevor die Fragen Ihrem Content-Plan folgten. Sie können sie für {region} neu schreiben lassen.",
+      rewriteNotice: "{count} der von uns vorgeschlagenen Fragen sind nicht auf {language}, der Sprache Ihrer Artikel. Sie können sie für {region} neu schreiben lassen.",
     },
     backlinks: {
       title: "Links von anderen Websites",

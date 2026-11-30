@@ -45,7 +45,7 @@ export function RegenerateQuestions({
   close,
 }: {
   websiteId: string;
-  /** Suggested questions not in the website's language (lib/geo/market.ts questionsToRewrite). */
+  /** Suggested questions not in the website's language, an older one counting as English (lib/geo/market.ts questionsToRewrite). */
   rewrite: number;
   method: Pick<GeoMethod, "language" | "region">;
   disabled: boolean;
