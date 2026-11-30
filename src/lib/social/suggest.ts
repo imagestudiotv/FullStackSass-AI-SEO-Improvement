@@ -12,6 +12,7 @@ import { calendarMonth } from "@/lib/billing/entitlement-period";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { labsMarket } from "@/lib/providers/dataforseo-markets";
+import { liveArticleUrl } from "@/lib/publishing/live-address";
 import { PRICING, track } from "@/lib/usage";
 
 import { autoPostAllowed, inWarmup, listAccounts, socialAccess, type SocialAccount } from "./accounts";
@@ -181,7 +182,7 @@ export async function suggestForWebsite(
 
   // ---- Own posts: OWN_POSTS_PER_ACCOUNT per platform a day, at most half the day's ten.
   const live = await db
-    .select({ title: customerTitleSql, url: articles.publishedUrl, imageUrl: publicFieldSql(articles.imageUrl, "imageUrl") })
+    .select({ id: articles.id, title: customerTitleSql, url: articles.publishedUrl, imageUrl: publicFieldSql(articles.imageUrl, "imageUrl") })
     .from(articles)
     .where(and(eq(articles.websiteId, websiteId), isNotNull(articles.publishedUrl), isNotNull(articles.firstLiveAt), sql`${publicRevisionSql}`))
     .orderBy(desc(articles.firstLiveAt))
@@ -209,7 +210,8 @@ export async function suggestForWebsite(
         account,
         warmup,
         // Pins are links by nature: every Pin after the warm-up links to its article.
-        link: !warmup && article.url ? { url: article.url, title: article.title } : null,
+        // Where the post lives NOW, not where it was delivered (lib/publishing/live-address.ts; the 404 of 2026-11-29).
+        link: !warmup && article.url ? linkTo(await liveArticleUrl(article.id), article.title) : null,
         topic: article.title,
         imageUrl: article.imageUrl,
       });
@@ -219,7 +221,7 @@ export async function suggestForWebsite(
         platform,
         account,
         warmup,
-        link: linkAllowed && article?.url ? { url: article.url, title: article.title } : null,
+        link: linkAllowed && article?.url ? linkTo(await liveArticleUrl(article.id), article.title) : null,
         imageUrl: null,
       });
     }
@@ -433,7 +435,10 @@ async function replyMentionHistory(
  * The newest live article whose image has never been pinned for this website.
  * A Pin the customer dismissed, or one the platform refused, was not pinned.
  */
-async function nextPinImage(websiteId: string): Promise<{ title: string; url: string | null; imageUrl: string } | null> {
+/** A link to an article, or none when its page is gone and cannot be found again. */
+const linkTo = (url: string | null, title: string) => (url ? { url, title } : null);
+
+async function nextPinImage(websiteId: string): Promise<{ id: string; title: string; url: string | null; imageUrl: string } | null> {
   const pinned = new Set(
     (
       await db
@@ -450,7 +455,7 @@ async function nextPinImage(websiteId: string): Promise<{ title: string; url: st
     ).map((row) => row.imageUrl),
   );
   const candidates = await db
-    .select({ title: customerTitleSql, url: articles.publishedUrl, imageUrl: publicFieldSql(articles.imageUrl, "imageUrl") })
+    .select({ id: articles.id, title: customerTitleSql, url: articles.publishedUrl, imageUrl: publicFieldSql(articles.imageUrl, "imageUrl") })
     .from(articles)
     .where(
       and(
@@ -464,7 +469,7 @@ async function nextPinImage(websiteId: string): Promise<{ title: string; url: st
     .orderBy(desc(articles.firstLiveAt))
     .limit(200);
   const next = candidates.find((article) => article.imageUrl && !pinned.has(article.imageUrl));
-  return next?.imageUrl ? { title: next.title, url: next.url, imageUrl: next.imageUrl } : null;
+  return next?.imageUrl ? { id: next.id, title: next.title, url: next.url, imageUrl: next.imageUrl } : null;
 }
 
 /** Today's suggestions so far. */

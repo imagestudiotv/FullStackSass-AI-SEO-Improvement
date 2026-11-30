@@ -72,6 +72,8 @@ export function ArticleSettingsForm({
   t,
   tCommon,
   tWorkspace,
+  fromSite,
+  fromSiteLabel,
 }: {
   websiteId: string;
   initial: StoredArticleSettings;
@@ -98,6 +100,9 @@ export function ArticleSettingsForm({
   t: Messages["app"]["article"];
   tCommon: Messages["app"]["common"];
   tWorkspace: Messages["app"]["workspace"];
+  /** Quality v2: the voice fields the site analysis filled in, as the form edits them, and their mark. */
+  fromSite?: { tone?: string; usps?: string; facts?: string };
+  fromSiteLabel?: string;
 }) {
   const [values, setValues] = useState<ArticleSettingsValues>(() => toFormValues(initial));
   /** The last values the server confirmed, as it stores them. */
@@ -133,6 +138,18 @@ export function ArticleSettingsForm({
   function errorFor(key: FieldKey): string | null {
     if (!attempted && !touched[key]) return null;
     return errorText(errors[key]);
+  }
+
+  /** "From your site, please check" while a field still holds exactly what the site analysis put there (lib/quality/voice-prefill.ts). */
+  function siteMark(key: "tone" | "usps" | "facts") {
+    const from = fromSite?.[key];
+    if (from === undefined || !fromSiteLabel || values[key].trim() !== from.trim()) return null;
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+        <Sparkles className="size-3" aria-hidden="true" />
+        {fromSiteLabel}
+      </span>
+    );
   }
 
   function errorText(error: FieldError | undefined): string | null {
@@ -254,16 +271,36 @@ export function ArticleSettingsForm({
   const adaptive = values.targetWordCount === null;
 
   const toggles: {
-    key: "tableOfContents" | "youtubeVideo" | "authorPerspective" | "mentionSimilarProducts" | "comparisonTable" | "faqSection" | "poweredByLink";
+    key:
+      | "tableOfContents"
+      | "youtubeVideo"
+      | "authorPerspective"
+      | "mentionSimilarProducts"
+      | "comparisonTable"
+      | "faqSection"
+      | "articleTldr"
+      | "articleGraphic"
+      | "articleMap"
+      | "articleContactCard"
+      | "articleSources"
+      | "articleRecommended"
+      | "poweredByLink";
     label: string;
     hint: string;
   }[] = [
+    // In the order the parts appear in an article (Daniel's benchmark, 2026-11-30): TL;DR, contents, body, FAQ, end lists.
+    { key: "articleTldr", label: t.articleTldr, hint: t.articleTldrHint },
     { key: "tableOfContents", label: t.tableOfContents, hint: t.tocHint },
     { key: "youtubeVideo", label: t.youtubeVideo, hint: t.youtubeHint },
     { key: "authorPerspective", label: t.authorPerspective, hint: t.perspectiveHint },
     { key: "mentionSimilarProducts", label: t.mentionSimilar, hint: t.similarHint },
     { key: "comparisonTable", label: t.comparisonTable, hint: t.comparisonHint },
+    { key: "articleGraphic", label: t.articleGraphic, hint: t.articleGraphicHint },
+    { key: "articleMap", label: t.articleMap, hint: t.articleMapHint },
     { key: "faqSection", label: t.faqSection, hint: t.faqHint },
+    { key: "articleContactCard", label: t.articleContactCard, hint: t.articleContactCardHint },
+    { key: "articleSources", label: t.articleSources, hint: t.articleSourcesHint },
+    { key: "articleRecommended", label: t.articleRecommended, hint: t.articleRecommendedHint },
     { key: "poweredByLink", label: t.poweredBy, hint: t.poweredByHint },
   ];
 
@@ -640,6 +677,7 @@ export function ArticleSettingsForm({
       >
         <Field
           id="tone"
+          labelAction={siteMark("tone")}
           label={t.toneLabel}
           count={{ value: values.tone.length, max: LIMITS.text.tone }}
           optional
@@ -678,6 +716,7 @@ export function ArticleSettingsForm({
         <div className="grid gap-x-4 gap-y-5 lg:grid-cols-2">
           <Field
             id="facts"
+            labelAction={siteMark("facts")}
             label={t.factsLabel}
             // The writer may state only these specifics, because a person confirmed them.
             hint={tCommon.factsOnePerLine}
@@ -699,6 +738,7 @@ export function ArticleSettingsForm({
           </Field>
           <Field
             id="usps"
+            labelAction={siteMark("usps")}
             label={t.uspsLabel}
             hint={t.onePerLine}
             error={errorFor("usps")}

@@ -61,6 +61,21 @@ Rules:
 - No charts, diagrams, collages or split images.
 - Match the country or region the article is about when it names one.`;
 
+/**
+ * The cover for a website on the quality switch (lib/quality/switch.ts):
+ * set where the business is, like the benchmark's coordinator at a desk with
+ * the Toronto skyline behind (review-reports/2026-11-30/reference-article,
+ * g5-hero.png). Added to the rules only when a place is given, so with the
+ * switch off the request is today's, word for word.
+ */
+const LOCAL_RULES = `
+- The business is in the place named under "Business location". When the
+  article is about the business's own service, customers or area, set the
+  photograph there, recognisably: the city's typical streets, skyline,
+  buildings or landscape seen through a window or around the subject - with
+  no readable signs and no famous landmark as the subject itself.
+- Any people are anonymous: never a real, famous or recognisable person.`;
+
 /** Headings and the opening paragraphs: what the article is about. */
 function outlineOf(html: string): string {
   const text = (s: string) =>
@@ -93,14 +108,18 @@ export async function describeArticleScene(article: {
   industry?: string | null;
   country?: string | null;
   bodyHtml: string | null;
+  /** Quality switch only: the business's city or area ("Toronto, Canada"). Absent, the request is today's. */
+  place?: string | null;
 }, measure?: MeasureAi): Promise<ArticleScene | null> {
   if (!isAiConfigured()) return null;
 
+  const place = article.place?.trim() || null;
   const content = [
     `Title: ${article.title}`,
     article.targetKeyword ? `Topic: ${article.targetKeyword}` : null,
     article.industry ? `Written for a business in: ${article.industry}` : null,
     article.country ? `Business country: ${article.country}` : null,
+    place ? `Business location: ${place.slice(0, 120)}` : null,
     article.bodyHtml ? outlineOf(article.bodyHtml) : null,
   ]
     .filter(Boolean)
@@ -110,7 +129,7 @@ export async function describeArticleScene(article: {
     const response = await measuredRequest("image_scene", () => anthropic.messages.create({
       model: measure ? articleTask("image_scene").model : MODELS.EXTRACTION,
       max_tokens: 600,
-      system: SYSTEM,
+      system: place ? `${SYSTEM}${LOCAL_RULES}` : SYSTEM,
       output_config: { format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content }],
     }, { maxRetries: measure ? 0 : 2 }), measure);

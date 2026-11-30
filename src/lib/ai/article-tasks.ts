@@ -2,7 +2,7 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { MODELS } from "./client";
 
 export type ArticleTask = "research_plan" | "source_selection" | "research" | "outline" | "body" | "evidence_check" | "evidence_correction" | "image_scene" | "body_scenes"
-  | "format_classify" | "format_check" | "format_correction";
+  | "format_classify" | "format_check" | "format_correction" | "visual_blocks";
 export type AiMeasurement = {
   task: ArticleTask;
   model: string;
@@ -18,16 +18,26 @@ export type AiMeasurement = {
 };
 export type MeasureAi = (measurement: AiMeasurement) => Promise<void>;
 
-/** Article experiments never change keyword research, GEO, or the marketing blog. */
-export function articleTask(task: ArticleTask, researched = false) {
+/** The outline and body writer for a website on the quality switch (lib/quality/switch.ts). */
+export const QUALITY_WRITER_MODEL = "claude-opus-5-5";
+
+/**
+ * Article experiments never change keyword research, GEO, or the marketing blog.
+ *
+ * `options.qualityV2`: the website is on the quality switch, so the outline
+ * and the body default to QUALITY_WRITER_MODEL (quality plan, Step 3.1). An
+ * ARTICLE_MODEL_* value still wins, and every other task is unchanged.
+ */
+export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean } = {}) {
+  const writer = options.qualityV2 === true ? QUALITY_WRITER_MODEL : researched ? "claude-sonnet-5-5" : MODELS.GENERATION;
   const defaults = {
     research_plan: MODELS.EXTRACTION,
     // Matching a medium/method across ambiguous search results needs reasoning.
     source_selection: "claude-sonnet-5-5",
     // Relevance and factual scope require reasoning, not just extraction.
     research: "claude-sonnet-5-5",
-    outline: researched ? "claude-sonnet-5-5" : MODELS.GENERATION,
-    body: researched ? "claude-sonnet-5-5" : MODELS.GENERATION,
+    outline: writer,
+    body: writer,
     // Evidence reasoning is not simple extraction: preserve platform/date scope.
     evidence_check: "claude-opus-5-5",
     evidence_correction: "claude-sonnet-5-5",
@@ -38,6 +48,8 @@ export function articleTask(task: ArticleTask, researched = false) {
     format_check: MODELS.EXTRACTION,
     // A rewrite of the article itself: the writer's own model.
     format_correction: researched ? "claude-sonnet-5-5" : MODELS.GENERATION,
+    // The graphic, map card and contact card (lib/articles/blocks/plan.ts): choosing among given facts, short.
+    visual_blocks: MODELS.EXTRACTION,
   };
   return {
     model: process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim() || defaults[task],
@@ -48,7 +60,7 @@ export function articleTask(task: ArticleTask, researched = false) {
 
 export function articleModelExperiment(): boolean {
   return (["research_plan", "source_selection", "research", "outline", "body", "evidence_check", "evidence_correction", "image_scene", "body_scenes",
-    "format_classify", "format_check", "format_correction"] as const)
+    "format_classify", "format_check", "format_correction", "visual_blocks"] as const)
     .some(task => Boolean(process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim()));
 }
 

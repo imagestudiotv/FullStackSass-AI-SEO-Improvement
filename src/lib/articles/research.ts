@@ -11,6 +11,15 @@ import type { ArticleBrief } from "./generate";
 import type { ResearchBrief, ResearchSource } from "./research-types";
 import { researchPageContent } from "./research-page";
 import { researchPassages } from "./research-passages";
+import { factsForCheck } from "./business-facts";
+
+/**
+ * The evidence check's rule for the business facts sheet, on the quality
+ * switch only (lib/quality/switch.ts): a fact from the sheet supports a
+ * sentence about the business, and every other business specific is still
+ * an invention to flag. Off, the check's prompt is unchanged.
+ */
+export const BUSINESS_FACTS_CHECK = `The business profile's siteFacts, when present, were read from the business's own website or confirmed by its owner, each with the page it came from: a sentence about THIS business that states one of them, within its scope, is supported; do not flag it or ask for an outside source. Flag every other specific claim about this business that neither the profile nor siteFacts states, including prices, packages, years in business, team size, client names, awards, locations and results, and a siteFacts fact stretched beyond what it says (one service's price given for another, a business-wide figure given for one service).`;
 
 const synthesisSchema = z.object({
   question: z.string().min(1).max(500),
@@ -411,12 +420,14 @@ Actively check scope: platform-specific advice must not be presented as universa
 Check simplified definitions and contrasts too: does an address, identifier or example represent one item or an entire collection? A Search Console URL-prefix property is not a single-page property. Flag an unsupported statement that narrows or broadens coverage, including short transitional sentences that are not attached to a citation. When the supplied evidence does not establish a comparison, identify the unsupported comparison rather than supplying facts from memory.
 Review the WHOLE draft in three passes before returning findings: (1) opening and all paragraphs, including causal or outcome claims such as "most delays disappear"; (2) table cells and FAQ answers, including invented definitions, typical lengths or industry practices; (3) business figures, differentiators and every source attribution. Return all material findings together, not just the first few. Advice can remain advice without an unsupported promise explaining why it works. Do not overlook an assertion because it sounds plausible or appears in an introduction.
 Judge the exact wording and modality. An optional example or suggestion in a source does not establish a mandatory standard; distinguish "can", "may" and "recommended" from "must", "always" and "standard". Applying a saved business-wide working approach to one of its listed services is not itself a contradiction; inventing service-specific totals, exclusivity or outcomes is. Report material factual problems, not alternative stylistic preferences.
-${dataRule("website_page")} ${dataRule("business_profile")}`,
+${brief.qualityV2 ? `${BUSINESS_FACTS_CHECK}\n` : ""}${dataRule("website_page")} ${dataRule("business_profile")}`,
     messages: [{ role: "user", content:
       dataBlock("business_profile", JSON.stringify({
         language: brief.language, brandName: brief.brandName, industry: brief.industry,
         country: brief.country, description: brief.description, targetAudience: brief.targetAudience,
         differentiators: brief.usps, facts: brief.facts, services: brief.services,
+        // The facts sheet (quality switch only): present, it is support for this business like the owner's facts.
+        ...(brief.siteFacts?.length ? { siteFacts: factsForCheck(brief.siteFacts) } : {}),
       })) +
       // Do not bias this independent check with a previous check's verdict.
       "\n" + dataBlock("website_page", JSON.stringify({

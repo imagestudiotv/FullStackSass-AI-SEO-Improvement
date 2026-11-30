@@ -15,6 +15,7 @@ import {
   WinsCard,
 } from "@/components/dashboard/overview-cards";
 import { PendingInvitations } from "@/components/dashboard/pending-invitations";
+import { BusinessQuestions } from "@/components/dashboard/business-questions";
 import { RememberWebsite } from "@/components/dashboard/remember-website";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,6 +31,7 @@ import { getAppMessages } from "@/lib/i18n/app-locale";
 import type { Locale } from "@/lib/i18n/config";
 import { TASKS_COPY } from "@/lib/i18n/tasks";
 import { getOnboardingState } from "@/lib/onboarding/steps";
+import { openQuestions } from "@/lib/quality/questions";
 import { requireOrg } from "@/lib/tenant";
 import { listAccessibleWebsites } from "@/lib/websites/accessible";
 import { readSelectedWebsite, resolveWebsiteId } from "@/lib/websites/selected";
@@ -308,6 +310,8 @@ export default async function DashboardPage({
   }
 
   const r = t.app.reports;
+  // Off (QUALITY_V2_QUESTIONS unset) answers null without a query. Not for viewers: they cannot answer.
+  const questions = ctx.access === "viewer" ? null : await openQuestions(ctx.site.id);
   const metric = (["value", "articles", "backlinks", "impressions", "clicks", "sessions"] as const).find((m) => m === params.metric) ?? "value";
   const view = params.view === "details" ? "details" : "chart";
 
@@ -345,6 +349,9 @@ export default async function DashboardPage({
 
       {/* Just started: connecting Google, the AI questions and the rest of the set-up are on Tasks. */}
       {welcome ? startedWelcome(ctx.site.id, overview.domain, locale) : null}
+
+      {/* Quality v2: two short questions when the analysis could not tell what the business sells or where (lib/quality/questions.ts). */}
+      {questions ? <BusinessQuestions websiteId={ctx.site.id} open={questions} t={t.app.quality} /> : null}
 
       <Suspense fallback={<div className="h-72 animate-pulse rounded-xl border bg-card" aria-hidden="true" />}>
         {/* Keyed by the website: a conversation belongs to one, and must not follow the reader to another. */}

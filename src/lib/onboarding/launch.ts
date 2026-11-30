@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNotNull, isNull } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { cache } from "react";
 
 import { db } from "@/lib/db";
@@ -217,7 +217,8 @@ export const getLaunchState = cache(async function getLaunchState(
       db
         .select({ id: brandVoice.id })
         .from(brandVoice)
-        .where(eq(brandVoice.websiteId, websiteId))
+        // Not a row only the site analysis wrote (lib/quality/voice-prefill.ts): the customer has not chosen anything yet.
+        .where(and(eq(brandVoice.websiteId, websiteId), sql`(${brandVoice.prefilled} is null or ${brandVoice.updatedAt} > ${brandVoice.createdAt})`))
         .limit(1),
       db
         .select({ id: networkSites.id, accepting: networkSites.acceptingLinks, exchange: backlinkExchangeOnSql(networkSites.websiteId) })

@@ -4,6 +4,7 @@ import { and, eq, gte, inArray, ne, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { articles, socialAccounts, socialTeams, videoIdeas, websites } from "@/lib/db/schema";
+import { liveArticleUrl } from "@/lib/publishing/live-address";
 import { inWarmup } from "@/lib/social/accounts";
 import { BundleError, createMultiPost, getPost, isBundleConfigured, tiktokPostSettings, uploadFromUrl, type BundlePost } from "@/lib/social/bundle";
 
@@ -247,10 +248,12 @@ export const stripLinks = (text: string) =>
 async function pinTarget(row: { websiteId: string; articleId: string | null }): Promise<string | null> {
   if (row.articleId) {
     const [article] = await db
-      .select({ url: articles.publishedUrl })
+      .select({ id: articles.id })
       .from(articles)
       .where(and(eq(articles.id, row.articleId), eq(articles.websiteId, row.websiteId)));
-    if (article?.url) return article.url;
+    // Where the article lives now (lib/publishing/live-address.ts); a page that is gone leads to the website instead.
+    const url = article ? await liveArticleUrl(article.id) : null;
+    if (url) return url;
   }
   const [site] = await db.select({ url: websites.url }).from(websites).where(eq(websites.id, row.websiteId));
   return site?.url ?? null;

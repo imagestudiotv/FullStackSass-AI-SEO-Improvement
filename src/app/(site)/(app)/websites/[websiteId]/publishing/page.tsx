@@ -19,6 +19,8 @@ import { pluginTranslates } from "@/lib/plugin/protocol";
 import { listIntegrations } from "@/lib/publishing/actions";
 import { finishedModeOf } from "@/lib/publishing/policy";
 import { requireWebsitePage } from "@/lib/tenant";
+import { isQualityV2 } from "@/lib/quality/switch";
+import { voicePrefilledFor } from "@/lib/quality/voice-prefill";
 
 import { bodyImageCount } from "@/lib/articles/article-shape";
 import { ResearchStatus } from "@/components/articles/research-status";
@@ -100,6 +102,8 @@ export default async function WebsitePublishingPage({
 
   // Viewers see every setting, read-only; the save actions refuse them anyway.
   const canEdit = access !== "viewer";
+  // Quality v2: which voice fields the site analysis filled in, to mark them "From your site, please check". Not read otherwise.
+  const fromSite = isQualityV2(site) ? await voicePrefilledFor(site.id) : undefined;
 
   // "Also publish in": the site's other languages, named in the page's language.
   const names = new Intl.DisplayNames([locale], { type: "language" });
@@ -173,6 +177,12 @@ export default async function WebsitePublishingPage({
               pictureSource: site.pictureSource === "library" ? "library" : "generate",
               extraLanguages: languageList(site.extraLanguages ?? []),
               faqSection: site.faqSection,
+              articleTldr: site.articleTldr,
+              articleGraphic: site.articleGraphic,
+              articleMap: site.articleMap,
+              articleContactCard: site.articleContactCard,
+              articleSources: site.articleSources,
+              articleRecommended: site.articleRecommended,
               poweredByLink: site.poweredByLink,
 
               authorName: site.authorName ?? "",
@@ -201,6 +211,8 @@ export default async function WebsitePublishingPage({
             t={t.app.article}
             tCommon={t.app.common}
             tWorkspace={t.app.workspace}
+            fromSite={fromSite}
+            fromSiteLabel={t.app.quality.fromSite}
           />
 
           <GenerationPanel

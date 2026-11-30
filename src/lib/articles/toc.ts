@@ -1,6 +1,7 @@
 import * as cheerio from "cheerio";
 import type { Element } from "domhandler";
 
+import { isTldrHeading, NON_SECTION_IDS } from "@/lib/articles/article-blocks";
 import { headingId } from "@/lib/articles/link-guard";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 
@@ -19,7 +20,12 @@ import { sanitizeHtml } from "@/lib/articles/sanitize";
  *    holds two;
  *  - when the website has "Table of contents" on and the article has at
  *    least MIN_SECTIONS main headings, a list of links to them goes in
- *    before the first one (after the introduction).
+ *    before the first one (after the introduction and its TL;DR).
+ *
+ * The TL;DR and the blocks added at the end (Sources, Recommended, the
+ * contact card; lib/articles/article-blocks.ts) are not sections: they are
+ * never listed, and the list goes after the TL;DR (Daniel's benchmark
+ * article, 2026-11-30: intro, TL;DR, then the contents).
  *
  * Deterministic and idempotent: running it again changes nothing.
  */
@@ -72,7 +78,9 @@ function assignHeadingIds($: Api): Element[] {
     taken.add(id);
     $(heading).attr("id", id);
   }
-  return headings.filter((heading) => heading.name === "h2");
+  return headings.filter(
+    (heading) => heading.name === "h2" && !NON_SECTION_IDS.has($(heading).attr("id") ?? "") && !isTldrHeading($(heading).text()),
+  );
 }
 
 /** A list whose every item is one "#section" link: a contents list. */

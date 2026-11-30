@@ -8,7 +8,11 @@
  *  - AI_VISIBILITY_SOURCE: an AI assistant recommended it in an AI visibility
  *    check (lib/geo/competitors.ts);
  *  - DISMISSED_SOURCE: a suggestion the customer removed - kept, hidden, so
- *    nothing suggests the same rival again.
+ *    nothing suggests the same rival again;
+ *  - GOOGLE_LOCAL_SOURCE: a real local competitor found by Google's view of
+ *    the business (quality v2, lib/quality/google-view.ts). When there are
+ *    any, they replace the analysis's "ai_suggested" guesses.
  */
+export const GOOGLE_LOCAL_SOURCE = "google_local";
 export const AI_VISIBILITY_SOURCE = "ai_visibility";
 export const DISMISSED_SOURCE = "dismissed";

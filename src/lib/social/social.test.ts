@@ -25,6 +25,8 @@ import { seedWebsite } from "@/test/fixtures";
  */
 
 const state = vi.hoisted(() => ({ db: null as unknown, access: "owner" }));
+// Article addresses are checked before they are linked (lib/publishing/live-address.ts): this site never answers, so the stored address is kept.
+vi.mock("@/lib/websites/fetch-page", () => ({ fetchPage: async () => { throw new Error("ETIMEDOUT"); } }));
 vi.mock("@/lib/db", () => ({
   db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }),
 }));

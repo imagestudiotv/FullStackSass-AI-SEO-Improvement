@@ -2,7 +2,7 @@ import { and, eq, inArray, isNotNull } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { articles, calendarItems, keywords } from "@/lib/db/schema";
-import { mergeVariants, normalizeTerm } from "./variants";
+import { mergeVariants, normalizeTerm, type LooseMatch } from "./variants";
 
 /** The keywords an article or a planned topic targets, normalised (lib/keywords/variants.ts). */
 async function targetedTerms(websiteId: string): Promise<Set<string>> {
@@ -49,10 +49,15 @@ export async function protectedKeywordTerms(websiteId: string): Promise<Set<stri
  *
  * That also cleans up the duplicates earlier runs left: the next research run
  * on a website removes them.
+ *
+ * `loose` (quality v2): small words and the site language's plurals are
+ * ignored too, so "consultants for marketing" and "consultants in marketing"
+ * are one keyword (lib/keywords/variants.ts).
  */
 export async function foldKeywordVariants<T extends { term: string; volume: number | null; source: string }>(
   websiteId: string,
   candidates: T[],
+  loose?: LooseMatch,
 ): Promise<{ rows: T[]; removed: string[]; dropped: string[] }> {
   const existing = await db
     .select({ term: keywords.term, volume: keywords.volume, source: keywords.source })
@@ -82,7 +87,7 @@ export async function foldKeywordVariants<T extends { term: string; volume: numb
   }
 
   const entries = [...pool.values()];
-  const { kept } = mergeVariants(entries);
+  const { kept } = mergeVariants(entries, loose);
   const winners = new Set(kept.map((entry) => entry.term));
   const removed: string[] = [];
   const dropped: string[] = [];

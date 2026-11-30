@@ -1,4 +1,4 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
@@ -14,8 +14,11 @@ import { competitors, pages, websites } from "@/lib/db/schema";
 import { keepLiveDomains } from "@/lib/websites/verify-domain";
 import { PRICING, track } from "@/lib/usage";
 import { CrawlError, fetchHomepage } from "@/lib/websites/crawl";
-import { extractProfile } from "@/lib/websites/extract";
+import { cleanDomain, extractProfile } from "@/lib/websites/extract";
 import { isPublicWebsiteUrl } from "@/lib/websites/url";
+import { GOOGLE_LOCAL_SOURCE } from "@/lib/geo/competitor-sources";
+import { lookUpGoogle, profileFromPages, readSitePages, storeSiteRead } from "@/lib/quality/analysis";
+import { isQualityV2 } from "@/lib/quality/switch";
 
 /**
  * Website onboarding analysis: fetch the homepage, extract a profile, save it.
@@ -85,12 +88,18 @@ export const analyzeWebsite = inngest.createFunction(
     logger.info({ step: "start", websiteId, organizationId }, "Analysis started");
 
     const site = await step.run("load-website", async () => {
-      const [row] = await db
-        .select({ id: websites.id, url: websites.url })
+      const [found] = await db
+        .select({ id: websites.id, url: websites.url, domain: websites.domain, createdAt: websites.createdAt })
         .from(websites)
         .where(eq(websites.id, websiteId))
         .limit(1);
-      if (!row) throw new Error(`Website ${websiteId} not found`);
+      if (!found) throw new Error(`Website ${websiteId} not found`);
+      /*
+        Quality v2 (lib/quality/switch.ts), decided once per run: every later
+        step reads this, so a run never mixes the two pipelines. Off - the
+        default - is today's analysis, step for step.
+      */
+      const row = { id: found.id, url: found.url, domain: found.domain, quality: isQualityV2(found) };
 
       await db
         .update(websites)
@@ -232,7 +241,50 @@ export const analyzeWebsite = inngest.createFunction(
       });
     });
 
-    const profile = await step.run("extract-profile", async () => {
+    /*
+      Quality v2 only: the key pages, the profile and facts sheet from all of
+      them with the profile model (lib/quality/site-profile.ts), and Google's
+      view. Separate steps, so a retry re-runs none that succeeded. Google's
+      view never fails the run: without a key, or when it fails, it is null.
+    */
+    let v2: Awaited<ReturnType<typeof profileFromPages>> | null = null;
+    let google: Awaited<ReturnType<typeof lookUpGoogle>> | null = null;
+    if (site.quality) {
+      const sitePages = await step.run("read-key-pages", async () => {
+        const read = await readSitePages(snapshot);
+        logger.info({ step: "read-key-pages", websiteId, pages: read.length, roles: read.map((p) => p.role) }, "Key pages read");
+        return read;
+      });
+      v2 = await step.run("extract-site-profile", async () => {
+        const read = await profileFromPages(sitePages, snapshot, { websiteId, organizationId, reservations });
+        logger.info(
+          {
+            step: "extract-site-profile",
+            websiteId,
+            model: read.model,
+            fellBack: read.fellBack,
+            facts: read.facts.length,
+            dropped: read.dropped,
+            industry: read.profile.industry ?? null,
+            country: read.profile.country ?? null,
+            area: read.market?.area ?? null,
+          },
+          "Site profile extracted",
+        );
+        return read;
+      });
+      const read = v2;
+      google = await step.run("google-view", async () => {
+        const view = await lookUpGoogle(read, site, { websiteId, organizationId, reservations });
+        logger.info(
+          { step: "google-view", websiteId, found: Boolean(view), listing: Boolean(view?.listing), competitors: view?.competitors.length ?? 0 },
+          view ? "Google's view found" : "No Google's view",
+        );
+        return view;
+      });
+    }
+
+    const profile = v2 ? v2.profile : await step.run("extract-profile", async () => {
       // The paid call. Analysis is free to the customer, so there is no plan
       // to re-check - the reservation it was admitted under is the gate.
       const extracted = await paidCall(reservations, () =>
@@ -329,7 +381,23 @@ export const analyzeWebsite = inngest.createFunction(
        * and keyword research reads this list — so an imaginary rival would
        * quietly shape real articles.
        */
-      const checked = await keepLiveDomains(profile.competitors);
+      /*
+        Quality v2: real local competitors from Google's view, when it found
+        any with a website, take the place of the ones guessed from the site
+        (an Italian studio was given US rivals). Checked against DNS like any.
+      */
+      const fromGoogle = [
+        ...new Set(
+          (google?.competitors ?? []).flatMap((c) => (c.url ? [cleanDomain(c.url)] : [])).filter((d): d is string => d !== null),
+        ),
+      ];
+      let checked = await keepLiveDomains(fromGoogle.length > 0 ? fromGoogle : profile.competitors);
+      let source = fromGoogle.length > 0 ? GOOGLE_LOCAL_SOURCE : "ai_suggested";
+      if (source === GOOGLE_LOCAL_SOURCE && checked.live.length === 0) {
+        // None of Google's resolved: the site's own guesses, as without it.
+        checked = await keepLiveDomains(profile.competitors);
+        source = "ai_suggested";
+      }
       if (checked.dropped.length > 0) {
         /*
           logger, not console: console output is not attached to the run, so
@@ -352,13 +420,17 @@ export const analyzeWebsite = inngest.createFunction(
       }
 
       if (checked.live.length > 0) {
+        if (source === GOOGLE_LOCAL_SOURCE) {
+          // Earlier guesses go; the customer's own, AI visibility's and dismissed markers stay.
+          await db.delete(competitors).where(and(eq(competitors.websiteId, websiteId), eq(competitors.source, "ai_suggested")));
+        }
         await db
           .insert(competitors)
           .values(
             checked.live.map((domain) => ({
               websiteId,
               domain,
-              source: "ai_suggested",
+              source,
             })),
           )
           // Needs an explicit target: without one there is no constraint to
@@ -378,6 +450,20 @@ export const analyzeWebsite = inngest.createFunction(
         "Profile saved, status set to ready",
       );
     });
+
+    /*
+      Quality v2: the business facts sheet, the brand voice where it is
+      empty, and whether the two short questions are asked. Before the first
+      plan, which waits for the questions when they are open.
+    */
+    if (v2) {
+      const read = v2;
+      await step.run("save-business-sheet", async () => {
+        const stored = await storeSiteRead(websiteId, read, google, { industry: profile.industry, country: profile.country });
+        logger.info({ step: "save-business-sheet", websiteId, ...stored }, "Business facts sheet saved");
+        return stored;
+      });
+    }
 
     /*
       A website that already has a plan (Free started before the analysis

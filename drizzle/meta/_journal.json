@@ -701,6 +701,27 @@
       "when": 1795822851057,
       "tag": "0099_eval_geo_ai_visibility",
       "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1796035026404,
+      "tag": "0100_quality_business_facts",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1796035385036,
+      "tag": "0101_quality_article_format_check",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1796039990304,
+      "tag": "0102_quality_article_enhancements",
+      "breakpoints": true
     }
   ]
 }

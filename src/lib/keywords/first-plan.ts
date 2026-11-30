@@ -6,6 +6,7 @@ import { agencyWorkspaces, articles, calendarItems, spendReservations, websites 
 import { researchSiteKey, startResearchJob } from "@/lib/keywords/research-job";
 import { RESEARCH_STALE_MS, researchInFlight } from "@/lib/keywords/research-state";
 import { articleAllowanceRule } from "@/lib/usage";
+import { awaitingAnswers } from "@/lib/quality/questions";
 
 /**
  * The first content plan of a new website, started by itself.
@@ -77,7 +78,9 @@ export type FirstPlanOutcome =
   /** A run is going right now. */
   | "running"
   /** An hourly allowance is used up, or the automatic start was already taken: next sweep. */
-  | "limited";
+  | "limited"
+  /** Quality v2: the two short questions about the business are open, for a few hours at most (lib/quality/questions.ts). */
+  | "awaiting_answers";
 
 /** A website that is ready to be planned: analysed, or left "researching" by a run that never ended. */
 export function plannable(now: Date) {
@@ -128,6 +131,7 @@ export async function planFirstIfDue(websiteId: string, now: Date = new Date()):
     .from(websites)
     .where(eq(websites.id, site.id));
   if (planned && (planned.articles || planned.calendar)) return "already_planned";
+  if (await awaitingAnswers(site.id, now)) return "awaiting_answers";
 
   // Paid, trial, Free: whoever may have articles may have their plan (the same check as the scheduler's).
   const allowance = await articleAllowanceRule(site.id);

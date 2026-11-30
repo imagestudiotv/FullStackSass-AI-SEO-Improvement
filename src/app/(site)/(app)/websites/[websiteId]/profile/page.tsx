@@ -11,6 +11,10 @@ import { getAppMessages } from "@/lib/i18n/app-locale";
 import { format } from "@/lib/i18n/format";
 import { requireOrg, requireWebsitePage } from "@/lib/tenant";
 
+import { googleListingFor, listBusinessFacts } from "@/lib/quality/sheet-store";
+import { isQualityV2 } from "@/lib/quality/switch";
+
+import { BusinessFactsSection } from "./business-facts-section";
 import { BusinessSettings } from "./business-settings";
 import { dashboardLanguageName, languageOptions, marketAliases, marketSuggestions } from "./options";
 
@@ -58,6 +62,13 @@ export default async function BusinessSettingsPage({ params }: PageProps<"/websi
 
   const tp = t.app.profile;
 
+  /*
+    Quality v2: the business facts sheet, for a website on the new pipeline
+    only. Otherwise nothing is queried and the page is exactly as before.
+  */
+  const quality = isQualityV2(site);
+  const [facts, google] = quality ? await Promise.all([listBusinessFacts(site.id), googleListingFor(site.id)]) : [[], null];
+
   return (
     <>
       <PageHeader title={tp.pageTitle} description={format(tp.pageDescription, { domain: site.domain })} />
@@ -85,6 +96,11 @@ export default async function BusinessSettingsPage({ params }: PageProps<"/websi
         dashboardLanguage={dashboardLanguageName(locale)}
         t={tp}
         tw={t.app.workspace}
+        after={
+          quality ? (
+            <BusinessFactsSection websiteId={site.id} facts={facts} google={google} canEdit={access !== "viewer"} t={t.app.quality} />
+          ) : null
+        }
       />
     </>
   );

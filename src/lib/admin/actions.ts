@@ -32,6 +32,7 @@ import { sanitizeHtml, countWords } from "@/lib/articles/generate";
 import { siteScope } from "@/lib/articles/link-guard";
 import type { ActionResult } from "@/lib/websites/actions";
 import { afterArticleEdit, underReview } from "@/lib/articles/review";
+import { readFormatCheck, type ArticleFormatCheck } from "@/lib/articles/format-record";
 import { ArticleInFlightError, editArticle } from "@/lib/publishing/dispatch";
 
 /**
@@ -343,6 +344,8 @@ export type AdminArticleDetail = AdminArticle & {
   targetKeyword: string | null;
   /** In the Partner Network review: edited on its review page, not here. */
   underReview: boolean;
+  /** What the last generation's format check found (articles.format_check, 0101); null before it was recorded. */
+  formatCheck: ArticleFormatCheck | null;
 };
 
 export async function getAdminArticle(
@@ -366,6 +369,7 @@ export async function getAdminArticle(
       targetKeyword: articles.targetKeyword,
       reviewStatus: articles.reviewStatus,
       publishedUrl: articles.publishedUrl,
+      formatCheck: articles.formatCheck,
     })
     .from(articles)
     .innerJoin(websites, eq(articles.websiteId, websites.id))
@@ -374,8 +378,8 @@ export async function getAdminArticle(
     .limit(1);
   if (!row) return null;
 
-  const { reviewStatus, publishedUrl, ...detail } = row;
-  return { ...detail, underReview: underReview({ reviewStatus, status: row.status, publishedUrl }) };
+  const { reviewStatus, publishedUrl, formatCheck, ...detail } = row;
+  return { ...detail, underReview: underReview({ reviewStatus, status: row.status, publishedUrl }), formatCheck: readFormatCheck(formatCheck) };
 }
 
 /**

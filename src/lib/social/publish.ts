@@ -10,6 +10,18 @@ import { isFreePlanWebsite, takeFreePlanPost } from "@/lib/plans/free-plan-serve
 import { autoPostAllowed, socialAccess } from "./accounts";
 import { BundleError, createPost, getPost, isBundleConfigured, uploadFromUrl, type BundlePost } from "./bundle";
 import { PLATFORMS, type SocialPlatform } from "./platforms";
+import { freshenArticleLinks } from "@/lib/publishing/live-address";
+
+async function withLiveLinks<T extends { id: string; websiteId: string; body: string; link: string | null }>(row: T, now: Date): Promise<T> {
+  try {
+    const fresh = await freshenArticleLinks(row.websiteId, { body: row.body, link: row.link });
+    if (!fresh.changed) return row;
+    await db.update(socialSuggestions).set({ body: fresh.body, link: fresh.link, updatedAt: now }).where(eq(socialSuggestions.id, row.id));
+    return { ...row, body: fresh.body, link: fresh.link };
+  } catch {
+    return row;
+  }
+}
 
 /**
  * Publishing the customer's own posts through bundle.social (client,
@@ -133,7 +145,14 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
   });
   if (claimed.outcome !== "claimed") return claimed.outcome;
 
-  const { row, account, teamId } = claimed;
+  const { account, teamId } = claimed;
+  /*
+    A suggestion written before its article moved on the site still carries
+    the old address (the waiting Bluesky suggestion of 2026-11-29): brought
+    up to date here, before it goes out, and saved so the page shows what was
+    posted (lib/publishing/live-address.ts). Never stops the post.
+  */
+  const row = await withLiveLinks(claimed.row, now);
   const platform = row.platform as SocialPlatform;
   const type = PLATFORMS[platform].bundleType!;
   if (platform === "pinterest" && (!account.target || !row.imageUrl)) {

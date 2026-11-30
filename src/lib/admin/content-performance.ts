@@ -20,6 +20,7 @@ export const CONTENT_TASKS = {
   format_classify: "Article format from search results",
   format_check: "Article format check",
   format_correction: "Article format correction",
+  visual_blocks: "Article graphic and cards",
 } satisfies Record<ArticleTask, string>;
 
 export type ContentTaskUsage = {

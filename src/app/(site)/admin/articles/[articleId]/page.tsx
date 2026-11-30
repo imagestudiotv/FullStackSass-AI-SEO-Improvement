@@ -12,6 +12,7 @@ import { AdminPage, AdminPageHeader, AdminSection } from "../../_ui/page";
 import { AdminStatus } from "../../_ui/status";
 import { ArticleStatus } from "../article-status";
 import { AdminArticleEditor } from "./admin-article-editor";
+import { FormatCheckSection } from "./format-check";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Article" };
@@ -97,34 +98,37 @@ export default async function AdminArticlePage({
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
         <AdminArticleEditor article={article} partnerLinks={partnerLinks} />
 
-        <AdminSection
-          title="Details"
-          description="As last saved."
-          className="xl:sticky xl:top-20"
-        >
-          <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-1">
-            <Fact label="Target keyword">
-              {article.targetKeyword || <span className="text-muted-foreground">None</span>}
-            </Fact>
-            <Fact label="Words">
-              <span className="tabular-nums">
-                {article.wordCount === null ? <span className="text-muted-foreground">-</span> : n(article.wordCount)}
-              </span>
-            </Fact>
-            <Fact label="Partner Network links" hint={partnerLinks.length > 0 ? "Highlighted wherever they appear in the text." : undefined}>
-              {partnerLinks.length === 0 ? (
-                <span className="text-muted-foreground">None</span>
-              ) : (
+        {/* Not sticky since the format check joined it: the column can be taller than the screen. */}
+        <div className="grid min-w-0 gap-6">
+          <AdminSection
+            title="Details"
+            description="As last saved."
+          >
+            <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-1">
+              <Fact label="Target keyword">
+                {article.targetKeyword || <span className="text-muted-foreground">None</span>}
+              </Fact>
+              <Fact label="Words">
                 <span className="tabular-nums">
-                  {n(partnerLinks.length)} {partnerLinks.length === 1 ? "link address" : "link addresses"}
+                  {article.wordCount === null ? <span className="text-muted-foreground">-</span> : n(article.wordCount)}
                 </span>
-              )}
-            </Fact>
-            <Fact label="Meta description" hint="Shown for reference; it is not edited here.">
-              {article.metaDescription || <span className="text-muted-foreground">None</span>}
-            </Fact>
-          </dl>
-        </AdminSection>
+              </Fact>
+              <Fact label="Partner Network links" hint={partnerLinks.length > 0 ? "Highlighted wherever they appear in the text." : undefined}>
+                {partnerLinks.length === 0 ? (
+                  <span className="text-muted-foreground">None</span>
+                ) : (
+                  <span className="tabular-nums">
+                    {n(partnerLinks.length)} {partnerLinks.length === 1 ? "link address" : "link addresses"}
+                  </span>
+                )}
+              </Fact>
+              <Fact label="Meta description" hint="Shown for reference; it is not edited here.">
+                {article.metaDescription || <span className="text-muted-foreground">None</span>}
+              </Fact>
+            </dl>
+          </AdminSection>
+          <FormatCheckSection record={article.formatCheck} />
+        </div>
       </div>
     </AdminPage>
   );

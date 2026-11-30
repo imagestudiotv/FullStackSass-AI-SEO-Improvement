@@ -129,7 +129,7 @@ export function buildPrompt(snapshot: PageSnapshot): string {
 }
 
 /** Trims, drops empties, de-duplicates and caps a model-supplied list. */
-function cleanList(value: unknown, max: number): string[] {
+export function cleanList(value: unknown, max: number): string[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   for (const item of value) {
@@ -141,14 +141,14 @@ function cleanList(value: unknown, max: number): string[] {
   return [...seen];
 }
 
-function cleanText(value: unknown, max: number): string | null {
+export function cleanText(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed ? trimmed.slice(0, max) : null;
 }
 
 /** Strips scheme, path and "www." so competitors are storable as domains. */
-function cleanDomain(value: string): string | null {
+export function cleanDomain(value: string): string | null {
   const withoutScheme = value.trim().replace(/^https?:\/\//i, "");
   const host = withoutScheme
     .split("/")[0]

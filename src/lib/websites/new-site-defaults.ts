@@ -24,6 +24,8 @@ export const NEW_SITE_DEFAULTS = {
   comparisonTable: true,
   /** Already the column default; listed so the whole set is in one place. */
   poweredByLink: true,
+  /** The TL;DR after the intro (Daniel, 2026-11-30). Also the column default; the other article enhancements start off. */
+  articleTldr: true,
 } as const;
 
 /** The Partner Network row every new website gets, in the same transaction. */
