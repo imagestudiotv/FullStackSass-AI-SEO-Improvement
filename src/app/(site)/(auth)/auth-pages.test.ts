@@ -30,6 +30,7 @@ vi.mock("@/components/auth-form", () => ({ AuthForm: () => null }));
 
 import SignInPage from "./sign-in/page";
 import SignUpPage from "./sign-up/page";
+import VerifyEmailPage from "./verify-email/page";
 
 /**
  * Either page, called with only what it reads. Each page's PageProps names
@@ -81,5 +82,20 @@ describe.each([
   it("renders the form for somebody signed out", async () => {
     state.signedIn = false;
     expect(await landing(page, { next: "/invite/abc" })).toBeNull();
+  });
+});
+
+/**
+ * /verify-email was a 404 (live test 2026-11-29). It verifies nothing - the
+ * API route stays disabled in lib/auth.ts - and only sends the visitor on.
+ */
+describe("/verify-email", () => {
+  it("sends a signed-in visitor to the plan step, where the code is asked for", async () => {
+    expect(await landing(VerifyEmailPage as unknown as Page, {})).toBe("/onboarding/plan");
+  });
+
+  it("sends anyone else to sign in, whatever the query says", async () => {
+    state.signedIn = false;
+    expect(await landing(VerifyEmailPage as unknown as Page, { token: "abc", next: "//evil.example" })).toBe("/sign-in");
   });
 });
