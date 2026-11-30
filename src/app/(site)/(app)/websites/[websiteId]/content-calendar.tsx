@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { useMemo, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
@@ -28,6 +29,8 @@ import {
 import { intentLabel, topicMetrics } from "@/lib/keywords/labels";
 import { cn } from "@/lib/utils";
 
+import { calendarCounts, dayLabel, monthLabel, weekdayNames } from "./content-calendar-shared";
+
 /**
  * The content plan as a month calendar.
  *
@@ -40,8 +43,6 @@ import { cn } from "@/lib/utils";
  * of Europe reads a calendar. JavaScript's getDay() puts Sunday at 0, so the
  * offset below is not decorative.
  */
-
-const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 /** Monday-first index: Monday 0 … Sunday 6. */
 function weekdayIndex(date: Date): number {
@@ -61,16 +62,6 @@ function sameDay(a: Date, b: Date): boolean {
 }
 
 /** Local YYYY-MM-DD, used to bucket items by day. */
-/** Reads a dayKey back as a local date and names it for the panel heading. */
-function dayLabel(key: string): string {
-  const [year, month, day] = key.split("-").map(Number);
-  return new Date(year, month - 1, day).toLocaleDateString("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-}
-
 function dayKey(date: Date): string {
   const month = `${date.getMonth() + 1}`.padStart(2, "0");
   const day = `${date.getDate()}`.padStart(2, "0");
@@ -169,8 +160,11 @@ export function ContentCalendar({
   t,
   tCommon,
   tStatus,
+  locale = "en",
 }: {
   websiteId: string;
+  /** The reader's language, for month and weekday names (lib/i18n/format.ts). */
+  locale?: Locale;
   calendar: CalendarRow[];
   articles: ArticleRow[];
   /** This screen's copy, already in the reader's language. */
@@ -228,41 +222,9 @@ export function ContentCalendar({
     return { byDay: map, undated: loose };
   }, [calendar]);
 
-  /**
-   * The three states the header reports, counted across the whole plan rather
-   * than the visible month: "27 queued" means the pipeline is full, which is
-   * not a fact about September.
-   *
-   * Drafted is counted with published under "written", because from the
-   * customer's side both mean the article exists and can be read. The box
-   * itself still distinguishes them.
-   */
-  const counts = useMemo(() => {
-    let published = 0;
-    let generating = 0;
-    let queued = 0;
-    // The two-step flow's two states, which are neither "written" nor "being written" to the customer.
-    let ready = 0;
-    let preparing = 0;
-    for (const item of calendar) {
-      const article = articleByItem.get(item.id);
-      if (article?.status === "published" || article?.status === "draft") {
-        published += 1;
-      } else if (article?.status === "ready") {
-        ready += 1;
-      } else if (article?.status === "preparing") {
-        preparing += 1;
-      } else if (
-        article?.status === "generating" ||
-        article?.status === "queued"
-      ) {
-        generating += 1;
-      } else {
-        queued += 1;
-      }
-    }
-    return { published, generating, queued, ready, preparing };
-  }, [calendar, articleByItem]);
+  /** The header's counts across the whole plan, drafts apart from published (content-calendar-shared.ts). */
+  const counts = useMemo(() => calendarCounts(calendar, articleByItem), [calendar, articleByItem]);
+  const weekdays = useMemo(() => weekdayNames(locale), [locale]);
 
   const days = useMemo(() => monthGrid(month), [month]);
   const today = new Date();
@@ -517,6 +479,7 @@ export function ContentCalendar({
             status="published"
             label={`${counts.published} ${tStatus.published}`}
           />
+          {counts.draft > 0 ? <StatusBadge status="draft" label={`${counts.draft} ${tStatus.draft}`} /> : null}
           {counts.ready > 0 ? <StatusBadge status="ready" label={`${counts.ready} ${tStatus.ready}`} /> : null}
           {counts.preparing > 0 ? <StatusBadge status="preparing" label={`${counts.preparing} ${tStatus.preparing}`} /> : null}
           <StatusBadge
@@ -541,10 +504,7 @@ export function ContentCalendar({
             <ChevronLeft className="size-4" />
           </Button>
           <span className="min-w-32 text-center text-sm font-medium">
-            {month.toLocaleDateString("en-GB", {
-              month: "long",
-              year: "numeric",
-            })}
+            {monthLabel(month, locale)}
           </span>
           <Button
             type="button"
@@ -573,7 +533,7 @@ export function ContentCalendar({
           <h3 className="text-sm font-semibold">{t.agenda}</h3>
           {[...byDay.keys()].filter(key => key.startsWith(dayKey(month).slice(0, 7))).sort().map(key => (
             <section key={key} className="space-y-2">
-              <h4 className="border-b pb-2 text-sm font-medium">{dayLabel(key)}</h4>
+              <h4 className="border-b pb-2 text-sm font-medium">{dayLabel(key, locale)}</h4>
               {byDay.get(key)!.map(renderItem)}
             </section>
           ))}
@@ -586,7 +546,7 @@ export function ContentCalendar({
         <div className="overflow-x-auto">
           <div className="min-w-[34rem]">
             <div className="grid grid-cols-7 border-b">
-              {WEEKDAYS.map((day) => (
+              {weekdays.map((day) => (
                 <div
                   key={day}
                   className="px-2 py-2 text-center text-xs font-medium text-muted-foreground"
@@ -694,7 +654,7 @@ export function ContentCalendar({
               is read as UTC, so west of Greenwich the heading would name the
               previous day while the grid highlighted the right one.
             */}
-              {dayLabel(selectedDay ?? dayKey(today))}
+              {dayLabel(selectedDay ?? dayKey(today), locale)}
             </p>
             <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {(byDay.get(selectedDay ?? dayKey(today)) ?? []).length} article
