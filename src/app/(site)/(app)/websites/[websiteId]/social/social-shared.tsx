@@ -30,6 +30,11 @@ export function priceText(t: Pick<T, "price" | "priceFree" | "free">, priceLabel
   return priceLabel === t.free ? t.priceFree : format(t.price, { price: priceLabel });
 }
 
+/** The Post button: "Post · 1 credit", or "Post · no credits" on a Free website (never "Post · Free"). */
+export function postLabel(t: Pick<T, "post" | "postFree" | "free">, priceLabel: string): string {
+  return priceLabel === t.free ? t.postFree : format(t.post, { price: priceLabel });
+}
+
 export function errorText(t: T, result: Refusal, price: string): string {
   const key: SocialError = result.error;
   if (key === "not_enough_credits") {

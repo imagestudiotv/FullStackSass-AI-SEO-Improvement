@@ -2124,6 +2124,7 @@ export type Messages = {
       whatTitle: string;
       whatBody: string;
       offNote: string;
+      /** "one|many" (plural()): the verb agrees with the count. {n}. */
       inReview: string;
       ratingTitle: string;
       ratingHelp: string;
@@ -2892,6 +2893,8 @@ export type Messages = {
       titleLabel: string;
       characters: string;
       post: string;
+      /** The Post button where a post costs no credit (a Free website): never "Post · Free". */
+      postFree: string;
       posting: string;
       copied: string;
       popupBlocked: string;
@@ -5419,7 +5422,7 @@ const en: Messages = {
       whatTitle: "What this does",
       whatBody: "The RepGet team places relevant links from partners' articles to the pages you list, and may place partners' links in your articles before they are published. Your workspace earns credits for each link you host and spends credits for each link you receive, only once a link is verified live. Automatic partner links are added to your articles only if you switch on the Backlink Exchange below.",
       offNote: "Turning this off stops new links being arranged. Links already placed stay as they are, and are still verified and credited.",
-      inReview: "{n} of your articles are with the RepGet team for review.",
+      inReview: "One of your articles is with the RepGet team for review.|{n} of your articles are with the RepGet team for review.",
       ratingTitle: "Minimum authority",
       ratingHelp: "The lowest authority a site linking to you should have.",
       ratingUnconfigured: "Not available yet: authority is not measured for network sites, so a minimum cannot be enforced. The RepGet team checks every linking site by hand.",
@@ -6141,6 +6144,7 @@ const en: Messages = {
       titleLabel: "Title",
       characters: "{count}/{max}",
       post: "Post · {price}",
+      postFree: "Post · no credits",
       posting: "Saving…",
       copied: "Text copied. Paste it on {platform} and post it.",
       popupBlocked: "Your browser blocked the new tab. The text is copied: open {platform} and paste it.",
@@ -8639,7 +8643,7 @@ const es: Messages = {
       whatTitle: "Qué hace",
       whatBody: "El equipo de RepGet coloca enlaces relevantes desde artículos de socios hacia las páginas que indiques, y puede colocar enlaces de socios en tus artículos antes de publicarlos. Tu espacio gana créditos por cada enlace que alojas y gasta créditos por cada enlace que recibes, solo cuando el enlace se verifica publicado. Los enlaces automáticos de socios solo se añaden a tus artículos si activas el intercambio de backlinks más abajo.",
       offNote: "Si la desactivas, no se organizan enlaces nuevos. Los enlaces ya colocados se mantienen y se siguen verificando y acreditando.",
-      inReview: "{n} de tus artículos están en revisión con el equipo de RepGet.",
+      inReview: "Uno de tus artículos está en revisión con el equipo de RepGet.|{n} de tus artículos están en revisión con el equipo de RepGet.",
       ratingTitle: "Autoridad mínima",
       ratingHelp: "La autoridad mínima que debe tener un sitio que te enlace.",
       ratingUnconfigured: "Aún no disponible: la autoridad de los sitios de la red no se mide, así que no se puede exigir un mínimo. El equipo de RepGet revisa a mano cada sitio que enlaza.",
@@ -9362,6 +9366,7 @@ const es: Messages = {
       titleLabel: "Título",
       characters: "{count}/{max}",
       post: "Publicar · {price}",
+      postFree: "Publicar · sin créditos",
       posting: "Guardando…",
       copied: "Texto copiado. Péguelo en {platform} y publíquelo.",
       popupBlocked: "Su navegador bloqueó la nueva pestaña. El texto está copiado: abra {platform} y péguelo.",
@@ -11857,7 +11862,7 @@ const fr: Messages = {
       whatTitle: "Ce que cela fait",
       whatBody: "L’équipe RepGet place des liens pertinents depuis des articles de partenaires vers les pages que vous indiquez, et peut placer des liens de partenaires dans vos articles avant leur publication. Votre espace gagne des crédits pour chaque lien hébergé et en dépense pour chaque lien reçu, uniquement une fois le lien vérifié en ligne. Des liens de partenaires ne sont ajoutés automatiquement à vos articles que si vous activez l’échange de backlinks ci-dessous.",
       offNote: "La désactiver arrête l’organisation de nouveaux liens. Les liens déjà placés restent, et sont toujours vérifiés et crédités.",
-      inReview: "{n} de vos articles sont en relecture chez l’équipe RepGet.",
+      inReview: "Un de vos articles est en relecture chez l’équipe RepGet.|{n} de vos articles sont en relecture chez l’équipe RepGet.",
       ratingTitle: "Autorité minimale",
       ratingHelp: "L’autorité minimale d’un site qui vous fait un lien.",
       ratingUnconfigured: "Pas encore disponible : l’autorité des sites du réseau n’est pas mesurée, donc un minimum ne peut pas être imposé. L’équipe RepGet vérifie chaque site à la main.",
@@ -12579,6 +12584,7 @@ const fr: Messages = {
       titleLabel: "Titre",
       characters: "{count}/{max}",
       post: "Publier · {price}",
+      postFree: "Publier · sans crédits",
       posting: "Enregistrement…",
       copied: "Texte copié. Collez-le sur {platform} et publiez-le.",
       popupBlocked: "Votre navigateur a bloqué le nouvel onglet. Le texte est copié : ouvrez {platform} et collez-le.",
@@ -15076,7 +15082,7 @@ const it: Messages = {
       whatTitle: "Cosa fa",
       whatBody: "Il team RepGet inserisce link pertinenti dagli articoli dei partner verso le pagine che indichi, e può inserire link dei partner nei tuoi articoli prima della pubblicazione. Il tuo spazio guadagna crediti per ogni link ospitato e li spende per ogni link ricevuto, solo quando il link è verificato online. I link automatici dei partner vengono aggiunti ai tuoi articoli solo se attivi lo scambio di backlink qui sotto.",
       offNote: "Disattivandola non vengono più organizzati nuovi link. I link già inseriti restano e continuano a essere verificati e accreditati.",
-      inReview: "{n} dei tuoi articoli sono in revisione presso il team RepGet.",
+      inReview: "Uno dei tuoi articoli è in revisione presso il team RepGet.|{n} dei tuoi articoli sono in revisione presso il team RepGet.",
       ratingTitle: "Autorità minima",
       ratingHelp: "L’autorità minima di un sito che ti linka.",
       ratingUnconfigured: "Non ancora disponibile: l’autorità dei siti della rete non viene misurata, quindi non si può imporre un minimo. Il team RepGet controlla a mano ogni sito che linka.",
@@ -15799,6 +15805,7 @@ const it: Messages = {
       titleLabel: "Titolo",
       characters: "{count}/{max}",
       post: "Pubblica · {price}",
+      postFree: "Pubblica · senza crediti",
       posting: "Salvataggio…",
       copied: "Testo copiato. Lo incolli su {platform} e lo pubblichi.",
       popupBlocked: "Il browser ha bloccato la nuova scheda. Il testo è copiato: apra {platform} e lo incolli.",
@@ -18297,7 +18304,7 @@ const de: Messages = {
       whatTitle: "Was das bewirkt",
       whatBody: "Das RepGet-Team setzt relevante Links aus Partnerartikeln auf die von Ihnen genannten Seiten und kann Partnerlinks in Ihre Artikel setzen, bevor diese veröffentlicht werden. Ihr Workspace verdient Credits für jeden gehosteten Link und gibt Credits für jeden erhaltenen Link aus – erst wenn der Link live bestätigt ist. Automatische Partnerlinks werden nur in Ihre Artikel gesetzt, wenn Sie unten den Backlink-Austausch einschalten.",
       offNote: "Wenn Sie das ausschalten, werden keine neuen Links mehr arrangiert. Bereits gesetzte Links bleiben bestehen und werden weiter geprüft und gutgeschrieben.",
-      inReview: "{n} Ihrer Artikel werden vom RepGet-Team geprüft.",
+      inReview: "Einer Ihrer Artikel wird vom RepGet-Team geprüft.|{n} Ihrer Artikel werden vom RepGet-Team geprüft.",
       ratingTitle: "Mindestautorität",
       ratingHelp: "Die Mindestautorität einer Website, die auf Sie verlinkt.",
       ratingUnconfigured: "Noch nicht verfügbar: Die Autorität der Netzwerk-Websites wird nicht gemessen, daher kann kein Minimum durchgesetzt werden. Das RepGet-Team prüft jede verlinkende Website von Hand.",
@@ -19019,6 +19026,7 @@ const de: Messages = {
       titleLabel: "Titel",
       characters: "{count}/{max}",
       post: "Posten · {price}",
+      postFree: "Posten · ohne Credits",
       posting: "Wird gespeichert…",
       copied: "Text kopiert. Fügen Sie ihn auf {platform} ein und posten Sie ihn.",
       popupBlocked: "Ihr Browser hat den neuen Tab blockiert. Der Text ist kopiert: Öffnen Sie {platform} und fügen Sie ihn ein.",

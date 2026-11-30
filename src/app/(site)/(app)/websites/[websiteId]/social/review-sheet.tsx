@@ -22,7 +22,7 @@ import { communityOf } from "@/lib/social/mention";
 import { isSocialPlatform, PLATFORMS } from "@/lib/social/platforms";
 
 import { discussionUrl, latest, pasteText, platformName, postedLink, stageOf, whereOf, type AccountView, type SuggestionView } from "./opportunities";
-import { Ago, atTime, CopyTextButton, PlatformTile, useOneClickPost, useSocialAction, type T } from "./social-shared";
+import { Ago, atTime, CopyTextButton, PlatformTile, postLabel, useOneClickPost, useSocialAction, type T } from "./social-shared";
 
 /** A row's headline: the discussion it answers, or the own post's title. */
 export function headline(row: SuggestionView, t: T): string {
@@ -318,7 +318,7 @@ function Review({
               ) : null}
               <Button size="sm" disabled={pending || invalid} onClick={postNow}>
                 <Send aria-hidden="true" />
-                {pending ? t.posting : format(t.post, { price: priceLabel })}
+                {pending ? t.posting : postLabel(t, priceLabel)}
               </Button>
             </>
           ) : writable && stage === "scheduled" ? (

@@ -117,3 +117,20 @@ describe("PartnerNetworkCard", () => {
     }
   });
 });
+
+/** "1 of your articles are with the RepGet team" (live test 2026-11-29): the verb follows the count. */
+describe("articles in review", () => {
+  it.each([
+    ["en", "One of your articles is with the RepGet team for review.", "2 of your articles are with the RepGet team for review."],
+    ["es", "Uno de tus artículos está en revisión", "2 de tus artículos están en revisión"],
+    ["fr", "Un de vos articles est en relecture", "2 de vos articles sont en relecture"],
+    ["it", "Uno dei tuoi articoli è in revisione", "2 dei tuoi articoli sono in revisione"],
+    ["de", "Einer Ihrer Artikel wird vom RepGet-Team geprüft.", "2 Ihrer Artikel werden vom RepGet-Team geprüft."],
+  ] as const)("%s: singular for one, plural for two", (locale, one, two) => {
+    const single = render({ inReview: 1 }, { locale });
+    const many = render({ inReview: 2 }, { locale });
+    expect(single).toContain(one);
+    expect(many).toContain(two);
+    expect(single + many).not.toContain("|");
+  });
+});

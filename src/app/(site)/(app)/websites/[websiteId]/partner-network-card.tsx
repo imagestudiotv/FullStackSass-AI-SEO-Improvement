@@ -21,7 +21,7 @@ import {
   setTargetPriority,
   type PartnerNetwork,
 } from "@/lib/backlinks/network-settings";
-import { format } from "@/lib/i18n/format";
+import { format, plural } from "@/lib/i18n/format";
 import type { PartnerNetworkConnectCopy } from "@/lib/i18n/partner-network-connect";
 import { BACKLINK_EXCHANGE_COPY, type BacklinkExchangeCopy } from "@/lib/i18n/backlink-exchange";
 import type { Messages } from "@/lib/i18n/messages";
@@ -218,7 +218,7 @@ export function PartnerNetworkCard({
               </p>
               {connected && !on ? <p className="text-xs text-muted-foreground">{exchangeText.needsParticipation}</p> : null}
             </div>
-            {network.inReview > 0 ? <p className="text-sm">{format(t.inReview, { n: network.inReview })}</p> : null}
+            {network.inReview > 0 ? <p className="text-sm">{plural(t.inReview, network.inReview, { n: network.inReview })}</p> : null}
             {credits ? (
               <p className="text-sm font-medium tabular-nums">
                 {format(t.creditsLine, { available: credits.available, reserved: credits.reserved })}
