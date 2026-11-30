@@ -16,6 +16,7 @@ import {
   SkipForward,
 } from "lucide-react";
 import Link from "next/link";
+import { format } from "@/lib/i18n/format";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import { useState } from "react";
 
@@ -198,7 +199,7 @@ export function SetupSteps({
                   onClick={() => setOpenId(open ? null : step.id)}
                   aria-expanded={open}
                   aria-label={
-                    open ? `Hide ${step.title}` : `Show ${step.title}`
+                    format(open ? t.hideStepNamed : t.showStepNamed, { title: step.title })
                   }
                   className="shrink-0 rounded-md p-1 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
                 >
@@ -221,7 +222,8 @@ export function SetupSteps({
                     className="mt-3 rounded-full"
                   >
                     <Link href={step.href}>
-                      {step.done ? "Go to dashboard" : `Open ${step.title}`}
+                      {/* Only the Launched row leads to the dashboard; a done step still opens its own page. */}
+                      {step.id === LAUNCHED_STEP_ID ? t.goToDashboard : format(t.openStepNamed, { title: step.title })}
                       <ArrowRight className="size-3.5" aria-hidden="true" />
                     </Link>
                   </Button>

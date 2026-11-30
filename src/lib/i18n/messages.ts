@@ -2706,6 +2706,15 @@ export type Messages = {
       darkMode: string;
       skipped: string;
       hideSetupSteps: string;
+      /** The set-up checklist's row controls and floating panel (components/setup-steps.tsx, setup-tracker.tsx). {title}, {n}, {total}, {done}. */
+      showStepNamed: string;
+      hideStepNamed: string;
+      openStepNamed: string;
+      setupStepOf: string;
+      showSteps: string;
+      hideSteps: string;
+      showSetupStepsLeft: string;
+      setupDoneNote: string;
       setupProgress: string;
       secureCheckout: string;
       skipForNow: string;
@@ -5961,6 +5970,14 @@ const en: Messages = {
       darkMode: "Dark mode",
       skipped: "Skipped",
       hideSetupSteps: "Hide setup steps",
+      showStepNamed: "Show {title}",
+      hideStepNamed: "Hide {title}",
+      openStepNamed: "Open {title}",
+      setupStepOf: "Set up · Step {n} of {total}",
+      showSteps: "Show steps",
+      hideSteps: "Hide steps",
+      showSetupStepsLeft: "Show setup steps - {n} left",
+      setupDoneNote: "{done} of {total} done. This closes itself when the required steps are finished.",
       setupProgress: "Setup progress",
       secureCheckout: "Secure checkout",
       skipForNow: "Skip for now",
@@ -9174,6 +9191,14 @@ const es: Messages = {
       darkMode: "Modo oscuro",
       skipped: "Omitido",
       hideSetupSteps: "Ocultar los pasos",
+      showStepNamed: "Mostrar {title}",
+      hideStepNamed: "Ocultar {title}",
+      openStepNamed: "Abrir {title}",
+      setupStepOf: "Configuración · Paso {n} de {total}",
+      showSteps: "Mostrar los pasos",
+      hideSteps: "Ocultar los pasos",
+      showSetupStepsLeft: "Mostrar los pasos de configuración (pendientes: {n})",
+      setupDoneNote: "{done} de {total} completados. Esto se cierra solo cuando termine los pasos necesarios.",
       setupProgress: "Progreso de la configuración",
       secureCheckout: "Pago seguro",
       skipForNow: "Omitir por ahora",
@@ -12383,6 +12408,14 @@ const fr: Messages = {
       darkMode: "Mode sombre",
       skipped: "Ignoré",
       hideSetupSteps: "Masquer les étapes",
+      showStepNamed: "Afficher {title}",
+      hideStepNamed: "Masquer {title}",
+      openStepNamed: "Ouvrir {title}",
+      setupStepOf: "Configuration · Étape {n} sur {total}",
+      showSteps: "Afficher les étapes",
+      hideSteps: "Masquer les étapes",
+      showSetupStepsLeft: "Afficher les étapes de configuration (restantes : {n})",
+      setupDoneNote: "{done} sur {total} terminées. Ce panneau se ferme de lui-même une fois les étapes obligatoires terminées.",
       setupProgress: "Progression de la configuration",
       secureCheckout: "Paiement sécurisé",
       skipForNow: "Ignorer pour l’instant",
@@ -15595,6 +15628,14 @@ const it: Messages = {
       darkMode: "Modalità scura",
       skipped: "Saltato",
       hideSetupSteps: "Nascondi i passaggi",
+      showStepNamed: "Mostra {title}",
+      hideStepNamed: "Nascondi {title}",
+      openStepNamed: "Apri {title}",
+      setupStepOf: "Configurazione · Passaggio {n} di {total}",
+      showSteps: "Mostra i passaggi",
+      hideSteps: "Nascondi i passaggi",
+      showSetupStepsLeft: "Mostra i passaggi di configurazione (mancanti: {n})",
+      setupDoneNote: "{done} di {total} completati. Si chiude da solo quando i passaggi obbligatori sono finiti.",
       setupProgress: "Avanzamento della configurazione",
       secureCheckout: "Pagamento sicuro",
       skipForNow: "Salta per ora",
@@ -18807,6 +18848,14 @@ const de: Messages = {
       darkMode: "Dunkelmodus",
       skipped: "Übersprungen",
       hideSetupSteps: "Schritte ausblenden",
+      showStepNamed: "{title} anzeigen",
+      hideStepNamed: "{title} ausblenden",
+      openStepNamed: "{title} öffnen",
+      setupStepOf: "Einrichtung · Schritt {n} von {total}",
+      showSteps: "Schritte anzeigen",
+      hideSteps: "Schritte ausblenden",
+      showSetupStepsLeft: "Einrichtungsschritte anzeigen (offen: {n})",
+      setupDoneNote: "{done} von {total} erledigt. Dieses Feld schließt sich von selbst, sobald die erforderlichen Schritte erledigt sind.",
       setupProgress: "Fortschritt der Einrichtung",
       secureCheckout: "Sichere Zahlung",
       skipForNow: "Vorerst überspringen",

@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import type { LaunchStep } from "@/lib/onboarding/launch";
+import { getMessages } from "@/lib/i18n/messages";
+import { TASKS_COPY } from "@/lib/i18n/tasks";
+import { localizeLaunchSteps } from "@/lib/onboarding/launch-copy";
 import { setupProgress } from "@/lib/onboarding/progress";
 
 import { SetupSteps } from "./setup-steps";
@@ -55,5 +58,20 @@ describe("SetupSteps", () => {
     const html = renderToStaticMarkup(createElement(SetupSteps, { steps }));
     expect(count(html, "todo")).toBe(0);
     expect(count(html, "done")).toBe(7);
+  });
+
+  it("reads in the account's language: titles, row controls and the closing button", () => {
+    const es = getMessages("es").app.common;
+    const steps = localizeLaunchSteps(rows(true), "es");
+    const html = renderToStaticMarkup(
+      createElement(SetupSteps, { steps, t: es, labels: { optional: TASKS_COPY.es.optional, toDo: TASKS_COPY.es.toDo } }),
+    );
+    expect(html).toContain(TASKS_COPY.es.steps.profile.title);
+    // The Launched row opens itself once live, with its Spanish detail and button.
+    expect(html).toContain(">En marcha<");
+    expect(html).toContain(TASKS_COPY.es.launched.detail);
+    expect(html).toContain(es.goToDashboard);
+    expect(html).toContain(`aria-label="Mostrar ${TASKS_COPY.es.steps.site.title}"`);
+    expect(html).not.toMatch(/>Go to dashboard<|aria-label="(Show|Hide) /);
   });
 });
