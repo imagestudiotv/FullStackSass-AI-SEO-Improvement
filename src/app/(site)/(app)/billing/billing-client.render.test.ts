@@ -108,6 +108,30 @@ describe("the REPGET field", () => {
   });
 });
 
+// Live test 2026-11-29: a subscription on an older catalogue's Grow row (inactive, so not among the cards).
+describe("a website on a plan row no longer sold", () => {
+  const OLD_GROW = "plan_grow_catalog1";
+  const onOldRow = { ...onPayPal("active"), planId: OLD_GROW, provider: "stripe" as const, hasCustomer: true };
+  const buttons = (html: string) => html.split(t.switchPlan).length - 1;
+
+  it("marks the card of the same tier and period as current, with no switch button onto the new price", () => {
+    const html = render(onOldRow);
+    expect(html).toMatch(/id="plan-card-grow"(?:(?!<\/article>).)*Current plan/s);
+    expect(html).not.toMatch(/id="plan-card-scale"(?:(?!<\/article>).)*Current plan/s);
+    // Scale keeps its button; Grow has none.
+    expect(buttons(html)).toBe(1);
+    // A yearly row on the old catalogue matches no monthly card.
+    expect(buttons(render({ ...onOldRow, interval: "year" }))).toBe(2);
+  });
+
+  it("does not claim regular prices for it, and still does for a current row on the cards", () => {
+    const words = BILLING_PLANS_COPY.en.regularPrice;
+    const escaped = renderToStaticMarkup(createElement("i", null, words)).slice(3, -4);
+    expect(render(onOldRow, { regularPrice: true })).not.toContain(escaped);
+    expect(render({ ...onOldRow, planId: GROW.id }, { regularPrice: true })).toContain(escaped);
+  });
+});
+
 describe("billing, on the free articles through PayPal", () => {
   it("says when PayPal starts the plan, offers to start it now, and that a plan chosen below starts today", () => {
     const html = render(onPayPal("trialing"));
