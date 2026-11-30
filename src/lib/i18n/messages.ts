@@ -3173,6 +3173,20 @@ export type Messages = {
       editHtml: string;
       backToEditor: string;
       htmlToolbarOff: string;
+      htmlBlockButton: string;
+      htmlBlockTitle: string;
+      htmlBlockHelp: string;
+      htmlBlockCode: string;
+      htmlBlockPreview: string;
+      htmlBlockEmpty: string;
+      htmlBlockDropped: string;
+      htmlBlockNoUpload: string;
+      htmlBlockInsert: string;
+      htmlBlockUpdate: string;
+      htmlBlockCancel: string;
+      htmlBlockLabel: string;
+      htmlBlockEdit: string;
+      htmlBlockRemove: string;
     };
     dash: {
       bestArticles: string;
@@ -6397,6 +6411,20 @@ const en: Messages = {
       editHtml: "Edit HTML",
       backToEditor: "Back to editor",
       htmlToolbarOff: "The formatting buttons are off while you edit the HTML.",
+      htmlBlockButton: "Insert a designed block (HTML)",
+      htmlBlockTitle: "Designed block",
+      htmlBlockHelp: "Paste the code of a banner or offer box. It is kept with its design, using inline styles only: scripts, hover effects, ::before/::after decorations and @media/@container rules are left out.",
+      htmlBlockCode: "Code",
+      htmlBlockPreview: "How it will look",
+      htmlBlockEmpty: "Nothing in this code can be shown.",
+      htmlBlockDropped: "{count} style rules cannot be kept (hover effects, decorations or screen-size rules).",
+      htmlBlockNoUpload: "Embedded pictures cannot be stored here, so they are left out.",
+      htmlBlockInsert: "Insert",
+      htmlBlockUpdate: "Update",
+      htmlBlockCancel: "Cancel",
+      htmlBlockLabel: "Designed block",
+      htmlBlockEdit: "Edit code",
+      htmlBlockRemove: "Remove",
     },
     dash: {
       bestArticles: "Best articles",
@@ -9622,6 +9650,20 @@ const es: Messages = {
       editHtml: "Editar HTML",
       backToEditor: "Volver al editor",
       htmlToolbarOff: "Los botones de formato están desactivados mientras edita el HTML.",
+      htmlBlockButton: "Insertar un bloque diseñado (HTML)",
+      htmlBlockTitle: "Bloque diseñado",
+      htmlBlockHelp: "Pegue el código de un banner o de un recuadro de oferta. Se conserva con su diseño, solo con estilos en línea: se omiten los scripts, los efectos al pasar el ratón, las decoraciones ::before/::after y las reglas @media/@container.",
+      htmlBlockCode: "Código",
+      htmlBlockPreview: "Cómo se verá",
+      htmlBlockEmpty: "No hay nada en este código que se pueda mostrar.",
+      htmlBlockDropped: "{count} reglas de estilo no se pueden conservar (efectos al pasar el ratón, decoraciones o reglas según el tamaño de pantalla).",
+      htmlBlockNoUpload: "Aquí no se pueden guardar imágenes incrustadas, así que se omiten.",
+      htmlBlockInsert: "Insertar",
+      htmlBlockUpdate: "Actualizar",
+      htmlBlockCancel: "Cancelar",
+      htmlBlockLabel: "Bloque diseñado",
+      htmlBlockEdit: "Editar código",
+      htmlBlockRemove: "Quitar",
     },
     dash: {
       bestArticles: "Mejores artículos",
@@ -12841,6 +12883,20 @@ const fr: Messages = {
       editHtml: "Modifier le HTML",
       backToEditor: "Revenir à l’éditeur",
       htmlToolbarOff: "Les boutons de mise en forme sont désactivés pendant que vous modifiez le HTML.",
+      htmlBlockButton: "Insérer un bloc mis en forme (HTML)",
+      htmlBlockTitle: "Bloc mis en forme",
+      htmlBlockHelp: "Collez le code d’une bannière ou d’un encadré d’offre. Il est conservé avec son design, uniquement avec des styles en ligne : les scripts, les effets au survol, les décorations ::before/::after et les règles @media/@container sont omis.",
+      htmlBlockCode: "Code",
+      htmlBlockPreview: "Aperçu",
+      htmlBlockEmpty: "Rien dans ce code ne peut être affiché.",
+      htmlBlockDropped: "{count} règles de style ne peuvent pas être conservées (effets au survol, décorations ou règles selon la taille d’écran).",
+      htmlBlockNoUpload: "Les images intégrées ne peuvent pas être enregistrées ici, elles sont donc omises.",
+      htmlBlockInsert: "Insérer",
+      htmlBlockUpdate: "Mettre à jour",
+      htmlBlockCancel: "Annuler",
+      htmlBlockLabel: "Bloc mis en forme",
+      htmlBlockEdit: "Modifier le code",
+      htmlBlockRemove: "Supprimer",
       noMatches: "Aucun résultat.",
       noPicturesYet: "Pas encore d\u2019images : importez-en une pour commencer.",
     },
@@ -16065,6 +16121,20 @@ const it: Messages = {
       editHtml: "Modifica HTML",
       backToEditor: "Torna all’editor",
       htmlToolbarOff: "I pulsanti di formattazione sono disattivati mentre modifica l’HTML.",
+      htmlBlockButton: "Inserisci un blocco grafico (HTML)",
+      htmlBlockTitle: "Blocco grafico",
+      htmlBlockHelp: "Incolli il codice di un banner o di un riquadro offerta. Viene mantenuto con il suo design, solo con stili in linea: script, effetti al passaggio del mouse, decorazioni ::before/::after e regole @media/@container vengono omessi.",
+      htmlBlockCode: "Codice",
+      htmlBlockPreview: "Anteprima",
+      htmlBlockEmpty: "In questo codice non c’è nulla da mostrare.",
+      htmlBlockDropped: "{count} regole di stile non possono essere mantenute (effetti al passaggio del mouse, decorazioni o regole per dimensione dello schermo).",
+      htmlBlockNoUpload: "Qui non si possono salvare immagini incorporate, quindi vengono omesse.",
+      htmlBlockInsert: "Inserisci",
+      htmlBlockUpdate: "Aggiorna",
+      htmlBlockCancel: "Annulla",
+      htmlBlockLabel: "Blocco grafico",
+      htmlBlockEdit: "Modifica codice",
+      htmlBlockRemove: "Rimuovi",
       noMatches: "Nessun risultato.",
       noPicturesYet: "Ancora nessuna immagine: ne carichi una per iniziare.",
     },
@@ -19289,6 +19359,20 @@ const de: Messages = {
       editHtml: "HTML bearbeiten",
       backToEditor: "Zurück zum Editor",
       htmlToolbarOff: "Die Formatierungsschaltflächen sind aus, während Sie das HTML bearbeiten.",
+      htmlBlockButton: "Gestalteten Block einfügen (HTML)",
+      htmlBlockTitle: "Gestalteter Block",
+      htmlBlockHelp: "Fügen Sie den Code eines Banners oder Angebotskastens ein. Er bleibt mit seinem Design erhalten, nur mit Inline-Stilen: Skripte, Hover-Effekte, ::before/::after-Dekorationen und @media/@container-Regeln werden weggelassen.",
+      htmlBlockCode: "Code",
+      htmlBlockPreview: "So wird es aussehen",
+      htmlBlockEmpty: "In diesem Code gibt es nichts anzuzeigen.",
+      htmlBlockDropped: "{count} Stilregeln können nicht übernommen werden (Hover-Effekte, Dekorationen oder Regeln nach Bildschirmgröße).",
+      htmlBlockNoUpload: "Eingebettete Bilder können hier nicht gespeichert werden und werden weggelassen.",
+      htmlBlockInsert: "Einfügen",
+      htmlBlockUpdate: "Aktualisieren",
+      htmlBlockCancel: "Abbrechen",
+      htmlBlockLabel: "Gestalteter Block",
+      htmlBlockEdit: "Code bearbeiten",
+      htmlBlockRemove: "Entfernen",
       noMatches: "Keine Treffer.",
       noPicturesYet: "Noch keine Bilder - laden Sie eines hoch, um zu beginnen.",
     },
