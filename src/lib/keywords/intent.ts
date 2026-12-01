@@ -1,4 +1,5 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import type { KeywordMetrics } from "@/lib/providers/dataforseo";
 import type { SearchIntent, SiteType } from "./score";
@@ -108,9 +109,9 @@ async function classifyBatch(profile: SeedInput, terms: string[]) {
   const response = await anthropic.messages.create({
     model: MODELS.EXTRACTION,
     // About sixteen tokens a keyword, with room for the wrapper.
-    max_tokens: Math.min(16000, 600 + terms.length * 26),
+    max_tokens: Math.min(16000, 600 + terms.length * 26) + THINKING_ROOM,
     system: SYSTEM,
-    output_config: { format: { type: "json_schema", schema: schema() } },
+    output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schema() } },
     messages: [
       {
         role: "user",

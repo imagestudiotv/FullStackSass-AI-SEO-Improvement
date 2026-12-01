@@ -55,13 +55,13 @@ export const ENGINES: Engine[] = [
     checked: true,
     modelEnv: "GEO_CLAUDE_MODEL",
     /*
-      The cheapest current Claude that takes the web_search_20250305 server
-      tool (Anthropic's web search docs, supported models, checked
-      2026-11-28): Haiku 5.5, $0.10 / $0.50 per million tokens against
-      Sonnet 5's $2 / $10. A search costs the same on both ($10 per 1,000).
-      GEO_CLAUDE_MODEL=claude-sonnet-5 for the fuller model (docs/ai-visibility.md).
+      Claude Opus 5.5 (owner decision 2026-12-01: every Claude call on Opus
+      5.5), with the web_search_20250305 server tool. Was Haiku 5.5, the
+      cheapest that takes the tool ($0.10 / $0.50 per million tokens against
+      Opus 5.5's $4 / $20). A search costs the same on every model ($10 per
+      1,000). GEO_CLAUDE_MODEL still picks another (docs/ai-visibility.md).
     */
-    defaultModel: "claude-haiku-5-5",
+    defaultModel: "claude-opus-5-5",
   },
   {
     id: "chatgpt",

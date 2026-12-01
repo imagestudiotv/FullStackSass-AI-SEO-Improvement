@@ -1,4 +1,5 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 
 /**
@@ -109,9 +110,9 @@ export async function describeArticleScene(article: {
   try {
     const response = await measuredRequest("image_scene", () => anthropic.messages.create({
       model: measure ? articleTask("image_scene").model : MODELS.EXTRACTION,
-      max_tokens: 600,
+      max_tokens: 600 + THINKING_ROOM,
       system: SYSTEM,
-      output_config: { format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content }],
     }, { maxRetries: measure ? 0 : 2 }), measure);
     const block = response.content.find((item) => item.type === "text");
@@ -191,9 +192,9 @@ export async function describeBodyScenes(article: {
   try {
     const response = await measuredRequest("body_scenes", () => anthropic.messages.create({
       model: measure ? articleTask("body_scenes").model : MODELS.EXTRACTION,
-      max_tokens: 400 + 300 * article.sections.length,
+      max_tokens: 400 + 300 * article.sections.length + THINKING_ROOM,
       system: BODY_SYSTEM,
-      output_config: { format: { type: "json_schema", schema: BODY_SCHEMA } },
+      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: BODY_SCHEMA } },
       messages: [{ role: "user", content }],
     }, { maxRetries: measure ? 0 : 2 }), measure);
     const block = response.content.find((item) => item.type === "text");

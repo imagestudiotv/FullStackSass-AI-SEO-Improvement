@@ -3,6 +3,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { paidCall, releaseUnspent, reserveAll, type QuotaRule } from "@/lib/billing/spend-quota";
 import type { Locale } from "@/lib/i18n/config";
@@ -31,7 +32,7 @@ import { recordFailedCall, recordToolUse, startOfUtcDay, toolServerGate } from "
  *     instances: BLOG_WRITER_LIMITS.perVisitorPerDay per visitor in the last
  *     24 hours, and BLOG_WRITER_LIMITS.globalPerDay for everybody together
  *     per UTC day. A call that reached the model stays counted (paidCall).
- *  3. A short answer: Haiku, at most maxTokens, no thinking, one retry.
+ *  3. A short answer: at most maxTokens (plus THINKING_ROOM: Opus 5.5 always thinks, at QUICK_EFFORT here), one retry.
  * Any refusal is answered in the page by the template, for free.
  *
  * Every call is recorded with its tokens and cost (recordToolUse), which is
@@ -41,7 +42,7 @@ import { recordFailedCall, recordToolUse, startOfUtcDay, toolServerGate } from "
  */
 export const BLOG_WRITER_LIMITS = {
   perVisitorPerDay: 5,
-  /** Everybody together, per UTC day: about $1.20 at most with Haiku, under the default cap anyway. */
+  /** Everybody together, per UTC day. On Opus 5.5 (2026-12-01) the tool's daily spend cap can stop it first. */
   globalPerDay: 400,
   /** A title and ~140 words in any of the five languages. */
   maxTokens: 450,
@@ -119,7 +120,8 @@ export async function writeBlogOpening(brief: BlogBrief, locale: Locale, visitor
         reached = true;
         return create({
           model: BLOG_WRITER_MODEL,
-          max_tokens: BLOG_WRITER_LIMITS.maxTokens,
+          max_tokens: BLOG_WRITER_LIMITS.maxTokens + THINKING_ROOM,
+          output_config: { effort: QUICK_EFFORT },
           system: blogWriterSystemPrompt(brief.format, locale),
           messages: [{ role: "user", content: blogWriterMessage(brief) }],
         });

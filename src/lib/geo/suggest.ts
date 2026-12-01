@@ -1,6 +1,7 @@
 import "server-only";
 
 import { anthropic, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { paidCall, releaseUnspent, reserveAll, type QuotaRule } from "@/lib/billing/spend-quota";
 import type { websites } from "@/lib/db/schema";
@@ -217,7 +218,8 @@ export async function suggestQuestions(input: {
     response = await paidCall(slots, () => anthropic.messages.create({
       model: MODELS.EXTRACTION,
       // ~60 tokens a question plus overhead; 50 questions needs real room.
-      max_tokens: Math.min(4000, 400 + count * 70),
+      max_tokens: Math.min(4000, 400 + count * 70) + THINKING_ROOM,
+      output_config: { effort: QUICK_EFFORT },
       messages: [
         {
           role: "user",

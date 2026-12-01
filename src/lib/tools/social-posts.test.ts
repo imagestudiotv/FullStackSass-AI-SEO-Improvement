@@ -32,6 +32,7 @@ const page = vi.hoisted(() => ({
 vi.mock("@/lib/websites/crawl", () => page);
 
 import { FREE_SOCIAL_LIMITS, freeSocialStatus, generateFreeSocialPosts, parsePosts, sourceUrl, systemPrompt, type FreeSocialRequest } from "./social-posts";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 
 let test: TestDb;
 
@@ -184,13 +185,15 @@ describe("the free batch", () => {
     expect(await test.db.select().from(spendReservations)).toHaveLength(0);
   });
 
-  it("sends the page as material, asks for one platform with a small budget and no thinking, and records the usage", async () => {
+  it("sends the page as material, asks for one platform with a small budget at the lowest effort, and records the usage", async () => {
     const create = answer();
     await generateFreeSocialPosts(request({ platform: "x", hashtags: false, emoji: true, locale: "de" }), "visitor-i", create);
     const body = create.mock.calls[0][0];
-    expect(body.max_tokens).toBe(FREE_SOCIAL_LIMITS.maxTokens);
-    expect(body.max_tokens).toBeLessThanOrEqual(2_000);
-    expect(body.thinking).toEqual({ type: "disabled" });
+    // Opus 5.5 cannot turn thinking off: the lowest effort, with room for it on top of the posts' budget.
+    expect(body.max_tokens).toBe(FREE_SOCIAL_LIMITS.maxTokens + THINKING_ROOM);
+    expect(FREE_SOCIAL_LIMITS.maxTokens).toBeLessThanOrEqual(2_000);
+    expect(body.thinking).toBeUndefined();
+    expect(body.output_config).toEqual({ effort: QUICK_EFFORT });
     const system = String(body.system);
     expect(system).toContain("exactly 3 posts for X");
     expect(system).toContain("X allows 280");

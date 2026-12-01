@@ -3,6 +3,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import {
   acquireLease,
@@ -91,7 +92,7 @@ export const FREE_SOCIAL_LIMITS = {
   cacheDays: 1,
 };
 
-/** The generation model, without extended thinking: the posts are short, and thinking would eat max_tokens. */
+/** The generation model, at QUICK_EFFORT with THINKING_ROOM: the posts are short, and thinking counts toward max_tokens. */
 const MODEL = MODELS.GENERATION;
 const OPERATION = "public.free_social_posts";
 const USAGE_PURPOSE = "free_social_posts";
@@ -397,8 +398,9 @@ export async function generateFreeSocialPosts(request: FreeSocialRequest, visito
           reached = true;
           return create({
             model: MODEL,
-            max_tokens: FREE_SOCIAL_LIMITS.maxTokens,
-            thinking: { type: "disabled" },
+            // Opus 5.5 cannot turn thinking off (a 400): the lowest effort, and room for it.
+            max_tokens: FREE_SOCIAL_LIMITS.maxTokens + THINKING_ROOM,
+            output_config: { effort: QUICK_EFFORT },
             system: systemPrompt(request, page.finalUrl),
             messages: [{ role: "user", content: pageMessage(page) }],
           });

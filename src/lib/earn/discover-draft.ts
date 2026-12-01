@@ -3,6 +3,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { paidCall, releaseUnspent, reserveAll, type QuotaRule } from "@/lib/billing/spend-quota";
 import type { CustomerStory } from "@/lib/blog/engagement";
@@ -119,7 +120,8 @@ export async function draftDiscoverComment(
     const response = await paidCall(slot.reservations, () =>
       create({
         model: MODEL,
-        max_tokens: MAX_TOKENS,
+        max_tokens: MAX_TOKENS + THINKING_ROOM,
+        output_config: { effort: QUICK_EFFORT },
         system: draftPrompt(input.story, input.style, input.locale),
         messages: [{ role: "user", content: "Write the comment." }],
       }),

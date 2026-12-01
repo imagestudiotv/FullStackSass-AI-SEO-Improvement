@@ -69,7 +69,7 @@ export async function planResearchSearch(brief: ArticleBrief, measure?: MeasureA
   const route = articleTask("research_plan");
   const response = await measuredRequest("research_plan", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
-    output_config: { format: zodOutputFormat(searchPlanSchema) },
+    output_config: { effort: route.effort, format: zodOutputFormat(searchPlanSchema) },
     system: `Plan two complementary searches. Return primaryQuery (topic words without site: operators), primaryDomain (publisher hostname or null), primaryPath (known product-documentation path prefix beginning with /, or null), and supportingQuery (a different query for relevant practitioner sources, without site: operators).
 For a named software product, manufacturer or organization, identify the domain that publishes its own documentation. Include the exact product name in quotation marks in primaryQuery to distinguish similarly named products. Do not just add "official guide" to a generic query: that returns third-party tutorials. For example, Google Search Console documentation is published on support.google.com.
 For other topics, identify a relevant professional association, original research publisher or practitioner with direct expertise when confidently known. Use null if no primary publisher can be identified confidently; never invent a domain. Avoid social videos, shopping results and generic SEO compilations.
