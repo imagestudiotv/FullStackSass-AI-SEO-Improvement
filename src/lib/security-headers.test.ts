@@ -323,9 +323,10 @@ describe("rewarded ads (Earn Credits, ticket 2026-11-13)", () => {
     expect(page["script-src"]).not.toContain("'unsafe-eval'");
     expect(page["connect-src"]).toEqual(expect.arrayContaining(["https://securepubads.g.doubleclick.net", "https://pagead2.googlesyndication.com", "https://*.adtrafficquality.google"]));
     expect(page["frame-src"]).toEqual(expect.arrayContaining(["https://*.safeframe.googlesyndication.com", "https://tpc.googlesyndication.com"]));
-    // Nothing else loosens: no wildcard source anywhere, the rest as before.
+    // Frames from any HTTPS site (2026-12-02, as on the blog); nothing else loosens: no wildcard source anywhere, the rest as before.
+    expect(page["frame-src"]).toContain("https:");
     for (const [name, values] of Object.entries(page)) {
-      if (name !== "img-src") expect(values, name).not.toContain("https:");
+      if (name !== "img-src" && name !== "frame-src") expect(values, name).not.toContain("https:");
       expect(values, name).not.toContain("*");
     }
     expect(page["object-src"]).toEqual(["'none'"]);
@@ -372,9 +373,9 @@ describe("AdSense on blog articles (ticket 2026-11-19)", () => {
     const cached = directives(contentSecurityPolicy({ ...ALL, adsense: true }));
     expect(cached["frame-src"]).not.toContain("https:");
     expect(cached["frame-src"]).toContain("https://pagead2.googlesyndication.com");
-    // Without AdSense, or for the rewarded ads, no page frames any site.
+    // Without AdSense or the rewarded ads, no page frames any site.
     expect(directives(contentSecurityPolicy(ALL, NONCE))["frame-src"]).not.toContain("https:");
-    expect(directives(contentSecurityPolicy({ ...ALL, rewardedAds: true }, NONCE))["frame-src"]).not.toContain("https:");
+    expect(directives(contentSecurityPolicy(ALL))["frame-src"]).not.toContain("https:");
     for (const policy of [blog, cached]) expect(policy["frame-ancestors"]).toEqual(["'self'"]);
   });
 

@@ -257,8 +257,11 @@ export function contentSecurityPolicy(integrations: CspIntegrations, nonce?: str
   const gptConnect = rewarded
     ? ["https://securepubads.g.doubleclick.net", "https://*.g.doubleclick.net", "https://pagead2.googlesyndication.com", "https://*.googlesyndication.com", "https://*.adtrafficquality.google", "https://www.google.com"]
     : [];
+  // Frames from any HTTPS site on that (nonce) page, as on the blog: the
+  // AdSense ads GPT backfills come in frames whose hosts Google does not list,
+  // and a fixed list showed a grey box there (2026-11-24). script-src stays strict.
   const gptFrame = rewarded
-    ? ["https://*.safeframe.googlesyndication.com", "https://tpc.googlesyndication.com", "https://securepubads.g.doubleclick.net", "https://googleads.g.doubleclick.net", "https://*.adtrafficquality.google", "https://www.google.com"]
+    ? [...(nonce ? ["https:"] : []), "https://*.safeframe.googlesyndication.com", "https://pagead2.googlesyndication.com", "https://tpc.googlesyndication.com", "https://securepubads.g.doubleclick.net", "https://googleads.g.doubleclick.net", "https://*.adtrafficquality.google", "https://www.google.com"]
     : [];
   const gptMedia = rewarded ? ["https://*.googlevideo.com", "https://*.gstatic.com", "https://*.googlesyndication.com"] : [];
   /*
