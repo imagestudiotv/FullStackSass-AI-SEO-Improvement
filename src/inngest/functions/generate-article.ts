@@ -553,7 +553,7 @@ export const generateArticle = inngest.createFunction(
     });
 
     /*
-      Does the draft deliver its format? A Haiku check, then at most ONE
+      Does the draft deliver its format? A quick check, then at most ONE
       correction, each its own memoized paid step - a retry never repeats a
       finished one, and a "no" never starts a loop. Before the evidence
       checks, so a researched article's corrected text is the one they check.
@@ -585,7 +585,7 @@ export const generateArticle = inngest.createFunction(
       }
     });
     /*
-      The correction is checked once more, by the same Haiku check. There is
+      The correction is checked once more, by the same quick check. There is
       no second correction: a "no" here holds the article for a person
       (formatOutcome) instead of starting a loop. Its own memoized step.
     */

@@ -1,4 +1,5 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import type { PageSnapshot } from "@/lib/websites/crawl";
 import { normalizeLanguage } from "@/lib/websites/languages";
@@ -167,9 +168,9 @@ export async function extractProfile(
 
   const response = await anthropic.messages.create({
     model: MODELS.EXTRACTION,
-    max_tokens: 2000,
+    max_tokens: 2000 + THINKING_ROOM,
     system: SYSTEM,
-    output_config: { format: { type: "json_schema", schema: SCHEMA } },
+    output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: buildPrompt(snapshot) }],
   });
 

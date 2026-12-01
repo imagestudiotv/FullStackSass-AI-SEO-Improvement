@@ -50,8 +50,8 @@ describe("which assistants a check asks", () => {
   });
 
   it("uses each engine's default model unless one is set", () => {
-    // The cheaper versions (owner option B, 2026-11-28); each one overridable.
-    expect(engineModel("claude", {})).toBe("claude-haiku-5-5");
+    // The cheaper versions (owner option B, 2026-11-28), but Claude on Opus 5.5 (2026-12-01); each one overridable.
+    expect(engineModel("claude", {})).toBe("claude-opus-5-5");
     expect(engineModel("chatgpt", {})).toBe("gpt-5-mini");
     expect(engineModel("gemini", {})).toBe("gemini-flash-lite-latest");
     expect(engineModel("claude", { GEO_CLAUDE_MODEL: "claude-sonnet-5" })).toBe("claude-sonnet-5");

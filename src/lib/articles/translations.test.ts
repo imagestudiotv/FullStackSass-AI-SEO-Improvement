@@ -143,7 +143,7 @@ describe("a translation", () => {
     expect(translator.translate).toHaveBeenCalledWith(expect.objectContaining({ from: "English", to: "Italian", title: "Getting Married on Lake Como" }));
 
     const [cost] = await test.db.select().from(usageEvents).where(eq(usageEvents.websiteId, websiteId));
-    expect(cost).toMatchObject({ organizationId: orgId, kind: "llm", model: "claude-haiku-5-5", costUsd: "0.001900" });
+    expect(cost).toMatchObject({ organizationId: orgId, kind: "llm", model: "claude-opus-5-5", costUsd: "0.001900" });
     expect(cost.metadata).toMatchObject({ purpose: "article_translation", originalId: original.id, language: "it", articleId: outcome.translationId });
 
     // Now there: not due again.

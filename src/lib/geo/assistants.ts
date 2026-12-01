@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { engineModel, type CheckedEngineId } from "@/lib/geo/engines";
 import type { Market } from "@/lib/geo/market";
 
@@ -54,6 +55,8 @@ export type AskOptions = { fetch?: typeof fetch; env?: Env };
 const TIMEOUT_MS = 120_000;
 /** Enough for a recommendation answer; a longer one costs more and says no more. */
 const MAX_OUTPUT_TOKENS = 1500;
+/** Claude Opus 5 and later: always thinking, effort the control (lib/ai/client.ts QUICK_EFFORT). */
+const takesEffort = (model: string) => /^claude-opus-5/.test(model);
 /** Searches Claude may run per answer: one or two is what a recommendation needs. */
 const CLAUDE_MAX_SEARCHES = 3;
 
@@ -96,7 +99,18 @@ async function askClaude(prompt: string, market: Market, env: Env): Promise<Assi
   };
   const ask = (withSearch: boolean, messages: Anthropic.MessageParam[]) =>
     anthropic.messages.create(
-      { model, max_tokens: MAX_OUTPUT_TOKENS, messages, ...(withSearch ? { tools: [tool] } : {}) },
+      /*
+        Opus 5.5 always thinks, and the thinking counts toward max_tokens:
+        room for it, at the lowest effort. Only Claude Opus 5 and later take
+        effort; another GEO_CLAUDE_MODEL is sent the plain request.
+      */
+      {
+        model,
+        max_tokens: MAX_OUTPUT_TOKENS + (takesEffort(model) ? THINKING_ROOM : 0),
+        ...(takesEffort(model) ? { output_config: { effort: QUICK_EFFORT } } : {}),
+        messages,
+        ...(withSearch ? { tools: [tool] } : {}),
+      },
       { timeout: TIMEOUT_MS },
     );
 

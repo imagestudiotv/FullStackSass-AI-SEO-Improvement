@@ -299,7 +299,7 @@ export const checkGeo = inngest.createFunction(
                   What the check cost, per model call, on the owner's account:
                   the Free plan's cost cap (lib/plans/free-plan-server.ts) reads
                   these. An assistant's answer carries its own price (tokens and
-                  searches, lib/geo/assistants.ts); the brand extraction is Haiku.
+                  searches, lib/geo/assistants.ts); the brand extraction is a quick call.
                 */
                 for (const call of calls) {
                   await track(target.organizationId, {
@@ -427,7 +427,7 @@ export const checkGeo = inngest.createFunction(
         The rivals the assistant recommended, copied into the Business profile
         (lib/geo/competitors.ts): it said "Competitors: 0" beside an AI
         visibility page full of them (review of 2026-11-27). Suggestions only,
-        never over the customer's own; at most one Haiku call, metered, and
+        never over the customer's own; at most one quick model call, metered, and
         only for a website entitled to spend. A failure loses nothing measured.
       */
       await step.run(`sync-competitors-${target.websiteId}`, async () => {

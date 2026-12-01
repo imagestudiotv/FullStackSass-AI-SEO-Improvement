@@ -1,4 +1,5 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 
 /**
  * Groups keywords into topics, one article per topic.
@@ -132,7 +133,8 @@ export async function clusterKeywords(
    * figure alone leaves short. Unused tokens cost nothing; a truncated
    * response costs the full budget AND produces nothing.
    */
-  const maxTokens = Math.min(Math.max(keywords.length * 250, 6000), 32000);
+  // Plus room for the thinking Opus 5.5 always does (lib/ai/client.ts QUICK_EFFORT).
+  const maxTokens = Math.min(Math.max(keywords.length * 250, 6000), 32000) + THINKING_ROOM;
 
   /*
     STREAMED, not messages.create. The Anthropic SDK refuses a non-streaming
@@ -150,17 +152,17 @@ export async function clusterKeywords(
       model: MODELS.GENERATION,
       max_tokens: maxTokens,
       /*
-        No extended thinking. Sonnet 5 thinks by default, and the thinking
-        counts against max_tokens: on 289 real keywords it filled the whole
-        32,000-token budget and ran 279 seconds - a hair under Vercel's
-        300-second limit - without ever finishing the answer, which itself
-        is about 4,000 tokens. Sorting terms into topics does not need it:
-        with thinking off the same run took 32 seconds and placed the terms
-        just as well.
+        As little thinking as the model allows. Sonnet 5 thinks by default,
+        and the thinking counts against max_tokens: on 289 real keywords it
+        filled the whole 32,000-token budget and ran 279 seconds without
+        ever finishing the answer, which itself is about 4,000 tokens, so it
+        ran with thinking off (32 seconds, the terms placed just as well).
+        Opus 5.5 (2026-12-01) cannot turn thinking off - a request that
+        tries gets a 400 - so it runs at the lowest effort, which keeps the
+        thinking short, with THINKING_ROOM added to the budget.
       */
-      thinking: { type: "disabled" },
       system: system(target),
-      output_config: { format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content: `Keywords:\n${list}` }],
     })
     .finalMessage();

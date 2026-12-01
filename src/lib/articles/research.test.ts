@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type Anthropic from "@anthropic-ai/sdk";
 import { articleTask, estimatedAiCost, measuredRequest } from "@/lib/ai/article-tasks";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { briefContext, generateBody, generateOutline, type ArticleBrief } from "./generate";
 import { checkResearchEvidence, citationIssues, collectResearchSources, planResearchSearch, rankResearchSources, synthesizeResearch, validateResearch } from "./research";
 import { researchMode, researchNeedsReview, type ResearchBrief } from "./research-types";
@@ -320,7 +321,8 @@ describe("research evidence", () => {
     await generateBody({ ...brief, research }, outline);
     await generateOutline(brief);
     for (const call of mocks.create.mock.calls.slice(0, 2)) {
-      expect(call[0].model).toBe("claude-sonnet-5-5");
+      // Every step on the writer's model (Opus 5.5 since 2026-12-01).
+      expect(call[0].model).toBe("writer");
       expect(call[0].system).toContain("Research writing rules:");
       expect(call[0].messages[0].content).toContain('"url":"https://example.org/guide"');
     }
@@ -499,7 +501,8 @@ describe("research evidence", () => {
     expect(await planResearchSearch({ ...brief, facts: ["Private customer fact"] }, meter)).toEqual({ primaryQuery: "site:example.org/product/docs verify ownership -inurl:thread -inurl:forum -inurl:community", primaryDomain: "example.org", primaryPath: "/product/docs", supportingQuery: "ownership setup tutorial" });
     expect(meter).toHaveBeenCalledWith(expect.objectContaining({ task: "research_plan", model: "cheap" }));
     expect(JSON.stringify(mocks.create.mock.calls[0][0])).not.toContain("Private customer fact");
-    expect(mocks.create.mock.calls[0][0]).toMatchObject({ model: "cheap", max_tokens: 1000 });
+    // A short step: the lowest effort, with room for the thinking Opus 5.5 always does.
+    expect(mocks.create.mock.calls[0][0]).toMatchObject({ model: "cheap", max_tokens: 1000 + THINKING_ROOM, output_config: { effort: QUICK_EFFORT } });
   });
   it("rejects planner domains with credentials or paths instead of treating them as source URLs", async () => {
     mocks.create.mockResolvedValue({ model: "cheap", stop_reason: "end_turn",
@@ -511,15 +514,20 @@ describe("research evidence", () => {
 });
 
 describe("article task routing and metering", () => {
-  it("reserves stronger reasoning for researched content while preserving cheap preparation and legacy writing", () => {
-    expect(articleTask("research_plan").model).toBe("cheap");
-    expect(articleTask("source_selection").model).toBe("claude-sonnet-5-5");
-    expect(articleTask("image_scene").model).toBe("cheap");
-    expect(articleTask("research").model).toBe("claude-sonnet-5-5");
-    expect(articleTask("evidence_check").model).toBe("claude-opus-5-5");
-    expect(articleTask("evidence_correction").model).toBe("claude-sonnet-5-5");
-    expect(articleTask("body").model).toBe("writer");
-    expect(articleTask("body", true).model).toBe("claude-sonnet-5-5");
+  it("routes the short steps to EXTRACTION at the lowest effort, and every reasoning and writing step to GENERATION", () => {
+    // Both roles are Opus 5.5 since 2026-12-01 (lib/ai/client.ts); here they are mocked apart.
+    for (const task of ["research_plan", "image_scene", "body_scenes", "format_classify", "format_check"] as const) {
+      expect(articleTask(task).model).toBe("cheap");
+      expect(articleTask(task).effort).toBe(QUICK_EFFORT);
+    }
+    for (const task of ["source_selection", "research", "outline", "body", "evidence_check", "evidence_correction", "format_correction"] as const) {
+      for (const researched of [false, true]) {
+        expect(articleTask(task, researched).model).toBe("writer");
+        expect(articleTask(task, researched).effort).toBeUndefined();
+      }
+    }
+    expect(articleTask("research_plan").maxTokens).toBe(1000 + THINKING_ROOM);
+    expect(articleTask("body").maxTokens).toBe(16000);
     vi.stubEnv("ARTICLE_MODEL_BODY", "experiment");
     expect(articleTask("body", true).model).toBe("experiment");
   });
@@ -529,7 +537,7 @@ describe("article task routing and metering", () => {
     vi.stubEnv("ARTICLE_RESEARCH_WEBSITE_IDS", "site-a, site-b");
     expect(articleTask("research").model).toBe("candidate");
     expect(articleTask("body").model).toBe("writer");
-    expect(articleTask("body", true).model).toBe("claude-sonnet-5-5");
+    expect(articleTask("body", true).model).toBe("writer");
     expect(researchMode("site-a")).toBe("pilot");
     expect(researchMode("other")).toBe("off");
     expect(articleTask("evidence_check").maxTokens).toBe(16000);

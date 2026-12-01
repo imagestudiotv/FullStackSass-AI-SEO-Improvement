@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { MODELS } from "./client";
+import { QUICK_EFFORT, THINKING_ROOM } from "./thinking";
 
 export type ArticleTask = "research_plan" | "source_selection" | "research" | "outline" | "body" | "evidence_check" | "evidence_correction" | "image_scene" | "body_scenes"
   | "format_classify" | "format_check" | "format_correction";
@@ -18,30 +19,47 @@ export type AiMeasurement = {
 };
 export type MeasureAi = (measurement: AiMeasurement) => Promise<void>;
 
-/** Article experiments never change keyword research, GEO, or the marketing blog. */
+/**
+ * Short sorting and labelling steps, once on Haiku: the lowest effort, and
+ * room for the thinking Opus 5.5 always does (lib/ai/client.ts QUICK_EFFORT).
+ */
+const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_scene", "body_scenes", "format_classify", "format_check"]);
+
+/**
+ * Article experiments never change keyword research, GEO, or the marketing blog.
+ *
+ * Every step on Claude Opus 5.5 (owner decision 2026-12-01; the reasoning and
+ * writing steps were on Sonnet 5 / 5.5, the short ones on Haiku 4.5).
+ * `researched` no longer changes the model; it stays for the callers.
+ */
 export function articleTask(task: ArticleTask, researched = false) {
+  void researched;
   const defaults = {
     research_plan: MODELS.EXTRACTION,
     // Matching a medium/method across ambiguous search results needs reasoning.
-    source_selection: "claude-sonnet-5-5",
+    source_selection: MODELS.GENERATION,
     // Relevance and factual scope require reasoning, not just extraction.
-    research: "claude-sonnet-5-5",
-    outline: researched ? "claude-sonnet-5-5" : MODELS.GENERATION,
-    body: researched ? "claude-sonnet-5-5" : MODELS.GENERATION,
+    research: MODELS.GENERATION,
+    outline: MODELS.GENERATION,
+    body: MODELS.GENERATION,
     // Evidence reasoning is not simple extraction: preserve platform/date scope.
-    evidence_check: "claude-opus-5-5",
-    evidence_correction: "claude-sonnet-5-5",
+    evidence_check: MODELS.GENERATION,
+    evidence_correction: MODELS.GENERATION,
     image_scene: MODELS.EXTRACTION,
     body_scenes: MODELS.EXTRACTION,
     // The article's format from the search results, and whether it was delivered (lib/articles/format.ts): short, structured.
     format_classify: MODELS.EXTRACTION,
     format_check: MODELS.EXTRACTION,
     // A rewrite of the article itself: the writer's own model.
-    format_correction: researched ? "claude-sonnet-5-5" : MODELS.GENERATION,
+    format_correction: MODELS.GENERATION,
   };
+  const quick = QUICK_TASKS.has(task);
+  const answerTokens = task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" ? 16000 : 4000;
   return {
     model: process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim() || defaults[task],
-    maxTokens: task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" ? 16000 : 4000,
+    maxTokens: answerTokens + (quick ? THINKING_ROOM : 0),
+    /** QUICK_EFFORT for the short steps; otherwise the model's default. Sent as output_config.effort. */
+    effort: quick ? QUICK_EFFORT : undefined,
     promptVersion: `article-${task}-${task === "body" ? "v10" : task === "evidence_check" || task === "outline" ? "v9" : task === "evidence_correction" ? "v7" : task === "research" || task === "research_plan" ? "v4" : task === "source_selection" ? "v2" : "v1"}`,
   };
 }

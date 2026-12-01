@@ -19,6 +19,7 @@ vi.mock("@/lib/db", () => ({
 
 import { BLOG_WRITER_LIMITS, BLOG_WRITER_MODEL, blogWriterMessage, blogWriterSystemPrompt, writeBlogOpening } from "./blog-writer";
 import type { BlogBrief } from "./blog-writer-shared";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 
 let test: TestDb;
 
@@ -44,14 +45,15 @@ const answer = (text = `How to plan portraits around the aperitivo\n\n${OPENING}
 const uses = async () => (await test.db.select().from(spendReservations)).filter((row) => row.key === "free-tool:use:blog-writer");
 
 describe("the server opening", () => {
-  it("writes a title and an opening with Haiku, and records the use and its cost", async () => {
+  it("writes a title and an opening with Opus 5.5 at the lowest effort, and records the use and its cost", async () => {
     const create = answer();
     const outcome = await writeBlogOpening(brief, "it", "visitor-a", create);
     expect(outcome).toEqual({ ok: true, title: "How to plan portraits around the aperitivo", opening: `${OPENING}.` });
 
     const body = create.mock.calls[0][0];
     expect(body.model).toBe(BLOG_WRITER_MODEL);
-    expect(body.max_tokens).toBe(BLOG_WRITER_LIMITS.maxTokens);
+    expect(body.max_tokens).toBe(BLOG_WRITER_LIMITS.maxTokens + THINKING_ROOM);
+    expect(body.output_config).toEqual({ effort: QUICK_EFFORT });
     expect(body.system).toContain("Write in Italian");
     expect(body.system).toContain("Avoid invented facts");
     expect(body.messages[0].content).toContain("<article_brief>");
@@ -63,8 +65,8 @@ describe("the server opening", () => {
       path: "server",
       locale: "it",
       visitor: "visitor-a",
-      // Haiku 4.5 at $1 / $5 per million: 400 in, 200 out.
-      usage: { model: "claude-haiku-4-5", inputTokens: 400, outputTokens: 200, costUsd: 0.0014 },
+      // Opus 5.5 at $4 / $20 per million: 400 in, 200 out.
+      usage: { model: "claude-opus-5-5", inputTokens: 400, outputTokens: 200, costUsd: 0.0056 },
     });
   });
 
@@ -91,12 +93,12 @@ describe("the server opening", () => {
 
   it("stops at the daily AI cap: the default $1.00, or the administrator's", async () => {
     const create = answer();
-    // $0.0014 a call against a 1-cent cap: seven calls ($0.0098) stay under it, the eighth passes it.
+    // $0.0056 a call against a 1-cent cap: one call stays under it, the second passes it.
     await test.db.insert(creditSettings).values({ key: "tool_daily_cap_cents:blog-writer", value: 1 });
-    for (let i = 0; i < 8; i++) expect((await writeBlogOpening(brief, "en", `visitor-e${i}`, create)).ok).toBe(true);
+    for (let i = 0; i < 2; i++) expect((await writeBlogOpening(brief, "en", `visitor-e${i}`, create)).ok).toBe(true);
     expect(await writeBlogOpening(brief, "en", "visitor-h", create)).toEqual({ ok: false, reason: "cap" });
     const calls = create.mock.calls.length;
-    expect(calls).toBe(8);
+    expect(calls).toBe(2);
 
     // 0 stops the server AI entirely.
     await test.db.update(creditSettings).set({ value: 0 });
@@ -107,7 +109,7 @@ describe("the server opening", () => {
   it("counts the cost of an unusable answer, but not as a use", async () => {
     expect(await writeBlogOpening(brief, "en", "visitor-j", answer("No."))).toEqual({ ok: false, reason: "failed" });
     const [use] = await uses();
-    expect(use.metadata).toMatchObject({ failed: true, usage: { costUsd: 0.0014 } });
+    expect(use.metadata).toMatchObject({ failed: true, usage: { costUsd: 0.0056 } });
   });
 
   it("records a call that reached the model and threw as a failed call, at no known cost, not as a use", async () => {

@@ -34,8 +34,10 @@ describe("asking the assistants", () => {
     });
     const answer = await askEngine("claude", "Де купити подарунок?", UA, { env });
     const params = ai.create.mock.calls[0][0];
-    // The cheapest Claude that takes web search, unless GEO_CLAUDE_MODEL says otherwise.
-    expect(params.model).toBe("claude-haiku-5-5");
+    // Opus 5.5 (2026-12-01) unless GEO_CLAUDE_MODEL says otherwise: the lowest effort, with room for its thinking.
+    expect(params.model).toBe("claude-opus-5-5");
+    expect(params.output_config).toEqual({ effort: "low" });
+    expect(params.max_tokens).toBe(1500 + 4000);
     expect(params.tools).toEqual([{ type: "web_search_20250305", name: "web_search", max_uses: 3, user_location: { type: "approximate", country: "UA" } }]);
     expect(params.system).toBeUndefined();
     expect(answer).toMatchObject({ engine: "claude", webSearch: true, text: "Try Podarunky.", searches: 2, sources: ["https://podarunky.ua/"] });
