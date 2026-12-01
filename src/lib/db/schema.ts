@@ -715,6 +715,26 @@ export const websites = pgTable("websites", {
    * 2026-10-13). On by default, for existing websites too.
    */
   faqSection: boolean("faq_section").default(true).notNull(),
+  /*
+    Article enhancements from Daniel's benchmark article (2026-11-30,
+    review-reports/2026-11-30/reference-article): each an on/off in Article
+    Settings. TL;DR on by default (his words); sources and recommended off by
+    default (his words); the rest off until tested on real sites. A block that
+    needs facts the website does not have (no address for the map, no numbers
+    for the graphic) is left out even when on.
+  */
+  /** A "TL;DR" of 4-5 short practical points after the intro. */
+  articleTldr: boolean("article_tldr").default(true).notNull(),
+  /** One branded graphic built from the business's own facts (prices, steps, key numbers). */
+  articleGraphic: boolean("article_graphic").default(false).notNull(),
+  /** A map card with the business's address and "Get directions"; only for a business with a physical address. */
+  articleMap: boolean("article_map").default(false).notNull(),
+  /** A contact card (name, email, phone) after the FAQ. */
+  articleContactCard: boolean("article_contact_card").default(false).notNull(),
+  /** A "Sources" list of the outside pages the article relies on. */
+  articleSources: boolean("article_sources").default(false).notNull(),
+  /** A "Recommended" list of the website's own related articles. */
+  articleRecommended: boolean("article_recommended").default(false).notNull(),
   /**
    * The "Powered by RepGet" credit line.
    *
@@ -968,6 +988,15 @@ export const articles = pgTable(
     translationOf: uuid("translation_of").references((): AnyPgColumn => articles.id, { onDelete: "cascade" }),
     /** The translation's language, as the site's WPML names it ("it", "es"); null for an original. */
     languageCode: text("language_code"),
+    /**
+     * What the last generation's format check found (lib/articles/format-record.ts
+     * ArticleFormatCheck): the format plan, the first verdict, the one
+     * correction and its re-check, and the outcome; on the quality switch also
+     * the business facts the writer was given and which of them the text
+     * states. Shown in Admin. Null: written before migration 0101, or never
+     * generated here.
+     */
+    formatCheck: jsonb("format_check"),
     ...timestamps,
   },
   (table) => [
@@ -1073,8 +1102,83 @@ export const brandVoice = pgTable("brand_voice", {
    * approachable" means.
    */
   exampleArticleUrls: jsonb("example_article_urls"),
+  /**
+   * What the site analysis filled in because the field was empty (quality
+   * v2, lib/quality/voice-prefill.ts): { tone?: string, usps?: string[],
+   * facts?: string[], at: ISO date }. The form marks a field "From your site,
+   * please check" while it still holds exactly that value. Null when nothing
+   * was ever prefilled; never consulted by the writer.
+   */
+  prefilled: jsonb("prefilled"),
   ...timestamps,
 });
+
+/* ------------------------------------------------------------------------- */
+/* The business facts sheet (quality v2, lib/quality/facts.ts)                */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * One fact about the business: a service, a package, a price, the city, the
+ * years in business, the team, a client, an award. Read from the customer's
+ * own site by the analysis ("site", with the page it came from) or typed or
+ * corrected by the customer ("customer"). A re-analysis replaces the "site"
+ * facts and never touches the customer's.
+ */
+export const businessFacts = pgTable(
+  "business_facts",
+  {
+    id: pk(),
+    websiteId: websiteId(),
+    /** BusinessFactKind; free text in SQL so a new kind needs no migration. */
+    kind: text("kind").notNull(),
+    text: text("text").notNull(),
+    sourceUrl: text("source_url"),
+    origin: text("origin").notNull(),
+    /** Order on the sheet: the analysis's order, then the customer's additions. */
+    position: integer("position").default(0).notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    index("business_facts_website_idx").on(table.websiteId, table.position),
+    check("business_facts_origin_check", sql`${table.origin} in ('site', 'customer')`),
+  ],
+);
+
+/**
+ * The rest of the sheet, one row per website: the market, real local
+ * competitors and Google's view of the business, which pages were read, and
+ * whether the two short questions were asked (lib/quality/questions.ts).
+ */
+export const businessSheets = pgTable(
+  "business_sheets",
+  {
+    websiteId: uuid("website_id")
+      .primaryKey()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    /** BusinessMarket, or null when nothing was found. */
+    market: jsonb("market"),
+    /** [{ name, url }]: real local competitors from Google's view; [] without it. */
+    competitors: jsonb("competitors").default(sql`'[]'::jsonb`).notNull(),
+    /** Google's view (lib/quality/google-view.ts): listing, rating, review count, city. Null without it. */
+    google: jsonb("google"),
+    /** The URLs the analysis read, homepage first. */
+    pagesRead: jsonb("pages_read").default(sql`'[]'::jsonb`).notNull(),
+    /** The model that built the profile, e.g. claude-opus-5-5. */
+    profileModel: text("profile_model"),
+    /** null: never asked; "asked": waiting; "answered" or "skipped": done. */
+    questionsStatus: text("questions_status"),
+    questionsAskedAt: timestamp("questions_asked_at"),
+    /** Texts of site facts the customer removed or changed (normalised): a re-read does not add them back. */
+    dismissedFacts: jsonb("dismissed_facts").default(sql`'[]'::jsonb`).notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    check(
+      "business_sheets_questions_check",
+      sql`${table.questionsStatus} is null or ${table.questionsStatus} in ('asked', 'answered', 'skipped')`,
+    ),
+  ],
+);
 
 /* ------------------------------------------------------------------------- */
 /* Publishing and analytics                                                   */

@@ -43,6 +43,13 @@ export type StoredArticleSettings = {
   extraLanguages: string;
   /** A "Frequently asked questions" section at the end. */
   faqSection: boolean;
+  /** Article enhancements (migration 0102); see lib/websites/article-settings.ts. */
+  articleTldr: boolean;
+  articleGraphic: boolean;
+  articleMap: boolean;
+  articleContactCard: boolean;
+  articleSources: boolean;
+  articleRecommended: boolean;
   poweredByLink: boolean;
   authorName: string;
   authorBio: string;

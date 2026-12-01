@@ -8,6 +8,10 @@ import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { styleHint } from "@/lib/websites/article-options";
 import { isSupportedLanguage } from "@/lib/websites/languages";
 import { RESEARCH_BODY_SYSTEM, RESEARCH_OUTLINE_SYSTEM, writingEvidence } from "./writing-evidence";
+import { factsInstruction, NO_INVENTED_BUSINESS_FACTS, type BriefFact } from "./business-facts";
+import { voiceInstruction, type StyleExample } from "./voice-prompt";
+import { isTldrHeading, tldrLabel } from "./article-blocks";
+import { structureRules } from "./structure-rules";
 import { load } from "cheerio";
 
 /**
@@ -63,6 +67,17 @@ export type ArticleBrief = {
    * state, because a human confirmed them.
    */
   facts: string[];
+  /**
+   * The website is on the quality switch (lib/quality/switch.ts): the
+   * stronger writer (lib/ai/article-tasks.ts), the business facts sheet and
+   * the site's own voice below. Absent or false: the writer as before, with
+   * the same prompts.
+   */
+  qualityV2?: boolean;
+  /** The facts-sheet entries that fit this article (lib/articles/business-facts.ts). Quality switch only. */
+  siteFacts?: BriefFact[];
+  /** Excerpts of the site's own posts, as style examples (lib/articles/site-voice.ts). Quality switch only. */
+  styleExamples?: StyleExample[];
   /** Social profiles to mention where it reads naturally. */
   socialLinks: { platform: string; url: string }[];
   /**
@@ -112,6 +127,26 @@ export type ArticleBrief = {
    * Absent means none, as before.
    */
   faqSection?: boolean;
+  /*
+    Article enhancements from Daniel's benchmark article (2026-11-30,
+    review-reports/2026-11-30/reference-article; websites columns of
+    migration 0102). Absent means off, as before. The writer reads the TL;DR
+    only; sources and recommended are built in code after writing
+    (lib/articles/article-blocks.ts), and graphic, map and contact card are
+    read by the blocks of part E from this same brief.
+  */
+  /** A "TL;DR" of 4-5 short practical points right after the intro. */
+  articleTldr?: boolean;
+  /** One branded graphic built from the business's own numbers (part E). */
+  articleGraphic?: boolean;
+  /** A map card with the business's address, mid-article (part E). */
+  articleMap?: boolean;
+  /** A contact card after the FAQ (part E). */
+  articleContactCard?: boolean;
+  /** A "Sources" list of the outside pages the article cites, at the end. */
+  articleSources?: boolean;
+  /** A "Recommended" list of the website's own related articles, at the end. */
+  articleRecommended?: boolean;
 
   /**
    * Image settings, carried on the brief so the image call has them.
@@ -210,6 +245,12 @@ function profileBlock(brief: ArticleBrief): string | null {
   return lines.length ? dataBlock("business_profile", lines.join("\n")) : null;
 }
 
+/**
+ * A process or planning guide has no "A vs B" to compare: its table is a checklist
+ * (Daniel's benchmark article, 2026-11-30: "Item | What to include", 7 rows).
+ */
+const CHECKLIST_TABLE = `When the article is a process or planning guide rather than a choice between options, a table may instead be a two-column checklist: <thead><tr><th>Item</th><th>What to include</th></tr></thead> (both headers in the article's language), 5-8 rows, each a distinct item of the plan with a short phrase of what it should contain, under its own specific heading such as "<topic> checklist". It counts as one of the tables.`;
+
 const TABLE_SHAPE = `Structure: <table><thead><tr><th>Attribute</th><th>Option A</th><th>Option B</th></tr></thead><tbody>...</tbody></table>, with 5-8 rows, one per attribute (for example purpose, cost factors, time needed, best fit, main risk). Every cell is a short plain-text phrase: no links, lists or headings inside cells. Compare only what is common knowledge or follows from the article; no prices, statistics or claims you cannot support.`;
 
 /**
@@ -221,13 +262,13 @@ export function tablesInstruction(brief: ArticleBrief): string {
   if (!brief.comparisonTable) return `Do not use tables.`;
   const count = Math.max(1, Math.min(3, Math.trunc(brief.tableCount ?? 1)));
   if (brief.research?.status === "ready") {
-    return `Include exactly ${count} comparison or decision-checklist table(s), each in a different relevant section, not at the start or end. Use <table><thead><tr><th>...</th></tr></thead><tbody><tr><td>...</td></tr></tbody></table>. Only compare factual attributes established by the supplied quotations. When evidence about the alternatives is missing, use a practical checklist with columns such as Question, What to check, and Next step. Each row must add a distinct useful check related to the article's question. Do not fill two comparison columns with identical advice or repeated placeholders. Frame a checklist as recommendations once; do not narrate the research process or label every cell as advice. Do not introduce an unrelated supplier or product comparison. Do not invent capabilities, availability, costs, outcomes or risks to fill cells. Each table needs a specific H2 or H3 and 5-8 concise rows. No links, lists or headings inside cells.`;
+    return `Include exactly ${count} comparison or decision-checklist table(s), each in a different relevant section, not at the start or end. Use <table><thead><tr><th>...</th></tr></thead><tbody><tr><td>...</td></tr></tbody></table>. Only compare factual attributes established by the supplied quotations. When evidence about the alternatives is missing, use a practical checklist with columns such as Question, What to check, and Next step. Each row must add a distinct useful check related to the article's question. Do not fill two comparison columns with identical advice or repeated placeholders. Frame a checklist as recommendations once; do not narrate the research process or label every cell as advice. Do not introduce an unrelated supplier or product comparison. Do not invent capabilities, availability, costs, outcomes or risks to fill cells. Each table needs a specific H2 or H3 and 5-8 concise rows. No links, lists or headings inside cells. ${CHECKLIST_TABLE}`;
   }
   if (count === 1) {
-    return `Include exactly ONE comparison table, the way a good guide does ("Videography vs Cinematography at a Glance"). Compare the two or three options, approaches or types this topic is really about - what the reader is choosing between. Give it its own <h2> or <h3> heading in the form "<Option A> vs <Option B> at a Glance" and place it where that comparison is discussed, not at the very start or the very end. ${TABLE_SHAPE} If the topic has no natural "A vs B", compare the alternatives the reader is weighing (for example doing it themselves vs hiring a professional).`;
+    return `Include exactly ONE comparison table, the way a good guide does ("Videography vs Cinematography at a Glance"). Compare the two or three options, approaches or types this topic is really about - what the reader is choosing between. Give it its own <h2> or <h3> heading in the form "<Option A> vs <Option B> at a Glance" and place it where that comparison is discussed, not at the very start or the very end. ${TABLE_SHAPE} If the topic has no natural "A vs B", compare the alternatives the reader is weighing (for example doing it themselves vs hiring a professional). ${CHECKLIST_TABLE}`;
   }
   const word = count === 2 ? "TWO" : "THREE";
-  return `Include exactly ${word} comparison tables, the way a good guide does ("Videography vs Cinematography at a Glance"). Each compares something DIFFERENT the article discusses - the options, approaches, types or choices the reader is weighing - never the same comparison twice. Give each its own <h2> or <h3> heading in the form "<Option A> vs <Option B> at a Glance", and place each where its comparison is discussed: spread through the article, never two tables in a row, not at the very start or the very end. ${TABLE_SHAPE} Where the topic has fewer natural comparisons, compare the alternatives the reader is weighing (for example doing it themselves vs hiring a professional, or a basic vs a complete approach).`;
+  return `Include exactly ${word} comparison tables, the way a good guide does ("Videography vs Cinematography at a Glance"). Each compares something DIFFERENT the article discusses - the options, approaches, types or choices the reader is weighing - never the same comparison twice. Give each its own <h2> or <h3> heading in the form "<Option A> vs <Option B> at a Glance", and place each where its comparison is discussed: spread through the article, never two tables in a row, not at the very start or the very end. ${TABLE_SHAPE} Where the topic has fewer natural comparisons, compare the alternatives the reader is weighing (for example doing it themselves vs hiring a professional, or a basic vs a complete approach). ${CHECKLIST_TABLE}`;
 }
 
 export function briefContext(brief: ArticleBrief): string {
@@ -317,6 +358,13 @@ export function briefContext(brief: ArticleBrief): string {
     brief.faqSection
       ? `End the article with a frequently asked questions section: an <h2> heading meaning "Frequently asked questions", written in the article's language, then each question from the structure as an <h3> ending in a question mark, answered in one or two short <p> paragraphs. Answer each directly in its first sentence; do not repeat at length what a section already explains; no links and no lists in the answers.`
       : `Do not add a frequently asked questions section.`,
+    /*
+      Daniel's benchmark article (2026-11-30): short intro, TL;DR, local
+      detail, named sources, the business's own facts and "Our perspective"
+      (lib/articles/structure-rules.ts). Every website; the facts-based
+      lines only when the business gave facts.
+    */
+    ...structureRules(brief),
     brief.tone ? `Brand tone: ${brief.tone}` : null,
     brief.avoid ? `Avoid: ${brief.avoid}` : null,
     brief.vocabulary ? `Preferred wording: ${brief.vocabulary}` : null,
@@ -326,6 +374,15 @@ export function briefContext(brief: ArticleBrief): string {
     brief.facts.length
       ? `Verified facts about the business (these are confirmed and may be stated directly): ${brief.facts.join("; ")}`
       : null,
+    /*
+      The quality switch only (lib/quality/switch.ts): the facts sheet entries
+      that fit this article, the rule against inventing any other, and the
+      site's own posts as style examples. Off, none of these lines exist and
+      the prompt is the one before the switch.
+    */
+    brief.qualityV2 ? factsInstruction(brief.siteFacts) : null,
+    brief.qualityV2 ? NO_INVENTED_BUSINESS_FACTS : null,
+    brief.qualityV2 ? voiceInstruction(brief.styleExamples) : null,
     brief.socialLinks.length
       ? `Social profiles, to mention once where it reads naturally: ${brief.socialLinks
           .map((link) => `${link.platform} ${link.url}`)
@@ -365,7 +422,8 @@ Rules:
   Mix both: sub-headings everywhere read like a manual, none anywhere like a
   wall of text.
 - If the brief asks for comparison tables, plan each one: add a point
-  "Comparison table: <A> vs <B>" to the section that will hold it, each table
+  "Comparison table: <A> vs <B>" (or, for a process or planning guide,
+  "Checklist table: <topic>") to the section that will hold it, each table
   in a different section and none in the first or last. If the evidence
   cannot support a useful comparison, plan a decision checklist with
   distinct questions, checks and next steps instead of identical columns.
@@ -461,7 +519,7 @@ export async function generateOutline(
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
 
-  const route = articleTask("outline", brief.research?.status === "ready");
+  const route = articleTask("outline", brief.research?.status === "ready", { qualityV2: brief.qualityV2 });
   const response = await measuredRequest("outline", () => anthropic.messages.create({
     model: route.model,
     /**
@@ -532,7 +590,9 @@ export function parseOutline(text: string, options: { faq: boolean }): ArticleOu
             typeof section === "object" &&
             section !== null &&
             typeof (section as { heading?: unknown }).heading === "string" &&
-            Boolean((section as { heading: string }).heading.trim()),
+            Boolean((section as { heading: string }).heading.trim()) &&
+            // The TL;DR is not a section: structureFor adds it where it belongs.
+            !isTldrHeading((section as { heading: string }).heading),
         )
         .map((section) => ({
           heading: section.heading.trim(),
@@ -555,8 +615,13 @@ export function parseOutline(text: string, options: { faq: boolean }): ArticleOu
   };
 }
 
-/** The outline as the body writer reads it: "## " sections, "### " parts, points, then the FAQ. */
-export function structureFor(outline: ArticleOutline): string {
+/**
+ * The outline as the body writer reads it: "## " sections, "### " parts,
+ * points, then the FAQ - with the TL;DR first when the website has it on
+ * (`tldr`: its heading), so a writer told to follow the outline's headings
+ * writes it right after the introduction.
+ */
+export function structureFor(outline: ArticleOutline, options: { tldr?: string | null } = {}): string {
   const sections = outline.sections.map((section) =>
     [
       `## ${section.heading}`,
@@ -564,6 +629,9 @@ export function structureFor(outline: ArticleOutline): string {
       ...section.points.map((point) => `- ${point}`),
     ].join("\n"),
   );
+  if (options.tldr) {
+    sections.unshift([`## ${options.tldr}`, "- Right after the introduction: 4-5 short practical points as one list, not repeating the introduction"].join("\n"));
+  }
   if (outline.faq.length > 0) {
     sections.push(["## Frequently asked questions (in the article's language)", ...outline.faq.map((q) => `- ${q}`)].join("\n"));
   }
@@ -633,9 +701,9 @@ export async function generateBody(
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
 
-  const structure = structureFor(outline);
+  const structure = structureFor(outline, { tldr: brief.articleTldr ? tldrLabel(brief.language) : null });
 
-  const route = articleTask("body", brief.research?.status === "ready");
+  const route = articleTask("body", brief.research?.status === "ready", { qualityV2: brief.qualityV2 });
   const response = await measuredRequest("body", () => anthropic.messages.create({
     model: route.model,
     /*

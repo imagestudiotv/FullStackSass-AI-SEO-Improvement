@@ -1,0 +1,132 @@
+{
+  "research_plan": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 5000,
+    "effort": "low",
+    "promptVersion": "article-research_plan-v4"
+  },
+  "research_plan:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 5000,
+    "effort": "low",
+    "promptVersion": "article-research_plan-v4"
+  },
+  "source_selection": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 4000,
+    "promptVersion": "article-source_selection-v2"
+  },
+  "source_selection:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 4000,
+    "promptVersion": "article-source_selection-v2"
+  },
+  "research": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 4000,
+    "promptVersion": "article-research-v4"
+  },
+  "research:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 4000,
+    "promptVersion": "article-research-v4"
+  },
+  "outline": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-outline-v9"
+  },
+  "outline:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-outline-v9"
+  },
+  "body": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-body-v10"
+  },
+  "body:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-body-v10"
+  },
+  "evidence_check": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-evidence_check-v9"
+  },
+  "evidence_check:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-evidence_check-v9"
+  },
+  "evidence_correction": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-evidence_correction-v7"
+  },
+  "evidence_correction:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-evidence_correction-v7"
+  },
+  "image_scene": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 8000,
+    "effort": "low",
+    "promptVersion": "article-image_scene-v1"
+  },
+  "image_scene:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 8000,
+    "effort": "low",
+    "promptVersion": "article-image_scene-v1"
+  },
+  "body_scenes": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 8000,
+    "effort": "low",
+    "promptVersion": "article-body_scenes-v1"
+  },
+  "body_scenes:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 8000,
+    "effort": "low",
+    "promptVersion": "article-body_scenes-v1"
+  },
+  "format_classify": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 5000,
+    "effort": "low",
+    "promptVersion": "article-format_classify-v1"
+  },
+  "format_classify:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 5000,
+    "effort": "low",
+    "promptVersion": "article-format_classify-v1"
+  },
+  "format_check": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 8000,
+    "effort": "low",
+    "promptVersion": "article-format_check-v1"
+  },
+  "format_check:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 8000,
+    "effort": "low",
+    "promptVersion": "article-format_check-v1"
+  },
+  "format_correction": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-format_correction-v1"
+  },
+  "format_correction:researched": {
+    "model": "claude-opus-5-5",
+    "maxTokens": 16000,
+    "promptVersion": "article-format_correction-v1"
+  }
+}

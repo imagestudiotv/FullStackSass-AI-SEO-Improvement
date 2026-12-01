@@ -184,7 +184,17 @@ export function providerIntentsTrustworthy(rows: Pick<KeywordMetrics, "intent" |
  * seed model labelled them while choosing them), every row the provider left
  * unlabelled, and every provider label when those are degenerate.
  */
-export function termsToClassify(rows: Pick<KeywordMetrics, "term" | "intent" | "source">[]): string[] {
+export function termsToClassify(
+  rows: Pick<KeywordMetrics, "term" | "intent" | "source">[],
+  /**
+   * Quality v2 (lib/keywords/intent-words.ts): every provider label is
+   * checked, however varied the set looks - DataForSEO called "marketing
+   * portfolio" commercial without being nine in ten the same - except the
+   * keywords whose own words already decided (`decided`).
+   */
+  v2?: { decided: Set<string> },
+): string[] {
+  if (v2) return rows.filter((row) => !v2.decided.has(row.term)).map((row) => row.term);
   const trustProvider = providerIntentsTrustworthy(rows);
   return rows
     .filter((row) => row.source === "ai_seed" || row.intent === null || !trustProvider)

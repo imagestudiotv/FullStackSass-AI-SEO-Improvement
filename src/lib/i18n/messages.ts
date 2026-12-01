@@ -1157,6 +1157,19 @@ export type Messages = {
       comparisonHint: string;
       faqSection: string;
       faqHint: string;
+      /* Article enhancements (Daniel's benchmark article, 2026-11-30). */
+      articleTldr: string;
+      articleTldrHint: string;
+      articleGraphic: string;
+      articleGraphicHint: string;
+      articleMap: string;
+      articleMapHint: string;
+      articleContactCard: string;
+      articleContactCardHint: string;
+      articleSources: string;
+      articleSourcesHint: string;
+      articleRecommended: string;
+      articleRecommendedHint: string;
       bodyImagesLabel: string;
       bodyImagesHint: string;
       /** The four choices, in order: 0, 1, 2, 3 pictures. */
@@ -2648,6 +2661,41 @@ export type Messages = {
       /** {domain} */
       competitorUnreachable: string;
       actionFailed: string;
+    };
+    /** Quality v2 (lib/quality): the business facts sheet, the "from your site" marks and the two short questions. */
+    quality: {
+      factsTitle: string;
+      factsHelp: string;
+      factsEmpty: string;
+      /** The mark on what the analysis read from the site and nobody has checked yet. */
+      fromSite: string;
+      byYou: string;
+      /** Link to the page a fact was read on. */
+      sourcePage: string;
+      /** {rating} {count} */
+      googleRating: string;
+      edit: string;
+      remove: string;
+      save: string;
+      cancel: string;
+      addFact: string;
+      addPlaceholder: string;
+      kindLabel: string;
+      kinds: { service: string; package: string; price: string; location: string; years_in_business: string; team: string; client: string; award: string; contact: string; other: string };
+      factSaved: string;
+      factRemoved: string;
+      factEmpty: string;
+      factsFull: string;
+      failed: string;
+      questionsTitle: string;
+      questionsHelp: string;
+      sellsLabel: string;
+      sellsPlaceholder: string;
+      whereLabel: string;
+      wherePlaceholder: string;
+      questionsSubmit: string;
+      questionsSkip: string;
+      questionsThanks: string;
     };
     setup: {
       launchChecklist: string;
@@ -4595,9 +4643,21 @@ const en: Messages = {
       youtubeHint: "Your choice is saved. Videos are not added to articles at the moment.",
       perspectiveHint: "Writes with a point of view rather than impersonally.",
       similarHint: "References and compares alternatives, for richer coverage.",
-      comparisonHint: "Adds one to three side-by-side tables (the number varies from article to article) comparing the options the article is about, such as \"Videography vs Cinematography at a Glance\".",
+      comparisonHint: "Adds one to three side-by-side tables (the number varies from article to article) comparing the options the article is about, such as \"Videography vs Cinematography at a Glance\". A planning guide can get a checklist table (Item | What to include) instead.",
       faqSection: "FAQ at the end",
       faqHint: "Ends each article with 4-6 frequently asked questions and short, direct answers.",
+      articleTldr: "TL;DR",
+      articleTldrHint: "4-5 short practical points right after the intro, before the contents list.",
+      articleGraphic: "Branded graphic",
+      articleGraphicHint: "A branded graphic built from your business's own numbers, such as prices or steps.",
+      articleMap: "Map card",
+      articleMapHint: "Only for a business with a physical address: your address with a map and directions.",
+      articleContactCard: "Contact card",
+      articleContactCardHint: "Your business name, email and phone in a card after the FAQ.",
+      articleSources: "Sources",
+      articleSourcesHint: "Lists the outside pages the article quotes, as links at the end. None quoted, no list.",
+      articleRecommended: "Recommended articles",
+      articleRecommendedHint: "Links to 3-4 of your own related published articles at the end.",
       bodyImagesLabel: "Pictures inside the article",
       bodyImagesHint: "Besides the cover image. Each one shows what its section is about, in the image style above, spread through the text.",
       bodyImagesOptions: ["None - cover image only", "1 picture", "2 pictures", "3 pictures"],
@@ -5936,6 +5996,37 @@ const en: Messages = {
       competitorBlocked: "Social networks and large platforms such as Google, Amazon or Wikipedia cannot be added as competitors.",
       competitorUnreachable: "We could not reach {domain}. Check the spelling and try again.",
       actionFailed: "Something went wrong. Try again.",
+    },
+    quality: {
+      factsTitle: "Facts about your business",
+      factsHelp: "What we read on your website. Articles mention only facts from this list, so please check them: correct anything that is wrong and remove anything you would rather not mention.",
+      factsEmpty: "No facts yet. Add the ones you would like your articles to mention.",
+      fromSite: "From your site, please check",
+      byYou: "Checked by you",
+      sourcePage: "Source page",
+      googleRating: "{rating} stars from {count} reviews on Google",
+      edit: "Edit",
+      remove: "Remove",
+      save: "Save",
+      cancel: "Cancel",
+      addFact: "Add a fact",
+      addPlaceholder: "For example: Wedding film packages from €1,900",
+      kindLabel: "Type",
+      kinds: { service: "Service", package: "Package", price: "Price", location: "Location", years_in_business: "Experience", team: "Team", client: "Client", award: "Award", contact: "Contact", other: "Other" },
+      factSaved: "Saved",
+      factRemoved: "Removed",
+      factEmpty: "Please write the fact first.",
+      factsFull: "The list is full. Remove a fact before adding another.",
+      failed: "That did not work. Please try again.",
+      questionsTitle: "Two quick questions about your business",
+      questionsHelp: "We could not tell everything from your website. Your answers help us plan articles that fit your business. Both are optional.",
+      sellsLabel: "What do you sell?",
+      sellsPlaceholder: "For example: wedding videos and photography",
+      whereLabel: "Where are your customers?",
+      wherePlaceholder: "For example: Milan and Lombardy, or all of Italy",
+      questionsSubmit: "Save and build my plan",
+      questionsSkip: "Skip",
+      questionsThanks: "Thank you. We are building your content plan now.",
     },
     setup: {
       launchChecklist: "Launch checklist",
@@ -7833,9 +7924,21 @@ const es: Messages = {
       youtubeHint: "Su elección se guarda. Por ahora no se añaden vídeos a los artículos.",
       perspectiveHint: "Escribe con un punto de vista propio en lugar de forma impersonal.",
       similarHint: "Menciona y compara alternativas para una cobertura más completa.",
-      comparisonHint: "Añade de una a tres tablas que comparan lado a lado las opciones de las que trata el artículo (el número varía de un artículo a otro), como «Videografía frente a cinematografía de un vistazo».",
+      comparisonHint: "Añade de una a tres tablas que comparan lado a lado las opciones de las que trata el artículo (el número varía de un artículo a otro), como «Videografía frente a cinematografía de un vistazo». Una guía de planificación puede llevar en su lugar una tabla de comprobación (Elemento | Qué incluir).",
       faqSection: "Preguntas frecuentes al final",
       faqHint: "Termina cada artículo con 4-6 preguntas frecuentes y respuestas breves y directas.",
+      articleTldr: "TL;DR (resumen rápido)",
+      articleTldrHint: "4-5 puntos prácticos y breves justo después de la introducción, antes del índice.",
+      articleGraphic: "Gráfico de marca",
+      articleGraphicHint: "Un gráfico con su marca, creado con las cifras de su propio negocio, como precios o pasos.",
+      articleMap: "Tarjeta de mapa",
+      articleMapHint: "Solo para un negocio con dirección física: su dirección con un mapa y cómo llegar.",
+      articleContactCard: "Tarjeta de contacto",
+      articleContactCardHint: "El nombre, el correo y el teléfono de su negocio en una tarjeta después de las preguntas frecuentes.",
+      articleSources: "Fuentes",
+      articleSourcesHint: "Enumera al final, como enlaces, las páginas externas que cita el artículo. Si no cita ninguna, no hay lista.",
+      articleRecommended: "Artículos recomendados",
+      articleRecommendedHint: "Enlaza al final 3-4 de sus propios artículos publicados relacionados.",
       bodyImagesLabel: "Imágenes dentro del artículo",
       bodyImagesHint: "Además de la imagen de portada. Cada una muestra el tema de su sección, con el estilo de imagen indicado arriba, repartidas por el texto.",
       bodyImagesOptions: ["Ninguna, solo la portada", "1 imagen", "2 imágenes", "3 imágenes"],
@@ -9174,6 +9277,37 @@ const es: Messages = {
       competitorBlocked: "No se pueden añadir como competidores redes sociales ni grandes plataformas como Google, Amazon o Wikipedia.",
       competitorUnreachable: "No hemos podido acceder a {domain}. Compruebe la ortografía e inténtelo de nuevo.",
       actionFailed: "Algo ha fallado. Inténtelo de nuevo.",
+    },
+    quality: {
+      factsTitle: "Datos sobre su negocio",
+      factsHelp: "Lo que hemos leído en su sitio web. Los artículos solo mencionan datos de esta lista, así que revíselos: corrija lo que no sea exacto y elimine lo que prefiera no mencionar.",
+      factsEmpty: "Todavía no hay datos. Añada los que quiera que mencionen sus artículos.",
+      fromSite: "De su sitio web, revíselo",
+      byYou: "Revisado por usted",
+      sourcePage: "Página de origen",
+      googleRating: "{rating} estrellas y {count} reseñas en Google",
+      edit: "Editar",
+      remove: "Eliminar",
+      save: "Guardar",
+      cancel: "Cancelar",
+      addFact: "Añadir un dato",
+      addPlaceholder: "Por ejemplo: paquetes de vídeo de boda desde 1.900 €",
+      kindLabel: "Tipo",
+      kinds: { service: "Servicio", package: "Paquete", price: "Precio", location: "Ubicación", years_in_business: "Experiencia", team: "Equipo", client: "Cliente", award: "Premio", contact: "Contacto", other: "Otro" },
+      factSaved: "Guardado",
+      factRemoved: "Eliminado",
+      factEmpty: "Escriba primero el dato.",
+      factsFull: "La lista está completa. Elimine un dato antes de añadir otro.",
+      failed: "No ha funcionado. Inténtelo de nuevo.",
+      questionsTitle: "Dos preguntas rápidas sobre su negocio",
+      questionsHelp: "Su sitio web no nos lo ha dicho todo. Sus respuestas nos ayudan a planificar artículos adecuados para su negocio. Las dos son opcionales.",
+      sellsLabel: "¿Qué vende?",
+      sellsPlaceholder: "Por ejemplo: vídeos y fotografía de boda",
+      whereLabel: "¿Dónde están sus clientes?",
+      wherePlaceholder: "Por ejemplo: Madrid y alrededores, o toda España",
+      questionsSubmit: "Guardar y crear mi plan",
+      questionsSkip: "Omitir",
+      questionsThanks: "Gracias. Estamos creando su plan de contenidos.",
     },
     setup: {
       launchChecklist: "Lista de lanzamiento",
@@ -11069,9 +11203,21 @@ const fr: Messages = {
       youtubeHint: "Votre choix est enregistré. Pour l’instant, aucune vidéo n’est ajoutée aux articles.",
       perspectiveHint: "Écrit avec un point de vue plutôt que de façon impersonnelle.",
       similarHint: "Cite et compare des alternatives, pour un sujet mieux couvert.",
-      comparisonHint: "Ajoute un à trois tableaux comparant côte à côte les options dont parle l’article (le nombre varie d’un article à l’autre), comme « Vidéographie ou cinématographie en un coup d’œil ».",
+      comparisonHint: "Ajoute un à trois tableaux comparant côte à côte les options dont parle l’article (le nombre varie d’un article à l’autre), comme « Vidéographie ou cinématographie en un coup d’œil ». Un guide de préparation peut recevoir à la place un tableau-checklist (Élément | Ce qu’il faut prévoir).",
       faqSection: "FAQ en fin d’article",
       faqHint: "Termine chaque article par 4 à 6 questions fréquentes avec des réponses courtes et directes.",
+      articleTldr: "TL;DR (en bref)",
+      articleTldrHint: "4 à 5 points pratiques et courts juste après l’introduction, avant la table des matières.",
+      articleGraphic: "Visuel de marque",
+      articleGraphicHint: "Un visuel à vos couleurs, construit à partir des chiffres de votre entreprise, comme vos prix ou vos étapes.",
+      articleMap: "Carte d’accès",
+      articleMapHint: "Seulement pour une entreprise avec une adresse physique : votre adresse avec une carte et l’itinéraire.",
+      articleContactCard: "Carte de contact",
+      articleContactCardHint: "Le nom, l’e-mail et le téléphone de votre entreprise dans un encadré après la FAQ.",
+      articleSources: "Sources",
+      articleSourcesHint: "Liste en fin d’article, sous forme de liens, les pages externes que l’article cite. Aucune citée, pas de liste.",
+      articleRecommended: "Articles recommandés",
+      articleRecommendedHint: "Des liens vers 3 ou 4 de vos propres articles publiés sur le même sujet, en fin d’article.",
       bodyImagesLabel: "Images dans l’article",
       bodyImagesHint: "En plus de l’image de couverture. Chacune montre le sujet de sa section, dans le style d’image choisi ci-dessus, réparties dans le texte.",
       bodyImagesOptions: ["Aucune, couverture seulement", "1 image", "2 images", "3 images"],
@@ -12410,6 +12556,37 @@ const fr: Messages = {
       competitorBlocked: "Les réseaux sociaux et les grandes plateformes comme Google, Amazon ou Wikipédia ne peuvent pas être ajoutés comme concurrents.",
       competitorUnreachable: "Nous n’avons pas pu joindre {domain}. Vérifiez l’orthographe et réessayez.",
       actionFailed: "Une erreur s’est produite. Réessayez.",
+    },
+    quality: {
+      factsTitle: "Informations sur votre entreprise",
+      factsHelp: "Ce que nous avons lu sur votre site. Les articles ne mentionnent que les informations de cette liste : vérifiez-les, corrigez ce qui est inexact et supprimez ce que vous préférez ne pas mentionner.",
+      factsEmpty: "Aucune information pour l’instant. Ajoutez celles que vos articles peuvent mentionner.",
+      fromSite: "Tiré de votre site, à vérifier",
+      byYou: "Vérifié par vous",
+      sourcePage: "Page source",
+      googleRating: "{rating} étoiles et {count} avis sur Google",
+      edit: "Modifier",
+      remove: "Supprimer",
+      save: "Enregistrer",
+      cancel: "Annuler",
+      addFact: "Ajouter une information",
+      addPlaceholder: "Par exemple : forfaits film de mariage à partir de 1 900 €",
+      kindLabel: "Type",
+      kinds: { service: "Service", package: "Formule", price: "Prix", location: "Lieu", years_in_business: "Expérience", team: "Équipe", client: "Client", award: "Distinction", contact: "Contact", other: "Autre" },
+      factSaved: "Enregistré",
+      factRemoved: "Supprimé",
+      factEmpty: "Écrivez d’abord l’information.",
+      factsFull: "La liste est complète. Supprimez une information avant d’en ajouter une autre.",
+      failed: "Cela n’a pas fonctionné. Veuillez réessayer.",
+      questionsTitle: "Deux questions rapides sur votre entreprise",
+      questionsHelp: "Votre site ne nous a pas tout appris. Vos réponses nous aident à prévoir des articles adaptés à votre entreprise. Les deux sont facultatives.",
+      sellsLabel: "Que vendez-vous ?",
+      sellsPlaceholder: "Par exemple : vidéos et photos de mariage",
+      whereLabel: "Où sont vos clients ?",
+      wherePlaceholder: "Par exemple : Lyon et sa région, ou toute la France",
+      questionsSubmit: "Enregistrer et créer mon plan",
+      questionsSkip: "Passer",
+      questionsThanks: "Merci. Nous préparons votre plan de contenu.",
     },
     setup: {
       launchChecklist: "Liste de lancement",
@@ -14306,9 +14483,21 @@ const it: Messages = {
       youtubeHint: "La sua scelta viene salvata. Per ora non vengono aggiunti video agli articoli.",
       perspectiveHint: "Scrive con un punto di vista invece che in modo impersonale.",
       similarHint: "Cita e confronta alternative, per una trattazione più ricca.",
-      comparisonHint: "Aggiunge da una a tre tabelle che confrontano fianco a fianco le opzioni di cui parla l’articolo (il numero cambia da articolo ad articolo), come «Videografia e cinematografia a confronto».",
+      comparisonHint: "Aggiunge da una a tre tabelle che confrontano fianco a fianco le opzioni di cui parla l’articolo (il numero cambia da articolo ad articolo), come «Videografia e cinematografia a confronto». Una guida all’organizzazione può avere invece una tabella di controllo (Voce | Cosa includere).",
       faqSection: "FAQ alla fine",
       faqHint: "Conclude ogni articolo con 4-6 domande frequenti e risposte brevi e dirette.",
+      articleTldr: "TL;DR (in breve)",
+      articleTldrHint: "4-5 punti pratici e brevi subito dopo l’introduzione, prima dell’indice.",
+      articleGraphic: "Grafica con il marchio",
+      articleGraphicHint: "Una grafica con il suo marchio, costruita con i numeri della sua attività, come prezzi o passaggi.",
+      articleMap: "Scheda mappa",
+      articleMapHint: "Solo per un’attività con un indirizzo fisico: il suo indirizzo con mappa e indicazioni.",
+      articleContactCard: "Scheda contatti",
+      articleContactCardHint: "Nome, email e telefono della sua attività in una scheda dopo le FAQ.",
+      articleSources: "Fonti",
+      articleSourcesHint: "Elenca alla fine, come link, le pagine esterne citate dall’articolo. Nessuna citata, nessun elenco.",
+      articleRecommended: "Articoli consigliati",
+      articleRecommendedHint: "Link a 3-4 dei suoi articoli pubblicati sullo stesso tema, alla fine.",
       bodyImagesLabel: "Immagini nell’articolo",
       bodyImagesHint: "Oltre all’immagine di copertina. Ognuna mostra l’argomento della sua sezione, nello stile di immagine scelto sopra, distribuite nel testo.",
       bodyImagesOptions: ["Nessuna, solo la copertina", "1 immagine", "2 immagini", "3 immagini"],
@@ -15647,6 +15836,37 @@ const it: Messages = {
       competitorBlocked: "Social network e grandi piattaforme come Google, Amazon o Wikipedia non possono essere aggiunti come concorrenti.",
       competitorUnreachable: "Non siamo riusciti a raggiungere {domain}. Controlli l’ortografia e riprovi.",
       actionFailed: "Qualcosa è andato storto. Riprovi.",
+    },
+    quality: {
+      factsTitle: "Informazioni sulla sua attività",
+      factsHelp: "Ciò che abbiamo letto sul suo sito. Gli articoli citano solo le informazioni di questo elenco, quindi le controlli: corregga ciò che non è esatto e tolga ciò che preferisce non citare.",
+      factsEmpty: "Ancora nessuna informazione. Aggiunga quelle che gli articoli possono citare.",
+      fromSite: "Dal suo sito, da controllare",
+      byYou: "Controllato da lei",
+      sourcePage: "Pagina di origine",
+      googleRating: "{rating} stelle e {count} recensioni su Google",
+      edit: "Modifica",
+      remove: "Rimuovi",
+      save: "Salva",
+      cancel: "Annulla",
+      addFact: "Aggiungi un’informazione",
+      addPlaceholder: "Per esempio: pacchetti video matrimonio da 1.900 €",
+      kindLabel: "Tipo",
+      kinds: { service: "Servizio", package: "Pacchetto", price: "Prezzo", location: "Luogo", years_in_business: "Esperienza", team: "Team", client: "Cliente", award: "Riconoscimento", contact: "Contatto", other: "Altro" },
+      factSaved: "Salvato",
+      factRemoved: "Rimosso",
+      factEmpty: "Scriva prima l’informazione.",
+      factsFull: "L’elenco è pieno. Rimuova un’informazione prima di aggiungerne un’altra.",
+      failed: "Non ha funzionato. Riprovi, per favore.",
+      questionsTitle: "Due domande veloci sulla sua attività",
+      questionsHelp: "Dal suo sito non abbiamo capito tutto. Le sue risposte ci aiutano a pianificare articoli adatti alla sua attività. Sono entrambe facoltative.",
+      sellsLabel: "Che cosa vende?",
+      sellsPlaceholder: "Per esempio: video e fotografia di matrimonio",
+      whereLabel: "Dove sono i suoi clienti?",
+      wherePlaceholder: "Per esempio: Milano e la Lombardia, o tutta Italia",
+      questionsSubmit: "Salva e crea il mio piano",
+      questionsSkip: "Salta",
+      questionsThanks: "Grazie. Stiamo creando il suo piano dei contenuti.",
     },
     setup: {
       launchChecklist: "Lista di lancio",
@@ -17545,9 +17765,21 @@ const de: Messages = {
       youtubeHint: "Ihre Auswahl wird gespeichert. Derzeit werden Artikeln keine Videos hinzugefügt.",
       perspectiveHint: "Schreibt mit eigener Perspektive statt unpersönlich.",
       similarHint: "Nennt und vergleicht Alternativen für eine umfassendere Darstellung.",
-      comparisonHint: "Fügt ein bis drei Tabellen hinzu, die die Optionen des Artikels nebeneinander vergleichen (die Zahl wechselt von Artikel zu Artikel), etwa „Videografie vs. Kinematografie auf einen Blick“.",
+      comparisonHint: "Fügt ein bis drei Tabellen hinzu, die die Optionen des Artikels nebeneinander vergleichen (die Zahl wechselt von Artikel zu Artikel), etwa „Videografie vs. Kinematografie auf einen Blick“. Ein Planungsratgeber kann stattdessen eine Checkliste als Tabelle bekommen (Punkt | Was dazugehört).",
       faqSection: "FAQ am Ende",
       faqHint: "Beendet jeden Artikel mit 4-6 häufigen Fragen und kurzen, direkten Antworten.",
+      articleTldr: "TL;DR (kurz gesagt)",
+      articleTldrHint: "4-5 kurze, praktische Punkte direkt nach der Einleitung, vor dem Inhaltsverzeichnis.",
+      articleGraphic: "Grafik im Markendesign",
+      articleGraphicHint: "Eine Grafik in Ihrem Markendesign, erstellt aus den Zahlen Ihres Unternehmens, etwa Preisen oder Schritten.",
+      articleMap: "Kartenbox",
+      articleMapHint: "Nur für ein Unternehmen mit fester Adresse: Ihre Adresse mit Karte und Wegbeschreibung.",
+      articleContactCard: "Kontaktbox",
+      articleContactCardHint: "Name, E-Mail und Telefon Ihres Unternehmens in einer Box nach den FAQ.",
+      articleSources: "Quellen",
+      articleSourcesHint: "Listet am Ende die externen Seiten, die der Artikel zitiert, als Links auf. Keine zitiert, keine Liste.",
+      articleRecommended: "Empfohlene Artikel",
+      articleRecommendedHint: "Links zu 3-4 Ihrer eigenen veröffentlichten Artikel zum Thema, am Ende.",
       bodyImagesLabel: "Bilder im Artikel",
       bodyImagesHint: "Zusätzlich zum Titelbild. Jedes zeigt das Thema seines Abschnitts, im oben gewählten Bildstil, über den Text verteilt.",
       bodyImagesOptions: ["Keine, nur das Titelbild", "1 Bild", "2 Bilder", "3 Bilder"],
@@ -18886,6 +19118,37 @@ const de: Messages = {
       competitorBlocked: "Soziale Netzwerke und große Plattformen wie Google, Amazon oder Wikipedia können nicht als Wettbewerber hinzugefügt werden.",
       competitorUnreachable: "Wir konnten {domain} nicht erreichen. Prüfen Sie die Schreibweise und versuchen Sie es erneut.",
       actionFailed: "Etwas ist schiefgelaufen. Versuchen Sie es erneut.",
+    },
+    quality: {
+      factsTitle: "Fakten über Ihr Unternehmen",
+      factsHelp: "Das haben wir auf Ihrer Website gelesen. Artikel nennen nur Fakten aus dieser Liste. Bitte prüfen Sie sie: Korrigieren Sie, was nicht stimmt, und entfernen Sie, was nicht erwähnt werden soll.",
+      factsEmpty: "Noch keine Fakten. Fügen Sie die hinzu, die Ihre Artikel nennen dürfen.",
+      fromSite: "Von Ihrer Website, bitte prüfen",
+      byYou: "Von Ihnen geprüft",
+      sourcePage: "Quellseite",
+      googleRating: "{rating} Sterne aus {count} Bewertungen bei Google",
+      edit: "Bearbeiten",
+      remove: "Entfernen",
+      save: "Speichern",
+      cancel: "Abbrechen",
+      addFact: "Fakt hinzufügen",
+      addPlaceholder: "Zum Beispiel: Hochzeitsfilm-Pakete ab 1.900 €",
+      kindLabel: "Art",
+      kinds: { service: "Leistung", package: "Paket", price: "Preis", location: "Standort", years_in_business: "Erfahrung", team: "Team", client: "Kunde", award: "Auszeichnung", contact: "Kontakt", other: "Sonstiges" },
+      factSaved: "Gespeichert",
+      factRemoved: "Entfernt",
+      factEmpty: "Bitte schreiben Sie zuerst den Fakt.",
+      factsFull: "Die Liste ist voll. Entfernen Sie einen Fakt, bevor Sie einen neuen hinzufügen.",
+      failed: "Das hat nicht geklappt. Bitte versuchen Sie es noch einmal.",
+      questionsTitle: "Zwei kurze Fragen zu Ihrem Unternehmen",
+      questionsHelp: "Ihre Website hat uns nicht alles verraten. Ihre Antworten helfen uns, Artikel zu planen, die zu Ihrem Unternehmen passen. Beide sind freiwillig.",
+      sellsLabel: "Was verkaufen Sie?",
+      sellsPlaceholder: "Zum Beispiel: Hochzeitsvideos und -fotografie",
+      whereLabel: "Wo sind Ihre Kunden?",
+      wherePlaceholder: "Zum Beispiel: München und Umgebung, oder ganz Deutschland",
+      questionsSubmit: "Speichern und Plan erstellen",
+      questionsSkip: "Überspringen",
+      questionsThanks: "Danke. Wir erstellen jetzt Ihren Content-Plan.",
     },
     setup: {
       launchChecklist: "Startcheckliste",

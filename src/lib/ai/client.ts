@@ -34,6 +34,13 @@ export const MODELS = {
   BLOG: "claude-opus-5-5",
   BLOG_TRANSLATION: "claude-opus-5-5",
   ARTICLE_TRANSLATION: "claude-opus-5-5",
+  /**
+   * SITE_PROFILE: the quality v2 site reading (lib/quality/site-profile.ts):
+   * the profile and the business facts sheet from the homepage and up to ten
+   * key pages. Claude Opus 5.5 (REPORT.md 2026-11-29, Step 1): once per
+   * customer, about $0.45. QUALITY_SITE_PROFILE_MODEL overrides it.
+   */
+  SITE_PROFILE: "claude-opus-5-5",
 } as const;
 
 let client: Anthropic | null = null;

@@ -3,6 +3,7 @@ import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { cleanDashes, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
 import { articlesOnDay, DAY_MS } from "@/lib/keywords/cadence";
 import type { KeywordCluster } from "@/lib/keywords/cluster";
+import { normalizeTerm } from "@/lib/keywords/variants";
 
 /**
  * Turns clusters into a dated content plan.
@@ -236,6 +237,83 @@ export function existingSection(titles: string[]): string {
   ].join("\n");
 }
 
+type Slot = { cluster: KeywordCluster; keyword: string };
+
+/** Of the month's articles, at most one in this many targets a keyword for professionals. */
+export const PROFESSIONAL_EVERY = 5;
+
+/**
+ * The keywords the month's articles target, in calendar order.
+ *
+ * Keywords for professionals (quality v2, lib/keywords/topic-fit.ts: about
+ * the business's craft, searched by the trade rather than its customers) are
+ * kept for expertise but planned sparingly - owner decision 2026-12-01: at
+ * most one article in PROFESSIONAL_EVERY, never the first, and only after the
+ * buyer topics have had their place. They take every fifth slot (5th, 10th,
+ * ...); with too few buyer keywords for that, the plan is shorter rather than
+ * fuller of them. A site whose keywords are ALL for professionals still gets
+ * a plan of them: no plan at all is worse.
+ */
+export function dealSlots(clusters: KeywordCluster[], limit: number, professional?: Set<string>): Slot[] {
+  const all = roundRobin(clusters, professional?.size ? Number.POSITIVE_INFINITY : limit);
+  if (!professional?.size) return all.slice(0, limit);
+  const isPro = (slot: Slot) => professional.has(normalizeTerm(slot.keyword));
+  const buyer = all.filter((slot) => !isPro(slot));
+  const pro = all.filter(isPro);
+  if (buyer.length === 0) return pro.slice(0, limit);
+
+  const out: Slot[] = [];
+  let b = 0;
+  let q = 0;
+  while (out.length < limit) {
+    const proTurn = (out.length + 1) % PROFESSIONAL_EVERY === 0;
+    if (proTurn && q < pro.length) out.push(pro[q++]);
+    else if (!proTurn && b < buyer.length) out.push(buyer[b++]);
+    else break;
+  }
+  return out;
+}
+
+/** Every cluster's keywords dealt round-robin (see below), up to `max`. */
+function roundRobin(clusters: KeywordCluster[], max: number): Slot[] {
+  const slots: Slot[] = [];
+
+  for (let depth = 0; slots.length < max; depth += 1) {
+    const before = slots.length;
+
+    for (const cluster of clusters) {
+      if (slots.length >= max) break;
+
+      /*
+        Depth 0 is the pillar. Deeper passes take the cluster's other terms in
+        order, so the second article targets its strongest supporting keyword.
+        `terms` includes the pillar, so it is filtered out to avoid planning
+        the same keyword twice.
+      */
+      const supporting = cluster.terms.filter(
+        (term) => term.toLowerCase() !== cluster.pillarKeyword.toLowerCase(),
+      );
+      const keyword =
+        depth === 0 ? cluster.pillarKeyword : supporting[depth - 1];
+
+      // This cluster has no keyword left at this depth; others may.
+      if (!keyword) continue;
+
+      slots.push({ cluster, keyword });
+    }
+
+    /*
+      A full pass that added nothing means every cluster is exhausted — the
+      keywords genuinely do not support a plan this size. Stopping here is
+      what prevents an infinite loop, and the shorter calendar is the honest
+      outcome: padding it would mean inventing keywords nobody searches for.
+    */
+    if (slots.length === before) break;
+  }
+
+  return slots;
+}
+
 export async function planCalendar(
   clusters: KeywordCluster[],
   limit: number,
@@ -249,6 +327,10 @@ export async function planCalendar(
     existingTitles?: string[];
     /** The website's language: its grammatical dashes stay in the titles (lib/articles/dashes.ts). */
     language?: string | null;
+    /** MODELS.GENERATION unless given: Opus 5.5 for a website on the quality switch (QUALITY_WRITER_MODEL). */
+    model?: string;
+    /** Quality v2: normalised keywords for professionals, planned at most one in PROFESSIONAL_EVERY (dealSlots). */
+    professional?: Set<string>;
   } = {},
 ): Promise<PlannedArticle[]> {
   if (!isAiConfigured()) {
@@ -277,40 +359,7 @@ export async function planCalendar(
    * revisited once every other topic has had a slot at that depth, and never
    * beyond the keywords it actually holds.
    */
-  const slots: { cluster: KeywordCluster; keyword: string }[] = [];
-
-  for (let depth = 0; slots.length < limit; depth += 1) {
-    const before = slots.length;
-
-    for (const cluster of clusters) {
-      if (slots.length >= limit) break;
-
-      /*
-        Depth 0 is the pillar. Deeper passes take the cluster's other terms in
-        order, so the second article targets its strongest supporting keyword.
-        `terms` includes the pillar, so it is filtered out to avoid planning
-        the same keyword twice.
-      */
-      const supporting = cluster.terms.filter(
-        (term) => term.toLowerCase() !== cluster.pillarKeyword.toLowerCase(),
-      );
-      const keyword =
-        depth === 0 ? cluster.pillarKeyword : supporting[depth - 1];
-
-      // This cluster has no keyword left at this depth; others may.
-      if (!keyword) continue;
-
-      slots.push({ cluster, keyword });
-    }
-
-    /*
-      A full pass that added nothing means every cluster is exhausted — the
-      keywords genuinely do not support a plan this size. Stopping here is
-      what prevents an infinite loop, and the shorter calendar is the honest
-      outcome: padding it would mean inventing keywords nobody searches for.
-    */
-    if (slots.length === before) break;
-  }
+  const slots = dealSlots(clusters, limit, schedule.professional);
 
   if (slots.length === 0) return [];
 
@@ -360,7 +409,7 @@ export async function planCalendar(
   */
   const response = await anthropic.messages
     .stream({
-      model: MODELS.GENERATION,
+      model: schedule.model ?? MODELS.GENERATION,
       max_tokens: maxTokens,
       /*
         As little thinking as the model allows. Sonnet 5 thinks by default,

@@ -41,6 +41,106 @@ export function normalizeTerm(term: string): string {
 
 const tokens = (term: string) => normalizeTerm(term).split(" ").filter(Boolean);
 
+/*
+  Quality v2 (lib/quality/switch.ts, REPORT.md Step 2.3): small words.
+
+  The live test of 2026-11-29 found 57 groups like "consultants for marketing"
+  / "consultants in marketing" - the same search, the same figures - kept as
+  separate keywords, because every word had to pair. With `loose` set, the
+  articles and the prepositions that do not change the search are left out
+  before comparing, in the site's language and in English (keywords of any
+  site come in English too), and the site language's own plural endings count
+  as forms of the same word.
+
+  Kept as words, because they change the search: directions ("to", "from",
+  "da", "desde", "nach", "von"...), "without" in every language, "vs", "near",
+  "not". Only the site's language is used, never all five at once: "la" is an
+  article in Italian and Los Angeles in English, "die" a German article and an
+  English word.
+
+  Import-free, like the rest of this file: scripts/quality-clean-keywords.mjs
+  imports it directly.
+*/
+
+export type LanguageCode = "en" | "es" | "fr" | "it" | "de";
+
+const LANGUAGE_NAMES: Record<string, LanguageCode> = {
+  en: "en", english: "en", inglese: "en", ingles: "en", anglais: "en", englisch: "en",
+  es: "es", spanish: "es", espanol: "es", castellano: "es", spagnolo: "es", espagnol: "es", spanisch: "es",
+  fr: "fr", french: "fr", francais: "fr", francese: "fr", frances: "fr", franzosisch: "fr",
+  it: "it", italian: "it", italiano: "it", italien: "it", italienisch: "it",
+  de: "de", german: "de", deutsch: "de", tedesco: "de", aleman: "de", allemand: "de",
+};
+
+/** The site's language as a two-letter code, for the five RepGet writes in; null for any other. */
+export function languageCode(language: string | null | undefined): LanguageCode | null {
+  const value = (language ?? "").trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  if (!value) return null;
+  return LANGUAGE_NAMES[value] ?? LANGUAGE_NAMES[value.split(/[-_\s(]/)[0]] ?? null;
+}
+
+const SMALL_WORDS: Record<LanguageCode, string[]> = {
+  en: ["the", "a", "an", "for", "in", "of", "on", "at", "with", "by", "and"],
+  es: ["el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "en", "para", "por", "a", "al", "con", "y"],
+  fr: ["le", "la", "les", "un", "une", "des", "du", "de", "en", "pour", "à", "a", "au", "aux", "dans", "sur", "avec", "et", "chez"],
+  it: [
+    "il", "lo", "la", "i", "gli", "le", "un", "uno", "una", "di", "del", "dello", "della", "dei", "degli", "delle",
+    "a", "al", "allo", "alla", "ai", "agli", "alle", "in", "nel", "nello", "nella", "nei", "negli", "nelle",
+    "su", "sul", "sullo", "sulla", "sui", "sugli", "sulle", "per", "con", "e", "ed",
+  ],
+  de: [
+    "der", "die", "das", "den", "dem", "des", "ein", "eine", "einen", "einem", "einer", "eines",
+    "für", "in", "im", "am", "an", "auf", "mit", "bei", "beim", "zum", "zur", "und",
+  ],
+};
+
+/** An elided article or preposition in front of a word: "l'", "dell'", "d'", "un'", "qu'". */
+const ELISION = /^(?:l|d|dell|dall|nell|sull|all|coll|un|quell|qu|c|j|m|n|s|t)'(.+)$/;
+
+/** Compare with the small words left out, in this language (quality v2). Without it, today's strict comparison. */
+export type LooseMatch = { language: string | null };
+
+/** The words that carry the search: elisions opened ("dell'arte" -> "arte"), small words left out. All of them when nothing else is left. */
+function coreTokens(term: string, loose: LooseMatch): string[] {
+  const code = languageCode(loose.language);
+  const words = tokens(term).map((word) => {
+    if (code !== "it" && code !== "fr") return word;
+    const match = ELISION.exec(word);
+    return match ? match[1] : word;
+  });
+  const small = new Set([...SMALL_WORDS.en, ...(code ? SMALL_WORDS[code] : [])]);
+  const core = words.filter((word) => !small.has(word));
+  return core.length > 0 ? core : words;
+}
+
+/**
+ * Plural endings of the site's own language, beyond the English s/es/ies the
+ * strict comparison knows: Italian "costo" / "costi", "parco" / "parchi";
+ * Spanish "luz" / "luces"; French "bijou" / "bijoux", "journal" / "journaux";
+ * German "Kurs" / "Kurse", "Bild" / "Bilder", "Fotografin" / "Fotografinnen".
+ */
+function pluralOf(short: string, long: string, code: LanguageCode | null): boolean {
+  // Spanish "luz" / "luces" is the one short word; four letters at least otherwise.
+  if (code === "es") return short.length >= 3 && short.endsWith("z") && long === `${short.slice(0, -1)}ces`;
+  if (short.length < 4) return false;
+  switch (code) {
+    case "it": {
+      if (short.length === long.length && short.slice(0, -1) === long.slice(0, -1)) {
+        const pair = [short.at(-1), long.at(-1)].sort().join("");
+        return pair === "io" || pair === "ae" || pair === "ei";
+      }
+      const stem = short.slice(0, -1);
+      return (/[cg]o$/.test(short) && long === `${stem}hi`) || (/[cg]a$/.test(short) && long === `${stem}he`);
+    }
+    case "fr":
+      return (/(au|eu|ou)$/.test(short) && long === `${short}x`) || (short.endsWith("al") && long === `${short.slice(0, -2)}aux`);
+    case "de":
+      return ["e", "en", "n", "er", "nen"].some((ending) => long === `${short}${ending}`);
+    default:
+      return false;
+  }
+}
+
 function commonPrefix(a: string, b: string): number {
   let n = 0;
   while (n < a.length && n < b.length && a[n] === b[n]) n++;
@@ -105,22 +205,26 @@ export function derivedPair(a: string, b: string): boolean {
   return DERIVATIONAL.some((suffix) => ends(x, suffix) !== ends(y, suffix));
 }
 
-export function sameWord(a: string, b: string): boolean {
+export function sameWord(a: string, b: string, loose?: LooseMatch): boolean {
   if (a === b) return true;
   if (!isWord(a) || !isWord(b)) return false;
   const [short, long] = a.length <= b.length ? [a, b] : [b, a];
   if (short.length >= 3 && (long === `${short}s` || long === `${short}es`)) return true;
   if (short.length >= 3 && short.endsWith("y") && long === `${short.slice(0, -1)}ies`) return true;
+  if (loose && pluralOf(short, long, languageCode(loose.language))) return true;
   if (derivedPair(a, b)) return false;
   if (short.length < 5) return false;
   if (commonPrefix(a, b) >= Math.max(5, long.length - 2)) return true;
   return short.length >= 6 && a.slice(0, 3) === b.slice(0, 3) && withinOneEdit(a, b);
 }
 
-/** True when two keywords are the same search written differently. */
-export function areVariants(a: string, b: string): boolean {
-  const left = tokens(a);
-  const right = tokens(b);
+/**
+ * True when two keywords are the same search written differently. With
+ * `loose` (quality v2), compared without their small words (coreTokens).
+ */
+export function areVariants(a: string, b: string, loose?: LooseMatch): boolean {
+  const left = loose ? coreTokens(a, loose) : tokens(a);
+  const right = loose ? coreTokens(b, loose) : tokens(b);
   if (left.length === 0 || left.length !== right.length) return false;
   if (left.join(" ") === right.join(" ")) return true;
 
@@ -138,7 +242,7 @@ export function areVariants(a: string, b: string): boolean {
     }
   }
   for (const word of unmatched) {
-    const at = free.findIndex((other) => sameWord(word, other));
+    const at = free.findIndex((other) => sameWord(word, other, loose));
     if (at < 0) return false;
     free.splice(at, 1);
   }
@@ -150,8 +254,8 @@ export function areVariants(a: string, b: string): boolean {
  * starting with the same two letters. Keeps a Scale site's 1,200 keywords
  * from becoming 700,000 comparisons.
  */
-function bucketOf(term: string): string {
-  const words = tokens(term);
+function bucketOf(term: string, loose?: LooseMatch): string {
+  const words = loose ? coreTokens(term, loose) : tokens(term);
   return `${words.length}|${words.map((word) => word.slice(0, 2)).sort().join(" ")}`;
 }
 
@@ -182,7 +286,7 @@ function better<T extends VariantRow>(a: T, b: T): T {
  * each (`better`), in the input order of the kept rows. `mergedInto` maps
  * each dropped term to the term that stands for it.
  */
-export function mergeVariants<T extends VariantRow>(rows: T[]): { kept: T[]; mergedInto: Map<string, string> } {
+export function mergeVariants<T extends VariantRow>(rows: T[], loose?: LooseMatch): { kept: T[]; mergedInto: Map<string, string> } {
   const parent = rows.map((_, index) => index);
   const find = (index: number): number => {
     while (parent[index] !== index) {
@@ -194,7 +298,7 @@ export function mergeVariants<T extends VariantRow>(rows: T[]): { kept: T[]; mer
 
   const buckets = new Map<string, number[]>();
   rows.forEach((row, index) => {
-    const key = bucketOf(row.term);
+    const key = bucketOf(row.term, loose);
     buckets.set(key, [...(buckets.get(key) ?? []), index]);
   });
   for (const members of buckets.values()) {
@@ -202,7 +306,7 @@ export function mergeVariants<T extends VariantRow>(rows: T[]): { kept: T[]; mer
       for (let j = i + 1; j < members.length; j++) {
         const a = find(members[i]);
         const b = find(members[j]);
-        if (a !== b && areVariants(rows[members[i]].term, rows[members[j]].term)) parent[b] = a;
+        if (a !== b && areVariants(rows[members[i]].term, rows[members[j]].term, loose)) parent[b] = a;
       }
     }
   }
@@ -230,7 +334,7 @@ export function mergeVariants<T extends VariantRow>(rows: T[]): { kept: T[]; mer
 }
 
 /** The first existing keyword `term` is a variant of, or null. */
-export function variantOf(term: string, existing: string[]): string | null {
-  const key = bucketOf(term);
-  return existing.find((other) => other !== term && bucketOf(other) === key && areVariants(term, other)) ?? null;
+export function variantOf(term: string, existing: string[], loose?: LooseMatch): string | null {
+  const key = bucketOf(term, loose);
+  return existing.find((other) => other !== term && bucketOf(other, loose) === key && areVariants(term, other, loose)) ?? null;
 }

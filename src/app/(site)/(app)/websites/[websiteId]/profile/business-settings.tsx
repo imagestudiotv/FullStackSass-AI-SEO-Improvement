@@ -73,6 +73,7 @@ export function BusinessSettings({
   dashboardLanguage,
   t,
   tw,
+  after,
 }: {
   website: BusinessWebsite;
   competitors: Competitor[];
@@ -91,6 +92,8 @@ export function BusinessSettings({
   dashboardLanguage: string;
   t: Messages["app"]["profile"];
   tw: Messages["app"]["workspace"];
+  /** Sections after the competitors (quality v2: the business facts sheet). */
+  after?: ReactNode;
 }) {
   const router = useRouter();
   const fromServer = profileValues(website);
@@ -461,6 +464,8 @@ export function BusinessSettings({
             t={t}
             tw={tw}
           />
+
+          {after}
 
           {canEdit ? <SaveBarSpacer /> : null}
         </div>

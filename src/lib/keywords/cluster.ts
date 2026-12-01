@@ -97,6 +97,8 @@ export async function clusterKeywords(
    * caller that does not know the plan behaves exactly as before.
    */
   target = 12,
+  /** MODELS.GENERATION; Opus 5.5 for a website on the quality switch (QUALITY_WRITER_MODEL). */
+  model: string = MODELS.GENERATION,
 ): Promise<KeywordCluster[]> {
   if (!isAiConfigured()) {
     throw new Error("ANTHROPIC_API_KEY is not set");
@@ -149,7 +151,7 @@ export async function clusterKeywords(
   */
   const response = await anthropic.messages
     .stream({
-      model: MODELS.GENERATION,
+      model,
       max_tokens: maxTokens,
       /*
         As little thinking as the model allows. Sonnet 5 thinks by default,

@@ -90,6 +90,29 @@ export function isImageGenerationConfigured(): boolean {
 }
 
 /**
+ * The local, on-brand cover (quality v2; Daniel's benchmark, g5-hero.png:
+ * the coordinator at a desk with the Toronto skyline behind): where the
+ * business is, and its colour as an accent. Only for a website on the quality
+ * switch - generate-article.ts passes it only then - so every other cover's
+ * prompt is today's.
+ */
+export type CoverLocal = {
+  /** "Toronto, Canada": the business's city or area, from its facts sheet or Google's view. */
+  place: string | null;
+  /** websites.brand_color, normalised "#rrggbb". */
+  brandColor: string | null;
+};
+
+export function coverLocalPrompt(local: CoverLocal | null | undefined): string[] {
+  if (!local || (!local.place && !local.brandColor)) return [];
+  return [
+    local.place ? `Set in ${local.place.slice(0, 120)}, recognisable as that place, with no readable signs.` : null,
+    local.brandColor ? `Colour accents that echo the brand colour ${local.brandColor}, kept natural.` : null,
+    "Any people are anonymous, never a real or recognisable person.",
+  ].filter((line): line is string => Boolean(line));
+}
+
+/**
  * Turns an article title into an image brief.
  *
  * Deliberately asks for photography with no text in it. Image models render
@@ -118,6 +141,8 @@ function buildPrompt(
    * rather than the headline's words.
    */
   scene?: string | null,
+  /** Quality switch only (lib/images/brand-image.ts): where the business is and its colour. Absent, today's prompt. */
+  local?: CoverLocal | null,
 ): string {
   const context = industry ? ` for a ${industry} business` : "";
   return [
@@ -126,6 +151,7 @@ function buildPrompt(
       : `An image illustrating "${title}"${context}.`,
     imageStylePrompt(style),
     brief ? `Brand look: ${brief}` : null,
+    ...coverLocalPrompt(local),
     instructions,
     "Suitable as a blog header.",
     LANDSCAPE_COMPOSITION,
@@ -330,6 +356,8 @@ export async function generateArticleImage(
     /** The article-matched scene and its alt text. See lib/images/scene.ts. */
     scene?: string | null;
     alt?: string | null;
+    /** Quality switch only: the local, on-brand cover (CoverLocal). */
+    local?: CoverLocal | null;
   },
 ): Promise<GeneratedImage> {
   const provider = activeProvider();
@@ -347,6 +375,7 @@ export async function generateArticleImage(
         settings?.brief,
         settings?.instructions,
         settings?.scene,
+        settings?.local,
       );
   const generated =
     provider === "openai"

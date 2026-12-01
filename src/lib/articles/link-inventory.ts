@@ -6,6 +6,7 @@ import { keyWords, overlap, pathWords } from "@/lib/articles/link-words";
 import { cachedPages, fetchWithinScope, verifyUrls, type VerifyOptions } from "@/lib/articles/link-verify";
 import { extractLocs, isSitemapIndex, isUsefulPath } from "@/lib/backlinks/sitemap";
 import { db } from "@/lib/db";
+import { recoverMovedArticle } from "@/lib/publishing/live-address";
 import { articles, pages } from "@/lib/db/schema";
 
 /**
@@ -37,6 +38,8 @@ const MAX_SITEMAP_ENTRIES = 500;
 const MAX_SITEMAP_BYTES = 2 * 1024 * 1024;
 /** Pages verified per article. */
 const MAX_VERIFY = 12;
+/** Our own articles found again at a new address, per article written (see findVerifiedTargets). */
+const MAX_RECOVERIES = 2;
 /** A crawl older than this is not considered a sign the page still exists. */
 const CRAWL_FRESHNESS_MS = 60 * 24 * 60 * 60 * 1000;
 
@@ -151,7 +154,7 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
     .from(pages)
     .where(eq(pages.websiteId, websiteId));
   const published = await db
-    .select({ url: articles.publishedUrl, title: customerTitleSql })
+    .select({ id: articles.id, url: articles.publishedUrl, title: customerTitleSql })
     .from(articles)
     // Not translations (lib/articles/translations.ts): an article links pages in its own language.
     .where(and(eq(articles.websiteId, websiteId), eq(articles.status, "published"), isNotNull(articles.publishedUrl), isNull(articles.translationOf), sql`${publicRevisionSql}`));
@@ -209,9 +212,28 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
     options,
   );
 
+  /*
+    One of our own articles whose recorded address the site says is gone was
+    usually given another address on the site (live test of 2026-11-29): found
+    again by its WordPress post id, recorded, and linked there
+    (lib/publishing/live-address.ts). A few per article, at most.
+  */
+  const ours = new Map(published.map((row) => [row.url as string, row.id]));
+  let recoveries = 0;
   const targets = new Map<string, LinkTarget>();
   for (const { candidate } of shortlist) {
     const verdict = verdicts.get(candidate.url);
+    const articleId = ours.get(candidate.url);
+    if (verdict?.status === "missing" && articleId && recoveries < MAX_RECOVERIES) {
+      recoveries += 1;
+      const moved = await recoverMovedArticle({ id: articleId, websiteId }, candidate.url, scope, options).catch(() => null);
+      if (moved && !excluded.has(moved) && !targets.has(moved)) {
+        const title = pageTitle(candidate.title) ?? pathWords(moved);
+        const score = overlap(subjectWords, new Set([...keyWords(title), ...keyWords(pathWords(moved))]));
+        if (score >= MIN_OVERLAP) targets.set(moved, { url: moved, title, score });
+      }
+      continue;
+    }
     if (!verdict || verdict.status !== "ok" || !verdict.isHtml) continue;
     const url = verdict.finalUrl ?? candidate.url;
     if (excluded.has(url) || targets.has(url)) continue;

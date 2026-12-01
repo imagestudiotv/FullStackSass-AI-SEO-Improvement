@@ -55,6 +55,23 @@ export type ArticleSettingsInput = {
   pictureSource?: string;
   /** A "Frequently asked questions" section at the end. */
   faqSection?: boolean;
+  /*
+    Article enhancements from Daniel's benchmark article (2026-11-30): the
+    six on/off settings of migration 0102. A block that needs facts the
+    website does not have is left out of the article even when on.
+  */
+  /** A "TL;DR" of 4-5 short practical points after the intro. */
+  articleTldr?: boolean;
+  /** One branded graphic built from the business's own numbers. */
+  articleGraphic?: boolean;
+  /** A map card with the business's address; only for a business with a physical address. */
+  articleMap?: boolean;
+  /** A contact card (name, email, phone) after the FAQ. */
+  articleContactCard?: boolean;
+  /** A "Sources" list of the outside pages the article cites. */
+  articleSources?: boolean;
+  /** A "Recommended" list of the website's own related articles. */
+  articleRecommended?: boolean;
   poweredByLink?: boolean;
   /** "Also publish in": the site's other languages, as codes ("it", "es"; lib/articles/translations.ts). */
   extraLanguages?: string[];
@@ -231,6 +248,12 @@ export async function saveArticleSettings(
       bodyImages: pictures,
       pictureSource,
       faqSection: input.faqSection,
+      articleTldr: input.articleTldr,
+      articleGraphic: input.articleGraphic,
+      articleMap: input.articleMap,
+      articleContactCard: input.articleContactCard,
+      articleSources: input.articleSources,
+      articleRecommended: input.articleRecommended,
       poweredByLink: input.poweredByLink,
       extraLanguages,
       ...(languageAdded ? { extraLanguagesSince: new Date() } : {}),

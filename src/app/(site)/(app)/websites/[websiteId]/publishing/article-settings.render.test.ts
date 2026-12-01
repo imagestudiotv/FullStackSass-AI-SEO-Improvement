@@ -47,6 +47,12 @@ const STORED: StoredArticleSettings = {
   pictureSource: "generate",
   extraLanguages: "",
   faqSection: true,
+  articleTldr: true,
+  articleGraphic: false,
+  articleMap: false,
+  articleContactCard: false,
+  articleSources: false,
+  articleRecommended: false,
   poweredByLink: true,
   authorName: "",
   authorBio: "",
@@ -122,6 +128,20 @@ describe("sections and save rules", () => {
     expect(html).toContain(t.workspace.noChanges);
     expect(html).toContain(t.article.saveBarNote);
     expect(html).not.toMatch(/save all/i);
+  });
+
+  it("lists the six article enhancements of Daniel's benchmark, each with its own switch and one-line description", () => {
+    const html = form({ initial: { ...STORED, articleTldr: true, articleSources: true } });
+    for (const key of ["articleTldr", "articleGraphic", "articleMap", "articleContactCard", "articleSources", "articleRecommended"] as const) {
+      expect(html).toContain(`id="${key}-label"`);
+      expect(html).toContain(`aria-describedby="${key}-hint"`);
+      expect(html).toContain(t.article[`${key}Hint`].replace(/'/g, "&#x27;"));
+    }
+    expect(t.article.articleMapHint).toMatch(/^Only for a business with a physical address/);
+    expect(t.article.articleGraphicHint).toMatch(/^A branded graphic built from your business's own numbers/);
+    // TL;DR and Sources on, the rest off, as stored.
+    expect(html).toMatch(/aria-checked="true"[^>]*aria-labelledby="articleTldr-label"|aria-labelledby="articleTldr-label"[^>]*aria-checked="true"/);
+    expect(html).toMatch(/aria-checked="false"[^>]*aria-labelledby="articleMap-label"|aria-labelledby="articleMap-label"[^>]*aria-checked="false"/);
   });
 
   it("offers 'Keep the defaults' while the settings have never been saved", () => {

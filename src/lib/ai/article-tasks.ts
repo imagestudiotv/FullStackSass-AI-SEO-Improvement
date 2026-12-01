@@ -3,7 +3,7 @@ import { MODELS } from "./client";
 import { QUICK_EFFORT, THINKING_ROOM } from "./thinking";
 
 export type ArticleTask = "research_plan" | "source_selection" | "research" | "outline" | "body" | "evidence_check" | "evidence_correction" | "image_scene" | "body_scenes"
-  | "format_classify" | "format_check" | "format_correction";
+  | "format_classify" | "format_check" | "format_correction" | "visual_blocks";
 export type AiMeasurement = {
   task: ArticleTask;
   model: string;
@@ -20,10 +20,21 @@ export type AiMeasurement = {
 export type MeasureAi = (measurement: AiMeasurement) => Promise<void>;
 
 /**
- * Short sorting and labelling steps, once on Haiku: the lowest effort, and
- * room for the thinking Opus 5.5 always does (lib/ai/client.ts QUICK_EFFORT).
+ * The model for every reasoning and writing step of a website on the quality
+ * switch (lib/quality/switch.ts): the outline and body, choosing and reading
+ * the sources, the evidence and format corrections, and the topic plan
+ * (lib/keywords/cluster.ts, calendar.ts). Owner decision 2026-11-30: Opus 5.5
+ * wherever Sonnet was used. Since 2026-12-01 every step of every website is
+ * on Opus 5.5 (lib/ai/client.ts), so this equals MODELS.GENERATION; the
+ * switch keeps naming its own writer.
  */
-const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_scene", "body_scenes", "format_classify", "format_check"]);
+export const QUALITY_WRITER_MODEL = "claude-opus-5-5";
+
+/**
+ * Short sorting and labelling steps, once on Haiku: the lowest effort, and
+ * room for the thinking Opus 5.5 always does (lib/ai/thinking.ts).
+ */
+const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_scene", "body_scenes", "format_classify", "format_check", "visual_blocks"]);
 
 /**
  * Article experiments never change keyword research, GEO, or the marketing blog.
@@ -31,27 +42,34 @@ const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_s
  * Every step on Claude Opus 5.5 (owner decision 2026-12-01; the reasoning and
  * writing steps were on Sonnet 5 / 5.5, the short ones on Haiku 4.5).
  * `researched` no longer changes the model; it stays for the callers.
+ *
+ * `options.qualityV2`: the website is on the quality switch, so the reasoning
+ * and writing steps default to QUALITY_WRITER_MODEL. An ARTICLE_MODEL_* value
+ * still wins.
  */
-export function articleTask(task: ArticleTask, researched = false) {
+export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean } = {}) {
   void researched;
+  const writer = options.qualityV2 === true ? QUALITY_WRITER_MODEL : MODELS.GENERATION;
   const defaults = {
     research_plan: MODELS.EXTRACTION,
     // Matching a medium/method across ambiguous search results needs reasoning.
-    source_selection: MODELS.GENERATION,
+    source_selection: writer,
     // Relevance and factual scope require reasoning, not just extraction.
-    research: MODELS.GENERATION,
-    outline: MODELS.GENERATION,
-    body: MODELS.GENERATION,
+    research: writer,
+    outline: writer,
+    body: writer,
     // Evidence reasoning is not simple extraction: preserve platform/date scope.
     evidence_check: MODELS.GENERATION,
-    evidence_correction: MODELS.GENERATION,
+    evidence_correction: writer,
     image_scene: MODELS.EXTRACTION,
     body_scenes: MODELS.EXTRACTION,
     // The article's format from the search results, and whether it was delivered (lib/articles/format.ts): short, structured.
     format_classify: MODELS.EXTRACTION,
     format_check: MODELS.EXTRACTION,
     // A rewrite of the article itself: the writer's own model.
-    format_correction: MODELS.GENERATION,
+    format_correction: writer,
+    // The graphic, map card and contact card (lib/articles/blocks/plan.ts): choosing among given facts, short.
+    visual_blocks: MODELS.EXTRACTION,
   };
   const quick = QUICK_TASKS.has(task);
   const answerTokens = task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" ? 16000 : 4000;
@@ -66,7 +84,7 @@ export function articleTask(task: ArticleTask, researched = false) {
 
 export function articleModelExperiment(): boolean {
   return (["research_plan", "source_selection", "research", "outline", "body", "evidence_check", "evidence_correction", "image_scene", "body_scenes",
-    "format_classify", "format_check", "format_correction"] as const)
+    "format_classify", "format_check", "format_correction", "visual_blocks"] as const)
     .some(task => Boolean(process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim()));
 }
 

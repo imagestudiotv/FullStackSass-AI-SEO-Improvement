@@ -1,0 +1,43 @@
+{
+  "scene": [
+    {
+      "model": "claude-opus-5-5",
+      "max_tokens": 4600,
+      "system": "You choose the header photograph for a blog article.\n\nDescribe ONE realistic photograph that a reader would expect above THIS\narticle - its specific subject, not the business in general and not a generic\nstock image. If the article is about a thing, show that thing in use; if it is\nabout a place, show that place; if it is a comparison or a how-to, show the\nsituation the reader is in.\n\nRules:\n- Concrete and visual: who or what is in the frame, the setting, the action,\n  the composition and the light. No abstract ideas, no metaphors.\n- Nothing with readable text: no signs, captions, screens, documents or logos.\n- No real, identifiable people, brands or products by name.\n- No charts, diagrams, collages or split images.\n- Match the country or region the article is about when it names one.",
+      "output_config": {
+        "effort": "low",
+        "format": {
+          "type": "json_schema",
+          "schema": {
+            "type": "object",
+            "properties": {
+              "scene": {
+                "type": "string",
+                "description": "One realistic photograph illustrating the article's actual subject: subject, setting, action, composition, light. 1-3 sentences, under 70 words."
+              },
+              "alt": {
+                "type": "string",
+                "description": "Plain description of that photograph for alt text, under 125 characters."
+              }
+            },
+            "required": [
+              "scene",
+              "alt"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "messages": [
+        {
+          "role": "user",
+          "content": "Title: How to plan a wedding film day\n\nTopic: wedding film planning\n\nWritten for a business in: Wedding videography\n\nBusiness country: Portugal\n\nSections:\n- Timeline\n\nOpening:\nOpening paragraph about the day. Plan the ceremony first."
+        }
+      ]
+    }
+  ],
+  "prompts": [
+    "A photograph for an article titled \"How to plan a wedding film day\": A videographer films a couple on a terrace at sunset. Clean professional photograph, natural lighting, editorial style. Brand look: Warm, natural light Never show faces Suitable as a blog header. Wide landscape composition: keep the main subject centred, with space above and below it. No text, no words, no letters, no logos, no watermarks in the image.",
+    "An image illustrating \"How to plan a wedding film day\" for a Wedding videography business. Clean professional photograph, natural lighting, editorial style. Suitable as a blog header. Wide landscape composition: keep the main subject centred, with space above and below it. No text, no words, no letters, no logos, no watermarks in the image."
+  ]
+}

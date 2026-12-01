@@ -40,6 +40,9 @@ import {
   summarize,
 } from "@/lib/articles/internal-links";
 import { applyTableOfContents } from "@/lib/articles/toc";
+import { appendEndBlocks, applyTldr, citedSources, recommendedBlock, sourcesBlock } from "@/lib/articles/article-blocks";
+import { recommendedArticles } from "@/lib/articles/recommended";
+import { siteScope } from "@/lib/articles/link-guard";
 import { emailFirstArticleReady } from "@/lib/email/lifecycle-triggers";
 import { emailTeamArticleHeld } from "@/lib/articles/team-notify";
 import { checkReleasable, heldFromCustomer, PREPARING_MESSAGE, reviewStatusForNewDraft, twoStepArticles } from "@/lib/articles/review";
@@ -74,6 +77,15 @@ import { endFreeTrialIfUsed } from "@/lib/billing/end-free-trial";
 import { freeArticlesDailyRule, freeArticlesUsedMessage, trialArticlesUsedMessage } from "@/lib/billing/free-articles";
 import { FREE_ARTICLES_ONLY, FREE_ARTICLES_ONLY_PAYPAL } from "@/lib/plans/features";
 import { deliverNow, enqueueJob } from "@/lib/jobs/outbox";
+import { isQualityV2 } from "@/lib/quality/switch";
+import { assembleVisualBlocks, planArticleBlocks } from "@/lib/articles/blocks";
+import { blocksContext, coverLocalFor } from "@/lib/articles/blocks/context";
+import { makeArticleGraphic } from "@/lib/articles/blocks/make-graphic";
+import { businessFactsFor } from "@/lib/quality/facts";
+import { ownerConfirmedFacts } from "@/lib/quality/voice-prefill";
+import { factsForTopic, factsMentioned, type BriefFact } from "@/lib/articles/business-facts";
+import { siteVoiceExamples } from "@/lib/articles/site-voice";
+import { formatCheckRecord } from "@/lib/articles/format-record";
 
 /**
  * Article generation.
@@ -234,6 +246,25 @@ export const generateArticle = inngest.createFunction(
         .where(eq(brandVoice.websiteId, article.websiteId))
         .limit(1);
 
+      /*
+        The quality switch (lib/quality/switch.ts), decided once here and
+        memoized with the brief, so a retry keeps the run's decision. On: the
+        facts sheet's entries that fit this article (an empty sheet gives
+        none - the writer then only gets the rule against inventing any).
+        Off: nothing below runs and the brief is the one before the switch.
+      */
+      const qualityV2 = isQualityV2(site);
+      let siteFacts: BriefFact[] = [];
+      if (qualityV2) {
+        try {
+          siteFacts = factsForTopic(await businessFactsFor(article.websiteId), {
+            title: article.title, targetKeyword: article.targetKeyword ?? article.title, relatedKeywords,
+          });
+        } catch (error) {
+          logger.warn({ step: "build-brief", articleId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Business facts sheet unavailable; writing without it");
+        }
+      }
+
       let customInstructions: string | null = null;
       if (article.calendarItemId) {
         const [item] = await db
@@ -304,6 +335,8 @@ export const generateArticle = inngest.createFunction(
           // A pending backlink changes what the model is asked to write, so
           // its presence belongs in the timeline even though the URL does not.
           placementId: pending?.placementId ?? null,
+          qualityV2,
+          ...(qualityV2 ? { siteFacts: siteFacts.length } : {}),
         },
         "Brief built, status set to generating",
       );
@@ -311,7 +344,9 @@ export const generateArticle = inngest.createFunction(
       return {
         websiteId: article.websiteId,
         calendarItemId: article.calendarItemId,
+        qualityV2,
         brief: {
+          ...(qualityV2 ? { qualityV2: true, siteFacts } : {}),
           title: article.title,
           targetKeyword: article.targetKeyword ?? article.title,
           intent,
@@ -336,7 +371,8 @@ export const generateArticle = inngest.createFunction(
            * reaching the prompt as "[object Object]".
            */
           usps: Array.isArray(voice?.usps) ? (voice.usps as string[]) : [],
-          facts: Array.isArray(voice?.facts) ? (voice.facts as string[]) : [],
+          // Facts the site reader prefilled stay out until the customer changes them (lib/quality/voice-prefill.ts).
+          facts: ownerConfirmedFacts(voice?.facts, voice?.prefilled),
           socialLinks: Array.isArray(voice?.socialLinks)
             ? (voice.socialLinks as { platform: string; url: string }[])
             : [],
@@ -359,6 +395,13 @@ export const generateArticle = inngest.createFunction(
           // 1-3 tables, chosen per article (client, 2026-10-13); seeded by the article, so stable.
           tableCount: tableCount(articleId, site.targetWordCount),
           faqSection: site.faqSection,
+          // Article enhancements (migration 0102): all six, so part E's blocks read theirs from the brief too.
+          articleTldr: site.articleTldr,
+          articleGraphic: site.articleGraphic,
+          articleMap: site.articleMap,
+          articleContactCard: site.articleContactCard,
+          articleSources: site.articleSources,
+          articleRecommended: site.articleRecommended,
           imageStyle: site.imageStyle,
           imageBrief: site.imageBrief,
           imageInstructions: site.imageInstructions,
@@ -478,7 +521,26 @@ export const generateArticle = inngest.createFunction(
         return null;
       }
     });
-    const writingBrief: ArticleBrief = { ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null, format: formatPlan };
+    /*
+      The site's own voice (lib/articles/site-voice.ts), on the quality switch
+      only: a few excerpts of posts the business wrote itself, read from its
+      own pages - at most five, never paid, never failing the article.
+      Memoized, so a retry does not read them again.
+    */
+    const styleExamples = await step.run("site-voice", async () => {
+      if (!brief.qualityV2) return [];
+      const examples = await siteVoiceExamples(brief.websiteId);
+      logger.info({ step: "site-voice", articleId, examples: examples.length }, "Site voice examples read");
+      return examples;
+    });
+    const writingBrief: ArticleBrief = {
+      ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null, format: formatPlan,
+      ...(styleExamples.length ? { styleExamples } : {}),
+    };
+    const writerModels = {
+      outline: articleTask("outline", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
+      body: articleTask("body", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
+    };
 
     const outline = await step.run("write-outline", async () => {
       const startedAt = Date.now();
@@ -509,7 +571,7 @@ export const generateArticle = inngest.createFunction(
           websiteId: brief.websiteId,
           sections: result.sections.length,
           metaDescriptionChars: result.metaDescription.length,
-          model: articleTask("outline", writingBrief.research?.status === "ready").model,
+          model: writerModels.outline,
           durationMs: Date.now() - startedAt,
         },
         "Outline written",
@@ -543,7 +605,7 @@ export const generateArticle = inngest.createFunction(
           htmlBytes: result.bodyHtml.length,
           slug: result.slug,
           sections: outline.sections.length,
-          model: articleTask("body", writingBrief.research?.status === "ready").model,
+          model: writerModels.body,
           durationMs: Date.now() - startedAt,
         },
         "Article body written",
@@ -785,6 +847,8 @@ export const generateArticle = inngest.createFunction(
       try {
         // Both calls are paid; a cancellation between them stops the second.
         const beforeSpend = () => requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+        // Quality switch only: a cover set where the business is, in its colour (lib/images/generate.ts CoverLocal). Off: today's prompts.
+        const local = brief.qualityV2 ? await coverLocalFor(brief.websiteId).catch(() => null) : null;
         const scene = await paidCall(
           reservations,
           () =>
@@ -794,6 +858,7 @@ export const generateArticle = inngest.createFunction(
               industry: brief.brief.industry,
               country: brief.brief.country,
               bodyHtml: written.bodyHtml,
+              ...(local?.place ? { place: local.place } : {}),
             }, meter),
           { beforeSpend },
         );
@@ -807,6 +872,7 @@ export const generateArticle = inngest.createFunction(
               instructions: brief.brief.imageInstructions,
               scene: scene?.scene,
               alt: scene?.alt,
+              ...(local ? { local } : {}),
             }),
           { beforeSpend },
         );
@@ -957,6 +1023,24 @@ export const generateArticle = inngest.createFunction(
         ? placeBodyImages(written.bodyHtml, placedImages.map((picture) => ({ ...picture, alt: cleanDashes(picture.alt, { language: brief.brief.language }) })))
         : written.bodyHtml;
 
+    /*
+      The "Recommended" list (Article Settings; lib/articles/recommended.ts):
+      the website's own related published articles, at the addresses they
+      live at now. Its own memoized step, so a retry does not check the
+      addresses again; a failure leaves the list out, never the article.
+    */
+    const recommended = await step.run("recommended-articles", async () => {
+      if (!brief.brief.articleRecommended) return [];
+      try {
+        const links = await recommendedArticles({ websiteId: brief.websiteId, articleId, subject: `${brief.brief.title} ${brief.brief.targetKeyword}` });
+        logger.info({ step: "recommended-articles", articleId, websiteId: brief.websiteId, found: links.length }, "Recommended articles chosen");
+        return links;
+      } catch (error) {
+        logger.warn({ step: "recommended-articles", articleId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Recommended articles unavailable; none listed");
+        return [];
+      }
+    });
+
     /**
      * Internal links are chosen here, never by the writer: asked to link, a
      * model invents "#" placeholders and paths the site never had. This
@@ -974,9 +1058,10 @@ export const generateArticle = inngest.createFunction(
       /*
         The contents list first, built from the real headings with unique ids
         (lib/articles/toc.ts), so the link checks below see - and keep - only
-        section links that resolve.
+        section links that resolve. Before it, the writer's TL;DR is tidied
+        (lib/articles/article-blocks.ts), so the list goes after it.
       */
-      const structured = applyTableOfContents(bodyHtml, {
+      const structured = applyTableOfContents(applyTldr(bodyHtml, { enabled: Boolean(brief.brief.articleTldr), language: brief.brief.language }), {
         enabled: brief.brief.tableOfContents,
         language: brief.brief.language,
       });
@@ -1023,6 +1108,24 @@ export const generateArticle = inngest.createFunction(
       }
 
       /*
+        THE END BLOCKS, after the FAQ (lib/articles/article-blocks.ts):
+        appendEndBlocks puts them in their fixed order - contact card, Sources,
+        Recommended - and the "Powered by RepGet" line follows at delivery.
+        After the links pass, which would unwrap the Sources links
+        (outside-links.ts). Sources: only research sources the text names.
+        PART E: the contact card joins this list as { kind: "contactCard", html }.
+      */
+      const endBlocks = [
+        brief.brief.articleSources ? sourcesBlock(citedSources(written.bodyHtml, reviewedResearch ?? research), brief.brief.language) : null,
+        brief.brief.articleRecommended ? recommendedBlock(recommended, brief.brief.language) : null,
+      ];
+      if (endBlocks.some(Boolean)) {
+        const [own] = await db.select({ url: websites.url, domain: websites.domain }).from(websites).where(eq(websites.id, brief.websiteId)).limit(1);
+        html = appendEndBlocks(html, endBlocks, { siteHosts: own ? siteScope(own).hosts : undefined });
+        logger.info({ step: "add-internal-links", articleId, endBlocks: endBlocks.filter(Boolean).map((block) => block!.kind) }, "End blocks added");
+      }
+
+      /*
         Zero links is a legitimate outcome on a site with nothing else crawled
         yet, but it is also what a broken link-target query looks like. Warning
         on it makes the two distinguishable instead of both being silence.
@@ -1053,6 +1156,58 @@ export const generateArticle = inngest.createFunction(
       return { html, count: linked.length };
     });
 
+    /**
+     * Quality v2, part E: the visual blocks from Daniel's benchmark article
+     * (lib/articles/blocks) - the branded graphic, the map card and the
+     * contact card, each only with its Article Settings switch on AND the
+     * data it needs. After the link checks on purpose: the map card's
+     * "Get directions" link to Google Maps is the business's own address,
+     * not a citation, and must not be unwrapped (lib/articles/outside-links.ts).
+     * Part D's Sources and Recommended follow the contact card.
+     * A failure here never fails the article: it goes out without the block.
+     */
+    const visualBlocks = await step.run("plan-visual-blocks", async () => {
+      try {
+        const settings = { graphic: brief.brief.articleGraphic === true, map: brief.brief.articleMap === true, contact: brief.brief.articleContactCard === true };
+        if (!settings.graphic && !settings.map && !settings.contact) return null;
+        const context = await blocksContext(brief.websiteId, settings);
+        if (!context) return null;
+        return await planArticleBlocks(
+          context,
+          { title: brief.brief.title, html: linkedHtml.html, faq: Boolean(brief.brief.faqSection) },
+          {
+            measure: meter,
+            paid: (call) => paidCall(reservations, call, { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) }),
+          },
+        );
+      } catch (error) {
+        logger.warn({ step: "plan-visual-blocks", articleId, websiteId: brief.websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Visual blocks could not be planned - article continues without them");
+        return null;
+      }
+    });
+    const blocksGraphic = visualBlocks?.graphic
+      ? await step.run("make-article-graphic", async () => {
+          if (!isImageStorageConfigured() || !visualBlocks.graphic) return null;
+          try {
+            return await makeArticleGraphic(
+              { spec: visualBlocks.graphic.spec, brandColor: visualBlocks.brand.color, coverUrl: image?.url ?? null, logoUrl: visualBlocks.logoUrl },
+              { store: (data, contentType, name) => storeArticleImage(brief.websiteId, articleId, data, contentType, name) },
+            );
+          } catch (error) {
+            logger.warn({ step: "make-article-graphic", articleId, websiteId: brief.websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Article graphic failed - continuing without it");
+            return null;
+          }
+        })
+      : null;
+    // Pure, so it is the same on every replay of the steps above.
+    const articleHtml = assembleVisualBlocks(linkedHtml.html, visualBlocks, blocksGraphic, { faq: Boolean(brief.brief.faqSection) });
+    if (visualBlocks) {
+      logger.info(
+        { step: "plan-visual-blocks", articleId, websiteId: brief.websiteId, graphic: Boolean(blocksGraphic), map: Boolean(visualBlocks.map), contact: Boolean(visualBlocks.contact) },
+        "Visual blocks added",
+      );
+    }
+
     await step.run("save-article", async () => {
       /*
         No check that the research sources are still linked: client articles
@@ -1071,6 +1226,26 @@ export const generateArticle = inngest.createFunction(
         ? { ...reviewedResearch, warnings: [...reviewedResearch.warnings, formatHoldWarning(formatPlan, formatResult.problems)] }
         : reviewedResearch;
       /*
+        What the format check found, kept with the text it describes so Admin
+        can show it (lib/articles/format-record.ts, migration 0101). On the
+        quality switch it also records the facts the writer was given and
+        which of them the saved text states (an estimate from its words and
+        figures), and the writer's models and style examples.
+      */
+      const siteFacts = brief.brief.siteFacts ?? [];
+      const formatCheck = formatCheckRecord({
+        plan: formatPlan,
+        firstCheck: formatReview,
+        corrected: Boolean(formatFix),
+        recheck: formatRecheck,
+        ...(brief.qualityV2
+          ? {
+              businessFacts: { given: siteFacts, mentioned: factsMentioned(linkedHtml.html, siteFacts) },
+              writer: { qualityV2: true as const, outlineModel: writerModels.outline, bodyModel: writerModels.body, styleExamples: styleExamples.map((example) => example.url) },
+            }
+          : {}),
+      });
+      /*
         The managed Partner Network's review gate: a website accepting network
         links has every new draft held for the RepGet team, who place links
         and approve it before any publishing path may deliver it
@@ -1085,6 +1260,7 @@ export const generateArticle = inngest.createFunction(
           .set({
             reviewStatus,
             research: finalResearch,
+            formatCheck,
             researchReviewRequired: formatResult.held || researchNeedsReview(finalResearch) || outline.modelExperiment || written.modelExperiment || articleModelExperiment(),
             researchApprovedHash: null,
             researchApprovedAt: null,
@@ -1093,7 +1269,7 @@ export const generateArticle = inngest.createFunction(
             reviewApprovedBy: null,
             reviewApprovedHash: null,
             reviewVersion: sql`${articles.reviewVersion} + 1`,
-            bodyHtml: linkedHtml.html,
+            bodyHtml: articleHtml,
             // Saved with the article; see the generate-image step.
             imageUrl: image?.url ?? null,
             imageAlt: image?.alt ?? null,
@@ -1113,7 +1289,7 @@ export const generateArticle = inngest.createFunction(
          */
         await tx.insert(articleVersions).values({
           articleId,
-          bodyHtml: linkedHtml.html,
+          bodyHtml: articleHtml,
       });
       });
 
