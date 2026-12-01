@@ -1,5 +1,5 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
-import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
+import { THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import type { BusinessMarket, BusinessSheet } from "@/lib/quality/facts";
 import type { KeywordCluster } from "./cluster";
@@ -19,9 +19,16 @@ import { normalizeTerm } from "./variants";
  * Two passes:
  *  1. Free and certain: a keyword naming a city or a country outside the
  *     market (lib/keywords/places.ts) does not fit.
- *  2. One cheap model call per batch (Haiku, as the intent check) for the
- *     rest: it must be about one of the business's services or subjects, and
- *     in its market. When unsure, it fits.
+ *  2. One model call per batch for the rest (Opus 5.5 at medium effort): it
+ *     must be about one of the business's services or products, searched by a
+ *     possible customer, and in its market.
+ *
+ * Quality test of 2026-12-01: with "when unsure, it fits" at low effort, 13%
+ * of the kept keywords were still off topic - DataForSEO ideas for goods the
+ * business does not sell (yoga clothes), trivia ("joseph pilates épouse"),
+ * other businesses and portals (Pennylane, "urssaf mon compte") and other
+ * cities for a local firm ("expert comptable lyon" for a Bordeaux office).
+ * The rules below name each of those.
  *
  * What the business does and where comes from the website profile and the
  * business facts sheet (lib/quality/facts.ts), which may be empty: the
@@ -37,6 +44,10 @@ export type BusinessScope = {
   audience: string | null;
   services: string[];
   market: BusinessMarket | null;
+  /** Places the site says it works in (its location facts). */
+  places: string[];
+  /** Real competitors from Google's view: their names are other businesses. */
+  competitors: string[];
 };
 
 type ProfileFields = {
@@ -78,6 +89,8 @@ export function businessScope(site: ProfileFields, sheet: BusinessSheet): Busine
     audience: site.targetAudience,
     services: services.slice(0, 20),
     market,
+    places: sheet.facts.filter((fact) => fact.kind === "location").map((fact) => fact.text.trim()).filter(Boolean).slice(0, 8),
+    competitors: sheet.competitors.map((c) => c.name.trim()).filter(Boolean).slice(0, 10),
   };
 }
 
@@ -118,23 +131,32 @@ export const FIT_BATCH = 150;
 const REASON: Record<string, string> = {
   other_subject: "ai: not about its services",
   other_meaning: "ai: same word, another meaning",
+  other_business: "ai: looks for another business or site",
+  no_customer: "ai: not searched by a customer",
   other_market: "ai: outside its market",
 };
 
-const SYSTEM = `You check whether search keywords fit one business, before articles are planned for its website.
+/** Medium, not low: at low effort the check passed 13% off-topic keywords (quality test 2026-12-01). */
+const FIT_EFFORT = "medium" as const;
+/** Room for that thinking on top of the answer. */
+const FIT_THINKING_ROOM = 2 * THINKING_ROOM;
+
+const SYSTEM = `You check whether search keywords fit one business, before articles are planned for its website. Every keyword that fits may become an article on that website, written for the people who buy from it.
 
 A keyword FITS when both hold:
-1. Subject: a person searching it could be a customer of THIS business: it is about one of its services or products, or a subject its customers ask about before buying.
-2. Market: it is not about a place outside the market the business serves. A keyword that names no place is in the market. When the business serves customers widely (online, or travelling for work), places do not matter.
+1. Subject: it is about the business's services or products, or about the subject they belong to as its customers meet it. That includes practical questions, how-tos, prices, choosing, preparing, benefits, techniques, terms, history and meaning of the craft or practice itself, the procedures its customers must handle (for an accountant: how to file a declaration), and, for a business whose customers come to a place (tourism, hospitality, weddings, events), the places, venues, sights and travel in the area it works.
+2. Market: if it names a place, the business works there.
 
-It does NOT fit when it only shares a word with the business but means something else (a game, a show, an award, a celebrity, another trade), when it is about something the business does not offer, or when it names a city, region or country where the business does not work.
-When unsure, it fits.
+Reject a keyword only when it clearly is one of these, with this "why":
+- "other_subject": about another trade or activity, or shopping for goods the business does not sell (clothes, equipment, machines, accessories, books, software), product tests and "best X" lists included. Also a loose pairing of its subject with an unrelated one ("yoga and wine", "yoga and religion"), unless that pairing is something the business offers, and questions for a kind of customer it does not serve (private tax returns for a firm that serves companies).
+- "other_meaning": it shares a word with the business but means something else (a game, a show, an award, a celebrity, another trade).
+- "other_business": it aims to reach a named other business, brand, app (a booking or class app too), software, website or public office: a competitor, a supplier, a login, account or online form, a review search ("<brand> avis"). Not this: the business's own name, a brand it sells or works with, a venue or sight where its customers go, and a how-to question about a public procedure (those fit).
+- "no_customer": trivia about people (biographies, private lives, relatives, deaths), mythology and gods, quotes, pictures and drawings, music, jokes, celebrities, news; and free videos, recordings, scripts or printable texts to follow on one's own instead of buying (a free yoga video for a studio that sells classes).
+- "other_market": it names a city, region or country where the business does not work. A local business (shop, studio, practice, office, installer, restaurant) works in and near its area only, so another city in the same country does not fit. A keyword "<service> <city>" looks for a provider in that city: it fits only when the business works in that city, even when the business also serves customers remotely. The places the business names as places it works are in its market. A keyword that names no place is in the market.
 
-For every keyword, by its number, exactly once: "fit" true or false, and "why":
-- "fits" when it fits;
-- "other_subject": about something this business does not offer and its customers do not ask about;
-- "other_meaning": shares a word with the business but means something else;
-- "other_market": about a place outside its market.
+When a keyword is a real question about the business's own services, subject or area that its customers could read, it fits.
+
+For every keyword, by its number, exactly once: "fit" true or false, and "why" ("fits" when it fits).
 
 ${dataRule("business_profile")} ${dataRule("site_data")}`;
 
@@ -149,7 +171,7 @@ function schema() {
           properties: {
             n: { type: "integer", description: "The keyword's number." },
             fit: { type: "boolean" },
-            why: { type: "string", enum: ["fits", "other_subject", "other_meaning", "other_market"] },
+            why: { type: "string", enum: ["fits", "other_subject", "other_meaning", "other_business", "no_customer", "other_market"] },
           },
           required: ["n", "fit", "why"],
           additionalProperties: false,
@@ -174,6 +196,8 @@ export function scopeFacts(scope: BusinessScope): string {
     market?.area ? `Market area: ${market.area}` : null,
     market?.language ? `Language: ${market.language}` : null,
     market?.servesWidely ? "Serves customers widely, beyond its area." : null,
+    scope.places.length ? `Places it says it works in: ${scope.places.join("; ")}` : null,
+    scope.competitors.length ? `Competitors (other businesses): ${scope.competitors.join("; ")}` : null,
   ]
     .filter(Boolean)
     .join("\n");
@@ -184,9 +208,9 @@ async function fitBatch(scope: BusinessScope, items: FitItem[]) {
   const list = items.map((item, index) => `${index + 1}. ${item.term}${item.topic ? ` (topic: ${item.topic})` : ""}`).join("\n");
   const response = await anthropic.messages.create({
     model: MODELS.EXTRACTION,
-    max_tokens: Math.min(16000, 600 + items.length * 24) + THINKING_ROOM,
+    max_tokens: Math.min(16000, 600 + items.length * 24) + FIT_THINKING_ROOM,
     system: SYSTEM,
-    output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schema() } },
+    output_config: { effort: FIT_EFFORT, format: { type: "json_schema", schema: schema() } },
     messages: [{ role: "user", content: [dataBlock("business_profile", scopeFacts(scope)), dataBlock("site_data", list)].join("\n") }],
   });
   const usage = { inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };

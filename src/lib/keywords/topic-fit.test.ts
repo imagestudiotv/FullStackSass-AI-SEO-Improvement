@@ -95,6 +95,46 @@ describe("checkFit", () => {
     expect(request.messages[0].content).not.toContain("new york");
   });
 
+  it("names other businesses, trivia and other cities as misfits, thinking at medium effort (quality test 2026-12-01)", async () => {
+    const sheet: BusinessSheet = {
+      facts: [{ kind: "location", text: "Studio in Via Roma 1, Bergamo", sourceUrl: "https://example.com/contact", origin: "site" }],
+      market: { country: "Italy", area: "Bergamo", language: "Italian", servesWidely: true },
+      competitors: [{ name: "Foto Rossi", url: null }],
+      updatedAt: null,
+    };
+    const local = businessScope(site, sheet);
+    expect(local.places).toEqual(["Studio in Via Roma 1, Bergamo"]);
+    expect(local.competitors).toEqual(["Foto Rossi"]);
+    ai.create.mockResolvedValue(
+      answer([
+        { n: 1, fit: false, why: "other_business" },
+        { n: 2, fit: false, why: "no_customer" },
+        { n: 3, fit: false, why: "other_market" },
+        { n: 4, fit: true, why: "fits" },
+      ]),
+    );
+    const check = await checkFit(local, [
+      { term: "foto rossi recensioni" },
+      { term: "frasi sulla fotografia" },
+      { term: "fotografo matrimonio torino" },
+      { term: "fotografo matrimonio bergamo" },
+    ]);
+    expect(check.rejected).toEqual([
+      { term: "foto rossi recensioni", reason: "ai: looks for another business or site" },
+      { term: "frasi sulla fotografia", reason: "ai: not searched by a customer" },
+      { term: "fotografo matrimonio torino", reason: "ai: outside its market" },
+    ]);
+    expect(check.passed).toEqual(["fotografo matrimonio bergamo"]);
+    const request = ai.create.mock.calls[0][0];
+    expect(request.output_config.effort).toBe("medium");
+    expect(request.output_config.format.schema.properties.keywords.items.properties.why.enum).toEqual([
+      "fits", "other_subject", "other_meaning", "other_business", "no_customer", "other_market",
+    ]);
+    expect(request.messages[0].content).toContain("Places it says it works in: Studio in Via Roma 1, Bergamo");
+    expect(request.messages[0].content).toContain("Competitors (other businesses): Foto Rossi");
+    expect(request.system).not.toContain("When unsure, it fits");
+  });
+
   it("only gives the free pass to what the model already passed", async () => {
     const check = await checkFit(scope, [
       { term: "wedding photographer los angeles", freeOnly: true },
