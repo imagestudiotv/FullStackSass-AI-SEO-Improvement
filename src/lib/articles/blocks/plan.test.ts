@@ -103,7 +103,9 @@ describe("the plan is checked against the facts", () => {
     mocks.create.mockResolvedValueOnce(reply(answer));
     await planVisualBlocks({ ...input, wants: { graphic: true, map: false, contact: false } });
     const [request] = mocks.create.mock.calls[0] as [{ model: string; messages: { content: string }[]; system: string }];
-    expect(request.model).toBe("claude-haiku-4-5");
+    // A short step (once Haiku): Opus 5.5 at the lowest effort.
+    expect(request.model).toBe("claude-opus-5-5");
+    expect((request as unknown as { output_config: { effort: string } }).output_config.effort).toBe("low");
     expect(request.messages[0].content).toContain("0. [price] Full-day wedding films cost €1,900.");
     expect(request.messages[0].content).toContain("Needed: graphic.");
     expect(request.system).toContain("WORD FOR");

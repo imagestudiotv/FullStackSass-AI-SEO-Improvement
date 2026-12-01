@@ -1,4 +1,5 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import type { BusinessMarket, BusinessSheet } from "@/lib/quality/facts";
 import type { KeywordCluster } from "./cluster";
@@ -183,9 +184,9 @@ async function fitBatch(scope: BusinessScope, items: FitItem[]) {
   const list = items.map((item, index) => `${index + 1}. ${item.term}${item.topic ? ` (topic: ${item.topic})` : ""}`).join("\n");
   const response = await anthropic.messages.create({
     model: MODELS.EXTRACTION,
-    max_tokens: Math.min(16000, 600 + items.length * 24),
+    max_tokens: Math.min(16000, 600 + items.length * 24) + THINKING_ROOM,
     system: SYSTEM,
-    output_config: { format: { type: "json_schema", schema: schema() } },
+    output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schema() } },
     messages: [{ role: "user", content: [dataBlock("business_profile", scopeFacts(scope)), dataBlock("site_data", list)].join("\n") }],
   });
   const usage = { inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };

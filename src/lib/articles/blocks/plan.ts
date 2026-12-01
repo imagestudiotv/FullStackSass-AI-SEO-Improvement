@@ -207,7 +207,7 @@ export async function planVisualBlocks(input: BlocksPlanInput, measure?: Measure
             model: task.model,
             max_tokens: task.maxTokens,
             system: SYSTEM,
-            output_config: { format: { type: "json_schema", schema: SCHEMA } },
+            output_config: { effort: task.effort, format: { type: "json_schema", schema: SCHEMA } },
             messages: [{ role: "user", content: prompt(input) }],
           },
           { maxRetries: 0 },

@@ -54,6 +54,7 @@ import { geoPrompts } from "@/lib/db/schema";
 import { checkGeo } from "@/inngest/functions/check-geo";
 import { getGeoOverview, runGeoCheck, suggestGeoPrompts } from "./actions";
 import { nextCheckAt } from "./next-check";
+import { THINKING_ROOM } from "@/lib/ai/thinking";
 
 const REPLY = {
   content: [{ type: "text", text: JSON.stringify({ prompts: ["best dentist near me for implants"] }) }],
@@ -136,7 +137,8 @@ describe("suggestGeoPrompts", () => {
     await suggestGeoPrompts(websiteId, 100_000, huge);
 
     const request = ai.create.mock.calls[0][0];
-    expect(request.max_tokens).toBeLessThanOrEqual(4000);
+    // At most 4,000 for the answer, plus room for the thinking Opus 5.5 always does.
+    expect(request.max_tokens).toBeLessThanOrEqual(4000 + THINKING_ROOM);
     const content: string = request.messages[0].content;
     expect(content).toContain("question 59 ");
     expect(content).not.toContain("question 60 ");

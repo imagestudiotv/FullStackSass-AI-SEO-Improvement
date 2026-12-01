@@ -177,10 +177,10 @@ describe("analyze-website with quality v2 OFF", () => {
 
     expect(result.status).toBe("ready");
     expect(steps).toEqual(TODAY_STEPS);
-    // One page, the homepage; one model call, Haiku; no Opus, no Gemini, no sitemap.
+    // One page, the homepage; one model call, the extraction (Opus 5.5 since 2026-12-01, once Haiku); no site profile, no Gemini, no sitemap.
     expect(fakes.fetchHomepage).toHaveBeenCalledTimes(1);
     expect(fakes.haiku).toHaveBeenCalledTimes(1);
-    expect(fakes.haiku.mock.calls[0][0].model).toBe("claude-haiku-4-5");
+    expect(fakes.haiku.mock.calls[0][0].model).toBe("claude-opus-5-5");
     expect(fakes.opus).not.toHaveBeenCalled();
     expect(fakes.fetch).not.toHaveBeenCalled();
     expect(fakes.findLinkTargets).not.toHaveBeenCalled();
@@ -193,7 +193,7 @@ describe("analyze-website with quality v2 OFF", () => {
     expect(after.facts).toEqual([]);
     expect(after.sheet).toBeUndefined();
     expect(after.voice).toBeUndefined();
-    expect(after.usage).toEqual([{ model: "claude-haiku-4-5", provider: "anthropic" }]);
+    expect(after.usage).toEqual([{ model: "claude-opus-5-5", provider: "anthropic" }]);
   });
 });
 
@@ -264,7 +264,7 @@ describe("analyze-website with quality v2 ON", () => {
     const after = await stored(websiteId);
     expect(after.site.industry).toBe("wedding videography");
     expect(after.facts).toEqual([]);
-    expect(after.sheet.profileModel).toBe("claude-haiku-4-5");
+    expect(after.sheet.profileModel).toBe("claude-opus-5-5");
   });
 
   it("asks the two questions when the industry and market are still unknown and the questions are on", async () => {

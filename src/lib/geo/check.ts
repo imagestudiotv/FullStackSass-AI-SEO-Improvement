@@ -1,6 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { answerCostUsd, askEngine, type AskOptions, type AssistantAnswer } from "@/lib/geo/assistants";
 import type { CheckedEngineId } from "@/lib/geo/engines";
@@ -179,7 +180,8 @@ export async function extractBrands(
     : "";
   const response = await anthropic.messages.create({
     model: MODELS.EXTRACTION,
-    max_tokens: 1500,
+    max_tokens: 1500 + THINKING_ROOM,
+    output_config: { effort: QUICK_EFFORT },
     messages: [
       {
         role: "user",

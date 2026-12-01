@@ -194,7 +194,8 @@ describe("keyword research with the quality switch OFF: today's run", () => {
     expect(items.find((item) => item.targetKeyword === "fotografo matrimonio milano")?.title).toBe("Fotografo di matrimonio a New York: i costi");
     expect(await purposes(websiteId)).not.toEqual(expect.arrayContaining(["keyword_fit"]));
     expect(await purposes(websiteId)).not.toEqual(expect.arrayContaining(["topic_fit"]));
-    expect(plannerModels()).toEqual(["claude-sonnet-5", "claude-sonnet-5"]);
+    // Every Claude call on Opus 5.5 since 2026-12-01, the switch off too.
+    expect(plannerModels()).toEqual(["claude-opus-5-5", "claude-opus-5-5"]);
   });
 
   it("is off for every website not named, even with QUALITY_V2=on", async () => {

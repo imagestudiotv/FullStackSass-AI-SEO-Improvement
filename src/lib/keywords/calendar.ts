@@ -1,4 +1,5 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { cleanDashes, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
 import { articlesOnDay, DAY_MS } from "@/lib/keywords/cadence";
 import type { KeywordCluster } from "@/lib/keywords/cluster";
@@ -345,7 +346,8 @@ export async function planCalendar(
    * tight for the JSON wrapper. The ceiling is a cost guard: the largest
    * plan lands near it, and anything beyond is a bug rather than a plan.
    */
-  const maxTokens = Math.min(Math.max(slots.length * 250, 4000), 32000);
+  // Plus room for the thinking Opus 5.5 always does (lib/ai/client.ts QUICK_EFFORT).
+  const maxTokens = Math.min(Math.max(slots.length * 250, 4000), 32000) + THINKING_ROOM;
 
   /*
     STREAMED, not messages.create. The Anthropic SDK refuses a non-streaming
@@ -363,17 +365,17 @@ export async function planCalendar(
       model: schedule.model ?? MODELS.GENERATION,
       max_tokens: maxTokens,
       /*
-        No extended thinking. Sonnet 5 thinks by default, and the thinking
-        counts against max_tokens: on 289 real keywords it filled the whole
-        32,000-token budget and ran 279 seconds - a hair under Vercel's
-        300-second limit - without ever finishing the answer, which itself
-        is about 4,000 tokens. Sorting terms into topics does not need it:
-        with thinking off the same run took 32 seconds and placed the terms
-        just as well.
+        As little thinking as the model allows. Sonnet 5 thinks by default,
+        and the thinking counts against max_tokens: on 289 real keywords it
+        filled the whole 32,000-token budget and ran 279 seconds without
+        ever finishing the answer, which itself is about 4,000 tokens, so it
+        ran with thinking off (32 seconds, the terms placed just as well).
+        Opus 5.5 (2026-12-01) cannot turn thinking off - a request that
+        tries gets a 400 - so it runs at the lowest effort, which keeps the
+        thinking short, with THINKING_ROOM added to the budget.
       */
-      thinking: { type: "disabled" },
       system: SYSTEM,
-      output_config: { format: { type: "json_schema", schema: SCHEMA } },
+      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
       messages: [
         {
           role: "user",

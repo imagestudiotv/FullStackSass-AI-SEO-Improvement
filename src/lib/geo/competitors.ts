@@ -1,6 +1,7 @@
 import { and, eq, gte } from "drizzle-orm";
 
 import { anthropic, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { db } from "@/lib/db";
 import { competitors, geoResults, websites } from "@/lib/db/schema";
@@ -99,9 +100,9 @@ export async function websitesForNames(
   if (names.length === 0) return { domains: [], usage: { inputTokens: 0, outputTokens: 0 } };
   const response = await anthropic.messages.create({
     model: MODELS.EXTRACTION,
-    max_tokens: 1000,
+    max_tokens: 1000 + THINKING_ROOM,
     system: `For each numbered business name, give the domain of that business's own official website (for example "example.com"), only when you are certain which business it is and what its website is. Otherwise an empty string. Never guess a domain from the name, never give a directory, marketplace, social network or review site. ${dataRule("site_data")}`,
-    output_config: { format: { type: "json_schema", schema: SCHEMA } },
+    output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
     messages: [{
       role: "user",
       content: dataBlock("site_data", JSON.stringify({

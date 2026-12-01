@@ -12,28 +12,28 @@ import Anthropic from "@anthropic-ai/sdk";
  * Model roles, named by job rather than used as bare ids at call sites, so
  * changing a model is one edit here.
  *
- *  - EXTRACTION: short, structured, high volume. Haiku is the right cost point.
- *  - GENERATION: the article itself, which IS the product. At roughly $0.08 per
- *    article Sonnet is under 3% of revenue on every plan, so quality wins.
+ *  - EXTRACTION: short, structured, high volume: sorting, labelling,
+ *    extraction. Was Claude Haiku 4.5.
+ *  - GENERATION: the article itself, which IS the product, and the other
+ *    writing (chat, social posts, video ideas). Was Claude Sonnet 5.
  *  - BLOG: RepGet's own blog, written by the blog autopilot (lib/blog/autopilot):
- *    the article and its topics. Claude Sonnet 5 since 2026-10-18 (client:
- *    Sonnet 5 instead of Opus 5.5, for the cost - half the price per token).
- *    About $0.50 to write an article.
- *  - BLOG_TRANSLATION: the blog autopilot's translations. Claude Haiku 5.5
- *    since 2026-10-20 (client: the article cost $1.60, of which $0.73 was the
- *    four translations on Sonnet 5; Haiku 5.5 is a twentieth of the price per
- *    token). Each translation is a draft a native speaker reviews before it
- *    is published.
+ *    the article and its topics. Was Claude Sonnet 5 (2026-10-18, for the cost).
+ *  - BLOG_TRANSLATION: the blog autopilot's translations. Was Claude Haiku 5.5
+ *    (2026-10-20, for the cost). Each translation is a draft a native speaker
+ *    reviews before it is published.
  *  - ARTICLE_TRANSLATION: a customer's live article in the website's other
- *    languages (lib/articles/translate-article.ts). Claude Haiku 5.5, as the
- *    blog's: about $0.01-0.03 an article and language.
+ *    languages (lib/articles/translate-article.ts). Was Claude Haiku 5.5.
+ *
+ * Owner decision 2026-12-01: every role on Claude Opus 5.5 ($4 / $20 per
+ * million tokens; Sonnet 5 was $2 / $10, Haiku 4.5 $1 / $5, Haiku 5.5
+ * $0.10 / $0.50). Opus 5.5 always thinks - see lib/ai/thinking.ts.
  */
 export const MODELS = {
-  EXTRACTION: "claude-haiku-4-5",
-  GENERATION: "claude-sonnet-5",
-  BLOG: "claude-sonnet-5",
-  BLOG_TRANSLATION: "claude-haiku-5-5",
-  ARTICLE_TRANSLATION: "claude-haiku-5-5",
+  EXTRACTION: "claude-opus-5-5",
+  GENERATION: "claude-opus-5-5",
+  BLOG: "claude-opus-5-5",
+  BLOG_TRANSLATION: "claude-opus-5-5",
+  ARTICLE_TRANSLATION: "claude-opus-5-5",
   /**
    * SITE_PROFILE: the quality v2 site reading (lib/quality/site-profile.ts):
    * the profile and the business facts sheet from the homepage and up to ten

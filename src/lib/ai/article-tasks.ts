@@ -1,5 +1,6 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { MODELS } from "./client";
+import { QUICK_EFFORT, THINKING_ROOM } from "./thinking";
 
 export type ArticleTask = "research_plan" | "source_selection" | "research" | "outline" | "body" | "evidence_check" | "evidence_correction" | "image_scene" | "body_scenes"
   | "format_classify" | "format_check" | "format_correction" | "visual_blocks";
@@ -23,33 +24,43 @@ export type MeasureAi = (measurement: AiMeasurement) => Promise<void>;
  * switch (lib/quality/switch.ts): the outline and body, choosing and reading
  * the sources, the evidence and format corrections, and the topic plan
  * (lib/keywords/cluster.ts, calendar.ts). Owner decision 2026-11-30: Opus 5.5
- * wherever Sonnet was used. Short sorting and labelling jobs stay on Haiku.
+ * wherever Sonnet was used. Since 2026-12-01 every step of every website is
+ * on Opus 5.5 (lib/ai/client.ts), so this equals MODELS.GENERATION; the
+ * switch keeps naming its own writer.
  */
 export const QUALITY_WRITER_MODEL = "claude-opus-5-5";
 
 /**
+ * Short sorting and labelling steps, once on Haiku: the lowest effort, and
+ * room for the thinking Opus 5.5 always does (lib/ai/thinking.ts).
+ */
+const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_scene", "body_scenes", "format_classify", "format_check", "visual_blocks"]);
+
+/**
  * Article experiments never change keyword research, GEO, or the marketing blog.
  *
- * `options.qualityV2`: the website is on the quality switch, so every task
- * that otherwise runs on Sonnet (outline, body, source selection, research,
- * evidence and format corrections) defaults to QUALITY_WRITER_MODEL. An
- * ARTICLE_MODEL_* value still wins; the Haiku tasks are unchanged.
+ * Every step on Claude Opus 5.5 (owner decision 2026-12-01; the reasoning and
+ * writing steps were on Sonnet 5 / 5.5, the short ones on Haiku 4.5).
+ * `researched` no longer changes the model; it stays for the callers.
+ *
+ * `options.qualityV2`: the website is on the quality switch, so the reasoning
+ * and writing steps default to QUALITY_WRITER_MODEL. An ARTICLE_MODEL_* value
+ * still wins.
  */
 export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean } = {}) {
-  const quality = options.qualityV2 === true;
-  const writer = quality ? QUALITY_WRITER_MODEL : researched ? "claude-sonnet-5-5" : MODELS.GENERATION;
-  const reasoning = quality ? QUALITY_WRITER_MODEL : "claude-sonnet-5-5";
+  void researched;
+  const writer = options.qualityV2 === true ? QUALITY_WRITER_MODEL : MODELS.GENERATION;
   const defaults = {
     research_plan: MODELS.EXTRACTION,
     // Matching a medium/method across ambiguous search results needs reasoning.
-    source_selection: reasoning,
+    source_selection: writer,
     // Relevance and factual scope require reasoning, not just extraction.
-    research: reasoning,
+    research: writer,
     outline: writer,
     body: writer,
     // Evidence reasoning is not simple extraction: preserve platform/date scope.
-    evidence_check: "claude-opus-5-5",
-    evidence_correction: reasoning,
+    evidence_check: MODELS.GENERATION,
+    evidence_correction: writer,
     image_scene: MODELS.EXTRACTION,
     body_scenes: MODELS.EXTRACTION,
     // The article's format from the search results, and whether it was delivered (lib/articles/format.ts): short, structured.
@@ -60,9 +71,13 @@ export function articleTask(task: ArticleTask, researched = false, options: { qu
     // The graphic, map card and contact card (lib/articles/blocks/plan.ts): choosing among given facts, short.
     visual_blocks: MODELS.EXTRACTION,
   };
+  const quick = QUICK_TASKS.has(task);
+  const answerTokens = task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" ? 16000 : 4000;
   return {
     model: process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim() || defaults[task],
-    maxTokens: task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" ? 16000 : 4000,
+    maxTokens: answerTokens + (quick ? THINKING_ROOM : 0),
+    /** QUICK_EFFORT for the short steps; otherwise the model's default. Sent as output_config.effort. */
+    effort: quick ? QUICK_EFFORT : undefined,
     promptVersion: `article-${task}-${task === "body" ? "v10" : task === "evidence_check" || task === "outline" ? "v9" : task === "evidence_correction" ? "v7" : task === "research" || task === "research_plan" ? "v4" : task === "source_selection" ? "v2" : "v1"}`,
   };
 }

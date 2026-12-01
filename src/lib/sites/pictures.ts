@@ -3,6 +3,7 @@ import "server-only";
 import { desc, eq } from "drizzle-orm";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
+import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { db } from "@/lib/db";
 import { siteImages } from "@/lib/db/schema";
@@ -156,9 +157,9 @@ export async function chooseLibraryPictures(
         anthropic.messages.create(
           {
             model: measure ? articleTask("image_scene").model : MODELS.EXTRACTION,
-            max_tokens: 400 + 120 * input.sections.length,
+            max_tokens: 400 + 120 * input.sections.length + THINKING_ROOM,
             system: SYSTEM,
-            output_config: { format: { type: "json_schema", schema: SCHEMA } },
+            output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
             messages: [{ role: "user", content }],
           },
           { maxRetries: measure ? 0 : 2 },

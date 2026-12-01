@@ -74,7 +74,7 @@ export async function classifyArticleFormat(
     model: route.model,
     max_tokens: route.maxTokens,
     system: CLASSIFY_SYSTEM,
-    output_config: { format: { type: "json_schema", schema: CLASSIFY_SCHEMA } },
+    output_config: { effort: route.effort, format: { type: "json_schema", schema: CLASSIFY_SCHEMA } },
     messages: [{
       role: "user",
       content: [
@@ -107,7 +107,7 @@ export async function checkArticleFormat(html: string, brief: Pick<ArticleBrief,
     model: route.model,
     max_tokens: route.maxTokens,
     system: `You check whether an article gives the person searching what they came for, in the format required. Count strictly: an example counts only when it is written out in full, ready to use; advice about what an example could contain does not count. Answer in JSON. ${dataRule("website_page")} ${dataRule("site_data")}`,
-    output_config: { format: { type: "json_schema", schema: CHECK_SCHEMA } },
+    output_config: { effort: route.effort, format: { type: "json_schema", schema: CHECK_SCHEMA } },
     messages: [{
       role: "user",
       content: [
