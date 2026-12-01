@@ -133,6 +133,7 @@ describe("checkFit", () => {
     expect(request.messages[0].content).toContain("Places it says it works in: Studio in Via Roma 1, Bergamo");
     expect(request.messages[0].content).toContain("Competitors (other businesses): Foto Rossi");
     expect(request.system).not.toContain("When unsure, it fits");
+    expect(request.system).toContain("3. Language:");
   });
 
   it("only gives the free pass to what the model already passed", async () => {
