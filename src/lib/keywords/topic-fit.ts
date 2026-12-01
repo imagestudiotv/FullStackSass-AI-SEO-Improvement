@@ -118,6 +118,12 @@ export type FitCheck = {
   rejected: { term: string; reason: string }[];
   /** What the model looked at and passed. */
   passed: string[];
+  /**
+   * Of `passed`: about the business's craft but searched by the trade, not by
+   * its customers (owner decision 2026-12-01: keep them for expertise, plan
+   * at most one article in five on them, never first - lib/keywords/calendar.ts).
+   */
+  professional: string[];
   /** How many keywords went to the model. */
   sentToModel: number;
   /** Why the model's pass did not run or failed; null when it ran. */
@@ -154,12 +160,14 @@ Reject a keyword only when it clearly is one of these, with this "why":
 - "other_subject": about another trade or activity, or shopping for goods the business does not sell (clothes, equipment, machines, accessories, books, software), product tests and "best X" lists included. Also a style, variant or format of its trade that it does not offer (a retreat, online classes, laughter yoga, face yoga, prenatal classes, for a studio that offers none of them), a loose pairing of its subject with an unrelated one ("yoga and wine", "yoga and religion"), unless that pairing is something the business offers, and questions for a kind of customer it does not serve (private tax returns, or household phone and internet questions, for a firm that serves companies).
 - "other_meaning": it shares a word with the business but means something else (a game, a show, an award, a celebrity, another trade).
 - "other_business": it aims to reach a named other business, brand, app (a booking or class app too), software, website or public office: a competitor, a supplier, a login, account or online form, a review search ("<brand> avis"). Not this: the business's own name, a brand it sells or works with, a venue or sight where its customers go, and a how-to question about a public procedure (those fit).
-- "no_customer": trivia about people (biographies, private lives, relatives, deaths), mythology and gods, quotes, pictures and drawings, music, jokes, celebrities, news, spelling, health cures and miracle claims; free videos, recordings, scripts or printable texts to follow on one's own instead of buying (a free yoga video for a studio that sells classes); and searches by people who work in the same trade rather than buy from it: its professionals, students and job seekers, its training (unless the business itself teaches it), its tools and software, and the technical terms only they use when the business does the work for its customers (account numbers, journal entries and definitions for an accounting firm, whose customers are business owners). Not this: what customers choose for their own order or event (songs for their wedding film, a cake design for their party).
+- "no_customer": trivia about people (biographies, private lives, relatives, deaths), mythology and gods, quotes, pictures and drawings, music, jokes, celebrities, news, spelling, health cures and miracle claims; and free videos, recordings, scripts or printable texts to follow on one's own instead of buying (a free yoga video for a studio that sells classes); job searches.
 - "other_market": it is in a language its customers do not search in (rule 3), or it names a city, region or country where the business does not work. A local business (shop, studio, practice, office, installer, restaurant) works in and near its area only, so another city in the same country does not fit. A keyword "<service> <city>" looks for a provider in that city: it fits only when the business works in that city, even when the business also serves customers remotely. The places the business names as places it works are in its market. A keyword that names no place is in the market.
 
-Decide by who searches the keyword. It fits when the searcher is someone who could hire or buy from this business, as its profile describes its customers, asking about what they would buy, choose or experience. It does not fit when the searcher is doing the work themselves instead (camera settings, flash and lighting set-ups for a wedding photographer, whose customers are couples), works in the trade, or is a kind of customer the business does not serve (everyday phone questions from households for a firm that serves companies).
+Decide by who searches the keyword. It fits when the searcher is someone who could hire or buy from this business, as its profile describes its customers, asking about what they would buy, choose or experience. It does not fit when the searcher is a kind of customer the business does not serve (everyday phone questions from households for a firm that serves companies).
 
-For every keyword, by its number, exactly once: "fit" true or false, and "why" ("fits" when it fits).
+Keep, but mark "for_professionals" (with "fit" true), a keyword about the business's own craft that is searched by people who do that work themselves or work in the trade, not by its customers: techniques, settings and set-ups (camera settings, flash and lighting set-ups for a wedding photographer, whose customers are couples), the technical terms of a job the business does for its customers (account numbers, journal entries and definitions for an accounting firm, whose customers are business owners), and the trade's tools, software and training (unless the business itself teaches it). Such articles show the business's expertise; they are planned sparingly. Not this: what customers choose for their own order or event (songs for their wedding film, a cake design for their party) and techniques its customers practise themselves (yoga for a yoga studio): those simply fit.
+
+For every keyword, by its number, exactly once: "fit" true or false, and "why": "fits" or "for_professionals" when it fits, otherwise the reason.
 
 ${dataRule("business_profile")} ${dataRule("site_data")}`;
 
@@ -174,7 +182,7 @@ function schema() {
           properties: {
             n: { type: "integer", description: "The keyword's number." },
             fit: { type: "boolean" },
-            why: { type: "string", enum: ["fits", "other_subject", "other_meaning", "other_business", "no_customer", "other_market"] },
+            why: { type: "string", enum: ["fits", "for_professionals", "other_subject", "other_meaning", "other_business", "no_customer", "other_market"] },
           },
           required: ["n", "fit", "why"],
           additionalProperties: false,
@@ -223,14 +231,16 @@ async function fitBatch(scope: BusinessScope, items: FitItem[]) {
   if (!block || block.type !== "text") throw new Error("No content returned from the topic check");
   const parsed = JSON.parse(block.text) as { keywords?: unknown };
   const misfits = new Map<string, string>();
+  const professional = new Set<string>();
   for (const entry of Array.isArray(parsed.keywords) ? parsed.keywords : []) {
     if (typeof entry !== "object" || entry === null) continue;
     const { n, fit, why } = entry as { n?: unknown; fit?: unknown; why?: unknown };
     const item = typeof n === "number" ? items[n - 1] : undefined;
     // Only an explicit false: a missing or malformed answer keeps the keyword.
     if (item && fit === false) misfits.set(item.term, REASON[typeof why === "string" ? why : ""] ?? "ai: does not fit");
+    else if (item && fit === true && why === "for_professionals") professional.add(item.term);
   }
-  return { misfits, usage };
+  return { misfits, professional, usage };
 }
 
 /**
@@ -240,7 +250,7 @@ async function fitBatch(scope: BusinessScope, items: FitItem[]) {
  * `modelSkipped` says why.
  */
 export async function checkFit(scope: BusinessScope, items: FitItem[]): Promise<FitCheck> {
-  const result: FitCheck = { rejected: [], passed: [], sentToModel: 0, modelSkipped: null, usage: { inputTokens: 0, outputTokens: 0 } };
+  const result: FitCheck = { rejected: [], passed: [], professional: [], sentToModel: 0, modelSkipped: null, usage: { inputTokens: 0, outputTokens: 0 } };
   const seen = new Set<string>();
   const forModel: FitItem[] = [];
   for (const item of items) {
@@ -256,6 +266,7 @@ export async function checkFit(scope: BusinessScope, items: FitItem[]): Promise<
 
   try {
     const misfits = new Map<string, string>();
+    const professional = new Set<string>();
     for (let start = 0; start < forModel.length; start += FIT_BATCH) {
       const batch = forModel.slice(start, start + FIT_BATCH);
       const answer = await fitBatch(scope, batch);
@@ -263,11 +274,15 @@ export async function checkFit(scope: BusinessScope, items: FitItem[]): Promise<
       result.usage.inputTokens += answer.usage.inputTokens;
       result.usage.outputTokens += answer.usage.outputTokens;
       for (const [term, reason] of answer.misfits) misfits.set(term, reason);
+      for (const term of answer.professional) professional.add(term);
     }
     for (const item of forModel) {
       const reason = misfits.get(item.term);
       if (reason) result.rejected.push({ term: item.term, reason });
-      else result.passed.push(item.term);
+      else {
+        result.passed.push(item.term);
+        if (professional.has(item.term)) result.professional.push(item.term);
+      }
     }
   } catch (error) {
     // A batch that failed passes nothing and rejects nothing: what was judged before it still counts.

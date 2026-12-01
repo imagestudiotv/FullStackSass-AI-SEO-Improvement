@@ -658,11 +658,13 @@ export const researchKeywords = inngest.createFunction(
               modelSkipped: check.modelSkipped,
               rejected: check.rejected.length,
               removedStored: removed.length,
+              professional: check.professional.length,
               examples: check.rejected.slice(0, 10),
+              professionalExamples: check.professional.slice(0, 10),
             },
             "Keywords checked against the business's services and market",
           );
-          return { rows: labelled.rows.filter((row) => !out.has(row.term)), passed: check.passed };
+          return { rows: labelled.rows.filter((row) => !out.has(row.term)), passed: check.passed, professional: check.professional };
         })
       : null;
     const relevantRows = fitted ? fitted.rows : labelled.rows;
@@ -1012,13 +1014,21 @@ export const researchKeywords = inngest.createFunction(
               sentToModel: check.sentToModel,
               modelSkipped: check.modelSkipped,
               rejected: check.rejected.length,
+              professional: check.professional.length,
               examples: check.rejected.slice(0, 10),
             },
             "Topics checked against the business's services and market",
           );
-          return { scope, rejected: check.rejected };
+          return { scope, rejected: check.rejected, professional: check.professional };
         })
       : null;
+    /*
+      Quality v2: keywords for professionals (topic-fit.ts) stay, for
+      expertise, but the planner gives them at most one article in five and
+      never the first (dealSlots, lib/keywords/calendar.ts). Owner decision
+      2026-12-01.
+    */
+    const professional = [...(fitted?.professional ?? []), ...(topicCheck?.professional ?? [])].map(normalizeTerm);
     const plannable = topicCheck
       ? withoutRejected(grouped, new Set(topicCheck.rejected.map((entry) => normalizeTerm(entry.term)))).clusters
       : grouped;
@@ -1082,6 +1092,7 @@ export const researchKeywords = inngest.createFunction(
           // Titles keep the dashes this language's grammar needs (lib/articles/dashes.ts).
           language: profiled.language,
           model: plannerModel,
+          ...(professional.length > 0 ? { professional: new Set(professional) } : {}),
         }),
       );
       /*
@@ -1115,6 +1126,7 @@ export const researchKeywords = inngest.createFunction(
           planLimit: allowance.limit,
           planUsed: allowance.used,
           plannedArticles: articles.length,
+          forProfessionals: articles.filter((article) => professional.includes(normalizeTerm(article.targetKeyword))).length,
         },
         "Content calendar planned",
       );

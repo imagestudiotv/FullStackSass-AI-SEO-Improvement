@@ -111,6 +111,7 @@ describe("checkFit", () => {
         { n: 2, fit: false, why: "no_customer" },
         { n: 3, fit: false, why: "other_market" },
         { n: 4, fit: true, why: "fits" },
+        { n: 5, fit: true, why: "for_professionals" },
       ]),
     );
     const check = await checkFit(local, [
@@ -118,17 +119,20 @@ describe("checkFit", () => {
       { term: "frasi sulla fotografia" },
       { term: "fotografo matrimonio torino" },
       { term: "fotografo matrimonio bergamo" },
+      { term: "impostazioni fotocamera matrimonio" },
     ]);
     expect(check.rejected).toEqual([
       { term: "foto rossi recensioni", reason: "ai: looks for another business or site" },
       { term: "frasi sulla fotografia", reason: "ai: not searched by a customer" },
       { term: "fotografo matrimonio torino", reason: "ai: outside its market" },
     ]);
-    expect(check.passed).toEqual(["fotografo matrimonio bergamo"]);
+    // Kept for expertise, tagged so the planner gives it at most one article in five (owner decision 2026-12-01).
+    expect(check.passed).toEqual(["fotografo matrimonio bergamo", "impostazioni fotocamera matrimonio"]);
+    expect(check.professional).toEqual(["impostazioni fotocamera matrimonio"]);
     const request = ai.create.mock.calls[0][0];
     expect(request.output_config.effort).toBe("medium");
     expect(request.output_config.format.schema.properties.keywords.items.properties.why.enum).toEqual([
-      "fits", "other_subject", "other_meaning", "other_business", "no_customer", "other_market",
+      "fits", "for_professionals", "other_subject", "other_meaning", "other_business", "no_customer", "other_market",
     ]);
     expect(request.messages[0].content).toContain("Places it says it works in: Studio in Via Roma 1, Bergamo");
     expect(request.messages[0].content).toContain("Competitors (other businesses): Foto Rossi");
