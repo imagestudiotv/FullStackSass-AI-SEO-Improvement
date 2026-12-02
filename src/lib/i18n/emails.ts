@@ -150,4 +150,28 @@ export const EMAILS_COPY: Record<Locale, EmailsCopy> = {
       settingsLink: "E-Mails in den Einstellungen verwalten",
     },
   },
+  ro: {
+    settingsTitle: "E-mailuri",
+    settingsSubtitle: "Despre ce vă scrie RepGet.",
+    tipsLabel: "Sfaturi și rapoarte",
+    tipsHelp:
+      "Mementoul pentru adăugarea site-ului, primele cifre ale site-ului dumneavoastră în perioada gratuită, publicarea unui articol, pragurile atinse de videoclipuri, rezumatul săptămânal și ofertele de revenire. E-mailurile despre facturare, sfârșitul perioadei gratuite și orice problemă sunt trimise întotdeauna.",
+    saved: "Salvat",
+    error: "Nu s-a putut salva. Încercați din nou.",
+    unsubscribe: {
+      pageTitle: "Preferințe de e-mail",
+      invalidTitle: "Acest link nu funcționează",
+      invalidBody: "Este posibil să fi fost copiat incomplet. Puteți modifica e-mailurile în Setări după ce vă conectați.",
+      confirmTitle: "Vă dezabonați de la sfaturi și rapoarte?",
+      confirmBody:
+        "Nu veți mai primi mementoul de configurare, primele cifre din perioada gratuită, noutățile despre articole și videoclipuri, rezumatul săptămânal sau ofertele de revenire. E-mailurile despre facturare, sfârșitul perioadei gratuite și orice problemă sunt trimise în continuare.",
+      confirmButton: "Dezabonați-vă",
+      doneTitle: "V-ați dezabonat",
+      doneBody: "Nu veți mai primi sfaturi și rapoarte. E-mailurile despre facturare și orice problemă sunt trimise în continuare.",
+      resubscribeButton: "Abonați-vă din nou",
+      resubscribedTitle: "V-ați abonat din nou",
+      resubscribedBody: "Veți primi din nou sfaturi și rapoarte.",
+      settingsLink: "Gestionați e-mailurile în Setări",
+    },
+  },
 };

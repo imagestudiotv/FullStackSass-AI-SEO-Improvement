@@ -106,4 +106,19 @@ export const BACKLINK_EXCHANGE_COPY: Record<Locale, BacklinkExchangeCopy> = {
     releasedBody:
       "Ihre Linkanfrage hat in {days} Tagen keine Partner-Website mit eingeschaltetem Backlink-Austausch gefunden. Wir haben sie daher geschlossen und die reservierten Credits ({credits}) freigegeben. Es wurde nichts berechnet. Sie können das RepGet-Team weiterhin über das Partnernetzwerk um Links bitten.|{n} Linkanfragen haben in {days} Tagen keine Partner-Website mit eingeschaltetem Backlink-Austausch gefunden. Wir haben sie daher geschlossen und die reservierten Credits ({credits}) freigegeben. Es wurde nichts berechnet. Sie können das RepGet-Team weiterhin über das Partnernetzwerk um Links bitten.",
   },
+  ro: {
+    title: "Schimb de backlinkuri",
+    help: "Linkuri automate de la parteneri în articolele dumneavoastră. Dezactivat până îl porniți.",
+    risk: "Google consideră spam schimburile excesive de linkuri și poate clasa mai jos site-urile care le folosesc. RepGet păstrează aceste linkuri puține, relevante și niciodată reciproce, dar decizia vă aparține.",
+    whenOn: "Activat: linkuri de la parteneri pot fi adăugate automat în articolele dumneavoastră înainte de publicare.",
+    whenOff: "Dezactivat: nu se adaugă automat linkuri de la parteneri în articolele dumneavoastră. Echipa RepGet poate aranja în continuare linkuri individuale prin Partner Network.",
+    needsParticipation: "Activați participarea în rețea pentru a folosi Schimbul de backlinkuri.",
+    turnedOn: "Schimbul de backlinkuri a fost activat",
+    turnedOff: "Schimbul de backlinkuri a fost dezactivat",
+    participationFirst: "Activați mai întâi participarea în rețea. Apoi puteți porni Schimbul de backlinkuri.",
+    connectFirst: "Conectați mai întâi site-ul, din Integrări. Apoi puteți porni Schimbul de backlinkuri.",
+    releasedTitle: "Credite eliberate pentru {domain}",
+    releasedBody:
+      "Solicitarea dumneavoastră de link nu a găsit în {days} zile niciun site partener cu Schimbul de backlinkuri activat, așa că am închis-o și am eliberat creditele rezervate ({credits}). Nu s-a perceput nicio plată. Puteți cere în continuare linkuri echipei RepGet prin Partner Network.|{n} solicitări de link nu au găsit în {days} zile niciun site partener cu Schimbul de backlinkuri activat, așa că le-am închis și am eliberat creditele rezervate ({credits}). Nu s-a perceput nicio plată. Puteți cere în continuare linkuri echipei RepGet prin Partner Network.|{n} de solicitări de link nu au găsit în {days} zile niciun site partener cu Schimbul de backlinkuri activat, așa că le-am închis și am eliberat creditele rezervate ({credits}). Nu s-a perceput nicio plată. Puteți cere în continuare linkuri echipei RepGet prin Partner Network.",
+  },
 };

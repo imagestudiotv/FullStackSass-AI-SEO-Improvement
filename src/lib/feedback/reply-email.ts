@@ -89,6 +89,19 @@ const COPY: Record<Locale, ReplyCopy> = {
     yourMessage: "Ihre Nachricht:",
     signOff: "Ihr RepGet-Team",
   },
+  ro: {
+    subject: "Re: feedbackul dumneavoastră pentru RepGet",
+    heading: "Vă mulțumim pentru feedback",
+    greetingNamed: "Bună ziua, {name},",
+    greeting: "Bună ziua,",
+    status: {
+      planned: "Am adăugat acest lucru în planurile noastre.",
+      done: "Acest lucru este acum rezolvat.",
+      wont_do: "Deocamdată nu vom face acest lucru, dar vă mulțumim că ne-ați spus.",
+    },
+    yourMessage: "Mesajul dumneavoastră:",
+    signOff: "Echipa RepGet",
+  },
 };
 
 const paragraphs = (text: string) => escapeHtml(text).replace(/\n/g, "<br>");
