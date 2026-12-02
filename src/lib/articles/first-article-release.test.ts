@@ -1,0 +1,143 @@
+import { randomUUID } from "node:crypto";
+
+import { eq } from "drizzle-orm";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { adminAuditLog, articles, creditSettings, platformControls, websites } from "@/lib/db/schema";
+import { createTestDb, type TestDb } from "@/test/db";
+import { seedWebsite } from "@/test/fixtures";
+
+/**
+ * "First article in minutes" (owner, 2026-12-02): a new customer's first
+ * article, held for the RepGet team, is released by RepGet when every
+ * automatic check passed, and held - with the team emailed - when one failed.
+ * Released through the team's own approval, so the exact-revision guarantee
+ * and the privacy of held text stay as they are.
+ */
+
+const state = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }) }));
+vi.mock("@/inngest/client", () => ({ inngest: { send: vi.fn(async () => ({ ids: [] })), createFunction: vi.fn() } }));
+vi.mock("@/lib/notifications/create", () => ({ notify: vi.fn() }));
+vi.mock("@/lib/plugin/sync", () => ({ nudgePluginIfDue: vi.fn(async () => "nothing-due"), recordSyncUrl: vi.fn(), triggerPluginSync: vi.fn() }));
+vi.mock("@/lib/email/lifecycle-triggers", () => ({ emailFirstArticleReady: vi.fn(async () => undefined) }));
+
+import { checkReleasable, heldFromCustomer, reviewHash } from "./review";
+import { AUTO_RELEASE_ACTOR, failedChecks, releaseFirstArticleIfChecked } from "./first-article-release";
+
+let test: TestDb;
+beforeAll(async () => {
+  test = await createTestDb();
+  state.db = test.db;
+});
+afterEach(async () => {
+  vi.unstubAllEnvs();
+  await test.db.delete(creditSettings);
+  await test.db.delete(platformControls);
+});
+
+const READY_RESEARCH = {
+  version: 1, status: "ready", mode: "on", question: "q", intent: "i", businessAngle: "b", subquestions: [],
+  sources: [], claims: [], warnings: [], checkedAt: new Date().toISOString(), quality: { issues: [], checked: true },
+};
+
+/** A website whose first article is written and held for the team, as the generation job saves it. */
+async function heldFirst(values: Partial<typeof articles.$inferInsert> = {}) {
+  const { websiteId } = await seedWebsite(test);
+  const [article] = await test.db
+    .insert(articles)
+    .values({
+      websiteId,
+      title: "Best wedding venues",
+      slug: "best-wedding-venues",
+      bodyHtml: "<p>Written.</p>",
+      status: "draft",
+      reviewStatus: "pending",
+      research: READY_RESEARCH,
+      researchReviewRequired: false,
+      ...values,
+    })
+    .returning();
+  return { websiteId, article };
+}
+/** Written after another: by the database's clock, as the job writes them (a Date from here would be read in local time). */
+const after = (later: string, earlier: string) =>
+  test.client.query("update articles set created_at = (select created_at from articles where id = $2) + interval '1 minute' where id = $1", [later, earlier]);
+const read = async (id: string) => (await test.db.select().from(articles).where(eq(articles.id, id)))[0];
+
+describe("releaseFirstArticleIfChecked", () => {
+  it("approves a first article that passed every check, for exactly its revision", async () => {
+    const { article } = await heldFirst();
+    expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "pending_review" });
+
+    expect(await releaseFirstArticleIfChecked(article.id)).toEqual({ released: true });
+    const row = await read(article.id);
+    expect(row.reviewStatus).toBe("approved");
+    expect(row.reviewApprovedBy).toBe(AUTO_RELEASE_ACTOR);
+    expect(row.reviewApprovedHash).toBe(reviewHash(row));
+    expect(await checkReleasable(article.id)).toEqual({ ok: true });
+    const [audit] = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, article.id));
+    expect(audit).toMatchObject({ actorEmail: AUTO_RELEASE_ACTOR, action: "network.article_approved" });
+
+    // The approval covers that revision only: an edit afterwards is held again.
+    await test.db.update(articles).set({ bodyHtml: "<p>Changed after approval.</p>" }).where(eq(articles.id, article.id));
+    expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "changed_since_approval" });
+    expect(heldFromCustomer({ ...(await read(article.id)) })).toBe(true);
+  });
+
+  it("holds a first article a check flagged, and says what failed", async () => {
+    const flagged = { ...READY_RESEARCH, warnings: ["A claim has no source."], quality: { issues: ["Two figures could not be checked."], checked: true } };
+    const { article } = await heldFirst({ research: flagged, researchReviewRequired: true });
+    const outcome = await releaseFirstArticleIfChecked(article.id);
+    expect(outcome).toMatchObject({ released: false, reason: "checks_failed" });
+    expect(outcome.released ? [] : outcome.failed).toEqual(["Two figures could not be checked.", "A claim has no source."]);
+    expect((await read(article.id)).reviewStatus).toBe("pending");
+    expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "pending_review" });
+
+    // Format held with no research: still named.
+    expect(failedChecks({ researchReviewRequired: true, research: null })).toHaveLength(1);
+    expect(failedChecks({ researchReviewRequired: false, research: null })).toEqual([]);
+  });
+
+  it("leaves every later article to the team", async () => {
+    const { websiteId, article } = await heldFirst();
+    const [second] = await test.db
+      .insert(articles)
+      .values({ websiteId, title: "Second", bodyHtml: "<p>2</p>", status: "draft", reviewStatus: "pending" })
+      .returning();
+    await after(second.id, article.id);
+    expect(await releaseFirstArticleIfChecked(second.id)).toMatchObject({ released: false, reason: "not_first" });
+
+    // Once something of the website went out, its first is no longer waiting either.
+    await test.db.update(websites).set({ firstArticleSentAt: new Date() }).where(eq(websites.id, websiteId));
+    expect(await releaseFirstArticleIfChecked(article.id)).toMatchObject({ released: false, reason: "not_first" });
+  });
+
+  it("does nothing for an article that is not held, or with the setting off", async () => {
+    const free = await heldFirst({ reviewStatus: null });
+    expect(await releaseFirstArticleIfChecked(free.article.id)).toMatchObject({ released: false, reason: "not_held" });
+    expect(await releaseFirstArticleIfChecked(randomUUID())).toMatchObject({ released: false, reason: "not_found" });
+
+    const off = await heldFirst();
+    await test.db.insert(creditSettings).values({ key: "first_article:auto_release", value: 0 });
+    expect(await releaseFirstArticleIfChecked(off.article.id)).toMatchObject({ released: false, reason: "off" });
+    expect((await read(off.article.id)).reviewStatus).toBe("pending");
+
+    // The environment switches it off when no admin setting is saved.
+    await test.db.delete(creditSettings);
+    vi.stubEnv("FIRST_ARTICLE_AUTO_RELEASE", "off");
+    expect(await releaseFirstArticleIfChecked(off.article.id)).toMatchObject({ released: false, reason: "off" });
+  });
+
+  it("under the two-step flow, keeps the customer's view private until released, then serves the approved revision", async () => {
+    await test.db.insert(platformControls).values({ key: "two_step_articles", enabled: true });
+    const { article } = await heldFirst();
+    expect(heldFromCustomer(await read(article.id))).toBe(true);
+    expect(await releaseFirstArticleIfChecked(article.id)).toEqual({ released: true });
+    const row = await read(article.id);
+    expect(heldFromCustomer(row)).toBe(false);
+    // The approved revision is stored, as the team's approval stores it.
+    expect((row.approvedRevision as { hash: string; source: string }).hash).toBe(reviewHash(row));
+    expect((row.approvedRevision as { source: string }).source).toBe("approved");
+  });
+});
