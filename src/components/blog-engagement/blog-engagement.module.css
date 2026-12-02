@@ -274,6 +274,33 @@
 .date {
   color: var(--rg-muted);
 }
+/* A blog profile's byline: round picture, then its name (linked to its website for now). */
+.profile {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  align-self: center;
+}
+.profileLink {
+  border-radius: 4px;
+  text-decoration: none;
+}
+.profileLink:hover .name {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.profileLink:focus-visible {
+  outline: 2px solid var(--rg-orange-text);
+  outline-offset: 2px;
+}
+.avatar {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--rg-orange-soft);
+}
 /* "RepGet team" / "Partner" on the team's own comments: small, in the section's orange. */
 .badge {
   display: inline-flex;

@@ -88,6 +88,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.translation_created": { label: "Blog translation started", icon: Newspaper },
   "blog.comment_removed": { label: "Blog comment removed", icon: Trash2, removal: true },
   "blog.comment_restored": { label: "Blog comment restored", icon: Newspaper },
+  "blog.profile_created": { label: "Blog profile added", icon: Newspaper },
+  "blog.profile_saved": { label: "Blog profile changed", icon: Newspaper },
   "blog.autopilot_settings_saved": { label: "Blog autopilot settings changed", icon: Newspaper },
   "blog.autopilot_topics_added": { label: "Blog autopilot topics added", icon: Newspaper },
   "blog.autopilot_topic_saved": { label: "Blog autopilot topic changed", icon: Newspaper },

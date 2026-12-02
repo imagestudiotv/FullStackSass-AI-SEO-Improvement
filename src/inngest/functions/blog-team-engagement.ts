@@ -13,8 +13,9 @@ import {
 } from "@/lib/blog/team-engagement";
 
 /**
- * RepGet's own profiles engage with a newly published blog post (Daniel,
- * 2026-12-02, ticket point 10; lib/blog/team-engagement.ts):
+ * RepGet's blog profiles engage with a newly published blog post (Daniel,
+ * 2026-12-02, ticket point 10; lib/blog/team-engagement.ts), each acting as
+ * its owner account with its profile id:
  *
  *   load the plan -> write the comments (one Claude call)
  *   -> each profile upvotes the post      (a 1-4 minute pause before each)
@@ -26,7 +27,8 @@ import {
  * comments twice, and an article (all its languages) is engaged with once -
  * the event id is per post, the idempotency key per post, and every action
  * checks what the profile has already done. A post unpublished meanwhile is
- * left alone from then on.
+ * left alone from then on; so is everything once the switch is off, and a
+ * profile switched off meanwhile does nothing more.
  */
 export const blogTeamEngagement = inngest.createFunction(
   {
@@ -40,7 +42,7 @@ export const blogTeamEngagement = inngest.createFunction(
     const postId = String(event.data.postId ?? "");
     const plan = await step.run("load", () => loadTeamEngagement(postId));
     if (!plan) {
-      logger.info({ postId }, "Blog team engagement: off, no profile found, or the post is not published - nothing to do");
+      logger.info({ postId }, "Blog team engagement: switched off, no active profile, or the post is not published - nothing to do");
       return { skipped: true };
     }
 
@@ -68,25 +70,29 @@ export const blogTeamEngagement = inngest.createFunction(
     for (const [index, profile] of plan.profiles.entries()) {
       if (!live) break;
       await step.sleep(`pause-upvote-${index + 1}`, `${pauseMinutes(postId, `upvote-${index}`, 1, 4)}m`);
-      live = await step.run(`upvote-${index + 1}`, () => teamUpvotePost(profile.userId, postId));
+      const outcome = await step.run(`upvote-${index + 1}`, () => teamUpvotePost(profile.profileId, postId));
+      // The post unpublished, or the switch turned off: nothing more. A profile switched off is only skipped.
+      live = outcome === "done" || outcome === "inactive";
     }
 
     for (const [index, comment] of written.comments.entries()) {
       if (!live) break;
       await step.sleep(`pause-comment-${index + 1}`, `${pauseMinutes(postId, `comment-${index}`, 2, 6)}m`);
-      await step.run(`comment-${index + 1}`, () => addTeamComment(comment.userId, postId, comment.body));
+      await step.run(`comment-${index + 1}`, () => addTeamComment(comment.profileId, postId, comment.body));
     }
 
     // Every profile's shown comment (also one posted by an earlier run) gets the other profiles' upvotes.
-    const userIds = plan.profiles.map((profile) => profile.userId);
-    const comments = live ? await step.run("team-comments", () => teamComments(plan.discussionId, userIds)) : [];
+    const profileIds = plan.profiles.map((profile) => profile.profileId);
+    const comments = live ? await step.run("team-comments", () => teamComments(plan.discussionId, profileIds)) : [];
     for (const [index, comment] of comments.entries()) {
       await step.sleep(`pause-comment-upvotes-${index + 1}`, `${pauseMinutes(postId, `comment-upvotes-${index}`, 1, 3)}m`);
       await step.run(`comment-upvotes-${index + 1}`, async () => {
         let given = 0;
-        for (const voter of userIds) {
-          if (voter === comment.userId) continue;
-          if (await teamUpvoteComment(voter, comment.id)) given += 1;
+        for (const voter of profileIds) {
+          if (voter === comment.profileId) continue;
+          const outcome = await teamUpvoteComment(voter, comment.id);
+          if (outcome === "done") given += 1;
+          if (outcome === "off" || outcome === "gone") break;
         }
         return given;
       });

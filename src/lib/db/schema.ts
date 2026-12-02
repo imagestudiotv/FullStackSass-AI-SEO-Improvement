@@ -3270,6 +3270,48 @@ export const blogPosts = pgTable(
 );
 
 /**
+ * RepGet's own profiles on the blog (Daniel, 2026-12-02: "automatic upvotes
+ * from repget, Dumitru Culiuc and image studio profiles", then: no extra
+ * emails - every profile is run from ONE agency account, like a LinkedIn
+ * page). A profile acts AS its owner account (owner_user_id) and is told
+ * apart by the profile_id its upvotes and comments carry
+ * (blog_post_upvotes, blog_comments, blog_comment_upvotes): the owner's own
+ * upvotes and comments are the rows without one. Managed in Admin -> Blog ->
+ * Blog profiles (lib/admin/blog-profiles.ts); read by lib/blog/team-profiles.ts.
+ *
+ * - role: "team" | "partner" - the label its comments carry
+ *   (TEAM_BADGE_COPY, lib/i18n/blog-page-blocks.ts).
+ * - slug: unique, reserved for the profile's own page (the future "Growth
+ *   Club"); until then its name links to link_url.
+ * - picture_url: a site path (/images/...) or an https address, shown round.
+ * - Deleting a profile deletes its upvotes and comments (cascade); switching
+ *   it off (active = false) keeps them and stops new ones.
+ */
+export const blogProfiles = pgTable(
+  "blog_profiles",
+  {
+    id: pk(),
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    /** "team" | "partner" (TeamBadgeRole). */
+    role: text("role").default("team").notNull(),
+    pictureUrl: text("picture_url"),
+    linkUrl: text("link_url"),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    active: boolean("active").default(true).notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("blog_profiles_slug_uidx").on(table.slug),
+    index("blog_profiles_owner_idx").on(table.ownerUserId),
+    check("blog_profiles_role_check", sql`${table.role} in ('team', 'partner')`),
+  ],
+);
+
+/**
  * Upvotes on blog posts (client, 2026-11-11): any signed-in user, toggled on
  * and off (lib/blog/engagement.ts). Since Nov 13 one per user and DISCUSSION
  * (an article and all its translations: blog_posts.discussion_id) - the
@@ -3288,10 +3330,18 @@ export const blogPostUpvotes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Given as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
+    profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("blog_post_upvotes_discussion_user_uidx").on(table.discussionId, table.userId),
+    // One per member and discussion for their own, one per profile and discussion for a profile's (migration 0104).
+    uniqueIndex("blog_post_upvotes_discussion_user_uidx")
+      .on(table.discussionId, table.userId)
+      .where(sql`${table.profileId} is null`),
+    uniqueIndex("blog_post_upvotes_discussion_profile_uidx")
+      .on(table.discussionId, table.profileId)
+      .where(sql`${table.profileId} is not null`),
     index("blog_post_upvotes_post_idx").on(table.postId),
     index("blog_post_upvotes_user_idx").on(table.userId),
     foreignKey({
@@ -3323,6 +3373,8 @@ export const blogComments = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Written as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
+    profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
     /** Plain text, 1-750 characters, shown escaped. */
     body: text("body").notNull(),
     /** Removed by an administrator (their email in removed_by); null while shown. */
@@ -3337,6 +3389,7 @@ export const blogComments = pgTable(
     index("blog_comments_user_created_idx").on(table.userId, table.createdAt),
     index("blog_comments_created_idx").on(table.createdAt),
     index("blog_comments_discussion_created_idx").on(table.discussionId, table.createdAt),
+    index("blog_comments_profile_idx").on(table.profileId).where(sql`${table.profileId} is not null`),
     check("blog_comments_body_length_check", sql`char_length(${table.body}) between 1 and 750`),
     foreignKey({
       name: "blog_comments_post_discussion_fk",
@@ -3392,10 +3445,18 @@ export const blogCommentUpvotes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Given as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
+    profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("blog_comment_upvotes_comment_user_uidx").on(table.commentId, table.userId),
+    // One per member and comment for their own, one per profile and comment for a profile's (migration 0104).
+    uniqueIndex("blog_comment_upvotes_comment_user_uidx")
+      .on(table.commentId, table.userId)
+      .where(sql`${table.profileId} is null`),
+    uniqueIndex("blog_comment_upvotes_comment_profile_uidx")
+      .on(table.commentId, table.profileId)
+      .where(sql`${table.profileId} is not null`),
     index("blog_comment_upvotes_user_idx").on(table.userId),
   ],
 );

@@ -14,22 +14,27 @@ import {
 } from "@/lib/blog/engagement";
 import { LANGUAGE_NAMES_EN, blogLocale } from "@/lib/blog/locale";
 import { plainText } from "@/lib/blog/shared";
-import { resolveTeamProfiles, teamProfilesConfigured, type TeamProfile } from "@/lib/blog/team-profiles";
+import { engagingTeamProfiles, teamEngagementEnabled, type TeamProfile } from "@/lib/blog/team-profiles";
 import { db } from "@/lib/db";
-import { blogComments, blogPosts } from "@/lib/db/schema";
+import { blogComments, blogPosts, blogProfiles } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import { queueJob } from "@/inngest/send";
 
 /**
  * Automatic engagement on a new blog post (Daniel, 2026-12-02, ticket point
- * 10): when a post is published for the first time, each of RepGet's own
- * profiles (BLOG_TEAM_PROFILES, lib/blog/team-profiles.ts) upvotes it,
- * writes one short comment on it, and upvotes the others' comments - spread
- * over about half an hour by the background job
- * (inngest/functions/blog-team-engagement.ts).
+ * 10): when a post is published for the first time, each of RepGet's blog
+ * profiles (blog_profiles, lib/blog/team-profiles.ts) upvotes it, writes one
+ * short comment on it, and upvotes the others' comments - spread over about
+ * half an hour by the background job
+ * (inngest/functions/blog-team-engagement.ts). Each acts as its owner
+ * account with its profile id on the row (lib/blog/engagement.ts).
  *
- * - OFF while BLOG_TEAM_PROFILES is unset: nothing is queued.
- * - Never creates an account: only the existing accounts the setting names.
+ * - OFF unless the switch (platform_controls "blog_team_engagement", Admin
+ *   -> Blog -> Blog profiles) is on AND a profile is active: nothing is
+ *   queued. Every action checks again, so switching it off, or a profile
+ *   off, stops a run that is under way at its next step.
+ * - What a profile does never earns credits, notifies anyone or counts as a
+ *   member's activity: those read only rows without a profile id.
  * - Once per article: an article and its translations share one discussion
  *   (lib/blog/engagement.ts), so publishing the Italian version later adds
  *   nothing; a profile that already upvoted or commented is skipped, and the
@@ -50,8 +55,8 @@ export const TEAM_ENGAGEMENT_EVENT = "blog/post.first-published";
  * Nothing when the feature is off. Never throws: the publish already happened.
  */
 export async function scheduleTeamEngagement(postId: string): Promise<boolean> {
-  if (!teamProfilesConfigured()) return false;
   try {
+    if ((await engagingTeamProfiles()).length === 0) return false;
     return await queueJob({ id: `blog-team-engagement-${postId}`, name: TEAM_ENGAGEMENT_EVENT, data: { postId } });
   } catch (error) {
     console.error("[blog/team-engagement] could not queue the team's engagement", error);
@@ -68,15 +73,15 @@ export type TeamEngagementPlan = {
   /** The article as plain text for the comment writer, cut to MATERIAL_MAX characters. */
   material: string;
   profiles: TeamProfile[];
-  /** Profiles that already have a comment on the discussion (shown or not): they get no other. */
+  /** Profile ids that already have a comment on the discussion (shown or not): they get no other. */
   commented: string[];
 };
 
 const MATERIAL_MAX = 12_000;
 
-/** The plan, or null when the feature is off, no profile exists, or the post is not published. */
+/** The plan, or null when the switch is off, no profile is active, or the post is not published. */
 export async function loadTeamEngagement(postId: string): Promise<TeamEngagementPlan | null> {
-  const profiles = await resolveTeamProfiles();
+  const profiles = await engagingTeamProfiles();
   if (profiles.length === 0) return null;
   const [post] = await db
     .select({
@@ -94,9 +99,9 @@ export async function loadTeamEngagement(postId: string): Promise<TeamEngagement
     .limit(1);
   if (!post) return null;
   const existing = await db
-    .selectDistinct({ userId: blogComments.userId })
+    .selectDistinct({ profileId: blogComments.profileId })
     .from(blogComments)
-    .where(and(eq(blogComments.discussionId, post.discussionId), inArray(blogComments.userId, profiles.map((profile) => profile.userId))));
+    .where(and(eq(blogComments.discussionId, post.discussionId), inArray(blogComments.profileId, profiles.map((profile) => profile.profileId))));
   return {
     postId: post.id,
     discussionId: post.discussionId,
@@ -104,7 +109,7 @@ export async function loadTeamEngagement(postId: string): Promise<TeamEngagement
     title: post.title,
     material: articleMaterial(post),
     profiles,
-    commented: existing.map((row) => row.userId),
+    commented: existing.flatMap((row) => (row.profileId ? [row.profileId] : [])),
   };
 }
 
@@ -157,8 +162,8 @@ function writerInstructions(locale: Locale): string {
  * Writes one comment per profile that has none yet, in one call. Returns the
  * comments that pass the checks, with what the call cost.
  */
-export async function writeTeamComments(plan: TeamEngagementPlan): Promise<{ comments: { userId: string; body: string }[]; costUsd: number }> {
-  const writers = plan.profiles.filter((profile) => !plan.commented.includes(profile.userId));
+export async function writeTeamComments(plan: TeamEngagementPlan): Promise<{ comments: { profileId: string; body: string }[]; costUsd: number }> {
+  const writers = plan.profiles.filter((profile) => !plan.commented.includes(profile.profileId));
   if (writers.length === 0) return { comments: [], costUsd: 0 };
   const material = plan.material.replace(/<\/?\s*article/gi, (match) => match.replace("<", "&lt;"));
   const { value, usage } = await askClaude({
@@ -183,13 +188,13 @@ export async function writeTeamComments(plan: TeamEngagementPlan): Promise<{ com
     effort: "low",
     model: MODELS.BLOG,
   });
-  const comments: { userId: string; body: string }[] = [];
+  const comments: { profileId: string; body: string }[] = [];
   for (const raw of Array.isArray(value.comments) ? value.comments : []) {
     const item = (raw ?? {}) as Record<string, unknown>;
     const writer = writers[Math.trunc(Number(item.profile)) - 1];
     const body = checkedComment(item.body);
-    if (!writer || !body || comments.some((comment) => comment.userId === writer.userId)) continue;
-    comments.push({ userId: writer.userId, body });
+    if (!writer || !body || comments.some((comment) => comment.profileId === writer.profileId)) continue;
+    comments.push({ profileId: writer.profileId, body });
   }
   return { comments, costUsd: usage.costUsd };
 }
@@ -203,13 +208,37 @@ export function checkedComment(raw: unknown): string | null {
   return body;
 }
 
-/** The profile's upvote on the post. False when the post is no longer published. */
-export async function teamUpvotePost(userId: string, postId: string): Promise<boolean> {
+/**
+ * What a profile's action came to: done (or already done), "gone" (the post
+ * or comment is no longer shown), "off" (the switch is off: the run stops) or
+ * "inactive" (this profile was switched off or deleted: it is skipped).
+ */
+export type TeamActionOutcome = "done" | "gone" | "off" | "inactive";
+
+/**
+ * The profile as it may act now: its current owner, while the switch is on
+ * and the profile is active. Every action asks first, so switching off (or a
+ * profile off) stops a run under way at its next step.
+ */
+export async function actingProfile(profileId: string): Promise<{ profileId: string; ownerUserId: string } | "off" | "inactive"> {
+  if (!(await teamEngagementEnabled())) return "off";
+  const [row] = await db
+    .select({ id: blogProfiles.id, ownerUserId: blogProfiles.ownerUserId })
+    .from(blogProfiles)
+    .where(and(eq(blogProfiles.id, profileId), eq(blogProfiles.active, true)))
+    .limit(1);
+  return row ? { profileId: row.id, ownerUserId: row.ownerUserId } : "inactive";
+}
+
+/** The profile's upvote on the post. */
+export async function teamUpvotePost(profileId: string, postId: string): Promise<TeamActionOutcome> {
+  const actor = await actingProfile(profileId);
+  if (typeof actor === "string") return actor;
   try {
-    await setPostUpvote(userId, postId, true);
-    return true;
+    await setPostUpvote(actor.ownerUserId, postId, true, actor.profileId);
+    return "done";
   } catch (error) {
-    if (error instanceof BlogEngagementNotFound) return false;
+    if (error instanceof BlogEngagementNotFound) return "gone";
     throw error;
   }
 }
@@ -218,8 +247,12 @@ export async function teamUpvotePost(userId: string, postId: string): Promise<bo
  * Posts the profile's comment on the post's discussion, unless it already has
  * one there (shown, removed or deleted: a comment an administrator removed is
  * not put back). Returns the new comment's id, or null when nothing was posted.
+ * Not subject to the members' rate limit (COMMENT_RATE), and never counted in
+ * its owner's.
  */
-export async function addTeamComment(userId: string, postId: string, body: string): Promise<string | null> {
+export async function addTeamComment(profileId: string, postId: string, body: string): Promise<string | null> {
+  const actor = await actingProfile(profileId);
+  if (typeof actor === "string") return null;
   return db.transaction(async (tx) => {
     const [post] = await tx
       .select({ discussionId: blogPosts.discussionId })
@@ -228,41 +261,47 @@ export async function addTeamComment(userId: string, postId: string, body: strin
       .limit(1);
     if (!post) return null;
     // One at a time per profile and discussion, so a retried step cannot post twice.
-    await tx.execute(sqlLock(`blog_team_comment:${userId}:${post.discussionId}`));
+    await tx.execute(sqlLock(`blog_team_comment:${actor.profileId}:${post.discussionId}`));
     const [already] = await tx
       .select({ id: blogComments.id })
       .from(blogComments)
-      .where(and(eq(blogComments.discussionId, post.discussionId), eq(blogComments.userId, userId)))
+      .where(and(eq(blogComments.discussionId, post.discussionId), eq(blogComments.profileId, actor.profileId)))
       .limit(1);
     if (already) return null;
-    const [created] = await tx.insert(blogComments).values({ postId, discussionId: post.discussionId, userId, body }).returning({ id: blogComments.id });
+    const [created] = await tx
+      .insert(blogComments)
+      .values({ postId, discussionId: post.discussionId, userId: actor.ownerUserId, profileId: actor.profileId, body })
+      .returning({ id: blogComments.id });
     return created.id;
   });
 }
 
 /** The profiles' shown comments on the discussion: what the others upvote. */
-export async function teamComments(discussionId: string, userIds: string[]): Promise<{ id: string; userId: string }[]> {
-  if (userIds.length === 0) return [];
-  return db
-    .select({ id: blogComments.id, userId: blogComments.userId })
+export async function teamComments(discussionId: string, profileIds: string[]): Promise<{ id: string; profileId: string }[]> {
+  if (profileIds.length === 0) return [];
+  const rows = await db
+    .select({ id: blogComments.id, profileId: blogComments.profileId })
     .from(blogComments)
     .where(
       and(
         eq(blogComments.discussionId, discussionId),
-        inArray(blogComments.userId, userIds),
+        inArray(blogComments.profileId, profileIds),
         isNull(blogComments.removedAt),
         isNull(blogComments.deletedAt),
       ),
     );
+  return rows.flatMap((row) => (row.profileId ? [{ id: row.id, profileId: row.profileId }] : []));
 }
 
-/** The profile's upvote on a comment. False when the comment is no longer shown. */
-export async function teamUpvoteComment(userId: string, commentId: string): Promise<boolean> {
+/** The profile's upvote on a comment. */
+export async function teamUpvoteComment(profileId: string, commentId: string): Promise<TeamActionOutcome> {
+  const actor = await actingProfile(profileId);
+  if (typeof actor === "string") return actor;
   try {
-    await setCommentUpvote(userId, commentId, true);
-    return true;
+    await setCommentUpvote(actor.ownerUserId, commentId, true, actor.profileId);
+    return "done";
   } catch (error) {
-    if (error instanceof BlogEngagementNotFound) return false;
+    if (error instanceof BlogEngagementNotFound) return "gone";
     throw error;
   }
 }
