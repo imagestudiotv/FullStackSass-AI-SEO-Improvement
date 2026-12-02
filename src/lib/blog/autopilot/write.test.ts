@@ -402,10 +402,12 @@ describe("the draft", () => {
       secondaryKeywords: ["plumber SEO", "Google Maps for plumbers", "plumbing website SEO"],
       breadcrumbLabel: "Local SEO for Plumbers: How to Get Found by Nearby Customers",
       category: "Playbooks",
-      author: TEAM_AUTHOR,
+      // The autopilot's default author (Daniel, 2026-12-02); the settings can name the team instead.
+      author: "Dumitru Culiuc",
       sources: [],
       locale: "en",
     });
+    expect((await finishDraft(context(), plan(), parts, [], TEAM_AUTHOR)).draft.author).toBe(TEAM_AUTHOR);
     expect(draft.shortAnswer.length).toBeGreaterThan(300);
     expect(draft.faqs).toHaveLength(6);
     expect(report).toMatchObject({ sections: 10, subheadings: 11, tables: 4, links: { internal: 1, fragments: 0, removed: [] } });

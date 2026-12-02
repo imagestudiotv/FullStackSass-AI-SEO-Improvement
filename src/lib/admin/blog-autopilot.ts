@@ -8,6 +8,7 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { isAiConfigured } from "@/lib/ai/client";
 import { cleanComparison, comparisonKey, comparisonTitleMismatch, readComparison, type ArticleType, type ComparisonBrief } from "@/lib/blog/autopilot/comparison-brief";
 import { startAutopilotRun } from "@/lib/blog/autopilot/run";
+import { AUTOPILOT_AUTHORS, type AutopilotAuthor } from "@/lib/blog/authors";
 import { SuggestError, suggestTopics } from "@/lib/blog/autopilot/suggest";
 import {
   AUTOPILOT_KEY,
@@ -266,13 +267,15 @@ export async function getBlogAutopilotAdmin(): Promise<AdminAutopilot> {
   };
 }
 
-/** Turns the autopilot on or off, and sets its hour and languages. */
+/** Turns the autopilot on or off, and sets its hour, languages and the author of its new posts. */
 export async function saveBlogAutopilotSettings(input: {
   enabled: boolean;
   runHour: number;
   /** 1 when not given (a form from before 2026-10-20). */
   articlesPerDay?: number;
   languages: string[];
+  /** Who new posts are written as; unchanged when not given (a form from before 2026-12-02). */
+  author?: string;
 }): Promise<ActionResult<AutopilotSettings>> {
   const admin = await requireAdmin();
   const runHour = Number(input.runHour);
@@ -282,14 +285,16 @@ export async function saveBlogAutopilotSettings(input: {
     return { ok: false, error: `Choose 1 to ${AUTOPILOT_MAX_PER_DAY} articles a day` };
   }
   const languages: AutopilotLanguage[] = autopilotLanguages(input.languages);
+  if (input.author !== undefined && !(AUTOPILOT_AUTHORS as readonly string[]).includes(input.author)) return { ok: false, error: "Choose who the articles are written as" };
   const enabled = input.enabled === true;
   const before = await readAutopilotSettings();
+  const author: AutopilotAuthor = (input.author as AutopilotAuthor | undefined) ?? before.author;
   const now = new Date();
   await db.transaction(async (tx) => {
     await tx
       .insert(blogAutopilot)
-      .values({ key: AUTOPILOT_KEY, enabled, runHour, articlesPerDay, languages, updatedBy: admin.email, createdAt: now, updatedAt: now })
-      .onConflictDoUpdate({ target: blogAutopilot.key, set: { enabled, runHour, articlesPerDay, languages, updatedBy: admin.email, updatedAt: now } });
+      .values({ key: AUTOPILOT_KEY, enabled, runHour, articlesPerDay, languages, author, updatedBy: admin.email, createdAt: now, updatedAt: now })
+      .onConflictDoUpdate({ target: blogAutopilot.key, set: { enabled, runHour, articlesPerDay, languages, author, updatedBy: admin.email, updatedAt: now } });
     await recordAdminAction(
       {
         actorEmail: admin.email,
@@ -299,7 +304,7 @@ export async function saveBlogAutopilotSettings(input: {
           before.enabled !== enabled
             ? `Turned the blog autopilot ${enabled ? "on" : "off"}`
             : "Changed the blog autopilot's settings",
-        detail: { enabled, runHour, articlesPerDay, languages },
+        detail: { enabled, runHour, articlesPerDay, languages, author },
       },
       tx,
     );

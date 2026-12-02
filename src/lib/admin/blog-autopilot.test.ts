@@ -86,6 +86,20 @@ describe("settings", () => {
     expect(await saveBlogAutopilotSettings({ enabled: true, runHour: 5, languages: [] })).toMatchObject({ ok: true, data: { articlesPerDay: 1 } });
   });
 
+  it("write new posts as Dumitru Culiuc by default, or as the RepGet team (Daniel, 2026-12-02)", async () => {
+    expect(DEFAULT_AUTOPILOT.author).toBe("Dumitru Culiuc");
+    expect((await readAutopilotSettings()).author).toBe("Dumitru Culiuc");
+    // Saved before the setting existed: the column's default.
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [] })).toMatchObject({ ok: true, data: { author: "Dumitru Culiuc" } });
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [], author: "RepGet team" })).toMatchObject({ ok: true, data: { author: "RepGet team" } });
+    expect((await readAutopilotSettings()).author).toBe("RepGet team");
+    // A form that does not send it keeps the choice.
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [] })).toMatchObject({ ok: true, data: { author: "RepGet team" } });
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [], author: "Jane Doe" })).toEqual({ ok: false, error: "Choose who the articles are written as" });
+    const log = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.action, "blog.autopilot_settings_saved"));
+    expect(log.some((entry) => (entry.detail as { author?: string } | null)?.author === "RepGet team")).toBe(true);
+  });
+
   it("are for administrators only", async () => {
     state.session = { user: { id: "u", email: "customer@example.test", emailVerified: true }, session: { id: "s", activeOrganizationId: null } };
     await expect(saveBlogAutopilotSettings({ enabled: true, runHour: 6, languages: [] })).rejects.toThrow();

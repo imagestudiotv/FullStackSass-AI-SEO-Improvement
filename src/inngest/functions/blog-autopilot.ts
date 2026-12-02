@@ -172,7 +172,9 @@ export const blogAutopilotRun = inngest.createFunction(
     }
 
     const finished = await step.run("check-article", async () => {
-      const result = await finishDraft(await loadWriterContext(asOf), planned.plan, parts, planned.warnings);
+      // Written as the author the settings name (Admin -> Blog -> Autopilot; Dumitru Culiuc by default).
+      const { author } = await readAutopilotSettings();
+      const result = await finishDraft(await loadWriterContext(asOf), planned.plan, parts, planned.warnings, author);
       const usage = addUsage([planned.usage, ...parts.map((part) => part.usage)]);
       // Kept with the run: the tokens, what fell short, and the picture ideas.
       await noteRun(runId, { model: MODELS.BLOG, translationModel: MODELS.BLOG_TRANSLATION, usage, ...result.report });
