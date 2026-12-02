@@ -72,4 +72,13 @@ export const PLAN_CARDS_COPY: Record<Locale, PlanCardsCopy> = {
     chargedYear: "{price} werden heute berechnet, danach jährlich bis zur Kündigung.",
     paypalNoTrial: "PayPal startet diesen Tarif sofort, ohne die kostenlose Testphase.",
   },
+  ro: {
+    videos: "**Videoclipuri scurte și caruseluri** din {ideas} de idei noi pe zi, fiecare realizat cu credite",
+    trial: "{days} zile gratuit, cu serviciul complet al planului dumneavoastră: astăzi nu se încasează nimic, iar planul începe la sfârșitul perioadei de probă, dacă nu îl anulați înainte.",
+    renewMonth: "Apoi {price} pe lună, cu reînnoire până la anulare.",
+    renewYear: "Apoi {price} pe an, cu reînnoire până la anulare.",
+    chargedMonth: "{price} încasat astăzi, apoi în fiecare lună până la anulare.",
+    chargedYear: "{price} încasat astăzi, apoi în fiecare an până la anulare.",
+    paypalNoTrial: "PayPal pornește acest plan imediat, fără perioada de probă gratuită.",
+  },
 };

@@ -1,5 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
-import { format, formatNumber } from "@/lib/i18n/format";
+import { format, formatNumber, pluralForm } from "@/lib/i18n/format";
 import type { QuoteTopUpRefusal } from "@/lib/credits/quote-topup-shared";
 
 /**
@@ -225,10 +225,45 @@ const de: QuoteCreditsCopy = {
   },
 };
 
-export const QUOTE_CREDITS_COPY: Record<Locale, QuoteCreditsCopy> = { en, es, fr, it, de };
+const ro: QuoteCreditsCopy = {
+  credits: "{count} credit|{count} credite|{count} de credite",
+  title: "Credite pentru oferta dumneavoastră",
+  intro: "Oferta dumneavoastră pentru „{kind}” este gata. Cumpărați exact creditele care vă lipsesc, apoi confirmați oferta.",
+  required: "Prețul ofertei",
+  balance: "Soldul dumneavoastră",
+  shortfall: "Vă lipsesc",
+  price: "Preț",
+  rateNote: "{rate} pe credit ({pack}).",
+  terms: "Plată unică. Creditele nu expiră niciodată.",
+  payByCard: "Cumpărați {credits} cu {price}",
+  payWithPayPal: "Plătiți cu PayPal",
+  notPaidYet: "Cumpărarea creditelor nu plătește oferta. După ce plata este confirmată, reveniți la ofertă și alegeți „Acceptați și plătiți”.",
+  backToQuote: "Înapoi la ofertă",
+  lineItem: "Credite RepGet: {credits}",
+  lineItemDescription: "Credite pentru oferta proiectului site-ului dumneavoastră. Creditele nu expiră niciodată.",
+  refusal: {
+    unavailable: "Această ofertă nu poate fi plătită acum. Este posibil să fi fost deja plătită, refuzată sau retrasă.",
+    stale: "Această ofertă s-a schimbat de când ați deschis-o. Deschideți-o din nou pentru a vedea prețul actual.",
+    covered: "Aveți deja suficiente credite pentru această ofertă. Reveniți la ea și alegeți „Acceptați și plătiți”.",
+    no_rate: "Momentan nu se pot cumpăra credite. Încercați din nou mai târziu.",
+    out_of_bounds: "Această sumă nu poate fi achitată într-o singură plată. Vă rugăm să ne contactați.",
+    changed: "Soldul sau prețul s-a schimbat. Pagina a fost actualizată: verificați noua sumă.",
+    provider: "Această metodă de plată nu este disponibilă momentan. Încercați din nou mai târziu sau alegeți alta.",
+  },
+  checkoutFailed: "Nu am putut iniția plata. Încercați din nou.",
+  returned: {
+    paidTitle: "Credite adăugate: {credits}",
+    paidBody: "Oferta nu este încă plătită: verificați-o mai jos și alegeți „Acceptați și plătiți”.",
+    pendingTitle: "Se confirmă plata",
+    pendingBody: "Creditele apar aici imediat ce plata este confirmată. La unele metode de plată, acest lucru poate dura câteva zile; nu trebuie să plătiți din nou.",
+    failedTitle: "Plata nu a reușit",
+    failedBody: "Nu s-au adăugat credite. Puteți încerca din nou din pagina ofertei.",
+  },
+};
+
+export const QUOTE_CREDITS_COPY: Record<Locale, QuoteCreditsCopy> = { en, es, fr, it, de, ro };
 
 /** "1,000 credits" in the reader's number format and plural. */
 export function creditsIn(copy: Pick<QuoteCreditsCopy, "credits">, count: number, locale: Locale): string {
-  const [one = "", many = ""] = copy.credits.split("|");
-  return format(count === 1 ? one : many, { count: formatNumber(count, locale) });
+  return format(pluralForm(copy.credits, count), { count: formatNumber(count, locale) });
 }

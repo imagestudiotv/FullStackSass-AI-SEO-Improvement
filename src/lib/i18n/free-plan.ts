@@ -405,7 +405,71 @@ const de: FreePlanCopy = {
   },
 };
 
-export const FREE_PLAN_COPY: Record<Locale, FreePlanCopy> = { en, es, fr, it, de };
+const ro: FreePlanCopy = {
+  card: {
+    name: "Free",
+    desc: "Descoperiți RepGet cu conținut AI real și publicare pe rețelele sociale. Fără card de credit.",
+    badge: "GRATUIT PENTRU TOTDEAUNA · FĂRĂ CARD",
+    perMonth: "/ lună",
+    caption: "Mereu gratuit · treceți oricând la un plan superior",
+    cta: "Începeți gratuit · Fără card",
+    ctaLabel: "Începeți planul Free, fără card de credit",
+    includedLabel: "Tot ce vă trebuie pentru început",
+    features: [
+      "**{articles} articole SEO cu AI** pe lună",
+      "**{posts} postări sociale** pe lună",
+      "**{terms} termeni de căutare**",
+      "**1 site conectat**",
+      "**1 audit SEO limitat** pe lună",
+      "**1 instantaneu de vizibilitate în AI**",
+      "**{copilot} solicitări Growth Copilot** pe zi",
+    ],
+    locked: ["**Plasări de backlinkuri** disponibile în Grow", "**Producție video cu AI** disponibilă în planurile plătite"],
+    more: "Vedeți comparația completă",
+    counter: "{taken} / {cap} locuri gratuite ocupate",
+    counterLabel: "Locuri gratuite ocupate: {taken} din {cap}",
+    full: "Toate locurile gratuite ({cap}) sunt ocupate",
+    fullNote: "Planul Free este complet deocamdată. Grow și Scale încep în continuare cu o perioadă de probă gratuită de {days} zile.",
+    fullCta: "Începeți perioada de probă gratuită de {days} zile",
+  },
+  compare: {
+    audits: "1 limitat / lună",
+    snapshot: "1 instantaneu",
+    copilotPerDay: "{copilot} / zi",
+  },
+  app: {
+    indicator: "Planul Free · {left} din {articles} articole rămase",
+    indicatorNone: "Planul Free · toate cele {articles} articole folosite luna aceasta",
+    upgrade: "Upgrade",
+    upgradeTitle: "Disponibil în planurile plătite",
+    lockedBacklinks: "Plasările de backlinkuri și schimbul cu partenerii sunt disponibile în Grow. Treceți la un plan superior pentru a începe să obțineți linkuri.",
+    lockedVideos: "Producția video cu AI este disponibilă în planurile plătite. Treceți la un plan superior pentru a vă transforma ideile în videoclipuri.",
+    lockedAutomation: "Traducerile automate ale articolelor și indexarea rapidă în Google sunt disponibile în planurile plătite. Treceți la un plan superior pentru a le activa.",
+    articlesUsed: "Ați folosit cele {articles} articole gratuite din această lună. Treceți la un plan superior pentru mai multe sau așteptați luna viitoare.",
+    postsUsed: "Ați folosit cele {posts} postări sociale gratuite din această lună. Treceți la un plan superior pentru a posta mai mult sau așteptați luna viitoare.",
+    auditUsed: "Auditul SEO gratuit din această lună a fost folosit. Treceți la un plan superior pentru audituri complete oricând aveți nevoie.",
+    auditFreeLabel: "verificare lunară gratuită",
+    auditNextFree: "Verificarea gratuită din această lună a fost folosită. Următoarea este disponibilă pe {date}; sau treceți la un plan superior pentru audituri complete oricând aveți nevoie.",
+    snapshotUsed: "Instantaneul gratuit de vizibilitate în AI din această lună a fost folosit. Treceți la un plan superior pentru verificări săptămânale.",
+    copilotUsed: "Ați folosit cele {copilot} solicitări gratuite Growth Copilot de azi. Treceți la un plan superior sau întrebați din nou mâine.",
+    termsUsed: "Planul Free include {terms} termeni de căutare. Treceți la un plan superior pentru a cerceta mai mulți.",
+    paused: "Generarea AI gratuită este oprită deocamdată: bugetul AI gratuit din această lună a fost folosit. Treceți la un plan superior pentru a continua sau așteptați luna viitoare.",
+    pausedToday: "Generarea AI gratuită este oprită deocamdată: bugetul AI de azi pentru conturile Free a fost folosit. Treceți la un plan superior pentru a continua sau încercați din nou mai târziu.",
+    rewriteLocked: "Rescrierea unui articol deja scris este disponibilă în planurile plătite. În planul Free, un articol a cărui scriere a eșuat poate fi încercat din nou. Treceți la un plan superior pentru a rescrie articole.",
+    verifyEmail: "Confirmați mai întâi adresa de e-mail: planul Free pornește după confirmare.",
+    domainTaken: "Acest site este deja într-un cont Free. Fiecare site poate fi în planul Free o singură dată.",
+    oneWebsite: "Planul Free include 1 site conectat. Treceți la un plan superior pentru a adăuga altul.",
+    trialHint: "Grow și Scale încep cu o perioadă de probă gratuită de {days} zile.",
+    buyCredits: "Cumpărați credite",
+    stepTitle: "Începeți să creșteți, gratuit",
+    seePaid: "Vedeți Grow și Scale, cu o perioadă de probă gratuită de {days} zile",
+    preferFree: "Preferați să începeți gratuit? Începeți cu Free, fără card",
+    pausedShort: "AI gratuit oprit",
+    onFree: "Acest site este pe planul Free: {articles} articole SEO cu AI și {posts} postări sociale pe lună. Alegeți un plan mai jos pentru a crește mai rapid.",
+  },
+};
+
+export const FREE_PLAN_COPY: Record<Locale, FreePlanCopy> = { en, es, fr, it, de, ro };
 
 export function freePlanCopy(locale: Locale): FreePlanCopy {
   return FREE_PLAN_COPY[locale] ?? en;
