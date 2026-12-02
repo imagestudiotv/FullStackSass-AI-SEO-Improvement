@@ -81,11 +81,14 @@ import { deliverNow, enqueueJob } from "@/lib/jobs/outbox";
 import { isQualityV2 } from "@/lib/quality/switch";
 import { assembleVisualBlocks, planArticleBlocks } from "@/lib/articles/blocks";
 import { blocksContext, coverLocalFor } from "@/lib/articles/blocks/context";
+import { placeBanners } from "@/lib/articles/blocks/banner";
+import { articleBanners } from "@/lib/articles/blocks/banner-context";
 import { makeArticleGraphic } from "@/lib/articles/blocks/make-graphic";
 import { businessFactsFor } from "@/lib/quality/facts";
 import { ownerConfirmedFacts } from "@/lib/quality/voice-prefill";
 import { factsForTopic, factsMentioned, type BriefFact } from "@/lib/articles/business-facts";
 import { siteVoiceExamples } from "@/lib/articles/site-voice";
+import { pagesForWriter } from "@/lib/articles/site-pages";
 import { formatCheckRecord } from "@/lib/articles/format-record";
 
 /**
@@ -534,9 +537,40 @@ export const generateArticle = inngest.createFunction(
       logger.info({ step: "site-voice", articleId, examples: examples.length }, "Site voice examples read");
       return examples;
     });
+    /*
+      The website's own pages, verified, for the body writer to link where
+      they help the reader (lib/articles/site-pages.ts) - both pipelines,
+      quality switch on or off. Read from the cache the website analysis
+      filled; a website analysed before that existed has its pages
+      discovered here once, within the same bounds. Never paid, never failing
+      the article, memoized. Every link is verified again after writing.
+    */
+    const sitePages = await step.run("site-pages", async () => {
+      if (!((brief.brief.internalLinkTarget ?? 0) > 0)) return [];
+      try {
+        const [own] = await db
+          .select({ id: websites.id, url: websites.url, domain: websites.domain, sitemapUrl: websites.sitemapUrl })
+          .from(websites)
+          .where(eq(websites.id, brief.websiteId))
+          .limit(1);
+        if (!own) return [];
+        const [current] = await db.select({ publishedUrl: articles.publishedUrl }).from(articles).where(eq(articles.id, articleId)).limit(1);
+        const found = await pagesForWriter(own, {
+          subject: `${brief.brief.title} ${brief.brief.targetKeyword ?? ""}`,
+          excludeUrls: current?.publishedUrl ? [current.publishedUrl] : [],
+          discover: true,
+        });
+        logger.info({ step: "site-pages", articleId, websiteId: brief.websiteId, pages: found.length }, "Website pages for the writer");
+        return found;
+      } catch (error) {
+        logger.warn({ step: "site-pages", articleId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Website pages unavailable; writing without them");
+        return [];
+      }
+    });
     const writingBrief: ArticleBrief = {
       ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null, format: formatPlan,
       ...(styleExamples.length ? { styleExamples } : {}),
+      ...(sitePages.length ? { sitePages } : {}),
     };
     const writerModels = {
       outline: articleTask("outline", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
@@ -1043,12 +1077,14 @@ export const generateArticle = inngest.createFunction(
     });
 
     /**
-     * Internal links are chosen here, never by the writer: asked to link, a
-     * model invents "#" placeholders and paths the site never had. This
+     * Internal links are decided here: asked to link without addresses, a
+     * model invents "#" placeholders and paths the site never had. The writer
+     * may only use the verified pages it was given (step "site-pages"); this
      * removes any link to the site it could not verify, then adds up to the
-     * website's internalLinkTarget links to pages verified to exist and to be
-     * about the same thing (lib/articles/internal-links.ts). No verified,
-     * relevant page: no link, and the words stay as plain text.
+     * website's internalLinkTarget links: the home page on the business's
+     * name, then pages verified to exist - relevant ones first, then the
+     * pages useful in any article (lib/articles/internal-links.ts). Nothing
+     * verified: no link, and the words stay as plain text.
      *
      * If checking itself fails, every unverified internal link is removed
      * instead - a failure can drop a link, never publish an invented one.
@@ -1201,12 +1237,53 @@ export const generateArticle = inngest.createFunction(
         })
       : null;
     // Pure, so it is the same on every replay of the steps above.
-    const articleHtml = assembleVisualBlocks(linkedHtml.html, visualBlocks, blocksGraphic, { faq: Boolean(brief.brief.faqSection) });
+    const withBlocks = assembleVisualBlocks(linkedHtml.html, visualBlocks, blocksGraphic, { faq: Boolean(brief.brief.faqSection) });
     if (visualBlocks) {
       logger.info(
         { step: "plan-visual-blocks", articleId, websiteId: brief.websiteId, graphic: Boolean(blocksGraphic), map: Boolean(visualBlocks.map), contact: Boolean(visualBlocks.contact) },
         "Visual blocks added",
       );
+    }
+
+    /**
+     * The header and footer banners (owner, 2026-12-02; lib/articles/blocks/
+     * banner-html.ts): the business's own promo boxes, on by default, in every
+     * new article - the first one included - on both quality paths. Built in
+     * their own memoized step (one small model call for their words, skipped
+     * when the customer set every text; the logo checked and copied), then
+     * placed by a pure function: the header after the intro, before the first
+     * section; the footer after the FAQ, before the contact card, Sources and
+     * Recommended. After every link pass, so their button - the business's
+     * own site - is never verified, counted or unwrapped as an article link.
+     * A failure never fails the article: it goes out without them.
+     */
+    const banners = await step.run("write-banners", async () => {
+      try {
+        return await articleBanners(
+          {
+            websiteId: brief.websiteId,
+            articleId,
+            title: brief.brief.title,
+            targetKeyword: brief.brief.targetKeyword ?? null,
+            language: brief.brief.language ?? null,
+            points: [...brief.brief.usps, ...brief.brief.facts],
+            factsSheet: brief.qualityV2,
+          },
+          {
+            measure: meter,
+            paid: (call) => paidCall(reservations, call, { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) }),
+            store: isImageStorageConfigured() ? (data, contentType, name) => storeArticleImage(brief.websiteId, articleId, data, contentType, name) : undefined,
+          },
+        );
+      } catch (error) {
+        logger.warn({ step: "write-banners", articleId, websiteId: brief.websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Banners could not be made - article continues without them");
+        return null;
+      }
+    });
+    // Pure, so it is the same on every replay of the steps above.
+    const articleHtml = banners ? placeBanners(withBlocks, banners, { siteHosts: new Set(banners.siteHosts) }) : withBlocks;
+    if (banners) {
+      logger.info({ step: "write-banners", articleId, websiteId: brief.websiteId, header: Boolean(banners.header), footer: Boolean(banners.footer) }, "Banners added");
     }
 
     await step.run("save-article", async () => {

@@ -45,6 +45,17 @@ const STORED: StoredArticleSettings = {
   articleContactCard: false,
   articleSources: false,
   articleRecommended: false,
+  articleBanners: true,
+  articleBannerHeader: true,
+  articleBannerFooter: true,
+  bannerButtonText: "",
+  bannerButtonUrl: "",
+  bannerHeaderHeadline: "",
+  bannerHeaderLine: "",
+  bannerFooterHeadline: "",
+  bannerFooterLine: "",
+  bannerColor: "",
+  bannerButtonColor: "",
   poweredByLink: true,
   authorName: "",
   authorBio: "",
@@ -236,5 +247,24 @@ describe("also publish in", () => {
     expect(toggleLanguage("es,it", "it")).toBe("es");
     expect(toInput(toFormValues({ ...STORED, extraLanguages: "es,it" })).extraLanguages).toEqual(["es", "it"]);
     expect(toInput(toFormValues({ ...STORED, extraLanguages: "" })).extraLanguages).toEqual([]);
+  });
+});
+
+describe("article banners", () => {
+  it("refuse a link that is not a web address, a colour that is not one, and text over its limit", () => {
+    const errors = validate({ ...base(), bannerButtonUrl: "brightsmile", bannerColor: "#12", bannerButtonColor: "blue", bannerButtonText: "x".repeat(41) });
+    expect(errors.bannerButtonUrl).toEqual({ code: "url" });
+    expect(errors.bannerColor).toEqual({ code: "colour" });
+    expect(errors.bannerButtonColor).toEqual({ code: "colour" });
+    expect(errors.bannerButtonText).toEqual({ code: "tooLong", max: 40 });
+    expect(validate({ ...base(), bannerButtonUrl: "", bannerColor: "", bannerButtonText: "Book a cleaning" })).toEqual({});
+  });
+
+  it("are stored as one line each, the colour in lower case, and sent to the server as typed fields", () => {
+    const stored = normalise({ ...base(), bannerFooterLine: "  Book   your\ncleaning  ", bannerColor: "#1D4ED8", bannerButtonUrl: "https://brightsmile.example" });
+    expect(stored.bannerFooterLine).toBe("Book your cleaning");
+    expect(stored.bannerColor).toBe("#1d4ed8");
+    expect(stored.bannerButtonUrl).toBe("https://brightsmile.example/");
+    expect(toInput(stored)).toMatchObject({ articleBanners: true, bannerFooterLine: "Book your cleaning", bannerColor: "#1d4ed8" });
   });
 });

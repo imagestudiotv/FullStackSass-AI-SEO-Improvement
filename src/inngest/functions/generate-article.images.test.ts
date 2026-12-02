@@ -13,6 +13,8 @@ import { seedCalendarItem, seedWebsite } from "@/test/fixtures";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 // The format is read by a model call (lib/articles/format.ts): none here, a plain guide.
+// The banners' words (lib/articles/blocks/banner-text.ts): never the model in a test; the banners use their fallbacks.
+vi.mock("@/lib/articles/blocks/banner-text", async (original) => ({ ...(await original<object>()), writeBannerWords: vi.fn(async () => null) }));
 vi.mock("@/lib/articles/format", async (original) => ({
   ...(await original<object>()),
   classifyArticleFormat: async () => ({ format: "guide", minItems: null, basis: "keyword", results: 0 }),
@@ -52,6 +54,17 @@ vi.mock("@/lib/images/scene", () => ({
   describeBodyScenes: images.describeBodyScenes,
 }));
 vi.mock("@/lib/notifications/create", () => ({ notify: vi.fn() }));
+/*
+  No network: the link checks (lib/articles/internal-links.ts, site-pages.ts)
+  would otherwise look the seeded, unresolvable site up over real DNS - about
+  8 s a request on a slow resolver, which ran these tests into their 30 s
+  timeout. Pictures are what this file tests; the site simply does not answer.
+*/
+vi.mock("@/lib/websites/fetch-page", () => ({
+  fetchPage: vi.fn(async () => {
+    throw new Error("ETIMEDOUT");
+  }),
+}));
 
 import { generateArticle, queueArticleForCalendarItem } from "./generate-article";
 

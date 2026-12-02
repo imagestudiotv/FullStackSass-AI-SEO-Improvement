@@ -4,6 +4,7 @@ import { repairSectionLinks } from "@/lib/articles/toc";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { comparableLinkUrl, followedRel } from "@/lib/backlinks/follow";
 import { HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
+import { BANNER_SELECTOR } from "@/lib/articles/blocks/banner-html";
 import { siteUrl } from "@/lib/site-url";
 
 /**
@@ -137,13 +138,15 @@ export function prepareForDelivery(html: string, options: DeliveryOptions): stri
     if (isCreditLine($(block).text())) $(block).remove();
   }
 
-  $("img").each((index, image) => {
-    if (index === 0) $(image).attr("loading", "eager");
+  // The article's first picture loads at once; a banner's small logo (lazy) is not it.
+  const first = $("img").toArray().find((image) => $(image).closest(BANNER_SELECTOR).length === 0);
+  $("img").each((_, image) => {
+    if (image === first) $(image).attr("loading", "eager");
     else if (!$(image).attr("loading")) $(image).attr("loading", "lazy");
     if (!$(image).attr("decoding")) $(image).attr("decoding", "async");
     // Last, so repeated delivery has stable attribute ordering too. A
-    // picture in an HTML block keeps the size its design gives it.
-    if ($(image).closest(HTML_BLOCK_SELECTOR).length === 0) $(image).attr("style", "max-width:100%;height:auto");
+    // picture in an HTML block, or a banner's logo, keeps the size its design gives it.
+    if ($(image).closest(`${HTML_BLOCK_SELECTOR}, ${BANNER_SELECTOR}`).length === 0) $(image).attr("style", "max-width:100%;height:auto");
   });
 
   for (const cell of $("td, th").toArray()) {

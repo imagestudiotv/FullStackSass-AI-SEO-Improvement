@@ -743,6 +743,13 @@
       "when": 1796232558460,
       "tag": "0105_dec2_autopilot_author",
       "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1796240583276,
+      "tag": "0106_dec2_article_banners",
+      "breakpoints": true
     }
   ]
 }

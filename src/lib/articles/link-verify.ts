@@ -36,6 +36,8 @@ const REQUEST_TIMEOUT_MS = 8_000;
 /** Enough of a page to read its title and headings; the rest is never downloaded. */
 const MAX_PAGE_BYTES = 256 * 1024;
 const MAX_REDIRECTS = 5;
+/** A page's description as kept with its verdict: enough to say what it is. */
+const MAX_DESCRIPTION = 160;
 
 /** How long an answer is trusted before the page is checked again. */
 export const FRESHNESS_MS: Record<LinkStatus, number> = {
@@ -193,6 +195,8 @@ export async function verifyUrl(url: string, scope: SiteScope, deps: VerifyDeps 
   }
 
   const isHtml = /html/i.test(fetched.contentType);
+  // What the page says it is, for the writer's list of pages (lib/articles/site-pages.ts).
+  let description: string | null = null;
   const answered = (status: LinkStatus, reason: string, title: string | null): LinkVerdict => ({
     ...base,
     status,
@@ -201,6 +205,7 @@ export async function verifyUrl(url: string, scope: SiteScope, deps: VerifyDeps 
     reason,
     title,
     isHtml,
+    ...(status === "ok" && description ? { description } : {}),
   });
 
   const original = new URL(url);
@@ -219,6 +224,10 @@ export async function verifyUrl(url: string, scope: SiteScope, deps: VerifyDeps 
   if (isHtml && fetched.body !== null) {
     const $ = cheerio.load(fetched.body);
     title = $("title").first().text().replace(/\s+/g, " ").trim() || null;
+    const meta = ($('meta[name="description"]').attr("content") ?? $('meta[property="og:description"]').attr("content") ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    description = meta ? (meta.length > MAX_DESCRIPTION ? `${meta.slice(0, MAX_DESCRIPTION - 1).trimEnd()}…` : meta) : null;
     const h1 = $("h1").first().text().replace(/\s+/g, " ").trim();
     const bodyClass = $("body").attr("class") ?? "";
     // WordPress marks its not-found template with body class "error404".
@@ -257,6 +266,12 @@ export type VerifyOptions = VerifyDeps & {
   concurrency?: number;
   /** False for a dry run: nothing is written, not even the cache. */
   writeCache?: boolean;
+  /**
+   * Epoch milliseconds after which sitemap discovery (link-inventory.ts)
+   * starts no further request: a bound on its total time, on top of each
+   * request's own timeout.
+   */
+  stopAt?: number;
 };
 
 /** Cached answers for this website that are still fresh. */

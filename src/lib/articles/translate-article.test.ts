@@ -15,7 +15,11 @@ vi.mock("@/lib/ai/client", () => ({
   isAiConfigured: () => true,
 }));
 
-import { skeleton, slugFrom, translateArticle, TranslationError, type ArticleToTranslate } from "./translate-article";
+import * as cheerio from "cheerio";
+
+import { placeBanners } from "./blocks/banner";
+import { bannerHtml } from "./blocks/banner-html";
+import { keepDesignedBlocks, skeleton, slugFrom, translateArticle, TranslationError, type ArticleToTranslate } from "./translate-article";
 
 const answer = (value: unknown) => ai.stream.mockImplementationOnce(() => ({ finalMessage: async () => message(value) }));
 type Asked = { model: string; system: { text: string }[]; messages: { content: string }[] };
@@ -56,7 +60,7 @@ describe("an article in another language", () => {
 
     expect(asked(0).model).toBe("claude-haiku-5-5");
     expect(asked(0).system[0].text).toContain("from English into Italian");
-    expect(asked(0).system[0].text).toContain("Never change an href, src, id or class");
+    expect(asked(0).system[0].text).toContain("Never change an href, src, id, class or style");
     expect(asked(0).system[0].text).not.toMatch(/RepGet/);
     expect(asked(1).messages[0].content).toContain("Sposarsi sul Lago di Como");
     expect(out).toMatchObject({
@@ -103,6 +107,70 @@ describe("an article in another language", () => {
     const out = await translateArticle({ ...ARTICLE, metaDescription: null, imageAlt: null });
     expect(out.metaDescription).toBeNull();
     expect(out.imageAlt).toBeNull();
+  });
+});
+
+describe("an article with its banners in another language", () => {
+  // A made-up business's banners, as the generation job places them.
+  const banner = (kind: "header" | "footer") =>
+    bannerHtml(
+      { kind, brand: { name: "Lake Studio", color: "#0e7490", logo: { url: "https://cdn.studio.test/logo.png", width: 400, height: 100 } }, language: "English", headline: kind === "footer" ? "Planning your wedding?" : null, line: "We film weddings on the lake.", buttonText: "Visit Lake Studio", buttonUrl: "https://studio.test/" },
+      { siteHosts: HOSTS },
+    )!;
+  const ENGLISH = placeBanners(BODY, { header: banner("header"), footer: banner("footer") }, { siteHosts: HOSTS });
+
+  /** What a model might send back: the words translated, the styles lost or changed on the way. */
+  const italian = (html: string) =>
+    html
+      .replace(/aria-label="From Lake Studio"/g, 'aria-label="Da Lake Studio"')
+      .replace(/We film weddings on the lake\./g, "Filmiamo matrimoni sul lago.")
+      .replace("Planning your wedding?", "Organizzi il tuo matrimonio?")
+      .replace(/>Visit Lake Studio</g, ">Scopri Lake Studio<")
+      .replace(/alt="Lake Studio logo"/g, 'alt="Logo di Lake Studio"')
+      .replace(/style="[^"]*"/g, (style) => (style.includes("border-radius:14px") ? 'style="color:red"' : style.replace("font-weight:700", "font-weight:400")));
+
+  it("translates the banners' words and keeps their design exactly", async () => {
+    // The whole body in one part (no headings would split it here): the model gets the banners with the rest.
+    const translated = keepDesignedBlocks(ENGLISH, italian(ENGLISH));
+    const $ = cheerio.load(translated, null, false);
+    const $en = cheerio.load(ENGLISH, null, false);
+    for (const kind of ["header", "footer"]) {
+      const root = $(`aside[data-repget-block="banner-${kind}"]`);
+      const original = $en(`aside[data-repget-block="banner-${kind}"]`);
+      expect(root.attr("aria-label")).toBe("Da Lake Studio");
+      expect(root.attr("style")).toBe(original.attr("style"));
+      expect(root.find("*").toArray().map((el) => $(el).attr("style"))).toEqual(original.find("*").toArray().map((el) => $en(el).attr("style")));
+      expect(root.find("a").text()).toBe("Scopri Lake Studio");
+      expect(root.find("a").attr("href")).toBe("https://studio.test/");
+      expect(root.find("img").attr("alt")).toBe("Logo di Lake Studio");
+    }
+    expect($('aside[data-repget-block="banner-footer"] p').first().text()).toBe("Organizzi il tuo matrimonio?");
+  });
+
+  it("puts a banner back whole, untranslated, when the model changed its elements", () => {
+    const broken = italian(ENGLISH).replace(/<span style="display:inline-block;padding:8px 12px[^>]*>/, "<em>").replace(/(<img[^>]*>)<\/span>/, "$1</em>");
+    const kept = keepDesignedBlocks(ENGLISH, broken);
+    const $ = cheerio.load(kept, null, false);
+    expect($.html($('aside[data-repget-block="banner-footer"]'))).toBe(cheerio.load(ENGLISH, null, false).html(cheerio.load(ENGLISH, null, false)('aside[data-repget-block="banner-footer"]')));
+    // The other banner is still translated.
+    expect($('aside[data-repget-block="banner-header"] a').text()).toBe("Scopri Lake Studio");
+  });
+
+  it("runs through the whole translation: the model asked to translate aria-label, the design kept", async () => {
+    answer(FIELDS);
+    const parts = ENGLISH.split(/(?=<h2)/);
+    // bodySlices groups the parts; answer each with its translation.
+    ai.stream.mockImplementation((...args: unknown[]) => {
+      const request = args[0] as { messages?: { content: string }[] } | undefined;
+      const part = /<html_part>\n([\s\S]*)\n<\/html_part>/.exec(request?.messages?.[0]?.content ?? "")?.[1] ?? "";
+      return { finalMessage: async () => message({ bodyHtml: italian(part) }) };
+    });
+    const out = await translateArticle({ ...ARTICLE, bodyHtml: ENGLISH });
+    expect(asked(0).system[0].text).toContain("aria-label attributes");
+    const $ = cheerio.load(out.bodyHtml, null, false);
+    expect($('aside[data-repget-block="banner-header"]').attr("style")).toContain("border-radius:14px");
+    expect($('aside[data-repget-block="banner-footer"] a').text()).toBe("Scopri Lake Studio");
+    expect(parts.length).toBeGreaterThan(1);
   });
 });
 

@@ -6,7 +6,9 @@ import { useCallback, useId, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { bannerFields, isBannerHtml, type BannerFields } from "@/lib/articles/blocks/banner-fields";
 import { convertToHtmlBlock } from "@/lib/articles/html-block-convert";
 import { DESIGNED_BLOCK_SELECTOR, HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
 import type { Messages } from "@/lib/i18n/messages";
@@ -201,6 +203,8 @@ function blockNodeView(
 export type DesignedBlockOptions = {
   /** The wording of the block's label and Remove button: the HTML block's own. */
   words: Partial<Words>;
+  /** Opens "Edit text" on the banner at `pos` (lib/articles/blocks/banner-fields.ts); without it banners can only be moved or removed. */
+  onEditBanner?: (pos: number, html: string) => void;
 };
 
 /**
@@ -212,7 +216,9 @@ export type DesignedBlockOptions = {
  * whole HTML: it can be moved or removed, not typed into. The contact card's
  * heading (h2#article-contact) stays an ordinary heading above it, and the
  * TL;DR, Sources and Recommended lists are ordinary headings (ids kept by
- * HeadingIds) and lists.
+ * HeadingIds) and lists. The header and footer banners (lib/articles/blocks/
+ * banner-html.ts) also have "Edit text": their lines, button text and link,
+ * changed in place so the banner keeps its design.
  */
 export const DesignedBlock = Node.create<DesignedBlockOptions>({
   name: "designedBlock",
@@ -246,11 +252,15 @@ export const DesignedBlock = Node.create<DesignedBlockOptions>({
   },
 
   addNodeView() {
-    return (props) =>
-      blockNodeView(props, {
-        label: this.options.words.htmlBlockLabel ?? "Designed block",
+    return (props) => {
+      const onEditBanner = this.options.onEditBanner;
+      const banner = isBannerHtml(String(props.node.attrs.html ?? ""));
+      return blockNodeView(props, {
+        label: banner ? (this.options.words.bannerLabel ?? "Banner") : (this.options.words.htmlBlockLabel ?? "Designed block"),
         removeLabel: this.options.words.htmlBlockRemove ?? "Remove",
+        edit: banner && onEditBanner ? { label: this.options.words.bannerEdit ?? "Edit text", onEdit: onEditBanner } : undefined,
       });
+    };
   },
 });
 
@@ -282,6 +292,84 @@ async function storeEmbeddedImages(code: string, upload?: (file: File) => Promis
     }
   }
   return out;
+}
+
+/**
+ * "Edit text" on a banner: its lines, its button's words and the page it
+ * opens. The banner's design is not touched (withBannerFields).
+ */
+export function BannerTextDialog({
+  open,
+  html,
+  onApply,
+  onClose,
+  t,
+}: {
+  open: boolean;
+  /** The banner's stored HTML. */
+  html: string;
+  onApply: (fields: BannerFields) => void;
+  onClose: () => void;
+  t: Words;
+}) {
+  const [fields, setFields] = useState<BannerFields>(() => bannerFields(html) ?? { lines: [], buttonText: "", buttonUrl: "" });
+  const id = useId();
+  const validUrl = (() => {
+    try {
+      return /^https?:$/.test(new URL(fields.buttonUrl.trim()).protocol);
+    } catch {
+      return false;
+    }
+  })();
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
+      <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{t.bannerDialogTitle}</DialogTitle>
+          <DialogDescription>{t.bannerDialogHelp}</DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-4">
+          {fields.lines.map((line, index) => (
+            <div key={index} className="grid gap-2">
+              <Label htmlFor={`${id}-line-${index}`}>{t.bannerLine.replace("{n}", String(index + 1))}</Label>
+              <textarea
+                id={`${id}-line-${index}`}
+                value={line}
+                rows={2}
+                maxLength={200}
+                onChange={(event) => setFields((current) => ({ ...current, lines: current.lines.map((value, at) => (at === index ? event.target.value : value)) }))}
+                className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
+              />
+            </div>
+          ))}
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-button`}>{t.bannerButtonText}</Label>
+            <Input id={`${id}-button`} value={fields.buttonText} maxLength={40} onChange={(event) => setFields((current) => ({ ...current, buttonText: event.target.value }))} />
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor={`${id}-url`}>{t.bannerButtonUrl}</Label>
+            <Input
+              id={`${id}-url`}
+              type="url"
+              inputMode="url"
+              spellCheck={false}
+              value={fields.buttonUrl}
+              aria-invalid={!validUrl}
+              onChange={(event) => setFields((current) => ({ ...current, buttonUrl: event.target.value }))}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button type="button" variant="ghost" onClick={onClose}>
+            {t.htmlBlockCancel}
+          </Button>
+          <Button type="button" onClick={() => onApply(fields)} disabled={!validUrl || !fields.buttonText.trim()}>
+            {t.bannerApply}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
 }
 
 export function HtmlBlockDialog({

@@ -20,6 +20,8 @@ import { acknowledgePluginDispatch } from "@/lib/publishing/acknowledge";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 // The format is read by a model call (lib/articles/format.ts): none here, a plain guide.
+// The banners' words (lib/articles/blocks/banner-text.ts): never the model in a test; the banners use their fallbacks.
+vi.mock("@/lib/articles/blocks/banner-text", async (original) => ({ ...(await original<object>()), writeBannerWords: vi.fn(async () => null) }));
 vi.mock("@/lib/articles/format", async (original) => ({
   ...(await original<object>()),
   classifyArticleFormat: async () => ({ format: "guide", minItems: null, basis: "keyword", results: 0 }),
@@ -147,8 +149,13 @@ async function imagestudio(options: { internalLinkTarget?: number } = {}) {
   const { orgId, websiteId } = await seedWebsite(test);
   await test.db
     .update(websites)
-    // A website created by this build (lib/websites/new-site-defaults.ts).
-    .set({ url: ORIGIN, domain: "imagestudio.com", internalLinkTarget: options.internalLinkTarget ?? 3, ...NEW_SITE_DEFAULTS })
+    /*
+      A website created by this build (lib/websites/new-site-defaults.ts).
+      The article banners off: their button to the home page is not an
+      article link (lib/articles/blocks/banner.test.ts covers that), and
+      these checks count every link to the site in the stored body.
+    */
+    .set({ url: ORIGIN, domain: "imagestudio.com", internalLinkTarget: options.internalLinkTarget ?? 3, ...NEW_SITE_DEFAULTS, articleBanners: false })
     .where(eq(websites.id, websiteId));
   keys.websiteId = websiteId;
   return { orgId, websiteId };
@@ -281,6 +288,87 @@ ${poweredByHtml()}`);
     expect(stored).not.toMatch(/href="(https:\/\/imagestudio\.com|\/)/);
     expect(stored).not.toContain('href="#"');
     expect(stored).toContain("destination wedding photography films");
+  });
+});
+
+describe("a small site's first article (2026-12-02)", () => {
+  /*
+    The reported shape, with made-up names: a small SaaS site whose sitemap
+    lists 10 pages, none sharing two words with the article, no crawl rows,
+    and the first article written straight after sign-up.
+  */
+  const SAAS = "https://small-saas.example";
+  const TEN = ["/", "/pricing", "/api-pricing", "/example-report", "/partners", "/partners/apply", "/privacy", "/security", "/showcase", "/terms"];
+  function serveSmallSaas() {
+    const title = (path: string) => (path === "/" ? "Small SaaS" : path.slice(1).replace(/[-/]/g, " ").replace(/^./, (c) => c.toUpperCase()));
+    net.site.set(`${SAAS}/robots.txt`, { status: 200, headers: { "content-type": "text/plain" }, body: `Sitemap: ${SAAS}/sitemap.xml` });
+    net.site.set(`${SAAS}/sitemap.xml`, {
+      status: 200,
+      headers: XML,
+      body: `<?xml version="1.0"?><urlset>${TEN.map((p) => `<url><loc>${SAAS}${p}</loc></url>`).join("")}</urlset>`,
+    });
+    for (const path of TEN) {
+      net.site.set(`${SAAS}${path}`, { status: 200, headers: HTML, body: `<html><head><title>${title(path)} | Small SaaS</title></head><body><h1>${title(path)}</h1></body></html>` });
+    }
+  }
+  async function smallSaas() {
+    const { orgId, websiteId } = await seedWebsite(test);
+    await test.db
+      .update(websites)
+      .set({ url: SAAS, domain: "small-saas.example", brandName: "Small SaaS", internalLinkTarget: 3, ...NEW_SITE_DEFAULTS })
+      .where(eq(websites.id, websiteId));
+    keys.websiteId = websiteId;
+    return { orgId, websiteId };
+  }
+  const BODY = sanitizeHtml(
+    "<p>AI visibility tools tell you whether assistants mention your business when people ask for a recommendation.</p>" +
+      "<h2>Small SaaS and the tools worth comparing</h2>" +
+      "<p>Small SaaS tracks how often a brand appears in answers, and which pages are cited.</p>" +
+      "<p>Before you buy, compare the pricing of each tool.</p>" +
+      "<p>Ask every vendor for an example report, so you see the output before you pay.</p>" +
+      "<p>Some vendors publish a showcase of customer dashboards.</p>" +
+      "<h2>Frequently asked questions</h2><h3>Is Small SaaS right for agencies?</h3><p>Small SaaS works for agencies and in-house teams.</p>",
+  );
+  const internalLinks = (html: string) => [...html.matchAll(/<a href="(https:\/\/small-saas\.example[^"]*)">([^<]*)<\/a>/g)].map((m) => ({ href: m[1], text: m[2] }));
+
+  it("comes with internal links ready: the home page on the business's name and the useful pages", async () => {
+    serveSmallSaas();
+    const { websiteId } = await smallSaas();
+    const articleId = await generate(websiteId, BODY);
+    const stored = (await storedBody(articleId))!;
+    const found = internalLinks(stored);
+
+    expect(found.length).toBeGreaterThanOrEqual(2);
+    expect(found.length).toBeLessThanOrEqual(3);
+    // The home page, on the first mention of the name in the body - not the heading before it, not the FAQ.
+    expect(found[0]).toEqual({ href: `${SAAS}/`, text: "Small SaaS" });
+    expect(stored).toContain(`<p><a href="${SAAS}/">Small SaaS</a> tracks how often`);
+    expect(stored).toContain("Is Small SaaS right for agencies?</h3><p>Small SaaS works for agencies");
+    // Pages a reader can use; never privacy, terms, security or the partner application.
+    for (const { href } of found.slice(1)) expect([`${SAAS}/pricing`, `${SAAS}/api-pricing`, `${SAAS}/example-report`, `${SAAS}/showcase`]).toContain(href);
+    expect(stored).not.toMatch(/\/(privacy|terms|partners\/apply|security)"/);
+
+    // The writer was handed the verified pages, before writing, on this very first article.
+    const handed = (writer.generateBody.mock.calls[0][0] as { sitePages?: { url: string }[] }).sitePages ?? [];
+    expect(handed.map((p) => p.url)).toEqual(expect.arrayContaining([`${SAAS}/pricing`, `${SAAS}/example-report`, `${SAAS}/showcase`]));
+    expect(handed.map((p) => p.url)).not.toContain(`${SAAS}/privacy`);
+    expect(handed.map((p) => p.url)).not.toContain(`${SAAS}/`);
+  });
+
+  it("keeps the links the writer placed from the list, and removes one it made up", async () => {
+    serveSmallSaas();
+    const { websiteId } = await smallSaas();
+    const written = BODY.replace("an example report", `an <a href="${SAAS}/example-report">example report</a>`).replace(
+      "a showcase",
+      `a <a href="${SAAS}/customer-stories">showcase</a>`,
+    );
+    const articleId = await generate(websiteId, written);
+    const stored = (await storedBody(articleId))!;
+    const found = internalLinks(stored);
+    expect(found).toContainEqual({ href: `${SAAS}/example-report`, text: "example report" });
+    expect(found).toContainEqual({ href: `${SAAS}/`, text: "Small SaaS" });
+    expect(stored).not.toContain("customer-stories");
+    expect(found.length).toBeLessThanOrEqual(3);
   });
 });
 

@@ -4,6 +4,7 @@ import * as cheerio from "cheerio";
 
 import { MODELS } from "@/lib/ai/client";
 import { cleanDashes, cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
+import { DESIGNED_BLOCK_SELECTOR, HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
 import { addUsage, askClaude, type CallUsage } from "@/lib/blog/autopilot/model";
 import { bodySlices } from "@/lib/blog/autopilot/translate";
 
@@ -59,7 +60,7 @@ function instructions(from: string, to: string): string {
     `Write as a native ${to} copywriter working for that business would: natural and fluent, with the same meaning, facts, tone and level of detail. Add nothing and leave nothing out.`,
     `Keep the names of people, businesses, brands and products as they are. A place keeps its name unless it has a usual ${to} one (for example "Lake Como" is "Lago di Como" in Italian).`,
     `Use the words people searching in ${to} would use for the same thing. Address the reader as the original does, in the form a ${to} business website would use for its readers.`,
-    "HTML: keep every tag and attribute exactly as given, in the same order. Translate only the text between tags and the alt and title attributes of pictures. Never change an href, src, id or class. Keep every heading, paragraph, list, list item, table row, picture and link: the same number, in the same places.",
+    "HTML: keep every tag and attribute exactly as given, in the same order. Translate only the text between tags, the alt and title attributes of pictures, and aria-label attributes. Never change an href, src, id, class or style. Keep every heading, paragraph, list, list item, table row, picture and link: the same number, in the same places.",
     NO_DASH_RULE,
     // Where the target language's grammar needs a dash, it stays (lib/articles/dashes.ts).
     dashRuleFor(to),
@@ -93,7 +94,7 @@ function addressKey(href: string, siteHosts: ReadonlySet<string>): string {
   }
 }
 
-const KEPT = ["h2", "h3", "h4", "p", "table", "tr", "img", "a", "ul", "ol", "li", "figure"];
+const KEPT = ["h2", "h3", "h4", "p", "table", "tr", "img", "a", "ul", "ol", "li", "figure", "aside"];
 
 /** What a translation must keep: its structure, every heading id, every picture and link. */
 export function skeleton(html: string, siteHosts: ReadonlySet<string>): string {
@@ -121,6 +122,38 @@ function restoreAddresses(original: string, translated: string, siteHosts: Reado
     changed = true;
   }
   return changed ? $.html() : translated;
+}
+
+/**
+ * RepGet's own designed blocks (the banners, the map and contact cards)
+ * exactly as the original drew them, with the translated words: every
+ * element's tag and attributes - style, the marker, the link - are the
+ * original's, only the text (and a banner's aria-label, a picture's alt) is
+ * the translation's. A block whose elements came back different is put back
+ * as it was, untranslated but whole: the design never breaks.
+ */
+export function keepDesignedBlocks(original: string, translated: string): string {
+  const $original = cheerio.load(original, null, false);
+  const before = $original(DESIGNED_BLOCK_SELECTOR).toArray().filter((root) => !$original(root).is(HTML_BLOCK_SELECTOR));
+  if (before.length === 0) return translated;
+  const $ = cheerio.load(translated, null, false);
+  const after = $(DESIGNED_BLOCK_SELECTOR).toArray().filter((root) => !$(root).is(HTML_BLOCK_SELECTOR));
+  if (after.length !== before.length) return translated;
+  const TRANSLATED = new Set(["alt", "title", "aria-label"]);
+  before.forEach((root, index) => {
+    const source = [root, ...$original(root).find("*").toArray()];
+    const target = [after[index], ...$(after[index]).find("*").toArray()];
+    const same = source.length === target.length && source.every((node, at) => node.tagName === target[at].tagName);
+    if (!same) {
+      $(after[index]).replaceWith($original.html(root));
+      return;
+    }
+    source.forEach((node, at) => {
+      const words = Object.fromEntries(Object.entries(target[at].attribs).filter(([key]) => TRANSLATED.has(key)));
+      target[at].attribs = { ...node.attribs, ...Object.fromEntries(Object.entries(words).filter(([key, value]) => key in node.attribs && value.trim())) };
+    });
+  });
+  return $.html();
 }
 
 const wrap = (tag: string, text: string) => `<${tag}>\n${text}\n</${tag}>`;
@@ -188,7 +221,7 @@ export async function translateArticle(article: ArticleToTranslate): Promise<Tra
       if (skeleton(part, article.siteHosts) !== skeleton(translated, article.siteHosts)) {
         fail(`The ${article.to} translation changed the article's headings, lists, tables, pictures or links.`);
       }
-      parts.push(cleanDashesHtml(restoreAddresses(part, translated, article.siteHosts), language));
+      parts.push(cleanDashesHtml(keepDesignedBlocks(part, restoreAddresses(part, translated, article.siteHosts)), language));
     }
 
     return {
