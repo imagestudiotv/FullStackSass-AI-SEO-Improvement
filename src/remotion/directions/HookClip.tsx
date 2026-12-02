@@ -123,7 +123,8 @@ function FullScreen(props: DirectionProps & ClipProps & { text: string; chip: st
   // The payoff lands with a short punch-in and a white flash.
   const punch = payoff ? interpolate(frame, [0, 8], [1.14, 1.04], { extrapolateRight: "clamp" }) : interpolate(frame, [0, props.segment.frames], [1.02, 1.1], { extrapolateRight: "clamp" });
   const flash = payoff ? interpolate(frame, [0, 6], [0.7, 0], { extrapolateRight: "clamp" }) : 0;
-  const enter = interpolate(frame, [2, 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
+  // The opening words are there from the first frame (client, 2026-12-02: the feed and the profile grid show it); the payoff rises in.
+  const enter = payoff ? interpolate(frame, [2, 10], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 1;
   const width = safe.right - safe.left;
   // The video's caption look (client, 2026-11-23), the same for the opening and the payoff.
   const look = hookCaptionLook(props.plan?.hookClip?.pick?.id, props.script.hook);

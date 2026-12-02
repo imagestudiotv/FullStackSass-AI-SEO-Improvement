@@ -189,15 +189,19 @@ describe("the stock top-up", () => {
 describe("an idea's pictures with stock photos", () => {
   const pool: SitePicture[] = [image(1, { articleId: "a" }), image(2, { source: "website", pageUrl: "https://shop.example/" }), stockPicture(10, "office, laptop, team"), stockPicture(11, "dentist, smile, teeth")];
 
-  it("come after the website's own, those matching the idea's words first, with their credit kept", () => {
+  it("come after the website's own, only those matching the idea's words (client, 2026-12-02), with their credit kept", () => {
     const chosen = picturesForIdea(pool, "a", 0, 8, "Whiter teeth before the wedding");
-    expect(chosen.map((picture) => picture.url.replace(/.*\//, ""))).toEqual(["1.jpg", "2.jpg", "11.jpg", "10.jpg"]);
+    // The office photo shares no word with the idea: left out, the slide is words alone.
+    expect(chosen.map((picture) => picture.url.replace(/.*\//, ""))).toEqual(["1.jpg", "2.jpg", "11.jpg"]);
     expect(chosen[2].credit).toMatchObject({ provider: "pixabay", providerId: "11" });
     expect(chosen[0]).not.toHaveProperty("credit");
   });
 
   it("are recorded as stock with the provider's licence and author when the video is made, and previewed as the same files", () => {
-    const images = picturesForIdea([stockPicture(11, "dentist"), image(1)], null, 0);
+    // Without the idea's words no stock photo is shown at all; common words never count as a match.
+    expect(picturesForIdea([stockPicture(11, "dentist"), image(1)], null, 0).map((picture) => picture.source)).toEqual(["article"]);
+    expect(picturesForIdea([stockPicture(12, "business, people, best")], null, 0, 8, "The best business tips for people")).toEqual([]);
+    const images = picturesForIdea([stockPicture(11, "dentist"), image(1)], null, 0, 8, "Your first dentist visit");
     const assets = editorialAssets(images, [0, 1]);
     expect(assets[0]).toMatchObject({ url: image(1).url, source: "article", provider: "article", licence: "The website's own picture" });
     expect(assets[1]).toMatchObject({

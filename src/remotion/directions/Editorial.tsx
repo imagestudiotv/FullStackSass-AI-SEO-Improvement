@@ -3,7 +3,7 @@ import { AbsoluteFill, Img, Sequence, interpolate, spring, useCurrentFrame, useV
 
 import type { EditorialImage, VideoFormat } from "../../lib/video/formats";
 import { identityClaim } from "../../lib/video/identity";
-import { shownClipText, type ClipTextStyle } from "../clip-text";
+import { cleanClipText, shownClipText, type ClipTextStyle } from "../clip-text";
 import { CLIP_FAMILIES } from "../components/ClipText";
 import { ArrowIcon, LogoTile, TEXT_SAFE } from "../components/ui";
 import {
@@ -11,10 +11,10 @@ import {
   EDITORIAL_INK,
   EDITORIAL_PUSH,
   EDITORIAL_REVEAL,
+  editorialHaze,
   editorialImageFor,
   editorialImages,
-  editorialLayout,
-  editorialScene,
+  editorialFit,
   editorialStyleOf,
   editorialWords,
   stripHighlight,
@@ -57,12 +57,12 @@ function sceneOf(props: ProductionReelProps, parts: ProductionPart[], index: num
   const format = formatOf(props, carousel);
   const part = parts[index];
   const images = editorialImages(props.plan, props.media);
-  // The closing card reuses the cover's picture rather than the next one: the brand ends on its opening image.
-  const image = editorialImageFor(images, part.role === "cta" ? 0 : index);
-  const layout = editorialLayout(index, part.role, Boolean(image), image?.graphic === true);
+  // Each part its own picture while they last (the closing card the cover's); then the words alone (editorial.ts).
+  const image = editorialImageFor(images, index, part.role);
   const style = editorialStyleOf(props.production, format, props.brand);
-  const scene = editorialScene(part.title, part.detail, style, format, layout);
-  return { format, part, image, layout, style, scene };
+  // A whole picture that would crowd the words: the words alone, big, over that picture blurred (editorial.ts editorialFit).
+  const { layout, scene, crowded } = editorialFit(part.title, part.detail, style, format, part.role, image, !cleanClipText(props.production?.textStyle));
+  return { format, part, image, layout, style, scene, haze: crowded ? image : editorialHaze(images) };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -134,20 +134,23 @@ function ProgressBar({ total, color }: { total: number; color: string }) {
 /* ------------------------------------------------------------------------- */
 
 function EditorialCanvas({ props, parts, index, carousel, motion }: { props: ProductionReelProps; parts: ProductionPart[]; index: number; carousel: boolean; motion: Motion }) {
-  const { part, image, layout, style, scene } = sceneOf(props, parts, index, carousel);
+  const { part, image, layout, style, scene, haze } = sceneOf(props, parts, index, carousel);
   const pal = palette(props.brand, "story");
   const accent = style.accent ?? "#ffffff";
   const typeBg = brandGround(props.brand.primary);
   // On the brand colour the highlight must still stand out from it.
   const shownAccent = layout === "type" ? (contrast(accent, typeBg.mid) >= 3 ? accent : ensureContrast(mix(accent, "#ffffff", 0.35), typeBg.mid, 3)) : accent;
   const t = motion ? Math.min(1, motion.frame / Math.max(1, motion.duration + EDITORIAL_PUSH)) : 0;
-  const settle = motion ? spring({ frame: motion.frame - 2, fps: motion.fps, config: { damping: 18, stiffness: 110, mass: 0.9 } }) : 1;
-  const picture = <Picture layout={layout} image={image} scene={scene} brand={props.brand} pal={pal} index={index} t={t} settle={settle} />;
+  // The opening is fully drawn from the first frame (the feed and the profile grid show it); the later parts settle in.
+  const settle = motion && index > 0 ? spring({ frame: motion.frame - 2, fps: motion.fps, config: { damping: 18, stiffness: 110, mass: 0.9 } }) : 1;
+  const picture = <Picture image={image} scene={scene} t={t} settle={settle} />;
+  // The opening's words are on screen from the first frame (client, 2026-12-02: the feed and the profile grid show the first frame).
+  const words = index === 0 ? null : motion;
   return (
     <AbsoluteFill style={{ background: EDITORIAL_INK, overflow: "hidden" }}>
-      <Ground layout={layout} image={image} scene={scene} pal={pal} index={index} t={t} typeBg={typeBg} />
-      <TextColumn scene={scene} style={style} above={scene.photo && !scene.textTop ? picture : null} below={scene.photo && scene.textTop ? picture : null}>
-        <EditorialText title={part.title} detail={part.detail} style={style} scene={scene} accent={shownAccent} motion={motion} />
+      <Ground layout={layout} image={image} haze={haze} scene={scene} index={index} t={t} typeBg={typeBg} />
+      <TextColumn scene={scene} above={scene.photo && !scene.textTop ? picture : null} below={scene.photo && scene.textTop ? picture : null}>
+        <EditorialText title={part.title} detail={part.detail} style={style} scene={scene} accent={shownAccent} motion={words} />
       </TextColumn>
       <Footer props={props} pal={pal} index={index} total={parts.length} scene={scene} carousel={carousel} layout={layout} settle={settle} />
       {/* A stock photo under words about the customer's own people is marked, as the other looks mark stock footage: a stock model never passes as a real client. */}
@@ -169,9 +172,9 @@ function brandGround(primary: string) {
  * The picture fills the room on its side, so it starts exactly where the words
  * end, whatever their length, font or size.
  */
-function TextColumn({ scene, style, above, below, children }: { scene: EditorialScene; style: ClipTextStyle; above: ReactNode; below: ReactNode; children: ReactNode }) {
+function TextColumn({ scene, above, below, children }: { scene: EditorialScene; above: ReactNode; below: ReactNode; children: ReactNode }) {
   const { frame, bounds } = scene;
-  const wanted = Math.round((style.y / 100) * frame.height);
+  const wanted = scene.text.top;
   return (
     <div style={{ position: "absolute", left: 0, right: 0, top: bounds.top, bottom: frame.height - bounds.bottom, display: "flex", flexDirection: "column", pointerEvents: "none" }}>
       <div style={{ position: "relative", flex: `0 1 ${Math.max(0, wanted - bounds.top)}px`, minHeight: 0 }}>{above}</div>
@@ -181,8 +184,8 @@ function TextColumn({ scene, style, above, below, children }: { scene: Editorial
   );
 }
 
-/** The full-frame grounds: the picture under a gradient, the brand colour, or the black with a soft light. */
-function Ground({ layout, image, scene, pal, index, t, typeBg }: { layout: EditorialLayout; image: EditorialImage | null; scene: EditorialScene; pal: Palette; index: number; t: number; typeBg: ReturnType<typeof brandGround> }) {
+/** The full-frame grounds: a photo under a gradient, the cover's picture blurred, or the brand colour. */
+function Ground({ layout, image, haze, scene, index, t, typeBg }: { layout: EditorialLayout; image: EditorialImage | null; haze: EditorialImage | null; scene: EditorialScene; index: number; t: number; typeBg: ReturnType<typeof brandGround> }) {
   const { frame, text, textTop } = scene;
   if (layout === "bleed" || layout === "end") {
     const edge = ((textTop ? text.top + text.height : text.top) / frame.height) * 100;
@@ -190,83 +193,68 @@ function Ground({ layout, image, scene, pal, index, t, typeBg }: { layout: Edito
       layout === "end"
         ? "linear-gradient(180deg, rgba(5,5,7,0.82) 0%, rgba(5,5,7,0.74) 55%, rgba(5,5,7,0.9) 100%)"
         : textTop
-          ? `linear-gradient(180deg, rgba(5,5,7,0.9) 0%, rgba(5,5,7,0.78) ${Math.max(10, edge - 8)}%, rgba(5,5,7,0.12) ${Math.min(92, edge + 22)}%, rgba(5,5,7,0.6) 100%)`
+          ? `linear-gradient(180deg, rgba(5,5,7,0.82) 0%, rgba(5,5,7,0.62) ${Math.max(10, edge - 8)}%, rgba(5,5,7,0.05) ${Math.min(92, edge + 18)}%, rgba(5,5,7,0.5) 100%)`
           : `linear-gradient(0deg, rgba(5,5,7,0.94) 0%, rgba(5,5,7,0.8) ${Math.max(10, 100 - edge - 6)}%, rgba(5,5,7,0.12) ${Math.min(92, 100 - edge + 24)}%, rgba(5,5,7,0.45) 100%)`;
     return (
       <AbsoluteFill>
-        {image ? <Photo image={image} t={t} seed={index} style={layout === "end" ? { filter: "grayscale(0.35)" } : undefined} /> : <TypeGround typeBg={typeBg} index={index} frame={frame} />}
+        <Photo image={image} t={t} seed={index} style={layout === "end" ? { filter: "grayscale(0.35)" } : undefined} />
         <AbsoluteFill style={{ background: shade }} />
       </AbsoluteFill>
     );
   }
-  if (layout === "type") return <TypeGround typeBg={typeBg} index={index} frame={frame} />;
+  if (haze) return <Haze image={haze} number={layout === "type" && index > 0 ? index : null} frame={frame} />;
+  return <TypeGround typeBg={typeBg} index={index} frame={frame} />;
+}
+
+/** The cover's picture as a soft background: blurred well past reading, darkened, its colours kept - the slides belong together. */
+function Haze({ image, number, frame }: { image: EditorialImage; number: number | null; frame: { width: number; height: number } }) {
+  const [failed, setFailed] = useState(false);
   return (
-    <AbsoluteFill>
-      <AbsoluteFill style={{ background: "radial-gradient(ellipse 90% 60% at 15% 0%, rgba(255,255,255,0.07) 0%, transparent 60%)" }} />
-      {layout === "cover" ? <AbsoluteFill style={{ background: `radial-gradient(circle at 78% ${textTop ? 82 : 18}%, ${alpha(pal.accent, 0.16)} 0%, transparent 45%)` }} /> : null}
+    <AbsoluteFill style={{ overflow: "hidden", background: EDITORIAL_INK }}>
+      {failed ? null : (
+        <Img
+          src={image.url}
+          alt=""
+          onError={() => setFailed(true)}
+          style={{ position: "absolute", inset: "-12%", width: "124%", height: "124%", objectFit: "cover", filter: "blur(60px) saturate(1.35) brightness(0.62)" }}
+        />
+      )}
+      <AbsoluteFill style={{ background: "linear-gradient(180deg, rgba(8,8,10,0.5) 0%, rgba(8,8,10,0.3) 45%, rgba(8,8,10,0.66) 100%)" }} />
+      {number === null ? null : <BigNumber index={number} frame={frame} />}
     </AbsoluteFill>
   );
 }
 
 /**
- * The picture beside the text, placed in its room of the column (TextColumn):
- *  - card: a large rounded card across the text area;
- *  - frame: edge to edge, from the text to the frame's edge, fading into black;
- *  - cover: the reference's card on the right, tilted, overlapping the last
- *    line and running off the frame.
+ * The showcase's picture, whole (never cropped, never tilted), in a rounded
+ * panel centred in its room of the column (TextColumn): the free side of the
+ * words. It rises in gently in the reel.
  */
-function Picture({ layout, image, scene, brand, pal, index, t, settle }: { layout: EditorialLayout; image: EditorialImage | null; scene: EditorialScene; brand: ProductionReelProps["brand"]; pal: Palette; index: number; t: number; settle: number }) {
-  const { frame, bounds, textTop, photo } = scene;
-  if (!photo) return null;
-  const toTop = -bounds.top;
-  const toBottom = -(frame.height - bounds.bottom);
-  if (layout === "frame") {
-    const fade = Math.round(frame.height * 0.16);
-    const mask = textTop ? `linear-gradient(180deg, transparent 0px, rgba(0,0,0,0.55) ${Math.round(fade * 0.45)}px, black ${fade}px)` : `linear-gradient(0deg, transparent 0px, rgba(0,0,0,0.55) ${Math.round(fade * 0.45)}px, black ${fade}px)`;
-    const place: CSSProperties = textTop ? { top: Math.round(scene.gap * 0.4), bottom: toBottom } : { top: toTop, bottom: Math.round(scene.gap * 0.4) };
-    return (
-      <div style={{ position: "absolute", left: 0, right: 0, ...place, overflow: "hidden", maskImage: mask, WebkitMaskImage: mask, opacity: settle }}>
-        <Photo image={image} t={t} seed={index} />
-        {/* The brand row sits on the picture: a little shade under it. */}
-        <AbsoluteFill style={{ background: textTop ? "linear-gradient(180deg, transparent 70%, rgba(5,5,7,0.55) 100%)" : undefined }} />
-      </div>
-    );
-  }
-  const cover = layout === "cover";
-  const bleed = Math.round(frame.height * 0.04);
-  const place: CSSProperties = cover
-    ? textTop
-      ? { top: -scene.overlap, bottom: toBottom - bleed, left: photo.left, width: photo.width }
-      : { top: toTop - bleed, bottom: -scene.overlap, left: photo.left, width: photo.width }
-    : textTop
-      ? { top: scene.gap, bottom: 0, left: bounds.left, right: frame.width - bounds.right }
-      : { top: 0, bottom: scene.gap, left: bounds.left, right: frame.width - bounds.right };
-  const tilt = cover ? (textTop ? -4 : 4) - (1 - settle) * 5 : 0;
-  const lift = (1 - settle) * (textTop ? 140 : -140);
+function Picture({ image, scene, t, settle }: { image: EditorialImage | null; scene: EditorialScene; t: number; settle: number }) {
+  const [failed, setFailed] = useState(false);
+  const { photo } = scene;
+  if (!photo || !image || failed) return null;
+  const lift = (1 - settle) * 60;
+  const zoom = 1 + 0.03 * t;
   return (
-    <div
-      style={{
-        position: "absolute",
-        ...place,
-        borderRadius: cover ? 44 : 36,
-        overflow: "hidden",
-        transform: `translateY(${lift}px) rotate(${tilt}deg)`,
-        boxShadow: "0 40px 90px rgba(0,0,0,0.65), 0 0 0 2px rgba(255,255,255,0.08)",
-        opacity: Math.min(1, settle * 1.4),
-        background: "#151518",
-      }}
-    >
-      {image ? <Photo image={image} t={t} seed={index} /> : <BrandCard brand={brand} pal={pal} />}
+    <div style={{ position: "absolute", inset: 0, display: "flex", alignItems: "center", justifyContent: "center" }}>
+      <Img
+        src={image.url}
+        alt={image.alt ?? ""}
+        onError={() => setFailed(true)}
+        style={{
+          width: photo.width,
+          height: photo.height,
+          maxWidth: "100%",
+          maxHeight: "100%",
+          objectFit: "contain",
+          borderRadius: 28,
+          boxShadow: "0 30px 80px rgba(0,0,0,0.55), 0 0 0 2px rgba(255,255,255,0.1)",
+          transform: `translateY(${lift}px) scale(${zoom})`,
+          opacity: Math.min(1, settle * 1.4),
+        }}
+      />
     </div>
-  );
-}
-
-/** A cover without pictures: the brand's own card in the picture's place. */
-function BrandCard({ brand, pal }: { brand: ProductionReelProps["brand"]; pal: Palette }) {
-  return (
-    <AbsoluteFill style={{ background: `linear-gradient(150deg, ${mix(brand.primary, "#ffffff", 0.08)} 0%, ${mix(brand.primary, "#000000", 0.55)} 100%)`, alignItems: "center", justifyContent: "center" }}>
-      <LogoTile brand={brand} size={200} pal={pal} />
-    </AbsoluteFill>
   );
 }
 
@@ -274,6 +262,15 @@ function BrandCard({ brand, pal }: { brand: ProductionReelProps["brand"]; pal: P
 function TypeGround({ typeBg, index, frame }: { typeBg: ReturnType<typeof brandGround>; index: number; frame: { width: number; height: number } }) {
   return (
     <AbsoluteFill style={{ background: `linear-gradient(160deg, ${typeBg.top} 0%, ${typeBg.bottom} 100%)` }}>
+      <BigNumber index={index} frame={frame} />
+    </AbsoluteFill>
+  );
+}
+
+/** The slide's number, drawn large and faint at the bottom right. */
+function BigNumber({ index, frame }: { index: number; frame: { width: number; height: number } }) {
+  return (
+    <>
       <div
         style={{
           position: "absolute",
@@ -288,7 +285,7 @@ function TypeGround({ typeBg, index, frame }: { typeBg: ReturnType<typeof brandG
       >
         {String(index + 1).padStart(2, "0")}
       </div>
-    </AbsoluteFill>
+    </>
   );
 }
 
@@ -454,7 +451,7 @@ export function EditorialPartText({ props, part, children }: { props: Production
   if (index < 0) return null;
   const { part: shown, style, scene } = sceneOf(props, parts, index, carousel);
   return (
-    <TextColumn scene={scene} style={style} above={null} below={null}>
+    <TextColumn scene={scene} above={null} below={null}>
       <EditorialText title={shown.title} detail={shown.detail} style={style} scene={scene} accent={style.accent ?? "#ffffff"} motion={null}>
         {children}
       </EditorialText>
