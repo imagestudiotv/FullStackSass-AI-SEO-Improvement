@@ -36,7 +36,7 @@ import {
   writeBlogAutopilotNow,
 } from "@/lib/admin/blog-autopilot";
 import { parseEntityLines, parseTopicLines } from "@/app/(site)/admin/blog/autopilot/autopilot-topics";
-import { DEFAULT_AUTOPILOT, readAutopilotSettings, romeHourLabel } from "@/lib/blog/autopilot/settings";
+import { autopilotLanguages, DEFAULT_AUTOPILOT, readAutopilotSettings, romeHourLabel } from "@/lib/blog/autopilot/settings";
 
 let test: TestDb;
 const ADMIN = "admin@repget.test";
@@ -60,7 +60,16 @@ const add = (...topics: string[]) => addBlogAutopilotTopics({ topics: topics.map
 describe("settings", () => {
   it("start off, at 06:00 UTC, in every language - until saved", async () => {
     expect(await readAutopilotSettings()).toEqual(DEFAULT_AUTOPILOT);
-    expect(DEFAULT_AUTOPILOT).toMatchObject({ enabled: false, runHour: 6, languages: ["es", "fr", "it", "de"] });
+    expect(DEFAULT_AUTOPILOT).toMatchObject({ enabled: false, runHour: 6, languages: ["es", "fr", "it", "de", "ro"] });
+  });
+
+  it("add Romanian to languages saved before the blog had it (2026-12-02), and keep a later choice as saved", () => {
+    const stored = ["es", "fr", "it", "de"];
+    expect(autopilotLanguages(stored, new Date("2026-11-14T04:08:00Z"))).toEqual(["es", "fr", "it", "de", "ro"]);
+    expect(autopilotLanguages(stored, new Date("2026-12-03T09:00:00Z"))).toEqual(["es", "fr", "it", "de"]);
+    expect(autopilotLanguages(["it"], new Date("2026-12-03T09:00:00Z"))).toEqual(["it"]);
+    // A form's own languages are taken as sent.
+    expect(autopilotLanguages(stored)).toEqual(["es", "fr", "it", "de"]);
   });
 
   it("are saved, cleaned, and the change is in the admin log", async () => {
