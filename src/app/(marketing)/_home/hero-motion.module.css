@@ -1,0 +1,232 @@
+/*
+ * The hero's channel icons (hero-motion.tsx), with the client's design values
+ * (2026-12-02, repget-icon-motion (10).html): the tiles, the small icons, the
+ * wires and the orange globe. Inside the hero's own stacking context
+ * (hero.module.css .rgx-hero, isolation): the wires, the small icons and the
+ * tiles behind the words and the field (.rgx-hero-content, z-index 2), the
+ * orange globe over the field.
+ */
+
+.motion {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+}
+
+.wireLayer,
+.ambient,
+.tiles {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 0.7s ease;
+}
+.motion[data-on] .wireLayer,
+.motion[data-on] .ambient,
+.motion[data-on] .tiles {
+  opacity: 1;
+}
+.wireLayer {
+  z-index: -1;
+}
+.ambient {
+  z-index: 0;
+}
+.tiles {
+  z-index: 1;
+}
+
+.wires {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  opacity: 0;
+}
+.wire {
+  fill: none;
+  stroke-width: 1;
+}
+.plain {
+  color: #a6aaa3;
+}
+.accent {
+  color: #f78354;
+}
+.plain .wire {
+  stroke: currentColor;
+  opacity: 0.44;
+}
+.accent .wire {
+  stroke: currentColor;
+  opacity: 0.55;
+}
+.dot {
+  fill: currentColor;
+  opacity: 0.85;
+}
+
+/* The six tiles. */
+.tile {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: clamp(84px, 8vw, 150px);
+  height: clamp(84px, 8vw, 150px);
+  border-radius: 26%;
+  background: #fff;
+  border: 1px solid #e5ded5;
+  box-shadow:
+    0 14px 34px #55412a16,
+    0 2px 5px #55412a0d;
+  font:
+    bold clamp(40px, 4vw, 75px) / 1 Arial,
+    sans-serif;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.tile svg {
+  width: 52%;
+  height: 52%;
+}
+/* Instagram and X are the smaller pair. */
+.instagram,
+.x {
+  width: clamp(70px, 6.4vw, 110px);
+  height: clamp(70px, 6.4vw, 110px);
+}
+.google {
+  color: #4285f4;
+}
+.instagram {
+  color: #d44680;
+}
+.linkedin {
+  color: #0a66c2;
+}
+.ai {
+  color: #2f886b;
+}
+.youtube {
+  color: #ff0033;
+}
+.x {
+  color: #131513;
+}
+
+/* The fifteen small icons. */
+.small {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(22px, 2.15vw, 34px);
+  height: clamp(22px, 2.15vw, 34px);
+  display: grid;
+  place-items: center;
+  border: 1px solid #e8dfd5;
+  border-radius: 10px;
+  background: #fffdf9;
+  color: #777d76;
+  font:
+    bold clamp(11px, 1vw, 16px) / 1 Arial,
+    sans-serif;
+  box-shadow: 0 5px 15px #654a2c12;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+.small svg {
+  width: 59%;
+  height: 59%;
+}
+.orange {
+  color: #f27643;
+  border-color: #f5c5ae;
+}
+.green {
+  color: #4f8a67;
+}
+.blue {
+  color: #537faa;
+}
+
+/* The orange globe that flashes on the field's own as the tiles merge. Above the field. */
+.seed {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #ff6a2e;
+  color: #fff;
+  box-shadow: 0 0 0 6px #ff792615;
+  opacity: 0;
+  will-change: opacity;
+}
+.seed svg {
+  width: 24px;
+  height: 24px;
+}
+
+:global(.dark) .tile {
+  background: #272b25;
+  border-color: #42433a;
+  box-shadow: 0 14px 34px #00000040;
+}
+:global(.dark) .x {
+  color: #f3f0ea;
+}
+:global(.dark) .small {
+  background: #232722;
+  border-color: #3b3f38;
+  color: #b1b4ab;
+  box-shadow: 0 5px 15px #00000030;
+}
+:global(.dark) .small.orange {
+  color: #ff8f5e;
+  border-color: #6b4433;
+}
+
+@media (max-width: 700px) {
+  .tile {
+    width: clamp(55px, 16vw, 79px);
+    height: clamp(55px, 16vw, 79px);
+    font-size: 31px;
+  }
+  .instagram,
+  .x {
+    width: 49px;
+    height: 49px;
+  }
+  .small {
+    width: 24px;
+    height: 24px;
+  }
+  .seed {
+    width: 30px;
+    height: 30px;
+  }
+  .seed svg {
+    width: 18px;
+    height: 18px;
+  }
+}
+
+/* No motion wanted: no tiles or small icons, and the wires stand still (hero-motion.tsx draws no dots). */
+@media (prefers-reduced-motion: reduce) {
+  .ambient,
+  .tiles,
+  .seed {
+    display: none;
+  }
+  .wireLayer {
+    transition: none;
+  }
+}
