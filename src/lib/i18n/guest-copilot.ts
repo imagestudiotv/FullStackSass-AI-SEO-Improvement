@@ -513,7 +513,93 @@ const de: GuestCopilotCopy = {
   },
 };
 
-const COPY: Record<Locale, GuestCopilotCopy> = { en, es, fr, it, de };
+const ro: GuestCopilotCopy = {
+  section: {
+    eyebrow: "Copilotul dumneavoastră de creștere cu AI",
+    titleLead: "Următorul pas în creștere începe cu",
+    titleAccent: "o întrebare.",
+    lead: "Întrebați despre SEO, social media sau căutarea cu AI și primiți idei pentru a vă dezvolta afacerea. Începeți imediat o conversație sau adăugați site-ul pentru recomandări mai personalizate.",
+    proof: [
+      { lead: "Întrebați.", text: "Primiți răspunsuri utile pentru afacerea dumneavoastră." },
+      { lead: "Planificați.", text: "Aflați ce să îmbunătățiți și ce să creați în continuare." },
+      { lead: "Creșteți.", text: "Conectați-vă instrumentele pentru a pune planul în practică." },
+    ],
+    tryFree: "Încercați gratuit copilotul **AI**",
+    unlock: "Deblocați accesul complet",
+    noteStrong: "3 întrebări gratuite.",
+    noteRest: "Fără site, cont sau card bancar.",
+  },
+  chat: {
+    label: "Chat Growth Copilot",
+    name: "Growth Copilot",
+    by: "de la RepGet",
+    status: "Copilot pentru vizitatori",
+    triesMany: "{n} încercări gratuite",
+    triesOne: "1 încercare gratuită",
+    triesNone: "Limita pentru vizitatori a fost atinsă",
+    websiteTitle: "Adăugați un site pentru recomandări personalizate",
+    optional: "(opțional)",
+    yourWebsite: "Site-ul dumneavoastră",
+    guestAccess: "Acces de vizitator",
+    websiteLabel: "Adresa site-ului",
+    websitePlaceholder: "siteulmeu.ro",
+    addWebsite: "Adăugați site-ul",
+    changeWebsite: "Schimbați site-ul",
+    skipLead: "Doar explorați? Nu aveți nevoie de un site.",
+    skip: "Începeți conversația fără site",
+    greeting:
+      "Bună ziua! Sunt Growth Copilot. Întrebați-mă orice despre SEO, conținut, căutarea cu AI sau social media. Puteți adăuga un site oricând, dar nu aveți nevoie de unul ca să începeți.",
+    websiteAdded: "Site adăugat: {domain}. Voi citi pagina principală publică pentru a-mi adapta răspunsurile. Ce doriți să explorăm?",
+    websiteChanged: "Puteți schimba site-ul. Numărul de întrebări rămase rămâne același.",
+    welcomeBack: "Bine ați revenit. Discutăm despre {domain}.",
+    chips: ["Ce ar trebui să îmbunătățesc mai întâi?", "Cum obțin mai mult trafic din Google?", "Dați-mi 3 idei de postări sociale", "Cum apar în căutările cu AI?"],
+    sender: "RepGet Copilot",
+    you: "Dumneavoastră",
+    writing: "Growth Copilot scrie un răspuns",
+    inputLabel: "Puneți o întrebare lui Growth Copilot",
+    placeholder: "Întrebați orice despre creșterea afacerii…",
+    placeholderSite: "Întrebați despre {domain}…",
+    placeholderClosed: "Creați un cont pentru a continua",
+    send: "Trimiteți mesajul",
+    counter: "{n} din 3 întrebări gratuite disponibile",
+    noSignup: "Fără înregistrare",
+    replyCtaTitle: "Deblocați Growth Copilot complet",
+    replyCtaText: "Înregistrați-vă pentru a vă conecta datele și a pune ideile de creștere în practică.",
+    replyCtaLink: "Înregistrați-vă gratuit",
+    gateTitle: "Primele 3 întrebări s-au încheiat. Planul dumneavoastră de creștere abia începe.",
+    gateText: "Creați un cont RepGet pentru a vă conecta datele, a descoperi oportunități mai profunde, a salva conversațiile și a transforma recomandările în acțiuni.",
+    gateButton: "Deblocați Growth Copilot",
+    gateSmall: "Conectați site-ul, datele de căutare și canalele sociale atunci când sunteți gata.",
+    errors: {
+      website: "Introduceți un site public, de exemplu exemplu.ro.",
+      tooLong: "Întrebarea trebuie să aibă sub 750 de caractere.",
+      limit: "Ați folosit întrebările gratuite. Creați un cont RepGet pentru a continua.",
+      busy: "Copilotul este foarte solicitat acum. Încercați din nou în câteva minute.",
+      unavailable: "Copilotul nu este disponibil momentan. Încercați din nou mai târziu.",
+      failed: "Ne pare rău, Copilotul nu a putut răspunde acum. Încercați din nou.",
+    },
+  },
+  tool: {
+    metaDescription:
+      "Întrebați Growth Copilot despre SEO, conținut, căutări AI și social media. 3 întrebări gratuite pe zi, fără cont. Adăugați site-ul pentru idei pe măsură.",
+    explainer: [
+      {
+        heading: "Răspunsuri la întrebările despre creștere",
+        body: "SEO și trafic din Google, idei de conținut, apariția în ChatGPT și în alte răspunsuri AI, backlinkuri și postări sociale: întrebați cu propriile cuvinte și primiți pași concreți.",
+      },
+      {
+        heading: "Adaptat site-ului dumneavoastră",
+        body: "Adăugați site-ul, iar Copilotul îi citește pagina principală publică, astfel încât sugestiile să se potrivească cu ce oferiți de fapt. Nu are acces la statisticile sau conturile dumneavoastră.",
+      },
+      {
+        heading: "Gratuit, apoi nelimitat",
+        body: "Trei întrebări gratuite pe zi, fără cont. Înregistrați-vă pentru a vă conecta datele, a salva conversațiile și a transforma sfaturile în articole, postări și remedieri.",
+      },
+    ],
+  },
+};
+
+const COPY: Record<Locale, GuestCopilotCopy> = { en, es, fr, it, de, ro };
 
 export function guestCopilotCopy(locale: Locale): GuestCopilotCopy {
   return COPY[locale];

@@ -487,7 +487,100 @@ const de: FaqCopy = {
   ],
 };
 
-const COPY: Record<Locale, FaqCopy> = { en, es, fr, it, de };
+const ro: FaqCopy = {
+  eyebrow: "FAQ",
+  title: "Întrebări frecvente",
+  intro: "Răspunsuri clare despre cum funcționează RepGet, ce este inclus și la ce să vă așteptați pe măsură ce creșteți.",
+  contactLead: "Mai aveți o întrebare?",
+  contact: "Contactați-ne",
+  groups: [
+    {
+      title: "SEO și primii pași",
+      items: [
+        {
+          question: "Trebuie să știu ceva despre SEO?",
+          answer:
+            "Nu. RepGet cercetează ce caută clienții dumneavoastră, vă ajută să pregătiți articole relevante și vă explică îmbunătățirile site-ului pe înțelesul tuturor.",
+        },
+        {
+          question: "În cât timp văd rezultate?",
+          answer:
+            "SEO-ul cere timp. Paginile noi au nevoie de obicei de două până la patru luni ca să înceapă să atragă vizitatori, iar pe piețele competitive poate dura mai mult. Urmărim progresul în loc să promitem poziții imediate.",
+        },
+        {
+          question: "Garantați că voi fi pe primul loc în Google?",
+          answer:
+            "Nu. Nimeni nu poate garanta primul loc în Google. RepGet vă ajută să identificați oportunități realiste de căutare, să vă îmbunătățiți paginile și să urmăriți ce se schimbă.",
+        },
+        {
+          question: "Vor suna articolele ca și cum le-ar fi scris un robot?",
+          answer:
+            "Articolele sunt generate cu AI pentru afacerea și piața dumneavoastră. Vă recomandăm să le verificați înainte de publicare. Folosiți editorul pentru a ajusta formulările, tonul, informațiile și stilul.",
+        },
+        {
+          question: "Articolele ajung automat pe site-ul meu?",
+          answer:
+            "Doar dacă vă conectați site-ul și alegeți să publicați. Altfel, puteți păstra articolele ca ciorne pentru verificare, editare sau publicare manuală.",
+        },
+        {
+          question: "Ce sunt creditele?",
+          answer:
+            "Creditele se folosesc pentru servicii precum plasarea de backlinkuri și alte suplimente. Soldul disponibil și modul în care se consumă creditele pot fi verificate în contul dumneavoastră.",
+        },
+        {
+          question: "De ce sugerați termeni de căutare mai mici?",
+          answer:
+            "Căutările foarte relevante, cu concurență mai mică, pot aduce vizitatori mai utili decât termenii cu volum mare pentru care este foarte greu să vă clasați.",
+        },
+      ],
+    },
+    {
+      title: "Social media, conținut și Copilot",
+      items: [
+        {
+          question: "Ce platforme sociale pot conecta?",
+          answer:
+            "RepGet este gândit să funcționeze cu principalele platforme sociale. Canalele disponibile depind de integrări, de permisiunile platformelor și de configurarea contului dumneavoastră.",
+        },
+        {
+          question: "Pot aproba postările înainte de publicare?",
+          answer:
+            "Da. În Distribuire socială verificați fiecare postare, îi editați textul și conținutul media și decideți când și unde este programată sau publicată.",
+        },
+        {
+          question: "Poate un articol să devină conținut pentru mai multe platforme sociale?",
+          answer:
+            "Face parte din fluxul de lucru combinat: transformați un articol sau o idee în postări adaptate fiecărei platforme, apoi verificați versiunile înainte de publicare.",
+        },
+        {
+          question: "Cum funcționează postările sociale lunare?",
+          answer:
+            "Free oferă 8 postări sociale pe lună, Grow 90, iar Scale 180. Fiecare postare folosește 1 credit din creditele lunare ale planului, care acoperă aceste cantități și pot fi folosite și pentru alte instrumente. Regulile exacte pentru canale și consumul sunt afișate la configurare.",
+        },
+        {
+          question: "Ce face Growth AI Chat Copilot?",
+          answer:
+            "Growth AI Chat Copilot reunește SEO, conținutul, vizibilitatea în AI și planificarea pe social media într-o singură conversație. Cereți idei, o propunere de plan sau pașii următori, apoi decideți ce aprobați.",
+        },
+      ],
+    },
+    {
+      title: "Cont și facturare",
+      items: [
+        {
+          question: "Pot anula oricând?",
+          answer: "Da. Anulați din pagina de facturare, fără taxă de anulare. Accesul continuă până la sfârșitul perioadei plătite.",
+        },
+        {
+          question: "Ce se întâmplă cu articolele mele dacă plec?",
+          answer: "Articolele pe care le scriem pentru dumneavoastră vă aparțin. Tot ce este deja publicat pe site-ul dumneavoastră rămâne acolo după anulare.",
+        },
+      ],
+    },
+  ],
+};
+
+const COPY: Record<Locale, FaqCopy> = { en, es, fr, it, de, ro };
 
 export function faqCopy(locale: Locale): FaqCopy {
   return COPY[locale] ?? en;

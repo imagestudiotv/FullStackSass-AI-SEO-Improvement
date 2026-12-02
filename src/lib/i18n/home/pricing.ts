@@ -333,7 +333,66 @@ const de: PricingCopy = {
   talk: "Mit unserem Team sprechen",
 };
 
-const COPY: Record<Locale, PricingCopy> = { en, es, fr, it, de };
+const ro: PricingCopy = {
+  eyebrow: "Creștere simplă și transparentă",
+  titleLead: "O singură platformă.",
+  titleAccent: "Tot ce vă trebuie pentru a crește.",
+  sub: "Articole SEO, backlinkuri, vizibilitate în căutările AI, plus creare și distribuire de conținut social. Începeți gratuit, apoi treceți la fluxul complet de creștere, cu mai multă capacitate pe măsură ce vă extindeți.",
+  includedLabel: "Cele cinci instrumente RepGet",
+  gridLabel: "Pachetele complete RepGet",
+  allInOne: "Totul într-unul",
+  popular: "Cel mai popular",
+  perMonth: "/ lună",
+  articles: "articole SEO / lună",
+  posts: "postări sociale / lună",
+  getStarted: "Începeți",
+  packages: {
+    launch: {
+      label: "Planul Launch",
+      intro: "Tot ce este esențial pentru un antreprenor independent sau o afacere locală.",
+      bullets: [
+        "Audit SEO al site-ului și al pregătirii pentru AI",
+        "Cercetare de cuvinte-cheie, redactare și publicare de articole",
+        "Conținut social adaptat canalelor conectate",
+        "Cercetare de backlinkuri și oportunități de plasare",
+        "Verificarea mențiunilor în AI și rapoarte simple de creștere",
+        COPILOT,
+        "Un site și profilurile sociale conectate",
+      ],
+    },
+    grow: {
+      label: "Planul Grow, cel mai popular",
+      intro: "O prezență completă și constantă în căutări și pe social media.",
+      bullets: [
+        "Tot ce include Free, plus backlinkuri și capacitate mai mare",
+        "Planificare de conținut SEO și publicare în CMS",
+        "Postări sociale, reutilizare de conținut și programare",
+        "Credite pentru backlinkuri și oportunități în rețeaua de parteneri",
+        "Verificări săptămânale ale răspunsurilor AI la întrebările dumneavoastră",
+        COPILOT,
+        "Calendar de campanii și rapoarte de creștere",
+      ],
+    },
+    scale: {
+      label: "Planul Scale",
+      intro: "Mai multă acoperire, mai mult conținut și mai multe oportunități de creștere.",
+      bullets: [
+        "Tot ce include Grow, cu capacitate mai mare",
+        "Planificare extinsă a cuvintelor-cheie și a autorității tematice",
+        "Conținut social și distribuire pe mai multe canale",
+        "Mai multe oportunități de outreach pentru backlinkuri",
+        "Verificarea răspunsurilor AI la până la 50 de întrebări",
+        COPILOT,
+        "Cei mai mulți termeni de căutare cercetați și grupați",
+      ],
+    },
+  },
+  moreTitle: "Aveți nevoie de mai multă capacitate sau de un site făcut pentru dumneavoastră?",
+  moreBody: "Adăugați mai multe postări sociale, credite pentru backlinkuri, credite pentru design de site sau spații de lucru suplimentare pentru alte branduri, pe măsură ce afacerea crește.",
+  talk: "Vorbiți cu echipa noastră",
+};
+
+const COPY: Record<Locale, PricingCopy> = { en, es, fr, it, de, ro };
 
 export function pricingCopy(locale: Locale): PricingCopy {
   return COPY[locale] ?? en;
