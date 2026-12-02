@@ -96,7 +96,8 @@ export function editorialDefaultStyle(format: VideoFormat, brand?: Pick<BrandLoo
     bg: "none",
     accent: editorialAccent(brand),
     x: (bounds.left / frame.width) * 100,
-    y: (top / frame.height) * 100,
+    // Rounded up: the style keeps one decimal, and rounding down would put a reel one pixel above GRID_SAFE.
+    y: Math.ceil((top / frame.height) * 1000) / 10,
     w: ((bounds.right - bounds.left) / frame.width) * 100,
   });
 }
@@ -404,6 +405,39 @@ export function editorialScene(title: string, detail: string | null, style: Clip
     photo = { left: Math.round((frame.width - w) / 2), top: Math.round(y0 + (room - h) / 2), width: w, height: h };
   }
   return { frame, bounds, text, textTop, photo, gap, overlap, fade };
+}
+
+/**
+ * The smallest a picture shown whole beside the words may be (a share of the
+ * frame's width and height), and how much smaller than on a slide of their
+ * own the words may get to make room for it: long words shrunk to half size
+ * beside a picture read badly (client, 2026-12-02).
+ */
+export const SHOWCASE_MIN = { width: 0.55, height: 0.2, textScale: 0.75 } as const;
+
+export type EditorialFit = { layout: EditorialLayout; scene: EditorialScene; crowded: boolean };
+
+/**
+ * A part's layout and scene: editorialLayout's, except a picture shown whole
+ * that would crowd the words (SHOWCASE_MIN) - the slide is then the words
+ * alone, big, over that picture blurred (`crowded`; directions/Editorial.tsx).
+ */
+export function editorialFit(title: string, detail: string | null, style: ClipTextStyle, format: VideoFormat, role: SceneRole, image: EditorialImage | null, centre = false): EditorialFit {
+  const layout = editorialLayout(role, image);
+  const scene = editorialScene(title, detail, style, format, layout, editorialAspect(image), centre);
+  if (layout !== "showcase") return { layout, scene, crowded: false };
+  const alone = editorialScene(title, detail, style, format, "type", undefined, centre);
+  const roomy =
+    scene.photo !== null &&
+    scene.text.size >= alone.text.size * SHOWCASE_MIN.textScale &&
+    scene.photo.width >= scene.frame.width * SHOWCASE_MIN.width &&
+    scene.photo.height >= scene.frame.height * SHOWCASE_MIN.height;
+  return roomy ? { layout, scene, crowded: false } : { layout: "type", scene: alone, crowded: true };
+}
+
+/** Whether a scene's words fit their share of the frame (at the smallest size they may shrink to). */
+export function editorialTextFits(scene: Pick<EditorialScene, "bounds" | "text">, layout: EditorialLayout): boolean {
+  return scene.text.height <= (scene.bounds.bottom - scene.bounds.top) * TEXT_SHARE[layout] + 1;
 }
 
 /* ---------------------------------------------------------------------------

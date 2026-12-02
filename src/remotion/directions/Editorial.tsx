@@ -11,12 +11,10 @@ import {
   EDITORIAL_INK,
   EDITORIAL_PUSH,
   EDITORIAL_REVEAL,
-  editorialAspect,
   editorialHaze,
   editorialImageFor,
   editorialImages,
-  editorialLayout,
-  editorialScene,
+  editorialFit,
   editorialStyleOf,
   editorialWords,
   stripHighlight,
@@ -61,10 +59,10 @@ function sceneOf(props: ProductionReelProps, parts: ProductionPart[], index: num
   const images = editorialImages(props.plan, props.media);
   // Each part its own picture while they last (the closing card the cover's); then the words alone (editorial.ts).
   const image = editorialImageFor(images, index, part.role);
-  const layout = editorialLayout(part.role, image);
   const style = editorialStyleOf(props.production, format, props.brand);
-  const scene = editorialScene(part.title, part.detail, style, format, layout, editorialAspect(image), !cleanClipText(props.production?.textStyle));
-  return { format, part, image, layout, style, scene, haze: editorialHaze(images) };
+  // A whole picture that would crowd the words: the words alone, big, over that picture blurred (editorial.ts editorialFit).
+  const { layout, scene, crowded } = editorialFit(part.title, part.detail, style, format, part.role, image, !cleanClipText(props.production?.textStyle));
+  return { format, part, image, layout, style, scene, haze: crowded ? image : editorialHaze(images) };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -204,7 +202,7 @@ function Ground({ layout, image, haze, scene, index, t, typeBg }: { layout: Edit
       </AbsoluteFill>
     );
   }
-  if (haze) return <Haze image={haze} number={layout === "type" ? index : null} frame={frame} />;
+  if (haze) return <Haze image={haze} number={layout === "type" && index > 0 ? index : null} frame={frame} />;
   return <TypeGround typeBg={typeBg} index={index} frame={frame} />;
 }
 
