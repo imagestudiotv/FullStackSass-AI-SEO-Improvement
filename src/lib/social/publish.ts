@@ -178,10 +178,11 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
               ...(row.link ? { link: row.link } : {}),
             }
           : platform === "linkedin"
-            ? // A text post (a link in it gets LinkedIn's own preview), public, to the profile or page chosen when connecting.
+            ? // Public, to the profile or page chosen when connecting; the article's picture is added below when it has one.
               { text: row.body, privacy: "PUBLIC" }
             : { text: row.body };
-    const post = await createPost({ teamId, type, data, title: row.title ?? row.body.slice(0, 80), referenceKey: id, now });
+    const send = (payload: Record<string, unknown>) => createPost({ teamId, type, data: payload, title: row.title ?? row.body.slice(0, 80), referenceKey: id, now });
+    const post = platform === "linkedin" && row.imageUrl ? await withPicture(teamId, row.imageUrl, data, send) : await send(data);
     await db.update(socialSuggestions).set({ bundlePostId: post.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
     return settle(id, row.websiteId, platform, post, now);
   } catch (error) {
@@ -190,6 +191,36 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
     await fail(id, reason, now);
     return "failed";
   }
+}
+
+/**
+ * A LinkedIn post with its article's picture (2026-12-02: "LinkedIn posts
+ * with pictures"). RepGet does not call LinkedIn itself: every LinkedIn post
+ * goes through bundle.social, so the picture does too - uploaded to
+ * bundle.social from its address (/upload/from-url) and attached by its
+ * upload id, exactly as the LinkedIn videos are (lib/video/publish.ts);
+ * bundle.social does LinkedIn's own image upload for the post.
+ *
+ * Text only - as before - when the picture cannot be uploaded, or when the
+ * post with it is refused (a 400 or 422: nothing was created, so the second
+ * try cannot make two posts). Any other failure is the post's own, as before.
+ */
+export async function withPicture(
+  teamId: string,
+  imageUrl: string,
+  data: Record<string, unknown>,
+  send: (data: Record<string, unknown>) => Promise<BundlePost>,
+  upload: (teamId: string, url: string) => Promise<string> = uploadFromUrl,
+): Promise<BundlePost> {
+  const uploadId = /^https:\/\//i.test(imageUrl) ? await upload(teamId, imageUrl).catch(() => null) : null;
+  if (uploadId) {
+    try {
+      return await send({ ...data, uploadIds: [uploadId] });
+    } catch (error) {
+      if (!(error instanceof BundleError && (error.status === 400 || error.status === 422))) throw error;
+    }
+  }
+  return send(data);
 }
 
 /** Follows a post bundle.social accepted: posted, refused, or still on its way. */

@@ -220,12 +220,14 @@ export async function suggestForWebsite(
       });
     } else {
       const article = live.length > 0 ? live[own.length % live.length] : null;
+      const link = linkAllowed && article?.url ? linkTo(await liveArticleUrl(article.id), article.title) : null;
       slots.push({
         platform,
         account,
         warmup,
-        link: linkAllowed && article?.url ? linkTo(await liveArticleUrl(article.id), article.title) : null,
-        imageUrl: null,
+        link,
+        // LinkedIn: a post about an article carries its picture (publish.ts withPicture; text only if it fails).
+        imageUrl: platform === "linkedin" && link && article?.imageUrl && /^https:\/\//i.test(article.imageUrl) ? article.imageUrl : null,
       });
     }
   }
