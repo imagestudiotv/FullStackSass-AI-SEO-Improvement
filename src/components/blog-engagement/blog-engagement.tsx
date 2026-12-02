@@ -11,7 +11,7 @@ import {
   toggleCommentUpvote,
   togglePostUpvote,
 } from "@/lib/blog/engagement-actions";
-import type { PostEngagement, PublicComment } from "@/lib/blog/engagement";
+import type { PostEngagement, ProfileByline, PublicComment } from "@/lib/blog/engagement";
 import type { CommentsCopy } from "@/lib/i18n/blog-engagement";
 import { TEAM_BADGE_COPY } from "@/lib/i18n/blog-page-blocks";
 import type { Locale } from "@/lib/i18n/config";
@@ -235,6 +235,36 @@ export function CommentCompose({ engagement, copy, actions }: { engagement: Post
   );
 }
 
+/**
+ * A blog profile's byline (lib/blog/team-profiles.ts): its round picture and
+ * its name, linked to where profileHref says (its website for now; its own
+ * page once the Growth Club has one). A link off this site is marked as the
+ * blog's other outbound links are (lib/articles/sanitize.ts): a new tab,
+ * rel="noopener nofollow".
+ */
+function ProfileName({ comment, profile }: { comment: PublicComment; profile: ProfileByline }) {
+  const content = (
+    <>
+      {profile.pictureUrl ? (
+        // A small, fixed-size avatar from the site or an https address set by an administrator.
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className={styles.avatar} src={profile.pictureUrl} alt="" width={24} height={24} loading="lazy" decoding="async" />
+      ) : null}
+      <span className={styles.name}>{comment.authorName}</span>
+    </>
+  );
+  if (!profile.href) return <span className={styles.profile}>{content}</span>;
+  return (
+    <a
+      className={`${styles.profile} ${styles.profileLink}`}
+      href={profile.href}
+      {...(profile.external ? { target: "_blank", rel: "noopener nofollow" } : {})}
+    >
+      {content}
+    </a>
+  );
+}
+
 /** The shown comments, newest first, with their upvotes and the author's delete; `empty` when there are none. */
 export function CommentList({
   engagement,
@@ -258,8 +288,12 @@ export function CommentList({
       {state.comments.map((comment) => (
         <li key={comment.id} className={styles.comment}>
           <div className={styles.meta}>
-            <span className={styles.name}>{comment.authorName || copy.member}</span>
-            {/* RepGet's own profiles say so (lib/blog/team-profiles.ts). */}
+            {comment.profile ? (
+              <ProfileName comment={comment} profile={comment.profile} />
+            ) : (
+              <span className={styles.name}>{comment.authorName || copy.member}</span>
+            )}
+            {/* RepGet's blog profiles say so (lib/blog/team-profiles.ts). */}
             {comment.badge ? <span className={styles.badge}>{TEAM_BADGE_COPY[locale][comment.badge]}</span> : null}
             <time className={styles.date} dateTime={comment.createdAt} suppressHydrationWarning>
               {date(comment.createdAt)}

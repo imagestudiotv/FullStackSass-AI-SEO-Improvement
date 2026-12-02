@@ -1,4 +1,4 @@
-import { Bot, ExternalLink, ImageIcon, Megaphone, MessageSquare, Newspaper, Plus } from "lucide-react";
+import { Bot, ExternalLink, ImageIcon, Megaphone, MessageSquare, Newspaper, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -132,6 +132,13 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
               <Link href="/admin/blog/comments">
                 <MessageSquare aria-hidden="true" />
                 Comments
+              </Link>
+            </Button>
+            {/* RepGet's own profiles and their automatic engagement (lib/admin/blog-profiles.ts). */}
+            <Button asChild size="lg" variant="outline">
+              <Link href="/admin/blog/profiles">
+                <UsersRound aria-hidden="true" />
+                Blog profiles
               </Link>
             </Button>
             {/* The daily article, its languages and its topic list (lib/blog/autopilot). */}

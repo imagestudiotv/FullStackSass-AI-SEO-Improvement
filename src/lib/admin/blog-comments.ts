@@ -9,7 +9,7 @@ import { discussionPaths, isUuid } from "@/lib/blog/engagement";
 import { blogLocale, blogPath } from "@/lib/blog/locale";
 import { db } from "@/lib/db";
 import { user } from "@/lib/db/auth-tables";
-import { blogComments, blogPosts } from "@/lib/db/schema";
+import { blogComments, blogPosts, blogProfiles } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
 import type { ActionResult } from "@/lib/websites/actions";
 
@@ -35,6 +35,8 @@ export type AdminComment = {
   createdAt: Date;
   authorName: string;
   authorEmail: string;
+  /** Written as one of RepGet's blog profiles (authorName/authorEmail are then its owner account's). */
+  profileName: string | null;
   postTitle: string;
   postPath: string;
   postLocale: Locale;
@@ -70,12 +72,14 @@ export async function listCommentsAdmin(
         deletedAt: blogComments.deletedAt,
         authorName: user.name,
         authorEmail: user.email,
+        profileName: blogProfiles.name,
         postTitle: blogPosts.title,
         postSlug: blogPosts.slug,
         postLocale: blogPosts.locale,
       })
       .from(blogComments)
       .innerJoin(user, eq(user.id, blogComments.userId))
+      .leftJoin(blogProfiles, eq(blogProfiles.id, blogComments.profileId))
       .innerJoin(blogPosts, eq(blogPosts.id, blogComments.postId))
       .where(and(VIEWS[chosen], cursor))
       .orderBy(desc(blogComments.createdAt), desc(blogComments.id))
@@ -94,6 +98,7 @@ export async function listCommentsAdmin(
         createdAt: row.createdAt,
         authorName: row.authorName,
         authorEmail: row.authorEmail,
+        profileName: row.profileName ?? null,
         postTitle: row.postTitle,
         postPath: blogPath(locale, row.postSlug),
         postLocale: locale,

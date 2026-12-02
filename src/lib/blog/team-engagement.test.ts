@@ -1,19 +1,22 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "@/lib/db/auth-tables";
-import { blogCommentUpvotes, blogComments, blogPosts, blogPostUpvotes } from "@/lib/db/schema";
+import { blogCommentUpvotes, blogComments, blogPosts, blogPostUpvotes, blogProfiles, platformControls } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
  * Automatic engagement on a new blog post (ticket 2026-12-02, point 10) on a
- * disposable database: off without BLOG_TEAM_PROFILES; never an account
- * made; each profile upvotes the post, comments once and upvotes the
- * others' comments; a second run (or a translation published later) adds
- * nothing; comments are checked; the label shows on the team's comments.
- * Claude and the queue are mocked: no call costs anything.
+ * disposable database, with the profiles run from ONE owner account
+ * (blog_profiles): off unless the switch is on and a profile is active;
+ * never an account made; each profile upvotes the post, comments once and
+ * upvotes the others' comments, as its owner with its profile id; a second
+ * run (or a translation published later) adds nothing; comments are
+ * checked; the page shows the profile's name, picture, link and label; the
+ * owner's own state is untouched. Claude and the queue are mocked: no call
+ * costs anything.
  */
 
 const state = vi.hoisted(() => ({ db: null as unknown, queued: [] as unknown[], ask: vi.fn() }));
@@ -28,7 +31,7 @@ vi.mock("@/lib/blog/autopilot/model", async (original) => ({
   askClaude: state.ask,
 }));
 
-import { postEngagement } from "@/lib/blog/engagement";
+import { discoverProgress, postEngagement, setPostUpvote, viewerEngagement } from "@/lib/blog/engagement";
 import {
   addTeamComment,
   checkedComment,
@@ -40,23 +43,34 @@ import {
   teamUpvotePost,
   writeTeamComments,
 } from "@/lib/blog/team-engagement";
-import { parseTeamProfiles, resolveTeamProfiles } from "@/lib/blog/team-profiles";
+import { activeTeamProfiles, engagingTeamProfiles, TEAM_ENGAGEMENT_CONTROL_KEY } from "@/lib/blog/team-profiles";
 import { blogTeamEngagement } from "@/inngest/functions/blog-team-engagement";
 
 let test: TestDb;
 beforeAll(async () => {
+  vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://www.repget.com");
   test = await createTestDb();
   state.db = test.db;
 });
-beforeEach(() => {
+beforeEach(async () => {
   state.queued = [];
   state.ask.mockReset();
+  // Every test starts with the switch off and no active profile (the database is shared by the file).
+  await test.db.update(blogProfiles).set({ active: false });
+  await switchTo(false);
 });
 afterEach(() => vi.unstubAllEnvs());
 
-async function member(name: string, email = `${randomUUID().slice(0, 8)}@example.test`) {
+async function switchTo(enabled: boolean) {
+  await test.db
+    .insert(platformControls)
+    .values({ key: TEAM_ENGAGEMENT_CONTROL_KEY, enabled })
+    .onConflictDoUpdate({ target: platformControls.key, set: { enabled } });
+}
+
+async function member(name: string) {
   const id = `u_${randomUUID().slice(0, 8)}`;
-  await test.db.insert(user).values({ id, name, email });
+  await test.db.insert(user).values({ id, name, email: `${id}@example.test` });
   return id;
 }
 
@@ -84,45 +98,58 @@ async function post(fields: Partial<typeof blogPosts.$inferInsert> = {}) {
 
 const usage = { inputTokens: 3000, outputTokens: 600, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0.024 };
 
-/** Three profiles, as Daniel listed them; the emails are made up. */
-async function threeProfiles() {
-  // A fresh set per test (emails are unique); the first written in capitals, as a person might type it.
+/** Daniel's three profiles, all owned by one account (the agency's); the switch on unless told otherwise. */
+async function threeProfiles({ on = true } = {}) {
+  const owner = await member("Agency owner");
   const tag = randomUUID().slice(0, 6);
-  const repget = await member("RepGet", `team-${tag}@repget.example`);
-  const dumitru = await member("Dumitru Culiuc", `dumitru-${tag}@partner.example`);
-  const studio = await member("Image Studio", `studio-${tag}@imagestudio.example`);
-  vi.stubEnv("BLOG_TEAM_PROFILES", `team:TEAM-${tag.toUpperCase()}@repget.example, partner:dumitru-${tag}@partner.example; ${studio}, nobody@missing.example`);
-  return { repget, dumitru, studio };
+  const rows = await test.db
+    .insert(blogProfiles)
+    .values([
+      // Written out of order: the order column decides.
+      { ownerUserId: owner, name: "Image Studio", slug: `image-studio-${tag}`, role: "partner", pictureUrl: "/images/blog-profiles/image-studio.webp", linkUrl: "https://imagestudio.com/", sortOrder: 30 },
+      { ownerUserId: owner, name: "RepGet", slug: `repget-${tag}`, role: "team", pictureUrl: "/images/blog-profiles/repget.webp", linkUrl: "https://www.repget.com", sortOrder: 10 },
+      { ownerUserId: owner, name: "Dumitru Culiuc", slug: `dumitru-culiuc-${tag}`, role: "team", pictureUrl: null, linkUrl: "https://dumitruculiuc.com/", sortOrder: 20 },
+    ])
+    .returning({ id: blogProfiles.id, name: blogProfiles.name });
+  const id = (name: string) => rows.find((row) => row.name === name)!.id;
+  if (on) await switchTo(true);
+  return { owner, repget: id("RepGet"), dumitru: id("Dumitru Culiuc"), studio: id("Image Studio") };
 }
 
-describe("the setting", () => {
-  it("reads roles, emails and ids, and drops repeats", () => {
-    expect(parseTeamProfiles(" team:A@x.io , partner: b@y.io\nu_123; a@x.io ;; ")).toEqual([
-      { role: "team", ref: "a@x.io" },
-      { role: "partner", ref: "b@y.io" },
-      { role: "team", ref: "u_123" },
-    ]);
-    expect(parseTeamProfiles(undefined)).toEqual([]);
-    expect(parseTeamProfiles("")).toEqual([]);
-  });
-
-  it("is off when unset: nothing queued, no plan, no labels", async () => {
-    vi.stubEnv("BLOG_TEAM_PROFILES", "");
+describe("the switch and the profiles", () => {
+  it("is off by default: nothing queued, no plan, even with active profiles", async () => {
+    await threeProfiles({ on: false });
     const { id } = await post();
+    expect(await engagingTeamProfiles()).toEqual([]);
     expect(await scheduleTeamEngagement(id)).toBe(false);
     expect(state.queued).toEqual([]);
     expect(await loadTeamEngagement(id)).toBeNull();
   });
 
-  it("uses only accounts that exist, in the setting's order, and never creates one", async () => {
-    const { repget, dumitru, studio } = await threeProfiles();
+  it("does nothing when on without an active profile", async () => {
+    await switchTo(true);
+    const { id } = await post();
+    expect(await scheduleTeamEngagement(id)).toBe(false);
+    expect(await loadTeamEngagement(id)).toBeNull();
+  });
+
+  it("uses the active profiles in their order, as their owner, and never creates an account", async () => {
     const before = (await test.db.select({ id: user.id }).from(user)).length;
-    expect(await resolveTeamProfiles()).toEqual([
-      { userId: repget, name: "RepGet", role: "team" },
-      { userId: dumitru, name: "Dumitru Culiuc", role: "partner" },
-      { userId: studio, name: "Image Studio", role: "team" },
+    const { owner, repget, dumitru, studio } = await threeProfiles();
+    await test.db.update(blogProfiles).set({ active: false }).where(eq(blogProfiles.id, dumitru));
+    expect(await activeTeamProfiles()).toEqual([
+      { profileId: repget, ownerUserId: owner, name: "RepGet", role: "team" },
+      { profileId: studio, ownerUserId: owner, name: "Image Studio", role: "partner" },
     ]);
-    expect((await test.db.select({ id: user.id }).from(user)).length).toBe(before);
+    // One account: the owner made by the test, nothing else.
+    expect((await test.db.select({ id: user.id }).from(user)).length).toBe(before + 1);
+  });
+
+  it("is queued once per post when on", async () => {
+    await threeProfiles();
+    const { id } = await post();
+    expect(await scheduleTeamEngagement(id)).toBe(true);
+    expect(state.queued).toEqual([{ id: `blog-team-engagement-${id}`, name: "blog/post.first-published", data: { postId: id } }]);
   });
 });
 
@@ -140,6 +167,7 @@ describe("the comments the AI writes", () => {
     const { repget, dumitru, studio } = await threeProfiles();
     const { id } = await post({ locale: "it" });
     const plan = (await loadTeamEngagement(id))!;
+    expect(plan.profiles.map((profile) => profile.profileId)).toEqual([repget, dumitru, studio]);
     state.ask.mockResolvedValueOnce({
       value: {
         comments: [
@@ -161,14 +189,13 @@ describe("the comments the AI writes", () => {
     expect(request.request).toContain("Put the answer first.");
     expect(written.costUsd).toBe(0.024);
     // The one with an address is left out; the unknown profile too.
-    expect(written.comments.map((comment) => comment.userId)).toEqual([repget, studio]);
-    expect(dumitru).toBeTruthy();
+    expect(written.comments.map((comment) => comment.profileId)).toEqual([repget, studio]);
   });
 });
 
 describe("the job", () => {
   /** Runs the Inngest function's handler with a step that runs at once and records its sleeps. */
-  async function run(postId: string) {
+  async function run(postId: string, attempt = 0) {
     const sleeps: string[] = [];
     const step = {
       run: async (_id: string, work: () => unknown) => JSON.parse(JSON.stringify((await work()) ?? null)),
@@ -176,43 +203,63 @@ describe("the job", () => {
     };
     const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
     const handler = (blogTeamEngagement as unknown as { handler: (ctx: unknown) => Promise<unknown> }).handler;
-    const result = await handler({ event: { data: { postId } }, step, logger, attempt: 0, maxAttempts: 4 });
+    const result = await handler({ event: { data: { postId } }, step, logger, attempt, maxAttempts: 4 });
     return { result, sleeps };
   }
 
+  const threeComments = {
+    value: {
+      comments: [
+        { profile: 1, body: "The part about answering in the first lines is what we check first in every draft we review." },
+        { profile: 2, body: "Would a short answer this direct work for a service page too, or only for articles like this one?" },
+        { profile: 3, body: "Keeping the answer under 400 characters is the step I would start with on our own studio pages." },
+      ],
+    },
+    usage,
+  };
+
   it("upvotes, comments once per profile, upvotes the others' comments - and a second run adds nothing", async () => {
-    const { repget, dumitru, studio } = await threeProfiles();
+    const { owner, repget, dumitru, studio } = await threeProfiles();
     const { id, discussionId } = await post();
-    state.ask.mockResolvedValue({
-      value: {
-        comments: [
-          { profile: 1, body: "The part about answering in the first lines is what we check first in every draft we review." },
-          { profile: 2, body: "Would a short answer this direct work for a service page too, or only for articles like this one?" },
-          { profile: 3, body: "Keeping the answer under 400 characters is the step I would start with on our own studio pages." },
-        ],
-      },
-      usage,
-    });
+    state.ask.mockResolvedValue(threeComments);
     const { sleeps } = await run(id);
     expect(sleeps.length).toBe(3 + 3 + 3);
     for (const sleep of sleeps) expect(sleep).toMatch(/^[1-6]m$/);
 
-    const upvoters = (await test.db.select({ userId: blogPostUpvotes.userId }).from(blogPostUpvotes).where(eq(blogPostUpvotes.discussionId, discussionId))).map((row) => row.userId);
-    expect(upvoters.sort()).toEqual([repget, dumitru, studio].sort());
+    // Three upvotes, all the owner's account, one per profile.
+    const votes = await test.db.select({ userId: blogPostUpvotes.userId, profileId: blogPostUpvotes.profileId }).from(blogPostUpvotes).where(eq(blogPostUpvotes.discussionId, discussionId));
+    expect(votes.map((vote) => vote.profileId).sort()).toEqual([repget, dumitru, studio].sort());
+    expect(new Set(votes.map((vote) => vote.userId))).toEqual(new Set([owner]));
     const comments = await teamComments(discussionId, [repget, dumitru, studio]);
     expect(comments).toHaveLength(3);
     for (const comment of comments) {
-      const votes = await test.db.select({ userId: blogCommentUpvotes.userId }).from(blogCommentUpvotes).where(eq(blogCommentUpvotes.commentId, comment.id));
-      expect(votes.map((vote) => vote.userId).sort()).toEqual([repget, dumitru, studio].filter((userId) => userId !== comment.userId).sort());
+      const upvotes = await test.db
+        .select({ userId: blogCommentUpvotes.userId, profileId: blogCommentUpvotes.profileId })
+        .from(blogCommentUpvotes)
+        .where(eq(blogCommentUpvotes.commentId, comment.id));
+      expect(upvotes.map((vote) => vote.profileId).sort()).toEqual([repget, dumitru, studio].filter((profileId) => profileId !== comment.profileId).sort());
+      expect(upvotes.every((vote) => vote.userId === owner)).toBe(true);
     }
 
-    // The page labels them: RepGet's own accounts "team", Dumitru "partner".
+    // The page: each profile's name, picture, link and label; counts include them.
     const shown = await postEngagement(id, null);
-    expect(Object.fromEntries(shown.comments.map((comment) => [comment.authorName, comment.badge]))).toEqual({
-      RepGet: "team",
-      "Dumitru Culiuc": "partner",
-      "Image Studio": "team",
-    });
+    expect(shown.upvotes).toBe(3);
+    const byName = Object.fromEntries(shown.comments.map((comment) => [comment.authorName, comment]));
+    expect(Object.keys(byName).sort()).toEqual(["Dumitru Culiuc", "Image Studio", "RepGet"]);
+    expect(byName.RepGet.badge).toBe("team");
+    expect(byName["Dumitru Culiuc"].badge).toBe("team");
+    expect(byName["Image Studio"].badge).toBe("partner");
+    expect(byName["Image Studio"].profile).toEqual({ pictureUrl: "/images/blog-profiles/image-studio.webp", href: "https://imagestudio.com/", external: true });
+    // A link to RepGet's own site is not "external".
+    expect(byName.RepGet.profile).toEqual({ pictureUrl: "/images/blog-profiles/repget.webp", href: "https://www.repget.com", external: false });
+    expect(byName["Dumitru Culiuc"].profile?.pictureUrl).toBeNull();
+    for (const comment of shown.comments) expect(comment.upvotes).toBe(2);
+
+    // The owner reading the page: none of it is theirs, nothing is upvoted by them.
+    const asOwner = await postEngagement(id, owner);
+    expect(asOwner.upvoted).toBe(false);
+    expect(asOwner.comments.every((comment) => !comment.own && !comment.upvoted)).toBe(true);
+    expect(await viewerEngagement(owner, [id])).toEqual({ [id]: { upvoted: false, commented: false } });
 
     // Again (a retry, or a translation published later): nothing new, and no AI call.
     state.ask.mockClear();
@@ -220,6 +267,20 @@ describe("the job", () => {
     expect(state.ask).not.toHaveBeenCalled();
     expect(await teamComments(discussionId, [repget, dumitru, studio])).toHaveLength(3);
     expect((await test.db.select().from(blogPostUpvotes).where(eq(blogPostUpvotes.discussionId, discussionId))).length).toBe(3);
+  });
+
+  it("engages an article once: its translation, published later, adds nothing", async () => {
+    const { repget, dumitru, studio } = await threeProfiles();
+    const original = await post();
+    state.ask.mockResolvedValue(threeComments);
+    await run(original.id);
+    const translation = await post({ locale: "it", translationOf: original.id });
+    expect(translation.discussionId).toBe(original.discussionId);
+    state.ask.mockClear();
+    await run(translation.id);
+    expect(state.ask).not.toHaveBeenCalled();
+    expect(await teamComments(original.discussionId, [repget, dumitru, studio])).toHaveLength(3);
+    expect((await test.db.select().from(blogPostUpvotes).where(eq(blogPostUpvotes.discussionId, original.discussionId))).length).toBe(3);
   });
 
   it("does nothing for a post that is not published, and still upvotes without the AI's comments", async () => {
@@ -230,40 +291,53 @@ describe("the job", () => {
     const live = await post();
     state.ask.mockRejectedValue(new Error("overloaded"));
     // Last try: the job goes on without comments.
-    const sleeps: string[] = [];
-    const handler = (blogTeamEngagement as unknown as { handler: (ctx: unknown) => Promise<unknown> }).handler;
-    await handler({
-      event: { data: { postId: live.id } },
-      step: { run: async (_id: string, work: () => unknown) => work(), sleep: async (_id: string, d: string) => void sleeps.push(d) },
-      logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-      attempt: 3,
-      maxAttempts: 4,
-    });
+    await run(live.id, 3);
     expect(await teamComments(live.discussionId, [repget])).toEqual([]);
-    const [vote] = await test.db.select().from(blogPostUpvotes).where(and(eq(blogPostUpvotes.discussionId, live.discussionId), eq(blogPostUpvotes.userId, repget)));
+    const [vote] = await test.db.select().from(blogPostUpvotes).where(and(eq(blogPostUpvotes.discussionId, live.discussionId), eq(blogPostUpvotes.profileId, repget)));
     expect(vote).toBeTruthy();
   });
 
   it("never comments twice for a profile, even one whose comment was removed, and skips an unpublished post", async () => {
-    const author = await member("RepGet");
+    const { repget } = await threeProfiles();
     const { id, discussionId } = await post();
-    const first = await addTeamComment(author, id, "The first comment, long enough to pass every check we have.");
+    const first = await addTeamComment(repget, id, "The first comment, long enough to pass every check we have.");
     expect(first).toBeTruthy();
     await test.db.update(blogComments).set({ removedAt: new Date(), removedBy: "admin@example.test" }).where(eq(blogComments.id, first!));
-    expect(await addTeamComment(author, id, "A second comment that must never be posted by the same profile.")).toBeNull();
-    expect(await teamComments(discussionId, [author])).toEqual([]);
-    expect(await teamUpvoteComment(author, first!)).toBe(false);
+    expect(await addTeamComment(repget, id, "A second comment that must never be posted by the same profile.")).toBeNull();
+    expect(await teamComments(discussionId, [repget])).toEqual([]);
+    expect(await teamUpvoteComment(repget, first!)).toBe("gone");
 
     const gone = await post({ status: "draft", publishedAt: null });
-    expect(await teamUpvotePost(author, gone.id)).toBe(false);
-    expect(await addTeamComment(author, gone.id, "A comment on a post that is not published must not be posted.")).toBeNull();
+    expect(await teamUpvotePost(repget, gone.id)).toBe("gone");
+    expect(await addTeamComment(repget, gone.id, "A comment on a post that is not published must not be posted.")).toBeNull();
   });
 
-  it("is queued once per post when on", async () => {
-    await threeProfiles();
+  it("stops when switched off, and skips a profile switched off, while a run is under way", async () => {
+    const { repget, studio } = await threeProfiles();
     const { id } = await post();
-    expect(await scheduleTeamEngagement(id)).toBe(true);
-    expect(state.queued).toEqual([{ id: `blog-team-engagement-${id}`, name: "blog/post.first-published", data: { postId: id } }]);
+    await test.db.update(blogProfiles).set({ active: false }).where(eq(blogProfiles.id, studio));
+    expect(await teamUpvotePost(studio, id)).toBe("inactive");
+    expect(await teamUpvotePost(repget, id)).toBe("done");
+    await switchTo(false);
+    expect(await teamUpvotePost(repget, id)).toBe("off");
+    expect(await addTeamComment(repget, id, "A comment written before the switch went off must not be posted now.")).toBeNull();
+  });
+
+  it("never touches the owner's own upvote, comments or Earn Credits progress", async () => {
+    const { owner, repget } = await threeProfiles();
+    const { id, discussionId } = await post();
+    // The owner's own upvote first, then the profile's: two rows, both kept.
+    await setPostUpvote(owner, id, true);
+    expect(await teamUpvotePost(repget, id)).toBe("done");
+    expect((await postEngagement(id, owner)).upvotes).toBe(2);
+    // The owner takes theirs back: the profile's stays.
+    await setPostUpvote(owner, id, false);
+    const left = await test.db.select({ profileId: blogPostUpvotes.profileId }).from(blogPostUpvotes).where(eq(blogPostUpvotes.discussionId, discussionId));
+    expect(left).toEqual([{ profileId: repget }]);
+    expect((await postEngagement(id, owner)).upvoted).toBe(false);
+    expect(await discoverProgress(owner)).toEqual({ upvotes: 0, comments: 0 });
+    const own = await test.db.select().from(blogPostUpvotes).where(and(eq(blogPostUpvotes.userId, owner), isNull(blogPostUpvotes.profileId)));
+    expect(own).toEqual([]);
   });
 
   it("pauses the same for the same post, within the range", () => {

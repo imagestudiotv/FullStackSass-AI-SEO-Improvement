@@ -213,8 +213,9 @@ export const BLOG_CONTACT_COPY: Record<Locale, BlogContactCopy> = {
 
 /**
  * The small label on comments written by RepGet's own profiles
- * (lib/blog/team-engagement.ts, BLOG_TEAM_PROFILES): "team" for RepGet's
- * own accounts, "partner" for a partner's. Change the words here.
+ * (blog_profiles, lib/blog/team-profiles.ts; set per profile in Admin ->
+ * Blog -> Blog profiles): "team" for RepGet's own, "partner" for a
+ * partner's. Change the words here.
  */
 export type TeamBadgeRole = "team" | "partner";
 
