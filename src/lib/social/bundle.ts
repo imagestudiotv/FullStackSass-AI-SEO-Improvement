@@ -163,8 +163,17 @@ export async function disconnectAccount(teamId: string, type: BundleType | Video
 
 /** Adds a public image to the team's media library; returns the upload's id. */
 export async function uploadFromUrl(teamId: string, url: string): Promise<string> {
-  const upload = await call<{ id: string }>("POST", "/upload/from-url", { teamId, url });
-  return upload.id;
+  return (await uploadMediaFromUrl(teamId, url)).id;
+}
+
+/**
+ * The same, with where bundle.social keeps the file: a field that wants a
+ * file hosted by bundle.social (TikTok's video cover) takes this `url`
+ * (https://info.bundle.social/api-reference/upload-content.md).
+ */
+export async function uploadMediaFromUrl(teamId: string, url: string): Promise<{ id: string; url: string | null }> {
+  const upload = await call<{ id: string; url?: string | null }>("POST", "/upload/from-url", { teamId, url });
+  return { id: upload.id, url: typeof upload.url === "string" && upload.url ? upload.url : null };
 }
 
 export type BundlePostStatus = "DRAFT" | "SCHEDULED" | "POSTED" | "ERROR" | "DELETED" | "PROCESSING" | "REVIEW" | "RETRYING";

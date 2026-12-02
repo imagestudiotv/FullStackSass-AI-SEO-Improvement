@@ -179,11 +179,11 @@ describe("an idea's pictures", () => {
 describe("the scenes' pictures", () => {
   const plan = { direction: "editorial", pacing: "calm", captionStyle: "bold", musicMood: null, scenes: [], recipe: "r", images: [image(1), image(2)] } as ShotPlan;
 
-  it("follow the parts shown, cover first, again from the start", () => {
+  it("follow the parts shown, cover first, each picture once (client, 2026-12-02)", () => {
     const parts = editorialParts(SCRIPT, PRODUCTION, plan, "reel");
     expect(parts).toEqual([0, 1, 2, 3, 4, 5]);
     const media = editorialSceneMedia(plan.images!, parts, 6)!;
-    expect(media.map((item) => item?.url)).toEqual([1, 2, 1, 2, 1, 2].map((n) => image(n).url));
+    expect(media.map((item) => item?.url ?? null)).toEqual([image(1).url, image(2).url, null, null, null, null]);
     expect(media[0]).toEqual({ url: image(1).url, kind: "image", source: "article" });
   });
 
@@ -199,7 +199,8 @@ describe("the scenes' pictures", () => {
 
   it("are the made video's assets: the website's own pictures, never stock or AI, a retry's kept", () => {
     const assets = editorialAssets(plan.images!, [0, 1, 2]);
-    expect(assets).toHaveLength(3);
+    // Two pictures, three parts: the third is words alone.
+    expect(assets).toHaveLength(2);
     expect(assets[0]).toMatchObject({ sceneIndex: 0, url: image(1).url, kind: "image", source: "article", provider: "article", licence: "The website's own picture", sourceUrl: "https://shop.example/blog/a" });
     expect(editorialAssets([image(5, { source: "website" })], [0])[0].provider).toBe("website");
     const kept = { ...assets[1], url: "https://store.example/kept.jpg" };
@@ -222,10 +223,17 @@ describe("which ideas are editorial", () => {
     expect(isEditorialSlot("promotional", 5)).toBe(true);
     expect(isEditorialSlot("authority", 1)).toBe(false);
     expect(isEditorialSlot("viral", 10)).toBe(false);
+    expect(isEditorialSlot("viral", 10, "reel")).toBe(false);
+    expect(isEditorialSlot("viral", 10, "story")).toBe(false);
+    // Client, 2026-12-02: viral carousels are clean blog pictures with text too.
+    expect(isEditorialSlot("viral", 10, "carousel")).toBe(true);
+    expect(isEditorialSlot("viral", 1, "carousel")).toBe(false);
     for (const format of ["reel", "story", "carousel"] as const) {
       expect(allowedDirections("educational", format, "auto", true)).toEqual(["editorial"]);
-      expect(allowedDirections("viral", format, "auto", true)).not.toContain("editorial");
     }
+    expect(allowedDirections("viral", "carousel", "auto", true)).toEqual(["editorial"]);
+    for (const format of ["reel", "story"] as const) expect(allowedDirections("viral", format, "auto", true)).not.toContain("editorial");
+    expect(allowedDirections("viral", "carousel", "auto", false)).not.toContain("editorial");
   });
 
   it("are assigned and settled as editorial, the viral ones and the rest unchanged", () => {

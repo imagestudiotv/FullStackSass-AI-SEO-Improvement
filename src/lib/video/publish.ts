@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { articles, socialAccounts, socialTeams, videoIdeas, websites } from "@/lib/db/schema";
 import { liveArticleUrl } from "@/lib/publishing/live-address";
 import { inWarmup } from "@/lib/social/accounts";
-import { BundleError, createMultiPost, getPost, isBundleConfigured, tiktokPostSettings, uploadFromUrl, type BundlePost } from "@/lib/social/bundle";
+import { BundleError, createMultiPost, getPost, isBundleConfigured, tiktokPostSettings, uploadFromUrl, uploadMediaFromUrl, type BundlePost } from "@/lib/social/bundle";
 
 import { compatibility, emptyDestination, fitCaption, postedPlatforms, readDestinations, type DestinationCode } from "./destinations";
 import {
@@ -151,7 +151,16 @@ export type PlatformDataInput = {
   link: string | null;
   /** Instagram Reels only: the native track (the upload is then the version without RepGet's music). */
   nativeAudio: NativeAudioSelection | null;
+  /**
+   * A video's cover still, its opening text fully drawn (video_ideas.cover_url;
+   * client, 2026-12-02: the feed and the profile grid showed no text): `url`
+   * is the public file, `hosted` the same file uploaded to bundle.social
+   * (TikTok takes only that). Null for a carousel, a Story, or no cover.
+   */
+  cover?: VideoCover | null;
 };
+
+export type VideoCover = { url: string; hosted: string | null };
 
 /**
  * Each platform's settings for the post (bundle.social's `data`;
@@ -160,6 +169,8 @@ export type PlatformDataInput = {
 export async function platformData(platform: VideoPlatform, input: PlatformDataInput): Promise<Record<string, unknown>> {
   const { uploadIds, caption, format } = input;
   const carousel = format === "carousel";
+  // A cover only on a single video (bundle.social: thumbnail; a carousel opens on its first slide).
+  const cover = format === "reel" && input.cover?.url ? input.cover : null;
   switch (platform) {
     case "pinterest":
       // A video Pin (never a carousel or Story: VIDEO_PLATFORM_SPECS). bundle.social takes the board by its name.
@@ -169,6 +180,7 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
         description: caption.slice(0, VIDEO_PLATFORM_SPECS.pinterest.captionMax),
         uploadIds,
         ...(input.link ? { link: input.link } : {}),
+        ...(cover ? { thumbnail: cover.url } : {}),
       };
     case "instagram":
       // A Story is one file and no caption; native music only on a Reel.
@@ -180,12 +192,14 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
         uploadIds,
         shareToFeed: true,
         ...(input.nativeAudio ? { musicSoundInfo: musicSoundInfo(input.nativeAudio) } : {}),
+        ...(cover ? { thumbnail: cover.url } : {}),
       };
     case "facebook":
       // "Stories have no text" (bundle.social's Facebook page).
       if (format === "story") return { type: "STORY", uploadIds: uploadIds.slice(0, 1) };
-      return carousel ? { type: "POST", text: caption, uploadIds } : { type: "REEL", text: caption, uploadIds };
+      return carousel ? { type: "POST", text: caption, uploadIds } : { type: "REEL", text: caption, uploadIds, ...(cover ? { thumbnail: cover.url } : {}) };
     case "youtube":
+      // No cover: bundle.social's custom thumbnail is for a long VIDEO, not a SHORT (a Short opens on its first frame, which now carries the text).
       return {
         type: "SHORT",
         text: input.title.slice(0, 100),
@@ -210,6 +224,8 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
         disableDuet: settings?.duetDisabled ?? false,
         disableStitch: settings?.stitchDisabled ?? false,
         ...(carousel ? { photoCoverIndex: 0, autoAddMusic: true } : {}),
+        // TikTok takes only a file hosted by bundle.social as the cover ("other URLs are rejected with 400").
+        ...(!carousel && cover?.hosted ? { thumbnail: cover.hosted } : {}),
       };
     }
     case "linkedin":
@@ -219,6 +235,7 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
         uploadIds: uploadIds.slice(0, 1),
         mediaTitle: input.title.slice(0, 200),
         privacy: "PUBLIC",
+        ...(cover ? { thumbnail: cover.url } : {}),
       };
     case "x":
       // One video, 280 characters with the hashtags, and never a link: X bills a post with a URL about 13 times more.
@@ -288,6 +305,25 @@ async function noMusicVersion(row: Idea): Promise<string | null> {
     console.error("[video] the version without music failed", { id: row.id, error });
     return null;
   }
+}
+
+/**
+ * The cover sent with a single video: its stored still (made with the reel,
+ * video_ideas.cover_url), and for TikTok the same file uploaded to
+ * bundle.social. Best effort: without it the platform picks a frame, and
+ * the first frame now carries the opening text.
+ */
+export async function videoCover(teamId: string, row: Pick<Idea, "id" | "coverUrl">, format: VideoFormat, targets: { platform: VideoPlatform }[]): Promise<VideoCover | null> {
+  if (format !== "reel" || !row.coverUrl) return null;
+  let hosted: string | null = null;
+  if (targets.some((target) => target.platform === "tiktok")) {
+    try {
+      hosted = (await uploadMediaFromUrl(teamId, row.coverUrl)).url;
+    } catch (error) {
+      console.warn("[video] the cover was not uploaded for TikTok", { id: row.id, error: error instanceof Error ? error.message : String(error) });
+    }
+  }
+  return { url: row.coverUrl, hosted };
 }
 
 async function organizationOf(websiteId: string): Promise<string | null> {
@@ -418,22 +454,37 @@ export async function publishVideo(
       for (const file of files) uploadIds.push(await uploadFromUrl(teamId, file));
       const instagramUploads = instagramFile ? [await uploadFromUrl(teamId, instagramFile)] : null;
       const pinLink = together.some((target) => target.platform === "pinterest" && !target.warmup) ? await pinTarget(row) : null;
-      const data: Record<string, Record<string, unknown>> = {};
-      for (const { platform, board, warmup } of together) {
-        data[VIDEO_PLATFORM_SPECS[platform].bundleType] = await platformData(platform, {
-          teamId,
-          uploadIds: platform === "instagram" && instagramUploads ? instagramUploads : uploadIds,
-          caption: row.caption,
-          title,
-          format,
-          language: row.language,
-          board,
-          link: platform === "pinterest" && !warmup ? pinLink : null,
-          nativeAudio: platform === "instagram" && instagramUploads ? nativeAudio : null,
-        });
-      }
+      const cover = await videoCover(teamId, row, format, together);
+      const dataFor = async (withCover: boolean) => {
+        const data: Record<string, Record<string, unknown>> = {};
+        for (const { platform, board, warmup } of together) {
+          data[VIDEO_PLATFORM_SPECS[platform].bundleType] = await platformData(platform, {
+            teamId,
+            uploadIds: platform === "instagram" && instagramUploads ? instagramUploads : uploadIds,
+            caption: row.caption,
+            title,
+            format,
+            language: row.language,
+            board,
+            link: platform === "pinterest" && !warmup ? pinLink : null,
+            nativeAudio: platform === "instagram" && instagramUploads ? nativeAudio : null,
+            // A platform trying again goes without the cover, in case the cover was what it refused.
+            cover: withCover && attempt(platform) === 1 ? cover : null,
+          });
+        }
+        return data;
+      };
       const round = Math.max(...together.map((target) => attempt(target.platform)));
-      const post = await createMultiPost({ teamId, data, title: row.title, referenceKey: round > 1 ? `video:${id}:${round}` : `video:${id}`, now });
+      const referenceKey = round > 1 ? `video:${id}:${round}` : `video:${id}`;
+      let post: BundlePost;
+      try {
+        post = await createMultiPost({ teamId, data: await dataFor(true), title: row.title, referenceKey, now });
+      } catch (error) {
+        // The cover is a bonus: refused, the video goes without it (as before 2026-12-02).
+        if (!cover || !isPermanent(error)) throw error;
+        console.warn("[video] the post was refused with its cover; sending it without", { id, error: error instanceof Error ? error.message : String(error) });
+        post = await createMultiPost({ teamId, data: await dataFor(false), title: row.title, referenceKey: `${referenceKey}:nocover`, now });
+      }
       posts.set(post.id, post);
       mainPostId = post.id;
       for (const { platform } of together) mark(platform, { status: "posting", bundlePostId: post.id, error: null, url: null, attempts: attempt(platform) });

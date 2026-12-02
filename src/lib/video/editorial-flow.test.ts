@@ -114,13 +114,15 @@ const ideasOf = (websiteId: string) => test.db.select().from(videoIdeas).where(e
 const noPov = [] as const;
 
 describe("a website with pictures of its own", () => {
-  it("gets editorial non-viral ideas on those pictures, its viral ones unchanged", async () => {
+  it("gets editorial non-viral ideas and viral carousels on those pictures, its other viral ones unchanged", async () => {
     const { websiteId } = await site();
     const write = writer();
     await suggestVideoIdeas(websiteId, NOW, { write, povLibrary: noPov, pictures: async () => POOL });
     const slots = write.mock.calls[0][0].slots;
+    // Client, 2026-12-02: a viral carousel is clean blog pictures with text too.
+    const editorialSlot = (slot: { category: string; format: string }) => slot.category !== "viral" || slot.format === "carousel";
     for (const slot of slots) {
-      if (slot.category === "viral") expect(slot.direction).not.toBe("editorial");
+      if (!editorialSlot(slot)) expect(slot.direction).not.toBe("editorial");
       else {
         expect(slot.direction).toBe("editorial");
         expect(slot.alternatives).toEqual([]);
@@ -128,7 +130,7 @@ describe("a website with pictures of its own", () => {
       }
     }
     const rows = await ideasOf(websiteId);
-    const editorial = rows.filter((row) => row.category !== "viral");
+    const editorial = rows.filter(editorialSlot);
     expect(editorial.length).toBeGreaterThan(0);
     expect(new Set(editorial.map((row) => row.format)).size).toBeGreaterThan(1);
     for (const row of editorial) {
@@ -151,7 +153,7 @@ describe("a website with pictures of its own", () => {
       expect(row.caption).not.toContain("*");
       expect(row.why ?? "").not.toContain("*");
       expect(JSON.stringify(row.claims)).not.toContain("*");
-      if (row.category === "viral") {
+      if (!editorialSlot(row)) {
         expect(row.direction).not.toBe("editorial");
         expect((row.plan as ShotPlan).images ?? null).toBeNull();
         expect(JSON.stringify(row.script)).not.toContain("*");
@@ -195,11 +197,12 @@ describe("an editorial video", () => {
     const { row } = await editorialIdea();
     const fetcher = vi.fn();
     vi.stubGlobal("fetch", fetcher);
-    expect(await prepareAssets(row.id)).toMatchObject({ assets: 6 });
+    // Three pictures, six parts: each picture once, the rest words alone (client, 2026-12-02).
+    expect(await prepareAssets(row.id)).toMatchObject({ assets: 3 });
     const [made] = await test.db.select().from(videoIdeas).where(eq(videoIdeas.id, row.id));
     const assets = made.assets as { sceneIndex: number; url: string; source: string; provider: string; licence: string }[];
     const images = (row.plan as ShotPlan).images!;
-    expect(assets.map((asset) => asset.sceneIndex)).toEqual([0, 1, 2, 3, 4, 5]);
+    expect(assets.map((asset) => asset.sceneIndex)).toEqual([0, 1, 2]);
     expect(assets[0].url).toBe(images[0].url);
     for (const asset of assets) {
       expect(images.map((image) => image.url)).toContain(asset.url);
@@ -210,9 +213,13 @@ describe("an editorial video", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("fails clearly without its pictures", async () => {
+  it("is words alone with no picture to show, and fails clearly when its pictures are missing", async () => {
     const { row } = await editorialIdea();
     await test.db.update(videoIdeas).set({ plan: { ...(row.plan as ShotPlan), images: [] } }).where(eq(videoIdeas.id, row.id));
+    expect(await prepareAssets(row.id)).toMatchObject({ assets: 0 });
+    const broken: Partial<ShotPlan> = { ...(row.plan as ShotPlan) };
+    delete broken.images;
+    await test.db.update(videoIdeas).set({ plan: broken, assets: [] }).where(eq(videoIdeas.id, row.id));
     await expect(prepareAssets(row.id)).rejects.toBeInstanceOf(ProductionError);
   });
 

@@ -1,6 +1,6 @@
 import type { BrandLook, CreativeDirection, EditorialImage, MediaItem, ProductionChoices, ReelProps, ShotPlan, VideoFormat, VideoScript } from "../lib/video/formats";
 import { boundClipText, cleanClipText, CLIP_FONTS, CLIP_SIZE, countLines, shownClipText, type ClipTextStyle } from "./clip-text";
-import { safeArea, type SceneRole } from "./production";
+import { GRID_SAFE, safeArea, type SceneRole } from "./production";
 import { isProduction, type ProductionReelProps } from "./props";
 import { emphasis, splitWords } from "./text";
 import { contrast } from "./theme";
@@ -82,7 +82,8 @@ export function editorialAccent(brand?: Pick<BrandLook, "primary" | "accent"> | 
 export function editorialDefaultStyle(format: VideoFormat, brand?: Pick<BrandLook, "primary" | "accent"> | null): ClipTextStyle {
   const frame = EDITORIAL_FRAMES[format] ?? EDITORIAL_FRAMES.reel;
   const bounds = editorialBounds(format);
-  const top = format === "carousel" ? 100 : bounds.top + 50;
+  // A reel opens inside the band the Instagram profile grid keeps (GRID_SAFE).
+  const top = format === "carousel" ? 100 : Math.max(bounds.top + 50, GRID_SAFE.top);
   return boundClipText({
     font: "anton",
     weight: 400,
@@ -95,7 +96,8 @@ export function editorialDefaultStyle(format: VideoFormat, brand?: Pick<BrandLoo
     bg: "none",
     accent: editorialAccent(brand),
     x: (bounds.left / frame.width) * 100,
-    y: (top / frame.height) * 100,
+    // Rounded up: the style keeps one decimal, and rounding down would put a reel one pixel above GRID_SAFE.
+    y: Math.ceil((top / frame.height) * 1000) / 10,
     w: ((bounds.right - bounds.left) / frame.width) * 100,
   });
 }
@@ -241,42 +243,65 @@ export function editorialImages(plan: Pick<ShotPlan, "images"> | null | undefine
     .map((item) => ({ url: item.url, alt: null, source: "website" as const, pageUrl: null, width: null, height: null }));
 }
 
-/** The picture a slide or scene shows: the cover the first, and so on, starting over when there are fewer pictures than parts. */
-export function editorialImageFor(images: EditorialImage[] | null | undefined, partIndex: number): EditorialImage | null {
+/**
+ * The picture a slide or scene shows: the cover the first, the next part the
+ * next one, and none once they run out - a picture is never shown twice in
+ * full (client, 2026-12-02: the same blog picture cropped on every slide
+ * looked cheap). The closing card shows the cover's picture again, darkened.
+ */
+export function editorialImageFor(images: EditorialImage[] | null | undefined, partIndex: number, role: SceneRole | null = null): EditorialImage | null {
   const list = (images ?? []).filter((image) => image && typeof image.url === "string" && image.url !== "");
   if (!list.length) return null;
+  if (role === "cta") return list[0];
   const i = Math.max(0, Math.floor(Number.isFinite(partIndex) ? partIndex : 0));
-  return list[i % list.length];
+  return list[i] ?? null;
+}
+
+/** A soft background for the slides without a picture: the cover's picture, blurred (Editorial.tsx Haze). */
+export function editorialHaze(images: EditorialImage[] | null | undefined): EditorialImage | null {
+  return editorialImageFor(images, 0);
 }
 
 /**
- * How a slide or scene is laid out, varied along the video:
- *  - cover: black, huge type, the picture as a tilted card overlapping it;
- *  - bleed: the picture full frame under a strong dark gradient;
- *  - card: black, the picture as a large rounded card beside the text;
- *  - frame: the picture edge to edge on one side, fading into black;
- *  - end: the closing line over the picture, darkened, with the brand large;
- *  - type: no picture - big type on the brand colour.
+ * A picture shown whole: a diagram, chart or screenshot (its own words and
+ * flat colours) or any wide picture - a blog's featured image (1200x630) is
+ * usually both, with its own headline in it. Cropped to fill a tall slide it
+ * loses its sides and its words (client, 2026-12-02, repget.com's own blog
+ * pictures under a tilted card). Unknown sizes count as not wide.
  */
-export type EditorialLayout = "cover" | "bleed" | "card" | "frame" | "end" | "type";
-const INNER: EditorialLayout[] = ["bleed", "card", "frame"];
+export function shownWhole(image: Pick<EditorialImage, "graphic" | "width" | "height"> | null | undefined): boolean {
+  if (!image) return false;
+  if (image.graphic === true) return true;
+  return Boolean(image.width && image.height && image.width / image.height >= 1.25);
+}
+
+/** The picture's width over its height, for the whole-picture panel (a blog's featured image when unknown). */
+export function editorialAspect(image: Pick<EditorialImage, "width" | "height"> | null | undefined): number {
+  const ratio = image?.width && image?.height ? image.width / image.height : 1200 / 630;
+  return Math.max(0.6, Math.min(2.4, ratio));
+}
 
 /**
- * A diagram, chart or screenshot (EditorialImage.graphic: flat colours and its own words) is only ever
- * shown framed - the cover's card or a card beside the text - never full frame under the words, where its
- * own text fights them (owner, 2026-11-26: repget.com's blog pictures are diagrams); the closing slide
- * is then plain type on the brand colour.
+ * How a slide or scene is laid out (client, 2026-12-02: "clean image with
+ * text", no picture tilted over the words, nothing cut):
+ *  - showcase: the words, and under them the picture whole in a rounded panel,
+ *    on the picture's own colours blurred;
+ *  - bleed: a photo full frame under a dark gradient, the words on it;
+ *  - end: the closing line over the cover's photo, darkened, with the brand large;
+ *  - type: no picture of its own - the words alone, on the cover's picture
+ *    blurred, else on the brand colour.
+ * Words and picture never overlap.
  */
-export function editorialLayout(index: number, role: SceneRole, hasImage: boolean, graphic = false): EditorialLayout {
-  if (role === "cta") return hasImage && graphic ? "type" : "end";
-  if (index <= 0) return "cover";
-  if (!hasImage) return "type";
-  if (graphic) return "card";
-  return INNER[(index - 1) % INNER.length];
+export type EditorialLayout = "showcase" | "bleed" | "end" | "type";
+
+export function editorialLayout(role: SceneRole, image: Pick<EditorialImage, "graphic" | "width" | "height"> | null): EditorialLayout {
+  if (!image) return "type";
+  if (role === "cta") return shownWhole(image) ? "type" : "end";
+  return shownWhole(image) ? "showcase" : "bleed";
 }
 
 /** The share of the text area the words may take: the rest is the picture's. */
-const TEXT_SHARE: Record<EditorialLayout, number> = { cover: 0.58, bleed: 1, card: 0.5, frame: 0.5, end: 1, type: 1 };
+const TEXT_SHARE: Record<EditorialLayout, number> = { showcase: 0.46, bleed: 1, end: 1, type: 1 };
 
 export type EditorialTextBox = {
   left: number;
@@ -324,7 +349,12 @@ export function editorialLineHeight(style: Pick<ClipTextStyle, "font" | "bg">): 
  * fits its share; the picture takes the larger free side, so moving the text
  * to the bottom puts the picture on top.
  */
-export function editorialScene(title: string, detail: string | null, style: ClipTextStyle, format: VideoFormat, layout: EditorialLayout): EditorialScene {
+/**
+ * `centre`: a slide of words alone with the default style stands in the middle
+ * of the frame (client, 2026-12-02: text at the top over an empty slide looked
+ * unfinished); a customer's own place is kept.
+ */
+export function editorialScene(title: string, detail: string | null, style: ClipTextStyle, format: VideoFormat, layout: EditorialLayout, aspect = 1200 / 630, centre = false): EditorialScene {
   const frame = EDITORIAL_FRAMES[format] ?? EDITORIAL_FRAMES.reel;
   const bounds = editorialBounds(format);
   const bound = boundClipText(style);
@@ -350,7 +380,8 @@ export function editorialScene(title: string, detail: string | null, style: Clip
   }
   const height = Math.round(titleHeight + detailHeight);
   const wanted = Math.round((bound.y / 100) * frame.height);
-  const top = Math.max(bounds.top, Math.min(wanted, bounds.bottom - height));
+  const middle = Math.round(bounds.top + (bounds.bottom - bounds.top - height) * 0.45);
+  const top = Math.max(bounds.top, Math.min(centre && layout === "type" ? middle : wanted, bounds.bottom - height));
   const text: EditorialTextBox = { left, top, width, size, lineHeight, detailSize, detailGap, height };
 
   const gap = format === "carousel" ? 44 : 56;
@@ -360,25 +391,53 @@ export function editorialScene(title: string, detail: string | null, style: Clip
   const above = top - gap - bounds.top;
   const textTop = below >= above;
   let photo: EditorialRect | null = null;
-  if (layout === "card") {
+  if (layout === "showcase") {
+    // The picture whole, as wide as the text area, centred in the room on the free side of the words.
     const y0 = textTop ? top + height + gap : bounds.top;
     const y1 = textTop ? bounds.bottom : top - gap;
-    photo = { left: bounds.left, top: y0, width: frame.width - 2 * bounds.left, height: Math.max(0, y1 - y0) };
-  } else if (layout === "frame") {
-    // Edge to edge from the frame's side; its inner edge fades into the black behind the text.
-    photo = textTop
-      ? { left: 0, top: top + height + gap - fade, width: frame.width, height: frame.height - (top + height + gap - fade) }
-      : { left: 0, top: 0, width: frame.width, height: top - gap + fade };
-  } else if (layout === "cover") {
-    // The reference: a card bottom right, overlapping the last line a little, running off the frame.
-    const cardWidth = Math.round(frame.width * 0.58);
-    const y0 = textTop ? top + height - overlap : -Math.round(frame.height * 0.04);
-    const y1 = textTop ? frame.height + Math.round(frame.height * 0.04) : top + overlap;
-    const minHeight = Math.round(frame.height * 0.36);
-    const h = Math.max(minHeight, y1 - y0);
-    photo = { left: frame.width - cardWidth - Math.round(frame.width * 0.05), top: textTop ? Math.min(y0, y1 - h) : y0, width: cardWidth, height: h };
+    const room = Math.max(0, y1 - y0);
+    let w = bounds.right - bounds.left;
+    let h = Math.round(w / aspect);
+    if (h > room) {
+      h = room;
+      w = Math.round(h * aspect);
+    }
+    photo = { left: Math.round((frame.width - w) / 2), top: Math.round(y0 + (room - h) / 2), width: w, height: h };
   }
   return { frame, bounds, text, textTop, photo, gap, overlap, fade };
+}
+
+/**
+ * The smallest a picture shown whole beside the words may be (a share of the
+ * frame's width and height), and how much smaller than on a slide of their
+ * own the words may get to make room for it: long words shrunk to half size
+ * beside a picture read badly (client, 2026-12-02).
+ */
+export const SHOWCASE_MIN = { width: 0.55, height: 0.2, textScale: 0.75 } as const;
+
+export type EditorialFit = { layout: EditorialLayout; scene: EditorialScene; crowded: boolean };
+
+/**
+ * A part's layout and scene: editorialLayout's, except a picture shown whole
+ * that would crowd the words (SHOWCASE_MIN) - the slide is then the words
+ * alone, big, over that picture blurred (`crowded`; directions/Editorial.tsx).
+ */
+export function editorialFit(title: string, detail: string | null, style: ClipTextStyle, format: VideoFormat, role: SceneRole, image: EditorialImage | null, centre = false): EditorialFit {
+  const layout = editorialLayout(role, image);
+  const scene = editorialScene(title, detail, style, format, layout, editorialAspect(image), centre);
+  if (layout !== "showcase") return { layout, scene, crowded: false };
+  const alone = editorialScene(title, detail, style, format, "type", undefined, centre);
+  const roomy =
+    scene.photo !== null &&
+    scene.text.size >= alone.text.size * SHOWCASE_MIN.textScale &&
+    scene.photo.width >= scene.frame.width * SHOWCASE_MIN.width &&
+    scene.photo.height >= scene.frame.height * SHOWCASE_MIN.height;
+  return roomy ? { layout, scene, crowded: false } : { layout: "type", scene: alone, crowded: true };
+}
+
+/** Whether a scene's words fit their share of the frame (at the smallest size they may shrink to). */
+export function editorialTextFits(scene: Pick<EditorialScene, "bounds" | "text">, layout: EditorialLayout): boolean {
+  return scene.text.height <= (scene.bounds.bottom - scene.bounds.top) * TEXT_SHARE[layout] + 1;
 }
 
 /* ---------------------------------------------------------------------------

@@ -332,10 +332,31 @@ export function photosFirst<T extends { width: number | null; height: number | n
 
 const rotate = <T>(list: T[], by: number): T[] => (list.length ? list.map((_, i) => list[(i + by) % list.length]) : list);
 
+/** Words too common to tie a stock photo to an idea. */
+const COMMON = new Set([
+  "the", "and", "for", "with", "your", "you", "our", "are", "how", "why", "what", "when", "this", "that", "from", "into", "more", "most",
+  "best", "top", "tips", "ways", "make", "get", "can", "will", "not", "all", "one", "two", "new", "use", "using", "than", "just", "about",
+  "before", "after", "every", "need", "should", "could", "their", "they", "them", "here", "there", "without", "really", "still", "know",
+  "business", "people", "person", "man", "woman", "background", "image", "photo", "stock", "concept",
+]);
+
+/** An idea's (or a photo's) words worth matching: 3 letters or more, not COMMON. */
+const meaningful = (text: string | null | undefined) => words(text ?? "").filter((word) => word.length > 2 && !COMMON.has(word));
+
 /** How many of an idea's words a stock photo's alt text (its tags) shares. */
 function topicHits(picture: { alt: string | null }, topic: ReadonlySet<string>): number {
   if (topic.size === 0) return 0;
-  return words(picture.alt ?? "").filter((word) => word.length > 2 && topic.has(word)).length;
+  return new Set(meaningful(picture.alt).filter((word) => topic.has(word))).size;
+}
+
+/**
+ * Whether a stock photo matches an idea well enough to be shown with it
+ * (client, 2026-12-02: unrelated stock - a dark phone on a bakery idea - made
+ * every preview look bad): at least one of the idea's own words (not a
+ * COMMON one) in its tags. Without a match the slide is words alone.
+ */
+export function stockMatches(picture: { alt: string | null }, topic: ReadonlySet<string>): boolean {
+  return topicHits(picture, topic) >= 1;
 }
 
 /**
@@ -343,16 +364,18 @@ function topicHits(picture: { alt: string | null }, topic: ReadonlySet<string>):
  * website's other articles', then its pages' - the other articles' and the
  * pages' turned by the idea's place in the batch, so the day's ideas open on
  * different pictures - and last the stock photos a website with few pictures
- * of its own was given (editorial-pictures.ts), those sharing the most words
- * with the idea (`topic`, its title and keyword) first. At most `max`, each once.
+ * of its own was given (editorial-pictures.ts), only those that match the
+ * idea (`topic`, its title and keyword: stockMatches), the closest first.
+ * At most `max`, each once; none at all makes a video of words alone.
  */
 export function picturesForIdea(pool: SitePicture[], articleId: string | null | undefined, index: number, max = MAX_IDEA_PICTURES, topic = ""): EditorialImage[] {
   const own = articleId ? photosFirst(pool.filter((picture) => picture.articleId === articleId)) : [];
   const articles = photosFirst(pool.filter((picture) => picture.source === "article" && (!articleId || picture.articleId !== articleId)));
   const pages = photosFirst(pool.filter((picture) => picture.source === "website"));
   const shift = Math.max(0, Math.trunc(index));
-  const topicWords = new Set(words(topic).filter((word) => word.length > 2));
+  const topicWords = new Set(meaningful(topic));
   const stock = rotate(pool.filter((picture) => picture.source === "stock"), shift)
+    .filter((picture) => stockMatches(picture, topicWords))
     .map((picture, order) => ({ picture, order, hits: topicHits(picture, topicWords) }))
     .sort((a, b) => b.hits - a.hits || a.order - b.order)
     .map((entry) => entry.picture);
@@ -369,11 +392,16 @@ export function editorialParts(script: VideoScript, production: ProductionChoice
   return productionParts(script, format === "carousel" ? { ...production, showHook: true } : production, plan).map((part) => part.part);
 }
 
-/** Which picture each shown part uses: in order, the cover on the first, again from the start when there are fewer pictures than parts. */
+/**
+ * Which picture each shown part uses: in order, the cover on the first, and
+ * none once they run out - a picture is never shown twice (client,
+ * 2026-12-02; the video's own rule: src/remotion/editorial.ts editorialImageFor).
+ */
 export function pictureForParts(images: readonly EditorialImage[], parts: readonly number[]): Map<number, EditorialImage> {
   const out = new Map<number, EditorialImage>();
-  if (images.length === 0) return out;
-  parts.forEach((part, order) => out.set(part, images[order % images.length]));
+  parts.forEach((part, order) => {
+    if (images[order]) out.set(part, images[order]);
+  });
   return out;
 }
 
