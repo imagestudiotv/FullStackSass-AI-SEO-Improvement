@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { queueJob } from "@/inngest/send";
 import { db } from "@/lib/db";
 import { websites } from "@/lib/db/schema";
+import { mergeBannerCustom, type BannerCustom } from "@/lib/articles/blocks/banner-html";
 import { extraLanguageChoices } from "@/lib/articles/translation-languages";
 import { updateBrandVoice } from "@/lib/brand/actions";
 import { requireEditor } from "@/lib/websites/require-editor";
@@ -72,6 +73,23 @@ export type ArticleSettingsInput = {
   articleSources?: boolean;
   /** A "Recommended" list of the website's own related articles. */
   articleRecommended?: boolean;
+  /*
+    The article banners (migration 0106; lib/articles/blocks/banner-html.ts):
+    on by default. The texts, link and colours are the customer's own
+    overrides; "" or null clears one back to "written for each article"
+    (texts), the home page (link) or the brand colour (colours).
+  */
+  articleBanners?: boolean;
+  articleBannerHeader?: boolean;
+  articleBannerFooter?: boolean;
+  bannerButtonText?: string | null;
+  bannerButtonUrl?: string | null;
+  bannerHeaderHeadline?: string | null;
+  bannerHeaderLine?: string | null;
+  bannerFooterHeadline?: string | null;
+  bannerFooterLine?: string | null;
+  bannerColor?: string | null;
+  bannerButtonColor?: string | null;
   poweredByLink?: boolean;
   /** "Also publish in": the site's other languages, as codes ("it", "es"; lib/articles/translations.ts). */
   extraLanguages?: string[];
@@ -133,6 +151,29 @@ function url(
   }
 }
 
+/** The form's banner fields, by the stored object's keys (BannerCustom). */
+const BANNER_FIELDS = {
+  bannerButtonText: "buttonText",
+  bannerButtonUrl: "buttonUrl",
+  bannerHeaderHeadline: "headerHeadline",
+  bannerHeaderLine: "headerLine",
+  bannerFooterHeadline: "footerHeadline",
+  bannerFooterLine: "footerLine",
+  bannerColor: "color",
+  bannerButtonColor: "buttonColor",
+} as const satisfies Record<string, keyof BannerCustom>;
+
+/**
+ * websites.article_banner after this save: the stored overrides with the
+ * fields that were sent written over them (a field not sent keeps its
+ * value), checked by readBannerCustom. Undefined when none was sent.
+ */
+function bannerCustomAfterSave(stored: unknown, input: ArticleSettingsInput): BannerCustom | undefined {
+  const sent = (Object.keys(BANNER_FIELDS) as (keyof typeof BANNER_FIELDS)[]).filter((key) => input[key] !== undefined);
+  if (sent.length === 0) return undefined;
+  return mergeBannerCustom(stored, Object.fromEntries(sent.map((key) => [BANNER_FIELDS[key], input[key] ?? null])));
+}
+
 /** Hex colour, or null. */
 function hex(value: string | null | undefined): string | null | undefined {
   const cleaned = text(value);
@@ -154,6 +195,9 @@ export async function saveArticleSettings(
   if (!blog.ok) return { ok: false, error: blog.error };
   const example = url(input.exampleArticleUrl, "Example article URL");
   if (!example.ok) return { ok: false, error: example.error };
+  const bannerLink = url(input.bannerButtonUrl, "Banner button link");
+  if (!bannerLink.ok) return { ok: false, error: bannerLink.error };
+  const articleBanner = bannerCustomAfterSave(site.articleBanner, input);
 
   /**
    * Bounded rather than trusted. These come from a form a customer can edit,
@@ -254,6 +298,10 @@ export async function saveArticleSettings(
       articleContactCard: input.articleContactCard,
       articleSources: input.articleSources,
       articleRecommended: input.articleRecommended,
+      articleBanners: input.articleBanners,
+      articleBannerHeader: input.articleBannerHeader,
+      articleBannerFooter: input.articleBannerFooter,
+      articleBanner,
       poweredByLink: input.poweredByLink,
       extraLanguages,
       ...(languageAdded ? { extraLanguagesSince: new Date() } : {}),

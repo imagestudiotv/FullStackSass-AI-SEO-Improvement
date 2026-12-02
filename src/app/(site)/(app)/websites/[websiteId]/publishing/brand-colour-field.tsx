@@ -33,9 +33,16 @@ export function BrandColourField({
   onBlur,
   error,
   disabled,
+  id = "brand-colour",
+  label,
+  hint,
   t,
   tWorkspace,
 }: {
+  /** Another colour with the same control (the banners' colours); the brand colour's by default. */
+  id?: string;
+  label?: string;
+  hint?: string;
   value: string;
   onChange: (value: string) => void;
   onBlur?: () => void;
@@ -47,7 +54,7 @@ export function BrandColourField({
   const state = colourState(value);
 
   return (
-    <Field id="brand-colour" label={t.brandColour} hint={t.brandColourHint} error={error} optional t={tWorkspace}>
+    <Field id={id} label={label ?? t.brandColour} hint={hint ?? t.brandColourHint} error={error} optional t={tWorkspace}>
       {(props) => (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           <Input

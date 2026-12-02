@@ -25,6 +25,8 @@ import { voicePrefilledFor } from "@/lib/quality/voice-prefill";
 import { bodyImageCount } from "@/lib/articles/article-shape";
 import { ResearchStatus } from "@/components/articles/research-status";
 import { researchMode } from "@/lib/articles/research-types";
+import { readBannerCustom } from "@/lib/articles/blocks/banner-html";
+import { graphicLogoUrl } from "@/lib/articles/blocks/context";
 import { ArticleSettingsForm } from "../article-settings-form";
 import { languageList } from "./settings-model";
 import { GenerationPanel } from "../generation-panel";
@@ -104,6 +106,9 @@ export default async function WebsitePublishingPage({
   const canEdit = access !== "viewer";
   // Quality v2: which voice fields the site analysis filled in, to mark them "From your site, please check". Not read otherwise.
   const fromSite = isQualityV2(site) ? await voicePrefilledFor(site.id) : undefined;
+  // The article banners (lib/articles/blocks/banner-html.ts): the customer's overrides, and the logo for the live preview (no request to the site).
+  const bannerCustom = readBannerCustom(site.articleBanner);
+  const bannerLogo = await graphicLogoUrl(site.id, site).catch(() => null);
 
   // "Also publish in": the site's other languages, named in the page's language.
   const names = new Intl.DisplayNames([locale], { type: "language" });
@@ -183,6 +188,17 @@ export default async function WebsitePublishingPage({
               articleContactCard: site.articleContactCard,
               articleSources: site.articleSources,
               articleRecommended: site.articleRecommended,
+              articleBanners: site.articleBanners,
+              articleBannerHeader: site.articleBannerHeader,
+              articleBannerFooter: site.articleBannerFooter,
+              bannerButtonText: bannerCustom.buttonText ?? "",
+              bannerButtonUrl: bannerCustom.buttonUrl ?? "",
+              bannerHeaderHeadline: bannerCustom.headerHeadline ?? "",
+              bannerHeaderLine: bannerCustom.headerLine ?? "",
+              bannerFooterHeadline: bannerCustom.footerHeadline ?? "",
+              bannerFooterLine: bannerCustom.footerLine ?? "",
+              bannerColor: bannerCustom.color ?? "",
+              bannerButtonColor: bannerCustom.buttonColor ?? "",
               poweredByLink: site.poweredByLink,
 
               authorName: site.authorName ?? "",
@@ -213,6 +229,13 @@ export default async function WebsitePublishingPage({
             tWorkspace={t.app.workspace}
             fromSite={fromSite}
             fromSiteLabel={t.app.quality.fromSite}
+            banner={{
+              name: site.brandName?.trim() || site.domain.replace(/^www\./, ""),
+              homeUrl: site.url,
+              language: site.language,
+              // The logo an article's banner would try (it checks it loads first); the preview falls back to the name badge too.
+              logo: bannerLogo ? { url: bannerLogo, width: 160, height: 40 } : null,
+            }}
           />
 
           <GenerationPanel

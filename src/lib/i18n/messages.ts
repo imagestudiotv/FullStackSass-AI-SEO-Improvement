@@ -1170,6 +1170,31 @@ export type Messages = {
       articleSourcesHint: string;
       articleRecommended: string;
       articleRecommendedHint: string;
+      /* The article banners (2026-12-02, lib/articles/blocks/banner-html.ts). */
+      sectionBanners: string;
+      sectionBannersHelp: string;
+      bannersOn: string;
+      bannersOnHint: string;
+      bannerHeader: string;
+      bannerHeaderHint: string;
+      bannerFooter: string;
+      bannerFooterHint: string;
+      bannerButtonText: string;
+      bannerButtonTextHint: string;
+      bannerButtonUrl: string;
+      bannerButtonUrlHint: string;
+      bannerHeaderHeadline: string;
+      bannerHeaderLine: string;
+      bannerFooterHeadline: string;
+      bannerFooterLine: string;
+      bannerTextHint: string;
+      bannerColor: string;
+      bannerColorHint: string;
+      bannerButtonColor: string;
+      bannerButtonColorHint: string;
+      bannerPreview: string;
+      bannerPreviewNote: string;
+      bannerPreviewOff: string;
       bodyImagesLabel: string;
       bodyImagesHint: string;
       /** The four choices, in order: 0, 1, 2, 3 pictures. */
@@ -3235,6 +3260,14 @@ export type Messages = {
       htmlBlockLabel: string;
       htmlBlockEdit: string;
       htmlBlockRemove: string;
+      bannerLabel: string;
+      bannerEdit: string;
+      bannerDialogTitle: string;
+      bannerDialogHelp: string;
+      bannerLine: string;
+      bannerButtonText: string;
+      bannerButtonUrl: string;
+      bannerApply: string;
     };
     dash: {
       bestArticles: string;
@@ -4658,6 +4691,30 @@ const en: Messages = {
       articleSourcesHint: "Lists the outside pages the article quotes, as links at the end. None quoted, no list.",
       articleRecommended: "Recommended articles",
       articleRecommendedHint: "Links to 3-4 of your own related published articles at the end.",
+      sectionBanners: "Article banners",
+      sectionBannersHelp: "A designed box promoting your business after the introduction and at the end of every new article, with your logo or name, a short line and a button to your site. Its words are written for each article from your website; anything you set here is used instead. Articles already written are not changed.",
+      bannersOn: "Show article banners",
+      bannersOnHint: "Both banners, in every new article.",
+      bannerHeader: "Header banner",
+      bannerHeaderHint: "Compact: your name, one line and a button, after the introduction.",
+      bannerFooter: "Footer banner",
+      bannerFooterHint: "A fuller call to action at the end of the article, before the sources.",
+      bannerButtonText: "Button text",
+      bannerButtonTextHint: "Empty: a clear action written for each article, such as “Visit” and your name.",
+      bannerButtonUrl: "Button link",
+      bannerButtonUrlHint: "Empty: your home page.",
+      bannerHeaderHeadline: "Header headline",
+      bannerHeaderLine: "Header line",
+      bannerFooterHeadline: "Footer headline",
+      bannerFooterLine: "Footer line",
+      bannerTextHint: "Empty: written for each article from your website, in the article’s language.",
+      bannerColor: "Banner colour",
+      bannerColorHint: "Empty: your brand colour. Text colours are chosen so they stay readable.",
+      bannerButtonColor: "Button colour",
+      bannerButtonColorHint: "Empty: matches the banner.",
+      bannerPreview: "Preview",
+      bannerPreviewNote: "An example: texts you leave empty are written for each article.",
+      bannerPreviewOff: "The banners are off.",
       bodyImagesLabel: "Pictures inside the article",
       bodyImagesHint: "Besides the cover image. Each one shows what its section is about, in the image style above, spread through the text.",
       bodyImagesOptions: ["None - cover image only", "1 picture", "2 pictures", "3 pictures"],
@@ -6516,6 +6573,14 @@ const en: Messages = {
       htmlBlockLabel: "Designed block",
       htmlBlockEdit: "Edit code",
       htmlBlockRemove: "Remove",
+      bannerLabel: "Banner",
+      bannerEdit: "Edit text",
+      bannerDialogTitle: "Edit the banner",
+      bannerDialogHelp: "Change its words and the page its button opens. Its design stays as it is; an empty line is removed.",
+      bannerLine: "Line {n}",
+      bannerButtonText: "Button text",
+      bannerButtonUrl: "Button link",
+      bannerApply: "Apply",
     },
     dash: {
       bestArticles: "Best articles",
@@ -7939,6 +8004,30 @@ const es: Messages = {
       articleSourcesHint: "Enumera al final, como enlaces, las páginas externas que cita el artículo. Si no cita ninguna, no hay lista.",
       articleRecommended: "Artículos recomendados",
       articleRecommendedHint: "Enlaza al final 3-4 de sus propios artículos publicados relacionados.",
+      sectionBanners: "Banners del artículo",
+      sectionBannersHelp: "Un recuadro diseñado que promociona su negocio después de la introducción y al final de cada artículo nuevo, con su logotipo o nombre, una frase breve y un botón a su web. Sus textos se escriben para cada artículo a partir de su web; lo que indique aquí se usa en su lugar. Los artículos ya escritos no cambian.",
+      bannersOn: "Mostrar banners en los artículos",
+      bannersOnHint: "Los dos banners, en cada artículo nuevo.",
+      bannerHeader: "Banner superior",
+      bannerHeaderHint: "Compacto: su nombre, una frase y un botón, después de la introducción.",
+      bannerFooter: "Banner inferior",
+      bannerFooterHint: "Una llamada a la acción más completa al final del artículo, antes de las fuentes.",
+      bannerButtonText: "Texto del botón",
+      bannerButtonTextHint: "Vacío: una acción clara escrita para cada artículo, como «Visita» y su nombre.",
+      bannerButtonUrl: "Enlace del botón",
+      bannerButtonUrlHint: "Vacío: su página de inicio.",
+      bannerHeaderHeadline: "Título del banner superior",
+      bannerHeaderLine: "Frase del banner superior",
+      bannerFooterHeadline: "Título del banner inferior",
+      bannerFooterLine: "Frase del banner inferior",
+      bannerTextHint: "Vacío: se escribe para cada artículo a partir de su web, en el idioma del artículo.",
+      bannerColor: "Color del banner",
+      bannerColorHint: "Vacío: el color de su marca. Los colores del texto se eligen para que sigan siendo legibles.",
+      bannerButtonColor: "Color del botón",
+      bannerButtonColorHint: "Vacío: combina con el banner.",
+      bannerPreview: "Vista previa",
+      bannerPreviewNote: "Un ejemplo: los textos que deje vacíos se escriben para cada artículo.",
+      bannerPreviewOff: "Los banners están desactivados.",
       bodyImagesLabel: "Imágenes dentro del artículo",
       bodyImagesHint: "Además de la imagen de portada. Cada una muestra el tema de su sección, con el estilo de imagen indicado arriba, repartidas por el texto.",
       bodyImagesOptions: ["Ninguna, solo la portada", "1 imagen", "2 imágenes", "3 imágenes"],
@@ -9798,6 +9887,14 @@ const es: Messages = {
       htmlBlockLabel: "Bloque diseñado",
       htmlBlockEdit: "Editar código",
       htmlBlockRemove: "Quitar",
+      bannerLabel: "Banner",
+      bannerEdit: "Editar texto",
+      bannerDialogTitle: "Editar el banner",
+      bannerDialogHelp: "Cambie sus textos y la página que abre su botón. El diseño se mantiene; una línea vacía se elimina.",
+      bannerLine: "Línea {n}",
+      bannerButtonText: "Texto del botón",
+      bannerButtonUrl: "Enlace del botón",
+      bannerApply: "Aplicar",
     },
     dash: {
       bestArticles: "Mejores artículos",
@@ -11218,6 +11315,30 @@ const fr: Messages = {
       articleSourcesHint: "Liste en fin d’article, sous forme de liens, les pages externes que l’article cite. Aucune citée, pas de liste.",
       articleRecommended: "Articles recommandés",
       articleRecommendedHint: "Des liens vers 3 ou 4 de vos propres articles publiés sur le même sujet, en fin d’article.",
+      sectionBanners: "Bannières d’article",
+      sectionBannersHelp: "Un encadré conçu pour promouvoir votre entreprise après l’introduction et à la fin de chaque nouvel article, avec votre logo ou votre nom, une courte phrase et un bouton vers votre site. Ses textes sont rédigés pour chaque article à partir de votre site ; ce que vous indiquez ici les remplace. Les articles déjà rédigés ne changent pas.",
+      bannersOn: "Afficher les bannières d’article",
+      bannersOnHint: "Les deux bannières, dans chaque nouvel article.",
+      bannerHeader: "Bannière du haut",
+      bannerHeaderHint: "Compacte : votre nom, une phrase et un bouton, après l’introduction.",
+      bannerFooter: "Bannière du bas",
+      bannerFooterHint: "Un appel à l’action plus complet à la fin de l’article, avant les sources.",
+      bannerButtonText: "Texte du bouton",
+      bannerButtonTextHint: "Vide : une action claire rédigée pour chaque article, comme « Découvrir » et votre nom.",
+      bannerButtonUrl: "Lien du bouton",
+      bannerButtonUrlHint: "Vide : votre page d’accueil.",
+      bannerHeaderHeadline: "Titre de la bannière du haut",
+      bannerHeaderLine: "Phrase de la bannière du haut",
+      bannerFooterHeadline: "Titre de la bannière du bas",
+      bannerFooterLine: "Phrase de la bannière du bas",
+      bannerTextHint: "Vide : rédigé pour chaque article à partir de votre site, dans la langue de l’article.",
+      bannerColor: "Couleur de la bannière",
+      bannerColorHint: "Vide : la couleur de votre marque. Les couleurs du texte sont choisies pour rester lisibles.",
+      bannerButtonColor: "Couleur du bouton",
+      bannerButtonColorHint: "Vide : assortie à la bannière.",
+      bannerPreview: "Aperçu",
+      bannerPreviewNote: "Un exemple : les textes laissés vides sont rédigés pour chaque article.",
+      bannerPreviewOff: "Les bannières sont désactivées.",
       bodyImagesLabel: "Images dans l’article",
       bodyImagesHint: "En plus de l’image de couverture. Chacune montre le sujet de sa section, dans le style d’image choisi ci-dessus, réparties dans le texte.",
       bodyImagesOptions: ["Aucune, couverture seulement", "1 image", "2 images", "3 images"],
@@ -13074,6 +13195,14 @@ const fr: Messages = {
       htmlBlockLabel: "Bloc mis en forme",
       htmlBlockEdit: "Modifier le code",
       htmlBlockRemove: "Supprimer",
+      bannerLabel: "Bannière",
+      bannerEdit: "Modifier le texte",
+      bannerDialogTitle: "Modifier la bannière",
+      bannerDialogHelp: "Changez ses textes et la page qu’ouvre son bouton. Le design reste le même ; une ligne vide est supprimée.",
+      bannerLine: "Ligne {n}",
+      bannerButtonText: "Texte du bouton",
+      bannerButtonUrl: "Lien du bouton",
+      bannerApply: "Appliquer",
       noMatches: "Aucun résultat.",
       noPicturesYet: "Pas encore d\u2019images : importez-en une pour commencer.",
     },
@@ -14498,6 +14627,30 @@ const it: Messages = {
       articleSourcesHint: "Elenca alla fine, come link, le pagine esterne citate dall’articolo. Nessuna citata, nessun elenco.",
       articleRecommended: "Articoli consigliati",
       articleRecommendedHint: "Link a 3-4 dei suoi articoli pubblicati sullo stesso tema, alla fine.",
+      sectionBanners: "Banner negli articoli",
+      sectionBannersHelp: "Un riquadro grafico che promuove la sua attività dopo l’introduzione e alla fine di ogni nuovo articolo, con il suo logo o nome, una breve frase e un pulsante verso il suo sito. I testi vengono scritti per ogni articolo partendo dal suo sito; ciò che imposta qui viene usato al loro posto. Gli articoli già scritti non cambiano.",
+      bannersOn: "Mostra i banner negli articoli",
+      bannersOnHint: "Entrambi i banner, in ogni nuovo articolo.",
+      bannerHeader: "Banner in alto",
+      bannerHeaderHint: "Compatto: il suo nome, una frase e un pulsante, dopo l’introduzione.",
+      bannerFooter: "Banner in fondo",
+      bannerFooterHint: "Un invito all’azione più completo alla fine dell’articolo, prima delle fonti.",
+      bannerButtonText: "Testo del pulsante",
+      bannerButtonTextHint: "Vuoto: un’azione chiara scritta per ogni articolo, come «Scopri» e il suo nome.",
+      bannerButtonUrl: "Link del pulsante",
+      bannerButtonUrlHint: "Vuoto: la sua home page.",
+      bannerHeaderHeadline: "Titolo del banner in alto",
+      bannerHeaderLine: "Frase del banner in alto",
+      bannerFooterHeadline: "Titolo del banner in fondo",
+      bannerFooterLine: "Frase del banner in fondo",
+      bannerTextHint: "Vuoto: scritto per ogni articolo partendo dal suo sito, nella lingua dell’articolo.",
+      bannerColor: "Colore del banner",
+      bannerColorHint: "Vuoto: il colore del suo brand. I colori del testo sono scelti perché restino leggibili.",
+      bannerButtonColor: "Colore del pulsante",
+      bannerButtonColorHint: "Vuoto: in tinta con il banner.",
+      bannerPreview: "Anteprima",
+      bannerPreviewNote: "Un esempio: i testi lasciati vuoti vengono scritti per ogni articolo.",
+      bannerPreviewOff: "I banner sono disattivati.",
       bodyImagesLabel: "Immagini nell’articolo",
       bodyImagesHint: "Oltre all’immagine di copertina. Ognuna mostra l’argomento della sua sezione, nello stile di immagine scelto sopra, distribuite nel testo.",
       bodyImagesOptions: ["Nessuna, solo la copertina", "1 immagine", "2 immagini", "3 immagini"],
@@ -16355,6 +16508,14 @@ const it: Messages = {
       htmlBlockLabel: "Blocco grafico",
       htmlBlockEdit: "Modifica codice",
       htmlBlockRemove: "Rimuovi",
+      bannerLabel: "Banner",
+      bannerEdit: "Modifica testo",
+      bannerDialogTitle: "Modifica il banner",
+      bannerDialogHelp: "Cambi i testi e la pagina aperta dal pulsante. Il design resta com’è; una riga vuota viene rimossa.",
+      bannerLine: "Riga {n}",
+      bannerButtonText: "Testo del pulsante",
+      bannerButtonUrl: "Link del pulsante",
+      bannerApply: "Applica",
       noMatches: "Nessun risultato.",
       noPicturesYet: "Ancora nessuna immagine: ne carichi una per iniziare.",
     },
@@ -17780,6 +17941,30 @@ const de: Messages = {
       articleSourcesHint: "Listet am Ende die externen Seiten, die der Artikel zitiert, als Links auf. Keine zitiert, keine Liste.",
       articleRecommended: "Empfohlene Artikel",
       articleRecommendedHint: "Links zu 3-4 Ihrer eigenen veröffentlichten Artikel zum Thema, am Ende.",
+      sectionBanners: "Artikel-Banner",
+      sectionBannersHelp: "Eine gestaltete Box, die Ihr Unternehmen nach der Einleitung und am Ende jedes neuen Artikels bewirbt, mit Ihrem Logo oder Namen, einer kurzen Zeile und einem Button zu Ihrer Website. Die Texte werden für jeden Artikel anhand Ihrer Website geschrieben; was Sie hier festlegen, wird stattdessen verwendet. Bereits geschriebene Artikel ändern sich nicht.",
+      bannersOn: "Artikel-Banner anzeigen",
+      bannersOnHint: "Beide Banner, in jedem neuen Artikel.",
+      bannerHeader: "Banner oben",
+      bannerHeaderHint: "Kompakt: Ihr Name, eine Zeile und ein Button, nach der Einleitung.",
+      bannerFooter: "Banner unten",
+      bannerFooterHint: "Ein ausführlicherer Aufruf zum Handeln am Ende des Artikels, vor den Quellen.",
+      bannerButtonText: "Button-Text",
+      bannerButtonTextHint: "Leer: eine klare Aktion, für jeden Artikel geschrieben, etwa Ihr Name und „besuchen“.",
+      bannerButtonUrl: "Button-Link",
+      bannerButtonUrlHint: "Leer: Ihre Startseite.",
+      bannerHeaderHeadline: "Überschrift oben",
+      bannerHeaderLine: "Zeile oben",
+      bannerFooterHeadline: "Überschrift unten",
+      bannerFooterLine: "Zeile unten",
+      bannerTextHint: "Leer: für jeden Artikel anhand Ihrer Website geschrieben, in der Sprache des Artikels.",
+      bannerColor: "Banner-Farbe",
+      bannerColorHint: "Leer: Ihre Markenfarbe. Die Textfarben werden so gewählt, dass sie lesbar bleiben.",
+      bannerButtonColor: "Button-Farbe",
+      bannerButtonColorHint: "Leer: passend zum Banner.",
+      bannerPreview: "Vorschau",
+      bannerPreviewNote: "Ein Beispiel: leer gelassene Texte werden für jeden Artikel geschrieben.",
+      bannerPreviewOff: "Die Banner sind ausgeschaltet.",
       bodyImagesLabel: "Bilder im Artikel",
       bodyImagesHint: "Zusätzlich zum Titelbild. Jedes zeigt das Thema seines Abschnitts, im oben gewählten Bildstil, über den Text verteilt.",
       bodyImagesOptions: ["Keine, nur das Titelbild", "1 Bild", "2 Bilder", "3 Bilder"],
@@ -19636,6 +19821,14 @@ const de: Messages = {
       htmlBlockLabel: "Gestalteter Block",
       htmlBlockEdit: "Code bearbeiten",
       htmlBlockRemove: "Entfernen",
+      bannerLabel: "Banner",
+      bannerEdit: "Text bearbeiten",
+      bannerDialogTitle: "Banner bearbeiten",
+      bannerDialogHelp: "Ändern Sie die Texte und die Seite, die der Button öffnet. Das Design bleibt erhalten; eine leere Zeile wird entfernt.",
+      bannerLine: "Zeile {n}",
+      bannerButtonText: "Button-Text",
+      bannerButtonUrl: "Button-Link",
+      bannerApply: "Übernehmen",
       noMatches: "Keine Treffer.",
       noPicturesYet: "Noch keine Bilder - laden Sie eines hoch, um zu beginnen.",
     },
