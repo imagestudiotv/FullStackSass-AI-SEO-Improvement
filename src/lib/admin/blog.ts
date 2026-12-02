@@ -512,7 +512,7 @@ export async function saveBlogPost(input: {
     refresh(saved.saved.id);
     await refreshCustomerStories(saved.liveIn);
     notifyIndexNow(saved.changedPages);
-    // RepGet's own profiles upvote and comment (lib/blog/team-engagement.ts); nothing while BLOG_TEAM_PROFILES is unset.
+    // RepGet's blog profiles upvote and comment (lib/blog/team-engagement.ts); nothing unless the switch is on and a profile is active.
     if (saved.firstPublished) await scheduleTeamEngagement(saved.saved.id);
     return { ok: true, data: saved.saved };
   } catch (error) {
