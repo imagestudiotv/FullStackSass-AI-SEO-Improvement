@@ -132,13 +132,24 @@ const publishes = () =>
   inngestMock.send.mock.calls.flat().filter((e) => (e as { name?: string }).name === "article/publish.requested");
 
 describe("a new article on a Partner Network website", () => {
-  it("is held for review - not published, the first-article exception included", async () => {
+  afterEach(() => {
+    delete process.env.FIRST_ARTICLE_AUTO_RELEASE;
+  });
+
+  it("is held for review - not published, the first-article exception included (first-article auto-release off)", async () => {
+    process.env.FIRST_ARTICLE_AUTO_RELEASE = "off";
     const { row } = await generate(true);
     expect(row.reviewStatus).toBe("pending");
     expect(publishes()).toEqual([]);
     // Written with the new defaults: a contents list linking to real headings.
     expect(row.bodyHtml).toContain('<a href="#planning-the-day">Planning the day</a>');
     expect(row.bodyHtml).toContain('<h2 id="planning-the-day">');
+  });
+
+  it("with first-article auto-release on (the default), a first article that passed every check is approved by the automatic checks", async () => {
+    const { row } = await generate(true);
+    expect(row.reviewStatus).toBe("approved");
+    expect(row.reviewApprovedBy).toBe("RepGet (automatic checks)");
   });
 
   it("stores a real 1280 x 720 JPEG as its header image", async () => {
@@ -160,11 +171,13 @@ describe("a website outside the network", () => {
 
 describe("the two-step flow (docs/two-step-articles.md)", () => {
   afterEach(async () => {
+    delete process.env.FIRST_ARTICLE_AUTO_RELEASE;
     await test.db.delete(platformControls).where(eq(platformControls.key, "two_step_articles"));
     bell.mockClear();
   });
 
-  it("a new customer's first article goes straight to the team on the ordinary path: not published, nothing to approve, no 'ready' message", async () => {
+  it("a new customer's first article goes straight to the team on the ordinary path: not published, nothing to approve, no 'ready' message (first-article auto-release off)", async () => {
+    process.env.FIRST_ARTICLE_AUTO_RELEASE = "off";
     await test.db.insert(platformControls).values({ key: "two_step_articles", enabled: true, updatedBy: "test" });
     bell.mockClear();
     const { row } = await generate(false);
