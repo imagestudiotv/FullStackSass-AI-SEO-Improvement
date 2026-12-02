@@ -9,6 +9,7 @@ import {
   type LinkVerdict,
 } from "@/lib/articles/link-guard";
 import { findVerifiedTargets, pageTitle } from "@/lib/articles/link-inventory";
+import { homeUrl } from "@/lib/articles/site-pages";
 import { unwrapOutsideLinks } from "@/lib/articles/outside-links";
 import { placementUrlsForArticle } from "@/lib/backlinks/placements";
 import { reviewHash, sendableRevision, twoStepArticles } from "@/lib/articles/review";
@@ -24,8 +25,11 @@ import { articles, articleVersions, publishLogs, websites } from "@/lib/db/schem
  * written to a page verified to exist there:
  *
  *  - linkGeneratedArticle: straight after the writer. Removes any link it
- *    made up, then adds up to the website's internalLinkTarget links to
- *    verified, relevant pages. Nothing verifiable, nothing added. Links to
+ *    made up, then adds up to the website's internalLinkTarget links: the
+ *    home page on the first mention of the business's name, then verified
+ *    pages - relevant ones first, then the pages useful in any article
+ *    (pricing, demo, example, case study, product, service, contact;
+ *    lib/articles/useful-pages.ts). Nothing verifiable, nothing added. Links to
  *    other websites go too (lib/articles/outside-links.ts), except the
  *    Partner Network placement and the business's own social profiles.
  *  - prepareStoredArticle: at every publication boundary (the WordPress
@@ -40,11 +44,11 @@ import { articles, articleVersions, publishLogs, websites } from "@/lib/db/schem
  * a page existing, and link-inventory.ts for where candidates come from.
  */
 
-type Site = { id: string; url: string; domain: string; sitemapUrl: string | null };
+type Site = { id: string; url: string; domain: string; sitemapUrl: string | null; brandName: string | null };
 
 async function loadSite(websiteId: string): Promise<Site | null> {
   const [site] = await db
-    .select({ id: websites.id, url: websites.url, domain: websites.domain, sitemapUrl: websites.sitemapUrl })
+    .select({ id: websites.id, url: websites.url, domain: websites.domain, sitemapUrl: websites.sitemapUrl, brandName: websites.brandName })
     .from(websites)
     .where(eq(websites.id, websiteId))
     .limit(1);
@@ -130,8 +134,21 @@ export async function linkGeneratedArticle(
 
   const limit = Math.max(0, Math.floor(input.internalLinkTarget || 0));
   const keys = internalLinkKeys(input.html, scope, articleUrl);
+  /*
+    The home page, checked like any page (usually cached since the website
+    analysis, lib/articles/site-pages.ts): its link goes on the first natural
+    mention of the business's name in the body (link-guard.ts options.home).
+    Always the article's OWN website - in scope by construction - so an
+    article carrying a Partner Network link never gets the partner's home
+    page this way.
+  */
+  const home = limit > 0 ? homeUrl(site.url) : null;
   const budgetMs = options.budgetMs ?? 20_000;
   const started = Date.now();
+  // Alongside the other checks, not before them: it adds no waiting of its own.
+  const homeCheck = home
+    ? verifyUrls(site.id, [home], scope, { ...options, budgetMs }).catch(() => new Map<string, LinkVerdict>())
+    : Promise.resolve(new Map<string, LinkVerdict>());
   const verdicts = keys.length > 0 ? await verifyUrls(site.id, keys, scope, { ...options, budgetMs }) : new Map<string, LinkVerdict>();
 
   const remaining = Math.max(2_000, budgetMs - (Date.now() - started));
@@ -150,6 +167,11 @@ export async function linkGeneratedArticle(
           { ...options, budgetMs: remaining },
         )
       : [];
+  const homeVerdict = home ? (await homeCheck).get(home) : undefined;
+  const homeLink =
+    home && homeVerdict?.status === "ok" && homeVerdict.isHtml
+      ? { url: homeVerdict.finalUrl ?? home, names: [site.brandName ?? "", site.domain.replace(/^www\./i, "")].filter(Boolean) }
+      : null;
 
   const result = guardLinks(input.html, {
     scope,
@@ -159,6 +181,7 @@ export async function linkGeneratedArticle(
     targets,
     maxAutoLinks: limit,
     protectedHrefs: input.backlinkUrl ? [input.backlinkUrl] : [],
+    home: homeLink,
   });
   // A rewrite keeps any placement already recorded for this article, as well as the one it was asked to carry.
   const placed = input.articleId ? await placementUrlsForArticle(input.articleId) : [];

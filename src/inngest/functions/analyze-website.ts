@@ -22,6 +22,7 @@ import { isPublicWebsiteUrl } from "@/lib/websites/url";
 import { GOOGLE_LOCAL_SOURCE } from "@/lib/geo/competitor-sources";
 import { lookUpGoogle, profileFromPages, readSitePages, storeSiteRead } from "@/lib/quality/analysis";
 import { isQualityV2 } from "@/lib/quality/switch";
+import { discoverSitePages } from "@/lib/articles/site-pages";
 
 /**
  * Website onboarding analysis: fetch the homepage, extract a profile, save it.
@@ -487,6 +488,37 @@ export const analyzeWebsite = inngest.createFunction(
       website. Never over a plan, a trial or a checkout under way. In the same
       step, so the analysis keeps its steps.
     */
+    /*
+      The site's pages, discovered and verified BEFORE the first plan starts
+      the first article (lib/articles/site-pages.ts), so that article has
+      internal links ready - on 2026-12-02 a new customer's first article,
+      written minutes after sign-up, had none. After save-profile, so the
+      customer's profile is not kept waiting. Bounded (at most 8 sitemap
+      files, then 15 pages checked within 20 s; the home page's links come
+      from the read above, public-read path included), and it never fails
+      the analysis: a failure only leaves the cache as it was, and the
+      article's own link step looks again.
+    */
+    await step.run("discover-link-pages", async () => {
+      try {
+        const [own] = await db
+          .select({ sitemapUrl: websites.sitemapUrl, url: websites.url, domain: websites.domain })
+          .from(websites)
+          .where(eq(websites.id, websiteId))
+          .limit(1);
+        if (!own) return null;
+        const found = await discoverSitePages(
+          { id: websiteId, url: own.url, domain: own.domain, sitemapUrl: own.sitemapUrl },
+          { navigation: snapshot.internalUrls ?? [] },
+        );
+        logger.info({ step: "discover-link-pages", websiteId, ...found }, "Website pages discovered for internal links");
+        return found;
+      } catch (error) {
+        logger.warn({ step: "discover-link-pages", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Website pages not discovered - the article's link step looks again");
+        return null;
+      }
+    });
+
     const startFirstPlan = async (id: string) =>
       step.run(id, async () => {
         try {
