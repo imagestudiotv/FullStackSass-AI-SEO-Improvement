@@ -1,11 +1,11 @@
 import { useState, type CSSProperties } from "react";
-import { AbsoluteFill, Freeze, OffthreadVideo, Sequence, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
+import { AbsoluteFill, Freeze, OffthreadVideo, Sequence, useVideoConfig } from "remotion";
 
 import { povCaptionLook } from "../caption-looks";
 import { cleanClipText } from "../clip-text";
 import { ClipText } from "../components/ClipText";
 import { LookText } from "../components/LookText";
-import { partEnd } from "../production";
+import { GRID_SAFE, partEnd } from "../production";
 import type { SceneMedia } from "../props";
 import { ConceptFrame, type DirectionProps } from "./common";
 
@@ -70,20 +70,18 @@ function ClipFill({ clip, lookStyle, startFrom, pal, concept, plan }: DirectionP
   );
 }
 
-/** The POV line in the clip's calm top fifth, inside the safe area, at most three lines, in the video's caption look, popping in over 6 frames. */
+/** The POV line near the top, inside the band the profile grid keeps (GRID_SAFE), at most three lines, in the video's caption look, on screen from the first frame (client, 2026-12-02). */
 function PovLine({ text, safe, plan, production }: DirectionProps & { text: string }) {
-  const frame = useCurrentFrame();
-  const enter = interpolate(frame, [0, 6], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const look = plan?.povClip ? povCaptionLook(plan.povClip) : "native";
   // The customer's own style and place (client, 2026-11-24), else the look picked for the video.
   const own = cleanClipText(production?.textStyle);
-  if (own) return <ClipText text={text} style={own} enter={{ opacity: enter, transform: `scale(${0.9 + 0.1 * enter})` }} />;
+  if (own) return <ClipText text={text} style={own} />;
   return (
     <LookText
       look={look}
       text={text}
       width={safe.right - safe.left}
-      style={{ position: "absolute", left: safe.left, top: safe.top + 20, opacity: enter, transform: `scale(${0.9 + 0.1 * enter})`, transformOrigin: "50% 0%" }}
+      style={{ position: "absolute", left: safe.left, top: Math.max(safe.top + 20, GRID_SAFE.top) }}
     />
   );
 }
