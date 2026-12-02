@@ -107,8 +107,15 @@ describe("the Google News sitemap", () => {
 });
 
 describe("the byline's structured data", () => {
-  it("names a listed person as a Person with their page, anyone else as before", () => {
-    expect(authorJsonLd("Dumitru Culiuc")).toEqual({ "@type": "Person", name: "Dumitru Culiuc", url: "https://dumitruculiuc.com/" });
-    expect(authorJsonLd(" Someone Else ")).toEqual({ "@type": "Organization", name: "Someone Else" });
+  it("names a listed person as a Person with their author page, portrait and own links; anyone else as before", () => {
+    const at = { site: "https://www.repget.com", locale: "de" as const };
+    expect(authorJsonLd("Dumitru Culiuc", at)).toEqual({
+      "@type": "Person",
+      name: "Dumitru Culiuc",
+      url: "https://www.repget.com/de/blog/author/dumitru-culiuc",
+      image: "https://www.repget.com/images/authors/dumitru-culiuc.webp",
+      sameAs: ["https://dumitruculiuc.com/", "https://www.linkedin.com/in/imagestudio", "https://www.instagram.com/dumitruculiuc/"],
+    });
+    expect(authorJsonLd(" Someone Else ", at)).toEqual({ "@type": "Organization", name: "Someone Else" });
   });
 });

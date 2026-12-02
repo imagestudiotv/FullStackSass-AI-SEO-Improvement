@@ -14,6 +14,7 @@ import { LIMITS } from "@/lib/audit/rules";
 import { socialPostGeneratorCopy } from "@/lib/i18n/social-post-generator";
 import { blogWriterCopy } from "@/lib/i18n/blog-writer";
 import { WEBSITE_CREATION_COPY } from "@/lib/marketing/website-creation/copy";
+import { DUMITRU_AUTHOR, DUMITRU_COPY } from "@/lib/blog/authors";
 import { BLOG_CHROME } from "@/lib/blog/locale";
 import { pageSuffix } from "@/lib/blog/pagination";
 import { AI_BLOG_WRITER_PATH, aiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
@@ -139,6 +140,19 @@ describe("titles and descriptions of the public pages", () => {
         return fits ? [] : [`${locale} page ${page}: ${title.length} / ${description.length}`];
       });
     });
+    expect(off).toEqual([]);
+  });
+
+  it("Dumitru Culiuc's author page (2026-12-02), in every language, from page 1 to page 99", () => {
+    const off = LOCALES.flatMap((locale) =>
+      [1, 99].flatMap((page) => {
+        const suffix = pageSuffix(page, BLOG_CHROME[locale].pageN);
+        const title = `${DUMITRU_AUTHOR}${suffix}${SUFFIX}`;
+        const description = `${DUMITRU_COPY[locale].metaDescription}${suffix}.`;
+        const fits = title.length <= LIMITS.titleMax && description.length >= LIMITS.metaMin && description.length <= LIMITS.metaMax;
+        return fits ? [] : [`${locale} page ${page}: ${title.length} / ${description.length}`];
+      }),
+    );
     expect(off).toEqual([]);
   });
 

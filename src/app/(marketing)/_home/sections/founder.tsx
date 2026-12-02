@@ -2,6 +2,7 @@ import Image from "next/image";
 
 import { copilotFounderReviewsCopy } from "@/lib/i18n/home/copilot-founder-reviews";
 import { getMessages } from "@/lib/i18n/messages";
+import { FOUNDER } from "@/lib/marketing/founder";
 
 import { rich } from "../text";
 import type { SectionProps } from "../types";
@@ -13,19 +14,6 @@ const c = (names: string) =>
     .split(" ")
     .map((name) => styles[name] ?? name)
     .join(" ");
-
-/**
- * Who the founder is, as the client's design gives it: his name and his own
- * two profiles. Nothing else in the codebase names him, so this is the one
- * place to correct it.
- */
-const FOUNDER = {
-  name: "Dumitru Culiuc",
-  profiles: [
-    { network: "linkedin", label: "LinkedIn", url: "https://www.linkedin.com/in/imagestudio" },
-    { network: "instagram", label: "Instagram", url: "https://www.instagram.com/dumitruculiuc/" },
-  ],
-} as const;
 
 /**
  * Built by (client's design, design.html `#repget-founder`): the founder, in

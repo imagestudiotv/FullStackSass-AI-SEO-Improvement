@@ -3,9 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { BlogPagination } from "@/components/blog-pagination";
-import { PostCard } from "@/components/post-card";
-import { BLOG_CHROME, blogPath, fill, homePath } from "@/lib/blog/locale";
+import { BLOG_CHROME, blogPath, homePath } from "@/lib/blog/locale";
 import { blogPageHref, pageSuffix } from "@/lib/blog/pagination";
 import { listPostPage } from "@/lib/blog/posts";
 import { jsonLdScript, TEAM_AUTHOR, TEAM_AUTHOR_PATH } from "@/lib/blog/shared";
@@ -16,6 +14,7 @@ import { siteUrl } from "@/lib/site-url";
 import { breadcrumbList, entityIds } from "@/lib/structured-data";
 
 import { FinalCta } from "../../_home/sections/final-cta";
+import { AuthorPosts } from "./author-posts";
 
 /**
  * The RepGet team's author page (client, 2026-10-08, after
@@ -129,65 +128,21 @@ export async function teamAuthorPage({ locale, page }: { locale: Locale; page: n
             </div>
           </div>
           <p className="mt-5 max-w-2xl text-pretty text-muted-foreground sm:text-lg">{t.authorBio}</p>
+          {/* How the articles are written (Google News readiness, 2026-12-02: AI use disclosed where readers would expect it). */}
+          <p className="mt-3 max-w-2xl text-sm text-muted-foreground">{t.aiDisclosure}</p>
         </div>
       </div>
 
-      <div className="mx-auto max-w-5xl px-4 py-14">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="text-2xl font-semibold tracking-tight">{t.articlesHeading}</h2>
-          {/* In another language with none yet, the message below says so: "0 articoli" above it would repeat it. */}
-          {total > 0 || locale === "en" ? (
-            <p className="text-sm text-muted-foreground tabular-nums">{fill(t.articles, { n: total })}</p>
-          ) : null}
-        </div>
-
-        {total > 0 ? (
-          <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {posts.map((post) => (
-              <li key={post.slug}>
-                <PostCard post={post} />
-              </li>
-            ))}
-          </ul>
-        ) : locale === "en" ? (
-          <div className="mt-8 rounded-xl border bg-card p-8 text-center">
-            <p className="font-medium">Nothing here yet</p>
-            <p className="mx-auto mt-1 max-w-md text-sm text-muted-foreground">
-              {t.authorNoneYet}{" "}
-              <Link href="/blog" className="underline underline-offset-4">
-                Read the blog
-              </Link>{" "}
-              in the meantime.
-            </p>
-          </div>
-        ) : (
-          <>
-            {/* Said plainly, in the language, rather than shown as an empty grid. */}
-            <div className="mt-8 rounded-xl border bg-card p-8 text-center">
-              <p className="font-medium">{t.authorNoneYet}</p>
-            </div>
-            {english.length > 0 ? (
-              <div className="mt-12">
-                <div className="flex flex-wrap items-baseline justify-between gap-3">
-                  <h2 className="text-2xl font-semibold tracking-tight">{t.inEnglish}</h2>
-                  <Link href={teamAuthorPath("en")} className="text-sm font-medium text-primary hover:underline">
-                    {t.readInEnglish}
-                  </Link>
-                </div>
-                <ul className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3" lang="en">
-                  {english.map((post) => (
-                    <li key={post.slug}>
-                      <PostCard post={post} />
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-          </>
-        )}
-
-        <BlogPagination page={page} total={total} path={path} locale={locale} />
-      </div>
+      <AuthorPosts
+        locale={locale}
+        page={page}
+        path={path}
+        englishPath={teamAuthorPath("en")}
+        posts={posts}
+        total={total}
+        english={english}
+        noneYet={t.authorNoneYet}
+      />
 
       <FinalCta locale={locale} href={(target) => localePath(locale, target)} />
     </div>

@@ -1,0 +1,1 @@
+ALTER TABLE "blog_autopilot" ADD COLUMN "author" text DEFAULT 'Dumitru Culiuc' NOT NULL;

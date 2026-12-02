@@ -7,7 +7,8 @@ import { CUSTOMER_STORIES_SLUG } from "@/lib/blog/engagement";
 import { keywordReport } from "@/lib/blog/keywords";
 import { blogPath } from "@/lib/blog/locale";
 import { blogSiteHosts, type BlogPostInput } from "@/lib/blog/post-fields";
-import { blogSlug, TEAM_AUTHOR, type BlogFaq } from "@/lib/blog/shared";
+import { DEFAULT_AUTOPILOT_AUTHOR } from "@/lib/blog/authors";
+import { blogSlug, type BlogFaq } from "@/lib/blog/shared";
 import { TLDR_LIMITS, tldrPoints } from "@/lib/blog/tldr";
 import { db } from "@/lib/db";
 import { blogCategories, blogPosts } from "@/lib/db/schema";
@@ -673,6 +674,8 @@ export async function finishDraft(
   plan: ArticlePlan,
   parts: Pick<WrittenPart, "html" | "faqs">[],
   planWarnings: string[] = [],
+  /** Who the post is written as: the autopilot's setting (lib/blog/autopilot/settings.ts). */
+  author: string = DEFAULT_AUTOPILOT_AUTHOR,
 ): Promise<{ draft: BlogPostInput; report: DraftReport }> {
   const faqs = parts.at(-1)?.faqs ?? [];
   const checked = checkLinks([parts.map((part) => part.html).join("\n"), ...faqs.map((faq) => faq.answer)], {
@@ -693,7 +696,7 @@ export async function finishDraft(
     // The blog's posts carry their title as the breadcrumb's last step.
     breadcrumbLabel: plan.title.length <= 100 ? plan.title : "",
     category: plan.category,
-    author: TEAM_AUTHOR,
+    author,
     shortAnswer: plan.shortAnswer,
     tldr: plan.tldr ?? [],
     bodyHtml,

@@ -1,0 +1,173 @@
+/*
+  The sign-up banner at the end of every blog post (Daniel, 2026-12-02,
+  ticket point 6: review-reports/2026-12-02/dec2-ticket/inputs/repget-compact-blog-cta (2).html),
+  ported from its embed CSS: the same container queries, the 1428/473 shape
+  on wide screens, the stacked layout at 640px and narrower, the dot pattern,
+  the colours, and the font sizes and weights.
+
+  Differences from the file: the site's font instead of Inter (as the other
+  blog blocks), and a wrapper (.wrap) that is the "wide blog footer
+  container" it asks to be placed in, as wide as the file shows it (76% of
+  the page, at most 1428px; 16px from the edges under 900px).
+*/
+.wrap {
+  /* The width Daniel's file shows it at: 76% of the page, at most 1428px; full width less 16px a side under 900px. */
+  width: min(1428px, 76%, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+@media (max-width: 900px) {
+  .wrap {
+    width: calc(100% - 32px);
+  }
+}
+
+.strip {
+  box-sizing: border-box;
+  container: repget-signup / inline-size;
+  display: block;
+  width: 100%;
+  max-width: 1428px;
+  margin: clamp(24px, 4vw, 56px) auto;
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.strip *,
+.strip *::before {
+  box-sizing: border-box;
+}
+
+.inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(20px, 4cqi, 58px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  width: 100%;
+  aspect-ratio: 1428 / 473;
+  padding: clamp(26px, 4cqi, 58px) 11.5%;
+  border-radius: clamp(18px, 3cqi, 44px);
+  background-color: #191d19;
+  color: #fff;
+}
+
+.inner::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  --dot-step: clamp(26px, 4.4cqi, 62px);
+  background: radial-gradient(circle, #ffffff12 0 42%, transparent 44%) right top / var(--dot-step) var(--dot-step);
+  mask-image:
+    radial-gradient(ellipse 32% 102% at 102% 0, black, transparent 98%),
+    radial-gradient(ellipse 28% 94% at 0 103%, black, transparent 98%);
+  pointer-events: none;
+}
+
+.copy {
+  min-width: 0;
+}
+
+.title {
+  margin: 0;
+  padding: 0;
+  color: #fff;
+  font-family: inherit;
+  font-size: clamp(32px, 4.8cqi, 69px);
+  font-weight: 750;
+  line-height: 1.04;
+  letter-spacing: -0.05em;
+  text-transform: none;
+  overflow-wrap: break-word;
+}
+
+.title span {
+  display: block;
+  color: inherit;
+}
+
+.desc {
+  margin: clamp(12px, 1.65cqi, 24px) 0 0;
+  padding: 0;
+  color: #d3d6d1;
+  font-family: inherit;
+  font-size: clamp(15px, 1.65cqi, 23px);
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: -0.015em;
+}
+
+.cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(10px, 1.1cqi, 16px);
+  width: clamp(165px, 25.8cqi, 369px);
+  max-width: 100%;
+  min-height: clamp(48px, 5.85cqi, 84px);
+  padding: 12px 20px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #fa7941;
+  color: #191d19;
+  font-family: inherit;
+  font-size: clamp(15px, 1.75cqi, 25px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  text-transform: none;
+  box-shadow: none;
+  text-align: center;
+}
+
+/* A visited link keeps its colour (the file styles :visited the same). */
+.cta:visited {
+  color: #191d19;
+}
+
+.cta:hover {
+  background: #ff9568;
+}
+
+.cta:focus-visible {
+  outline: 3px solid white;
+  outline-offset: 4px;
+}
+
+@container repget-signup (max-width: 640px) {
+  .inner {
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: start;
+    gap: 20px;
+    aspect-ratio: auto;
+    padding: clamp(21px, 6cqi, 34px);
+    border-radius: 21px;
+  }
+
+  .title {
+    font-size: clamp(30px, 7.7cqi, 42px);
+  }
+
+  .desc {
+    margin-top: 10px;
+  }
+
+  .cta {
+    width: auto;
+    min-height: 48px;
+  }
+}
+
+@media (forced-colors: active) {
+  .inner,
+  .cta {
+    border: 1px solid ButtonText;
+  }
+}
