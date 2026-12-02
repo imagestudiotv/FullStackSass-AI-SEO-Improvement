@@ -93,6 +93,7 @@
   },
   "overrides": {
     "qs": "^6.16.0",
+    "ws": "8.23.1",
     "zod": "$zod",
     "inngest": {
       "zod": "$zod"
