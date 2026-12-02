@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import type { ArticleAds } from "@/components/ads/article-ads";
 import { BlogArticle } from "@/components/blog-article";
+import { BlogSignupStrip } from "@/components/blog-blocks/blog-signup-strip";
 import { PublishPostVersions } from "@/components/post-languages";
 import { authorJsonLd } from "@/lib/blog/authors";
 import { BLOG_CHROME, blogPath, categoryPath, homePath, LANGUAGE_NAMES } from "@/lib/blog/locale";
@@ -17,8 +18,6 @@ import { isPreviewDeployment } from "@/lib/deployment";
 import { SHARE_IMAGE } from "@/lib/share-image";
 import { siteUrl } from "@/lib/site-url";
 import { breadcrumbList, organizationRef } from "@/lib/structured-data";
-
-import { FinalCta } from "../_home/sections/final-cta";
 
 /**
  * One blog post's page, in any language: /blog/<slug> for English and
@@ -98,13 +97,14 @@ function shareImage(post: BlogPost): { url: string; alt: string; width?: number;
 }
 
 /**
- * The banner at the end of a post. The blog exists to bring people into the
- * product: today the homepage's closing banner, in the post's language.
- * Daniel's compact CTA (ticket 2026-12-02 #6, repget-compact-blog-cta (2).html,
- * not received yet) replaces it HERE, and only here: swap this one component.
+ * The banner at the end of a post, below "Keep reading": the blog exists to
+ * bring people into the product. Daniel's compact sign-up banner (ticket
+ * 2026-12-02 #6, repget-compact-blog-cta (2).html), in the post's language;
+ * before it, the homepage's closing banner, which the homepage, the blog's
+ * lists and the author pages keep.
  */
 function PostEndCta({ locale }: { locale: Locale }) {
-  return <FinalCta locale={locale} href={(path) => localePath(locale, path)} />;
+  return <BlogSignupStrip locale={locale} />;
 }
 
 export function BlogPostView({
