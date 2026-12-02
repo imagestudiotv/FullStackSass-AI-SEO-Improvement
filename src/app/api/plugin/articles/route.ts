@@ -111,7 +111,7 @@ export async function GET(request: NextRequest) {
   */
   const deadline = Date.now() + LINK_CHECK_BUDGET_MS;
   const [site] = await db
-    .select({ url: websites.url, domain: websites.domain, poweredByLink: websites.poweredByLink })
+    .select({ url: websites.url, domain: websites.domain, poweredByLink: websites.poweredByLink, language: websites.language })
     .from(websites)
     .where(eq(websites.id, resolved.websiteId))
     .limit(1);
@@ -175,6 +175,8 @@ export async function GET(request: NextRequest) {
         poweredBy: site?.poweredByLink ?? false,
         siteHosts: site ? siteScope(site).hosts : undefined,
         followUrls: await placementUrlsForArticle(row.id),
+        // The credit line in the article's language: a translation's own, else the website's.
+        language: row.languageCode ?? site?.language ?? null,
       }),
     });
   }

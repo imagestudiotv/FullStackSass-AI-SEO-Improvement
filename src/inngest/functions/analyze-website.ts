@@ -15,7 +15,8 @@ import { QUESTIONS_WAIT_MS } from "@/lib/quality/questions";
 import { competitors, pages, websites } from "@/lib/db/schema";
 import { keepLiveDomains } from "@/lib/websites/verify-domain";
 import { PRICING, track } from "@/lib/usage";
-import { CrawlError, fetchHomepage } from "@/lib/websites/crawl";
+import { CrawlError } from "@/lib/websites/crawl";
+import { fetchHomepageOrPublic } from "@/lib/websites/public-read";
 import { cleanDomain, extractProfile } from "@/lib/websites/extract";
 import { isPublicWebsiteUrl } from "@/lib/websites/url";
 import { GOOGLE_LOCAL_SOURCE } from "@/lib/geo/competitor-sources";
@@ -120,7 +121,12 @@ export const analyzeWebsite = inngest.createFunction(
       try {
         // Re-validated per redirect hop: an open redirect on the customer's
         // site must not walk us onto a private address.
-        const page = await fetchHomepage(site.url, isPublicWebsiteUrl);
+        /*
+          A site that refuses automated visitors (403, a challenge) is read
+          from its public WordPress API or feed instead, when it has one
+          (lib/websites/public-read.ts); page.readFrom says so.
+        */
+        const page = await fetchHomepageOrPublic(site.url, isPublicWebsiteUrl);
 
         /**
          * The shape of what came back, not just "ok".
@@ -140,6 +146,7 @@ export const analyzeWebsite = inngest.createFunction(
             statusCode: page.statusCode,
             wordCount: page.wordCount,
             htmlBytes: page.htmlBytes,
+            readFrom: page.readFrom ?? "page",
             internalLinks: page.internalLinks.length,
             durationMs: Date.now() - startedAt,
           },

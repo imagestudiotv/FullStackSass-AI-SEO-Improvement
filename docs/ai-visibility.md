@@ -11,7 +11,9 @@ Code: `src/lib/geo/engines.ts` (which engines, which models, how many runs),
 
 An assistant is asked only when **both** are true:
 
-1. its key is set (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_AI_API_KEY`), and
+1. its key is set (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GOOGLE_AI_API_KEY` - or AI visibility's own
+   `GEO_ANTHROPIC_API_KEY`, `GEO_OPENAI_API_KEY`, `GEO_GOOGLE_AI_API_KEY`, which win when set, so its cost can be
+   tracked apart), and
 2. it is named in `GEO_ENGINES`.
 
 With `GEO_ENGINES` unset or blank, **only Claude is asked**. `OPENAI_API_KEY` is already set in production for

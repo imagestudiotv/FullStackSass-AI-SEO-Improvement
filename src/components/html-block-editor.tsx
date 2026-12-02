@@ -1,6 +1,6 @@
 "use client";
 
-import { Node } from "@tiptap/core";
+import { Node, type NodeViewRendererProps } from "@tiptap/core";
 import { Loader2 } from "lucide-react";
 import { useCallback, useId, useMemo, useRef, useState } from "react";
 
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { convertToHtmlBlock } from "@/lib/articles/html-block-convert";
-import { HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
+import { DESIGNED_BLOCK_SELECTOR, HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
 import type { Messages } from "@/lib/i18n/messages";
 
 /**
@@ -86,92 +86,171 @@ export const HtmlBlock = Node.create<HtmlBlockOptions>({
     return [{ tag: HTML_BLOCK_SELECTOR, priority: 100 }];
   },
 
-  /**
-   * The saved HTML: the block exactly as it was. Parsed in an inert
-   * <template>, which runs nothing; the content was sanitised on its way in
-   * (convertToHtmlBlock, or the server's sanitiser for a stored article).
-   */
+  /** The saved HTML: the block exactly as it was (storedRoot). */
   renderHTML({ node }) {
-    const template = document.createElement("template");
-    template.innerHTML = String(node.attrs.html ?? "");
-    const root = template.content.firstElementChild;
-    if (root && root.matches(HTML_BLOCK_SELECTOR)) return root as HTMLElement;
-    return ["div", { "data-repget-block": "html" }];
+    return storedRoot(node.attrs.html, HTML_BLOCK_SELECTOR) ?? ["div", { "data-repget-block": "html" }];
   },
 
   addNodeView() {
-    return ({ node, getPos, editor }) => {
-      const words = this.options.words;
-      const onEdit = this.options.onEdit;
-      let current = node;
-
-      const dom = document.createElement("div");
-      dom.contentEditable = "false";
-      dom.className = "group relative my-4 rounded-md border border-dashed border-input p-1";
-
-      const bar = document.createElement("div");
-      bar.className = "mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground";
-      const label = document.createElement("span");
-      label.textContent = words.htmlBlockLabel ?? "HTML block";
-      const actions = document.createElement("span");
-      actions.className = "flex gap-1";
-      const button = (text: string, handler: () => void) => {
-        const element = document.createElement("button");
-        element.type = "button";
-        element.textContent = text;
-        element.className = "rounded border border-input bg-background px-2 py-0.5 text-xs text-foreground hover:bg-accent";
-        element.addEventListener("click", (event) => {
-          event.preventDefault();
-          handler();
-        });
-        return element;
-      };
-      const position = () => (typeof getPos === "function" ? getPos() : undefined);
-      const edit = button(words.htmlBlockEdit ?? "Edit code", () => {
-        const at = position();
-        if (typeof at === "number") onEdit(at, String(current.attrs.html ?? ""));
+    return (props) =>
+      blockNodeView(props, {
+        label: this.options.words.htmlBlockLabel ?? "HTML block",
+        removeLabel: this.options.words.htmlBlockRemove ?? "Remove",
+        edit: { label: this.options.words.htmlBlockEdit ?? "Edit code", onEdit: this.options.onEdit },
       });
-      const remove = button(words.htmlBlockRemove ?? "Remove", () => {
+  },
+});
+
+/**
+ * The stored HTML of a block node as its root element, parsed in an inert
+ * <template>, which runs nothing; null when it is not such a block. The
+ * content was sanitised on its way in (convertToHtmlBlock, or the server's
+ * sanitiser for a stored article), and every save is sanitised again.
+ */
+function storedRoot(html: unknown, selector: string): HTMLElement | null {
+  const template = document.createElement("template");
+  template.innerHTML = String(html ?? "");
+  const root = template.content.firstElementChild;
+  return root && root.matches(selector) ? (root as HTMLElement) : null;
+}
+
+/**
+ * A stored block drawn in its sandboxed frame, with its label and Remove (and
+ * Edit code for the customer's own HTML block). Moved by dragging it.
+ */
+function blockNodeView(
+  { node, getPos, editor }: NodeViewRendererProps,
+  options: { label: string; removeLabel: string; edit?: { label: string; onEdit: (pos: number, html: string) => void } },
+) {
+  let current = node;
+
+  const dom = document.createElement("div");
+  dom.contentEditable = "false";
+  dom.className = "group relative my-4 rounded-md border border-dashed border-input p-1";
+
+  const bar = document.createElement("div");
+  bar.className = "mb-1 flex items-center justify-between gap-2 text-xs text-muted-foreground";
+  const label = document.createElement("span");
+  label.textContent = options.label;
+  const actions = document.createElement("span");
+  actions.className = "flex gap-1";
+  const button = (text: string, handler: () => void) => {
+    const element = document.createElement("button");
+    element.type = "button";
+    element.textContent = text;
+    element.className = "rounded border border-input bg-background px-2 py-0.5 text-xs text-foreground hover:bg-accent";
+    element.addEventListener("click", (event) => {
+      event.preventDefault();
+      handler();
+    });
+    return element;
+  };
+  const position = () => (typeof getPos === "function" ? getPos() : undefined);
+  const edit = options.edit;
+  if (edit) {
+    actions.append(
+      button(edit.label, () => {
         const at = position();
-        if (typeof at === "number") editor.chain().focus().deleteRange({ from: at, to: at + current.nodeSize }).run();
-      });
-      actions.append(edit, remove);
-      bar.append(label, actions);
+        if (typeof at === "number") edit.onEdit(at, String(current.attrs.html ?? ""));
+      }),
+    );
+  }
+  actions.append(
+    button(options.removeLabel, () => {
+      const at = position();
+      if (typeof at === "number") editor.chain().focus().deleteRange({ from: at, to: at + current.nodeSize }).run();
+    }),
+  );
+  bar.append(label, actions);
 
-      const frame = document.createElement("iframe");
-      frame.setAttribute("sandbox", "allow-same-origin");
-      frame.setAttribute("title", words.htmlBlockLabel ?? "HTML block");
-      frame.setAttribute("tabindex", "-1");
-      frame.className = "block w-full border-0";
-      frame.style.height = "120px";
-      const stopFitting = fitFrame(frame);
-      frame.srcdoc = blockFrameDocument(String(node.attrs.html ?? ""));
+  const frame = document.createElement("iframe");
+  frame.setAttribute("sandbox", "allow-same-origin");
+  frame.setAttribute("title", options.label);
+  frame.setAttribute("tabindex", "-1");
+  frame.className = "block w-full border-0";
+  frame.style.height = "120px";
+  const stopFitting = fitFrame(frame);
+  frame.srcdoc = blockFrameDocument(String(node.attrs.html ?? ""));
 
-      const showActions = () => {
-        actions.style.display = editor.isEditable ? "" : "none";
-      };
+  const showActions = () => {
+    actions.style.display = editor.isEditable ? "" : "none";
+  };
+  showActions();
+  editor.on("update", showActions);
+  dom.append(bar, frame);
+
+  return {
+    dom,
+    update(updated: NodeViewRendererProps["node"]) {
+      if (updated.type !== current.type) return false;
+      if (updated.attrs.html !== current.attrs.html) frame.srcdoc = blockFrameDocument(String(updated.attrs.html ?? ""));
+      current = updated;
       showActions();
-      editor.on("update", showActions);
-      dom.append(bar, frame);
+      return true;
+    },
+    // The buttons are ours; the editor would otherwise take the click as a selection.
+    stopEvent: (event: Event) => event.target instanceof HTMLElement && event.target.closest("button") !== null,
+    ignoreMutation: () => true,
+    destroy() {
+      stopFitting();
+      editor.off("update", showActions);
+    },
+  };
+}
 
-      return {
-        dom,
-        update(updated) {
-          if (updated.type !== current.type) return false;
-          if (updated.attrs.html !== current.attrs.html) frame.srcdoc = blockFrameDocument(String(updated.attrs.html ?? ""));
-          current = updated;
-          showActions();
-          return true;
-        },
-        // The buttons are ours; the editor would otherwise take the click as a selection.
-        stopEvent: (event) => event.target instanceof HTMLElement && event.target.closest("button") !== null,
-        ignoreMutation: () => true,
-        destroy() {
-          stopFitting();
-          editor.off("update", showActions);
-        },
-      };
+export type DesignedBlockOptions = {
+  /** The wording of the block's label and Remove button: the HTML block's own. */
+  words: Partial<Words>;
+};
+
+/**
+ * RepGet's own designed blocks (lib/articles/blocks/cards.ts: the map card,
+ * the contact card's box, the branded graphic's figure), kept whole while a
+ * customer edits the article around them. Without this node the editor had
+ * no place for their styled boxes, so opening and saving an article turned
+ * each card into plain paragraphs. Like the HTML block an atom holding its
+ * whole HTML: it can be moved or removed, not typed into. The contact card's
+ * heading (h2#article-contact) stays an ordinary heading above it, and the
+ * TL;DR, Sources and Recommended lists are ordinary headings (ids kept by
+ * HeadingIds) and lists.
+ */
+export const DesignedBlock = Node.create<DesignedBlockOptions>({
+  name: "designedBlock",
+  group: "block",
+  atom: true,
+  selectable: true,
+  draggable: true,
+
+  addOptions() {
+    return { words: {} };
+  },
+
+  addAttributes() {
+    return {
+      html: {
+        default: "",
+        parseHTML: (element) => element.outerHTML,
+        rendered: false,
+      },
     };
+  },
+
+  parseHTML() {
+    // Before the paragraph and image rules, so the card is read as one piece, not as text or a bare picture.
+    return [{ tag: DESIGNED_BLOCK_SELECTOR, priority: 100 }];
+  },
+
+  /** The saved HTML: the card exactly as it was; nothing for a node without one. */
+  renderHTML({ node }) {
+    return storedRoot(node.attrs.html, DESIGNED_BLOCK_SELECTOR) ?? ["div", {}];
+  },
+
+  addNodeView() {
+    return (props) =>
+      blockNodeView(props, {
+        label: this.options.words.htmlBlockLabel ?? "Designed block",
+        removeLabel: this.options.words.htmlBlockRemove ?? "Remove",
+      });
   },
 });
 

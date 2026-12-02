@@ -6,7 +6,7 @@ import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import Link from "@tiptap/extension-link";
 import { EditorContent, useEditor, useEditorState, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Extension, type Extensions } from "@tiptap/core";
+import { type Extensions } from "@tiptap/core";
 import {
   Bold,
   Code,
@@ -39,7 +39,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { HtmlBlock, HtmlBlockDialog, looksLikeDesignCode } from "@/components/html-block-editor";
+import { HeadingIds } from "@/components/editor-heading-ids";
+import { DesignedBlock, HtmlBlock, HtmlBlockDialog, looksLikeDesignCode } from "@/components/html-block-editor";
 import { ImagePicker, type PickerImage, type PickerScopes } from "@/components/image-picker";
 import { cn } from "@/lib/utils";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
@@ -66,33 +67,6 @@ import { getMessages, type Messages } from "@/lib/i18n/messages";
  * save, so offering them would be offering a button that silently does
  * nothing. Headings start at H2 because the title is the page's H1.
  */
-
-/**
- * Keeps a heading's id through editing.
- *
- * The contents list links to "#heading-id", and Tiptap's heading node drops
- * every attribute it does not know - so one save in the editor used to strip
- * the ids and leave every contents link pointing nowhere. The sanitiser still
- * decides which ids survive (safe slugs only), and the publishing path
- * repairs any that are missing (lib/articles/toc.ts).
- */
-const HeadingIds = Extension.create({
-  name: "headingIds",
-  addGlobalAttributes() {
-    return [
-      {
-        types: ["heading"],
-        attributes: {
-          id: {
-            default: null,
-            parseHTML: (element) => element.getAttribute("id"),
-            renderHTML: (attributes) => (attributes.id ? { id: attributes.id } : {}),
-          },
-        },
-      },
-    ];
-  },
-});
 
 function ToolbarButton({
   onClick,
@@ -1169,6 +1143,8 @@ export function RichTextEditor({
         words: t,
         onEdit: openHtmlBlock,
       }),
+      // RepGet's own map card, contact card and graphic: kept whole, as the HTML block is.
+      DesignedBlock.configure({ words: t }),
     ],
     content: value,
     // Next renders this on the server first; without it React reports a
