@@ -1,0 +1,203 @@
+import type { Locale } from "@/lib/i18n/config";
+
+/**
+ * The words of the blocks Daniel added to every blog post on 2026-12-02
+ * (review-reports/2026-12-02/dec2-ticket):
+ *
+ * - the tool banner after the short answer (repget-blog-banner.html), in two
+ *   versions: the AI Crawler Checker for posts about AI search, the free
+ *   website audit for the rest (lib/blog/tool-banner.ts chooses);
+ * - the contact box after the FAQ (repget-blog-footer (1).html);
+ * - the label on comments written by RepGet's own profiles
+ *   (lib/blog/team-engagement.ts).
+ *
+ * English is the designs' text; the others are translations in the formal
+ * register, as the rest of the marketing site. In a file of their own so the
+ * blog's other words (lib/blog/locale.ts) are untouched.
+ *
+ * Every claim was checked against the code (2026-12-02): the AI Crawler
+ * Checker reads robots.txt for GPTBot (OpenAI), ClaudeBot (Anthropic) and
+ * PerplexityBot (Perplexity), free and without an account; the audit is free
+ * without an account (lib/audit/public-audit.ts), lists SEO issues by
+ * severity with how to fix each (lib/audit/fixes.ts) and which AI crawlers
+ * robots.txt allows (lib/audit/ai-crawlers.ts).
+ */
+
+export type ToolBannerVariant = "crawlers" | "audit";
+
+export type ToolBannerCopy = {
+  /** The small label above the title (and the aside's accessible name after "RepGet"). */
+  label: string;
+  title: string;
+  description: string;
+  action: string;
+  /** Beside the button. */
+  note: string;
+};
+
+/** Where each version's button leads (localised by the caller with localePath). */
+export const TOOL_BANNER_PATHS: Record<ToolBannerVariant, string> = {
+  crawlers: "/tools/ai-crawler-checker",
+  audit: "/audit",
+};
+
+export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBannerCopy>> = {
+  en: {
+    crawlers: {
+      label: "AI Crawler Checker",
+      title: "Can AI crawlers read your site?",
+      description: "See whether your robots.txt allows crawlers from OpenAI, Anthropic, and Perplexity to access your pages.",
+      action: "Check AI access",
+      note: "Free · No signup",
+    },
+    audit: {
+      label: "Website audit",
+      title: "How easy is your site to find?",
+      description: "See where your site has SEO issues, which AI crawlers can access it, and which fixes to tackle first.",
+      action: "Run my free audit",
+      note: "Free · No signup",
+    },
+  },
+  es: {
+    crawlers: {
+      label: "Comprobador de rastreadores de IA",
+      title: "¿Pueden los rastreadores de IA leer su web?",
+      description: "Compruebe si su robots.txt permite que los rastreadores de OpenAI, Anthropic y Perplexity accedan a sus páginas.",
+      action: "Comprobar el acceso de la IA",
+      note: "Gratis · Sin registro",
+    },
+    audit: {
+      label: "Auditoría web",
+      title: "¿Es fácil encontrar su web?",
+      description: "Vea qué problemas de SEO tiene su web, qué rastreadores de IA pueden acceder a ella y qué arreglar primero.",
+      action: "Hacer mi auditoría gratuita",
+      note: "Gratis · Sin registro",
+    },
+  },
+  fr: {
+    crawlers: {
+      label: "Vérificateur de robots d’IA",
+      title: "Les robots d’IA peuvent-ils lire votre site ?",
+      description: "Vérifiez si votre robots.txt autorise les robots d’OpenAI, d’Anthropic et de Perplexity à accéder à vos pages.",
+      action: "Vérifier l’accès de l’IA",
+      note: "Gratuit · Sans inscription",
+    },
+    audit: {
+      label: "Audit de site",
+      title: "Votre site est-il facile à trouver ?",
+      description: "Découvrez les problèmes SEO de votre site, les robots d’IA qui peuvent y accéder et les corrections à faire en premier.",
+      action: "Lancer mon audit gratuit",
+      note: "Gratuit · Sans inscription",
+    },
+  },
+  it: {
+    crawlers: {
+      label: "Verifica dei crawler AI",
+      title: "I crawler AI possono leggere il suo sito?",
+      description: "Verifichi se il suo robots.txt consente ai crawler di OpenAI, Anthropic e Perplexity di accedere alle sue pagine.",
+      action: "Verifica l’accesso dell’AI",
+      note: "Gratis · Senza registrazione",
+    },
+    audit: {
+      label: "Audit del sito",
+      title: "Quanto è facile trovare il suo sito?",
+      description: "Scopra quali problemi SEO ha il suo sito, quali crawler AI possono accedervi e quali correzioni fare per prime.",
+      action: "Avvia il mio audit gratuito",
+      note: "Gratis · Senza registrazione",
+    },
+  },
+  de: {
+    crawlers: {
+      label: "KI-Crawler-Checker",
+      title: "Können KI-Crawler Ihre Website lesen?",
+      description: "Prüfen Sie, ob Ihre robots.txt den Crawlern von OpenAI, Anthropic und Perplexity den Zugriff auf Ihre Seiten erlaubt.",
+      action: "KI-Zugriff prüfen",
+      note: "Kostenlos · Ohne Anmeldung",
+    },
+    audit: {
+      label: "Website-Audit",
+      title: "Wie leicht ist Ihre Website zu finden?",
+      description: "Sehen Sie, wo Ihre Website SEO-Probleme hat, welche KI-Crawler darauf zugreifen können und was Sie zuerst beheben sollten.",
+      action: "Mein kostenloses Audit starten",
+      note: "Kostenlos · Ohne Anmeldung",
+    },
+  },
+};
+
+/**
+ * THE CONTACT BOX'S ADDRESS AND PROMISE, in one place (Daniel may switch to
+ * help@ or soften the reply time): change `email` or a `replyTime` line here
+ * and every post in every language follows.
+ */
+export const BLOG_CONTACT = {
+  email: "support@repget.com",
+  replyTime: {
+    en: "We usually reply within a few hours on business days.",
+    es: "Solemos responder en pocas horas los días laborables.",
+    fr: "Nous répondons généralement en quelques heures les jours ouvrés.",
+    it: "Di solito rispondiamo entro poche ore nei giorni lavorativi.",
+    de: "Wir antworten an Werktagen in der Regel innerhalb weniger Stunden.",
+  } satisfies Record<Locale, string>,
+} as const;
+
+export type BlogContactCopy = {
+  /** The aside's accessible name. */
+  label: string;
+  title: string;
+  caption: string;
+  team: string;
+  form: string;
+};
+
+export const BLOG_CONTACT_COPY: Record<Locale, BlogContactCopy> = {
+  en: {
+    label: "Contact the RepGet team",
+    title: "Let’s talk about your website.",
+    caption: "Have a question about SEO, backlinks, or getting your brand mentioned in AI answers? Send it to the RepGet team.",
+    team: "RepGet support",
+    form: "Use the contact form",
+  },
+  es: {
+    label: "Contactar con el equipo de RepGet",
+    title: "Hablemos de su web.",
+    caption: "¿Tiene alguna pregunta sobre SEO, backlinks o cómo lograr que su marca aparezca en las respuestas de la IA? Envíela al equipo de RepGet.",
+    team: "Soporte de RepGet",
+    form: "Usar el formulario de contacto",
+  },
+  fr: {
+    label: "Contacter l’équipe RepGet",
+    title: "Parlons de votre site.",
+    caption: "Une question sur le SEO, les backlinks ou la présence de votre marque dans les réponses de l’IA ? Envoyez-la à l’équipe RepGet.",
+    team: "Support RepGet",
+    form: "Utiliser le formulaire de contact",
+  },
+  it: {
+    label: "Contatti il team di RepGet",
+    title: "Parliamo del suo sito.",
+    caption: "Ha una domanda su SEO, backlink o su come far citare il suo brand nelle risposte dell’AI? La invii al team di RepGet.",
+    team: "Assistenza RepGet",
+    form: "Usi il modulo di contatto",
+  },
+  de: {
+    label: "Das RepGet-Team kontaktieren",
+    title: "Lassen Sie uns über Ihre Website sprechen.",
+    caption: "Haben Sie eine Frage zu SEO, Backlinks oder dazu, wie Ihre Marke in KI-Antworten genannt wird? Senden Sie sie an das RepGet-Team.",
+    team: "RepGet-Support",
+    form: "Kontaktformular verwenden",
+  },
+};
+
+/**
+ * The small label on comments written by RepGet's own profiles
+ * (lib/blog/team-engagement.ts, BLOG_TEAM_PROFILES): "team" for RepGet's
+ * own accounts, "partner" for a partner's. Change the words here.
+ */
+export type TeamBadgeRole = "team" | "partner";
+
+export const TEAM_BADGE_COPY: Record<Locale, Record<TeamBadgeRole, string>> = {
+  en: { team: "RepGet team", partner: "Partner" },
+  es: { team: "Equipo de RepGet", partner: "Socio" },
+  fr: { team: "Équipe RepGet", partner: "Partenaire" },
+  it: { team: "Team RepGet", partner: "Partner" },
+  de: { team: "RepGet-Team", partner: "Partner" },
+};

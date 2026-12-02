@@ -1,0 +1,248 @@
+/*
+  The contact box after a post's FAQ (Daniel, 2026-12-02:
+  review-reports/2026-12-02/dec2-ticket/inputs/repget-blog-footer (1).html),
+  ported from its embed CSS: the same sizes, colours, background pattern and
+  container breakpoint. A light card on purpose, as in the design.
+
+  Differences from the file: our own logo (/images/repget-logo.png) instead of
+  its inline picture, and the site's font instead of Inter.
+*/
+.contact {
+  --rg-ink: #1f2421;
+  --rg-orange: #f36527;
+  display: block;
+  container: rg-contact / inline-size;
+  isolation: isolate;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  margin: 40px 0 0;
+  padding: clamp(7px, 1.5%, 14px);
+  border: 1px solid #e6e1d8;
+  border-radius: 22px;
+  background: #f5f2eb;
+  color: var(--rg-ink);
+  color-scheme: light;
+  font-size: 16px;
+  font-style: normal;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.contact,
+.contact * {
+  box-sizing: border-box;
+}
+
+.layout {
+  display: flex;
+  flex-wrap: wrap;
+  overflow: hidden;
+  border: 1px solid #e5e0d7;
+  border-radius: 14px;
+  background: #fff;
+}
+
+.intro {
+  flex: 1.06 1 270px;
+  min-width: 0;
+  align-self: center;
+  padding: clamp(22px, 4cqi, 42px);
+}
+
+.brand {
+  display: block;
+  width: 95px;
+  height: auto;
+  max-width: 100%;
+  margin: 0 0 23px;
+}
+
+.title {
+  max-width: 18ch;
+  margin: 0;
+  padding: 0;
+  color: #1f2421;
+  font-size: clamp(28px, 4.65cqi, 44px);
+  font-weight: 750;
+  line-height: 1.04;
+  letter-spacing: -0.048em;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+}
+
+.caption {
+  max-width: 40ch;
+  margin: 13px 0 0;
+  padding: 0;
+  color: #515853;
+  font-size: clamp(14px, 1.8cqi, 16px);
+  font-weight: 400;
+  line-height: 1.55;
+  letter-spacing: 0;
+}
+
+.well {
+  flex: 1 1 270px;
+  position: relative;
+  min-width: 0;
+  display: grid;
+  align-items: center;
+  overflow: hidden;
+  padding: clamp(16px, 3cqi, 32px);
+  background-color: #fbefe4;
+  background-image:
+    radial-gradient(ellipse at 2% 103%, #f9d5bd66 0 29%, transparent 29.4%),
+    radial-gradient(
+      circle at 97% 4%,
+      transparent 0 51px,
+      #d77f502e 51.5px 52.3px,
+      transparent 53px 77px,
+      #d77f5026 77.5px 78.3px,
+      transparent 79px 103px,
+      #d77f5024 103.5px 104.3px,
+      transparent 105px
+    ),
+    radial-gradient(circle, #c28d672b 0.75px, transparent 1px);
+  background-size:
+    auto,
+    auto,
+    8px 8px;
+}
+
+.card {
+  position: relative;
+  min-width: 0;
+  padding: clamp(18px, 2.9cqi, 29px);
+  border: 1px solid #ece1d6;
+  border-radius: 13px;
+  background: #fff;
+  box-shadow: 0 4px 14px #4c27100a;
+}
+
+.team {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  color: #303630;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.icon {
+  display: inline-grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  border-radius: 9px;
+  background: #ffe6d6;
+  color: #a83e11;
+}
+
+.icon::before {
+  box-sizing: border-box;
+  content: "";
+  width: 17px;
+  height: 12px;
+  border: 1.6px solid currentColor;
+  border-radius: 2px;
+  background:
+    linear-gradient(34deg, transparent 44%, currentColor 47% 54%, transparent 57%) left top / 51% 6px no-repeat,
+    linear-gradient(-34deg, transparent 44%, currentColor 47% 54%, transparent 57%) right top / 51% 6px no-repeat;
+}
+
+.email,
+.email:visited {
+  display: inline-block;
+  max-width: 100%;
+  padding: 2px 0;
+  color: #1f2421;
+  background: transparent;
+  font-size: clamp(20px, 2.8cqi, 27px);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+  text-decoration: underline;
+  text-decoration-color: #f8ac86;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.reply {
+  margin: 7px 0 14px;
+  padding: 0;
+  color: #5c635e;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.formRow {
+  border-top: 1px solid #eee9e2;
+  padding-top: 8px;
+}
+
+.form,
+.form:visited {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 36px;
+  padding: 0 2px;
+  color: #a63e13;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-decoration: none;
+}
+
+.email:hover {
+  color: #a63e13;
+  text-decoration-color: currentColor;
+}
+
+.form:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.contact a:focus-visible {
+  outline: 2px solid #a93c10;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+@container rg-contact (max-width: 575px) {
+  .layout {
+    flex-direction: column;
+  }
+  .intro,
+  .well {
+    flex: auto;
+    width: 100%;
+  }
+  .intro {
+    padding: 22px;
+  }
+  .brand {
+    width: 82px;
+    margin-bottom: 15px;
+  }
+  .caption {
+    margin-top: 10px;
+  }
+  .well {
+    padding: 13px;
+  }
+  .card {
+    padding: 17px 19px 12px;
+  }
+  .team {
+    margin-bottom: 8px;
+  }
+}
