@@ -155,8 +155,26 @@ const WORDS: Record<LanguageCode, Words> = {
   },
 };
 
+/**
+ * Romanian cards. Kept apart from WORDS because LanguageCode is the keyword
+ * research's language list (lib/keywords/variants.ts), which has no Romanian.
+ */
+const ROMANIAN_WORDS: Words = {
+  getDirections: "Cum ajungeți",
+  email: "E-mail",
+  phone: "Telefon",
+  mapHeading: (name) => `Vizitați ${name}`,
+  mapLine: "Ne găsiți la adresa de mai jos.",
+  contactHeading: (name) => `Contactați ${name}`,
+  contactLine: "Aveți întrebări despre acest subiect? Scrieți-ne sau sunați-ne.",
+  mapAlt: (name) => `Hartă cu locația ${name}`,
+};
+
+const ROMANIAN = /^(ro|ro-[a-z]{2}|romanian|română|romana)$/i;
+
 /** The block words in the site's language ("Italian", "it", "italiano"); English for any other. */
 export function blockWords(language: string | null | undefined): Words {
+  if (ROMANIAN.test((language ?? "").trim())) return ROMANIAN_WORDS;
   return WORDS[languageCode(language) ?? "en"];
 }
 

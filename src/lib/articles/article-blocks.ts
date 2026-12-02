@@ -66,6 +66,7 @@ const BY_NAME: Record<string, string> = {
   german: "de",
   portuguese: "pt",
   dutch: "nl",
+  romanian: "ro",
 };
 
 /** "it" for "Italian", "it" or "it-IT"; "en" when unknown. */
@@ -86,6 +87,7 @@ const TLDR_LABELS: Record<string, string> = {
   de: "Kurz gesagt",
   pt: "Em resumo",
   nl: "In het kort",
+  ro: "Pe scurt",
 };
 const SOURCES_LABELS: Record<string, string> = {
   en: "Sources",
@@ -95,6 +97,7 @@ const SOURCES_LABELS: Record<string, string> = {
   de: "Quellen",
   pt: "Fontes",
   nl: "Bronnen",
+  ro: "Surse",
 };
 const RECOMMENDED_LABELS: Record<string, string> = {
   en: "Recommended",
@@ -104,6 +107,7 @@ const RECOMMENDED_LABELS: Record<string, string> = {
   de: "Empfohlene Artikel",
   pt: "Artigos recomendados",
   nl: "Aanbevolen artikelen",
+  ro: "Articole recomandate",
 };
 
 /** The TL;DR heading in the article's language. */
