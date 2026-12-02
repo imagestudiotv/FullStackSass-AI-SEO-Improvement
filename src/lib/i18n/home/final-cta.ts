@@ -281,7 +281,53 @@ const de: FinalCtaCopy = {
   sideNote: "Für kleine Unternehmen gemacht. Wächst mit Ihnen.",
 };
 
-const COPY: Record<Locale, FinalCtaCopy> = { en, es, fr, it, de };
+const ro: FinalCtaCopy = {
+  kicker: "Creșterea dumneavoastră începe aici",
+  titleLead: "Vreți mai mulți clienți?",
+  titleAccent: "Să facem asta împreună.",
+  desc: "Fiți găsit în Google și în căutările cu AI, creșteți-vă prezența pe social media și ajungeți la mai mulți clienți. Totul cu RepGet.",
+  form: {
+    startLabel: "Alegeți cum vreți să începeți",
+    tabsLabel: "Moduri gratuite de a începe cu RepGet",
+    audit: {
+      tab: "Verificare site",
+      submit: "Verificați site-ul gratuit",
+      submitEmail: "Continuați cu e-mailul",
+      hint: "Introduceți site-ul pentru verificarea gratuită.",
+      hintEmail: "Vă vom cere adresa site-ului la pasul următor.",
+    },
+    trial: {
+      tab: "Încercați gratuit",
+      submit: "Încercați gratuit",
+      submitEmail: "Încercați gratuit",
+      hint: "Introduceți site-ul pentru a începe perioada de probă gratuită.",
+      hintEmail: "Introduceți adresa de e-mail pentru a începe perioada de probă gratuită.",
+    },
+    websiteLabel: "Adresa site-ului",
+    emailLabel: "Adresa de e-mail",
+    websitePlaceholder: "siteulmeu.ro",
+    emailPlaceholder: "nume@firmamea.ro",
+    useEmail: "Folosiți adresa de e-mail",
+    useWebsite: "Folosiți adresa site-ului",
+    emptyWebsite: "Introduceți adresa site-ului.",
+    emptyEmail: "Introduceți adresa de e-mail.",
+    invalidWebsite: "Introduceți un site valid, de exemplu siteulmeu.ro.",
+    invalidEmail: "Introduceți o adresă de e-mail validă.",
+  },
+  points: ["Începeți gratuit", "Privat și sigur", "Suport uman"],
+  pills: ["SEO", "Vizibilitate în AI", "Social media", "Backlinkuri"],
+  panelTitle: "Tot ce vă trebuie pentru a crește.",
+  panelBody: "Fiți găsit în căutări și în răspunsurile AI, apoi transformați-vă ideile în conținut care funcționează pe toate canalele.",
+  items: [
+    { title: "Descoperiți ce vă oprește", body: "Găsiți oportunități cu un audit al site-ului și sugestii aplicabile." },
+    { title: "Creați conținut pentru căutare și social media", body: "Publicați articole SEO, apoi transformați-le în postări, reels și caruseluri." },
+    { title: "Construiți autoritate și vizibilitate", body: "Creșteți-vă prezența cu backlinkuri și instrumente de vizibilitate în căutările AI." },
+    { title: "Lăsați-vă ghidat de Growth AI Copilot", body: "Planificați pașii următori și acționați cu instrumentele potrivite." },
+  ],
+  sideNote: "Creat pentru afaceri mici. Gândit să crească odată cu dumneavoastră.",
+};
+
+const COPY: Record<Locale, FinalCtaCopy> = { en, es, fr, it, de, ro };
 
 export function finalCtaCopy(locale: Locale): FinalCtaCopy {
   return COPY[locale] ?? en;

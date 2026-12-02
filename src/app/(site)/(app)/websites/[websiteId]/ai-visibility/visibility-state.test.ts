@@ -362,7 +362,7 @@ describe("localiseGeoError", () => {
     );
   });
 
-  it.each(["en", "es", "fr", "it", "de"] as const)("says when the next check is available, not \"Monday\", in %s", (locale) => {
+  it.each(["en", "es", "fr", "it", "de", "ro"] as const)("says when the next check is available, not \"Monday\", in %s", (locale) => {
     const t = getMessages(locale).app;
     const next = new Date("2026-12-03T14:30:00Z");
     const text = localiseGeoError(weeklyCapError(next), t.geo, t.workspace, locale);
@@ -381,12 +381,14 @@ describe("localiseGeoError", () => {
 
 it("every language fills the same placeholders and plural forms as English", () => {
   const en = getMessages("en").app.geo;
-  const holes = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(",");
-  for (const locale of ["es", "fr", "it", "de"] as const) {
+  const holes = (s: string) => [...new Set([...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]))].sort().join(",");
+  for (const locale of ["es", "fr", "it", "de", "ro"] as const) {
     const geo = getMessages(locale).app.geo;
     for (const key of Object.keys(en) as (keyof typeof en)[]) {
       expect(holes(geo[key]), `${locale}.${key}`).toBe(holes(en[key]));
-      expect(geo[key].split("|").length, `${locale}.${key} plural forms`).toBe(en[key].split("|").length);
+      // Romanian: one|few|other where English has one|many (lib/i18n/format.ts plural).
+      const forms = en[key].split("|").length;
+      expect(geo[key].split("|").length, `${locale}.${key} plural forms`).toBe(locale === "ro" && forms === 2 ? 3 : forms);
       expect(geo[key].trim(), `${locale}.${key}`).not.toBe("");
     }
   }

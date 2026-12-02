@@ -202,4 +202,39 @@ export const KEYWORD_DENSITY_COPY: Record<Locale, KeywordDensityCopy> = {
     ctaHeadline: "Die Lücke zu kennen, ist der leichte Teil",
     ctaBody: "RepGet findet, wonach Ihre Kunden wirklich suchen, und schreibt dann die Seiten, die es beantworten.",
   },
+  ro: {
+    metaDescription: "Vedeți despre ce vorbește cu adevărat pagina: cuvintele și expresiile pe care le folosește cel mai des și cât de des. Gratuit, fără înregistrare.",
+    description:
+      "Citește pagina și numără ce spune ea cu adevărat: cuvintele și expresiile de două cuvinte folosite cel mai des. Util pentru a vedea distanța dintre subiectul unei pagini și ce nu spune ea niciodată de fapt.",
+    submit: "Analizați pagina",
+    fieldLabel: "Adresa paginii",
+    placeholder: "exemplu.ro/pagina",
+    couldNotAnalyse: "Nu am putut analiza pagina",
+    words: "Cuvinte",
+    distinct: "Termeni distincți afișați",
+    mainHeading: "Titlul principal",
+    set: "Există",
+    missing: "Lipsește",
+    tooThin:
+      "Pe această pagină nu există suficient text repetat pentru a găsi un tipar. Și asta merită știut: o pagină atât de săracă în conținut rareori se poziționează pentru ceva.",
+    topWords: "Cuvintele cele mai folosite",
+    topWordsNote: "Cuvintele foarte uzuale sunt excluse.",
+    topPhrases: "Expresiile cele mai folosite",
+    topPhrasesNote: "Două cuvinte împreună: de obicei mai aproape de ce caută oamenii.",
+    noPhrase: "Nicio expresie nu apare de mai multe ori.",
+    intro:
+      "Nu există o densitate-țintă care să merite urmărită. Instrumentul vă arată ce scoate în evidență o pagină și vă ajută să observați când ceea ce vindeți nu este pe listă.",
+    explainer: [
+      {
+        heading: "Ce verifică",
+        body: "Descărcăm pagina, eliminăm scripturile și stilurile și numărăm cuvintele vizibile pe care le-ar vedea un cititor. Cuvintele mai scurte de trei litere și o listă scurtă de cuvinte foarte uzuale sunt excluse. Expresiile de două cuvinte sunt numărate în ordinea originală a cuvintelor, deci sunt expresii reale, nu cuvinte care întâmplător apar des.",
+      },
+      {
+        heading: "Ce nu este densitatea",
+        body: "Nu este o țintă. Când scrieți ca să atingeți un procent, obțineți textul forțat pe care motoarele de căutare îl penalizează de un deceniu, iar niciun sistem modern de clasare nu îl recompensează. Semnalul util este cel opus: o pagină care vinde intervenții sanitare de urgență și nu spune niciodată „instalator de urgență” are o problemă reală, iar așa o observați.",
+      },
+    ],
+    ctaHeadline: "Să vedeți diferența este partea ușoară",
+    ctaBody: "RepGet găsește ce caută cu adevărat clienții dumneavoastră, apoi scrie paginile care le răspund.",
+  },
 };

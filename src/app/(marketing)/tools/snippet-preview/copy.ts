@@ -247,4 +247,47 @@ export const SNIPPET_COPY: Record<Locale, SnippetCopy> = {
     ctaHeadline: "Alle Seiten auf einmal prüfen",
     ctaBody: "Unsere kostenlose Website-Prüfung liest Ihre ganze Website und findet jede Seite mit fehlendem, doppeltem oder zu langem Titel.",
   },
+  ro: {
+    metaDescription:
+      "Vedeți cum vor arăta în Google titlul și descrierea paginii dumneavoastră și dacă sunt atât de lungi încât vor fi tăiate. Gratuit, fără cont.",
+    description:
+      "Scrieți titlul și descrierea ca să vedeți exact cum vor apărea în Google. Ce este prea lung se taie, iar partea tăiată este de obicei cea care ar fi convins pe cineva să dea clic.",
+    form: {
+      pageTitle: "Titlul paginii",
+      descriptionLabel: "Descriere",
+      urlLabel: "Adresa paginii (opțional)",
+      titlePlaceholder: "Stomatolog de urgență în Cluj, deschis sâmbăta",
+      descPlaceholder: "Programări în aceeași zi pentru dureri de dinți și dinți rupți. Deschis sâmbăta, la cinci minute de Piața Unirii.",
+      urlPlaceholder: "exemplu.ro/stomatolog-urgenta",
+      displayUrl: "exemplu.ro/pagina-dumneavoastra",
+      previewTitle: "Cum va arăta",
+      titleEmpty: "Aici apare titlul paginii",
+      descEmpty: "Aici apare descrierea. Fără ea, Google alege o frază din pagină, adesea pe cea greșită.",
+      widthNote: "Google taie textul după lățime, nu după numărul de caractere, așa că folosiți aceasta ca pe un ghid apropiat, nu ca pe o potrivire exactă.",
+      titleAdvice: {
+        good: "Lungime bună. Ar trebui să apară întreg.",
+        empty: "Fiecare pagină are nevoie de un titlu. Este titlul afișat în rezultatele căutării.",
+        short: "Titlurile scurte irosesc spațiul disponibil. Țintiți spre {min}–{max} de caractere.",
+        long: "Google taie de obicei titlurile la aproximativ {max} de caractere. Puneți ce contează la început.",
+      },
+      descAdvice: {
+        good: "Lungime bună. Ar trebui să apară întreagă.",
+        empty: "Fără descriere, Google alege o frază din pagină, adesea pe cea greșită.",
+        short: "Folosiți spațiul: {min}–{max} de caractere vă lasă loc să spuneți de ce merită un clic.",
+        long: "Google taie de obicei descrierile la aproximativ {max} de caractere.",
+      },
+    },
+    explainer: [
+      {
+        heading: "Ce verifică",
+        body: "Titlul și descrierea sunt comparate cu lungimile la care Google le trunchiază în realitate, iar previzualizarea se actualizează pe măsură ce scrieți. Nu se trimite nimic nicăieri: acest instrument rulează integral în browserul dumneavoastră.",
+      },
+      {
+        heading: "De ce contează ordinea",
+        body: "Tăietura ia mereu finalul. Puneți la început ce vă diferențiază și numele mărcii la sfârșit: un titlu ca „Instalator de urgență, non-stop - Acme” trece de tăietură, în timp ce „Acme - numele de încredere în…” pierde tot ce ar fi adus clicul.",
+      },
+    ],
+    ctaHeadline: "Verificați toate paginile deodată",
+    ctaBody: "Verificarea noastră gratuită citește tot site-ul și găsește fiecare pagină cu titlul lipsă, duplicat sau prea lung.",
+  },
 };

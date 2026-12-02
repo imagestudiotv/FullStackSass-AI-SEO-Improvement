@@ -20,7 +20,7 @@ import type { Locale } from "@/lib/i18n/config";
 
 type Env = Record<string, string | undefined>;
 
-const AND: Record<Locale, string> = { en: "and", es: "y", fr: "et", it: "e", de: "und" };
+const AND: Record<Locale, string> = { en: "and", es: "y", fr: "et", it: "e", de: "und", ro: "și" };
 
 /** Google AI Overview and AI Mode, as the copy has always called them. */
 const GOOGLE_AI: Record<Locale, string> = {
@@ -29,6 +29,7 @@ const GOOGLE_AI: Record<Locale, string> = {
   fr: "les résultats IA de Google",
   it: "i risultati IA di Google",
   de: "die KI-Ergebnisse von Google",
+  ro: "rezultatele AI de la Google",
 };
 
 /** "A", "A and B", "A, B and C", with the language's "and". */

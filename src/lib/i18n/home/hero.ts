@@ -217,7 +217,39 @@ const de: HeroCopy = {
   },
 };
 
-const COPY: Record<Locale, HeroCopy> = { en, es, fr, it, de };
+const ro: HeroCopy = {
+  hero: {
+    opening: "Clienții caută. Derulează. Întreabă AI-ul.",
+    promise: "Fiți brandul pe care îl *găsesc.*",
+    descriptionLead: "**Platforma dumneavoastră de creștere cu AI** pentru **SEO, conținut, backlinkuri și social media.**",
+    descriptionRest: "Un singur loc în care vă creșteți vizibilitatea și ajungeți la mai mulți clienți.",
+    websiteLabel: "Adresa site-ului dumneavoastră",
+    emailLabel: "Adresa dumneavoastră de e-mail",
+    websitePlaceholder: "siteulmeu.ro",
+    emailPlaceholder: "demo@gmail.com",
+    startTrial: "Încercați gratuit",
+    useEmail: "Folosiți adresa de e-mail",
+    useWebsite: "Folosiți adresa site-ului",
+    invalidWebsite: "Introduceți adresa unui site, de exemplu siteulmeu.ro.",
+    invalidEmail: "Introduceți o adresă de e-mail validă.",
+    moreWays: "Alte moduri de a începe",
+    noWebsite: "Nu aveți un site?",
+    buildOne: "Vi-l construim noi",
+    benefits: ["Privat și sigur", "Suport real, de la oameni", "Analiza site-ului în câteva minute"],
+    joinGoogle: "Continuați cu Google",
+    seeHow: "Vedeți cum funcționează",
+  },
+  meet: {
+    eyebrow: "Echipa dumneavoastră de creștere cu AI, într-un singur loc",
+    meet: "Iată",
+  },
+  ribbon: {
+    label: "Platforme de căutare, AI și social media",
+    counterLabel: "Conținut creat cu RepGet",
+  },
+};
+
+const COPY: Record<Locale, HeroCopy> = { en, es, fr, it, de, ro };
 
 export function heroCopy(locale: Locale): HeroCopy {
   return COPY[locale] ?? en;

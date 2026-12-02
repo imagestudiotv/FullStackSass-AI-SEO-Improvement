@@ -4,7 +4,7 @@ import { BlogCover } from "@/components/blog-cover";
 import { BLOG_CHROME, blogPath, categoryPath, fill } from "@/lib/blog/locale";
 import type { BlogPost } from "@/lib/blog/shared";
 
-const DATE_LOCALES = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE" } as const;
+const DATE_LOCALES = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", ro: "ro-RO" } as const;
 
 /** Long-form dates, since a blog index read by humans is not a log file. In the post's language. */
 export function formatPostDate(iso: string, locale: keyof typeof DATE_LOCALES = "en"): string {

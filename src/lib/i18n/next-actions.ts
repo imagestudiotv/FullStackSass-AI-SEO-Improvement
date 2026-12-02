@@ -54,4 +54,15 @@ export const NEXT_ACTIONS_COPY = {
     traffic: "Seite mit Rückgang prüfen", trafficHelp: "Die zuletzt importierten Suchdaten zeigen einen Rückgang.",
     empty: "Keine offenen Aufgaben in den verfügbaren Daten gefunden.", listedBelow: "Sonst ist nichts zu tun. Was auf Sie wartet, steht in den Listen unten.", unavailable: "Die nächsten Schritte konnten nicht geladen werden. Laden Sie die Seite erneut.",
   },
+  ro: {
+    title: "Necesită atenție", help: "Pașii următori, începând cu problemele de publicare.",
+    publishing: "Conectați sau reconectați publicarea", publishingHelp: "Nu am găsit nicio conexiune de publicare activă pentru acest site.",
+    failed: "Verificați un articol eșuat", failedHelp: "Deschideți articolul pentru a vedea ce nu a mers.",
+    draft: "Verificați o ciornă", draftHelp: "Acest site folosește publicarea manuală.",
+    readyToPublish: "Publicați un articol finalizat", readyToPublishHelp: "Echipa RepGet l-a finalizat. Mai trebuie doar să îl publicați.",
+    audit: "Verificați erorile site-ului", auditHelp: "Cel mai recent audit conține erori care necesită atenție.",
+    google: "Conectați Google Search Console", googleHelp: "Opțional: conectați contul pentru a vedea pozițiile și clicurile reale.",
+    traffic: "Verificați o pagină în scădere", trafficHelp: "Cele mai recente date de căutare importate arată o scădere.",
+    empty: "Nu am găsit acțiuni în așteptare în datele disponibile.", listedBelow: "Nimic altceva nu necesită atenție. Ce vă așteaptă se află în listele de mai jos.", unavailable: "Pașii următori nu au putut fi încărcați. Reîncărcați pagina pentru a încerca din nou.",
+  },
 } as const;

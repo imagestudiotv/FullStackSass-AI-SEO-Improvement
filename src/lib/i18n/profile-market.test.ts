@@ -15,6 +15,7 @@ const READERS: Record<(typeof LOCALES)[number], RegExp> = {
   fr: /clients ou lecteurs/,
   it: /clienti o lettori/,
   de: /Kunden oder Leser/,
+  ro: /clien\S+ sau cititor/,
 };
 const SELL = /\bsell|vend[eo]|vendez|verkaufen/i;
 

@@ -573,8 +573,101 @@ const de: FlowCopy = {
   library: VIDEO_LIBRARY_COPY.de,
 };
 
+const ro: FlowCopy = {
+  deck: {
+    filterAll: "Toate tipurile de conținut",
+    tags: { viral: "Idee virală", educational: "Idee educativă", authority: "Idee de autoritate", promotional: "Idee promoțională" },
+    approve: "Aprobați · {price}",
+    trialFree: "gratuit (mai aveți {left} din {total})",
+    skipLabel: "Săriți peste această idee",
+    skipped: "Idee sărită",
+    showDetails: "Detaliile ideii",
+    hideDetails: "Ascundeți detaliile",
+    hint: "← → răsfoiesc ideile. Aprobați creează videoclipul și deschide publicarea.",
+    hintCarousel: "← → răsfoiesc ideile. Aprobați creează caruselul și deschide publicarea.",
+  },
+  ideas: {
+    left: "{price} pe set · mai aveți azi {left} din {total}",
+    note: "Fiecare set adaugă 10 idei. Cele 20 de idei zilnice rămân gratuite.",
+    short: "Un set costă {price}; aveți {available}.",
+    buy: "Cumpărați credite",
+    earn: "Câștigați credite",
+    usedUp: "Ați folosit cele 3 seturi suplimentare de azi. Idei noi sosesc mâine dimineață.",
+  },
+  popup: {
+    eyebrow: "Conținut social",
+    title: "Verificare și publicare",
+    close: "Închideți",
+    step: "Următorul pas",
+    question: "Cum doriți să publicați?",
+    modes: {
+      manual: { title: "Publicare manuală", body: "Copiați textul, descărcați videoclipul și postați-l chiar dumneavoastră." },
+      auto: { title: "Publicare automată", body: "Publicați prin conturile sociale conectate." },
+      save: { title: "Salvați pentru mai târziu", body: "Păstrați videoclipul în Videoclipuri salvate pentru altă zi." },
+    },
+    notes: {
+      manual: "Nu aveți nevoie de un cont social. Nimic nu se publică până nu postați chiar dumneavoastră.",
+      auto: "RepGet publică doar în conturile pe care le alegeți, atunci când alegeți.",
+      save: "Nu se publică nimic. Videoclipul așteaptă în Videoclipuri salvate.",
+    },
+    progress: "Postat pe {count} din {total}",
+    preview: "Previzualizare videoclip",
+    making: "Videoclipul se creează…",
+    makingBody: "Durează câteva minute. Puteți închide această fereastră: videoclipul așteaptă în Videoclipuri salvate.",
+    download: "Descărcați videoclipul",
+    textsTitle: "Text pregătit pentru fiecare platformă",
+    textsBody: "Fiecare platformă are textul ei. Editați-l, copiați-l, apoi postați-l acolo.",
+    titleLabel: "Titlu",
+    captionLabel: "Text",
+    chars: "{count} / {max} caractere",
+    copyTitle: "Copiați titlul",
+    copyText: "Copiați textul",
+    copied: "Copiat",
+    copyFailed: "Nu s-a putut copia. Selectați textul și copiați-l manual.",
+    open: "Deschideți {platform}",
+    markPosted: "Marcați ca postat",
+    unmarkPosted: "Încă nepostat",
+    marked: "Marcat ca postat pe {platform}.",
+    unmarked: "{platform} nu mai este marcat ca postat.",
+    postedBadge: "Postat",
+    waitVideo: "Descărcați videoclipul când este gata, postați-l, apoi marcați-l ca postat.",
+    noConnected: "Niciun cont social nu este conectat încă.",
+    connect: "Conectați conturi",
+    manualStill: "Puteți publica în continuare manual: copiați textul, descărcați videoclipul și postați-l chiar dumneavoastră.",
+    whenReady: "Publicarea automată se deschide când videoclipul este gata. Puteți închide această fereastră: videoclipul așteaptă în Videoclipuri salvate.",
+    autoText: "RepGet postează textul ideii, adaptat fiecărei platforme.",
+    saveBody: "Videoclipul rămâne în Videoclipuri salvate. Publicați-l când doriți, manual sau automat.",
+    save: "Salvați pentru mai târziu",
+    saved: "Salvat în Videoclipuri salvate.",
+    carousel: {
+      manual: "Copiați textul, descărcați slide-urile și postați-le chiar dumneavoastră.",
+      save: "Păstrați caruselul în Videoclipuri salvate pentru altă zi.",
+      saveNote: "Nu se publică nimic. Caruselul așteaptă în Videoclipuri salvate.",
+      preview: "Previzualizare carusel",
+      making: "Caruselul se creează…",
+      makingBody: "Durează câteva minute. Puteți închide această fereastră: caruselul așteaptă în Videoclipuri salvate.",
+      download: "Descărcați slide-urile",
+      waitVideo: "Descărcați slide-urile când sunt gata, postați-le, apoi marcați caruselul ca postat.",
+      manualStill: "Puteți publica în continuare manual: copiați textul, descărcați slide-urile și postați-le chiar dumneavoastră.",
+      whenReady: "Publicarea automată se deschide când caruselul este gata. Puteți închide această fereastră: caruselul așteaptă în Videoclipuri salvate.",
+      saveBody: "Caruselul rămâne în Videoclipuri salvate. Publicați-l când doriți, manual sau automat.",
+    },
+  },
+  saved: {
+    emptyTitle: "Încă nu aveți videoclipuri salvate",
+    emptyBody: "Aprobați o idee din Ideile de azi: videoclipul este creat și așteaptă aici până îl publicați.",
+    ready: "Gata de publicare",
+  },
+  posted: { manual: "postat de dumneavoastră", publish: "Publicați" },
+  errors: {
+    not_ready: "Videoclipul încă se creează. Marcați-l ca postat după ce este gata.",
+    extra_used_up: "Ați folosit cele 3 seturi suplimentare de idei de azi. Altele sosesc mâine dimineață.",
+  },
+  library: VIDEO_LIBRARY_COPY.ro,
+};
+
 /** One full translation per locale; keep the five objects in step when a key changes. */
-export const VIDEO_FLOW_COPY: Record<Locale, FlowCopy> = { en, es, fr, it, de };
+export const VIDEO_FLOW_COPY: Record<Locale, FlowCopy> = { en, es, fr, it, de, ro };
 
 /**
  * The review window's words for an idea of this format: a carousel's own

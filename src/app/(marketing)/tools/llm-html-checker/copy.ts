@@ -252,4 +252,47 @@ export const LLM_HTML_COPY: Record<Locale, LlmHtmlCopy> = {
     ctaHeadline: "Lesbar heißt nicht empfohlen",
     ctaBody: "RepGet prüft, ob Assistenten Ihr Unternehmen wirklich nennen, und schreibt die Inhalte, mit denen Sie zitiert werden.",
   },
+  ro: {
+    metaDescription: "Vedeți cât din pagina dumneavoastră poate citi cu adevărat un asistent AI: textul care rămâne fără JavaScript. Gratuit, fără înregistrare.",
+    description:
+      "Asistenții AI citesc HTML-ul trimis de server, nu pagina pe care browserul o construiește după aceea. Instrumentul arată cât din conținutul dumneavoastră rezistă și semnalează paginile care ajung practic goale.",
+    submit: "Verificați lizibilitatea",
+    fieldLabel: "Adresa paginii",
+    placeholder: "exemplu.ro/pagina",
+    couldNotCheck: "Nu am putut verifica pagina",
+    emptyTitle: "Fără JavaScript, această pagină este aproape goală.",
+    okTitle: "Asistenții AI pot citi această pagină.",
+    emptyBody:
+      "Am găsit foarte puține cuvinte ({count}) în HTML-ul trimis de serverul dumneavoastră. Un asistent care citește această pagină nu ar vedea aproape nimic din conținut, oricât de completă ar părea în browser.",
+    okBody: "Cuvinte găsite în HTML-ul trimis de serverul dumneavoastră, înainte să ruleze orice JavaScript: {count}.",
+    words: "Cuvinte lizibile",
+    ratio: "Text față de cod",
+    weight: "Dimensiunea paginii",
+    understand: "Ce poate înțelege un asistent",
+    pageTitle: "Titlul paginii",
+    mainHeading: "Titlul principal",
+    headings: "Subtitluri",
+    paragraphs: "Paragrafe",
+    structured: "Date structurate",
+    images: "Descrieri de imagini",
+    notSet: "Nedefinit",
+    found: "Găsite: {count}",
+    jsonLd: ["{count} bloc JSON-LD", "{count} blocuri JSON-LD"],
+    noJsonLd: "Niciunul: asistenții trebuie să deducă informațiile",
+    imagesDescribed: "Imagini cu descriere: {described} din {total}",
+    intro:
+      "O pagină construită integral în browser poate arăta perfect pentru dumneavoastră și poate fi goală pentru un asistent. Aceasta este verificarea care face diferența între cele două.",
+    explainer: [
+      {
+        heading: "Ce verifică",
+        body: "Cerem pagina exact cum ar face-o un asistent și nu rulăm niciodată JavaScript. Apoi eliminăm scripturile și stilurile și măsurăm ce rămâne: câte cuvinte, cât din document este text și nu cod și dacă semnalele de structură (subtitluri, paragrafe, JSON-LD, descrieri de imagini) există cu adevărat.",
+      },
+      {
+        heading: "De ce diferă de Google",
+        body: "Google rulează JavaScript, mai devreme sau mai târziu, la o a doua trecere. Asistenții AI, de regulă, nu: citesc HTML-ul primit și merg mai departe. De aceea, o aplicație de tip single-page se poate poziționa bine în Google și poate fi complet invizibilă pentru ChatGPT, o diferență pe care majoritatea proprietarilor de site-uri nu au cum să o vadă.",
+      },
+    ],
+    ctaHeadline: "Lizibil nu înseamnă recomandat",
+    ctaBody: "RepGet verifică dacă asistenții AI vă numesc cu adevărat afacerea și scrie conținutul care vă aduce citări.",
+  },
 };

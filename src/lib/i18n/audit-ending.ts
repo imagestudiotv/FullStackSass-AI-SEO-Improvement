@@ -183,6 +183,36 @@ const COPY: Record<Locale, AuditEndingCopy> = {
     finalBody: "Setzen Sie Ihre Ergebnisse um, mit einem vernetzten System für Suche, KI-Auffindbarkeit, Inhalte und soziale Netzwerke.",
     finalCta: ["Kostenlose Testphase starten", "{count} Tage kostenlos testen"],
   },
+  ro: {
+    label: "Deblocați auditul RepGet complet",
+    overline: "Auditul gratuit este o previzualizare",
+    title: "Ați văzut instantaneul. Acum vedeți imaginea completă.",
+    body: [
+      "Această verificare rapidă acoperă un **număr limitat de pagini și semnale**, nu întreaga prezență online. Creați un cont și **prima zi este gratuită, cu serviciul complet al planului**, și puteți verifica până la {pages} de pagini ale site-ului.",
+      "Această verificare rapidă acoperă un **număr limitat de pagini și semnale**, nu întreaga prezență online. Creați un cont și **primele {count} zile sunt gratuite, cu serviciul complet al planului**, și puteți verifica până la {pages} de pagini ale site-ului.",
+    ],
+    cta: "Deblocați auditul complet",
+    noteOffer: ["Perioadă de probă gratuită de {count} zi", "Perioadă de probă gratuită de {count} zile"],
+    noteTerms: "Necesită înregistrare și un card sau PayPal. Astăzi nu se percepe nimic; planul începe la finalul perioadei de probă, dacă nu anulați înainte.",
+    unlockTitle: "Mergeți mai departe cu RepGet",
+    unlockTag: "Cu contul dumneavoastră",
+    deeperAudit: {
+      title: "Mai multe pagini. Un audit mai amănunțit.",
+      body: "Verificați până la {pages} de pagini ale site-ului, nu doar cele {freePages} din această mostră gratuită.",
+    },
+    trial: {
+      title: ["Prima zi, gratuit.", "Primele {count} zile, gratuit."],
+      body: "Serviciul complet al planului: articole documentate, scrise și publicate pe propriul site.",
+    },
+    withPlan: {
+      title: "Mai mult SEO, AI și social media.",
+      body: "Urmăriți vizibilitatea în AI, obțineți backlinkuri și publicați pe rețelele sociale: totul inclus în plan.",
+    },
+    finalEyebrow: "Următorul pas vă aparține",
+    finalTitle: ["Auditul este punctul de plecare.", "Urmează creșterea."],
+    finalBody: "Puneți rezultatele la treabă cu un singur sistem conectat pentru căutare, descoperire prin AI, conținut și social media.",
+    finalCta: ["Începeți perioada de probă gratuită", "Începeți perioada de probă gratuită de {count} zile"],
+  },
 };
 
 export function auditEndingCopy(locale: Locale): AuditEndingCopy {

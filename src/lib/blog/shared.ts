@@ -154,7 +154,7 @@ export type BlogPost = {
    * The language it is written in (lib/blog/locale.ts); absent means English.
    * Decides its address and the words around it.
    */
-  locale?: "en" | "es" | "fr" | "it" | "de";
+  locale?: "en" | "es" | "fr" | "it" | "de" | "ro";
 };
 
 /**

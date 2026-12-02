@@ -19,7 +19,7 @@ const ACCOUNT = { code: "OWN1CODE", link: "https://www.repget.com/r/OWN1CODE" };
 const OTHER = { code: "OTHER999", link: "https://www.repget.com/r/OTHER999" };
 
 /** The words each language's disclosure rests on: "I may receive RepGet credits". */
-const DISCLOSURE = { en: "may receive RepGet credits", es: "puedo recibir créditos de RepGet", fr: "recevoir des crédits RepGet", it: "posso ricevere crediti RepGet", de: "RepGet-Credits erhalten" } as const;
+const DISCLOSURE = { en: "may receive RepGet credits", es: "puedo recibir créditos de RepGet", fr: "recevoir des crédits RepGet", it: "posso ricevere crediti RepGet", de: "RepGet-Credits erhalten", ro: "pot primi credite RepGet" } as const;
 
 describe.each(LOCALES)("the templates in %s", (locale) => {
   const copy = EARN_SHARE_COPY[locale];
@@ -61,8 +61,8 @@ describe.each(LOCALES)("the templates in %s", (locale) => {
 
 describe.each(LOCALES)("the kit's rules in %s", (locale) => {
   /** How each language says it, as the existing claim rule does. */
-  const OWN_WORDS = { en: "your own words", es: "sus propias palabras", fr: "vos propres mots", it: "parole Sue", de: "eigenen Worten" } as const;
-  const STARTING = { en: "starting point", es: "punto de partida", fr: "point de départ", it: "punto di partenza", de: "Ausgangspunkt" } as const;
+  const OWN_WORDS = { en: "your own words", es: "sus propias palabras", fr: "vos propres mots", it: "parole Sue", de: "eigenen Worten", ro: "propriile cuvinte" } as const;
+  const STARTING = { en: "starting point", es: "punto de partida", fr: "point de départ", it: "punto di partenza", de: "Ausgangspunkt", ro: "punct de plecare" } as const;
   const copy = EARN_SHARE_COPY[locale];
 
   it("presents the templates as editable starting points", () => {

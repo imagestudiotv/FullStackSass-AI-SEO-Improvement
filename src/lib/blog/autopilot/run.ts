@@ -235,12 +235,14 @@ export async function loadDraft(postId: string) {
  * until an administrator ticks "reviewed by a native speaker" - with the
  * English post's category, author and sources, and an address of its own.
  * A language already translated returns that translation: a retried step
- * saves nothing twice.
+ * saves nothing twice. `actor` is who it is recorded as: the autopilot, or
+ * the translation backfill script (scripts/blog-translation-backfill.ts).
  */
 export async function saveAutopilotTranslation(
   sourceId: string,
   locale: Exclude<Locale, "en">,
   translated: Omit<BlogPostInput, "category" | "author" | "sources" | "locale">,
+  actor: string = AUTOPILOT_ACTOR,
 ): Promise<{ postId: string; slug: string }> {
   const language = LANGUAGE_NAMES_EN[locale];
   const existing = async (executor: Executor) =>
@@ -285,20 +287,20 @@ export async function saveAutopilotTranslation(
           translationOf: source.id,
           needsReview: true,
           status: "draft",
-          createdBy: AUTOPILOT_ACTOR,
-          updatedBy: AUTOPILOT_ACTOR,
+          createdBy: actor,
+          updatedBy: actor,
           createdAt: now,
           updatedAt: now,
         })
         .returning({ id: blogPosts.id });
       await recordAdminAction(
         {
-          actorEmail: AUTOPILOT_ACTOR,
+          actorEmail: actor,
           action: "blog.translation_created",
           targetType: "blog_post",
           targetId: row.id,
-          summary: `The blog autopilot wrote the ${language} draft of "${source.title}"`,
-          detail: { source: source.id, locale, mode: "autopilot", slug },
+          summary: `${actor === AUTOPILOT_ACTOR ? "The blog autopilot" : actor} wrote the ${language} draft of "${source.title}"`,
+          detail: { source: source.id, locale, mode: actor === AUTOPILOT_ACTOR ? "autopilot" : "backfill", slug },
         },
         tx,
       );

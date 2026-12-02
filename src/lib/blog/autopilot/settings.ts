@@ -78,9 +78,24 @@ export function isAutopilotLanguage(value: unknown): value is AutopilotLanguage 
   return typeof value === "string" && (AUTOPILOT_LANGUAGES as readonly string[]).includes(value);
 }
 
-/** The stored languages, cleaned: known ones only, each once, in the blog's order. */
-export function autopilotLanguages(value: unknown): AutopilotLanguage[] {
+/**
+ * Blog languages added after the autopilot first shipped, with the day each
+ * arrived. Settings saved before that day never saw the language's box, so it
+ * is on for them, as every language is by default; once an administrator
+ * saves the settings again, the boxes as saved decide (Romanian, 2026-12-02).
+ */
+export const AUTOPILOT_LANGUAGES_ADDED: Partial<Record<AutopilotLanguage, Date>> = {
+  ro: new Date("2026-12-02T00:00:00Z"),
+};
+
+/** The stored languages, cleaned: known ones only, each once, in the blog's order, plus any added since they were saved. */
+export function autopilotLanguages(value: unknown, savedAt: Date | null = null): AutopilotLanguage[] {
   const wanted = new Set(Array.isArray(value) ? value.filter(isAutopilotLanguage) : []);
+  if (savedAt) {
+    for (const [language, added] of Object.entries(AUTOPILOT_LANGUAGES_ADDED) as [AutopilotLanguage, Date][]) {
+      if (savedAt < added) wanted.add(language);
+    }
+  }
   return AUTOPILOT_LANGUAGES.filter((language) => wanted.has(language));
 }
 
@@ -92,7 +107,7 @@ export async function readAutopilotSettings(executor: Executor = db): Promise<Au
     enabled: row.enabled,
     runHour: Math.min(Math.max(Math.trunc(row.runHour), 0), 23),
     articlesPerDay: Math.min(Math.max(Math.trunc(row.articlesPerDay), 1), AUTOPILOT_MAX_PER_DAY),
-    languages: autopilotLanguages(row.languages),
+    languages: autopilotLanguages(row.languages, row.updatedAt),
     updatedBy: row.updatedBy,
     updatedAt: row.updatedAt,
   };

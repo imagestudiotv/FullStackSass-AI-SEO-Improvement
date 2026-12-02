@@ -440,8 +440,8 @@ describe("before the team's approval: nothing reaches the customer", () => {
     const task = (await getNextActions(s.websiteId, s.orgId, false)).find((action) => action.kind === "failed");
     expect(task?.detail).toBe(PREPARING_TITLE);
 
-    const words = (["en", "es", "fr", "it", "de"] as const).map((locale) => articleTitleText(PREPARING_TITLE, locale));
-    expect(words).toEqual(["Article in preparation", "Artículo en preparación", "Article en préparation", "Articolo in preparazione", "Artikel in Vorbereitung"]);
+    const words = (["en", "es", "fr", "it", "de", "ro"] as const).map((locale) => articleTitleText(PREPARING_TITLE, locale));
+    expect(words).toEqual(["Article in preparation", "Artículo en preparación", "Article en préparation", "Articolo in preparazione", "Artikel in Vorbereitung", "Articol în pregătire"]);
     expect(articleTitleText("A real title", "de")).toBe("A real title");
     expect(ARTICLE_DELIVERY.de.preparingTitle).toBe(words[4]);
 
@@ -1154,7 +1154,7 @@ describe("the stored article title never reaches a customer output", () => {
 });
 
 describe("every string added for the flow, in every language", () => {
-  const locales = ["en", "es", "fr", "it", "de"] as const;
+  const locales = ["en", "es", "fr", "it", "de", "ro"] as const;
 
   it("the delivery copy: every key in all five, and translated", () => {
     const keys = Object.keys(ARTICLE_DELIVERY.en) as (keyof typeof ARTICLE_DELIVERY.en)[];
@@ -1170,9 +1170,9 @@ describe("every string added for the flow, in every language", () => {
 
   it("the status word and the next action", () => {
     const words = locales.map((locale) => getMessages(locale).app.status.preparing);
-    expect(new Set(words).size).toBe(5);
-    expect(new Set(locales.map((locale) => NEXT_ACTIONS_COPY[locale].readyToPublish)).size).toBe(5);
-    expect(new Set(locales.map((locale) => NEXT_ACTIONS_COPY[locale].readyToPublishHelp)).size).toBe(5);
+    expect(new Set(words).size).toBe(locales.length);
+    expect(new Set(locales.map((locale) => NEXT_ACTIONS_COPY[locale].readyToPublish)).size).toBe(locales.length);
+    expect(new Set(locales.map((locale) => NEXT_ACTIONS_COPY[locale].readyToPublishHelp)).size).toBe(locales.length);
     // The page merges these with CONTENT_COPY: a shared key would show the wrong words (it did, under "ready").
     for (const locale of locales) {
       const merged = { ...NEXT_ACTIONS_COPY[locale], ...CONTENT_COPY[locale] };
@@ -2206,7 +2206,7 @@ describe("review of the combined diff: what stays true on the edges", () => {
       await report({ articleId: s.post.id, dispatchId: handed.dispatch.id, url: null, remoteId: null, error: refusal, status: "draft", outcome: refusal });
       expect(await row(s.post.id)).toMatchObject({ status: "draft", publishedUrl: DRAFT_URL, publishRequested: null, error: DRAFT_REFUSALS[refusal] });
       expect(await handOver()).toEqual([]);
-      for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+      for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
         const text = draftRefusalText(refusal, ARTICLE_DELIVERY[locale]);
         expect(text).toBeTruthy();
         expect(new Set((["draft_changed", "draft_unverified", "post_trashed", "post_deleted"] as const).map((key) => draftRefusalText(key, ARTICLE_DELIVERY[locale]))).size).toBe(4);

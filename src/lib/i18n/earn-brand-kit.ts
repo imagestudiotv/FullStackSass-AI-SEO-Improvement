@@ -135,4 +135,27 @@ const de: EarnBrandKitCopy = {
   rules: "Bitte ändern Sie weder Farben noch Form des Logos und geben Sie im Beitrag an, wenn Sie dafür Credits erhalten können.",
 };
 
-export const EARN_BRAND_KIT_COPY: Record<Locale, EarnBrandKitCopy> = { en, es, fr, it, de };
+const ro: EarnBrandKitCopy = {
+  eyebrow: "Kit de brand",
+  title: "Grafice gata de postat, logo și videoclip",
+  body: "Fișiere oficiale RepGet pentru propriile dumneavoastră postări despre RepGet. Descărcați-le și adăugați cuvintele și linkul dumneavoastră.",
+  claim: "Ați postat? Solicitați {credits} de credite la „Postați despre RepGet”.",
+  claimLink: "Solicitați creditele",
+  kinds: { logo: "Logo", post: "Postare", story: "Story", video: "Videoclip" },
+  items: {
+    promoMain: { title: "RepGet într-un minut", body: "Videoclipul nostru vertical principal: articole SEO, videoclipuri pentru rețelele sociale, copilotul AI și backlinkuri într-un singur flux de creștere. Pentru Reels, TikTok și Shorts." },
+    promoVideo: { title: "Videoclip de prezentare RepGet", body: "Un videoclip vertical scurt pentru Reels, TikTok, Shorts și Stories." },
+    postAutopilot: { title: "Postare: pe pilot automat", body: "Pentru feedurile Instagram, Facebook și LinkedIn." },
+    postOneplace: { title: "Postare: totul într-un singur loc", body: "Pentru feedurile Instagram, Facebook și LinkedIn." },
+    storyAutopilot: { title: "Story: pe pilot automat", body: "Pentru Stories pe Instagram și Facebook." },
+    storyTry: { title: "Story: încercați RepGet", body: "Adăugați linkul de recomandare ca sticker de link." },
+    logoColor: { title: "Logo", body: "Pentru fundaluri deschise. PNG transparent." },
+    logoWhite: { title: "Logo alb", body: "Pentru fundaluri închise. PNG transparent." },
+    logoIcon: { title: "Pictogramă", body: "Pătrată, pentru fotografii de profil și spații mici." },
+  },
+  download: "Descărcați",
+  size: "{width} x {height} px",
+  rules: "Vă rugăm să nu schimbați culorile sau forma logoului și să menționați în postare dacă puteți primi credite pentru ea.",
+};
+
+export const EARN_BRAND_KIT_COPY: Record<Locale, EarnBrandKitCopy> = { en, es, fr, it, de, ro };

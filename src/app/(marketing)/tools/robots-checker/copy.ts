@@ -167,4 +167,33 @@ export const ROBOTS_COPY: Record<Locale, RobotsCopy> = {
     ctaHeadline: "Prüfen Sie den Rest Ihrer Website",
     ctaBody: "Die robots.txt ist nur eines von vielem, was eine Website aus Google heraushalten kann. Unsere kostenlose Prüfung liest Ihre Seiten und meldet den Rest.",
   },
+  ro: {
+    metaDescription: "Verificați dacă robots.txt blochează din greșeală motoarele de căutare pe site-ul dumneavoastră. Gratuit, fără cont.",
+    description:
+      "Fișierul robots.txt le spune motoarelor de căutare ce părți ale site-ului pot citi. O singură linie greșită poate ascunde întregul site de Google, iar privind site-ul nu vă dați seama.",
+    submit: "Verificați robots.txt",
+    blocksAllTitle: "Site-ul dumneavoastră blochează toate motoarele de căutare",
+    blocksAllBefore: "robots.txt conține",
+    blocksAllAfter:
+      "pentru toți crawlerii, ceea ce îi cere lui Google să ignore tot site-ul. De obicei este o rămășiță de pe un site de test. Cât timp nu este eliminată, nimic de aici nu se poate poziționa.",
+    notFoundTitle: "Nu am găsit niciun robots.txt",
+    notFoundBody: "De obicei nu este o problemă: fără fișier, motoarele de căutare pot citi tot. Dacă adăugați unul, le puteți indica sitemap-ul.",
+    okTitle: "Motoarele de căutare nu sunt blocate pe site-ul dumneavoastră",
+    okBody: "Nimic din robots.txt nu îi împiedică pe crawleri să vă citească paginile.",
+    sitemap: "Sitemap",
+    noSitemap: "Nu este indicat niciun sitemap. Un sitemap ajută motoarele de căutare să găsească fiecare pagină, în loc să ajungă la ea urmând linkuri.",
+    blocked: "Căi blocate",
+    explainer: [
+      {
+        heading: "Ce verifică",
+        body: "Descărcăm robots.txt și căutăm lucrul cel mai important: o regulă care blochează tot site-ul pentru toți crawlerii. Listăm și sitemap-urile declarate și căile blocate și vă arătăm adresa fișierului, ca să puteți citi exact ce am citit și noi.",
+      },
+      {
+        heading: "Eroarea pe care nu o observă nimeni",
+        body: "Un site este lansat, iar „Disallow: /” de pe serverul de test vine odată cu el. Site-ul funcționează perfect. Fiecare pagină se încarcă. Niciun panou nu semnalează nimic. Pur și simplu nu apare niciodată în Google, iar până când cineva se gândește să verifice acest fișier, s-au publicat luni întregi de conținut pe un site pe care motoarele de căutare aveau ordin să-l ignore.",
+      },
+    ],
+    ctaHeadline: "Verificați restul site-ului",
+    ctaBody: "robots.txt este doar unul dintre multele lucruri care pot ține un site în afara Google. Verificarea noastră gratuită vă citește paginile și raportează restul.",
+  },
 };

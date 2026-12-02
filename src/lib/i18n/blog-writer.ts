@@ -679,7 +679,130 @@ const DE: BlogWriterCopy = {
   ],
 };
 
-const COPY: Record<Locale, BlogWriterCopy> = { en: EN, es: ES, fr: FR, it: IT, de: DE };
+const RO: BlogWriterCopy = {
+  metaDescription: "Generator gratuit de articole cu AI: transformați întrebarea clienților și sfatul dumneavoastră într-un titlu și o introducere editabile. Fără cont.",
+  backLink: "← Toate instrumentele gratuite",
+  description: "Obțineți o introducere editabilă pentru propriul articol, înainte să vă înregistrați.",
+  samplesTitle: "Explorați exemple de articole",
+  formats: { guide: "Ghid practic", comparison: "Comparație", checklist: "Listă de verificare" },
+  form: {
+    title: "Brieful articolului",
+    topicLabel: "Ce vă întreabă clienții?",
+    topicPlaceholder: "Cât timp ar trebui să lăsăm pentru portretele de nuntă pe Lacul Como?",
+    formatLabel: "Formatul articolului",
+    notesLabel: "Într-o singură propoziție, ce i-ați spune cititorului?",
+    notesPlaceholder: "Planificăm invers, pornind de la aperitiv, și includem drumul până la barcă în timpul pentru portrete.",
+    submit: "Scrieți introducerea",
+    writing: "Se scrie introducerea…",
+    hint: "Folosim AI-ul integrat în browserul dumneavoastră, dacă există. Dacă nu, RepGet scrie introducerea, iar un șablon simplu intervine când niciuna dintre variante nu funcționează. Aici se scrie doar introducerea.",
+    copyBrief: "Copiați brieful",
+    saved: "Salvat pe acest dispozitiv",
+    savedTab: "Disponibil în această filă",
+    copied: "Copiat",
+    copyFallback: "Folosiți comanda Copiere a dispozitivului.",
+  },
+  result: {
+    methods: { on_device: "Introducere scrisă de AI pe dispozitiv", server: "Introducere scrisă de AI-ul RepGet", template: "Introducere pe bază de șablon" },
+    heading: "Introducerea articolului dumneavoastră",
+    editLabel: "Introducerea articolului dumneavoastră, editabilă",
+    copyOpening: "Copiați introducerea",
+    cta: "Scrieți articolul complet în RepGet",
+    ctaHint: "Copiați introducerea pentru a continua în editorul RepGet.",
+    replaceConfirm: "Înlocuiți introducerea pe care ați editat-o?",
+    fallbackNote: "Generatorul nostru AI nu este disponibil acum, așa că această introducere urmează un șablon. O puteți edita oricum doriți.",
+  },
+  sampleLabel: "Exemplu complet de articol",
+  prompt: {
+    title: "Înregistrați-vă gratuit pentru articolul complet",
+    body: "Aceasta este doar introducerea. În RepGet, același brief devine un articol complet pe care îl puteți edita și publica.",
+    button: "Înregistrați-vă gratuit",
+    dismiss: "Nu acum",
+  },
+  footer: { name: "RepGet · Generator de articole cu AI", explore: "Explorați instrumentele gratuite" },
+  closings: {
+    guide: "Cel mai simplu mod de a pune acest sfat în practică este să îl încercați pe un exemplu real. Alegeți următoarea decizie pe care o aveți de luat, aplicați aceeași regulă și vedeți ce se schimbă.",
+    comparison: "Folosiți acest punct pentru a compara opțiunile una lângă alta. Ce ar însemna fiecare alegere în practică și cu ce compromis ați putea trăi?",
+    checklist: "Păstrați acest punct în fruntea listei de verificare. Înainte să mergeți mai departe, stabiliți cine se ocupă de el și după ce veți ști că este rezolvat.",
+  },
+  samples: {
+    guide: {
+      title: "Cum să planificați portretele de nuntă pe Lacul Como în jurul aperitivului",
+      credit: "Image Studio / Fotografie de nuntă · imagestudio.com",
+      intro:
+        "Începeți cu fotografia pe care nu v-ați ierta dacă ați rata-o. Pentru unele cupluri, sunt ei doi într-o barcă de lemn. Pentru altele, este un bunic care își ridică paharul la aperitiv. Ambele au loc în program. Contează însă ordinea în care le planificați.",
+      sections: [
+        {
+          heading: "Stabiliți mai întâi ora de întoarcere",
+          body: "Întrebați-l pe organizatorul nunții când se adună invitații pentru aperitiv și când trece toată lumea la cină. Alegeți momentul la care vreți să fiți de față. Dacă este primul toast, notați-l ca pe o programare fixă înainte să alegeți un debarcader sau un loc pentru portrete.",
+        },
+        {
+          heading: "Socotiți și timpul din afara fotografiei",
+          body: "Parcurgeți drumul de la ieșirea de la ceremonie până la punctul de îmbarcare în pantofii pe care îi veți purta. Apoi întrebați-l pe cel care conduce barca cât durează îmbarcarea, întoarcerea și acostarea. O plimbare scurtă poate încăpea pe hârtie, în timp ce drumul înapoi prin grădini consumă pe nesimțite restul pauzei.",
+        },
+        {
+          heading: "Pregătiți și o variantă mai scurtă",
+          body: "Alegeți un al doilea loc, la vedere de locul recepției. Dacă discursurile se prelungesc, puteți face portretele pe terasă și tot veți auzi toastul. Treceți ambele locuri în programul organizatorului, ca nimeni să nu fie nevoit să vă întrerupă pentru o decizie.",
+        },
+      ],
+    },
+    comparison: {
+      title: "Cafea boabe sau cafea măcinată pentru primul dumneavoastră filtru?",
+      credit: "Prăjitorie de cafea / Ghid de cumpărare",
+      intro:
+        "O pungă de cafea boabe vă pune în fața unei alegeri în fiecare dimineață. O pungă măcinată la prăjitorie vă lasă să faceți acea alegere o singură dată. Ce vi se potrivește depinde de aparatele de pe blat și de cât de mult vă place procesul de preparare.",
+      sections: [
+        {
+          heading: "Alegeți cafea măcinată dacă vreți ceva simplu",
+          body: "Spuneți-i prăjitorului ce aparat de filtru aveți și rugați-l să vă macine o pungă mică pentru el. Acasă, păstrați aceeași doză de cafea și aceeași cantitate de apă la primele câteva cești. Puteți afla cum gustă cafeaua înainte să decideți dacă vă place să ajustați rețeta.",
+        },
+        {
+          heading: "Alegeți cafea boabe dacă vă place să experimentați",
+          body: "O râșniță vă permite să schimbați o singură setare de la o preparare la alta. Încercați două cești din aceeași pungă, cu aceeași doză și aceeași apă. Pentru a doua ceașcă, schimbați puțin granulația și gustați-le una lângă alta. Această comparație rapidă vă spune mai mult despre preferințele dumneavoastră decât o listă lungă de note de degustare.",
+        },
+        {
+          heading: "Luați decizia la blat",
+          body: "Dacă aveți deja o râșniță reglabilă, cumpărați cafea boabe și cereți-i prăjitorului o setare de pornire. Dacă în bucătărie aveți doar un fierbător și un filtru, cereți o pungă mică măcinată pentru acel filtru. Puteți face o primă cafea bună cu oricare dintre variante.",
+        },
+      ],
+    },
+    checklist: {
+      title: "Listă de verificare pentru prima utilizare a unui dashboard de raportare",
+      credit: "Companie de software / Onboarding clienți",
+      intro:
+        "Înainte să invitați toată echipa, rugați o singură persoană să folosească dashboardul pentru a răspunde la o întrebare reală. „Ce am vândut săptămâna trecută?” este un prim test mai bun decât un tur al fiecărui grafic. Folosiți lista de mai jos în timp ce o urmăriți lucrând.",
+      sections: [
+        {
+          heading: "1. Alegeți o cifră pe care cineva o poate verifica",
+          body: "Alegeți o perioadă încheiată și o cifră în care echipa are deja încredere. Notați sursa, intervalul de date și fusul orar. Dacă dashboardul arată un total diferit, aceste trei detalii vă dau un punct de plecare.",
+        },
+        {
+          heading: "2. Conectați cea mai mică sursă de date utilă",
+          body: "Importați sursa care răspunde la prima întrebare. Lăsați celelalte conexiuni pentru mai târziu. Verificați că datele calendaristice, moneda și rambursările sunt tratate așa cum se așteaptă cel care citește raportul.",
+        },
+        {
+          heading: "3. Rugați un coleg să găsească răspunsul",
+          body: "Dați-i întrebarea inițială și nu mai explicați interfața. Observați prima etichetă la care ezită. Redenumiți acea etichetă sau ajustați intervalul de date implicit, apoi repetați testul cu un al doilea coleg.",
+        },
+        {
+          heading: "4. Salvați vizualizarea care a funcționat",
+          body: "Dați raportului un nume pe care oamenii îl vor recunoaște, de exemplu „Vânzările de săptămâna trecută”. Trimiteți un link către acea vizualizare și rugați destinatarul să vă răspundă cu cifra pe care o vede. Răspunsul lui vă arată dacă predarea a funcționat.",
+        },
+      ],
+    },
+  },
+  explainer: [
+    {
+      heading: "Porniți de la ce știți deja",
+      body: "Cele mai bune articole răspund la o întrebare pe care clienții chiar o pun, cu un sfat pe care doar dumneavoastră îl puteți da. Scrieți-le pe amândouă, câte o propoziție fiecare, iar introducerea decurge din ele, în cuvintele dumneavoastră, nu în fraze generice de umplutură.",
+    },
+    {
+      heading: "De la introducere la articolul complet",
+      body: "Acest instrument gratuit scrie titlul și primul paragraf. În RepGet, același brief devine un articol complet pe care îl puteți edita, programa și publica pe site-ul dumneavoastră.",
+    },
+  ],
+};
+
+const COPY: Record<Locale, BlogWriterCopy> = { en: EN, es: ES, fr: FR, it: IT, de: DE, ro: RO };
 
 export function blogWriterCopy(locale: Locale): BlogWriterCopy {
   return COPY[locale];
