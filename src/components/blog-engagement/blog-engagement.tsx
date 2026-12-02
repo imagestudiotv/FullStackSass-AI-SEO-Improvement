@@ -13,6 +13,7 @@ import {
 } from "@/lib/blog/engagement-actions";
 import type { PostEngagement, PublicComment } from "@/lib/blog/engagement";
 import type { CommentsCopy } from "@/lib/i18n/blog-engagement";
+import { TEAM_BADGE_COPY } from "@/lib/i18n/blog-page-blocks";
 import type { Locale } from "@/lib/i18n/config";
 
 import styles from "./blog-engagement.module.css";
@@ -258,6 +259,8 @@ export function CommentList({
         <li key={comment.id} className={styles.comment}>
           <div className={styles.meta}>
             <span className={styles.name}>{comment.authorName || copy.member}</span>
+            {/* RepGet's own profiles say so (lib/blog/team-profiles.ts). */}
+            {comment.badge ? <span className={styles.badge}>{TEAM_BADGE_COPY[locale][comment.badge]}</span> : null}
             <time className={styles.date} dateTime={comment.createdAt} suppressHydrationWarning>
               {date(comment.createdAt)}
             </time>

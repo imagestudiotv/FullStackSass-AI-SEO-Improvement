@@ -248,6 +248,7 @@ export const blogAutopilotRun = inngest.createFunction(
         seoTitle: draft.seoTitle ?? "",
         description: draft.description,
         shortAnswer: draft.shortAnswer ?? "",
+        tldr: draft.tldr,
         breadcrumbLabel: draft.breadcrumbLabel ?? "",
         primaryKeyword: draft.primaryKeyword ?? "",
         secondaryKeywords: draft.secondaryKeywords,
@@ -322,12 +323,12 @@ export const blogAutopilotRun = inngest.createFunction(
 
       const savedTranslation = await step.run(`save-${locale}`, async () => {
         try {
-          const { title, slug, seoTitle, description, shortAnswer, breadcrumbLabel, primaryKeyword, secondaryKeywords } = fields.value;
+          const { title, slug, seoTitle, description, shortAnswer, tldr, breadcrumbLabel, primaryKeyword, secondaryKeywords } = fields.value;
           // The last check before it is saved (lib/blog/autopilot/links.ts): no links to other websites, whatever came back.
           const rules = { siteOrigin: new URL(siteUrl()).origin, siteHosts: blogSiteHosts() };
           const faqs = fields.value.faqs.map((faq) => ({ ...faq, answer: removeExternalLinks(localizeLinks(faq.answer, locale, links), rules).html }));
           const bodyHtml = removeExternalLinks(swapPictures(body.join(""), swaps), rules).html;
-          const post = { title, slug, seoTitle, description, shortAnswer, breadcrumbLabel, primaryKeyword, secondaryKeywords, faqs, bodyHtml };
+          const post = { title, slug, seoTitle, description, shortAnswer, tldr: tldr ?? [], breadcrumbLabel, primaryKeyword, secondaryKeywords, faqs, bodyHtml };
           return { value: await saveAutopilotTranslation(saved.postId, locale, post) };
         } catch (error) {
           if (error instanceof BlogPostError) return { error: error.message };

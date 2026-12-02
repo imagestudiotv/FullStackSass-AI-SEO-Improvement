@@ -274,6 +274,19 @@
 .date {
   color: var(--rg-muted);
 }
+/* "RepGet team" / "Partner" on the team's own comments: small, in the section's orange. */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border: 1px solid var(--rg-upvote-on-border);
+  border-radius: 999px;
+  background: var(--rg-orange-soft);
+  color: var(--rg-orange-text);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+}
 .text {
   margin: 5px 0 0;
   font-size: 14px;

@@ -6,7 +6,9 @@ import { blogLocale, blogPath } from "@/lib/blog/locale";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { user } from "@/lib/db/auth-tables";
 import { blogCategories, blogCommentUpvotes, blogComments, blogPosts, blogPostUpvotes, blogPostViews } from "@/lib/db/schema";
+import { teamBadges } from "@/lib/blog/team-profiles";
 import { discoverPath } from "@/lib/discover/paths";
+import type { TeamBadgeRole } from "@/lib/i18n/blog-page-blocks";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 /**
@@ -350,6 +352,8 @@ export type PublicComment = {
   /** The viewer's own state; false when signed out. */
   upvoted: boolean;
   own: boolean;
+  /** Written by one of RepGet's own profiles (lib/blog/team-profiles.ts): its label's role. */
+  badge?: TeamBadgeRole;
 };
 
 export type PostEngagement = {
@@ -407,6 +411,7 @@ export async function postEngagement(postId: string, viewerId: string | null): P
       .limit(COMMENTS_SHOWN),
   ]);
   const ids = rows.map((row) => row.id);
+  const badges = await teamBadges([...new Set(rows.map((row) => row.userId))]);
   const upvotedComments = new Set(
     viewerId && ids.length > 0
       ? (
@@ -430,6 +435,7 @@ export async function postEngagement(postId: string, viewerId: string | null): P
       upvotes: Number(row.upvotes),
       upvoted: upvotedComments.has(row.id),
       own: viewerId !== null && row.userId === viewerId,
+      ...(badges.has(row.userId) ? { badge: badges.get(row.userId) } : {}),
     })),
   };
 }

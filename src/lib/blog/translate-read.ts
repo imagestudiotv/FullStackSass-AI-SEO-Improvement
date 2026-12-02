@@ -8,6 +8,8 @@ export type TranslatableFields = {
   seoTitle: string;
   description: string;
   shortAnswer: string;
+  /** The TL;DR points; empty for none (lib/blog/tldr.ts). Absent in older callers: none. */
+  tldr?: string[];
   breadcrumbLabel: string;
   primaryKeyword: string;
   secondaryKeywords: string[];
@@ -40,6 +42,14 @@ export function readTranslation(input: unknown, original: TranslatableFields): T
     seoTitle: keep("seoTitle", 200),
     description: text(raw.description, 300),
     shortAnswer: keep("shortAnswer", 1000),
+    // At most as many points as the original's; none when it has none (a TL;DR is never invented here).
+    tldr:
+      (original.tldr?.length ?? 0) > 0 && Array.isArray(raw.tldr)
+        ? raw.tldr
+            .map((point) => text(point, 300).replace(/\s+/g, " "))
+            .filter(Boolean)
+            .slice(0, original.tldr?.length ?? 0)
+        : [],
     breadcrumbLabel: keep("breadcrumbLabel", 200),
     primaryKeyword: keep("primaryKeyword", 200),
     secondaryKeywords: Array.isArray(raw.secondaryKeywords)

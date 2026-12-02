@@ -71,6 +71,7 @@ import { BusinessField } from "./business-field";
 import { BusinessProfileField } from "./business-profile-field";
 import { EMPTY_BUSINESS } from "@/lib/blog/business";
 import { EMPTY_PROFILE } from "@/lib/discover/profile-fields";
+import { TLDR_LIMITS, tldrPoints } from "@/lib/blog/tldr";
 
 const TEXTAREA =
   "flex w-full min-w-0 rounded-lg border border-input bg-transparent px-2.5 py-2 text-base outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm dark:bg-input/30";
@@ -157,6 +158,7 @@ function fromPost(post: AdminBlogPost | null, firstCategory: string, newLocale: 
     category: post?.category ?? firstCategory,
     author: post?.author ?? "RepGet team",
     shortAnswer: post?.shortAnswer ?? "",
+    tldr: post?.tldr ?? [],
     bodyHtml: post?.bodyHtml ?? "",
     faqs: post?.faqs ?? [],
     sources: post?.sources ?? [],
@@ -386,6 +388,7 @@ export function BlogPostEditor({
     author: draft.author.trim() || "RepGet team",
     readingMinutes: 0,
     shortAnswer: draft.shortAnswer.trim() || undefined,
+    tldr: tldrPoints(draft.tldr ?? []),
     faqs: draft.faqs
       .filter((faq) => faq.question.trim() && hasText(faq.answer))
       .map((faq) => ({ question: faq.question.trim(), answer: previewHtml(faq.answer) })),
@@ -536,6 +539,22 @@ export function BlogPostEditor({
                       value={draft.shortAnswer}
                       onChange={(e) => set("shortAnswer", e.target.value)}
                       aria-describedby="blog-short-answer-hint"
+                    />
+                  </Field>
+
+                  <Field
+                    id="blog-tldr"
+                    label="TL;DR (optional)"
+                    hint={`One point a line, ${TLDR_LIMITS.points} at most: shown in a box after the short answer and the tool banner. Empty: no box.`}
+                  >
+                    <textarea
+                      id="blog-tldr"
+                      rows={4}
+                      className={TEXTAREA}
+                      // Kept line by line while typing (blank lines too); the save tidies it (lib/blog/tldr.ts).
+                      value={(draft.tldr ?? []).join("\n")}
+                      onChange={(e) => set("tldr", e.target.value.split("\n"))}
+                      aria-describedby="blog-tldr-hint"
                     />
                   </Field>
                 </div>

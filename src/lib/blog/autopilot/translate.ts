@@ -44,6 +44,8 @@ export type TranslationSource = {
   seoTitle: string;
   description: string;
   shortAnswer: string;
+  /** The TL;DR points (lib/blog/tldr.ts); empty for none. Absent in a run started before it: none. */
+  tldr?: string[];
   breadcrumbLabel: string;
   primaryKeyword: string;
   secondaryKeywords: string[];
@@ -92,6 +94,7 @@ const FIELDS_SCHEMA = {
     seoTitle: STRING,
     description: STRING,
     shortAnswer: STRING,
+    tldr: STRINGS,
     breadcrumbLabel: STRING,
     primaryKeyword: STRING,
     secondaryKeywords: STRINGS,
@@ -104,7 +107,7 @@ const FIELDS_SCHEMA = {
       items: { type: "object", additionalProperties: false, properties: { title: STRING, labels: STRINGS, alt: STRING }, required: ["title", "labels", "alt"] },
     },
   },
-  required: ["title", "slug", "seoTitle", "description", "shortAnswer", "breadcrumbLabel", "primaryKeyword", "secondaryKeywords", "faqs", "pictures"],
+  required: ["title", "slug", "seoTitle", "description", "shortAnswer", "tldr", "breadcrumbLabel", "primaryKeyword", "secondaryKeywords", "faqs", "pictures"],
 };
 
 const text = (value: unknown, max: number) => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
@@ -121,6 +124,7 @@ export async function translateFields(source: TranslationSource, locale: Locale)
       `Translate these fields of the article into ${target}. The body is translated separately.`,
       `- slug: a short address made of ${target} words from the translated title, lowercase ASCII letters and numbers joined by hyphens (no accents).`,
       "- seoTitle: at most 60 characters. description: at most 158 characters.",
+      "- tldr: every TL;DR point, one translated point for each English one, in the same order, plain text.",
       "- faqs: every question and answer; answers keep their HTML.",
       "- pictures: the words in each diagram (title, labels) and its alt text, in the same order. Keep each text about as short as the English: it has to fit in the picture.",
     ].join("\n"),
@@ -143,6 +147,9 @@ export async function translateFields(source: TranslationSource, locale: Locale)
     const picture = (raw ?? {}) as Record<string, unknown>;
     return { title: text(picture.title, 80), labels: list(picture.labels, 120), alt: text(picture.alt, 200) };
   });
+  const wanted = source.tldr?.length ?? 0;
+  const tldr = wanted > 0 ? list(value.tldr, 300) : [];
+  if (tldr.length !== wanted) throw new SpentError(`The ${target} translation has ${tldr.length} of the ${wanted} TL;DR points. Try again.`, usage);
   if (pictures.length !== source.pictures.length || pictures.some((picture) => !picture.title || !picture.alt)) {
     throw new SpentError(`The ${target} translation lost the words of a picture. Try again.`, usage);
   }
@@ -153,6 +160,7 @@ export async function translateFields(source: TranslationSource, locale: Locale)
       seoTitle: keep("seoTitle", 200),
       description: text(value.description, 300),
       shortAnswer: keep("shortAnswer", 1000),
+      tldr,
       breadcrumbLabel: keep("breadcrumbLabel", 200),
       primaryKeyword: keep("primaryKeyword", 200),
       secondaryKeywords: list(value.secondaryKeywords, 150),

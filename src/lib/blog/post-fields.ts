@@ -16,6 +16,7 @@ import {
   type BlogSource,
 } from "@/lib/blog/shared";
 import { SEARCH_LIMITS, secondaryKeywordList } from "@/lib/blog/keywords";
+import { TLDR_LIMITS, tldrPoints } from "@/lib/blog/tldr";
 
 /**
  * The rules every blog post's fields pass before they are stored - the same
@@ -39,6 +40,11 @@ export type BlogPostInput = {
   category: string;
   author: string;
   shortAnswer: string;
+  /**
+   * The TL;DR points (plain text, one per entry; lib/blog/tldr.ts). Absent
+   * leaves a saved post's as it is; empty removes it.
+   */
+  tldr?: string[];
   bodyHtml: string;
   faqs: BlogFaq[];
   sources: BlogSource[];
@@ -83,6 +89,8 @@ export type CleanBlogPost = {
   category: BlogCategory;
   author: string;
   shortAnswer: string | null;
+  /** Only when the input had `tldr`: a save without it keeps the stored one. */
+  tldr?: string[];
   bodyHtml: string;
   faqs: BlogFaq[];
   sources: BlogSource[];
@@ -307,6 +315,7 @@ export function cleanBlogPost(input: BlogPostInput, publishing: boolean): CleanB
     category,
     author: oneLine(input.author).slice(0, 100) || TEAM_AUTHOR,
     shortAnswer: String(input.shortAnswer ?? "").trim().slice(0, 1000) || null,
+    ...(input.tldr === undefined ? {} : { tldr: cleanTldr(input.tldr) }),
     bodyHtml,
     faqs,
     sources,
@@ -314,6 +323,20 @@ export function cleanBlogPost(input: BlogPostInput, publishing: boolean): CleanB
     ...(input.business === undefined ? {} : cleanBusiness(input.business)),
     ...(input.businessProfile === undefined ? {} : cleanBusinessProfile(input.businessProfile)),
   };
+}
+
+/**
+ * The TL;DR as stored: one line per point, blank ones dropped. Refused rather
+ * than cut, like the FAQs: a cut point would end mid-sentence on the page.
+ */
+export function cleanTldr(input: unknown): string[] {
+  const points = tldrPoints(input);
+  if (points.length > TLDR_LIMITS.points) {
+    throw new BlogPostError(`Up to ${TLDR_LIMITS.points} TL;DR points - this post has ${points.length}`);
+  }
+  const long = points.find((point) => point.length > TLDR_LIMITS.point);
+  if (long) throw new BlogPostError(`The TL;DR point "${long.slice(0, 40)}…" is too long - keep each one under ${TLDR_LIMITS.point} characters`);
+  return points;
 }
 
 /** A one-line field: trimmed, inner runs of spaces made one. */
