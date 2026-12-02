@@ -59,6 +59,9 @@ export type AdminAction =
   /* Readers' comments on the blog (lib/admin/blog-comments.ts). */
   | "blog.comment_removed"
   | "blog.comment_restored"
+  /* RepGet's blog profiles (lib/admin/blog-profiles.ts). */
+  | "blog.profile_created"
+  | "blog.profile_saved"
   /* The blog autopilot (lib/admin/blog-autopilot.ts). */
   | "blog.autopilot_settings_saved"
   | "blog.autopilot_topics_added"
