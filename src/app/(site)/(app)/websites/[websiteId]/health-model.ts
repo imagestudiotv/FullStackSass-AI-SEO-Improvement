@@ -4,7 +4,7 @@ import { fixFor } from "@/lib/audit/fixes";
 import { ACCOUNT_AUDIT_MAX_PAGES } from "@/lib/audit/limits";
 import type { AuditSummary } from "@/lib/audit/rules";
 import type { Locale } from "@/lib/i18n/config";
-import { format, formatDate, formatNumber } from "@/lib/i18n/format";
+import { format, formatDate, formatNumber, pluralForm } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import { FREE_ARTICLES_ONLY, FREE_ARTICLES_ONLY_PAYPAL } from "@/lib/plans/features";
 
@@ -35,8 +35,7 @@ export function countText(
   locale: Locale,
   values: Record<string, string | number> = {},
 ): string {
-  const [one = "", many = ""] = template.split("|");
-  return format(count === 1 ? one : many, { ...values, count: formatNumber(count, locale) });
+  return format(pluralForm(template, count), { ...values, count: formatNumber(count, locale) });
 }
 
 /* ------------------------------------------------------------------------- */

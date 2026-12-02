@@ -17,7 +17,7 @@
 
 export const DEFAULT_LOCALE = "en" as const;
 
-export const LOCALES = ["en", "es", "fr", "it", "de"] as const;
+export const LOCALES = ["en", "es", "fr", "it", "de", "ro"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -28,6 +28,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   fr: "Français",
   it: "Italiano",
   de: "Deutsch",
+  ro: "Română",
 };
 
 /**
