@@ -73,7 +73,7 @@ describe("the sign-in / sign-up switch link", () => {
 */
 describe("the form in the visitor's language", () => {
   const ENGLISH = ["Create your account", "Start growing today", "Get started in minutes", "Welcome back", "Sign in to RepGet", "Create account", "By continuing", "Terms of Service", "Privacy Policy", "Already have an account", "have an account?"];
-  const renderIn = (locale: "it" | "es" | "fr" | "de", mode: "sign-in" | "sign-up") =>
+  const renderIn = (locale: "it" | "es" | "fr" | "de" | "ro", mode: "sign-in" | "sign-up") =>
     renderToStaticMarkup(createElement(AuthForm, { mode, initialEmail: "", t: getMessages(locale).app.auth }));
 
   for (const locale of ["it", "es", "fr", "de", "ro"] as const) {
