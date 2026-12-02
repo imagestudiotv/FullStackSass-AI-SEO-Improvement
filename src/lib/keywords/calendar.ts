@@ -31,6 +31,14 @@ export type ScheduleOptions = {
   notBefore?: Date;
   /** The day of the allowance month planning starts on. */
   firstDay?: number;
+  /**
+   * The website's articles-per-day limit (lib/publishing/daily-cap.ts), when
+   * it has one: a day never holds more topics than the scheduler may write.
+   * Without it a large allowance with a limit of 1 a day planned a dozen
+   * topics a day, three hours apart, that were then written one a day and
+   * sat overdue (production, 1 Dec 2026).
+   */
+  perDay?: number | null;
 };
 
 const SCHEMA = {
@@ -156,7 +164,8 @@ export function scheduleDates(
   for (let day = 0; dates.length < count; day += 1) {
     const base = new Date(from);
     base.setDate(base.getDate() + day);
-    const share = articlesOnDay(perMonth, (options.firstDay ?? 0) + day);
+    const cap = options.perDay && options.perDay > 0 ? options.perDay : Infinity;
+    const share = Math.min(articlesOnDay(perMonth, (options.firstDay ?? 0) + day), cap);
 
     for (
       let position = taken.get(dayKey(base)) ?? 0;
@@ -168,7 +177,14 @@ export function scheduleDates(
        * Staggered through the working day when several share a date, so the
        * order within a day is stable and a reader can tell them apart.
        */
-      date.setHours(9 + position * 3, 0, 0, 0);
+      /*
+        Inside the working day: three hours apart up to five a day (09:00 to
+        21:00), evenly over those twelve hours above that. It was always three
+        hours apart, so a sixth topic landed after midnight - on the next
+        day's date, beside that day's own.
+      */
+      if (share <= 5) date.setHours(9 + position * 3, 0, 0, 0);
+      else date.setHours(9, Math.floor((position * 12 * 60) / share), 0, 0);
 
       /**
        * Never dated later today than it already is.

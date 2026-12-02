@@ -87,4 +87,21 @@ describe("scheduleDates", () => {
     const days = scheduleDates(10, from, { perMonth: 100, firstDay: 1 }).map((d) => d.getDate());
     expect([13, 14, 15].map((day) => days.filter((d) => d === day).length)).toEqual([3, 3, 4]);
   });
+  it("never plans a day fuller than the website's articles-per-day limit (production, 1 Dec 2026)", () => {
+    // A large allowance with a limit of 1 a day: one topic a day, not a dozen three hours apart.
+    const dates = scheduleDates(5, from, { perMonth: 400, perDay: 1 });
+    expect(dates.map(day)).toEqual(["10/13", "10/14", "10/15", "10/16", "10/17"]);
+    const two = scheduleDates(4, from, { perMonth: 400, perDay: 2 });
+    expect(two.map(day)).toEqual(["10/13", "10/13", "10/14", "10/14"]);
+    // No limit (null) keeps the allowance's pace.
+    expect(scheduleDates(4, from, { perMonth: 90, perDay: null }).map(day)).toEqual(["10/13", "10/13", "10/13", "10/14"]);
+  });
+
+  it("keeps a day's topics on that day when it holds more than five", () => {
+    // 400 a month is 13 or 14 a day: they were three hours apart from 09:00, so past midnight.
+    const dates = scheduleDates(13, at(13, 0), { perMonth: 400 });
+    expect(new Set(dates.map(day))).toEqual(new Set(["10/13"]));
+    expect(dates[0].getHours()).toBe(9);
+    expect(Math.max(...dates.map((d) => d.getHours()))).toBeLessThan(21);
+  });
 });
