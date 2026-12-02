@@ -86,6 +86,7 @@ import { businessFactsFor } from "@/lib/quality/facts";
 import { ownerConfirmedFacts } from "@/lib/quality/voice-prefill";
 import { factsForTopic, factsMentioned, type BriefFact } from "@/lib/articles/business-facts";
 import { siteVoiceExamples } from "@/lib/articles/site-voice";
+import { pagesForWriter } from "@/lib/articles/site-pages";
 import { formatCheckRecord } from "@/lib/articles/format-record";
 
 /**
@@ -534,9 +535,40 @@ export const generateArticle = inngest.createFunction(
       logger.info({ step: "site-voice", articleId, examples: examples.length }, "Site voice examples read");
       return examples;
     });
+    /*
+      The website's own pages, verified, for the body writer to link where
+      they help the reader (lib/articles/site-pages.ts) - both pipelines,
+      quality switch on or off. Read from the cache the website analysis
+      filled; a website analysed before that existed has its pages
+      discovered here once, within the same bounds. Never paid, never failing
+      the article, memoized. Every link is verified again after writing.
+    */
+    const sitePages = await step.run("site-pages", async () => {
+      if (!((brief.brief.internalLinkTarget ?? 0) > 0)) return [];
+      try {
+        const [own] = await db
+          .select({ id: websites.id, url: websites.url, domain: websites.domain, sitemapUrl: websites.sitemapUrl })
+          .from(websites)
+          .where(eq(websites.id, brief.websiteId))
+          .limit(1);
+        if (!own) return [];
+        const [current] = await db.select({ publishedUrl: articles.publishedUrl }).from(articles).where(eq(articles.id, articleId)).limit(1);
+        const found = await pagesForWriter(own, {
+          subject: `${brief.brief.title} ${brief.brief.targetKeyword ?? ""}`,
+          excludeUrls: current?.publishedUrl ? [current.publishedUrl] : [],
+          discover: true,
+        });
+        logger.info({ step: "site-pages", articleId, websiteId: brief.websiteId, pages: found.length }, "Website pages for the writer");
+        return found;
+      } catch (error) {
+        logger.warn({ step: "site-pages", articleId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Website pages unavailable; writing without them");
+        return [];
+      }
+    });
     const writingBrief: ArticleBrief = {
       ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null, format: formatPlan,
       ...(styleExamples.length ? { styleExamples } : {}),
+      ...(sitePages.length ? { sitePages } : {}),
     };
     const writerModels = {
       outline: articleTask("outline", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
@@ -1043,12 +1075,14 @@ export const generateArticle = inngest.createFunction(
     });
 
     /**
-     * Internal links are chosen here, never by the writer: asked to link, a
-     * model invents "#" placeholders and paths the site never had. This
+     * Internal links are decided here: asked to link without addresses, a
+     * model invents "#" placeholders and paths the site never had. The writer
+     * may only use the verified pages it was given (step "site-pages"); this
      * removes any link to the site it could not verify, then adds up to the
-     * website's internalLinkTarget links to pages verified to exist and to be
-     * about the same thing (lib/articles/internal-links.ts). No verified,
-     * relevant page: no link, and the words stay as plain text.
+     * website's internalLinkTarget links: the home page on the business's
+     * name, then pages verified to exist - relevant ones first, then the
+     * pages useful in any article (lib/articles/internal-links.ts). Nothing
+     * verified: no link, and the words stay as plain text.
      *
      * If checking itself fails, every unverified internal link is removed
      * instead - a failure can drop a link, never publish an invented one.

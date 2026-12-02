@@ -24,6 +24,7 @@ const fakes = vi.hoisted(() => ({
   keepLiveDomains: vi.fn(async (domains: string[]) => ({ live: domains, dropped: [] })),
   planFirstIfDue: vi.fn(async () => "queued"),
   findLinkTargets: vi.fn(async () => ({ ok: false, error: "none" })),
+  discoverSitePages: vi.fn(async () => ({ listed: 0, navigation: 0, checked: 0, verified: 0 })),
   fetch: vi.fn(),
 }));
 vi.mock("@/lib/websites/crawl", async (importOriginal) => ({ ...(await importOriginal<object>()), fetchHomepage: fakes.fetchHomepage }));
@@ -35,6 +36,8 @@ vi.mock("@/lib/ai/client", async (importOriginal) => ({
 vi.mock("@/lib/websites/verify-domain", () => ({ keepLiveDomains: fakes.keepLiveDomains }));
 vi.mock("@/lib/keywords/first-plan", () => ({ planFirstIfDue: fakes.planFirstIfDue }));
 vi.mock("@/lib/backlinks/sitemap", () => ({ findLinkTargets: fakes.findLinkTargets }));
+// The pages discovery for internal links (lib/articles/site-pages.ts, its own tests): no network here.
+vi.mock("@/lib/articles/site-pages", () => ({ discoverSitePages: fakes.discoverSitePages }));
 
 import { analyzeWebsite } from "@/inngest/functions/analyze-website";
 
@@ -122,7 +125,7 @@ async function runAnalysis(websiteId: string, organizationId: string) {
   return { steps, result };
 }
 
-const TODAY_STEPS = ["load-website", "fetch-homepage", "record-page", "extract-profile", "save-profile", "start-first-plan"];
+const TODAY_STEPS = ["load-website", "fetch-homepage", "record-page", "extract-profile", "save-profile", "discover-link-pages", "start-first-plan"];
 
 beforeEach(() => {
   for (const fake of Object.values(fakes)) fake.mockClear();
@@ -166,6 +169,16 @@ async function stored(websiteId: string) {
 }
 
 describe("analyze-website with quality v2 OFF", () => {
+  it("is not failed by the pages discovery for internal links, whatever it does", async () => {
+    const { websiteId, orgId } = await seedWebsite(test);
+    fakes.discoverSitePages.mockRejectedValueOnce(new Error("simulated discovery failure"));
+    const { steps, result } = await runAnalysis(websiteId, orgId);
+    expect(result.status).toBe("ready");
+    expect(steps).toEqual(TODAY_STEPS);
+    expect(fakes.planFirstIfDue).toHaveBeenCalledWith(websiteId);
+    expect((await stored(websiteId)).site.status).toBe("ready");
+  });
+
   it("is today's analysis, step for step and call for call", async () => {
     const { websiteId, orgId } = await seedWebsite(test);
     // Another website is on v2: the switch is per website.
@@ -186,6 +199,9 @@ describe("analyze-website with quality v2 OFF", () => {
     expect(fakes.findLinkTargets).not.toHaveBeenCalled();
     expect(fakes.keepLiveDomains).toHaveBeenCalledWith(["guessed-rival.example"]);
     expect(fakes.planFirstIfDue).toHaveBeenCalledWith(websiteId);
+    // The pages for internal links are discovered before the first plan starts the first article.
+    expect(fakes.discoverSitePages).toHaveBeenCalledTimes(1);
+    expect(fakes.discoverSitePages.mock.invocationCallOrder[0]).toBeLessThan(fakes.planFirstIfDue.mock.invocationCallOrder[0]);
 
     const after = await stored(websiteId);
     expect(after.site.industry).toBe("wedding videography");
@@ -208,7 +224,7 @@ describe("analyze-website with quality v2 ON", () => {
     const { steps, result } = await runAnalysis(websiteId, orgId);
 
     expect(result.status).toBe("ready");
-    expect(steps).toEqual(["load-website", "fetch-homepage", "record-page", "read-key-pages", "extract-site-profile", "google-view", "save-profile", "save-business-sheet", "start-first-plan"]);
+    expect(steps).toEqual(["load-website", "fetch-homepage", "record-page", "read-key-pages", "extract-site-profile", "google-view", "save-profile", "save-business-sheet", "discover-link-pages", "start-first-plan"]);
     // The homepage once, then each key page once.
     expect(fakes.fetchHomepage.mock.calls.slice(1).map((c) => c[0]).sort()).toEqual(Object.keys(PAGES).filter((u) => u !== HOME).sort());
     expect(fakes.haiku).not.toHaveBeenCalled();
