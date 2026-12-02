@@ -12,6 +12,8 @@ import { releaseCheckFor } from "@/lib/articles/review";
   the search are mocked; rows and steps are real.
 */
 const state = vi.hoisted(() => ({ db: null as unknown }));
+// The banners' words (lib/articles/blocks/banner-text.ts): never the model in a test; the banners use their fallbacks.
+vi.mock("@/lib/articles/blocks/banner-text", async (original) => ({ ...(await original<object>()), writeBannerWords: vi.fn(async () => null) }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }) }));
 const queue = vi.hoisted(() => ({ send: vi.fn(), createFunction: vi.fn((config: unknown, handler: unknown) => ({ config, handler })) }));
 vi.mock("@/inngest/client", () => ({ inngest: queue }));

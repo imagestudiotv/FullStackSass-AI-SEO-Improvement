@@ -20,6 +20,8 @@ import { acknowledgePluginDispatch } from "@/lib/publishing/acknowledge";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 // The format is read by a model call (lib/articles/format.ts): none here, a plain guide.
+// The banners' words (lib/articles/blocks/banner-text.ts): never the model in a test; the banners use their fallbacks.
+vi.mock("@/lib/articles/blocks/banner-text", async (original) => ({ ...(await original<object>()), writeBannerWords: vi.fn(async () => null) }));
 vi.mock("@/lib/articles/format", async (original) => ({
   ...(await original<object>()),
   classifyArticleFormat: async () => ({ format: "guide", minItems: null, basis: "keyword", results: 0 }),
@@ -147,8 +149,13 @@ async function imagestudio(options: { internalLinkTarget?: number } = {}) {
   const { orgId, websiteId } = await seedWebsite(test);
   await test.db
     .update(websites)
-    // A website created by this build (lib/websites/new-site-defaults.ts).
-    .set({ url: ORIGIN, domain: "imagestudio.com", internalLinkTarget: options.internalLinkTarget ?? 3, ...NEW_SITE_DEFAULTS })
+    /*
+      A website created by this build (lib/websites/new-site-defaults.ts).
+      The article banners off: their button to the home page is not an
+      article link (lib/articles/blocks/banner.test.ts covers that), and
+      these checks count every link to the site in the stored body.
+    */
+    .set({ url: ORIGIN, domain: "imagestudio.com", internalLinkTarget: options.internalLinkTarget ?? 3, ...NEW_SITE_DEFAULTS, articleBanners: false })
     .where(eq(websites.id, websiteId));
   keys.websiteId = websiteId;
   return { orgId, websiteId };
