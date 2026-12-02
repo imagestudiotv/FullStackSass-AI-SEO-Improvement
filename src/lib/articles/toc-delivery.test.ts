@@ -138,3 +138,43 @@ describe("the RepGet credit line", () => {
     expect(out).toContain('loading="eager"');
   });
 });
+
+describe("the RepGet credit line in the article's language (2026-12-02)", () => {
+  const body = "<p>Testo.</p>";
+  const LANGUAGES = ["en", "es", "fr", "it", "de", "ro", "pt", "nl", "pl"];
+
+  it("follows the article's language, by code or name, with the same link; English otherwise", () => {
+    expect(poweredByHtml("Italian")).toMatch(/^<p><small>Questo articolo è stato creato con <a href="https:\/\/[^"]+\/" target="_blank" rel="noopener nofollow">RepGet<\/a><\/small><\/p>$/);
+    expect(poweredByHtml("it-IT")).toBe(poweredByHtml("it"));
+    expect(poweredByHtml("de")).toMatch(/>Dieser Artikel wurde mit <a [^>]+>RepGet<\/a> erstellt<\/small>/);
+    expect(poweredByHtml("Japanese")).toBe(poweredByHtml());
+    expect(poweredByHtml(null)).toBe(poweredByHtml("en"));
+    const link = (html: string) => /<a [^>]+>RepGet<\/a>/.exec(html)?.[0];
+    for (const language of LANGUAGES) {
+      expect(link(poweredByHtml(language))).toBe(link(poweredByHtml()));
+      // Long enough not to be skipped as a label, as in English.
+      expect(poweredByHtml(language).replace(/<[^>]+>/g, "").length).toBeGreaterThanOrEqual(24);
+    }
+    expect(new Set(LANGUAGES.map((language) => poweredByHtml(language))).size).toBe(LANGUAGES.length);
+  });
+
+  it("is delivered once in the article's language, and never two lines when re-delivered in any language", () => {
+    const italian = prepareForDelivery(body, { poweredBy: true, language: "Italian" });
+    expect(italian.endsWith(poweredByHtml("it"))).toBe(true);
+    expect(prepareForDelivery(italian, { poweredBy: true, language: "Italian" })).toBe(italian);
+    for (const from of LANGUAGES) {
+      const delivered = prepareForDelivery(body, { poweredBy: true, language: from });
+      for (const to of LANGUAGES) {
+        const again = prepareForDelivery(delivered, { poweredBy: true, language: to });
+        expect(again.match(/<small>/g)).toHaveLength(1);
+        expect(again.endsWith(poweredByHtml(to))).toBe(true);
+      }
+      expect(prepareForDelivery(delivered, { poweredBy: false })).not.toMatch(/RepGet/);
+    }
+  });
+
+  it("leaves an ordinary sentence that mentions RepGet alone", () => {
+    const own = "<p>Questo articolo parla di RepGet e di altri strumenti.</p>";
+    expect(prepareForDelivery(own, { poweredBy: false })).toContain("parla di RepGet");
+  });
+});

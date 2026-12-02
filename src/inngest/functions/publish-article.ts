@@ -42,6 +42,12 @@ import { ProviderError, RemoteChangedError } from "@/lib/publishing/provider";
 import { getProvider } from "@/lib/publishing/registry";
 import { libraryMediaIds, ownCopies, pictureAddresses, sameAddress } from "@/lib/sites/library-media";
 
+/** The article's language for its credit line (lib/articles/delivery.ts): a translation's own, else the website's. */
+async function creditLanguageFor(articleId: string, websiteLanguage: string | null | undefined): Promise<string | null> {
+  const [row] = await db.select({ languageCode: articles.languageCode }).from(articles).where(eq(articles.id, articleId)).limit(1);
+  return row?.languageCode ?? websiteLanguage ?? null;
+}
+
 /**
  * Publishes an article to the connected WordPress site.
  *
@@ -232,6 +238,7 @@ export const publishArticleJob = inngest.createFunction(
           url: websites.url,
           domain: websites.domain,
           poweredByLink: websites.poweredByLink,
+          language: websites.language,
         })
         .from(websites)
         .where(eq(websites.id, websiteId))
@@ -246,6 +253,7 @@ export const publishArticleJob = inngest.createFunction(
         poweredBy: site?.poweredByLink ?? false,
         siteHosts: site ? siteScope(site).hosts : undefined,
         followUrls: await placementUrlsForArticle(articleId),
+        language: await creditLanguageFor(articleId, site?.language),
       });
 
       /**
@@ -783,7 +791,7 @@ export const publishArticleJob = inngest.createFunction(
 
       // 3. Send exactly the claimed revision.
       const [site] = await db
-        .select({ url: websites.url, domain: websites.domain, poweredByLink: websites.poweredByLink })
+        .select({ url: websites.url, domain: websites.domain, poweredByLink: websites.poweredByLink, language: websites.language })
         .from(websites)
         .where(eq(websites.id, websiteId))
         .limit(1);
@@ -791,6 +799,7 @@ export const publishArticleJob = inngest.createFunction(
         poweredBy: site?.poweredByLink ?? false,
         siteHosts: site ? siteScope(site).hosts : undefined,
         followUrls: await placementUrlsForArticle(articleId),
+        language: await creditLanguageFor(articleId, site?.language),
       });
       // The site's own photographs carry their attachment's class (lib/sites/library-media.ts).
       const own =
