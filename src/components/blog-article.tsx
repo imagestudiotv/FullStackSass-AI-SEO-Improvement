@@ -10,8 +10,8 @@ import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { BLOG_CHROME, blogDate, fill } from "@/lib/blog/locale";
 import { blogSiteHosts } from "@/lib/blog/site-hosts";
-import { isTeamAuthor, TEAM_AUTHOR_PATH, tableOfContents, withHeadingIds, type BlogPost } from "@/lib/blog/shared";
-import { localePath } from "@/lib/i18n/config";
+import { authorPagePath } from "@/lib/blog/authors";
+import { isTeamAuthor, tableOfContents, withHeadingIds, type BlogPost } from "@/lib/blog/shared";
 
 /**
  * One blog post: title, byline, cover, short answer, the tool banner, the
@@ -58,6 +58,7 @@ export function BlogArticle({
   const parts = split > 0 ? [body.slice(0, split), body.slice(split)] : [body];
   const locale = post.locale ?? "en";
   const t = BLOG_CHROME[locale];
+  const authorHref = authorPagePath(post.author, locale);
 
   return (
     <article lang={locale === "en" ? undefined : locale} className="text-foreground">
@@ -70,15 +71,17 @@ export function BlogArticle({
           {/*
             The team's byline is a link to its author page (client,
             2026-10-08), named and linked in the post's language (2026-10-15).
+            So is a person listed in lib/blog/authors.ts (Dumitru Culiuc,
+            2026-12-02): to their author page in the post's language.
           */}
           <span className="font-medium text-foreground">
-            {isTeamAuthor(post.author) ? (
+            {authorHref ? (
               <Link
-                href={localePath(locale, TEAM_AUTHOR_PATH)}
+                href={authorHref}
                 rel="author"
                 className="underline decoration-foreground/25 underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
               >
-                {t.teamName}
+                {isTeamAuthor(post.author) ? t.teamName : post.author}
               </Link>
             ) : (
               post.author

@@ -116,6 +116,11 @@ export type BlogChrome = {
   authorEyebrow: string;
   /** The team's description on its author page, and in its structured data. */
   authorBio: string;
+  /**
+   * How the articles are written, on the author pages (Google News readiness,
+   * 2026-12-02): drafted with AI, then edited and fact-checked by people.
+   */
+  aiDisclosure: string;
   /** The author page's meta description, without its full stop (" - Page N" goes before it). */
   authorMetaDescription: string;
   /** The author page's list of posts. */
@@ -161,6 +166,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "RepGet team",
     authorEyebrow: "Author",
     authorBio: "The team behind RepGet. We write practical guides to keyword research, SEO content, publishing, backlinks, and getting your business found on Google and named by AI assistants.",
+    aiDisclosure: "Our articles are drafted with AI, then edited and fact-checked by the RepGet team.",
     authorMetaDescription: "Guides and playbooks from the RepGet team on getting found on Google and cited by AI assistants",
     articlesHeading: "Articles",
     authorNoneYet: "The team's first article is on its way.",
@@ -198,6 +204,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "El equipo de RepGet",
     authorEyebrow: "Autor",
     authorBio: "El equipo detrás de RepGet. Escribimos guías prácticas sobre investigación de palabras clave, contenido SEO, publicación y backlinks, y sobre cómo conseguir que su negocio aparezca en Google y que los asistentes de IA lo mencionen.",
+    aiDisclosure: "Nuestros artículos se redactan con IA y después el equipo de RepGet los edita y verifica los datos.",
     authorMetaDescription: "Guías y estrategias del equipo de RepGet para aparecer en Google y lograr que los asistentes de IA citen su negocio",
     articlesHeading: "Artículos",
     authorNoneYet: "Todavía no hay artículos del equipo en español.",
@@ -235,6 +242,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "L’équipe RepGet",
     authorEyebrow: "Auteur",
     authorBio: "L’équipe derrière RepGet. Nous écrivons des guides pratiques sur la recherche de mots-clés, le contenu SEO, la publication et les backlinks, et sur la façon de rendre votre entreprise visible sur Google et citée par les assistants d’IA.",
+    aiDisclosure: "Nos articles sont d’abord rédigés avec l’IA, puis relus, corrigés et vérifiés par l’équipe RepGet.",
     authorMetaDescription: "Guides et méthodes de l’équipe RepGet pour être trouvé sur Google et cité par les assistants d’IA",
     articlesHeading: "Articles",
     authorNoneYet: "Pas encore d’articles de l’équipe en français.",
@@ -272,6 +280,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "Il team RepGet",
     authorEyebrow: "Autore",
     authorBio: "Il team dietro RepGet. Scriviamo guide pratiche su ricerca delle parole chiave, contenuti SEO, pubblicazione e backlink, e su come far trovare la sua attività su Google e farla citare dagli assistenti IA.",
+    aiDisclosure: "I nostri articoli nascono come bozze scritte con l’IA, poi il team RepGet li rivede e ne verifica i fatti.",
     authorMetaDescription: "Guide e strategie del team RepGet per farsi trovare su Google ed essere citati dagli assistenti IA",
     articlesHeading: "Articoli",
     authorNoneYet: "Non ci sono ancora articoli del team in italiano.",
@@ -309,6 +318,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "Das RepGet-Team",
     authorEyebrow: "Autor",
     authorBio: "Das Team hinter RepGet. Wir schreiben praktische Leitfäden zu Keyword-Recherche, SEO-Inhalten, Veröffentlichung und Backlinks – und dazu, wie Ihr Unternehmen bei Google gefunden und von KI-Assistenten genannt wird.",
+    aiDisclosure: "Unsere Artikel werden mit KI entworfen und anschließend vom RepGet-Team redigiert und auf Fakten geprüft.",
     authorMetaDescription: "Leitfäden und Strategien des RepGet-Teams, um bei Google gefunden und von KI-Assistenten zitiert zu werden",
     articlesHeading: "Artikel",
     authorNoneYet: "Noch keine Artikel des Teams auf Deutsch.",

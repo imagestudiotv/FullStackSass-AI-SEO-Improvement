@@ -15,6 +15,7 @@ export const PUBLIC_PAGES: { path: string; priority: number }[] = [
   { path: "/features", priority: 0.8 },
   { path: "/tools", priority: 0.8 },
   { path: "/blog/author/repget-team", priority: 0.5 },
+  { path: "/blog/author/dumitru-culiuc", priority: 0.5 },
   { path: "/blog", priority: 0.8 },
   { path: "/docs/integrations", priority: 0.7 },
   { path: "/ai-blog-writer", priority: 0.7 },

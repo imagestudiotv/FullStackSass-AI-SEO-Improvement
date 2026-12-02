@@ -172,10 +172,10 @@ export function BlogPostView({
       */
       keywords: [post.primaryKeyword, ...(post.secondaryKeywords ?? [])].filter(Boolean).join(", ") || undefined,
       // The team's byline links to its author page in the post's language; the author names the same page.
-      // A person listed in lib/blog/authors.ts is a Person with their page.
+      // A person listed in lib/blog/authors.ts is a Person with their author page, portrait and own links.
       author: isTeamAuthor(post.author)
         ? { "@type": "Organization", name: t.teamName, url: `${site}${localePath(locale, TEAM_AUTHOR_PATH)}` }
-        : authorJsonLd(post.author),
+        : authorJsonLd(post.author, { site, locale }),
       /*
         The Organization the homepage defines, by its @id, with its name,
         address and logo too: a bare {"@id"} is only resolved on the homepage,
