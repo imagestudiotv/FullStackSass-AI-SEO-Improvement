@@ -90,6 +90,10 @@ export type AdminAction =
   | "credits.settings_saved"
   /* The Free plan's launch cap (lib/admin/free-plan.ts). */
   | "free_plan.cap_changed"
+  /* The "First article" switches on Admin -> Websites (lib/admin/first-article-settings.ts). */
+  | "first_article.setting_changed"
+  /* RepGet emailed the team that a new website's first content plan gave up (lib/keywords/first-plan-alert.ts). */
+  | "first_plan.gave_up_alert"
   /* The bar above the public site's header (lib/admin/site-banner.ts). */
   | "site.banner_saved"
   /* The free tools' switches and daily AI caps (lib/admin/free-tools.ts). */
