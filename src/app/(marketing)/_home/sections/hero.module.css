@@ -57,9 +57,38 @@
 
 /* ---------- The hero ---------- */
 
-.rgx-hero {
+/*
+  The hero's scroll track (client, 2026-12-02, repget-icon-motion (10).html):
+  the hero stays pinned (sticky) for one more screen of scrolling while its
+  channel icons fly into the field (_home/hero-motion.tsx), then leaves with
+  the track. Pinned, it fills the window, so nothing shows below it while the
+  icons move; its words and field keep their sizes and places. Without motion
+  there is no extra scroll and the hero is as before.
+*/
+.rgx-hero-track {
+  position: relative;
   /* The design pulls its <main> (`.rgx`) up under the floating header; the hero is its first child. */
   margin-top: -20px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rgx-hero-track::after {
+    content: "";
+    display: block;
+    height: 105vh;
+    height: 105svh;
+  }
+  .rgx-hero-track > .rgx-hero {
+    position: sticky;
+    /* Below 0 when the hero is taller than the window (hero-motion.tsx). */
+    top: var(--hero-pin, 0px);
+    min-height: 100vh;
+    min-height: 100svh;
+    /* Pinned and as tall as the window, the words and field sit in its middle, as in the design. */
+    align-items: center;
+  }
+}
+
+.rgx-hero {
   min-height: 600px;
   padding: 96px 20px 32px;
   position: relative;
@@ -99,6 +128,11 @@
     radial-gradient(ellipse 27% 30% at 16% 43%, #f9ece24d, transparent 95%),
     radial-gradient(ellipse 29% 31% at 87% 50%, #fcf0e444, transparent 95%);
 }
+/*
+  Above the channel icons (hero-motion.module.css): they pass behind the words
+  and the buttons, so a phone, where they start close to the words, never
+  hides any of them.
+*/
 .rgx-hero-content {
   position: relative;
   width: 100%;
@@ -236,6 +270,31 @@
 .rgx-form:hover {
   border-color: #e69b79;
 }
+/* The channel icons have arrived (hero-motion.tsx): an orange ring, and one pulse when they land by scrolling. */
+.rgx-form[data-landed] {
+  border-color: #f27748;
+  box-shadow:
+    0 0 0 3px #ff843224,
+    0 8px 28px #b45c2520;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rgx-form[data-pulse] {
+    animation: rgx-land 700ms ease-out;
+  }
+}
+@keyframes rgx-land {
+  0% {
+    box-shadow: 0 0 0 0 #ff7d4277;
+  }
+  70% {
+    box-shadow: 0 0 0 12px #ff7d4219;
+  }
+  100% {
+    box-shadow:
+      0 0 0 3px #ff843224,
+      0 8px 28px #b45c2520;
+  }
+}
 .rgx-form:focus-within {
   border-color: #eb703a;
   box-shadow:
@@ -246,6 +305,9 @@
   background: #272b25;
   border-color: #765b4b;
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.13);
+}
+:global(.dark) .rgx-form[data-landed] {
+  border-color: #ee8959;
 }
 :global(.dark) .rgx-form:hover {
   border-color: #bd805e;
@@ -764,8 +826,10 @@
 }
 
 @media (max-width: 700px) {
-  .rgx-hero {
+  .rgx-hero-track {
     margin-top: -9px;
+  }
+  .rgx-hero {
     padding: 96px 19px 22px;
     min-height: unset;
   }

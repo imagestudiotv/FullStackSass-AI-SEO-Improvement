@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { LOCALES, PREFIXED_LOCALES, TRANSLATED_PATHS } from "@/lib/i18n/config";
+import { featuresMenuToggleLabel } from "@/lib/i18n/features-menu-toggle";
 import { getMessages } from "@/lib/i18n/messages";
 import { siteChrome } from "@/lib/i18n/site-chrome";
 
@@ -249,12 +250,21 @@ describe("the header's mega-menus", () => {
     (pathname, locale) => {
       nav.pathname = pathname;
       const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
-      for (const label of [chrome[locale].menu.features, chrome[locale].menu.integrations]) {
-        const trigger = new RegExp(`<button id="([^"]+)" type="button" aria-expanded="false" aria-controls="([^"]+)"[^>]*>${label}<`).exec(html);
-        expect(trigger, label).not.toBeNull();
-        const [, triggerId, panelId] = trigger!;
-        expect(html).toContain(`id="${panelId}" role="region" aria-labelledby="${triggerId}"`);
-      }
+      const label = chrome[locale].menu.integrations;
+      const trigger = new RegExp(`<button id="([^"]+)" type="button" aria-expanded="false" aria-controls="([^"]+)"[^>]*>${label}<`).exec(html);
+      expect(trigger, label).not.toBeNull();
+      const [, triggerId, panelId] = trigger!;
+      expect(html).toContain(`id="${panelId}" role="region" aria-labelledby="${triggerId}"`);
+
+      // Features (client, 2026-12-02): the word is a link to the features page, the arrow beside it the menu's button.
+      const features = chrome[locale].menu.features;
+      const page = new RegExp(`<a href="(${pathname === "/" ? "" : pathname}/features)" id="([^"]+)" class="[^"]*">${features}</a>`).exec(html);
+      expect(page, features).not.toBeNull();
+      const arrow = new RegExp(
+        `^<button id="[^"]+" type="button" aria-expanded="false" aria-controls="([^"]+)" aria-label="${esc(featuresMenuToggleLabel(locale))}" data-menu-trigger="features"[^>]*><svg`,
+      ).exec(html.slice(html.indexOf("</a>", page!.index) + 4));
+      expect(arrow, "the Features arrow").not.toBeNull();
+      expect(html).toContain(`id="${arrow![1]}" role="region" aria-labelledby="${page![2]}"`);
     },
   );
 
@@ -349,9 +359,13 @@ describe("the header's mega-menus", () => {
     const start = html.indexOf(`<nav id="${drawerId}"`);
     expect(start).toBeGreaterThan(0);
     const drawer = html.slice(start);
-    for (const name of [chrome.it.menu.features, chrome.it.menu.integrations]) {
-      expect(drawer).toMatch(new RegExp(`<button type="button" aria-expanded="false" aria-controls="[^"]+"[^>]*>${name}<`));
-    }
-    expect(hrefs(drawer)).toEqual(["/it/success-stories", "/it/pricing", "/it/blog", "/it/contact", "/sign-in", "/sign-up"]);
+    expect(drawer).toMatch(new RegExp(`<button type="button" aria-expanded="false" aria-controls="[^"]+"[^>]*>${chrome.it.menu.integrations}<`));
+    // "Funzioni" opens its page; the arrow beside it is the section's collapsed button.
+    expect(drawer).toMatch(
+      new RegExp(
+        `<a href="/it/features" class="[^"]*">${chrome.it.menu.features}</a><button type="button" aria-expanded="false" aria-controls="[^"]+" aria-label="${esc(featuresMenuToggleLabel("it"))}"`,
+      ),
+    );
+    expect(hrefs(drawer)).toEqual(["/it/features", "/it/success-stories", "/it/pricing", "/it/blog", "/it/contact", "/sign-in", "/sign-up"]);
   });
 });

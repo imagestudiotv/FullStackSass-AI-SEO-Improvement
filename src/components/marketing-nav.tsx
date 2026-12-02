@@ -16,6 +16,7 @@ import {
 } from "@/components/marketing-mega-menu";
 import { ArrowUpRightIcon, BarsIcon, ChevronIcon, CloseIcon, MoonIcon, SunIcon } from "@/components/site-icons";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { featuresMenuToggleLabel } from "@/lib/i18n/features-menu-toggle";
 import { localePath, SITE_LANGUAGE_COOKIE, splitLocale } from "@/lib/i18n/config";
 import type { siteMenuCopy } from "@/lib/i18n/home/site-menu";
 import type { SiteChrome } from "@/lib/i18n/site-chrome";
@@ -163,10 +164,18 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
     setDrawer(false);
   }
 
-  const show = (menu: MenuId | null) => {
+  // How the open menu was opened: the Features arrow closes a menu it or the keyboard opened, not one the pointer's hover did.
+  const openedBy = useRef<"hover" | "press">("hover");
+  const show = (menu: MenuId | null, by: "hover" | "press" = "hover") => {
     if (menu) wake();
     window.clearTimeout(timer.current);
+    openedBy.current = by;
     setOpen(menu);
+  };
+  /** The Features arrow: opens the menu, or closes it when a press opened it. */
+  const toggle = (menu: MenuId) => {
+    if (open === menu && openedBy.current === "press") show(null);
+    else show(menu, "press");
   };
   const scheduleClose = () => {
     window.clearTimeout(timer.current);
@@ -297,34 +306,83 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
               const isOpen = open === menu.id;
               const triggerId = `${id}-${menu.id}-trigger`;
               const panelId = `${id}-${menu.id}-menu`;
+              const pageId = `${id}-${menu.id}-page`;
+              /*
+                "Features" is a link to /features, and the arrow beside it
+                opens and closes the menu (client, 2026-12-02,
+                repget-menu-preview (1).html). Hovering either opens the menu,
+                as before; the keyboard opens it from the arrow (Enter, Space
+                or Down, which also moves into it).
+              */
+              const page = menu.id === "features";
+              const trigger = (
+                <button
+                  ref={(node) => {
+                    triggers.current[menu.id] = node;
+                  }}
+                  id={triggerId}
+                  type="button"
+                  aria-expanded={isOpen}
+                  aria-controls={panelId}
+                  aria-label={page ? featuresMenuToggleLabel(locale) : undefined}
+                  data-menu-trigger={menu.id}
+                  className={c(`nav-link${page ? " feature-toggle" : ""}${isOpen ? " active" : ""}`)}
+                  onMouseEnter={() => show(menu.id)}
+                  onMouseLeave={scheduleClose}
+                  onClick={() => (page ? toggle(menu.id) : show(menu.id))}
+                  onKeyDown={(event) => {
+                    if (!page || event.key !== "ArrowDown") return;
+                    event.preventDefault();
+                    show(menu.id, "press");
+                    /*
+                      Into the menu's first shown control (the tools' hidden
+                      panels hold links too), once its fade-in has made it
+                      focusable: a few frames at most.
+                    */
+                    let frames = 0;
+                    const enter = () => {
+                      const controls = document.getElementById(panelId)?.querySelectorAll<HTMLElement>("a[href], button") ?? [];
+                      const first = [...controls].find((control) => control.getClientRects().length > 0);
+                      first?.focus();
+                      if (first && document.activeElement !== first && ++frames < 12) requestAnimationFrame(enter);
+                    };
+                    requestAnimationFrame(enter);
+                  }}
+                  onFocus={() => {
+                    // The arrow waits for a press: a click focuses it first, and must not open and close the menu at once.
+                    if (!quietFocus.current && !page) show(menu.id);
+                  }}
+                >
+                  {page ? null : menu.label}
+                  <ChevronIcon className={c("chev")} fill="none" stroke="currentColor" strokeWidth="2" />
+                </button>
+              );
               return (
                 // Trigger and menu side by side, so Tab goes from the trigger
                 // into its open menu and then on to the next item.
                 <div key={menu.id} style={{ display: "contents" }}>
-                  <button
-                    ref={(node) => {
-                      triggers.current[menu.id] = node;
-                    }}
-                    id={triggerId}
-                    type="button"
-                    aria-expanded={isOpen}
-                    aria-controls={panelId}
-                    data-menu-trigger={menu.id}
-                    className={c(`nav-link${isOpen ? " active" : ""}`)}
-                    onMouseEnter={() => show(menu.id)}
-                    onMouseLeave={scheduleClose}
-                    onClick={() => show(menu.id)}
-                    onFocus={() => {
-                      if (!quietFocus.current) show(menu.id);
-                    }}
-                  >
-                    {menu.label}
-                    <ChevronIcon className={c("chev")} fill="none" stroke="currentColor" strokeWidth="2" />
-                  </button>
+                  {page ? (
+                    <div className={c(`feature-controls${isOpen ? " active" : ""}`)}>
+                      <Link
+                        prefetch={false}
+                        id={pageId}
+                        href={href("/features")}
+                        className={c("nav-link feature-page")}
+                        onMouseEnter={() => show(menu.id)}
+                        onMouseLeave={scheduleClose}
+                        onClick={closeAll}
+                      >
+                        {menu.label}
+                      </Link>
+                      {trigger}
+                    </div>
+                  ) : (
+                    trigger
+                  )}
                   <div
                     id={panelId}
                     role="region"
-                    aria-labelledby={triggerId}
+                    aria-labelledby={page ? pageId : triggerId}
                     data-menu={menu.id}
                     className={c(`${menu.className}${isOpen ? " open" : ""}`)}
                     onMouseEnter={() => window.clearTimeout(timer.current)}
@@ -379,18 +437,32 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
           {menus.map((menu) => {
             const panelId = `${id}-${menu.id}-drawer`;
             const expanded = accordion[menu.id];
+            const flip = () => setAccordion((state) => ({ ...state, [menu.id]: !state[menu.id] }));
             return (
               <div key={menu.id} className={c("drawer-row")}>
-                <button
-                  type="button"
-                  aria-expanded={expanded}
-                  aria-controls={panelId}
-                  className={c("drawer-toggle")}
-                  onClick={() => setAccordion((state) => ({ ...state, [menu.id]: !state[menu.id] }))}
-                >
-                  {menu.label}
-                  <ChevronIcon fill="none" stroke="currentColor" strokeWidth="2" />
-                </button>
+                {/* As on the bar: "Features" opens its page, the arrow opens the section. */}
+                {menu.id === "features" ? (
+                  <div className={c("drawer-split")}>
+                    <Link prefetch={false} href={href("/features")} className={c("drawer-page")} onClick={() => setDrawer(false)}>
+                      {menu.label}
+                    </Link>
+                    <button
+                      type="button"
+                      aria-expanded={expanded}
+                      aria-controls={panelId}
+                      aria-label={featuresMenuToggleLabel(locale)}
+                      className={c("drawer-toggle drawer-arrow")}
+                      onClick={flip}
+                    >
+                      <ChevronIcon fill="none" stroke="currentColor" strokeWidth="2" />
+                    </button>
+                  </div>
+                ) : (
+                  <button type="button" aria-expanded={expanded} aria-controls={panelId} className={c("drawer-toggle")} onClick={flip}>
+                    {menu.label}
+                    <ChevronIcon fill="none" stroke="currentColor" strokeWidth="2" />
+                  </button>
+                )}
                 <div
                   id={panelId}
                   className={c(`drawer-panel mobile-${menu.id}${expanded ? " open" : ""}`)}
