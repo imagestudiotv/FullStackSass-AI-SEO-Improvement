@@ -258,5 +258,45 @@ const de: LibraryCopy = {
   },
 };
 
+const ro: LibraryCopy = {
+  remove: {
+    button: "Ștergeți",
+    buttonFor: "Ștergeți {title}",
+    select: "Selectați",
+    selectAll: "Selectați tot",
+    done: "Gata",
+    selected: "{count} selectate",
+    selectFor: "Selectați {title}",
+    title: "Ștergeți acest videoclip?|Ștergeți {count} videoclipuri?|Ștergeți {count} de videoclipuri?",
+    body: "Videoclipul și fișierele lui sunt eliminate din RepGet. Acțiunea nu poate fi anulată.",
+    making: "Un videoclip care încă așteaptă să fie creat își primește creditul înapoi. Dacă crearea a început, se oprește, iar creditul nu este returnat.",
+    made: "Creditele folosite pentru a crea un videoclip nu sunt returnate.",
+    scheduled: "Publicarea programată este anulată.",
+    posted: "Ce este deja postat rămâne pe platforme. Ștergerea îl elimină doar din RepGet.",
+    posting: "Un videoclip care se publică chiar acum nu poate fi șters până nu se termină publicarea.",
+    confirm: "Ștergeți",
+    working: "Se șterge…",
+    cancel: "Păstrați",
+    deleted: "Videoclip șters.|{count} videoclipuri șterse.|{count} de videoclipuri șterse.",
+    stayed: "Unul se publică chiar acum și a rămas.|{count} se publică chiar acum și au rămas.|{count} se publică chiar acum și au rămas.",
+  },
+  returned: {
+    title: "Această idee este din nou în {tab}.",
+    body: "Creditul v-a fost returnat. O puteți aproba din nou sau puteți alege altă idee.",
+    open: "Mergeți la {tab}",
+  },
+  auto: { unavailable: "Publicarea automată nu este disponibilă acum pentru acest videoclip." },
+  actions: { label: "Publicați acest videoclip", slides: "Descărcați slide-urile" },
+  tags: {
+    label: "Etichete",
+    placeholder: "afacere mică, sfaturi de marketing, seo",
+    hint: "Separați etichetele prin virgulă. Lipiți-le în câmpul Etichete din YouTube când încărcați Short-ul.",
+    copy: "Copiați etichetele",
+    suggested: "Sugerate pe baza textului, a videoclipului și a brandului dumneavoastră.",
+    saved: "Etichete salvate.",
+    tooLong: "YouTube acceptă 500 de caractere. Etichetele care nu încap sunt omise.",
+  },
+};
+
 /** One full translation per locale; keep the five objects in step when a key changes. */
-export const VIDEO_LIBRARY_COPY: Record<Locale, LibraryCopy> = { en, es, fr, it, de };
+export const VIDEO_LIBRARY_COPY: Record<Locale, LibraryCopy> = { en, es, fr, it, de, ro };
