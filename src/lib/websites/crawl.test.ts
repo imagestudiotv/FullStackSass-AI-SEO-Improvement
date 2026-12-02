@@ -7,14 +7,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * start with a platform's name.
  */
 
-const page = vi.hoisted(() => ({ html: "" }));
+const page = vi.hoisted(() => ({ html: "", status: 200, headers: {} as Record<string, string> }));
 vi.mock("@/lib/websites/fetch-page", () => ({
-  fetchPage: vi.fn(async () => new Response(page.html, { status: 200, headers: { "content-type": "text/html; charset=utf-8" } })),
+  fetchPage: vi.fn(async () => new Response(page.html, { status: page.status, headers: { "content-type": "text/html; charset=utf-8", ...page.headers } })),
 }));
 
 import { detectPlatform } from "@/lib/audit/ai-crawlers";
 
-import { fetchHomepage } from "./crawl";
+import { CrawlError, fetchHomepage } from "./crawl";
 
 const platformOf = async () => {
   const snapshot = await fetchHomepage("https://site.example/", () => true);
@@ -29,6 +29,22 @@ const platformOf = async () => {
 
 beforeEach(() => {
   page.html = "";
+  page.status = 200;
+  page.headers = {};
+});
+
+describe("a Cloudflare challenge", () => {
+  it("is a refusal (403, never retried as an outage), whatever status carried it", async () => {
+    page.status = 503;
+    page.headers = { "cf-mitigated": "challenge" };
+    page.html = "<title>Just a moment...</title>";
+    const error = await fetchHomepage("https://site.example/", () => true).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(CrawlError);
+    expect((error as CrawlError).status).toBe(403);
+    page.headers = {};
+    const outage = await fetchHomepage("https://site.example/", () => true).catch((e: unknown) => e);
+    expect((outage as CrawlError).status).toBe(503);
+  });
 });
 
 describe("the generator meta tag", () => {

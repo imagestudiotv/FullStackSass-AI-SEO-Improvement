@@ -4,6 +4,7 @@ import {
   aiVisibilityWords,
   ASKABLE_ENGINE_IDS,
   availableEngineIds,
+  engineApiKey,
   checkedEngineNames,
   DEFAULT_RUNS_PER_QUESTION,
   engineModel,
@@ -89,5 +90,26 @@ describe("which assistants a check asks", () => {
     expect(aiVisibilityWords({})).toMatch(/^RepGet's AI visibility check is not running on this deployment; /);
     expect(engineNames(["claude", "chatgpt"])).toBe("Claude and ChatGPT");
     expect(engineNames([])).toBe("");
+  });
+});
+
+describe("AI Visibility's own API keys (2026-12-02)", () => {
+  it("uses each assistant's GEO_ key when set, else the main key", () => {
+    const main = { ANTHROPIC_API_KEY: "a-main", OPENAI_API_KEY: "o-main", GOOGLE_AI_API_KEY: "g-main" };
+    expect(engineApiKey("claude", main)).toBe("a-main");
+    expect(engineApiKey("chatgpt", main)).toBe("o-main");
+    expect(engineApiKey("gemini", main)).toBe("g-main");
+    const own = { ...main, GEO_ANTHROPIC_API_KEY: "a-geo", GEO_OPENAI_API_KEY: " o-geo ", GEO_GOOGLE_AI_API_KEY: "g-geo" };
+    expect(engineApiKey("claude", own)).toBe("a-geo");
+    expect(engineApiKey("chatgpt", own)).toBe("o-geo");
+    expect(engineApiKey("gemini", own)).toBe("g-geo");
+    // Blank is unset.
+    expect(engineApiKey("chatgpt", { ...main, GEO_OPENAI_API_KEY: "  " })).toBe("o-main");
+    expect(engineApiKey("gemini", {})).toBeNull();
+  });
+
+  it("makes an assistant available with only its own key, still only when GEO_ENGINES names it", () => {
+    expect(availableEngineIds({ GEO_ENGINES: "claude,chatgpt", GEO_ANTHROPIC_API_KEY: "a", GEO_OPENAI_API_KEY: "o" })).toEqual(["claude", "chatgpt"]);
+    expect(availableEngineIds({ GEO_OPENAI_API_KEY: "o", ANTHROPIC_API_KEY: "a" })).toEqual(["claude"]);
   });
 });

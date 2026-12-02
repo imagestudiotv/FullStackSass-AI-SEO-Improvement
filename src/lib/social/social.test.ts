@@ -27,6 +27,12 @@ import { seedWebsite } from "@/test/fixtures";
 const state = vi.hoisted(() => ({ db: null as unknown, access: "owner" }));
 // Article addresses are checked before they are linked (lib/publishing/live-address.ts): this site never answers, so the stored address is kept.
 vi.mock("@/lib/websites/fetch-page", () => ({ fetchPage: async () => { throw new Error("ETIMEDOUT"); } }));
+// Subreddit rules are never fetched in tests: unknown unless a test says otherwise (lib/social/subreddit-rules.ts).
+const redditRules = vi.hoisted(() => ({ read: vi.fn(async () => new Map()) }));
+vi.mock("@/lib/social/subreddit-rules", async (original) => ({
+  ...(await original<typeof import("@/lib/social/subreddit-rules")>()),
+  rulesForSubreddits: redditRules.read,
+}));
 vi.mock("@/lib/db", () => ({
   db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }),
 }));
@@ -59,7 +65,8 @@ import { connectSocialUsername, editScheduledPost, postSocialSuggestion, saveSoc
 import type { SocialPlatform } from "./platforms";
 import { postTarget, postText } from "./post-target";
 import { dailySuggestionWebsites } from "./daily";
-import { checkPublished, publishSuggestion } from "./publish";
+import { BundleError } from "./bundle";
+import { checkPublished, publishSuggestion, withPicture } from "./publish";
 import { resumeQuotaPauses } from "./recover";
 import { suggestForWebsite, type SuggestDeps } from "./suggest";
 import type { Drafts } from "./write";
@@ -137,6 +144,33 @@ const writer = (drafts: Drafts): SuggestDeps["write"] =>
   vi.fn(async () => ({ drafts, usage: { inputTokens: 100, outputTokens: 50, model: "claude-sonnet-5" } }));
 
 describe("the day's suggestions", () => {
+  afterEach(() => {
+    redditRules.read.mockReset();
+    redditRules.read.mockImplementation(async () => new Map());
+  });
+
+  it("follow each subreddit's own rules: none where they forbid self-promotion, the rest given to the writer (2026-12-02)", async () => {
+    const { websiteId } = await site();
+    await account(websiteId, "reddit");
+    const { classifyRules } = await vi.importActual<typeof import("@/lib/social/subreddit-rules")>("@/lib/social/subreddit-rules");
+    const strict = classifyRules("photography", [{ short_name: "No self-promotion", description: "Do not promote your business." }]);
+    redditRules.read.mockImplementation(async () => new Map([["photography", strict]]));
+    const blocked = writer({ posts: [], replies: [] });
+    await suggestForWebsite(websiteId, { now: NOW, search, write: blocked });
+    expect(redditRules.read).toHaveBeenCalledWith(expect.arrayContaining(["photography"]));
+    const [, strictThreads] = vi.mocked(blocked).mock.calls[0];
+    expect(strictThreads.filter((thread) => thread.platform === "reddit")).toEqual([]);
+
+    const { websiteId: other } = await site();
+    await account(other, "reddit");
+    const friendly = classifyRules("photography", [{ short_name: "Be kind", description: "No personal attacks." }, { short_name: "English only" }]);
+    redditRules.read.mockImplementation(async () => new Map([["photography", friendly]]));
+    const write = writer({ posts: [], replies: [] });
+    await suggestForWebsite(other, { now: NOW, search, write });
+    const [, threads] = vi.mocked(write).mock.calls[0];
+    expect(threads.filter((thread) => thread.platform === "reddit")[0]).toMatchObject({ community: "r/photography", communityRules: ["Be kind", "English only"] });
+  });
+
   it("are written, checked and saved: own posts scheduled where RepGet can publish, replies one-click", async () => {
     const { websiteId } = await site();
     await account(websiteId, "reddit", { warm: true });
@@ -1181,6 +1215,43 @@ describe("publishing own posts", () => {
     expect(saved).toMatchObject({ status: "posted", postedUrl: "https://www.linkedin.com/feed/update/urn:li:share:7" });
   });
 
+  it("posts a LinkedIn post with its article's picture, uploaded through bundle.social (2026-12-02)", async () => {
+    vi.stubEnv("SOCIAL_LINKEDIN_AUTOPOST", "1");
+    const { orgId, websiteId } = await site();
+    await test.db.insert(socialAccounts).values({ websiteId, platform: "linkedin", username: "Example Ltd", bundleAccountId: "acc_li", target: "organization", warmupEndsAt: new Date(NOW.getTime() - DAY) });
+    await test.db.insert(socialTeams).values({ websiteId, teamId: "team_li3" });
+    await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+    const row = await suggestion(websiteId, { platform: "linkedin", kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "One lesson.", imageUrl: "https://cdn.example/cover.jpg" });
+    const fetch = bundleReplies({ id: "upl_1" }, { id: "post_li3", status: "SCHEDULED", error: null, errors: null, externalData: null });
+    expect(await publishSuggestion(row.id, NOW)).toBe("posting");
+    const calls = fetch.mock.calls as unknown as [string, RequestInit][];
+    expect(calls.map(([url]) => url)).toEqual(["https://api.bundle.social/api/v1/upload/from-url", "https://api.bundle.social/api/v1/post/"]);
+    expect(JSON.parse(String(calls[0][1].body))).toEqual({ teamId: "team_li3", url: "https://cdn.example/cover.jpg" });
+    expect(JSON.parse(String(calls[1][1].body))).toMatchObject({ data: { LINKEDIN: { text: "One lesson.", privacy: "PUBLIC", uploadIds: ["upl_1"] } } });
+  });
+
+  it("falls back to a text-only LinkedIn post when the picture fails, never posting twice", async () => {
+    const accepted = { id: "p", status: "SCHEDULED", error: null, errors: null, externalData: null } as const;
+    const text = { text: "One lesson.", privacy: "PUBLIC" };
+    // The upload fails: text only.
+    const send = vi.fn(async () => accepted);
+    await withPicture("team", "https://cdn.example/a.jpg", text, send, async () => Promise.reject(new Error("download failed")));
+    expect(send.mock.calls).toEqual([[text]]);
+    // The post with the picture is refused (nothing created): once more, text only.
+    const refused = vi.fn().mockRejectedValueOnce(new BundleError("media not supported", 400)).mockResolvedValueOnce(accepted);
+    await withPicture("team", "https://cdn.example/a.jpg", text, refused, async () => "upl");
+    expect(refused.mock.calls).toEqual([[{ ...text, uploadIds: ["upl"] }], [text]]);
+    // An outage is the post's own failure: not retried, so it can never go out twice.
+    const outage = vi.fn().mockRejectedValue(new BundleError("bad gateway", 502));
+    await expect(withPicture("team", "https://cdn.example/a.jpg", text, outage, async () => "upl")).rejects.toThrow(/bad gateway/);
+    expect(outage).toHaveBeenCalledTimes(1);
+    // Never a picture that is not https.
+    const plain = vi.fn(async () => accepted);
+    const upload = vi.fn(async () => "upl");
+    await withPicture("team", "http://cdn.example/a.jpg", text, plain, upload);
+    expect(upload).not.toHaveBeenCalled();
+  });
+
   it("does not publish to LinkedIn before a profile or page is chosen, and gives the credit back", async () => {
     vi.stubEnv("SOCIAL_LINKEDIN_AUTOPOST", "1");
     const { orgId, websiteId } = await site();
@@ -1243,6 +1314,35 @@ describe("LinkedIn in Social", () => {
     const result = await suggestForWebsite(websiteId, { now: NOW, random: () => 0.5, search, write: advert });
     expect(await test.db.select().from(socialSuggestions).where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.platform, "linkedin")))).toEqual([]);
     expect(result.scheduled).toEqual([]);
+  });
+
+  it("gives a post about an article that article's picture (2026-12-02)", async () => {
+    const { websiteId, orgId } = await linkedinSite();
+    await test.db.insert(articles).values({
+      websiteId,
+      title: "Soft light",
+      status: "published",
+      publishedUrl: `https://${orgId}.example/soft-light`,
+      firstLiveAt: new Date(NOW.getTime() - DAY),
+      imageUrl: "https://cdn.example.com/soft-light.webp",
+    });
+    // Two own posts since the last link: this one may carry one (rules.ts LINK_EVERY).
+    await test.db.insert(socialSuggestions).values(
+      ["2026-10-20", "2026-10-22"].map((day) => ({ websiteId, platform: "linkedin", kind: "post", day, body: `Earlier ${day}.`, status: "posted", postedAt: new Date(`${day}T12:00:00Z`) })),
+    );
+    const write = vi.fn<SuggestDeps["write"]>(async (_profile, _threads, slots) => ({
+      drafts: { replies: [], posts: [{ slot: slots.findIndex((slot) => slot.platform === "linkedin") + 1, title: null, body: `Why soft light flatters everyone: ${slots.find((slot) => slot.platform === "linkedin")?.link?.url ?? ""}` }] },
+      usage: { inputTokens: 100, outputTokens: 50, model: "claude-sonnet-5" },
+    }));
+    await suggestForWebsite(websiteId, { now: NOW, random: () => 0.5, search, write });
+    const [, , slots] = vi.mocked(write).mock.calls[0];
+    const slot = slots.find((candidate) => candidate.platform === "linkedin");
+    expect(slot?.link?.url).toBe(`https://${orgId}.example/soft-light`);
+    const [row] = await test.db
+      .select()
+      .from(socialSuggestions)
+      .where(and(eq(socialSuggestions.websiteId, websiteId), eq(socialSuggestions.platform, "linkedin"), eq(socialSuggestions.status, "new")));
+    expect(row).toMatchObject({ kind: "post", imageUrl: "https://cdn.example.com/soft-light.webp" });
   });
 
   it("is one click only: an account with auto-post on gets a suggestion to post, never a scheduled post (owner, 2026-11-28)", async () => {

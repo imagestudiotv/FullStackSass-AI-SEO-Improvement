@@ -253,6 +253,21 @@ export function endBlockLinks(html: string, kind: EndBlockKind): string[] {
 }
 
 /**
+ * The addresses linked inside the article's designed blocks - every
+ * [data-repget-block] root: the map card's "Get directions" (Google Maps),
+ * the contact card's mailto: and tel:, a customer's own HTML block - for a
+ * pass that removes outside links (a translation, lib/articles/
+ * translations.ts) and must keep these: the translator changes only their
+ * visible words, never their addresses.
+ */
+export function designedBlockLinks(html: string): string[] {
+  const $ = cheerio.load(html, null, false);
+  return $("[data-repget-block] a[href]")
+    .toArray()
+    .map((link) => $(link).attr("href") as string);
+}
+
+/**
  * A block in the middle of the article's body sections (part E: the map
  * card, or the graphic): before the H2 halfway through them, so it follows a
  * whole section. Never before the TL;DR, inside the FAQ (the last H2 when

@@ -42,6 +42,8 @@ export type ThreadInput = {
   mayMention?: boolean;
   /** The community the discussion is in ("r/smallbusiness"), when there is one. */
   community?: string | null;
+  /** That community's own rules, their titles, when they could be read (lib/social/subreddit-rules.ts). */
+  communityRules?: string[] | null;
 };
 export type PostSlot = {
   platform: SocialPlatform;
@@ -89,7 +91,7 @@ export function socialSystemPrompt(profile: Pick<BusinessProfile, "language">, p
   return `You write social media contributions for a business owner, in the first person, as a real person who knows the field - never as an advertiser.
 
 Two kinds of work:
-1. "replies": up to ${wantedReplies} replies to the discussions in <social_thread>, each one genuinely helping the people there. Answer the actual question; where the title is a story or a problem ("We launched and got zero traffic"), reply with the one piece of advice from the field that would help most. The excerpt is short: answer what the title and excerpt clearly say and do not guess the rest. Reply on every platform that has a suitable discussion, on Reddit first. Skip a discussion (leave it out) only when it is not about the business's field, when nothing honest and useful can be said, or when it attacks a named company or person, or is news or politics. Somebody frustrated with a problem in the field is exactly who to help.
+1. "replies": up to ${wantedReplies} replies to the discussions in <social_thread>, each one genuinely helping the people there. Answer the actual question; where the title is a story or a problem ("We launched and got zero traffic"), reply with the one piece of advice from the field that would help most. The excerpt is short: answer what the title and excerpt clearly say and do not guess the rest. Reply on every platform that has a suitable discussion, on Reddit first. Skip a discussion (leave it out) only when it is not about the business's field, when nothing honest and useful can be said, or when it attacks a named company or person, or is news or politics. Somebody frustrated with a problem in the field is exactly who to help. Where a discussion gives its community's rules (communityRules), the reply follows every one of them; skip the discussion when a rule would not allow this reply.
 2. "posts": one own post for each slot given, for the account's own profile or board.
 
 How a reply reads - like a knowledgeable member of the community typing a quick answer, not like a brand:
@@ -152,6 +154,7 @@ export async function writeDrafts(
                   warmup: thread.warmup,
                   mayMention: Boolean(thread.mayMention && !thread.warmup),
                   ...(thread.community ? { community: thread.community } : {}),
+                  ...(thread.communityRules?.length ? { communityRules: thread.communityRules } : {}),
                   title: thread.title.slice(0, 300),
                   excerpt: thread.snippet.slice(0, 600),
                 })),
