@@ -217,4 +217,41 @@ export const SITEMAP_COPY: Record<Locale, SitemapCopy> = {
     ctaHeadline: "Eine Sitemap sorgt dafür, dass man Sie findet. Inhalte sorgen dafür, dass man Sie wählt.",
     ctaBody: "RepGet prüft das automatisch und schreibt dann die Seiten, die beantworten, wonach Ihre Kunden wirklich suchen.",
   },
+  ro: {
+    metaDescription: "Găsiți sitemap-ul XML așa cum îl găsește un motor de căutare și verificați dacă funcționează cu adevărat. Gratuit, fără înregistrare.",
+    description:
+      "Găsește sitemap-ul așa cum îl găsește un motor de căutare (întâi din robots.txt, apoi în locurile obișnuite), verifică dacă poate fi citit și numără ce conține. Fișierele index sunt urmate, așa că obțineți un număr real de pagini, nu un zero.",
+    submit: "Verificați sitemap-ul",
+    statFound: "Sitemap-uri găsite",
+    statPages: "Pagini listate",
+    partialRead: "Am citit {read} din cele {total} sitemap-uri listate în index, așa că „Pagini listate” numără doar paginile din acestea.",
+    statRobots: "În robots.txt",
+    yes: "Da",
+    no: "Nu",
+    notListedTitle: "Sitemap-ul nu apare în robots.txt",
+    notListedBefore: "Adăugați linia",
+    notListedMiddle: "în",
+    notListedAfter: "ca crawlerii să îl găsească fără să ghicească.",
+    noneTitle: "Nu am găsit niciun sitemap",
+    noneBody:
+      "Am verificat robots.txt și cele șase locuri obișnuite. Fără sitemap, motoarele de căutare trebuie să găsească fiecare pagină urmând linkuri, iar asta înseamnă de obicei că paginile cele mai noi sunt găsite ultimele.",
+    sources: { "robots.txt": "robots.txt", "common location": "loc obișnuit", "sitemap index": "index de sitemap-uri" },
+    indexBadge: "index",
+    listedPages: ["{count} pagină listată.", "{count} pagini listate."],
+    listedSitemaps: ["{count} sitemap listat.", "{count} sitemap-uri listate."],
+    intro:
+      "Un sitemap este o listă a paginilor dumneavoastră scrisă pentru mașini. Nu vă aduce poziții mai bune, dar se asigură că totul este găsit, mai ales paginile spre care nu duce încă niciun link.",
+    explainer: [
+      {
+        heading: "Ce verifică",
+        body: "Căutăm în robots.txt un sitemap declarat, apoi încercăm cele șase locuri pe care le ghicesc crawlerii. Fiecare fișier este descărcat și analizat: vă spunem dacă se încarcă, dacă este XML valid, dacă este un index care trimite la alte sitemap-uri și câte URL-uri listează. Fișierele index sunt urmate un nivel mai jos, ca numărul de pagini să fie real.",
+      },
+      {
+        heading: "De ce un sitemap stricat nu se vede",
+        body: "Nimic de pe site nu vă spune că sitemap-ul dă eroarea 404, listează URL-uri de test sau nu a fost declarat niciodată în robots.txt. Site-ul arată bine. Motoarele de căutare revin pe tăcute la urmarea linkurilor, iar paginile spre care nu duce niciun link (produse noi, articole recente) sunt cele care nu ajung niciodată indexate.",
+      },
+    ],
+    ctaHeadline: "Sitemap-ul îi ajută pe clienți să vă găsească. Conținutul îi face să vă aleagă.",
+    ctaBody: "RepGet verifică asta automat, apoi scrie paginile care răspund la ceea ce caută cu adevărat clienții dumneavoastră.",
+  },
 };

@@ -159,4 +159,32 @@ export const META_TAGS_COPY: Record<Locale, MetaTagsCopy> = {
     ctaHeadline: "Meta-Tags sind die leichte Hälfte",
     ctaBody: "RepGet prüft sie automatisch auf Ihrer ganzen Website und schreibt dann die Seiten, die die Klicks verdienen.",
   },
+  ro: {
+    metaDescription:
+      "Verificați metatagurile pe care Google și rețelele sociale le citesc pe pagina dumneavoastră: titluri, descrieri, Open Graph, Twitter Cards. Gratuit.",
+    description:
+      "Citește toate tagurile pe care Google și rețelele sociale le folosesc efectiv pe pagina dumneavoastră și vă spune care lipsesc, care au lungimea greșită și la ce folosește fiecare.",
+    submit: "Verificați metatagurile",
+    fieldLabel: "Adresa paginii",
+    placeholder: "exemplu.ro/pagina",
+    couldNotCheck: "Nu am putut verifica pagina",
+    good: "Corecte",
+    warn: "De revizuit",
+    missing: "Lipsă",
+    notSet: "Nedefinit",
+    intro:
+      "Metatagurile sunt ceea ce citesc motoarele de căutare și rețelele sociale în loc să se uite la pagina dumneavoastră. Ele decid ce spune rezultatul dumneavoastră în Google și cum arată linkul când cineva îl distribuie.",
+    explainer: [
+      {
+        heading: "Ce verifică",
+        body: "Paisprezece taguri în trei grupuri: cele citite de motoarele de căutare (titlu, descriere, canonical, limbă, robots, viewport), tagurile Open Graph citite de Facebook, LinkedIn, Slack și WhatsApp și tagurile Twitter Cards. Lungimile sunt comparate cu ce trunchiază Google în realitate, nu cu cifre rotunde.",
+      },
+      {
+        heading: "Tagul pe care îl uită toată lumea",
+        body: "og:image. Fără el, linkul dumneavoastră apare ca un pătrat gri pe orice platformă și aflați asta abia după ce cineva îl postează, când postarea este deja online și strânge clicurile pe care urma să le strângă. Nu costă nimic să îl setați și este tagul cu cel mai mare impact din această listă.",
+      },
+    ],
+    ctaHeadline: "Metatagurile sunt partea ușoară",
+    ctaBody: "RepGet le verifică automat pe tot site-ul dumneavoastră, apoi scrie paginile care câștigă clicurile.",
+  },
 };

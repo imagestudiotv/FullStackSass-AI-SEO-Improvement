@@ -183,4 +183,35 @@ export const LLMS_TXT_COPY: Record<Locale, LlmsTxtCopy> = {
     ctaHeadline: "Eine Datei hilft. Zitiert werden Inhalte.",
     ctaBody: "RepGet verfolgt, ob Assistenten Ihr Unternehmen nennen, und schreibt die Seiten, die dafür sorgen.",
   },
+  ro: {
+    metaDescription:
+      "Generați un llms.txt valid din site-ul dumneavoastră publicat, creat dintr-o citire reală a paginilor, nu dintr-un șablon. Gratuit, fără înregistrare.",
+    description:
+      "Citește site-ul dumneavoastră și scrie un llms.txt din ce există cu adevărat acolo: paginile reale, cu descrierile lor reale. Nu un șablon în care a fost lipit domeniul dumneavoastră.",
+    submit: "Generați llms.txt",
+    pending: "Citim site-ul…",
+    couldNotRead: "Nu am putut citi site-ul",
+    yourFile: "llms.txt-ul dumneavoastră",
+    builtFrom: ["Creat din {count} pagină.", "Creat din {count} pagini."],
+    saveAsBefore: "Salvați-l ca",
+    saveAsAfter: "în rădăcina site-ului.",
+    copyFile: "Copiați fișierul",
+    whereTitle: "Unde îl puneți",
+    whereBefore: "Locul lui este la",
+    whereAfter: ". La majoritatea serviciilor de hosting, asta înseamnă să puneți fișierul în folderul public sau static, în același loc cu robots.txt.",
+    intro:
+      "llms.txt este o convenție propusă: un fișier markdown scurt care îi spune unui asistent AI ce este site-ul dumneavoastră și ce pagini contează, ca să nu fie nevoit să deducă asta din meniu.",
+    explainer: [
+      {
+        heading: "Cum este creat",
+        body: "Citim până la o duzină de pagini ale site-ului, preluăm numele și rezumatul de pe pagina principală, apoi listăm paginile reale cu descrierile pe care le-ați scris deja pentru ele. Din titluri eliminăm numele mărcii de la final, pentru că „Prețuri | Acme” se citește mai prost într-o listă decât „Prețuri”.",
+      },
+      {
+        heading: "Este un standard?",
+        body: "Încă nu: este o propunere pe care unele instrumente au început să o citească, iar adoptarea ei este cu adevărat inegală. Vă costă un singur fișier mic și nu se strică nimic dacă nu îl citește nimeni. Merită făcut din acest motiv și e corect să spunem sincer că nu acesta este motivul pentru care asistenții vă vor recomanda.",
+      },
+    ],
+    ctaHeadline: "Un fișier ajută. Dar conținutul este cel citat.",
+    ctaBody: "RepGet urmărește dacă asistenții AI vă numesc afacerea și scrie paginile care îi fac să o numească.",
+  },
 };

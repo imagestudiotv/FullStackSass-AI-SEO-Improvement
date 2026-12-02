@@ -85,6 +85,7 @@ export const LANGUAGE_FOR_PROMPT: Record<Locale, { name: string; article: "a" | 
   fr: { name: "French", article: "a" },
   it: { name: "Italian", article: "an" },
   de: { name: "German", article: "a" },
+  ro: { name: "Romanian", article: "a" },
 };
 
 /** Words that open a question, per language: the template's title gets its question mark. */
@@ -94,6 +95,7 @@ const QUESTION_WORDS: Record<Locale, string[]> = {
   fr: ["comment", "quand", "où", "quel", "quelle", "quels", "quelles", "pourquoi", "que", "qui", "combien", "est-ce", "peut-on", "faut-il", "dois-je"],
   it: ["come", "quando", "dove", "quale", "quali", "perché", "cosa", "che", "chi", "quanto", "quanta", "quanti", "quante", "posso", "devo", "è"],
   de: ["wie", "wann", "wo", "welche", "welcher", "welches", "warum", "was", "wer", "kann", "soll", "sollte", "ist", "sind", "muss"],
+  ro: ["cum", "când", "cand", "unde", "care", "de ce", "ce", "cine", "cât", "cat", "câtă", "câți", "cati", "câte", "cate", "pot", "putem", "trebuie", "merită", "este", "sunt"],
 };
 
 function collapse(text: string): string {
@@ -167,8 +169,8 @@ function plain(text: string): string {
     .trim();
 }
 
-const TITLE_LABEL = /^(title|título|titre|titolo|titel)\s*:\s*/i;
-const OPENING_LABEL = /^(opening|introduction|intro|introducción|apertura|incipit|einleitung|einstieg)\s*:\s*/i;
+const TITLE_LABEL = /^(title|título|titre|titolo|titel|titlu)\s*:\s*/i;
+const OPENING_LABEL = /^(opening|introduction|intro|introducción|apertura|incipit|einleitung|einstieg|introducere|deschidere)\s*:\s*/i;
 
 /**
  * A model's plain-text answer as a title and an opening: the first line is

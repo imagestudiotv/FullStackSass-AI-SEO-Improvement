@@ -24,6 +24,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous vérifions beaucoup de sites en ce moment. Réessayez dans quelques minutes.",
       it: "Stiamo controllando molti siti in questo momento. Riprovi tra qualche minuto.",
       de: "Wir prüfen gerade sehr viele Websites. Bitte versuchen Sie es in ein paar Minuten erneut.",
+      ro: "Verificăm multe site-uri în acest moment. Încercați din nou peste câteva minute.",
     },
   },
   {
@@ -33,6 +34,7 @@ const ENTRIES: Entry[] = [
       fr: "Ce site a été vérifié plusieurs fois au cours de la dernière heure. Réessayez plus tard.",
       it: "Quel sito è stato controllato più volte nell’ultima ora. Riprovi più tardi.",
       de: "Diese Website wurde in der letzten Stunde mehrmals geprüft. Bitte versuchen Sie es später erneut.",
+      ro: "Site-ul a fost verificat de mai multe ori în ultima oră. Încercați din nou mai târziu.",
     },
   },
   {
@@ -42,6 +44,7 @@ const ENTRIES: Entry[] = [
       fr: "Vous avez déjà utilisé cette vérification gratuite de nombreuses fois aujourd’hui. Réessayez demain.",
       it: "Oggi ha già usato molte volte questo controllo gratuito. Riprovi domani.",
       de: "Sie haben diese kostenlose Prüfung heute schon oft genutzt. Bitte versuchen Sie es morgen erneut.",
+      ro: "Ați folosit deja de multe ori astăzi această verificare gratuită. Încercați din nou mâine.",
     },
   },
   {
@@ -51,6 +54,7 @@ const ENTRIES: Entry[] = [
       fr: "Vous avez lancé cette vérification plusieurs fois au cours de la dernière heure. Réessayez plus tard.",
       it: "Ha eseguito questo controllo più volte nell’ultima ora. Riprovi più tardi.",
       de: "Sie haben diese Prüfung in der letzten Stunde mehrmals ausgeführt. Bitte versuchen Sie es später erneut.",
+      ro: "Ați rulat această verificare de mai multe ori în ultima oră. Încercați din nou mai târziu.",
     },
   },
   {
@@ -60,6 +64,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous vérifions beaucoup de sites en ce moment. Réessayez dans une minute.",
       it: "Stiamo controllando molti siti in questo momento. Riprovi tra un minuto.",
       de: "Wir prüfen gerade sehr viele Websites. Bitte versuchen Sie es in einer Minute erneut.",
+      ro: "Verificăm multe site-uri în acest moment. Încercați din nou peste un minut.",
     },
   },
   {
@@ -69,6 +74,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous vérifions déjà ce site. Actualisez la page dans un instant pour voir le résultat.",
       it: "Stiamo già controllando quel sito. Ricarichi la pagina tra un attimo per vedere il risultato.",
       de: "Wir prüfen diese Website bereits. Laden Sie die Seite gleich neu, um das Ergebnis zu sehen.",
+      ro: "Verificăm deja acest site. Reîncărcați pagina în câteva clipe pentru a vedea rezultatul.",
     },
   },
   {
@@ -78,6 +84,7 @@ const ENTRIES: Entry[] = [
       fr: "Cette vérification gratuite est temporairement indisponible. Réessayez dans quelques minutes.",
       it: "Questo controllo gratuito non è disponibile al momento. Riprovi tra qualche minuto.",
       de: "Diese kostenlose Prüfung ist vorübergehend nicht verfügbar. Bitte versuchen Sie es in ein paar Minuten erneut.",
+      ro: "Această verificare gratuită este temporar indisponibilă. Încercați din nou peste câteva minute.",
     },
   },
 
@@ -89,6 +96,7 @@ const ENTRIES: Entry[] = [
       fr: "Saisissez une adresse de site valide",
       it: "Inserisca un indirizzo web valido",
       de: "Geben Sie eine gültige Website-Adresse ein",
+      ro: "Introduceți o adresă de site validă",
     },
   },
   {
@@ -98,6 +106,7 @@ const ENTRIES: Entry[] = [
       fr: "Cette adresse n’est pas un site public",
       it: "Quell’indirizzo non è un sito pubblico",
       de: "Diese Adresse ist keine öffentliche Website",
+      ro: "Adresa nu este a unui site public",
     },
   },
   {
@@ -107,6 +116,7 @@ const ENTRIES: Entry[] = [
       fr: "Saisissez votre propre site, pas un profil de réseau social",
       it: "Inserisca il suo sito, non un profilo social",
       de: "Geben Sie Ihre eigene Website ein, kein Social-Media-Profil",
+      ro: "Introduceți propriul site, nu un profil de pe rețelele sociale",
     },
   },
   {
@@ -116,6 +126,7 @@ const ENTRIES: Entry[] = [
       fr: "Cette adresse n’est pas accessible publiquement.",
       it: "Quell’indirizzo non è raggiungibile pubblicamente.",
       de: "Diese Adresse ist nicht öffentlich erreichbar.",
+      ro: "Adresa nu este accesibilă public.",
     },
   },
   {
@@ -125,6 +136,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous n’avons pas pu joindre ce site. Vérifiez l’adresse et réessayez.",
       it: "Non siamo riusciti a raggiungere quel sito. Controlli l’indirizzo e riprovi.",
       de: "Wir konnten diese Website nicht erreichen. Prüfen Sie die Adresse und versuchen Sie es erneut.",
+      ro: "Nu am putut accesa site-ul. Verificați adresa și încercați din nou.",
     },
   },
   {
@@ -134,6 +146,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous n’avons pas pu joindre cette page. Vérifiez l’adresse et réessayez.",
       it: "Non siamo riusciti a raggiungere quella pagina. Controlli l’indirizzo e riprovi.",
       de: "Wir konnten diese Seite nicht erreichen. Prüfen Sie die Adresse und versuchen Sie es erneut.",
+      ro: "Nu am putut accesa pagina. Verificați adresa și încercați din nou.",
     },
   },
   {
@@ -143,6 +156,7 @@ const ENTRIES: Entry[] = [
       fr: "Cette page a renvoyé $1 au lieu de se charger.",
       it: "Quella pagina ha restituito $1 invece di caricarsi.",
       de: "Diese Seite lieferte $1, statt zu laden.",
+      ro: "Pagina a returnat $1 în loc să se încarce.",
     },
   },
   {
@@ -152,6 +166,7 @@ const ENTRIES: Entry[] = [
       fr: "Ce site a renvoyé une erreur (HTTP $1) pour robots.txt.",
       it: "Quel sito ha restituito un errore (HTTP $1) per robots.txt.",
       de: "Diese Website hat für robots.txt einen Fehler gemeldet (HTTP $1).",
+      ro: "Site-ul a returnat o eroare (HTTP $1) pentru robots.txt.",
     },
   },
   {
@@ -161,6 +176,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous n’avons pu lire aucune page de ce site. Il bloque peut-être les visiteurs automatisés.",
       it: "Non siamo riusciti a leggere nessuna pagina di quel sito. Potrebbe bloccare i visitatori automatici.",
       de: "Wir konnten keine Seite dieser Website lesen. Möglicherweise blockiert sie automatisierte Besucher.",
+      ro: "Nu am putut citi nicio pagină de pe site. Este posibil să blocheze vizitatorii automați.",
     },
   },
 
@@ -172,6 +188,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous n’avons pas pu rédiger les descriptions pour le moment. Réessayez.",
       it: "Al momento non siamo riusciti a scrivere le descrizioni. Riprovi.",
       de: "Wir konnten die Beschreibungen gerade nicht schreiben. Bitte versuchen Sie es erneut.",
+      ro: "Nu am putut scrie descrierile acum. Încercați din nou.",
     },
   },
   {
@@ -181,6 +198,7 @@ const ENTRIES: Entry[] = [
       fr: "Nous rédigeons déjà des descriptions pour cette page. Actualisez dans un instant.",
       it: "Stiamo già scrivendo le descrizioni per quella pagina. Ricarichi tra un attimo.",
       de: "Wir schreiben bereits Beschreibungen für diese Seite. Laden Sie gleich neu.",
+      ro: "Scriem deja descrieri pentru această pagină. Reîncărcați în câteva clipe.",
     },
   },
   {
@@ -190,6 +208,7 @@ const ENTRIES: Entry[] = [
       fr: "Cet outil est très sollicité en ce moment. Réessayez dans quelques minutes.",
       it: "Questo strumento è occupato in questo momento. Riprovi tra qualche minuto.",
       de: "Dieses Werkzeug ist gerade ausgelastet. Bitte versuchen Sie es in ein paar Minuten erneut.",
+      ro: "Instrumentul este foarte solicitat acum. Încercați din nou peste câteva minute.",
     },
   },
   {
@@ -199,6 +218,7 @@ const ENTRIES: Entry[] = [
       fr: "Vous avez rédigé plusieurs séries de descriptions récemment. Réessayez plus tard.",
       it: "Ha scritto diverse serie di descrizioni di recente. Riprovi più tardi.",
       de: "Sie haben in letzter Zeit mehrere Sätze von Beschreibungen schreiben lassen. Bitte versuchen Sie es später erneut.",
+      ro: "Ați scris recent mai multe seturi de descrieri. Încercați din nou mai târziu.",
     },
   },
   {
@@ -208,6 +228,7 @@ const ENTRIES: Entry[] = [
       fr: "Cet outil est temporairement indisponible. Réessayez plus tard.",
       it: "Questo strumento non è disponibile al momento. Riprovi più tardi.",
       de: "Dieses Werkzeug ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
+      ro: "Instrumentul este temporar indisponibil. Încercați din nou mai târziu.",
     },
   },
   {
@@ -217,15 +238,16 @@ const ENTRIES: Entry[] = [
       fr: "Il n’y a pas assez de texte sur cette page pour rédiger. Essayez une page plus fournie.",
       it: "Su quella pagina non c’è abbastanza testo da cui partire. Provi con una pagina con più contenuti.",
       de: "Auf dieser Seite steht nicht genug Text, um daraus zu schreiben. Versuchen Sie eine Seite mit mehr Inhalt.",
+      ro: "Pagina nu are suficient text din care să scriem. Încercați o pagină cu mai mult conținut.",
     },
   },
 
   /* Sitemaps (lib/tools/sitemap.ts). */
   {
     en: "Not a public web address.",
-    t: { es: "No es una dirección web pública.", fr: "Ce n’est pas une adresse web publique.", it: "Non è un indirizzo web pubblico.", de: "Keine öffentliche Webadresse." },
+    t: { es: "No es una dirección web pública.", fr: "Ce n’est pas une adresse web publique.", it: "Non è un indirizzo web pubblico.", de: "Keine öffentliche Webadresse.", ro: "Nu este o adresă web publică." },
   },
-  { en: "Could not be reached.", t: { es: "No se pudo acceder.", fr: "Inaccessible.", it: "Non raggiungibile.", de: "Nicht erreichbar." } },
+  { en: "Could not be reached.", t: { es: "No se pudo acceder.", fr: "Inaccessible.", it: "Non raggiungibile.", de: "Nicht erreichbar.", ro: "Nu a putut fi accesat." } },
   {
     en: "Took longer than 15 seconds to load. Search engines may give up on it too.",
     t: {
@@ -233,15 +255,16 @@ const ENTRIES: Entry[] = [
       fr: "Le chargement a pris plus de 15 secondes. Les moteurs de recherche risquent aussi d’abandonner.",
       it: "Ha impiegato più di 15 secondi a caricarsi. Anche i motori di ricerca potrebbero rinunciare.",
       de: "Das Laden dauerte länger als 15 Sekunden. Auch Suchmaschinen könnten aufgeben.",
+      ro: "Încărcarea a durat mai mult de 15 secunde. Și motoarele de căutare ar putea renunța.",
     },
   },
   {
     en: /^Returns (\d+) instead of loading\.$/,
-    t: { es: "Devuelve $1 en lugar de cargarse.", fr: "Renvoie $1 au lieu de se charger.", it: "Restituisce $1 invece di caricarsi.", de: "Liefert $1, statt zu laden." },
+    t: { es: "Devuelve $1 en lugar de cargarse.", fr: "Renvoie $1 au lieu de se charger.", it: "Restituisce $1 invece di caricarsi.", de: "Liefert $1, statt zu laden.", ro: "Returnează $1 în loc să se încarce." },
   },
   {
     en: "This is a web page, not a sitemap.",
-    t: { es: "Es una página web, no un sitemap.", fr: "C’est une page web, pas un sitemap.", it: "È una pagina web, non una sitemap.", de: "Das ist eine Webseite, keine Sitemap." },
+    t: { es: "Es una página web, no un sitemap.", fr: "C’est une page web, pas un sitemap.", it: "È una pagina web, non una sitemap.", de: "Das ist eine Webseite, keine Sitemap.", ro: "Aceasta este o pagină web, nu un sitemap." },
   },
   {
     en: "No URLs found in the file.",
@@ -250,25 +273,26 @@ const ENTRIES: Entry[] = [
       fr: "Aucune URL trouvée dans le fichier.",
       it: "Nessun URL trovato nel file.",
       de: "In der Datei wurden keine URLs gefunden.",
+      ro: "Nu s-a găsit niciun URL în fișier.",
     },
   },
 
   /* Meta tags (lib/tools/meta-tags.ts): headings, labels, notes. */
-  { en: "Search engines", t: { es: "Buscadores", fr: "Moteurs de recherche", it: "Motori di ricerca", de: "Suchmaschinen" } },
+  { en: "Search engines", t: { es: "Buscadores", fr: "Moteurs de recherche", it: "Motori di ricerca", de: "Suchmaschinen", ro: "Motoare de căutare" } },
   {
     en: "Sharing (Open Graph)",
-    t: { es: "Al compartir (Open Graph)", fr: "Partage (Open Graph)", it: "Condivisione (Open Graph)", de: "Teilen (Open Graph)" },
+    t: { es: "Al compartir (Open Graph)", fr: "Partage (Open Graph)", it: "Condivisione (Open Graph)", de: "Teilen (Open Graph)", ro: "Distribuire (Open Graph)" },
   },
   {
     en: "Sharing (X / Twitter)",
-    t: { es: "Al compartir (X / Twitter)", fr: "Partage (X / Twitter)", it: "Condivisione (X / Twitter)", de: "Teilen (X / Twitter)" },
+    t: { es: "Al compartir (X / Twitter)", fr: "Partage (X / Twitter)", it: "Condivisione (X / Twitter)", de: "Teilen (X / Twitter)", ro: "Distribuire (X / Twitter)" },
   },
-  { en: "Page title", t: { es: "Título de la página", fr: "Titre de la page", it: "Titolo della pagina", de: "Seitentitel" } },
-  { en: "Meta description", t: { es: "Meta descripción", fr: "Meta description", it: "Meta description", de: "Meta-Beschreibung" } },
-  { en: "Canonical URL", t: { es: "URL canónica", fr: "URL canonique", it: "URL canonico", de: "Kanonische URL" } },
-  { en: "Language", t: { es: "Idioma", fr: "Langue", it: "Lingua", de: "Sprache" } },
-  { en: "Robots directive", t: { es: "Directiva para robots", fr: "Directive robots", it: "Direttiva robots", de: "Robots-Anweisung" } },
-  { en: "Viewport", t: { es: "Viewport", fr: "Viewport", it: "Viewport", de: "Viewport" } },
+  { en: "Page title", t: { es: "Título de la página", fr: "Titre de la page", it: "Titolo della pagina", de: "Seitentitel", ro: "Titlul paginii" } },
+  { en: "Meta description", t: { es: "Meta descripción", fr: "Meta description", it: "Meta description", de: "Meta-Beschreibung", ro: "Meta descriere" } },
+  { en: "Canonical URL", t: { es: "URL canónica", fr: "URL canonique", it: "URL canonico", de: "Kanonische URL", ro: "URL canonic" } },
+  { en: "Language", t: { es: "Idioma", fr: "Langue", it: "Lingua", de: "Sprache", ro: "Limbă" } },
+  { en: "Robots directive", t: { es: "Directiva para robots", fr: "Directive robots", it: "Direttiva robots", de: "Robots-Anweisung", ro: "Directivă robots" } },
+  { en: "Viewport", t: { es: "Viewport", fr: "Viewport", it: "Viewport", de: "Viewport", ro: "Viewport" } },
   {
     en: /^(\d+) characters - will be cut short at about (\d+)\.$/,
     t: {
@@ -276,6 +300,7 @@ const ENTRIES: Entry[] = [
       fr: "$1 caractères : sera coupé vers $2.",
       it: "$1 caratteri: verrà troncato intorno ai $2.",
       de: "$1 Zeichen: wird bei etwa $2 abgeschnitten.",
+      ro: "Caractere: $1. Va fi tăiat la aproximativ $2.",
     },
   },
   {
@@ -285,6 +310,7 @@ const ENTRIES: Entry[] = [
       fr: "Seulement $1 caractères. Il reste de la place pour en dire plus.",
       it: "Solo $1 caratteri. C’è spazio per dire di più.",
       de: "Nur $1 Zeichen. Es ist Platz für mehr.",
+      ro: "Caractere: doar $1. Aveți loc să spuneți mai mult.",
     },
   },
   {
@@ -294,6 +320,7 @@ const ENTRIES: Entry[] = [
       fr: "Ajoutez un titre. C’est le titre que les gens voient dans les résultats de recherche.",
       it: "Aggiunga un titolo. È il titolo che le persone vedono nei risultati di ricerca.",
       de: "Fügen Sie einen Titel hinzu. Das ist die Überschrift, die Menschen in den Suchergebnissen sehen.",
+      ro: "Adăugați un titlu. Este titlul pe care oamenii îl văd în rezultatele căutării.",
     },
   },
   {
@@ -303,6 +330,7 @@ const ENTRIES: Entry[] = [
       fr: "Sans elle, Google choisit une phrase de la page, souvent la mauvaise.",
       it: "Senza, Google sceglie una frase dalla pagina, spesso quella sbagliata.",
       de: "Ohne sie wählt Google einen Satz von der Seite, oft den falschen.",
+      ro: "Fără ea, Google alege o frază din pagină, adesea pe cea greșită.",
     },
   },
   {
@@ -312,6 +340,7 @@ const ENTRIES: Entry[] = [
       fr: "Indique aux moteurs de recherche quelle est la vraie adresse quand une page est accessible de plusieurs façons.",
       it: "Indica ai motori di ricerca qual è l’indirizzo vero quando una pagina è raggiungibile in più modi.",
       de: "Sagt Suchmaschinen, welche Adresse die echte ist, wenn eine Seite auf mehreren Wegen erreichbar ist.",
+      ro: "Le spune motoarelor de căutare care este adresa reală atunci când o pagină poate fi accesată în mai multe moduri.",
     },
   },
   {
@@ -321,6 +350,7 @@ const ENTRIES: Entry[] = [
       fr: "Aide les moteurs de recherche à montrer vos pages aux bonnes personnes.",
       it: "Aiuta i motori di ricerca a mostrare le sue pagine alle persone giuste.",
       de: "Hilft Suchmaschinen, Ihre Seiten den richtigen Menschen zu zeigen.",
+      ro: "Ajută motoarele de căutare să vă arate paginile oamenilor potriviți.",
     },
   },
   {
@@ -330,6 +360,7 @@ const ENTRIES: Entry[] = [
       fr: "Cette page demande aux moteurs de recherche de ne pas l’indexer. Volontaire sur un site de test ; grave sur un site en ligne.",
       it: "Questa pagina chiede ai motori di ricerca di non indicizzarla. Voluto su un sito di prova; grave su un sito online.",
       de: "Diese Seite bittet Suchmaschinen, sie nicht zu indexieren. Auf einer Testseite gewollt, auf einer Live-Website ernst.",
+      ro: "Această pagină le cere motoarelor de căutare să nu o indexeze. Intenționat pe un site de test, grav pe un site publicat.",
     },
   },
   {
@@ -339,6 +370,7 @@ const ENTRIES: Entry[] = [
       fr: "Sans elle, la page s’affiche en largeur d’ordinateur sur les téléphones, ce que Google considère comme non adapté aux mobiles.",
       it: "Senza, la pagina viene mostrata in larghezza desktop sui telefoni, e Google la considera non ottimizzata per i dispositivi mobili.",
       de: "Ohne es wird die Seite auf Smartphones in Desktop-Breite dargestellt, was Google als nicht mobilfreundlich wertet.",
+      ro: "Fără el, pagina se afișează pe telefoane la lățimea de desktop, iar Google o consideră neadaptată pentru mobil.",
     },
   },
   {
@@ -348,6 +380,7 @@ const ENTRIES: Entry[] = [
       fr: "À défaut, le titre de la page est utilisé lors du partage.",
       it: "In sua assenza, alla condivisione si usa il titolo della pagina.",
       de: "Beim Teilen wird ersatzweise der Seitentitel verwendet.",
+      ro: "La distribuire se folosește în schimb titlul paginii.",
     },
   },
   {
@@ -357,6 +390,7 @@ const ENTRIES: Entry[] = [
       fr: "À défaut, la meta description est utilisée lors du partage.",
       it: "In sua assenza, alla condivisione si usa la meta description.",
       de: "Beim Teilen wird ersatzweise die Meta-Beschreibung verwendet.",
+      ro: "La distribuire se folosește în schimb meta descrierea.",
     },
   },
   {
@@ -366,11 +400,12 @@ const ENTRIES: Entry[] = [
       fr: "Sans elle, votre lien s’affiche comme un cadre gris lors du partage. C’est la balise la plus importante de cette liste.",
       it: "Senza, il suo link viene condiviso come un riquadro grigio. È il tag di maggiore impatto di questo elenco.",
       de: "Ohne dieses Tag wird Ihr Link als graues Feld geteilt. Das wirkungsvollste Tag in dieser Liste.",
+      ro: "Fără el, linkul dumneavoastră apare ca un pătrat gri la distribuire. Este tagul cu cel mai mare impact de aici.",
     },
   },
   {
     en: 'Usually "website" or "article".',
-    t: { es: "Normalmente «website» o «article».", fr: "Généralement « website » ou « article ».", it: "Di solito «website» o «article».", de: "Meist „website“ oder „article“." },
+    t: { es: "Normalmente «website» o «article».", fr: "Généralement « website » ou « article ».", it: "Di solito «website» o «article».", de: "Meist „website“ oder „article“.", ro: "De obicei „website” sau „article”." },
   },
   {
     en: "The canonical address for the shared link.",
@@ -379,6 +414,7 @@ const ENTRIES: Entry[] = [
       fr: "L’adresse canonique du lien partagé.",
       it: "L’indirizzo canonico del link condiviso.",
       de: "Die kanonische Adresse des geteilten Links.",
+      ro: "Adresa canonică a linkului distribuit.",
     },
   },
   {
@@ -388,15 +424,16 @@ const ENTRIES: Entry[] = [
       fr: "Indiquez « summary_large_image » pour un aperçu pleine largeur au lieu d’une vignette.",
       it: "Imposti «summary_large_image» per un’anteprima a tutta larghezza invece di una miniatura.",
       de: "Setzen Sie „summary_large_image“ für eine Vorschau in voller Breite statt eines kleinen Vorschaubilds.",
+      ro: "Setați „summary_large_image” pentru o previzualizare pe toată lățimea, în loc de o miniatură.",
     },
   },
   {
     en: "Falls back to og:title.",
-    t: { es: "Se usa og:title en su lugar.", fr: "À défaut, og:title est utilisé.", it: "In sua assenza si usa og:title.", de: "Ersatzweise wird og:title verwendet." },
+    t: { es: "Se usa og:title en su lugar.", fr: "À défaut, og:title est utilisé.", it: "In sua assenza si usa og:title.", de: "Ersatzweise wird og:title verwendet.", ro: "Se folosește în schimb og:title." },
   },
   {
     en: "Falls back to og:image.",
-    t: { es: "Se usa og:image en su lugar.", fr: "À défaut, og:image est utilisé.", it: "In sua assenza si usa og:image.", de: "Ersatzweise wird og:image verwendet." },
+    t: { es: "Se usa og:image en su lugar.", fr: "À défaut, og:image est utilisé.", it: "In sua assenza si usa og:image.", de: "Ersatzweise wird og:image verwendet.", ro: "Se folosește în schimb og:image." },
   },
 ];
 

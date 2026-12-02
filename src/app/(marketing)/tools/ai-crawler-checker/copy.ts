@@ -171,4 +171,33 @@ export const AI_CRAWLERS_COPY: Record<Locale, AiCrawlersCopy> = {
     ctaHeadline: "Lesbar zu sein ist der Anfang. Zitiert zu werden ist das Ziel.",
     ctaBody: "RepGet verfolgt, ob KI-Assistenten Sie wirklich empfehlen, und schreibt dann die Inhalte, mit denen Sie genannt werden.",
   },
+  ro: {
+    metaDescription: "Verificați dacă GPTBot, ClaudeBot, PerplexityBot și Google-Extended au voie să vă citească site-ul. Gratuit, fără înregistrare.",
+    description:
+      "Verifică dacă asistenții AI cărora oamenii le cer acum recomandări au voie să vă citească site-ul. Blocarea lor este aproape mereu un accident, iar nimic din panoul dumneavoastră nu vă va spune vreodată că s-a întâmplat.",
+    submit: "Verificați accesul AI",
+    readableAll: "{domain} poate fi citit de toți marii asistenți AI.",
+    blocksSome: "{domain} blochează {blocked} din {total} crawleri AI.",
+    readFrom: "Citit din",
+    noRobots: "Acest site nu are robots.txt, deci nu este blocat nimic.",
+    allowedNamed: "Permis de o regulă care îl numește.",
+    allowedNothing: "Permis: nimic nu îl blochează.",
+    blockedNamed: "Blocat de o regulă care îl numește direct.",
+    blockedAll: "Blocat de o regulă valabilă pentru toți crawlerii.",
+    howTitle: "Cum le permiteți accesul",
+    howBody: "Eliminați regulile de blocare din {url} sau înlocuiți-le cu o permisiune explicită pentru fiecare crawler:",
+    weCheck: "Verificăm acești crawleri:",
+    explainer: [
+      {
+        heading: "Ce verifică",
+        body: "Descărcăm robots.txt și citim regulile pentru fiecare crawler AI după nume, respectând ordinea de prioritate pe care robots.txt o folosește în realitate: o regulă care numește GPTBot are prioritate față de o regulă generală care blochează tot. Lipsa fișierului robots.txt înseamnă că nu este blocat nimic, ceea ce este corect și, în plus, cazul cel mai des întâlnit.",
+      },
+      {
+        heading: "De ce se întâmplă din greșeală",
+        body: "Pluginurile de securitate și configurațiile copiate adaugă implicit blocări pentru acești agenți, iar multe site-uri s-au ales cu una în valul de sfaturi „blocați crawlerii AI”. Rezultatul este că ChatGPT nu poate cita deloc afacerea, în timp ce site-ul, pozițiile și statisticile ei arată complet normal.",
+      },
+    ],
+    ctaHeadline: "Accesul AI este doar începutul. Scopul sunt recomandările.",
+    ctaBody: "RepGet urmărește dacă asistenții AI vă recomandă cu adevărat, apoi scrie conținutul care vă aduce mențiuni.",
+  },
 };
