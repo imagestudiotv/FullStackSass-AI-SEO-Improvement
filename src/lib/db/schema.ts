@@ -3156,6 +3156,13 @@ export const blogPosts = pgTable(
     author: text("author").notNull(),
     /** Plain text, shown above the article. */
     shortAnswer: text("short_answer"),
+    /**
+     * The TL;DR (Daniel, 2026-12-02): 3-5 short plain-text points shown after
+     * the short answer and the tool banner. Written with the plan by the blog
+     * autopilot and translated with the post; editable in Admin -> Blog.
+     * Empty: no TL;DR box (posts written before it).
+     */
+    tldr: jsonb("tldr").$type<string[]>().default([]).notNull(),
     /** Sanitised on every save (lib/articles/sanitize.ts). */
     bodyHtml: text("body_html").default("").notNull(),
     /** Each answer is sanitised HTML, like the body. */

@@ -215,6 +215,7 @@ export async function loadDraft(postId: string) {
       seoTitle: blogPosts.seoTitle,
       description: blogPosts.description,
       shortAnswer: blogPosts.shortAnswer,
+      tldr: blogPosts.tldr,
       breadcrumbLabel: blogPosts.breadcrumbLabel,
       primaryKeyword: blogPosts.primaryKeyword,
       secondaryKeywords: blogPosts.secondaryKeywords,

@@ -114,6 +114,7 @@ function translating(params: Params) {
     seoTitle: mark(source.seoTitle),
     description: mark(source.description),
     shortAnswer: mark(source.shortAnswer),
+    tldr: (source.tldr ?? []).map(mark),
     breadcrumbLabel: mark(source.breadcrumbLabel),
     primaryKeyword: mark(source.primaryKeyword),
     secondaryKeywords: source.secondaryKeywords.map(mark),
@@ -214,6 +215,8 @@ describe("the blog autopilot's job", () => {
     });
     expect(post.secondaryKeywords).toHaveLength(3);
     expect(post.faqs).toHaveLength(6);
+    // The TL;DR, written with the plan (2026-12-02).
+    expect(post.tldr).toHaveLength(3);
     expect(post.shortAnswer?.length).toBeGreaterThan(300);
     expect((post.bodyHtml.match(/<h2>/g) ?? []).length).toBe(10);
     expect(post.bodyHtml).toContain('<a href="https://www.repget.com/audit">free website audit</a>');
@@ -400,6 +403,9 @@ describe("the blog autopilot's job", () => {
       category: "Playbooks",
     });
     expect(italian.faqs).toHaveLength(6);
+    // The TL;DR, translated with the post (2026-12-02).
+    expect(italian.tldr).toHaveLength(3);
+    expect(italian.tldr[0].startsWith("[it] ")).toBe(true);
     expect((italian.bodyHtml.match(/<h2>/g) ?? []).length).toBe(10);
     // Its links lead to the Italian pages (client, 2026-10-20), not the English ones.
     expect(italian.bodyHtml).toContain('<a href="https://www.repget.com/it/audit">[it] free website audit</a>');

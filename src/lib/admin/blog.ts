@@ -115,6 +115,8 @@ export type AdminBlogPost = AdminBlogRow & {
   breadcrumbLabel: string | null;
   author: string;
   shortAnswer: string | null;
+  /** The TL;DR points (lib/blog/tldr.ts); empty for none. */
+  tldr: string[];
   bodyHtml: string;
   faqs: BlogFaq[];
   sources: BlogSource[];
@@ -291,6 +293,7 @@ export async function getBlogPostAdmin(id: string): Promise<AdminBlogPost | null
     breadcrumbLabel: row.breadcrumbLabel,
     author: row.author,
     shortAnswer: row.shortAnswer,
+    tldr: row.tldr,
     bodyHtml: row.bodyHtml,
     faqs: row.faqs,
     sources: row.sources,
@@ -407,6 +410,7 @@ export async function saveBlogPost(input: {
         fields.title !== current.title ||
         fields.description !== current.description ||
         fields.shortAnswer !== current.shortAnswer ||
+        (fields.tldr !== undefined && JSON.stringify(fields.tldr) !== JSON.stringify(current.tldr)) ||
         fields.bodyHtml !== current.bodyHtml ||
         !sameFaqs(fields.faqs, current.faqs) ||
         !sameSources(fields.sources, current.sources);
@@ -567,6 +571,7 @@ function translatable(row: typeof blogPosts.$inferSelect): TranslatableFields {
     seoTitle: row.seoTitle ?? "",
     description: row.description,
     shortAnswer: row.shortAnswer ?? "",
+    tldr: row.tldr,
     breadcrumbLabel: row.breadcrumbLabel ?? "",
     primaryKeyword: row.primaryKeyword ?? "",
     secondaryKeywords: row.secondaryKeywords,
