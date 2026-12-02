@@ -75,7 +75,7 @@ describe("siteSchema", () => {
     expect(organization).not.toHaveProperty("contactPoint");
   });
 
-  it.each(["es", "fr", "it", "de"] as const)("is on the %s homepage too: the same entities, its pricing page, and the page in its language", async (locale) => {
+  it.each(["es", "fr", "it", "de", "ro"] as const)("is on the %s homepage too: the same entities, its pricing page, and the page in its language", async (locale) => {
     const { siteSchema } = await import("./organization-schema");
     const { HOME_META } = await import("@/lib/seo/home-metadata");
     const plans = [

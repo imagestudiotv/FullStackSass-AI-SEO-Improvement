@@ -22,6 +22,7 @@ describe("languageAlternates", () => {
       fr: "/fr/about",
       it: "/it/about",
       de: "/de/about",
+      ro: "/ro/about",
       "x-default": "/about",
     });
   });
@@ -33,6 +34,7 @@ describe("languageAlternates", () => {
       fr: "/fr",
       it: "/it",
       de: "/de",
+      ro: "/ro",
       "x-default": "/",
     });
   });

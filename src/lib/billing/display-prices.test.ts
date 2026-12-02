@@ -150,7 +150,7 @@ describe("the plan cards' terms", () => {
   });
 
   it("lists social posts, videos, AI Growth Copilot and AI Social Opportunities, in every language", () => {
-    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
       for (const row of [launch, bundle]) {
         const plan = asPlanRow(row, 0);
         const card = planCardsFor([plan], { offerOn: false, trialEligible: false, locale, t: getMessages(locale).app.billing })[plan.id];

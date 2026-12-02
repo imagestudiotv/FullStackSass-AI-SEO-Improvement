@@ -6,7 +6,7 @@ import { calendarCounts, dayLabel, monthLabel, weekdayNames } from "./content-ca
 describe("calendar names in the reader's language", () => {
   it("starts the week on Monday in every language", () => {
     expect(weekdayNames("en")).toEqual(["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]);
-    for (const locale of ["es", "fr", "it", "de"] as const) {
+    for (const locale of ["es", "fr", "it", "de", "ro"] as const) {
       const names = weekdayNames(locale);
       expect(names).toHaveLength(7);
       expect(names[0].toLowerCase()).toMatch(/^(lun|mo)/);

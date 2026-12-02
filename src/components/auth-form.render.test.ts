@@ -76,7 +76,7 @@ describe("the form in the visitor's language", () => {
   const renderIn = (locale: "it" | "es" | "fr" | "de", mode: "sign-in" | "sign-up") =>
     renderToStaticMarkup(createElement(AuthForm, { mode, initialEmail: "", t: getMessages(locale).app.auth }));
 
-  for (const locale of ["it", "es", "fr", "de"] as const) {
+  for (const locale of ["it", "es", "fr", "de", "ro"] as const) {
     for (const mode of ["sign-up", "sign-in"] as const) {
       it(`${locale} ${mode} has no English left and no lang="en" island`, () => {
         const html = renderIn(locale, mode);

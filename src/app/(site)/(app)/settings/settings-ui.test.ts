@@ -321,7 +321,7 @@ describe("ReferralCard", () => {
 describe("dictionary", () => {
   const sections = ["settings", "billing", "addons", "referral"] as const;
 
-  it("has every Account and Billing string in all five languages, with the same placeholders", () => {
+  it("has every Account and Billing string in every language, with the same placeholders", () => {
     const base = getMessages("en").app;
     for (const locale of LOCALES) {
       const app = getMessages(locale).app;
@@ -332,7 +332,9 @@ describe("dictionary", () => {
         for (const [key, value] of Object.entries(reference)) {
           expect(translated[key], `${locale}.${section}.${key}`).toBeTruthy();
           const holes = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
-          expect(holes(translated[key]), `${locale}.${section}.${key}`).toEqual(holes(value));
+          // Romanian's plurals have three forms where English has two: the same placeholders, repeated once more.
+          const distinct = (list: string[]) => (locale === "ro" ? [...new Set(list)] : list);
+          expect(distinct(holes(translated[key])), `${locale}.${section}.${key}`).toEqual(distinct(holes(value)));
         }
       }
     }

@@ -302,7 +302,7 @@ describe("every language", () => {
         typeof child === "object" && child !== null ? paths(child, `${prefix}${key}.`) : [`${prefix}${key}`],
       );
     const english = paths(getMessages("en").app.article).sort();
-    for (const locale of ["es", "fr", "it", "de"] as const) {
+    for (const locale of ["es", "fr", "it", "de", "ro"] as const) {
       const article = getMessages(locale).app.article;
       expect(paths(article).sort(), locale).toEqual(english);
       for (const path of english) {
@@ -313,7 +313,7 @@ describe("every language", () => {
   });
 
   it("has a label and hint for every image style id", () => {
-    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
       const article = getMessages(locale).app.article;
       for (const id of ["sketch", "watercolour", "realistic", "illustration", "brand-text"]) {
         expect(article.bodyImageStyles[id]?.label, `${locale} body ${id}`).toBeTruthy();

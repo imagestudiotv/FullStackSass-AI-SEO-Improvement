@@ -56,7 +56,7 @@ describe("the five tools", () => {
   });
 
   it.each(LOCALES)("%s: the words that count the tools say five", (locale) => {
-    const five = { en: /\bfive\b/i, es: /\bcinco\b/i, fr: /\bcinq\b/i, it: /\bcinque\b/i, de: /\bfünf\b/i }[locale];
+    const five = { en: /\bfive\b/i, es: /\bcinco\b/i, fr: /\bcinq\b/i, it: /\bcinque\b/i, de: /\bfünf\b/i, ro: /\bcinci\b/i }[locale];
     expect(homeMenuCopy(locale).featuresTagline).toMatch(five);
     expect(featuresPageCopy(locale).home.title).toMatch(five);
     expect(pricingCopy(locale).includedLabel).toMatch(five);
