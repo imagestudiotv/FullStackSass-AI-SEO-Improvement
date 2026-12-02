@@ -222,6 +222,7 @@ describe("each language's pictures (client, 2026-10-15)", () => {
       "blog/posts/es",
       "blog/posts/fr",
       "blog/posts/it",
+      "blog/posts/ro",
     ]);
     expect(images.map((image) => image.url)).toEqual(EVERY);
   });
