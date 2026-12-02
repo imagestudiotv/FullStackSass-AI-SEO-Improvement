@@ -17,6 +17,8 @@ const MAX_REDIRECTS = 5;
 
 const USER_AGENT =
   "Mozilla/5.0 (compatible; AiSeoPlatformBot/1.0; +https://example.com/bot)";
+/** The crawler's own, identified user-agent, for the public-address fallback (public-read.ts). */
+export const CRAWLER_USER_AGENT = USER_AGENT;
 
 export class CrawlError extends Error {
   constructor(
@@ -102,6 +104,12 @@ export type PageSnapshot = {
    * so a snapshot stored before it existed still reads.
    */
   generator?: string | null;
+  /**
+   * Where the snapshot came from when the homepage itself refused us
+   * (lib/websites/public-read.ts): the site's WordPress API or its feed.
+   * Absent for the page itself.
+   */
+  readFrom?: "wordpress-api" | "feed";
 };
 
 /**
@@ -254,12 +262,19 @@ async function fetchFollowing(
        * from a bot wall does not, and pretending otherwise sends them hunting
        * for a setting that is not there.
        */
-      if (response.status === 403 || response.status === 451) {
+      /*
+        A Cloudflare challenge ("Just a moment...") is a refusal too, whatever
+        its status (often 503): it asks for a browser that runs its script,
+        which we do not pretend to be. Without this it was retried as an outage.
+      */
+      const challenged = /challenge/i.test(response.headers.get("cf-mitigated") ?? "");
+      if (response.status === 403 || response.status === 451 || challenged) {
         throw new CrawlError(
           "This site blocks automated visitors, so we cannot read it. " +
             "Your site is fine - the block is a security setting on it.",
           "http_error",
-          response.status,
+          // A challenge counts as the refusal it is (never retried), whatever status carried it.
+          challenged ? 403 : response.status,
         );
       }
 
