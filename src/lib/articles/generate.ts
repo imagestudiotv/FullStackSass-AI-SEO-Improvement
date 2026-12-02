@@ -81,6 +81,14 @@ export type ArticleBrief = {
   /** Social profiles to mention where it reads naturally. */
   socialLinks: { platform: string; url: string }[];
   /**
+   * Pages of the business's own website, each verified to exist
+   * (lib/articles/site-pages.ts pagesForWriter): the writer links 2-3 of them
+   * where they help the reader. Absent or empty: the writer links none of
+   * the site's pages, as before. Every link is verified again after writing
+   * (lib/articles/internal-links.ts), whatever the writer did.
+   */
+  sitePages?: { url: string; title: string; description: string | null }[];
+  /**
    * A backlink this article must include, when one has been matched. The link
    * has to read as a natural citation, not an obvious paid placement — an
    * article that visibly exists to carry a link helps nobody's rankings.
@@ -271,7 +279,65 @@ export function tablesInstruction(brief: ArticleBrief): string {
   return `Include exactly ${word} comparison tables, the way a good guide does ("Videography vs Cinematography at a Glance"). Each compares something DIFFERENT the article discusses - the options, approaches, types or choices the reader is weighing - never the same comparison twice. Give each its own <h2> or <h3> heading in the form "<Option A> vs <Option B> at a Glance", and place each where its comparison is discussed: spread through the article, never two tables in a row, not at the very start or the very end. ${TABLE_SHAPE} Where the topic has fewer natural comparisons, compare the alternatives the reader is weighing (for example doing it themselves vs hiring a professional, or a basic vs a complete approach). ${CHECKLIST_TABLE}`;
 }
 
-export function briefContext(brief: ArticleBrief): string {
+/** At most this many of the site's pages are offered to the writer. */
+const MAX_SITE_PAGES = 8;
+
+/**
+ * The verified pages of the business's own website, and how to link them
+ * (client, 2026-12-02: "articles must come with internal links ready").
+ * The list is the site's data - titles and descriptions come from its pages -
+ * so it goes in a <site_data> block, read as material. Nothing when there
+ * are no pages: the prompt is then exactly the one before.
+ */
+export function sitePagesInstruction(brief: ArticleBrief): string[] {
+  const pages = (brief.sitePages ?? []).slice(0, MAX_SITE_PAGES);
+  if (pages.length === 0) return [];
+  const list = pages.map((page) => ({ url: page.url, title: page.title, ...(page.description ? { description: page.description } : {}) }));
+  return [
+    dataBlock("site_data", JSON.stringify({ pages_of_this_website: list })),
+    `Internal links: the <site_data> block lists pages of the business's own website, each checked to exist. Link ${pages.length >= 3 ? "2-3" : pages.length === 2 ? "1-2" : "this one"} of them where it genuinely helps the reader - for example a pricing page where the text discusses cost, an example or report where it describes the result, a contact page where the reader would take the next step. Use the address exactly as listed. Put each link on descriptive words of your own sentence that say what the reader will find there (never the bare address, never "click here" or "here"). Link each page at most once, only in body paragraphs or list items: not in headings, the TL;DR, the FAQ or tables. Do not link any other page of the business's website, and do not add a list of links.`,
+  ];
+}
+
+/**
+ * The body writer's system prompt: exactly the usual one, except when the
+ * brief lists the site's pages - then its link rules allow those pages (and
+ * only those) and the <site_data> block's standing rule is added.
+ */
+function withSitePages(brief: ArticleBrief, system: string, changes: [string, string][], ruleLine: string): string {
+  if (sitePagesInstruction(brief).length === 0) return system;
+  let out = system;
+  for (const [from, to] of changes) {
+    // A rule reworded elsewhere stays as it is: the brief still says which pages to link.
+    if (out.includes(from)) out = out.replace(from, to);
+  }
+  return `${out}\n${ruleLine}`;
+}
+
+const BODY_SITE_PAGES: [string, string][] = [
+  [
+    `- Do NOT link to pages of the business's own website. Those links are added
+  afterwards, only to pages checked to exist. Never guess one of its URLs.`,
+    `- Link to the business's own website only with the checked pages listed in
+  the <site_data> block, exactly as listed. Never guess any other of its URLs.`,
+  ],
+  [
+    `(the
+  required link and the business's own social profiles)`,
+    `(the
+  required link, the business's own social profiles and the listed pages of
+  its website)`,
+  ],
+];
+
+const RESEARCH_BODY_SITE_PAGES: [string, string][] = [
+  [
+    "The only links allowed are the required link and the business's own social profiles given in the brief.",
+    "The only links allowed are the required link, the business's own social profiles given in the brief, and the pages of the business's own website listed in the <site_data> block, exactly as listed.",
+  ],
+];
+
+export function briefContext(brief: ArticleBrief, options: { sitePages?: boolean } = {}): string {
   return [
     /**
      * Language leads, as an instruction rather than a fact.
@@ -328,6 +394,9 @@ export function briefContext(brief: ArticleBrief): string {
       writer invented them: "#" placeholders and paths the site never had.
       Internal links are now added after writing, only to pages verified to
       exist (lib/articles/internal-links.ts); internalLinkTarget is how many.
+      Since 2026-12-02 the body writer is also given the verified pages
+      themselves (sitePagesInstruction, below), by address - so it can place
+      them naturally - and the links are checked again afterwards all the same.
     */
     /*
       No contents-list instruction either: the contents list is built from
@@ -383,6 +452,8 @@ export function briefContext(brief: ArticleBrief): string {
     brief.qualityV2 ? factsInstruction(brief.siteFacts) : null,
     brief.qualityV2 ? NO_INVENTED_BUSINESS_FACTS : null,
     brief.qualityV2 ? voiceInstruction(brief.styleExamples) : null,
+    // The body writer only: the outline plans sections, it links nothing.
+    ...(options.sitePages ? sitePagesInstruction(brief) : []),
     brief.socialLinks.length
       ? `Social profiles, to mention once where it reads naturally: ${brief.socialLinks
           .map((link) => `${link.platform} ${link.url}`)
@@ -713,8 +784,8 @@ export async function generateBody(
     */
     max_tokens: route.maxTokens,
     system: brief.research?.status === "ready"
-      ? `${RESEARCH_BODY_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`
-      : BODY_SYSTEM,
+      ? withSitePages(brief, `${RESEARCH_BODY_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`, RESEARCH_BODY_SITE_PAGES, dataRule("site_data"))
+      : withSitePages(brief, BODY_SYSTEM, BODY_SITE_PAGES, `- ${dataRule("site_data")}`),
     ...(brief.research?.status === "ready" ? {
       output_config: { format: { type: "json_schema" as const, schema: {
         type: "object", properties: { bodyHtml: {
@@ -725,7 +796,7 @@ export async function generateBody(
     messages: [
       {
         role: "user",
-        content: `${briefContext(brief)}\n\nFollow this structure:\n\n${structure}`,
+        content: `${briefContext(brief, { sitePages: true })}\n\nFollow this structure:\n\n${structure}`,
       },
     ],
   }, { maxRetries: 0 }), measure, route.model);
