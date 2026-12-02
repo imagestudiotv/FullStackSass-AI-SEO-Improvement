@@ -21805,7 +21805,7 @@ const ro: Messages = {
       quoteHelp: "Vă facem o ofertă în credite pentru lucrare după ce analizăm auditul dumneavoastră.",
       title: "Suplimente",
       subtitle: "Achiziții unice, pe lângă plan.",
-      perCredit: "{price} per credit",
+      perCredit: "{price} pe credit",
       quoteFrom: "De la {price}. Vă facem o ofertă pentru lucrare după ce analizăm auditul, iar după ce sunteți de acord, se plătește cu creditele dumneavoastră.",
       servicesTitle: "Servicii",
       showingRecent: "Se afișează cele mai recente {count} achiziții.",
