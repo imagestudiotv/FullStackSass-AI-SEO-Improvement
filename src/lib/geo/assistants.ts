@@ -2,7 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
-import { engineModel, type CheckedEngineId } from "@/lib/geo/engines";
+import { engineApiKey, engineModel, GEO_KEY_ENVS, type CheckedEngineId } from "@/lib/geo/engines";
 import type { Market } from "@/lib/geo/market";
 
 /**
@@ -89,6 +89,20 @@ const unique = (values: string[]) => [...new Set(values.filter((v) => typeof v =
 /* Claude                                                                    */
 /* ------------------------------------------------------------------------ */
 
+let geoClient: { key: string; client: Anthropic } | null = null;
+
+/**
+ * The Anthropic client AI Visibility asks Claude with: one on its own key
+ * (GEO_ANTHROPIC_API_KEY), so its cost is tracked apart, else the shared
+ * client on ANTHROPIC_API_KEY, as before.
+ */
+export function geoAnthropic(env: Env = process.env): Anthropic {
+  const own = env[GEO_KEY_ENVS.claude]?.trim();
+  if (!own) return anthropic;
+  if (geoClient?.key !== own) geoClient = { key: own, client: new Anthropic({ apiKey: own }) };
+  return geoClient.client;
+}
+
 async function askClaude(prompt: string, market: Market, env: Env): Promise<AssistantAnswer> {
   const model = engineModel("claude", env);
   const tool: Anthropic.WebSearchTool20250305 = {
@@ -98,7 +112,7 @@ async function askClaude(prompt: string, market: Market, env: Env): Promise<Assi
     ...(market.countryCode ? { user_location: { type: "approximate", country: market.countryCode } } : {}),
   };
   const ask = (withSearch: boolean, messages: Anthropic.MessageParam[]) =>
-    anthropic.messages.create(
+    geoAnthropic(env).messages.create(
       /*
         Opus 5.5 always thinks, and the thinking counts toward max_tokens:
         room for it, at the lowest effort. Only Claude Opus 5 and later take
@@ -180,7 +194,7 @@ async function askChatGpt(prompt: string, market: Market, env: Env, http: typeof
   const ask = (withSearch: boolean) =>
     http("https://api.openai.com/v1/responses", {
       method: "POST",
-      headers: { Authorization: `Bearer ${env.OPENAI_API_KEY}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${engineApiKey("chatgpt", env) ?? ""}`, "Content-Type": "application/json" },
       // store: false - nothing of the customer's question is kept at OpenAI for later.
       body: JSON.stringify({ model, input: prompt, store: false, max_output_tokens: MAX_OUTPUT_TOKENS * 4, ...(withSearch ? { tools: [tool] } : {}) }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -240,7 +254,7 @@ async function askGemini(prompt: string, market: Market, env: Env, http: typeof 
   const ask = (withSearch: boolean) =>
     http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
-      headers: { "x-goog-api-key": env.GOOGLE_AI_API_KEY ?? "", "Content-Type": "application/json" },
+      headers: { "x-goog-api-key": engineApiKey("gemini", env) ?? "", "Content-Type": "application/json" },
       body: JSON.stringify({
         ...(location ? { systemInstruction: { parts: [{ text: location }] } } : {}),
         contents: [{ role: "user", parts: [{ text: prompt }] }],
