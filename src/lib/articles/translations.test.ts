@@ -26,6 +26,7 @@ import { materializeArticleBaseline } from "@/lib/usage";
 
 import { extraLanguageChoices, languageName, mainLanguageCode } from "./translation-languages";
 import { TranslationError } from "./translate-article";
+import { directionsUrl, mapCardHtml } from "./blocks/cards";
 import { TRANSLATION_MAX_TRIES, translateLiveArticle, translationsDue } from "./translations";
 
 let test: TestDb;
@@ -212,6 +213,32 @@ describe("a translation", () => {
     expect(row.bodyHtml).toContain('<a href="/contatti">contatti</a>');
     expect(row.bodyHtml).toContain('href="https://partner.test/films/"');
     expect(row.bodyHtml).toContain('href="https://instagram.com/studio"');
+  });
+
+  it("keeps the map card's Get directions link, its words translated (2026-12-02)", async () => {
+    const { orgId, websiteId, original } = await scene();
+    await test.db.update(websites).set({ url: "https://studio.test", domain: "studio.test" }).where(eq(websites.id, websiteId));
+    const card = (label: string) =>
+      mapCardHtml({ brand: { name: "Studio", color: "#c2a477" }, language: "en", heading: "Visit us", line: null, address: "Rua Augusta 5, Lisboa" })!.replace(
+        ">Get directions</a>",
+        `>${label}</a>`,
+      );
+    const directions = directionsUrl("Studio", "Rua Augusta 5, Lisboa");
+    await test.db
+      .update(articles)
+      .set({ bodyHtml: `<h2>Villas</h2><p>See <a href="https://deus.example/playbook">the guide</a>.</p>${card("Get directions")}` })
+      .where(eq(articles.id, original.id));
+    translator.translate.mockResolvedValue({
+      ...ITALIAN,
+      bodyHtml: `<h2>Ville</h2><p>Vedi <a href="https://deus.example/playbook">la guida</a>.</p>${card("Indicazioni stradali")}`,
+    });
+    const outcome = await translateLiveArticle({ articleId: original.id, websiteId, organizationId: orgId, language: "it" });
+    if (outcome.status !== "made") throw new Error("not made");
+    const [row] = await test.db.select().from(articles).where(eq(articles.id, outcome.translationId));
+    expect(row.bodyHtml).not.toContain("deus.example");
+    expect(row.bodyHtml).toContain(`href="${directions.replace(/&/g, "&amp;")}"`);
+    expect(row.bodyHtml).toMatch(/>Indicazioni stradali<\/a>/);
+    expect(row.bodyHtml).toContain('data-repget-block="map"');
   });
 
   it("is not made without an active plan: nothing is spent", async () => {
