@@ -3758,6 +3758,12 @@ export const blogAutopilot = pgTable("blog_autopilot", {
   articlesPerDay: integer("articles_per_day").default(1).notNull(),
   /** The languages each article is also written in, besides English (lib/i18n/config.ts LOCALES). */
   languages: jsonb("languages").$type<string[]>().default(["es", "fr", "it", "de"]).notNull(),
+  /**
+   * Who new posts are written as: "Dumitru Culiuc" (the default, Daniel
+   * 2026-12-02) or "RepGet team" (lib/blog/authors.ts AUTOPILOT_AUTHORS).
+   * Translations keep their English post's author.
+   */
+  author: text("author").default("Dumitru Culiuc").notNull(),
   updatedBy: text("updated_by"),
   ...timestamps,
 });

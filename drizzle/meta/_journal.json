@@ -729,6 +729,13 @@
       "when": 1796193375472,
       "tag": "0103_dec2_blog_tldr",
       "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1796229628588,
+      "tag": "0104_dec2_autopilot_author",
+      "breakpoints": true
     }
   ]
 }

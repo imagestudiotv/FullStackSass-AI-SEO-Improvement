@@ -16,6 +16,7 @@ const settings = (overrides: Partial<AutopilotSettings> = {}): AutopilotSettings
   runHour: 5,
   articlesPerDay: 1,
   languages: ["es", "it"],
+  author: "Dumitru Culiuc",
   updatedBy: null,
   updatedAt: null,
   ...overrides,
@@ -38,6 +39,14 @@ describe("the autopilot's settings", () => {
     expect(html).toMatch(/<span data-slot="select-value"[^>]*>3 articles<\/span>/);
     expect(html).toContain("On: 3 articles are written every day, one an hour from 05:00 UTC (07:00 in Rome).");
     expect(html).toContain("costs about $0.90");
+  });
+
+  it("offer the author of new posts: Dumitru Culiuc or the RepGet team (Daniel, 2026-12-02)", () => {
+    const html = render(settings());
+    expect(html).toContain(">Written as</label>");
+    expect(html).toMatch(/<span data-slot="select-value"[^>]*>Dumitru Culiuc<\/span>/);
+    expect(html).toContain("Articles already written keep theirs.");
+    expect(render(settings({ author: "RepGet team" }))).toMatch(/<span data-slot="select-value"[^>]*>RepGet team<\/span>/);
   });
 
   it("say one article a day as before", () => {

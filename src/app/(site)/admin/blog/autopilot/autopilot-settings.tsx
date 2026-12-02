@@ -9,9 +9,10 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { saveBlogAutopilotSettings } from "@/lib/admin/blog-autopilot";
+import { AUTOPILOT_AUTHORS, type AutopilotAuthor } from "@/lib/blog/authors";
 import type { AutopilotSettings } from "@/lib/blog/autopilot/settings";
 
-/** The autopilot's switch, its daily hour, how many articles a day, and the languages each article is also written in. */
+/** The autopilot's switch, its daily hour, how many articles a day, who they are written as, and the languages each article is also written in. */
 export function AutopilotSettingsForm({
   settings,
   hours,
@@ -30,17 +31,19 @@ export function AutopilotSettingsForm({
   const [runHour, setRunHour] = useState(settings.runHour);
   const [perDay, setPerDay] = useState(settings.articlesPerDay);
   const [chosen, setChosen] = useState<string[]>(settings.languages);
+  const [author, setAuthor] = useState<AutopilotAuthor>(settings.author);
   const id = useId();
   const changed =
     enabled !== settings.enabled ||
     runHour !== settings.runHour ||
     perDay !== settings.articlesPerDay ||
+    author !== settings.author ||
     chosen.slice().sort().join() !== settings.languages.slice().sort().join();
   const hourLabel = hours.find((hour) => hour.value === runHour)?.label ?? "";
 
   function save() {
     start(async () => {
-      const result = await saveBlogAutopilotSettings({ enabled, runHour, articlesPerDay: perDay, languages: chosen }).catch(() => null);
+      const result = await saveBlogAutopilotSettings({ enabled, runHour, articlesPerDay: perDay, languages: chosen, author }).catch(() => null);
       if (!result) {
         toast.error("The server did not finish this. Try again.");
         return;
@@ -113,6 +116,26 @@ export function AutopilotSettingsForm({
           <p id={`${id}-per-day-help`} className="text-xs text-muted-foreground">
             One an hour from that hour, one at a time, each from the next topic in the list. Each article with every language costs about $0.90. For one
             more right away, use &ldquo;Write the next one now&rdquo;.
+          </p>
+
+          <label htmlFor={`${id}-author`} className="block pt-3 text-sm font-medium">
+            Written as
+          </label>
+          <NativeLikeSelect
+            id={`${id}-author`}
+            value={author}
+            onChange={(event) => setAuthor(event.target.value as AutopilotAuthor)}
+            aria-describedby={`${id}-author-help`}
+            className="data-[size=default]:h-9"
+          >
+            {AUTOPILOT_AUTHORS.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </NativeLikeSelect>
+          <p id={`${id}-author-help`} className="text-xs text-muted-foreground">
+            The byline of new articles and their translations, linked to that author&rsquo;s page. Articles already written keep theirs.
           </p>
         </div>
 

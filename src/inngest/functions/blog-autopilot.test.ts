@@ -210,7 +210,8 @@ describe("the blog autopilot's job", () => {
       seoTitle: "Local SEO for Plumbers: A Practical Guide",
       primaryKeyword: "local SEO for plumbers",
       category: "Playbooks",
-      author: "RepGet team",
+      // The autopilot's default author (Daniel, 2026-12-02).
+      author: "Dumitru Culiuc",
       breadcrumbLabel: "Local SEO for Plumbers: How to Get Found by Nearby Customers",
     });
     expect(post.secondaryKeywords).toHaveLength(3);

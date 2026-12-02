@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import { autopilotAuthor, DEFAULT_AUTOPILOT_AUTHOR, type AutopilotAuthor } from "@/lib/blog/authors";
 import { db } from "@/lib/db";
 import { blogAutopilot } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
@@ -42,6 +43,8 @@ export type AutopilotSettings = {
   articlesPerDay: number;
   /** Also written in these, besides English. */
   languages: AutopilotLanguage[];
+  /** Who new posts are written as (Daniel, 2026-12-02): Dumitru Culiuc by default, or the RepGet team. */
+  author: AutopilotAuthor;
   updatedBy: string | null;
   updatedAt: Date | null;
 };
@@ -49,12 +52,13 @@ export type AutopilotSettings = {
 /** The most articles a day: one an hour, one at a time, each about $0.90 in five languages. */
 export const AUTOPILOT_MAX_PER_DAY = 5;
 
-/** Until an administrator saves the settings: off, one a day at 06:00 UTC (08:00 in Rome in summer), every language. */
+/** Until an administrator saves the settings: off, one a day at 06:00 UTC (08:00 in Rome in summer), every language, by Dumitru Culiuc. */
 export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   enabled: false,
   runHour: 6,
   articlesPerDay: 1,
   languages: [...AUTOPILOT_LANGUAGES],
+  author: DEFAULT_AUTOPILOT_AUTHOR,
   updatedBy: null,
   updatedAt: null,
 };
@@ -93,6 +97,7 @@ export async function readAutopilotSettings(executor: Executor = db): Promise<Au
     runHour: Math.min(Math.max(Math.trunc(row.runHour), 0), 23),
     articlesPerDay: Math.min(Math.max(Math.trunc(row.articlesPerDay), 1), AUTOPILOT_MAX_PER_DAY),
     languages: autopilotLanguages(row.languages),
+    author: autopilotAuthor(row.author),
     updatedBy: row.updatedBy,
     updatedAt: row.updatedAt,
   };
