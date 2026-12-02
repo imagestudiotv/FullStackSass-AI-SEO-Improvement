@@ -159,7 +159,7 @@ const en: FeaturesPageCopy = {
   clipLabel: "Recording of the RepGet dashboard: {feature}",
   comingSoonTitle: "Coming soon",
   comingSoonIntro: "What we are working on now. It is not in the product yet.",
-  comingSoon: ["AI Visibility checks with more AI assistants", "RepGet in Romanian"],
+  comingSoon: ["AI Visibility checks with more AI assistants"],
   closingTitle: "Start with your website",
   closingBody: "Try every tool free, then choose the plan that fits your business.",
   home: {
@@ -278,7 +278,7 @@ const es: FeaturesPageCopy = {
   clipLabel: "Grabación del panel de RepGet: {feature}",
   comingSoonTitle: "Próximamente",
   comingSoonIntro: "En lo que trabajamos ahora. Todavía no está en el producto.",
-  comingSoon: ["Comprobaciones de visibilidad con más asistentes de IA", "RepGet en rumano"],
+  comingSoon: ["Comprobaciones de visibilidad con más asistentes de IA"],
   closingTitle: "Empiece con su sitio web",
   closingBody: "Pruebe todas las herramientas gratis y elija después el plan que encaja con su negocio.",
   home: {
@@ -397,7 +397,7 @@ const fr: FeaturesPageCopy = {
   clipLabel: "Enregistrement du tableau de bord RepGet : {feature}",
   comingSoonTitle: "Bientôt",
   comingSoonIntro: "Ce sur quoi nous travaillons. Ce n’est pas encore dans le produit.",
-  comingSoon: ["Des contrôles de visibilité avec davantage d’assistants d’IA", "RepGet en roumain"],
+  comingSoon: ["Des contrôles de visibilité avec davantage d’assistants d’IA"],
   closingTitle: "Commencez avec votre site",
   closingBody: "Essayez chaque outil gratuitement, puis choisissez la formule adaptée à votre entreprise.",
   home: {
@@ -516,7 +516,7 @@ const it: FeaturesPageCopy = {
   clipLabel: "Registrazione della dashboard di RepGet: {feature}",
   comingSoonTitle: "In arrivo",
   comingSoonIntro: "Ciò su cui stiamo lavorando. Non è ancora nel prodotto.",
-  comingSoon: ["Controlli di visibilità con più assistenti IA", "RepGet in rumeno"],
+  comingSoon: ["Controlli di visibilità con più assistenti IA"],
   closingTitle: "Inizi dal Suo sito",
   closingBody: "Provi ogni strumento gratis, poi scelga il piano adatto alla Sua attività.",
   home: {
@@ -635,7 +635,7 @@ const de: FeaturesPageCopy = {
   clipLabel: "Aufnahme des RepGet-Dashboards: {feature}",
   comingSoonTitle: "Demnächst",
   comingSoonIntro: "Woran wir gerade arbeiten. Es ist noch nicht im Produkt.",
-  comingSoon: ["Sichtbarkeitsprüfungen mit weiteren KI-Assistenten", "RepGet auf Rumänisch"],
+  comingSoon: ["Sichtbarkeitsprüfungen mit weiteren KI-Assistenten"],
   closingTitle: "Starten Sie mit Ihrer Website",
   closingBody: "Testen Sie jedes Werkzeug kostenlos und wählen Sie dann den passenden Tarif für Ihr Unternehmen.",
   home: {
