@@ -5,7 +5,8 @@
  * (lib/blog/autopilot/backfill.ts). Nothing is published: each draft waits
  * for an administrator to tick "reviewed by a native speaker" in Admin -> Blog.
  *
- *   node --env-file=<env file> --conditions=react-server --import tsx scripts/blog-translation-backfill.ts
+ *   TSX_TSCONFIG_PATH=scripts/tsconfig.server-scripts.json node --env-file=<env file> --import tsx scripts/blog-translation-backfill.ts
+ *       (PowerShell: $env:TSX_TSCONFIG_PATH="scripts/tsconfig.server-scripts.json"; node --env-file=... --import tsx ...)
  *       DRY RUN (the default): lists the posts that would be translated and the
  *       estimated cost (lib/blog/autopilot/backfill-estimate.ts). Reads only;
  *       calls no AI and writes nothing.
@@ -20,7 +21,7 @@
  *
  * Safe to run again: a post that already has a translation in the language is
  * skipped (a translation made meanwhile by hand or by the autopilot wins).
- * `--conditions=react-server` lets the server-only modules load outside Next.
+ * scripts/tsconfig.server-scripts.json lets the server-only modules load outside Next.
  * Reads and writes the database in DATABASE_URL; the host is printed first.
  */
 import { backfillCandidates, backfillTranslation } from "@/lib/blog/autopilot/backfill";
