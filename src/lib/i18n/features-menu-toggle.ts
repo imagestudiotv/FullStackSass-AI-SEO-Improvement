@@ -14,6 +14,7 @@ const WORDS: Partial<Record<Locale, string>> & { en: string } = {
   fr: "Afficher le menu Fonctionnalités",
   it: "Mostra il menu Funzioni",
   de: "Menü Funktionen anzeigen",
+  ro: "Afișați meniul Funcționalități",
 };
 
 export function featuresMenuToggleLabel(locale: Locale): string {

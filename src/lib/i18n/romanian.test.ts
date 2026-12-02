@@ -1,3 +1,5 @@
+import { BLOG_CONTACT_COPY, TEAM_BADGE_COPY, TOOL_BANNER_COPY } from "@/lib/i18n/blog-page-blocks";
+import { ONBOARDING_QUESTIONS_COPY } from "@/lib/i18n/onboarding-questions";
 import { describe, expect, it } from "vitest";
 
 import { AUDIT_COPY } from "@/app/(marketing)/audit/copy";
@@ -65,6 +67,10 @@ import { TOOLS_COMMON } from "@/lib/tools/i18n/common";
 
 const COPIES: [string, (locale: "en" | "ro") => unknown][] = [
   ["messages", getMessages],
+  ["blog: tool banner", (l) => TOOL_BANNER_COPY[l]],
+  ["blog: contact box", (l) => BLOG_CONTACT_COPY[l]],
+  ["blog: team badge", (l) => TEAM_BADGE_COPY[l]],
+  ["onboarding questions", (l) => ONBOARDING_QUESTIONS_COPY[l]],
   ["blog chrome", (l) => BLOG_CHROME[l]],
   ["home: hero", heroCopy],
   ["home: story", storyCopy],
