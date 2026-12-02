@@ -480,8 +480,9 @@ async function preparePovClip(idea: VideoIdea, clipId: string, existing: StoredA
  * stock or AI pictures, nothing paid. A retry keeps what it had.
  */
 async function prepareEditorial(idea: VideoIdea, plan: ShotPlan, existing: StoredAsset[]): Promise<{ assets: number; notes: string[] }> {
-  const images = Array.isArray(plan.images) ? plan.images.filter((image) => typeof image?.url === "string" && image.url) : [];
-  if (images.length === 0) throw new ProductionError("This video's pictures from your website are missing. Write the idea again, or choose another one.");
+  // No picture at all is a video of words alone (2026-12-02: stock only when it matches); a plan without the list is an old, broken one.
+  if (!Array.isArray(plan.images)) throw new ProductionError("This video's pictures from your website are missing. Write the idea again, or choose another one.");
+  const images = plan.images.filter((image) => typeof image?.url === "string" && image.url);
   const parts = editorialParts(idea.script as VideoScript, choicesOf(idea), plan, formatOf(idea));
   const assets = editorialAssets(images, parts, existing);
   await db.update(videoIdeas).set({ assets, updatedAt: new Date() }).where(eq(videoIdeas.id, idea.id));

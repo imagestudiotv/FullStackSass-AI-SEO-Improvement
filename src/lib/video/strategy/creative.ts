@@ -49,11 +49,14 @@ export const MIN_EDITORIAL_PICTURES = 2;
  * Whether an idea is an editorial one (client, 2026-11-26: "2 structures now,
  * one viral ... and a second one that reads images from blog posts and
  * website"): every non-viral idea - carousels, reels and Stories alike - while
- * the website has MIN_EDITORIAL_PICTURES pictures of its own. Viral ideas are
- * never editorial; without the pictures the non-viral ones keep DIRECTION_POOLS.
+ * the website has MIN_EDITORIAL_PICTURES pictures of its own. A viral
+ * carousel is one too (client, 2026-12-02: "we need clean image with text for
+ * carousel taken from the blog posts"); viral reels and Stories never are.
+ * Without the pictures the ideas keep DIRECTION_POOLS.
  */
-export function isEditorialSlot(category: IdeaCategory, ownPictures: number): boolean {
-  return category !== "viral" && ownPictures >= MIN_EDITORIAL_PICTURES;
+export function isEditorialSlot(category: IdeaCategory, ownPictures: number, format: VideoFormat | null = null): boolean {
+  if (category === "viral" && format !== "carousel") return false;
+  return ownPictures >= MIN_EDITORIAL_PICTURES;
 }
 
 /**
@@ -65,7 +68,7 @@ export function isEditorialSlot(category: IdeaCategory, ownPictures: number): bo
  * option among the others.
  */
 export function allowedDirections(category: IdeaCategory, format: VideoFormat, audioMode: AudioMode, editorial = false): CreativeDirection[] {
-  if (editorial && category !== "viral") return ["editorial"];
+  if (editorial && (category !== "viral" || format === "carousel")) return ["editorial"];
   const pool = DIRECTION_POOLS[category].filter((direction) => {
     if (audioMode === "voiceover" && direction === "text_music") return false;
     if (audioMode === "text_music" && direction === "voiceover") return false;

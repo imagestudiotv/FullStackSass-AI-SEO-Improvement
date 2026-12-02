@@ -318,6 +318,14 @@ export function cutFrames(pacing: Pacing, fps: number = REEL.fps): number {
 }
 
 /** Safe area for text: out of the bottom fifth and the right-hand buttons; a Story also keeps its top 250 px and bottom 340 px clear. */
+/**
+ * The band of a 9:16 video that the Instagram profile grid keeps: it shows
+ * each reel cropped to 3:4 around the middle (1080x1440 of 1920), so the top
+ * and bottom 240 px are cut. The opening words go inside it (client,
+ * 2026-12-02: our grid showed no text where the reference reels did).
+ */
+export const GRID_SAFE = { top: 260, bottom: 1660 } as const;
+
 export function safeArea(story: boolean): { top: number; bottom: number; left: number; right: number } {
   return story ? { top: 270, bottom: 1580, left: 80, right: 940 } : { top: 130, bottom: 1536, left: 80, right: 940 };
 }

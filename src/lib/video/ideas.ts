@@ -43,6 +43,7 @@ import {
 import { assertsTrend, assessReview, checkClaims, isClaimHashtag, withoutClaimsOfTrendOrPromise } from "./review";
 import { readVideoSettings, videoAccess, type VideoSettings } from "./settings";
 import { batchCategories, durationFor, formatAt, type CategoryCounts } from "./strategy/allocation";
+import { checkEditorialPreview } from "./preview-quality";
 import { allowedDirections, assignDirections, buildPlan, enforceRecipes, isEditorialSlot, settleDirections, stableHash, type Slot } from "./strategy/creative";
 import { picturesForIdea, plainScript, plainText, pointTitleMax, type SitePicture } from "./editorial-images";
 import { collectSitePictures, type PictureSource } from "./editorial-pictures";
@@ -281,7 +282,7 @@ function planSlots(categories: IdeaCategory[], formatOffset: number, material: M
       format,
       techniques: pov[index] ? withoutHooks(techniques) : techniques,
       pov: pov[index],
-      editorial: !pov[index] && isEditorialSlot(category, material.pictures.length),
+      editorial: !pov[index] && isEditorialSlot(category, material.pictures.length, format),
     };
   });
 }
@@ -495,12 +496,17 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
     const shows = povClip ? context.povLibrary.find((clip) => clip.id === povClip)?.shows ?? item.title : null;
     const scenes = shows !== null ? [{ query: shows, kind: "video" as const, overlay: script.hook, reaction: null }] : Array.isArray(written.scenes) ? written.scenes : [];
     // An editorial idea's pictures: its article's first, then the website's others (client, 2026-11-26).
-    const images = direction === "editorial" ? picturesForIdea(material.pictures, article?.id ?? null, slot.index, undefined, `${item.title} ${article?.keyword ?? ""}`) : null;
+    const picked = direction === "editorial" ? picturesForIdea(material.pictures, article?.id ?? null, slot.index, undefined, `${item.title} ${article?.keyword ?? ""}`) : null;
+    // Laid out as the video will be before it is shown: pictures that would look bad moved or left out (client, 2026-12-02).
+    const checked = picked ? checkEditorialPreview({ script, production, format: slot.format, images: picked }) : null;
+    if (checked && checked.issues.length > 0) console.info("[video] the preview check changed an idea", { title: item.title, issues: checked.issues });
+    const images = checked ? checked.images : null;
+    const shownScript = checked ? checked.script : script;
     const planFor = (variant?: { pacing: number; transitions: number; mood: number }): ShotPlan => {
       const plan = buildPlan({
         direction,
         format: slot.format,
-        script,
+        script: shownScript,
         scenes,
         captionStyle: production.captionStyle,
         music: production.music,
@@ -514,7 +520,7 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
       // Its own recipe, so the variety rules never count it as one of the memes.
       return povClip ? { ...plan, recipe: `${plan.recipe}|pov` } : plan;
     };
-    return { item: { ...item, direction }, article, audio, production, planFor, techniques, povClip, hookType: hook?.type ?? null, hookQuery: hook?.query ?? "", images };
+    return { item: { ...item, direction, script: shownScript }, article, audio, production, planFor, techniques, povClip, hookType: hook?.type ?? null, hookQuery: hook?.query ?? "", images };
   });
   const plans = enforceRecipes(parts, (part) => part.planFor(), (part, variant) => part.planFor(variant), material.recentRecipes, context.seed);
   const ledger = context.ledger(parts.length);
