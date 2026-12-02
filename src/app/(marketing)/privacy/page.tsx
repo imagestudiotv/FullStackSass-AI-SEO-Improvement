@@ -228,6 +228,26 @@ export default function PrivacyPage() {
         brief - to Anthropic for processing. We do not send your Google
         analytics data, your credentials, or your payment information.
       </p>
+      <p>
+        We use OpenAI to make the pictures for your articles and videos (we send
+        a written description of the picture, made from the article&apos;s title,
+        your trade and your picture settings),
+        for your videos&apos; narration and captions (we send the narration
+        script, and the spoken audio made from it), and, in AI Visibility, to
+        ask ChatGPT the questions you track (we send each question and the
+        country it is asked from).
+      </p>
+      <p>
+        We use Google&apos;s Gemini models to look up your business&apos;s public
+        Google listing and nearby competitors when we read your website (we send
+        your business&apos;s name, website address, trade and location), and, in
+        AI Visibility, to ask Gemini the questions you track (we send each
+        question and the country it is asked from).
+      </p>
+      <p>
+        We do not send OpenAI or Google your website&apos;s text, your Google
+        analytics data, your credentials or your payment information.
+      </p>
 
       <h2>How we protect your data</h2>
       <p>
@@ -273,7 +293,16 @@ export default function PrivacyPage() {
           <strong>Stripe</strong> - payment processing
         </li>
         <li>
-          <strong>Anthropic</strong> - AI text generation
+          <strong>Anthropic</strong> - AI text generation, and the Claude
+          answers in AI Visibility
+        </li>
+        <li>
+          <strong>OpenAI</strong> - article and video pictures, video narration
+          and captions, and the ChatGPT answers in AI Visibility
+        </li>
+        <li>
+          <strong>Google (Gemini)</strong> - looking up your business&apos;s
+          public Google listing, and the Gemini answers in AI Visibility
         </li>
         <li>
           <strong>DataForSEO</strong> - search volume and keyword data
