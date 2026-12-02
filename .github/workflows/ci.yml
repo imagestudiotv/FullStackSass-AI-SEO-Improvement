@@ -187,6 +187,15 @@ jobs:
       - name: Plugin translations against real WordPress + MySQL
         run: php wordpress-plugin/tests/real-wordpress-translations.php "$RUNNER_TEMP/wordpress" wordpress-plugin/repget-connector/repget-connector.php
 
+      # 1.10.1: the same with the free Polylang, at a fixed version, through
+      # Polylang's own functions (it does not file posts through WPML's calls).
+      - name: Plugin translations with Polylang against real WordPress + MySQL
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/polylang.zip" https://downloads.wordpress.org/plugin/polylang.3.9.2.zip
+          unzip -q "$RUNNER_TEMP/polylang.zip" -d "$RUNNER_TEMP/wordpress/wp-content/plugins"
+          php wordpress-plugin/tests/real-wordpress-polylang.php "$RUNNER_TEMP/wordpress" wordpress-plugin/repget-connector/repget-connector.php --setup
+          php wordpress-plugin/tests/real-wordpress-polylang.php "$RUNNER_TEMP/wordpress" wordpress-plugin/repget-connector/repget-connector.php
+
       # 1.10.0: a Publish press on a draft goes live as the same post, an edit
       # in WordPress is never published or overwritten, nothing is recreated, and
       # a save fired between the check and the write survives on every path.

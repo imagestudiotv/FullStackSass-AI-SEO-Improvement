@@ -2,7 +2,7 @@
 Requires at least: 5.6
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.10.0
+Stable tag: 1.10.1
 License: GPLv2 or later
 
 Publishes articles written by RepGet straight to your WordPress site.
@@ -93,6 +93,14 @@ screen, so RepGet can bring you back to it. Nothing else is sent. The plugin
 only fetches articles and reports whether each one published.
 
 == Changelog ==
+
+= 1.10.1 =
+* Translations ("Also publish in") now work on sites that use Polylang, as
+  they do with WPML. Each translation is published under its language, linked
+  to its article in Polylang, with the article's categories in that language.
+  RepGet sees the site's Polylang languages to offer them.
+* With Polylang, an article RepGet publishes with no language gets the site's
+  default one, so it shows in the site's lists.
 
 = 1.10.0 =
 * With Rank Math active, each article's Facebook and Twitter title, description

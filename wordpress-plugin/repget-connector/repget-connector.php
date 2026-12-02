@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RepGet Connector
  * Description: Publishes articles written by RepGet straight to this site. Press Connect to RepGet to connect.
- * Version: 1.10.0
+ * Version: 1.10.1
  * Requires at least: 5.6
  * Requires PHP: 7.4
  * License: GPLv2 or later
@@ -42,7 +42,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('REPGET_VERSION', '1.10.0');
+define('REPGET_VERSION', '1.10.1');
 define('REPGET_OPTION_KEY', 'repget_integration_key');
 define('REPGET_OPTION_STATUS', 'repget_status');
 define('REPGET_OPTION_ENDPOINT', 'repget_endpoint');
@@ -245,7 +245,7 @@ function repget_request($path, $args = array()) {
         ),
     );
     /*
-      1.9.0: the site's WPML languages, its default first ("en,it,es"), so
+      1.9.0: the site's WPML (1.10.1: or Polylang) languages, its default first ("en,it,es"), so
       RepGet can offer each for translations - also one with no page of its
       own yet, which the site's language links do not name.
     */
@@ -1849,9 +1849,9 @@ function repget_sync($token = null) {
         }
 
         /*
-          A translation (1.9.0): the article in another of this site's WPML
+          A translation (1.9.0): the article in another of this site's WPML or Polylang
           languages, linked to the post RepGet published for the original.
-          Not written without WPML, or before the original is on this site: a
+          Not written without either, or before the original is on this site: a
           translation filed under the site's main language would be a second
           copy of the article there.
         */
@@ -2011,6 +2011,11 @@ function repget_sync($token = null) {
         }
 
         $post_id = (int) $post_id;
+
+        if ($translation === null) {
+            // Polylang (1.10.1): saved with no language, no list would show it.
+            repget_polylang_default_language($post_id);
+        }
 
         /*
           Defensive: covers an update to a post whose meta was somehow lost, a
@@ -3380,6 +3385,13 @@ function repget_same_address($a, $b) {
   when the original already has a version in that language that RepGet did
   not write (one made by hand, or by a translation plugin): RepGet is told
   why, and the site's own translation is never replaced.
+
+  1.10.1: the same with Polylang, through its own functions. Polylang answers
+  most of WPML's calls but not the one that files a post in a translation
+  group, and it gives an article with no translations no group at all.
+  "WPML's code" is then Polylang's language code ("it"). An article RepGet
+  publishes with no language gets the site's default one, or Polylang's lists
+  would not show it.
 */
 
 /** True when WPML is active, with the calls translations use. */
@@ -3387,12 +3399,62 @@ function repget_wpml_ready() {
     return has_filter('wpml_object_id') && has_filter('wpml_element_trid') && has_action('wpml_set_element_language_details');
 }
 
-/** WPML's active languages, the site's default first; empty without WPML. */
+/** True when Polylang is active, with the functions translations use (1.10.1). */
+function repget_polylang_ready() {
+    return function_exists('pll_languages_list') && function_exists('pll_default_language')
+        && function_exists('pll_get_post_language') && function_exists('pll_set_post_language')
+        && function_exists('pll_get_post_translations') && function_exists('pll_save_post_translations');
+}
+
+/** The plugin translations are filed with: 'wpml', 'polylang' or '' (neither). WPML first. */
+function repget_multilingual() {
+    if (repget_wpml_ready()) {
+        return 'wpml';
+    }
+    return repget_polylang_ready() ? 'polylang' : '';
+}
+
+/** An article published under Polylang with no language: the site's default one (1.10.1). */
+function repget_polylang_default_language($post_id) {
+    if (repget_multilingual() !== 'polylang' || pll_get_post_language($post_id)) {
+        return;
+    }
+    $default = pll_default_language();
+    if (is_string($default) && $default !== '') {
+        pll_set_post_language($post_id, $default);
+    }
+}
+
+/**
+ * A post's or term's version in `$language` (0 when it has none), through
+ * WPML's wpml_object_id or Polylang's own functions. For a content type or
+ * taxonomy that is not translated, the object itself.
+ */
+function repget_translated_object($id, $type, $language) {
+    if (repget_multilingual() !== 'polylang') {
+        return (int) apply_filters('wpml_object_id', (int) $id, $type, false, $language);
+    }
+    if (taxonomy_exists($type)) {
+        if (!function_exists('pll_is_translated_taxonomy') || !pll_is_translated_taxonomy($type)) {
+            return (int) $id;
+        }
+        return function_exists('pll_get_term') ? (int) pll_get_term((int) $id, $language) : 0;
+    }
+    if (function_exists('pll_is_translated_post_type') && !pll_is_translated_post_type($type)) {
+        return (int) $id;
+    }
+    return function_exists('pll_get_post') ? (int) pll_get_post((int) $id, $language) : 0;
+}
+
+/** The site's languages (WPML or Polylang), its default first; empty with neither. */
 function repget_wpml_language_codes() {
-    if (!repget_wpml_ready()) {
+    $plugin = repget_multilingual();
+    if ($plugin === '') {
         return array();
     }
-    $active = apply_filters('wpml_active_languages', null, array('skip_missing' => 0));
+    $active = $plugin === 'polylang'
+        ? array_fill_keys(array_map('strval', (array) pll_languages_list(array('fields' => 'slug'))), array())
+        : apply_filters('wpml_active_languages', null, array('skip_missing' => 0));
     if (!is_array($active)) {
         return array();
     }
@@ -3427,8 +3489,12 @@ function repget_translation_of($article) {
  * `$existing` is the translation's own post, when it was written before.
  */
 function repget_translation_place($translation, $existing) {
-    if (!repget_wpml_ready()) {
-        return new WP_Error('repget_wpml', __('This site has no WPML: a translation cannot be linked to its article.', 'repget'));
+    $plugin = repget_multilingual();
+    if ($plugin === '') {
+        return new WP_Error('repget_wpml', __('This site has no WPML or Polylang: a translation cannot be linked to its article.', 'repget'));
+    }
+    if ($plugin === 'polylang') {
+        return repget_polylang_translation_place($translation, $existing);
     }
     $language = $translation['language'];
     $active = apply_filters('wpml_active_languages', null, array('skip_missing' => 0));
@@ -3470,6 +3536,56 @@ function repget_translation_place($translation, $existing) {
         'element_type' => $element_type,
         'trid'         => $trid,
         'source'       => is_string($source) && $source !== '' ? $source : null,
+        'plugin'       => 'wpml',
+    );
+}
+
+/** repget_translation_place() with Polylang (1.10.1): the same checks and answers, through Polylang's functions. */
+function repget_polylang_translation_place($translation, $existing) {
+    $language = $translation['language'];
+    $active = array_map('strval', (array) pll_languages_list(array('fields' => 'slug')));
+    // RepGet names a language by its first part ("pt"): the site's one regional code for it ("pt-br") is the same.
+    if ($language !== '' && !in_array($language, $active, true)) {
+        $regional = array_values(array_filter($active, function ($code) use ($language) {
+            return strpos($code, $language . '-') === 0;
+        }));
+        if (count($regional) === 1) {
+            $language = $regional[0];
+        }
+    }
+    if ($language === '' || !in_array($language, $active, true)) {
+        return new WP_Error('repget_language', sprintf(__('"%s" is not one of this site\'s Polylang languages.', 'repget'), $language));
+    }
+    $original = repget_find_post($translation['of']);
+    if ($original === 0) {
+        return new WP_Error('repget_original', __('The article this translates is not on this site.', 'repget'));
+    }
+    $post_type = get_post_type($original);
+    if (function_exists('pll_is_translated_post_type') && !pll_is_translated_post_type($post_type)) {
+        return new WP_Error('repget_trid', __('Polylang does not translate the content type of the article this translates.', 'repget'));
+    }
+    // Published before the site had languages, or by a version before 1.10.1: the site's default.
+    $source = (string) pll_get_post_language($original);
+    if ($source === '') {
+        $source = (string) pll_default_language();
+    }
+    if ($source === $language) {
+        return new WP_Error('repget_same_language', sprintf(__('The article this translates is already in "%s".', 'repget'), $language));
+    }
+    $group = pll_get_post_translations($original);
+    $current = isset($group[$language]) ? (int) $group[$language] : 0;
+    if ($current > 0 && $current !== $original && $current !== (int) $existing) {
+        return new WP_Error('repget_translated', sprintf(__('The article already has a "%1$s" version on this site (post %2$d): RepGet\'s translation was not added.', 'repget'), $language, $current));
+    }
+    return array(
+        'of'           => $translation['of'],
+        'language'     => $language,
+        'original'     => $original,
+        'post_type'    => $post_type,
+        'element_type' => 'post_' . $post_type,
+        'trid'         => 0,
+        'source'       => $source !== '' ? $source : null,
+        'plugin'       => 'polylang',
     );
 }
 
@@ -3479,25 +3595,42 @@ function repget_translation_place($translation, $existing) {
  * other terms) in that language. A term WPML has no version of is left out.
  */
 function repget_link_translation($post_id, $translation, $created) {
-    do_action('wpml_set_element_language_details', array(
-        'element_id'           => (int) $post_id,
-        'element_type'         => $translation['element_type'],
-        'trid'                 => $translation['trid'],
-        'language_code'        => $translation['language'],
-        'source_language_code' => $translation['source'],
-    ));
+    $polylang = isset($translation['plugin']) && $translation['plugin'] === 'polylang';
+    if ($polylang) {
+        // The original first: Polylang links only posts that have a language.
+        if (!pll_get_post_language($translation['original']) && $translation['source'] !== null) {
+            pll_set_post_language($translation['original'], $translation['source']);
+        }
+        pll_set_post_language((int) $post_id, $translation['language']);
+        $group = pll_get_post_translations($translation['original']);
+        $group[(string) pll_get_post_language($translation['original'])] = (int) $translation['original'];
+        $group[$translation['language']] = (int) $post_id;
+        pll_save_post_translations($group);
+    } else {
+        do_action('wpml_set_element_language_details', array(
+            'element_id'           => (int) $post_id,
+            'element_type'         => $translation['element_type'],
+            'trid'                 => $translation['trid'],
+            'language_code'        => $translation['language'],
+            'source_language_code' => $translation['source'],
+        ));
+    }
     if (!$created) {
         return;
     }
     foreach (get_object_taxonomies($translation['post_type']) as $taxonomy) {
+        // Polylang's own record of a post's language and group: set above, never copied from the original.
+        if ($polylang && in_array($taxonomy, array('language', 'post_translations'), true)) {
+            continue;
+        }
         $ids = wp_get_object_terms($translation['original'], $taxonomy, array('fields' => 'ids'));
         if (is_wp_error($ids) || !$ids) {
             continue;
         }
         $terms = array();
         foreach ($ids as $term_id) {
-            // For a taxonomy WPML does not translate, this is the term itself.
-            $translated = (int) apply_filters('wpml_object_id', (int) $term_id, $taxonomy, false, $translation['language']);
+            // For a taxonomy WPML or Polylang does not translate, this is the term itself.
+            $translated = repget_translated_object((int) $term_id, $taxonomy, $translation['language']);
             if ($translated > 0) {
                 $terms[] = $translated;
             }
@@ -3528,7 +3661,7 @@ function repget_localize_links($html, $language) {
             $found[$url] = '';
             $id = url_to_postid($url);
             if ($id) {
-                $translated = (int) apply_filters('wpml_object_id', $id, get_post_type($id), false, $language);
+                $translated = repget_translated_object($id, get_post_type($id), $language);
                 if ($translated && $translated !== $id && get_post_status($translated) === 'publish') {
                     $found[$url] = (string) get_permalink($translated);
                 }
