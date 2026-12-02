@@ -27,6 +27,9 @@ import { format } from "@/lib/i18n/format";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
 import { FREE_TIER, freePlanDisplay } from "@/lib/plans/free-plan";
 import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
+import { autoStartedFree } from "@/lib/plans/auto-free";
+import { OnboardingQuestions } from "@/components/onboarding/onboarding-questions";
+import { ONBOARDING_QUESTIONS_COPY } from "@/lib/i18n/onboarding-questions";
 import { CheckoutPending } from "./checkout-pending";
 import { FreeStep } from "./free-step";
 import { PlanStep } from "./plan-step";
@@ -79,7 +82,15 @@ export default async function OnboardingPlanPage({
    * plan — which would read as being asked to pay twice, and on a page whose
    * only button starts a checkout, that is worse than a detour.
    */
-  if (state.hasPlan) {
+  /*
+    Free started by RepGet itself when the analysis finished (lib/plans/
+    auto-free.ts) is not the customer's choice: the plans stay on screen, and
+    "Start Free" simply goes on to the dashboard. Back from a checkout, the
+    waits below apply as for anyone.
+  */
+  const choosing = state.hasPlan && !back && (await autoStartedFree(state.websiteId));
+
+  if (state.hasPlan && !choosing) {
     /*
       The Grow + Visibility button pressed by an owner whose website already
       pays: bought for ANOTHER website, through the add-a-website step, which
@@ -230,13 +241,16 @@ export default async function OnboardingPlanPage({
           is sized by its content, and no amount of height inside the aside
           can fill a track that has already collapsed.
         */}
+        {/* The two short questions, once the analysis is done and only if it could not tell (lib/quality/questions.ts). */}
+        <OnboardingQuestions websiteId={state.websiteId} t={t.app.quality} lead={ONBOARDING_QUESTIONS_COPY[locale].lead} />
         <div className="grid items-stretch gap-10 lg:grid-cols-2 lg:gap-12">
           <div>
             {showFree ? (
               <FreeStep
                 websiteId={state.websiteId}
                 card={freeCard}
-                emailVerified={session.user.emailVerified === true}
+                // Free already started for this website: pressing it only goes on, no code to ask (startFreePlan).
+                emailVerified={session.user.emailVerified === true || choosing}
                 email={session.user.email}
                 paidHref={`/onboarding/plan?${sitePart}plan=grow`}
                 paidLabel={format(freeWords.seePaid, { days: TRIAL_DAYS })}

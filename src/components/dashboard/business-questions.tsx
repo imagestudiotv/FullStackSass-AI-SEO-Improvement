@@ -20,10 +20,16 @@ export function BusinessQuestions({
   websiteId,
   open,
   t,
+  lead,
+  onDone,
 }: {
   websiteId: string;
   open: { sells: boolean; where: boolean };
   t: Messages["app"]["quality"];
+  /** A line in place of the help text (the plan step's, components/onboarding/onboarding-questions.tsx). */
+  lead?: string;
+  /** Called after an answer or a skip was saved; the dashboard refreshes instead. */
+  onDone?: () => void;
 }) {
   const router = useRouter();
   const [sells, setSells] = useState("");
@@ -39,7 +45,8 @@ export function BusinessQuestions({
       return;
     }
     if (kind === "answer") toast.success(t.questionsThanks);
-    router.refresh();
+    if (onDone) onDone();
+    else router.refresh();
   }
 
   return (
@@ -48,7 +55,7 @@ export function BusinessQuestions({
         <MessageCircleQuestion className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
         <div className="min-w-0 flex-1">
           <h2 className="font-semibold">{t.questionsTitle}</h2>
-          <p className="mt-1 text-sm text-muted-foreground">{t.questionsHelp}</p>
+          <p className="mt-1 text-sm text-muted-foreground">{lead ?? t.questionsHelp}</p>
           <form
             className="mt-4 grid gap-4 sm:grid-cols-2"
             onSubmit={(event) => {

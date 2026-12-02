@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { businessSheets, websites } from "@/lib/db/schema";
 import { planFirstIfDue } from "@/lib/keywords/first-plan";
 import { readMarket } from "@/lib/quality/facts";
+import { openQuestions, type OpenQuestions } from "@/lib/quality/questions";
 import { parseWhere } from "@/lib/quality/where";
 import type { ActionResult } from "@/lib/websites/actions";
 import { requireEditor } from "@/lib/websites/require-editor";
@@ -74,4 +75,28 @@ export async function skipBusinessQuestions(websiteId: string): Promise<ActionRe
   if (!guard.ok) return { ok: false, error: guard.error };
   await closeAndPlan(guard.context.site.id, "skipped");
   return { ok: true, data: null };
+}
+
+export type SignUpQuestionsState =
+  /** The website is still being read: ask again in a moment. */
+  | { state: "analysing" }
+  /** The analysis could not tell these: ask them now. */
+  | { state: "ask"; open: OpenQuestions }
+  /** Nothing to ask (known, answered, skipped, switched off, or the analysis failed). */
+  | { state: "done" };
+
+/**
+ * What the plan step's questions card shows (components/onboarding/
+ * onboarding-questions.tsx), asked every few seconds right after the website
+ * is added: the analysis runs meanwhile, and the questions are only known
+ * once it has finished. Reads only; the editor check as for the answers.
+ */
+export async function signUpQuestionsState(websiteId: string): Promise<SignUpQuestionsState> {
+  const guard = await requireEditor(websiteId);
+  if (!guard.ok) return { state: "done" };
+  const [site] = await db.select({ status: websites.status }).from(websites).where(eq(websites.id, guard.context.site.id)).limit(1);
+  if (!site) return { state: "done" };
+  if (site.status === "pending" || site.status === "crawling") return { state: "analysing" };
+  const open = await openQuestions(guard.context.site.id);
+  return open ? { state: "ask", open } : { state: "done" };
 }

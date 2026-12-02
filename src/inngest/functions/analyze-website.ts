@@ -10,6 +10,8 @@ import {
 } from "@/lib/billing/spend-quota";
 import { db } from "@/lib/db";
 import { planFirstIfDue } from "@/lib/keywords/first-plan";
+import { startFreeAutomatically } from "@/lib/plans/auto-free";
+import { QUESTIONS_WAIT_MS } from "@/lib/quality/questions";
 import { competitors, pages, websites } from "@/lib/db/schema";
 import { keepLiveDomains } from "@/lib/websites/verify-domain";
 import { PRICING, track } from "@/lib/usage";
@@ -471,15 +473,39 @@ export const analyzeWebsite = inngest.createFunction(
       the onboarding step (lib/keywords/first-plan.ts). After save-profile,
       because research reads the profile and the competitors. A failure here
       is the sweep's to retry: it never fails the analysis.
+
+      A website nobody chose a plan for starts Free first (lib/plans/
+      auto-free.ts, setting auto_free): otherwise nothing is ever written for a
+      customer who stopped at the plan step, or for a workspace's second
+      website. Never over a plan, a trial or a checkout under way. In the same
+      step, so the analysis keeps its steps.
     */
-    const firstPlan = await step.run("start-first-plan", async () => {
-      try {
-        return await planFirstIfDue(websiteId);
-      } catch (error) {
-        logger.warn({ step: "start-first-plan", websiteId, error: String(error) }, "First content plan not started - the sweep retries");
-        return "failed";
-      }
-    });
+    const startFirstPlan = async (id: string) =>
+      step.run(id, async () => {
+        try {
+          const free = await startFreeAutomatically(websiteId).catch((error) => {
+            logger.warn({ step: id, websiteId, error: String(error) }, "Free not started automatically - the sweep retries");
+            return "failed" as const;
+          });
+          if (free === "started") logger.info({ step: id, websiteId }, "Free plan started automatically");
+          return await planFirstIfDue(websiteId);
+        } catch (error) {
+          logger.warn({ step: id, websiteId, error: String(error) }, "First content plan not started - the sweep retries");
+          return "failed" as const;
+        }
+      });
+    let firstPlan = await startFirstPlan("start-first-plan");
+
+    /*
+      The two short questions are open (lib/quality/questions.ts): the plan
+      waits for the answers for QUESTIONS_WAIT_MS at most, then starts from
+      here - not on the next sweep, which could add ten minutes. Answering or
+      skipping starts it earlier; this call then finds it planned.
+    */
+    if (firstPlan === "awaiting_answers") {
+      await step.sleep("wait-for-answers", QUESTIONS_WAIT_MS + 5_000);
+      firstPlan = await startFirstPlan("start-first-plan-after-questions");
+    }
 
     logger.info(
       { step: "done", websiteId, status: "ready", firstPlan },
