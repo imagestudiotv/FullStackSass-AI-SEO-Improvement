@@ -28,6 +28,7 @@ import {
 } from "./platforms";
 import { asksForRecommendations, communityOf, mayMention, mentionHistory, MENTION_WINDOW_DAYS, naturalise, soundsPromotional, type MentionHistory } from "./mention";
 import { checkDraft, isRepeat, isSimilar, linksIn, looksCorrupt, mayLink, namesBrand, OWN_POSTS_PER_ACCOUNT, postingTime, replyText } from "./rules";
+import { rulesForSubreddits, skipsReplies, type SubredditRules } from "./subreddit-rules";
 import { writeDrafts, type BusinessProfile, type PostSlot, type ThreadInput } from "./write";
 
 /**
@@ -79,6 +80,8 @@ export type SuggestDeps = {
   write: typeof writeDrafts;
   now: Date;
   random: () => number;
+  /** Reddit's rules for each subreddit named (subreddit-rules.ts); stubbed in tests. */
+  subredditRules: (names: readonly string[]) => Promise<Map<string, SubredditRules | null>>;
 };
 
 export type SuggestResult = {
@@ -229,10 +232,23 @@ export async function suggestForWebsite(
 
   // ---- Replies: discussions on Google for the website's keywords.
   const replyBudget = remaining - slots.length;
-  const { picked: candidates, stats } =
+  const { picked: found, stats } =
     replyBudget > 0 && isDataForSeoConfigured()
       ? await findDiscussions(site, channels, replyBudget + SPARE_THREADS, live.map((article) => article.title), now, search)
       : { picked: [] as Candidate[], stats: {} as DiscussionStats };
+  /*
+    Each subreddit's own rules (lib/social/subreddit-rules.ts), read before
+    anything is written: no reply is suggested where they forbid
+    self-promotion, links or AI-written content, and the rest of them go to
+    the writer with the discussion. Unreadable rules change nothing.
+  */
+  const subreddits = found.map((candidate) => (candidate.platform === "reddit" ? (communityOf(candidate.platform, candidate.url).name?.slice(2) ?? null) : null));
+  const named = subreddits.filter((name): name is string => name !== null);
+  const rulesByName = named.length > 0 ? await (deps.subredditRules ?? rulesForSubreddits)(named) : new Map<string, SubredditRules | null>();
+  const rulesAt = found.map((_, index) => (subreddits[index] ? (rulesByName.get(subreddits[index]!.toLowerCase()) ?? null) : null));
+  const kept = found.map((_, index) => index).filter((index) => !skipsReplies(rulesAt[index]));
+  const candidates = kept.map((index) => found[index]);
+  const candidateRules = kept.map((index) => rulesAt[index]);
   if (slots.length === 0 && candidates.length === 0) return { created: 0, scheduled: [], reason: "nothing to suggest", discussions: stats };
 
   const [voice] = await db
@@ -271,6 +287,7 @@ ${candidate.snippet}`);
     warmup: candidate.warmup,
     mayMention: allowed.has(index),
     community: communities[index].name,
+    communityRules: candidateRules[index]?.rules ?? null,
   }));
 
   const { drafts, usage } = await write(profile, threads, slots, replyBudget);

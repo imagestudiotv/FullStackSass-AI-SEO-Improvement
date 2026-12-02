@@ -27,6 +27,12 @@ import { seedWebsite } from "@/test/fixtures";
 const state = vi.hoisted(() => ({ db: null as unknown, access: "owner" }));
 // Article addresses are checked before they are linked (lib/publishing/live-address.ts): this site never answers, so the stored address is kept.
 vi.mock("@/lib/websites/fetch-page", () => ({ fetchPage: async () => { throw new Error("ETIMEDOUT"); } }));
+// Subreddit rules are never fetched in tests: unknown unless a test says otherwise (lib/social/subreddit-rules.ts).
+const redditRules = vi.hoisted(() => ({ read: vi.fn(async () => new Map()) }));
+vi.mock("@/lib/social/subreddit-rules", async (original) => ({
+  ...(await original<typeof import("@/lib/social/subreddit-rules")>()),
+  rulesForSubreddits: redditRules.read,
+}));
 vi.mock("@/lib/db", () => ({
   db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }),
 }));
@@ -137,6 +143,33 @@ const writer = (drafts: Drafts): SuggestDeps["write"] =>
   vi.fn(async () => ({ drafts, usage: { inputTokens: 100, outputTokens: 50, model: "claude-sonnet-5" } }));
 
 describe("the day's suggestions", () => {
+  afterEach(() => {
+    redditRules.read.mockReset();
+    redditRules.read.mockImplementation(async () => new Map());
+  });
+
+  it("follow each subreddit's own rules: none where they forbid self-promotion, the rest given to the writer (2026-12-02)", async () => {
+    const { websiteId } = await site();
+    await account(websiteId, "reddit");
+    const { classifyRules } = await vi.importActual<typeof import("@/lib/social/subreddit-rules")>("@/lib/social/subreddit-rules");
+    const strict = classifyRules("photography", [{ short_name: "No self-promotion", description: "Do not promote your business." }]);
+    redditRules.read.mockImplementation(async () => new Map([["photography", strict]]));
+    const blocked = writer({ posts: [], replies: [] });
+    await suggestForWebsite(websiteId, { now: NOW, search, write: blocked });
+    expect(redditRules.read).toHaveBeenCalledWith(expect.arrayContaining(["photography"]));
+    const [, strictThreads] = vi.mocked(blocked).mock.calls[0];
+    expect(strictThreads.filter((thread) => thread.platform === "reddit")).toEqual([]);
+
+    const { websiteId: other } = await site();
+    await account(other, "reddit");
+    const friendly = classifyRules("photography", [{ short_name: "Be kind", description: "No personal attacks." }, { short_name: "English only" }]);
+    redditRules.read.mockImplementation(async () => new Map([["photography", friendly]]));
+    const write = writer({ posts: [], replies: [] });
+    await suggestForWebsite(other, { now: NOW, search, write });
+    const [, threads] = vi.mocked(write).mock.calls[0];
+    expect(threads.filter((thread) => thread.platform === "reddit")[0]).toMatchObject({ community: "r/photography", communityRules: ["Be kind", "English only"] });
+  });
+
   it("are written, checked and saved: own posts scheduled where RepGet can publish, replies one-click", async () => {
     const { websiteId } = await site();
     await account(websiteId, "reddit", { warm: true });
