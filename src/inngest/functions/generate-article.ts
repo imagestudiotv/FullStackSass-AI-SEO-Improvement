@@ -81,6 +81,8 @@ import { deliverNow, enqueueJob } from "@/lib/jobs/outbox";
 import { isQualityV2 } from "@/lib/quality/switch";
 import { assembleVisualBlocks, planArticleBlocks } from "@/lib/articles/blocks";
 import { blocksContext, coverLocalFor } from "@/lib/articles/blocks/context";
+import { placeBanners } from "@/lib/articles/blocks/banner";
+import { articleBanners } from "@/lib/articles/blocks/banner-context";
 import { makeArticleGraphic } from "@/lib/articles/blocks/make-graphic";
 import { businessFactsFor } from "@/lib/quality/facts";
 import { ownerConfirmedFacts } from "@/lib/quality/voice-prefill";
@@ -1235,12 +1237,53 @@ export const generateArticle = inngest.createFunction(
         })
       : null;
     // Pure, so it is the same on every replay of the steps above.
-    const articleHtml = assembleVisualBlocks(linkedHtml.html, visualBlocks, blocksGraphic, { faq: Boolean(brief.brief.faqSection) });
+    const withBlocks = assembleVisualBlocks(linkedHtml.html, visualBlocks, blocksGraphic, { faq: Boolean(brief.brief.faqSection) });
     if (visualBlocks) {
       logger.info(
         { step: "plan-visual-blocks", articleId, websiteId: brief.websiteId, graphic: Boolean(blocksGraphic), map: Boolean(visualBlocks.map), contact: Boolean(visualBlocks.contact) },
         "Visual blocks added",
       );
+    }
+
+    /**
+     * The header and footer banners (owner, 2026-12-02; lib/articles/blocks/
+     * banner-html.ts): the business's own promo boxes, on by default, in every
+     * new article - the first one included - on both quality paths. Built in
+     * their own memoized step (one small model call for their words, skipped
+     * when the customer set every text; the logo checked and copied), then
+     * placed by a pure function: the header after the intro, before the first
+     * section; the footer after the FAQ, before the contact card, Sources and
+     * Recommended. After every link pass, so their button - the business's
+     * own site - is never verified, counted or unwrapped as an article link.
+     * A failure never fails the article: it goes out without them.
+     */
+    const banners = await step.run("write-banners", async () => {
+      try {
+        return await articleBanners(
+          {
+            websiteId: brief.websiteId,
+            articleId,
+            title: brief.brief.title,
+            targetKeyword: brief.brief.targetKeyword ?? null,
+            language: brief.brief.language ?? null,
+            points: [...brief.brief.usps, ...brief.brief.facts],
+            factsSheet: brief.qualityV2,
+          },
+          {
+            measure: meter,
+            paid: (call) => paidCall(reservations, call, { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) }),
+            store: isImageStorageConfigured() ? (data, contentType, name) => storeArticleImage(brief.websiteId, articleId, data, contentType, name) : undefined,
+          },
+        );
+      } catch (error) {
+        logger.warn({ step: "write-banners", articleId, websiteId: brief.websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Banners could not be made - article continues without them");
+        return null;
+      }
+    });
+    // Pure, so it is the same on every replay of the steps above.
+    const articleHtml = banners ? placeBanners(withBlocks, banners, { siteHosts: new Set(banners.siteHosts) }) : withBlocks;
+    if (banners) {
+      logger.info({ step: "write-banners", articleId, websiteId: brief.websiteId, header: Boolean(banners.header), footer: Boolean(banners.footer) }, "Banners added");
     }
 
     await step.run("save-article", async () => {

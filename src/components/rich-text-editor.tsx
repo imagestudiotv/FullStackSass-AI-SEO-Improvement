@@ -40,7 +40,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HeadingIds } from "@/components/editor-heading-ids";
-import { DesignedBlock, HtmlBlock, HtmlBlockDialog, looksLikeDesignCode } from "@/components/html-block-editor";
+import { BannerTextDialog, DesignedBlock, HtmlBlock, HtmlBlockDialog, looksLikeDesignCode } from "@/components/html-block-editor";
+import { withBannerFields, type BannerFields } from "@/lib/articles/blocks/banner-fields";
 import { ImagePicker, type PickerImage, type PickerScopes } from "@/components/image-picker";
 import { cn } from "@/lib/utils";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
@@ -1044,6 +1045,10 @@ export function RichTextEditor({
   const [htmlBlock, setHtmlBlock] = useState<{ open: boolean; code: string; pos: number | null; key: number }>({ open: false, code: "", pos: null, key: 0 });
   const openHtmlBlock = useCallback((pos: number | null, code: string) => setHtmlBlock((previous) => ({ open: true, code, pos, key: previous.key + 1 })), []);
   const closeHtmlBlock = useCallback(() => setHtmlBlock((previous) => ({ ...previous, open: false })), []);
+  /** "Edit text" on a banner (lib/articles/blocks/banner-fields.ts): the banner being changed and its HTML. */
+  const [bannerEdit, setBannerEdit] = useState<{ open: boolean; html: string; pos: number; key: number }>({ open: false, html: "", pos: 0, key: 0 });
+  const openBannerEdit = useCallback((pos: number, html: string) => setBannerEdit((previous) => ({ open: true, html, pos, key: previous.key + 1 })), []);
+  const closeBannerEdit = useCallback(() => setBannerEdit((previous) => ({ ...previous, open: false })), []);
 
   const insertUploaded = useCallback(
     async (file: File) => {
@@ -1144,7 +1149,7 @@ export function RichTextEditor({
         onEdit: openHtmlBlock,
       }),
       // RepGet's own map card, contact card and graphic: kept whole, as the HTML block is.
-      DesignedBlock.configure({ words: t }),
+      DesignedBlock.configure({ words: t, onEditBanner: openBannerEdit }),
     ],
     content: value,
     // Next renders this on the server first; without it React reports a
@@ -1377,6 +1382,25 @@ export function RichTextEditor({
     closeHtmlBlock();
   }
 
+  /** The banner with its new words, in place: same node, same design. */
+  function applyBannerEdit(fields: BannerFields) {
+    if (!editor) return;
+    const at = bannerEdit.pos;
+    const node = editor.state.doc.nodeAt(at);
+    const html = node?.type.name === "designedBlock" ? withBannerFields(String(node.attrs.html ?? ""), fields) : null;
+    if (node && html) {
+      editor.chain().focus().command(({ tr }) => {
+        tr.setNodeMarkup(at, undefined, { ...node.attrs, html });
+        return true;
+      }).run();
+    }
+    closeBannerEdit();
+  }
+
+  const bannerDialog = compact ? null : (
+    <BannerTextDialog key={bannerEdit.key} open={bannerEdit.open} html={bannerEdit.html} onApply={applyBannerEdit} onClose={closeBannerEdit} t={t} />
+  );
+
   const htmlBlockDialog = compact ? null : (
     <HtmlBlockDialog
       key={htmlBlock.key}
@@ -1393,6 +1417,7 @@ export function RichTextEditor({
   return (
     <div>
       {htmlBlockDialog}
+      {bannerDialog}
       {workspace ? (
         <WorkspaceToolbar
           editor={editor}

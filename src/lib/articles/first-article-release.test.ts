@@ -22,6 +22,8 @@ vi.mock("@/lib/notifications/create", () => ({ notify: vi.fn() }));
 vi.mock("@/lib/plugin/sync", () => ({ nudgePluginIfDue: vi.fn(async () => "nothing-due"), recordSyncUrl: vi.fn(), triggerPluginSync: vi.fn() }));
 vi.mock("@/lib/email/lifecycle-triggers", () => ({ emailFirstArticleReady: vi.fn(async () => undefined) }));
 
+import { placeBanners } from "./blocks/banner";
+import { bannerHtml } from "./blocks/banner-html";
 import { checkReleasable, heldFromCustomer, reviewHash } from "./review";
 import { AUTO_RELEASE_ACTOR, failedChecks, releaseFirstArticleIfChecked } from "./first-article-release";
 
@@ -83,6 +85,23 @@ describe("releaseFirstArticleIfChecked", () => {
     await test.db.update(articles).set({ bodyHtml: "<p>Changed after approval.</p>" }).where(eq(articles.id, article.id));
     expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "changed_since_approval" });
     expect(heldFromCustomer({ ...(await read(article.id)) })).toBe(true);
+  });
+
+  it("releases a first article with its header and footer banners: a banner never fails a check", async () => {
+    // A made-up business; the banners as the generation job places them.
+    const brand = { name: "Brightframe Studio", color: "#c2410c", logo: null };
+    const banner = (kind: "header" | "footer") =>
+      bannerHtml({ kind, brand, language: "English", headline: null, line: null, buttonText: null, buttonUrl: "https://brightframe.example/" });
+    const bodyHtml = placeBanners("<p>Choosing a wedding film studio.</p><h2>What it includes</h2><p>The ceremony.</p>", { header: banner("header"), footer: banner("footer") });
+    expect(bodyHtml).toContain('data-repget-block="banner-header"');
+    expect(bodyHtml).toContain('data-repget-block="banner-footer"');
+
+    const { article } = await heldFirst({ bodyHtml });
+    expect(await releaseFirstArticleIfChecked(article.id)).toEqual({ released: true });
+    const row = await read(article.id);
+    expect(row.reviewStatus).toBe("approved");
+    expect(row.bodyHtml).toBe(bodyHtml);
+    expect(await checkReleasable(article.id)).toEqual({ ok: true });
   });
 
   it("holds a first article a check flagged, and says what failed", async () => {

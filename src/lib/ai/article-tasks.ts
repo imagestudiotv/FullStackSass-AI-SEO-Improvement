@@ -3,7 +3,7 @@ import { MODELS } from "./client";
 import { QUICK_EFFORT, THINKING_ROOM } from "./thinking";
 
 export type ArticleTask = "research_plan" | "source_selection" | "research" | "outline" | "body" | "evidence_check" | "evidence_correction" | "image_scene" | "body_scenes"
-  | "format_classify" | "format_check" | "format_correction" | "visual_blocks";
+  | "format_classify" | "format_check" | "format_correction" | "visual_blocks" | "banner_text";
 export type AiMeasurement = {
   task: ArticleTask;
   model: string;
@@ -34,7 +34,7 @@ export const QUALITY_WRITER_MODEL = "claude-opus-5-5";
  * Short sorting and labelling steps, once on Haiku: the lowest effort, and
  * room for the thinking Opus 5.5 always does (lib/ai/thinking.ts).
  */
-const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_scene", "body_scenes", "format_classify", "format_check", "visual_blocks"]);
+const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_scene", "body_scenes", "format_classify", "format_check", "visual_blocks", "banner_text"]);
 
 /**
  * Article experiments never change keyword research, GEO, or the marketing blog.
@@ -70,6 +70,8 @@ export function articleTask(task: ArticleTask, researched = false, options: { qu
     format_correction: writer,
     // The graphic, map card and contact card (lib/articles/blocks/plan.ts): choosing among given facts, short.
     visual_blocks: MODELS.EXTRACTION,
+    // The header and footer banners' words (lib/articles/blocks/banner-text.ts): four short lines.
+    banner_text: MODELS.EXTRACTION,
   };
   const quick = QUICK_TASKS.has(task);
   const answerTokens = task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" ? 16000 : 4000;
@@ -84,7 +86,7 @@ export function articleTask(task: ArticleTask, researched = false, options: { qu
 
 export function articleModelExperiment(): boolean {
   return (["research_plan", "source_selection", "research", "outline", "body", "evidence_check", "evidence_correction", "image_scene", "body_scenes",
-    "format_classify", "format_check", "format_correction", "visual_blocks"] as const)
+    "format_classify", "format_check", "format_correction", "visual_blocks", "banner_text"] as const)
     .some(task => Boolean(process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim()));
 }
 

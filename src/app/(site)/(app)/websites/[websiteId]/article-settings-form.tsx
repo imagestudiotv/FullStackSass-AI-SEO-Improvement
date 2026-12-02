@@ -1,7 +1,7 @@
 "use client";
 
 import { NativeLikeSelect } from "@/components/ui/native-like-select";
-import { ImageIcon, Link2, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
+import { ImageIcon, Link2, Megaphone, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
 import { Input } from "@/components/ui/input";
@@ -18,6 +18,9 @@ import { saveArticleSettings } from "@/lib/websites/article-settings";
 import { styleSampleSrc } from "@/lib/websites/style-samples";
 import { cn } from "@/lib/utils";
 
+import type { BannerLogo } from "@/lib/articles/blocks/banner-html";
+
+import { BannerPreview } from "./publishing/banner-preview";
 import { BrandColourField } from "./publishing/brand-colour-field";
 import { ConfirmDefaultsBar } from "./publishing/confirm-defaults-bar";
 import { SaveModeTag, SectionIntro } from "./publishing/save-mode-tag";
@@ -74,8 +77,11 @@ export function ArticleSettingsForm({
   tWorkspace,
   fromSite,
   fromSiteLabel,
+  banner,
 }: {
   websiteId: string;
+  /** What the banners' live preview shows of the business: its name, home page, language and the logo the analysis found. */
+  banner?: { name: string; homeUrl: string; language: string | null; logo: BannerLogo | null };
   initial: StoredArticleSettings;
   /**
    * "Also publish in": the languages the site itself publishes in besides
@@ -665,6 +671,134 @@ export function ArticleSettingsForm({
             </li>
           ))}
         </ul>
+      </WorkspaceSection>
+
+      {/* D2. Article banners (owner, 2026-12-02; lib/articles/blocks/banner-html.ts) */}
+      <WorkspaceSection
+        id={SECTION_IDS.banners}
+        icon={Megaphone}
+        title={t.sectionBanners}
+        description={intro(t.sectionBannersHelp)}
+        bodyClassName="space-y-5"
+      >
+        <ul className="divide-y">
+          {(
+            [
+              { key: "articleBanners", label: t.bannersOn, hint: t.bannersOnHint },
+              { key: "articleBannerHeader", label: t.bannerHeader, hint: t.bannerHeaderHint },
+              { key: "articleBannerFooter", label: t.bannerFooter, hint: t.bannerFooterHint },
+            ] as const
+          ).map((toggle) => (
+            <li key={toggle.key} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+              <div className="min-w-0 space-y-0.5">
+                <p id={`${toggle.key}-label`} className="text-sm font-medium text-foreground">
+                  {toggle.label}
+                </p>
+                <p id={`${toggle.key}-hint`} className="text-xs leading-5 text-muted-foreground">
+                  {toggle.hint}
+                </p>
+              </div>
+              <Switch
+                checked={values[toggle.key]}
+                onCheckedChange={(checked) => set(toggle.key, checked)}
+                aria-labelledby={`${toggle.key}-label`}
+                aria-describedby={`${toggle.key}-hint`}
+                disabled={readOnly || (toggle.key !== "articleBanners" && !values.articleBanners)}
+                className="mt-0.5"
+              />
+            </li>
+          ))}
+        </ul>
+
+        {values.articleBanners ? (
+          <>
+            <div className="grid gap-x-4 gap-y-5 border-t pt-5 md:grid-cols-2">
+              <Field
+                id="banner-button-text"
+                label={t.bannerButtonText}
+                hint={t.bannerButtonTextHint}
+                count={{ value: values.bannerButtonText.length, max: LIMITS.banner.bannerButtonText }}
+                optional
+                t={tWorkspace}
+              >
+                {(props) => (
+                  <Input {...props} value={values.bannerButtonText} onChange={(event) => set("bannerButtonText", event.target.value)} onBlur={() => touch("bannerButtonText")} disabled={readOnly} />
+                )}
+              </Field>
+              <Field id="banner-button-url" label={t.bannerButtonUrl} hint={t.bannerButtonUrlHint} error={errorFor("bannerButtonUrl")} optional t={tWorkspace}>
+                {(props) => (
+                  <Input
+                    {...props}
+                    type="url"
+                    inputMode="url"
+                    autoComplete="url"
+                    spellCheck={false}
+                    placeholder={banner?.homeUrl ?? "https://example.com/"}
+                    value={values.bannerButtonUrl}
+                    onChange={(event) => set("bannerButtonUrl", event.target.value)}
+                    onBlur={() => touch("bannerButtonUrl")}
+                    disabled={readOnly}
+                  />
+                )}
+              </Field>
+              {(
+                [
+                  { key: "bannerHeaderHeadline", id: "banner-header-headline", label: t.bannerHeaderHeadline },
+                  { key: "bannerHeaderLine", id: "banner-header-line", label: t.bannerHeaderLine },
+                  { key: "bannerFooterHeadline", id: "banner-footer-headline", label: t.bannerFooterHeadline },
+                  { key: "bannerFooterLine", id: "banner-footer-line", label: t.bannerFooterLine },
+                ] as const
+              ).map((field) => (
+                <Field
+                  key={field.key}
+                  id={field.id}
+                  label={field.label}
+                  hint={t.bannerTextHint}
+                  count={{ value: values[field.key].length, max: LIMITS.banner[field.key] }}
+                  optional
+                  t={tWorkspace}
+                >
+                  {(props) => (
+                    <Input {...props} value={values[field.key]} onChange={(event) => set(field.key, event.target.value)} onBlur={() => touch(field.key)} disabled={readOnly} />
+                  )}
+                </Field>
+              ))}
+            </div>
+
+            <div className="grid gap-x-4 gap-y-5 border-t pt-5 md:grid-cols-2">
+              <BrandColourField
+                id="banner-colour"
+                label={t.bannerColor}
+                hint={t.bannerColorHint}
+                value={values.bannerColor}
+                onChange={(value) => set("bannerColor", value)}
+                onBlur={() => touch("bannerColor")}
+                error={errorFor("bannerColor")}
+                disabled={readOnly}
+                t={t}
+                tWorkspace={tWorkspace}
+              />
+              <BrandColourField
+                id="banner-button-colour"
+                label={t.bannerButtonColor}
+                hint={t.bannerButtonColorHint}
+                value={values.bannerButtonColor}
+                onChange={(value) => set("bannerButtonColor", value)}
+                onBlur={() => touch("bannerButtonColor")}
+                error={errorFor("bannerButtonColor")}
+                disabled={readOnly}
+                t={t}
+                tWorkspace={tWorkspace}
+              />
+            </div>
+          </>
+        ) : null}
+
+        {banner ? (
+          <div className="border-t pt-5">
+            <BannerPreview values={values} site={banner} t={t} />
+          </div>
+        ) : null}
       </WorkspaceSection>
 
       {/* E. Brand voice ---------------------------------------------------- */}

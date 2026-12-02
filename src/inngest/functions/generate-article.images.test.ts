@@ -13,6 +13,8 @@ import { seedCalendarItem, seedWebsite } from "@/test/fixtures";
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 // The format is read by a model call (lib/articles/format.ts): none here, a plain guide.
+// The banners' words (lib/articles/blocks/banner-text.ts): never the model in a test; the banners use their fallbacks.
+vi.mock("@/lib/articles/blocks/banner-text", async (original) => ({ ...(await original<object>()), writeBannerWords: vi.fn(async () => null) }));
 vi.mock("@/lib/articles/format", async (original) => ({
   ...(await original<object>()),
   classifyArticleFormat: async () => ({ format: "guide", minItems: null, basis: "keyword", results: 0 }),

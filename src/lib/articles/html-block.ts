@@ -24,15 +24,15 @@ export const HTML_BLOCK_SELECTOR = `div[${HTML_BLOCK_ATTRIBUTE}="${HTML_BLOCK_KI
 
 /**
  * RepGet's own designed blocks (lib/articles/blocks/cards.ts): the map card,
- * the contact card's box and the branded graphic's figure - any root that
- * carries the marker and is not the customer's HTML block. The editor keeps
- * each as one piece (components/html-block-editor.tsx, DesignedBlock) so a
- * customer's edit elsewhere in the article does not turn it into plain text;
- * the server's sanitiser still decides what of it is kept (sanitize.ts,
+ * the contact card's box, the branded graphic's figure and the header and
+ * footer banners' <aside> (blocks/banner.ts) - any root that carries the
+ * marker and is not the customer's HTML block. The editor keeps each as one
+ * piece (components/html-block-editor.tsx, DesignedBlock) so a customer's
+ * edit elsewhere in the article does not turn it into plain text; the
+ * server's sanitiser still decides what of it is kept (sanitize.ts,
  * BLOCK_STYLES).
  */
-export const DESIGNED_BLOCK_SELECTOR = `div[${HTML_BLOCK_ATTRIBUTE}]:not([${HTML_BLOCK_ATTRIBUTE}="${HTML_BLOCK_KIND}"]), figure[${HTML_BLOCK_ATTRIBUTE}]`;
-
+export const DESIGNED_BLOCK_SELECTOR = `div[${HTML_BLOCK_ATTRIBUTE}]:not([${HTML_BLOCK_ATTRIBUTE}="${HTML_BLOCK_KIND}"]), figure[${HTML_BLOCK_ATTRIBUTE}], aside[${HTML_BLOCK_ATTRIBUTE}]`;
 /**
  * Tags a block may hold. Headings are not among them: the block's title is
  * not a section of the article, and an <h2> in it would join the contents

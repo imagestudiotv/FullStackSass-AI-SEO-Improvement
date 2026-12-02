@@ -735,6 +735,24 @@ export const websites = pgTable("websites", {
   articleSources: boolean("article_sources").default(false).notNull(),
   /** A "Recommended" list of the website's own related articles. */
   articleRecommended: boolean("article_recommended").default(false).notNull(),
+  /*
+    The article banners (owner, 2026-12-02; lib/articles/blocks/banner-html.ts):
+    a header banner after the intro and a footer banner at the end of the
+    body, promoting the business's own site. ON by default, for websites that
+    existed before them too (migration 0106): their next articles get them;
+    articles already written are not changed.
+  */
+  /** Both banners, on or off. */
+  articleBanners: boolean("article_banners").default(true).notNull(),
+  articleBannerHeader: boolean("article_banner_header").default(true).notNull(),
+  articleBannerFooter: boolean("article_banner_footer").default(true).notNull(),
+  /**
+   * What the customer set (BannerCustom, read with readBannerCustom): the
+   * button's words and page, the headline and line of each banner, and the
+   * colours. Each unset value is written for the article or taken from the
+   * website (its home page, brand colour).
+   */
+  articleBanner: jsonb("article_banner").$type<Record<string, string | null>>().default({}).notNull(),
   /**
    * The "Powered by RepGet" credit line.
    *

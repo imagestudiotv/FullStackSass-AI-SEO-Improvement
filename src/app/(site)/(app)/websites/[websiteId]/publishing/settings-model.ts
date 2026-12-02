@@ -50,6 +50,22 @@ export type StoredArticleSettings = {
   articleContactCard: boolean;
   articleSources: boolean;
   articleRecommended: boolean;
+  /**
+   * The article banners (migration 0106; lib/articles/blocks/banner-html.ts):
+   * the switches, and what the customer set - "" for "written for each
+   * article" (texts), the home page (link) or the brand colour (colours).
+   */
+  articleBanners: boolean;
+  articleBannerHeader: boolean;
+  articleBannerFooter: boolean;
+  bannerButtonText: string;
+  bannerButtonUrl: string;
+  bannerHeaderHeadline: string;
+  bannerHeaderLine: string;
+  bannerFooterHeadline: string;
+  bannerFooterLine: string;
+  bannerColor: string;
+  bannerButtonColor: string;
   poweredByLink: boolean;
   authorName: string;
   authorBio: string;
@@ -80,6 +96,8 @@ export const LIMITS = {
   links: { min: 0, max: 20 },
   words: { min: 300, max: 5000, fallback: 1200 },
   text: { tone: 500, vocabulary: 500, avoid: 500, articleInstructions: 2000 },
+  /** The banners' texts (BANNER_LIMITS in lib/articles/blocks/banner-html.ts). */
+  banner: { bannerButtonText: 40, bannerHeaderHeadline: 90, bannerHeaderLine: 200, bannerFooterHeadline: 90, bannerFooterLine: 200 },
   lists: { usps: { lines: 8, chars: 200 }, facts: { lines: 12, chars: 200 } },
 } as const;
 
@@ -89,6 +107,7 @@ export const SECTION_IDS = {
   sources: "content-sources",
   images: "images-branding",
   enhancements: "enhancements",
+  banners: "article-banners",
   voice: "brand-voice",
   author: "author",
   publishing: "writing-publishing",
@@ -102,6 +121,14 @@ export const FIELD_IDS: Partial<Record<FieldKey, string>> = {
   blogUrl: "blog-url",
   exampleArticleUrl: "example-url",
   brandColor: "brand-colour",
+  bannerButtonText: "banner-button-text",
+  bannerButtonUrl: "banner-button-url",
+  bannerHeaderHeadline: "banner-header-headline",
+  bannerHeaderLine: "banner-header-line",
+  bannerFooterHeadline: "banner-footer-headline",
+  bannerFooterLine: "banner-footer-line",
+  bannerColor: "banner-colour",
+  bannerButtonColor: "banner-button-colour",
   tone: "tone",
   articleInstructions: "instructions",
   facts: "facts",
@@ -118,6 +145,14 @@ const VALIDATED: FieldKey[] = [
   "blogUrl",
   "exampleArticleUrl",
   "brandColor",
+  "bannerButtonText",
+  "bannerButtonUrl",
+  "bannerHeaderHeadline",
+  "bannerHeaderLine",
+  "bannerFooterHeadline",
+  "bannerFooterLine",
+  "bannerColor",
+  "bannerButtonColor",
   "tone",
   "articleInstructions",
   "facts",
@@ -206,6 +241,13 @@ export function validate(values: ArticleSettingsValues): FieldErrors {
     if (trimmed !== "" && !isWebAddress(trimmed)) errors[key] = { code: "url" };
   }
   if (colourState(values.brandColor).kind === "invalid") errors.brandColor = { code: "colour" };
+  if (values.bannerButtonUrl.trim() !== "" && !isWebAddress(values.bannerButtonUrl.trim())) errors.bannerButtonUrl = { code: "url" };
+  for (const key of ["bannerColor", "bannerButtonColor"] as const) {
+    if (colourState(values[key]).kind === "invalid") errors[key] = { code: "colour" };
+  }
+  for (const [key, max] of Object.entries(LIMITS.banner) as [keyof typeof LIMITS.banner, number][]) {
+    if (values[key].trim().length > max) errors[key] = { code: "tooLong", max };
+  }
   for (const key of ["tone", "vocabulary", "avoid", "articleInstructions"] as const) {
     const max = LIMITS.text[key];
     if (values[key].length > max) errors[key] = { code: "tooLong", max };
@@ -246,6 +288,14 @@ export function normalise(values: ArticleSettingsValues): ArticleSettingsValues 
     blogUrl: url(values.blogUrl),
     exampleArticleUrl: url(values.exampleArticleUrl),
     brandColor: colour.kind === "valid" ? colour.hex : values.brandColor.trim(),
+    bannerButtonUrl: url(values.bannerButtonUrl),
+    bannerColor: hexOrTrimmed(values.bannerColor),
+    bannerButtonColor: hexOrTrimmed(values.bannerButtonColor),
+    bannerButtonText: oneLine(values.bannerButtonText),
+    bannerHeaderHeadline: oneLine(values.bannerHeaderHeadline),
+    bannerHeaderLine: oneLine(values.bannerHeaderLine),
+    bannerFooterHeadline: oneLine(values.bannerFooterHeadline),
+    bannerFooterLine: oneLine(values.bannerFooterLine),
     imageBrief: values.imageBrief.trim(),
     imageInstructions: values.imageInstructions.trim(),
     authorName: values.authorName.trim(),
@@ -257,6 +307,16 @@ export function normalise(values: ArticleSettingsValues): ArticleSettingsValues 
     usps: lines(values.usps).join("\n"),
     facts: lines(values.facts).join("\n"),
   };
+}
+
+function hexOrTrimmed(value: string): string {
+  const state = colourState(value);
+  return state.kind === "valid" ? state.hex : value.trim();
+}
+
+/** A banner text as stored: one line, spaces collapsed. */
+function oneLine(value: string): string {
+  return value.replace(/\s+/g, " ").trim();
 }
 
 /** The action's input for (normalised, valid) values. Empty strings clear a column. */

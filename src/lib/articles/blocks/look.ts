@@ -55,7 +55,8 @@ function luminance(hex: string): number {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 }
 
-const contrast = (a: string, b: string) => {
+/** The WCAG contrast ratio of two colours (1 to 21). */
+export const contrast = (a: string, b: string) => {
   const [x, y] = [luminance(a), luminance(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
@@ -99,6 +100,16 @@ type Words = {
   contactHeading: (name: string) => string;
   contactLine: string;
   mapAlt: (name: string) => string;
+  /* The article banners (lib/articles/blocks/banner-html.ts): the fallbacks when no words were written for the article. */
+  /** The banner's accessible name. */
+  bannerLabel: (name: string) => string;
+  /** The button when the business names no other action. */
+  bannerButton: (name: string) => string;
+  bannerHeaderLine: (name: string) => string;
+  bannerFooterHeadline: string;
+  bannerFooterLine: (name: string) => string;
+  /** The logo's alt text. */
+  bannerLogoAlt: (name: string) => string;
 };
 
 /** The words a block prints itself. The headings and lines written for the article replace the fallbacks. */
@@ -112,6 +123,12 @@ const WORDS: Record<LanguageCode, Words> = {
     contactHeading: (name) => `Get in touch with ${name}`,
     contactLine: "Questions about this topic? Write or call us directly.",
     mapAlt: (name) => `Map showing where ${name} is`,
+    bannerLabel: (name) => `From ${name}`,
+    bannerButton: (name) => `Visit ${name}`,
+    bannerHeaderLine: (name) => `See what ${name} can do for you.`,
+    bannerFooterHeadline: "Ready for the next step?",
+    bannerFooterLine: (name) => `Find out more about ${name} and what it offers.`,
+    bannerLogoAlt: (name) => `${name} logo`,
   },
   es: {
     getDirections: "Cómo llegar",
@@ -122,6 +139,12 @@ const WORDS: Record<LanguageCode, Words> = {
     contactHeading: (name) => `Contacta con ${name}`,
     contactLine: "¿Tienes preguntas sobre este tema? Escríbenos o llámanos.",
     mapAlt: (name) => `Mapa con la ubicación de ${name}`,
+    bannerLabel: (name) => `De ${name}`,
+    bannerButton: (name) => `Visita ${name}`,
+    bannerHeaderLine: (name) => `Descubre lo que ${name} puede hacer por ti.`,
+    bannerFooterHeadline: "¿Listo para dar el siguiente paso?",
+    bannerFooterLine: (name) => `Descubre más sobre ${name} y lo que ofrece.`,
+    bannerLogoAlt: (name) => `Logotipo de ${name}`,
   },
   fr: {
     getDirections: "Itinéraire",
@@ -132,6 +155,12 @@ const WORDS: Record<LanguageCode, Words> = {
     contactHeading: (name) => `Contactez ${name}`,
     contactLine: "Une question sur ce sujet ? Écrivez-nous ou appelez-nous.",
     mapAlt: (name) => `Carte indiquant où se trouve ${name}`,
+    bannerLabel: (name) => `De la part de ${name}`,
+    bannerButton: (name) => `Découvrir ${name}`,
+    bannerHeaderLine: (name) => `Découvrez ce que ${name} peut faire pour vous.`,
+    bannerFooterHeadline: "Prêt à passer à l’étape suivante ?",
+    bannerFooterLine: (name) => `En savoir plus sur ${name} et son offre.`,
+    bannerLogoAlt: (name) => `Logo de ${name}`,
   },
   it: {
     getDirections: "Indicazioni stradali",
@@ -142,6 +171,12 @@ const WORDS: Record<LanguageCode, Words> = {
     contactHeading: (name) => `Contatta ${name}`,
     contactLine: "Hai domande su questo argomento? Scrivici o chiamaci.",
     mapAlt: (name) => `Mappa con la posizione di ${name}`,
+    bannerLabel: (name) => `Da ${name}`,
+    bannerButton: (name) => `Scopri ${name}`,
+    bannerHeaderLine: (name) => `Ecco cosa può fare ${name} per te.`,
+    bannerFooterHeadline: "Pronto per il prossimo passo?",
+    bannerFooterLine: (name) => `Scopri di più su ${name} e su ciò che offre.`,
+    bannerLogoAlt: (name) => `Logo di ${name}`,
   },
   de: {
     getDirections: "Route planen",
@@ -152,6 +187,12 @@ const WORDS: Record<LanguageCode, Words> = {
     contactHeading: (name) => `Kontakt zu ${name}`,
     contactLine: "Fragen zu diesem Thema? Schreiben Sie uns oder rufen Sie an.",
     mapAlt: (name) => `Karte mit dem Standort von ${name}`,
+    bannerLabel: (name) => `Von ${name}`,
+    bannerButton: (name) => `${name} besuchen`,
+    bannerHeaderLine: (name) => `Entdecken Sie, was ${name} für Sie tun kann.`,
+    bannerFooterHeadline: "Bereit für den nächsten Schritt?",
+    bannerFooterLine: (name) => `Erfahren Sie mehr über ${name} und das Angebot.`,
+    bannerLogoAlt: (name) => `Logo von ${name}`,
   },
 };
 
@@ -168,6 +209,12 @@ const ROMANIAN_WORDS: Words = {
   contactHeading: (name) => `Contactați ${name}`,
   contactLine: "Aveți întrebări despre acest subiect? Scrieți-ne sau sunați-ne.",
   mapAlt: (name) => `Hartă cu locația ${name}`,
+  bannerLabel: (name) => `De la ${name}`,
+  bannerButton: (name) => `Vizitați ${name}`,
+  bannerHeaderLine: (name) => `Descoperiți ce poate face ${name} pentru dumneavoastră.`,
+  bannerFooterHeadline: "Sunteți gata pentru următorul pas?",
+  bannerFooterLine: (name) => `Aflați mai multe despre ${name} și despre ce oferă.`,
+  bannerLogoAlt: (name) => `Sigla ${name}`,
 };
 
 const ROMANIAN = /^(ro|ro-[a-z]{2}|romanian|română|romana)$/i;

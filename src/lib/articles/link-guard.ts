@@ -2,6 +2,7 @@ import * as cheerio from "cheerio";
 import type { AnyNode, Element, Text } from "domhandler";
 
 import { BLOCK_IDS, isTldrHeading } from "@/lib/articles/article-blocks";
+import { DESIGNED_BLOCK_SELECTOR, HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
 import { keyWords, overlap, pathWords, wholeWord } from "@/lib/articles/link-words";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 
@@ -31,6 +32,12 @@ import { sanitizeHtml } from "@/lib/articles/sanitize";
  *    right now: dropped from new articles; kept, and reported, in stored ones.
  *  - Anything else (citations, the backlink, social profiles, mailto: and
  *    tel:) is left exactly as it is.
+ *  - Links inside RepGet's own designed blocks (the header and footer
+ *    banners' button to the business's site, the map card's directions, the
+ *    contact card's mailto:) are not article links: never checked, counted
+ *    against the internal link setting or unwrapped here, and no automatic
+ *    link is ever put inside a designed block (a customer's HTML block
+ *    included).
  *
  * Nothing here guesses a URL from words: every destination written is one
  * that was verified. When no verified, relevant page exists, the text simply
@@ -188,11 +195,23 @@ export function readHref(raw: string | undefined, scope: SiteScope, base?: strin
   return { kind: "internal", key: url.toString(), fragment };
 }
 
+/** Inside one of RepGet's own designed blocks (not the customer's HTML block): see the module note. */
+function inOwnBlock($: cheerio.CheerioAPI, element: AnyNode): boolean {
+  const root = $(element).closest(DESIGNED_BLOCK_SELECTOR);
+  return root.length > 0 && !root.is(HTML_BLOCK_SELECTOR);
+}
+
+/** Inside any designed block, the customer's HTML block included: no automatic link goes there. */
+function inAnyBlock($: cheerio.CheerioAPI, element: AnyNode): boolean {
+  return $(element).closest(`${DESIGNED_BLOCK_SELECTOR}, ${HTML_BLOCK_SELECTOR}`).length > 0;
+}
+
 /** The internal URLs an article links to, for verification before repair. */
 export function internalLinkKeys(html: string, scope: SiteScope, base?: string | null): string[] {
   const $ = cheerio.load(html, null, false);
   const keys = new Set<string>();
   $("a[href]").each((_, element) => {
+    if (inOwnBlock($, element)) return;
     const href = readHref($(element).attr("href"), scope, base);
     if (href.kind === "internal") keys.add(href.key);
   });
@@ -397,6 +416,8 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
     const before = outer(el);
 
     if (hrefAttr !== undefined && protectedHrefs.has(hrefAttr)) continue;
+    // A designed block's own link (a banner's button): not an article link.
+    if (inOwnBlock($, el)) continue;
 
     const href = readHref(hrefAttr, scope, base);
 
@@ -774,6 +795,7 @@ export function linkPhrase(
   const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   for (const block of $("p, li").toArray()) {
+    if (inAnyBlock($, block)) continue;
     for (const node of collectText(block)) {
       const match = pattern.exec(node.data);
       if (!match) continue;
