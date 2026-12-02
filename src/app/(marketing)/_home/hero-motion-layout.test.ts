@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   AMBIENT,
+  CLEARANCE,
+  clearSpot,
   LANDED_AT,
   LANES_PER_SIDE,
   MOBILE_WIDTH,
@@ -13,13 +15,13 @@ import {
 } from "./hero-motion-layout";
 
 /** A hero of this size with the real field in it (780 x 79 on a computer, nearly edge to edge on a phone) and its globe. */
-function layout(width: number, height = 900) {
+function layout(width: number, height = 900, words: { text?: Box[]; top?: number } = {}) {
   const formWidth = Math.min(780, width - 38);
   const left = (width - formWidth) / 2;
   const field: Box = { left, right: left + formWidth, top: 420, bottom: 499 };
   const globe = { x: left + 36, y: 459.5 };
   const tileSizes = width < 700 ? [62, 49, 62, 62, 62, 49] : [115, 92, 115, 115, 115, 92];
-  return heroMotionLayout({ width, height, field, globe, tileSizes, ambientSize: 31 });
+  return heroMotionLayout({ width, height, field, globe, tileSizes, ambientSize: width < 700 ? 24 : 31, ...words });
 }
 
 /** The numbers of a path: M x y C x y x y x y. */
@@ -161,5 +163,62 @@ describe("the hero's channel icons", () => {
     expect(trackProgress(48 + 472.5, 48, 945)).toBeCloseTo(0.5);
     expect(trackProgress(5000, 48, 945)).toBe(1);
     expect(trackProgress(100, 0, 0)).toBe(1);
+  });
+
+  it("keeps the design's places when nothing is in the way", () => {
+    const l = layout(1440, 900, { text: [], top: 75 });
+    expect(l.tiles.every((t) => t.fit === 1)).toBe(true);
+    expect(l.ambient.every((a) => a.shown)).toBe(true);
+    expect(Math.round(l.tiles[0].y)).toBe(153);
+  });
+
+  it("moves a tile that would rest on a word or button to the nearest clear place, never onto the field", () => {
+    // A phone (390 x 844, 2026-12-02 check): "Join with Google" right where LinkedIn starts, the benefits above it.
+    const button: Box = { left: 54, top: 650, right: 200, bottom: 700 };
+    const benefits: Box = { left: 80, top: 600, right: 320, bottom: 640 };
+    const l = layout(390, 844, { text: [button, benefits], top: 66 });
+    const linkedin = l.tiles[2];
+    const half = (62 * 1.22 * linkedin.fit) / 2;
+    expect(linkedin.fit).toBeGreaterThan(0);
+    for (const box of [button, benefits]) {
+      const apart = linkedin.y - half >= box.bottom + CLEARANCE || linkedin.y + half <= box.top - CLEARANCE;
+      expect(apart, JSON.stringify(box)).toBe(true);
+    }
+    expect(linkedin.y + half).toBeLessThanOrEqual(844);
+    // Below the button, where there is room, rather than up across the field.
+    expect(linkedin.y).toBeGreaterThan(button.bottom);
+    // And no two tiles pile up on each other when they move.
+    const shown = l.tiles.filter((t) => t.fit > 0);
+    for (const [i, a] of shown.entries()) {
+      for (const b of shown.slice(i + 1)) {
+        const reach = (a.size * a.fit + b.size * b.fit) * 0.61;
+        expect(Math.abs(a.x - b.x) >= reach || Math.abs(a.y - b.y) >= reach).toBe(true);
+      }
+    }
+  });
+
+  it("makes a tile smaller where a phone has no full-size room, and leaves it out where it has none", () => {
+    expect(clearSpot({ x: 50, y: 100, size: 80, obstacles: [], top: 60, bottom: 130 })).toBeNull();
+    expect(clearSpot({ x: 50, y: 100, size: 80, obstacles: [], top: 60, bottom: 130, scales: [1, 0.85, 0.7] })).toEqual({ y: 96, scale: 0.85 });
+    // Words fill the whole column: no place at all.
+    const wall: Box = { left: 0, top: 0, right: 400, bottom: 900 };
+    const l = layout(390, 844, { text: [wall] });
+    expect(l.tiles.every((t) => t.fit === 0)).toBe(true);
+    expect(heroMotionFrame(l, 0).tiles.every((t) => t.opacity === 0)).toBe(true);
+  });
+
+  it("keeps the small icons off the words, near their own lane, or leaves them out", () => {
+    // A long last line reaching the right edge just above the field (Romanian: "... clienți.").
+    const line: Box = { left: 19, top: 395, right: 371, bottom: 414 };
+    const l = layout(390, 844, { text: [line], top: 66 });
+    for (const icon of l.ambient) {
+      if (!icon.shown) continue;
+      const half = icon.size / 2;
+      const clear = icon.y - half >= line.bottom + CLEARANCE || icon.y + half <= line.top - CLEARANCE || icon.x + half <= line.left - CLEARANCE || icon.x - half >= line.right + CLEARANCE;
+      expect(clear).toBe(true);
+      expect(Math.abs(icon.y - (459.5 + icon.lane * 15.6))).toBeLessThanOrEqual(Math.max(15.6 * 1.5, 24));
+    }
+    const hidden = heroMotionFrame(l, 0).ambient.filter((_, i) => !l.ambient[i].shown);
+    expect(hidden.every((icon) => icon.opacity === 0)).toBe(true);
   });
 });

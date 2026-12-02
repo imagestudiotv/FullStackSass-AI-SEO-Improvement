@@ -422,6 +422,16 @@
     width: 16px;
     height: 16px;
   }
+  /* Open sections point their arrow up, as the bar's menus do (2026-12-02). */
+  .drawer-toggle[aria-expanded="true"] svg {
+    transform: rotate(180deg);
+    color: var(--orange);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .drawer-toggle svg {
+      transition: transform 0.2s;
+    }
+  }
   /* "Features" opens its page; the arrow beside it, its section. */
   .drawer-split {
     display: flex;
