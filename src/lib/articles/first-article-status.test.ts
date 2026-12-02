@@ -69,7 +69,15 @@ describe("firstArticleStatus", () => {
     expect(await firstArticleStatus(websiteId)).toMatchObject({ code: "analysis_failed", waiting: false });
   });
 
+  it("with the automatic Free start on (the default), says Free is starting by itself", async () => {
+    const none = await seedWebsite(test, { status: null });
+    await owner(none.orgId, false);
+    expect(await firstArticleStatus(none.websiteId)).toMatchObject({ code: "free_starting", waiting: true });
+  });
+
   it("names a plan that was never started, an unconfirmed email and an ended plan", async () => {
+    // As before 2026-12-02, with the automatic Free start switched off (lib/plans/auto-free.ts).
+    vi.stubEnv("FIRST_ARTICLE_AUTO_FREE", "off");
     const none = await seedWebsite(test, { status: null });
     await owner(none.orgId, true);
     expect(await firstArticleStatus(none.websiteId)).toMatchObject({ code: "no_plan", waiting: false });
@@ -78,6 +86,7 @@ describe("firstArticleStatus", () => {
     expect(await code(unconfirmed.websiteId)).toBe("email_unconfirmed");
     const ended = await seedWebsite(test, { status: "canceled" });
     expect(await code(ended.websiteId)).toBe("plan_inactive");
+    vi.unstubAllEnvs();
   });
 
   it("follows the research: not started, running, waiting for its next try, given up", async () => {

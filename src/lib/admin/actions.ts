@@ -14,6 +14,7 @@ import {
 import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/admin/guard";
+import { cmsConnectedFilterSql, cmsConnectionSql, pluginSeenSql } from "@/lib/admin/website-cms";
 import { ADMIN_PAGE_SIZE, containsPattern, sinceFrom, type Page } from "@/lib/admin/shared";
 import { db } from "@/lib/db";
 import {
@@ -730,6 +731,10 @@ export type AdminWebsite = {
    * mix-up of 2026-09-29 - so an operator should see it at a glance.
    */
   sameDomainElsewhere: number;
+  /** Its CMS connection (lib/admin/website-cms.ts cmsConnectionSql): "cms:wordpress", "plugin", "none"... */
+  cms: string;
+  /** When the RepGet plugin last checked in, ISO; null when never. */
+  pluginSeenAt: string | null;
 };
 
 /**
@@ -748,7 +753,7 @@ export type AdminWebsite = {
 export async function listWebsites(
   search = "",
   page = 1,
-  filters: { status?: string; added?: string } = {},
+  filters: { status?: string; added?: string; cms?: string } = {},
 ): Promise<Page<AdminWebsite>> {
   await requireAdmin();
 
@@ -774,6 +779,9 @@ export async function listWebsites(
 
   const since = sinceFrom(filters.added);
   if (since) conditions.push(gte(websites.createdAt, since));
+
+  if (filters.cms === "connected") conditions.push(cmsConnectedFilterSql(websites.id));
+  else if (filters.cms === "not_connected") conditions.push(raw`not ${cmsConnectedFilterSql(websites.id)}`);
 
   const where = conditions.length > 0 ? and(...conditions) : undefined;
 
@@ -816,6 +824,8 @@ export async function listWebsites(
         order by (s.status = 'active') desc, s.created_at desc, s.id
         limit 1
       )`,
+      cms: cmsConnectionSql(websites.id),
+      pluginSeenAt: pluginSeenSql(websites.id),
       sameDomainElsewhere: raw<number>`(select count(*) from websites w2 where w2.id <> ${websites.id} and regexp_replace(lower(w2.domain), '^www\\.', '') = regexp_replace(lower(${websites.domain}), '^www\\.', ''))::int`,
     })
     .from(websites)

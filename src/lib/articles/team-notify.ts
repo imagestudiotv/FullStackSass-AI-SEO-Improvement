@@ -25,7 +25,16 @@ import { siteUrl } from "@/lib/site-url";
  * retried step does not email twice (Resend idempotency key per article
  * version).
  */
-export async function emailTeamArticleHeld(input: { articleId: string }): Promise<{ sent: number }> {
+export async function emailTeamArticleHeld(input: {
+  articleId: string;
+  /**
+   * A first article held because an automatic check failed (lib/articles/
+   * first-article-release.ts): what failed, so the team sees at once why a
+   * new client is waiting. One that passed every check is released and needs
+   * no email.
+   */
+  failedChecks?: string[];
+}): Promise<{ sent: number }> {
   const to = adminEmails();
   if (to.length === 0) return { sent: 0 };
   try {
@@ -57,11 +66,14 @@ export async function emailTeamArticleHeld(input: { articleId: string }): Promis
     const lead = first
       ? `A new client's <strong>first article</strong> is written and waiting for the team.`
       : `A planned article is written and waiting for the team.`;
+    const failed = (input.failedChecks ?? []).filter(Boolean);
+    const why = failed.length > 0 ? "Held because an automatic check failed. The client is waiting for it: please look now." : null;
     const html = emailLayout({
       heading: first ? "A new client's first article is ready for review" : "An article is ready for review",
       preheader: subject,
       body: [
         emailText(lead),
+        ...(why ? [emailText(`<strong>${escapeHtml(why)}</strong><br>${failed.map((item) => `- ${escapeHtml(item)}`).join("<br>")}`)] : []),
         emailText(
           `<strong>${escapeHtml(row.title)}</strong><br>${escapeHtml(row.domain)} &middot; ${escapeHtml(row.workspace)}${row.wordCount ? ` &middot; ${row.wordCount} words` : ""}`,
         ),
@@ -72,6 +84,7 @@ export async function emailTeamArticleHeld(input: { articleId: string }): Promis
     });
     const text = [
       first ? "A new client's first article is written and waiting for the team." : "A planned article is written and waiting for the team.",
+      ...(why ? [[why, ...failed.map((item) => `- ${item}`)].join("\n")] : []),
       `${row.title}\n${row.domain} - ${row.workspace}`,
       "Nothing is published or sent until it is approved. Edit it as needed, then approve it from its review page.",
       `Review: ${link}`,

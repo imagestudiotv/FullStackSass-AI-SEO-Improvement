@@ -45,6 +45,7 @@ import { recommendedArticles } from "@/lib/articles/recommended";
 import { siteScope } from "@/lib/articles/link-guard";
 import { emailFirstArticleReady } from "@/lib/email/lifecycle-triggers";
 import { emailTeamArticleHeld } from "@/lib/articles/team-notify";
+import { releaseFirstArticleIfChecked } from "@/lib/articles/first-article-release";
 import { checkReleasable, heldFromCustomer, PREPARING_MESSAGE, reviewStatusForNewDraft, twoStepArticles } from "@/lib/articles/review";
 import { ArticleInFlightError, lockForEdit } from "@/lib/publishing/dispatch";
 import {
@@ -1354,6 +1355,29 @@ export const generateArticle = inngest.createFunction(
       );
     });
 
+    /*
+      A new customer's first article, held for the team, goes out NOW when
+      every automatic check passed (lib/articles/first-article-release.ts,
+      setting auto_release): approved by RepGet itself, so the auto-publish
+      step below sends it by the first-article rule. A failed check keeps it
+      held, and the team's email (notify-team) says which.
+    */
+    const firstRelease = await step.run("first-article-release", async () => {
+      try {
+        const outcome = await releaseFirstArticleIfChecked(articleId);
+        if (outcome.released || outcome.reason === "checks_failed" || outcome.reason === "refused") {
+          logger.info(
+            { step: "first-article-release", articleId, websiteId: brief.websiteId, ...outcome },
+            outcome.released ? "First article passed every check - released without waiting for the team" : "First article held for the team",
+          );
+        }
+        return outcome;
+      } catch (error) {
+        logger.warn({ step: "first-article-release", articleId, websiteId: brief.websiteId, error: String(error) }, "First article not released automatically - it stays with the team");
+        return { released: false as const, reason: "refused" as const };
+      }
+    });
+
     /**
      * Publish by itself, when the customer asked for that.
      *
@@ -1550,7 +1574,9 @@ export const generateArticle = inngest.createFunction(
       page, the first article of a new client said so. Does nothing for an
       article that is not held, and never fails the run.
     */
-    await step.run("notify-team", () => emailTeamArticleHeld({ articleId }));
+    await step.run("notify-team", () =>
+      emailTeamArticleHeld({ articleId, failedChecks: !firstRelease.released && "failed" in firstRelease ? firstRelease.failed : undefined }),
+    );
 
     await step.run("notify-ready", async () => {
       /*

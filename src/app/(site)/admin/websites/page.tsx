@@ -12,6 +12,8 @@ import { listWebsites, type AdminWebsite } from "@/lib/admin/actions";
 import { getBadgeNotice } from "@/lib/admin/badges";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
 import { firstArticleStatus } from "@/lib/articles/first-article-status";
+import { cmsBadge } from "@/lib/admin/website-cms";
+import { readFirstArticleSettings } from "@/lib/onboarding/first-article-settings";
 import { listDailyLimits } from "@/lib/publishing/daily-cap";
 
 import { BadgeNotice } from "../_ui/badge-notice";
@@ -31,6 +33,7 @@ import {
   SubscriptionStatus,
 } from "../organizations/list-parts";
 import { pageHref, Pagination } from "../pagination";
+import { FirstArticleSettings } from "./first-article-settings";
 import { WebsiteActions } from "./website-actions";
 
 /**
@@ -70,6 +73,11 @@ function WebsiteStatus({ status }: { status: string }) {
   return <AdminStatus tone={known?.tone ?? "neutral"} label={known?.label ?? status} title={known?.title} />;
 }
 
+function CmsStatus({ cms, pluginSeenAt }: { cms: string; pluginSeenAt: string | null }) {
+  const badge = cmsBadge(cms, pluginSeenAt);
+  return <AdminStatus tone={badge.tone} label={badge.label} title={badge.title} />;
+}
+
 /**
  * One row per website. The query joins the workspace's subscriptions, so a
  * workspace billed for several websites repeats each of its websites once per
@@ -104,12 +112,14 @@ export default async function AdminWebsitesPage({
   const search = typeof params.q === "string" ? params.q : "";
   const status = typeof params.status === "string" ? params.status : "all";
   const added = typeof params.added === "string" ? params.added : "all";
-  const filtering = Boolean(search || status !== "all" || added !== "all");
+  const cms = params.cms === "connected" || params.cms === "not_connected" ? params.cms : "all";
+  const filtering = Boolean(search || status !== "all" || added !== "all" || cms !== "all");
 
   const page = pageFrom(params.page);
   const result = await listWebsites(search, page, {
     status,
     added,
+    cms,
   });
   const { total, pageSize } = result;
   const rows = oncePerWebsite(result.rows);
@@ -119,11 +129,13 @@ export default async function AdminWebsitesPage({
   const whyOf = await noArticleReasons(rows);
   // What the sidebar's number counts (owner, 2026-11-27): read with the cookie as it was before this visit cleared "new".
   const notice = await getBadgeNotice(BASE).catch(() => []);
+  const firstArticle = await readFirstArticleSettings();
 
   const listParams = {
     q: search || undefined,
     status: status !== "all" ? status : undefined,
     added: added !== "all" ? added : undefined,
+    cms: cms !== "all" ? cms : undefined,
   };
 
   return (
@@ -152,6 +164,16 @@ export default async function AdminWebsitesPage({
             label: "Added",
             allValue: "all",
             options: DATE_RANGES.map((range) => ({ ...range })),
+          },
+          {
+            param: "cms",
+            label: "CMS",
+            allValue: "all",
+            options: [
+              { value: "all", label: "Any" },
+              { value: "connected", label: "Connected" },
+              { value: "not_connected", label: "Not connected" },
+            ],
           },
         ]}
         resultLabel={plural(total, "website")}
@@ -195,6 +217,9 @@ export default async function AdminWebsitesPage({
         )}
       </section>
 
+      {/* "First article in minutes" (2026-12-02): automatic Free start and release (lib/onboarding/first-article-settings.ts). */}
+      <FirstArticleSettings state={firstArticle} />
+
       <BulkSelectionProvider items={rows.map((row) => ({ id: row.id, label: row.domain }))}>
         <AdminTableCard
           toolbar={<BulkDeleteBar kind="websites" />}
@@ -227,6 +252,7 @@ export default async function AdminWebsitesPage({
                   <TableHead>Website</TableHead>
                   <TableHead className="hidden md:table-cell">Workspace</TableHead>
                   <TableHead>Status</TableHead>
+                  <TableHead>CMS</TableHead>
                   <TableHead data-numeric className="hidden sm:table-cell">
                     Articles
                   </TableHead>
@@ -282,6 +308,10 @@ export default async function AdminWebsitesPage({
                       </TableCell>
                       <TableCell>
                         <WebsiteStatus status={row.status} />
+                      </TableCell>
+                      <TableCell>
+                        {/* Whether articles can reach the site (lib/admin/website-cms.ts). */}
+                        <CmsStatus cms={row.cms} pluginSeenAt={row.pluginSeenAt} />
                       </TableCell>
                       <TableCell data-numeric className="hidden sm:table-cell">
                         {/* Articles has no website filter: the workspace filter plus the domain as the search. */}

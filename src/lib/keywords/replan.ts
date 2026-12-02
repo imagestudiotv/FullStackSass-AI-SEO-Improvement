@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { articles, calendarItems, clusters } from "@/lib/db/schema";
 import type { PlannedArticle } from "@/lib/keywords/calendar";
 import { nextStartDay, paceFor } from "@/lib/articles/pace";
+import { dailyCapFor } from "@/lib/publishing/daily-cap";
 import { dayIndex, DAYS_PER_MONTH } from "@/lib/keywords/cadence";
 import { articleAllowanceRule, checkLimit, UNLIMITED } from "@/lib/usage";
 
@@ -94,7 +95,7 @@ export async function articlesToPlan(
 export async function planSchedule(
   websiteId: string,
   now: Date = new Date(),
-): Promise<{ everyDays: number; notBefore: Date; firstDay: number }> {
+): Promise<{ everyDays: number; notBefore: Date; firstDay: number; perDay: number | null }> {
   const pace = await paceFor(websiteId, now);
   const allowance = await articleAllowanceRule(websiteId);
   const window = allowance.ok ? allowance.rule.window : null;
@@ -102,6 +103,8 @@ export async function planSchedule(
     everyDays: pace?.days ?? 1,
     notBefore: pace ? await nextStartDay(websiteId, pace, now) : now,
     firstDay: window && "since" in window ? dayIndex(window.since, now) : 0,
+    // The admin's articles-per-day limit: no day planned fuller than it is written.
+    perDay: await dailyCapFor(websiteId),
   };
 }
 

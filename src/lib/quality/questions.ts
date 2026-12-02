@@ -8,23 +8,26 @@ import { isQualityV2 } from "@/lib/quality/switch";
 /**
  * Asking when unsure (quality v2, REPORT.md Step 1.4): when the analysis
  * still does not know what the business sells or where its customers are,
- * the dashboard asks two short, optional questions - "What do you sell?" and
+ * the sign-up asks two short, optional questions - "What do you sell?" and
  * "Where are your customers?" - before the first content plan is built from
- * a guess. Otherwise nothing changes.
+ * a guess: on the plan step, right after the analysis (components/onboarding/
+ * onboarding-questions.tsx), and on the dashboard for whoever went past it.
+ * Otherwise nothing changes.
  *
  * WAITING DOES NOT BLOCK. While the questions are open the first plan waits
- * (planFirstIfDue answers "awaiting_answers"), for QUESTIONS_WAIT_MS at most:
- * a customer who never comes back gets their plan as today, a little later.
- * Answering or skipping starts it at once.
+ * (planFirstIfDue answers "awaiting_answers"), for QUESTIONS_WAIT_MS at most,
+ * and then the analysis job starts it by itself (analyze-website.ts): the
+ * first article must come in minutes (owner, 2026-12-02 - it was three hours
+ * until then). Answering or skipping starts it at once.
  *
- * ITS OWN SWITCH, OFF UNLESS SET: whether to ask at sign-up is the owner's
- * decision (still open on 2026-11-30), so it runs only with
+ * ITS OWN SWITCH, OFF UNLESS SET: the owner decided (2026-12-02) to ask, and
+ * switches it on with the rest of quality v2 at release, so it runs only with
  * QUALITY_V2_QUESTIONS=on, on top of the quality v2 switch. Turning it off
  * releases every waiting plan on the next sweep.
  */
 
 /** How long the first content plan waits for the answers. */
-export const QUESTIONS_WAIT_MS = 3 * 60 * 60 * 1000;
+export const QUESTIONS_WAIT_MS = 5 * 60 * 1000;
 
 type Env = Record<string, string | undefined>;
 
