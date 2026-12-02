@@ -72,6 +72,8 @@ export type Wire = {
 };
 
 export type TilePath = {
+  /** Its size at the start, as a share of its full size: below 1 only where a phone's free space is too small. */
+  fit: number;
   x: number;
   y: number;
   rail: number;
@@ -79,6 +81,8 @@ export type TilePath = {
   size: number;
 };
 export type AmbientPath = {
+  /** False when no place near its lane keeps it clear of the words and buttons: it stays out. */
+  shown: boolean;
   side: -1 | 1;
   lane: number;
   phase: number;
@@ -130,9 +134,64 @@ function wires(width: number, field: Box): Wire[] {
   return out;
 }
 
+/** Kept between a resting icon and any word or button (2026-12-02 check: tiles sat behind phone buttons). */
+export const CLEARANCE = 10;
+/** A tilted tile's footprint: up to 14 degrees of tilt widen a square by about a fifth. */
+const TILT_ROOM = 1.22;
+
+const grow = (box: Box, by: number): Box => ({ left: box.left - by, top: box.top - by, right: box.right + by, bottom: box.bottom + by });
+
+/**
+ * The nearest place to `y`, straight up or down, where a square of `size`
+ * centred on `x` overlaps none of `obstacles` and stays between `top` and
+ * `bottom`; smaller (`scales`) when no full-size place is free. Null when
+ * none is, within `reach` of `y`.
+ */
+export function clearSpot({
+  x,
+  y,
+  size,
+  obstacles,
+  top,
+  bottom,
+  reach = Infinity,
+  scales = [1],
+}: {
+  x: number;
+  y: number;
+  size: number;
+  obstacles: readonly Box[];
+  top: number;
+  bottom: number;
+  reach?: number;
+  scales?: readonly number[];
+}): { y: number; scale: number } | null {
+  for (const scale of scales) {
+    const half = (size * scale) / 2;
+    const lo = top + half;
+    const hi = bottom - half;
+    if (lo > hi) continue;
+    const free = (cy: number) => !obstacles.some((o) => x - half < o.right && x + half > o.left && cy - half < o.bottom && cy + half > o.top);
+    const from = Math.min(hi, Math.max(lo, y));
+    for (let d = 0; d <= reach && (from - d >= lo || from + d <= hi); d += 2) {
+      for (const cy of d === 0 ? [from] : [from - d, from + d]) {
+        if (cy >= lo && cy <= hi && free(cy)) return { y: cy, scale };
+      }
+    }
+  }
+  return null;
+}
+
 /**
  * The layout for a hero of this size, with the field and its globe where they
  * are in it (hero pixels) and the tiles' and small icons' rendered sizes.
+ *
+ * `text` is where the words and buttons outside the field are, and `top`
+ * where the header ends over the pinned hero. Each icon starts where the
+ * design puts it unless that touches one of them: then at the nearest clear
+ * place up or down (a tile also clear of the field), a tile smaller if a
+ * phone has no room for it, a small icon left out if nothing near its lane is
+ * free. With nothing in the way the design's places stand.
  */
 export function heroMotionLayout({
   width,
@@ -141,6 +200,8 @@ export function heroMotionLayout({
   globe,
   tileSizes,
   ambientSize,
+  text = [],
+  top = 0,
 }: {
   width: number;
   height: number;
@@ -148,28 +209,49 @@ export function heroMotionLayout({
   globe: Point;
   tileSizes: readonly number[];
   ambientSize: number;
+  text?: readonly Box[];
+  top?: number;
 }): MotionLayout {
   const starts = width < MOBILE_WIDTH ? MOBILE_STARTS : DESKTOP_STARTS;
+  const words = text.map((box) => grow(box, CLEARANCE));
+  const blocked = [...words, grow(field, CLEARANCE)];
+  const spacing = Math.min(54, width * 0.04);
   return {
     width,
     target: globe,
     wires: wires(width, field),
-    tiles: TILES.map((_, i) => ({
-      x: starts[i][0] * width,
-      y: starts[i][1] * height,
-      rail: (i < 3 ? 0.055 : 0.945) * width,
-      angle: ANGLES[i],
-      size: tileSizes[i] ?? 0,
-    })),
+    tiles: TILES.map((_, i) => {
+      const x = starts[i][0] * width;
+      const size = tileSizes[i] ?? 0;
+      const spot = clearSpot({ x, y: starts[i][1] * height, size: size * TILT_ROOM, obstacles: blocked, top, bottom: height, scales: [1, 0.85, 0.7, 0.55] });
+      // The tiles already placed are in the way of the next ones: two never pile up on a phone.
+      if (spot) {
+        const half = (size * TILT_ROOM * spot.scale) / 2;
+        blocked.push({ left: x - half - 6, top: spot.y - half - 6, right: x + half + 6, bottom: spot.y + half + 6 });
+      }
+      return {
+        x,
+        y: spot?.y ?? starts[i][1] * height,
+        fit: spot?.scale ?? 0,
+        rail: (i < 3 ? 0.055 : 0.945) * width,
+        angle: ANGLES[i],
+        size,
+      };
+    }),
     ambient: AMBIENT.map((_, i) => {
       const side = i % 2 === 0 ? -1 : 1;
       const lane = (i % 7) - 3;
+      const x = side < 0 ? width * 0.02 : width * 0.98;
+      const y = globe.y + lane * spacing;
+      // Within its own lane's neighbourhood, so the columns keep their shape.
+      const spot = clearSpot({ x, y, size: ambientSize, obstacles: words, top, bottom: height, reach: Math.max(spacing * 1.5, ambientSize) });
       return {
         side,
         lane,
         phase: (i % 5) * 0.035,
-        x: side < 0 ? width * 0.02 : width * 0.98,
-        y: globe.y + lane * Math.min(54, width * 0.04),
+        x,
+        y: spot?.y ?? y,
+        shown: spot !== null,
         size: ambientSize,
       };
     }),
@@ -198,7 +280,7 @@ export function heroMotionFrame(layout: MotionLayout, progress: number): MotionF
   const p = clamp(progress);
   const { target, width } = layout;
 
-  const tiles = layout.tiles.map(({ x, y, rail, angle, size }, i): Placement => {
+  const tiles = layout.tiles.map(({ x, y, rail, angle, size, fit }, i): Placement => {
     // Opposite tiles make three matched pairs, each arriving slightly later.
     const t = clamp((p - (i % 3) * 0.035) / 0.55);
     const u = smooth(t);
@@ -209,12 +291,13 @@ export function heroMotionFrame(layout: MotionLayout, progress: number): MotionF
       x: px - size / 2,
       y: py - size / 2,
       rotate: angle * v,
-      scale: 1 - 0.86 * u,
-      opacity: clamp((1 - t) * 9),
+      // From its starting size down to the design's 0.14 at the globe.
+      scale: fit + (0.14 - fit) * u,
+      opacity: fit > 0 ? clamp((1 - t) * 9) : 0,
     };
   });
 
-  const ambient = layout.ambient.map(({ side, lane, phase, x, y, size }, i): Placement => {
+  const ambient = layout.ambient.map(({ side, lane, phase, x, y, size, shown }, i): Placement => {
     const t = clamp((p - phase) / 0.64);
     const u = smooth(t);
     const v = 1 - u;
@@ -229,7 +312,7 @@ export function heroMotionFrame(layout: MotionLayout, progress: number): MotionF
       y: py - size / 2,
       rotate: 0,
       scale: 1 - 0.18 * u,
-      opacity: clamp((1 - t) * 4) * 0.9,
+      opacity: shown ? clamp((1 - t) * 4) * 0.9 : 0,
     };
   });
 
