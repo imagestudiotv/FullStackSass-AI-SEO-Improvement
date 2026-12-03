@@ -1,5 +1,7 @@
 # Security hardening - 2026-10-12
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 Seven findings from the previous review, rechecked against the current code and fixed here. Nothing in this document is a secret value; credentials are named by variable only.
 
 Status words used below:

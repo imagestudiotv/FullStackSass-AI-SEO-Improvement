@@ -1,5 +1,7 @@
 # Release readiness: audit fixes and migrations 0034–0042
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 **Status: BLOCKED ON EXTERNAL ACTIONS.** The code, the tests and the migration procedure are ready. Four things are not, and each needs the owner or access nobody has granted (see "Blockers"):
 
 - the staging rehearsal;
