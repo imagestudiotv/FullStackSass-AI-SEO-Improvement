@@ -80,6 +80,7 @@ export const BANNER_WORDS: Record<Locale, { link: string; units: [string, string
   fr: { link: "Voir les tarifs", units: ["J", "H", "M", "S"] },
   it: { link: "Vedi i prezzi", units: ["G", "H", "M", "S"] },
   de: { link: "Preise ansehen", units: ["T", "Std", "Min", "Sek"] },
+  ro: { link: "Vedeți prețurile", units: ["Z", "O", "M", "S"] },
 };
 
 export function isBannerTone(value: unknown): value is BannerTone {

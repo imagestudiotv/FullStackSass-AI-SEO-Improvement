@@ -172,7 +172,9 @@ export const blogAutopilotRun = inngest.createFunction(
     }
 
     const finished = await step.run("check-article", async () => {
-      const result = await finishDraft(await loadWriterContext(asOf), planned.plan, parts, planned.warnings);
+      // Written as the author the settings name (Admin -> Blog -> Autopilot; Dumitru Culiuc by default).
+      const { author } = await readAutopilotSettings();
+      const result = await finishDraft(await loadWriterContext(asOf), planned.plan, parts, planned.warnings, author);
       const usage = addUsage([planned.usage, ...parts.map((part) => part.usage)]);
       // Kept with the run: the tokens, what fell short, and the picture ideas.
       await noteRun(runId, { model: MODELS.BLOG, translationModel: MODELS.BLOG_TRANSLATION, usage, ...result.report });
@@ -248,6 +250,7 @@ export const blogAutopilotRun = inngest.createFunction(
         seoTitle: draft.seoTitle ?? "",
         description: draft.description,
         shortAnswer: draft.shortAnswer ?? "",
+        tldr: draft.tldr,
         breadcrumbLabel: draft.breadcrumbLabel ?? "",
         primaryKeyword: draft.primaryKeyword ?? "",
         secondaryKeywords: draft.secondaryKeywords,
@@ -322,12 +325,12 @@ export const blogAutopilotRun = inngest.createFunction(
 
       const savedTranslation = await step.run(`save-${locale}`, async () => {
         try {
-          const { title, slug, seoTitle, description, shortAnswer, breadcrumbLabel, primaryKeyword, secondaryKeywords } = fields.value;
+          const { title, slug, seoTitle, description, shortAnswer, tldr, breadcrumbLabel, primaryKeyword, secondaryKeywords } = fields.value;
           // The last check before it is saved (lib/blog/autopilot/links.ts): no links to other websites, whatever came back.
           const rules = { siteOrigin: new URL(siteUrl()).origin, siteHosts: blogSiteHosts() };
           const faqs = fields.value.faqs.map((faq) => ({ ...faq, answer: removeExternalLinks(localizeLinks(faq.answer, locale, links), rules).html }));
           const bodyHtml = removeExternalLinks(swapPictures(body.join(""), swaps), rules).html;
-          const post = { title, slug, seoTitle, description, shortAnswer, breadcrumbLabel, primaryKeyword, secondaryKeywords, faqs, bodyHtml };
+          const post = { title, slug, seoTitle, description, shortAnswer, tldr: tldr ?? [], breadcrumbLabel, primaryKeyword, secondaryKeywords, faqs, bodyHtml };
           return { value: await saveAutopilotTranslation(saved.postId, locale, post) };
         } catch (error) {
           if (error instanceof BlogPostError) return { error: error.message };

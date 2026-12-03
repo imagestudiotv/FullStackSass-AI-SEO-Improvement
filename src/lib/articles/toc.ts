@@ -42,6 +42,7 @@ const LABELS: Record<string, string> = {
   de: "Inhalt",
   pt: "Índice",
   nl: "Inhoud",
+  ro: "Cuprins",
 };
 const ALL_LABELS = new Set(Object.values(LABELS).map((label) => label.toLowerCase()));
 
@@ -55,6 +56,7 @@ export function contentsLabel(language: string | null | undefined): string {
     german: "de",
     portuguese: "pt",
     dutch: "nl",
+    romanian: "ro",
   };
   const key = byName[code] ?? code.slice(0, 2);
   return LABELS[key] ?? LABELS.en;

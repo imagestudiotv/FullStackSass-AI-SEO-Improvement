@@ -195,7 +195,7 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         href: "/admin/blog",
         label: "Blog",
         icon: Newspaper,
-        keywords: ["repget blog", "posts", "categories", "featured placements", "sponsored", "get featured"],
+        keywords: ["repget blog", "posts", "categories", "featured placements", "sponsored", "get featured", "blog profiles"],
         description: "RepGet's own public blog",
       },
       {
@@ -381,6 +381,7 @@ const DETAIL_LABELS: { pattern: RegExp; label: string }[] = [
   { pattern: /^\/admin\/blog\/images$/, label: "Images" },
   { pattern: /^\/admin\/blog\/autopilot$/, label: "Autopilot" },
   { pattern: /^\/admin\/blog\/comments$/, label: "Comments" },
+  { pattern: /^\/admin\/blog\/profiles$/, label: "Blog profiles" },
   { pattern: /^\/admin\/blog\/[^/]+$/, label: "Edit post" },
   { pattern: /^\/admin\/testimonials\/new$/, label: "New testimonial" },
   { pattern: /^\/admin\/testimonials\/[^/]+$/, label: "Edit testimonial" },

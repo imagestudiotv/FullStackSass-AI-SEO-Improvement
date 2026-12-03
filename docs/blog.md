@@ -68,3 +68,14 @@ Managed in **Admin → Blog → Categories** (client request, 2026-10-01). They 
 - **Delete:** only a category no post uses (drafts included). Its page then returns 404.
 - Saving a post checks that its category exists while holding a share lock on that category row, so a category cannot be deleted or renamed under a save.
 - Every change is recorded in the admin audit log (`blog.category_created`, `blog.category_saved`, `blog.category_deleted`).
+
+## Blog profiles (RepGet's own upvotes and comments)
+
+Daniel, 2026-12-02: every newly published post gets an upvote from RepGet's own profiles (RepGet, Dumitru Culiuc, Image Studio), one short comment from each, and upvotes on each other's comments. No extra email accounts: all profiles are run from **one owner account**, like LinkedIn pages.
+
+- **Data** (migration 0104): `blog_profiles` (name, slug reserved for a future profile page, role `team` / `partner`, picture, link, order, active, `owner_user_id`). A profile's upvote or comment is a row in `blog_post_upvotes` / `blog_comments` / `blog_comment_upvotes` with the owner's `user_id` and the profile's `profile_id`. The old one-per-member unique indexes now apply `WHERE profile_id IS NULL`; a second index allows one per profile.
+- **Public**: profile rows count in every total. A profile's comment shows its name, round picture and its "RepGet team" / "Partner" label (`TEAM_BADGE_COPY`); the name links to its link (`profileHref` in `src/lib/blog/profile-fields.ts`, the one place to change for a future profile page). A link to another site opens in a new tab with `rel="noopener nofollow"`, like links in posts.
+- **The owner as themself**: "have I upvoted", the toggles, deleting their comment, the comment rate limit and Earn Credits' progress read only rows `WHERE profile_id IS NULL`. Profile activity never earns credits, never notifies anyone, and is not counted in Admin's "new comments" badge.
+- **Admin → Blog → Blog profiles**: add and edit profiles (owner by email, the signed-in admin by default) and the **automatic engagement switch** (`platform_controls.blog_team_engagement`, OFF until turned on). Nothing is scheduled unless the switch is on and a profile is active. A profile is switched off, not deleted: deleting one would delete its upvotes and comments.
+- **The job**: `src/lib/blog/team-engagement.ts` and `src/inngest/functions/blog-team-engagement.ts` (one Claude call per post for all comments, pauses of 1-6 minutes, idempotent; translations add nothing). Every action checks the switch and the profile again, so switching off stops a run under way.
+- **Release**: apply 0104, deploy, then `node scripts/ops/blog-profiles-2026-12-02.mjs --owner=<email>` (dry run; `--apply --confirm-host=<host>` writes) to create the three profiles, then turn the switch on in Admin.

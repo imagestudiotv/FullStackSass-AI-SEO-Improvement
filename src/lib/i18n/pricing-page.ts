@@ -1702,7 +1702,322 @@ const de: PricingPageCopy = {
   },
 };
 
-const COPY: Record<Locale, PricingPageCopy> = { en, es, fr, it, de };
+const ro: PricingPageCopy = {
+  hero: {
+    titleLead: "O singură platformă.",
+    titleAccent: "Mai multe căi de creștere.",
+    body: "De la Google și căutarea cu AI până la rețelele sociale pe care le urmăresc clienții dumneavoastră. Creați conținut, construiți autoritate și urmăriți progresul într-un singur spațiu de lucru conectat.",
+    pills: ["Începeți gratuit", "Anulați oricând", "Garanție de rambursare de 3 zile"],
+  },
+  bundle: {
+    flag: "CREȘTERE, AMPLIFICATĂ.",
+    includes: "PLANUL GROW COMPLET + VIZIBILITATE PROMOVATĂ",
+    lede: "Planul Grow complet. Plus o scenă mai mare pentru brandul dumneavoastră.",
+    priceLabel: "Pachetul Grow plus Visibility, {price} pe lună",
+    perMonth: "/ lună",
+    featureKicker: "VIZIBILITATE INCLUSĂ",
+    featureTitle: "Apăreți pe *rețelele noastre sociale* și pe *blogul nostru.*",
+    featureBody: "Plus promovare către publicul de e-mail al RepGet, alături de toate instrumentele din planul Grow.",
+    cta: "Cumpărați Grow + Visibility",
+    ctaLabel: "Cumpărați Grow plus Visibility, {price} pe lună, fără perioadă de probă gratuită",
+    noteStrong: "Cumpărare directă.",
+    note: "{price} se facturează la plată, apoi lunar. Perioada de probă gratuită de 3 zile nu se aplică acestei oferte.",
+    coreEyebrow: "01 / PLANUL GROW COMPLET",
+    corePill: "Toate funcțiile standard",
+    stats: [
+      { strong: "articole de brand / lună", small: "1 pe zi" },
+      { strong: "postări sociale / lună", small: "Pentru canalele dumneavoastră" },
+      { strong: "termeni de căutare", small: "Cercetați și grupați" },
+    ],
+    coreFeatures: [
+      "Un site conectat",
+      "Publicare automată în principalele CMS-uri",
+      "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
+      "Audituri ale site-ului și meta descrieri pentru articole",
+      "Acces la rețeaua de parteneri pentru backlinkuri",
+      "Conținut orientat spre SEO și țintirea cuvintelor-cheie",
+      "**AI Growth Copilot** și recomandări bazate pe date",
+      "**AI Social Opportunities** și răspunsuri sugerate",
+    ],
+    bonusEyebrow: "02 / BENEFICII DE VIZIBILITATE PROMOVATĂ",
+    bonusPill: "INCLUSE ÎN ACEST PACHET",
+    bonusIntro: "Promovare suplimentară, dincolo de propriile canale",
+    bonuses: [
+      { strong: "Prezentare pe rețelele sociale RepGet", small: "Apăreți pe toate rețelele sociale ale RepGet" },
+      { strong: "Articol pe blogul RepGet", small: "Prezentați afacerea dumneavoastră cititorilor blogului nostru" },
+      { strong: "Mențiune în e-mailul nostru", small: "Promovare către abonații RepGet" },
+    ],
+  },
+  billing: {
+    sectionLabel: "Planuri și prețuri",
+    label: "Alegeți perioada de facturare",
+    monthly: "Lunar",
+    yearly: "Anual",
+    saving: "Anual: 2 luni gratuite, plus 40% reducere",
+    savingPlain: "Anual: 2 luni gratuite",
+  },
+  card: {
+    offerBadge: "40% REDUCERE",
+    wasLabel: "preț obișnuit",
+    perMonth: "/ lună",
+    monthlyCaption: "40% reducere față de prețul obișnuit · facturare lunară",
+    yearlyCaption: "Facturat {price}/an · în loc de {regular}/an",
+    plainMonthlyCaption: "Facturare lunară",
+    plainYearlyCaption: "Facturat {price}/an",
+    more: "Vedeți comparația completă a funcțiilor",
+    popular: "Cel mai popular",
+    perksTitle: "Beneficii de vizibilitate incluse",
+    perksLabel: "Beneficii de vizibilitate promoțională incluse",
+    priority: "PRIORITAR",
+  },
+  plans: {
+    launch: {
+      tag: "Ieșiți în evidență",
+      desc: "Pentru antreprenorii pregătiți să construiască o prezență online constantă.",
+      cta: "Începeți cu Launch",
+      includedLabel: "Setul dumneavoastră lunar de creștere",
+      features: [
+        "**{articles} de articole SEO**",
+        "**{posts} de postări sociale** pentru o prezență constantă",
+        "**{terms} de termeni de căutare** cercetați",
+        "**1 site** conectat",
+        "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
+        "Audit SEO, optimizare on-page și backlinkuri",
+        "Publicare automată în CMS",
+        "**AI Growth Copilot** cu informații din datele site-ului dumneavoastră",
+        "**AI Social Opportunities** pentru a descoperi conversații și a redacta răspunsuri",
+      ],
+    },
+    grow: {
+      tag: "Ajungeți la mai mulți oameni",
+      desc: "Pentru brandurile în creștere care vor o acoperire și o producție mai constante.",
+      cta: "Începeți cu Grow",
+      includedLabel: "Tot ce include Free, plus backlinkuri și volum mai mare",
+      features: [
+        "**{articles} de articole SEO**",
+        "**{posts} de postări sociale** pe mai multe platforme",
+        "**{terms} de termeni de căutare** cercetați",
+        "**1 site** conectat",
+        "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
+        "Audit SEO, optimizare on-page și backlinkuri",
+        "Publicare automată în CMS",
+        "**AI Growth Copilot** cu informații din datele site-ului dumneavoastră",
+        "**AI Social Opportunities** pentru a descoperi conversații și a redacta răspunsuri",
+      ],
+    },
+    scale: {
+      tag: "Avânt maxim",
+      desc: "Pentru echipele ambițioase care produc mai mult pe toate canalele.",
+      cta: "Începeți cu Scale",
+      includedLabel: "Tot ce include Grow, plus mai multă capacitate",
+      features: [
+        "**{articles} de articole SEO**",
+        "**{posts} de postări sociale** pe mai multe platforme",
+        "**{terms} de termeni de căutare** cercetați",
+        "**1 site** conectat",
+        "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
+        "Audit SEO, optimizare on-page și backlinkuri",
+        "**Funcții personalizate la cerere**",
+        "**AI Growth Copilot** cu informații din datele site-ului dumneavoastră",
+        "**AI Social Opportunities** pentru a descoperi conversații și a redacta răspunsuri",
+      ],
+      perks: [
+        { strong: "Articol prioritar pe blogul RepGet", small: "Expunere editorială dedicată" },
+        { strong: "Prezentare prioritară pe rețelele sociale RepGet", small: "Promovare către publicul RepGet de pe rețelele sociale" },
+        { strong: "Mențiune prioritară în e-mailul nostru", small: "Promovare către abonații RepGet" },
+      ],
+    },
+  },
+  compare: {
+    eyebrow: "Față în față",
+    title: "Comparați opțiunile.",
+    body: "Începeți gratuit, apoi alegeți volumul lunar potrivit afacerii dumneavoastră. Grow și Scale includ platforma de creștere completă, cu backlinkuri incluse.",
+    included: "Inclus",
+    articles: "Articole SEO de brand / lună",
+    posts: "Postări sociale / lună",
+    terms: "Termeni de căutare cercetați",
+    websites: "Site-uri per abonament",
+    copilot: { strong: "AI Growth Copilot", small: "Informații despre site, recomandări și acțiuni aprobate" },
+    social: { strong: "AI Social Opportunities", small: "Găsiți discuții, redactați răspunsuri și publicați cu aprobare" },
+    cms: "Publicare automată în CMS",
+    audits: "Audituri SEO ale site-ului și meta descrieri pentru articole",
+    visibility: "Verificări săptămânale ale răspunsurilor AI, cu căutare web",
+    backlinks: "Rețea de parteneri pentru backlinkuri",
+    blog: { strong: "Articol pe blogul RepGet", small: "Loc evidențiat pe blogul RepGet" },
+    channels: { strong: "Prezentare pe rețelele sociale RepGet", small: "Promovare prin rețelele sociale RepGet" },
+    email: { strong: "Mențiune în e-mailul nostru", small: "Promovare către abonații RepGet" },
+    custom: "Funcții personalizate la cerere",
+    statusPriority: "Prioritar",
+    usageNote:
+      "AI Growth Copilot include cinci mesaje gratuite pe zi în spațiul de lucru curent; mesajele suplimentare se plătesc în credite. Unele acțiuni de publicare și interacțiune pe rețelele sociale folosesc, de asemenea, credite. Canalele conectate și acțiunile disponibile pot varia.",
+  },
+  faq: {
+    eyebrow: "Întrebări frecvente",
+    titleLines: ["Întrebări", "frecvente"],
+    description: "Răspunsuri clare despre perioada de probă gratuită, prețuri, crearea de conținut și vizibilitatea online.",
+    contactLead: "Mai aveți o întrebare?",
+    contact: "Contactați-ne",
+    panelTop: "RĂSPUNSURI LA ÎNTREBĂRILE DUMNEAVOASTRĂ",
+    scrollMore: "DERULAȚI PENTRU MAI MULTE",
+    regionLabel: "Întrebări frecvente RepGet, derulați pentru mai multe întrebări",
+    count: "Răspunsuri de explorat: {n}",
+    scrollInside: "Derulați în interiorul panoului",
+    groups: [
+      {
+        title: "PERIOADA DE PROBĂ GRATUITĂ ȘI PRIMII PAȘI",
+        items: [
+          {
+            q: "Planul Free este cu adevărat gratuit?",
+            a: "Da. Free nu costă nimic și nu necesită card: în fiecare lună include 4 articole SEO scrise cu AI, 8 postări sociale, 1 audit SEO limitat și 1 instantaneu al vizibilității în AI, cu 10 termeni de căutare, 1 site conectat și 3 solicitări Growth Copilot pe zi. Backlinkurile, producția de videoclipuri cu AI și automatizarea avansată necesită un plan plătit, iar dumneavoastră puteți trece oricând la un plan superior sau cumpăra credite. Locurile Free sunt limitate în perioada de lansare.",
+          },
+          {
+            q: "Ce se întâmplă după perioada de probă gratuită?",
+            a: "Când se încheie perioada de probă gratuită de 3 zile, începe planul ales la înregistrare și se încasează prima plată, cu excepția cazului în care anulați înainte de sfârșitul perioadei de probă. Data exactă de începere, sumele și condițiile de reînnoire sunt afișate la finalizarea plății.",
+          },
+          {
+            q: "Ce include perioada de probă gratuită?",
+            a: "Perioada de probă gratuită vă oferă serviciul complet și obișnuit al planului timp de trei zile: toate funcțiile planului, în ritmul zilnic al planului, plus 15 credite pe zi pentru funcțiile de distribuție pe rețelele sociale și de creare de conținut. Astăzi nu se încasează nimic, nici cu cardul, nici prin PayPal.",
+          },
+          {
+            q: "Am nevoie de experiență în SEO pentru a începe?",
+            a: "Nu. RepGet reunește cercetarea cuvintelor-cheie, crearea de conținut, verificările SEO tehnice și publicarea într-un singur spațiu de lucru. Puteți începe cu site-ul dumneavoastră și analiza îmbunătățirile sugerate pe parcurs.",
+          },
+          {
+            q: "Ce plan ar trebui să aleg?",
+            a: "Free vă permite să încercați RepGet fără costuri, cu câteva articole și postări sociale în fiecare lună. Grow oferă mai multe articole și postări sociale, plus backlinkuri, iar Scale adaugă volume lunare mai mari. Comparați mai sus limitele pentru articole, postări sociale și cercetare ca să găsiți varianta potrivită.",
+          },
+        ],
+      },
+      {
+        title: "FACTURARE ȘI ABONAMENTE",
+        items: [
+          {
+            q: "Pot alege facturarea lunară sau anuală?",
+            a: "Da. Folosiți comutatorul Lunar / Anual de mai sus pentru a compara prețurile. Opțiunea anuală afișează un preț lunar echivalent; totalul anual se facturează în avans, conform planului ales.",
+          },
+          {
+            q: "Îmi pot anula abonamentul?",
+            a: "Puteți gestiona anularea din contul dumneavoastră. Accesul și facturarea după anulare urmează condițiile abonamentului prezentate la înregistrare.",
+          },
+          {
+            q: "Există o garanție de rambursare?",
+            a: "RepGet oferă o garanție de rambursare de 3 zile pentru prima plată a abonamentului, conform politicii de rambursare publicate.",
+            link: "Citiți politica de rambursare.",
+          },
+          {
+            q: "Pot trece la un plan superior când afacerea crește?",
+            a: "Puteți alege un plan cu mai mult conținut, mai multe postări sociale și o capacitate de cercetare mai mare. Consultați pagina de facturare sau contactați asistența pentru condițiile de trecere la un plan superior care se aplică contului dumneavoastră.",
+          },
+        ],
+      },
+      {
+        title: "CONȚINUT, REȚELE SOCIALE ȘI AUTOMATIZARE",
+        items: [
+          {
+            q: "Poate RepGet să publice articole pe site-ul meu?",
+            a: "RepGet acceptă fluxuri de publicare pentru WordPress, Shopify, Ghost, Webflow și alte platforme compatibile. Conectați-vă site-ul și configurați setările de publicare potrivite fluxului dumneavoastră de lucru.",
+          },
+          {
+            q: "Articolele vin cu imagini și metadate SEO?",
+            a: "Fiecare articol vine cu un titlu, o meta descriere și linkuri interne către pagini care există pe site-ul dumneavoastră. O imagine de copertă se adaugă atunci când generarea de imagini este disponibilă; dacă nu este, articolul este totuși scris și publicat, fără imagine. RepGet nu adaugă marcaj schema (date structurate) în articolele dumneavoastră.",
+          },
+          {
+            q: "Pot verifica conținutul înainte să fie publicat?",
+            a: "Parțial. Primul articol al unui site este publicat imediat ce este scris, indiferent de modul de publicare setat, ca să vedeți o postare reală pe site-ul dumneavoastră. Apoi, site-urile noi publică fiecare articol în ziua planificată. Din setările de publicare ale site-ului puteți alege să trimiteți articolele în CMS ca ciorne sau să le păstrați în RepGet până când le aprobați.",
+          },
+          {
+            q: "Pentru ce pot folosi creditele din perioada de probă?",
+            a: "În primele trei zile, cele 15 credite zilnice de probă pot fi folosite pentru funcțiile eligibile de distribuție pe rețelele sociale și de creare de conținut. Consumul și eligibilitatea sunt afișate în spațiul dumneavoastră de lucru.",
+          },
+          {
+            q: "Ce este AI Growth Copilot?",
+            a: "Growth Copilot este asistentul dumneavoastră AI din RepGet. Puneți întrebări despre traficul site-ului, articole, sănătatea site-ului, vizibilitatea în căutarea cu AI, backlinkuri și activitatea pe rețelele sociale. Folosește datele disponibile din spațiul de lucru conectat pentru a explica ce se întâmplă și poate sugera sau executa acțiuni compatibile după ce le confirmați.",
+          },
+          {
+            q: "Cum funcționează AI Social Opportunities?",
+            a: "RepGet vă ajută să găsiți discuții relevante pe rețelele sociale compatibile, redactează răspunsuri potrivite contextului și păstrează conversațiile organizate într-un singur spațiu de lucru. Dumneavoastră verificați și aprobați ce se publică. Conectarea canalelor și acțiunile de publicare sau de răspuns pot necesita credite.",
+          },
+          {
+            q: "Mesajele Growth Copilot sunt nelimitate?",
+            a: "În prezent, spațiul de lucru oferă cinci mesaje Growth Copilot gratuite pe zi, apoi un credit pentru fiecare mesaj suplimentar. Consultați contul dumneavoastră pentru limitele actuale și creditele necesare.",
+          },
+        ],
+      },
+      {
+        title: "SEO, VIZIBILITATE ÎN AI ȘI BACKLINKURI",
+        items: [
+          {
+            q: "Cum cercetează RepGet cuvintele-cheie din nișa mea?",
+            a: "RepGet cercetează și grupează termeni de căutare, ca să vă puteți planifica conținutul în jurul subiectelor relevante. Limitele de cercetare depind de plan: Free include 10 termeni, Grow 300, iar Scale 1.200.",
+          },
+          {
+            q: "Ce asistenți AI verifică RepGet?",
+            a: "RepGet verifică {assistants}. În fiecare săptămână adresează fiecărui asistent verificat, prin API și cu căutarea web activată, întrebările pe care le urmăriți (20 cu Grow, 50 cu Scale; Free face un instantaneu cu 5 întrebări pe lună), de mai multe ori, în limba dumneavoastră, și înregistrează în câte răspunsuri este menționată afacerea dumneavoastră și în ce loc. {notChecked} nu sunt verificați, așa că priviți rezultatul ca imaginea asistenților numiți aici, nu ca o măsură a întregii căutări cu AI.",
+          },
+          {
+            q: "Cum funcționează creditele pentru backlinkuri?",
+            a: "Planurile plătite oferă acces la rețeaua de parteneri RepGet pentru backlinkuri. Numărul de credite necesar variază de la o oportunitate la alta și pot fi disponibile credite suplimentare de cumpărat. O listare sau un sold de credite nu garantează un anumit plasament.",
+          },
+          {
+            q: "Garantează RepGet primele poziții în Google?",
+            a: "Nicio platformă nu poate garanta o anumită poziție în rezultatele căutării sau o mențiune în AI. RepGet oferă instrumente de cercetare, conținut și optimizare, concepute pentru îmbunătățiri constante în timp.",
+          },
+        ],
+      },
+      {
+        title: "BENEFICII DE VIZIBILITATE ȘI PROMOVARE",
+        items: [
+          {
+            q: "Grow și Scale includ funcții de promovare?",
+            a: "Scale le include: versiuni prioritare ale unui articol pe blogul RepGet, ale expunerii pe rețelele sociale și ale mențiunii în e-mail. Grow nu le include. Pentru a le avea împreună cu planul Grow, alegeți Grow + Visibility.",
+          },
+          {
+            q: "Ce înseamnă promovarea prioritară în Scale?",
+            a: "Scale acordă plasamentelor promoționale prioritate față de plasamentele standard, în limita disponibilității. Prioritatea nu garantează poziții în căutare, trafic sau conversii.",
+          },
+          {
+            q: "Ce include Grow + Visibility?",
+            a: "Grow + Visibility combină abonamentul Grow standard cu beneficiile de promovare prezentate mai sus: un articol pe blogul RepGet, promovare pe rețelele sociale și o mențiune în e-mail. Grow singur nu include aceste funcții de promovare; Scale include versiunile lor prioritare.",
+          },
+          {
+            q: "Grow + Visibility include perioada de probă gratuită de 3 zile?",
+            a: "Nu. Grow + Visibility este un abonament cu cumpărare directă. Prima plată, de {price}, se încasează la finalizarea comenzii, iar facturarea lunară începe când vă abonați. Perioada de probă gratuită de 3 zile nu este inclusă în acest pachet promoțional.",
+          },
+          {
+            q: "Unde ar putea fi prezentată afacerea mea?",
+            a: "Oferta include prezentarea pe rețelele sociale RepGet, un articol editorial pe blogul RepGet și expunere prin e-mailurile trimise abonaților.",
+          },
+          {
+            q: "Bonusurile promoționale sunt nelimitate în fiecare lună?",
+            a: "Nu. Funcțiile de promovare sunt extra față de abonamentul lunar la platformă; nu înseamnă postări sau e-mailuri nelimitate și nici rezultate garantate în clasament.",
+          },
+        ],
+      },
+    ],
+  },
+  trial: {
+    eyebrow: "Încercați înainte de prima plată",
+    titleLines: ["Începeți cu dovezi.", "Nu cu promisiuni."],
+    body: "Timp de trei zile primiți serviciul complet și obișnuit al planului: toate funcțiile, în ritmul zilnic al planului, plus 15 credite pe zi pentru funcțiile de distribuție pe rețelele sociale și de creare de conținut. Astăzi nu se încasează nimic, iar planul începe după perioada de probă, cu excepția cazului în care anulați înainte de final.",
+    points: ["3 zile gratuit", "Toate funcțiile planului", "Nicio plată astăzi"],
+    cta: "Începeți cu RepGet",
+    card1Kicker: "SPAȚIUL DUMNEAVOASTRĂ DE CONȚINUT",
+    card1Title: "Cum vă descoperă clienții afacerea online",
+    card1Status: "✓ Articol gata de verificat",
+    card2Kicker: "CREȘTERE CONECTATĂ",
+    card2Title: "O imagine clară a producției dumneavoastră",
+    card2Stats: [
+      { strong: "SEO", small: "Conținut" },
+      { strong: "AI", small: "Vizibilitate" },
+      { strong: "↗", small: "Backlinkuri" },
+    ],
+    note: "Perioada de probă gratuită durează trei zile. Facturarea abonamentului plătit urmează condițiile afișate la înregistrare. RepGet oferă și o garanție de rambursare de 3 zile pentru prima plată a abonamentului; consultați",
+    noteLink: "politica de rambursare",
+    noteEnd: ".",
+  },
+};
+
+const COPY: Record<Locale, PricingPageCopy> = { en, es, fr, it, de, ro };
 
 export function pricingPageCopy(locale: Locale): PricingPageCopy {
   return COPY[locale];

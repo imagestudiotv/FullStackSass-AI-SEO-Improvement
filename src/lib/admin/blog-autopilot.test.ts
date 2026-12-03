@@ -36,7 +36,7 @@ import {
   writeBlogAutopilotNow,
 } from "@/lib/admin/blog-autopilot";
 import { parseEntityLines, parseTopicLines } from "@/app/(site)/admin/blog/autopilot/autopilot-topics";
-import { DEFAULT_AUTOPILOT, readAutopilotSettings, romeHourLabel } from "@/lib/blog/autopilot/settings";
+import { autopilotLanguages, DEFAULT_AUTOPILOT, readAutopilotSettings, romeHourLabel } from "@/lib/blog/autopilot/settings";
 
 let test: TestDb;
 const ADMIN = "admin@repget.test";
@@ -60,7 +60,16 @@ const add = (...topics: string[]) => addBlogAutopilotTopics({ topics: topics.map
 describe("settings", () => {
   it("start off, at 06:00 UTC, in every language - until saved", async () => {
     expect(await readAutopilotSettings()).toEqual(DEFAULT_AUTOPILOT);
-    expect(DEFAULT_AUTOPILOT).toMatchObject({ enabled: false, runHour: 6, languages: ["es", "fr", "it", "de"] });
+    expect(DEFAULT_AUTOPILOT).toMatchObject({ enabled: false, runHour: 6, languages: ["es", "fr", "it", "de", "ro"] });
+  });
+
+  it("add Romanian to languages saved before the blog had it (2026-12-02), and keep a later choice as saved", () => {
+    const stored = ["es", "fr", "it", "de"];
+    expect(autopilotLanguages(stored, new Date("2026-11-14T04:08:00Z"))).toEqual(["es", "fr", "it", "de", "ro"]);
+    expect(autopilotLanguages(stored, new Date("2026-12-03T09:00:00Z"))).toEqual(["es", "fr", "it", "de"]);
+    expect(autopilotLanguages(["it"], new Date("2026-12-03T09:00:00Z"))).toEqual(["it"]);
+    // A form's own languages are taken as sent.
+    expect(autopilotLanguages(stored)).toEqual(["es", "fr", "it", "de"]);
   });
 
   it("are saved, cleaned, and the change is in the admin log", async () => {
@@ -84,6 +93,20 @@ describe("settings", () => {
     }
     // A form that does not send it (from before the setting): one a day.
     expect(await saveBlogAutopilotSettings({ enabled: true, runHour: 5, languages: [] })).toMatchObject({ ok: true, data: { articlesPerDay: 1 } });
+  });
+
+  it("write new posts as Dumitru Culiuc by default, or as the RepGet team (Daniel, 2026-12-02)", async () => {
+    expect(DEFAULT_AUTOPILOT.author).toBe("Dumitru Culiuc");
+    expect((await readAutopilotSettings()).author).toBe("Dumitru Culiuc");
+    // Saved before the setting existed: the column's default.
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [] })).toMatchObject({ ok: true, data: { author: "Dumitru Culiuc" } });
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [], author: "RepGet team" })).toMatchObject({ ok: true, data: { author: "RepGet team" } });
+    expect((await readAutopilotSettings()).author).toBe("RepGet team");
+    // A form that does not send it keeps the choice.
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [] })).toMatchObject({ ok: true, data: { author: "RepGet team" } });
+    expect(await saveBlogAutopilotSettings({ enabled: false, runHour: 6, languages: [], author: "Jane Doe" })).toEqual({ ok: false, error: "Choose who the articles are written as" });
+    const log = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.action, "blog.autopilot_settings_saved"));
+    expect(log.some((entry) => (entry.detail as { author?: string } | null)?.author === "RepGet team")).toBe(true);
   });
 
   it("are for administrators only", async () => {

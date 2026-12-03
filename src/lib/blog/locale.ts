@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
+import { pluralForm } from "@/lib/i18n/format";
 
 /**
  * The blog in more than one language (client, 2026-10-09: the same articles
@@ -28,6 +29,7 @@ export const LANGUAGE_NAMES: Record<Locale, string> = {
   fr: "Français",
   it: "Italiano",
   de: "Deutsch",
+  ro: "Română",
 };
 
 /** The language's name in English, for the admin panel. */
@@ -37,6 +39,7 @@ export const LANGUAGE_NAMES_EN: Record<Locale, string> = {
   fr: "French",
   it: "Italian",
   de: "German",
+  ro: "Romanian",
 };
 
 export function isBlogLocale(value: unknown): value is Locale {
@@ -116,6 +119,11 @@ export type BlogChrome = {
   authorEyebrow: string;
   /** The team's description on its author page, and in its structured data. */
   authorBio: string;
+  /**
+   * How the articles are written, on the author pages (Google News readiness,
+   * 2026-12-02): drafted with AI, then edited and fact-checked by people.
+   */
+  aiDisclosure: string;
   /** The author page's meta description, without its full stop (" - Page N" goes before it). */
   authorMetaDescription: string;
   /** The author page's list of posts. */
@@ -161,6 +169,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "RepGet team",
     authorEyebrow: "Author",
     authorBio: "The team behind RepGet. We write practical guides to keyword research, SEO content, publishing, backlinks, and getting your business found on Google and named by AI assistants.",
+    aiDisclosure: "Our articles are drafted with AI, then edited and fact-checked by the RepGet team.",
     authorMetaDescription: "Guides and playbooks from the RepGet team on getting found on Google and cited by AI assistants",
     articlesHeading: "Articles",
     authorNoneYet: "The team's first article is on its way.",
@@ -198,6 +207,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "El equipo de RepGet",
     authorEyebrow: "Autor",
     authorBio: "El equipo detrás de RepGet. Escribimos guías prácticas sobre investigación de palabras clave, contenido SEO, publicación y backlinks, y sobre cómo conseguir que su negocio aparezca en Google y que los asistentes de IA lo mencionen.",
+    aiDisclosure: "Nuestros artículos se redactan con IA y después el equipo de RepGet los edita y verifica los datos.",
     authorMetaDescription: "Guías y estrategias del equipo de RepGet para aparecer en Google y lograr que los asistentes de IA citen su negocio",
     articlesHeading: "Artículos",
     authorNoneYet: "Todavía no hay artículos del equipo en español.",
@@ -235,6 +245,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "L’équipe RepGet",
     authorEyebrow: "Auteur",
     authorBio: "L’équipe derrière RepGet. Nous écrivons des guides pratiques sur la recherche de mots-clés, le contenu SEO, la publication et les backlinks, et sur la façon de rendre votre entreprise visible sur Google et citée par les assistants d’IA.",
+    aiDisclosure: "Nos articles sont d’abord rédigés avec l’IA, puis relus, corrigés et vérifiés par l’équipe RepGet.",
     authorMetaDescription: "Guides et méthodes de l’équipe RepGet pour être trouvé sur Google et cité par les assistants d’IA",
     articlesHeading: "Articles",
     authorNoneYet: "Pas encore d’articles de l’équipe en français.",
@@ -272,6 +283,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "Il team RepGet",
     authorEyebrow: "Autore",
     authorBio: "Il team dietro RepGet. Scriviamo guide pratiche su ricerca delle parole chiave, contenuti SEO, pubblicazione e backlink, e su come far trovare la sua attività su Google e farla citare dagli assistenti IA.",
+    aiDisclosure: "I nostri articoli nascono come bozze scritte con l’IA, poi il team RepGet li rivede e ne verifica i fatti.",
     authorMetaDescription: "Guide e strategie del team RepGet per farsi trovare su Google ed essere citati dagli assistenti IA",
     articlesHeading: "Articoli",
     authorNoneYet: "Non ci sono ancora articoli del team in italiano.",
@@ -309,6 +321,7 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     teamName: "Das RepGet-Team",
     authorEyebrow: "Autor",
     authorBio: "Das Team hinter RepGet. Wir schreiben praktische Leitfäden zu Keyword-Recherche, SEO-Inhalten, Veröffentlichung und Backlinks – und dazu, wie Ihr Unternehmen bei Google gefunden und von KI-Assistenten genannt wird.",
+    aiDisclosure: "Unsere Artikel werden mit KI entworfen und anschließend vom RepGet-Team redigiert und auf Fakten geprüft.",
     authorMetaDescription: "Leitfäden und Strategien des RepGet-Teams, um bei Google gefunden und von KI-Assistenten zitiert zu werden",
     articlesHeading: "Artikel",
     authorNoneYet: "Noch keine Artikel des Teams auf Deutsch.",
@@ -319,9 +332,47 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     newer: "Neuere",
     older: "Ältere",
   },
+  ro: {
+    aiDisclosure: "Articolele noastre sunt scrise inițial cu ajutorul AI, apoi editate și verificate de echipa RepGet.",
+    minRead: "{n} min de lectură",
+    updated: "Actualizat pe {date}",
+    shortAnswer: "Pe scurt",
+    inThisArticle: "În acest articol",
+    faq: "Întrebări frecvente",
+    sources: "Surse",
+    keepReading: "Citiți mai departe",
+    advertisement: "Publicitate",
+    home: "Acasă",
+    blog: "Blog",
+    titleLead: "Blogul",
+    titleAccent: "RepGet",
+    intro:
+      "Ghiduri și strategii pentru noua eră a căutării: cum să fiți găsiți pe Google și cum ajung ChatGPT, Claude, Gemini și Perplexity să vă recomande afacerea.",
+    metaTitle: "Blog",
+    metaDescription:
+      "Ghiduri și strategii pentru a fi găsiți pe Google și citați de asistenții AI, scrise pentru cei care conduc o afacere.",
+    latest: "Cele mai noi articole",
+    articles: "{n} articol|{n} articole|{n} de articole",
+    alsoIn: "Disponibil și în",
+    inEnglish: "Articole în limba engleză",
+    noneYet: "Încă nu există articole în limba română. Iată cele mai noi articole în limba engleză.",
+    sectionEmpty: "Această categorie nu are încă articole în limba română.",
+    teamName: "Echipa RepGet",
+    authorEyebrow: "Autor",
+    authorBio: "Echipa din spatele RepGet. Scriem ghiduri practice despre cercetarea cuvintelor-cheie, conținutul SEO, publicare și backlinkuri și despre cum să vă găsească clienții afacerea pe Google și în răspunsurile asistenților AI.",
+    authorMetaDescription: "Ghiduri și strategii de la echipa RepGet pentru a fi găsiți pe Google și citați de asistenții AI",
+    articlesHeading: "Articole",
+    authorNoneYet: "Echipa nu are încă articole în limba română.",
+    readInEnglish: "Vedeți toate articolele în limba engleză",
+    pagination: "Pagini",
+    pageN: "Pagina {page}",
+    pageOf: "Pagina {page} din {pages}",
+    newer: "Mai noi",
+    older: "Mai vechi",
+  },
 };
 
-const DATE_LOCALES: Record<Locale, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE" };
+const DATE_LOCALES: Record<Locale, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", ro: "ro-RO" };
 
 /** An ISO day (YYYY-MM-DD) as the blog shows it, in the post's language. */
 export function blogDate(iso: string, locale: Locale): string {
@@ -336,7 +387,6 @@ export function blogDate(iso: string, locale: Locale): string {
 /** "{n} min read" and friends: one form, or "one|many". */
 export function fill(template: string, values: Record<string, string | number>): string {
   const n = typeof values.n === "number" ? values.n : null;
-  const [one, many] = template.split("|");
-  const chosen = many !== undefined && n !== null && n !== 1 ? many : one;
+  const chosen = n === null ? template.split("|")[0] : pluralForm(template, n);
   return chosen.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
 }

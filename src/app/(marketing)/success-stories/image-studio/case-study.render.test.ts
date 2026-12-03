@@ -162,11 +162,11 @@ describe("the Image Studio case study", () => {
     expect(breadcrumbs.itemListElement.map((item: { name: string }) => item.name)).toEqual(visible);
   });
 
-  it("is one page in five languages for search engines", () => {
+  it("is one page in every language for search engines", () => {
     const meta = caseStudyMetadata("it");
     expect(meta.title).toBe("Caso di studio: Image Studio");
     expect(meta.alternates?.canonical).toBe("/it/success-stories/image-studio");
-    expect(Object.keys(meta.alternates?.languages ?? {}).sort()).toEqual(["de", "en", "es", "fr", "it", "x-default"]);
+    expect(Object.keys(meta.alternates?.languages ?? {}).sort()).toEqual(["de", "en", "es", "fr", "it", "ro", "x-default"]);
   });
 
   it("is a 404 under /en and under a language the site does not have", async () => {

@@ -132,4 +132,26 @@ export const PAYPAL_PLAN_CHANGE_COPY: Record<Locale, PayPalPlanChangeCopy> = {
       failed: "PayPal hat den Tarifwechsel nicht abgeschlossen. Unser Team wurde informiert und meldet sich bei Ihnen.",
     },
   },
+  ro: {
+    intervalSwitch:
+      "PayPal nu poate trece între facturarea lunară și cea anuală. Pentru a schimba, anulați abonamentul PayPal; când se încheie perioada plătită, puteți alege acest plan cu cardul sau prin PayPal.",
+    payTitle: (plan) => `Trecerea la ${plan} așteaptă plata`,
+    payBody: (amount) =>
+      `Trecerea la un plan superior prin PayPal se plătește în doi pași: mai întâi diferența pentru restul acestei perioade de facturare (${amount}), apoi aprobați noul preț în PayPal. Nimic nu se schimbă până când nu sunt finalizați ambii pași.`,
+    payButton: "Plătiți diferența prin PayPal",
+    approveTitle: (plan) => `Aprobați în PayPal trecerea la ${plan}`,
+    approveBody: "PayPal are nevoie de aprobarea dumneavoastră pentru noul preț. Planul se schimbă după ce îl aprobați.",
+    approveBodyPaid:
+      "Diferența este plătită. Acum PayPal are nevoie de aprobarea dumneavoastră pentru noul preț, care se aplică de la următoarea dată de facturare. Dacă nu este aprobat în 72 de ore, diferența se rambursează.",
+    approveButton: "Aprobați în PayPal",
+    scheduled: (plan, date) => `Acest site trece la ${plan} pe ${date}. Până atunci păstrează planul deja plătit.`,
+    refunding: (amount) => `Schimbarea planului nu a fost finalizată, așa că diferența (${amount}) se rambursează în contul dumneavoastră PayPal.`,
+    result: {
+      completed: "Planul dumneavoastră a fost schimbat.",
+      pending: "PayPal încă confirmă schimbarea planului. Această pagină se actualizează imediat ce se confirmă.",
+      cancelled: "Schimbarea planului a fost anulată. Nu s-a încasat nimic, iar planul a rămas neschimbat.",
+      refunded: "Schimbarea planului nu a fost finalizată. Diferența plătită se rambursează în contul dumneavoastră PayPal.",
+      failed: "PayPal nu a finalizat schimbarea planului. Echipa noastră a fost anunțată și vă va contacta.",
+    },
+  },
 };

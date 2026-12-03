@@ -114,7 +114,7 @@ describe("the language tabs", () => {
     expect(tab(html, "/admin/blog?lang=it")).toContain('<span lang="it">Italiano</span>');
     expect(tab(html, "/admin/blog?lang=it")).toMatch(/>4<span class="sr-only"> posts<\/span>/);
     // The site's other languages are a click away.
-    expect(addable(html)).toEqual(["/admin/blog?lang=es", "/admin/blog?lang=fr", "/admin/blog?lang=de"]);
+    expect(addable(html)).toEqual(["/admin/blog?lang=es", "/admin/blog?lang=fr", "/admin/blog?lang=de", "/admin/blog?lang=ro"]);
     expect(html).toContain("It stays once a post is saved in it.");
   });
 
@@ -171,7 +171,7 @@ describe("the language tabs", () => {
     expect(tab(html, "/admin/blog?lang=es")).toContain('aria-current="page"');
     expect(html).toContain("No Spanish posts yet");
     expect(html).toMatch(/href="\/admin\/blog\/new\?lang=es"[^>]*>(?:(?!<\/a>)[\s\S])*New Spanish post/);
-    expect(addable(html)).toEqual(["/admin/blog?lang=fr", "/admin/blog?lang=de"]);
+    expect(addable(html)).toEqual(["/admin/blog?lang=fr", "/admin/blog?lang=de", "/admin/blog?lang=ro"]);
   });
 
   it("shows English for a language the site does not have", async () => {

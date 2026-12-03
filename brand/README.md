@@ -7,6 +7,7 @@ size can be produced from the source rather than by upscaling a favicon.
 | --- | --- | --- |
 | `repget-logo-source.png` | 2757x690 | Horizontal lockup: mark + wordmark, transparent |
 | `repget-mark-source.png` | 390x436 | Mark only, transparent. **Not square**, despite the original filename saying 512 |
+| `fonts/Inter-ExtraBold-ascii.ttf` | 37 KB | Inter ExtraBold (800), printable ASCII only, for the share picture `src/app/opengraph-image.tsx`. SIL Open Font License, `fonts/OFL.txt`. From Google Fonts (`css2?family=Inter:wght@800&text=...`) |
 
 ## What is generated, and why
 

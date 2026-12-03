@@ -114,6 +114,13 @@ export type StartFreePlanInput = {
   websiteId: string;
   /** The signed-in address is confirmed (Better Auth user.emailVerified). */
   emailVerified: boolean;
+  /**
+   * Started by RepGet when the website's analysis finished (lib/plans/
+   * auto-free.ts), not by a press: nobody is signed in to confirm an address.
+   * Every other check - the cap, one per workspace, website and domain, never
+   * over a paid plan - is the same.
+   */
+  automatic?: boolean;
 };
 
 export type StartFreePlanRefusal =
@@ -151,7 +158,19 @@ export type StartFreePlanResult =
  * one: the row moves to it (the old domain is released).
  */
 export async function startFreePlan(input: StartFreePlanInput, executor: Executor = db): Promise<StartFreePlanResult> {
-  if (!input.emailVerified) return { ok: false, reason: "email_unverified" };
+  if (!input.emailVerified && !input.automatic) {
+    /*
+      Free that RepGet already started for this very website (auto-free.ts):
+      the press only confirms it, so no code is asked. Anything else needs one.
+    */
+    const [own] = await executor
+      .select({ id: freePlanAccounts.id })
+      .from(freePlanAccounts)
+      .innerJoin(websites, eq(websites.id, freePlanAccounts.websiteId))
+      .where(and(eq(freePlanAccounts.organizationId, input.organizationId), eq(freePlanAccounts.websiteId, input.websiteId)))
+      .limit(1);
+    return own ? { ok: true, alreadyStarted: true } : { ok: false, reason: "email_unverified" };
+  }
 
   return executor.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${CAP_LOCK}))`);

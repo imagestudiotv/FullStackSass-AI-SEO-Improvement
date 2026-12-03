@@ -18,6 +18,7 @@ const DATE_TAGS: Record<Locale, string> = {
   fr: "fr-FR",
   it: "it-IT",
   de: "de-DE",
+  ro: "ro-RO",
 };
 
 /** The BCP 47 tag for a locale, for any Intl call. */
@@ -81,15 +82,29 @@ export function format(
  * language's entry, where a translator can see it, instead of encoding it as
  * a ternary in shared code.
  *
- * Only the two-form languages we ship are handled (en, es, fr, it, de all
- * distinguish exactly one from everything else). A language with dual or
- * paucal forms would need Intl.PluralRules here.
+ * en, es, fr, it and de distinguish exactly one from everything else: two
+ * forms, "one|many". Romanian has three, and its entries carry all three,
+ * "one|few|other": "{count} articol|{count} articole|{count} de articole"
+ * (few is 0, 2-19 and any number ending in 01-19; 20 and up take "de").
+ * pluralForm tells them apart by the number of forms, so the shared code
+ * needs no locale. A two-form reader of a three-form template would show
+ * the few form for every count but 1 - wrong only from 20 up, never broken.
  */
 export function plural(
   template: string,
   count: number,
   values: Record<string, string | number> = {},
 ): string {
-  const [one = "", many = ""] = template.split("|");
-  return format(count === 1 ? one : many, { ...values, count });
+  return format(pluralForm(template, count), { ...values, count });
+}
+
+const ROMANIAN_PLURALS = new Intl.PluralRules("ro-RO");
+
+/** The form of a "one|many" or Romanian "one|few|other" template for a count, unfilled. */
+export function pluralForm(template: string, count: number): string {
+  if (!template.includes("|")) return template;
+  const [one = "", many = "", other] = template.split("|");
+  if (other === undefined) return count === 1 ? one : many;
+  const category = ROMANIAN_PLURALS.select(count);
+  return category === "one" ? one : category === "few" ? many : other;
 }

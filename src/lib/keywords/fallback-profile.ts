@@ -2,7 +2,8 @@ import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { gscMetrics, websites } from "@/lib/db/schema";
-import { fetchHomepage, type PageSnapshot } from "@/lib/websites/crawl";
+import { type PageSnapshot } from "@/lib/websites/crawl";
+import { fetchHomepageOrPublic } from "@/lib/websites/public-read";
 import { extractProfile, type ExtractedProfile } from "@/lib/websites/extract";
 import { isPublicWebsiteUrl } from "@/lib/websites/url";
 import type { SeedInput, SeedKeyword } from "@/lib/keywords/seeds";
@@ -92,7 +93,8 @@ export function signalsSnapshot(input: { url: string; domain: string; queries: s
 export async function readSiteProfile(url: string): Promise<{ profile: ExtractedProfile; textLength: number } | null> {
   let snapshot: PageSnapshot;
   try {
-    snapshot = await fetchHomepage(url, isPublicWebsiteUrl);
+    // As the analysis reads it: the public API or feed when the homepage refuses us.
+    snapshot = await fetchHomepageOrPublic(url, isPublicWebsiteUrl);
   } catch {
     return null;
   }

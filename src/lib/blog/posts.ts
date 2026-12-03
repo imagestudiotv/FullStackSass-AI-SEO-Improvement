@@ -59,9 +59,14 @@ export function toBlogPost(
     publishedAt: day(row.publishedAt),
     // Only a revision on a later day reads as an update.
     updatedAt: row.revisedAt && day(row.revisedAt) > day(row.publishedAt) ? day(row.revisedAt) : undefined,
+    // The same moments with their time, for structured data (the page shows the day).
+    publishedTime: row.publishedAt.toISOString(),
+    updatedTime: row.revisedAt && day(row.revisedAt) > day(row.publishedAt) ? row.revisedAt.toISOString() : undefined,
     author: row.author,
     readingMinutes: 0,
     shortAnswer: row.shortAnswer ?? undefined,
+    // Posts written before the TL;DR (2026-12-02) have none: no box, rather than an empty one.
+    tldr: row.tldr && row.tldr.length > 0 ? row.tldr : undefined,
     faqs: row.faqs.length > 0 ? row.faqs : undefined,
     sources: row.sources.length > 0 ? row.sources : undefined,
     body: row.bodyHtml,

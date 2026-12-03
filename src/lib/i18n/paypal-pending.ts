@@ -79,4 +79,15 @@ export const PAYPAL_PENDING_COPY: Record<Locale, PayPalPendingCopy> = {
     promptBody: "Sie haben begonnen, diese Website mit PayPal zu bezahlen, aber nicht abgeschlossen. Um anders zu bezahlen, stornieren Sie zuerst diese PayPal-Zahlung. Wenn Sie sie nicht bestätigt haben, wurde nichts abgebucht.",
     cancelAndContinue: "Stornieren und fortfahren",
   },
+  ro: {
+    title: "O plată PayPal a fost începută, dar nu și finalizată",
+    body: "Până când nu este anulată, acest site nu poate fi plătit cu cardul și nici trecut pe alt plan. Dacă ați aprobat-o în PayPal, așteptați un minut și reîncărcați această pagină.",
+    cancel: "Anulați plata PayPal",
+    cancelling: "Se anulează…",
+    cancelled: "Anulată. Acum puteți plăti cu cardul sau alege alt plan.",
+    paid: "PayPal indică faptul că plata a fost efectuată. Planul dumneavoastră este în curs de înregistrare.",
+    failed: "PayPal nu a confirmat-o. Încercați din nou peste câteva momente.",
+    promptBody: "Ați început să plătiți pentru acest site cu PayPal, dar nu ați finalizat. Pentru a plăti altfel, anulați mai întâi acea plată PayPal. Dacă nu ați aprobat-o, nu s-a încasat nimic.",
+    cancelAndContinue: "Anulați-o și continuați",
+  },
 };

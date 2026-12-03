@@ -4,6 +4,7 @@ import { repairSectionLinks } from "@/lib/articles/toc";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { comparableLinkUrl, followedRel } from "@/lib/backlinks/follow";
 import { HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
+import { BANNER_SELECTOR } from "@/lib/articles/blocks/banner-html";
 import { siteUrl } from "@/lib/site-url";
 
 /**
@@ -51,19 +52,63 @@ import { siteUrl } from "@/lib/site-url";
  */
 
 /**
- * The credit line, recognised by its words (any link target, any case) - the
- * current wording and the earlier "Powered by RepGet", so republishing an
- * older article replaces its line instead of adding a second one.
+ * The credit line in the article's language (2026-12-02): the words around
+ * the link, which is always the same <a>RepGet</a>. Article languages, not
+ * the app's: an article can be in Romanian, Portuguese, Dutch or Polish.
+ * Every sentence is at least 24 characters, for the reason above. English
+ * for any other language.
  */
-const CREDIT_TEXT = /^\s*(this article was )?powered by repget\.?\s*$/i;
+const CREDIT_WORDS: Readonly<Record<string, { before: string; after: string }>> = {
+  en: { before: "This article was powered by ", after: "" },
+  es: { before: "Este artículo fue creado con ", after: "" },
+  fr: { before: "Cet article a été créé avec ", after: "" },
+  it: { before: "Questo articolo è stato creato con ", after: "" },
+  de: { before: "Dieser Artikel wurde mit ", after: " erstellt" },
+  ro: { before: "Acest articol a fost creat cu ", after: "" },
+  pt: { before: "Este artigo foi criado com ", after: "" },
+  nl: { before: "Dit artikel is gemaakt met ", after: "" },
+  pl: { before: "Ten artykuł powstał dzięki ", after: "" },
+};
+
+const LANGUAGE_NAMES: Readonly<Record<string, string>> = {
+  english: "en", spanish: "es", español: "es", french: "fr", français: "fr", italian: "it", italiano: "it",
+  german: "de", deutsch: "de", romanian: "ro", română: "ro", portuguese: "pt", português: "pt",
+  dutch: "nl", nederlands: "nl", polish: "pl", polski: "pl",
+};
+
+/** "it" for "Italian", "it" or "it-IT"; "en" when it is none we have words for. */
+export function creditLanguage(language: string | null | undefined): string {
+  const value = (language ?? "").trim().toLowerCase();
+  const code = LANGUAGE_NAMES[value] ?? value.split(/[-_]/)[0];
+  return Object.hasOwn(CREDIT_WORDS, code) ? code : "en";
+}
+
+const creditKey = (text: string) => text.normalize("NFC").replace(/\s+/g, " ").trim().replace(/\.$/, "").toLowerCase();
+
+/**
+ * The credit line, recognised by its words (any link target, any case) - in
+ * every language above, and the earlier "Powered by RepGet" - so
+ * republishing an older article, or one whose language changed, replaces its
+ * line instead of adding a second one.
+ */
+const CREDIT_TEXTS: ReadonlySet<string> = new Set([
+  "powered by repget",
+  ...Object.values(CREDIT_WORDS).map((words) => creditKey(`${words.before}RepGet${words.after}`)),
+]);
+
+export function isCreditLine(text: string): boolean {
+  return CREDIT_TEXTS.has(creditKey(text));
+}
 
 /** The public address the credit line links to. See lib/site-url.ts. */
 export function poweredByUrl(): string {
   return `${siteUrl()}/`;
 }
 
-export function poweredByHtml(): string {
-  return `<p><small>This article was powered by <a href="${poweredByUrl()}" target="_blank" rel="noopener nofollow">RepGet</a></small></p>`;
+/** The credit line in the article's language (CREDIT_WORDS; English when unknown). The link is the same in every language. */
+export function poweredByHtml(language?: string | null): string {
+  const words = CREDIT_WORDS[creditLanguage(language)];
+  return `<p><small>${words.before}<a href="${poweredByUrl()}" target="_blank" rel="noopener nofollow">RepGet</a>${words.after}</small></p>`;
 }
 
 export type DeliveryOptions = {
@@ -76,6 +121,11 @@ export type DeliveryOptions = {
    * (placementUrlsForArticle). Links to them go out without nofollow.
    */
   followUrls?: readonly string[];
+  /**
+   * The article's language, for the credit line: a translation's language
+   * code, else the website's language ("Italian", "it"). English when unset.
+   */
+  language?: string | null;
 };
 
 export function prepareForDelivery(html: string, options: DeliveryOptions): string {
@@ -85,16 +135,18 @@ export function prepareForDelivery(html: string, options: DeliveryOptions): stri
 
   // Every existing credit line, wherever it is: exactly one is added back below.
   for (const block of $("p").toArray()) {
-    if (CREDIT_TEXT.test($(block).text())) $(block).remove();
+    if (isCreditLine($(block).text())) $(block).remove();
   }
 
-  $("img").each((index, image) => {
-    if (index === 0) $(image).attr("loading", "eager");
+  // The article's first picture loads at once; a banner's small logo (lazy) is not it.
+  const first = $("img").toArray().find((image) => $(image).closest(BANNER_SELECTOR).length === 0);
+  $("img").each((_, image) => {
+    if (image === first) $(image).attr("loading", "eager");
     else if (!$(image).attr("loading")) $(image).attr("loading", "lazy");
     if (!$(image).attr("decoding")) $(image).attr("decoding", "async");
     // Last, so repeated delivery has stable attribute ordering too. A
-    // picture in an HTML block keeps the size its design gives it.
-    if ($(image).closest(HTML_BLOCK_SELECTOR).length === 0) $(image).attr("style", "max-width:100%;height:auto");
+    // picture in an HTML block, or a banner's logo, keeps the size its design gives it.
+    if ($(image).closest(`${HTML_BLOCK_SELECTOR}, ${BANNER_SELECTOR}`).length === 0) $(image).attr("style", "max-width:100%;height:auto");
   });
 
   for (const cell of $("td, th").toArray()) {
@@ -118,6 +170,6 @@ export function prepareForDelivery(html: string, options: DeliveryOptions): stri
   }
 
   let out = $.html().trim();
-  if (options.poweredBy) out = `${out}\n${poweredByHtml()}`;
+  if (options.poweredBy) out = `${out}\n${poweredByHtml(options.language)}`;
   return out;
 }

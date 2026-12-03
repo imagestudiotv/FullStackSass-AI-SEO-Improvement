@@ -2,6 +2,7 @@ import "server-only";
 
 import { eq } from "drizzle-orm";
 
+import { autopilotAuthor, DEFAULT_AUTOPILOT_AUTHOR, type AutopilotAuthor } from "@/lib/blog/authors";
 import { db } from "@/lib/db";
 import { blogAutopilot } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
@@ -42,6 +43,8 @@ export type AutopilotSettings = {
   articlesPerDay: number;
   /** Also written in these, besides English. */
   languages: AutopilotLanguage[];
+  /** Who new posts are written as (Daniel, 2026-12-02): Dumitru Culiuc by default, or the RepGet team. */
+  author: AutopilotAuthor;
   updatedBy: string | null;
   updatedAt: Date | null;
 };
@@ -49,12 +52,13 @@ export type AutopilotSettings = {
 /** The most articles a day: one an hour, one at a time, each about $0.90 in five languages. */
 export const AUTOPILOT_MAX_PER_DAY = 5;
 
-/** Until an administrator saves the settings: off, one a day at 06:00 UTC (08:00 in Rome in summer), every language. */
+/** Until an administrator saves the settings: off, one a day at 06:00 UTC (08:00 in Rome in summer), every language, by Dumitru Culiuc. */
 export const DEFAULT_AUTOPILOT: AutopilotSettings = {
   enabled: false,
   runHour: 6,
   articlesPerDay: 1,
   languages: [...AUTOPILOT_LANGUAGES],
+  author: DEFAULT_AUTOPILOT_AUTHOR,
   updatedBy: null,
   updatedAt: null,
 };
@@ -78,9 +82,24 @@ export function isAutopilotLanguage(value: unknown): value is AutopilotLanguage 
   return typeof value === "string" && (AUTOPILOT_LANGUAGES as readonly string[]).includes(value);
 }
 
-/** The stored languages, cleaned: known ones only, each once, in the blog's order. */
-export function autopilotLanguages(value: unknown): AutopilotLanguage[] {
+/**
+ * Blog languages added after the autopilot first shipped, with the day each
+ * arrived. Settings saved before that day never saw the language's box, so it
+ * is on for them, as every language is by default; once an administrator
+ * saves the settings again, the boxes as saved decide (Romanian, 2026-12-02).
+ */
+export const AUTOPILOT_LANGUAGES_ADDED: Partial<Record<AutopilotLanguage, Date>> = {
+  ro: new Date("2026-12-02T00:00:00Z"),
+};
+
+/** The stored languages, cleaned: known ones only, each once, in the blog's order, plus any added since they were saved. */
+export function autopilotLanguages(value: unknown, savedAt: Date | null = null): AutopilotLanguage[] {
   const wanted = new Set(Array.isArray(value) ? value.filter(isAutopilotLanguage) : []);
+  if (savedAt) {
+    for (const [language, added] of Object.entries(AUTOPILOT_LANGUAGES_ADDED) as [AutopilotLanguage, Date][]) {
+      if (savedAt < added) wanted.add(language);
+    }
+  }
   return AUTOPILOT_LANGUAGES.filter((language) => wanted.has(language));
 }
 
@@ -92,7 +111,8 @@ export async function readAutopilotSettings(executor: Executor = db): Promise<Au
     enabled: row.enabled,
     runHour: Math.min(Math.max(Math.trunc(row.runHour), 0), 23),
     articlesPerDay: Math.min(Math.max(Math.trunc(row.articlesPerDay), 1), AUTOPILOT_MAX_PER_DAY),
-    languages: autopilotLanguages(row.languages),
+    languages: autopilotLanguages(row.languages, row.updatedAt),
+    author: autopilotAuthor(row.author),
     updatedBy: row.updatedBy,
     updatedAt: row.updatedAt,
   };

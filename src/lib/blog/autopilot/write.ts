@@ -7,7 +7,9 @@ import { CUSTOMER_STORIES_SLUG } from "@/lib/blog/engagement";
 import { keywordReport } from "@/lib/blog/keywords";
 import { blogPath } from "@/lib/blog/locale";
 import { blogSiteHosts, type BlogPostInput } from "@/lib/blog/post-fields";
-import { blogSlug, TEAM_AUTHOR, type BlogFaq } from "@/lib/blog/shared";
+import { DEFAULT_AUTOPILOT_AUTHOR } from "@/lib/blog/authors";
+import { blogSlug, type BlogFaq } from "@/lib/blog/shared";
+import { TLDR_LIMITS, tldrPoints } from "@/lib/blog/tldr";
 import { db } from "@/lib/db";
 import { blogCategories, blogPosts } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
@@ -95,6 +97,8 @@ export type ArticlePlan = {
   secondaryKeywords: string[];
   category: string;
   shortAnswer: string;
+  /** The TL;DR: 3-5 short points (lib/blog/tldr.ts). Absent in a plan saved before it (2026-12-02). */
+  tldr?: string[];
   reader: string;
   opening: string;
   sections: PlannedSection[];
@@ -301,6 +305,7 @@ function planSchema(categories: string[], comparison = false): Record<string, un
       secondaryKeywords: STRINGS,
       category: { type: "string", enum: categories },
       shortAnswer: STRING,
+      tldr: STRINGS,
       reader: STRING,
       opening: STRING,
       sections: {
@@ -332,6 +337,7 @@ function planSchema(categories: string[], comparison = false): Record<string, un
       "secondaryKeywords",
       "category",
       "shortAnswer",
+      "tldr",
       "reader",
       "opening",
       "sections",
@@ -353,6 +359,7 @@ const PLAN_REQUEST = [
   "- secondaryKeywords: 3 to 6 related phrases people search with; none repeats the primary keyword.",
   "- category: the best fit from <categories>.",
   "- shortAnswer: plain text (no HTML), 330 to 430 characters: the direct answer to the article's main question in two to four sentences, as in the examples.",
+  "- tldr: the article's TL;DR, shown after the short answer: 3 to 5 points, plain text (no HTML, no list markers), each one sentence of 60 to 160 characters with a concrete takeaway the article backs up. Together they sum the article up; none repeats the short answer word for word.",
   "- reader: in a sentence, who this is for and what they can do after reading.",
   "- opening: in a sentence or two, the concrete situation the article opens with.",
   '- sections: 10 to 13, in reading order. For each: heading (its H2), covers (what it says, specifically, in a sentence or two), subheadings (its H3s, 0 to 4), table (what its table compares and its columns, or empty), links (the full addresses it links to, only from <repget_pages> or <blog_posts>; may be empty). Include a worked example and a practical plan or checklist. The second-to-last is "Where RepGet fits" and the last is "The bottom line".',
@@ -417,6 +424,7 @@ export function readPlan(value: Record<string, unknown>, context: WriterContext)
     secondaryKeywords: strings(value.secondaryKeywords).slice(0, 8),
     category,
     shortAnswer: oneLine(value.shortAnswer),
+    tldr: tldrPoints(strings(value.tldr)).filter((point) => point.length <= TLDR_LIMITS.point).slice(0, 5),
     reader: oneLine(value.reader),
     opening: oneLine(value.opening),
     sections,
@@ -427,6 +435,7 @@ export function readPlan(value: Record<string, unknown>, context: WriterContext)
   if (plan.seoTitle.length > 60) warnings.push(`The search title is ${plan.seoTitle.length} characters; search results show about 60.`);
   if (plan.description.length < 120 || plan.description.length > 158) warnings.push(`The description is ${plan.description.length} characters; 120 to 158 shows best in search results.`);
   if (!plan.shortAnswer) warnings.push("The short answer is empty.");
+  if ((plan.tldr?.length ?? 0) < 3) warnings.push(`The TL;DR has ${plan.tldr?.length ?? 0} of its 3 to 5 points.`);
   if (pictures.length < 2) warnings.push(`The plan has ${pictures.length} of its 2 picture ideas.`);
   const last = sections.at(-1)?.heading.toLowerCase() ?? "";
   if (!last.startsWith("the bottom line")) warnings.push('The last section is not "The bottom line".');
@@ -665,6 +674,8 @@ export async function finishDraft(
   plan: ArticlePlan,
   parts: Pick<WrittenPart, "html" | "faqs">[],
   planWarnings: string[] = [],
+  /** Who the post is written as: the autopilot's setting (lib/blog/autopilot/settings.ts). */
+  author: string = DEFAULT_AUTOPILOT_AUTHOR,
 ): Promise<{ draft: BlogPostInput; report: DraftReport }> {
   const faqs = parts.at(-1)?.faqs ?? [];
   const checked = checkLinks([parts.map((part) => part.html).join("\n"), ...faqs.map((faq) => faq.answer)], {
@@ -685,8 +696,9 @@ export async function finishDraft(
     // The blog's posts carry their title as the breadcrumb's last step.
     breadcrumbLabel: plan.title.length <= 100 ? plan.title : "",
     category: plan.category,
-    author: TEAM_AUTHOR,
+    author,
     shortAnswer: plan.shortAnswer,
+    tldr: plan.tldr ?? [],
     bodyHtml,
     faqs: checkedFaqs,
     sources: [],

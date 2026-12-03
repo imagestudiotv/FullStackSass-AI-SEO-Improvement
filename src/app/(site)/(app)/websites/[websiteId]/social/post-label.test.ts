@@ -17,6 +17,7 @@ describe("postLabel", () => {
       fr: "Publier · sans crédits",
       it: "Pubblica · senza crediti",
       de: "Posten · ohne Credits",
+      ro: "Postați · fără credite",
     };
     for (const locale of LOCALES) {
       const t = getMessages(locale).app.social;

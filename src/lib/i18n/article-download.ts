@@ -18,4 +18,5 @@ export const ARTICLE_DOWNLOAD_COPY: Record<Locale, ArticleDownloadCopy> = {
   fr: { download: "Télécharger", hint: "Téléchargez l'article en fichier HTML, prêt à coller dans n'importe quel site ou à ouvrir dans Word ou Google Docs." },
   it: { download: "Scarica", hint: "Scarichi l'articolo come file HTML, pronto da incollare in qualsiasi sito o da aprire in Word o Google Docs." },
   de: { download: "Herunterladen", hint: "Laden Sie den Artikel als HTML-Datei herunter, bereit zum Einfügen in jede Website oder zum Öffnen in Word oder Google Docs." },
+  ro: { download: "Descărcați", hint: "Descărcați articolul ca fișier HTML, gata de lipit în orice site sau de deschis în Word ori Google Docs." },
 };

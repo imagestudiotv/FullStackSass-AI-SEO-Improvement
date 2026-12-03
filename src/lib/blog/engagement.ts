@@ -1,12 +1,16 @@
 import "server-only";
 
 import { and, count, desc, eq, gte, inArray, isNull, ne, or, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 
 import { blogLocale, blogPath } from "@/lib/blog/locale";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { user } from "@/lib/db/auth-tables";
-import { blogCategories, blogCommentUpvotes, blogComments, blogPosts, blogPostUpvotes, blogPostViews } from "@/lib/db/schema";
+import { blogCategories, blogCommentUpvotes, blogComments, blogPosts, blogPostUpvotes, blogPostViews, blogProfiles } from "@/lib/db/schema";
+import { profileHref } from "@/lib/blog/profile-fields";
+import { blogSiteHosts } from "@/lib/blog/site-hosts";
 import { discoverPath } from "@/lib/discover/paths";
+import type { TeamBadgeRole } from "@/lib/i18n/blog-page-blocks";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 /**
@@ -42,8 +46,19 @@ import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
  *   discussions, so two versions of a story are one story.
  * Each version keeps its own text, address, canonical and hreflang.
  *
+ * RepGet's BLOG PROFILES (blog_profiles, lib/blog/team-profiles.ts): an
+ * upvote or comment given as a profile is a row with its owner's user_id
+ * AND the profile's profile_id. They count in every public total and show
+ * the profile's name, picture and label. Everything about a member's OWN
+ * activity - "have I upvoted", the toggles, deleting their comment, the
+ * comment rate limit, Earn Credits' progress - reads only rows WHERE
+ * profile_id IS NULL (`ownRow` below), so the profiles' owner acts as
+ * themself without touching the profiles' rows, and a profile's activity
+ * never earns credits.
+ *
  * Server-only: user ids come from the caller's session, checked in the
  * actions (lib/blog/engagement-actions.ts) - nothing here trusts a browser.
+ * Only the engagement job (lib/blog/team-engagement.ts) passes a profile id.
  */
 
 /** The category's permanent address. */
@@ -94,6 +109,18 @@ export function isUuid(value: unknown): value is string {
 }
 
 const published = eq(blogPosts.status, "published");
+
+type ActorColumns = { userId: AnyPgColumn; profileId: AnyPgColumn };
+
+/** A member's own row (not one given as a blog profile). */
+function ownRow(table: ActorColumns, userId: string) {
+  return and(eq(table.userId, userId), isNull(table.profileId));
+}
+
+/** The rows of whoever acts: the member themself, or (profileId given) one of the blog profiles. */
+function actorRow(table: ActorColumns, userId: string, profileId: string | null) {
+  return profileId ? and(eq(table.userId, userId), eq(table.profileId, profileId)) : ownRow(table, userId);
+}
 
 /** True for Postgres's "relation/column does not exist", however the driver wraps it. */
 function isMissingSchema(error: unknown): boolean {
@@ -230,14 +257,19 @@ async function discussionUpvoteCount(discussionId: string): Promise<number> {
  * is given on. Idempotent: on twice is one upvote (the unique index decides,
  * so two presses at once - on one version or two - cannot make two). Throws
  * BlogEngagementNotFound for a post that is not published.
+ *
+ * `profileId` (the engagement job only): the upvote is that blog profile's,
+ * given as its owner `userId` - one per profile and discussion. Without it
+ * the member's own, which never touches a profile's.
  */
-export async function setPostUpvote(userId: string, postId: string, on: boolean): Promise<{ upvoted: boolean; count: number }> {
+export async function setPostUpvote(userId: string, postId: string, on: boolean, profileId: string | null = null): Promise<{ upvoted: boolean; count: number }> {
   const discussionId = await publishedDiscussion(postId);
   if (!discussionId) throw new BlogEngagementNotFound();
   if (on) {
-    await db.insert(blogPostUpvotes).values({ postId, discussionId, userId }).onConflictDoNothing();
+    // No conflict target: the partial unique index that applies (member's own, or profile's) decides.
+    await db.insert(blogPostUpvotes).values({ postId, discussionId, userId, profileId }).onConflictDoNothing();
   } else {
-    await db.delete(blogPostUpvotes).where(and(eq(blogPostUpvotes.discussionId, discussionId), eq(blogPostUpvotes.userId, userId)));
+    await db.delete(blogPostUpvotes).where(and(eq(blogPostUpvotes.discussionId, discussionId), actorRow(blogPostUpvotes, userId, profileId)));
   }
   return { upvoted: on, count: await discussionUpvoteCount(discussionId) };
 }
@@ -248,8 +280,8 @@ const shownComment = and(isNull(blogComments.removedAt), isNull(blogComments.del
 /** The comment's discussion has a published version: a post's comments are public while any of its versions is. */
 const discussionLive = and(eq(blogPosts.discussionId, blogComments.discussionId), published);
 
-/** Turns the user's upvote on a shown comment on or off, like a post's. */
-export async function setCommentUpvote(userId: string, commentId: string, on: boolean): Promise<{ upvoted: boolean; count: number }> {
+/** Turns the user's (or, with `profileId`, a blog profile's) upvote on a shown comment on or off, like a post's. */
+export async function setCommentUpvote(userId: string, commentId: string, on: boolean, profileId: string | null = null): Promise<{ upvoted: boolean; count: number }> {
   if (!isUuid(commentId)) throw new BlogEngagementNotFound();
   const [comment] = await db
     .select({ id: blogComments.id })
@@ -259,9 +291,9 @@ export async function setCommentUpvote(userId: string, commentId: string, on: bo
     .limit(1);
   if (!comment) throw new BlogEngagementNotFound();
   if (on) {
-    await db.insert(blogCommentUpvotes).values({ commentId, userId }).onConflictDoNothing();
+    await db.insert(blogCommentUpvotes).values({ commentId, userId, profileId }).onConflictDoNothing();
   } else {
-    await db.delete(blogCommentUpvotes).where(and(eq(blogCommentUpvotes.commentId, commentId), eq(blogCommentUpvotes.userId, userId)));
+    await db.delete(blogCommentUpvotes).where(and(eq(blogCommentUpvotes.commentId, commentId), actorRow(blogCommentUpvotes, userId, profileId)));
   }
   const [row] = await db.select({ n: count() }).from(blogCommentUpvotes).where(eq(blogCommentUpvotes.commentId, commentId));
   return { upvoted: on, count: row?.n ?? 0 };
@@ -317,7 +349,8 @@ export async function addComment(input: { userId: string; postId: string; body: 
       const [row] = await tx
         .select({ n: count() })
         .from(blogComments)
-        .where(and(eq(blogComments.userId, input.userId), gte(blogComments.createdAt, new Date(now - rule.windowMs))));
+        // The member's own comments only: their blog profiles' do not use up their allowance.
+        .where(and(ownRow(blogComments, input.userId), gte(blogComments.createdAt, new Date(now - rule.windowMs))));
       if ((row?.n ?? 0) >= rule.max) return { ok: false as const, reason: "rate_limited" as const };
     }
     const [created] = await tx
@@ -328,13 +361,16 @@ export async function addComment(input: { userId: string; postId: string; body: 
   });
 }
 
-/** Deletes the user's own comment (hidden for good; it still counts towards the rate limit). False when it is not theirs or already gone. */
+/**
+ * Deletes the user's own comment (hidden for good; it still counts towards the rate limit). False when it is not theirs or already gone.
+ * A comment written as one of their blog profiles is not theirs here: an administrator removes it (Admin -> Blog -> Comments).
+ */
 export async function deleteOwnComment(userId: string, commentId: string): Promise<boolean> {
   if (!isUuid(commentId)) return false;
   const rows = await db
     .update(blogComments)
     .set({ deletedAt: new Date() })
-    .where(and(eq(blogComments.id, commentId), eq(blogComments.userId, userId), isNull(blogComments.deletedAt)))
+    .where(and(eq(blogComments.id, commentId), ownRow(blogComments, userId), isNull(blogComments.deletedAt)))
     .returning({ id: blogComments.id });
   return rows.length > 0;
 }
@@ -350,6 +386,19 @@ export type PublicComment = {
   /** The viewer's own state; false when signed out. */
   upvoted: boolean;
   own: boolean;
+  /** Written as one of RepGet's blog profiles (lib/blog/team-profiles.ts): its label's role. */
+  badge?: TeamBadgeRole;
+  /** Written as one of RepGet's blog profiles: its round picture and where its name leads (authorName is its name). */
+  profile?: ProfileByline;
+};
+
+/** A blog profile's byline on its comments. */
+export type ProfileByline = {
+  pictureUrl: string | null;
+  /** profileHref (lib/blog/profile-fields.ts); null shows the name without a link. */
+  href: string | null;
+  /** The link leaves this site: opened in a new tab, like the blog's other outbound links. */
+  external: boolean;
 };
 
 export type PostEngagement = {
@@ -387,20 +436,27 @@ export async function postEngagement(postId: string, viewerId: string | null): P
       ? db
           .select({ id: blogPostUpvotes.id })
           .from(blogPostUpvotes)
-          .where(and(eq(blogPostUpvotes.discussionId, discussionId), eq(blogPostUpvotes.userId, viewerId)))
+          .where(and(eq(blogPostUpvotes.discussionId, discussionId), ownRow(blogPostUpvotes, viewerId)))
           .limit(1)
       : Promise.resolve([]),
     db
       .select({
         id: blogComments.id,
         userId: blogComments.userId,
+        profileId: blogComments.profileId,
         body: blogComments.body,
         createdAt: blogComments.createdAt,
         name: user.name,
+        profileName: blogProfiles.name,
+        profileSlug: blogProfiles.slug,
+        profileRole: blogProfiles.role,
+        profilePicture: blogProfiles.pictureUrl,
+        profileLink: blogProfiles.linkUrl,
         upvotes: sql<number>`coalesce(${commentUpvotes.n}, 0)::int`,
       })
       .from(blogComments)
       .innerJoin(user, eq(user.id, blogComments.userId))
+      .leftJoin(blogProfiles, eq(blogProfiles.id, blogComments.profileId))
       .leftJoin(commentUpvotes, eq(commentUpvotes.commentId, blogComments.id))
       .where(and(eq(blogComments.discussionId, discussionId), shownComment))
       .orderBy(desc(blogComments.createdAt), desc(blogComments.id))
@@ -413,25 +469,50 @@ export async function postEngagement(postId: string, viewerId: string | null): P
           await db
             .select({ commentId: blogCommentUpvotes.commentId })
             .from(blogCommentUpvotes)
-            .where(and(eq(blogCommentUpvotes.userId, viewerId), inArray(blogCommentUpvotes.commentId, ids)))
+            .where(and(ownRow(blogCommentUpvotes, viewerId), inArray(blogCommentUpvotes.commentId, ids)))
         ).map((row) => row.commentId)
       : [],
   );
+  const siteHosts = rows.some((row) => row.profileLink) ? blogSiteHosts() : new Set<string>();
   return {
     postId,
     upvotes,
     upvoted: mine.length > 0,
     signedIn: viewerId !== null,
-    comments: rows.map((row) => ({
-      id: row.id,
-      authorName: displayName(row.name),
-      createdAt: row.createdAt.toISOString(),
-      body: row.body,
-      upvotes: Number(row.upvotes),
-      upvoted: upvotedComments.has(row.id),
-      own: viewerId !== null && row.userId === viewerId,
-    })),
+    comments: rows.map((row) => {
+      const asProfile = row.profileId !== null && row.profileName !== null;
+      return {
+        id: row.id,
+        authorName: displayName(asProfile ? row.profileName : row.name),
+        createdAt: row.createdAt.toISOString(),
+        body: row.body,
+        upvotes: Number(row.upvotes),
+        upvoted: upvotedComments.has(row.id),
+        // A comment written as a profile is never "own": its owner cannot delete it from the page.
+        own: viewerId !== null && row.userId === viewerId && row.profileId === null,
+        ...(asProfile
+          ? {
+              badge: row.profileRole === "partner" ? ("partner" as const) : ("team" as const),
+              profile: profileByline({ slug: row.profileSlug ?? "", linkUrl: row.profileLink, pictureUrl: row.profilePicture }, siteHosts),
+            }
+          : {}),
+      };
+    }),
   };
+}
+
+/** A blog profile's picture and link as its comments show them. */
+function profileByline(profile: { slug: string; linkUrl: string | null; pictureUrl: string | null }, siteHosts: Set<string>): ProfileByline {
+  const href = profileHref(profile);
+  let external = false;
+  if (href && /^https?:\/\//i.test(href)) {
+    try {
+      external = !siteHosts.has(new URL(href).hostname.toLowerCase());
+    } catch {
+      external = true;
+    }
+  }
+  return { pictureUrl: profile.pictureUrl || null, href, external };
 }
 
 /**
@@ -450,11 +531,11 @@ export async function viewerEngagement(userId: string, postIds: string[]): Promi
     db
       .select({ discussionId: blogPostUpvotes.discussionId })
       .from(blogPostUpvotes)
-      .where(and(eq(blogPostUpvotes.userId, userId), inArray(blogPostUpvotes.discussionId, ids))),
+      .where(and(ownRow(blogPostUpvotes, userId), inArray(blogPostUpvotes.discussionId, ids))),
     db
       .selectDistinct({ discussionId: blogComments.discussionId })
       .from(blogComments)
-      .where(and(eq(blogComments.userId, userId), inArray(blogComments.discussionId, ids), shownComment)),
+      .where(and(ownRow(blogComments, userId), inArray(blogComments.discussionId, ids), shownComment)),
   ]);
   const up = new Set(upvoted.map((row) => row.discussionId));
   const said = new Set(commented.map((row) => row.discussionId));
@@ -469,7 +550,8 @@ export async function viewerEngagement(userId: string, postIds: string[]): Promi
  * comment on: Earn Credits' "Discover businesses". A story is a discussion
  * with a published version in the Customer stories category, so a story's
  * versions in two languages count once - an upvote or comment cannot earn
- * twice by being given on another language's page.
+ * twice by being given on another language's page. The member's own only:
+ * what their blog profiles do never earns credits.
  */
 export async function discoverProgress(userId: string): Promise<{ upvotes: number; comments: number }> {
   const category = await customerStoriesCategory();
@@ -480,11 +562,11 @@ export async function discoverProgress(userId: string): Promise<{ upvotes: numbe
     db
       .select({ n: sql<number>`count(distinct ${blogPostUpvotes.discussionId})::int` })
       .from(blogPostUpvotes)
-      .where(and(eq(blogPostUpvotes.userId, userId), liveStory(blogPostUpvotes.discussionId))),
+      .where(and(ownRow(blogPostUpvotes, userId), liveStory(blogPostUpvotes.discussionId))),
     db
       .select({ n: sql<number>`count(distinct ${blogComments.discussionId})::int` })
       .from(blogComments)
-      .where(and(eq(blogComments.userId, userId), shownComment, liveStory(blogComments.discussionId))),
+      .where(and(ownRow(blogComments, userId), shownComment, liveStory(blogComments.discussionId))),
   ]);
   return { upvotes: upvotes?.n ?? 0, comments: comments?.n ?? 0 };
 }

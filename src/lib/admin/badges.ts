@@ -283,7 +283,8 @@ export const NEW_SOURCES: NewSource[] = [
         db
           .select({ n: count() })
           .from(blogComments)
-          .where(and(gt(blogComments.createdAt, since), isNull(blogComments.removedAt), isNull(blogComments.deletedAt))),
+          // Readers' comments only: RepGet's own blog profiles' (profile_id) are not news to moderate.
+          .where(and(gt(blogComments.createdAt, since), isNull(blogComments.removedAt), isNull(blogComments.deletedAt), isNull(blogComments.profileId))),
       ),
   },
   {

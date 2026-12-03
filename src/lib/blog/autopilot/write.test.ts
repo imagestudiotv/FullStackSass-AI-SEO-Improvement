@@ -180,6 +180,9 @@ describe("the plan", () => {
 
     expect(result.plan).toMatchObject({ slug: "local-seo-for-plumbers", category: "Playbooks", primaryKeyword: "local SEO for plumbers" });
     expect(result.plan.sections).toHaveLength(10);
+    // The TL;DR, written with the plan (2026-12-02) and asked for in the request.
+    expect(result.plan.tldr).toHaveLength(3);
+    expect(request.messages[0].content).toContain("- tldr: the article's TL;DR");
     expect(result.plan.pictures).toEqual([
       expect.objectContaining({ afterSection: 1, heading: SECTION_HEADINGS[0] }),
       expect.objectContaining({ afterSection: 7, heading: SECTION_HEADINGS[6] }),
@@ -203,12 +206,14 @@ describe("the plan", () => {
         description: "Too short.",
         primaryKeyword: "local SEO for small businesses",
         pictures: [],
+        tldr: ["Only one point."],
       }),
       context(),
     );
     expect(warnings).toEqual([
       "The search title is 70 characters; search results show about 60.",
       "The description is 10 characters; 120 to 158 shows best in search results.",
+      "The TL;DR has 1 of its 3 to 5 points.",
       "The plan has 0 of its 2 picture ideas.",
       '"Local SEO for Small Businesses" already targets the keyword "local SEO for small businesses".',
     ]);
@@ -397,10 +402,12 @@ describe("the draft", () => {
       secondaryKeywords: ["plumber SEO", "Google Maps for plumbers", "plumbing website SEO"],
       breadcrumbLabel: "Local SEO for Plumbers: How to Get Found by Nearby Customers",
       category: "Playbooks",
-      author: TEAM_AUTHOR,
+      // The autopilot's default author (Daniel, 2026-12-02); the settings can name the team instead.
+      author: "Dumitru Culiuc",
       sources: [],
       locale: "en",
     });
+    expect((await finishDraft(context(), plan(), parts, [], TEAM_AUTHOR)).draft.author).toBe(TEAM_AUTHOR);
     expect(draft.shortAnswer.length).toBeGreaterThan(300);
     expect(draft.faqs).toHaveLength(6);
     expect(report).toMatchObject({ sections: 10, subheadings: 11, tables: 4, links: { internal: 1, fragments: 0, removed: [] } });

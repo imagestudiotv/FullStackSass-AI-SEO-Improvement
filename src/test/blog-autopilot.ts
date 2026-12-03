@@ -30,6 +30,11 @@ export function planReply(overrides: Record<string, unknown> = {}): Record<strin
     category: "Playbooks",
     shortAnswer:
       "To improve local SEO for a plumbing business, start with an accurate Google Business Profile, clear service and area information on your website, and genuine customer reviews. Make it easy to call you. Google's local results depend mainly on relevance, distance and prominence, so no business can guarantee the top spot in every area.",
+    tldr: [
+      "A complete, accurate Google Business Profile is the first thing to fix for local calls.",
+      "Service and area pages on your website tell Google where and what you work on.",
+      "Genuine reviews, answered promptly, build the prominence local results reward.",
+    ],
     reader: "Owners of small plumbing businesses who want more calls from nearby customers.",
     opening: "Someone's kitchen pipe bursts at 7pm and they search for a plumber on their phone.",
     sections: SECTION_HEADINGS.map((heading, index) => ({

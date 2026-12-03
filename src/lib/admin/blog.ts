@@ -21,6 +21,7 @@ import { removeAddedLinks } from "@/lib/blog/autopilot/links";
 import type { BlogBusiness } from "@/lib/blog/business";
 import type { BusinessProfile } from "@/lib/discover/profile-fields";
 import { customerStoriesCategory, keepDiscussionOnDelete } from "@/lib/blog/engagement";
+import { scheduleTeamEngagement } from "@/lib/blog/team-engagement";
 import { translateBlogPost, type TranslatableFields } from "@/lib/blog/translate";
 import { blogLinkTargets, localizeLinks } from "@/lib/blog/translation-links";
 import { db } from "@/lib/db";
@@ -115,6 +116,8 @@ export type AdminBlogPost = AdminBlogRow & {
   breadcrumbLabel: string | null;
   author: string;
   shortAnswer: string | null;
+  /** The TL;DR points (lib/blog/tldr.ts); empty for none. */
+  tldr: string[];
   bodyHtml: string;
   faqs: BlogFaq[];
   sources: BlogSource[];
@@ -291,6 +294,7 @@ export async function getBlogPostAdmin(id: string): Promise<AdminBlogPost | null
     breadcrumbLabel: row.breadcrumbLabel,
     author: row.author,
     shortAnswer: row.shortAnswer,
+    tldr: row.tldr,
     bodyHtml: row.bodyHtml,
     faqs: row.faqs,
     sources: row.sources,
@@ -384,6 +388,7 @@ export async function saveBlogPost(input: {
           saved: created,
           changedPages: input.status === "published" ? postPages(locale, fields.slug, category.slug) : [],
           liveIn: input.status === "published" ? [fields.category] : [],
+          firstPublished: input.status === "published",
         };
       }
 
@@ -407,6 +412,7 @@ export async function saveBlogPost(input: {
         fields.title !== current.title ||
         fields.description !== current.description ||
         fields.shortAnswer !== current.shortAnswer ||
+        (fields.tldr !== undefined && JSON.stringify(fields.tldr) !== JSON.stringify(current.tldr)) ||
         fields.bodyHtml !== current.bodyHtml ||
         !sameFaqs(fields.faqs, current.faqs) ||
         !sameSources(fields.sources, current.sources);
@@ -500,11 +506,14 @@ export async function saveBlogPost(input: {
       }
       // The categories the post was or is live in: the homepage's customer stories follow them.
       const liveIn = [...(wasLive ? [current.category] : []), ...(nowLive ? [fields.category] : [])];
-      return { saved: updated, changedPages, liveIn };
+      // Live for the first time (publishedAt was empty): the team's upvotes and comments follow.
+      return { saved: updated, changedPages, liveIn, firstPublished: !current.publishedAt && nowLive };
     });
     refresh(saved.saved.id);
     await refreshCustomerStories(saved.liveIn);
     notifyIndexNow(saved.changedPages);
+    // RepGet's blog profiles upvote and comment (lib/blog/team-engagement.ts); nothing unless the switch is on and a profile is active.
+    if (saved.firstPublished) await scheduleTeamEngagement(saved.saved.id);
     return { ok: true, data: saved.saved };
   } catch (error) {
     if (error instanceof BlogError) return { ok: false, error: error.message };
@@ -567,6 +576,7 @@ function translatable(row: typeof blogPosts.$inferSelect): TranslatableFields {
     seoTitle: row.seoTitle ?? "",
     description: row.description,
     shortAnswer: row.shortAnswer ?? "",
+    tldr: row.tldr,
     breadcrumbLabel: row.breadcrumbLabel ?? "",
     primaryKeyword: row.primaryKeyword ?? "",
     secondaryKeywords: row.secondaryKeywords,

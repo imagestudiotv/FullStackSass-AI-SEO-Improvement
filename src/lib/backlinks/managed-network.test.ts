@@ -854,12 +854,12 @@ describe("the Backlink Exchange: automatic partner links are opt-in (owner, 2026
     const s = await scene();
     asMember(s.hostWs.userId, s.hostWs.orgId);
     await setParticipation(s.host, false);
-    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
       await test.db.update(user).set({ locale }).where(eq(user.id, s.hostWs.userId));
       expect(await setBacklinkExchange(s.host, true)).toEqual({ ok: false, error: BACKLINK_EXCHANGE_COPY[locale].participationFirst });
     }
-    expect(new Set(Object.values(BACKLINK_EXCHANGE_COPY).map((copy) => copy.participationFirst)).size).toBe(5);
-    expect(new Set(Object.values(BACKLINK_EXCHANGE_COPY).map((copy) => copy.connectFirst)).size).toBe(5);
+    expect(new Set(Object.values(BACKLINK_EXCHANGE_COPY).map((copy) => copy.participationFirst)).size).toBe(6);
+    expect(new Set(Object.values(BACKLINK_EXCHANGE_COPY).map((copy) => copy.connectFirst)).size).toBe(6);
     await test.db.update(user).set({ locale: null }).where(eq(user.id, s.hostWs.userId));
   });
 

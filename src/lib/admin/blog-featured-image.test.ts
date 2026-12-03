@@ -43,6 +43,7 @@ import {
 import { deleteBlogImage, listBlogImages } from "@/lib/admin/blog-images";
 import { getPost } from "@/lib/blog/posts";
 import { postMetadata } from "@/app/(marketing)/blog/post-view";
+import { SHARE_IMAGE } from "@/lib/share-image";
 
 let test: TestDb;
 const ADMIN = "admin@repget.test";
@@ -215,7 +216,7 @@ describe("a post's featured image", () => {
     const live = await save(null, 0, "published", input({ title: "A live post without a cover" }));
     const post = await getPost(live.slug);
     expect(post?.featuredImage).toBeUndefined();
-    expect(postMetadata(post!, []).twitter?.images).toEqual([expect.objectContaining({ url: "/opengraph-image" })]);
+    expect(postMetadata(post!, []).twitter?.images).toEqual([expect.objectContaining({ url: SHARE_IMAGE.url })]);
   });
 
   it("is copied to a new translation, which can then change its own", async () => {

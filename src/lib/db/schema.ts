@@ -735,6 +735,24 @@ export const websites = pgTable("websites", {
   articleSources: boolean("article_sources").default(false).notNull(),
   /** A "Recommended" list of the website's own related articles. */
   articleRecommended: boolean("article_recommended").default(false).notNull(),
+  /*
+    The article banners (owner, 2026-12-02; lib/articles/blocks/banner-html.ts):
+    a header banner after the intro and a footer banner at the end of the
+    body, promoting the business's own site. ON by default, for websites that
+    existed before them too (migration 0106): their next articles get them;
+    articles already written are not changed.
+  */
+  /** Both banners, on or off. */
+  articleBanners: boolean("article_banners").default(true).notNull(),
+  articleBannerHeader: boolean("article_banner_header").default(true).notNull(),
+  articleBannerFooter: boolean("article_banner_footer").default(true).notNull(),
+  /**
+   * What the customer set (BannerCustom, read with readBannerCustom): the
+   * button's words and page, the headline and line of each banner, and the
+   * colours. Each unset value is written for the article or taken from the
+   * website (its home page, brand colour).
+   */
+  articleBanner: jsonb("article_banner").$type<Record<string, string | null>>().default({}).notNull(),
   /**
    * The "Powered by RepGet" credit line.
    *
@@ -3156,6 +3174,13 @@ export const blogPosts = pgTable(
     author: text("author").notNull(),
     /** Plain text, shown above the article. */
     shortAnswer: text("short_answer"),
+    /**
+     * The TL;DR (Daniel, 2026-12-02): 3-5 short plain-text points shown after
+     * the short answer and the tool banner. Written with the plan by the blog
+     * autopilot and translated with the post; editable in Admin -> Blog.
+     * Empty: no TL;DR box (posts written before it).
+     */
+    tldr: jsonb("tldr").$type<string[]>().default([]).notNull(),
     /** Sanitised on every save (lib/articles/sanitize.ts). */
     bodyHtml: text("body_html").default("").notNull(),
     /** Each answer is sanitised HTML, like the body. */
@@ -3263,6 +3288,48 @@ export const blogPosts = pgTable(
 );
 
 /**
+ * RepGet's own profiles on the blog (Daniel, 2026-12-02: "automatic upvotes
+ * from repget, Dumitru Culiuc and image studio profiles", then: no extra
+ * emails - every profile is run from ONE agency account, like a LinkedIn
+ * page). A profile acts AS its owner account (owner_user_id) and is told
+ * apart by the profile_id its upvotes and comments carry
+ * (blog_post_upvotes, blog_comments, blog_comment_upvotes): the owner's own
+ * upvotes and comments are the rows without one. Managed in Admin -> Blog ->
+ * Blog profiles (lib/admin/blog-profiles.ts); read by lib/blog/team-profiles.ts.
+ *
+ * - role: "team" | "partner" - the label its comments carry
+ *   (TEAM_BADGE_COPY, lib/i18n/blog-page-blocks.ts).
+ * - slug: unique, reserved for the profile's own page (the future "Growth
+ *   Club"); until then its name links to link_url.
+ * - picture_url: a site path (/images/...) or an https address, shown round.
+ * - Deleting a profile deletes its upvotes and comments (cascade); switching
+ *   it off (active = false) keeps them and stops new ones.
+ */
+export const blogProfiles = pgTable(
+  "blog_profiles",
+  {
+    id: pk(),
+    ownerUserId: text("owner_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    slug: text("slug").notNull(),
+    /** "team" | "partner" (TeamBadgeRole). */
+    role: text("role").default("team").notNull(),
+    pictureUrl: text("picture_url"),
+    linkUrl: text("link_url"),
+    sortOrder: integer("sort_order").default(0).notNull(),
+    active: boolean("active").default(true).notNull(),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("blog_profiles_slug_uidx").on(table.slug),
+    index("blog_profiles_owner_idx").on(table.ownerUserId),
+    check("blog_profiles_role_check", sql`${table.role} in ('team', 'partner')`),
+  ],
+);
+
+/**
  * Upvotes on blog posts (client, 2026-11-11): any signed-in user, toggled on
  * and off (lib/blog/engagement.ts). Since Nov 13 one per user and DISCUSSION
  * (an article and all its translations: blog_posts.discussion_id) - the
@@ -3281,10 +3348,18 @@ export const blogPostUpvotes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Given as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
+    profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("blog_post_upvotes_discussion_user_uidx").on(table.discussionId, table.userId),
+    // One per member and discussion for their own, one per profile and discussion for a profile's (migration 0104).
+    uniqueIndex("blog_post_upvotes_discussion_user_uidx")
+      .on(table.discussionId, table.userId)
+      .where(sql`${table.profileId} is null`),
+    uniqueIndex("blog_post_upvotes_discussion_profile_uidx")
+      .on(table.discussionId, table.profileId)
+      .where(sql`${table.profileId} is not null`),
     index("blog_post_upvotes_post_idx").on(table.postId),
     index("blog_post_upvotes_user_idx").on(table.userId),
     foreignKey({
@@ -3316,6 +3391,8 @@ export const blogComments = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Written as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
+    profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
     /** Plain text, 1-750 characters, shown escaped. */
     body: text("body").notNull(),
     /** Removed by an administrator (their email in removed_by); null while shown. */
@@ -3330,6 +3407,7 @@ export const blogComments = pgTable(
     index("blog_comments_user_created_idx").on(table.userId, table.createdAt),
     index("blog_comments_created_idx").on(table.createdAt),
     index("blog_comments_discussion_created_idx").on(table.discussionId, table.createdAt),
+    index("blog_comments_profile_idx").on(table.profileId).where(sql`${table.profileId} is not null`),
     check("blog_comments_body_length_check", sql`char_length(${table.body}) between 1 and 750`),
     foreignKey({
       name: "blog_comments_post_discussion_fk",
@@ -3385,10 +3463,18 @@ export const blogCommentUpvotes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** Given as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
+    profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
-    uniqueIndex("blog_comment_upvotes_comment_user_uidx").on(table.commentId, table.userId),
+    // One per member and comment for their own, one per profile and comment for a profile's (migration 0104).
+    uniqueIndex("blog_comment_upvotes_comment_user_uidx")
+      .on(table.commentId, table.userId)
+      .where(sql`${table.profileId} is null`),
+    uniqueIndex("blog_comment_upvotes_comment_profile_uidx")
+      .on(table.commentId, table.profileId)
+      .where(sql`${table.profileId} is not null`),
     index("blog_comment_upvotes_user_idx").on(table.userId),
   ],
 );
@@ -3689,7 +3775,7 @@ export const paypalPlanChanges = pgTable(
 /** A blog category's name and description in one of the blog's other languages. */
 export type BlogCategoryText = { name: string; blurb: string };
 /** blog_categories.translations: by locale, for the languages other than English. */
-export type BlogCategoryTranslations = Partial<Record<"es" | "fr" | "it" | "de", BlogCategoryText>>;
+export type BlogCategoryTranslations = Partial<Record<"es" | "fr" | "it" | "de" | "ro", BlogCategoryText>>;
 
 /**
  * The blog's categories, managed in Admin -> Blog (lib/admin/blog.ts).
@@ -3751,6 +3837,12 @@ export const blogAutopilot = pgTable("blog_autopilot", {
   articlesPerDay: integer("articles_per_day").default(1).notNull(),
   /** The languages each article is also written in, besides English (lib/i18n/config.ts LOCALES). */
   languages: jsonb("languages").$type<string[]>().default(["es", "fr", "it", "de"]).notNull(),
+  /**
+   * Who new posts are written as: "Dumitru Culiuc" (the default, Daniel
+   * 2026-12-02) or "RepGet team" (lib/blog/authors.ts AUTOPILOT_AUTHORS).
+   * Translations keep their English post's author.
+   */
+  author: text("author").default("Dumitru Culiuc").notNull(),
   updatedBy: text("updated_by"),
   ...timestamps,
 });

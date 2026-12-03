@@ -9,6 +9,7 @@ import { member, user } from "@/lib/db/auth-tables";
 import { agencyWorkspaces, articles, calendarItems, websites } from "@/lib/db/schema";
 import { FIRST_PLAN_ATTEMPTS, FIRST_PLAN_WAITS_MS, FIRST_PLAN_WINDOW_MS, researchRuns } from "@/lib/keywords/first-plan";
 import { researchInFlight } from "@/lib/keywords/research-state";
+import { autoFreeBlocker, type AutoFreeBlocker } from "@/lib/plans/auto-free";
 import { checkLimit } from "@/lib/usage";
 
 /**
@@ -29,6 +30,8 @@ export type FirstArticleCode =
   | "analysis_failed"
   | "email_unconfirmed"
   | "no_plan"
+  | "free_starting"
+  | "free_blocked"
   | "plan_inactive"
   | "free_paused"
   | "researching"
@@ -45,6 +48,13 @@ export type FirstArticleStatus = {
   message: string;
   /** True: RepGet continues by itself. False: somebody has to do something (or nothing is wrong, for "written"). */
   waiting: boolean;
+};
+
+const FREE_BLOCKED: Record<Exclude<AutoFreeBlocker, "off" | "has_subscription">, string> = {
+  other_website: "its workspace already has Free on another website (Free covers one website per workspace).",
+  domain_taken: "this domain is already on another workspace's Free account.",
+  full: "the Free plan's launch cap is reached (Admin -> Free plan launch).",
+  agency: "it belongs to an agency workspace, planned by hand.",
 };
 
 const said = (code: FirstArticleCode, message: string, waiting: boolean): FirstArticleStatus => ({ code, message, waiting });
@@ -82,6 +92,23 @@ export async function firstArticleStatus(websiteId: string, now: Date = new Date
 
   const limit = await checkLimit(site.id, "articles");
   if (limit.reason === "no_active_plan") {
+    /*
+      RepGet starts Free by itself for a website nobody chose a plan for
+      (lib/plans/auto-free.ts), unless something stands in the way: say which,
+      so a workspace's extra website, or one whose domain already has Free,
+      does not look normal on the list (2026-12-02).
+    */
+    const blocker = await autoFreeBlocker(site.id);
+    // The sweep looks at websites of the last two weeks only (first-content-plan.ts).
+    if (blocker === null && now.getTime() - site.createdAt.getTime() > FIRST_PLAN_WINDOW_MS) {
+      return said("no_plan", "No plan was started: neither Free nor a paid one. Free starts by itself only for websites added in the last two weeks, so nothing is written until the customer starts one.", false);
+    }
+    if (blocker === null) {
+      return said("free_starting", "No plan yet: RepGet starts Free for it by itself within ten minutes, then its content plan and first article follow.", true);
+    }
+    if (blocker !== "off" && blocker !== "has_subscription") {
+      return said("free_blocked", `No plan, and Free cannot start for it by itself: ${FREE_BLOCKED[blocker]} Nothing is written until a plan is started for this website.`, false);
+    }
     const [owner] = await db
       .select({ verified: user.emailVerified })
       .from(member)

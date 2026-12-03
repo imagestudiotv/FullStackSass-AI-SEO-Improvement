@@ -115,6 +115,14 @@ export type BlogPost = {
   publishedAt: string;
   /** ISO date, when revised after publication. Search engines read this. */
   updatedAt?: string;
+  /**
+   * The same moments as full ISO timestamps (UTC), for structured data:
+   * Google asks for a time and time zone where there is one
+   * (developers.google.com/search/docs/appearance/publication-dates). The
+   * page still shows the day. Absent in the editor's preview.
+   */
+  publishedTime?: string;
+  updatedTime?: string;
   /** Shown on the post. A real name, since a byline nobody owns reads as spam. */
   author: string;
   /** Rough read time in minutes, counted from the words (readingMinutes). */
@@ -126,6 +134,11 @@ export type BlogPost = {
    * will not scroll actually needs. Writing it forces the post to have a point.
    */
   shortAnswer?: string;
+  /**
+   * The TL;DR: 3-5 short plain-text points, shown after the short answer and
+   * the tool banner (Daniel, 2026-12-02). Absent or empty: no TL;DR box.
+   */
+  tldr?: string[];
   /** Questions appended to the post, and emitted as FAQPage structured data. */
   faqs?: BlogFaq[];
   /** Where the claims come from. Absent when a post makes none worth citing. */
@@ -141,7 +154,7 @@ export type BlogPost = {
    * The language it is written in (lib/blog/locale.ts); absent means English.
    * Decides its address and the words around it.
    */
-  locale?: "en" | "es" | "fr" | "it" | "de";
+  locale?: "en" | "es" | "fr" | "it" | "de" | "ro";
 };
 
 /**

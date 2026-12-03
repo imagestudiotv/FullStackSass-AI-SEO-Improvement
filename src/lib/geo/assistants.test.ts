@@ -8,7 +8,8 @@ vi.mock("@/lib/ai/client", () => ({
   MODELS: { GENERATION: "claude-sonnet-5", EXTRACTION: "claude-haiku-4-5" },
 }));
 
-import { answerCostUsd, answerPrice, askEngine, geminiLocation, refusesSearch } from "@/lib/geo/assistants";
+import { anthropic } from "@/lib/ai/client";
+import { answerCostUsd, answerPrice, askEngine, geminiLocation, geoAnthropic, refusesSearch } from "@/lib/geo/assistants";
 
 const UA = { language: "Ukrainian", region: "Ukraine", countryCode: "UA" };
 const env = { OPENAI_API_KEY: "sk-test", GOOGLE_AI_API_KEY: "g-test" };
@@ -170,5 +171,31 @@ describe("a refusal of web search", () => {
     expect(refusesSearch(400, "max_tokens: 1500 > 1024, which is the maximum allowed")).toBe(false);
     expect(refusesSearch(429, "web search is not available right now")).toBe(false);
     expect(refusesSearch(500, "web_search unavailable")).toBe(false);
+  });
+});
+
+describe("AI Visibility's own API keys (2026-12-02)", () => {
+  const answer = (text: string) => ({ candidates: [{ content: { parts: [{ text }] } }] });
+
+  it("sends ChatGPT and Gemini the GEO_ key when set, the main key otherwise", async () => {
+    const own = { ...env, GEO_OPENAI_API_KEY: "sk-geo", GEO_GOOGLE_AI_API_KEY: "g-geo" };
+    const openai = vi.fn().mockResolvedValue(json({ output: [{ type: "message", content: [{ type: "output_text", text: "A." }] }] }));
+    await askEngine("chatgpt", "q", UA, { env: own, fetch: openai as unknown as typeof fetch });
+    expect(openai.mock.calls[0][1].headers.Authorization).toBe("Bearer sk-geo");
+    const gemini = vi.fn().mockResolvedValue(json(answer("A.")));
+    await askEngine("gemini", "q", UA, { env: own, fetch: gemini as unknown as typeof fetch });
+    expect(gemini.mock.calls[0][1].headers["x-goog-api-key"]).toBe("g-geo");
+    const fallback = vi.fn().mockResolvedValue(json(answer("A.")));
+    await askEngine("gemini", "q", UA, { env, fetch: fallback as unknown as typeof fetch });
+    expect(fallback.mock.calls[0][1].headers["x-goog-api-key"]).toBe("g-test");
+  });
+
+  it("asks Claude through its own client on GEO_ANTHROPIC_API_KEY, the shared one otherwise", () => {
+    expect(geoAnthropic({ ANTHROPIC_API_KEY: "a-main" })).toBe(anthropic);
+    const own = geoAnthropic({ ANTHROPIC_API_KEY: "a-main", GEO_ANTHROPIC_API_KEY: "a-geo" });
+    expect(own).toBeInstanceOf(Anthropic);
+    expect(own.apiKey).toBe("a-geo");
+    // The same client while the key stays the same.
+    expect(geoAnthropic({ GEO_ANTHROPIC_API_KEY: "a-geo" })).toBe(own);
   });
 });

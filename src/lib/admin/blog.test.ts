@@ -739,6 +739,7 @@ describe("categories (client, 2026-10-01: he adds his own)", () => {
       "/fr/blog/category/case-studies",
       "/it/blog/category/case-studies",
       "/de/blog/category/case-studies",
+      "/ro/blog/category/case-studies",
     ]);
   });
 

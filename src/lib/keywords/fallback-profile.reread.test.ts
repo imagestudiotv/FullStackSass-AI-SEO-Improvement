@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ fetchHomepage: vi.fn(), extractProfile: vi.fn() }));
 vi.mock("@/lib/db", () => ({ db: {} }));
-vi.mock("@/lib/websites/crawl", () => ({ fetchHomepage: mocks.fetchHomepage }));
+vi.mock("@/lib/websites/crawl", async (original) => ({ ...(await original<typeof import("@/lib/websites/crawl")>()), fetchHomepage: mocks.fetchHomepage }));
 vi.mock("@/lib/websites/extract", () => ({ extractProfile: mocks.extractProfile }));
 
 import { readSiteProfile } from "./fallback-profile";

@@ -162,9 +162,8 @@ describe("homepage sections", () => {
     const html = renderHome(locale);
     const h1 = html.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
     expect(words(h1)).toBe(esc(`${t.opening} ${plain(t.promise)}`));
-    // The promise's last word is the accented one; the streams keep clear of both lines.
+    // The promise's last word is the accented one.
     expect(h1).toMatch(/<em[^>]*>[^<]+<\/em><\/span><\/h1>$/);
-    expect(h1.match(/data-stream-text/g)).toHaveLength(2);
     // The pill and "Meet RepGet." are no longer in the hero.
     expect(h1).not.toContain("RepGet");
     // The old hero's floating cards and rating pill are gone.
@@ -182,11 +181,16 @@ describe("homepage sections", () => {
     expect(html).toContain(`>${esc(eyebrow)}</p>`);
   });
 
-  it.each(LOCALES)("%s: the signal streams are empty decoration until the browser draws them", (locale) => {
+  it.each(LOCALES)("%s: the channel icons are empty decoration until the browser adds them", (locale) => {
     const html = renderHome(locale);
-    expect(html.match(/<div class="[^"]*streams[^"]*" aria-hidden="true"><svg[^>]*><\/svg><\/div>/g)).toHaveLength(1);
+    // One empty, hidden layer: no tile, icon or wire in the first HTML, so the headline and the field paint first.
+    expect(html.match(/<div class="[^"]*motion[^"]*" aria-hidden="true"><\/div>/g)).toHaveLength(1);
+    expect(html).not.toMatch(/class="[^"]*\b(tile|seed|wires)\b/);
     // Behind the words and the field: before them in the page, and out of the form.
-    expect(html.indexOf("streams")).toBeLessThan(html.indexOf("<h1"));
+    expect(html.indexOf("motion")).toBeLessThan(html.indexOf("<h1"));
+    // The hero sits in its scroll track, and the field marks the globe the icons land in.
+    expect(html).toMatch(/<div class="[^"]*rgx-hero-track[^"]*"><section[^>]*aria-labelledby="home-hero-title"/);
+    expect(html.match(/data-hero-globe=""/g)).toHaveLength(1);
   });
 
   it("loads nothing from YouTube on the first paint, and still links to the video", () => {

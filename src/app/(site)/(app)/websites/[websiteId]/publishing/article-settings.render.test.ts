@@ -53,6 +53,17 @@ const STORED: StoredArticleSettings = {
   articleContactCard: false,
   articleSources: false,
   articleRecommended: false,
+  articleBanners: true,
+  articleBannerHeader: true,
+  articleBannerFooter: true,
+  bannerButtonText: "",
+  bannerButtonUrl: "",
+  bannerHeaderHeadline: "",
+  bannerHeaderLine: "",
+  bannerFooterHeadline: "",
+  bannerFooterLine: "",
+  bannerColor: "",
+  bannerButtonColor: "",
   poweredByLink: true,
   authorName: "",
   authorBio: "",
@@ -74,6 +85,8 @@ function form(props: Partial<ComponentProps<typeof ArticleSettingsForm>> = {}) {
       t: t.article,
       tCommon: t.common,
       tWorkspace: t.workspace,
+      // A made-up business, for the banners' preview.
+      banner: { name: "Bright Smile Dental", homeUrl: "https://brightsmile.example/", language: "English", logo: null },
       ...props,
     }),
   );
@@ -99,6 +112,13 @@ function panel(props: Partial<ComponentProps<typeof GenerationPanel>> = {}) {
 }
 
 /** The markup of one style radio group: from its opening tag to the next group, or the note under both. */
+/** One section of the form, by its id (SECTION_IDS): from its start to the next section. */
+function section(html: string, id: string): string {
+  const start = html.indexOf(`<section id="${id}"`);
+  const end = html.indexOf("<section", start + 1);
+  return html.slice(start, end === -1 ? undefined : end);
+}
+
 function group(html: string, labelId: string): string {
   const start = html.indexOf(`role="radiogroup" aria-labelledby="${labelId}"`);
   expect(start).toBeGreaterThan(-1);
@@ -109,10 +129,10 @@ function group(html: string, labelId: string): string {
 describe("sections and save rules", () => {
   it("renders sections A-F with their anchors, each saying it is kept by the Save button", () => {
     const html = form();
-    for (const id of ["writing-seo", "content-sources", "images-branding", "enhancements", "brand-voice", "author"]) {
+    for (const id of ["writing-seo", "content-sources", "images-branding", "enhancements", "article-banners", "brand-voice", "author"]) {
       expect(html).toContain(`id="${id}"`);
     }
-    expect(html.split(t.workspace.savedWithButton)).toHaveLength(7);
+    expect(html.split(t.workspace.savedWithButton)).toHaveLength(8);
     expect(html).not.toContain(t.workspace.savesImmediately);
   });
 
@@ -217,7 +237,8 @@ describe("image style pickers", () => {
   });
 
   it("describe what production makes: one image per article, Brand & Text without a headline", () => {
-    const html = form();
+    // The images section: the banners' own "headline" fields are another section.
+    const html = section(form(), "images-branding");
     expect(html).toContain(t.article.imageStyleHint);
     expect(html).toContain("A photo with a bold colour panel along one edge.");
     expect(html).not.toMatch(/headline/i);
@@ -232,6 +253,35 @@ describe("image style pickers", () => {
   });
 });
 
+describe("article banners", () => {
+  it("are on by default, with both banners, their fields and a live preview of both", () => {
+    const html = section(form(), "article-banners");
+    expect(html).toContain(t.article.sectionBanners);
+    expect(html).toContain('id="articleBanners-label"');
+    expect(html).toContain('id="banner-button-url"');
+    expect(html).toContain(t.article.bannerPreview);
+    expect(html).toContain('data-repget-block="banner-header"');
+    expect(html).toContain('data-repget-block="banner-footer"');
+  });
+
+  it("preview the customer's own words and colours", () => {
+    const html = section(
+      form({ initial: { ...STORED, bannerButtonText: "Book a cleaning", bannerFooterHeadline: "Smile again", bannerColor: "#1d4ed8" } }),
+      "article-banners",
+    );
+    expect(html).toContain("Book a cleaning");
+    expect(html).toContain("Smile again");
+    expect(html).toContain("background-color:#1d4ed8");
+  });
+
+  it("hide their fields and say so in the preview when switched off", () => {
+    const html = section(form({ initial: { ...STORED, articleBanners: false } }), "article-banners");
+    expect(html).not.toContain('id="banner-button-url"');
+    expect(html).not.toContain("data-repget-block");
+    expect(html).toContain(t.article.bannerPreviewOff);
+  });
+});
+
 describe("brand colour", () => {
   it("shows an explicit 'No colour set' instead of a black swatch beside a placeholder colour", () => {
     const html = form({ initial: { ...STORED, brandColor: "" } });
@@ -241,7 +291,8 @@ describe("brand colour", () => {
   });
 
   it("draws the swatch from the same value as the text box", () => {
-    const html = form({ initial: { ...STORED, brandColor: "#00aaff" } });
+    // The brand colour's own field: the banners' colours, empty here, are another section.
+    const html = section(form({ initial: { ...STORED, brandColor: "#00aaff" } }), "images-branding");
     expect(html).toContain("background-color:#00aaff");
     expect(html).not.toContain(t.article.noColour);
   });
@@ -302,7 +353,7 @@ describe("every language", () => {
         typeof child === "object" && child !== null ? paths(child, `${prefix}${key}.`) : [`${prefix}${key}`],
       );
     const english = paths(getMessages("en").app.article).sort();
-    for (const locale of ["es", "fr", "it", "de"] as const) {
+    for (const locale of ["es", "fr", "it", "de", "ro"] as const) {
       const article = getMessages(locale).app.article;
       expect(paths(article).sort(), locale).toEqual(english);
       for (const path of english) {
@@ -313,7 +364,7 @@ describe("every language", () => {
   });
 
   it("has a label and hint for every image style id", () => {
-    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
       const article = getMessages(locale).app.article;
       for (const id of ["sketch", "watercolour", "realistic", "illustration", "brand-text"]) {
         expect(article.bodyImageStyles[id]?.label, `${locale} body ${id}`).toBeTruthy();

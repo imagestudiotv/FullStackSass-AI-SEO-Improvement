@@ -92,7 +92,18 @@ export default async function BlogCommentsPage({ searchParams }: { searchParams:
                   <div className="min-w-0 space-y-1 text-sm">
                     <AdminStatus tone={status.tone} label={status.label} />
                     <p className="pt-1 font-medium wrap-anywhere">
-                      {row.authorName || "(no name)"} <span className="font-normal text-muted-foreground">· {row.authorEmail} · {when(row.createdAt)}</span>
+                      {row.profileName ? (
+                        <>
+                          {row.profileName}{" "}
+                          <span className="font-normal text-muted-foreground">
+                            · blog profile of {row.authorEmail} · {when(row.createdAt)}
+                          </span>
+                        </>
+                      ) : (
+                        <>
+                          {row.authorName || "(no name)"} <span className="font-normal text-muted-foreground">· {row.authorEmail} · {when(row.createdAt)}</span>
+                        </>
+                      )}
                     </p>
                     <p className="text-muted-foreground wrap-anywhere">
                       On{" "}

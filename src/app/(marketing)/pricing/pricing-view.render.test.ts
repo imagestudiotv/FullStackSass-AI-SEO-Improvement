@@ -274,10 +274,10 @@ describe("the visibility perks (client, 2026-11-24): Grow + Visibility and Scale
       const items = pricingPageCopy(locale).faq.groups.at(-1)!.items;
       const [which, priority, bundle] = items;
       expect(which.a, locale).toContain("Grow + Visibility");
-      expect(which.a, locale).toMatch(/Grow (does not include|no las incluye|ne les comprend pas|non include|enthält diese Vorteile nicht)/);
+      expect(which.a, locale).toMatch(/Grow (does not include|no las incluye|ne les comprend pas|non include|enthält diese Vorteile nicht|nu le include)/);
       expect(priority.a, locale).not.toContain("Grow");
       expect(bundle.q, locale).toContain("Grow + Visibility");
-      expect(bundle.a, locale).toMatch(/Grow (on its own does not|por sí solo no|seule ne|da solo non|allein enthält)/);
+      expect(bundle.a, locale).toMatch(/Grow (on its own does not|por sí solo no|seule ne|da solo non|allein enthält|singur nu)/);
       for (const item of items) expect(item.a, locale).not.toMatch(/[\u2013\u2014]/);
     }
   });

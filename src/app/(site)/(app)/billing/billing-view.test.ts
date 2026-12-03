@@ -549,7 +549,7 @@ describe("PaymentsPanel", () => {
   });
 
   it("has the free-trial line in every language, naming the plan", () => {
-    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
       expect(getMessages(locale).app.billing.freeTrialLine, locale).toContain("{plan}");
     }
   });

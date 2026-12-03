@@ -128,7 +128,7 @@ describe("the library's words", () => {
     value && typeof value === "object" ? Object.entries(value).flatMap(([key, item]) => keys(item, `${path}.${key}`)) : [path];
   const at = (value: unknown, path: string) => path.split(".").filter(Boolean).reduce<unknown>((item, key) => (item as Record<string, unknown>)[key], value);
 
-  it("are whole in the five languages, with the same placeholders and forms", () => {
+  it("are whole in every language, with the same placeholders and forms (Romanian: three plural forms for English's two)", () => {
     const wanted = keys(VIDEO_LIBRARY_COPY.en).sort();
     for (const [locale, copy] of Object.entries(VIDEO_LIBRARY_COPY)) {
       expect(keys(copy).sort(), locale).toEqual(wanted);
@@ -138,7 +138,8 @@ describe("the library's words", () => {
         const holes = (value: string) => [...new Set(value.match(/\{\w+\}/g) ?? [])].sort();
         expect(text.trim().length, `${locale}${path}`).toBeGreaterThan(0);
         expect(holes(text), `${locale}${path}`).toEqual(holes(en));
-        expect(text.split("|").length, `${locale}${path}`).toBe(en.split("|").length);
+        const forms = en.split("|").length;
+        expect(text.split("|").length, `${locale}${path}`).toBe(locale === "ro" && forms === 2 ? 3 : forms);
       }
     }
   });

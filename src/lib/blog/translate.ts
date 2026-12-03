@@ -39,6 +39,7 @@ const SCHEMA = {
     seoTitle: { type: "string", description: "Empty when the original's is empty." },
     description: { type: "string", description: "Meta description, at most 160 characters." },
     shortAnswer: { type: "string", description: "Empty when the original's is empty." },
+    tldr: { type: "array", items: { type: "string" }, description: "The TL;DR points, one translated point for each original one; empty when the original's is empty." },
     breadcrumbLabel: { type: "string", description: "Empty when the original's is empty." },
     primaryKeyword: { type: "string", description: "Empty when the original's is empty." },
     secondaryKeywords: { type: "array", items: { type: "string" } },
@@ -53,7 +54,7 @@ const SCHEMA = {
       },
     },
   },
-  required: ["title", "slug", "seoTitle", "description", "shortAnswer", "breadcrumbLabel", "primaryKeyword", "secondaryKeywords", "bodyHtml", "faqs"],
+  required: ["title", "slug", "seoTitle", "description", "shortAnswer", "tldr", "breadcrumbLabel", "primaryKeyword", "secondaryKeywords", "bodyHtml", "faqs"],
 };
 
 function instructions(from: Locale, to: Locale): string {

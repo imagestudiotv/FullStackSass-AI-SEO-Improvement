@@ -159,7 +159,7 @@ const en: FeaturesPageCopy = {
   clipLabel: "Recording of the RepGet dashboard: {feature}",
   comingSoonTitle: "Coming soon",
   comingSoonIntro: "What we are working on now. It is not in the product yet.",
-  comingSoon: ["AI Visibility checks with more AI assistants", "RepGet in Romanian"],
+  comingSoon: ["AI Visibility checks with more AI assistants"],
   closingTitle: "Start with your website",
   closingBody: "Try every tool free, then choose the plan that fits your business.",
   home: {
@@ -278,7 +278,7 @@ const es: FeaturesPageCopy = {
   clipLabel: "Grabación del panel de RepGet: {feature}",
   comingSoonTitle: "Próximamente",
   comingSoonIntro: "En lo que trabajamos ahora. Todavía no está en el producto.",
-  comingSoon: ["Comprobaciones de visibilidad con más asistentes de IA", "RepGet en rumano"],
+  comingSoon: ["Comprobaciones de visibilidad con más asistentes de IA"],
   closingTitle: "Empiece con su sitio web",
   closingBody: "Pruebe todas las herramientas gratis y elija después el plan que encaja con su negocio.",
   home: {
@@ -397,7 +397,7 @@ const fr: FeaturesPageCopy = {
   clipLabel: "Enregistrement du tableau de bord RepGet : {feature}",
   comingSoonTitle: "Bientôt",
   comingSoonIntro: "Ce sur quoi nous travaillons. Ce n’est pas encore dans le produit.",
-  comingSoon: ["Des contrôles de visibilité avec davantage d’assistants d’IA", "RepGet en roumain"],
+  comingSoon: ["Des contrôles de visibilité avec davantage d’assistants d’IA"],
   closingTitle: "Commencez avec votre site",
   closingBody: "Essayez chaque outil gratuitement, puis choisissez la formule adaptée à votre entreprise.",
   home: {
@@ -516,7 +516,7 @@ const it: FeaturesPageCopy = {
   clipLabel: "Registrazione della dashboard di RepGet: {feature}",
   comingSoonTitle: "In arrivo",
   comingSoonIntro: "Ciò su cui stiamo lavorando. Non è ancora nel prodotto.",
-  comingSoon: ["Controlli di visibilità con più assistenti IA", "RepGet in rumeno"],
+  comingSoon: ["Controlli di visibilità con più assistenti IA"],
   closingTitle: "Inizi dal Suo sito",
   closingBody: "Provi ogni strumento gratis, poi scelga il piano adatto alla Sua attività.",
   home: {
@@ -635,7 +635,7 @@ const de: FeaturesPageCopy = {
   clipLabel: "Aufnahme des RepGet-Dashboards: {feature}",
   comingSoonTitle: "Demnächst",
   comingSoonIntro: "Woran wir gerade arbeiten. Es ist noch nicht im Produkt.",
-  comingSoon: ["Sichtbarkeitsprüfungen mit weiteren KI-Assistenten", "RepGet auf Rumänisch"],
+  comingSoon: ["Sichtbarkeitsprüfungen mit weiteren KI-Assistenten"],
   closingTitle: "Starten Sie mit Ihrer Website",
   closingBody: "Testen Sie jedes Werkzeug kostenlos und wählen Sie dann den passenden Tarif für Ihr Unternehmen.",
   home: {
@@ -646,7 +646,126 @@ const de: FeaturesPageCopy = {
   },
 };
 
-const COPY: Record<Locale, FeaturesPageCopy> = { en, es, fr, it, de };
+const ro: FeaturesPageCopy = {
+  metaTitle: "Funcționalități: tot ce face RepGet",
+  metaDescription:
+    "Cinci instrumente într-un loc: articole SEO, backlinkuri, vizibilitate în AI, postări și videoclipuri, sănătatea site-ului, coordonate de Growth Copilot.",
+  eyebrow: "Funcționalități",
+  title: "Tot ce face RepGet",
+  intro:
+    "Cinci instrumente care vă dezvoltă site-ul și un asistent care le coordonează. Fiecare clip de pe această pagină este o înregistrare a panoului RepGet real.",
+  primaryCta: "Începeți gratuit",
+  secondaryCta: "Vedeți prețurile",
+  indexTitle: "Funcționalități principale",
+  toolNumber: "Instrumentul {n} din {count}",
+  tools: {
+    articles: {
+      name: "Articole",
+      tagline: "Planul dumneavoastră de conținut SEO, scris și publicat",
+      intro: "RepGet cercetează ce caută clienții dumneavoastră, planifică articolele, le scrie în stilul dumneavoastră și apoi le publică pe site.",
+      link: "Vedeți rezultatul pe un site real",
+    },
+    backlinks: {
+      name: "Backlinkuri",
+      tagline: "Linkuri de pe site-urile unor afaceri reale",
+      intro: "Partner Network plasează linkuri relevante către paginile dumneavoastră în articolele altor membri și numără fiecare link doar după ce este online.",
+      link: "Cum funcționează backlinkurile",
+    },
+    aiVisibility: {
+      name: "Vizibilitate în AI",
+      tagline: "Aflați dacă asistenții AI vă recomandă",
+      intro: "RepGet pune asistenților AI întrebările pe care le pun clienții dumneavoastră și arată dacă afacerea dumneavoastră este menționată și cine apare în locul ei.",
+      link: "Cum să fiți menționat de AI",
+    },
+    social: {
+      name: "Social media",
+      tagline: "Postări, videoclipuri și răspunsuri",
+      intro: "Videoclipuri scurte și caruseluri create din site-ul dumneavoastră, plus conversații în care merită să interveniți, gata de verificat și publicat.",
+      link: "Încercați generatorul gratuit de postări",
+    },
+    websiteHealth: {
+      name: "Sănătatea site-ului",
+      tagline: "Auditul și Trafic în scădere",
+      intro: "O verificare tehnică a paginilor, paginile care pierd trafic din Google și cifrele din Search Console și Analytics, toate într-un singur loc.",
+      link: "Verificați-vă site-ul gratuit",
+    },
+  },
+  copilot: {
+    name: "Growth Copilot",
+    badge: "Le coordonează pe toate cinci",
+    tagline: "Asistentul care le coordonează pe toate",
+    intro: "Growth Copilot nu este un al șaselea instrument, ci asistentul care lucrează cu toate cinci. Întrebați-l orice despre site-ul dumneavoastră și vă răspunde pe baza propriilor date.",
+    link: "Întrebați gratuit Growth Copilot",
+  },
+  features: {
+    plannedArticles: {
+      title: "Un plan de conținut în calendar",
+      body: "Fiecare subiect are o zi. Scrieți unul acum, modificați-l sau eliminați-l, iar RepGet le scrie pe celelalte la timp și le trimite pe site.",
+    },
+    keywordResearch: {
+      title: "Cuvinte-cheie pe care le puteți câștiga realist",
+      body: "Termeni de căutare ordonați după oportunitate, cu căutările lunare, concurența și subiectul din care face parte fiecare. Adăugați-le pe ale dumneavoastră, iar planul se adaptează.",
+    },
+    articleSettings: {
+      title: "Articole în stilul dumneavoastră",
+      body: "Alegeți stilul de scriere, folosiți fotografii de pe propriul site sau imagini noi, setați vocea brandului și adăugați cuprins, tabele comparative și secțiuni de întrebări frecvente.",
+    },
+    backlinks: {
+      title: "Partner Network",
+      body: "Stabiliți autoritatea minimă a site-urilor care trimit linkuri către dumneavoastră și paginile pentru care vreți linkuri. Câștigați credite pentru linkurile găzduite și le folosiți pentru linkurile primite.",
+    },
+    aiVisibility: {
+      title: "Întrebări și răspunsuri monitorizate",
+      body: "Scorul de vizibilitate, întrebările în care sunteți menționat și afacerile menționate în locul dumneavoastră, cu dovezile din spatele fiecărui răspuns.",
+    },
+    socialContent: {
+      title: "Idei noi de videoclipuri în fiecare zi",
+      body: "20 de idei pe zi pornind de la site-ul dumneavoastră: videoclipuri scurte, Stories și caruseluri foto cu text și muzică. Aprobați-le pe cele care vă plac și publicați-le sau descărcați-le.",
+    },
+    opportunities: {
+      title: "Conversații în care merită să interveniți",
+      body: "Postări și discuții de pe platforme precum Reddit, X, Threads și Bluesky, cu un text sugerat. Personalizați-l și postați-l cu un singur clic.",
+    },
+    websiteHealth: {
+      title: "Un scor de sănătate cu remedieri clare",
+      body: "RepGet citește până la 25 de pagini ale site-ului și enumeră ce le frânează în căutări, începând cu problemele cele mai grave, inclusiv dacă crawlerele AI vă pot citi site-ul.",
+    },
+    losingTraffic: {
+      title: "Pagini care pierd trafic",
+      body: "Paginile care primesc mai puține clicuri din Google sau apar mai rar decât acum o lună, din datele Search Console, ca să știți ce să actualizați.",
+    },
+    googleSearch: {
+      title: "Google Search și Analytics",
+      body: "Clicuri, afișări, poziție și vizite din propriile conturi Search Console și Google Analytics, cu principalele căutări și pagini.",
+    },
+    growthCopilot: {
+      title: "Întrebați orice despre site-ul dumneavoastră",
+      body: "De ce mi-a scăzut traficul? Ce ar trebui să repar mai întâi? Growth Copilot răspunde pe baza datelor dumneavoastră și poate acționa în locul dumneavoastră după ce confirmați.",
+    },
+    tasks: {
+      title: "Tot ce așteaptă, într-o singură listă",
+      body: "Erori de site de remediat, pagini în declin, ciorne de verificat și postările și ideile de videoclipuri ale zilei, în ordinea importanței.",
+    },
+    homeDashboard: {
+      title: "Creșterea dumneavoastră dintr-o privire",
+      body: "Articolul zilei, backlinkurile, succesele săptămânii și articolele care aduc cele mai multe clicuri, pe o singură pagină principală.",
+    },
+  },
+  clipLabel: "Înregistrare a panoului RepGet: {feature}",
+  comingSoonTitle: "În curând",
+  comingSoonIntro: "La ce lucrăm acum. Nu este încă disponibil în produs.",
+  comingSoon: ["Verificări de vizibilitate în AI cu mai mulți asistenți AI"],
+  closingTitle: "Începeți cu site-ul dumneavoastră",
+  closingBody: "Încercați gratuit fiecare instrument, apoi alegeți planul potrivit afacerii dumneavoastră.",
+  home: {
+    eyebrow: "Funcționalități principale",
+    title: "Cinci instrumente. Un Growth Copilot.",
+    sub: "Fiecare, înregistrat în panoul RepGet real.",
+    seeAll: "Vedeți toate funcționalitățile",
+  },
+};
+
+const COPY: Record<Locale, FeaturesPageCopy> = { en, es, fr, it, de, ro };
 
 export function featuresPageCopy(locale: Locale): FeaturesPageCopy {
   return COPY[locale];

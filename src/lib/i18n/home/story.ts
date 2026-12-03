@@ -492,7 +492,91 @@ const de: StoryCopy = {
   },
 };
 
-const COPY: Record<Locale, StoryCopy> = { en, es, fr, it, de };
+const ro: StoryCopy = {
+  engines: {
+    eyebrow: "O singură platformă. Un motor de creștere conectat.",
+    titleStart: "Creștere din",
+    titleAccent: "toate direcțiile.",
+    sub: "Căutare, social media, AI și autoritate lucrând împreună, nu în instrumente separate.",
+    cardsLabel: "Ilustrații interactive ale produsului",
+    link: "Vedeți cum se leagă totul",
+    search: {
+      title: "SEO care urcă.",
+      body: "Fiți găsit atunci când clienții caută.",
+      foot: "Audituri · Cuvinte-cheie · Poziții",
+      label: "Vizibilitate organică",
+      value: "În creștere",
+      rise: "Tendință",
+      weeks: ["Săptămâna 1", "Săptămâna 4", "Săptămâna 8"],
+      chartLabel: "Ilustrație a unei vizibilități în căutare în creștere",
+    },
+    social: {
+      title: "Social media care ajunge departe.",
+      body: "O idee, distribuită frumos peste tot.",
+      foot: "Planificați · Creați · Distribuiți",
+      calendar: "Calendar de publicare",
+      scheduled: "Programat",
+      queue: "O singură coadă de conținut",
+      channels: "Mai multe canale",
+      ready: "Gata de publicare",
+    },
+    ai: {
+      title: "AI care vă menționează.",
+      body: "Deveniți parte din răspunsurile în care oamenii au încredere.",
+      foot: "Monitorizați · Înțelegeți · Îmbunătățiți",
+      question: "Ce platformă îmi ajută afacerea să crească online?",
+      answer: "reunește vizibilitatea în căutare, mențiunile în AI și conținutul social într-un singur flux de lucru.",
+      found: "Brand descoperit în răspunsurile AI",
+    },
+    links: {
+      title: "Backlinkuri care construiesc.",
+      body: "Consolidați-vă brandul cu linkuri relevante.",
+      foot: "Backlinkuri · Indexare · Rapoarte",
+      label: "Mențiuni pe site-uri relevante",
+      network: "Rețea de autoritate",
+    },
+  },
+  video: {
+    eyebrow: "Platforma în acțiune",
+    title: "RepGet în două minute.",
+    sub: "Vedeți cum RepGet reunește conținutul, vizibilitatea în căutare, backlinkurile și descoperirea în AI într-un singur flux de lucru conectat.",
+    play: "Redați videoclipul oficial de prezentare RepGet",
+    frameTitle: "Prezentarea oficială RepGet în două minute",
+    walkthrough: "Prezentarea oficială RepGet",
+    duration: "Aproximativ 2 minute",
+    watch: "Urmăriți pe YouTube",
+    opensInNewTab: "(se deschide într-o filă nouă)",
+  },
+  steps: {
+    kicker: "De la înregistrare la configurare",
+    title: "Gata înainte de următoarea cafea.",
+    titleAccent: "Începeți în 3 pași simpli.",
+    sub: "Doar câteva detalii pentru a vă configura spațiul de creștere. Nu aveți nevoie de cunoștințe tehnice.",
+    step: "Pasul",
+    items: [
+      { title: "Introduceți site-ul sau adresa de e-mail", body: "Indicați domeniul dumneavoastră sau folosiți adresa de e-mail dacă nu aveți încă un site." },
+      { title: "Alegeți planul", body: "Alegeți nivelul de SEO, conținut, backlinkuri și creștere pe social media potrivit afacerii dumneavoastră." },
+      { title: "Conectați site-ul", body: "Conectați site-ul sau platforma de publicare, apoi verificați spațiul de lucru. Puteți adăuga un site și mai târziu." },
+    ],
+    url: "siteulmeu.ro",
+    emailInstead: "Sau începeți cu adresa de e-mail",
+    planLabel: "Planul dumneavoastră de creștere",
+    plans: [
+      { name: "Fiți găsit", tag: "Căutare" },
+      { name: "Creșteți peste tot", tag: "Recomandat" },
+      { name: "Extindeți-vă audiența", tag: "Mai mult" },
+    ],
+    setupLabel: "Configurarea site-ului",
+    yourWebsite: "Site-ul dumneavoastră",
+    connectReview: "Conectați și verificați",
+    ready: "Gata pentru configurarea spațiului de lucru",
+    connected: "Conectat",
+    cta: "Încercați gratuit",
+    footnote: "Începeți cu un site sau doar cu adresa de e-mail.",
+  },
+};
+
+const COPY: Record<Locale, StoryCopy> = { en, es, fr, it, de, ro };
 
 /** The three sections' words in the visitor's language. */
 export function storyCopy(locale: Locale): StoryCopy {

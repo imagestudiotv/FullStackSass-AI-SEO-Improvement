@@ -26,6 +26,9 @@ vi.mock("@/lib/quality/facts", async (original) => ({ ...(await original<object>
 vi.mock("@/lib/articles/site-voice", () => ({ siteVoiceExamples: calls.voice }));
 vi.mock("@/lib/images/generate", () => ({ isImageGenerationConfigured: () => false, generateArticleImage: vi.fn() }));
 vi.mock("@/lib/notifications/create", () => ({ notify: vi.fn() }));
+// The banners' one model call (lib/articles/blocks/banner-text.ts), mocked.
+const banner = vi.hoisted(() => ({ words: vi.fn() }));
+vi.mock("@/lib/articles/blocks/banner-text", async (original) => ({ ...(await original<object>()), writeBannerWords: banner.words }));
 import { generateArticle, queueArticleForCalendarItem } from "./generate-article";
 
 const HOW_TO = { format: "how_to", minItems: null, basis: "keyword", results: 0 };
@@ -53,6 +56,7 @@ beforeEach(() => {
   calls.check.mockResolvedValue({ delivers: true, items: null, problems: [] });
   calls.facts.mockResolvedValue(SHEET);
   calls.voice.mockResolvedValue(VOICE);
+  banner.words.mockResolvedValue({ headerLine: "Wedding films across Lisbon.", footerHeadline: "Planning your wedding film?", footerLine: "Tell us about your day.", buttonText: "Visit the studio" });
 });
 
 async function setup() {
@@ -73,6 +77,44 @@ async function setup() {
   const saved = async () => (await test.db.select().from(articles).where(eq(articles.id, queued.articleId)))[0];
   return { ...f, articleId: queued.articleId, run, saved };
 }
+
+describe("the article banners, on both paths", () => {
+  it.each([["off", null], ["on", "*"]] as const)("go into every new article, the first included, with the switch %s", async (_name, ids) => {
+    const f = await setup();
+    if (ids) {
+      vi.stubEnv("QUALITY_V2", "on");
+      vi.stubEnv("QUALITY_V2_WEBSITE_IDS", ids);
+    }
+    await f.run();
+    const body = (await f.saved()).bodyHtml ?? "";
+    expect(body).toContain('data-repget-block="banner-header"');
+    expect(body).toContain('data-repget-block="banner-footer"');
+    expect(body).toContain("Wedding films across Lisbon.");
+    expect(body).toContain("Planning your wedding film?");
+    // Never before the first paragraph.
+    expect(body.indexOf("<p>")).toBeLessThan(body.indexOf("banner-header"));
+    expect(banner.words).toHaveBeenCalledTimes(1);
+    // Off the switch nothing new is read for them either.
+    if (!ids) expect(calls.facts).not.toHaveBeenCalled();
+  });
+
+  it("are left out when switched off in Article Settings, with no model call", async () => {
+    const f = await setup();
+    await test.db.update(websites).set({ articleBanners: false }).where(eq(websites.id, f.websiteId));
+    await f.run();
+    expect((await f.saved()).bodyHtml).not.toContain("banner-");
+    expect(banner.words).not.toHaveBeenCalled();
+  });
+
+  it("go in with their neutral words when their model call fails", async () => {
+    banner.words.mockRejectedValue(new Error("overloaded"));
+    const f = await setup();
+    await f.run();
+    const saved = await f.saved();
+    expect(saved.status).toBe("draft");
+    expect(saved.bodyHtml).toContain('data-repget-block="banner-footer"');
+  });
+});
 
 describe("a website off the quality switch", () => {
   it("writes as before: no facts sheet, no site voice, nothing new on the brief", async () => {

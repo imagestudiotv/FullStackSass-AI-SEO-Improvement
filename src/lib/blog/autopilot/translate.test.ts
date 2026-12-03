@@ -25,6 +25,7 @@ const SOURCE: TranslationSource = {
   seoTitle: "Local SEO for Plumbers: A Guide",
   description: "Learn local SEO for plumbers.",
   shortAnswer: "Start with your profile.",
+  tldr: ["Fix the profile first.", "Ask for reviews."],
   breadcrumbLabel: "",
   primaryKeyword: "local SEO for plumbers",
   secondaryKeywords: ["plumber SEO"],
@@ -41,6 +42,7 @@ const ITALIAN = {
   seoTitle: "SEO locale per idraulici: guida",
   description: "Scopri la SEO locale per idraulici.",
   shortAnswer: "Inizia dal tuo profilo.",
+  tldr: ["Sistemi prima il profilo.", "Chieda recensioni."],
   breadcrumbLabel: "Should stay empty",
   primaryKeyword: "SEO locale per idraulici",
   secondaryKeywords: ["SEO idraulico"],
@@ -70,6 +72,13 @@ describe("the fields", () => {
     expect(fields).toEqual({ ...ITALIAN, breadcrumbLabel: "" });
     // Haiku 5.5's prices: 1,000 tokens in at $0.10, 2,000 out at $0.50, 20,000 written to the cache at $0.125 a million.
     expect(usage.costUsd).toBeCloseTo(0.0036, 6);
+  });
+
+  it("keep every TL;DR point: one lost is refused, and asked again", async () => {
+    answer({ ...ITALIAN, tldr: ["Sistemi prima il profilo."] });
+    await expect(translateFields(SOURCE, "it")).rejects.toThrow("1 of the 2 TL;DR points");
+    answer({ ...ITALIAN, tldr: ["Invented."] });
+    expect((await translateFields({ ...SOURCE, tldr: [] }, "it")).fields.tldr).toEqual([]);
   });
 
   it("are priced at Haiku 5.5's higher rate when the prompt is over 100K tokens", async () => {

@@ -1336,7 +1336,255 @@ const de: AiBlogWriterCopy = {
   },
 };
 
-const COPY: Record<Locale, AiBlogWriterCopy> = { en, es, fr, it, de };
+const ro: AiBlogWriterCopy = {
+  metaTitle: "Scriere de articole SEO cu AI, în limba română",
+  metaDescription:
+    "RepGet planifică subiecte din cercetarea de cuvinte-cheie, scrie articole SEO în limba și vocea brandului dumneavoastră, le verifică și le publică pe site.",
+  hero: {
+    eyebrow: "Scriere de articole cu AI",
+    title: "Un AI care face cercetarea, scrie",
+    accent: "și vă publică articolele de blog.",
+    intro:
+      "RepGet află ce caută clienții dumneavoastră, scrie fiecare articol în limba și în vocea brandului dumneavoastră, îl verifică și îl publică pe site. Răspunsul vine primul, iar sursele sunt menționate, astfel încât cititorii, motoarele de căutare și asistenții AI găsesc exact ce caută.",
+    primaryCta: "Începeți gratuit",
+    secondaryCta: "Încercați generatorul gratuit de articole",
+    note: "Planul Free · Fără card bancar",
+  },
+  values: {
+    title: "Un blog care merge înainte fără să-l scrieți dumneavoastră",
+    items: [
+      {
+        kicker: "Ce primiți",
+        title: "Articole despre ce caută clienții dumneavoastră",
+        body: "Un plan de conținut bazat pe cercetarea de cuvinte-cheie pentru piața dumneavoastră și articole scrise pe baza lui, fiecare gândit pentru o căutare reală.",
+      },
+      {
+        kicker: "Cum rămâne al dumneavoastră",
+        title: "Afacerea, vocea și articolele dumneavoastră",
+        body: "Fiecare articol pornește de la profilul site-ului și de la vocea brandului dumneavoastră. Ce scrie RepGet vă aparține, iar tot ce s-a publicat rămâne pe site dacă anulați.",
+      },
+      {
+        kicker: "Ce faceți dumneavoastră",
+        title: "Verificați, editați, decideți",
+        body: "Corectați profilul o singură dată, citiți articolele când doriți și alegeți ce se publică. Cercetarea, scrierea, verificările și publicarea sunt făcute pentru dumneavoastră.",
+      },
+    ],
+  },
+  compare: {
+    title: "Blogul scris de dumneavoastră și blogul scris cu RepGet",
+    sub: "Aceeași muncă în ambele cazuri. Diferența este cine o face în fiecare săptămână.",
+    yourself: {
+      label: "Pe cont propriu",
+      points: [
+        "Ghiciți subiectele sau învățați mai întâi un instrument de cuvinte-cheie",
+        "Citiți ce se clasează deja înainte de fiecare articol",
+        "Scrieți, editați și formatați fiecare articol de mână",
+        "Verificați singur fiecare informație și fiecare link",
+        "Copiați fiecare articol în site pentru a-l publica",
+        "Săptămâna următoare o luați de la capăt, de la o pagină goală",
+      ],
+    },
+    repget: {
+      label: "Cu RepGet",
+      points: [
+        "Subiecte din cercetarea de cuvinte-cheie pe propria piață",
+        "Fiecare articol documentat pe baza paginilor pe care Google le afișează pentru căutarea respectivă",
+        "Scris în limba și vocea dumneavoastră, cu titluri, liste și, dacă doriți, tabele și o secțiune de întrebări frecvente",
+        "Surse menționate în text, linkuri doar către paginile dumneavoastră care există",
+        "Publicat pe site după ce acesta este conectat sau păstrat ca ciornă",
+        "Un plan care continuă în fiecare lună, în limita articolelor din planul dumneavoastră",
+      ],
+    },
+  },
+  steps: {
+    eyebrow: "Cum funcționează",
+    title: "De la site-ul dumneavoastră la articole publicate, în trei pași",
+    sub: "Fiecare pas poate fi verificat și corectat, pentru că fiecare articol se construiește pe pasul anterior.",
+    items: [
+      {
+        title: "Citim site-ul dumneavoastră",
+        body: "RepGet citește site-ul și îi schițează profilul: ce oferiți, cui, piața, limba și concurenții dumneavoastră. Puteți corecta fiecare câmp.",
+        tags: ["Servicii", "Public", "Piață", "Limbă", "Concurenți"],
+      },
+      {
+        title: "Cercetăm cuvintele-cheie și vă planificăm conținutul",
+        body: "Cercetarea de cuvinte-cheie pentru piața dumneavoastră găsește căutările pe care le fac clienții. Căutările relevante și realiste au prioritate față de cele foarte competitive și devin planul dumneavoastră de conținut.",
+        tags: ["Cercetare de cuvinte-cheie", "Intenție de căutare", "Plan de conținut"],
+      },
+      {
+        title: "Scriem, verificăm și publicăm",
+        body: "Fiecare articol este documentat pe baza paginilor pe care Google le afișează pentru căutarea respectivă, scris în limba dumneavoastră, verificat față de cercetare și din punctul de vedere al linkurilor, apoi publicat pe site sau păstrat ca ciornă.",
+        tags: ["Cercetare", "Scriere", "Verificări", "Publicare"],
+      },
+    ],
+  },
+  quality: {
+    eyebrow: "Criterii de calitate",
+    title: "Standardele pe care le respectă fiecare articol",
+    sub: "Reguli pe care le urmează AI-ul și verificări pe care articolul trebuie să le treacă înainte să fie gata.",
+    items: [
+      {
+        title: "Corespunde căutării",
+        body: "Planificat pentru intenția din spatele căutării, fie că cititorul vrea să afle, să compare sau să cumpere, și pentru tipul de pagină pe care Google îl afișează deja.",
+      },
+      {
+        title: "Răspunsul mai întâi",
+        body: "Întrebarea primește răspuns de la început, înaintea oricărui context. Fără introduceri de umplutură și fără un rezumat final care repetă articolul.",
+      },
+      {
+        title: "Surse menționate în text",
+        body: "O informație documentată își numește sursa chiar lângă afirmație. Statisticile, prețurile, datele și citatele nu sunt niciodată inventate.",
+      },
+      {
+        title: "Vocea și informațiile dumneavoastră",
+        body: "Scris în vocea brandului și pe baza profilului dumneavoastră. Nu spune niciodată că oferiți ceva ce nu se regăsește în serviciile dumneavoastră.",
+      },
+      {
+        title: "Ușor de parcurs",
+        body: "Titluri și subtitluri pe care cititorul le caută, paragrafe scurte, liste acolo unde ajută și, dacă le activați pentru site, tabele comparative și o secțiune de întrebări frecvente.",
+      },
+      {
+        title: "Linkuri care duc undeva real",
+        body: "Linkuri interne doar către pagini verificate că există pe site. Linkurile către alte site-uri sunt eliminate, cu excepția unui link din Partner Network și a profilurilor dumneavoastră sociale.",
+      },
+    ],
+  },
+  brand: {
+    eyebrow: "Aliniere la brand",
+    title: "Scris ca afacerea dumneavoastră, nu ca un AI generic",
+    body: "Fiecare articol pornește de la ce știe RepGet despre afacerea dumneavoastră, iar asta puteți vedea și modifica: profilul, vocea brandului și informațiile pe care le confirmați. Nu va promite un serviciu pe care nu îl aveți în listă.",
+    points: [
+      "Serviciile, publicul și piața dumneavoastră, preluate chiar de pe site",
+      "O voce a brandului pe care o setați și o puteți schimba oricând",
+      "Informațiile confirmate de dumneavoastră, folosite exact cum le-ați scris",
+      "Fiecare articol poate fi editat înainte să se publice ceva",
+    ],
+    storyLink: "Vedeți cum folosește Image Studio RepGet",
+  },
+  sample: {
+    eyebrow: "Exemplu de articol",
+    title: "Cum arată un articol",
+    sub: "Un fragment complet în forma în care scrie RepGet: răspunsul, un cuprins, titluri, o imagine cu text alternativ și o scurtă secțiune de întrebări frecvente.",
+    badge: "Exemplu de articol",
+    disclaimer: "Scris pentru a arăta formatul, pentru un fotograf de nunți. Nu este un articol publicat și nu arată rezultate.",
+    englishNote: "Exemplul este în engleză; RepGet scrie în limba site-ului dumneavoastră.",
+    tldr: "Pe scurt",
+    contents: "Cuprins",
+    checklistTitle: "Pregătit pentru căutare",
+    checklist: [
+      { title: "Răspunsul mai întâi", body: "Răspunsul scurt și primul paragraf răspund la întrebare înaintea oricărui context." },
+      { title: "Întrebări frecvente gata de marcare", body: "Întrebări formulate cu cuvintele cititorului, fiecare cu un răspuns scurt pe care un plugin SEO îl poate marca drept date FAQ." },
+      { title: "Text alternativ pentru imagini", body: "Fiecare imagine are un text alternativ care spune ce arată." },
+      { title: "Linkuri interne", body: "Adăugate doar către pagini verificate că există pe site. Acest exemplu nu are niciunul, pentru că nu se află pe un site." },
+    ],
+    statsTitle: "Măsurat pe acest exemplu",
+    stats: {
+      words: "Cuvinte",
+      sections: "Secțiuni (H2)",
+      subheadings: "Subtitluri (H3)",
+      questions: "Întrebări frecvente",
+      picturesWithAlt: "Imagini cu text alternativ",
+      outsideLinks: "Linkuri către alte site-uri",
+    },
+  },
+  platform: {
+    eyebrow: "Platforma",
+    title: "Articolele sunt unul dintre cele cinci instrumente",
+    sub: "RepGet are cinci instrumente: Articole, Backlinkuri, Vizibilitate în AI, Social media și Sănătatea site-ului. Growth Copilot este asistentul care le coordonează împreună cu dumneavoastră.",
+    copilot: {
+      title: "Growth Copilot",
+      body: "Cereți idei, un plan sau pașii următori pentru toate cele cinci instrumente într-o singură conversație, apoi decideți ce aprobați.",
+    },
+    tools: [
+      { title: "Backlinkuri", body: "Linkuri către site-ul dumneavoastră, plasate în articole noi de pe site-urile unor afaceri înrudite, fiecare verificat pe pagina publicată.", link: "Despre backlinkuri" },
+      { title: "Vizibilitate în AI", body: "Vedeți dacă asistenții AI vă menționează afacerea atunci când oamenii pun întrebările pe care le pun clienții dumneavoastră.", link: "Despre vizibilitatea în AI" },
+      { title: "Social media", body: "Transformați un articol sau o idee în postări pentru canalele sociale și verificați fiecare postare înainte de publicare.", link: "Vedeți funcționalitățile" },
+      { title: "Sănătatea site-ului", body: "Găsiți problemele tehnice ale paginilor și vedeți, pe înțelesul tuturor, ce să remediați mai întâi.", link: "Faceți verificarea gratuită" },
+    ],
+  },
+  midCta: {
+    title: "Vedeți-vă propriul plan de conținut",
+    body: "Adăugați site-ul, iar RepGet îi schițează profilul și un plan de articole de scris.",
+    cta: "Începeți gratuit",
+  },
+  pricing: {
+    eyebrow: "Prețuri",
+    title: "Începeți gratuit, treceți la un plan superior când vreți mai multe articole",
+    sub: "Aceleași planuri și prețuri ca pe pagina de prețuri.",
+    perMonth: "/ lună",
+    articles: "Articole pe lună: {n}",
+    launchPrice: "Preț de lansare",
+    freeNote: "Fără card bancar",
+    cta: "Începeți gratuit",
+    seeAll: "Comparați toate planurile",
+    unavailable: "Planurile sunt pe pagina de prețuri.",
+  },
+  agency: {
+    eyebrow: "Mai multe site-uri",
+    title: "Administrați mai multe site-uri sau site-urile clienților?",
+    body: "Adăugați fiecare site în același cont. Fiecare are propriul profil, propria voce a brandului, propria limbă și propriul plan de conținut, astfel încât articolele unui site nu împrumută niciodată vocea altuia.",
+    cta: "Vorbiți cu noi",
+  },
+  faq: {
+    title: "Întrebări despre scrierea de articole cu AI",
+    items: [
+      {
+        question: "Penalizează Google articolele scrise cu AI?",
+        answer:
+          "Google spune că răsplătește conținutul util, indiferent cum este creat, și ia măsuri împotriva conținutului făcut în principal pentru a manipula clasamentele. RepGet scrie fiecare articol pe baza cercetării, ca să răspundă unei căutări reale, iar dumneavoastră îl puteți citi înainte să fie publicat. Nimeni nu poate garanta o poziție.",
+      },
+      {
+        question: "Îmi păstrez articolele dacă anulez?",
+        answer: "Da. Articolele scrise de RepGet pentru dumneavoastră vă aparțin, iar tot ce este deja publicat pe site rămâne acolo după anulare.",
+      },
+      {
+        question: "În ce limbi poate scrie?",
+        answer: "{languages}. Fiecare site are propria limbă, iar articolele lui sunt scrise direct în ea, nu traduse din engleză.",
+      },
+      {
+        question: "Pe ce platforme de site-uri poate publica?",
+        answer:
+          "WordPress, cu pluginul RepGet sau cu o parolă de aplicație, Shopify, Webflow, Wix și Ghost. Orice alt sistem poate primi articolele finalizate printr-un webhook. Pentru fiecare există un ghid de configurare.",
+      },
+      {
+        question: "Câte articole primesc în fiecare lună?",
+        answer: "Planul Free include {free} articole pe lună.{paid} Pagina de prețuri arată tot ce include fiecare plan.",
+      },
+      {
+        question: "Pot edita un articol înainte să fie publicat?",
+        answer:
+          "Da. Articolele ajung pe site doar dacă îl conectați și alegeți să publicați. Altfel, rămân ciorne pe care le puteți edita, ca formulare, ton și informații, și le puteți publica singur.",
+      },
+      {
+        question: "De unde provin informațiile și există linkuri către alte site-uri?",
+        answer:
+          "Din paginile pe care RepGet le citește pentru căutarea respectivă, cu sursa menționată în text, lângă afirmație. Articolele nu conțin linkuri către alte site-uri, cu excepția unui link din Partner Network și a profilurilor dumneavoastră sociale, iar linkurile interne duc doar către pagini verificate că există pe site.",
+      },
+      {
+        question: "Vor suna articolele ca afacerea mea?",
+        answer:
+          "Sunt scrise pe baza profilului site-ului și a vocii brandului, pe care le puteți schimba oricând. Citiți-le totuși înainte de publicare: nimeni nu vă cunoaște afacerea mai bine decât dumneavoastră.",
+      },
+      {
+        question: "Trebuie să știu ceva despre SEO?",
+        answer: "Nu. RepGet cercetează ce caută clienții dumneavoastră, planifică articolele și le scrie. Dumneavoastră decideți ce se publică.",
+      },
+      {
+        question: "În cât timp aduc articolele vizitatori?",
+        answer:
+          "SEO-ul cere timp. Paginile noi au nevoie de obicei de două până la patru luni ca să înceapă să atragă vizitatori, iar pe piețele competitive poate dura mai mult. RepGet urmărește progresul în loc să promită poziții.",
+      },
+    ],
+    paid: " În planurile plătite: {list}.",
+    paidItem: "{name}: {n}",
+  },
+  closing: {
+    title: "Dați-i blogului un autor care nu ratează nicio săptămână",
+    body: "Începeți cu planul Free, vedeți primul plan de conținut și primele articole, apoi treceți la un plan superior când vreți mai mult.",
+  },
+};
+
+const COPY: Record<Locale, AiBlogWriterCopy> = { en, es, fr, it, de, ro };
 
 export function aiBlogWriterCopy(locale: Locale): AiBlogWriterCopy {
   return COPY[locale];
@@ -1353,4 +1601,5 @@ export const AI_BLOG_WRITER_LINK_LABEL: Record<Locale, string> = {
   fr: "Rédacteur de blog IA",
   it: "Redattore di blog con IA",
   de: "KI-Blogautor",
+  ro: "Scriere de articole cu AI",
 };

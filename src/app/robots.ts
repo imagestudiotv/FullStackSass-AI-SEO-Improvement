@@ -39,6 +39,7 @@ export default function robots(): MetadataRoute.Robots {
         "/audit?",
       ],
     },
-    sitemap: `${baseUrl()}/sitemap.xml`,
+    // The main sitemap, and the blog's last two days for Google News (app/news-sitemap.xml, 2026-12-02).
+    sitemap: [`${baseUrl()}/sitemap.xml`, `${baseUrl()}/news-sitemap.xml`],
   };
 }

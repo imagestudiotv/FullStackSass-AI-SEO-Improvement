@@ -6,7 +6,7 @@ import * as cheerio from "cheerio";
 import { and, eq, sql } from "drizzle-orm";
 
 import { MODELS } from "@/lib/ai/client";
-import { endBlockLinks } from "@/lib/articles/article-blocks";
+import { designedBlockLinks, endBlockLinks } from "@/lib/articles/article-blocks";
 import { siteScope } from "@/lib/articles/link-guard";
 import { unwrapOutsideLinks } from "@/lib/articles/outside-links";
 import { heldFromCustomer, reviewStatusForNewDraft, storedRevision, twoStepArticles } from "@/lib/articles/review";
@@ -185,7 +185,8 @@ export async function translateLiveArticle(due: TranslationDue): Promise<Transla
     articles/outside-links.ts): an original that went live before that rule
     may still carry research links. The original's Partner Network
     placements and the business's own social profiles stay, and so does the
-    original's "Sources" list (Article Settings; lib/articles/article-blocks.ts).
+    original's "Sources" list (Article Settings; lib/articles/article-blocks.ts)
+    and the links in its designed blocks (the map card's "Get directions").
   */
   const [voice] = await db
     .select({ socialLinks: brandVoice.socialLinks })
@@ -197,7 +198,13 @@ export async function translateLiveArticle(due: TranslationDue): Promise<Transla
     : [];
   const bodyHtml = unwrapOutsideLinks(translated.bodyHtml, {
     scope: siteScope({ url: row.url, domain: row.domain }),
-    keep: [...(await placementUrlsForArticle(due.articleId)), ...socialUrls, ...endBlockLinks(source.bodyHtml ?? "", "sources")],
+    keep: [
+      ...(await placementUrlsForArticle(due.articleId)),
+      ...socialUrls,
+      ...endBlockLinks(source.bodyHtml ?? "", "sources"),
+      // The map card's "Get directions" and the other designed blocks' links: only their words are translated.
+      ...designedBlockLinks(source.bodyHtml ?? ""),
+    ],
   }).html;
 
   const translationId = randomUUID();

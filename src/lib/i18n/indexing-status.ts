@@ -63,6 +63,14 @@ export const INDEXING_COPY: Record<Locale, Copy> = {
     notIndexed: "Google hatte ihn zehn Tage nach der Anfrage nicht indexiert. Das entscheidet Google: Der Artikel bleibt online, und Google kann ihn später noch aufnehmen.",
     failed: "Er konnte nicht an Google gesendet werden.",
   },
+  ro: {
+    heading: "Indexare în Google",
+    queued: "Așteaptă să fie trimis la Google. Articolele publicate sunt trimise în cel mult două ore.",
+    submitted: "Trimis la Google pe {date}. De obicei, Google are nevoie de câteva zile; RepGet verifică la fiecare două ore și vă anunță când este indexat.",
+    indexed: "Indexat de Google pe {date}. Acum poate apărea în rezultatele Google.",
+    notIndexed: "Google nu îl indexase la zece zile după cerere. Este decizia Google: articolul rămâne online, iar Google îl poate adăuga și mai târziu.",
+    failed: "Nu a putut fi trimis la Google.",
+  },
 };
 
 /** The article's indexing in a line, and whether it is done, still waiting, or stopped. Null for a state it does not know. */

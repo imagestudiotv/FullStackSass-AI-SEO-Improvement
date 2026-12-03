@@ -163,7 +163,23 @@ export const DEFAULT_GEO_ENGINES: readonly CheckedEngineId[] = ["claude"];
 export function availableEngineIds(env: Env = process.env): CheckedEngineId[] {
   const listed = (env.GEO_ENGINES ?? "").split(",").map((v) => v.trim().toLowerCase()).filter(Boolean);
   const wanted: readonly string[] = listed.length > 0 ? listed : DEFAULT_GEO_ENGINES;
-  return ASKABLE_ENGINE_IDS.filter((id) => wanted.includes(id) && Boolean(env[engine(id)?.envKey ?? ""]?.trim()));
+  return ASKABLE_ENGINE_IDS.filter((id) => wanted.includes(id) && engineApiKey(id, env) !== null);
+}
+
+/**
+ * AI Visibility's own keys, one per assistant (2026-12-02): optional, so its
+ * cost shows separately in each provider's console (a key, or a project of
+ * its own). Unset or blank, the main key is used, as before.
+ */
+export const GEO_KEY_ENVS: Readonly<Record<CheckedEngineId, string>> = {
+  claude: "GEO_ANTHROPIC_API_KEY",
+  chatgpt: "GEO_OPENAI_API_KEY",
+  gemini: "GEO_GOOGLE_AI_API_KEY",
+};
+
+/** The key an assistant is asked with: AI Visibility's own, else the main one; null when neither is set. */
+export function engineApiKey(id: CheckedEngineId, env: Env = process.env): string | null {
+  return env[GEO_KEY_ENVS[id]]?.trim() || env[engine(id)?.envKey ?? ""]?.trim() || null;
 }
 
 /**

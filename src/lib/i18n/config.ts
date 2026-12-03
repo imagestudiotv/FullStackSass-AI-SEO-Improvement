@@ -17,7 +17,7 @@
 
 export const DEFAULT_LOCALE = "en" as const;
 
-export const LOCALES = ["en", "es", "fr", "it", "de"] as const;
+export const LOCALES = ["en", "es", "fr", "it", "de", "ro"] as const;
 
 export type Locale = (typeof LOCALES)[number];
 
@@ -28,6 +28,7 @@ export const LOCALE_NAMES: Record<Locale, string> = {
   fr: "Français",
   it: "Italiano",
   de: "Deutsch",
+  ro: "Română",
 };
 
 /**
@@ -136,6 +137,8 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/blog",
   // lib/blog/shared.ts TEAM_AUTHOR_PATH (client, 2026-10-15: the author page in every language).
   "/blog/author/repget-team",
+  // lib/blog/authors.ts DUMITRU_AUTHOR_PATH (Daniel, 2026-12-02: Dumitru Culiuc as the blog's named author).
+  "/blog/author/dumitru-culiuc",
   "/backlinks",
   "/rank-on-chatgpt",
   // The AI Blog Writer product page (lib/i18n/ai-blog-writer.ts, client 2026-11-27).

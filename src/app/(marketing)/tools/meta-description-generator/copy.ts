@@ -181,4 +181,34 @@ export const META_DESCRIPTION_COPY: Record<Locale, MetaDescriptionCopy> = {
     ctaHeadline: "Beschreibungen bringen Klicks. Inhalte bringen Rankings.",
     ctaBody: "RepGet schreibt die Seiten, die ranken, und hält ihre Titel und Beschreibungen automatisch aktuell.",
   },
+  ro: {
+    metaDescription: "Cinci meta descrieri scrise din conținutul real al paginii dumneavoastră, fiecare cu un motiv de a da clic. Gratuit, fără înregistrare.",
+    description:
+      "Citește întâi pagina, apoi scrie cinci descrieri din ce conține ea cu adevărat. Fiecare este verificată față de lungimea la care Google taie textul, ca niciuna să nu fie tăiată la jumătatea frazei.",
+    submit: "Scrieți descrierile",
+    pending: "Citim pagina…",
+    fieldLabel: "Adresa paginii",
+    placeholder: "exemplu.ro/pagina",
+    couldNotWrite: "Nu am putut scrie descrierile",
+    currently: "În prezent",
+    chars: ["{count} caracter", "{count} caractere"],
+    noDescription: "Această pagină nu are meta descriere. Google alege o frază chiar din pagină, adesea pe cea greșită.",
+    suggestions: "Sugestii",
+    outsideRange: ": în afara intervalului de {min}–{max} caractere afișat de Google",
+    copy: "Copiați",
+    intro:
+      "Meta descrierea nu influențează poziția în Google. Influențează dacă cineva dă clic pe poziția pe care o aveți deja, iar asta este de obicei mai ieftin de îmbunătățit.",
+    explainer: [
+      {
+        heading: "Cum funcționează",
+        body: "Descărcăm pagina și îi citim textul real, apoi scriem din el cinci descrieri, fiecare dintr-un unghi diferit. Lungimea este impusă ulterior de propriul nostru cod, nu lăsată în seama modelului: între {min} și {max} de caractere, cât afișează Google înainte să trunchieze.",
+      },
+      {
+        heading: "Citiți-le înainte să le folosiți",
+        body: "Sunt scrise pornind de la pagina dumneavoastră, dar tot de un model, care nu știe ce afirmații puteți susține. Verificați orice detaliu concret (o garanție, o cifră, un serviciu pe care poate nu îl mai oferiți) înainte să devină fraza pe care un străin o citește despre afacerea dumneavoastră.",
+      },
+    ],
+    ctaHeadline: "Descrierile aduc clicuri. Conținutul aduce poziții.",
+    ctaBody: "RepGet scrie paginile care se poziționează, apoi le păstrează automat corecte titlurile și descrierile.",
+  },
 };

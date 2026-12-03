@@ -752,4 +752,117 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
       meta: "Seit {start} · aktualisiert am {updated}",
     },
   },
+  ro: {
+    metaTitle: "Studiu de caz: Image Studio",
+    metaDescription:
+      "Un studio de film din Roma și Milano pe RepGet, urmărit public: punctul de plecare, munca RepGet și rezultatele, actualizate pe data de 1 a fiecărei luni.",
+    eyebrow: "Studiu de caz · din {date}",
+    title: "Image Studio: un studio de film din Roma și Milano pe RepGet, urmărit public din prima zi",
+    lede: "Documentăm munca RepGet pe imagestudio.com pe măsură ce se întâmplă: de unde a pornit site-ul, ce a făcut RepGet și ce s-a schimbat. Pagina este actualizată pe data de 1 a fiecărei luni, fie că veștile sunt bune, fie că nu.",
+    updated: "Actualizat pe {date} · următoarea actualizare: {next}",
+    figures: {
+      keywords: "cuvinte-cheie cercetate în prima zi",
+      planned: "articole în planul de conținut",
+      written: "articole scrise în două săptămâni ({live} publicate, {scheduled} programate)",
+      ai: "întrebări AI urmărite (încă nicio mențiune)",
+      clicks: "clicuri pe săptămână din Google la început",
+      position: "poziția medie în Google la început",
+    },
+    clientTitle: "Clientul",
+    client: [
+      "Image Studio este o companie de producție creativă pentru fotografie și film cinematografic: nunți în destinații de vis, campanii comerciale, proiecte editoriale și videoclipuri muzicale. Studioul are sediul în Roma și Milano și lucrează în toată Italia și în străinătate.",
+      "Site-ul său, imagestudio.com, funcționează pe WordPress în engleză și italiană, cu un portofoliu, un blog editorial și o academie online.",
+    ],
+    servicesLabel: "Servicii",
+    services:
+      "Nunți în destinații de vis, conținut comercial și de brand, producție pentru social media, videoclipuri muzicale, fotografie editorială, filmări cu drona, documentare",
+    buyersLabel: "Clienți",
+    buyers: "Cupluri care plănuiesc o nuntă în Italia, branduri internaționale, hoteluri de lux, restaurante, arhitecți și muzicieni",
+    startTitle: "De unde a pornit site-ul",
+    startIntro: "Google Search Console, {from} - {to}, cele opt săptămâni complete dinainte de RepGet:",
+    baseline: {
+      clicks: "clicuri din Google pe săptămână",
+      impressions: "afișări în rezultatele Google pe săptămână",
+      position: "poziția medie în rezultate",
+    },
+    auditIntro: "Auditul RepGet din {date} a acordat site-ului un scor de {score} din 100 pe cele {pages} de pagini citite. A găsit:",
+    auditFindings: [
+      "{noindex} pagini ținute în afara Google de o etichetă noindex.",
+      "{titles} titluri de pagină prea lungi pentru rezultatele Google și {thin} pagină cu prea puțin text.",
+      "{minor} de probleme minore, precum meta descrieri prea lungi și pagini fără etichetă canonical.",
+    ],
+    aiStart:
+      "A confirmat și că crawlerele ChatGPT, Claude, Perplexity și Gemini pot citi site-ul. La {questions} de întrebări pe care un client le-ar putea adresa unui asistent AI, Claude nu a menționat Image Studio în niciuna dintre cele {checks} de verificări ({from} - {to}).",
+    doneTitle: "Ce a făcut RepGet",
+    steps: {
+      plan: {
+        when: "{date}",
+        title: "Audit, cuvinte-cheie și un plan",
+        body: "RepGet a auditat site-ul, a cercetat {keywords} de cuvinte-cheie și a planificat {planned} de articole în jurul a ceea ce caută clienții Image Studio.",
+      },
+      articles: {
+        when: "{from} – {to}",
+        title: "{written} articole scrise",
+        body: "Aproximativ {words} de cuvinte fiecare. {live} sunt publicate:",
+        rest: "Celelalte {scheduled} vor fi publicate conform calendarului de publicare.",
+      },
+      ai: {
+        when: "Din {date}",
+        title: "Vizibilitatea în AI, urmărită",
+        body: "Aceleași {questions} de întrebări sunt adresate regulat unui asistent AI, astfel încât prima mențiune va apărea la următoarea verificare după ce se produce.",
+      },
+    },
+    resultsTitle: "Rezultatele de până acum",
+    chartTitle: "Clicuri din Google, pe săptămână",
+    chartLabel:
+      "Clicuri săptămânale din Google, {from} - {to}: între {min} și {max} pe săptămână înainte de RepGet, {last} în săptămâna din {lastWeek}.",
+    startMarker: "Pornește RepGet, {date}",
+    chartCaption: "Săptămânile încep lunea. Sursa: Google Search Console al Image Studio, importat de RepGet; date până pe {date}.",
+    showNumbers: "Afișați cifrele",
+    columns: { week: "Săptămâna din", clicks: "Clicuri", impressions: "Afișări", position: "Poziție medie" },
+    resultsBody:
+      "Săptămâna din {week} a adus {clicks} de clicuri, cele mai multe dintre toate săptămânile afișate, iar poziția medie s-a menținut la {position}, față de aproximativ {before} înainte. Este prea devreme să atribuim acest lucru noilor articole: primele două au fost publicate pe {first} și pe {second}, iar Google are nevoie de săptămâni ca să claseze pagini noi. Prima lună completă va fi raportată aici pe {next}.",
+    quoteLabel: "Din partea proprietarului",
+    quote:
+      "Image Studio este propriul meu studio, așa că a fost primul site pe care am pus RepGet: am vrut să-l vedem funcționând pe o afacere reală înainte să cerem altcuiva să aibă încredere în el. În prima zi aveam un audit, {keywords} de cuvinte-cheie și un plan pentru {planned} de articole. De acum înainte, cifrele apar pe această pagină în fiecare lună, orice ar arăta.",
+    quoteBy: "{name}, proprietarul Image Studio și RepGet",
+    nextTitle: "Ce urmează",
+    next: [
+      "Cele {scheduled} articole scrise vor fi publicate conform calendarului obișnuit de publicare.",
+      "Fiecare articol nou este trimis la Google pentru indexare în momentul publicării.",
+      "Primele backlinkuri de la site-uri cu tematică apropiată.",
+      "Pe {next}, prima lună completă: clicuri, poziții, articole indexate și mențiuni în AI, comparate cu punctul de plecare de mai sus.",
+    ],
+    ctaTitle: "Vedeți de unde pornește site-ul dumneavoastră",
+    ctaBody: "Auditul gratuit este o versiune mai scurtă a auditului cu care a început Image Studio. Durează aproximativ un minut și nu necesită cont.",
+    ctaPrimary: "Rulați auditul gratuit",
+    ctaSecondary: "Vedeți planurile",
+    faqTitle: "Întrebări",
+    faq: [
+      {
+        q: "Sunt reale aceste cifre?",
+        a: "Da. Clicurile, afișările și pozițiile provin din Google Search Console al Image Studio. Cifrele pentru audit, cuvinte-cheie, plan și articole sunt din evidențele RepGet. Graficul este desenat din aceste cifre; nu este o ilustrație.",
+      },
+      {
+        q: "De ce publicați un studiu de caz după două săptămâni?",
+        a: "Pentru ca punctul de plecare să fie consemnat înainte să apară rezultatele. În fiecare lună adăugăm ce s-a schimbat, inclusiv ce nu s-a schimbat.",
+      },
+      {
+        q: "Pot citi articolele?",
+        a: "Da, cele două publicate au linkuri mai sus. Celelalte sunt adăugate pe această pagină pe măsură ce sunt publicate.",
+      },
+    ],
+    sourcesTitle: "De unde provin cifrele",
+    sources: [
+      "Google Search Console pentru imagestudio.com, importat zilnic de RepGet, {from} - {to}.",
+      "Evidențele RepGet pentru imagestudio.com (audit, cuvinte-cheie, plan de conținut, articole, verificări AI), citite pe {date}.",
+    ],
+    card: {
+      label: "Studiu de caz în desfășurare",
+      summary:
+        "Un studio de film din Roma și Milano, urmărit din prima zi pe RepGet: punctul de plecare real, munca depusă și rezultatele, lună de lună.",
+      cta: "Citiți studiul de caz",
+      meta: "Din {start} · actualizat pe {updated}",
+    },
+  },
 };

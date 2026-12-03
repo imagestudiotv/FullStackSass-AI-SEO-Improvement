@@ -1,0 +1,10 @@
+{
+  "//": "For scripts that import server code (scripts/blog-translation-backfill.ts): tsx reads these paths, and \"server-only\" - which only Next's bundler resolves - maps to the same empty stand-in the tests use (vitest.config.mts).",
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["../src/*"],
+      "server-only": ["../src/test/server-only.ts"]
+    }
+  }
+}

@@ -85,6 +85,18 @@ const COPY: Record<Locale, SignupShowcaseCopy> = {
     footNote: "Erstellen. Veröffentlichen. Entdeckt werden.",
     tag: "Gemacht zum Wachsen",
   },
+  ro: {
+    kicker: "Un singur spațiu de lucru. Oriunde caută clienții.",
+    titleLead: "Următorul client vă caută deja.",
+    titleAccent: "Fiți găsit.",
+    lead: "Creșteți-vă prezența în căutări, în AI și pe social media. RepGet reunește conținutul, backlinkurile și vizibilitatea într-un singur loc.",
+    sceneLabel: "Mascotele RepGet, gecko-ul și bufnița, înconjurate de semnale din căutare, AI și social media",
+    nodes: ["Vizibilitate în căutări", "Descoperire în AI", "Acoperire pe social media"],
+    footLead: "Faceți-vă brandul",
+    footAccent: "imposibil de ignorat.",
+    footNote: "Creați. Publicați. Fiți descoperit.",
+    tag: "Făcut pentru creștere",
+  },
 };
 
 export function signupShowcaseCopy(locale: Locale): SignupShowcaseCopy {

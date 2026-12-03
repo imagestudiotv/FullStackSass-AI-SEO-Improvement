@@ -4,7 +4,9 @@ import type { ReactNode } from "react";
 
 import type { ArticleAds } from "@/components/ads/article-ads";
 import { BlogArticle } from "@/components/blog-article";
+import { BlogSignupStrip } from "@/components/blog-blocks/blog-signup-strip";
 import { PublishPostVersions } from "@/components/post-languages";
+import { authorJsonLd } from "@/lib/blog/authors";
 import { BLOG_CHROME, blogPath, categoryPath, homePath, LANGUAGE_NAMES } from "@/lib/blog/locale";
 import type { PostVersion } from "@/lib/blog/posts";
 import { isTeamAuthor, TEAM_AUTHOR_PATH, jsonLdScript, plainText, type BlogPost } from "@/lib/blog/shared";
@@ -12,11 +14,10 @@ import { DEFAULT_LOCALE, localePath, type Locale } from "@/lib/i18n/config";
 import { getMessages } from "@/lib/i18n/messages";
 import { metaDescription } from "@/lib/seo/meta-description";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
+import { isPreviewDeployment } from "@/lib/deployment";
 import { SHARE_IMAGE } from "@/lib/share-image";
 import { siteUrl } from "@/lib/site-url";
-import { breadcrumbList, entityIds } from "@/lib/structured-data";
-
-import { FinalCta } from "../_home/sections/final-cta";
+import { breadcrumbList, organizationRef } from "@/lib/structured-data";
 
 /**
  * One blog post's page, in any language: /blog/<slug> for English and
@@ -74,6 +75,14 @@ export function postMetadata(post: BlogPost, versions: PostVersion[]): Metadata 
       description: post.description,
       images: [picture],
     },
+    /*
+      Large picture previews allowed (Google News readiness, 2026-12-02):
+      Discover and Top stories show a large image only with
+      max-image-preview:large. Indexing is left as it was (no index/follow
+      set). Never on a preview deployment, whose root layout sets noindex: a
+      page's own robots would replace it.
+    */
+    ...(isPreviewDeployment() ? {} : { robots: { "max-image-preview": "large" } }),
   };
 }
 
@@ -85,6 +94,17 @@ export function postMetadata(post: BlogPost, versions: PostVersion[]): Metadata 
 function shareImage(post: BlogPost): { url: string; alt: string; width?: number; height?: number } {
   if (!post.featuredImage) return SHARE_IMAGE;
   return { url: post.featuredImage.url, alt: post.featuredImage.alt || post.title };
+}
+
+/**
+ * The banner at the end of a post, below "Keep reading": the blog exists to
+ * bring people into the product. Daniel's compact sign-up banner (ticket
+ * 2026-12-02 #6, repget-compact-blog-cta (2).html), in the post's language;
+ * before it, the homepage's closing banner, which the homepage, the blog's
+ * lists and the author pages keep.
+ */
+function PostEndCta({ locale }: { locale: Locale }) {
+  return <BlogSignupStrip locale={locale} />;
 }
 
 export function BlogPostView({
@@ -137,10 +157,14 @@ export function BlogPostView({
       url: address,
       mainEntityOfPage: address,
       inLanguage: locale,
-      // The one shared links show: the featured image, or the site's picture.
-      image: post.featuredImage ? post.featuredImage.url : `${site}${SHARE_IMAGE.url}`,
-      datePublished: post.publishedAt,
-      dateModified: post.updatedAt ?? post.publishedAt,
+      // The one shared links show: the featured image, or the site's picture (1200x630).
+      image: post.featuredImage
+        ? post.featuredImage.url
+        : { "@type": "ImageObject", url: `${site}${SHARE_IMAGE.url}`, width: SHARE_IMAGE.width, height: SHARE_IMAGE.height },
+      // With the time and time zone (UTC) when known; the page shows the same day.
+      datePublished: post.publishedTime ?? post.publishedAt,
+      dateModified: post.updatedTime ?? post.updatedAt ?? post.publishedTime ?? post.publishedAt,
+      isAccessibleForFree: true,
       articleSection: categoryName,
       /*
         The post's primary and secondary keywords (Admin -> Blog). Only here:
@@ -148,11 +172,19 @@ export function BlogPostView({
       */
       keywords: [post.primaryKeyword, ...(post.secondaryKeywords ?? [])].filter(Boolean).join(", ") || undefined,
       // The team's byline links to its author page in the post's language; the author names the same page.
+      // A person listed in lib/blog/authors.ts is a Person with their author page, portrait and own links.
       author: isTeamAuthor(post.author)
         ? { "@type": "Organization", name: t.teamName, url: `${site}${localePath(locale, TEAM_AUTHOR_PATH)}` }
-        : { "@type": "Organization", name: post.author },
-      // The Organization the homepage defines, by reference rather than again.
-      publisher: { "@id": entityIds(site).organization },
+        : authorJsonLd(post.author, { site, locale }),
+      /*
+        The Organization the homepage defines, by its @id, with its name,
+        address and logo too: a bare {"@id"} is only resolved on the homepage,
+        so a validator read a publisher with no name (lib/structured-data.ts).
+      */
+      publisher: {
+        ...organizationRef(site),
+        logo: { "@type": "ImageObject", url: `${site}/icon-512.png`, width: 512, height: 512 },
+      },
     },
     // The same trail as the visible breadcrumb below, in the same order.
     breadcrumbList(site, trail),
@@ -240,8 +272,7 @@ export function BlogPostView({
         ) : null}
       </div>
 
-      {/* The blog exists to bring people into the product: the homepage's closing banner, in the post's language. */}
-      <FinalCta locale={locale} href={(path) => localePath(locale, path)} />
+      <PostEndCta locale={locale} />
     </div>
   );
 }

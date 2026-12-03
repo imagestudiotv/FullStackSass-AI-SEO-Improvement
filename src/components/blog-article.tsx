@@ -2,17 +2,21 @@ import { ArrowRight, CalendarDays, Clock } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { BlogContact } from "@/components/blog-blocks/blog-contact";
+import { BlogTldr } from "@/components/blog-blocks/blog-tldr";
+import { BlogToolBanner } from "@/components/blog-blocks/blog-tool-banner";
 import { BlogCover } from "@/components/blog-cover";
 import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { BLOG_CHROME, blogDate, fill } from "@/lib/blog/locale";
 import { blogSiteHosts } from "@/lib/blog/site-hosts";
-import { isTeamAuthor, TEAM_AUTHOR_PATH, tableOfContents, withHeadingIds, type BlogPost } from "@/lib/blog/shared";
-import { localePath } from "@/lib/i18n/config";
+import { authorPagePath } from "@/lib/blog/authors";
+import { isTeamAuthor, tableOfContents, withHeadingIds, type BlogPost } from "@/lib/blog/shared";
 
 /**
- * One blog post: title, byline, cover, short answer, contents, body, FAQ and
- * sources. Rendered by the public post page and by the admin editor's
+ * One blog post: title, byline, cover, short answer, the tool banner, the
+ * TL;DR, contents, body, FAQ, sources and the contact box (the banner, TL;DR
+ * and contact box: Daniel, 2026-12-02; components/blog-blocks). Rendered by the public post page and by the admin editor's
  * preview, so what an administrator previews is exactly what goes out.
  *
  * The body and FAQ answers are sanitised HTML (on save, and again by the
@@ -54,6 +58,7 @@ export function BlogArticle({
   const parts = split > 0 ? [body.slice(0, split), body.slice(split)] : [body];
   const locale = post.locale ?? "en";
   const t = BLOG_CHROME[locale];
+  const authorHref = authorPagePath(post.author, locale);
 
   return (
     <article lang={locale === "en" ? undefined : locale} className="text-foreground">
@@ -66,15 +71,17 @@ export function BlogArticle({
           {/*
             The team's byline is a link to its author page (client,
             2026-10-08), named and linked in the post's language (2026-10-15).
+            So is a person listed in lib/blog/authors.ts (Dumitru Culiuc,
+            2026-12-02): to their author page in the post's language.
           */}
           <span className="font-medium text-foreground">
-            {isTeamAuthor(post.author) ? (
+            {authorHref ? (
               <Link
-                href={localePath(locale, TEAM_AUTHOR_PATH)}
+                href={authorHref}
                 rel="author"
                 className="underline decoration-foreground/25 underline-offset-4 transition-colors hover:text-primary hover:decoration-primary"
               >
-                {t.teamName}
+                {isTeamAuthor(post.author) ? t.teamName : post.author}
               </Link>
             ) : (
               post.author
@@ -119,6 +126,13 @@ export function BlogArticle({
           <p className="mt-2 leading-7">{post.shortAnswer}</p>
         </div>
       ) : null}
+
+      {/*
+        A free tool, then the TL;DR (Daniel, 2026-12-02, shot1): the banner
+        on every post, the TL;DR only on a post that has one.
+      */}
+      <BlogToolBanner post={post} locale={locale} />
+      <BlogTldr points={post.tldr} locale={locale} />
 
       {/* Contents. Skipped on a short post, where it is just noise. */}
       {toc.length >= 3 ? (
@@ -232,6 +246,9 @@ export function BlogArticle({
           </ol>
         </section>
       ) : null}
+
+      {/* Who to write to, after the FAQ and before the comments (Daniel, 2026-12-02: repget-blog-footer). */}
+      <BlogContact locale={locale} />
     </article>
   );
 }

@@ -12,9 +12,10 @@ const HEADINGS = ["h2", "h3", "h4", "h5", "h6"];
 
 /*
   RepGet's own article blocks (lib/articles/blocks): the branded graphic, the
-  map card and the contact card. Inline-styled, because WordPress themes vary
+  map card, the contact card and the header and footer banners (an <aside>
+  root with its accessible name, aria-label). Inline-styled, because WordPress themes vary
   and nothing is added to the customer's stylesheet. Only INSIDE an element
-  that carries data-repget-block (a <div> or <figure>) are <div>, <span>,
+  that carries data-repget-block (a <div>, <figure> or <aside>) are <div>, <span>,
   <figure>, <figcaption> and style attributes kept, and each style only for
   the properties and value shapes below: colours as hex, sizes as plain
   lengths, a handful of layout keywords. No url(), no position, no
@@ -68,9 +69,12 @@ const BLOCK_STYLES: Record<string, RegExp[]> = {
 /** Tags a block may style; outside a block none keeps a style. */
 const STYLED_TAGS = [...BLOCK_TAGS, "p", "a", "img", "strong"];
 
+/** Elements that may be a block's root: a box, a figure, or a banner's <aside>. */
+const ROOT_TAGS: ReadonlySet<string> = new Set(["div", "figure", "aside"]);
+
 /** Whether a data-repget-block value marks a block's root. */
 export function isBlockRoot(tag: string, value: string | undefined): boolean {
-  return (tag === "div" || tag === "figure") && BLOCK_ROOT.test(value ?? "");
+  return ROOT_TAGS.has(tag) && BLOCK_ROOT.test(value ?? "");
 }
 
 function isSiteLink(href: string, hosts?: ReadonlySet<string>): boolean {
@@ -103,13 +107,14 @@ const ALL_ATTRIBUTES = Object.fromEntries(
         ...(OWN_BLOCK_ATTRIBUTES[tag] ?? []),
         ...(HTML_BLOCK_ATTRIBUTES[tag] ?? []),
         ...HTML_BLOCK_ATTRIBUTES["*"],
-        ...(tag === "div" || tag === "figure" ? [HTML_BLOCK_ATTRIBUTE, "id"] : []),
+        ...(ROOT_TAGS.has(tag) ? [HTML_BLOCK_ATTRIBUTE, "id", "aria-label"] : []),
       ]),
     ],
   ]),
 );
 const ARTICLE_TAG_SET = new Set<string>(ARTICLE_TAGS);
-const OWN_BLOCK_TAG_SET = new Set<string>([...ARTICLE_TAGS, ...BLOCK_TAGS]);
+/** A banner's <aside> only as its root: inside a block it is a box like any other (a <div>). */
+const OWN_BLOCK_TAG_SET = new Set<string>([...ARTICLE_TAGS, ...BLOCK_TAGS, "aside"]);
 const HTML_BLOCK_TAG_SET = new Set<string>(HTML_BLOCK_TAGS);
 
 function pick(attribs: Record<string, string>, allowed: readonly string[] = []): Record<string, string> {
@@ -223,7 +228,10 @@ export function sanitizeHtml(html: string, options: SanitizeOptions = {}): strin
         } else if (blockDepth > 0) {
           // RepGet's own card. Only its root keeps the marker and an id (id="article-map"), so a rerun can find and replace it.
           if (!OWN_BLOCK_TAG_SET.has(tagName)) return { tagName, attribs: {} };
-          const boxes = tagName === "div" || tagName === "figure" ? ["style", ...(root ? [HTML_BLOCK_ATTRIBUTE, "id"] : [])] : [];
+          // An <aside> below the root is an ordinary box: one landmark per banner.
+          if (tagName === "aside" && !root) tagName = "div";
+          // The root's accessible name (a banner's "From Brightframe Studio").
+          const boxes = ROOT_TAGS.has(tagName) ? ["style", ...(root ? [HTML_BLOCK_ATTRIBUTE, "id", "aria-label"] : [])] : [];
           attribs = pick(attrs, [...(OWN_BLOCK_ATTRIBUTES[tagName] ?? []), ...boxes]);
           if (attribs.style !== undefined) {
             const style = filterOwnBlockStyle(attribs.style);

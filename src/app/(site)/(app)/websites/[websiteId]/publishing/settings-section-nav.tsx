@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarClock, ImageIcon, Link2, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
+import { CalendarClock, ImageIcon, Link2, Megaphone, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
 
 import { SectionNav } from "@/components/workspace/section-nav";
 import type { Messages } from "@/lib/i18n/messages";
@@ -30,6 +30,7 @@ export function ArticleSettingsSectionNav({
     { id: SECTION_IDS.sources, label: t.sectionSources, icon: Link2 },
     { id: SECTION_IDS.images, label: t.sectionImages, icon: ImageIcon },
     { id: SECTION_IDS.enhancements, label: t.sectionEnhancements, icon: Sparkles },
+    { id: SECTION_IDS.banners, label: t.sectionBanners, icon: Megaphone },
     { id: SECTION_IDS.voice, label: t.sectionVoice, icon: MessageSquareQuote },
     { id: SECTION_IDS.author, label: t.sectionAuthor, icon: UserRound },
     { id: SECTION_IDS.publishing, label: tCommon.writingAndPublishing, icon: CalendarClock },

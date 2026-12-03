@@ -218,7 +218,37 @@ const de: HomeRedesignCopy = {
   },
 };
 
-const COPY: Record<Locale, HomeRedesignCopy> = { en, es, fr, it, de };
+const ro: HomeRedesignCopy = {
+  menu: {
+    features: "Funcționalități",
+    integrations: "Integrări",
+    featuresOverline: "Explorați platforma",
+    featuresTitle: "Tot ce vă trebuie pentru a crește.",
+    featuresTagline: "Cinci instrumente. Un Growth Copilot care le coordonează.",
+    next: "Funcționalitatea următoare",
+    open: "Aflați mai multe",
+    bottom: "De la prima căutare la clienți fideli. Totul conectat în RepGet.",
+    tools: [
+      { title: "Articole", sub: "Planificați și publicați", kicker: "Conținut și publicare", heading: "De la idee la articol publicat.", body: "Construiți un motor de conținut constant: planificarea subiectelor, ciorne scrise cu ajutorul AI, verificare și publicare pe site-ul dumneavoastră.", steps: ["Planificați subiecte", "Verificați ciornele", "Publicați"] },
+      { title: "Backlinkuri", sub: "Construiți autoritate", kicker: "Backlinkuri și autoritate", heading: "Autoritate care durează.", body: "Găsiți oportunități relevante de plasare, gestionați verificările de calitate și consolidați-vă site-ul cu trimiteri utile.", steps: ["Descoperiți", "Evaluați", "Construiți"] },
+      { title: "Vizibilitate în AI", sub: "Obțineți mențiuni", kicker: "Vizibilitate în căutările AI", heading: "Faceți parte din răspuns.", body: "În fiecare săptămână, RepGet întreabă {assistants}, cu căutare pe web, exact ce întreabă și clienții dumneavoastră: vedeți dacă afacerea dumneavoastră este menționată și găsiți modalități de a fi descoperit mai ușor.", steps: ["Monitorizați", "Înțelegeți", "Îmbunătățiți"] },
+      { title: "Social media", sub: "Creați și distribuiți", kicker: "Conținut social", heading: "Creați o dată. Fiți prezent peste tot.", body: "Transformați ideile brandului în conținut social gata de postat, adaptați-l fiecărei platforme și gestionați-vă calendarul de publicare.", steps: ["Creați", "Adaptați", "Programați"] },
+      { title: "Sănătatea site-ului", sub: "Auditați și remediați", kicker: "Sănătatea site-ului", heading: "Fiți găsit de clienții potriviți.", body: "Înțelegeți starea site-ului dumneavoastră, descoperiți oportunități de căutare și vedeți ce să îmbunătățiți mai întâi.", steps: ["Auditați", "Prioritizați", "Îmbunătățiți"] },
+    ],
+    socialHead: "Canale sociale",
+    socialSub: "Creați o dată. Adaptat nativ fiecărui canal.",
+    platforms: "{n} platforme",
+    siteHead: "Site și date",
+    siteSub: "Publicați pe site. Măsurați ce contează.",
+    connections: "{n} conexiuni",
+    footerTitle: "Mai mult decât social media. Motorul dumneavoastră complet de creștere.",
+    footerBody: "Creați conținut, creșteți în căutări, construiți autoritate și fiți descoperit de AI.",
+    explore: "Explorați RepGet",
+    allFeatures: "Vedeți toate funcționalitățile",
+  },
+};
+
+const COPY: Record<Locale, HomeRedesignCopy> = { en, es, fr, it, de, ro };
 
 /** Every language's header menu words, for the client-side header (see site-chrome.ts). */
 export function homeMenuCopy(locale: Locale): HomeRedesignCopy["menu"] {

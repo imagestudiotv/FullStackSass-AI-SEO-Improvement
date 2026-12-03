@@ -1,6 +1,8 @@
 import * as cheerio from "cheerio";
 import type { AnyNode, Element, Text } from "domhandler";
 
+import { BLOCK_IDS, isTldrHeading } from "@/lib/articles/article-blocks";
+import { DESIGNED_BLOCK_SELECTOR, HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
 import { keyWords, overlap, pathWords, wholeWord } from "@/lib/articles/link-words";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 
@@ -30,6 +32,12 @@ import { sanitizeHtml } from "@/lib/articles/sanitize";
  *    right now: dropped from new articles; kept, and reported, in stored ones.
  *  - Anything else (citations, the backlink, social profiles, mailto: and
  *    tel:) is left exactly as it is.
+ *  - Links inside RepGet's own designed blocks (the header and footer
+ *    banners' button to the business's site, the map card's directions, the
+ *    contact card's mailto:) are not article links: never checked, counted
+ *    against the internal link setting or unwrapped here, and no automatic
+ *    link is ever put inside a designed block (a customer's HTML block
+ *    included).
  *
  * Nothing here guesses a URL from words: every destination written is one
  * that was verified. When no verified, relevant page exists, the text simply
@@ -111,10 +119,23 @@ export type LinkVerdict = {
   /** True when the destination is an HTML page (a PDF can be linked, not suggested). */
   isHtml: boolean;
   checkedAt: string;
+  /** The page's meta description, shortened: what the writer is told the page is (absent in older cache rows). */
+  description?: string | null;
 };
 
-/** A verified page that new links may point at, most relevant first. */
-export type LinkTarget = { url: string; title: string; score: number };
+/**
+ * A verified page that new links may point at, most relevant first.
+ * `anchors`: more words that may carry a link to it, after its title's own -
+ * "pricing" or "prices" for a page titled "Plans" (lib/articles/useful-pages.ts).
+ */
+export type LinkTarget = { url: string; title: string; score: number; anchors?: string[] };
+
+/**
+ * The website's home page, verified, and the names it is linked on: the
+ * business's name, then its domain. Its first natural mention in the body
+ * links there (guardLinks).
+ */
+export type HomeLink = { url: string; names: string[] };
 
 /* ------------------------------------------------------------------------ */
 /* Reading an href                                                          */
@@ -174,11 +195,23 @@ export function readHref(raw: string | undefined, scope: SiteScope, base?: strin
   return { kind: "internal", key: url.toString(), fragment };
 }
 
+/** Inside one of RepGet's own designed blocks (not the customer's HTML block): see the module note. */
+function inOwnBlock($: cheerio.CheerioAPI, element: AnyNode): boolean {
+  const root = $(element).closest(DESIGNED_BLOCK_SELECTOR);
+  return root.length > 0 && !root.is(HTML_BLOCK_SELECTOR);
+}
+
+/** Inside any designed block, the customer's HTML block included: no automatic link goes there. */
+function inAnyBlock($: cheerio.CheerioAPI, element: AnyNode): boolean {
+  return $(element).closest(`${DESIGNED_BLOCK_SELECTOR}, ${HTML_BLOCK_SELECTOR}`).length > 0;
+}
+
 /** The internal URLs an article links to, for verification before repair. */
 export function internalLinkKeys(html: string, scope: SiteScope, base?: string | null): string[] {
   const $ = cheerio.load(html, null, false);
   const keys = new Set<string>();
   $("a[href]").each((_, element) => {
+    if (inOwnBlock($, element)) return;
     const href = readHref($(element).attr("href"), scope, base);
     if (href.kind === "internal") keys.add(href.key);
   });
@@ -232,6 +265,15 @@ export type GuardOptions = {
   maxAutoLinks?: number;
   /** hrefs left untouched whatever they are, such as a matched backlink. */
   protectedHrefs?: string[];
+  /**
+   * New articles only: the verified home page, linked on the first natural
+   * mention of the business's name (or domain) in the body - never in a
+   * heading, the TL;DR, the contents list, the FAQ, a table or a designed
+   * block. It counts within maxAutoLinks when that leaves room for at least
+   * one page link (2 or more); with maxAutoLinks 1 it comes on top, once;
+   * with 0 there is none.
+   */
+  home?: HomeLink | null;
 };
 
 export type GuardResult = {
@@ -343,6 +385,9 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
   /* --- Every anchor, in document order ---------------------------------- */
   const linked = new Set<string>();
   const internalKept: Element[] = [];
+  /** Links the writer made to the home page, kept apart from page links (options.home). */
+  const homeKept: Element[] = [];
+  const home = mode === "generated" && options.home && inScope(options.home.url, scope) ? options.home : null;
   const targets = options.targets ?? [];
 
   /**
@@ -371,6 +416,8 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
     const before = outer(el);
 
     if (hrefAttr !== undefined && protectedHrefs.has(hrefAttr)) continue;
+    // A designed block's own link (a banner's button): not an article link.
+    if (inOwnBlock($, el)) continue;
 
     const href = readHref(hrefAttr, scope, base);
 
@@ -435,7 +482,8 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
       // survives only when the page did not move.
       const next = destination === key ? `${destination}${href.fragment}` : destination;
       linked.add(destination);
-      internalKept.push(el);
+      if (home && sameDocument(destination, home.url)) homeKept.push(el);
+      else internalKept.push(el);
       if (next !== written) {
         $(el).attr("href", next);
         changed = true;
@@ -498,10 +546,41 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
     }
   }
 
-  /* --- The automatic-link limit, for new articles only ------------------- */
+  /* --- The home page, on the business's name ---------------------------- */
   const limit = Math.max(0, options.maxAutoLinks ?? 0);
-  if (mode === "generated" && internalKept.length > limit) {
-    for (const el of internalKept.slice(limit)) {
+  const usedBlocks = new Set<AnyNode>();
+  const blocks = mode === "generated" ? linkableBlocks($) : [];
+  const inserted: LinkTarget[] = [];
+  let homeLinked = false;
+  if (home) {
+    // A second link the writer made to it goes; with a limit of 0, every one.
+    for (const el of homeKept.slice(limit > 0 ? 1 : 0)) {
+      const written = $(el).attr("href") ?? "";
+      const text = textOf(el);
+      const before = outer(el);
+      unwrap(el);
+      record(null, written, text, before, {
+        outcome: "trimmed",
+        reason: limit > 0 ? "second link to the home page" : `over the website's internal link setting (${limit})`,
+      });
+    }
+    homeLinked = limit > 0 && homeKept.length > 0;
+    if (limit > 0 && !homeLinked && !(base && sameDocument(home.url, base))) {
+      const name = insertBrandLink($, home, blocks, usedBlocks);
+      if (name) {
+        linked.add(home.url);
+        inserted.push({ url: home.url, title: name, score: 0 });
+        homeLinked = true;
+        changed = true;
+      }
+    }
+  }
+  // The home link takes a slot only when one is still left for a page.
+  const pageLimit = homeLinked && limit >= 2 ? limit - 1 : limit;
+
+  /* --- The automatic-link limit, for new articles only ------------------- */
+  if (mode === "generated" && internalKept.length > pageLimit) {
+    for (const el of internalKept.slice(pageLimit)) {
       const written = $(el).attr("href") ?? "";
       const text = textOf(el);
       const before = outer(el);
@@ -514,15 +593,14 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
   }
 
   /* --- New links to verified pages -------------------------------------- */
-  const inserted: LinkTarget[] = [];
-  let budget = mode === "generated" ? limit - Math.min(internalKept.length, limit) : 0;
+  let budget = mode === "generated" ? pageLimit - Math.min(internalKept.length, pageLimit) : 0;
   if (budget > 0 && targets.length > 0) {
-    const usedBlocks = new Set<AnyNode>();
     for (const target of targets) {
       if (budget <= 0) break;
       if (linked.has(target.url)) continue;
       if (base && sameDocument(target.url, base)) continue;
-      if (insertLink($, target, usedBlocks)) {
+      if (home && sameDocument(target.url, home.url)) continue;
+      if (insertLink($, target, blocks, usedBlocks)) {
         linked.add(target.url);
         inserted.push(target);
         budget -= 1;
@@ -542,15 +620,106 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
   };
 }
 
+/** "Frequently asked questions" headings, in the languages articles are written in. */
+const FAQ_HEADING =
+  /(frequently asked|^\s*faqs?\b|preguntas frecuentes|domande frequenti|questions fr[ée]quentes|foire aux questions|h[äa]ufig gestellte|perguntas frequentes|veelgestelde vragen|[îi]ntreb[ăa]ri frecvente)/i;
+
+/** Headings that open a part of the article no new link goes in. */
+const CLOSED_SECTION_IDS: ReadonlySet<string> = new Set(Object.values(BLOCK_IDS));
+
+/**
+ * The paragraphs and list items a NEW link may go in, in document order.
+ * Not in: the TL;DR, the contents list (a list of "#section" links), the FAQ
+ * (questions and answers), the end blocks (Sources, Recommended, the contact
+ * card), designed blocks ([data-repget-block]: map card, graphic, a
+ * customer's HTML block) or tables. Headings, code and links are excluded
+ * inside each block by collectText.
+ */
+function linkableBlocks($: cheerio.CheerioAPI): Element[] {
+  // Top-level nodes of the closed sections: from their H2 to the next H2.
+  const closed = new Set<AnyNode>();
+  for (const heading of $.root().children("h2").toArray()) {
+    const id = $(heading).attr("id") ?? "";
+    const text = $(heading).text().replace(/\s+/g, " ").trim();
+    if (!CLOSED_SECTION_IDS.has(id) && !isTldrHeading(text) && !FAQ_HEADING.test(text)) continue;
+    closed.add(heading);
+    for (let next = $(heading).next(); next.length && !next.is("h2"); next = next.next()) closed.add(next[0]);
+  }
+  const isContents = (list: Element) => {
+    const links = $(list).find("a[href]").toArray();
+    return links.length > 0 && links.every((a) => ($(a).attr("href") ?? "").startsWith("#"));
+  };
+  return $("p, li")
+    .toArray()
+    .filter((block) => {
+      for (let node: AnyNode | null = block; node; node = node.parent) {
+        if (closed.has(node)) return false;
+        if (node.type !== "tag") continue;
+        const element = node as Element;
+        if (element.attribs?.["data-repget-block"] !== undefined) return false;
+        if (element.name === "table" || element.name === "nav") return false;
+        if ((element.name === "ul" || element.name === "ol") && isContents(element)) return false;
+      }
+      return true;
+    });
+}
+
+/** The first match of any of `patterns` in a text, earliest position first. */
+function firstMatch(text: string, patterns: RegExp[]): RegExpExecArray | null {
+  let best: RegExpExecArray | null = null;
+  for (const pattern of patterns) {
+    const match = pattern.exec(text);
+    if (match && (!best || match.index < best.index)) best = match;
+  }
+  return best;
+}
+
+/** Wraps text[start, end) of a text node in a link to `url`. */
+function wrapInLink($: cheerio.CheerioAPI, node: Text, start: number, end: number, url: string) {
+  $(node).replaceWith(
+    escapeHtml(node.data.slice(0, start)) +
+      `<a href="${escapeAttr(url)}">${escapeHtml(node.data.slice(start, end))}</a>` +
+      escapeHtml(node.data.slice(end)),
+  );
+}
+
+/** A business name or domain as whole words: "Acme" not in "Acmeville" or "acme.io", "acme.io" not in "mail@acme.io". */
+function namePattern(name: string): RegExp {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
+  return new RegExp(`(?<![\\p{L}\\p{N}.@/])${escaped}(?![\\p{L}\\p{N}]|\\.[\\p{L}\\p{N}])`, "iu");
+}
+
+/**
+ * Links the FIRST natural mention of the business - its name, else its
+ * domain - to its home page: the earliest one in the linkable blocks, so a
+ * mention in the TL;DR or the FAQ is skipped, never moved. Returns the words
+ * linked, or null when the article never names the business in its body.
+ */
+function insertBrandLink($: cheerio.CheerioAPI, home: HomeLink, blocks: Element[], usedBlocks: Set<AnyNode>): string | null {
+  const names = [...new Set(home.names.map((name) => name.trim().replace(/\s+/g, " ")).filter((name) => [...name].length >= 3))];
+  if (names.length === 0) return null;
+  const patterns = names.map(namePattern);
+  for (const block of blocks) {
+    for (const node of collectText(block)) {
+      const match = firstMatch(node.data, patterns);
+      if (!match) continue;
+      wrapInLink($, node, match.index, match.index + match[0].length, home.url);
+      usedBlocks.add(block);
+      return match[0];
+    }
+  }
+  return null;
+}
+
 /**
  * Links the first natural occurrence of one of the target's distinctive
- * words, inside a paragraph or list item, outside links, code and headings,
- * and at most one new link per paragraph. The words are the customer's own:
- * nothing is rewritten to make room for a link.
+ * words (then its extra anchors, lib/articles/useful-pages.ts), inside a
+ * linkable paragraph or list item (linkableBlocks), outside links, code and
+ * headings, and at most one new link per paragraph. The words are the
+ * customer's own: nothing is rewritten to make room for a link.
  */
-function insertLink($: cheerio.CheerioAPI, target: LinkTarget, usedBlocks: Set<AnyNode>): boolean {
-  const phrases = anchorPhrases(target.title);
-  const blocks = $("p, li").toArray();
+function insertLink($: cheerio.CheerioAPI, target: LinkTarget, blocks: Element[], usedBlocks: Set<AnyNode>): boolean {
+  const phrases = [...new Set([...anchorPhrases(target.title), ...(target.anchors ?? []).map((anchor) => anchor.toLowerCase())])];
 
   for (const phrase of phrases) {
     const pattern = wholeWord(phrase);
@@ -560,13 +729,7 @@ function insertLink($: cheerio.CheerioAPI, target: LinkTarget, usedBlocks: Set<A
       for (const node of textNodes) {
         const match = pattern.exec(node.data);
         if (!match) continue;
-        const start = match.index;
-        const end = start + match[0].length;
-        const html =
-          escapeHtml(node.data.slice(0, start)) +
-          `<a href="${escapeAttr(target.url)}">${escapeHtml(match[0])}</a>` +
-          escapeHtml(node.data.slice(end));
-        $(node).replaceWith(html);
+        wrapInLink($, node, match.index, match.index + match[0].length, target.url);
         usedBlocks.add(block);
         return true;
       }
@@ -632,6 +795,7 @@ export function linkPhrase(
   const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   for (const block of $("p, li").toArray()) {
+    if (inAnyBlock($, block)) continue;
     for (const node of collectText(block)) {
       const match = pattern.exec(node.data);
       if (!match) continue;

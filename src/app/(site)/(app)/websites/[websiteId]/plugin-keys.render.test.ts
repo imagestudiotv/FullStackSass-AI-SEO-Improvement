@@ -123,7 +123,7 @@ describe("the WordPress card", () => {
   });
 
   it("every language has every new line", () => {
-    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
       const keys = getMessages(locale).app.keys;
       for (const name of ["connectButton", "waitingHelp", "stalledHelp", "alsoIn", "madeByConnect", "advancedTitle"] as const) {
         expect(keys[name], `${locale}.${name}`).toBeTruthy();

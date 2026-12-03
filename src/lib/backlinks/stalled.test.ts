@@ -184,12 +184,13 @@ describe("releaseStalledRequests", () => {
   });
 
   it("every language has both forms of the notice", () => {
-    for (const copy of Object.values(BACKLINK_EXCHANGE_COPY)) {
+    for (const [locale, copy] of Object.entries(BACKLINK_EXCHANGE_COPY)) {
       expect(copy.releasedTitle).toContain("{domain}");
       const forms = copy.releasedBody.split("|");
-      expect(forms).toHaveLength(2);
+      // Romanian has three: one|few|other (lib/i18n/format.ts plural).
+      expect(forms).toHaveLength(locale === "ro" ? 3 : 2);
       for (const form of forms) expect(form).toContain("{credits}");
-      expect(forms[1]).toContain("{n}");
+      for (const form of forms.slice(1)) expect(form).toContain("{n}");
     }
   });
 });

@@ -4,6 +4,7 @@ import { inScope, type LinkTarget, type SiteScope } from "@/lib/articles/link-gu
 import { customerTitleSql, publicRevisionSql } from "@/lib/articles/review";
 import { keyWords, overlap, pathWords } from "@/lib/articles/link-words";
 import { cachedPages, fetchWithinScope, verifyUrls, type VerifyOptions } from "@/lib/articles/link-verify";
+import { kindAnchors, kindRank, usefulPageKind, type UsefulKind } from "@/lib/articles/useful-pages";
 import { extractLocs, isSitemapIndex, isUsefulPath } from "@/lib/backlinks/sitemap";
 import { db } from "@/lib/db";
 import { recoverMovedArticle } from "@/lib/publishing/live-address";
@@ -20,7 +21,13 @@ import { articles, pages } from "@/lib/db/schema";
  *  - pages already verified for this website (the cache);
  *  - the site's own sitemap: the configured sitemapUrl, else the Sitemap:
  *    lines in robots.txt, else the usual WordPress locations. Bounded: a few
- *    files, a few child sitemaps, a few hundred entries.
+ *    files, a few child sitemaps, a few hundred entries;
+ *  - the links on its home page (its navigation), as the analysis recorded
+ *    them - the only list of pages a site without a sitemap has.
+ *
+ * The cache is filled before the first article is written: the website
+ * analysis discovers and verifies the site's pages (lib/articles/
+ * site-pages.ts), so a new customer's first article has them too.
  *
  * A sitemap entry is only a candidate - sitemaps go stale. The most relevant
  * candidates are then checked (link-verify.ts), and only pages that answer as
@@ -38,6 +45,10 @@ const MAX_SITEMAP_ENTRIES = 500;
 const MAX_SITEMAP_BYTES = 2 * 1024 * 1024;
 /** Pages verified per article. */
 const MAX_VERIFY = 12;
+/** Fill-in pages (useful in any article) verified per article, on top of MAX_VERIFY. Usually cached. */
+const MAX_FILL_VERIFY = 6;
+/** Home-page links read as candidates. */
+const MAX_NAVIGATION_LINKS = 100;
 /** Our own articles found again at a new address, per article written (see findVerifiedTargets). */
 const MAX_RECOVERIES = 2;
 /** A crawl older than this is not considered a sign the page still exists. */
@@ -61,6 +72,7 @@ async function sitemapSources(scope: SiteScope, configured: string | null, optio
   if (configured && inScope(configured, scope)) return [configured];
 
   const fromRobots: string[] = [];
+  if (options.stopAt !== undefined && Date.now() >= options.stopAt) return [];
   const robots = await fetchWithinScope(
     `${scope.origin}/robots.txt`,
     scope,
@@ -93,6 +105,7 @@ export async function sitemapCandidates(
   let fetches = 0;
   const read = async (url: string): Promise<string | null> => {
     if (fetches >= MAX_SITEMAP_FETCHES || !inScope(url, scope)) return null;
+    if (options.stopAt !== undefined && Date.now() >= options.stopAt) return null;
     fetches += 1;
     const result = await fetchWithinScope(url, scope, { maxBytes: MAX_SITEMAP_BYTES, readBody: () => true }, options);
     if (!result.ok || !result.body || !/<(urlset|sitemapindex)\b/i.test(result.body)) return null;
@@ -127,6 +140,40 @@ export async function sitemapCandidates(
   return [];
 }
 
+/**
+ * The links on the website's home page, as the analysis recorded them
+ * (analyze-website.ts record-page: pages.internal_links): its navigation,
+ * which on a site without a sitemap is the only list of its pages.
+ * Candidates only, like sitemap entries.
+ */
+export function navigationCandidates(
+  rows: { url: string; internalLinks: unknown }[],
+  scope: SiteScope,
+): string[] {
+  const depth = (url: string) => {
+    try {
+      return new URL(url).pathname.replace(/\/+$/, "").length;
+    } catch {
+      return Number.MAX_SAFE_INTEGER;
+    }
+  };
+  const home = rows.filter((row) => inScope(row.url, scope)).sort((a, b) => depth(a.url) - depth(b.url))[0];
+  if (!home || !Array.isArray(home.internalLinks)) return [];
+  const urls: string[] = [];
+  for (const link of home.internalLinks.slice(0, MAX_NAVIGATION_LINKS)) {
+    if (typeof link !== "string") continue;
+    try {
+      const url = new URL(link, home.url);
+      url.hash = "";
+      url.search = "";
+      if (inScope(url, scope) && isUsefulPath(url.pathname)) urls.push(url.toString());
+    } catch {
+      // Not an address.
+    }
+  }
+  return [...new Set(urls)];
+}
+
 export type InventoryInput = {
   websiteId: string;
   scope: SiteScope;
@@ -140,9 +187,15 @@ export type InventoryInput = {
 };
 
 /**
- * Verified pages this article may link to, most relevant first. Empty when
- * nothing relevant is verifiably there - which is a normal outcome, and the
- * article is then published without automatic internal links.
+ * Verified pages this article may link to, most relevant first.
+ *
+ * First the pages that share MIN_OVERLAP distinctive words with the article.
+ * When those are fewer than `limit`, the website's pages useful to a reader
+ * of any article follow (lib/articles/useful-pages.ts: product, service,
+ * pricing, demo, example or report, case study or showcase, contact - never
+ * privacy, terms, cookie, login, sign-up, cart or "apply" pages), each with
+ * the words that may carry a link to it. Empty only when the site has none
+ * of either that verifiably exists.
  */
 export async function findVerifiedTargets(input: InventoryInput, options: VerifyOptions = {}): Promise<LinkTarget[]> {
   if (input.limit <= 0) return [];
@@ -150,7 +203,7 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
   const now = (options.now ?? (() => new Date()))();
 
   const crawled = await db
-    .select({ url: pages.url, title: pages.title, statusCode: pages.statusCode, crawledAt: pages.crawledAt })
+    .select({ url: pages.url, title: pages.title, statusCode: pages.statusCode, crawledAt: pages.crawledAt, internalLinks: pages.internalLinks })
     .from(pages)
     .where(eq(pages.websiteId, websiteId));
   const published = await db
@@ -179,14 +232,17 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
   const scoreOf = (candidate: Candidate) =>
     overlap(subjectWords, new Set([...keyWords(candidate.title ?? ""), ...keyWords(pathWords(candidate.url))]));
 
+  const usable = (url: string) => {
+    if (!inScope(url, scope) || excluded.has(url)) return false;
+    try {
+      return isUsefulPath(new URL(url).pathname);
+    } catch {
+      return false;
+    }
+  };
   const ranked = new Map<string, { candidate: Candidate; score: number }>();
   const consider = (candidate: Candidate) => {
-    if (!inScope(candidate.url, scope) || excluded.has(candidate.url)) return;
-    try {
-      if (!isUsefulPath(new URL(candidate.url).pathname)) return;
-    } catch {
-      return;
-    }
+    if (!usable(candidate.url)) return;
     const score = scoreOf(candidate);
     if (score < MIN_OVERLAP) return;
     const existing = ranked.get(candidate.url);
@@ -194,20 +250,46 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
   };
   candidates.forEach(consider);
 
-  // The sitemap only when what we already know is not enough.
+  /*
+    The pages useful in any article, for the slots relevance leaves empty.
+    The first title known for a page is kept (the cache's, then the crawl's).
+  */
+  const useful = new Map<string, { candidate: Candidate; kind: UsefulKind }>();
+  const considerUseful = (candidate: Candidate) => {
+    if (!usable(candidate.url) || ranked.has(candidate.url)) return;
+    const kind = usefulPageKind(candidate.url, candidate.title);
+    if (!kind) return;
+    const existing = useful.get(candidate.url);
+    if (!existing || (!existing.candidate.title && candidate.title)) useful.set(candidate.url, { candidate, kind });
+  };
+
+  // The sitemap and the home page's navigation only when what we already know is not enough.
   if (ranked.size < input.limit) {
-    const listed = await sitemapCandidates(scope, input.sitemapUrl, options);
-    listed.forEach((url) => consider({ url, title: null }));
+    const listed = [
+      ...(await sitemapCandidates(scope, input.sitemapUrl, options)),
+      ...navigationCandidates(crawled, scope),
+    ].map((url) => ({ url, title: null }));
+    listed.forEach(consider);
+    listed.forEach(considerUseful);
   }
+  candidates.forEach(considerUseful);
 
   const shortlist = [...ranked.values()]
     .sort((a, b) => b.score - a.score)
     .slice(0, Math.min(MAX_VERIFY, Math.max(input.limit * 3, input.limit)));
-  if (shortlist.length === 0) return [];
+  const fillList =
+    // Checked only when the relevant ones may not be enough once verified.
+    shortlist.length < input.limit * 2
+      ? [...useful.values()]
+          .filter((entry) => !ranked.has(entry.candidate.url))
+          .sort((a, b) => kindRank(a.kind) - kindRank(b.kind) || a.candidate.url.length - b.candidate.url.length)
+          .slice(0, MAX_FILL_VERIFY)
+      : [];
+  if (shortlist.length === 0 && fillList.length === 0) return [];
 
   const verdicts = await verifyUrls(
     websiteId,
-    shortlist.map((entry) => entry.candidate.url),
+    [...shortlist, ...fillList].map((entry) => entry.candidate.url),
     scope,
     options,
   );
@@ -242,5 +324,19 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
     const score = overlap(subjectWords, new Set([...keyWords(title), ...keyWords(pathWords(url))]));
     if (score >= MIN_OVERLAP) targets.set(url, { url, title, score });
   }
-  return [...targets.values()].sort((a, b) => b.score - a.score);
+  const relevant = [...targets.values()].sort((a, b) => b.score - a.score);
+  if (relevant.length >= input.limit) return relevant;
+
+  // Judged again on where the page landed and what it calls itself.
+  const fill: LinkTarget[] = [];
+  for (const { candidate } of fillList) {
+    const verdict = verdicts.get(candidate.url);
+    if (!verdict || verdict.status !== "ok" || !verdict.isHtml) continue;
+    const url = verdict.finalUrl ?? candidate.url;
+    if (!usable(url) || targets.has(url) || fill.some((target) => target.url === url)) continue;
+    const kind = usefulPageKind(url, verdict.title ?? candidate.title);
+    if (!kind) continue;
+    fill.push({ url, title: pageTitle(verdict.title ?? candidate.title) ?? pathWords(url), score: 0, anchors: kindAnchors(kind) });
+  }
+  return [...relevant, ...fill];
 }

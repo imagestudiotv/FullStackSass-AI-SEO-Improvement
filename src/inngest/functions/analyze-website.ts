@@ -10,15 +10,19 @@ import {
 } from "@/lib/billing/spend-quota";
 import { db } from "@/lib/db";
 import { planFirstIfDue } from "@/lib/keywords/first-plan";
+import { startFreeAutomatically } from "@/lib/plans/auto-free";
+import { QUESTIONS_WAIT_MS } from "@/lib/quality/questions";
 import { competitors, pages, websites } from "@/lib/db/schema";
 import { keepLiveDomains } from "@/lib/websites/verify-domain";
 import { PRICING, track } from "@/lib/usage";
-import { CrawlError, fetchHomepage } from "@/lib/websites/crawl";
+import { CrawlError } from "@/lib/websites/crawl";
+import { fetchHomepageOrPublic } from "@/lib/websites/public-read";
 import { cleanDomain, extractProfile } from "@/lib/websites/extract";
 import { isPublicWebsiteUrl } from "@/lib/websites/url";
 import { GOOGLE_LOCAL_SOURCE } from "@/lib/geo/competitor-sources";
 import { lookUpGoogle, profileFromPages, readSitePages, storeSiteRead } from "@/lib/quality/analysis";
 import { isQualityV2 } from "@/lib/quality/switch";
+import { discoverSitePages } from "@/lib/articles/site-pages";
 
 /**
  * Website onboarding analysis: fetch the homepage, extract a profile, save it.
@@ -118,7 +122,12 @@ export const analyzeWebsite = inngest.createFunction(
       try {
         // Re-validated per redirect hop: an open redirect on the customer's
         // site must not walk us onto a private address.
-        const page = await fetchHomepage(site.url, isPublicWebsiteUrl);
+        /*
+          A site that refuses automated visitors (403, a challenge) is read
+          from its public WordPress API or feed instead, when it has one
+          (lib/websites/public-read.ts); page.readFrom says so.
+        */
+        const page = await fetchHomepageOrPublic(site.url, isPublicWebsiteUrl);
 
         /**
          * The shape of what came back, not just "ok".
@@ -138,6 +147,7 @@ export const analyzeWebsite = inngest.createFunction(
             statusCode: page.statusCode,
             wordCount: page.wordCount,
             htmlBytes: page.htmlBytes,
+            readFrom: page.readFrom ?? "page",
             internalLinks: page.internalLinks.length,
             durationMs: Date.now() - startedAt,
           },
@@ -471,15 +481,70 @@ export const analyzeWebsite = inngest.createFunction(
       the onboarding step (lib/keywords/first-plan.ts). After save-profile,
       because research reads the profile and the competitors. A failure here
       is the sweep's to retry: it never fails the analysis.
+
+      A website nobody chose a plan for starts Free first (lib/plans/
+      auto-free.ts, setting auto_free): otherwise nothing is ever written for a
+      customer who stopped at the plan step, or for a workspace's second
+      website. Never over a plan, a trial or a checkout under way. In the same
+      step, so the analysis keeps its steps.
     */
-    const firstPlan = await step.run("start-first-plan", async () => {
+    /*
+      The site's pages, discovered and verified BEFORE the first plan starts
+      the first article (lib/articles/site-pages.ts), so that article has
+      internal links ready - on 2026-12-02 a new customer's first article,
+      written minutes after sign-up, had none. After save-profile, so the
+      customer's profile is not kept waiting. Bounded (at most 8 sitemap
+      files, then 15 pages checked within 20 s; the home page's links come
+      from the read above, public-read path included), and it never fails
+      the analysis: a failure only leaves the cache as it was, and the
+      article's own link step looks again.
+    */
+    await step.run("discover-link-pages", async () => {
       try {
-        return await planFirstIfDue(websiteId);
+        const [own] = await db
+          .select({ sitemapUrl: websites.sitemapUrl, url: websites.url, domain: websites.domain })
+          .from(websites)
+          .where(eq(websites.id, websiteId))
+          .limit(1);
+        if (!own) return null;
+        const found = await discoverSitePages(
+          { id: websiteId, url: own.url, domain: own.domain, sitemapUrl: own.sitemapUrl },
+          { navigation: snapshot.internalUrls ?? [] },
+        );
+        logger.info({ step: "discover-link-pages", websiteId, ...found }, "Website pages discovered for internal links");
+        return found;
       } catch (error) {
-        logger.warn({ step: "start-first-plan", websiteId, error: String(error) }, "First content plan not started - the sweep retries");
-        return "failed";
+        logger.warn({ step: "discover-link-pages", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Website pages not discovered - the article's link step looks again");
+        return null;
       }
     });
+
+    const startFirstPlan = async (id: string) =>
+      step.run(id, async () => {
+        try {
+          const free = await startFreeAutomatically(websiteId).catch((error) => {
+            logger.warn({ step: id, websiteId, error: String(error) }, "Free not started automatically - the sweep retries");
+            return "failed" as const;
+          });
+          if (free === "started") logger.info({ step: id, websiteId }, "Free plan started automatically");
+          return await planFirstIfDue(websiteId);
+        } catch (error) {
+          logger.warn({ step: id, websiteId, error: String(error) }, "First content plan not started - the sweep retries");
+          return "failed" as const;
+        }
+      });
+    let firstPlan = await startFirstPlan("start-first-plan");
+
+    /*
+      The two short questions are open (lib/quality/questions.ts): the plan
+      waits for the answers for QUESTIONS_WAIT_MS at most, then starts from
+      here - not on the next sweep, which could add ten minutes. Answering or
+      skipping starts it earlier; this call then finds it planned.
+    */
+    if (firstPlan === "awaiting_answers") {
+      await step.sleep("wait-for-answers", QUESTIONS_WAIT_MS + 5_000);
+      firstPlan = await startFirstPlan("start-first-plan-after-questions");
+    }
 
     logger.info(
       { step: "done", websiteId, status: "ready", firstPlan },
