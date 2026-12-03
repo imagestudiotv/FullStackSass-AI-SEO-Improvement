@@ -23,7 +23,7 @@ export const MOVED_PAGES: ReadonlyArray<{ from: string; to: string }> = [
 ];
 
 /** The language prefixes in a URL (lib/i18n/config.ts PREFIXED_LOCALES). */
-export const MOVED_PAGE_LOCALES = ["es", "fr", "it", "de"] as const;
+export const MOVED_PAGE_LOCALES = ["es", "fr", "it", "de", "ro"] as const;
 
 export function movedPageRedirects() {
   const locales = MOVED_PAGE_LOCALES.join("|");

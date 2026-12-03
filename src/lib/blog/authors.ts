@@ -93,6 +93,15 @@ export const DUMITRU_COPY: Record<Locale, PersonAuthorCopy> = {
     linksLabel: "Seine Website und Profile",
     noneYet: "Noch keine Artikel von Dumitru auf Deutsch.",
   },
+  ro: {
+    role: "Fondatorul RepGet și Image Studio",
+    jobTitle: "Fondator",
+    bio: "Dumitru Culiuc este regizor, fotograf și director de creație, precum și fondatorul Image Studio, o casă de producție cu sediul la Roma și Milano. Lucrează în fotografie și film de peste 20 de ani, la nunți destination, reclame, videoclipuri muzicale, documentare și campanii de brand în Italia și în străinătate. A fondat, de asemenea, RepGet, o platformă de creștere bazată pe inteligență artificială, și GrowEco.",
+    metaDescription: "Articole de Dumitru Culiuc, regizor, fotograf și fondator al RepGet, despre cum să fiți găsit pe Google și citat de asistenții AI",
+    portraitAlt: "Portretul lui Dumitru Culiuc",
+    linksLabel: "Site-ul și profilurile sale",
+    noneYet: "Încă nu există articole ale lui Dumitru în limba română.",
+  },
 };
 
 export type BlogAuthorProfile = {

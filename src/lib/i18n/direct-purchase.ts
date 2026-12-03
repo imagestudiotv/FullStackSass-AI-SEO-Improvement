@@ -37,4 +37,9 @@ export const DIRECT_PURCHASE: Record<Locale, DirectPurchaseCopy> = {
     button: "Weiter zur Zahlung",
     note: "{price} werden beim Bezahlen berechnet, danach monatlich. Die 3-tägige kostenlose Testphase gilt für dieses Angebot nicht.",
   },
+  ro: {
+    badge: "Achiziție directă",
+    button: "Continuați spre plată",
+    note: "{price} se încasează la plată, apoi lunar. Perioada de probă gratuită de 3 zile nu se aplică acestei oferte.",
+  },
 };

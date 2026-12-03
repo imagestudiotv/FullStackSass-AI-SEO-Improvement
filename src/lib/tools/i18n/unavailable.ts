@@ -29,4 +29,9 @@ export const TOOL_UNAVAILABLE: Record<Locale, ToolUnavailableCopy> = {
     body: "Wir haben es für eine Weile pausiert. Schauen Sie später wieder vorbei oder probieren Sie in der Zwischenzeit eines unserer anderen kostenlosen Tools.",
     link: "Kostenlose Tools entdecken",
   },
+  ro: {
+    title: "Acest instrument gratuit este temporar indisponibil",
+    body: "L-am pus pe pauză pentru o vreme. Reveniți mai târziu sau, între timp, încercați unul dintre celelalte instrumente gratuite.",
+    link: "Descoperiți instrumentele gratuite",
+  },
 };

@@ -49,8 +49,8 @@ const TOOL_DESCRIPTIONS: Record<string, Record<Locale, { metaDescription: string
   "/tools/snippet-preview": SNIPPET_COPY,
   "/tools/keyword-density": KEYWORD_DENSITY_COPY,
   "/tools/meta-description-generator": META_DESCRIPTION_COPY,
-  "/tools/social-media-post-generator": { en: socialPostGeneratorCopy("en"), es: socialPostGeneratorCopy("es"), fr: socialPostGeneratorCopy("fr"), it: socialPostGeneratorCopy("it"), de: socialPostGeneratorCopy("de") },
-  "/tools/blog-writer": { en: blogWriterCopy("en"), es: blogWriterCopy("es"), fr: blogWriterCopy("fr"), it: blogWriterCopy("it"), de: blogWriterCopy("de") },
+  "/tools/social-media-post-generator": { en: socialPostGeneratorCopy("en"), es: socialPostGeneratorCopy("es"), fr: socialPostGeneratorCopy("fr"), it: socialPostGeneratorCopy("it"), de: socialPostGeneratorCopy("de"), ro: socialPostGeneratorCopy("ro") },
+  "/tools/blog-writer": { en: blogWriterCopy("en"), es: blogWriterCopy("es"), fr: blogWriterCopy("fr"), it: blogWriterCopy("it"), de: blogWriterCopy("de"), ro: blogWriterCopy("ro") },
 };
 
 function pagesIn(locale: Locale): Meta[] {

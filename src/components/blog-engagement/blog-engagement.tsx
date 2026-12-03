@@ -19,7 +19,7 @@ import type { Locale } from "@/lib/i18n/config";
 import styles from "./blog-engagement.module.css";
 
 const COMMENT_MAX = 750;
-const DATE_LOCALES: Record<Locale, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE" };
+const DATE_LOCALES: Record<Locale, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", ro: "ro-RO" };
 
 const fill = (template: string, values: Record<string, string | number>) =>
   template.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));

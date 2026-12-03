@@ -368,12 +368,12 @@ describe("the blog autopilot's job", () => {
   });
 
   it("then writes every chosen language as a linked draft with its own pictures, and emails the administrators", async () => {
-    // No settings saved: every language (Spanish, French, Italian, German).
+    // No settings saved: every language (Spanish, French, Italian, German, Romanian).
     const claim = await queuedRun();
     modelWrites(...WHOLE_ARTICLE());
     const step = memoisedStep();
     const result = (await invoke(claim.runId, step)) as { postId: string; translations: number };
-    expect(result.translations).toBe(4);
+    expect(result.translations).toBe(5);
     expect(step.ran.filter((id) => id.startsWith("translate-it") || id.startsWith("picture-it") || id === "save-it")).toEqual([
       "translate-it-fields",
       "translate-it-part-1",
@@ -384,15 +384,15 @@ describe("the blog autopilot's job", () => {
       "save-it",
     ]);
     // 4 to write it, then 4 per language (the fields and the body's three parts).
-    expect(ai.stream).toHaveBeenCalledTimes(20);
+    expect(ai.stream).toHaveBeenCalledTimes(24);
     // Written by Sonnet 5, translated by Haiku 5.5 (client, 2026-10-20: for the cost).
     const models = ai.stream.mock.calls.map(([request]) => (request as { model: string }).model);
     expect(models.slice(0, 4)).toEqual(Array(4).fill("claude-sonnet-5"));
     expect(new Set(models.slice(4))).toEqual(new Set(["claude-haiku-5-5"]));
-    expect(images.stored).toEqual(["posts/en", "posts/en", "posts/es", "posts/es", "posts/fr", "posts/fr", "posts/it", "posts/it", "posts/de", "posts/de"]);
+    expect(images.stored).toEqual(["posts/en", "posts/en", "posts/es", "posts/es", "posts/fr", "posts/fr", "posts/it", "posts/it", "posts/de", "posts/de", "posts/ro", "posts/ro"]);
 
     const posts = await test.db.select().from(blogPosts);
-    expect(posts.map((post) => post.locale).sort()).toEqual(["de", "en", "es", "fr", "it"]);
+    expect(posts.map((post) => post.locale).sort()).toEqual(["de", "en", "es", "fr", "it", "ro"]);
     const italian = posts.find((post) => post.locale === "it")!;
     expect(italian).toMatchObject({
       translationOf: result.postId,
@@ -421,7 +421,7 @@ describe("the blog autopilot's job", () => {
 
     const [run] = await test.db.select().from(blogAutopilotRuns).where(eq(blogAutopilotRuns.id, claim.runId));
     const detail = run.detail as { translations: Record<string, string>; costs: Record<string, number>; warnings: string[] };
-    expect(Object.keys(detail.translations).sort()).toEqual(["de", "es", "fr", "it"]);
+    expect(Object.keys(detail.translations).sort()).toEqual(["de", "es", "fr", "it", "ro"]);
     expect(detail.translations.it).toBe(italian.id);
     expect(detail.costs).toMatchObject({ "picture-it-1": 0.19, "picture-de-2": 0.19 });
     expect(Object.keys(detail.costs)).toEqual(expect.arrayContaining(["translate-it-fields", "translate-de-part-3"]));
@@ -432,7 +432,7 @@ describe("the blog autopilot's job", () => {
     const [{ to, subject, text }] = mail.send.mock.calls[0];
     expect(to).toBe("admin@repget.test");
     expect(subject).toBe("Blog drafts to review: Local SEO for Plumbers: How to Get Found by Nearby Customers");
-    expect(text).toContain("The English draft and its Spanish, French, Italian, German translations are ready to review.");
+    expect(text).toContain("The English draft and its Spanish, French, Italian, German, Romanian translations are ready to review.");
     expect(text).toContain(`Italian: https://www.repget.com/admin/blog/${italian.id}`);
     expect(text).toMatch(/AI cost: \$\d+\.\d\d\./);
   });

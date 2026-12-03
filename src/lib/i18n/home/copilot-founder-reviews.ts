@@ -392,7 +392,73 @@ const de: CopilotFounderReviewsCopy = {
   },
 };
 
-const COPY: Record<Locale, CopilotFounderReviewsCopy> = { en, es, fr, it, de };
+const ro: CopilotFounderReviewsCopy = {
+  founder: {
+    eyebrow: "Creat de",
+    role: "Fondatorul RepGet",
+    body: "După ani de muncă creativă pentru afaceri și de proiecte digitale, mi-am dorit o cale mai simplă de a crește online. **RepGet reunește SEO, vizibilitatea în AI, conținutul, backlinkurile și distribuirea pe social media** într-o singură platformă practică.",
+    body2: "Ideea este simplă: mai puțin timp pierdut între instrumente, mai mult timp pentru a crea, a conecta și a crește.",
+    profilesLabel: "Profilurile sociale ale fondatorului",
+    profile: "{name} pe {network}",
+    portraitAlt: "Dumitru Culiuc, fondatorul RepGet, portret pe un fundal neutru de studio",
+    yearsValue: "Peste 14 ani",
+    yearsLabel: "de producție creativă",
+    ledValue: "Condus de fondator",
+    ledLabel: "creștere cu oameni reali",
+  },
+  reviews: {
+    kicker: "Povești ale clienților",
+    titleLead: "Apreciat de oameni care",
+    titleAccent: "construiesc și cresc.",
+    lead: "De la studiouri creative la fondatori și agenții, iată ce au spus clienții despre experiența cu RepGet.",
+    proofStrong: "Feedbackul clienților",
+    proofRest: "publicat pe RepGet",
+    viewOriginals: "Vedeți originalele",
+    tickerLabel: "Experiențe relatate de clienți",
+    pills: [
+      "Vizibilitate mai bună în căutări",
+      "Publicare mai constantă",
+      "Solicitări de calitate mai bună",
+      "Prezență mai puternică în AI",
+      "Planificare mai clară a conținutului",
+      "Mai puțină muncă SEO manuală",
+      "Conținut și backlinkuri împreună",
+      "Un flux de clienți potențiali mai sigur",
+    ],
+    reviewFrom: "Recenzie de la {name}",
+    readMore: "Citiți mai mult",
+    readLess: "Citiți mai puțin",
+    originalReview: "Recenzia originală",
+    tags: {
+      "image studio": "VIZIBILITATE ÎN CĂUTĂRI",
+      "stefan coetzer": "CONȚINUT ȘI AUTORITATE",
+      "culiucs": "EXPERIENȚA DE PUBLICARE",
+      "tristan b.": "CREȘTERE SIMPLĂ",
+      "oxford magic tours": "SOLICITĂRI CALIFICATE",
+      "gasper b.": "VIZIBILITATE LOCALĂ",
+      "peter chrzaniecki": "EXECUȚIE ZILNICĂ",
+      "muhammad imran": "FLUX DE LUCRU PENTRU AGENȚII",
+      "patryk": "TRAFIC ȘI CONVERSII",
+      "sofia rinaldi": "VITEZĂ DE PUBLICARE",
+      "groweco": "SEO ORGANIZAT",
+      "lauren t.": "RITM CONSTANT",
+    },
+    showMore: "Afișați mai multe recenzii",
+    showLess: "Afișați mai puține recenzii",
+    allFeedback: "Toate recenziile clienților",
+    videoTag: "Videoclip despre platformă",
+    uiLines: ["Mai ușor de găsit", "Planificare mai bună", "Toate canalele conectate"],
+    playLabel: "Redați prezentarea oficială a produsului RepGet",
+    videoOverline: "Platforma în acțiune",
+    frameTitle: "Prezentarea oficială a platformei RepGet",
+    videoCaption: "Prezentare reală a produsului",
+    videoTitle: "Iată cum arată o platformă de creștere conectată.",
+    videoNote: "Acest videoclip prezintă chiar RepGet. Este o prezentare a produsului, nu o recomandare din partea unui client.",
+    videoLink: "Urmăriți demo-ul complet",
+  },
+};
+
+const COPY: Record<Locale, CopilotFounderReviewsCopy> = { en, es, fr, it, de, ro };
 
 export function copilotFounderReviewsCopy(locale: Locale): CopilotFounderReviewsCopy {
   return COPY[locale] ?? en;

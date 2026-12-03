@@ -122,6 +122,22 @@ export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBann
       note: "Kostenlos · Ohne Anmeldung",
     },
   },
+  ro: {
+    crawlers: {
+      label: "Verificator de crawleri AI",
+      title: "Pot crawlerii AI să vă citească site-ul?",
+      description: "Verificați dacă fișierul robots.txt permite crawlerilor OpenAI, Anthropic și Perplexity să vă acceseze paginile.",
+      action: "Verificați accesul AI",
+      note: "Gratuit · Fără cont",
+    },
+    audit: {
+      label: "Auditul site-ului",
+      title: "Cât de ușor este găsit site-ul dumneavoastră?",
+      description: "Vedeți ce probleme SEO are site-ul dumneavoastră, ce crawleri AI îl pot accesa și ce să remediați mai întâi.",
+      action: "Porniți auditul gratuit",
+      note: "Gratuit · Fără cont",
+    },
+  },
 };
 
 /**
@@ -137,6 +153,7 @@ export const BLOG_CONTACT = {
     fr: "Nous répondons généralement en quelques heures les jours ouvrés.",
     it: "Di solito rispondiamo entro poche ore nei giorni lavorativi.",
     de: "Wir antworten an Werktagen in der Regel innerhalb weniger Stunden.",
+    ro: "De obicei răspundem în câteva ore, în zilele lucrătoare.",
   } satisfies Record<Locale, string>,
 } as const;
 
@@ -185,6 +202,13 @@ export const BLOG_CONTACT_COPY: Record<Locale, BlogContactCopy> = {
     team: "RepGet-Support",
     form: "Kontaktformular verwenden",
   },
+  ro: {
+    label: "Contactați echipa RepGet",
+    title: "Să vorbim despre site-ul dumneavoastră.",
+    caption: "Aveți o întrebare despre SEO, backlinkuri sau despre cum să apară marca dumneavoastră în răspunsurile AI? Trimiteți-o echipei RepGet.",
+    team: "Asistență RepGet",
+    form: "Folosiți formularul de contact",
+  },
 };
 
 /**
@@ -201,4 +225,5 @@ export const TEAM_BADGE_COPY: Record<Locale, Record<TeamBadgeRole, string>> = {
   fr: { team: "Équipe RepGet", partner: "Partenaire" },
   it: { team: "Team RepGet", partner: "Partner" },
   de: { team: "RepGet-Team", partner: "Partner" },
+  ro: { team: "Echipa RepGet", partner: "Partener" },
 };

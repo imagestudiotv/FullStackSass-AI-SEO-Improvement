@@ -16,4 +16,5 @@ export const ONBOARDING_QUESTIONS_COPY: Record<Locale, OnboardingQuestionsCopy> 
   fr: { lead: "Votre site est lu. Répondez maintenant et votre premier article correspondra à votre activité dès le départ - il est rédigé en quelques minutes dans tous les cas." },
   it: { lead: "Abbiamo letto il suo sito. Risponda ora e il suo primo articolo sarà adatto alla sua attività fin dall'inizio: viene scritto in pochi minuti in ogni caso." },
   de: { lead: "Ihre Website ist gelesen. Antworten Sie jetzt, damit Ihr erster Artikel von Anfang an zu Ihrem Unternehmen passt - er wird so oder so in wenigen Minuten geschrieben." },
+  ro: { lead: "Am citit site-ul dumneavoastră. Răspundeți acum și primul articol se va potrivi afacerii dumneavoastră încă de la început; oricum, este scris în câteva minute." },
 };

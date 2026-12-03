@@ -46,4 +46,9 @@ export const HOME_META: Record<Locale, { title: string; description: string }> =
     description:
       "RepGet schreibt SEO-Artikel, erstellt Social Posts und Videos, veröffentlicht sie automatisch und gewinnt Backlinks. Growth Copilot plant Ihr Wachstum.",
   },
+  ro: {
+    title: "Platformă AI SEO: articole, postări și videoclipuri | RepGet",
+    description:
+      "RepGet scrie articole SEO, creează postări și videoclipuri, le publică automat și obține backlinkuri. Growth Copilot vă planifică următorii pași.",
+  },
 };

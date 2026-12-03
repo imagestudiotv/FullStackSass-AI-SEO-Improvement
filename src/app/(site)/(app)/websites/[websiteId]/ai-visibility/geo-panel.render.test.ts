@@ -172,7 +172,7 @@ describe("roles", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Suggest<\/button>/);
   });
 
-  it.each(["en", "es", "fr", "it", "de"] as const)("states the Free plan's next month by date alone, in %s", (locale) => {
+  it.each(["en", "es", "fr", "it", "de", "ro"] as const)("states the Free plan's next month by date alone, in %s", (locale) => {
     const tl = getMessages(locale).app.geo;
     const next = new Date("2026-11-01T00:00:00Z");
     const html = unescape(render({ prompts, nextCheckAt: next, locale }));

@@ -3775,7 +3775,7 @@ export const paypalPlanChanges = pgTable(
 /** A blog category's name and description in one of the blog's other languages. */
 export type BlogCategoryText = { name: string; blurb: string };
 /** blog_categories.translations: by locale, for the languages other than English. */
-export type BlogCategoryTranslations = Partial<Record<"es" | "fr" | "it" | "de", BlogCategoryText>>;
+export type BlogCategoryTranslations = Partial<Record<"es" | "fr" | "it" | "de" | "ro", BlogCategoryText>>;
 
 /**
  * The blog's categories, managed in Admin -> Blog (lib/admin/blog.ts).

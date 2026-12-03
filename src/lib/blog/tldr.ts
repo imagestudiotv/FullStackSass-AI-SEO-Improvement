@@ -30,6 +30,7 @@ export const TLDR_LABELS: Record<Locale, string> = {
   fr: "En bref",
   it: "In breve",
   de: "Kurz gesagt",
+  ro: "Pe scurt",
 };
 
 /**

@@ -357,4 +357,63 @@ const de: EarnShareCopy = {
   },
 };
 
-export const EARN_SHARE_COPY: Record<Locale, EarnShareCopy> = { en, es, fr, it, de };
+const ro: EarnShareCopy = {
+  jump: "Porniți de la o postare gata făcută",
+  artAlt: "Patru persoane conectate la RepGet și o recompensă de {credits} de credite când un prieten își încheie prima lună plătită",
+  artFriend: "Prieten înscris",
+  artCredits: "Credite",
+
+  eyebrow: "Kitul dumneavoastră de distribuire",
+  title: "Gata de distribuit. Gata de câștigat.",
+  body: "Alegeți o platformă și porniți de la un șablon. Fiecare este un punct de plecare: adaptați-l după cum doriți, apoi copiați-l.",
+  flag: "+{credits} de credite",
+  flagNote: "Pentru o postare socială aprobată",
+
+  tabsTitle: "Alegeți unde distribuiți",
+  tabLabels: { linkedin: "LinkedIn", facebook: "Facebook", x: "X", whatsapp: "WhatsApp", email: "E-mail" },
+  draftLabels: { linkedin: "Postare LinkedIn", facebook: "Postare Facebook", x: "Postare X", whatsapp: "Mesaj WhatsApp", email: "Mesaj e-mail" },
+  editable: "Un punct de plecare: editați-l liber",
+  count: "{count} caractere",
+  countLimit: "{count} din {limit} caractere",
+  xNote: "Pe X, un link contează drept 23 de caractere.",
+  overLimit: "{platform} permite {limit} caractere. Scurtați textul cu {over} ca să îl deschideți acolo.",
+  linkMissing: "Linkul de recomandare nu mai este în text. Adăugați-l la loc sau resetați textul: {link}",
+  includesLink: "Include linkul dumneavoastră de recomandare",
+  honest: "Acesta este un punct de plecare, nu un text fix. Păstrați-l sincer și scris cu propriile cuvinte și păstrați mențiunea că puteți primi credite.",
+  copyPost: "Copiați postarea",
+  copyOpen: "Copiați și deschideți {platform}",
+  reset: "Resetați textul",
+
+  copied: "Copiat în clipboard.",
+  restored: "Mesajul original a fost restaurat.",
+  copyFailed: "Browserul a blocat copierea. Textul este selectat: apăsați Ctrl+C (Cmd+C pe Mac) pentru a-l copia manual.",
+  openedPrefilled: "Text copiat; {platform} ar trebui să se deschidă cu textul completat. Nimic nu se postează sau se trimite până nu o faceți dumneavoastră acolo.",
+  openedPaste: "Text copiat. Lipiți-l în {platform}, care ar trebui să se deschidă într-o filă nouă. Nimic nu se postează sau se trimite până nu o faceți dumneavoastră acolo.",
+  editNote: "Puteți edita textul înainte de a posta. RepGet nu postează și nu trimite nimic în locul dumneavoastră.",
+
+  sideEyebrow: "Cum câștigați",
+  sideTitle: "Distribuiți linkul. Colectați credite.",
+  steps: [
+    ["Alegeți un punct de plecare", "Alegeți LinkedIn, Facebook, X, WhatsApp sau E-mail, apoi editați textul."],
+    ["Copiați și distribuiți", "Fiecare variantă conține deja linkul dumneavoastră personal de recomandare."],
+    ["Trimiteți o postare publică eligibilă", "Pentru recompensă, postarea trebuie să fie publică și scrisă cu propriile cuvinte. Trimiteți adresa ei, iar echipa RepGet o verifică."],
+  ],
+  submitLink: "Trimiteți linkul postării",
+  guideTitle: "Două moduri separate de a câștiga",
+  guide: "{post} de credite pentru o postare publică aprobată, o singură dată pe cont. {referral} de credite dacă cineva se înscrie prin linkul dumneavoastră și își încheie prima lună plătită. Copierea, distribuirea sau trimiterea unei solicitări nu adaugă nimic în sine: echipa verifică fiecare solicitare, iar o recomandare așteaptă prima plată.",
+
+  subject: "Un instrument util pentru creștere: RepGet",
+  templates: {
+    linkedin:
+      "A conduce o afacere înseamnă să rămâi vizibil în căutări și pe rețelele sociale, adesea cu prea multe instrumente separate.\n\nRepGet reunește într-un singur loc SEO, vizibilitatea în căutarea cu AI, planificarea articolelor, backlinkurile și publicarea pe rețelele sociale.\n\nDacă prezența online este o prioritate, merită o privire:\n{link}\n\nAcesta este linkul meu de recomandare: pot primi credite RepGet dacă vă înscrieți.\n\n#SEO #MarketingDigital #AfaceriMici",
+    facebook:
+      "Căutați o cale mai simplă de a vă dezvolta afacerea online?\n\nRepGet reunește instrumente SEO, vizibilitate în căutarea cu AI, articole, backlinkuri și conținut social, ca să gestionați mai mult din prezența online de pe o singură platformă.\n\nAruncați o privire aici: {link}\n\nAcesta este linkul meu de recomandare: pot primi credite RepGet dacă vă înscrieți.",
+    x: "SEO + vizibilitate în căutarea cu AI + articole + backlinkuri + publicare socială, totul pe o platformă. Descoperiți RepGet: {link}\n\nLink de recomandare: pot primi credite RepGet.",
+    whatsapp:
+      "Salut! Dacă vrei să-ți dezvolți afacerea online, aruncă o privire la RepGet. Reunește SEO, vizibilitatea în căutarea cu AI, conținutul și publicarea pe rețelele sociale într-un singur loc: {link}\n\nE linkul meu de recomandare, așa că pot primi credite RepGet dacă te înscrii.",
+    email:
+      "Bună ziua,\n\nM-am gândit că v-ar putea fi util dacă lucrați la dezvoltarea afacerii online. RepGet reunește SEO, vizibilitatea în căutarea cu AI, planificarea articolelor, backlinkurile și publicarea pe rețelele sociale.\n\nÎl puteți descoperi aici: {link}\nCodul meu de recomandare este {code}.\n\nAcesta este linkul meu de recomandare, așa că pot primi credite RepGet dacă vă înscrieți.\n\nCu stimă,",
+  },
+};
+
+export const EARN_SHARE_COPY: Record<Locale, EarnShareCopy> = { en, es, fr, it, de, ro };

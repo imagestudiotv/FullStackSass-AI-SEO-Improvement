@@ -9,7 +9,7 @@ import { AuthorityCard, TodaysArticleCard } from "./overview-cards";
 vi.stubGlobal("React", React);
 
 describe("today's research review notice", () => {
-  it.each(["en", "es", "fr", "it", "de"] as const)("explains the hold in %s instead of inviting publication", locale => {
+  it.each(["en", "es", "fr", "it", "de", "ro"] as const)("explains the hold in %s instead of inviting publication", locale => {
     const overview = {
       websiteId: "site",
       todaysArticle: { ok: true, data: {

@@ -1007,4 +1007,248 @@ export const FEATURE_TRANSLATIONS: Record<Translated, FeatureTranslation> = {
       ui: { published: "Veröffentlicht", minRead: "{n} Min. Lesezeit", compared: "Verglichen", newTab: "(öffnet in einem neuen Tab)" },
     },
   },
+  ro: {
+    about: "un studio de film și fotografie de nuntă din Italia",
+    category: "Nuntă",
+    backlinksImageAlt: "Un cuplu iese de la ceremonia de nuntă de la Castello di Rossino, în Italia, printre invitații aflați de o parte și de alta.",
+    chatgptImageAlt: "Invitații și mirii împărtășesc un moment natural, nepozat, la o petrecere de nuntă în Italia.",
+    chatgptHighlights: [
+      "Titluri care sunt chiar întrebările oamenilor: „Why Do We Feel Awkward in Wedding Photos?”",
+      "O comparație directă: „Candid vs Posed vs Guided Wedding Photos: What’s the Difference?”",
+      "Opt sfaturi numerotate, fiecare fiind singur un răspuns clar",
+      "Un exemplu real din munca studioului: „Julia & Mihail in Rome”",
+      "O secțiune de întrebări frecvente spre final",
+    ],
+    backlinks: {
+      path: "/backlinks",
+      metaTitle: "Backlinkuri de pe site-uri reale de afaceri",
+      metaDescription:
+        "RepGet plasează linkuri către site-ul dumneavoastră în articole noi de pe site-uri din domenii apropiate. Linkuri follow, verificate live, credite incluse.",
+      eyebrow: "Backlinkuri",
+      title: "Backlinkuri de pe site-uri reale de afaceri,",
+      accent: "fără niciun e-mail de outreach.",
+      intro:
+        "RepGet plasează linkuri către site-ul dumneavoastră în articole noi publicate pe site-urile altor afaceri dintr-un domeniu apropiat. Fiecare link apare în panoul dumneavoastră și este verificat pe pagina live.",
+      primaryCta: "Începeți perioada de probă gratuită de 3 zile",
+      secondaryCta: { label: "Vedeți prețurile", href: "/pricing" },
+      benefitsTitle: "Ce primiți",
+      benefits: [
+        {
+          title: "În articole reale",
+          body: "Linkul dumneavoastră se află în textul unui articol scris pentru cititorii site-ului gazdă. Niciodată pe o pagină de linkuri, niciodată ascuns în subsol.",
+        },
+        {
+          title: "Dintr-un domeniu apropiat",
+          body: "Linkurile vin de la afaceri dintr-un domeniu apropiat de al dumneavoastră, niciodată de pe site-uri fără legătură.",
+        },
+        {
+          title: "Linkuri follow",
+          body: "Fiecare link de partener este trimis ca link obișnuit, de tip follow, pe care motoarele de căutare îl pot lua în calcul. Dacă o gazdă îl modifică, următoarea verificare semnalează acest lucru.",
+        },
+        {
+          title: "Creditele vin cu planul",
+          body: "Fiecare plan include credite în fiecare lună, iar găzduirea articolelor pentru alții vă aduce mai multe. Un link folosește creditele doar după ce este verificat live.",
+        },
+      ],
+      compare: {
+        title: "Link building pe cont propriu și cu RepGet",
+        without: {
+          label: "Pe cont propriu",
+          points: [
+            "Scrieți proprietarilor de site-uri, care rareori răspund",
+            "Plătiți pentru fiecare link sau faceți schimb de favoruri, unul câte unul",
+            "Linkuri pe pagini scrise doar ca să găzduiască linkuri",
+            "Nicio modalitate simplă de a ști dacă un link mai există",
+          ],
+        },
+        with: {
+          label: "Cu RepGet",
+          points: [
+            "Fără outreach: linkurile sunt plasate pentru dumneavoastră",
+            "Credite incluse în plan",
+            "Linkuri în articole noi, scrise pentru cititori reali",
+            "Fiecare link listat și verificat pe pagina live",
+          ],
+        },
+      },
+      stepsTitle: "Trei pași până la primul backlink",
+      steps: [
+        {
+          title: "Alegeți paginile importante",
+          body: "Spuneți-ne ce pagini de pe site ar trebui să primească linkuri și care contează cel mai mult. RepGet vi le poate sugera din sitemap.",
+        },
+        {
+          title: "Noi plasăm linkurile",
+          body: "Echipa RepGet plasează manual fiecare link, într-un articol de pe site-ul unei afaceri dintr-un domeniu apropiat. Fiecare articol este verificat înainte de publicare.",
+        },
+        {
+          title: "Urmăriți fiecare link",
+          body: "Pagina Backlinkuri listează fiecare link: articolul care îl conține, site-ul pe care se află și starea lui, de la „căutăm un site” până la „live”.",
+        },
+      ],
+      example: {
+        eyebrow: "Un exemplu real",
+        title: "Acesta este tipul de articol în care intră un link",
+        body: "Linkurile de partener sunt plasate în articole ca acesta: scrise pentru o afacere reală, pentru propriii ei cititori, și publicate pe propriul ei site.",
+        readLabel: "Citiți articolul (în engleză)",
+        daLabel: "Domain Authority",
+        placedLabel: "Link de partener în acest articol",
+      },
+      table: {
+        title: "Comparație",
+        columns: ["Pe cont propriu", "O agenție", "RepGet"],
+        rows: [
+          { label: "Timpul dumneavoastră", cells: ["Ore de outreach în fiecare lună", "Brief-uri și rapoarte de verificat", "Alegeți paginile o singură dată"] },
+          { label: "Unde apar linkurile", cells: ["Oriunde acceptă un proprietar de site", "Depinde de agenție", "În articole noi de pe site-urile unor afaceri din domenii apropiate"] },
+          { label: "Vizibilitatea fiecărui link", cells: ["Propriul tabel", "Un raport lunar", "Panoul dumneavoastră, verificat pe pagina live"] },
+          { label: "Cum plătiți", cells: ["Pe link sau cu timpul dumneavoastră", "Un abonament lunar", "Credite incluse în plan"] },
+        ],
+      },
+      related: { label: "Vedeți creditele din fiecare plan", href: "/pricing" },
+      faqTitle: "Întrebări despre backlinkuri",
+      faq: [
+        {
+          question: "Ce este un backlink și de ce contează?",
+          answer:
+            "Un backlink este un link de pe un alt site către site-ul dumneavoastră. Motoarele de căutare și asistenții AI interpretează linkurile de pe site-uri relevante ca semn că alții vă recomandă paginile, ceea ce le ajută să se claseze mai bine și să fie citate.",
+        },
+        {
+          question: "De unde vin linkurile?",
+          answer:
+            "De pe site-urile altor clienți RepGet dintr-un domeniu apropiat de al dumneavoastră. Fiecare link este plasat într-un articol nou de pe site-ul lor, scris pentru cititorii lor.",
+        },
+        {
+          question: "Trebuie să găzduiesc articole pentru alții?",
+          answer:
+            "Așa funcționează rețeaua: site-ul dumneavoastră poate conține un link către un alt client, la fel cum site-urile lor conțin linkuri către dumneavoastră, iar găzduirea vă aduce credite. Decideți din setările site-ului cum participă acesta.",
+        },
+        {
+          question: "Linkurile sunt de tip follow?",
+          answer:
+            "Da. RepGet trimite fiecare link de partener ca link obișnuit, de tip follow. Verificarea regulată a paginii live semnalează orice link modificat de o gazdă.",
+        },
+        {
+          question: "Ce se întâmplă dacă un link este eliminat?",
+          answer: "Verificările continuă să-l caute. Dacă un link a dispărut definitiv, anunțați-ne și creditul vă este returnat.",
+        },
+        {
+          question: "Câte backlinkuri voi primi?",
+          answer:
+            "Depinde de creditele planului dumneavoastră și de câte afaceri din domenii apropiate publică în acel moment. Pagina Backlinkuri afișează fiecare link pe măsură ce apare.",
+        },
+      ],
+      closingTitle: "Obțineți primele backlinkuri fără să trimiteți niciun e-mail",
+      closingBody: "Începeți cu o perioadă de probă gratuită de trei zile și vedeți panoul cu ochii dumneavoastră.",
+      ui: { published: "Publicat", minRead: "{n} min de citit", compared: "Comparație", newTab: "(se deschide într-o filă nouă)" },
+    },
+    chatgpt: {
+      path: "/rank-on-chatgpt",
+      metaTitle: "Cum să vă recomande ChatGPT afacerea",
+      metaDescription:
+        "RepGet ajută asistenții AI precum ChatGPT să vă găsească afacerea, să aibă încredere în ea și s-o numească: verificare AI, articole, linkuri și monitorizare.",
+      eyebrow: "Căutare AI",
+      title: "Faceți ca afacerea dumneavoastră",
+      accent: "să fie recomandată de ChatGPT.",
+      intro:
+        "Oamenii întreabă acum asistenții AI ce afacere să aleagă. RepGet verifică dacă asistenții vă pot citi site-ul, publică articole clare care răspund la întrebările clienților, obține mențiuni pe site-uri din domenii apropiate și urmărește dacă afacerea dumneavoastră este numită.",
+      primaryCta: "Începeți perioada de probă gratuită de 3 zile",
+      secondaryCta: { label: "Rulați auditul gratuit", href: "/audit" },
+      benefitsTitle: "Cum vă ajută RepGet să fiți numit",
+      benefits: [
+        {
+          title: "Acces pentru crawlerele AI",
+          body: "Auditul citește fișierul robots.txt și arată dacă crawlerele ChatGPT, Claude, Perplexity și Gemini vă pot citi site-ul. Blocarea lor din greșeală este frecventă.",
+        },
+        {
+          title: "Răspunsuri la întrebări reale",
+          body: "Articolele sunt planificate pornind de la ce caută efectiv clienții dumneavoastră, scrise în limba dumneavoastră, cu titluri clare, cuprins și tabele comparative acolo unde ajută.",
+        },
+        {
+          title: "Mențiuni pe site-uri din domenii apropiate",
+          body: "Linkurile de la afaceri dintr-un domeniu apropiat, în articole reale, le arată asistenților că alții vă recomandă.",
+        },
+        {
+          title: "Monitorizarea vizibilității în AI",
+          body: "Adăugați întrebările pe care clienții le-ar pune unui asistent, 20 pe Grow și 50 pe Scale (planul Free face un instantaneu cu 5 pe lună), sau lăsați RepGet să le scrie în limba dumneavoastră pornind de la planul de conținut. În fiecare săptămână, RepGet întreabă {assistants}, cu căutarea web activată, și vă arată în câte răspunsuri este numită afacerea dumneavoastră și pe ce loc.",
+        },
+      ],
+      compare: {
+        title: "Căutarea AI fără RepGet și cu RepGet",
+        without: {
+          label: "Fără RepGet",
+          points: [
+            "Nu știți dacă asistenții vă menționează",
+            "Un crawler AI blocat trece neobservat",
+            "Pagini care nu răspund niciodată direct la întrebare",
+            "Puține alte site-uri vorbesc despre dumneavoastră",
+          ],
+        },
+        with: {
+          label: "Cu RepGet",
+          points: [
+            "Întrebările urmărite arată unde sunteți numit",
+            "Auditul semnalează un crawler AI blocat",
+            "Articole care răspund la întrebări pe înțelesul tuturor",
+            "Linkuri din articolele unor afaceri din domenii apropiate",
+          ],
+        },
+      },
+      stepsTitle: "Trei pași până să fiți numit",
+      steps: [
+        {
+          title: "Rulați auditul gratuit",
+          body: "Verifică ce crawlere AI vă pot citi site-ul și elementele tehnice de bază pe care se bazează atât Google, cât și asistenții. Nu aveți nevoie de cont.",
+        },
+        {
+          title: "Publicați răspunsuri în fiecare lună",
+          body: "RepGet planifică, scrie și publică articole pe site-ul dumneavoastră prin WordPress, Shopify sau Ghost, după calendarul pe care îl stabiliți.",
+        },
+        {
+          title: "Urmăriți vizibilitatea în AI",
+          body: "Întrebările urmărite sunt adresate din nou în timp, astfel încât vedeți când afacerea dumneavoastră începe să fie numită.",
+        },
+      ],
+      example: {
+        eyebrow: "Un exemplu real",
+        title: "Un articol scris ca să fie citat",
+        body: "Publicat pe propriul site al afacerii. Observați cum este construit:",
+        readLabel: "Citiți articolul (în engleză)",
+        daLabel: "Domain Authority",
+        placedLabel: "Link de partener în acest articol",
+      },
+      table: null,
+      related: { label: "Citiți ghidul nostru (în engleză): How to Get Mentioned in ChatGPT", href: "/blog/get-mentioned-in-chatgpt" },
+      faqTitle: "Întrebări despre căutarea AI",
+      faq: [
+        {
+          question: "Puteți garanta că ChatGPT îmi va recomanda afacerea?",
+          answer:
+            "Nimeni nu poate: asistenții decid singuri, iar răspunsurile lor se schimbă. RepGet îmbunătățește ce pot găsi și cita despre dumneavoastră și vă arată, întrebare cu întrebare, dacă sunteți numit.",
+        },
+        {
+          question: "Cum aleg asistenții AI ce afaceri să menționeze?",
+          answer:
+            "Se bazează pe ce pot citi: propriul site, articolele care răspund la întrebare și ce spun alte site-uri despre dumneavoastră. Paginile clare și specifice și mențiunile pe site-uri relevante ajută deopotrivă.",
+        },
+        {
+          question: "Cum funcționează monitorizarea?",
+          answer:
+            "O dată pe săptămână, RepGet întreabă {assistants}, prin API și cu căutarea web activată, fiecare întrebare pe care o urmăriți, de mai multe ori, în limba dumneavoastră și pentru piața dumneavoastră, așa cum ar face un client, și înregistrează ce afaceri sunt numite în răspunsuri și în ce ordine. {notChecked} nu sunt verificate, deci aceasta este perspectiva asistenților numiți aici, nu o măsurătoare a întregii căutări AI. Când o verificare nu poate fi finalizată, nu se înregistrează nimic, astfel încât o verificare eșuată nu arată niciodată ca o absență.",
+        },
+        {
+          question: "Cât durează?",
+          answer:
+            "Asistenții își actualizează cunoștințele în ritmul lor, așa că gândiți-vă în săptămâni și luni, nu în zile. Urmărirea acelorași întrebări în timp arată schimbarea.",
+        },
+        {
+          question: "Trebuie să-mi schimb site-ul?",
+          answer:
+            "De obicei, nu. Auditul semnalează orice blochează crawlerele AI, iar articolele sunt publicate pe site-ul existent prin WordPress, Shopify sau Ghost.",
+        },
+      ],
+      closingTitle: "Aflați ce spun asistenții AI despre afacerea dumneavoastră",
+      closingBody: "Începeți cu o perioadă de probă gratuită de trei zile sau rulați mai întâi auditul gratuit.",
+      ui: { published: "Publicat", minRead: "{n} min de citit", compared: "Comparație", newTab: "(se deschide într-o filă nouă)" },
+    },
+  },
 };

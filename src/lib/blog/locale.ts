@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
+import { pluralForm } from "@/lib/i18n/format";
 
 /**
  * The blog in more than one language (client, 2026-10-09: the same articles
@@ -28,6 +29,7 @@ export const LANGUAGE_NAMES: Record<Locale, string> = {
   fr: "Français",
   it: "Italiano",
   de: "Deutsch",
+  ro: "Română",
 };
 
 /** The language's name in English, for the admin panel. */
@@ -37,6 +39,7 @@ export const LANGUAGE_NAMES_EN: Record<Locale, string> = {
   fr: "French",
   it: "Italian",
   de: "German",
+  ro: "Romanian",
 };
 
 export function isBlogLocale(value: unknown): value is Locale {
@@ -329,9 +332,47 @@ export const BLOG_CHROME: Record<Locale, BlogChrome> = {
     newer: "Neuere",
     older: "Ältere",
   },
+  ro: {
+    aiDisclosure: "Articolele noastre sunt scrise inițial cu ajutorul AI, apoi editate și verificate de echipa RepGet.",
+    minRead: "{n} min de lectură",
+    updated: "Actualizat pe {date}",
+    shortAnswer: "Pe scurt",
+    inThisArticle: "În acest articol",
+    faq: "Întrebări frecvente",
+    sources: "Surse",
+    keepReading: "Citiți mai departe",
+    advertisement: "Publicitate",
+    home: "Acasă",
+    blog: "Blog",
+    titleLead: "Blogul",
+    titleAccent: "RepGet",
+    intro:
+      "Ghiduri și strategii pentru noua eră a căutării: cum să fiți găsiți pe Google și cum ajung ChatGPT, Claude, Gemini și Perplexity să vă recomande afacerea.",
+    metaTitle: "Blog",
+    metaDescription:
+      "Ghiduri și strategii pentru a fi găsiți pe Google și citați de asistenții AI, scrise pentru cei care conduc o afacere.",
+    latest: "Cele mai noi articole",
+    articles: "{n} articol|{n} articole|{n} de articole",
+    alsoIn: "Disponibil și în",
+    inEnglish: "Articole în limba engleză",
+    noneYet: "Încă nu există articole în limba română. Iată cele mai noi articole în limba engleză.",
+    sectionEmpty: "Această categorie nu are încă articole în limba română.",
+    teamName: "Echipa RepGet",
+    authorEyebrow: "Autor",
+    authorBio: "Echipa din spatele RepGet. Scriem ghiduri practice despre cercetarea cuvintelor-cheie, conținutul SEO, publicare și backlinkuri și despre cum să vă găsească clienții afacerea pe Google și în răspunsurile asistenților AI.",
+    authorMetaDescription: "Ghiduri și strategii de la echipa RepGet pentru a fi găsiți pe Google și citați de asistenții AI",
+    articlesHeading: "Articole",
+    authorNoneYet: "Echipa nu are încă articole în limba română.",
+    readInEnglish: "Vedeți toate articolele în limba engleză",
+    pagination: "Pagini",
+    pageN: "Pagina {page}",
+    pageOf: "Pagina {page} din {pages}",
+    newer: "Mai noi",
+    older: "Mai vechi",
+  },
 };
 
-const DATE_LOCALES: Record<Locale, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE" };
+const DATE_LOCALES: Record<Locale, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", ro: "ro-RO" };
 
 /** An ISO day (YYYY-MM-DD) as the blog shows it, in the post's language. */
 export function blogDate(iso: string, locale: Locale): string {
@@ -346,7 +387,6 @@ export function blogDate(iso: string, locale: Locale): string {
 /** "{n} min read" and friends: one form, or "one|many". */
 export function fill(template: string, values: Record<string, string | number>): string {
   const n = typeof values.n === "number" ? values.n : null;
-  const [one, many] = template.split("|");
-  const chosen = many !== undefined && n !== null && n !== 1 ? many : one;
+  const chosen = n === null ? template.split("|")[0] : pluralForm(template, n);
   return chosen.replace(/\{(\w+)\}/g, (_, key: string) => String(values[key] ?? ""));
 }

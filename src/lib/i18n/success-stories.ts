@@ -63,4 +63,12 @@ export const SUCCESS_STORY_COPY: Record<Locale, SuccessStoryCopy> = {
     discoverProfile: "{name} auf Discover ansehen",
     published: "Veröffentlicht am {date}",
   },
+  ro: {
+    moreTitle: "Mai multe povești ale clienților",
+    readStory: "Citiți povestea",
+    figuresLabel: "Cifre-cheie",
+    visitWebsite: "Vizitați site-ul {name}",
+    discoverProfile: "Vedeți {name} pe Discover",
+    published: "Publicat pe {date}",
+  },
 };

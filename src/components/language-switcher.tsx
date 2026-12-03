@@ -56,6 +56,7 @@ const BLOG_FALLBACK: Record<Locale, { blog: string; missing: string }> = {
   fr: { blog: "Blog en français", missing: "Cet article n’est pas disponible en français" },
   it: { blog: "Blog in italiano", missing: "Questo articolo non è disponibile in italiano" },
   de: { blog: "Blog auf Deutsch", missing: "Dieser Artikel ist nicht auf Deutsch verfügbar" },
+  ro: { blog: "Blog în limba română", missing: "Acest articol nu este disponibil în limba română" },
 };
 
 /**

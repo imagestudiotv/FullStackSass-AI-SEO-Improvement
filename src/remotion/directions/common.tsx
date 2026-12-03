@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { AbsoluteFill, Img, Loop, OffthreadVideo, Sequence, interpolate, random, spring, useCurrentFrame, useVideoConfig } from "remotion";
 
 import type { CaptionStyle, CaptionWord, Transition } from "../../lib/video/formats";
@@ -242,13 +242,18 @@ export function LegibilityShade({ strength = 1, top = 0.35 }: { strength?: numbe
   );
 }
 
+/** Whether the part being drawn is the one the video opens on (Parts). */
+const OpeningPart = createContext(false);
+
 /**
  * A scene entering with its planned transition (ShotScene.transition). The
  * previous scene stays underneath for ENTER_FRAMES (the sequences overlap),
  * so a fade or a whip never shows black.
  */
-export function Enter({ type, children }: { type: Transition; children: ReactNode }) {
+export function Enter({ type: planned, children }: { type: Transition; children: ReactNode }) {
   const frame = useCurrentFrame();
+  // The video's first part just starts: no fade, zoom or flash from nothing on frame 0 (client, 2026-12-02).
+  const type: Transition = useContext(OpeningPart) ? "cut" : planned;
   const n = ENTER_FRAMES[type] || 1;
   const t = interpolate(frame, [0, n], [0, 1], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
   const ease = 1 - (1 - t) ** 3;
@@ -297,7 +302,9 @@ export function Parts({
         const overlap = next?.scene ? ENTER_FRAMES[next.scene.transition] ?? 0 : 0;
         return (
           <Sequence key={part.part} from={from} durationInFrames={duration + overlap} layout="none">
-            <AbsoluteFill>{children(part, index, duration)}</AbsoluteFill>
+            <AbsoluteFill>
+              <OpeningPart.Provider value={from === 0}>{children(part, index, duration)}</OpeningPart.Provider>
+            </AbsoluteFill>
           </Sequence>
         );
       })}

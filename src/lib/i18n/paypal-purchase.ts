@@ -48,4 +48,10 @@ export const PAYPAL_PURCHASE_COPY: Record<Locale, PayPalPurchaseCopy> = {
     pending: "PayPal bearbeitet Ihre Zahlung noch. Ihre Credits werden hinzugefügt, sobald sie abgeschlossen ist; Sie müssen nicht erneut bezahlen.",
     failed: "PayPal hat die Zahlung nicht abgeschlossen. Es wurde nichts abgebucht und es wurden keine Credits hinzugefügt. Sie können es erneut versuchen oder mit Karte bezahlen.",
   },
+  ro: {
+    payWithPayPal: "Plătiți cu PayPal",
+    secureBoth: "Plată securizată prin Stripe sau PayPal. Sub rezerva aprobării editoriale.",
+    pending: "PayPal încă procesează plata. Creditele se adaugă imediat ce se finalizează; nu trebuie să plătiți din nou.",
+    failed: "PayPal nu a finalizat plata, așa că nu s-a încasat nimic și nu s-au adăugat credite. Puteți încerca din nou sau plăti cu cardul.",
+  },
 };

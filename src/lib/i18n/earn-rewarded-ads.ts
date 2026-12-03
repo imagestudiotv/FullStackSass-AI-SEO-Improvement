@@ -205,4 +205,35 @@ const de: EarnRewardedAdsCopy = {
   },
 };
 
-export const EARN_REWARDED_ADS_COPY: Record<Locale, EarnRewardedAdsCopy> = { en, es, fr, it, de };
+const ro: EarnRewardedAdsCopy = {
+  title: "Urmăriți o reclamă și câștigați credite",
+  body: "Urmăriți până la final o reclamă scurtă și câștigați {credits} credite, până la {limit} reclame pe zi.",
+  today: "{count} din {limit} azi",
+  perAd: "+{credits} pe reclamă",
+  watch: "Urmăriți o reclamă",
+  loading: "Se încarcă reclama…",
+  ready: "Reclama este gata. Urmăriți-o până la final ca să câștigați {credits} credite. Dacă o închideți mai devreme, nu primiți credite.",
+  startAd: "Porniți reclama",
+  notNow: "Nu acum",
+  playing: "Reclama rulează…",
+  claiming: "Se adaugă creditele…",
+  success: "+{credits} credite adăugate în soldul dumneavoastră.",
+  noFill: "Nu este disponibilă nicio reclamă acum. Încercați din nou mai târziu.",
+  blocked: "Reclama nu s-a putut încărca. Este posibil să fie oprită de un blocant de reclame, de o setare de confidențialitate sau de conexiune.",
+  unsupported: "Reclamele nu pot fi afișate în acest browser sau pe acest ecran.",
+  closedEarly: "Reclama a fost închisă înainte de final, așa că nu s-au adăugat credite.",
+  limitReached: "Ați urmărit cele {limit} reclame de azi. Reveniți mâine.",
+  cooldown: "Următoarea reclamă peste {time}",
+  capReached: "Astăzi nu mai pot fi urmărite reclame. Reveniți mâine.",
+  attempts: "Prea multe încercări azi. Reveniți mâine.",
+  testMode: "Reclame de test",
+  note: "Creditele din reclame sunt credite pentru serviciile RepGet: nu pot fi transferate, retrase sau schimbate pe bani. Dacă nu ați acceptat cookie-urile pe site-ul nostru, se afișează doar reclame nepersonalizate.",
+  errors: {
+    too_early: "Reclama nu a fost urmărită suficient, așa că nu s-au adăugat credite.",
+    expired: "Reclama a durat prea mult. Porniți din nou.",
+    disabled: "Reclamele pentru câștigarea de credite nu sunt disponibile acum.",
+    generic: "A apărut o eroare. Încercați din nou.",
+  },
+};
+
+export const EARN_REWARDED_ADS_COPY: Record<Locale, EarnRewardedAdsCopy> = { en, es, fr, it, de, ro };

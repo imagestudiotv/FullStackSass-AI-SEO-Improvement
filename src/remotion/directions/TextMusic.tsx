@@ -61,8 +61,10 @@ function TypeScene(props: DirectionProps & { part: ProductionPart; index: number
   const detail = spring({ frame: frame - detailAt, fps, config: { damping: 200, stiffness: 120 } });
 
   const wordStyle = (i: number): CSSProperties => {
-    const s = spring({ frame: frame - 1 - i * reveal, fps, config: { damping: 12, stiffness: 260, mass: 0.55 } });
-    const on = frame >= 1 + i * reveal;
+    // The hook is all there from the first frame (client, 2026-12-02: the feed and the grid show frame 0).
+    const opening = part.role === "hook";
+    const s = opening ? 1 : spring({ frame: frame - 1 - i * reveal, fps, config: { damping: 12, stiffness: 260, mass: 0.55 } });
+    const on = opening || frame >= 1 + i * reveal;
     const base: CSSProperties = { display: "inline-block", marginRight: size * 0.2, opacity: on ? 1 : 0 };
     if (layout === "stack") return { ...base, transform: `scale(${1.7 - 0.7 * s})`, transformOrigin: "50% 60%" };
     if (layout === "slide") return { ...base, transform: `translateX(${(1 - s) * (i % 2 ? 160 : -160)}px)` };

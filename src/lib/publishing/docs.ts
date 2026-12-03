@@ -24,6 +24,7 @@ import { de } from "./docs-i18n/de";
 import { es } from "./docs-i18n/es";
 import { fr } from "./docs-i18n/fr";
 import { it } from "./docs-i18n/it";
+import { ro } from "./docs-i18n/ro";
 
 export type IntegrationDoc = {
   /** Matches the provider id, so the URL and the connect form agree. */
@@ -491,7 +492,7 @@ export const INTEGRATION_DOCS: IntegrationDoc[] = [
   },
 ];
 
-const TRANSLATIONS: Record<Exclude<Locale, "en">, DocsTranslation> = { es, fr, it, de };
+const TRANSLATIONS: Record<Exclude<Locale, "en">, DocsTranslation> = { es, fr, it, de, ro };
 
 /** Platforms whose admin the guides name in English in every language (their own interfaces, not ours or WordPress's). */
 const ENGLISH_ADMIN = new Set(["ghost", "shopify", "webflow", "wix"]);

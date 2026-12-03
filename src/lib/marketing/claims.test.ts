@@ -51,7 +51,7 @@ describe("plan surfaces make no unsupported claim", () => {
     // The one schema mention says RepGet does NOT add it.
     const schema = items.filter((item) => SCHEMA.test(item.a));
     expect(schema).toHaveLength(1);
-    expect(schema[0].a).toMatch(/RepGet (does not|no|n'ajoute pas|non aggiunge|fügt)/);
+    expect(schema[0].a).toMatch(/RepGet (does not|no|n'ajoute pas|non aggiunge|fügt|nu)/);
   });
 
   it.each(LOCALES)("/pricing plan lists in %s name no assistant, so they are true however many are asked", (locale) => {

@@ -382,7 +382,7 @@ describe("the AI cost protection", () => {
   });
 
   it("says what is true when paused or out of posts: upgrade, or wait - never that credits help", () => {
-    for (const locale of ["en", "es", "fr", "it", "de"] as const) {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
       for (const key of ["paused", "pausedToday", "postsUsed"] as const) {
         expect(freePlanMessage(key, locale)).not.toMatch(/credit|crédit/i);
       }
@@ -441,7 +441,7 @@ describe("the Free card's data (shared by every surface)", () => {
     expect(card).toMatchObject({ name: "Free", price: "€0", priceCents: 0, cta: "Start Free · No card required" });
     expect(card.features[0]).toBe("**4 AI SEO articles** per month");
     expect(card.counter).toMatchObject({ taken: 430, cap: 500, percent: 86, full: false, text: "430 / 500 free spots taken" });
-    for (const locale of ["es", "fr", "it", "de"] as const) {
+    for (const locale of ["es", "fr", "it", "de", "ro"] as const) {
       expect(freePlanDisplay(locale).features).toHaveLength(7);
       expect(freePlanDisplay(locale).features.join(" ")).not.toContain("{");
     }

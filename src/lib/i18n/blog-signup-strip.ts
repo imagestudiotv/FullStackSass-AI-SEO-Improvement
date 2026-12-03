@@ -57,4 +57,11 @@ export const BLOG_SIGNUP_COPY: Record<Locale, BlogSignupCopy> = {
     description: "Erstellen Sie Artikel und Social-Media-Beiträge an einem Ort.",
     action: "Kostenlos starten",
   },
+  ro: {
+    label: "Creați un cont RepGet gratuit",
+    titleLead: "Fiți găsit",
+    titleAccent: "cu RepGet.",
+    description: "Creați articole și postări pentru rețelele sociale într-un singur loc.",
+    action: "Începeți gratuit",
+  },
 };

@@ -9,7 +9,7 @@ import { Money } from "../domain/value-objects/money";
 
 export type MoneyView = { amount: string; currency: string; display: string };
 
-const LOCALE_TAGS: Record<string, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE" };
+const LOCALE_TAGS: Record<string, string> = { en: "en-GB", es: "es-ES", fr: "fr-FR", it: "it-IT", de: "de-DE", ro: "ro-RO" };
 
 /** "€24.75" from minor units, in the viewer's locale - formatting only, no arithmetic. */
 export function moneyView(amount: bigint, currency: string, locale = "en"): MoneyView {

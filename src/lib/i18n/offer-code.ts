@@ -52,6 +52,12 @@ export const OFFER_CODE: Record<Locale, OfferCodeCopy> = {
     firstMonth: "Jede Monatszahlung: {price} statt {regular}.",
     firstYear: "Jede Jahreszahlung: {price} statt {regular}.",
   },
+  ro: {
+    label: "REPGET: reducere de 40% aplicată",
+    help: "Se aplică automat la plată pentru Grow și Scale, împreună cu perioada de probă gratuită: 40% reducere din prețul obișnuit la fiecare plată, lunară sau anuală.",
+    firstMonth: "Fiecare plată lunară: {price} în loc de {regular}.",
+    firstYear: "Fiecare plată anuală: {price} în loc de {regular}.",
+  },
 };
 
 /**
@@ -95,5 +101,12 @@ export const WINBACK_OFFER_CODE: Record<Locale, OfferCodeCopy> = {
     help: "Wird beim Bezahlen für Grow und Scale automatisch angewendet: 20 % Rabatt auf Ihre erste Zahlung, monatlich oder jährlich, und 100 zusätzliche Credits, sobald diese Zahlung eingegangen ist. Einmal pro Konto.",
     firstMonth: "Ihre erste Monatszahlung: {price} statt {regular}.",
     firstYear: "Ihre erste Jahreszahlung: {price} statt {regular}.",
+  },
+  ro: {
+    offer: "winback",
+    label: "Bine ați revenit: reducere de 20% aplicată",
+    help: "Se aplică automat la plată pentru Grow și Scale: 20% reducere la prima plată, lunară sau anuală, plus 100 de credite în plus imediat ce plata este efectuată. O singură utilizare per cont.",
+    firstMonth: "Prima plată lunară: {price} în loc de {regular}.",
+    firstYear: "Prima plată anuală: {price} în loc de {regular}.",
   },
 };

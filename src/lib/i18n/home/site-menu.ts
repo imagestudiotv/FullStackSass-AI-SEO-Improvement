@@ -478,13 +478,94 @@ const de: SiteMenuCopy = {
   backToTopLabel: "Zum Seitenanfang",
 };
 
+const ro: SiteMenuCopy = {
+  primaryNav: "Navigare principală",
+  closeMenu: "Închideți meniul",
+  illustrations: "Ilustrații ale interfeței, nu date reale dintr-un cont",
+  workflowSteps: "Etapele fluxului de lucru",
+  demoPreview: "Previzualizare demo",
+  windowLabel: "Interfață ilustrativă {app}",
+  mini: {
+    content: { kicker: "Planificator de articole", title: "Articol nou pe blog", chip: "În revizuire", status: "Ciornă gata" },
+    social: { kicker: "Coadă de conținut", chip: "Programat" },
+    seo: { kicker: "Auditul site-ului", checks: ["On-page", "Tehnic"], bottom: "Probleme prioritizate" },
+    backlinks: { kicker: "Oportunități de linkuri", bottom: "Plasări relevante" },
+    ai: { kicker: "Descoperire în AI", bottom: "Date despre vizibilitate" },
+  },
+  windows: {
+    content: {
+      app: "Content Studio",
+      next: "Următorul articol",
+      title: "Un ghid pe care clienții chiar îl vor găsi",
+      tags: ["Brief SEO gata", "Necesită aprobare"],
+      queue: "Coadă de publicare",
+      rows: [["Cercetare", "Gata"], ["Redactare", "Gata"], ["Revizuire", "Urmează"]],
+    },
+    social: {
+      app: "Conținut social",
+      art: ["Construiți-vă", "prezența brandului."],
+      head: "Distribuire",
+      statuses: ["În coadă", "În coadă", "Gata"],
+      footer: "Creați o dată. Adaptați peste tot.",
+    },
+    seo: {
+      app: "Audit SEO",
+      ring: ["SEO", "Audit"],
+      summary: ["Site-ul dumneavoastră, verificat", "Priorități clare"],
+      head: "Listă de verificare",
+      rows: [["Titlurile paginilor", "Verificat"], ["Indexare", "Verificat"], ["Lipsuri de conținut", "De verificat"]],
+      footer: "Pași următori prioritizați",
+    },
+    backlinks: {
+      app: "Backlink Builder",
+      head: "Plasări relevante",
+      rows: [["Publicație de nișă", "Validat"], ["Site partener", "În revizuire"], ["Ghid local de afaceri", "Sugerat"]],
+      flowHead: "Flux de lucru",
+      flow: ["Descoperiți", "Verificați", "Publicați"],
+      footer: "Autoritate relevantă, construită în timp",
+    },
+    ai: {
+      app: "Căutare AI",
+      head: "Exemplu de întrebare",
+      quote: "„Ce firme mă pot ajuta cu proiectul meu?”",
+      tags: ["Mențiuni ale brandului", "Concurenți menționați"],
+      channels: "Asistent verificat săptămânal",
+      status: "Monitorizare",
+    },
+  },
+  channels: {
+    instagram: "Videoclipuri și caruseluri din subiectele dumneavoastră, publicate pe Instagram.",
+    facebook: "Videoclipuri și caruseluri publicate pe pagina dumneavoastră de Facebook.",
+    tiktok: "Videoclipuri scurte și caruseluri din subiectele dumneavoastră, publicate pe TikTok.",
+    linkedin: "Postările și videoclipurile dumneavoastră, pe profilul personal sau pe pagina companiei.",
+    x: "Postările și videoclipurile dumneavoastră, plus sugestii de răspuns pe care le postați chiar dumneavoastră.",
+    youtube: "Shorts create din subiectele dumneavoastră, publicate pe YouTube.",
+    threads: "Postările dumneavoastră, plus sugestii de răspuns pe care le postați chiar dumneavoastră.",
+    pinterest: "Pinuri cu imaginile din articolele dumneavoastră și pinuri video.",
+    bluesky: "Postările dumneavoastră, plus sugestii de răspuns pe care le postați chiar dumneavoastră.",
+    reddit: "Sugestii de răspunsuri utile pe care le postați chiar dumneavoastră, plus postări pe profilul dumneavoastră.",
+    quora: "Sugestii de răspuns la întrebări reale, postate de dumneavoastră.",
+    wordpress: "Conectați WordPress și publicați articole pe site-ul dumneavoastră.",
+    shopify: "Aduceți conținut optimizat pentru căutare în magazinul dumneavoastră Shopify.",
+    webflow: "Conectați un site Webflow la fluxul de publicare RepGet.",
+    wix: "Gestionați vizibilitatea conținutului pentru site-urile create cu Wix.",
+    ghost: "Publicați conținut editorial optimizat prin Ghost.",
+    webhook: "Conectați fluxuri de publicare personalizate printr-un webhook.",
+    searchconsole: "Urmăriți performanța în căutare cu datele din Google Search Console.",
+    analytics: "Înțelegeți traficul și performanța site-ului alături de conținut.",
+  },
+  modes: ["Conținut", "SEO", "Backlinkuri", "Vizibilitate în AI"],
+  backToTop: "Înapoi sus",
+  backToTopLabel: "Înapoi la începutul paginii",
+};
+
 /** The part every page needs; the rest is loaded when a menu is about to open. */
 export type SiteFrameCopy = Pick<
   SiteMenuCopy,
   "primaryNav" | "closeMenu" | "illustrations" | "workflowSteps" | "modes" | "backToTop" | "backToTopLabel"
 >;
 
-const COPY: Record<Locale, SiteMenuCopy> = { en, es, fr, it, de };
+const COPY: Record<Locale, SiteMenuCopy> = { en, es, fr, it, de, ro };
 
 export function siteMenuCopy(locale: Locale): SiteMenuCopy {
   return COPY[locale];

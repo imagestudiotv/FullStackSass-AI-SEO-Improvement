@@ -92,7 +92,8 @@ export function KineticLine({ text, top, pal, hook, width = 860 }: { text: strin
   return (
     <div style={{ position: "absolute", left: 80, width, top, fontFamily: FONT, fontSize: size, fontWeight: 900, lineHeight: 1.08, letterSpacing: "-0.03em", color: "#fff" }}>
       {words.map((word, i) => {
-        const s = spring({ frame: frame - 1 - i * stagger, fps, config: { damping: 13, stiffness: 240, mass: 0.6 } });
+        // The hook's words are all there from the first frame (client, 2026-12-02); a later line comes in word by word.
+        const s = hook ? 1 : spring({ frame: frame - 1 - i * stagger, fps, config: { damping: 13, stiffness: 240, mass: 0.6 } });
         const mark = strong.has(i);
         const sweep = interpolate(frame, [4 + i * stagger, 12 + i * stagger], [0, 100], { extrapolateLeft: "clamp", extrapolateRight: "clamp" });
         return (

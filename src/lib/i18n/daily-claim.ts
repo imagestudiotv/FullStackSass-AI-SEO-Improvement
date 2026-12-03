@@ -389,7 +389,69 @@ const de: DailyClaimCopy = {
   close: "Schließen",
 };
 
-export const DAILY_CLAIM_COPY: Record<Locale, DailyClaimCopy> = { en, es, fr, it, de };
+const ro: DailyClaimCopy = {
+  credits: "{count} credit|{count} credite|{count} de credite",
+  eyebrow: "Recompense zilnice RepGet",
+
+  launchClaim: "Colectați {credits}",
+  launchView: "Vedeți recompensele zilnice",
+  bonusTitle: "Bonus zilnic",
+  bonusAvailable: "{count} credit gratuit disponibil|{count} credite gratuite disponibile|{count} de credite gratuite disponibile",
+  bonusClaim: "Colectați +{count}",
+  bonusClaimedTitle: "Bonus zilnic colectat",
+  bonusTomorrow: "Reveniți mâine",
+  bonusClaimed: "Colectat",
+  bonusLast: "Ați colectat toate creditele perioadei de probă",
+
+  title: "Check-in-ul dumneavoastră zilnic.",
+  titleEm: "{credits} gratis, în fiecare zi.",
+  sub: "Puțină constanță face o mare diferență. Colectați recompensa de azi.",
+  trialTitle: "Check-in-ul perioadei de probă.",
+  trialEm: "{credits} gratis azi.",
+  trialSub: "Ziua {day} din {days} cu credite de probă. Colectați recompensa de azi.",
+  doneTitle: "Check-in-ul de azi este făcut.",
+  doneEm: "Reveniți mâine pentru +{count}.",
+  doneSub: "Creditele de azi sunt în soldul dumneavoastră. Următorul check-in: {when}.",
+  trialDoneEm: "Reveniți pentru încă +{count}.",
+  trialLastEm: "A fost ultima zi cu credite de probă.",
+  trialLastSub: "Creditele perioadei de probă sunt în soldul dumneavoastră și nu expiră niciodată.",
+  trialLastSubPaid: "Creditele perioadei de probă sunt în soldul dumneavoastră și nu expiră niciodată. Cu un plan plătit puteți colecta {credits} în fiecare zi în care faceți check-in.",
+
+  journey: "Parcursul dumneavoastră de {days} zile",
+  trialJourney: "{days} zile cu credite de probă",
+  streak: "{count} zi consecutivă|{count} zile consecutive|{count} de zile consecutive",
+  noStreak: "Începeți seria",
+  day: "Ziua {day}",
+  stateClaimed: "Colectat",
+  stateToday: "Azi",
+  stateMissed: "Ratat",
+  stateUpcoming: "Urmează",
+
+  momentum: "Recompense mici. Progres mare.",
+  everyDay: "+{credits} în fiecare zi în care faceți check-in",
+  trialDays: "+{credits} în fiecare dintre primele {days} zile, până la {date}",
+  collect: "Faceți check-in și colectați {credits}",
+  collecting: "Se colectează…",
+  collected: "Ați colectat azi {credits}",
+  fine: "Un check-in pe zi. Fiecare check-in aduce {credits}. O zi ratată nu poate fi recuperată ulterior. Cele {days} zile reîncep după ziua {days}; soldul dumneavoastră rămâne.",
+  fineTrial: "Un check-in pe zi de probă. O zi ratată nu poate fi recuperată ulterior. Creditele colectate nu expiră niciodată.",
+  more: "Doriți mai mult de {credits}?",
+  moreLink: "Câștigați credite",
+  moreEnd: "gratuit.",
+
+  success: "S-au adăugat în soldul dumneavoastră: {credits}.",
+  already: "Creditele de azi au fost deja colectate.",
+  notEligible: "Contul dumneavoastră nu poate colecta credite zilnice acum.",
+  failed: "Check-in-ul nu a putut fi confirmat. Încercați din nou: creditele nu se acordă de două ori.",
+
+  next: "Următorul check-in: {when}",
+  notCollected: "Încă necolectat",
+  noneHelp: "Cu un plan plătit puteți colecta {credits} în fiecare zi în care faceți check-in.",
+  seePlans: "Vedeți planurile",
+  close: "Închideți",
+};
+
+export const DAILY_CLAIM_COPY: Record<Locale, DailyClaimCopy> = { en, es, fr, it, de, ro };
 
 /** When the next check-in opens: in UTC, the clock the days run on, so the server and browser agree. */
 export function dailyWhen(at: Date, locale: Locale): string {
