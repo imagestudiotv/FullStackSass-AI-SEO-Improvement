@@ -219,14 +219,19 @@
   }
 }
 
-/* No motion wanted: no tiles or small icons, and the wires stand still (hero-motion.tsx draws no dots). */
+/*
+  No motion wanted (owner, 3 Dec 2026): the tiles and small icons stand still
+  at their starts (hero-motion.tsx draws frame 0 only) and simply appear, with
+  no fade; the wires stand still (no dots drawn); no orange globe, as nothing
+  merges.
+*/
 @media (prefers-reduced-motion: reduce) {
-  .ambient,
-  .tiles,
   .seed {
     display: none;
   }
-  .wireLayer {
+  .wireLayer,
+  .ambient,
+  .tiles {
     transition: none;
   }
 }

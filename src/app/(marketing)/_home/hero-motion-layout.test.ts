@@ -8,6 +8,7 @@ import {
   TILES,
   heroMotionFrame,
   heroMotionLayout,
+  heroMotionProgress,
   trackProgress,
   type Box,
 } from "./hero-motion-layout";
@@ -179,5 +180,63 @@ describe("the hero's channel icons", () => {
       expect(top.tiles.every((t) => t.opacity === 1 && t.scale === 1), `${width}x${height}`).toBe(true);
       expect(top.ambient.every((icon) => icon.opacity > 0.89), `${width}x${height}`).toBe(true);
     }
+  });
+
+  describe("under reduced motion (owner, 3 Dec 2026: the icons stand still at their starts)", () => {
+    const at = (still: boolean, inUse: boolean, scrollY: number) =>
+      heroMotionProgress({ still, inUse, scrollY, trackTop: 48, distance: 945 });
+
+    it("draws frame 0 whatever the scroll, and whether or not the field is in use", () => {
+      for (const [width, height] of [[1600, 770], [1440, 900], [390, 844]] as const) {
+        const l = layout(width, height);
+        const start = heroMotionFrame(l, 0);
+        for (const scrollY of [0, 48, 300, 520, 900, 1200, 5000]) {
+          for (const inUse of [false, true]) {
+            expect(at(true, inUse, scrollY)).toBe(0);
+            expect(heroMotionFrame(l, at(true, inUse, scrollY))).toEqual(start);
+          }
+        }
+      }
+    });
+
+    it("never lands the field and never flashes the orange globe", () => {
+      const l = layout(1440);
+      for (const scrollY of [0, 520, 5000]) {
+        for (const inUse of [false, true]) {
+          const frame = heroMotionFrame(l, at(true, inUse, scrollY));
+          expect(frame.landed).toBe(false);
+          expect(frame.seed).toBe(0);
+          expect(frame.wires).toBeCloseTo(0.45);
+        }
+      }
+    });
+
+    it("shows all six tiles full size and tilted, and all fifteen small icons, at their starts", () => {
+      const l = layout(1440);
+      const frame = heroMotionFrame(l, at(true, true, 5000));
+      expect(frame.tiles).toHaveLength(6);
+      expect(frame.ambient).toHaveLength(15);
+      frame.tiles.forEach((place, i) => {
+        expect(place.x + l.tiles[i].size / 2).toBeCloseTo(l.tiles[i].x);
+        expect(place.y + l.tiles[i].size / 2).toBeCloseTo(l.tiles[i].y);
+        expect(place.opacity).toBe(1);
+        expect(place.scale).toBe(1);
+        expect(place.rotate).toBe(l.tiles[i].angle);
+      });
+      frame.ambient.forEach((place, i) => {
+        expect(place.x + l.ambient[i].size / 2).toBeCloseTo(l.ambient[i].x);
+        expect(place.y + l.ambient[i].size / 2).toBeCloseTo(l.ambient[i].y);
+        expect(place.opacity).toBeCloseTo(0.9);
+        expect(place.scale).toBe(1);
+      });
+    });
+
+    it("with motion, the scroll drives the icons and the field in use holds them landed, as before", () => {
+      expect(at(false, false, 0)).toBe(0);
+      expect(at(false, false, 48 + 472.5)).toBeCloseTo(0.5);
+      expect(at(false, false, 5000)).toBe(1);
+      expect(at(false, true, 0)).toBe(1);
+      expect(heroMotionFrame(layout(1440), at(false, true, 0)).landed).toBe(true);
+    });
   });
 });
