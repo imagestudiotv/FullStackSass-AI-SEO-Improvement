@@ -1,0 +1,1 @@
+ALTER TABLE "video_settings" ADD COLUMN "clip_sound" text DEFAULT 'original' NOT NULL;

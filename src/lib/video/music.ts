@@ -51,7 +51,8 @@ export const MUSIC_TRACKS: readonly MusicTrack[] = [
 ];
 
 /** How loud the music plays under the voice, and without one. */
-export const MUSIC_VOLUME = { underVoice: 0.12, alone: 0.45 } as const;
+/** underClip: under an AI clip's own sound (clip sound "both", lib/video/clip-sound.ts). */
+export const MUSIC_VOLUME = { underVoice: 0.12, underClip: 0.15, alone: 0.45 } as const;
 
 export function musicTrack(id: string | null | undefined): MusicTrack | null {
   return MUSIC_TRACKS.find((track) => track.id === id) ?? null;

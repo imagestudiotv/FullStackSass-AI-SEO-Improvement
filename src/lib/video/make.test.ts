@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { creditLedger, creditSettings, videoIdeas, websites } from "@/lib/db/schema";
+import { creditLedger, creditSettings, videoIdeas, videoSettings, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -25,7 +25,8 @@ import { spendCredits } from "@/lib/credits/spend";
 
 import { readLedger, recordCost } from "./cost";
 import type { ShotPlan, VideoScript } from "./formats";
-import { claimMaking, failMaking, holdProductionBudget, prepareVoice, ProductionError, spendKey } from "./make";
+import { MUSIC_VOLUME } from "./music";
+import { chooseMusic, claimMaking, failMaking, hasRepgetMusic, holdProductionBudget, prepareVoice, ProductionError, reelProps, spendKey } from "./make";
 import { noMusicRemuxArgs, remuxJob } from "./render";
 
 let test: TestDb;
@@ -89,6 +90,48 @@ async function idea(websiteId: string, values: Partial<typeof videoIdeas.$inferI
     .returning();
   return row;
 }
+
+describe("the sound of a video on an AI clip (client, 2026-12-03: 'Original audio for created ai clips is so good')", () => {
+  const POV_PLAN = { ...PLAN, direction: "meme", povClip: { id: "2026-12-03-pov-alpaca-unimpressed" } } as unknown as ShotPlan;
+  const HOOK_PLAN = { ...PLAN, direction: "footage", hookClip: { type: "anticipation", pick: { provider: "ai", id: "2026-12-03-bottle-flip-lands" } } } as unknown as ShotPlan;
+
+  it("keeps a POV clip's own sound and no music by default, the choice stored so its later versions agree", async () => {
+    const { websiteId } = await site();
+    const row = await chooseMusic(await idea(websiteId, { direction: "meme", plan: POV_PLAN, voice: null }));
+    expect(row.musicTrack).toBe("none");
+    expect((row.production as { clipSound?: string }).clipSound).toBe("original");
+    expect(hasRepgetMusic(row)).toBe(false);
+    const props = await reelProps(row);
+    expect(props).toMatchObject({ clipSound: "original", music: null });
+  });
+
+  it("follows the website's choice: music instead, as before", async () => {
+    const { websiteId } = await site();
+    await test.db.insert(videoSettings).values({ websiteId, clipSound: "music" });
+    const row = await chooseMusic(await idea(websiteId, { direction: "meme", plan: POV_PLAN, voice: null }));
+    expect((row.production as { clipSound?: string }).clipSound).toBe("music");
+    expect(row.musicTrack).not.toBe("none");
+    expect(hasRepgetMusic(row)).toBe(true);
+    expect((await reelProps(row)).music?.volume).toBe(MUSIC_VOLUME.alone);
+  });
+
+  it("puts the music quieter under the clip with both, and keeps the music of a video opening on an AI hook clip", async () => {
+    const { websiteId } = await site();
+    const both = await chooseMusic(await idea(websiteId, { direction: "meme", plan: POV_PLAN, voice: null, production: { audio: "text_music", narration: "natural", captionStyle: "bold", music: "auto", duration: "15-30", showHook: true, includeCta: false, ctaText: null, clipSound: "both" } }));
+    expect((await reelProps(both)).music?.volume).toBe(MUSIC_VOLUME.underClip);
+    const hook = await chooseMusic(await idea(websiteId, { direction: "footage", plan: HOOK_PLAN, voice: null }));
+    expect(hook.musicTrack).not.toBe("none");
+    expect(await reelProps(hook)).toMatchObject({ clipSound: "original" });
+    expect((await reelProps(hook)).music).not.toBeNull();
+  });
+
+  it("leaves a video without an AI clip as it was", async () => {
+    const { websiteId } = await site();
+    const row = await chooseMusic(await idea(websiteId));
+    expect(row.production).not.toHaveProperty("clipSound");
+    expect((await reelProps(row)).clipSound).toBeNull();
+  });
+});
 
 describe("making a production video", () => {
   it("lets only one run make an idea: a duplicate event's claim gets nothing, the same run's retry is not a new attempt", async () => {

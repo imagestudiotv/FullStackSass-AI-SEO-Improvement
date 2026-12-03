@@ -115,6 +115,7 @@ export function productionChoicesOf(idea: { production: unknown; voice?: string 
     includeCta: stored?.includeCta ?? true,
     ctaText: stored?.ctaText ?? null,
     ...(stored?.textStyle ? { textStyle: stored.textStyle } : {}),
+    ...(stored?.clipSound ? { clipSound: stored.clipSound } : {}),
   };
 }
 

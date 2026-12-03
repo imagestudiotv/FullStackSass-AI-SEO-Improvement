@@ -64,7 +64,8 @@ import {
   type Voice,
 } from "./formats";
 import { readSiteClips } from "./ideas";
-import { MUSIC_VOLUME, ideaTrack, musicTrack, musicUrl } from "./music";
+import { aiClipKind, clipSoundOf, isClipSound, musicPlays, musicVolume } from "./clip-sound";
+import { ideaTrack, musicTrack, musicUrl } from "./music";
 import { remuxNoMusic, renderReelLocally, renderSlides, type CoverRequest } from "./render";
 import { autoPublishTime, releaseScheduleSlot } from "./schedule";
 import { readVideoSettings, websiteBrand } from "./settings";
@@ -148,6 +149,9 @@ export async function reelProps(idea: VideoIdea): Promise<ProductionReelProps> {
   const voiced = Boolean(idea.voiceUrl && timing);
   const track = musicTrack(idea.musicTrack);
   const direction = directionOf(idea);
+  // The AI clip's own sound (lib/video/clip-sound.ts; client, 2026-12-03): no library music under a POV clip on its sound alone.
+  const clipSound = clipSoundOf(idea);
+  const withMusic = Boolean(track) && musicPlays(aiClipKind(idea.plan as ShotPlan | null), clipSound);
   const base: ReelProps = {
     style: idea.style as VideoStyle,
     brand,
@@ -156,7 +160,7 @@ export async function reelProps(idea: VideoIdea): Promise<ProductionReelProps> {
     words: voiced ? timing!.words : [],
     sceneStartsMs: voiced ? timing!.sceneStartsMs : silentTiming(script).sceneStartsMs,
     voiceMs: voiced ? (idea.durationMs ?? 0) : 0,
-    music: track ? { url: musicUrl(track, appUrl()), volume: voiced ? MUSIC_VOLUME.underVoice : MUSIC_VOLUME.alone } : null,
+    music: track && withMusic ? { url: musicUrl(track, appUrl()), volume: musicVolume(voiced, clipSound) } : null,
     media: (idea.media as MediaItem[]) ?? [],
     captions: idea.captions,
   };
@@ -172,6 +176,7 @@ export async function reelProps(idea: VideoIdea): Promise<ProductionReelProps> {
     sceneMedia: sceneMediaFor(script, plan, production, storedAssets(idea.assets)),
     spokenParts: voiced ? (timing!.parts ?? null) : null,
     language: idea.language,
+    clipSound,
   };
 }
 
@@ -605,9 +610,31 @@ export async function prepareVoice(id: string): Promise<VideoIdea> {
 
 /* ------------------------------------------------------------------ music */
 
-/** The music for an idea, chosen when it is made unless the customer chose one (or none). */
-export async function chooseMusic(idea: VideoIdea): Promise<VideoIdea> {
+/**
+ * The music for an idea, chosen when it is made unless the customer chose one
+ * (or none). A video on an AI clip settles its clip sound first - the
+ * website's choice when the idea has none (lib/video/clip-sound.ts), stored
+ * so the video and its later versions agree - and a POV clip video on its
+ * own sound has no music.
+ */
+export async function chooseMusic(input: VideoIdea): Promise<VideoIdea> {
+  let idea = input;
+  const kind = aiClipKind(idea.plan as ShotPlan | null);
+  const stored = (idea.production && typeof idea.production === "object" ? idea.production : null) as Partial<ProductionChoices> | null;
+  if (kind && !isClipSound(stored?.clipSound)) {
+    const clipSound = clipSoundOf(idea, (await readVideoSettings(idea.websiteId)).clipSound);
+    const [row] = await db
+      .update(videoIdeas)
+      .set({ production: { ...(stored ?? choicesOf(idea)), clipSound }, updatedAt: new Date() })
+      .where(eq(videoIdeas.id, idea.id))
+      .returning();
+    if (row) idea = row;
+  }
   if (idea.musicTrack !== null) return idea;
+  if (!musicPlays(kind, clipSoundOf(idea))) {
+    const [row] = await db.update(videoIdeas).set({ musicTrack: "none", updatedAt: new Date() }).where(eq(videoIdeas.id, idea.id)).returning();
+    return row ?? idea;
+  }
   const direction = directionOf(idea);
   // The same pick as the idea's preview (music.ts ideaTrack).
   const legacy = direction === "animated" && !idea.production;
@@ -706,9 +733,15 @@ export async function storeNoMusicVersion(id: string, file: Buffer): Promise<str
   return url;
 }
 
-/** Whether a made video has RepGet's music in it (then a version without it is worth making). */
-export function hasRepgetMusic(idea: Pick<VideoIdea, "musicTrack">): boolean {
-  return Boolean(musicTrack(idea.musicTrack));
+/**
+ * Whether a made video has RepGet's music in it (then a version without it is
+ * worth making). A POV clip video on its clip's own sound has none: it goes
+ * to Instagram as it is, its sound kept. (With "both", the version without
+ * music is the remux below: the voice alone or silence, so the clip's sound
+ * goes with the music.)
+ */
+export function hasRepgetMusic(idea: Pick<VideoIdea, "musicTrack" | "production" | "plan">): boolean {
+  return Boolean(musicTrack(idea.musicTrack)) && musicPlays(aiClipKind(idea.plan as ShotPlan | null), clipSoundOf(idea));
 }
 
 /**

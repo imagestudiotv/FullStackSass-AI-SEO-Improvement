@@ -10,6 +10,7 @@ import type { Executor } from "@/lib/db/types";
 import {
   AUDIO_MODES,
   CAPTION_STYLES,
+  CLIP_SOUNDS,
   CONTENT_GOALS,
   DEFAULT_TECHNIQUES,
   DURATION_RANGES,
@@ -34,6 +35,7 @@ import {
   type DurationRange,
   type HumorLevel,
   type MusicDirection,
+  type ClipSound,
   type NarrationStyle,
   type PostingFrequency,
   type PublishMode,
@@ -81,6 +83,8 @@ export type VideoSettings = {
   narration: NarrationStyle;
   captionStyle: CaptionStyle;
   musicDirection: MusicDirection;
+  /** The sound of videos built on an AI clip (lib/video/clip-sound.ts; client, 2026-12-03). */
+  clipSound: ClipSound;
   showHook: boolean;
   includeCta: boolean;
   defaultCta: string | null;
@@ -113,6 +117,7 @@ export const DEFAULT_SETTINGS: VideoSettings = {
   narration: "natural",
   captionStyle: "bold",
   musicDirection: "auto",
+  clipSound: "original",
   showHook: true,
   includeCta: true,
   defaultCta: null,
@@ -159,6 +164,7 @@ export async function readVideoSettings(websiteId: string, executor: Executor = 
     narration: oneOf(NARRATION_STYLES, row.narration, d.narration),
     captionStyle: oneOf(CAPTION_STYLES, row.captionStyle, d.captionStyle),
     musicDirection: oneOf(MUSIC_DIRECTIONS, row.musicDirection, d.musicDirection),
+    clipSound: oneOf(CLIP_SOUNDS, row.clipSound, d.clipSound),
     showHook: row.showHook,
     includeCta: row.includeCta,
     defaultCta: row.defaultCta,
@@ -271,6 +277,8 @@ export function validateVideoSettings(input: SettingsInput, current: VideoSettin
   if (captionStyle) next.captionStyle = captionStyle;
   const musicDirection = pick("musicDirection", MUSIC_DIRECTIONS);
   if (musicDirection) next.musicDirection = musicDirection;
+  const clipSound = pick("clipSound", CLIP_SOUNDS);
+  if (clipSound) next.clipSound = clipSound;
   flag("showHook");
   flag("includeCta");
   text("defaultCta", MAX_DEFAULT_CTA);

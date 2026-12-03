@@ -28,6 +28,7 @@ import {
   silentTiming,
   VIDEO_STYLES,
   type BrandLook,
+  type ClipSound,
   type CreativeDirection,
   type IdeaCategory,
   type IdeaOverrides,
@@ -39,7 +40,8 @@ import {
   type VideoScript,
   type VideoStyle,
 } from "@/lib/video/formats";
-import { ideaTrack, MUSIC_VOLUME, musicUrl } from "@/lib/video/music";
+import { aiClipKind, DEFAULT_CLIP_SOUND, musicPlays, musicVolume } from "@/lib/video/clip-sound";
+import { ideaTrack, musicUrl } from "@/lib/video/music";
 import { maxPointsFor } from "@/lib/video/strategy/duration";
 import { hookCaptionLook, povCaptionLook } from "@/remotion/caption-looks";
 import { clipTextFromLook, type ClipTextStyle } from "@/remotion/clip-text";
@@ -297,12 +299,30 @@ export function editorProblems(form: EditorForm): EditorProblem[] {
 }
 
 /**
+ * The sound of the form's AI clip (lib/video/clip-sound.ts; client,
+ * 2026-12-03): its own choice, else what the video is shown with; null
+ * without an AI clip (the choice is not offered then).
+ */
+export function clipSoundChoice(form: Pick<EditorForm, "production">, base: Pick<ProductionReelProps, "plan" | "clipSound">): ClipSound | null {
+  if (!aiClipKind(base.plan)) return null;
+  return form.production.clipSound ?? base.clipSound ?? DEFAULT_CLIP_SOUND;
+}
+
+/** The form with another clip sound. */
+export function withClipSound(form: EditorForm, value: ClipSound): EditorForm {
+  return { ...form, production: { ...form.production, clipSound: value } };
+}
+
+/**
  * The music the editor's preview plays: the idea's own while nothing about it
  * changed, else the track the video would be made with if saved like this
  * (music.ts ideaTrack) - so another track, another mood or "No music" is heard.
+ * None under a POV clip on its own sound alone.
  */
 export function previewMusic(ideaId: string, base: ProductionReelProps, initial: EditorForm, form: EditorForm): ProductionReelProps["music"] {
-  if (musicChoice(form) === musicChoice(initial) && form.direction === initial.direction) return base.music;
+  const sound = clipSoundChoice(form, base);
+  if (!musicPlays(aiClipKind(base.plan), sound)) return null;
+  if (musicChoice(form) === musicChoice(initial) && form.direction === initial.direction && sound === clipSoundChoice(initial, base)) return base.music;
   const track = ideaTrack({
     id: ideaId,
     style: form.style,
@@ -313,7 +333,7 @@ export function previewMusic(ideaId: string, base: ProductionReelProps, initial:
     planMood: base.plan?.musicMood ?? null,
     websiteMusic: true,
   });
-  return track ? { url: musicUrl(track, ""), volume: MUSIC_VOLUME.alone } : null;
+  return track ? { url: musicUrl(track, ""), volume: musicVolume(false, sound) } : null;
 }
 
 /**
@@ -332,6 +352,7 @@ export function previewProps(base: ProductionReelProps, form: EditorForm, media:
     direction: form.direction,
     format: formatOf(form),
     production: { ...form.production, audio: effectiveAudio(form) },
+    clipSound: clipSoundChoice(form, base),
     voiceUrl: null,
     words: [],
     voiceMs: 0,

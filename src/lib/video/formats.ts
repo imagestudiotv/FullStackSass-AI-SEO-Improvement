@@ -315,6 +315,16 @@ export type CaptionStyle = (typeof CAPTION_STYLES)[number];
 export const MUSIC_DIRECTIONS = ["auto", "cinematic", "upbeat", "ambient", "none"] as const;
 export type MusicDirection = (typeof MUSIC_DIRECTIONS)[number];
 
+/**
+ * The sound of a video built on one of RepGet's AI clips (client,
+ * 2026-12-03: "Original audio for created ai clips is so good ... Can we use
+ * the original audio, but with all those settings optional"): the clip's own
+ * sound alone, the library music instead (as before), or both, the music
+ * quieter under it. lib/video/clip-sound.ts resolves it.
+ */
+export const CLIP_SOUNDS = ["original", "music", "both"] as const;
+export type ClipSound = (typeof CLIP_SOUNDS)[number];
+
 export const DURATION_RANGES = ["15-30", "30-45", "45-60", "60-90"] as const;
 export type DurationRange = (typeof DURATION_RANGES)[number];
 export const DURATION_SECONDS: Record<DurationRange, { min: number; max: number }> = {
@@ -553,6 +563,8 @@ export type ProductionChoices = {
   ctaText: string | null;
   /** The customer's own text style and place on a Viral clip (src/remotion/clip-text.ts; client, 2026-11-24); absent or null = the look picked for the video. */
   textStyle?: ClipTextStyle | null;
+  /** The sound of its AI clip (CLIP_SOUNDS); absent = the website's choice when it is made (lib/video/clip-sound.ts). */
+  clipSound?: ClipSound;
 };
 
 /** Per-video overrides of the global profile/brand voice; they never change the global settings. */

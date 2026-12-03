@@ -17,6 +17,7 @@ import {
   isVideoFormat,
   isVideoPlatform,
   MUSIC_DIRECTIONS,
+  CLIP_SOUNDS,
   NARRATION_STYLES,
   POSTING_FREQUENCIES,
   PUBLISH_MODES,
@@ -271,6 +272,7 @@ export function settingsProblems(form: VideoSettings, profile: ProfileForm | nul
     [NARRATION_STYLES, form.narration],
     [CAPTION_STYLES, form.captionStyle],
     [MUSIC_DIRECTIONS, form.musicDirection],
+    [CLIP_SOUNDS, form.clipSound],
     [PUBLISH_MODES, form.publishMode],
   ];
   if (
@@ -311,6 +313,7 @@ const FORM_KEYS = [
   "narration",
   "captionStyle",
   "musicDirection",
+  "clipSound",
   "showHook",
   "includeCta",
   "defaultCta",
