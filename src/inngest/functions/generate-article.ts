@@ -509,7 +509,8 @@ export const generateArticle = inngest.createFunction(
               track(organizationId, {
                 kind: "seo_api", provider: "dataforseo", websiteId: brief.websiteId, costUsd,
                 metadata: { purpose: "article_format_search", articleId, costBasis: costUsd === undefined ? "unknown" : "provider_reported" },
-              })), { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+              // Titles are all the format reads: Google's redirect links stay unresolved, the search stays fast.
+              }), { resolveGoto: false }), { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
             results = found.items;
           } catch {
             logger.warn({ articleId, step: "article-format" }, "Search results for the format unavailable; judging from the keyword");

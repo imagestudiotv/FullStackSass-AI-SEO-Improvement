@@ -1,5 +1,8 @@
 import { withCache } from "@/lib/providers/cache";
 import { knownDifficulty, type SearchIntent } from "@/lib/keywords/score";
+import { isGoogleRedirect, resultHost } from "./google-redirect";
+
+export { isGoogleRedirect, resultHost };
 
 /**
  * DataForSEO client.
@@ -18,6 +21,13 @@ const BASE_URL = "https://api.dataforseo.com/v3";
 
 /** Requests are slow (multi-second); this bounds a hung one. */
 const TIMEOUT_MS = 60_000;
+/**
+ * A search that asks DataForSEO to resolve Google's redirect links
+ * (resolve_goto_urls) takes at least 40 seconds longer and at most 260 in all
+ * (dataforseo.com/update/get-final-destination-urls-with-serp-api).
+ */
+const RESOLVE_TIMEOUT_MS = 280_000;
+
 
 export class DataForSeoError extends Error {
   constructor(
@@ -81,9 +91,10 @@ async function post<T>(
   payload: Record<string, unknown>,
   onCost?: (cost: number | undefined) => Promise<void>,
   allowPartialResults = false,
+  timeoutMs = TIMEOUT_MS,
 ): Promise<T[]> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
 
   let response: Response;
   try {
@@ -153,9 +164,15 @@ export async function articleSearch(
   locationName: string,
   languageName: string,
   onCost: (cost: number | undefined) => Promise<void>,
+  /** resolveGoto: real addresses instead of Google's redirect links (default); off where only titles are read. */
+  options: { resolveGoto?: boolean } = {},
 ) {
-  const params = { keyword: keyword.slice(0, 300), location_name: locationName, language_name: languageName, depth: 30 };
-  type Item = { type?: string; url?: string; title?: string; description?: string };
+  const resolve = options.resolveGoto !== false;
+  const params = {
+    keyword: keyword.slice(0, 300), location_name: locationName, language_name: languageName, depth: 30,
+    ...(resolve ? { resolve_goto_urls: true } : {}),
+  };
+  type Item = { type?: string; url?: string; title?: string; description?: string; breadcrumb?: string | null };
   let recorded = false;
   const result = await withCache(
     "dataforseo", "/serp/google/organic/live/advanced", params,
@@ -164,7 +181,7 @@ export async function articleSearch(
         return await post<{ items?: Item[] }>("/serp/google/organic/live/advanced", params, async cost => {
           recorded = true;
           await onCost(cost);
-        }, true);
+        }, true, resolve ? RESOLVE_TIMEOUT_MS : TIMEOUT_MS);
       } catch (error) {
         if (!recorded) await onCost(undefined);
         throw error;
@@ -176,7 +193,8 @@ export async function articleSearch(
     cached: result.cached,
     items: result.data.flatMap(row => row.items ?? [])
       .filter((item): item is Item & { url: string } => item.type === "organic" && typeof item.url === "string")
-      .slice(0, 30),
+      .slice(0, 30)
+      .map(item => ({ ...item, host: resultHost(item) })),
   };
 }
 
@@ -202,6 +220,8 @@ export async function discussionSearch(
     language_name: languageName,
     depth: 20,
     ...(options.maxAgeMonths ? { search_param: `&tbs=qdr:m${options.maxAgeMonths}` } : {}),
+    // A thread is recognised by its address (lib/social/suggest.ts threadFromUrl): Google's redirect links never are.
+    resolve_goto_urls: true,
   };
   type Item = { type?: string; url?: string; title?: string; description?: string; timestamp?: string | null; items?: Item[] };
   let recorded = false;
@@ -212,7 +232,7 @@ export async function discussionSearch(
         return await post<{ items?: Item[] }>("/serp/google/organic/live/advanced", params, async cost => {
           recorded = true;
           await onCost(cost);
-        }, true);
+        }, true, RESOLVE_TIMEOUT_MS);
       } catch (error) {
         if (!recorded) await onCost(undefined);
         throw error;
@@ -225,7 +245,8 @@ export async function discussionSearch(
   return {
     cached: result.cached,
     items: items
-      .filter((item): item is Item & { url: string } => typeof item.url === "string")
+      // One left unresolved points at Google, not at a thread.
+      .filter((item): item is Item & { url: string } => typeof item.url === "string" && !isGoogleRedirect(item.url))
       .map(item => ({ url: item.url, title: item.title ?? "", description: item.description ?? "", postedAt: dateOf(item.timestamp) }))
       .slice(0, 30),
   };
