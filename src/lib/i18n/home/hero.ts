@@ -245,6 +245,7 @@ const ro: HeroCopy = {
     benefits: ["Privat și sigur", "Suport real, de la oameni", "Analiza site-ului în câteva minute"],
     joinGoogle: "Continuați cu Google",
     seeHow: "Vedeți cum funcționează",
+    scrollHint: "Derulați pentru a aduce canalele împreună",
   },
   meet: {
     eyebrow: "Echipa dumneavoastră de creștere cu AI, într-un singur loc",
