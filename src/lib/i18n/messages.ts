@@ -20043,11 +20043,11 @@ const ro: Messages = {
     blog: "Blog",
     faq: "Întrebări frecvente",
     about: "Despre noi",
-    signIn: "Conectare",
+    signIn: "Autentificare",
     getStarted: "Începeți",
     contact: "Contact",
     successStories: "Povești de succes",
-    getStartedCta: "Începeți",
+    getStartedCta: "Începe gratuit",
     platform: "Platformă",
     platformHeading: "Explorați platforma",
     platformItems: [
