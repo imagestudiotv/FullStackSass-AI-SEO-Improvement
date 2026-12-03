@@ -280,7 +280,7 @@ export function ReviewWorkspace({ review }: { review: Review }) {
           title="Article"
           description={
             editing
-              ? "Network links are the linked words: keep them in the text, or use Withdraw to remove one. A link added here by hand is not a network link - it is not tracked or credited; use Place a link for that."
+              ? "Network links are the linked words: keep them in the text, or use Withdraw to remove one. A link to another website added here by hand is a team link: sent dofollow, with no credits and no topic match. A partner website's tracked, credited link goes through Place a link."
               : "What will be delivered. Network links are highlighted in the text; on the website they are ordinary links."
           }
           actions={
@@ -407,6 +407,21 @@ export function ReviewWorkspace({ review }: { review: Review }) {
                     ),
                   },
                   { label: "Featured image", value: <FeaturedImage url={article.imageUrl} alt={article.imageAlt} /> },
+                  {
+                    label: "Team links (dofollow)",
+                    value:
+                      article.teamLinks.length > 0 ? (
+                        <ul className="space-y-0.5">
+                          {article.teamLinks.map((link) => (
+                            <li key={link.url} className="font-mono text-[13px] wrap-anywhere">
+                              {link.url}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="text-muted-foreground">None - add a link to another website with Edit, and it is sent dofollow</span>
+                      ),
+                  },
                 ]}
               />
               <div className="border-t pt-5">

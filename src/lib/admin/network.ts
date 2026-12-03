@@ -370,6 +370,7 @@ export async function getReviewArticle(articleId: string) {
       reviewApprovedAt: articles.reviewApprovedAt,
       reviewApprovedBy: articles.reviewApprovedBy,
       reviewApprovedHash: articles.reviewApprovedHash,
+      teamLinks: articles.teamLinks,
       slug: articles.slug,
       metaDescription: articles.metaDescription,
       imageUrl: articles.imageUrl,
