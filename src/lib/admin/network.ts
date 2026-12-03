@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/admin/guard";
 import { approvedCurrentSql, approvedWaitingSql, waitingForReviewSql } from "@/lib/admin/review-queue-sql";
-import { linksTo, siteScope, type LinkVerdict } from "@/lib/articles/link-guard";
+import { hasLinkablePhrase, linksTo, siteScope, type LinkVerdict } from "@/lib/articles/link-guard";
 import { verifyUrl } from "@/lib/articles/link-verify";
 import { notifyReady, releaseAfterApproval, type ReleaseOutcome } from "@/lib/articles/release";
 import { reviewHash, reviewHashSql } from "@/lib/articles/review";
@@ -547,6 +547,29 @@ export async function checkTarget(beneficiaryWebsiteId: string, url: string): Pr
   await requireAdmin();
   const result = await verifiedTarget(beneficiaryWebsiteId, url);
   return result.ok ? { ok: true, data: { url: result.url, title: result.verdict.title } } : result;
+}
+
+/**
+ * Whether the anchor words are where "Place link" can link them: in a
+ * paragraph or list item, outside headings, existing links and designed
+ * blocks - the server's own rule (linkPhrase). `bodyHtml` is the open edit's
+ * text, so the answer matches what "Save and place link" will place into;
+ * without it, the saved article.
+ */
+export async function checkAnchorWords(input: {
+  articleId: string;
+  anchor: string;
+  bodyHtml?: string;
+}): Promise<ActionResult<{ found: boolean }>> {
+  await requireAdmin();
+  const anchor = input.anchor.trim();
+  if (anchor.length < 2 || anchor.length > 120) return { ok: true, data: { found: false } };
+  let html = input.bodyHtml;
+  if (html === undefined) {
+    const [row] = await db.select({ bodyHtml: articles.bodyHtml }).from(articles).where(eq(articles.id, input.articleId)).limit(1);
+    html = row?.bodyHtml ?? "";
+  }
+  return { ok: true, data: { found: hasLinkablePhrase(html, anchor) } };
 }
 
 export async function placeLink(input: {
