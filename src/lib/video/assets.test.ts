@@ -196,3 +196,51 @@ describe("a visual hook's opening clip", () => {
     expect(hookCandidates).not.toHaveBeenCalled();
   });
 });
+
+/** Footage picked with the idea (client, 2026-12-03): the video is made with the clip its preview showed. */
+describe("a scene's footage picked with the idea", () => {
+  const PICK = {
+    provider: "pixabay",
+    providerId: "777",
+    kind: "video" as const,
+    downloadUrl: "https://cdn.pixabay.example/777.mp4",
+    width: 1080,
+    height: 1920,
+    durationMs: 9000,
+    sizeBytes: 1000,
+    licence: "Pixabay Content License",
+    sourceUrl: "https://pixabay.example/videos/777",
+    author: "Ann",
+    stillUrl: "https://repget.example/shared/footage-stills/777.jpg",
+  };
+
+  it("is stored and used without a search, recorded as a free file", async () => {
+    const stock = provider(true);
+    const storeStock = vi.fn(deps().storeStock);
+    const d = deps({ providers: [stock], storeStock });
+    const result = await resolveSceneAssets({ direction: "storytelling", scenes: [scene("stock"), { ...scene("stock"), pick: PICK }], parts: [0, 1], media: [] }, d);
+    expect(storeStock).toHaveBeenCalledWith(expect.objectContaining({ provider: "pixabay", providerId: "777", downloadUrl: PICK.downloadUrl }), "barista pouring latte close-up", 0);
+    expect(result.assets.find((asset) => asset.sceneIndex === 1)).toMatchObject({ providerId: "777", source: "stock" });
+    // Scene 0 (no pick) from a search; the picked file once, for scene 1.
+    expect(result.assets.map((asset) => asset.sceneIndex)).toEqual([0, 1]);
+    expect(storeStock.mock.calls.filter(([candidate]) => candidate.providerId === "777")).toHaveLength(1);
+    expect(d.recorded).toContainEqual(expect.objectContaining({ provider: "pixabay", usd: 0, note: expect.stringContaining("picked with the idea") }));
+  });
+
+  it("falls back to a search when the picked file cannot be had", async () => {
+    const stock = provider(true);
+    const base = deps().storeStock;
+    const d = deps({ providers: [stock], storeStock: vi.fn(async (candidate, query, cost) => (candidate.providerId === "777" ? Promise.reject(new Error("gone")) : base(candidate, query, cost))) });
+    const result = await resolveSceneAssets({ direction: "storytelling", scenes: [{ ...scene("stock"), pick: PICK }], parts: [0], media: [] }, d);
+    expect(result.assets[0]).toMatchObject({ source: "stock", providerId: "1-1-0" });
+    expect(result.notes.join(" ")).toContain("could not be stored");
+  });
+
+  it("leaves a customer's scene to the customer's media", async () => {
+    const storeStock = vi.fn(deps().storeStock);
+    const d = deps({ customerMedia: async () => [{ url: "https://repget.example/own.mp4", kind: "video" }], providers: [provider(true)], storeStock });
+    const result = await resolveSceneAssets({ direction: "footage", scenes: [{ ...scene("customer"), pick: PICK }], parts: [0], media: [] }, d);
+    expect(result.assets[0]).toMatchObject({ source: "customer" });
+    expect(storeStock).not.toHaveBeenCalled();
+  });
+});

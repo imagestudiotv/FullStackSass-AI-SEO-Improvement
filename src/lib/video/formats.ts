@@ -446,6 +446,34 @@ export type ShotScene = {
   reaction: string | null;
   /** Meme/storytelling: a top caption ("POV: …"); otherwise null. */
   overlay: string | null;
+  /**
+   * The stock clip (or photo) chosen for this scene when the idea was written
+   * (client, 2026-12-03: "only writing footage, but which footage no one
+   * knows"): the idea's preview shows its still, the video is made with it.
+   * Absent = chosen when the video is made (older ideas, no match then).
+   */
+  pick?: ScenePick | null;
+};
+
+/**
+ * A scene's stock pick (footage/scene-picks.ts): what the make downloads (a
+ * free provider's file, the same fields as a search result) and a still of it
+ * copied into RepGet's storage for the preview.
+ */
+export type ScenePick = {
+  provider: string;
+  providerId: string;
+  kind: "video" | "image";
+  downloadUrl: string;
+  width: number;
+  height: number;
+  durationMs: number | null;
+  sizeBytes: number | null;
+  licence: string;
+  sourceUrl: string;
+  author: string | null;
+  /** Our copy of a still of it (a small JPEG); null = none could be made, the preview shows other media. */
+  stillUrl: string | null;
 };
 
 /**

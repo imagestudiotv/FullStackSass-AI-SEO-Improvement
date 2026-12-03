@@ -16,7 +16,7 @@ import { FOOTAGE_LIMITS, type StockCandidate, type StockProvider, type StockSear
 
 export const PIXABAY_LICENCE = "Pixabay Content License (https://pixabay.com/service/license-summary/)";
 
-type PixabayRendition = { url: string; width: number; height: number; size: number };
+type PixabayRendition = { url: string; width: number; height: number; size: number; thumbnail?: string };
 type PixabayVideoHit = {
   id: number;
   pageURL: string;
@@ -25,7 +25,16 @@ type PixabayVideoHit = {
   user?: string;
   videos?: Partial<Record<"large" | "medium" | "small" | "tiny", PixabayRendition>>;
 };
-type PixabayImageHit = { id: number; pageURL: string; tags?: string; user?: string; largeImageURL?: string; imageWidth?: number; imageHeight?: number; imageSize?: number };
+type PixabayImageHit = { id: number; pageURL: string; tags?: string; user?: string; largeImageURL?: string; webformatURL?: string; imageWidth?: number; imageHeight?: number; imageSize?: number };
+
+/** A video's poster frame: each rendition carries one (the API's "thumbnail"), the medium one is large enough for a preview. */
+export function pixabayThumbnail(videos: PixabayVideoHit["videos"]): string | null {
+  for (const name of ["medium", "small", "large", "tiny"] as const) {
+    const url = videos?.[name]?.thumbnail;
+    if (typeof url === "string" && url.startsWith("https://")) return url;
+  }
+  return null;
+}
 
 function key(): string | null {
   return process.env.PIXABAY_API_KEY?.trim() || null;
@@ -59,6 +68,7 @@ export function parsePixabayVideos(json: unknown): StockCandidate[] {
         sourceUrl: hit.pageURL,
         author: hit.user ?? null,
         tags: (hit.tags ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+        thumbnailUrl: pixabayThumbnail(hit.videos),
       },
     ];
   });
@@ -84,6 +94,7 @@ export function parsePixabayImages(json: unknown): StockCandidate[] {
       sourceUrl: hit.pageURL,
       author: hit.user ?? null,
       tags: (hit.tags ?? "").split(",").map((tag) => tag.trim()).filter(Boolean),
+      thumbnailUrl: hit.webformatURL ?? hit.largeImageURL ?? null,
     };
   });
 }

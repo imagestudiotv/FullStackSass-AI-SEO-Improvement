@@ -57,6 +57,7 @@ import {
 import { HOOK_TECHNIQUES, HOOK_TECHNIQUES_FROM, hookTypeOf, isHookTechnique, type ProductionChoices, type ShotPlan, type VideoScript } from "./formats";
 import { AI_POV_LIBRARY, type AiPovClip } from "./footage/ai-library";
 import { moveMadeClipsOffPendingIdeas, suggestVideoIdeas, WRITE_CHUNK, writeChunks, writeExtraBatch, type IdeaInput } from "./ideas";
+import type { FootagePicker } from "./footage/scene-picks-io";
 import { POV_OFFER_SPARE } from "./strategy/pov";
 import { maxTokensFor } from "./strategy/prompt";
 import { contentHash, reviewBlocksAutoPublish } from "./review";
@@ -127,6 +128,21 @@ async function site(values: Partial<typeof websites.$inferInsert> = {}) {
 const ideasOf = (websiteId: string) => test.db.select().from(videoIdeas).where(eq(videoIdeas.websiteId, websiteId));
 
 describe("the day's ideas", () => {
+  it("are stored with the footage picked for their scenes (client, 2026-12-03)", async () => {
+    const { websiteId } = await site();
+    const footage = vi.fn(async <T extends { plan?: unknown }>(rows: T[], site: string) => {
+      expect(site).toBe(websiteId);
+      return rows.map((row) => {
+        const plan = row.plan as ShotPlan;
+        return { ...row, plan: { ...plan, scenes: plan.scenes.map((scene) => ({ ...scene, pick: { provider: "pixabay", providerId: "42", kind: "video" as const, downloadUrl: "https://cdn.example/42.mp4", width: 1080, height: 1920, durationMs: 9000, sizeBytes: null, licence: "L", sourceUrl: "s", author: null, stillUrl: "https://repget.example/42.jpg" } })) } } as T;
+      });
+    });
+    expect(await suggestVideoIdeas(websiteId, NOW, { write: writer(), footage: footage as FootagePicker })).toEqual({ created: 20 });
+    expect(footage).toHaveBeenCalledTimes(1);
+    const rows = await ideasOf(websiteId);
+    expect(rows.every((row) => (row.plan as ShotPlan).scenes.every((scene) => scene.pick?.stillUrl === "https://repget.example/42.jpg"))).toBe(true);
+  });
+
   it("follow the viral mix, vary their productions, and are honest about trends", async () => {
     const { websiteId } = await site();
     const write = writer();

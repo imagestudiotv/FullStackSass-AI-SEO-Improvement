@@ -10,6 +10,8 @@ import { editorialParts, editorialSceneMedia } from "./editorial-images";
 import { spokenParts, type ProductionChoices, type ShotPlan, type VideoFormat, type VideoScript } from "./formats";
 import { AI_HOOK_LIBRARY, aiClipPath, povClipById } from "./footage/ai-library";
 import { HOOK_LIBRARY } from "./footage/hook-library";
+import { scenePickOf } from "./footage/scene-picks";
+import { identityClaim } from "./identity";
 import { sharedFileUrl } from "./storage";
 
 /**
@@ -43,12 +45,35 @@ export function previewClip(plan: ShotPlan | null | undefined, aiUrl: (id: strin
 }
 
 /**
+ * Each scene's still of the stock footage picked with the idea (ShotScene.pick,
+ * footage/scene-picks.ts; client, 2026-12-03: "only writing footage, but which
+ * footage no one knows"), aligned with spokenParts like the made video's
+ * media, marked illustrative under words presenting people as the customer's
+ * own (as make.ts sceneMediaFor does). Null when no scene has one. Pure.
+ */
+export function pickedStills(plan: ShotPlan | null | undefined, script: VideoScript, production: ProductionChoices): (SceneMedia | null)[] | null {
+  if (!plan || !Array.isArray(plan.scenes)) return null;
+  const spoken = spokenParts(script);
+  let any = false;
+  const media = spoken.map((text, part): SceneMedia | null => {
+    const scene = plan.scenes[part];
+    const pick = scenePickOf(scene?.pick);
+    if (!pick?.stillUrl) return null;
+    any = true;
+    const words = [text, scene?.overlay ?? "", part === spoken.length - 1 ? production.ctaText ?? "" : ""].join(" ");
+    return { url: pick.stillUrl, kind: "image", source: "stock", ...(identityClaim(words) ? { illustrative: true } : {}) };
+  });
+  return any ? media : null;
+}
+
+/**
  * The scenes' media an idea's preview is given before the video is made (the
  * Videos page): an editorial idea's own pictures on every slide or scene
  * (client, 2026-11-26), the same ones the video is made with (make.ts
- * prepareEditorial); otherwise its POV or hook clip on scene 0 (`clip`, from
- * previewClips). Nothing (an empty object) when there is neither - or once the
- * video is voiced, when the made assets apply.
+ * prepareEditorial); otherwise the stills of the footage picked for its
+ * scenes (pickedStills), with its POV or hook clip on scene 0 (`clip`, from
+ * previewClips). Nothing (an empty object) when there is none of these - or
+ * once the video is voiced, when the made assets apply.
  */
 export function previewSceneProps(
   voiced: boolean,
@@ -64,6 +89,8 @@ export function previewSceneProps(
     const media = editorialSceneMedia(plan.images, editorialParts(script, production, plan, shape), spokenParts(script).length);
     if (media) return { sceneMedia: media };
   }
+  const stills = plan?.povClip ? null : pickedStills(plan, script, production);
+  if (stills) return { sceneMedia: clip ? [clip, ...stills.slice(1)] : stills };
   return clip ? { sceneMedia: [clip] } : {};
 }
 

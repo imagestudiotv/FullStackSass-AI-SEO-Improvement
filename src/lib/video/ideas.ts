@@ -49,6 +49,7 @@ import { allowedDirections, assignDirections, buildPlan, enforceRecipes, isEdito
 import { addUses, MAX_IDEA_PICTURES, pictureKey, pictureUseKeys, picturesForIdea, plainScript, plainText, pointTitleMax, timesUsed, type SitePicture } from "./editorial-images";
 import { collectSitePictures, type PictureSource } from "./editorial-pictures";
 import { collectFreshPictures, type FreshPictureSource, type FreshRequest } from "./fresh-pictures";
+import { withScenePicks, type FootagePicker } from "./footage/scene-picks-io";
 import { lengthPlan, maxPointsFor, MIN_POINTS, TEMPLATE_MAX_POINTS } from "./strategy/duration";
 import { canHook, hookQuery, hookTypeFor, withOneHook, withoutHooks } from "./strategy/hooks";
 import { LEARNING_DAYS, learnFrom, NO_LEARNING, type Learning } from "./strategy/learning";
@@ -135,6 +136,8 @@ export type IdeaDeps = {
   pictures: PictureSource;
   /** A cover of its own for an editorial idea when every picture of the website is in use (fresh-pictures.ts); tests inject their own. */
   freshPictures: FreshPictureSource;
+  /** The scenes' stock footage, chosen with the idea (client, 2026-12-03; footage/scene-picks.ts); tests inject their own. */
+  footage: FootagePicker;
 };
 
 /* ---------------------------------------------------------------- material */
@@ -662,6 +665,7 @@ const depsOf = (deps: Partial<IdeaDeps>): IdeaDeps => ({
   povLibrary: deps.povLibrary ?? AI_POV_LIBRARY,
   pictures: deps.pictures ?? collectSitePictures,
   freshPictures: deps.freshPictures ?? collectFreshPictures,
+  footage: deps.footage ?? withScenePicks,
 });
 
 async function readySite(websiteId: string): Promise<{ site: Site } | { reason: string }> {
@@ -740,7 +744,9 @@ export async function suggestVideoIdeas(
       wanted,
     });
     const seed = stableHash(`${websiteId}:${day}:0:${written}`);
-    const rows = (await writeBatchIdeas(site, material, categories, written, seed, resolved, { kind: "daily", batchId: batch.id, day, now })).slice(0, wanted);
+    const fresh = (await writeBatchIdeas(site, material, categories, written, seed, resolved, { kind: "daily", batchId: batch.id, day, now })).slice(0, wanted);
+    // Each scene's footage chosen now, so the preview shows it (client, 2026-12-03).
+    const rows = await resolved.footage(fresh, websiteId);
     const stored = await storeBatch(claimed, rows, written + rows.length, now);
     return { created: stored };
   } catch (error) {
@@ -777,7 +783,10 @@ export async function writeExtraBatch(
     const categories = batchCategories({ kind, viralMix: material.settings.viralMix, goal: material.settings.goal, services: material.services.length });
     const offset = DAILY_BATCH_SIZE + (claimed.slot - 1) * EXTRA_BATCH_SIZE;
     const seed = stableHash(`${claimed.websiteId}:${claimed.day}:${claimed.slot}:${claimed.attempts}`);
-    const rows = (await writeBatchIdeas(ready.site, material, categories, offset, seed, resolved, { kind, batchId, day: claimed.day, now })).slice(0, claimed.size);
+    const rows = await resolved.footage(
+      (await writeBatchIdeas(ready.site, material, categories, offset, seed, resolved, { kind, batchId, day: claimed.day, now })).slice(0, claimed.size),
+      claimed.websiteId,
+    );
     // Nothing usable: the job tries again while it has an attempt left.
     if (rows.length === 0 && !(options.final ?? true)) throw new Error("no usable ideas");
     const stored = await storeBatch(claimed, rows, rows.length, now);
@@ -796,7 +805,7 @@ export async function writeExtraBatch(
  * which counts the day's free rewrites first.
  */
 export async function rewriteIdea(websiteId: string, ideaId: string, now: Date = new Date(), deps: Partial<IdeaDeps> = {}): Promise<{ ok: boolean; reason?: string }> {
-  const { write, povLibrary, pictures } = depsOf(deps);
+  const { write, povLibrary, pictures, footage } = depsOf(deps);
   const ready = await readySite(websiteId);
   if ("reason" in ready) return { ok: false, reason: ready.reason };
   const [row] = await db.select().from(videoIdeas).where(and(eq(videoIdeas.id, ideaId), eq(videoIdeas.websiteId, websiteId)));
@@ -864,7 +873,7 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
   if (!checked) return { ok: false, reason: "bad_script" };
   const composed = [checked];
   const others = material.recentRecipes.filter((recipe) => recipe !== (row.plan as ShotPlan | null)?.recipe);
-  const [next] = composeRows(composed, {
+  const [composedRow] = composeRows(composed, {
     websiteId,
     day: row.day,
     batchId: row.batchId,
@@ -875,7 +884,9 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
     povLibrary,
     clips,
   });
-  if (!next) return { ok: false, reason: "bad_script" };
+  if (!composedRow) return { ok: false, reason: "bad_script" };
+  // Its scenes' footage chosen again for the new shots, the other ideas' kept off.
+  const [next] = await footage([composedRow], websiteId, ideaId);
   const [updated] = await db
     .update(videoIdeas)
     .set({
