@@ -223,6 +223,15 @@ describe("research evidence", () => {
     // A supplied source linked against the rules is unwrapped in code (outside-links.ts), not paid to correct.
     expect(citationIssues(`<p>${quote}<a href="${sources[0].url}">Source</a></p>`, research, brief)).toEqual([]);
   });
+  it("accepts links to the business's own pages handed to the writer, and still refuses other addresses (3 Dec 2026)", () => {
+    const own = { ...brief, sitePages: [{ url: "https://www.business.example/pricing", title: "Pricing", description: null }] };
+    const html = '<p>See <a href="https://www.business.example/pricing">our prices</a>, the <a href="https://business.example/">home page</a> and <a href="https://www.business.example/example-report">a sample report</a>.</p>';
+    expect(citationIssues(html, research, own)).toEqual([]);
+    expect(citationIssues('<p><a href="https://invented.example/">elsewhere</a></p>', research, own))
+      .toEqual(["The draft contains a link outside the supplied sources."]);
+    // Without pages handed over, the business's site is not known: unchanged rule.
+    expect(citationIssues(html, research, brief)).toEqual(["The draft contains a link outside the supplied sources."]);
+  });
   it("accepts a source named in plain text, without a link (Daniel, 2026-11-26)", async () => {
     const named = `<h2>Verify</h2><p>According to the Guide (October 2026), ${quote}</p>`;
     expect(citationIssues(named, research, brief)).toEqual([]);
