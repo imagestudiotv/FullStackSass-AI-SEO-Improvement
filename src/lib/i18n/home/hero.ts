@@ -43,6 +43,8 @@ export type HeroCopy = {
     benefits: [string, string, string];
     joinGoogle: string;
     seeHow: string;
+    /** Under the field, as in the design (repget-icon-motion (10).html): fades as the scroll starts. */
+    scrollHint: string;
   };
   /** After the ribbon: "Meet [the gecko and the owl] RepGet." (client, 2026-11-24). */
   meet: {
@@ -78,6 +80,7 @@ const en: HeroCopy = {
     benefits: ["Private and secure", "Real human support", "Site analysis in minutes"],
     joinGoogle: "Join with Google",
     seeHow: "See how it works",
+    scrollHint: "Scroll to bring the channels together",
   },
   meet: {
     eyebrow: "Your AI growth team, in one place",
@@ -110,6 +113,7 @@ const es: HeroCopy = {
     benefits: ["Privado y seguro", "Soporte humano real", "Análisis del sitio en minutos"],
     joinGoogle: "Entrar con Google",
     seeHow: "Vea cómo funciona",
+    scrollHint: "Desplácese para reunir los canales",
   },
   meet: {
     eyebrow: "Su equipo de crecimiento con IA, en un solo lugar",
@@ -142,6 +146,7 @@ const fr: HeroCopy = {
     benefits: ["Privé et sécurisé", "Une vraie assistance humaine", "Analyse du site en quelques minutes"],
     joinGoogle: "Continuer avec Google",
     seeHow: "Voir comment ça marche",
+    scrollHint: "Faites défiler pour réunir les canaux",
   },
   meet: {
     eyebrow: "Votre équipe de croissance IA, en un seul endroit",
@@ -174,6 +179,7 @@ const it: HeroCopy = {
     benefits: ["Privato e sicuro", "Assistenza umana reale", "Analisi del sito in pochi minuti"],
     joinGoogle: "Entri con Google",
     seeHow: "Scopra come funziona",
+    scrollHint: "Scorra per riunire i canali",
   },
   meet: {
     eyebrow: "Il Suo team di crescita con IA, in un unico posto",
@@ -206,6 +212,7 @@ const de: HeroCopy = {
     benefits: ["Privat und sicher", "Echter persönlicher Support", "Website-Analyse in wenigen Minuten"],
     joinGoogle: "Mit Google anmelden",
     seeHow: "So funktioniert es",
+    scrollHint: "Scrollen Sie, um die Kanäle zusammenzuführen",
   },
   meet: {
     eyebrow: "Ihr KI-Wachstumsteam an einem Ort",

@@ -118,6 +118,10 @@ export function Hero({ locale, href }: SectionProps) {
               </a>
             }
           />
+          {/* The design's hint (repget-icon-motion (10).html); hero-motion.tsx fades it as the scroll starts. */}
+          <p className={c("rgx-scroll-hint")} aria-hidden="true" data-hero-hint="">
+            ↓&nbsp;&nbsp;{t.scrollHint}
+          </p>
         </div>
       </section>
     </div>
