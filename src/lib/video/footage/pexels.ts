@@ -16,7 +16,7 @@ import { FOOTAGE_LIMITS, type StockCandidate, type StockProvider, type StockSear
 export const PEXELS_LICENCE = "Pexels License (https://www.pexels.com/license/)";
 
 type PexelsVideoFile = { id: number; quality?: string | null; file_type?: string; width?: number | null; height?: number | null; link: string; size?: number };
-type PexelsVideo = { id: number; width: number; height: number; url: string; duration?: number; user?: { name?: string; url?: string }; video_files?: PexelsVideoFile[]; tags?: string[] };
+type PexelsVideo = { id: number; width: number; height: number; url: string; duration?: number; image?: string; user?: { name?: string; url?: string }; video_files?: PexelsVideoFile[]; tags?: string[] };
 type PexelsPhoto = { id: number; width: number; height: number; url: string; photographer?: string; alt?: string; src?: { original?: string; large2x?: string; portrait?: string } };
 
 function key(): string | null {
@@ -50,6 +50,8 @@ export function parsePexelsVideos(json: unknown): StockCandidate[] {
         sourceUrl: video.url,
         author: video.user?.name ?? null,
         tags: video.tags ?? [],
+        // The video's poster frame.
+        thumbnailUrl: typeof video.image === "string" ? video.image : null,
       },
     ];
   });
@@ -71,6 +73,7 @@ export function parsePexelsPhotos(json: unknown): StockCandidate[] {
     sourceUrl: photo.url,
     author: photo.photographer ?? null,
     tags: photo.alt ? [photo.alt] : [],
+    thumbnailUrl: photo.src?.portrait ?? null,
   }));
 }
 

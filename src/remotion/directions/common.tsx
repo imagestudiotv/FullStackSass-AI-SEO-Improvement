@@ -114,8 +114,14 @@ function loopFrames(media: SceneMedia, fps: number, startFrom: number, duration:
   return frames > 10 && frames < duration ? frames : null;
 }
 
-/** A neutral frame standing in for footage chosen at make time (concept preview only), labelled as such. */
-export function ConceptFrame({ query, seed, pal }: { query?: string; seed: number; pal: Palette }) {
+/**
+ * A neutral frame standing in for footage not chosen yet (concept preview
+ * only). It never shows the search words: a "FOOTAGE <words>" label read as a
+ * broken video (client, 2026-12-03: "only writing footage, but which footage
+ * no one knows"); ideas now pick their footage when written, so this is left
+ * for a scene nothing was found for. `query` is accepted and not shown.
+ */
+export function ConceptFrame({ seed, pal }: { query?: string; seed: number; pal: Palette }) {
   const frame = useCurrentFrame();
   const shift = (frame * 0.8 + seed * 40) % 120;
   return (
@@ -126,25 +132,6 @@ export function ConceptFrame({ query, seed, pal }: { query?: string; seed: numbe
           backgroundPosition: `${shift}px 0`,
         }}
       />
-      {query ? (
-        <div
-          style={{
-            position: "absolute",
-            left: 80,
-            right: 140,
-            top: 880,
-            textAlign: "center",
-            fontFamily: FONT,
-            fontSize: 34,
-            fontWeight: 600,
-            color: "rgba(255,255,255,0.42)",
-            lineHeight: 1.3,
-          }}
-        >
-          <div style={{ fontSize: 26, letterSpacing: "0.18em", fontWeight: 800, marginBottom: 14 }}>FOOTAGE</div>
-          {query}
-        </div>
-      ) : null}
     </AbsoluteFill>
   );
 }
