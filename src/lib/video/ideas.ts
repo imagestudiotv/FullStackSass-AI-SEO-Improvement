@@ -25,6 +25,7 @@ import {
   VIRAL_TECHNIQUES,
   VOICES,
   type AudioMode,
+  type EditorialImage,
   type BatchKind,
   type CostItem,
   type CostLedger,
@@ -45,8 +46,9 @@ import { readVideoSettings, videoAccess, type VideoSettings } from "./settings";
 import { batchCategories, durationFor, formatAt, type CategoryCounts } from "./strategy/allocation";
 import { checkEditorialPreview } from "./preview-quality";
 import { allowedDirections, assignDirections, buildPlan, enforceRecipes, isEditorialSlot, settleDirections, stableHash, type Slot } from "./strategy/creative";
-import { picturesForIdea, plainScript, plainText, pointTitleMax, type SitePicture } from "./editorial-images";
+import { addUses, MAX_IDEA_PICTURES, pictureKey, pictureUseKeys, picturesForIdea, plainScript, plainText, pointTitleMax, timesUsed, type SitePicture } from "./editorial-images";
 import { collectSitePictures, type PictureSource } from "./editorial-pictures";
+import { collectFreshPictures, type FreshPictureSource, type FreshRequest } from "./fresh-pictures";
 import { lengthPlan, maxPointsFor, MIN_POINTS, TEMPLATE_MAX_POINTS } from "./strategy/duration";
 import { canHook, hookQuery, hookTypeFor, withOneHook, withoutHooks } from "./strategy/hooks";
 import { LEARNING_DAYS, learnFrom, NO_LEARNING, type Learning } from "./strategy/learning";
@@ -131,6 +133,8 @@ export type IdeaDeps = {
   povLibrary: readonly AiPovClip[];
   /** The website's own pictures for its editorial ideas (client, 2026-11-26; editorial-pictures.ts); tests inject their own. */
   pictures: PictureSource;
+  /** A cover of its own for an editorial idea when every picture of the website is in use (fresh-pictures.ts); tests inject their own. */
+  freshPictures: FreshPictureSource;
 };
 
 /* ---------------------------------------------------------------- material */
@@ -155,6 +159,8 @@ type Material = {
   languageCode: string;
   /** The website's own pictures (copies of ours), articles' first: with MIN_EDITORIAL_PICTURES its non-viral ideas are editorial. */
   pictures: SitePicture[];
+  /** How many of its ideas used each picture (readPictureUse): the least-used go first (client, 2026-12-03). */
+  pictureUse: Map<string, number>;
 };
 
 async function readLearning(websiteId: string, now: Date): Promise<Learning> {
@@ -176,7 +182,7 @@ async function readLearning(websiteId: string, now: Date): Promise<Learning> {
 async function loadMaterial(site: Site, now: Date, pictureSource: PictureSource): Promise<Material> {
   const websiteId = site.id;
   const since = new Date(now.getTime() - 7 * 86_400_000);
-  const [settings, live, own, recent, recipes, [voice], learning] = await Promise.all([
+  const [settings, live, own, recent, recipes, [voice], learning, pictureUse] = await Promise.all([
     readVideoSettings(websiteId),
     db
       .select({ id: articles.id, title: customerTitleSql, keyword: articles.targetKeyword, summary: publicFieldSql(articles.metaDescription, "metaDescription"), imageUrl: publicFieldSql(articles.imageUrl, "imageUrl") })
@@ -196,6 +202,7 @@ async function loadMaterial(site: Site, now: Date, pictureSource: PictureSource)
       .from(brandVoice)
       .where(eq(brandVoice.websiteId, websiteId)),
     readLearning(websiteId, now),
+    readPictureUse(websiteId, now),
   ]);
   // Never a failed batch for want of pictures: none = the usual directions.
   // Its industry, services and newest article keywords: the stock top-up's searches when it has few pictures of its own.
@@ -219,6 +226,7 @@ async function loadMaterial(site: Site, now: Date, pictureSource: PictureSource)
     languageName,
     languageCode: mainLanguageCode(site.language),
     pictures,
+    pictureUse,
     profile: {
       brandName: site.brandName,
       domain: site.domain,
@@ -387,6 +395,8 @@ type Composed = {
   script: VideoScript;
   title: string;
   direction: CreativeDirection;
+  /** An editorial idea's own cover when the website's pictures were all in use (addFreshPictures). */
+  fresh?: SitePicture;
 };
 
 /** The writer's ideas matched to their slots and checked; an idea that claims a trend, repeats or does not fit is left out. */
@@ -465,6 +475,8 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
   const pictures = material.live.flatMap((article) => (article.imageUrl ? [article.imageUrl] : []));
   // One POV clip per POV clip video, none twice in a batch, in the website's clip order; a POV idea without a clip is left out.
   const usedPov = new Set<string>();
+  // The pictures' uses, this batch's ideas counted as they take theirs: no two ideas open on the same picture (client, 2026-12-03).
+  const pictureUse = new Map(material.pictureUse);
   const parts = composed.flatMap((item) => {
     const { slot, written, script } = item;
     const povClip = slot.pov ? pickPovClip(written.povClip ?? null, script.hook, usedPov, context.povLibrary, context.clips.pov) : null;
@@ -496,11 +508,12 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
     const shows = povClip ? context.povLibrary.find((clip) => clip.id === povClip)?.shows ?? item.title : null;
     const scenes = shows !== null ? [{ query: shows, kind: "video" as const, overlay: script.hook, reaction: null }] : Array.isArray(written.scenes) ? written.scenes : [];
     // An editorial idea's pictures: its article's first, then the website's others (client, 2026-11-26).
-    const picked = direction === "editorial" ? picturesForIdea(material.pictures, article?.id ?? null, slot.index, undefined, `${item.title} ${article?.keyword ?? ""}`) : null;
+    const picked = direction === "editorial" ? editorialPictures(item, material, article, pictureUse) : null;
     // Laid out as the video will be before it is shown: pictures that would look bad moved or left out (client, 2026-12-02).
     const checked = picked ? checkEditorialPreview({ script, production, format: slot.format, images: picked }) : null;
     if (checked && checked.issues.length > 0) console.info("[video] the preview check changed an idea", { title: item.title, issues: checked.issues });
     const images = checked ? checked.images : null;
+    if (images) addUses(pictureUse, images);
     const shownScript = checked ? checked.script : script;
     const planFor = (variant?: { pacing: number; transitions: number; mood: number }): ShotPlan => {
       const plan = buildPlan({
@@ -629,7 +642,7 @@ async function writeBatchIdeas(
     metadata: { purpose: "video_ideas", ideas: slots.length, batchId: meta.batchId, kind: meta.kind },
   });
   const seen = new Set(material.recentTitles.map((title) => title.toLowerCase()));
-  const composed = acceptIdeas(ideas, slots, planned, material, seen);
+  const composed = await addFreshPictures(site, acceptIdeas(ideas, slots, planned, material, seen), material, deps.freshPictures);
   return composeRows(composed, {
     websiteId: site.id,
     day: meta.day,
@@ -648,6 +661,7 @@ const depsOf = (deps: Partial<IdeaDeps>): IdeaDeps => ({
   write: deps.write ?? writeIdeas,
   povLibrary: deps.povLibrary ?? AI_POV_LIBRARY,
   pictures: deps.pictures ?? collectSitePictures,
+  freshPictures: deps.freshPictures ?? collectFreshPictures,
 });
 
 async function readySite(websiteId: string): Promise<{ site: Site } | { reason: string }> {
@@ -907,6 +921,86 @@ const madeSql = sql`(${videoIdeas.status} in ('approved', 'making', 'ready', 'dr
  * one skipped or deleted that was never made: that clip is free again. An
  * idea left out (`exceptIdeaId`) is the one being rewritten.
  */
+/**
+ * An editorial idea's pictures (client, 2026-11-26: its article's first, then
+ * the website's others), the ones its website's ideas used least first
+ * (client, 2026-12-03) - and its own fresh cover, when it got one, before them.
+ */
+function editorialPictures(
+  item: Composed,
+  material: Pick<Material, "pictures">,
+  article: { id: string; keyword: string | null } | undefined,
+  used: ReadonlyMap<string, number>,
+): EditorialImage[] {
+  const picked = picturesForIdea(material.pictures, article?.id ?? null, item.slot.index, undefined, `${item.title} ${article?.keyword ?? ""}`, used);
+  if (!item.fresh) return picked;
+  const fresh = item.fresh;
+  const { articleId: _articleId, ...cover } = fresh;
+  return [cover, ...picked.filter((picture) => pictureKey(picture.url) !== pictureKey(fresh.url))].slice(0, MAX_IDEA_PICTURES);
+}
+
+/** The article an idea is about (its writer's number, 1-based), as composeRows reads it. */
+const articleOf = (written: WrittenIdea, material: Pick<Material, "live">) => (written.article && written.article >= 1 ? material.live[written.article - 1] : undefined);
+
+/**
+ * The batch's editorial ideas whose cover would be a picture another idea of
+ * the website already has - every picture of its pool is in use - each get a
+ * picture of their own (fresh-pictures.ts: a stock photo searched for it,
+ * else one RepGet makes). The batch is walked in composeRows' order with the
+ * same counting, so the ones asked for are the ones that need it. Never fails
+ * the batch: without fresh pictures the ideas keep the least-used ones.
+ */
+async function addFreshPictures(site: Site, composed: Composed[], material: Material, source: FreshPictureSource): Promise<Composed[]> {
+  if (material.pictures.length === 0) return composed;
+  const used = new Map(material.pictureUse);
+  const requests: FreshRequest[] = [];
+  for (const item of composed) {
+    if (item.direction !== "editorial" || item.slot.pov) continue;
+    const article = articleOf(item.written, material);
+    const picked = editorialPictures(item, material, article, used);
+    const cover = picked[0];
+    if (!cover || timesUsed(cover, used) > 0) requests.push({ key: String(item.slot.slot), title: item.title, keyword: article?.keyword ?? null });
+    addUses(used, picked);
+  }
+  if (requests.length === 0) return composed;
+  const found = await source(site, requests, used).catch((error: unknown) => {
+    console.error("[video] no fresh pictures for the batch", { websiteId: site.id, error: error instanceof Error ? error.message : error });
+    return new Map<string, SitePicture>();
+  });
+  return composed.map((item) => {
+    const fresh = found.get(String(item.slot.slot));
+    return fresh ? { ...item, fresh } : item;
+  });
+}
+
+/** How long a picture counts as used by an idea. */
+const PICTURE_USE_DAYS = 180;
+
+/**
+ * How many of a website's ideas used each picture (plan.images), by
+ * pictureUseKeys: every idea of the last PICTURE_USE_DAYS but the ones skipped
+ * or deleted - a picture only a discarded idea had is free again.
+ */
+export async function readPictureUse(websiteId: string, now: Date = new Date(), executor: Executor = db): Promise<Map<string, number>> {
+  const since = new Date(now.getTime() - PICTURE_USE_DAYS * 86_400_000);
+  const result = await executor.execute(sql`
+    select e->>'url' as url, e->'credit'->>'provider' as provider, e->'credit'->>'providerId' as "providerId", count(*)::int as n
+    from ${videoIdeas} i
+    cross join lateral jsonb_array_elements(case when jsonb_typeof(i.plan->'images') = 'array' then i.plan->'images' else '[]'::jsonb end) as e
+    where i.website_id = ${websiteId}
+      and i.status not in ('skipped', 'deleted')
+      and i.created_at >= ${since.toISOString()}::timestamp
+      and e->>'url' is not null
+    group by 1, 2, 3`);
+  const rows = (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as { url: string; provider: string | null; providerId: string | null; n: number }[];
+  const use = new Map<string, number>();
+  for (const row of rows) {
+    const credit = row.provider && row.providerId ? { provider: row.provider, providerId: row.providerId } : null;
+    for (const key of pictureUseKeys({ url: row.url, credit })) use.set(key, (use.get(key) ?? 0) + Number(row.n));
+  }
+  return use;
+}
+
 export async function readSiteClips(websiteId: string, exceptIdeaId?: string, executor: Executor = db): Promise<SiteClips> {
   const povId = sql<string | null>`${videoIdeas.plan}->'povClip'->>'id'`;
   const hookProvider = sql<string | null>`${videoIdeas.plan}->'hookClip'->'pick'->>'provider'`;

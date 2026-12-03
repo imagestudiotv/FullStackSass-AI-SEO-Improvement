@@ -40,8 +40,9 @@ import { isVideoStorageConfigured, MAX_PHOTO_BYTES, storeSharedFile } from "./st
  *     the large pictures of its main content. Fetched through the SSRF-safe
  *     layer (fetchWithinScope: public addresses only, redirects kept on the
  *     site), 8 s and 768 KB a page, once a week;
- *  3. its newest blog posts', read from its own blog listing (/blog, /news...)
- *     even when RepGet does not write that blog (owner, 2026-11-26).
+ *  3. its newest blog posts' (up to MAX_BLOG_POSTS), read from its own blog
+ *     listing (/blog, /news...) even when RepGet does not write that blog
+ *     (owner, 2026-11-26).
  *
  * Below STOCK_TOP_UP_BELOW pictures of its own, the pool is topped up with
  * licensed stock photos on the website's topics (gatherStock), after its own,
@@ -76,17 +77,20 @@ const PAGES_RETRY_MS = 86_400_000;
 /** A picture that failed to download is tried again after this; a refused one is not. */
 const FAILED_RETRY_MS = 86_400_000;
 const CACHE_DAYS = 180;
-const MAX_COPIES_KEPT = 120;
+const MAX_COPIES_KEPT = 240;
 const MAX_ARTICLES = 12;
 const MAX_ARTICLE_CANDIDATES = 24;
-const MAX_WEBSITE_CANDIDATES = 20;
+const MAX_WEBSITE_CANDIDATES = 72;
 const MAX_EXTRA_PAGES = 5;
 /** Blog posts read from the website's own blog listing (a blog RepGet does not write included). */
-const MAX_BLOG_POSTS = 4;
+/** Its newest posts (client, 2026-12-03: four posts gave repget.com one cover for every idea). */
+const MAX_BLOG_POSTS = 24;
+/** Pages read at the same time. */
+const PAGE_CONCURRENCY = 4;
 /** New downloads one collection may make; the rest wait for the next batch. */
-export const MAX_DOWNLOADS = 12;
-/** The most pictures a website's pool holds. */
-export const MAX_POOL = 24;
+export const MAX_DOWNLOADS = 24;
+/** The most pictures a website's pool holds: enough for every idea of a week to open on its own (client, 2026-12-03). */
+export const MAX_POOL = 72;
 const PAGE_BYTES = 768 * 1024;
 const PICTURE_TIMEOUT_MS = 8_000;
 /** The whole collection's time; what does not fit waits for the next batch. */
@@ -162,7 +166,7 @@ export async function websiteCandidates(site: { url: string; domain?: string | n
   ]);
   if (listing) {
     const postLinks = blogPostLinks(listing.html, listing.finalUrl, inSite, MAX_BLOG_POSTS);
-    const posts = await Promise.all(postLinks.map((url) => (deps.expired() ? null : deps.fetchHtml(url).catch(() => null))));
+    const posts = await inTurn(postLinks, PAGE_CONCURRENCY, (url) => (deps.expired() ? Promise.resolve(null) : deps.fetchHtml(url).catch(() => null)));
     for (const post of posts) if (post) found.push(...picturesInHtml(post.html, post.finalUrl, "website"));
   }
   for (const page of pages) if (page) found.push(...picturesInHtml(page.html, page.finalUrl, "website"));
@@ -430,7 +434,7 @@ const PAGE_HEADERS = {
 };
 
 /** A photo search: the configured providers in turn (Pixabay, then Pexels), the first with results. */
-async function searchStockPhotos(query: string): Promise<StockCandidate[]> {
+export async function searchStockPhotos(query: string): Promise<StockCandidate[]> {
   for (const provider of configuredProviders(STOCK_PROVIDERS)) {
     if (provider.id === "collection") continue;
     const found = await searchProvider(provider, { query, kind: "image", perPage: 15 }).catch(() => [] as StockCandidate[]);
@@ -439,7 +443,8 @@ async function searchStockPhotos(query: string): Promise<StockCandidate[]> {
   return [];
 }
 
-function realDeps(site: { id: string; url: string; domain?: string | null }): PictureDeps {
+/** The real fetching, copying and clock for a website (also fresh-pictures.ts). */
+export function realDeps(site: { id: string; url: string; domain?: string | null }): PictureDeps {
   const started = Date.now();
   const scope = siteScope(site);
   return {
