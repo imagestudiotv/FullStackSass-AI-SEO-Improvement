@@ -109,13 +109,54 @@ describe("releaseFirstArticleIfChecked", () => {
     const { article } = await heldFirst({ research: flagged, researchReviewRequired: true });
     const outcome = await releaseFirstArticleIfChecked(article.id);
     expect(outcome).toMatchObject({ released: false, reason: "checks_failed" });
-    expect(outcome.released ? [] : outcome.failed).toEqual(["Two figures could not be checked.", "A claim has no source."]);
+    // The evidence check's issue holds it; the research note does not (3 Dec 2026).
+    expect(outcome.released ? [] : outcome.failed).toEqual(["Two figures could not be checked."]);
     expect((await read(article.id)).reviewStatus).toBe("pending");
     expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "pending_review" });
 
     // Format held with no research: still named.
     expect(failedChecks({ researchReviewRequired: true, research: null })).toHaveLength(1);
     expect(failedChecks({ researchReviewRequired: false, research: null })).toEqual([]);
+  });
+
+  it("releases a researched first article whose only flags are the research notes, covering its research too", async () => {
+    // As every researched article is saved: notes for the writer, and researchReviewRequired set by them.
+    const noted = { ...READY_RESEARCH, warnings: ["Prices change often: present them as approximate.", "No source names the business."] };
+    const { article } = await heldFirst({ research: noted, researchReviewRequired: true });
+    expect(failedChecks(await read(article.id))).toEqual([]);
+
+    expect(await releaseFirstArticleIfChecked(article.id)).toEqual({ released: true });
+    const row = await read(article.id);
+    expect(row.reviewStatus).toBe("approved");
+    expect(row.researchApprovedHash).toBe(reviewHash(row));
+    expect(row.researchApprovedBy).toBe(AUTO_RELEASE_ACTOR);
+    // Sendable now: without the research approval, the publish gate would still hold it.
+    expect(await checkReleasable(article.id)).toEqual({ ok: true });
+  });
+
+  it("still holds a first article for a format hold, an unfinished evidence check, or a model under test", async () => {
+    const formatNote = "The article does not deliver its format (listicle) after one automatic correction: Only 3 items. Review before publishing.";
+    const heldFormat = { ...READY_RESEARCH, warnings: ["Prices change often.", formatNote] };
+    expect(failedChecks({ researchReviewRequired: true, research: heldFormat })).toEqual([formatNote]);
+
+    // Not researched: the format record says it.
+    const formatCheck = { version: 1, verdict: "held", problems: ["Only 3 items."] };
+    expect(failedChecks({ researchReviewRequired: true, research: null, formatCheck })).toEqual([
+      "The article does not deliver its format after one automatic correction: Only 3 items.",
+    ]);
+
+    const unchecked = { ...READY_RESEARCH, warnings: ["A note."], quality: { issues: [], checked: false } };
+    expect(failedChecks({ researchReviewRequired: true, research: unchecked })).toEqual(["The evidence check did not run to the end."]);
+    const incomplete = { ...READY_RESEARCH, status: "incomplete" };
+    expect(failedChecks({ researchReviewRequired: true, research: incomplete })).toEqual([
+      "The research is incomplete: not enough sources were found.",
+    ]);
+
+    vi.stubEnv("ARTICLE_MODEL_BODY", "some-model-under-test");
+    expect(failedChecks({ researchReviewRequired: true, research: READY_RESEARCH })).toEqual(["A model under test wrote part of this article."]);
+    const { article } = await heldFirst({ research: READY_RESEARCH, researchReviewRequired: true });
+    expect(await releaseFirstArticleIfChecked(article.id)).toMatchObject({ released: false, reason: "checks_failed" });
+    expect((await read(article.id)).reviewStatus).toBe("pending");
   });
 
   it("leaves every later article to the team", async () => {

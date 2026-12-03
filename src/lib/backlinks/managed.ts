@@ -716,6 +716,12 @@ export async function approveArticle(input: {
   expectedHash: string;
   note?: string | null;
   actorEmail: string;
+  /**
+   * The approval also covers the research (its sources, notes and evidence
+   * check), as it always does under the two-step flow. Set only by the
+   * first-article release, whose automatic checks are that review.
+   */
+  coversResearch?: boolean;
 }): Promise<{ reviewVersion: number; placements: number }> {
   return db.transaction(async (tx) => {
     await lockNotInFlight(tx, input.articleId);
@@ -756,7 +762,7 @@ export async function approveArticle(input: {
       review page shows the sources and their warnings for that reason.
     */
     const twoStep = await twoStepArticles(tx);
-    const coversResearch = article.researchReviewRequired && twoStep;
+    const coversResearch = article.researchReviewRequired && (twoStep || input.coversResearch === true);
     const [updated] = await tx
       .update(articles)
       .set({
