@@ -331,7 +331,8 @@ export function alignPlan(plan: ShotPlan, script: VideoScript): ShotPlan {
   const points = plan.scenes.slice(1, -2);
   const wantedPoints = parts - 3;
   const lastPoint = points[points.length - 1] ?? hook;
-  const nextPoints = Array.from({ length: wantedPoints }, (_, index) => points[index] ?? { ...lastPoint, transition: lastPoint.transition });
+  // A copied look has no footage picked for it (its clip stays the original's): chosen when the video is made.
+  const nextPoints = Array.from({ length: wantedPoints }, (_, index) => points[index] ?? { ...lastPoint, transition: lastPoint.transition, pick: null });
   const scenes = [hook, ...nextPoints, ...tail].slice(0, parts);
   const next = { ...plan, scenes };
   return { ...next, recipe: recipeOf(next) };

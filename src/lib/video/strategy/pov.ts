@@ -209,7 +209,7 @@ export function movesOffMadeClips(
         plan: {
           ...idea.plan,
           povClip: { ...povClip, id: next },
-          scenes: (idea.plan.scenes ?? []).map((scene) => (before !== undefined && scene.visual?.query === before ? { ...scene, visual: { ...scene.visual, query: after } } : scene)),
+          scenes: (idea.plan.scenes ?? []).map((scene) => (before !== undefined && scene.visual?.query === before ? { ...scene, visual: { ...scene.visual, query: after }, pick: null } : scene)),
         },
         from: { provider: AI_PROVIDER, id: povClip.id },
       });

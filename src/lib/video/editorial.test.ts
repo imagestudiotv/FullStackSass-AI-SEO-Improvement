@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/db", () => ({ db: {} }));
 
 import {
+  addUses,
   dedupePictures,
   editorialAssets,
   editorialParts,
@@ -91,6 +92,13 @@ describe("which pictures count", () => {
     expect(isLikelyPhoto({ url: "https://shop.example/a.jpg", alt: null, width: 1200, height: 800 })).toBe(true);
   });
 
+  it("refuses a video's thumbnail: a frame made to sell the video, with its own words (client, 2026-12-03)", () => {
+    const ok = { alt: null, width: 1280, height: 720 };
+    expect(isLikelyPhoto({ url: "https://i.ytimg.com/vi_webp/PqNu8DzBlTQ/maxresdefault.webp", ...ok })).toBe(false);
+    expect(isLikelyPhoto({ url: "https://img.youtube.com/vi/abc/hqdefault.jpg", ...ok })).toBe(false);
+    expect(isLikelyPhoto({ url: "https://i.vimeocdn.com/video/123-abc-d_1280", ...ok })).toBe(false);
+  });
+
   it("knows one picture in its sizes and copies", () => {
     expect(pictureKey("https://www.shop.example/uploads/team-1024x683.jpg?ver=2")).toBe(pictureKey("https://shop.example/uploads/team.jpg"));
     expect(pictureKey("https://shop.example/uploads/team-scaled.jpg")).toBe(pictureKey("https://shop.example/uploads/team.jpg"));
@@ -173,6 +181,42 @@ describe("an idea's pictures", () => {
   it("put landscape and portrait photographs before near-squares", () => {
     const square = image(7, { width: 1000, height: 1000 });
     expect(urls(picturesForIdea([square, image(8)], null, 0))).toEqual([8, 7]);
+  });
+
+  // Client, 2026-12-03: "Each content should have a different picture ... There is no sense to post the same thing 10 times".
+  it("are the ones the website's ideas used least first, so every idea opens on a picture no other idea has", () => {
+    const used = new Map<string, number>();
+    const covers: number[] = [];
+    for (let idea = 0; idea < 6; idea += 1) {
+      const chosen = picturesForIdea(pool, null, idea, 1, "", used);
+      covers.push(urls(chosen)[0]);
+      addUses(used, chosen);
+    }
+    expect(new Set(covers).size).toBe(6);
+    // Once all were used, the least-used again - its own article's still first among equals.
+    addUses(used, [image(2)]);
+    expect(urls(picturesForIdea(pool, "a", 0, 8, "", used))).toEqual([1, 3, 4, 5, 6, 2]);
+  });
+
+  it("count a stock photo copied twice once, by its provider and id", () => {
+    const credit = { provider: "pixabay", providerId: "77", author: null, licence: "Pixabay" };
+    const first = image(1, { source: "stock", articleId: null, alt: "studio", credit });
+    const again = image(2, { source: "stock", articleId: null, alt: "studio", credit });
+    const used = new Map<string, number>();
+    addUses(used, [first]);
+    const other = image(3, { source: "stock", articleId: null, alt: "studio", credit: { ...credit, providerId: "78" } });
+    expect(urls(picturesForIdea([again, other], null, 0, 8, "studio"))).toEqual([2, 3]);
+    expect(urls(picturesForIdea([again, other], null, 0, 8, "studio", used))).toEqual([3, 2]);
+  });
+
+  it("put the website's pictures about the idea's words first: their alt text or the page they are on", () => {
+    const pages = [
+      image(1, { source: "website", articleId: null, alt: null, pageUrl: "https://shop.example/blog/small-business-grants" }),
+      image(2, { source: "website", articleId: null, alt: null, pageUrl: "https://shop.example/blog/website-title" }),
+      image(3, { source: "website", articleId: null, alt: "A strong website title, before and after", pageUrl: "https://shop.example/" }),
+    ];
+    expect(urls(picturesForIdea(pages, null, 0, 8, "Fix your website title in five minutes"))).toEqual([2, 3, 1]);
+    expect(urls(picturesForIdea(pages, null, 0, 8, ""))).toEqual([1, 2, 3]);
   });
 });
 

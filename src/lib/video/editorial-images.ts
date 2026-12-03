@@ -73,6 +73,14 @@ const NOT_PHOTO = new Set([
 /** Hosts that serve tracking pixels and ad beacons, never pictures. */
 const TRACKING_HOSTS = /(^|\.)(facebook\.com|facebook\.net|google-analytics\.com|googletagmanager\.com|doubleclick\.net|googlesyndication\.com|bing\.com|linkedin\.com|twitter\.com|t\.co|pinterest\.com|hotjar\.com|clarity\.ms|gravatar\.com|wp\.com\/latex)$/i;
 
+/**
+ * Hosts of a video's thumbnail (an embedded YouTube or Vimeo player): a frame
+ * made to sell a video, usually with its own big words - never a slide's
+ * photograph (client, 2026-12-03: repget.com's home-page video thumbnail was
+ * the cover of every carousel).
+ */
+const VIDEO_THUMBNAIL_HOSTS = /(^|\.)(ytimg\.com|img\.youtube\.com|vimeocdn\.com|vumbnail\.com)$/i;
+
 const PHOTO_EXTENSION = /\.(jpe?g|png|webp|avif)$/i;
 const OTHER_EXTENSION = /\.[a-z0-9]{2,5}$/i;
 
@@ -87,7 +95,7 @@ export function isLikelyPhoto(candidate: Pick<PictureCandidate, "url" | "alt" | 
     return false;
   }
   if (url.protocol !== "https:" && url.protocol !== "http:") return false;
-  if (TRACKING_HOSTS.test(url.hostname)) return false;
+  if (TRACKING_HOSTS.test(url.hostname) || VIDEO_THUMBNAIL_HOSTS.test(url.hostname)) return false;
   const file = decodeURIComponent(url.pathname.split("/").pop() ?? "").toLowerCase();
   // A known non-photo extension (svg, gif, ico, pdf...) is refused; none at all is a CDN address and may be fine.
   if (OTHER_EXTENSION.test(file) && !PHOTO_EXTENSION.test(file)) return false;
@@ -343,6 +351,9 @@ const COMMON = new Set([
 /** An idea's (or a photo's) words worth matching: 3 letters or more, not COMMON. */
 const meaningful = (text: string | null | undefined) => words(text ?? "").filter((word) => word.length > 2 && !COMMON.has(word));
 
+/** An idea's words worth a stock search or a match (meaningful). */
+export const ideaWords = (text: string | null | undefined): string[] => meaningful(text);
+
 /** How many of an idea's words a stock photo's alt text (its tags) shares. */
 function topicHits(picture: { alt: string | null }, topic: ReadonlySet<string>): number {
   if (topic.size === 0) return 0;
@@ -360,6 +371,39 @@ export function stockMatches(picture: { alt: string | null }, topic: ReadonlySet
 }
 
 /**
+ * How many of a website's ideas used each picture (lib/video/ideas.ts
+ * readPictureUse): by pictureUseKeys - its address, and a stock or AI photo's
+ * provider and id too, so a photo copied twice still counts once.
+ */
+export type PictureUse = ReadonlyMap<string, number>;
+const NO_USE: PictureUse = new Map();
+
+/** The keys a picture's uses are counted under (see PictureUse). */
+export function pictureUseKeys(picture: { url: string; credit?: { provider: string; providerId: string } | null }): string[] {
+  return [pictureKey(picture.url), ...(picture.credit ? [`credit:${picture.credit.provider}:${picture.credit.providerId}`] : [])];
+}
+
+/** How many ideas used a picture (the most of its keys). */
+export function timesUsed(picture: { url: string; credit?: { provider: string; providerId: string } | null }, used: PictureUse): number {
+  return Math.max(0, ...pictureUseKeys(picture).map((key) => used.get(key) ?? 0));
+}
+
+/** One more use of each picture (an idea of this batch took them), in `used`. */
+export function addUses(used: Map<string, number>, pictures: readonly { url: string; credit?: { provider: string; providerId: string } | null }[]): void {
+  for (const picture of pictures) for (const key of pictureUseKeys(picture)) used.set(key, (used.get(key) ?? 0) + 1);
+}
+
+/** The words of the last part of a page's address ("/blog/website-title" -> "website title"): what a blog picture is about. */
+function pageWords(pageUrl: string | null | undefined): string {
+  if (!pageUrl) return "";
+  try {
+    return new URL(pageUrl).pathname.split("/").filter(Boolean).pop()?.replace(/[-_]+/g, " ") ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
  * An idea's pictures, cover first: those of the article it is about, then the
  * website's other articles', then its pages' - the other articles' and the
  * pages' turned by the idea's place in the batch, so the day's ideas open on
@@ -368,7 +412,14 @@ export function stockMatches(picture: { alt: string | null }, topic: ReadonlySet
  * idea (`topic`, its title and keyword: stockMatches), the closest first.
  * At most `max`, each once; none at all makes a video of words alone.
  */
-export function picturesForIdea(pool: SitePicture[], articleId: string | null | undefined, index: number, max = MAX_IDEA_PICTURES, topic = ""): EditorialImage[] {
+export function picturesForIdea(
+  pool: SitePicture[],
+  articleId: string | null | undefined,
+  index: number,
+  max = MAX_IDEA_PICTURES,
+  topic = "",
+  used: PictureUse = NO_USE,
+): EditorialImage[] {
   const own = articleId ? photosFirst(pool.filter((picture) => picture.articleId === articleId)) : [];
   const articles = photosFirst(pool.filter((picture) => picture.source === "article" && (!articleId || picture.articleId !== articleId)));
   const pages = photosFirst(pool.filter((picture) => picture.source === "website"));
@@ -379,7 +430,21 @@ export function picturesForIdea(pool: SitePicture[], articleId: string | null | 
     .map((picture, order) => ({ picture, order, hits: topicHits(picture, topicWords) }))
     .sort((a, b) => b.hits - a.hits || a.order - b.order)
     .map((entry) => entry.picture);
-  const ordered = dedupePictures([...own, ...rotate(articles, shift), ...rotate(pages, shift), ...stock]);
+  const ownUrls = new Set(own.map((picture) => picture.url));
+  // Never the same pictures in every idea (client, 2026-12-03: "Every video or carousel photo should having different
+  // graphic"): the ones the website's ideas used least come first - so the cover is one no other idea had while
+  // there are any - then the idea's own article's, then the website's pictures about the idea's words (their alt
+  // text and the page they are on), then the usual order.
+  const ordered = dedupePictures([...own, ...rotate(articles, shift), ...rotate(pages, shift), ...stock])
+    .map((picture, order) => ({
+      picture,
+      order,
+      uses: timesUsed(picture, used),
+      own: ownUrls.has(picture.url) ? 0 : 1,
+      hits: picture.source === "stock" ? 0 : topicHits({ alt: `${picture.alt ?? ""} ${pageWords(picture.pageUrl)}` }, topicWords),
+    }))
+    .sort((a, b) => a.uses - b.uses || a.own - b.own || b.hits - a.hits || a.order - b.order)
+    .map((entry) => entry.picture);
   return ordered
     .slice(0, Math.max(0, max))
     .map(({ url, alt, source, pageUrl, width, height, graphic, credit }) => ({ url, alt, source, pageUrl, width, height, ...(graphic ? { graphic } : {}), ...(credit ? { credit } : {}) }));
@@ -418,9 +483,12 @@ export function editorialSceneMedia(images: readonly EditorialImage[], parts: re
 /** The licence recorded for a website's own picture. */
 export const OWN_PICTURE_LICENCE = "The website's own picture";
 
+/** The credit provider of a picture RepGet made for one idea (fresh-pictures.ts), when no other picture was left. */
+export const AI_PICTURE_PROVIDER = "ai";
+
 /**
- * An editorial video's assets, made from its plan's pictures (never AI; stock
- * only when the website had too few of its own): one per shown part, the ones already resolved (a retry) kept.
+ * An editorial video's assets, made from its plan's pictures (the website's own;
+ * stock or one RepGet made when it had none left - fresh-pictures.ts): one per shown part, the ones already resolved (a retry) kept.
  */
 export function editorialAssets(images: readonly EditorialImage[], parts: readonly number[], existing: readonly StoredAsset[] = []): StoredAsset[] {
   const kept = existing.filter((asset) => parts.includes(asset.sceneIndex));
@@ -434,8 +502,8 @@ export function editorialAssets(images: readonly EditorialImage[], parts: readon
         sceneIndex: part,
         url: image.url,
         kind: "image" as const,
-        // A stock photo keeps its provider, author and licence for the record.
-        source: image.credit ? ("stock" as const) : ("article" as const),
+        // A stock photo keeps its provider, author and licence for the record; one RepGet made (provider "ai") is an AI image.
+        source: image.credit ? (image.credit.provider === AI_PICTURE_PROVIDER ? ("ai_image" as const) : ("stock" as const)) : ("article" as const),
         provider: image.credit?.provider ?? image.source,
         providerId: image.credit?.providerId ?? null,
         licence: image.credit?.licence ?? OWN_PICTURE_LICENCE,
