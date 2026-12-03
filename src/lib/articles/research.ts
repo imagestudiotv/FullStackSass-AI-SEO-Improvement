@@ -388,17 +388,39 @@ ${dataRule("website_page")} ${dataRule("business_profile")}`,
  * before storage (lib/articles/outside-links.ts) and a correction pass is
  * not worth paying for. A link to an address nobody supplied still is: it
  * suggests a fact from memory.
+ *
+ * The business's own website is not an outside address (3 Dec 2026): since
+ * the writer is handed the site's verified pages to link (brief.sitePages,
+ * lib/articles/site-pages.ts), a link to any page on that site is an internal
+ * link, which the link guard verifies separately (lib/articles/link-guard.ts).
+ * Before this, every first article with internal links was held for review.
  */
 export function citationIssues(html: string, research: ResearchBrief, brief: ArticleBrief): string[] {
   const $ = load(html);
   const allowed = new Set([
     ...research.sources.map(s => s.url), ...brief.socialLinks.map(s => s.url),
     ...(brief.backlink ? [brief.backlink.url] : []),
+    ...(brief.sitePages ?? []).map(page => page.url),
   ]);
+  const ownHosts = new Set((brief.sitePages ?? []).map(page => hostOf(page.url)).filter((host): host is string => host !== null));
   const links = $("a[href]").map((_, node) => $(node).attr("href")!).get();
   const issues: string[] = [];
-  if (links.some(url => !url.startsWith("#") && !allowed.has(url))) issues.push("The draft contains a link outside the supplied sources.");
+  const outside = (url: string) => {
+    if (url.startsWith("#") || allowed.has(url)) return false;
+    const host = hostOf(url);
+    return !(host !== null && ownHosts.has(host));
+  };
+  if (links.some(outside)) issues.push("The draft contains a link outside the supplied sources.");
   return issues;
+}
+
+/** A link's host without "www.", or null for a relative or unreadable address. */
+function hostOf(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase().replace(/^www./, "");
+  } catch {
+    return null;
+  }
 }
 
 export async function checkResearchEvidence(
