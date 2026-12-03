@@ -404,6 +404,67 @@ export const AI_HOOK_LIBRARY: readonly AiHookClip[] = [
     prompt:
       "Minimal flat 2D animation on a plain black background: two simple white stick figures stand on a thin white ground line at the bottom, both facing a glowing white basketball hoop high in the middle of the frame. The figure on the left holds a ball and keeps adjusting his aim, raising and lowering it, small thought dots floating above his head, but never throws. The figure on the right throws ball after ball: the first misses and bounces away, the second hits the rim, and at about 7 seconds the third swishes through the hoop, which flashes bright red with a soft red glow while the left figure is still aiming. Clean vector style, smooth motion, vertical 9:16 framing, the hoop in the upper third, one continuous shot, no cuts. Simple sound effects only, no music, no dialogue, no text, no letters, no labels, no captions, no logos.",
   },
+  // Batch 5, 2026-12-03 (client, 2026-12-02: "10 new AI videos"): 5 hook clips + 5 POV clips; 9 hook takes made, 5 kept (puzzles and tall stacks failed twice, see AI_REJECTED_TAKES).
+  // scattered wooden blocks float up and stack themselves into a neat tower
+  {
+    id: "2026-12-03-blocks-build-themselves",
+    type: "impossible",
+    tags: ["automation", "on autopilot", "does itself", "while you sleep", "system", "builds itself", "hands off"],
+    climaxMs: 5000,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-03",
+    prompt:
+      "A clean light oak table in a bright minimalist room, soft daylight. About twenty plain natural wooden building blocks lie scattered and jumbled on the table. With no hands and no one in the frame, the blocks start to slide, lift into the air one by one and float into place, stacking themselves into a neat, perfectly straight tower. At about 5 seconds the last block lands softly on the top with a small click and the finished tower stands perfectly still in the centre. Photorealistic, vertical 9:16 framing, the tower in the lower two thirds, the top fifth of the frame plain light wall, static camera, one continuous shot, no cuts. Natural wooden clack sounds only, no music, no dialogue, no text, no letters, no captions, no logos.",
+  },
+  // a crumpled paper ball opens up by itself into a flat, blank sheet
+  {
+    id: "2026-12-03-paper-uncrumples",
+    type: "impossible",
+    tags: ["fixed", "back on track", "clean slate", "undo the mess", "starting over", "sorted", "fresh start"],
+    climaxMs: 5000,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-03",
+    prompt:
+      "A tightly crumpled ball of plain white paper lies alone in the centre of a clean light oak desk in a bright minimalist room, soft daylight. With no hands and no one in the frame, the paper ball slowly starts to open up by itself, unfolding and smoothing out, the creases fading away, and at about 5 seconds it lies there as one perfectly flat, smooth, blank white sheet with no creases at all, and stays perfectly still until the end. The paper is completely blank. Photorealistic, vertical 9:16 framing, the paper in the lower two thirds, the top fifth of the frame plain light wall, static camera at a slight angle above the desk, one continuous shot, no cuts. Soft paper rustle sounds only, no music, no dialogue, no text, no letters, no writing, no captions, no logos.",
+  },
+  // a water bottle flipped high lands upright on the table
+  {
+    id: "2026-12-03-bottle-flip-lands",
+    type: "anticipation",
+    tags: ["first try", "nailed it", "finally works", "it landed", "one shot", "wait for it", "success"],
+    climaxMs: 3900,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-03",
+    prompt:
+      "A clear plastic water bottle, one third full of water, with no label, stands on a plain white table in a bright modern office. A hand comes in from the right, picks it up and flips it high into the air. The bottle spins end over end in slow motion, the water sloshing inside, and at about 4 seconds it lands perfectly upright on its base with a firm thud, wobbles once and stands still in the centre of the table. The hand gives a quick small celebratory fist off to the side and leaves the frame. Photorealistic, vertical 9:16 framing, the bottle centred, the top fifth of the frame plain bright wall, static camera, one continuous shot, no cuts. Natural sound effects only, no music, no dialogue, no text, no letters, no captions, no logos, no brand marks.",
+  },
+  // a golf ball rolls to the lip of the hole, pauses and drops in
+  {
+    id: "2026-12-03-long-putt-curve",
+    type: "anticipation",
+    tags: ["patience", "long game", "it pays off", "finally", "goal", "results take time", "aim"],
+    climaxMs: 6250,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-03",
+    prompt:
+      "Low camera close to the ground on a bright green golf putting green on a sunny morning. A white golf ball rolls towards the camera on a long, slow, curving path across the slope, bending left then right, slowing down more and more near a hole with a small white flag pole. It looks like it will stop just short, pauses on the very lip of the hole for a breathless second, and at about 6 seconds it tips over the edge and drops into the hole. Photorealistic, vertical 9:16 framing, the hole in the lower third, the top fifth of the frame soft green background, static camera, one continuous shot, no cuts. Natural sound only, no music, no dialogue, no text, no letters, no captions, no logos.",
+  },
+  // a full coffee mug slides to the table edge, tips over it and rocks back
+  {
+    id: "2026-12-03-mug-table-edge",
+    type: "danger",
+    tags: ["close call", "almost lost it", "just in time", "on the edge", "risky", "saved", "near miss"],
+    climaxMs: 4900,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-03",
+    prompt:
+      "Close-up, low camera at table height. A plain white ceramic coffee mug full of black coffee, with no logo and no writing, slides slowly across a smooth wooden table towards the edge on its own, the coffee rippling. It keeps sliding until about 4 seconds, when it stops right at the very edge of the table with almost half of its base hanging over the drop, tilting slightly and wobbling once, and then it settles and stays still on the edge without falling. Photorealistic, vertical 9:16 framing, the mug and the table edge in the lower two thirds, the top fifth of the frame a soft blurred bright kitchen wall, static camera, one continuous shot, no cuts. Natural sound only, no music, no dialogue, no text, no letters, no captions, no logos.",
+  },
 ];
 
 /** The checked POV clips, newest batch last (ids "<day>-pov-<subject>"). */
@@ -610,6 +671,57 @@ export const AI_POV_LIBRARY: readonly AiPovClip[] = [
     prompt:
       "Photorealistic funny meme video. A fluffy grey kitten sits on a sofa cushion in front of a tablet propped up against a pillow, the screen glowing softly. The kitten leans in, its eyes widen, its mouth slowly drops open in disbelief, and at about 6 seconds it leans all the way back in shock and looks at the camera. Vertical 9:16 framing, the kitten in the lower two thirds, the top fifth of the frame calm and empty for a caption added later. One continuous shot, no cuts. No readable screen content, no text, no captions, no logos, no watermark.",
   },
+  // Batch 3, 2026-12-03: 5 new reaction characters (the hedgehog remade after a check: a jump cut).
+  {
+    id: "2026-12-03-pov-otter-clapping",
+    shows: "A sea otter floating on its back claps its paws excitedly and squeals with joy.",
+    tags: ["celebrating", "great news", "excited", "it worked", "win", "first sale", "happy"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-03",
+    prompt:
+      "Photorealistic funny meme video. A sea otter floats on its back in calm, sparkling blue water on a sunny day, holding its paws on its chest. It looks at the camera, its eyes widen, and at about 4 seconds it starts clapping its little paws together excitedly again and again, wiggling with joy. Vertical 9:16 framing, the otter in the lower two thirds, the top fifth of the frame calm water for a caption added later. One continuous shot, no cuts. No text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-03-pov-alpaca-unimpressed",
+    shows: "An alpaca in a small knitted scarf chews slowly and stares at the camera, totally unimpressed, then turns away.",
+    tags: ["unimpressed", "not again", "same old advice", "boring", "heard it before", "deadpan", "really?"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-03",
+    prompt:
+      "Photorealistic funny meme video. A fluffy cream-coloured alpaca wearing a small red knitted scarf stands in a green meadow with soft hills behind it. It stares straight into the camera with a flat, deadpan, unimpressed face, chewing slowly from side to side. At about 6 seconds it blinks once, very slowly, and turns its head away from the camera as if it has heard enough. Vertical 9:16 framing, the alpaca's head and neck in the lower two thirds, the top fifth of the frame plain soft sky for a caption added later. One continuous shot, no cuts. No text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-03-pov-hedgehog-blanket-burrow",
+    shows: "A hedgehog peeks at a glowing laptop, then burrows under a small blanket until only its face peeks out.",
+    tags: ["avoiding it", "procrastinating", "hiding from tasks", "monday", "too much to do", "nope", "overwhelmed"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-03",
+    prompt:
+      "Photorealistic funny meme video. A small round hedgehog sits on a soft grey sofa cushion. On its right an open laptop stands still, its screen glowing softly with no readable content; on its left a small knitted light blue blanket lies loosely bunched up on the cushion. The hedgehog looks at the laptop screen, its nose twitching, then at about 5 seconds it turns away, pushes its head under the edge of the blanket and slowly burrows in, the blanket rising over its back, until only its little face peeks out from under the blanket, looking at the camera. The laptop and the camera do not move. Vertical 9:16 framing, the hedgehog in the lower two thirds, the top fifth of the frame calm and empty for a caption added later. One continuous shot, no cuts, the same angle from start to end. No readable screen content, no text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-03-pov-red-panda-arms-up",
+    shows: "A red panda turns, sees something, and rears up on its hind legs with both arms raised in surprise.",
+    tags: ["surprised", "wait what", "shocked", "sudden", "plot twist", "did not see that coming", "alarm"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-03",
+    prompt:
+      "Photorealistic funny meme video. A red panda sits on a wooden platform among green leaves, munching calmly. At about 4 seconds it turns its head, freezes, then rears up onto its hind legs and throws both front arms up wide above its head in surprise, holding the pose with its mouth slightly open, staring at the camera. Vertical 9:16 framing, the red panda in the lower two thirds, the top fifth of the frame soft green blur for a caption added later. One continuous shot, no cuts. No text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-03-pov-cutout-duck-headphones",
+    shows: "A cut-out duck in big headphones bobs its head happily to music, eyes half closed, in the zone.",
+    tags: ["in the zone", "focused", "vibing", "flow", "while it runs", "no stress", "deep work"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-03",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a white duck wearing large black over-ear headphones, with a slightly rough hand-cut white edge like a sticker, bobs its head up and down in rhythm, eyes half closed, completely in the zone, swaying a little from side to side. Behind it, a still photo of a calm, sunlit home office with plants. At about 6 seconds it does a small happy wiggle with its whole body and keeps bobbing. Vertical 9:16, the duck in the lower two thirds, the top fifth of the frame plain bright wall for a caption added later. One continuous shot, no cuts. No text, no captions, no logos, no watermark.",
+  },
 ];
 
 export function povClipById(id: string): AiPovClip | null {
@@ -632,4 +744,9 @@ export const AI_REJECTED_TAKES: readonly AiRejectedTake[] = [
   { id: "2026-11-26-rooftop-skateboard-gap", madeOn: "2026-11-26", costUsd: 0.56, why: "the skater never jumped the gap, so no danger moment" },
   { id: "2026-11-27-rooftop-gap-jump", madeOn: "2026-11-27", costUsd: 0.56, why: "the gap between the roofs never showed, so no danger moment; remade as 2026-11-27-rooftop-gap-jump-b" },
   { id: "2026-11-27-rooftop-gap-jump-b", madeOn: "2026-11-27", costUsd: 0.56, why: "good take, but rooftop parkour is a copyable risk the platforms restrict (UNSAFE words); not used" },
+  { id: "2026-12-03-puzzle-completes-itself", madeOn: "2026-12-03", costUsd: 0.56, why: "gaps were still open at the end and a glowing ring swept over the puzzle; remade as 2026-12-03-puzzle-last-piece" },
+  { id: "2026-12-03-puzzle-last-piece", madeOn: "2026-12-03", costUsd: 0.56, why: "the three gaps never filled and the loose pieces showed letters; replaced by 2026-12-03-paper-uncrumples" },
+  { id: "2026-12-03-cup-tower-carry", madeOn: "2026-12-03", costUsd: 0.56, why: "the cup tower bent like a rubber tube; remade as 2026-12-03-box-stack-carry" },
+  { id: "2026-12-03-box-stack-carry", madeOn: "2026-12-03", costUsd: 0.56, why: "the stack went from five boxes to three, boxes appeared and vanished; replaced by 2026-12-03-mug-table-edge" },
+  { id: "2026-12-03-pov-hedgehog-blanket-hide", madeOn: "2026-12-03", costUsd: 0.7, why: "a jump at 6.6 s: the hedgehog was suddenly under the blanket and the laptop changed sides; remade as 2026-12-03-pov-hedgehog-blanket-burrow" },
 ];
