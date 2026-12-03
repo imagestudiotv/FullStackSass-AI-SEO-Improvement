@@ -1172,3 +1172,21 @@
     animation: none;
   }
 }
+
+/* The design's scroll hint (repget-icon-motion (10).html: .hint). */
+.rgx-scroll-hint {
+  margin: 24px auto 0;
+  color: #736e67;
+  font-size: 13px;
+  text-align: center;
+}
+@media (max-width: 700px) {
+  .rgx-scroll-hint {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rgx-scroll-hint {
+    display: none;
+  }
+}

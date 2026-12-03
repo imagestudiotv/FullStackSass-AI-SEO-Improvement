@@ -72,7 +72,7 @@ export type Wire = {
 };
 
 export type TilePath = {
-  /** Its size at the start, as a share of its full size: below 1 only where a phone's free space is too small. */
+  /** Its size at the start, as a share of its full size (1: the design's). */
   fit: number;
   x: number;
   y: number;
@@ -81,7 +81,7 @@ export type TilePath = {
   size: number;
 };
 export type AmbientPath = {
-  /** False when no place near its lane keeps it clear of the words and buttons: it stays out. */
+  /** Always true: every small icon is shown, as in the design. */
   shown: boolean;
   side: -1 | 1;
   lane: number;
@@ -134,64 +134,15 @@ function wires(width: number, field: Box): Wire[] {
   return out;
 }
 
-/** Kept between a resting icon and any word or button (2026-12-02 check: tiles sat behind phone buttons). */
-export const CLEARANCE = 10;
-/** A tilted tile's footprint: up to 14 degrees of tilt widen a square by about a fifth. */
-const TILT_ROOM = 1.22;
-
-const grow = (box: Box, by: number): Box => ({ left: box.left - by, top: box.top - by, right: box.right + by, bottom: box.bottom + by });
-
-/**
- * The nearest place to `y`, straight up or down, where a square of `size`
- * centred on `x` overlaps none of `obstacles` and stays between `top` and
- * `bottom`; smaller (`scales`) when no full-size place is free. Null when
- * none is, within `reach` of `y`.
- */
-export function clearSpot({
-  x,
-  y,
-  size,
-  obstacles,
-  top,
-  bottom,
-  reach = Infinity,
-  scales = [1],
-}: {
-  x: number;
-  y: number;
-  size: number;
-  obstacles: readonly Box[];
-  top: number;
-  bottom: number;
-  reach?: number;
-  scales?: readonly number[];
-}): { y: number; scale: number } | null {
-  for (const scale of scales) {
-    const half = (size * scale) / 2;
-    const lo = top + half;
-    const hi = bottom - half;
-    if (lo > hi) continue;
-    const free = (cy: number) => !obstacles.some((o) => x - half < o.right && x + half > o.left && cy - half < o.bottom && cy + half > o.top);
-    const from = Math.min(hi, Math.max(lo, y));
-    for (let d = 0; d <= reach && (from - d >= lo || from + d <= hi); d += 2) {
-      for (const cy of d === 0 ? [from] : [from - d, from + d]) {
-        if (cy >= lo && cy <= hi && free(cy)) return { y: cy, scale };
-      }
-    }
-  }
-  return null;
-}
-
 /**
  * The layout for a hero of this size, with the field and its globe where they
  * are in it (hero pixels) and the tiles' and small icons' rendered sizes.
  *
- * `text` is where the words and buttons outside the field are, and `top`
- * where the header ends over the pinned hero. Each icon starts where the
- * design puts it unless that touches one of them: then at the nearest clear
- * place up or down (a tile also clear of the field), a tile smaller if a
- * phone has no room for it, a small icon left out if nothing near its lane is
- * free. With nothing in the way the design's places stand.
+ * Exactly the design (repget-icon-motion (10).html, measure()): every tile
+ * starts at its fixed share of the hero (DESKTOP_STARTS, or MOBILE_STARTS
+ * under 800px), full size, and every small icon at the edge of its lane. No
+ * icon is ever moved or left out: on 2 Dec a "keep clear of the words" rule
+ * found no free place in a 1600x770 window and hid them all.
  */
 export function heroMotionLayout({
   width,
@@ -200,8 +151,6 @@ export function heroMotionLayout({
   globe,
   tileSizes,
   ambientSize,
-  text = [],
-  top = 0,
 }: {
   width: number;
   height: number;
@@ -209,49 +158,31 @@ export function heroMotionLayout({
   globe: Point;
   tileSizes: readonly number[];
   ambientSize: number;
-  text?: readonly Box[];
-  top?: number;
 }): MotionLayout {
   const starts = width < MOBILE_WIDTH ? MOBILE_STARTS : DESKTOP_STARTS;
-  const words = text.map((box) => grow(box, CLEARANCE));
-  const blocked = [...words, grow(field, CLEARANCE)];
   const spacing = Math.min(54, width * 0.04);
   return {
     width,
     target: globe,
     wires: wires(width, field),
-    tiles: TILES.map((_, i) => {
-      const x = starts[i][0] * width;
-      const size = tileSizes[i] ?? 0;
-      const spot = clearSpot({ x, y: starts[i][1] * height, size: size * TILT_ROOM, obstacles: blocked, top, bottom: height, scales: [1, 0.85, 0.7, 0.55] });
-      // The tiles already placed are in the way of the next ones: two never pile up on a phone.
-      if (spot) {
-        const half = (size * TILT_ROOM * spot.scale) / 2;
-        blocked.push({ left: x - half - 6, top: spot.y - half - 6, right: x + half + 6, bottom: spot.y + half + 6 });
-      }
-      return {
-        x,
-        y: spot?.y ?? starts[i][1] * height,
-        fit: spot?.scale ?? 0,
-        rail: (i < 3 ? 0.055 : 0.945) * width,
-        angle: ANGLES[i],
-        size,
-      };
-    }),
+    tiles: TILES.map((_, i) => ({
+      x: starts[i][0] * width,
+      y: starts[i][1] * height,
+      fit: 1,
+      rail: (i < 3 ? 0.055 : 0.945) * width,
+      angle: ANGLES[i],
+      size: tileSizes[i] ?? 0,
+    })),
     ambient: AMBIENT.map((_, i) => {
       const side = i % 2 === 0 ? -1 : 1;
       const lane = (i % 7) - 3;
-      const x = side < 0 ? width * 0.02 : width * 0.98;
-      const y = globe.y + lane * spacing;
-      // Within its own lane's neighbourhood, so the columns keep their shape.
-      const spot = clearSpot({ x, y, size: ambientSize, obstacles: words, top, bottom: height, reach: Math.max(spacing * 1.5, ambientSize) });
       return {
         side,
         lane,
         phase: (i % 5) * 0.035,
-        x,
-        y: spot?.y ?? y,
-        shown: spot !== null,
+        x: side < 0 ? width * 0.02 : width * 0.98,
+        y: globe.y + lane * spacing,
+        shown: true,
         size: ambientSize,
       };
     }),

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 
 import {
   AMBIENT,
+  LANDED_AT,
   TILES,
   heroMotionFrame,
   heroMotionLayout,
@@ -160,6 +161,7 @@ export function HeroMotion() {
     const form = hero?.querySelector("form");
     const input = form?.querySelector("input");
     const lines = wires.current;
+    const hint = hero?.querySelector<HTMLElement>("[data-hero-hint]") ?? null;
     if (!layer || !hero || !track || !form || !input || !lines) return;
 
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -203,28 +205,6 @@ export function HeroMotion() {
       const trackBox = track.getBoundingClientRect();
       trackTop = trackBox.top + window.scrollY - pin;
       distance = Math.max(1, trackBox.height - box.height);
-      /*
-        What the icons must not rest on: every line of words and every
-        button or link outside the field (the field itself the layout adds),
-        and the header floating over the pinned hero.
-      */
-      const text: Box[] = [];
-      const content = form.closest("[data-hero-content]");
-      if (content) {
-        const range = document.createRange();
-        const walker = document.createTreeWalker(content, NodeFilter.SHOW_TEXT);
-        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-          if (!node.textContent?.trim() || form.contains(node)) continue;
-          range.selectNodeContents(node);
-          for (const rect of range.getClientRects()) if (rect.width > 1 && rect.height > 1) text.push(inHero(rect));
-        }
-        for (const control of content.querySelectorAll("a, button")) {
-          const rect = control.getBoundingClientRect();
-          if (!form.contains(control) && rect.width > 1 && rect.height > 1) text.push(inHero(rect));
-        }
-      }
-      const header = document.querySelector("header");
-      const headerBottom = header ? (parseFloat(getComputedStyle(header).top) || 0) + header.offsetHeight : 0;
       current = heroMotionLayout({
         width: box.width,
         height: box.height,
@@ -232,8 +212,6 @@ export function HeroMotion() {
         globe,
         tileSizes: tiles.current.map((tile) => tile?.offsetWidth ?? 0),
         ambientSize: ambient.current[0]?.offsetWidth ?? 0,
-        text,
-        top: headerBottom - pin,
       });
       if (seed.current) {
         const half = seed.current.offsetWidth / 2;
@@ -286,6 +264,11 @@ export function HeroMotion() {
       if (key === lastKey) return;
       lastKey = key;
       apply(heroMotionFrame(current, progress), !inUse && !motion.matches);
+      // The design's hint: gone within the first eighth of the scroll, hidden once landed.
+      if (hint) {
+        hint.style.opacity = Math.max(0, Math.min(1, 1 - progress * 8)).toFixed(3);
+        hint.style.visibility = progress >= LANDED_AT ? "hidden" : "";
+      }
     };
     function schedule() {
       if (!unmounted && !frame) frame = requestAnimationFrame(draw);
