@@ -15,6 +15,11 @@ This skill has you show commands, outputs and captured artifacts. **Redact every
 
 If the redacted output is not enough to diagnose the bug, say so and ask the user.
 
+## RepGet limits
+
+- Build every loop on a local or throwaway database and faked providers. Never use production credentials or the production database for a loop, and never stress production billing, publishing or paid generators.
+- Even a read-only look at production data, or temporary production instrumentation, needs the owner's OK for this task first (`docs/agents/releases.md`, Owner rules).
+
 ## Phase 1: Build a feedback loop
 
 **This is the skill.** Everything else is mechanical. If you have a **tight** pass/fail signal for the bug (one that goes red on _this_ bug), you will find the cause; bisection, hypothesis-testing, and instrumentation all just consume it. If you don't have one, no amount of staring at code will save you.

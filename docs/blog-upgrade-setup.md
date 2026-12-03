@@ -1,5 +1,7 @@
 # Blog upgrade and the free-articles offer: what changed and how to release it
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 For whoever deploys this work: the client's requests of 8 October 2026 (RepGet blog, Image Studio blog) and the owner's answers of 9 October. Blog editing itself is described in [blog.md](blog.md).
 
 ## What changes for readers and customers

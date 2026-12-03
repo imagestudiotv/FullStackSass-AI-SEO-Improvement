@@ -1,6 +1,6 @@
 {
   "skills": {
-    "code-review": {
+    "spec-review": {
       "commit": "1f8d61cb8488f474a657391d7d7bdb78a36642d7",
       "computedHash": "0754aabfc90c431bd4c6136283c4f950deaec881673747d2e4ea01c5d6081e39",
       "installMode": "copy",
