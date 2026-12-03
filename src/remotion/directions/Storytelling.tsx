@@ -66,7 +66,8 @@ function StoryScene(props: DirectionProps & { part: ProductionPart; index: numbe
   const turnAt = Math.min(Math.round(duration * 0.35), 30);
   const grey = act === "turn" ? interpolate(frame, [0, turnAt - 2, turnAt], [0.2, 1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
   const flash = act === "turn" ? interpolate(frame, [turnAt, turnAt + 7], [0.85, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" }) : 0;
-  const title = spring({ frame: frame - 3, fps, config: { damping: 200, stiffness: 90 } });
+  // The hook is there from the first frame (client, 2026-12-02); a later title rises in.
+  const title = part.role === "hook" ? 1 : spring({ frame: frame - 3, fps, config: { damping: 200, stiffness: 90 } });
   const size = fitFontSize(part.title, 860 - room, 4, part.role === "hook" ? 92 : 74, 50, 0.55);
   return (
     <AbsoluteFill style={{ background: "#000" }}>

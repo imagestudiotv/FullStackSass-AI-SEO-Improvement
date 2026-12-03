@@ -68,7 +68,8 @@ function MemeScene(props: DirectionProps & { part: ProductionPart; index: number
   const bar = part.scene?.overlay?.trim() || part.title;
   const { size, height } = barSize(bar);
   const barTop = safe.top - 30;
-  const barIn = spring({ frame: frame - 1, fps, config: { damping: 16, stiffness: 320, mass: 0.5 } });
+  // The opening's bar is there from the first frame (client, 2026-12-02: the feed and the grid show frame 0); later bars drop in.
+  const barIn = index === 0 ? 1 : spring({ frame: frame - 1, fps, config: { damping: 16, stiffness: 320, mass: 0.5 } });
 
   // Comic timing: setup -> beat -> payoff.
   const beatAt = Math.round(duration * 0.42);
