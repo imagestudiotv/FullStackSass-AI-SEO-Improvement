@@ -312,7 +312,9 @@ export async function discoverPublishedPlacements(): Promise<number> {
  * Target URLs of the network links an article carries, for delivery to send
  * them followed (lib/articles/delivery.ts). Every placement that is or may be
  * in the text: a withdrawn one was unwrapped from it, and a removed one was
- * refunded, so neither is ours to vouch for any more.
+ * refunded, so neither is ours to vouch for any more. With them, the
+ * article's team links (articles.team_links): links a RepGet administrator
+ * added by hand in review, followed the same way (Daniel, 2026-12-03).
  */
 export async function placementUrlsForArticle(articleId: string): Promise<string[]> {
   const rows = await db
@@ -325,7 +327,8 @@ export async function placementUrlsForArticle(articleId: string): Promise<string
         inArray(placements.status, ["pending", "drafted", "published", "live", "unverified"]),
       ),
     );
-  return rows.map((row) => row.url);
+  const [article] = await db.select({ teamLinks: articles.teamLinks }).from(articles).where(eq(articles.id, articleId)).limit(1);
+  return [...rows.map((row) => row.url), ...(article?.teamLinks ?? []).map((link) => link.url)];
 }
 
 export type DuePlacement = {

@@ -1015,6 +1015,14 @@ export const articles = pgTable(
      * generated here.
      */
     formatCheck: jsonb("format_check"),
+    /**
+     * Team links (Daniel, 2026-12-03): links to other websites that a RepGet
+     * administrator added by hand in the Partner Network review editor
+     * (lib/backlinks/managed.ts editReviewedArticle). Sent followed, like a
+     * placement (placementUrlsForArticle); no credits, no topic match. A
+     * customer's own links are never recorded here and stay nofollow.
+     */
+    teamLinks: jsonb("team_links").$type<{ url: string; addedBy: string; addedAt: string }[]>().default([]).notNull(),
     ...timestamps,
   },
   (table) => [

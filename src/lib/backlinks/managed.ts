@@ -1,5 +1,6 @@
 import "server-only";
 
+import * as cheerio from "cheerio";
 import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
 
 import { recordAdminAction } from "@/lib/admin/audit";
@@ -11,6 +12,7 @@ import { readOneAuthority } from "@/lib/authority/metric";
 import { effectiveMinSourceRank, minRankCapFor } from "@/lib/backlinks/authority-cap";
 import { ArticleInFlightError, lockForEdit } from "@/lib/publishing/dispatch";
 import { ensureMonthlyCredits } from "@/lib/backlinks/credits";
+import { comparableLinkUrl } from "@/lib/backlinks/follow";
 import { isRelevantPair } from "@/lib/backlinks/matching";
 import { withdrawPlacement } from "@/lib/backlinks/placements";
 import { db } from "@/lib/db";
@@ -149,6 +151,9 @@ async function lockNotInFlight(tx: Executor, articleId: string) {
 export const IN_FLIGHT_MESSAGE =
   "This article is being delivered to the website right now and can no longer be recalled. Wait for delivery to finish, then change it - the change will need approving again.";
 
+export const REWRITING_MESSAGE =
+  "This article is being rewritten right now. Try again in a few minutes: reload the page once it is finished, then make your change.";
+
 /** The host article, locked, checked against the version the admin saw. */
 async function lockArticle(tx: Executor, articleId: string, expectedVersion: number) {
   await lockNotInFlight(tx, articleId);
@@ -166,6 +171,7 @@ async function lockArticle(tx: Executor, articleId: string, expectedVersion: num
       imageAlt: articles.imageAlt,
       reviewStatus: articles.reviewStatus,
       reviewVersion: articles.reviewVersion,
+      teamLinks: articles.teamLinks,
     })
     .from(articles)
     .where(eq(articles.id, articleId))
@@ -173,6 +179,14 @@ async function lockArticle(tx: Executor, articleId: string, expectedVersion: num
   if (!article) throw new PlacementError("Article not found");
   if (article.reviewVersion !== expectedVersion) {
     throw new PlacementError("Someone else changed this article's review just now. Reload it and try again.");
+  }
+  /*
+    A rewrite (Regenerate, or the team redoing its research) replaces the text
+    while it runs: say so, rather than the "published" message below, which
+    sent an editor looking for a publication that never happened (3 Dec 2026).
+  */
+  if (!article.publishedUrl && (article.status === "queued" || article.status === "generating")) {
+    throw new PlacementError(REWRITING_MESSAGE);
   }
   if (article.status !== "draft" || article.publishedUrl) {
     throw new PlacementError("Links are placed only in articles that are not published yet");
@@ -182,6 +196,57 @@ async function lockArticle(tx: Executor, articleId: string, expectedVersion: num
   }
   if (!article.bodyHtml) throw new PlacementError("This article has not been written yet");
   return article as typeof article & { bodyHtml: string };
+}
+
+/**
+ * The addresses of the links to other websites in sanitised text: the ones
+ * sanitizeHtml marked nofollow (every absolute link off the site's hosts).
+ */
+export function outsideLinkUrls(html: string): string[] {
+  const $ = cheerio.load(html, null, false);
+  const urls = $("a[href]")
+    .toArray()
+    .filter((link) => /(?:^|\s)nofollow(?:\s|$)/i.test($(link).attr("rel") ?? ""))
+    .map((link) => $(link).attr("href") ?? "")
+    .filter(Boolean);
+  return [...new Set(urls)];
+}
+
+export type TeamLink = { url: string; addedBy: string; addedAt: string };
+
+/**
+ * Team links after an administrator's edit (Daniel, 2026-12-03: "Only
+ * administrators can manually insert dofollow backlinks when reviewing
+ * articles"). A link to another website that this edit added - not in the
+ * text before, not a placement - becomes a team link, sent followed
+ * (placementUrlsForArticle). One the edit removed stops being one. Links that
+ * were already in the text (a customer's own) are left as they are: nofollow.
+ */
+export function nextTeamLinks(input: {
+  current: readonly TeamLink[];
+  before: string;
+  after: string;
+  placementUrls: readonly string[];
+  actorEmail: string;
+  now: Date;
+}): { links: TeamLink[]; added: string[] } {
+  const inText = outsideLinkUrls(input.after);
+  const present = new Set(inText.map(comparableLinkUrl));
+  const links = input.current.filter((link) => present.has(comparableLinkUrl(link.url)));
+  const known = new Set([
+    ...outsideLinkUrls(input.before).map(comparableLinkUrl),
+    ...input.placementUrls.map(comparableLinkUrl),
+    ...links.map((link) => comparableLinkUrl(link.url)),
+  ]);
+  const added: string[] = [];
+  for (const url of inText) {
+    const key = comparableLinkUrl(url);
+    if (known.has(key)) continue;
+    known.add(key);
+    added.push(url);
+    links.push({ url, addedBy: input.actorEmail, addedAt: input.now.toISOString() });
+  }
+  return { links, added };
 }
 
 /** Back to pending with a new version: any placement change needs approving. */
@@ -635,7 +700,8 @@ export async function editReviewedArticle(input: ReviewEdit): Promise<{ reviewVe
       .where(eq(websites.id, article.websiteId))
       .limit(1);
     // Sanitised exactly as the customer's editor does: links to the site itself stay followed.
-    const bodyHtml = sanitizeHtml(input.bodyHtml, host ? { siteHosts: siteScope(host).hosts } : {});
+    const sanitizeOptions = host ? { siteHosts: siteScope(host).hosts } : {};
+    const bodyHtml = sanitizeHtml(input.bodyHtml, sanitizeOptions);
     if (!bodyHtml.trim()) throw new PlacementError("The article text cannot be empty");
 
     const next = { ...article, title, slug, metaDescription, bodyHtml };
@@ -662,9 +728,17 @@ export async function editReviewedArticle(input: ReviewEdit): Promise<{ reviewVe
     if (fields.includes("bodyHtml")) {
       await tx.insert(articleVersions).values({ articleId: article.id, bodyHtml: article.bodyHtml });
     }
+    const team = nextTeamLinks({
+      current: article.teamLinks ?? [],
+      before: sanitizeHtml(article.bodyHtml, sanitizeOptions),
+      after: bodyHtml,
+      placementUrls: committed.map((p) => p.targetUrl),
+      actorEmail: input.actorEmail,
+      now: new Date(),
+    });
     const [updated] = await tx
       .update(articles)
-      .set({ title, slug, metaDescription, bodyHtml, wordCount: countWords(bodyHtml), ...reviewReset() })
+      .set({ title, slug, metaDescription, bodyHtml, wordCount: countWords(bodyHtml), teamLinks: team.links, ...reviewReset() })
       .where(eq(articles.id, article.id))
       .returning({ reviewVersion: articles.reviewVersion });
 
@@ -690,6 +764,8 @@ export async function editReviewedArticle(input: ReviewEdit): Promise<{ reviewVe
           wasApproved: article.reviewStatus === "approved",
           version: updated.reviewVersion,
           anchors,
+          teamLinksAdded: team.added,
+          teamLinks: team.links.length,
         },
       },
       tx,
