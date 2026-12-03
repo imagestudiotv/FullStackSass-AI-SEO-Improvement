@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import type { ScenePick, ShotPlan, ShotScene } from "../formats";
-import { choosePick, MAX_PICKS_PER_IDEA, pickCandidate, pickRequests, pickSceneFootage, toPick, withPicks, type PickDeps } from "./scene-picks";
+import { choosePick, fitsScene, footageQueries, keyWords, MAX_PICKS_PER_IDEA, pickCandidate, pickRequests, pickSceneFootage, toPick, withPicks, type PickDeps } from "./scene-picks";
 import type { StockCandidate } from "./types";
 
 /**
@@ -93,7 +93,8 @@ describe("picking a batch's footage", () => {
   };
 
   it("searches each query once, gives no two scenes the same clip, and copies each pick's still", async () => {
-    const d = deps({ "video|office desk": [clip("a"), clip("b")], "video|city": [clip("a"), clip("c")] });
+    const a = clip("a", { tags: ["office", "desk", "city"] });
+    const d = deps({ "video|office desk": [a, clip("b", { tags: ["office", "desk"] })], "video|city": [a, clip("c", { tags: ["city"] })] });
     const picks = await pickSceneFootage(
       [
         { idea: 0, scene: 1, query: "office desk", kind: "video" },
@@ -112,12 +113,12 @@ describe("picking a batch's footage", () => {
   });
 
   it("tries photos when no clip is found, keeps a pick whose still failed, and stops when the time is up", async () => {
-    const photo = clip("p", { kind: "image", durationMs: null });
-    const d = deps({ "image|rare thing": [photo], "video|ok": [clip("v")] }, { still: async (candidate) => (candidate.providerId === "v" ? Promise.reject(new Error("down")) : "https://repget.example/p.jpg") });
+    const photo = clip("p", { kind: "image", durationMs: null, tags: ["rare", "orchid"] });
+    const d = deps({ "image|rare orchid": [photo], "video|ocean waves": [clip("v", { tags: ["ocean", "waves"] })] }, { still: async (candidate) => (candidate.providerId === "v" ? Promise.reject(new Error("down")) : "https://repget.example/p.jpg") });
     const picks = await pickSceneFootage(
       [
-        { idea: 0, scene: 0, query: "rare thing", kind: "video" },
-        { idea: 0, scene: 1, query: "ok", kind: "video" },
+        { idea: 0, scene: 0, query: "rare orchid", kind: "video" },
+        { idea: 0, scene: 1, query: "ocean waves", kind: "video" },
       ],
       new Set(),
       d,
@@ -125,14 +126,60 @@ describe("picking a batch's footage", () => {
     expect(picks.get("0:0")).toMatchObject({ providerId: "p", kind: "image", stillUrl: "https://repget.example/p.jpg" });
     expect(picks.get("0:1")).toMatchObject({ providerId: "v", stillUrl: null });
 
-    const late = deps({ "video|ok": [clip("v")] }, { expired: () => true });
-    expect((await pickSceneFootage([{ idea: 0, scene: 0, query: "ok", kind: "video" }], new Set(), late)).size).toBe(0);
+    const late = deps({ "video|ocean waves": [clip("v", { tags: ["ocean", "waves"] })] }, { expired: () => true });
+    expect((await pickSceneFootage([{ idea: 0, scene: 0, query: "ocean waves", kind: "video" }], new Set(), late)).size).toBe(0);
     expect(late.search).not.toHaveBeenCalled();
   });
 
   it("treats a failed search as nothing found", async () => {
     const d = deps({}, { search: vi.fn(async () => Promise.reject(new Error("429"))) });
-    expect((await pickSceneFootage([{ idea: 0, scene: 0, query: "x", kind: "video" }], new Set(), d)).size).toBe(0);
+    expect((await pickSceneFootage([{ idea: 0, scene: 0, query: "ocean waves", kind: "video" }], new Set(), d)).size).toBe(0);
+  });
+
+  // A real batch, 2026-12-03: the writer's whole sentence as the search found a castle, a lipstick, a green-screen banner.
+  it("takes only footage that fits the scene, searching its key words and shorter ones after - none rather than a wrong one", async () => {
+    const castle = clip("castle", { tags: ["castle", "japan", "osaka", "night"] });
+    const lipstick = clip("lipstick", { tags: ["lipstick", "makeup", "beauty"] });
+    const banner = clip("banner", { tags: ["subscribe", "social media", "green screen"] });
+    const laptop = clip("laptop", { tags: ["laptop", "typing", "work", "office"] });
+    const d = deps({
+      "video|blog post published views": [castle],
+      "video|published views analytics": [],
+      "video|blog post": [castle],
+      "image|blog post published views": [],
+      "video|dashboard connected marketing tools": [lipstick],
+      "video|content shared multiple social": [banner],
+      "video|founder working browser tabs": [],
+      "video|tabs open laptop": [laptop],
+    });
+    const picks = await pickSceneFootage(
+      [
+        { idea: 0, scene: 0, query: "blog post published no views analytics dashboard", kind: "video" },
+        { idea: 0, scene: 1, query: "close up dashboard showing connected marketing tools", kind: "video" },
+        { idea: 0, scene: 2, query: "content being shared across multiple social platforms", kind: "video" },
+        { idea: 0, scene: 3, query: "founder working late multiple browser tabs open laptop", kind: "video" },
+      ],
+      new Set(),
+      d,
+    );
+    expect([...picks.keys()]).toEqual(["0:3"]);
+    expect(picks.get("0:3")?.providerId).toBe("laptop");
+  });
+});
+
+describe("whether footage fits its scene", () => {
+  it("searches the scene's key words, not its filler", () => {
+    expect(keyWords("Close up of a person scrolling the phone, scrolling")).toEqual(["scrolling", "phone"]);
+    expect(footageQueries("founder working late multiple browser tabs open laptop")).toEqual(["founder working browser tabs", "tabs open laptop", "founder working"]);
+    expect(footageQueries("the a of")).toEqual([]);
+  });
+
+  it("needs two of the scene's words in the clip's tags (one for a one-word scene), never a sign or a green screen", () => {
+    expect(fitsScene({ tags: ["subway", "station", "platform"] }, "dashboard showing community distribution across platforms")).toBe(false);
+    expect(fitsScene({ tags: ["phone", "scrolling", "hand"] }, "person scrolling phone browsing online forum")).toBe(true);
+    expect(fitsScene({ tags: ["city"] }, "city")).toBe(true);
+    expect(fitsScene({ tags: ["social media", "phone", "subscribe button"] }, "person posting on social media app phone")).toBe(false);
+    expect(fitsScene({ tags: ["laptop", "typing", "work"] }, "founder working late multiple browser tabs open laptop")).toBe(true);
   });
 
   it("sets the picks on the rows' scenes, the others left as they were", () => {
