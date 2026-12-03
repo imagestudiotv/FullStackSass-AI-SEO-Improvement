@@ -946,7 +946,8 @@ function editorialPictures(
   const picked = picturesForIdea(material.pictures, article?.id ?? null, item.slot.index, undefined, `${item.title} ${article?.keyword ?? ""}`, used);
   if (!item.fresh) return picked;
   const fresh = item.fresh;
-  const { articleId: _articleId, ...cover } = fresh;
+  // The plan's pictures never carry the pool's articleId (picturesForIdea).
+  const cover: EditorialImage = { url: fresh.url, alt: fresh.alt, source: fresh.source, pageUrl: fresh.pageUrl, width: fresh.width, height: fresh.height, ...(fresh.graphic ? { graphic: true } : {}), ...(fresh.credit ? { credit: fresh.credit } : {}) };
   return [cover, ...picked.filter((picture) => pictureKey(picture.url) !== pictureKey(fresh.url))].slice(0, MAX_IDEA_PICTURES);
 }
 
