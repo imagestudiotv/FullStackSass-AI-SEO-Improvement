@@ -8,7 +8,7 @@ import {
   TILES,
   heroMotionFrame,
   heroMotionLayout,
-  trackProgress,
+  heroMotionProgress,
   type Box,
   type MotionFrame,
   type MotionLayout,
@@ -122,9 +122,11 @@ const transform = ({ x, y, rotate, scale }: Placement) =>
  * throttled to one frame; each frame sets only transforms and opacities.
  *
  * While the field is in use (focused or filled in), everything stays landed,
- * so nothing crosses the field as someone types. Under reduced motion there
- * are no tiles, no pinned scroll and the wires stand still
- * (hero.module.css, hero-motion.module.css).
+ * so nothing crosses the field as someone types. Under reduced motion (owner,
+ * 3 Dec 2026) every tile and small icon stands still at its start (frame 0),
+ * the field is never landed, nothing pins, scrolling moves nothing, the
+ * scroll hint is hidden and the wires stand still with no dots
+ * (heroMotionProgress, hero.module.css, hero-motion.module.css).
  */
 export function HeroMotion() {
   const root = useRef<HTMLDivElement>(null);
@@ -257,13 +259,14 @@ export function HeroMotion() {
     const draw = () => {
       frame = 0;
       if (!current) return;
-      // In use, or no motion wanted: everything stays where it lands.
+      // In use: everything stays landed. No motion wanted: everything stays at its start, never landed.
+      const still = motion.matches;
       const inUse = form.contains(document.activeElement) || input.value !== "";
-      const progress = inUse || motion.matches ? 1 : trackProgress(window.scrollY, trackTop, distance);
-      const key = `${progress.toFixed(4)} ${inUse}`;
+      const progress = heroMotionProgress({ still, inUse, scrollY: window.scrollY, trackTop, distance });
+      const key = `${progress.toFixed(4)} ${inUse} ${still}`;
       if (key === lastKey) return;
       lastKey = key;
-      apply(heroMotionFrame(current, progress), !inUse && !motion.matches);
+      apply(heroMotionFrame(current, progress), !inUse && !still);
       // The design's hint: gone within the first eighth of the scroll, hidden once landed.
       if (hint) {
         hint.style.opacity = Math.max(0, Math.min(1, 1 - progress * 8)).toFixed(3);

@@ -264,3 +264,28 @@ export function heroMotionFrame(layout: MotionLayout, progress: number): MotionF
 export function trackProgress(scrollY: number, trackTop: number, distance: number): number {
   return clamp((scrollY - trackTop) / Math.max(1, distance));
 }
+
+/**
+ * The progress to draw now. Under reduced motion (owner, 3 Dec 2026): always
+ * 0 - every tile and small icon standing still at its start, whatever the
+ * scroll and whether the field is in use - and, since nothing has arrived,
+ * the field is never landed. Otherwise the field in use (focused or filled
+ * in) holds everything landed, and the scroll drives the rest.
+ */
+export function heroMotionProgress({
+  still,
+  inUse,
+  scrollY,
+  trackTop,
+  distance,
+}: {
+  still: boolean;
+  inUse: boolean;
+  scrollY: number;
+  trackTop: number;
+  distance: number;
+}): number {
+  if (still) return 0;
+  if (inUse) return 1;
+  return trackProgress(scrollY, trackTop, distance);
+}
