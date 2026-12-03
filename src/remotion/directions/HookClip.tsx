@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import { AbsoluteFill, Freeze, OffthreadVideo, Sequence, interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 
+import { clipAudible } from "../../lib/video/clip-sound";
 import type { HookType } from "../../lib/video/formats";
 import { hookCaptionLook } from "../caption-looks";
 import { cleanClipText } from "../clip-text";
@@ -70,6 +71,30 @@ export function hookRoom(props: DirectionProps, part: ProductionPart, fps: numbe
   return part.role === "point" && hookShown(props, fps)?.timing.inset ? HOOK_ROOM : 0;
 }
 
+/**
+ * The frame the hook clip's full-screen opening ends on, or null without one:
+ * where a video on its AI clip's own sound starts its music (Reel.tsx).
+ */
+export function hookOpenEnd(props: DirectionProps, fps: number): number | null {
+  const shown = hookShown(props, fps);
+  return shown && shown.clip ? shown.timing.open.from + shown.timing.open.frames : null;
+}
+
+/** The fade of the clip's own sound at the cut, in frames (about 0.3 s). */
+const SOUND_FADE_FRAMES = 9;
+/** The clip's own sound under the voice: present, never over it. */
+const SOUND_UNDER_VOICE = 0.35;
+
+/**
+ * The hook clip's own volume while full screen (1 = as made), or 0: only one
+ * of RepGet's AI clips, never Pixabay's, and only on "original" or "both"
+ * (lib/video/clip-sound.ts; client, 2026-12-03). The corner box stays silent.
+ */
+function hookSoundLevel(props: DirectionProps): number {
+  if (props.plan?.hookClip?.pick?.provider !== "ai" || !clipAudible(props.clipSound)) return 0;
+  return props.timeline.voiced ? SOUND_UNDER_VOICE : 1;
+}
+
 export function HookClipLayer(props: DirectionProps) {
   const { fps } = useVideoConfig();
   const shown = hookShown(props, fps);
@@ -99,15 +124,16 @@ export function HookClipLayer(props: DirectionProps) {
 
 type ClipProps = { clip: SceneMedia | null; segment: HookSegment; query?: string };
 
-/** The clip from segment.clipFrom at segment.rate, held on its last played frame after segment.playFrames. */
-function ClipVideo({ clip, segment, query, style, pal, seed }: ClipProps & { style?: CSSProperties; pal: DirectionProps["pal"]; seed: number }) {
+/** The clip from segment.clipFrom at segment.rate, held on its last played frame after segment.playFrames; its own sound at `level` (0 = muted), faded out at the cut. */
+function ClipVideo({ clip, segment, query, style, pal, seed, level = 0 }: ClipProps & { style?: CSSProperties; pal: DirectionProps["pal"]; seed: number; level?: number }) {
   if (!clip) return <ConceptFrame query={query} seed={seed} pal={pal} />;
   const position = `${Math.round((clip.focalX ?? 0.5) * 100)}% ${Math.round((clip.focalY ?? 0.45) * 100)}%`;
   return (
     <Freeze frame={Math.max(0, segment.playFrames - 1)} active={(f) => f >= segment.playFrames}>
       <OffthreadVideo
         src={clip.url}
-        muted
+        muted={level <= 0}
+        volume={(f) => level * interpolate(f, [segment.frames - SOUND_FADE_FRAMES, segment.frames], [1, 0], { extrapolateLeft: "clamp", extrapolateRight: "clamp" })}
         startFrom={segment.clipFrom}
         playbackRate={segment.rate}
         style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: position, ...style }}
@@ -152,7 +178,7 @@ function FullScreen(props: DirectionProps & ClipProps & { text: string; chip: st
   return (
     <AbsoluteFill style={{ background: "#000", zIndex: 30 }}>
       <AbsoluteFill style={{ transform: `scale(${punch})` }}>
-        <ClipVideo clip={props.clip} segment={props.segment} query={props.query} pal={pal} seed={payoff ? 2 : 1} />
+        <ClipVideo clip={props.clip} segment={props.segment} query={props.query} pal={pal} seed={payoff ? 2 : 1} level={hookSoundLevel(props)} />
       </AbsoluteFill>
       <LegibilityShade strength={0.85} top={0.55} />
       <FilmTexture strength={0.6} />

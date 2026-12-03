@@ -236,6 +236,8 @@ export type ViralCopy = {
   narration: { natural: string; warm: string; energetic: string };
   captionStyles: { bold: string; editorial: string; minimal: string };
   music: { auto: string; cinematic: string; upbeat: string; ambient: string; none: string };
+  /** The sound of videos on an AI clip (lib/video/clip-sound.ts; client, 2026-12-03): settings and editor. */
+  clipSound: { label: string; help: string; original: string; music: string; both: string };
   durations: { "15-30": string; "30-45": string; "45-60": string; "60-90": string };
   techniques: {
     curiosity_hooks: string;
@@ -270,6 +272,8 @@ export type ViralCopy = {
   previewEditorialVideo: string;
   /** An idea's preview that has music (client, 2026-11-23). */
   previewMusic: string;
+  /** An idea's preview that plays its AI clip's own sound (client, 2026-12-03). */
+  previewClipSound: string;
   noCta: string;
   edit: {
     description: string;
@@ -624,6 +628,7 @@ const viralEn: ViralCopy = {
   narration: { natural: "Natural and conversational", warm: "Warm and cinematic", energetic: "Energetic and upbeat" },
   captionStyles: { bold: "Bold highlighted words", editorial: "Clean editorial subtitles", minimal: "Minimal captions" },
   music: { auto: "Auto-match content", cinematic: "Cinematic", upbeat: "Upbeat", ambient: "Ambient / minimal", none: "No music" },
+  clipSound: { label: "AI clip sound", help: "The sound recorded with RepGet's AI clips. Original keeps it without library music; Music plays a library track instead; Both keeps it with quiet music under it.", original: "Original clip sound", music: "Music instead", both: "Original sound + quiet music" },
   durations: { "15-30": "15–30 seconds", "30-45": "30–45 seconds", "45-60": "45–60 seconds", "60-90": "60–90 seconds" },
   techniques: {
     curiosity_hooks: "Curiosity hooks",
@@ -664,6 +669,7 @@ const viralEn: ViralCopy = {
   previewEditorial: "The slides exactly as they will be made.",
   previewEditorialVideo: "The pictures and words exactly as they will be made. Tap the speaker to hear its music; a voice, if chosen, is added when the video is made.",
   previewMusic: "Preview, sound off: tap the speaker to hear its music. Anything still missing, such as the voice, is added when the video is made.",
+  previewClipSound: "Preview, sound off: tap the speaker to hear the clip's own sound. Anything still missing, such as the voice, is added when the video is made.",
   noCta: "No call to action",
   edit: {
     description: "Change the idea before it is made. Saving is free; only creating uses credits.",
@@ -1043,6 +1049,7 @@ const viralEs: ViralCopy = {
   narration: { natural: "Natural y cercana", warm: "Cálida y cinematográfica", energetic: "Enérgica y animada" },
   captionStyles: { bold: "Palabras destacadas", editorial: "Subtítulos editoriales limpios", minimal: "Subtítulos mínimos" },
   music: { auto: "Adaptada al contenido", cinematic: "Cinematográfica", upbeat: "Animada", ambient: "Ambiental / mínima", none: "Sin música" },
+  clipSound: { label: "Sonido de los clips IA", help: "El sonido grabado con los clips IA de RepGet. Original lo conserva sin música de la biblioteca; Música pone una pista de la biblioteca en su lugar; Ambos lo conserva con música suave debajo.", original: "Sonido original del clip", music: "Música en su lugar", both: "Sonido original + música suave" },
   durations: { "15-30": "15–30 segundos", "30-45": "30–45 segundos", "45-60": "45–60 segundos", "60-90": "60–90 segundos" },
   techniques: {
     curiosity_hooks: "Ganchos de curiosidad",
@@ -1083,6 +1090,7 @@ const viralEs: ViralCopy = {
   previewEditorial: "Las diapositivas exactamente como se crearán.",
   previewEditorialVideo: "Las imágenes y los textos exactamente como se crearán. Toca el altavoz para oír su música; la voz, si la eliges, se añade al crear el vídeo.",
   previewMusic: "Vista previa sin sonido: toca el altavoz para oír su música. Lo que aún falta, como la voz, se añade al crear el vídeo.",
+  previewClipSound: "Vista previa sin sonido: toca el altavoz para oír el sonido del propio clip. Lo que aún falta, como la voz, se añade al crear el vídeo.",
   noCta: "Sin llamada a la acción",
   edit: {
     description: "Cambie la idea antes de crearla. Guardar es gratis; solo crear usa créditos.",
@@ -1470,6 +1478,7 @@ const viralFr: ViralCopy = {
   narration: { natural: "Naturelle et conversationnelle", warm: "Chaleureuse et cinématographique", energetic: "Énergique et entraînante" },
   captionStyles: { bold: "Mots clés mis en avant", editorial: "Sous-titres éditoriaux sobres", minimal: "Sous-titres minimalistes" },
   music: { auto: "Adaptée au contenu", cinematic: "Cinématographique", upbeat: "Entraînante", ambient: "Ambiance / minimaliste", none: "Sans musique" },
+  clipSound: { label: "Son des clips IA", help: "Le son enregistré avec les clips IA de RepGet. Original le garde, sans musique de la bibliothèque ; Musique met un morceau de la bibliothèque à la place ; Les deux le garde avec une musique douce en dessous.", original: "Son original du clip", music: "Musique à la place", both: "Son original + musique douce" },
   durations: { "15-30": "15 à 30 secondes", "30-45": "30 à 45 secondes", "45-60": "45 à 60 secondes", "60-90": "60 à 90 secondes" },
   techniques: {
     curiosity_hooks: "Accroches de curiosité",
@@ -1510,6 +1519,7 @@ const viralFr: ViralCopy = {
   previewEditorial: "Les diapositives exactement telles qu'elles seront créées.",
   previewEditorialVideo: "Les images et les textes exactement tels qu'ils seront créés. Touchez le haut-parleur pour entendre sa musique ; la voix, si vous l'avez choisie, est ajoutée lors de la création de la vidéo.",
   previewMusic: "Aperçu, son coupé : touchez le haut-parleur pour entendre sa musique. Ce qui manque encore, comme la voix, est ajouté lors de la création de la vidéo.",
+  previewClipSound: "Aperçu, son coupé : touchez le haut-parleur pour entendre le son du clip. Ce qui manque encore, comme la voix, est ajouté lors de la création de la vidéo.",
   noCta: "Pas d’appel à l’action",
   edit: {
     description: "Modifiez l’idée avant sa création. Enregistrer est gratuit ; seule la création utilise des crédits.",
@@ -1897,6 +1907,7 @@ const viralIt: ViralCopy = {
   narration: { natural: "Naturale e colloquiale", warm: "Calda e cinematografica", energetic: "Energica e vivace" },
   captionStyles: { bold: "Parole evidenziate", editorial: "Sottotitoli editoriali puliti", minimal: "Sottotitoli minimi" },
   music: { auto: "Adatta al contenuto", cinematic: "Cinematografica", upbeat: "Vivace", ambient: "Ambient / minimale", none: "Senza musica" },
+  clipSound: { label: "Audio delle clip IA", help: "L’audio registrato con le clip IA di RepGet. Originale lo mantiene senza la musica della libreria; Musica usa invece un brano della libreria; Entrambi lo mantiene con una musica leggera sotto.", original: "Audio originale della clip", music: "Musica al suo posto", both: "Audio originale + musica leggera" },
   durations: { "15-30": "15–30 secondi", "30-45": "30–45 secondi", "45-60": "45–60 secondi", "60-90": "60–90 secondi" },
   techniques: {
     curiosity_hooks: "Ganci di curiosità",
@@ -1937,6 +1948,7 @@ const viralIt: ViralCopy = {
   previewEditorial: "Le slide esattamente come verranno create.",
   previewEditorialVideo: "Le immagini e i testi esattamente come verranno creati. Tocca l’altoparlante per sentire la musica; la voce, se scelta, viene aggiunta quando il video viene creato.",
   previewMusic: "Anteprima senza audio: tocca l’altoparlante per sentire la musica. Ciò che ancora manca, come la voce, viene aggiunto quando il video viene creato.",
+  previewClipSound: "Anteprima senza audio: tocca l’altoparlante per sentire l’audio della clip. Ciò che ancora manca, come la voce, viene aggiunto quando il video viene creato.",
   noCta: "Nessun invito all’azione",
   edit: {
     description: "Modifichi l’idea prima della creazione. Salvare è gratis; solo creare usa crediti.",
@@ -2324,6 +2336,7 @@ const viralDe: ViralCopy = {
   narration: { natural: "Natürlich und im Gesprächston", warm: "Warm und filmisch", energetic: "Energisch und schwungvoll" },
   captionStyles: { bold: "Hervorgehobene Wörter", editorial: "Klare redaktionelle Untertitel", minimal: "Dezente Untertitel" },
   music: { auto: "Passend zum Inhalt", cinematic: "Filmisch", upbeat: "Schwungvoll", ambient: "Ambient / dezent", none: "Keine Musik" },
+  clipSound: { label: "Ton der KI-Clips", help: "Der mit den KI-Clips von RepGet aufgenommene Ton. Original behält ihn ohne Bibliotheksmusik; Musik spielt stattdessen einen Titel aus der Bibliothek; Beides behält ihn mit leiser Musik darunter.", original: "Originalton des Clips", music: "Stattdessen Musik", both: "Originalton + leise Musik" },
   durations: { "15-30": "15–30 Sekunden", "30-45": "30–45 Sekunden", "45-60": "45–60 Sekunden", "60-90": "60–90 Sekunden" },
   techniques: {
     curiosity_hooks: "Neugier-Aufhänger",
@@ -2364,6 +2377,7 @@ const viralDe: ViralCopy = {
   previewEditorial: "Die Folien genau so, wie sie erstellt werden.",
   previewEditorialVideo: "Die Bilder und Texte genau so, wie sie erstellt werden. Tippen Sie auf den Lautsprecher, um die Musik zu hören; eine gewählte Stimme kommt beim Erstellen des Videos dazu.",
   previewMusic: "Vorschau, Ton aus: Tippen Sie auf den Lautsprecher, um die Musik zu hören. Was noch fehlt, etwa die Stimme, kommt beim Erstellen des Videos dazu.",
+  previewClipSound: "Vorschau, Ton aus: Tippen Sie auf den Lautsprecher, um den Originalton des Clips zu hören. Was noch fehlt, etwa die Stimme, kommt beim Erstellen des Videos dazu.",
   noCta: "Kein Handlungsaufruf",
   edit: {
     description: "Ändern Sie die Idee, bevor sie erstellt wird. Speichern ist kostenlos; nur das Erstellen kostet Credits.",
@@ -2751,6 +2765,7 @@ const viralRo: ViralCopy = {
   narration: { natural: "Natural și conversațional", warm: "Cald și cinematic", energetic: "Energic și optimist" },
   captionStyles: { bold: "Cuvinte evidențiate îngroșat", editorial: "Subtitrări editoriale curate", minimal: "Subtitrări minimale" },
   music: { auto: "Potrivită automat conținutului", cinematic: "Cinematică", upbeat: "Energică", ambient: "Ambientală / minimală", none: "Fără muzică" },
+  clipSound: { label: "Sunetul clipurilor AI", help: "Sunetul înregistrat cu clipurile AI RepGet. Original îl păstrează fără muzica din bibliotecă; Muzică pune în schimb o piesă din bibliotecă; Ambele îl păstrează cu muzică ușoară dedesubt.", original: "Sunetul original al clipului", music: "Muzică în loc", both: "Sunet original + muzică ușoară" },
   durations: { "15-30": "15–30 de secunde", "30-45": "30–45 de secunde", "45-60": "45–60 de secunde", "60-90": "60–90 de secunde" },
   techniques: {
     curiosity_hooks: "Hookuri de curiozitate",
@@ -2791,6 +2806,7 @@ const viralRo: ViralCopy = {
   previewEditorial: "Slide-urile exact așa cum vor fi create.",
   previewEditorialVideo: "Imaginile și textele exact așa cum vor fi create. Atingeți difuzorul pentru a asculta muzica; vocea, dacă este aleasă, se adaugă când se creează videoclipul.",
   previewMusic: "Previzualizare fără sunet: atingeți difuzorul pentru a asculta muzica. Ce lipsește încă, de exemplu vocea, se adaugă când se creează videoclipul.",
+  previewClipSound: "Previzualizare fără sunet: atingeți difuzorul pentru a asculta sunetul clipului. Ce lipsește încă, de exemplu vocea, se adaugă când se creează videoclipul.",
   noCta: "Fără îndemn la acțiune",
   edit: {
     description: "Modificați ideea înainte de a fi creată. Salvarea este gratuită; doar crearea folosește credite.",

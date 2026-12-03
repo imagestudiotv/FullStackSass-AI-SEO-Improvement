@@ -7,7 +7,7 @@ import { ConceptBadge, type DirectionProps } from "./directions/common";
 import { EditorialProduction } from "./directions/Editorial";
 import { withoutStars } from "./editorial";
 import { FootageProduction } from "./directions/Footage";
-import { HookClipLayer } from "./directions/HookClip";
+import { HookClipLayer, hookOpenEnd } from "./directions/HookClip";
 import { MemeProduction } from "./directions/Meme";
 import { PovClipProduction } from "./directions/PovClip";
 import { StorytellingProduction } from "./directions/Storytelling";
@@ -55,6 +55,8 @@ function ProductionReel(props: ProductionReelProps) {
   // A POV clip video (client, 2026-11-21) is its own production, whatever the direction says ("meme").
   const pov = Boolean(props.plan?.povClip);
   const editorial = props.direction === "editorial";
+  // On its AI hook clip's own sound alone, the music starts once the clip's full-screen opening is over (client, 2026-12-03).
+  const musicFrom = !pov && props.clipSound === "original" && props.plan?.hookClip?.pick?.provider === "ai" ? (hookOpenEnd(direction, fps) ?? 0) : 0;
   return (
     <AbsoluteFill style={{ fontFamily: FONT, background: "#050508", color: "#fff", overflow: "hidden" }}>
       {pov ? <PovClipProduction {...direction} /> : null}
@@ -71,7 +73,11 @@ function ProductionReel(props: ProductionReelProps) {
       {/* Nor when footage beyond the opening was picked with the idea (2026-12-03): the preview shows what the video is made with. */}
       {props.concept && !editorial && !props.sceneMedia?.some((media, index) => Boolean(media) && (pov || index > 0)) ? (props.direction === "meme" ? <ConceptBadge top={safe.bottom + 30} right /> : <ConceptBadge top={safe.top + 60} />) : null}
       {timeline.voiced && props.voiceUrl ? <Audio src={props.voiceUrl} /> : null}
-      {props.music ? <Music url={props.music.url} volume={props.music.volume} durationInFrames={timeline.durationInFrames} /> : null}
+      {props.music && musicFrom < timeline.durationInFrames ? (
+        <Sequence from={musicFrom} durationInFrames={timeline.durationInFrames - musicFrom} layout="none">
+          <Music url={props.music.url} volume={props.music.volume} durationInFrames={timeline.durationInFrames - musicFrom} />
+        </Sequence>
+      ) : null}
     </AbsoluteFill>
   );
 }

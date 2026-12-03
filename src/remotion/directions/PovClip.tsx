@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { AbsoluteFill, Freeze, OffthreadVideo, Sequence, useVideoConfig } from "remotion";
 
+import { clipAudible } from "../../lib/video/clip-sound";
 import { povCaptionLook } from "../caption-looks";
 import { cleanClipText } from "../clip-text";
 import { ClipText } from "../components/ClipText";
@@ -51,7 +52,7 @@ export function PovClipProduction(props: DirectionProps) {
 }
 
 /** The clip filling the frame with the plan's look; without it (an older preview, a failed file) a dark frame. */
-function ClipFill({ clip, lookStyle, startFrom, pal, concept, plan }: DirectionProps & { clip: SceneMedia | null; lookStyle: CSSProperties; startFrom: number }) {
+function ClipFill({ clip, lookStyle, startFrom, pal, concept, plan, clipSound }: DirectionProps & { clip: SceneMedia | null; lookStyle: CSSProperties; startFrom: number }) {
   const [failed, setFailed] = useState(false);
   if (!clip || failed) {
     return concept ? <ConceptFrame query={plan?.scenes?.[0]?.visual.query} seed={0} pal={pal} /> : <AbsoluteFill style={{ background: "linear-gradient(180deg, #16161c 0%, #050508 100%)" }} />;
@@ -61,7 +62,8 @@ function ClipFill({ clip, lookStyle, startFrom, pal, concept, plan }: DirectionP
     <AbsoluteFill style={{ overflow: "hidden", background: "#000" }}>
       <OffthreadVideo
         src={clip.url}
-        muted
+        // Its own sound unless the video has the library music instead (lib/video/clip-sound.ts; client, 2026-12-03).
+        muted={!clipAudible(clipSound)}
         startFrom={startFrom}
         onError={() => setFailed(true)}
         style={{ width: "100%", height: "100%", objectFit: "cover", objectPosition: position, ...lookStyle }}

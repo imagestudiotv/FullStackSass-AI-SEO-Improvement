@@ -1,5 +1,6 @@
 import {
   CAPTION_STYLES,
+  CLIP_SOUNDS,
   DURATION_RANGES,
   MUSIC_DIRECTIONS,
   NARRATION_STYLES,
@@ -52,6 +53,7 @@ export function productionOf(
     includeCta: typeof stored.includeCta === "boolean" ? stored.includeCta : defaults.includeCta,
     ctaText: typeof stored.ctaText === "string" ? stored.ctaText : stored.ctaText === null ? null : defaults.includeCta ? defaults.defaultCta : null,
     ...(textStyle ? { textStyle } : {}),
+    ...(oneOf(CLIP_SOUNDS, stored.clipSound) ? { clipSound: stored.clipSound } : {}),
   };
 }
 
@@ -91,6 +93,12 @@ export function mergeProduction(current: ProductionChoices, edit: Partial<Record
       if (!style) return null;
       next.textStyle = style;
     }
+  }
+  if (edit.clipSound !== undefined) {
+    // null: back to the website's choice.
+    if (edit.clipSound === null) delete next.clipSound;
+    else if (!oneOf(CLIP_SOUNDS, edit.clipSound)) return null;
+    else next.clipSound = edit.clipSound;
   }
   if (edit.ctaText !== undefined) {
     if (edit.ctaText === null) next.ctaText = null;

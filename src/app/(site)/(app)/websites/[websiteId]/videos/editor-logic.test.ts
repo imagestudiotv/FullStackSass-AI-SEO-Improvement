@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { MUSIC_VOLUME } from "@/lib/video/music";
+
 import type { ProductionChoices, ShotPlan, VideoScript } from "@/lib/video/formats";
 import { editorialDefaultStyle } from "@/remotion/editorial";
 import { DEFAULT_PRODUCTION, productionTimeline } from "@/remotion/production";
@@ -8,6 +10,7 @@ import { reelTiming } from "@/remotion/timing";
 
 import {
   audioLock,
+  clipSoundChoice,
   clipTextApplies,
   clipTextOf,
   clipTextPart,
@@ -30,6 +33,7 @@ import {
   textStyles,
   visibleParts,
   voiceChoice,
+  withClipSound,
   withMusicChoice,
   withTextStyle,
   withVoiceChoice,
@@ -304,6 +308,28 @@ describe("the editor preview's music", () => {
     expect(previewMusic("idea-1", base, initial, withMusicChoice(initial, "track:cat-walk"))?.url).toBe("/video-music/mixkit-cat-walk.mp3");
     expect(previewMusic("idea-1", base, initial, withMusicChoice(initial, "mood:none"))).toBeNull();
     expect(previewMusic("idea-1", base, initial, withMusicChoice(initial, "mood:cinematic"))?.url).toContain("/video-music/");
+  });
+});
+
+describe("the sound of an AI clip in the editor (client, 2026-12-03)", () => {
+  const POV_PLAN = { ...PLAN, direction: "meme", povClip: { id: "2026-12-03-pov-alpaca-unimpressed" } } as unknown as ShotPlan;
+  const povBase: ProductionReelProps = { ...BASE, direction: "meme", plan: POV_PLAN, clipSound: "original", music: null };
+  const initial = formFromIdea({ ...idea({ direction: "meme" }), props: { script: SCRIPT, plan: POV_PLAN } }, "coral");
+
+  it("is offered only on an AI clip, its own sound by default", () => {
+    expect(clipSoundChoice(initial, povBase)).toBe("original");
+    expect(clipSoundChoice(initial, { ...povBase, clipSound: null })).toBe("original");
+    expect(clipSoundChoice(initial, { ...BASE, plan: PLAN })).toBeNull();
+  });
+
+  it("plays no music under a POV clip on its own sound; the music once chosen, quieter under the clip with both", () => {
+    expect(previewMusic("idea-1", povBase, initial, initial)).toBeNull();
+    const music = withClipSound(initial, "music");
+    expect(previewMusic("idea-1", povBase, initial, music)?.url).toContain("/video-music/");
+    expect(previewMusic("idea-1", povBase, initial, withClipSound(initial, "both"))?.volume).toBe(MUSIC_VOLUME.underClip);
+    expect(previewProps(povBase, music, []).clipSound).toBe("music");
+    expect(editFromForm(music).production?.clipSound).toBe("music");
+    expect(isDirty(initial, music)).toBe(true);
   });
 });
 

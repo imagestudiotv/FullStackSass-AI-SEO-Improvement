@@ -21,6 +21,8 @@ import {
   IDEA_CATEGORIES,
   isVideoFormat,
   MUSIC_DIRECTIONS,
+  CLIP_SOUNDS,
+  type ClipSound,
   NARRATION_STYLES,
   REEL,
   SLIDE,
@@ -59,10 +61,12 @@ import {
   isDirty,
   maxPoints,
   MIN_POINTS,
+  clipSoundChoice,
   musicChoice,
   partFrame,
   partSlide,
   previewMusic,
+  withClipSound,
   previewProps,
   textStyles,
   textStyleValue,
@@ -135,6 +139,8 @@ export function EditDialog(props: {
   const audio = effectiveAudio(form);
   const narrated = video && audio === "voiceover";
   const lock = audioLock(form.direction, form.format);
+  // The sound of its AI clip, when it has one (lib/video/clip-sound.ts; client, 2026-12-03).
+  const clipSound = clipSoundChoice(form, idea.props as ProductionReelProps);
   const max = maxPoints(form);
   const styles = textStyles(form);
   const update = (change: Partial<EditorForm>) => setForm((value) => ({ ...value, ...change }));
@@ -206,7 +212,7 @@ export function EditDialog(props: {
         <div className="min-h-0 flex-1 overflow-y-auto md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,26rem)] md:overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)]">
           <section aria-label={form.format === "carousel" ? c.carousel.preview : c.preview} className="flex flex-col items-center gap-3 bg-muted/40 px-4 py-4 md:justify-center md:overflow-y-auto">
             <EditorPreview props={preview} part={selected} onPart={setSelected} clipText={clipText} t={t} />
-            <p className="max-w-sm text-center text-xs text-muted-foreground">{form.direction === "animated" ? t.previewNote : (preview.music && video ? v.previewMusic : v.previewConcept)}</p>
+            <p className="max-w-sm text-center text-xs text-muted-foreground">{form.direction === "animated" ? t.previewNote : video && (clipSound === "original" || clipSound === "both") ? v.previewClipSound : preview.music && video ? v.previewMusic : v.previewConcept}</p>
           </section>
 
           <div className="min-w-0 border-t md:overflow-y-auto md:border-t-0 md:border-l">
@@ -514,8 +520,25 @@ export function EditDialog(props: {
                           </NativeLikeSelect>
                         </Field>
                       ) : null}
+                      {clipSound && video ? (
+                        <Field label={v.clipSound.label}>
+                          <NativeLikeSelect className={selectClass} value={clipSound} onChange={(event) => setForm((value) => withClipSound(value, event.target.value as ClipSound))}>
+                            {CLIP_SOUNDS.map((value) => (
+                              <option key={value} value={value}>
+                                {v.clipSound[value]}
+                              </option>
+                            ))}
+                          </NativeLikeSelect>
+                        </Field>
+                      ) : null}
                       <Field label={t.music}>
-                        <NativeLikeSelect className={selectClass} value={musicChoice(form)} onChange={(event) => setForm((value) => withMusicChoice(value, event.target.value))}>
+                        <NativeLikeSelect
+                          className={selectClass}
+                          value={musicChoice(form)}
+                          // A POV clip on its own sound alone has no music to choose.
+                          disabled={form.pov && clipSound === "original"}
+                          onChange={(event) => setForm((value) => withMusicChoice(value, event.target.value))}
+                        >
                           <optgroup label={c.musicMoods}>
                             {MUSIC_DIRECTIONS.map((value) => (
                               <option key={value} value={`mood:${value}`}>

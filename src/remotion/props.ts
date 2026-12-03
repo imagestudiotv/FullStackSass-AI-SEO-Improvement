@@ -1,4 +1,5 @@
 import type {
+  ClipSound,
   CreativeDirection,
   ProductionChoices,
   ReelProps,
@@ -67,6 +68,13 @@ export type ProductionReelProps = ReelProps & {
    * word-by-word captions, which would show a lone first word in a box.
    */
   hideCaptions?: boolean;
+  /**
+   * The sound of its AI clip (lib/video/clip-sound.ts; client, 2026-12-03):
+   * "original" or "both" play the clip unmuted - a POV clip for its whole
+   * length, a hook clip while it is full screen. Absent or null (no AI clip,
+   * "music", a video made before) = every clip muted, as before.
+   */
+  clipSound?: ClipSound | null;
 };
 
 /**

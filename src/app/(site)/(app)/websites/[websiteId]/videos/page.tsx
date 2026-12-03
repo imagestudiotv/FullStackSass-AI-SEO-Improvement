@@ -42,7 +42,8 @@ import { totalViews } from "@/lib/video/followup";
 import { moveMadeClipsOffPendingIdeas } from "@/lib/video/ideas";
 import { returnedSql, savedVideosWhere, todaysIdeasWhere } from "@/lib/video/lists";
 import { productionChoicesOf } from "@/lib/video/cost";
-import { MUSIC_TRACKS, MUSIC_VOLUME, ideaTrack, musicUrl } from "@/lib/video/music";
+import { aiClipKind, clipSoundOf, musicPlays, musicVolume } from "@/lib/video/clip-sound";
+import { MUSIC_TRACKS, ideaTrack, musicUrl } from "@/lib/video/music";
 import { brandLook, readVideoSettings, videoAccess, type VideoSettings } from "@/lib/video/settings";
 import { trialFreeVideos } from "@/lib/video/trial-free";
 import type { ProductionReelProps } from "@/remotion/props";
@@ -185,6 +186,9 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
       planMood: plan?.musicMood ?? null,
       websiteMusic: settings.music,
     });
+    // Its AI clip's own sound, heard as the video will have it (lib/video/clip-sound.ts; client, 2026-12-03).
+    const clipSound = clipSoundOf(row, settings.clipSound);
+    const withMusic = track && musicPlays(aiClipKind(plan), clipSound) ? track : null;
     const props: ProductionReelProps = {
       style: row.style as VideoStyle,
       brand,
@@ -193,7 +197,8 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
       words: voiced ? timing!.words : [],
       sceneStartsMs: voiced ? timing!.sceneStartsMs : silentTiming(script).sceneStartsMs,
       voiceMs: voiced ? Math.min(row.durationMs ?? 0, MAX_REEL_SECONDS * 1000) : 0,
-      music: track ? { url: musicUrl(track, ""), volume: voiced ? MUSIC_VOLUME.underVoice : MUSIC_VOLUME.alone } : null,
+      music: withMusic ? { url: musicUrl(withMusic, ""), volume: musicVolume(voiced, clipSound) } : null,
+      clipSound,
       media: (row.media as MediaItem[]) ?? [],
       captions: row.captions,
       // The idea's own production (direction, shots, audio, captions), so the preview shows what will be made;

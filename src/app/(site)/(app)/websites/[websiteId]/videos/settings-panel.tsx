@@ -24,6 +24,7 @@ import {
   DURATION_RANGES,
   HUMOR_LEVELS,
   MUSIC_DIRECTIONS,
+  CLIP_SOUNDS,
   NARRATION_STYLES,
   POSTING_FREQUENCIES,
   PUBLISH_MODES,
@@ -539,8 +540,18 @@ function VideoPane({ form, set, toggle, disabled, t }: { form: VideoSettings; se
             ))}
           </NativeLikeSelect>
         </Field>
+        <Field label={v.clipSound.label}>
+          <NativeLikeSelect className={selectClass} disabled={disabled} value={form.clipSound} onChange={(event) => set("clipSound", event.target.value as VideoSettings["clipSound"])}>
+            {CLIP_SOUNDS.map((value) => (
+              <option key={value} value={value}>
+                {v.clipSound[value]}
+              </option>
+            ))}
+          </NativeLikeSelect>
+        </Field>
       </div>
       <p className="text-xs text-muted-foreground">{s.musicNote}</p>
+      <p className="text-xs text-muted-foreground">{v.clipSound.help}</p>
       <SwitchRow title={t.captionsOn} help={s.captionsHelp} checked={form.captions} disabled={disabled} onChange={(on) => set("captions", on)} />
       <SwitchRow title={s.hook} help={s.hookHelp} checked={form.showHook} disabled={disabled} onChange={(on) => set("showHook", on)} />
       <SwitchRow title={s.cta} help={s.ctaHelp} checked={form.includeCta} disabled={disabled} onChange={(on) => set("includeCta", on)} />
@@ -867,6 +878,7 @@ export function fieldPlace(t: T, field: string): { pane: SettingsPane; label: st
     narration: ["video", s.video.narration],
     captionStyle: ["video", s.video.captions],
     musicDirection: ["video", s.video.music],
+    clipSound: ["video", t.viral.clipSound.label],
     showHook: ["video", s.video.hook],
     includeCta: ["video", s.video.cta],
     defaultCta: ["video", s.video.defaultCta],

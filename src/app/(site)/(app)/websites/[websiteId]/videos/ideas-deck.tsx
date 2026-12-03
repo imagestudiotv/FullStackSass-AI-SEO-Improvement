@@ -263,9 +263,14 @@ export function IdeasDeck(props: {
         : t.reel;
   // The animated templates are what the preview really plays; the new directions are made from footage, voice and music later.
   // An editorial idea's pictures and words are fixed with the idea, so its preview is the video itself (owner, 2026-11-26).
+  // Its AI clip's own sound, when it keeps it (lib/video/clip-sound.ts; client, 2026-12-03).
+  const clipSound = (current.props as { clipSound?: string | null }).clipSound;
+  const clipHeard = current.format !== "carousel" && (clipSound === "original" || clipSound === "both");
   const previewNote =
     current.direction === "animated"
       ? t.previewNote
+      : clipHeard
+        ? v.previewClipSound
       : current.direction === "editorial"
         ? current.format === "carousel"
           ? v.previewEditorial

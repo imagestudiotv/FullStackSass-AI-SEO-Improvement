@@ -4250,6 +4250,8 @@ export const videoSettings = pgTable("video_settings", {
   narration: text("narration").default("natural").notNull(),
   captionStyle: text("caption_style").default("bold").notNull(),
   musicDirection: text("music_direction").default("auto").notNull(),
+  /** CLIP_SOUNDS: the sound of videos built on an AI clip (lib/video/clip-sound.ts; client, 2026-12-03). */
+  clipSound: text("clip_sound").default("original").notNull(),
   showHook: boolean("show_hook").default(true).notNull(),
   includeCta: boolean("include_cta").default(true).notNull(),
   defaultCta: text("default_cta"),
