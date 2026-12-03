@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { PARTNER_LINK_SCOPE, PartnerLinkStyles } from "@/components/partner-link-styles";
@@ -37,6 +37,7 @@ import { Label } from "@/components/ui/label";
 import {
   approveForRelease,
   changePlacementCredits,
+  checkAnchorWords,
   checkTarget,
   placeLink,
   removePlacement,
@@ -145,6 +146,12 @@ export function ReviewWorkspace({ review }: { review: Review }) {
   const [anchor, setAnchor] = useState("");
   const [credits, setCredits] = useState(String(limits.defaultCredits));
   const [reason, setReason] = useState("");
+  /**
+   * Whether the anchor words are where a link can go, asked of the server as
+   * they are typed (null: not asked yet). Against the open edit's text when
+   * there is one, since "Save and place link" places into that text.
+   */
+  const [anchorCheck, setAnchorCheck] = useState<{ anchor: string; html: string | null; found: boolean } | null>(null);
   const [note, setNote] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
   // The approve dialog opens from state, not a Trigger: return focus to the button that opened it.
@@ -228,10 +235,29 @@ export function ReviewWorkspace({ review }: { review: Review }) {
     );
   }
 
+  // The text a link would be placed into: the open edit's when it changed anything, else the saved article.
+  const placeHtml = edited && draft ? draft.bodyHtml : null;
+  const anchorWords = anchor.trim();
+  useEffect(() => {
+    if (anchorWords.length < 2) return;
+    let current = true;
+    const timer = window.setTimeout(async () => {
+      const result = await checkAnchorWords({ articleId: article.id, anchor: anchorWords, bodyHtml: placeHtml ?? undefined });
+      if (current && result.ok) setAnchorCheck({ anchor: anchorWords, html: placeHtml, found: result.data.found });
+    }, 400);
+    return () => {
+      current = false;
+      window.clearTimeout(timer);
+    };
+    // article.contentHash: a save or a placement changes the saved text, so ask again.
+  }, [article.id, article.contentHash, anchorWords, placeHtml]);
+  // Only an answer for exactly these words and this text counts.
+  const anchorMissing =
+    anchorCheck !== null && anchorCheck.anchor === anchorWords && anchorCheck.html === placeHtml && !anchorCheck.found;
+
   // Why "Place link" is not available yet - shown under the button rather than leaving it silently grey.
-  const placeBlocker = editing
-    ? "Save or cancel the text edit first."
-    : live.length >= limits.maxPerArticle
+  // An open edit does not block it: the button saves the edit first ("Save and place link").
+  const placeBlocker = live.length >= limits.maxPerArticle
       ? `This article already has the maximum of ${limits.maxPerArticle} network links.`
       : !beneficiary
         ? "Choose the website that receives the link."
@@ -241,7 +267,50 @@ export function ReviewWorkspace({ review }: { review: Review }) {
             ? "Enter the page to link to."
             : !anchor.trim()
               ? "Enter the anchor words - words already in the article."
-              : null;
+              : anchorMissing
+                ? "Those anchor words are not in the article's text."
+                : null;
+
+  /**
+   * Places the link. With an edit open, saves it first and places into the
+   * saved text (its new version), so the two cannot overwrite each other; an
+   * edit that changed nothing is just closed.
+   */
+  function place() {
+    const edit = edited ? draft : null;
+    const input = { articleId: article.id, beneficiaryWebsiteId: beneficiaryId, targetUrl, anchor, credits: Number(credits), reason };
+    run(
+      "place",
+      async (): Promise<Result<{ reviewVersion: number }>> => {
+        let expectedVersion = version;
+        if (edit) {
+          const saved = await saveReviewEdit({ articleId: article.id, expectedVersion: version, expectedHash: article.contentHash, ...edit });
+          if (!saved.ok) {
+            setSaveError(saved.error);
+            return { ok: false, error: `Not saved, so the link was not placed: ${saved.error}` };
+          }
+          setDraft(null);
+          setSaveError(null);
+          expectedVersion = saved.data.reviewVersion;
+        } else if (editing) {
+          setDraft(null);
+        }
+        const placed = await placeLink({ ...input, expectedVersion });
+        if (!placed.ok && edit) return { ok: false, error: `Your edit is saved, but the link was not placed: ${placed.error}` };
+        return placed;
+      },
+      () => {
+        toast.success(edit ? "Edit saved, link placed and credits reserved" : "Link placed and credits reserved");
+        // That website is now linked here; the next link is for another one.
+        setBeneficiaryId("");
+        setAnchor("");
+        setReason("");
+        setTargetUrl("");
+        setTargetTitle(null);
+        setCredits(String(limits.defaultCredits));
+      },
+    );
+  }
   const creditsShort = beneficiary !== null && Number(credits) > beneficiary.available;
 
   return (
@@ -280,7 +349,7 @@ export function ReviewWorkspace({ review }: { review: Review }) {
           title="Article"
           description={
             editing
-              ? "Network links are the linked words: keep them in the text, or use Withdraw to remove one. A link added here by hand is not a network link - it is not tracked or credited; use Place a link for that."
+              ? "Network links are the linked words: keep them in the text, or use Withdraw to remove one. A link to another website added here by hand is a team link: sent dofollow, with no credits and no topic match. A partner website's tracked, credited link goes through Place a link."
               : "What will be delivered. Network links are highlighted in the text; on the website they are ordinary links."
           }
           actions={
@@ -407,6 +476,21 @@ export function ReviewWorkspace({ review }: { review: Review }) {
                     ),
                   },
                   { label: "Featured image", value: <FeaturedImage url={article.imageUrl} alt={article.imageAlt} /> },
+                  {
+                    label: "Team links (dofollow)",
+                    value:
+                      article.teamLinks.length > 0 ? (
+                        <ul className="space-y-0.5">
+                          {article.teamLinks.map((link) => (
+                            <li key={link.url} className="font-mono text-[13px] wrap-anywhere">
+                              {link.url}
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <span className="text-muted-foreground">None - add a link to another website with Edit, and it is sent dofollow</span>
+                      ),
+                  },
                 ]}
               />
               <div className="border-t pt-5">
@@ -561,9 +645,16 @@ export function ReviewWorkspace({ review }: { review: Review }) {
           {editable ? (
             <AdminSection
               title="Place a link"
-              description="Choose a participating website, one of its verified pages, and words already in the article."
+              description="Partner Network: a participating website gets a link here, paid with its credits, on words already in the article."
             >
               <div className="space-y-4">
+                <p className="flex items-start gap-1.5 rounded-md bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                  <Info className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                  <span>
+                    Your own link to any website (no credits, no topic check, new words allowed): use <strong>Edit</strong> on the
+                    article instead - it goes out dofollow as a team link.
+                  </span>
+                </p>
                 <div className="space-y-1.5">
                   <Label htmlFor="beneficiary">Website that receives the link</Label>
                   <NativeLikeSelect
@@ -684,7 +775,23 @@ export function ReviewWorkspace({ review }: { review: Review }) {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="anchor">Anchor words (already in the article)</Label>
-                  <Input id="anchor" value={anchor} onChange={(e) => setAnchor(e.target.value)} placeholder="e.g. wedding videography" />
+                  <Input
+                    id="anchor"
+                    value={anchor}
+                    onChange={(e) => setAnchor(e.target.value)}
+                    placeholder="e.g. wedding videography"
+                    aria-invalid={anchorMissing || undefined}
+                    aria-describedby={anchorMissing ? "anchor-missing" : undefined}
+                  />
+                  {anchorMissing ? (
+                    <p id="anchor-missing" className="flex items-start gap-1.5 text-xs text-warning">
+                      <CircleAlert className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                      <span>
+                        &ldquo;{anchorWords}&rdquo; is not in a paragraph or list of the {edited ? "edited " : ""}text (headings and existing links do
+                        not count). Copy words from the article, or use Edit to add your own link.
+                      </span>
+                    </p>
+                  ) : null}
                 </div>
 
                 <div className="grid grid-cols-[96px_minmax(0,1fr)] gap-3">
@@ -725,34 +832,10 @@ export function ReviewWorkspace({ review }: { review: Review }) {
                     variant="outline"
                     disabled={pending || placeBlocker !== null}
                     aria-describedby={placeBlocker ? "place-blocker" : undefined}
-                    onClick={() =>
-                      run(
-                        "place",
-                        () =>
-                          placeLink({
-                            articleId: article.id,
-                            expectedVersion: version,
-                            beneficiaryWebsiteId: beneficiaryId,
-                            targetUrl,
-                            anchor,
-                            credits: Number(credits),
-                            reason,
-                          }),
-                        () => {
-                          toast.success("Link placed and credits reserved");
-                          // That website is now linked here; the next link is for another one.
-                          setBeneficiaryId("");
-                          setAnchor("");
-                          setReason("");
-                          setTargetUrl("");
-                          setTargetTitle(null);
-                          setCredits(String(limits.defaultCredits));
-                        },
-                      )
-                    }
+                    onClick={place}
                   >
                     {isRunning("place") ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Link2 className="size-4" aria-hidden="true" />}
-                    Place link
+                    {edited ? "Save and place link" : "Place link"}
                   </Button>
                   {placeBlocker ? (
                     <p id="place-blocker" className="text-xs text-muted-foreground">

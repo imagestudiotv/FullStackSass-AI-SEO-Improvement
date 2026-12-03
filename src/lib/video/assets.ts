@@ -2,10 +2,13 @@ import type { CostItem, CreativeDirection, HookType, MediaItem, ResolvedAsset, S
 import { FOOTAGE_LIMITS, bestCandidate, configuredProviders, searchProvider, type StockCandidate, type StockProvider } from "./footage";
 import { AI_PROVIDER } from "./footage/ai-library";
 import type { HookCandidate } from "./footage/hooks";
+import { pickCandidate, pickKey, scenePickOf } from "./footage/scene-picks";
 
 /**
- * Each scene's picture or clip, chosen when the video is made (never when
- * the idea is written: the swipe preview costs nothing), within the budget:
+ * Each scene's picture or clip, chosen when the video is made, within the
+ * budget - a stock scene first takes the clip picked when the idea was
+ * written (ShotScene.pick, footage/scene-picks.ts: the one its preview
+ * showed), and searches only when that file cannot be had:
  *
  *   the scene's preferred source (ShotScene.visual.source) first, then
  *   1. the customer's own media (their library and the idea's own clips),
@@ -149,6 +152,14 @@ export async function resolveSceneAssets(input: ResolveInput, deps: ResolverDeps
         const item = pickFrom(customer, request.kind);
         if (item) chosen = { sceneIndex: part, url: item.url, kind: item.kind, source: "customer", provider: "customer", providerId: null, licence: "Customer's own media (uploaded by the customer)", sourceUrl: null, author: null, assetId: null };
       } else if (source === "stock") {
+        const picked = scenePickOf(scene?.pick);
+        if (picked && !usedStock.has(pickKey(picked)) && downloads < FOOTAGE_LIMITS.maxAssetsPerVideo) {
+          chosen = await pickedStock(part, picked, query, deps, log);
+          if (chosen) {
+            downloads += 1;
+            break;
+          }
+        }
         if (!query || !providers.length) continue;
         const stock = await stockFor(part, query, request.kind, providers, usedStock, downloads, deps, log);
         if (stock?.downloaded) downloads += 1;
@@ -241,6 +252,18 @@ async function stockFor(
     }
   }
   return null;
+}
+
+/** The clip picked with the idea (free providers only, footage/scene-picks.ts), stored like a search result; null when it cannot be had. */
+async function pickedStock(part: number, pick: NonNullable<ReturnType<typeof scenePickOf>>, query: string, deps: ResolverDeps, log: (message: string) => void): Promise<StoredAsset | null> {
+  try {
+    const stored = await deps.storeStock(pickCandidate(pick), query || pick.providerId, 0);
+    await deps.record({ kind: "footage", provider: pick.provider, usd: 0, basis: "measured", note: `free provider, ${pick.kind} ${pick.providerId} (picked with the idea)` });
+    return fromCached(part, stored);
+  } catch (error) {
+    log(`Scene ${part}: the picked ${pick.provider} file ${pick.providerId} could not be stored (${(error as Error).message}); searching again.`);
+    return null;
+  }
 }
 
 /** The opening clip from the hook library: the first of its picks that stores (free Pixabay files), with the library's climax and crop. */

@@ -1,5 +1,5 @@
 {
-  "id": "aaeda672-88c7-488f-8069-9925d3d4ca00",
+  "id": "158f8dd7-c87b-435b-84b3-9788807eae09",
   "prevId": "6b565bcd-1fb1-42f5-a7f2-7f81e090d53c",
   "version": "7",
   "dialect": "postgresql",
@@ -1042,6 +1042,13 @@
           "type": "jsonb",
           "primaryKey": false,
           "notNull": false
+        },
+        "team_links": {
+          "name": "team_links",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "created_at": {
           "name": "created_at",
@@ -14923,13 +14930,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "'auto'"
-        },
-        "clip_sound": {
-          "name": "clip_sound",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'original'"
         },
         "show_hook": {
           "name": "show_hook",

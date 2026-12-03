@@ -109,7 +109,7 @@ import { addTarget, moveTarget, getPartnerNetwork, setBacklinkExchange, setParti
 import { findHost } from "@/lib/backlinks/matching";
 import { backlinkExchangeOn } from "@/lib/backlinks/exchange-switch";
 import { BACKLINK_EXCHANGE_COPY } from "@/lib/i18n/backlink-exchange";
-import { applyCheck, recordArticlePublication } from "@/lib/backlinks/placements";
+import { applyCheck, placementUrlsForArticle, recordArticlePublication } from "@/lib/backlinks/placements";
 import { dueArticlesForPlugin } from "@/lib/plugin/due";
 import { publishArticle } from "@/lib/publishing/actions";
 import { pendingFirstArticle } from "@/lib/publishing/policy";
@@ -1121,6 +1121,33 @@ describe("editing an article in review", () => {
     });
   }
 
+  it("a link the team adds by hand is a team link, sent dofollow; the customer's own link stays nofollow", async () => {
+    const s = await scene();
+    // A link the customer put in themselves, stored as their editor stores it.
+    const customers = '<p>See <a href="https://customer-pick.example/guide" target="_blank" rel="noopener nofollow">their pick</a>.</p>';
+    await test.db.update(articles).set({ bodyHtml: `${BODY}${customers}` }).where(eq(articles.id, s.post.id));
+
+    const team = '<p>As <a href="https://imagestudio.example/lighting">the lighting guide</a> explains.</p>';
+    expect(await saveFrom(s.post.id, { bodyHtml: `${BODY}${customers}${team}` })).toMatchObject({ ok: true, data: { changed: true } });
+    const saved = await row(s.post.id);
+    expect(saved.teamLinks).toEqual([expect.objectContaining({ url: "https://imagestudio.example/lighting" })]);
+    expect((await getReviewArticle(s.post.id))!.article.teamLinks).toHaveLength(1);
+
+    // Stored nofollow like any outside link; delivery sends the team link followed, and only it.
+    const follow = await placementUrlsForArticle(s.post.id);
+    expect(follow).toContain("https://imagestudio.example/lighting");
+    expect(follow).not.toContain("https://customer-pick.example/guide");
+    const sent = prepareForDelivery(saved.bodyHtml!, { poweredBy: false, followUrls: follow });
+    expect(sent).toContain('<a href="https://imagestudio.example/lighting" target="_blank" rel="noopener">');
+    expect(sent).toContain('<a href="https://customer-pick.example/guide" target="_blank" rel="noopener nofollow">');
+
+    // Another save keeps it; removing the link ends it.
+    expect(await saveFrom(s.post.id, { title: "Retitled" })).toMatchObject({ ok: true });
+    expect((await row(s.post.id)).teamLinks).toHaveLength(1);
+    expect(await saveFrom(s.post.id, { bodyHtml: `${BODY}${customers}` })).toMatchObject({ ok: true });
+    expect((await row(s.post.id)).teamLinks).toEqual([]);
+  });
+
   it("saves the title, slug, excerpt and text: sanitised, a new version, the old text kept, audited", async () => {
     const s = await scene();
     const before = await row(s.post.id);
@@ -1262,6 +1289,12 @@ describe("editing an article in review", () => {
 
     const outside = await article(s.host, { reviewStatus: null });
     expect(await saveFrom(outside.id, { title: "x" })).toMatchObject({ ok: false, error: expect.stringMatching(/not in the Partner Network review/) });
+
+    // Being rewritten (Regenerate, or a research redo): said as such, not as "published" (3 Dec 2026).
+    for (const status of ["queued", "generating"]) {
+      await test.db.update(articles).set({ status }).where(eq(articles.id, s.post.id));
+      expect(await saveFrom(s.post.id, { title: "x" })).toMatchObject({ ok: false, error: expect.stringMatching(/being rewritten right now/) });
+    }
 
     await test.db.update(articles).set({ status: "published", publishedUrl: "https://host.test/p/" }).where(eq(articles.id, s.post.id));
     expect(await saveFrom(s.post.id, { title: "x" })).toMatchObject({ ok: false, error: expect.stringMatching(/not published yet/) });

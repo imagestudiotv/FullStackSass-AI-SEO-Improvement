@@ -35,9 +35,10 @@ vi.mock("@/lib/ai/client", () => ({
 }));
 
 import { editVideoIdea } from "./actions";
-import type { SitePicture } from "./editorial-images";
+import { pictureKey, type SitePicture } from "./editorial-images";
 import type { ProductionChoices, ShotPlan, VideoScript } from "./formats";
-import { suggestVideoIdeas, type IdeaInput } from "./ideas";
+import type { FreshRequest } from "./fresh-pictures";
+import { readPictureUse, suggestVideoIdeas, type IdeaInput } from "./ideas";
 import { prepareAssets, ProductionError } from "./make";
 import { previewSceneProps } from "./preview-media";
 import { speakScript } from "./voice";
@@ -182,6 +183,46 @@ describe("a website with pictures of its own", () => {
     const editorial = (await ideasOf(websiteId)).filter((row) => row.direction === "editorial");
     expect(editorial.length).toBeGreaterThan(0);
     for (const row of editorial) expect((row.production as ProductionChoices).audio).toBe(row.format === "carousel" ? "text_music" : "voiceover");
+  });
+});
+
+describe("a batch's pictures (client, 2026-12-03: 'Each content should have a different picture')", () => {
+  it("opens every editorial idea on a picture no other idea has, asking for one of its own when the website's are all in use", async () => {
+    const { websiteId } = await site();
+    const fresh = vi.fn(async (_site: unknown, requests: readonly FreshRequest[]) =>
+      new Map(
+        requests.map((request) => [
+          request.key,
+          { ...picture(100 + Number(request.key), "website"), source: "stock" as const, credit: { provider: "pixabay", providerId: `p${request.key}`, author: null, licence: "Pixabay" } },
+        ]),
+      ),
+    );
+    await suggestVideoIdeas(websiteId, NOW, { write: writer(), povLibrary: noPov, pictures: async () => POOL, freshPictures: fresh });
+    const editorial = (await ideasOf(websiteId)).filter((row) => row.direction === "editorial");
+    expect(editorial.length).toBeGreaterThan(2);
+    const covers = editorial.map((row) => (row.plan as ShotPlan).images![0].url);
+    expect(new Set(covers).size).toBe(covers.length);
+    // The first idea takes the website's three pictures; every other one asked for its own, once for the batch.
+    expect(fresh).toHaveBeenCalledTimes(1);
+    expect(fresh.mock.calls[0][1]).toHaveLength(editorial.length - 1);
+    expect(covers.filter((url) => POOL.some((picture) => picture.url === url))).toHaveLength(1);
+
+    // The next batch counts what these ideas use: by address, and a stock photo by its provider and id too.
+    const use = await readPictureUse(websiteId, NOW);
+    for (const url of covers) expect(use.get(pictureKey(url)) ?? 0).toBeGreaterThanOrEqual(1);
+    for (const request of fresh.mock.calls[0][1]) expect(use.get(`credit:pixabay:p${request.key}`)).toBe(1);
+  });
+
+  it("keeps the website's least-used pictures when no picture of its own can be found - never a failed batch", async () => {
+    const { websiteId } = await site();
+    const fresh = vi.fn(async () => {
+      throw new Error("search down");
+    });
+    await suggestVideoIdeas(websiteId, NOW, { write: writer(), povLibrary: noPov, pictures: async () => POOL, freshPictures: fresh });
+    expect(fresh).toHaveBeenCalledTimes(1);
+    const editorial = (await ideasOf(websiteId)).filter((row) => row.direction === "editorial");
+    expect(editorial.length).toBeGreaterThan(2);
+    for (const row of editorial) expect((row.plan as ShotPlan).images!.every((image) => POOL.some((picture) => picture.url === image.url))).toBe(true);
   });
 });
 

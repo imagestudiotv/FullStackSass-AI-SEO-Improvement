@@ -26,6 +26,8 @@ export type StockCandidate = {
   sourceUrl: string;
   author: string | null;
   tags: string[];
+  /** A still of it on the provider's CDN (a video's poster frame, a photo's smaller size), for the idea preview; copied, never hotlinked (footage/scene-picks.ts). */
+  thumbnailUrl?: string | null;
 };
 
 export type StockSearch = { query: string; kind: "video" | "image"; perPage?: number };

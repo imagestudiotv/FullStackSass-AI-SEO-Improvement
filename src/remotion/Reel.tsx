@@ -70,7 +70,8 @@ function ProductionReel(props: ProductionReelProps) {
       {/* A meme's caption bar fills the top: its badge (preview only, never rendered) sits under the text area on the right, clear of the bar and the captions. */}
       {/* A POV clip video with its clip is the video itself (minus the music): no badge. */}
       {/* An editorial video's pictures are chosen with the idea, so its preview is the video itself (2026-11-26): no badge over the type. */}
-      {props.concept && !editorial && !(pov && props.sceneMedia?.[0]) ? (props.direction === "meme" ? <ConceptBadge top={safe.bottom + 30} right /> : <ConceptBadge top={safe.top + 60} />) : null}
+      {/* Nor when footage beyond the opening was picked with the idea (2026-12-03): the preview shows what the video is made with. */}
+      {props.concept && !editorial && !props.sceneMedia?.some((media, index) => Boolean(media) && (pov || index > 0)) ? (props.direction === "meme" ? <ConceptBadge top={safe.bottom + 30} right /> : <ConceptBadge top={safe.top + 60} />) : null}
       {timeline.voiced && props.voiceUrl ? <Audio src={props.voiceUrl} /> : null}
       {props.music && musicFrom < timeline.durationInFrames ? (
         <Sequence from={musicFrom} durationInFrames={timeline.durationInFrames - musicFrom} layout="none">

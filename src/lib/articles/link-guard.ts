@@ -789,27 +789,41 @@ export function linkPhrase(
   url: string,
   siteHosts?: ReadonlySet<string>,
 ): { html: string; linked: boolean } {
-  const wanted = phrase.trim().replace(/\s+/g, " ");
-  if (!wanted) return { html, linked: false };
   const $ = cheerio.load(html, null, false);
+  const found = findPhrase($, phrase);
+  if (!found) return { html, linked: false };
+  const { node, start, end } = found;
+  $(node).replaceWith(
+    escapeHtml(node.data.slice(0, start)) +
+      `<a href="${escapeAttr(url)}">${escapeHtml(node.data.slice(start, end))}</a>` +
+      escapeHtml(node.data.slice(end)),
+  );
+  return { html: sanitizeHtml($.html(), { siteHosts }), linked: true };
+}
+
+/**
+ * Whether linkPhrase would find `phrase` in `html`: the same words, in the
+ * same places. The admin review page asks this while the anchor words are
+ * typed, so "Place link" is not the first to say they are missing.
+ */
+export function hasLinkablePhrase(html: string, phrase: string): boolean {
+  return findPhrase(cheerio.load(html, null, false), phrase) !== null;
+}
+
+/** The first occurrence of `phrase` (whole words, any case) where a link may go - see linkPhrase. */
+function findPhrase($: cheerio.CheerioAPI, phrase: string): { node: Text; start: number; end: number } | null {
+  const wanted = phrase.trim().replace(/\s+/g, " ");
+  if (!wanted) return null;
   const escaped = wanted.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/ /g, "\\s+");
   const pattern = new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, "iu");
   for (const block of $("p, li").toArray()) {
     if (inAnyBlock($, block)) continue;
     for (const node of collectText(block)) {
       const match = pattern.exec(node.data);
-      if (!match) continue;
-      const start = match.index;
-      const end = start + match[0].length;
-      $(node).replaceWith(
-        escapeHtml(node.data.slice(0, start)) +
-          `<a href="${escapeAttr(url)}">${escapeHtml(match[0])}</a>` +
-          escapeHtml(node.data.slice(end)),
-      );
-      return { html: sanitizeHtml($.html(), { siteHosts }), linked: true };
+      if (match) return { node, start: match.index, end: match.index + match[0].length };
     }
   }
-  return { html, linked: false };
+  return null;
 }
 
 /**
