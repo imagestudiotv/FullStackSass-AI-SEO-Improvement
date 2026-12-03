@@ -25,10 +25,68 @@ const PICKED: readonly CreativeDirection[] = ["meme", "footage", "storytelling",
 
 /** Scenes an idea gets picks for: a video downloads at most this many stock files (FOOTAGE_LIMITS.maxAssetsPerVideo). */
 export const MAX_PICKS_PER_IDEA = FOOTAGE_LIMITS.maxAssetsPerVideo;
-/** Searches or stills at a time. */
-export const PICK_CONCURRENCY = 3;
-/** The whole batch's time for picks; what does not fit is chosen at make time. */
-export const PICK_BUDGET_MS = 45_000;
+/** Searches or stills at a time (Pixabay allows 100 requests a minute; searches are cached a day). */
+export const PICK_CONCURRENCY = 6;
+/** The whole batch's time for picks; what does not fit is chosen at make time. 45 s left a real batch of 24 scenes without 8 of its stills (2026-12-03). */
+export const PICK_BUDGET_MS = 90_000;
+
+/* ------------------------------------------------------------- relevance */
+
+/**
+ * A clip must show what its scene is about (2026-12-03, a real batch: the
+ * writer's whole sentence as the search found a castle for "blog post
+ * published no views", a lipstick for "dashboard", a green-screen
+ * SUBSCRIBE banner for "content shared across platforms"). So the search is
+ * the scene's key words, shorter ones after, and a result counts only when
+ * its own tags share enough of them; none that fits = no pick (the scene's
+ * clean design), never a wrong one.
+ */
+
+/** Words that say nothing about what a clip shows. */
+const VAGUE = new Set(
+  (
+    "a an the and or but for nor of on in at to by up as is are be been being it its this that these those with without into onto from over under " +
+    "between across around about after before during while then than very just same other another some many each every next last first " +
+    "their your our his her my them they you we he she one two three no not new old big small single multiple " +
+    "person people man woman someone somebody guy girl close closeup showing shows shown going looking using getting being doing " +
+    "late early owner business team group background concept stock video footage shot view scene image photo picture thing things"
+  ).split(" "),
+);
+
+/** A word's plain stem, so "platforms" meets "platform" and "working" meets "work". */
+const stem = (word: string) => (word.length > 4 ? word.replace(/ies$/, "y").replace(/(ing|ed|es|s)$/, "") : word);
+
+/** A text's words worth matching, in order, each once (lower case, 3 letters or more, not VAGUE). */
+export function keyWords(text: string): string[] {
+  const out: string[] = [];
+  for (const word of text.toLowerCase().split(/[^\p{L}\p{N}]+/u)) {
+    if (word.length < 3 || VAGUE.has(word) || out.includes(word)) continue;
+    out.push(word);
+  }
+  return out;
+}
+
+/** The searches for a scene, best first: its first four key words, its last three, its first two. */
+export function footageQueries(query: string): string[] {
+  const words = keyWords(query);
+  const variants = [words.slice(0, 4), words.slice(-3), words.slice(0, 2)].map((list) => list.join(" ")).filter(Boolean);
+  return [...new Set(variants)];
+}
+
+/** Results that are a sign, a title or a green screen, never a scene's footage. */
+const NOT_FOOTAGE = /\b(green ?screen|chroma|subscribe|like button|logo|lettering|typography|text|font|intro|title|countdown|watermark|lower third)\b/i;
+
+/** How many of the scene's key words a result's tags share (by stem). */
+export function sharedWords(candidate: Pick<StockCandidate, "tags">, query: string): number {
+  const tags = new Set(keyWords(candidate.tags.join(" ")).map(stem));
+  return new Set(keyWords(query).map(stem).filter((word) => tags.has(word))).size;
+}
+
+/** Whether a result fits a scene: not a sign or a green screen, and sharing two of its key words (one, when it has one). */
+export function fitsScene(candidate: Pick<StockCandidate, "tags">, query: string): boolean {
+  if (NOT_FOOTAGE.test(candidate.tags.join(", "))) return false;
+  return sharedWords(candidate, query) >= Math.min(2, keyWords(query).length);
+}
 
 /** One scene to pick for: the idea (its row in the batch), the scene, what to search. */
 export type PickRequest = { idea: number; scene: number; query: string; kind: "video" | "image" };
@@ -63,13 +121,15 @@ export function pickRequests(plans: (ShotPlan | null | undefined)[]): PickReques
  * this idea), a file the website has not used before when there is one, then
  * the reel's own ranking (candidateScore: vertical HD, 4-15 s). Pure.
  */
-export function choosePick(candidates: StockCandidate[], taken: ReadonlySet<string>, siteUsed: ReadonlySet<string>): StockCandidate | null {
+export function choosePick(candidates: StockCandidate[], taken: ReadonlySet<string>, siteUsed: ReadonlySet<string>, query?: string): StockCandidate | null {
   const usable = candidates
     .filter((c) => !taken.has(pickKey(c)) && !(c.kind === "video" && c.durationMs !== null && c.durationMs < FOOTAGE_LIMITS.minClipMs))
-    .map((c, order) => ({ c, order, used: siteUsed.has(pickKey(c)) ? 1 : 0, score: candidateScore(c) }))
+    // With the scene's words given, only a result that fits it, the closest first.
+    .filter((c) => query === undefined || fitsScene(c, query))
+    .map((c, order) => ({ c, order, used: siteUsed.has(pickKey(c)) ? 1 : 0, shared: query === undefined ? 0 : sharedWords(c, query), score: candidateScore(c) }))
     // The same floor as the make's choice (types.ts bestCandidate).
     .filter((entry) => entry.score > -50);
-  usable.sort((a, b) => a.used - b.used || b.score - a.score || a.order - b.order);
+  usable.sort((a, b) => a.used - b.used || b.shared - a.shared || b.score - a.score || a.order - b.order);
   return usable[0]?.c ?? null;
 }
 
@@ -143,28 +203,41 @@ async function inTurn<T, R>(items: T[], limit: number, work: (item: T) => Promis
 }
 
 /**
- * The batch's picks, by "idea:scene": every distinct search once (a clip
- * search that finds nothing tries photos), then each scene its choice in
- * order (so no two scenes share a file), then the stills. A scene whose
- * still could not be made keeps its pick (the video still uses that file).
+ * The batch's picks, by "idea:scene": for each scene its searches in turn
+ * (footageQueries; each distinct search once for the batch) until one finds
+ * results that fit it (fitsScene) - clips first, then photos - then each
+ * scene its choice in order (so no two scenes share a file), then the stills.
+ * A scene nothing fits gets no pick. A scene whose still could not be made
+ * keeps its pick (the video still uses that file).
  */
 export async function pickSceneFootage(requests: PickRequest[], siteUsed: ReadonlySet<string>, deps: PickDeps): Promise<Map<string, ScenePick>> {
   const picks = new Map<string, ScenePick>();
   if (requests.length === 0) return picks;
-  const searchKey = (query: string, kind: string) => `${kind}|${query.toLowerCase()}`;
-  const searches = [...new Map(requests.map((request) => [searchKey(request.query, request.kind), request])).values()];
-  const results = new Map<string, StockCandidate[]>();
-  await inTurn(searches, PICK_CONCURRENCY, async (request) => {
-    if (deps.expired()) return;
-    let found = await deps.search(request.query, request.kind).catch(() => [] as StockCandidate[]);
-    if (found.length === 0 && request.kind === "video" && !deps.expired()) found = await deps.search(request.query, "image").catch(() => [] as StockCandidate[]);
-    results.set(searchKey(request.query, request.kind), found);
+  const searches = new Map<string, Promise<StockCandidate[]>>();
+  const search = (query: string, kind: "video" | "image") => {
+    const key = `${kind}|${query.toLowerCase()}`;
+    if (!searches.has(key)) searches.set(key, deps.search(query, kind).catch(() => [] as StockCandidate[]));
+    return searches.get(key)!;
+  };
+  const fitting = new Map<PickRequest, StockCandidate[]>();
+  await inTurn(requests, PICK_CONCURRENCY, async (request) => {
+    const kinds: ("video" | "image")[] = request.kind === "video" ? ["video", "image"] : ["image"];
+    for (const kind of kinds) {
+      for (const query of footageQueries(request.query)) {
+        if (deps.expired()) return;
+        const fit = (await search(query, kind)).filter((candidate) => fitsScene(candidate, request.query));
+        if (fit.length > 0) {
+          fitting.set(request, fit);
+          return;
+        }
+      }
+    }
   });
 
   const taken = new Set<string>();
   const chosen: { request: PickRequest; candidate: StockCandidate }[] = [];
   for (const request of requests) {
-    const candidate = choosePick(results.get(searchKey(request.query, request.kind)) ?? [], taken, siteUsed);
+    const candidate = choosePick(fitting.get(request) ?? [], taken, siteUsed, request.query);
     if (!candidate) continue;
     taken.add(pickKey(candidate));
     chosen.push({ request, candidate });
