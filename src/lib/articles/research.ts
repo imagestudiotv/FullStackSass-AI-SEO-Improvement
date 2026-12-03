@@ -6,6 +6,7 @@ import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-t
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { safeFetch, assertPublicHttpUrl } from "@/lib/net/safe-fetch";
 import { articleSearch, isDataForSeoConfigured } from "@/lib/providers/dataforseo";
+import { isGoogleRedirect } from "@/lib/providers/google-redirect";
 import { normalizeLanguage } from "@/lib/websites/languages";
 import type { ArticleBrief } from "./generate";
 import type { ResearchBrief, ResearchSource } from "./research-types";
@@ -47,7 +48,10 @@ const searchPlanSchema = z.object({
   supportingQuery: z.string().trim().min(3).max(300),
 });
 
-export type ResearchCandidate = { url: string; title?: string; description?: string };
+export type ResearchCandidate = { url: string; title?: string; description?: string; host?: string | null };
+/** The search research uses: articleSearch, or a stand-in with the same arguments. */
+type ResearchSearch = (query: string, country: string, language: string, onCost: (cost: number | undefined) => Promise<void>) =>
+  Promise<{ items: ResearchCandidate[] }>;
 const candidateSelectionSchema = z.object({ ids: z.array(z.number().int().min(1)).max(12) });
 
 /** Search snippets choose what to read, never what to cite as evidence. */
@@ -153,17 +157,22 @@ export async function collectResearchSources(
   onSearchCost: (cost: number | undefined) => Promise<void>,
   onSource?: (result: { url: string; outcome: string }) => void,
   options: { primaryQuery?: string; primaryDomain?: string | null; primaryPath?: string | null; supportingQuery?: string;
-    search?: typeof articleSearch; rank?: (candidates: ResearchCandidate[]) => Promise<ResearchCandidate[]> } = {},
+    search?: ResearchSearch; rank?: (candidates: ResearchCandidate[]) => Promise<ResearchCandidate[]> } = {},
 ): Promise<ResearchSource[]> {
   if (!isDataForSeoConfigured()) throw new Error("Research search provider is not configured");
   const language = normalizeLanguage(brief.language);
   if (!language || !brief.country) throw new Error("Research requires a supported language and target country");
+  const country = brief.country;
   const search = options.search ?? articleSearch;
   const domain = options.primaryDomain?.replace(/^www\./, "").toLowerCase();
-  const isPrimary = (input: string) => {
+  const isPrimary = (input: string, shownHost?: string | null) => {
     if (!domain) return false;
     try {
       const url = new URL(input);
+      // A Google redirect link left unresolved: its website is the one Google shows; its path is unknown.
+      if (isGoogleRedirect(input)) {
+        return Boolean(shownHost && (shownHost === domain || shownHost.endsWith(`.${domain}`)) && !options.primaryPath);
+      }
       const host = url.hostname.replace(/^www\./, "");
       const path = options.primaryPath?.replace(/\/$/, "");
       return (host === domain || host.endsWith(`.${domain}`)) &&
@@ -174,23 +183,25 @@ export async function collectResearchSources(
   // publisher scope or both planned queries yield nothing. Hints are not evidence.
   const queries = [...new Set([options.primaryQuery, options.supportingQuery || brief.targetKeyword || brief.title]
     .filter((q): q is string => Boolean(q?.trim())).map(q => q.trim().slice(0, 300)))];
-  const focused: Awaited<ReturnType<typeof articleSearch>>["items"] = [];
+  const focused: ResearchCandidate[] = [];
   const general: typeof focused = [];
   const offScope: typeof focused = [];
   let completedSearches = 0;
-  for (const query of queries) {
-    try {
-      const result = await search(query, brief.country, language, onSearchCost);
-      const isFocused = Boolean(domain && query === options.primaryQuery?.trim().slice(0, 300));
-      for (const item of result.items) {
-        (isFocused ? isPrimary(item.url) ? focused : offScope : general).push(item);
-      }
-      completedSearches++;
-    } catch {
+  // Side by side: resolving Google's redirect links makes each search 40+ seconds
+  // (lib/providers/dataforseo.ts). Results are used in the planned order.
+  const settled = await Promise.allSettled(queries.map(query => search(query, country, language, onSearchCost)));
+  settled.forEach((outcome, index) => {
+    if (outcome.status === "rejected") {
       // One provider failure must not discard the other search's usable results.
       onSource?.({ url: "", outcome: "search_failed" });
+      return;
     }
-  }
+    const isFocused = Boolean(domain && queries[index] === options.primaryQuery?.trim().slice(0, 300));
+    for (const item of outcome.value.items) {
+      (isFocused ? isPrimary(item.url, item.host) ? focused : offScope : general).push(item);
+    }
+    completedSearches++;
+  });
   const fallback = (brief.targetKeyword || brief.title).trim().slice(0, 300);
   if (!focused.length && (domain || !general.length) && options.supportingQuery && !queries.includes(fallback)) {
     try {
@@ -246,7 +257,9 @@ export async function collectResearchSources(
     if (sources.length >= 4 && (!domain || sources.some(s => isPrimary(s.url)))) break;
     const item = candidates.shift()!;
     try {
-      const host = assertPublicHttpUrl(item.url).hostname.replace(/^www\./, "");
+      // The website the result belongs to, also for a Google redirect link left unresolved
+      // (its breadcrumb): otherwise every such result counts as "google.com" and only two are read.
+      const host = (isGoogleRedirect(item.url) ? item.host : null) ?? assertPublicHttpUrl(item.url).hostname.replace(/^www\./, "");
       if ((hosts.get(host) ?? 0) >= 2 || (hostAttempts.get(host) ?? 0) >= 2) continue;
       hostAttempts.set(host, (hostAttempts.get(host) ?? 0) + 1);
       fetches++;

@@ -50,6 +50,22 @@ describe("research evidence", () => {
     expect(result.map(source => source.url)).toEqual([items[8], items[6], items[4], items[2]].map(item => item.url));
     expect(mocks.fetch).toHaveBeenCalledTimes(4);
   });
+  it("reads up to four websites when Google's redirect links come back unresolved (3 Dec 2026: two at most, all seen as google.com)", async () => {
+    const real = (i: number) => `https://site${i}.example.org/guide`;
+    const items = Array.from({ length: 8 }, (_, i) => ({
+      url: `https://google.com/goto?url=CAES${i}&gsessionid=x`, title: `Result ${i}`, host: `site${i}.example.org`,
+    }));
+    mocks.search.mockResolvedValue({ items });
+    // safeFetch follows Google's redirects and reports the page it landed on.
+    mocks.fetch.mockImplementation(async (url: string) => {
+      const response = new Response(`<main>${quote.repeat(8)}</main>`, { headers: { "content-type": "text/html" } });
+      Object.defineProperty(response, "url", { value: real(Number(new URL(url).searchParams.get("url")!.slice(4))) });
+      return response;
+    });
+    const result = await collectResearchSources(brief, vi.fn());
+    expect(result.map(source => source.url)).toEqual([0, 1, 2, 3].map(real));
+    expect(mocks.fetch).toHaveBeenCalledTimes(4);
+  });
   it("does not substitute unselected search results when none is relevant", async () => {
     mocks.search.mockResolvedValue({ items: [{ url: "https://example.org/video" }, { url: "https://example.net/other-product" }] });
     expect(await collectResearchSources(brief, vi.fn(), undefined, { rank: async () => [] })).toEqual([]);

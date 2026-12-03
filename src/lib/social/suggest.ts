@@ -62,6 +62,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const KEYWORDS_PER_PLATFORM = 2;
 /** The most of them one platform gets, however little it finds. */
 const MAX_SEARCHES_PER_PLATFORM = 3;
+/** The most time one website's discussion searches may take in a day (each can take 40-260 s). */
+const SEARCH_TIME_BUDGET_MS = 6 * 60_000;
 /** Discussions offered to the model beyond what is needed: it skips the ones it cannot help with. */
 const SPARE_THREADS = 4;
 /** The Reddit discussions offered, when there are that many: two a day were too few to survive the model's choice. */
@@ -682,8 +684,20 @@ async function findDiscussions(
   };
 
   const emptyReddit = (entry: { platform: SocialPlatform; have: number }) => entry.platform === "reddit" && entry.have === 0;
-  for (const index of replying.keys()) await searchFor(index);
-  for (let left = KEYWORDS_PER_PLATFORM * replying.length - replying.length; left > 0; left -= 1) {
+  /*
+    Since 3 Dec 2026 each search asks DataForSEO to resolve Google's redirect
+    links, 40 to 260 seconds a search (lib/providers/dataforseo.ts): the day's
+    searches for one website stop at SEARCH_TIME_BUDGET_MS, so the whole
+    suggestion step stays far inside the function's limit. What is left is
+    searched another day.
+  */
+  const startedAt = Date.now();
+  const inBudget = () => Date.now() - startedAt < SEARCH_TIME_BUDGET_MS;
+  for (const index of replying.keys()) {
+    if (!inBudget()) break;
+    await searchFor(index);
+  }
+  for (let left = KEYWORDS_PER_PLATFORM * replying.length - replying.length; left > 0 && inBudget(); left -= 1) {
     // Reddit while it has nothing (its searches widen); then the platform furthest short of its share; of two, the one searched less.
     const next = [...replying.keys()]
       .map((index) => {

@@ -73,7 +73,7 @@ describe("the article's format", () => {
   it("reads the website's own search results before the outline and gives the format to both writing calls", async () => {
     const f = await setup();
     await f.run();
-    expect(calls.search).toHaveBeenCalledWith(expect.any(String), "Ukraine", "Ukrainian", expect.any(Function));
+    expect(calls.search).toHaveBeenCalledWith(expect.any(String), "Ukraine", "Ukrainian", expect.any(Function), { resolveGoto: false });
     expect(calls.classify.mock.invocationCallOrder[0]).toBeLessThan(calls.outline.mock.invocationCallOrder[0]);
     expect(calls.classify.mock.calls[0][1]).toEqual([expect.objectContaining({ title: "50 привітань зятю" })]);
     expect(calls.outline.mock.calls[0][0]).toMatchObject({ format: EXAMPLES });
