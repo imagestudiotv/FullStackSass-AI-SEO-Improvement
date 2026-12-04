@@ -1,4 +1,5 @@
 import { CLIP_SOUNDS, type ClipSound, type ShotPlan } from "./formats";
+import { QUIET_POV_CLIPS } from "./footage/quiet-clips";
 import { MUSIC_VOLUME, musicTrack } from "./music";
 
 /**
@@ -23,7 +24,8 @@ import { MUSIC_VOLUME, musicTrack } from "./music";
  * share it.
  */
 
-export type AiClipKind = "pov" | "hook";
+/** "quiet-pov": a POV clip too quiet to carry the video alone (footage/quiet-clips.ts). */
+export type AiClipKind = "pov" | "quiet-pov" | "hook";
 
 export const DEFAULT_CLIP_SOUND: ClipSound = "original";
 
@@ -33,7 +35,7 @@ export function isClipSound(value: unknown): value is ClipSound {
 
 /** Whether a plan is built on an AI clip: a POV clip video, or a hook opening on one of RepGet's AI clips (never a Pixabay one). */
 export function aiClipKind(plan: Pick<ShotPlan, "povClip" | "hookClip"> | null | undefined): AiClipKind | null {
-  if (plan?.povClip) return "pov";
+  if (plan?.povClip) return QUIET_POV_CLIPS.has(plan.povClip.id) ? "quiet-pov" : "pov";
   return plan?.hookClip?.pick?.provider === "ai" ? "hook" : null;
 }
 
@@ -52,7 +54,11 @@ export function clipSoundOf(
   return musicTrack(idea.musicTrack) ? "music" : websiteDefault;
 }
 
-/** Whether the library music plays at all: never in a POV clip video on its own sound (its clip is the whole video). */
+/**
+ * Whether the library music plays at all: never in a POV clip video on its
+ * own sound (its clip is the whole video) - unless that clip is one of the
+ * quiet ones, which would leave the video close to silent.
+ */
 export function musicPlays(kind: AiClipKind | null, sound: ClipSound | null): boolean {
   return !(kind === "pov" && sound === "original");
 }

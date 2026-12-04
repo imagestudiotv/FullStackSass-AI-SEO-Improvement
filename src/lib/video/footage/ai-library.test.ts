@@ -1,9 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import { AI_HOOK_LIBRARY, AI_POV_LIBRARY, AI_REJECTED_TAKES, povClipById } from "./ai-library";
+import { QUIET_POV_CLIPS } from "./quiet-clips";
 
 /** RepGet's AI POV clips (client, 2026-11-21: "similar videos, of course without text"). */
 describe("the AI POV clips", () => {
+  it("marked quiet are all in the library", () => {
+    for (const id of QUIET_POV_CLIPS) expect(povClipById(id)?.id).toBe(id);
+  });
+
   it("are checked 10-second clips, each with what it shows for the idea writer", () => {
     const ids = AI_POV_LIBRARY.map((clip) => clip.id);
     expect(new Set(ids).size).toBe(ids.length);

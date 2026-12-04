@@ -465,6 +465,67 @@ export const AI_HOOK_LIBRARY: readonly AiHookClip[] = [
     prompt:
       "Close-up, low camera at table height. A plain white ceramic coffee mug full of black coffee, with no logo and no writing, slides slowly across a smooth wooden table towards the edge on its own, the coffee rippling. It keeps sliding until about 4 seconds, when it stops right at the very edge of the table with almost half of its base hanging over the drop, tilting slightly and wobbling once, and then it settles and stays still on the edge without falling. Photorealistic, vertical 9:16 framing, the mug and the table edge in the lower two thirds, the top fifth of the frame a soft blurred bright kitchen wall, static camera, one continuous shot, no cuts. Natural sound only, no music, no dialogue, no text, no letters, no captions, no logos.",
   },
+  // Batch 6, 2026-12-04 (client, 2026-12-04: "Generating new 10 AI videos"): 5 hook clips + 5 POV clips in the style of the client's reference reels (everyday phone look, one clear moment, reveals ending on a blank panel); 9 hook takes made, 5 kept (see AI_REJECTED_TAKES).
+  // a shop's metal shutter rolls up onto a blank, warmly lit window panel
+  {
+    id: "2026-12-04-shop-shutter-reveal",
+    type: "anticipation",
+    tags: ["grand opening", "open for business", "launch", "reveal", "new shop", "big news", "we are open"],
+    climaxMs: 4500,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-04",
+    prompt:
+      "Front view of a small shop front on a quiet paved street in soft morning light, a grey corrugated metal roller shutter fully closed across the whole shop window. The camera stays still at chest height. At about 1 second the shutter starts rolling up smoothly with a rattling metal sound, revealing from the bottom up a clean glass shop window and, behind the glass, a large blank cream-coloured panel lit warmly from above, completely empty with no writing. At about 5 seconds the shutter is fully open and stops at the top, the glowing blank panel centred in the frame. No people. Photorealistic, filmed like a real phone video, vertical 9:16 framing, static camera, one continuous shot, no cuts. Natural sound only, no music, no dialogue, no text, no letters, no signs, no captions, no logos anywhere.",
+  },
+  // hands lift the lid of a plain white box and warm light glows out of it
+  {
+    id: "2026-12-04-gift-box-glow-reveal",
+    type: "anticipation",
+    tags: ["surprise", "something new", "special offer", "gift", "coming soon", "reveal", "unboxing"],
+    climaxMs: 4000,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-04",
+    prompt:
+      "Close view of a plain white gift box with a matching lid, no ribbon and no writing, standing in the middle of a light wooden table against a soft beige wall in warm afternoon light. Two hands enter from the sides and hold the lid, pause for a second, and at about 3 seconds lift it slowly straight up and away out of the frame. As the lid comes off, a warm golden light glows up from inside the open box and softly lights the wall, the inside of the box completely empty, with no objects and no writing. The open glowing box stays centred and still until the end. Photorealistic, filmed like a real phone video, vertical 9:16 framing, the box in the lower half, the top fifth of the frame plain wall, static camera, one continuous shot, no cuts. Natural soft sound only, no music, no dialogue, no text, no letters, no captions, no logos.",
+  },
+  // a buzzing phone creeps over a table edge, teeters and stays
+  {
+    id: "2026-12-04-phone-buzz-edge-b",
+    type: "danger",
+    tags: ["notifications", "busy", "new leads", "orders coming in", "so many messages", "almost", "close call"],
+    climaxMs: 5300,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-04",
+    prompt:
+      "Low front view: the camera is just below the level of a light oak kitchen table, looking straight at its front edge, which runs as one straight line across the middle of the frame; the bright kitchen behind is softly blurred. A black smartphone lies face down on the table, its plain matte back with no logo, one end pointing at the camera and already close to the edge. It buzzes with short vibrations again and again, and every buzz slides it a little further towards the camera, over the edge. By about 5 seconds half of the phone sticks out over the edge into the air; one last buzz, it tips forward, teeters on the very edge for a breathless moment, and stops there, balanced, without falling. The camera never moves; the phone stays large, sharp and centred the whole time. Photorealistic, filmed like a real phone video, vertical 9:16 framing, the top fifth of the frame soft blurred kitchen, one continuous shot, no cuts. Natural soft buzzing sounds only, no music, no dialogue, no text, no letters, no captions, no logos.",
+  },
+  // drops make the water dome over a brim-full glass, and it holds
+  {
+    id: "2026-12-04-water-glass-dome",
+    type: "anticipation",
+    tags: ["one more thing", "the limit", "pressure", "too much", "perfect balance", "almost", "tension"],
+    climaxMs: 5000,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-04",
+    prompt:
+      "Extreme close side view at eye level of a clear drinking glass filled with water exactly to the brim, on a white table in front of a soft pale blue background. A hand holds a glass dropper above it and adds one drop of water at a time; with every drop the water surface rises above the rim in a shiny, trembling dome held by surface tension, bulging a little higher each time. It looks like it must overflow, and at about 5 seconds a last big drop lands, the dome wobbles, and it holds, without a single drop running down the glass. The hand moves the dropper away and the brim-full glass stays still in the centre. Photorealistic, filmed like a real phone video, vertical 9:16 framing, the glass in the lower half, the top fifth of the frame plain soft background, static camera, one continuous shot, no cuts. Natural soft dripping sounds only, no music, no dialogue, no text, no letters, no captions, no logos.",
+  },
+  // stick figures dig for gold: one quits just above it, the other strikes it
+  {
+    id: "2026-12-04-digging-almost-gold-b",
+    type: "anticipation",
+    tags: ["do not give up", "keep going", "almost there", "persistence", "consistency", "so close", "quitting too early"],
+    climaxMs: 5900,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-04",
+    prompt:
+      "Minimal flat 2D animation on a plain black background showing a close cross-section of the ground: a thin white ground line runs across the frame about a third of the way down, and below it dark earth drawn as black with a few faint grey dots. Two big, bold white stick figures, each about a quarter of the frame tall, stand side by side on the ground line and each digs its own straight tunnel down with a white shovel. Near the bottom of the frame, at the same depth under each tunnel, a gold nugget glows. The left figure digs down to just above its nugget, with a clear thick band of dark earth still between the bottom of its tunnel and the gold; at about 4 seconds it shrugs, climbs out and walks away out of the left side of the frame. The right figure keeps digging; at about 6 seconds its tunnel reaches its gold nugget, which flashes with a warm golden glow, and the figure throws both arms up. Clean vector style, smooth motion, vertical 9:16 framing, one continuous shot, no cuts. Simple digging sound effects only, no music, no dialogue, no text, no letters, no labels, no captions, no logos.",
+  },
 ];
 
 /** The checked POV clips, newest batch last (ids "<day>-pov-<subject>"). */
@@ -722,6 +783,57 @@ export const AI_POV_LIBRARY: readonly AiPovClip[] = [
     prompt:
       "Funny meme video in a cut-out collage style: a photo cut-out of a white duck wearing large black over-ear headphones, with a slightly rough hand-cut white edge like a sticker, bobs its head up and down in rhythm, eyes half closed, completely in the zone, swaying a little from side to side. Behind it, a still photo of a calm, sunlit home office with plants. At about 6 seconds it does a small happy wiggle with its whole body and keeps bobbing. Vertical 9:16, the duck in the lower two thirds, the top fifth of the frame plain bright wall for a caption added later. One continuous shot, no cuts. No text, no captions, no logos, no watermark.",
   },
+  // Batch 4, 2026-12-04: 5 new cut-out reaction characters (the bunny and the fox remade after a check).
+  {
+    id: "2026-12-04-pov-cutout-tortoise-finally",
+    shows: "A cut-out tortoise waits very still, then slowly raises both front legs high in triumph.",
+    tags: ["finally", "results at last", "patience paid off", "it worked", "slow and steady", "worth the wait", "long game"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-04",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a small tortoise, with a slightly rough hand-cut white edge like a sticker, sits in the lower two thirds of the frame on a still photo of a sunny green lawn, facing the camera, blinking slowly, perfectly patient, as if it has been waiting a very long time. At about 5 seconds it slowly stretches its neck up and raises both front legs high in the air in triumph, holding the pose with a proud little wiggle of its head until the end. Vertical 9:16, the top fifth of the frame plain soft blue sky for a caption added later. One continuous shot, no cuts. Quiet natural outdoor sound only, no music, no dialogue, no speech. No text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-04-pov-cutout-koala-wakes-up",
+    shows: "A cut-out koala dozes off at a desk, head nodding, then jolts awake in shock and stares at the camera.",
+    tags: ["monday morning", "overslept", "deadline", "wake up call", "forgot", "wait what", "panic"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-04",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a fluffy grey koala, with a slightly rough hand-cut white edge like a sticker, sits behind a small plain wooden desk with one white coffee mug on it, in the lower two thirds of the frame. Behind it, a still photo of a plain pale office wall in soft daylight. Its eyes are closed and its head slowly nods down, dozing. At about 5 seconds it jolts awake: its head snaps up, its eyes and mouth open wide in shock, and it stares straight at the camera, frozen, until the end. Vertical 9:16, the top fifth of the frame plain wall for a caption added later. One continuous shot, no cuts. Quiet natural sound only, no music, no dialogue, no speech. No screens, no text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-04-pov-cutout-chicken-panic",
+    shows: "A cut-out hen flaps and dashes back and forth in a panic in front of a desk piled with paper, then freezes and stares at the camera.",
+    tags: ["panic", "deadline", "too much to do", "rush", "chaos", "everything at once", "stressed"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-04",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a brown hen, with a slightly rough hand-cut white edge like a sticker, in front of a small wooden desk piled high with blank white paper, in the lower two thirds of the frame. Behind it, a still photo of a plain pale yellow wall. The hen flaps its wings frantically and dashes left and right in front of the desk, beak open, a few feathers flying, in full panic. At about 6 seconds it suddenly stops in the middle, faces the camera with wide eyes, frozen, while one small feather floats slowly down beside it. The hen stays the same size and fully in frame the whole time. Vertical 9:16, the top fifth of the frame plain wall for a caption added later. One continuous shot, no cuts. Natural clucking and flapping sounds only, no music, no dialogue, no speech. No writing on the paper, no text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-04-pov-cutout-bunny-slow-turn-b",
+    shows: "A cut-out bunny stops nibbling a leaf and very slowly turns its head to stare at the camera in pure dread, the leaf still hanging from its mouth.",
+    tags: ["one small change", "oh no", "dread", "uh oh", "last minute request", "here we go again", "scope creep"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-04",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a small grey-and-white bunny with long upright ears, with a slightly rough hand-cut white edge like a sticker, sits side-on in the lower half of the frame, nibbling a small green leaf. Behind it, a still photo of a plain soft lilac wall. At about 3 seconds it stops chewing, the leaf still in its mouth, and over two full seconds it slowly turns its head towards the camera until it stares straight into the lens with wide eyes, frozen in pure dread, the leaf hanging from its mouth, and holds that stare to the end. Its long ears stay upright the whole time, and it stays the same bunny, the same size, in the same spot; only its head turns. Static camera. Vertical 9:16, the top fifth of the frame plain wall for a caption added later. One continuous shot, no cuts. Quiet natural sound only, no music, no dialogue, no speech. No text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-04-pov-cutout-fox-smug-squint",
+    shows: "A cut-out fox slowly turns to the camera, narrows its eyes into a smug squint and gives a sly grin and a slow nod.",
+    tags: ["smug", "told you so", "they copied you", "confident", "nailed it", "too cool", "they noticed"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-04",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a red fox, with a slightly rough hand-cut white edge like a sticker, sits in the lower two thirds of the frame, its head turned a little to the side, calm and still. Behind it, a still photo of a plain warm orange wall. At about 4 seconds it slowly turns its head to look straight at the camera, narrows its eyes into a long, smug, knowing squint, and the corners of its mouth curl up into a sly grin; it holds the smug look and gives one slow little nod. It stays the same fox, the same size, in the same spot the whole time. Static camera. Vertical 9:16, the top fifth of the frame plain wall for a caption added later. One continuous shot, no cuts. Quiet natural sound only, no music, no dialogue, no speech. No text, no captions, no logos, no watermark.",
+  },
 ];
 
 export function povClipById(id: string): AiPovClip | null {
@@ -749,4 +861,10 @@ export const AI_REJECTED_TAKES: readonly AiRejectedTake[] = [
   { id: "2026-12-03-cup-tower-carry", madeOn: "2026-12-03", costUsd: 0.56, why: "the cup tower bent like a rubber tube; remade as 2026-12-03-box-stack-carry" },
   { id: "2026-12-03-box-stack-carry", madeOn: "2026-12-03", costUsd: 0.56, why: "the stack went from five boxes to three, boxes appeared and vanished; replaced by 2026-12-03-mug-table-edge" },
   { id: "2026-12-03-pov-hedgehog-blanket-hide", madeOn: "2026-12-03", costUsd: 0.7, why: "a jump at 6.6 s: the hedgehog was suddenly under the blanket and the laptop changed sides; remade as 2026-12-03-pov-hedgehog-blanket-burrow" },
+  { id: "2026-12-04-fogged-window-wipe", madeOn: "2026-12-04", costUsd: 0.56, why: "the fog never cleared, the board behind stayed blurred and the hand came in from odd places; replaced by 2026-12-04-gift-box-glow-reveal" },
+  { id: "2026-12-04-phone-buzz-edge", madeOn: "2026-12-04", costUsd: 0.56, why: "the camera jumped at 5 s (a cut) and the phone never reached the edge; remade as 2026-12-04-phone-buzz-edge-b" },
+  { id: "2026-12-04-latte-to-the-brim", madeOn: "2026-12-04", costUsd: 0.56, why: "no real will-it-spill moment, the milk jug jumped at 5.7 s and the sound was almost silent; replaced by 2026-12-04-water-glass-dome" },
+  { id: "2026-12-04-digging-almost-gold", madeOn: "2026-12-04", costUsd: 0.56, why: "the quitter's tunnel touched its gold (the story broke) and the figures were tiny; remade as 2026-12-04-digging-almost-gold-b" },
+  { id: "2026-12-04-pov-cutout-bunny-slow-turn", madeOn: "2026-12-04", costUsd: 0.7, why: "the turn took a third of a second and the upright ears became lop ears (another rabbit); remade as 2026-12-04-pov-cutout-bunny-slow-turn-b" },
+  { id: "2026-12-04-pov-cutout-fox-sunglasses", madeOn: "2026-12-04", costUsd: 0.7, why: "the sunglasses never slid down, nothing happened; replaced by 2026-12-04-pov-cutout-fox-smug-squint" },
 ];
