@@ -26,7 +26,9 @@ export const PUBLIC_PAGES: { path: string; priority: number }[] = [
   { path: "/partners", priority: 0.6 },
   { path: "/success-stories", priority: 0.6 },
   { path: "/success-stories/image-studio", priority: 0.6 },
-  { path: "/discover", priority: 0.6 },
+  // The Network (docs/network.md); /discover redirects to /network/explore.
+  { path: "/network", priority: 0.6 },
+  { path: "/network/explore", priority: 0.6 },
   { path: "/faq", priority: 0.6 },
   { path: "/about", priority: 0.5 },
   { path: "/contact", priority: 0.4 },

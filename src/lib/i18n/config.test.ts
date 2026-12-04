@@ -116,8 +116,8 @@ describe("localePath", () => {
       "/docs/integrations/[slug]": INTEGRATION_DOCS.map((doc) => doc.slug),
       "/blog/[slug]": [],
       "/blog/category/[category]": [],
-      // Business profiles: database pages with an address of their own in each language (lib/discover/paths.ts).
-      "/discover/[slug]": [],
+      // Network profiles (/@<handle> is rewritten here): database pages (lib/club/links.ts).
+      "/network/u/[handle]": [],
       // Stories added in Admin -> Success stories: database pages, canonical in English (story-page.tsx).
       "/success-stories/[slug]": [],
     };

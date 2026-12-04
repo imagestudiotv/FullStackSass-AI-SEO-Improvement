@@ -270,6 +270,8 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
   const links = [
     { href: href("/success-stories"), label: t.nav.successStories },
     { href: href("/pricing"), label: t.nav.pricing },
+    // The Network (Daniel, 2026-12-04: "between pricing and blog"; docs/network.md).
+    { href: href("/network"), label: t.nav.network },
     { href: href("/blog"), label: t.nav.blog },
     { href: href("/contact"), label: t.nav.contact },
   ];
@@ -540,7 +542,8 @@ export function MarketingFooterLinks({ chrome }: { chrome: SiteChrome }) {
         // Also in the header; listed here so the footer stays a full index.
         { href: href("/success-stories"), label: t.nav.successStories },
         // The customer directory, beside the stories it belongs with (client, 2026-11-12).
-        { href: href("/discover"), label: t.footer.discover },
+        // /discover moved to the Network's directory (2026-12-04).
+        { href: href("/network/explore"), label: t.footer.discover },
         { href: href("/blog"), label: t.footer.blog },
         { href: href("/faq"), label: t.footer.faq },
         { href: href("/contact"), label: t.footer.contact },

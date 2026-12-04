@@ -160,8 +160,8 @@ describe("the sitemap", () => {
       "/it/blog/cos-e-llms-txt",
       "/de/blog/vergleich",
       "/es/blog/guia",
-      "/discover/image-studio",
-      "/it/discover/image-studio",
+      "/@image-studio",
+      "/it/@image-studio",
       "/success-stories/lake-como-weddings",
     ]) {
       expect(urls, url).toContain(url);

@@ -91,10 +91,17 @@ export function cleanProfileFields(input: ProfileFieldsInput): { ok: true; field
 }
 
 /**
- * Where a profile's name leads. Today its link (its website); once the
- * Growth Club gives every profile a page of its own, that page - from its
- * slug - and only this function changes.
+ * Where a profile's name leads: its Network profile, /@<handle> (Daniel,
+ * 2026-12-04: "when I click on Repget, Image Studio and other names it
+ * should open their profile and not the website"), once it has one
+ * (lib/club/profiles.ts handlesForBlogProfiles); until then its link.
  */
-export function profileHref(profile: { slug: string; linkUrl: string | null }): string | null {
+export function profileHref(profile: { slug: string; linkUrl: string | null; clubHandle?: string | null }): string | null {
+  if (profile.clubHandle) return clubProfilePath(profile.clubHandle);
   return profile.linkUrl || null;
+}
+
+/** A Network profile's address (lib/club/links.ts profilePath, English: the comment list has no locale). */
+export function clubProfilePath(handle: string): string {
+  return `/@${handle}`;
 }

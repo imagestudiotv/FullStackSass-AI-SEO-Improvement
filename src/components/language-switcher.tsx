@@ -46,8 +46,8 @@ import { cn } from "@/lib/utils";
 /** "/blog/<slug>": a post's page. Not /blog itself, nor /blog/category/..., which have more parts. */
 const POST_PATH = /^\/blog\/(?!category$|author$|sponsorship$)[^/]+$/;
 
-/** "/discover/<slug>": a business profile. Same address in every language (an untranslated one shows the English story). */
-const PROFILE_PATH = /^\/discover\/([^/]+)$/;
+/** "/@<handle>": a Network profile (rewritten to /network/u/<handle>). Same handle in every language. */
+const PROFILE_PATH = /^\/(?:@|network\/u\/)([^/]+)$/;
 
 /** A language's blog, and that an article is not in it - each in that language, as the link's name is. */
 const BLOG_FALLBACK: Record<Locale, { blog: string; missing: string }> = {
