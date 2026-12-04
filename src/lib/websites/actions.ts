@@ -1,9 +1,8 @@
 "use server";
 
-import { and, desc, eq, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { db } from "@/lib/db";
 import { competitors, networkSites, websiteMembers, websites } from "@/lib/db/schema";
 import { NEW_SITE_DEFAULTS, NEW_SITE_NETWORK } from "@/lib/websites/new-site-defaults";
@@ -15,6 +14,7 @@ import {
 } from "@/lib/tenant";
 import { deleteWebsiteAsOwner } from "@/lib/websites/deletion";
 import { queueAnalysis } from "@/lib/websites/analysis-quota";
+import { requeueWebsiteAnalysis } from "@/lib/websites/reanalyze";
 import { requireEditor } from "@/lib/websites/require-editor";
 import { writeSelectedWebsite } from "@/lib/websites/selected";
 import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
@@ -572,9 +572,6 @@ export async function removeCompetitor(
   return { ok: true, data: null };
 }
 
-/** An analysis takes well under a minute; one this old is not coming back. */
-const STALE_ANALYSIS_MS = 15 * 60 * 1000;
-
 /**
  * Re-runs analysis for a website whose last attempt failed or stalled.
  *
@@ -593,48 +590,10 @@ export async function reanalyzeWebsite(
   const guard = await requireEditor(websiteId);
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
-  // Billed to the website's owner, not an invited editor's own workspace.
-  const ownerOrgId = site.organizationId;
 
-  /*
-    A paid site draws on its workspace's hourly ceiling; an unpaid one (still
-    in onboarding) on the bounded free allowance. See analysis-quota.ts.
-  */
-  const entitled = await isEntitledToSpend(site.id, { freeArticles: true });
-
-  /*
-    Claimed atomically: only a site that is not already being analysed moves
-    to "pending", so simultaneous presses queue one crawl, not several. A run
-    that died without reaching onFailure stops blocking after STALE_ANALYSIS_MS.
-    The claim, the reservation and the job commit together; a press that
-    finds it already running backs out of all three.
-  */
-  const queued = await queueAnalysis(
-    ownerOrgId,
-    { entitled: entitled.ok, websiteId: site.id },
-    async (tx) => {
-      const claimed = await tx
-        .update(websites)
-        .set({ status: "pending", updatedAt: new Date() })
-        .where(
-          and(
-            eq(websites.id, site.id),
-            or(
-              notInArray(websites.status, ["pending", "crawling"]),
-              lt(websites.updatedAt, new Date(Date.now() - STALE_ANALYSIS_MS)),
-            ),
-          ),
-        )
-        .returning({ id: websites.id });
-      return claimed.length > 0 ? site.id : false;
-    },
-  );
-  if (!queued.ok) {
-    return {
-      ok: false,
-      error: queued.declined ? "This website is already being analysed" : queued.error,
-    };
-  }
+  // Billed to the website's owner, not an invited editor's own workspace (lib/websites/reanalyze.ts).
+  const queued = await requeueWebsiteAnalysis(site);
+  if (!queued.ok) return { ok: false, error: queued.error };
 
   revalidatePath("/websites");
   revalidatePath(`/websites/${site.id}`);

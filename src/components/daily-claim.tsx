@@ -35,6 +35,21 @@ import styles from "./daily-claim.module.css";
 
 type Variant = "row" | "chip" | "button";
 
+/** Where more credits are explained: the success window leads there when it closes. */
+export const EARN_CREDITS_PATH = "/earn-credits";
+
+/**
+ * Where to go when the window closes (client, 2026-12-04): after a claim that
+ * succeeded in THIS window, on to Earn Credits, so people find the other ways
+ * to earn - by the close button, the X, a click outside or Escape alike.
+ * Closing without a claim (or after "already claimed") stays where it is, and
+ * so does a close on Earn Credits itself.
+ */
+export function afterCloseHref(claimedHere: boolean, pathname: string | null): string | null {
+  if (!claimedHere) return null;
+  return pathname === EARN_CREDITS_PATH ? null : EARN_CREDITS_PATH;
+}
+
 /** The design's dark claim button, which follows the theme so it stays dark on light and light on dark. */
 const DESIGN_BUTTON = "bg-foreground text-background hover:bg-foreground/85";
 
@@ -80,6 +95,8 @@ export function DailyClaim({
   const status = answer?.for === served ? answer.status : served;
   const [message, setMessage] = useState<{ text: string; tone: "status" | "alert" } | null>(null);
   const [celebrate, setCelebrate] = useState(false);
+  // A claim confirmed by the server since this window opened: closing it then leads to Earn Credits.
+  const [claimedHere, setClaimedHere] = useState(false);
   // The phone chip only appears for an open check-in, but stays through it so the focus has somewhere to return.
   const [wasClaimable] = useState(served.claimable);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -93,9 +110,15 @@ export function DailyClaim({
   function changeOpen(next: boolean) {
     if (claiming) return;
     setOpen(next);
+    if (!next) {
+      const href = afterCloseHref(claimedHere, window.location.pathname);
+      setClaimedHere(false);
+      if (href) router.push(href);
+    }
     if (next) {
       setMessage(null);
       setCelebrate(false);
+      setClaimedHere(false);
       // A page left open past midnight is showing yesterday: ask again, and the server decides anyway.
       if (status.nextAt && Date.now() >= new Date(status.nextAt).getTime()) router.refresh();
     }
@@ -113,6 +136,7 @@ export function DailyClaim({
           const text = format(copy.success, { credits: creditWord(result.amount) });
           setMessage({ text, tone: "status" });
           setCelebrate(true);
+          setClaimedHere(true);
           toast.success(text);
         } else if (result.outcome === "already_claimed") {
           setMessage({ text: copy.already, tone: "status" });
@@ -218,7 +242,13 @@ export function DailyClaim({
           ) : null}
           <p className="mt-3 flex flex-wrap items-center justify-center gap-1 text-center text-xs text-muted-foreground">
             {offered ? format(copy.more, { credits: amount }) : null}{" "}
-            <Link href="/earn-credits" onClick={() => setOpen(false)} className="font-bold text-primary underline-offset-2 hover:underline">
+            <Link
+              href={EARN_CREDITS_PATH}
+              onClick={() => {
+                // The link goes there itself: no second navigation from the close.
+                setClaimedHere(false);
+                setOpen(false);
+              }} className="font-bold text-primary underline-offset-2 hover:underline">
               {copy.moreLink}
             </Link>{" "}
             {copy.moreEnd}

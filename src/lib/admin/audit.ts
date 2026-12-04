@@ -35,6 +35,9 @@ export type AdminAction =
   | "website.deleted"
   /* Articles per day for one website (lib/admin/daily-limits.ts). */
   | "website.articles_per_day_changed"
+  /* A failed site analysis (lib/admin/failed-analysis-actions.ts). */
+  | "website.analysis_retried"
+  | "website.analysis_failure_dismissed"
   /* The managed Partner Network (lib/backlinks/managed.ts). */
   | "network.placement_added"
   | "network.placement_removed"

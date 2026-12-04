@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CalendarClock, CreditCard, ExternalLink, FileText, MoreHorizontal, Trash2 } from "lucide-react";
+import { Building2, CalendarClock, CreditCard, ExternalLink, EyeOff, FileText, MoreHorizontal, RotateCw, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 
@@ -16,6 +16,7 @@ import {
 
 import { DailyLimitDialog } from "./daily-limit-dialog";
 import { DeleteWebsiteDialog } from "./delete-website";
+import { useFailedAnalysisActions } from "./failed-analyses";
 
 /**
  * The row menu for one website: the related views first, deletion last and
@@ -29,6 +30,8 @@ export function WebsiteActions({
   organizationId,
   organizationName,
   perDay,
+  status,
+  dismissed,
 }: {
   websiteId: string;
   domain: string;
@@ -38,7 +41,12 @@ export function WebsiteActions({
   organizationName: string | null;
   /** Articles per day in force (lib/publishing/daily-cap.ts); null when there is no limit. */
   perDay: number | null;
+  /** websites.status: a failed analysis offers Retry and Dismiss (client, 2026-12-04). */
+  status: string;
+  /** Its failure was dismissed already. */
+  dismissed: boolean;
 }) {
+  const failure = useFailedAnalysisActions();
   const [deleting, setDeleting] = useState(false);
   const [limiting, setLimiting] = useState(false);
   // Only a web address opens: the value is customer-entered.
@@ -85,6 +93,22 @@ export function WebsiteActions({
               Workspace payments
             </Link>
           </DropdownMenuItem>
+          {status === "failed" ? (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuLabel>Failed analysis</DropdownMenuLabel>
+              <DropdownMenuItem disabled={failure.pending} onSelect={() => failure.run(websiteId, domain, "retry")}>
+                <RotateCw aria-hidden="true" />
+                Retry analysis
+              </DropdownMenuItem>
+              {dismissed ? null : (
+                <DropdownMenuItem disabled={failure.pending} onSelect={() => failure.run(websiteId, domain, "dismiss")}>
+                  <EyeOff aria-hidden="true" />
+                  Dismiss (stop counting it)
+                </DropdownMenuItem>
+              )}
+            </>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setLimiting(true)}>
             <CalendarClock aria-hidden="true" />

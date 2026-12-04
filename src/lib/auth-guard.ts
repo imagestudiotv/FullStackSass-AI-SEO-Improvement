@@ -1,8 +1,8 @@
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { cache } from "react";
 
 import { auth } from "@/lib/auth";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect";
 
 /**
  * Memoised per request: a single render may call this several times
@@ -17,11 +17,13 @@ export const getSession = cache(async () => {
  * touches tenant data. A layout guard alone is not a complete authorization
  * boundary: layouts do not re-run on client-side navigation under partial
  * rendering, so checks must also live close to the data.
+ *
+ * No session: sign-in, then back to the same page (lib/auth/sign-in-redirect.ts).
  */
 export async function requireSession() {
   const session = await getSession();
   if (!session) {
-    redirect("/sign-in");
+    return redirectToSignIn();
   }
   return session;
 }

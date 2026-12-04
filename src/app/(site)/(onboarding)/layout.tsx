@@ -11,7 +11,6 @@ import { requireSession } from "@/lib/auth-guard";
 import { pendingConversions } from "@/lib/conversions/conversions";
 import { db } from "@/lib/db";
 import { websites } from "@/lib/db/schema";
-import { WEBSITE_PROJECTS_PATH } from "@/lib/website-projects/shared";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { ReferralClaim } from "@/components/referral-claim";
 import { readReferralCookie } from "@/lib/referrals/cookie";
@@ -126,10 +125,13 @@ export default async function OnboardingLayout({ children }: LayoutProps<"/">) {
 
         <div className="ml-auto flex items-center gap-2">
           {/*
-            A way out that is not the dashboard — except on the plan step,
-            where it becomes the checkout reassurance. See header-trailing.
+            The checkout reassurance on the plan step. Elsewhere "Skip for
+            now" back to the dashboard, but only once the workspace has a
+            website of its own: a website is required (client, 2026-12-04),
+            and the website step offers "No website? We'll build one for
+            you" instead. See header-trailing.
           */}
-          <HeaderTrailing t={t.app.common} skipHref={ownSite ? "/dashboard" : WEBSITE_PROJECTS_PATH} />
+          <HeaderTrailing t={t.app.common} skipHref={ownSite ? "/dashboard" : null} />
           <ThemeToggle label={t.app.common.darkMode} />
           <UserMenu
             name={session.user.name}

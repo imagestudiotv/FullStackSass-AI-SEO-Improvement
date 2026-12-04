@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { authSwitchHref, CALLBACK_URL, safeNext } from "./next";
+import { authSwitchHref, CALLBACK_URL, googleErrorPath, safeNext, signInPath } from "./next";
 
 /**
  * The open-redirect guard on ?next=, and the sign-in/sign-up switch link that
@@ -31,6 +31,21 @@ describe("safeNext", () => {
     ["carriage return", "/\r/evil.com"],
   ])("rejects a %s target", (_label, value) => {
     expect(safeNext(value)).toBe(CALLBACK_URL);
+  });
+});
+
+describe("signInPath", () => {
+  it("returns to a path on this origin, query included", () => {
+    expect(signInPath("/admin/network?page=2")).toBe("/sign-in?next=%2Fadmin%2Fnetwork%3Fpage%3D2");
+    expect(googleErrorPath("/invite/abc")).toBe("/sign-in?next=%2Finvite%2Fabc");
+  });
+
+  it("drops the default and anything safeNext refuses", () => {
+    expect(signInPath(CALLBACK_URL)).toBe("/sign-in");
+    expect(signInPath(null)).toBe("/sign-in");
+    expect(signInPath("//evil.example")).toBe("/sign-in");
+    expect(signInPath("https://evil.example")).toBe("/sign-in");
+    expect(signInPath("/	/evil.example")).toBe("/sign-in");
   });
 });
 

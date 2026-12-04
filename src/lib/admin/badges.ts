@@ -5,6 +5,7 @@ import { cookies } from "next/headers";
 
 import { requireAdmin } from "@/lib/admin/guard";
 import { waitingForReviewSql } from "@/lib/admin/review-queue-sql";
+import { openFailedAnalysisSql } from "@/lib/admin/failed-analysis";
 import { failedPostSql, failedVideoSql } from "@/lib/admin/social-posting";
 import { missingPlacements } from "@/lib/backlinks/placements";
 import { db } from "@/lib/db";
@@ -169,9 +170,10 @@ export const WAITING_SOURCES: WaitingSource[] = [
     handled: {
       one: "website with a failed analysis",
       href: "/admin/websites?status=failed",
-      label: "Show them (Status: Failed) - it stays until the website is analysed again or deleted",
+      label: "Show them (Status: Failed) - each stays until it is analysed again, dismissed or deleted",
     },
-    count: () => one(db.select({ n: count() }).from(websites).where(eq(websites.status, "failed"))),
+    // Not the ones an administrator dismissed (client, 2026-12-04; lib/admin/failed-analysis.ts).
+    count: () => one(db.select({ n: count() }).from(websites).where(openFailedAnalysisSql())),
   },
   {
     href: "/admin/blog",

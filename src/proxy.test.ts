@@ -76,6 +76,14 @@ describe("nonce CSP proxy", () => {
   });
 });
 
+describe("the page path for sign-in returns (client, 2026-12-04)", () => {
+  it.each(["production", "development"])("passes the requested path and query on, overwriting any value the caller sent (%s)", (env) => {
+    vi.stubEnv("NODE_ENV", env);
+    const response = proxy(new NextRequest("https://repget.test/admin/network?page=2", { headers: { "x-repget-path": "//evil.example" } }));
+    expect(response.headers.get("x-middleware-request-x-repget-path")).toBe("/admin/network?page=2");
+  });
+});
+
 describe("build and runtime CSP mode", () => {
   it("follows the build's mode, so cached pages (fixed at build) and dynamic pages agree", () => {
     const error = vi.spyOn(console, "error").mockImplementation(() => {});

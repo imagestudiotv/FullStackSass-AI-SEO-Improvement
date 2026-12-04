@@ -1,25 +1,22 @@
-import { AboutContent } from "../static-pages";
-import { getMessages } from "@/lib/i18n/messages";
+import { ABOUT_COPY } from "@/lib/marketing/about/copy";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
-const t = getMessages("en");
+import { AboutPageContent } from "./about-page";
+
+const t = ABOUT_COPY.en;
 
 export const metadata = {
-  title: t.about.metaTitle,
-  description: t.about.metaDescription,
+  // The design's own title, which already names RepGet: not the "| RepGet" template on top.
+  title: { absolute: t.metaTitle },
+  description: t.metaDescription,
   ...publicPageMetadata("/about"),
 };
 
 /**
- * About page.
- *
- * States the product's actual principle rather than generic startup copy. The
- * scoring rule described here is real — it is how the keyword ranking works —
- * so a prospect who reads this and then uses the product sees the same idea.
- *
- * Copy comes from the dictionary so /es/about and the rest render the same
- * page from the same component. See static-pages.tsx.
+ * About page (client's design, repget-about-redesign-v3.html, 2026-12-04).
+ * Other languages: [locale]/about, the same component with their copy
+ * (lib/marketing/about/copy.ts).
  */
 export default function AboutPage() {
-  return <AboutContent t={t} />;
+  return <AboutPageContent />;
 }

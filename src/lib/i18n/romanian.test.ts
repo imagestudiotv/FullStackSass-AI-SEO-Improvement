@@ -48,6 +48,7 @@ import { VIDEO_LIBRARY_COPY } from "@/lib/i18n/videos-library";
 import { VIDEOS_COPY } from "@/lib/i18n/videos";
 import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { CASE_STUDY_COPY } from "@/lib/marketing/case-study-image-studio";
+import { ABOUT_COPY } from "@/lib/marketing/about/copy";
 import { WEBSITE_CREATION_COPY } from "@/lib/marketing/website-creation/copy";
 import { partnerCopy } from "@/lib/partners/presentation/copy";
 import { PAYOUT_STATUS_COPY } from "@/lib/partners/presentation/payout-status-copy";
@@ -87,6 +88,7 @@ const COPIES: [string, (locale: "en" | "ro") => unknown][] = [
   ["partners", partnerCopy],
   ["payout status", (l) => PAYOUT_STATUS_COPY[l]],
   ["website creation", (l) => WEBSITE_CREATION_COPY[l]],
+  ["about page", (l) => ABOUT_COPY[l]],
   ["case study", (l) => CASE_STUDY_COPY[l]],
   ["audit", (l) => AUDIT_COPY[l]],
   ["docs ui", docsUi],

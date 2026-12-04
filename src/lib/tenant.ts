@@ -1,9 +1,10 @@
 import { and, eq } from "drizzle-orm";
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { cache } from "react";
 
 import { ensureOrganization } from "@/lib/auth";
 import { getSession } from "@/lib/auth-guard";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect";
 import { db } from "@/lib/db";
 import { member, websiteMembers, websites } from "@/lib/db/schema";
 
@@ -66,7 +67,8 @@ const UUID_RE =
  * 589590434 in production, on /dashboard, for an account whose workspace was
  * gone. Every caller now gets the same answer, whichever runs first.
  *
- *  - No session: redirect to sign-in, as requireSession does. Throwing here
+ *  - No session: redirect to sign-in (and back to this page after), as
+ *    requireSession does. Throwing here
  *    showed "something went wrong" to anyone whose session expired on a
  *    website page, because the page ran alongside the layout's redirect.
  *  - The session names an organization the user is no longer in: use one they
@@ -82,7 +84,7 @@ const UUID_RE =
 export const requireOrg = cache(async (): Promise<OrgContext> => {
   const session = await getSession();
   if (!session) {
-    redirect("/sign-in");
+    return redirectToSignIn();
   }
 
   const userId = session.user.id;
