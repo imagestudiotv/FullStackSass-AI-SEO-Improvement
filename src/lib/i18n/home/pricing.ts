@@ -69,7 +69,7 @@ const en: PricingCopy = {
       label: "Grow plan, most popular",
       intro: "A complete, consistent search and social presence.",
       bullets: [
-        "Everything in Free, plus backlinks and higher capacity",
+        "Everything in Free, plus more backlinks and higher capacity",
         "SEO content planning and CMS publishing",
         "Social posts, repurposing and scheduling",
         "Backlink credits and partner-network opportunities",
@@ -128,7 +128,7 @@ const es: PricingCopy = {
       label: "Plan Grow, el más popular",
       intro: "Una presencia completa y constante en búsquedas y redes.",
       bullets: [
-        "Todo lo de Free, más backlinks y más capacidad",
+        "Todo lo de Free, con más backlinks y más capacidad",
         "Planificación de contenido SEO y publicación en su CMS",
         "Publicaciones sociales, reutilización de contenido y programación",
         "Créditos de backlinks y oportunidades en la red de socios",
@@ -187,7 +187,7 @@ const fr: PricingCopy = {
       label: "Offre Grow, la plus choisie",
       intro: "Une présence complète et régulière dans la recherche et sur les réseaux.",
       bullets: [
-        "Tout Free, plus les backlinks et plus de capacité",
+        "Tout Free, avec plus de backlinks et plus de capacité",
         "Planification de contenus SEO et publication sur votre CMS",
         "Publications sociales, recyclage de contenus et programmation",
         "Crédits backlinks et opportunités du réseau de partenaires",
@@ -246,7 +246,7 @@ const it: PricingCopy = {
       label: "Piano Grow, il più scelto",
       intro: "Una presenza completa e costante nella ricerca e sui social.",
       bullets: [
-        "Tutto ciò che include Free, più backlink e più capacità",
+        "Tutto ciò che include Free, con più backlink e più capacità",
         "Pianificazione dei contenuti SEO e pubblicazione sul CMS",
         "Post social, riutilizzo dei contenuti e programmazione",
         "Crediti backlink e opportunità nella rete di partner",
@@ -305,7 +305,7 @@ const de: PricingCopy = {
       label: "Tarif Grow, am beliebtesten",
       intro: "Eine vollständige, konsistente Präsenz in Suche und Social Media.",
       bullets: [
-        "Alles aus Free, plus Backlinks und mehr Kapazität",
+        "Alles aus Free, plus mehr Backlinks und mehr Kapazität",
         "SEO-Content-Planung und Veröffentlichung im CMS",
         "Social-Posts, Wiederverwendung von Inhalten und Planung",
         "Backlink-Credits und Möglichkeiten im Partnernetzwerk",
@@ -364,7 +364,7 @@ const ro: PricingCopy = {
       label: "Planul Grow, cel mai popular",
       intro: "O prezență completă și constantă în căutări și pe social media.",
       bullets: [
-        "Tot ce include Free, plus backlinkuri și capacitate mai mare",
+        "Tot ce include Free, plus mai multe backlinkuri și capacitate mai mare",
         "Planificare de conținut SEO și publicare în CMS",
         "Postări sociale, reutilizare de conținut și programare",
         "Credite pentru backlinkuri și oportunități în rețeaua de parteneri",

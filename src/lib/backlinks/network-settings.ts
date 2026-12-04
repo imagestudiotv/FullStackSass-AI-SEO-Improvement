@@ -47,7 +47,7 @@ export type PartnerNetwork = {
   participating: boolean;
   /**
    * The Backlink Exchange: automatic partner links in this website's
-   * articles, OPT-IN and off by default (lib/backlinks/exchange-switch.ts).
+   * articles, ON unless the owner switched it off (lib/backlinks/exchange-switch.ts).
    * Only while participating; the RepGet team's own placements do not read it.
    */
   exchange: boolean;
@@ -257,7 +257,7 @@ export async function setParticipation(
 
 /**
  * The Backlink Exchange switch (lib/backlinks/exchange-switch.ts): automatic
- * partner links in this website's articles, opt-in. ON needs a connected
+ * partner links in this website's articles, on by default. ON needs a connected
  * website that takes part in the Partner Network; OFF never needs anything.
  * The RepGet team's own placements are not affected either way.
  */

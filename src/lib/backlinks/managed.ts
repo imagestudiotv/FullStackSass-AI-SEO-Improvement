@@ -16,7 +16,6 @@ import { comparableLinkUrl } from "@/lib/backlinks/follow";
 import { isRelevantPair } from "@/lib/backlinks/matching";
 import { withdrawPlacement } from "@/lib/backlinks/placements";
 import { db } from "@/lib/db";
-import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { websiteConnectedSql } from "@/lib/publishing/website-connection";
 import {
   articles,
@@ -358,14 +357,11 @@ export async function placeManagedLink(input: PlaceInput): Promise<{ placementId
       if (!site.connected) throw new PlacementError(`${site.domain} is not connected to RepGet yet, so it is not in the Partner Network`);
     }
     /*
-      The Free plan (lib/plans/free-plan.ts, 2026-11-19) HOSTS links - its
-      articles may carry paying brands' mentions and links - but never
-      receives one: backlink placements are a paid feature ("available on
-      Grow"). Credits it earned or bought do not change that.
+      The Free plan (lib/plans/free-plan.ts) both hosts AND receives links
+      since 2026-12-04 (client: "enable options for backlink exchange for free
+      register plan websites"), under every rule here and paid in the same
+      credits; from 2026-11-19 until then it only hosted.
     */
-    if (await isFreePlanWebsite(beneficiary.id, tx)) {
-      throw new PlacementError("That website is on the Free plan: it can host links, but receiving them needs a paid plan");
-    }
 
     /*
       The beneficiary's minimum authority, on the metric everyone sees

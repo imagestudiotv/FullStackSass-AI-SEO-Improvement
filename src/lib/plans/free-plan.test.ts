@@ -524,7 +524,7 @@ describe("Admin -> Free plan launch", () => {
 });
 
 describe("the Partner Network", () => {
-  it("never lists a Free website to receive a link, while a paying one is listed", async () => {
+  it("tells a Free website from a paying one in SQL (the exchange's smaller hosting cap, lib/backlinks/matching.ts)", async () => {
     const { onFreePlan } = await import("./free-plan-server");
     const { sql } = await import("drizzle-orm");
     const free = await unpaidSite();

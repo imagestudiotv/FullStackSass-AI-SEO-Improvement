@@ -2,19 +2,20 @@ import "server-only";
 
 import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
 
-import { backlinkExchangeOnSql, EXCHANGE_PREFIX } from "@/lib/backlinks/exchange-switch";
-import { findHost } from "@/lib/backlinks/matching";
+import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
+import { findHost, hostLinksThisMonth } from "@/lib/backlinks/matching";
 import { db } from "@/lib/db";
-import { backlinkRequests, creditSettings, member, placements, user, websites } from "@/lib/db/schema";
+import { backlinkRequests, member, networkSites, placements, user, websites } from "@/lib/db/schema";
 import { BACKLINK_EXCHANGE_COPY } from "@/lib/i18n/backlink-exchange";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { format, plural } from "@/lib/i18n/format";
 import { notify } from "@/lib/notifications/create";
 
 /**
- * Nothing stalls with credits held forever now that the Backlink Exchange is
- * opt-in and OFF for every existing website (lib/backlinks/exchange-switch.ts,
- * owner 2026-11-27; eval 2026-11-28 R1).
+ * Nothing stalls with credits held forever while a host can switch the
+ * Backlink Exchange off (lib/backlinks/exchange-switch.ts: opt-in from
+ * 2026-11-27, eval 2026-11-28 R1; ON by default for every website, the Free
+ * plan included, since 2026-12-04).
  *
  * The AUTOMATIC side only. The RepGet team's placements (`managed`) are never
  * touched: they are written into a draft by an administrator and follow their
@@ -28,7 +29,10 @@ import { notify } from "@/lib/notifications/create";
  *     ON). It is taken back and its request waits again, for a host that is ON.
  *  2. matchWaitingRequests - a waiting request gets a host whose switch is ON,
  *     through the same findHost a new request used (relevance, language, no
- *     reciprocal links, the host's monthly cap).
+ *     reciprocal links, the host's monthly cap - smaller on the Free plan),
+ *     the cap checked again under a per-host lock so two runs at once cannot
+ *     both take a host's last place. Free plan websites take part on both
+ *     sides: they host, and their requests are matched.
  *  3. releaseStalledRequests - a request that has waited more than
  *     WAIT_LIMIT_DAYS for a host is closed and its hold released, and its
  *     workspace is told (in-app notification, in the owner's language).
@@ -113,11 +117,15 @@ export async function returnLinksFromHostsSwitchedOff(now: Date = new Date()): P
 
 /** Step 2. Returns how many waiting requests got a host whose switch is ON. */
 export async function matchWaitingRequests(now: Date = new Date()): Promise<number> {
-  // No website has the exchange on: nothing can match, so no query per request.
+  /*
+    No website in the network has the exchange on: nothing can match, so no
+    query per request. Read from the network rows, not from stored switches:
+    a website that never chose is ON (EXCHANGE_DEFAULT_ON) and has no row.
+  */
   const [anyOn] = await db
-    .select({ key: creditSettings.key })
-    .from(creditSettings)
-    .where(and(sql`${creditSettings.key} like ${`${EXCHANGE_PREFIX}%`}`, gt(creditSettings.value, 0)))
+    .select({ id: networkSites.id })
+    .from(networkSites)
+    .where(and(eq(networkSites.acceptingLinks, true), backlinkExchangeOnSql(networkSites.websiteId)))
     .limit(1);
   if (!anyOn) return 0;
 
@@ -149,6 +157,14 @@ export async function matchWaitingRequests(now: Date = new Date()): Promise<numb
     });
     if (!host) continue;
     const done = await db.transaction(async (tx) => {
+      /*
+        The host's cap again, under its lock: findHost counted outside any
+        transaction, and a run at the same time may have given this host its
+        last place since. A host that is full now is skipped; the request
+        waits for the next run.
+      */
+      await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`exchange-host:${host.websiteId}`}))`);
+      if ((await hostLinksThisMonth(tx, host.websiteId)) >= host.monthlyCap) return false;
       // Compare-and-set: a request cancelled or matched meanwhile is left alone.
       const claimed = await tx
         .update(backlinkRequests)

@@ -9,7 +9,8 @@ import { createTestDb, type TestDb } from "@/test/db";
 
 /**
  * Nothing stalls with credits held forever now that the Backlink Exchange is
- * opt-in and OFF for every existing website (eval 2026-11-28, R1).
+ * opt-in (eval 2026-11-28, R1), and still now that it is ON by default with
+ * an owner's OFF kept (client, 2026-12-04).
  */
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
@@ -80,8 +81,9 @@ const placementsOf = (requestId: string) => test.db.select().from(placements).wh
 describe("returnLinksFromHostsSwitchedOff", () => {
   it("takes back an automatic link not yet written on a host with the switch off, and its request waits again from now", async () => {
     const ben = await site(await workspace());
-    const offHost = await site(await workspace(), { network: true });
-    const onHost = await site(await workspace(), { network: true, exchange: true });
+    const offHost = await site(await workspace(), { network: true, exchange: false });
+    // No stored choice: ON by default (client, 2026-12-04).
+    const onHost = await site(await workspace(), { network: true });
 
     const stuck = await request(ben.id, "matched", 40);
     await placement(stuck.id, offHost.id, "pending");
@@ -109,7 +111,7 @@ describe("returnLinksFromHostsSwitchedOff", () => {
 });
 
 describe("matchWaitingRequests", () => {
-  it("matches nothing while no website has the exchange on", async () => {
+  it("matches nothing while every website in the network has switched the exchange off", async () => {
     const ben = await site(await workspace());
     await site(await workspace(), { network: true, exchange: false });
     const waiting = await request(ben.id, "pending", 3);
@@ -120,7 +122,8 @@ describe("matchWaitingRequests", () => {
   it("gives a waiting request a host whose switch is on, never one that is off", async () => {
     const ben = await site(await workspace());
     await site(await workspace(), { network: true, exchange: false });
-    const onHost = await site(await workspace(), { network: true, exchange: true });
+    // No stored choice: ON by default (client, 2026-12-04).
+    const onHost = await site(await workspace(), { network: true });
     const waiting = await request(ben.id, "pending", 3, 2);
 
     expect(await matchWaitingRequests(NOW)).toBe(1);

@@ -284,7 +284,7 @@ export const generateArticle = inngest.createFunction(
        * placement cannot be handed to two articles running concurrently.
        *
        * Only with the website's Backlink Exchange switched ON: an automatic
-       * partner link is opt-in (lib/backlinks/exchange-switch.ts). The RepGet
+       * partner link follows the host's switch (lib/backlinks/exchange-switch.ts, on unless switched off). The RepGet
        * team's own placements are not "pending" - they are written into the
        * draft by an administrator (lib/backlinks/managed.ts).
        */
