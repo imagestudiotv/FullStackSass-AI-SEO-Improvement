@@ -8,6 +8,7 @@ import { recordAdminAction } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/guard";
 import { CLUB_BACKFILL_EVENT, FORCE_NOFOLLOW_CONTROL_KEY } from "@/lib/club/config";
 import { listRecentPostsAdmin, listReportedPosts, setPostRemoved } from "@/lib/club/feed";
+import { onPostRemoved } from "@/lib/club/engage-hooks";
 import { listReportedMessages } from "@/lib/club/messages";
 import { db } from "@/lib/db";
 import { clubProfiles, platformControls } from "@/lib/db/schema";
@@ -88,6 +89,8 @@ export async function setClubPostRemoved(postId: string, removed: boolean): Prom
   const done = await db.transaction(async (tx) => {
     const changed = await setPostRemoved(postId, removed === true, admin.email, tx);
     if (!changed) return false;
+    // Network wave 2: the upvote reputation a removed post earned goes (restoring does not give it back).
+    if (removed === true) await onPostRemoved(postId, tx);
     await recordAdminAction(
       {
         actorEmail: admin.email,

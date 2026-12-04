@@ -1,0 +1,222 @@
+import "server-only";
+
+import { and, asc, desc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+
+import { db } from "@/lib/db";
+import { clubCommentUpvotes, clubComments, clubPosts, clubProfiles, clubReports } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
+
+import { COMMENT_MAX, COMMENTS_PER_DAY, COMMENTS_SHOWN } from "./engage-config";
+import { dayOf } from "./engage-rules";
+import { onCommentUpvoteToggled } from "./engage-hooks";
+import { notify } from "./notifications";
+import { canActAs } from "./ownership";
+
+/**
+ * Comments on posts (design commentsHTML / commentBranch): written as one of
+ * the member's profiles, one level of replies, upvoted as "helpful" by other
+ * members (+10 reputation to the author, at most 3 rewarded a day; never
+ * one's own), reported once per member and removed by an administrator, or
+ * deleted by their author.
+ */
+
+const liveComment = and(isNull(clubComments.removedAt), isNull(clubComments.deletedAt));
+const livePost = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt));
+const upvoteCount = sql<number>`(select count(*)::int from ${clubCommentUpvotes} u where u.comment_id = "club_comments"."id")`;
+
+export type CommentView = {
+  id: string;
+  postId: string;
+  parentId: string | null;
+  body: string;
+  createdAt: Date;
+  upvotes: number;
+  upvoted: boolean;
+  own: boolean;
+  author: { id: string; handle: string; businessName: string; logoUrl: string | null };
+};
+
+/** Live comments of these posts, oldest first, with the viewer's marks; at most COMMENTS_SHOWN per post. */
+export async function listComments(
+  postIds: string[],
+  viewer: { userId: string | null; profileIds: string[] } = { userId: null, profileIds: [] },
+  executor: Executor = db,
+): Promise<Map<string, CommentView[]>> {
+  const ids = [...new Set(postIds)];
+  const out = new Map<string, CommentView[]>();
+  if (ids.length === 0) return out;
+  const rows = await executor
+    .select({
+      id: clubComments.id,
+      postId: clubComments.postId,
+      parentId: clubComments.parentId,
+      body: clubComments.body,
+      createdAt: clubComments.createdAt,
+      upvotes: upvoteCount,
+      authorId: clubProfiles.id,
+      handle: clubProfiles.handle,
+      businessName: clubProfiles.businessName,
+      logoUrl: clubProfiles.logoUrl,
+    })
+    .from(clubComments)
+    .innerJoin(clubProfiles, eq(clubProfiles.id, clubComments.profileId))
+    .where(and(inArray(clubComments.postId, ids), liveComment, eq(clubProfiles.visibility, "visible")))
+    .orderBy(asc(clubComments.createdAt), asc(clubComments.id))
+    .limit(ids.length * COMMENTS_SHOWN);
+  const mine = viewer.userId && rows.length
+    ? new Set(
+        (
+          await executor
+            .select({ commentId: clubCommentUpvotes.commentId })
+            .from(clubCommentUpvotes)
+            .where(and(eq(clubCommentUpvotes.userId, viewer.userId), inArray(clubCommentUpvotes.commentId, rows.map((row) => row.id))))
+        ).map((row) => row.commentId),
+      )
+    : new Set<string>();
+  const own = new Set(viewer.profileIds);
+  for (const row of rows) {
+    const list = out.get(row.postId) ?? [];
+    if (list.length >= COMMENTS_SHOWN) continue;
+    list.push({
+      id: row.id,
+      postId: row.postId,
+      parentId: row.parentId,
+      body: row.body,
+      createdAt: row.createdAt,
+      upvotes: Number(row.upvotes),
+      upvoted: mine.has(row.id),
+      own: own.has(row.authorId),
+      author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl },
+    });
+    out.set(row.postId, list);
+  }
+  return out;
+}
+
+export type CommentError = "no_profile" | "hidden" | "not_found" | "empty" | "too_long" | "rate";
+
+/** Writes a comment (or a reply) on a live post as `profileId`; notifies the post's and the parent's authors. */
+export async function addComment(
+  input: { userId: string; profileId: string; postId: string; parentId?: string | null; body: string; now?: Date },
+  executor: Executor = db,
+): Promise<{ ok: true; id: string } | { ok: false; error: CommentError }> {
+  if (!(await canActAs(input.userId, input.profileId, executor))) return { ok: false, error: "no_profile" };
+  const [me] = await executor.select({ visibility: clubProfiles.visibility }).from(clubProfiles).where(eq(clubProfiles.id, input.profileId)).limit(1);
+  if (!me) return { ok: false, error: "no_profile" };
+  if (me.visibility !== "visible") return { ok: false, error: "hidden" };
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), livePost)).limit(1);
+  if (!post) return { ok: false, error: "not_found" };
+  const body = String(input.body ?? "").replace(/\r\n/g, "\n").trim();
+  if (!body) return { ok: false, error: "empty" };
+  if (body.length > COMMENT_MAX) return { ok: false, error: "too_long" };
+  let parent: { id: string; profileId: string } | null = null;
+  if (input.parentId) {
+    const [row] = await executor
+      .select({ id: clubComments.id, profileId: clubComments.profileId, parentId: clubComments.parentId })
+      .from(clubComments)
+      .where(and(eq(clubComments.id, input.parentId), eq(clubComments.postId, post.id), liveComment))
+      .limit(1);
+    if (!row) return { ok: false, error: "not_found" };
+    // One level of replies: a reply to a reply joins its thread.
+    parent = { id: row.parentId ?? row.id, profileId: row.profileId };
+  }
+  const now = input.now ?? new Date();
+  const [today] = await executor
+    .select({ n: sql<number>`count(*)::int` })
+    .from(clubComments)
+    .where(and(eq(clubComments.profileId, input.profileId), gte(clubComments.createdAt, new Date(`${dayOf(now)}T00:00:00Z`))));
+  if (Number(today?.n ?? 0) >= COMMENTS_PER_DAY) return { ok: false, error: "rate" };
+  const [row] = await executor
+    .insert(clubComments)
+    .values({ postId: post.id, profileId: input.profileId, userId: input.userId, parentId: parent?.id ?? null, body, createdAt: now })
+    .returning({ id: clubComments.id });
+  await notify({ profileId: post.profileId, kind: "comment", actorProfileId: input.profileId, postId: post.id, dedupeKey: `comment:${row.id}`, now }, executor);
+  if (parent && parent.profileId !== post.profileId) {
+    await notify({ profileId: parent.profileId, kind: "reply", actorProfileId: input.profileId, postId: post.id, dedupeKey: `reply:${row.id}`, now }, executor);
+  }
+  return { ok: true, id: row.id };
+}
+
+/** The author (anyone who may act as its profile) deletes their comment. */
+export async function deleteComment(userId: string, commentId: string, executor: Executor = db): Promise<boolean> {
+  const [comment] = await executor.select({ profileId: clubComments.profileId }).from(clubComments).where(eq(clubComments.id, commentId)).limit(1);
+  if (!comment || !(await canActAs(userId, comment.profileId, executor))) return false;
+  await executor.update(clubComments).set({ deletedAt: new Date() }).where(and(eq(clubComments.id, commentId), isNull(clubComments.deletedAt)));
+  return true;
+}
+
+/** Reports a live comment, once per member; it stays live and is listed for the administrators. */
+export async function reportComment(userId: string, commentId: string, executor: Executor = db): Promise<"reported" | "already" | "not_found"> {
+  const [comment] = await executor.select({ id: clubComments.id }).from(clubComments).where(and(eq(clubComments.id, commentId), liveComment)).limit(1);
+  if (!comment) return "not_found";
+  const inserted = await executor
+    .insert(clubReports)
+    .values({ targetType: "comment", targetId: commentId, reporterUserId: userId })
+    .onConflictDoNothing()
+    .returning({ id: clubReports.id });
+  if (inserted.length === 0) return "already";
+  await executor
+    .update(clubComments)
+    .set({ reportCount: sql`${clubComments.reportCount} + 1`, reportedAt: sql`coalesce(${clubComments.reportedAt}, now())` })
+    .where(eq(clubComments.id, commentId));
+  return "reported";
+}
+
+/** Turns the member's "helpful" upvote on a comment on or off; never on one's own. */
+export async function toggleCommentUpvote(
+  userId: string,
+  commentId: string,
+  executor: Executor = db,
+  now: Date = new Date(),
+): Promise<{ ok: true; on: boolean; count: number } | { ok: false; error: "not_found" | "own" }> {
+  const [comment] = await executor
+    .select({ id: clubComments.id, profileId: clubComments.profileId })
+    .from(clubComments)
+    .where(and(eq(clubComments.id, commentId), liveComment))
+    .limit(1);
+  if (!comment) return { ok: false, error: "not_found" };
+  if (await canActAs(userId, comment.profileId, executor)) return { ok: false, error: "own" };
+  const removed = await executor
+    .delete(clubCommentUpvotes)
+    .where(and(eq(clubCommentUpvotes.commentId, commentId), eq(clubCommentUpvotes.userId, userId)))
+    .returning({ id: clubCommentUpvotes.id });
+  const on = removed.length === 0;
+  if (on) await executor.insert(clubCommentUpvotes).values({ commentId, userId, createdAt: now }).onConflictDoNothing();
+  try {
+    await onCommentUpvoteToggled({ voterUserId: userId, commentId, authorProfileId: comment.profileId, on, now }, executor);
+  } catch (error) {
+    console.error("[club] helpful endorsement reward not recorded", error);
+  }
+  const [row] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubCommentUpvotes).where(eq(clubCommentUpvotes.commentId, commentId));
+  return { ok: true, on, count: Number(row?.n ?? 0) };
+}
+
+/** Reported comments for the administrators (removed ones included, to restore). */
+export async function listReportedComments(limit = 100, executor: Executor = db) {
+  return executor
+    .select({
+      id: clubComments.id,
+      postId: clubComments.postId,
+      body: clubComments.body,
+      reportCount: clubComments.reportCount,
+      reportedAt: clubComments.reportedAt,
+      removedAt: clubComments.removedAt,
+      handle: clubProfiles.handle,
+      businessName: clubProfiles.businessName,
+    })
+    .from(clubComments)
+    .innerJoin(clubProfiles, eq(clubProfiles.id, clubComments.profileId))
+    .where(and(isNotNull(clubComments.reportedAt), isNull(clubComments.deletedAt)))
+    .orderBy(desc(clubComments.reportedAt))
+    .limit(limit);
+}
+
+/** An administrator removes (or restores) a comment. */
+export async function setCommentRemoved(commentId: string, removed: boolean, adminEmail: string, executor: Executor = db): Promise<boolean> {
+  const rows = await executor
+    .update(clubComments)
+    .set(removed ? { removedAt: new Date(), removedBy: adminEmail } : { removedAt: null, removedBy: null })
+    .where(eq(clubComments.id, commentId))
+    .returning({ id: clubComments.id });
+  return rows.length > 0;
+}

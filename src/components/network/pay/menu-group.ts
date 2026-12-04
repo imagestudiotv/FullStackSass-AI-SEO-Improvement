@@ -4,22 +4,23 @@ import { NETWORK_PAY_COPY } from "@/lib/i18n/network";
 
 import type { MenuGroup } from "../menu";
 
+type MenuItem = MenuGroup["items"][number];
+
 /**
- * The Network menu's "VISIBILITY" group (the design's navigation: Analytics,
- * Promote, ... Credits; plus the website-link upgrade and Network Pro).
- * Locked for visitors like "YOUR NETWORK". Icons from ../icon.tsx's set so
- * the shared menu needs no change.
+ * The paid side's items for the Network menu's "GROW YOUR VISIBILITY" group
+ * (the design's navigation: Analytics, Promote, Verification & badge,
+ * Credits & referrals; plus the website-link upgrade and Network Pro). The
+ * shell (../shell.tsx) puts them in the design's order next to the
+ * engagement wave's items. Locked for visitors like "YOUR NETWORK". Icons
+ * from ../icon.tsx's set so the shared menu needs no change.
  */
-export function payMenuGroup(locale: Locale, locked: (href: string) => string, visitor: boolean): MenuGroup {
+export function payMenuItems(locale: Locale, locked: (href: string) => string, visitor: boolean) {
   const copy = NETWORK_PAY_COPY[locale].menu;
   return {
-    label: copy.visibility,
-    items: [
-      { key: "analytics", label: copy.analytics, href: locked(ANALYTICS_PATH), icon: "eye", locked: visitor },
-      { key: "promote", label: copy.promote, href: locked(PROMOTE_PATH), icon: "trending", locked: visitor },
-      { key: "link", label: copy.link, href: locked(LINK_BOOST_PATH), icon: "link", locked: visitor },
-      { key: "credits", label: copy.credits, href: locked(CREDITS_PATH), icon: "bookmark", locked: visitor },
-      { key: "pro", label: copy.pro, href: locked(PRO_PATH), icon: "badge", locked: visitor },
-    ],
-  };
+    analytics: { key: "analytics", label: copy.analytics, href: locked(ANALYTICS_PATH), icon: "chart", locked: visitor },
+    promote: { key: "promote", label: copy.promote, href: locked(PROMOTE_PATH), icon: "rocket", locked: visitor },
+    link: { key: "link", label: copy.link, href: locked(LINK_BOOST_PATH), icon: "link", locked: visitor },
+    credits: { key: "credits", label: copy.credits, href: locked(CREDITS_PATH), icon: "wallet", locked: visitor },
+    pro: { key: "pro", label: copy.pro, href: locked(PRO_PATH), icon: "badge", locked: visitor },
+  } satisfies Record<string, MenuItem>;
 }

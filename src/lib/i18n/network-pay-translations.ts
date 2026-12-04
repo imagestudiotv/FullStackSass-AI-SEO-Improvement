@@ -6,7 +6,7 @@ import type { NetworkPayCopy } from "./network-pay";
  */
 
 export const NETWORK_PAY_ES: NetworkPayCopy = {
-  menu: { visibility: "VISIBILIDAD", analytics: "Estadísticas", promote: "Promocionar", link: "Enlace del sitio web", credits: "Créditos promocionales", pro: "Network Pro" },
+  menu: { visibility: "VISIBILIDAD", analytics: "Estadísticas", promote: "Promocionar", link: "Enlace del sitio web", credits: "Créditos y recomendaciones", pro: "Network Pro" },
   common: {
     payCard: "Pagar con tarjeta",
     payPayPal: "Pagar con PayPal",
@@ -265,7 +265,7 @@ export const NETWORK_PAY_ES: NetworkPayCopy = {
 };
 
 export const NETWORK_PAY_FR: NetworkPayCopy = {
-  menu: { visibility: "VISIBILITÉ", analytics: "Statistiques", promote: "Promouvoir", link: "Lien du site web", credits: "Crédits promotionnels", pro: "Network Pro" },
+  menu: { visibility: "VISIBILITÉ", analytics: "Statistiques", promote: "Promouvoir", link: "Lien du site web", credits: "Crédits et parrainages", pro: "Network Pro" },
   common: {
     payCard: "Payer par carte",
     payPayPal: "Payer avec PayPal",
@@ -524,7 +524,7 @@ export const NETWORK_PAY_FR: NetworkPayCopy = {
 };
 
 export const NETWORK_PAY_IT: NetworkPayCopy = {
-  menu: { visibility: "VISIBILITÀ", analytics: "Statistiche", promote: "Promuovi", link: "Link del sito web", credits: "Crediti promozionali", pro: "Network Pro" },
+  menu: { visibility: "VISIBILITÀ", analytics: "Statistiche", promote: "Promuovi", link: "Link del sito web", credits: "Crediti e inviti", pro: "Network Pro" },
   common: {
     payCard: "Paghi con carta",
     payPayPal: "Paghi con PayPal",
@@ -783,7 +783,7 @@ export const NETWORK_PAY_IT: NetworkPayCopy = {
 };
 
 export const NETWORK_PAY_DE: NetworkPayCopy = {
-  menu: { visibility: "SICHTBARKEIT", analytics: "Statistiken", promote: "Bewerben", link: "Website-Link", credits: "Werbe-Credits", pro: "Network Pro" },
+  menu: { visibility: "SICHTBARKEIT", analytics: "Statistiken", promote: "Bewerben", link: "Website-Link", credits: "Credits & Empfehlungen", pro: "Network Pro" },
   common: {
     payCard: "Mit Karte zahlen",
     payPayPal: "Mit PayPal zahlen",
@@ -1042,7 +1042,7 @@ export const NETWORK_PAY_DE: NetworkPayCopy = {
 };
 
 export const NETWORK_PAY_RO: NetworkPayCopy = {
-  menu: { visibility: "VIZIBILITATE", analytics: "Statistici", promote: "Promovare", link: "Linkul site-ului", credits: "Credite promoționale", pro: "Network Pro" },
+  menu: { visibility: "VIZIBILITATE", analytics: "Statistici", promote: "Promovare", link: "Linkul site-ului", credits: "Credite și recomandări", pro: "Network Pro" },
   common: {
     payCard: "Plătiți cu cardul",
     payPayPal: "Plătiți cu PayPal",

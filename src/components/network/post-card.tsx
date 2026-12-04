@@ -10,8 +10,13 @@ import { format } from "@/lib/i18n/format";
 
 import { Avatar } from "./avatar";
 import { CopyLinkButton, FollowButton, PostMenu, PostUpvoteButton } from "./buttons";
+import { PostEngage } from "./comments";
+import { SaveButton } from "./engage-buttons";
 import { Icon } from "./icon";
+import { PollCard } from "./poll";
+import type { PostEngageProps } from "./post-engage";
 import { PostText } from "./post-text";
+import { RankButton } from "./rank-button";
 
 /**
  * One post (the design's article.panel.post): the author's line with Follow,
@@ -28,6 +33,7 @@ export function PostCard({
   own,
   signIn,
   badge,
+  engage,
 }: {
   post: FeedPost;
   locale: Locale;
@@ -42,6 +48,8 @@ export function PostCard({
   signIn: string | null;
   /** A label beside the author (the paid side's "Sponsored" chip, components/network/pay/sponsored.tsx). */
   badge?: ReactNode;
+  /** Network wave 2: comments, poll, reputation emblem, save (post-engage.ts); without it the base card. */
+  engage?: PostEngageProps | null;
 }) {
   const authorHref = profilePath(locale, post.author.handle);
   return (
@@ -54,6 +62,7 @@ export function PostCard({
           <div className="grow">
             <div className="post-author">
               <Link href={authorHref}>{post.author.businessName}</Link>
+              {engage ? <RankButton name={post.author.businessName} handle={post.author.handle} logoUrl={post.author.logoUrl} total={engage.rp} locale={locale} copy={engage.copy.rank} /> : null}
             </div>
             <div className="post-meta">
               @{post.author.handle} · {when}
@@ -77,6 +86,7 @@ export function PostCard({
           />
         </div>
         <PostText text={post.body} seeMore={copy.seeMore} topicBase={feedPath(locale)} />
+        {engage?.poll ? <PollCard postId={post.id} initial={engage.poll} signIn={signIn} locale={locale} copy={engage.copy.polls} /> : null}
         {post.linkUrl ? (
           <div className="linkpreview">
             <Icon name="link" className="lg" />
@@ -90,11 +100,24 @@ export function PostCard({
           </div>
         ) : null}
       </div>
-      <div className="post-footer">
-        <PostUpvoteButton postId={post.id} initialOn={upvoted} initialCount={post.upvotes} word={copy.upvote} signInHref={signIn} />
-        <span className="grow" />
-        <CopyLinkButton path={`${authorHref}#post-${post.id}`} label={copy.share} copiedLabel={copy.copied} />
-      </div>
+      {engage ? (
+        <PostEngage
+          postId={post.id}
+          comments={engage.comments}
+          upvote={<PostUpvoteButton postId={post.id} initialOn={upvoted} initialCount={post.upvotes} word={copy.upvote} signInHref={signIn} />}
+          save={<SaveButton targetType="post" targetId={post.id} initialOn={engage.saved} labels={engage.copy.save} signInHref={signIn} />}
+          share={<CopyLinkButton path={`${authorHref}#post-${post.id}`} label={copy.share} copiedLabel={copy.copied} />}
+          signIn={signIn}
+          copy={engage.copy.comments}
+          initiallyOpen={engage.open}
+        />
+      ) : (
+        <div className="post-footer">
+          <PostUpvoteButton postId={post.id} initialOn={upvoted} initialCount={post.upvotes} word={copy.upvote} signInHref={signIn} />
+          <span className="grow" />
+          <CopyLinkButton path={`${authorHref}#post-${post.id}`} label={copy.share} copiedLabel={copy.copied} />
+        </div>
+      )}
     </article>
   );
 }

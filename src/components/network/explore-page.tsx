@@ -9,6 +9,7 @@ import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { explorePath, isDofollow, messagesPath, profileLinkRel, profilePath } from "@/lib/club/links";
 import { directoryCategories, isMissingClubSchema, listDirectory, type ClubCard } from "@/lib/club/profiles";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
+import { loadEngageSummary } from "@/lib/club/engage-data";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { NETWORK_COPY } from "@/lib/i18n/network";
@@ -51,12 +52,18 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
     if (!isMissingClubSchema(error)) throw error;
   }
   const placed = await withSponsoredProfiles(entries, !q && !category);
-  const [rails, marks, ad, forced] = await Promise.all([railData(), viewerMarks(viewer, { profileIds: placed.map(({ item }) => item.id) }), networkAdFor(locale, viewer), forceNofollowEnabled()]);
+  const [rails, marks, ad, forced, engage] = await Promise.all([
+    railData(),
+    viewerMarks(viewer, { profileIds: placed.map(({ item }) => item.id) }),
+    networkAdFor(locale, viewer),
+    forceNofollowEnabled(),
+    loadEngageSummary(viewer),
+  ]);
   const here = explorePath(locale, { q: q || undefined, category: category || undefined });
   const signIn = viewer.signedIn ? null : signInHref(here);
   const now = new Date();
   return (
-    <NetworkShell locale={locale} viewer={viewer} active="explore" here={here} ranking={rails.ranking} topics={rails.topics}>
+    <NetworkShell locale={locale} viewer={viewer} active="explore" here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       <div className="page-head">
         <div>
           <div className="eyebrow">{copy.explore.eyebrow}</div>

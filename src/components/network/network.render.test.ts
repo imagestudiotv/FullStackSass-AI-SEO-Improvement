@@ -41,6 +41,14 @@ vi.mock("next/navigation", () => ({
 }));
 vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/club/actions", () => ({}));
+// Network wave 2 (engagement): its actions and reads (engage.render.test.ts tests them with data).
+vi.mock("@/lib/club/engage-actions", () => ({}));
+vi.mock("@/lib/club/engage-data", () => ({
+  NO_EXTRAS: { comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set() },
+  postExtras: async () => ({ comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set() }),
+  loadEngageSummary: async () => null,
+  profileExtras: async () => ({ verified: false, rp: 0, saved: false, stats: null }),
+}));
 vi.mock("@/components/ads/article-ads", () => ({ networkFeedAd: async () => data.ad }));
 vi.mock("@/lib/club/viewer", () => ({
   loadViewer: async () => data.viewer,
@@ -190,7 +198,8 @@ describe("a profile", () => {
   it("shows the header, the stats, the upvote and the website link", async () => {
     data.profile = page({ dofollowSource: "badge", dofollowUntil: new Date(Date.now() + 86_400_000) });
     const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
-    expect(html).toContain("<h1>Business 3</h1>");
+    // Wave 2 adds the reputation emblem inside the heading.
+    expect(html).toContain("<h1>Business 3 <button");
     expect(html).toContain("@biz-3");
     expect(html).toContain("About Business 3");
     expect(html).toContain("On Lake Como.");

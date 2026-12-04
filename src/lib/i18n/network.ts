@@ -1628,3 +1628,6 @@ export const NETWORK_COPY: Record<Locale, NetworkCopy> = { en, es, fr, it, de, r
 
 // --- The Network's paid side (Pro, promotions, promo credits, link upgrade): lib/i18n/network-pay.ts ---
 export { NETWORK_PAY_COPY, type NetworkPayCopy } from "./network-pay";
+/* Network wave 2 - engagement (reputation, rewards, achievements, challenges, polls, comments, saved,
+   notifications, verification): its words live in ./network-engage.ts (six languages), re-exported here. */
+export { ENGAGE_COPY, type EngageCopy } from "./network-engage";

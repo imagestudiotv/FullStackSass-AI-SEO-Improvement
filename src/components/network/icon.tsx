@@ -42,7 +42,12 @@ const ICONS = {
   "hide": "<path d=\"m3 3 18 18M10 10a3 3 0 0 0 4 4M6.5 6.5A13 13 0 0 0 2 12s4 7 10 7a10 10 0 0 0 4-1M10 5a10 10 0 0 1 2 0c6 0 10 7 10 7a14 14 0 0 1-3 3\"/>",
   "copy": "<rect x=\"8\" y=\"8\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M16 8V4H4v12h4\"/>",
   "bell": "<path d=\"M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4\"/>",
-  "checkcircle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/>"
+  "checkcircle": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m8 12 3 3 5-6\"/>",
+  "award": "<circle cx=\"12\" cy=\"9\" r=\"6\"/><path d=\"m8 14-2 8 6-4 6 4-2-8\"/>",
+  "wallet": "<rect x=\"3\" y=\"5\" width=\"18\" height=\"15\" rx=\"2\"/><path d=\"M3 8V5l14-3v3M21 10h-6a3 3 0 0 0 0 6h6M16 13h.01\"/>",
+  "rocket": "<path d=\"M12 15 9 12c2-7 6-9 12-9 0 6-2 10-9 12ZM9 12H5l-3 4 5 1M12 15v4l-4 3-1-5M15 8h.01M4 20l-1 1\"/><circle cx=\"16\" cy=\"8\" r=\"2\"/>",
+  "target": "<circle cx=\"12\" cy=\"12\" r=\"9\"/><circle cx=\"12\" cy=\"12\" r=\"5\"/><circle cx=\"12\" cy=\"12\" r=\"1\"/>",
+  "chart": "<path d=\"M3 3v18h18M7 16v-4M12 16V7M17 16v-7\"/>"
 } as const;
 
 export type IconName = keyof typeof ICONS;

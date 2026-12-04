@@ -224,7 +224,7 @@ export type NetworkPayCopy = {
 };
 
 const en: NetworkPayCopy = {
-  menu: { visibility: "VISIBILITY", analytics: "Analytics", promote: "Promote", link: "Website link", credits: "Promotional credits", pro: "Network Pro" },
+  menu: { visibility: "VISIBILITY", analytics: "Analytics", promote: "Promote", link: "Website link", credits: "Credits & referrals", pro: "Network Pro" },
   common: {
     payCard: "Pay by card",
     payPayPal: "Pay with PayPal",

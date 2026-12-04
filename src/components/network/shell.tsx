@@ -3,19 +3,23 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { ClubCard } from "@/lib/club/profiles";
+import { ENGAGE_PATHS } from "@/lib/club/engage-config";
+import type { EngageSummary } from "@/lib/club/engage-data";
 import { EDIT_PROFILE_PATH, explorePath, feedPath, MESSAGES_PATH, profilePath } from "@/lib/club/links";
 import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
-import { NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
+import { ENGAGE_COPY, NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
 
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { MenuTrigger, NetworkMenu, type MenuGroup } from "./menu";
 // The paid side (docs/network.md "Monetisation"): its menu group and the website-click counter.
 import { ClickBeacon } from "./pay/click-beacon";
-import { payMenuGroup } from "./pay/menu-group";
+import { payMenuItems } from "./pay/menu-group";
+import { DailyProgressPanel } from "./rewards-panel";
 
+import "./engage.css";
 import "./network.css";
 
 /**
@@ -25,7 +29,7 @@ import "./network.css";
  * the middle, the Network menu and its cards on the right.
  */
 
-export type ActiveItem = "feed" | "explore" | "profile" | "none";
+export type ActiveItem = "feed" | "explore" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
 
 export function signInHref(next: string): string {
   return `/sign-in?next=${encodeURIComponent(next)}`;
@@ -195,6 +199,7 @@ export function NetworkShell({
   ranking,
   topics,
   children,
+  engage,
 }: {
   locale: Locale;
   viewer: ClubViewer;
@@ -204,11 +209,18 @@ export function NetworkShell({
   ranking: ClubCard[];
   topics: { topic: string; posts: number }[];
   children: ReactNode;
+  /** Network wave 2: the member's unread notifications and today's streak (lib/club/engage-data.ts). */
+  engage?: EngageSummary | null;
 }) {
   const copy = NETWORK_COPY[locale];
+  const engageCopy = ENGAGE_COPY[locale];
   const visitor = !viewer.signedIn;
   const locked = (href: string) => (visitor ? signInHref(href) : href);
   const acting = viewer.acting;
+  const pay = payMenuItems(locale, locked, visitor);
+  // The design's navigation (repget-network-rewards-edition.html navGroups): COMMUNITY, YOUR NETWORK,
+  // GROW YOUR VISIBILITY. The two wave-2 branches meet in the last group: engagement (verify,
+  // challenges) and monetisation (analytics, promote, credits, link, pro), each item once.
   const groups: MenuGroup[] = [
     {
       label: copy.menu.community,
@@ -223,10 +235,24 @@ export function NetworkShell({
       items: [
         { key: "profile", label: copy.menu.myProfile, href: acting ? profilePath(locale, acting.handle) : locked(EDIT_PROFILE_PATH), icon: "user", locked: visitor },
         { key: "edit", label: copy.menu.editProfile, href: locked(EDIT_PROFILE_PATH), icon: "edit", locked: visitor },
+        { key: "reputation", label: engageCopy.menu.reputation, href: locked(ENGAGE_PATHS.reputation), icon: "award", locked: visitor },
+        { key: "saved", label: engageCopy.menu.saved, href: locked(ENGAGE_PATHS.saved), icon: "bookmark", locked: visitor },
         { key: "messages", label: copy.menu.messages, href: locked(MESSAGES_PATH), icon: "messages", locked: visitor, count: viewer.unread },
+        { key: "notifications", label: engageCopy.menu.notifications, href: locked(ENGAGE_PATHS.notifications), icon: "bell", locked: visitor, count: engage?.notifications },
       ],
     },
-    payMenuGroup(locale, locked, visitor),
+    {
+      label: engageCopy.menu.growth,
+      items: [
+        pay.analytics,
+        pay.promote,
+        { key: "verify", label: engageCopy.menu.verify, href: locked(ENGAGE_PATHS.verify), icon: "shield", locked: visitor },
+        pay.credits,
+        { key: "challenges", label: engageCopy.menu.challenges, href: locked(ENGAGE_PATHS.challenges), icon: "target", locked: visitor },
+        pay.link,
+        pay.pro,
+      ],
+    },
   ];
   return (
     <div className="rgn" data-view={visitor ? "visitor" : "member"}>
@@ -253,6 +279,7 @@ export function NetworkShell({
             member={acting ? { name: acting.businessName, handle: acting.handle, logoUrl: acting.logoUrl, href: profilePath(locale, acting.handle) } : null}
           />
           <div className="network-right-extras">
+            {engage?.streak ? <DailyProgressPanel streak={engage.streak} copy={engageCopy} href={`${ENGAGE_PATHS.reputation}#networkRewards`} /> : null}
             <ExplorePanel locale={locale} copy={copy} ranking={ranking} />
             <TrendingPanel locale={locale} copy={copy} topics={topics} />
           </div>
