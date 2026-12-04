@@ -2,7 +2,10 @@ import { and, eq, ne, sql as raw } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { networkSites, placements, websites } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
 import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
+import { FREE_EXCHANGE_MONTHLY_CAP } from "@/lib/backlinks/network-defaults";
+import { onFreePlan } from "@/lib/plans/free-plan-server";
 
 /**
  * Chooses which site provides a link.
@@ -94,6 +97,46 @@ export type MatchInput = {
 };
 
 /**
+ * The start of the month a host's cap counts from, as an ISO string, not a
+ * Date: postgres-js cannot bind a Date inside raw SQL and fails with
+ * "argument must be of type string". Drizzle's own helpers accept Dates, but
+ * these counts are raw subqueries.
+ */
+function monthStartIso(now: Date = new Date()): string {
+  const monthStart = new Date(now);
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+  return monthStart.toISOString();
+}
+
+/** Every placement a host has taken on this month, placed or on its way: what its monthly cap counts. */
+const COUNTED_BY_CAP = raw`('pending', 'drafted', 'published', 'live')`;
+
+/**
+ * The links a host has taken on this month, read inside the caller's
+ * transaction - the check a concurrent match cannot slip past
+ * (lib/backlinks/stalled.ts matchWaitingRequests).
+ */
+export async function hostLinksThisMonth(executor: Pick<Executor, "select">, hostWebsiteId: string): Promise<number> {
+  const [row] = await executor
+    .select({ n: raw<number>`count(*)::int` })
+    .from(placements)
+    .where(
+      and(
+        eq(placements.hostWebsiteId, hostWebsiteId),
+        raw`${placements.createdAt} >= ${monthStartIso()}::timestamp`,
+        raw`${placements.status} in ${COUNTED_BY_CAP}`,
+      ),
+    );
+  return row?.n ?? 0;
+}
+
+/** A host's monthly cap for automatic links: its stored one, held to FREE_EXCHANGE_MONTHLY_CAP on the Free plan. */
+export function exchangeCap(storedCap: number, free: boolean): number {
+  return free ? Math.min(storedCap, FREE_EXCHANGE_MONTHLY_CAP) : storedCap;
+}
+
+/**
  * Finds the best host for a link, or null when nothing suitable exists.
  *
  * Hard exclusions are applied in SQL; preference scoring happens afterwards in
@@ -102,15 +145,7 @@ export type MatchInput = {
 export async function findHost(
   input: MatchInput,
 ): Promise<MatchCandidate | null> {
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-  /**
-   * ISO string, not a Date: postgres-js cannot bind a Date inside raw SQL and
-   * fails with "argument must be of type string". Drizzle's own helpers accept
-   * Dates, but these counts are raw subqueries.
-   */
-  const monthStartIso = monthStart.toISOString();
+  const monthStart = monthStartIso();
 
   const rows = await db
     .select({
@@ -125,10 +160,12 @@ export async function findHost(
       linksGivenThisMonth: raw<number>`(
         select count(*)::int from placements p
         where p.host_website_id = ${networkSites.websiteId}
-          and p.created_at >= ${monthStartIso}::timestamp
+          and p.created_at >= ${monthStart}::timestamp
           -- Every placement the host has taken on, placed or on its way.
-          and p.status in ('pending', 'drafted', 'published', 'live')
+          and p.status in ${COUNTED_BY_CAP}
       )`,
+      // The Free plan hosts under a smaller cap (FREE_EXCHANGE_MONTHLY_CAP).
+      free: raw<boolean>`${onFreePlan(networkSites.websiteId)}`,
       /**
        * Reciprocity check. If the candidate has EVER received a link from the
        * requester, it must not link back: mutual links are the pattern search
@@ -147,7 +184,7 @@ export async function findHost(
     .where(
       and(
         eq(networkSites.acceptingLinks, true),
-        // Automatic partner links are OPT-IN (lib/backlinks/exchange-switch.ts): only a host that switched the exchange on.
+        // Only a host whose Backlink Exchange is on: on unless its owner switched it off (lib/backlinks/exchange-switch.ts). Free plan hosts too, under FREE_EXCHANGE_MONTHLY_CAP.
         backlinkExchangeOnSql(networkSites.websiteId),
         // Never itself.
         ne(networkSites.websiteId, input.requesterWebsiteId),
@@ -164,6 +201,7 @@ export async function findHost(
   const requesterGroup = nicheGroup(input.niche);
 
   const scored = rows
+    .map((row) => ({ ...row, monthlyCap: exchangeCap(row.monthlyCap, Boolean(row.free)) }))
     .filter((row) => row.linksToRequester === 0)
     .filter((row) => row.linksGivenThisMonth < row.monthlyCap)
     .map((row) => {

@@ -13,6 +13,8 @@ import {
   backlinkTargets,
   calendarItems,
   creditLedger,
+  creditSettings,
+  freePlanAccounts,
   integrationKeys,
   integrations,
   member,
@@ -107,7 +109,8 @@ import { approveArticle, placeManagedLink } from "@/lib/backlinks/managed";
 import { workspaceCredits } from "@/lib/reporting/backlinks";
 import { addTarget, moveTarget, getPartnerNetwork, setBacklinkExchange, setParticipation, setTargetPriority } from "@/lib/backlinks/network-settings";
 import { findHost } from "@/lib/backlinks/matching";
-import { backlinkExchangeOn } from "@/lib/backlinks/exchange-switch";
+import { backlinkExchangeOn, exchangeKey, writeBacklinkExchange } from "@/lib/backlinks/exchange-switch";
+import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { BACKLINK_EXCHANGE_COPY } from "@/lib/i18n/backlink-exchange";
 import { applyCheck, placementUrlsForArticle, recordArticlePublication } from "@/lib/backlinks/placements";
 import { dueArticlesForPlugin } from "@/lib/plugin/due";
@@ -814,40 +817,50 @@ describe("the customer's Partner Network preferences", () => {
   });
 });
 
-describe("the Backlink Exchange: automatic partner links are opt-in (owner, 2026-11-27)", () => {
-  const lookFor = (s: Awaited<ReturnType<typeof scene>>) =>
-    findHost({ requesterWebsiteId: s.beneficiary, requesterOrgId: s.benWs.orgId, niche: null, language: null, country: null });
+describe("the Backlink Exchange: ON by default, every plan, switch off kept (client, 2026-12-04)", () => {
+  const stored = async (websiteId: string) =>
+    (await test.db.select({ value: creditSettings.value }).from(creditSettings).where(eq(creditSettings.key, exchangeKey(websiteId))))[0]?.value ?? null;
 
-  it("is OFF for every website until its owner switches it on, and matching skips a host with it off", async () => {
+  it("is ON for a website that never chose - no row written - and an owner's OFF is stored and kept", async () => {
     const s = await scene();
     asMember(s.hostWs.userId, s.hostWs.orgId);
-    // No stored choice: off, though the website takes part in the network.
-    expect(await getPartnerNetwork(s.host)).toMatchObject({ participating: true, exchange: false });
-    expect(await backlinkExchangeOn(s.host)).toBe(false);
-    expect((await lookFor(s))?.websiteId).not.toBe(s.host);
-
-    expect(await setBacklinkExchange(s.host, true)).toEqual({ ok: true, data: { exchange: true } });
-    expect(await getPartnerNetwork(s.host)).toMatchObject({ exchange: true });
-    // Now an automatic host (one of those switched on in this test's network).
-    const found = await lookFor(s);
-    expect(found).not.toBeNull();
+    // No stored choice: on, and the dashboard's switch shows it on.
+    expect(await stored(s.host)).toBeNull();
+    expect(await getPartnerNetwork(s.host)).toMatchObject({ participating: true, exchange: true });
+    expect(await backlinkExchangeOn(s.host)).toBe(true);
 
     expect(await setBacklinkExchange(s.host, false)).toEqual({ ok: true, data: { exchange: false } });
-    expect((await lookFor(s))?.websiteId).not.toBe(s.host);
+    expect(await stored(s.host)).toBe(0);
+    expect(await getPartnerNetwork(s.host)).toMatchObject({ participating: true, exchange: false });
+    expect(await backlinkExchangeOn(s.host)).toBe(false);
+    // Read again later (a new page load): still off.
+    expect(await getPartnerNetwork(s.host)).toMatchObject({ exchange: false });
+
+    expect(await setBacklinkExchange(s.host, true)).toEqual({ ok: true, data: { exchange: true } });
+    expect(await stored(s.host)).toBe(1);
+    expect(await getPartnerNetwork(s.host)).toMatchObject({ exchange: true });
   });
 
-  it("needs the website in the network; leaving the network switches it off", async () => {
+  it("shows OFF while the website is not connected or not in the network, whatever the default", async () => {
+    const ws = await workspace("unconnected");
+    const loose = await site(ws.orgId, `loose-${randomUUID().slice(0, 6)}.test`, { connected: false });
+    await test.db.update(user).set({ locale: "en" }).where(eq(user.id, ws.userId));
+    asMember(ws.userId, ws.orgId);
+    expect(await getPartnerNetwork(loose)).toMatchObject({ connected: false, participating: false, exchange: false });
+    expect(await setBacklinkExchange(loose, true)).toMatchObject({ ok: false, error: BACKLINK_EXCHANGE_COPY.en.connectFirst });
+  });
+
+  it("needs the website in the network; leaving the network switches it off, and joining again keeps it off", async () => {
     const s = await scene();
     asMember(s.hostWs.userId, s.hostWs.orgId);
     await setParticipation(s.host, false);
-    expect(await setBacklinkExchange(s.host, true)).toMatchObject({ ok: false, error: expect.stringMatching(/Network participation first/) });
-    await setParticipation(s.host, true);
-    expect(await setBacklinkExchange(s.host, true)).toMatchObject({ ok: true });
-    await setParticipation(s.host, false);
     expect(await backlinkExchangeOn(s.host)).toBe(false);
-    // Joining again does not turn automatic links back on by itself.
+    expect(await setBacklinkExchange(s.host, true)).toMatchObject({ ok: false, error: expect.stringMatching(/Network participation first/) });
+    // Joining again does not turn automatic links back on by itself: the OFF is stored.
     await setParticipation(s.host, true);
     expect(await getPartnerNetwork(s.host)).toMatchObject({ participating: true, exchange: false });
+    expect(await setBacklinkExchange(s.host, true)).toMatchObject({ ok: true });
+    expect(await getPartnerNetwork(s.host)).toMatchObject({ participating: true, exchange: true });
   });
 
   it("refuses in the reader's language (eval 2026-11-28: the message was English only)", async () => {
@@ -863,8 +876,14 @@ describe("the Backlink Exchange: automatic partner links are opt-in (owner, 2026
     await test.db.update(user).set({ locale: null }).where(eq(user.id, s.hostWs.userId));
   });
 
-  it("does not stop the RepGet team's own placements (Admin -> Partner Network)", async () => {
+  it("says ON by default, Free included, in every language", () => {
+    for (const copy of Object.values(BACKLINK_EXCHANGE_COPY)) expect(copy.help).toMatch(/Free/);
+    expect(BACKLINK_EXCHANGE_COPY.en.help).toBe("Automatic partner links in your articles, on every plan including Free. On unless you switch it off.");
+  });
+
+  it("does not stop the RepGet team's own placements (Admin -> Partner Network), even switched off", async () => {
     const s = await scene();
+    await writeBacklinkExchange(s.host, false, null);
     expect(await backlinkExchangeOn(s.host)).toBe(false);
     asAdmin();
     expect(await place(s)).toMatchObject({ ok: true });
@@ -875,8 +894,73 @@ describe("the Backlink Exchange: automatic partner links are opt-in (owner, 2026
     const viewer = await workspace("viewer");
     await test.db.insert(websiteMembers).values({ websiteId: s.host, userId: viewer.userId, role: "viewer" });
     asMember(viewer.userId, viewer.orgId);
-    expect(await setBacklinkExchange(s.host, true)).toMatchObject({ ok: false });
-    expect(await backlinkExchangeOn(s.host)).toBe(false);
+    expect(await setBacklinkExchange(s.host, false)).toMatchObject({ ok: false });
+    expect(await backlinkExchangeOn(s.host)).toBe(true);
+    expect(await stored(s.host)).toBeNull();
+  });
+});
+
+describe("the Free plan in the Backlink Exchange: gives AND receives (client, 2026-12-04)", () => {
+  /** Puts a website on the Free plan: a free_plan_accounts row and no subscription (lib/plans/free-plan-server.ts). */
+  async function onFree(orgId: string, websiteId: string) {
+    await test.db.insert(freePlanAccounts).values({ organizationId: orgId, websiteId, domain: await domainOf(websiteId), userId: null });
+    expect(await isFreePlanWebsite(websiteId)).toBe(true);
+  }
+
+  it("an administrator places a link TO a Free website: listed as a candidate, reserved, then charged and rewarded once when seen live", async () => {
+    const s = await scene({ credits: 30 });
+    await onFree(s.benWs.orgId, s.beneficiary);
+    // Listed for the administrator (it was left out until 2026-12-04).
+    const review = await getReviewArticle(s.post.id);
+    expect(review?.candidates.map((c) => c.websiteId)).toContain(s.beneficiary);
+
+    expect(await place(s, { credits: 10 })).toMatchObject({ ok: true });
+    expect(await reserved(s.benWs.orgId)).toBe(10);
+    expect(await balance(s.benWs.orgId)).toBe(30);
+    await approve(s.post.id);
+    const [p] = await test.db.select().from(placements).where(eq(placements.articleId, s.post.id));
+    expect(p).toMatchObject({ managed: true, credits: 10 });
+    expect(await recordArticlePublication(s.post.id, "https://host.test/free-post/", "publish")).toBe(1);
+    await Promise.all([applyCheck(p.id, "alive", 200), applyCheck(p.id, "alive", 200)]);
+    await applyCheck(p.id, "alive", 200);
+    // The Free workspace pays the same credits a paid one would; the host earns them; once.
+    expect(await balance(s.benWs.orgId)).toBe(20);
+    expect(await balance(s.hostWs.orgId)).toBe(10);
+    expect(await reserved(s.benWs.orgId)).toBe(0);
+  });
+
+  it("a Free website still needs the credits, and every other rule: no placement it cannot pay for", async () => {
+    const s = await scene({ credits: 5 });
+    await onFree(s.benWs.orgId, s.beneficiary);
+    expect(await place(s, { credits: 10 })).toMatchObject({ ok: false, error: expect.stringMatching(/credits/i) });
+    expect(await reserved(s.benWs.orgId)).toBe(0);
+  });
+
+  it("a Free website still has to be connected and in the network to receive", async () => {
+    const s = await scene();
+    await onFree(s.benWs.orgId, s.beneficiary);
+    await test.db.update(networkSites).set({ acceptingLinks: false }).where(eq(networkSites.websiteId, s.beneficiary));
+    expect(await place(s)).toMatchObject({ ok: false, error: expect.stringMatching(/not taking part/) });
+    expect((await getReviewArticle(s.post.id))?.candidates.map((c) => c.websiteId)).not.toContain(s.beneficiary);
+  });
+
+  it("a Free website hosts a link from a paying one, and earns its credits", async () => {
+    const s = await scene({ credits: 40 });
+    await onFree(s.hostWs.orgId, s.host);
+    expect(await place(s, { credits: 15 })).toMatchObject({ ok: true });
+    await approve(s.post.id);
+    const [p] = await test.db.select().from(placements).where(eq(placements.articleId, s.post.id));
+    await recordArticlePublication(s.post.id, "https://host.test/hosted-on-free/", "publish");
+    await applyCheck(p.id, "alive", 200);
+    expect(await balance(s.hostWs.orgId)).toBe(15);
+    expect(await balance(s.benWs.orgId)).toBe(25);
+  });
+
+  it("two Free websites exchange with each other like any two workspaces", async () => {
+    const s = await scene({ credits: 10 });
+    await onFree(s.hostWs.orgId, s.host);
+    await onFree(s.benWs.orgId, s.beneficiary);
+    expect(await place(s, { credits: 10 })).toMatchObject({ ok: true });
   });
 });
 

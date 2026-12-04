@@ -566,7 +566,8 @@ const scaleOnly = (tier: PricingTierId): CellValue => (tier === "scale" ? YES : 
 /**
  * The design's rows, in its order. Counts come from the plan rows; the Free
  * column (`free`) from lib/plans/free-plan.ts FREE_PLAN, the numbers its
- * allowances enforce: no backlinks and no visibility perks on Free.
+ * allowances enforce: no visibility perks on Free, but backlinks (the
+ * Backlink Exchange) like every plan.
  */
 function compareRows(
   t: CompareCopy,
@@ -585,7 +586,8 @@ function compareRows(
     { key: "cms", label: t.cms, free: YES, value: () => YES },
     { key: "audits", label: t.audits, free: text(f.audits), value: () => YES },
     { key: "visibility", label: t.visibility, free: text(f.snapshot), value: () => YES },
-    { key: "backlinks", label: t.backlinks, free: NO, value: () => YES },
+    // The Backlink Exchange is on every plan, Free included (client, 2026-12-04).
+    { key: "backlinks", label: t.backlinks, free: YES, value: () => YES },
     { key: "blog", label: t.blog.strong, sub: t.blog.small, free: NO, value: (tier) => perk(tier) },
     { key: "channels", label: t.channels.strong, sub: t.channels.small, free: NO, value: (tier) => perk(tier) },
     { key: "email", label: t.email.strong, sub: t.email.small, free: NO, value: (tier) => perk(tier) },

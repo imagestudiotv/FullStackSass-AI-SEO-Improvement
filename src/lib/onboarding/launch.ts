@@ -370,7 +370,7 @@ export const getLaunchState = cache(async function getLaunchState(
       description:
         "Host one article for a related business and earn a credit for a link back to you.",
       // Connected too: until the website is, it is not in the network whatever its row says (lib/backlinks/network-settings.ts).
-      // OPT-IN since 2026-11-27 (lib/backlinks/exchange-switch.ts): done when its switch is on, and optional - never needed to launch.
+      // Done when its switch is on - on by default since 2026-12-04 (lib/backlinks/exchange-switch.ts) - and optional: never needed to launch.
       done: Boolean(network[0]?.accepting && network[0]?.exchange) && (cms.length > 0 || plugin.length > 0),
       optional: true,
       href: `${base}/backlinks`,

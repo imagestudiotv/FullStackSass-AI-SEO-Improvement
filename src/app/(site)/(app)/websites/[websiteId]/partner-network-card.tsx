@@ -178,8 +178,8 @@ export function PartnerNetworkCard({
               <p className="text-sm text-muted-foreground">{t.offNote}</p>
             ) : null}
             {/*
-              The Backlink Exchange: automatic partner links, OPT-IN (owner, 2026-11-27;
-              lib/backlinks/exchange-switch.ts). Off by default, with the risk said plainly.
+              The Backlink Exchange: automatic partner links, ON by default (client, 2026-12-04;
+              lib/backlinks/exchange-switch.ts), with the risk said plainly; the owner can switch it off.
             */}
             <div className="space-y-2 rounded-lg border p-3" data-testid="backlink-exchange">
               <div className="flex items-center justify-between gap-3">
