@@ -191,7 +191,9 @@ describe("the Free plan's card (Daniel, 2026-11-19)", () => {
     expect(free).toContain("Start Free · No card required");
     expect(free).toContain("<strong>4 AI SEO articles</strong> per month");
     expect(free).toContain("<strong>3 Growth Copilot requests</strong> per day");
-    expect(free).toContain("<strong>Backlink placements</strong> available on Grow");
+    // Backlinks are no longer greyed: Free takes part in the Backlink Exchange (client, 2026-12-04).
+    expect(free).not.toContain("Backlink placements");
+    expect(free).toContain("<strong>AI video production</strong> available on paid plans");
     expect(free).toContain('href="#compare"');
     // No counter unless the page could read it.
     expect(free).not.toContain("free spots");
@@ -209,7 +211,7 @@ describe("the Free plan's card (Daniel, 2026-11-19)", () => {
     expect(full).not.toContain("plan%3Dfree");
   });
 
-  it("has its column in the comparison: no backlinks, its limited audit and snapshot", () => {
+  it("has its column in the comparison: backlinks (the exchange), its limited audit and snapshot", () => {
     const html = render();
     const table = html.slice(html.indexOf('id="compare"'));
     expect(table).toContain("<th>Free</th>");
@@ -265,7 +267,8 @@ describe("the visibility perks (client, 2026-11-24): Grow + Visibility and Scale
       for (const label of [t.compare.blog.strong, t.compare.channels.strong, t.compare.email.strong]) {
         expect(cells(label), `${locale} ${label}`).toEqual(["\u2014", "\u2014", esc(t.compare.statusPriority)]);
       }
-      expect(cells(t.compare.backlinks), locale).toEqual(["\u2014", "✓", "✓"]);
+      // Every plan keeps the backlink network, Free included (client, 2026-12-04).
+      expect(cells(t.compare.backlinks), locale).toEqual(["✓", "✓", "✓"]);
     }
   });
 

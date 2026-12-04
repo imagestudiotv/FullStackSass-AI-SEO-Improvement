@@ -217,7 +217,7 @@ const en: PricingPageCopy = {
       tag: "Reach more people",
       desc: "For growing brands that want more consistent reach and output.",
       cta: "Start with Grow",
-      includedLabel: "Everything in Free, plus backlinks and more volume",
+      includedLabel: "Everything in Free, plus more backlinks and more volume",
       features: [
         "**{articles} SEO articles**",
         "**{posts} social posts** across platforms",
@@ -293,7 +293,7 @@ const en: PricingPageCopy = {
         items: [
           {
             q: "Is the Free plan really free?",
-            a: "Yes. Free costs nothing and needs no credit card: each month it includes 4 AI SEO articles, 8 social posts, 1 limited SEO audit and 1 AI visibility snapshot, with 10 search terms, 1 connected website and 3 Growth Copilot requests a day. Backlinks, AI video production and advanced automation need a paid plan, and you can upgrade or buy credits at any time. Free places are limited during the launch.",
+            a: "Yes. Free costs nothing and needs no credit card: each month it includes 4 AI SEO articles, 8 social posts, 1 limited SEO audit and 1 AI visibility snapshot, with 10 search terms, 1 connected website and 3 Growth Copilot requests a day. It also takes part in the Backlink Exchange with partner websites. AI video production and advanced automation need a paid plan, and you can upgrade or buy credits at any time. Free places are limited during the launch.",
           },
           {
             q: "What happens after the free trial?",
@@ -309,7 +309,7 @@ const en: PricingPageCopy = {
           },
           {
             q: "Which plan should I choose?",
-            a: "Free lets you try RepGet at no cost, with a few articles and social posts each month. Grow offers more articles and social posts plus backlinks, and Scale adds higher monthly volumes. Compare the article, social and research limits above to find the right fit.",
+            a: "Free lets you try RepGet at no cost, with a few articles and social posts each month. Grow offers more articles and social posts plus more backlinks, and Scale adds higher monthly volumes. Compare the article, social and research limits above to find the right fit.",
           },
         ],
       },
@@ -381,7 +381,7 @@ const en: PricingPageCopy = {
           },
           {
             q: "How do backlink credits work?",
-            a: "Paid plans provide access to RepGet's partner backlink network. Credit requirements vary by opportunity, and extra credits may be available to purchase. A listing or credit balance does not guarantee a specific placement.",
+            a: "Every plan, Free included, takes part in RepGet's partner backlink network, the Backlink Exchange. Credit requirements vary by opportunity, and extra credits may be available to purchase. A listing or credit balance does not guarantee a specific placement.",
           },
           {
             q: "Does RepGet guarantee top Google rankings?",
@@ -532,7 +532,7 @@ const es: PricingPageCopy = {
       tag: "Llegue a más personas",
       desc: "Para marcas en crecimiento que buscan un alcance y una producción más constantes.",
       cta: "Empezar con Grow",
-      includedLabel: "Todo lo de Free, más backlinks y más volumen",
+      includedLabel: "Todo lo de Free, con más backlinks y más volumen",
       features: [
         "**{articles} artículos SEO**",
         "**{posts} publicaciones sociales** en varias plataformas",
@@ -608,7 +608,7 @@ const es: PricingPageCopy = {
         items: [
           {
             q: "¿El plan Free es realmente gratis?",
-            a: "Sí. Free no cuesta nada y no requiere tarjeta de crédito: cada mes incluye 4 artículos SEO con IA, 8 publicaciones sociales, 1 auditoría SEO limitada y 1 instantánea de visibilidad en IA, con 10 términos de búsqueda, 1 sitio web conectado y 3 consultas a Growth Copilot al día. Los backlinks, la producción de vídeo con IA y la automatización avanzada requieren un plan de pago, y puede mejorar su plan o comprar créditos en cualquier momento. Las plazas gratuitas son limitadas durante el lanzamiento.",
+            a: "Sí. Free no cuesta nada y no requiere tarjeta de crédito: cada mes incluye 4 artículos SEO con IA, 8 publicaciones sociales, 1 auditoría SEO limitada y 1 instantánea de visibilidad en IA, con 10 términos de búsqueda, 1 sitio web conectado y 3 consultas a Growth Copilot al día. También participa en el intercambio de backlinks con sitios socios. La producción de vídeo con IA y la automatización avanzada requieren un plan de pago, y puede mejorar su plan o comprar créditos en cualquier momento. Las plazas gratuitas son limitadas durante el lanzamiento.",
           },
           {
             q: "¿Qué ocurre después de la prueba gratuita?",
@@ -624,7 +624,7 @@ const es: PricingPageCopy = {
           },
           {
             q: "¿Qué plan debería elegir?",
-            a: "Free le permite probar RepGet sin coste, con algunos artículos y publicaciones sociales cada mes. Grow ofrece más artículos y publicaciones sociales, además de backlinks, y Scale añade volúmenes mensuales mayores. Compare arriba los límites de artículos, publicaciones e investigación para encontrar el más adecuado.",
+            a: "Free le permite probar RepGet sin coste, con algunos artículos y publicaciones sociales cada mes. Grow ofrece más artículos y publicaciones sociales, además de más backlinks, y Scale añade volúmenes mensuales mayores. Compare arriba los límites de artículos, publicaciones e investigación para encontrar el más adecuado.",
           },
         ],
       },
@@ -696,7 +696,7 @@ const es: PricingPageCopy = {
           },
           {
             q: "¿Cómo funcionan los créditos de backlinks?",
-            a: "Los planes de pago dan acceso a la red de socios de backlinks de RepGet. Los créditos necesarios varían según la oportunidad y es posible comprar créditos adicionales. Un listado o un saldo de créditos no garantiza una colocación concreta.",
+            a: "Todos los planes, también Free, participan en la red de socios de backlinks de RepGet, el intercambio de backlinks. Los créditos necesarios varían según la oportunidad y es posible comprar créditos adicionales. Un listado o un saldo de créditos no garantiza una colocación concreta.",
           },
           {
             q: "¿Garantiza RepGet los primeros puestos en Google?",
@@ -847,7 +847,7 @@ const fr: PricingPageCopy = {
       tag: "Touchez plus de monde",
       desc: "Pour les marques en croissance qui veulent une portée et une production plus régulières.",
       cta: "Commencer avec Grow",
-      includedLabel: "Tout Free, plus les backlinks et plus de volume",
+      includedLabel: "Tout Free, avec plus de backlinks et plus de volume",
       features: [
         "**{articles} articles SEO**",
         "**{posts} publications sociales** sur plusieurs plateformes",
@@ -923,7 +923,7 @@ const fr: PricingPageCopy = {
         items: [
           {
             q: "Le plan Free est-il vraiment gratuit ?",
-            a: "Oui. Free ne coûte rien et ne demande aucune carte bancaire : chaque mois, il comprend 4 articles SEO rédigés par l'IA, 8 publications sociales, 1 audit SEO limité et 1 instantané de visibilité IA, avec 10 termes de recherche, 1 site web connecté et 3 demandes à Growth Copilot par jour. Les backlinks, la production vidéo par l'IA et l'automatisation avancée nécessitent un plan payant, et vous pouvez passer à un plan supérieur ou acheter des crédits à tout moment. Les places gratuites sont limitées pendant le lancement.",
+            a: "Oui. Free ne coûte rien et ne demande aucune carte bancaire : chaque mois, il comprend 4 articles SEO rédigés par l'IA, 8 publications sociales, 1 audit SEO limité et 1 instantané de visibilité IA, avec 10 termes de recherche, 1 site web connecté et 3 demandes à Growth Copilot par jour. Il participe aussi à l'échange de backlinks avec des sites partenaires. La production vidéo par l'IA et l'automatisation avancée nécessitent un plan payant, et vous pouvez passer à un plan supérieur ou acheter des crédits à tout moment. Les places gratuites sont limitées pendant le lancement.",
           },
           {
             q: "Que se passe-t-il après l'essai gratuit ?",
@@ -939,7 +939,7 @@ const fr: PricingPageCopy = {
           },
           {
             q: "Quelle formule choisir ?",
-            a: "Free vous permet d'essayer RepGet gratuitement, avec quelques articles et publications sociales chaque mois. Grow offre davantage d'articles et de publications sociales, ainsi que des backlinks, et Scale ajoute des volumes mensuels plus élevés. Comparez ci-dessus les limites d'articles, de publications et de recherche pour trouver la bonne formule.",
+            a: "Free vous permet d'essayer RepGet gratuitement, avec quelques articles et publications sociales chaque mois. Grow offre davantage d'articles et de publications sociales, ainsi que davantage de backlinks, et Scale ajoute des volumes mensuels plus élevés. Comparez ci-dessus les limites d'articles, de publications et de recherche pour trouver la bonne formule.",
           },
         ],
       },
@@ -1011,7 +1011,7 @@ const fr: PricingPageCopy = {
           },
           {
             q: "Comment fonctionnent les crédits de backlinks ?",
-            a: "Les formules payantes donnent accès au réseau de partenaires de backlinks de RepGet. Les crédits nécessaires varient selon l'opportunité, et des crédits supplémentaires peuvent être achetés. Une annonce ou un solde de crédits ne garantit pas un emplacement précis.",
+            a: "Toutes les formules, Free compris, participent au réseau de partenaires de backlinks de RepGet, l'échange de backlinks. Les crédits nécessaires varient selon l'opportunité, et des crédits supplémentaires peuvent être achetés. Une annonce ou un solde de crédits ne garantit pas un emplacement précis.",
           },
           {
             q: "RepGet garantit-il les premières places sur Google ?",
@@ -1162,7 +1162,7 @@ const it: PricingPageCopy = {
       tag: "Raggiunga più persone",
       desc: "Per marchi in crescita che vogliono una portata e una produzione più costanti.",
       cta: "Inizia con Grow",
-      includedLabel: "Tutto Free, più backlink e più volume",
+      includedLabel: "Tutto Free, con più backlink e più volume",
       features: [
         "**{articles} articoli SEO**",
         "**{posts} post social** su più piattaforme",
@@ -1238,7 +1238,7 @@ const it: PricingPageCopy = {
         items: [
           {
             q: "Il piano Free è davvero gratuito?",
-            a: "Sì. Free non costa nulla e non richiede la carta di credito: ogni mese include 4 articoli SEO con IA, 8 post social, 1 audit SEO limitato e 1 istantanea di visibilità IA, con 10 termini di ricerca, 1 sito web collegato e 3 richieste a Growth Copilot al giorno. Backlink, produzione video con IA e automazione avanzata richiedono un piano a pagamento, e può passare a un piano superiore o acquistare crediti in qualsiasi momento. I posti gratuiti sono limitati durante il lancio.",
+            a: "Sì. Free non costa nulla e non richiede la carta di credito: ogni mese include 4 articoli SEO con IA, 8 post social, 1 audit SEO limitato e 1 istantanea di visibilità IA, con 10 termini di ricerca, 1 sito web collegato e 3 richieste a Growth Copilot al giorno. Partecipa anche allo scambio di backlink con siti partner. Produzione video con IA e automazione avanzata richiedono un piano a pagamento, e può passare a un piano superiore o acquistare crediti in qualsiasi momento. I posti gratuiti sono limitati durante il lancio.",
           },
           {
             q: "Che cosa succede dopo la prova gratuita?",
@@ -1254,7 +1254,7 @@ const it: PricingPageCopy = {
           },
           {
             q: "Quale piano scegliere?",
-            a: "Free le permette di provare RepGet senza costi, con alcuni articoli e post social ogni mese. Grow offre più articoli e post social, oltre ai backlink, e Scale aggiunge volumi mensili più alti. Confronti sopra i limiti di articoli, post e ricerca per trovare il piano giusto.",
+            a: "Free le permette di provare RepGet senza costi, con alcuni articoli e post social ogni mese. Grow offre più articoli e post social, oltre a più backlink, e Scale aggiunge volumi mensili più alti. Confronti sopra i limiti di articoli, post e ricerca per trovare il piano giusto.",
           },
         ],
       },
@@ -1326,7 +1326,7 @@ const it: PricingPageCopy = {
           },
           {
             q: "Come funzionano i crediti per i backlink?",
-            a: "I piani a pagamento danno accesso alla rete di partner per i backlink di RepGet. I crediti richiesti variano a seconda dell'opportunità ed è possibile acquistarne altri. Un annuncio o un saldo di crediti non garantisce un collocamento specifico.",
+            a: "Tutti i piani, Free incluso, partecipano alla rete di partner per i backlink di RepGet, lo scambio di backlink. I crediti richiesti variano a seconda dell'opportunità ed è possibile acquistarne altri. Un annuncio o un saldo di crediti non garantisce un collocamento specifico.",
           },
           {
             q: "RepGet garantisce le prime posizioni su Google?",
@@ -1477,7 +1477,7 @@ const de: PricingPageCopy = {
       tag: "Mehr Menschen erreichen",
       desc: "Für wachsende Marken, die beständigere Reichweite und mehr Output wollen.",
       cta: "Mit Grow starten",
-      includedLabel: "Alles aus Free, plus Backlinks und mehr Volumen",
+      includedLabel: "Alles aus Free, plus mehr Backlinks und mehr Volumen",
       features: [
         "**{articles} SEO-Artikel**",
         "**{posts} Social-Media-Beiträge** auf mehreren Plattformen",
@@ -1553,7 +1553,7 @@ const de: PricingPageCopy = {
         items: [
           {
             q: "Ist der Free-Plan wirklich kostenlos?",
-            a: "Ja. Free kostet nichts und braucht keine Kreditkarte: Jeden Monat enthält er 4 KI-SEO-Artikel, 8 Social-Media-Beiträge, 1 eingeschränktes SEO-Audit und 1 KI-Sichtbarkeits-Momentaufnahme, dazu 10 Suchbegriffe, 1 verbundene Website und 3 Growth-Copilot-Anfragen pro Tag. Backlinks, KI-Videoproduktion und erweiterte Automatisierung erfordern einen bezahlten Plan, und Sie können jederzeit upgraden oder Credits kaufen. Die kostenlosen Plätze sind während des Starts begrenzt.",
+            a: "Ja. Free kostet nichts und braucht keine Kreditkarte: Jeden Monat enthält er 4 KI-SEO-Artikel, 8 Social-Media-Beiträge, 1 eingeschränktes SEO-Audit und 1 KI-Sichtbarkeits-Momentaufnahme, dazu 10 Suchbegriffe, 1 verbundene Website und 3 Growth-Copilot-Anfragen pro Tag. Er nimmt auch am Backlink-Austausch mit Partner-Websites teil. KI-Videoproduktion und erweiterte Automatisierung erfordern einen bezahlten Plan, und Sie können jederzeit upgraden oder Credits kaufen. Die kostenlosen Plätze sind während des Starts begrenzt.",
           },
           {
             q: "Was passiert nach der kostenlosen Testphase?",
@@ -1569,7 +1569,7 @@ const de: PricingPageCopy = {
           },
           {
             q: "Welchen Tarif sollte ich wählen?",
-            a: "Mit Free testen Sie RepGet kostenlos, mit einigen Artikeln und Social-Media-Beiträgen pro Monat. Grow bietet mehr Artikel und Social-Media-Beiträge sowie Backlinks, und Scale ergänzt höhere monatliche Volumen. Vergleichen Sie oben die Grenzen für Artikel, Beiträge und Recherche, um den passenden Tarif zu finden.",
+            a: "Mit Free testen Sie RepGet kostenlos, mit einigen Artikeln und Social-Media-Beiträgen pro Monat. Grow bietet mehr Artikel und Social-Media-Beiträge sowie mehr Backlinks, und Scale ergänzt höhere monatliche Volumen. Vergleichen Sie oben die Grenzen für Artikel, Beiträge und Recherche, um den passenden Tarif zu finden.",
           },
         ],
       },
@@ -1641,7 +1641,7 @@ const de: PricingPageCopy = {
           },
           {
             q: "Wie funktionieren Backlink-Credits?",
-            a: "Kostenpflichtige Tarife bieten Zugang zum Backlink-Partnernetzwerk von RepGet. Der Credit-Bedarf hängt von der jeweiligen Möglichkeit ab, und zusätzliche Credits können gekauft werden. Ein Eintrag oder ein Credit-Guthaben garantiert keine bestimmte Platzierung.",
+            a: "Alle Tarife, auch Free, nehmen am Backlink-Partnernetzwerk von RepGet teil, dem Backlink-Austausch. Der Credit-Bedarf hängt von der jeweiligen Möglichkeit ab, und zusätzliche Credits können gekauft werden. Ein Eintrag oder ein Credit-Guthaben garantiert keine bestimmte Platzierung.",
           },
           {
             q: "Garantiert RepGet Top-Platzierungen bei Google?",
@@ -1792,7 +1792,7 @@ const ro: PricingPageCopy = {
       tag: "Ajungeți la mai mulți oameni",
       desc: "Pentru brandurile în creștere care vor o acoperire și o producție mai constante.",
       cta: "Începeți cu Grow",
-      includedLabel: "Tot ce include Free, plus backlinkuri și volum mai mare",
+      includedLabel: "Tot ce include Free, plus mai multe backlinkuri și volum mai mare",
       features: [
         "**{articles} de articole SEO**",
         "**{posts} de postări sociale** pe mai multe platforme",
@@ -1868,7 +1868,7 @@ const ro: PricingPageCopy = {
         items: [
           {
             q: "Planul Free este cu adevărat gratuit?",
-            a: "Da. Free nu costă nimic și nu necesită card: în fiecare lună include 4 articole SEO scrise cu AI, 8 postări sociale, 1 audit SEO limitat și 1 instantaneu al vizibilității în AI, cu 10 termeni de căutare, 1 site conectat și 3 solicitări Growth Copilot pe zi. Backlinkurile, producția de videoclipuri cu AI și automatizarea avansată necesită un plan plătit, iar dumneavoastră puteți trece oricând la un plan superior sau cumpăra credite. Locurile Free sunt limitate în perioada de lansare.",
+            a: "Da. Free nu costă nimic și nu necesită card: în fiecare lună include 4 articole SEO scrise cu AI, 8 postări sociale, 1 audit SEO limitat și 1 instantaneu al vizibilității în AI, cu 10 termeni de căutare, 1 site conectat și 3 solicitări Growth Copilot pe zi. Participă și la Schimbul de backlinkuri cu site-uri partenere. Producția de videoclipuri cu AI și automatizarea avansată necesită un plan plătit, iar dumneavoastră puteți trece oricând la un plan superior sau cumpăra credite. Locurile Free sunt limitate în perioada de lansare.",
           },
           {
             q: "Ce se întâmplă după perioada de probă gratuită?",
@@ -1884,7 +1884,7 @@ const ro: PricingPageCopy = {
           },
           {
             q: "Ce plan ar trebui să aleg?",
-            a: "Free vă permite să încercați RepGet fără costuri, cu câteva articole și postări sociale în fiecare lună. Grow oferă mai multe articole și postări sociale, plus backlinkuri, iar Scale adaugă volume lunare mai mari. Comparați mai sus limitele pentru articole, postări sociale și cercetare ca să găsiți varianta potrivită.",
+            a: "Free vă permite să încercați RepGet fără costuri, cu câteva articole și postări sociale în fiecare lună. Grow oferă mai multe articole și postări sociale, plus mai multe backlinkuri, iar Scale adaugă volume lunare mai mari. Comparați mai sus limitele pentru articole, postări sociale și cercetare ca să găsiți varianta potrivită.",
           },
         ],
       },
@@ -1956,7 +1956,7 @@ const ro: PricingPageCopy = {
           },
           {
             q: "Cum funcționează creditele pentru backlinkuri?",
-            a: "Planurile plătite oferă acces la rețeaua de parteneri RepGet pentru backlinkuri. Numărul de credite necesar variază de la o oportunitate la alta și pot fi disponibile credite suplimentare de cumpărat. O listare sau un sold de credite nu garantează un anumit plasament.",
+            a: "Toate planurile, inclusiv Free, participă la rețeaua de parteneri RepGet pentru backlinkuri, Schimbul de backlinkuri. Numărul de credite necesar variază de la o oportunitate la alta și pot fi disponibile credite suplimentare de cumpărat. O listare sau un sold de credite nu garantează un anumit plasament.",
           },
           {
             q: "Garantează RepGet primele poziții în Google?",
