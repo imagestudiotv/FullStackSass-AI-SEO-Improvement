@@ -125,11 +125,11 @@ describe("the footer's AI Blog Writer link", () => {
 /** The customer directory (client, 2026-11-12), right after Success Stories, in the page's language. */
 describe("the footer's customer directory link", () => {
   it.each([
-    ["/", "/success-stories", "/discover", "Customer directory"],
-    ["/es", "/es/success-stories", "/es/discover", "Directorio de clientes"],
-    ["/fr", "/fr/success-stories", "/fr/discover", "Annuaire des clients"],
-    ["/it", "/it/success-stories", "/it/discover", "Directory dei clienti"],
-    ["/de", "/de/success-stories", "/de/discover", "Kundenverzeichnis"],
+    ["/", "/success-stories", "/network/explore", "Customer directory"],
+    ["/es", "/es/success-stories", "/es/network/explore", "Directorio de clientes"],
+    ["/fr", "/fr/success-stories", "/fr/network/explore", "Annuaire des clients"],
+    ["/it", "/it/success-stories", "/it/network/explore", "Directory dei clienti"],
+    ["/de", "/de/success-stories", "/de/network/explore", "Kundenverzeichnis"],
   ])("on %s follows Success Stories and goes to %s", (pathname, stories, discover, label) => {
     nav.pathname = pathname;
     const html = renderToStaticMarkup(createElement(MarketingFooterLinks, { chrome: siteChrome() }));
@@ -366,6 +366,6 @@ describe("the header's mega-menus", () => {
         `<a href="/it/features" class="[^"]*">${chrome.it.menu.features}</a><button type="button" aria-expanded="false" aria-controls="[^"]+" aria-label="${esc(featuresMenuToggleLabel("it"))}"`,
       ),
     );
-    expect(hrefs(drawer)).toEqual(["/it/features", "/it/success-stories", "/it/pricing", "/it/blog", "/it/contact", "/sign-in", "/sign-up"]);
+    expect(hrefs(drawer)).toEqual(["/it/features", "/it/success-stories", "/it/pricing", "/it/network", "/it/blog", "/it/contact", "/sign-in", "/sign-up"]);
   });
 });

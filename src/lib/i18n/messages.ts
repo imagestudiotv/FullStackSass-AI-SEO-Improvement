@@ -44,6 +44,8 @@ export type Messages = {
     tools: string;
     pricing: string;
     blog: string;
+    /** The Network ("Growth Club", docs/network.md), between Pricing and Blog in the main menu. */
+    network: string;
     faq: string;
     about: string;
     contact: string;
@@ -2886,6 +2888,8 @@ export type Messages = {
       dashboard: string;
       setUp: string;
       plannedArticles: string;
+      /** The Network (docs/network.md): its public feed. */
+      network: string;
       backlinkExchange: string;
       websiteHealth: string;
       googleResults: string;
@@ -3493,6 +3497,7 @@ const en: Messages = {
     tools: "Tools",
     pricing: "Pricing",
     blog: "Blog",
+    network: "Network",
     faq: "FAQ",
     about: "About",
     signIn: "Sign in",
@@ -6242,6 +6247,7 @@ const en: Messages = {
       dashboard: "Dashboard",
       setUp: "Set up",
       plannedArticles: "Planned Articles",
+      network: "Network",
       backlinkExchange: "Backlink Exchange",
       websiteHealth: "Website Health",
       googleResults: "Google Results",
@@ -6791,6 +6797,7 @@ const es: Messages = {
     tools: "Herramientas",
     pricing: "Precios",
     blog: "Blog",
+    network: "Red",
     faq: "Preguntas frecuentes",
     about: "Nosotros",
     signIn: "Iniciar sesión",
@@ -9556,6 +9563,7 @@ const es: Messages = {
       dashboard: "Panel",
       setUp: "Configuración",
       plannedArticles: "Artículos planificados",
+      network: "Red",
       backlinkExchange: "Red de enlaces",
       websiteHealth: "Salud del sitio",
       googleResults: "Resultados de Google",
@@ -10105,6 +10113,7 @@ const fr: Messages = {
     tools: "Outils",
     pricing: "Tarifs",
     blog: "Blog",
+    network: "Réseau",
     faq: "FAQ",
     about: "À propos",
     signIn: "Se connecter",
@@ -12866,6 +12875,7 @@ const fr: Messages = {
       dashboard: "Tableau de bord",
       setUp: "Configuration",
       plannedArticles: "Articles planifiés",
+      network: "Réseau",
       backlinkExchange: "Réseau de liens",
       websiteHealth: "Santé du site",
       googleResults: "Résultats Google",
@@ -13415,6 +13425,7 @@ const it: Messages = {
     tools: "Strumenti",
     pricing: "Prezzi",
     blog: "Blog",
+    network: "Network",
     faq: "Domande frequenti",
     about: "Chi siamo",
     signIn: "Accedi",
@@ -16179,6 +16190,7 @@ const it: Messages = {
       dashboard: "Dashboard",
       setUp: "Configurazione",
       plannedArticles: "Articoli pianificati",
+      network: "Network",
       backlinkExchange: "Rete di link",
       websiteHealth: "Salute del sito",
       googleResults: "Risultati Google",
@@ -16728,6 +16740,7 @@ const de: Messages = {
     tools: "Werkzeuge",
     pricing: "Preise",
     blog: "Blog",
+    network: "Netzwerk",
     faq: "Häufige Fragen",
     about: "Über uns",
     signIn: "Anmelden",
@@ -19492,6 +19505,7 @@ const de: Messages = {
       dashboard: "Dashboard",
       setUp: "Einrichtung",
       plannedArticles: "Geplante Artikel",
+      network: "Netzwerk",
       backlinkExchange: "Link-Netzwerk",
       websiteHealth: "Website-Zustand",
       googleResults: "Google-Ergebnisse",
@@ -20041,6 +20055,7 @@ const ro: Messages = {
     tools: "Instrumente",
     pricing: "Prețuri",
     blog: "Blog",
+    network: "Rețea",
     faq: "Întrebări frecvente",
     about: "Despre noi",
     signIn: "Autentificare",
@@ -22790,6 +22805,7 @@ const ro: Messages = {
       dashboard: "Panou de control",
       setUp: "Configurare",
       plannedArticles: "Articole planificate",
+      network: "Rețea",
       backlinkExchange: "Rețea de linkuri",
       websiteHealth: "Sănătatea site-ului",
       googleResults: "Rezultate Google",

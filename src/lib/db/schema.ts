@@ -4884,3 +4884,229 @@ export const freePlanEvents = pgTable(
   },
   (table) => [index("free_plan_events_org_kind_idx").on(table.organizationId, table.kind)],
 );
+
+/* ------------------------------------------------------------------------- */
+/* The Network ("Growth Club", Daniel 2026-12-04) - docs/network.md           */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * One public business profile per website (/@<handle>), auto-created for
+ * every listable website and for RepGet's own blog profiles (blog_profile_id).
+ * Business information only - never a person's details. "club", not
+ * "network": network_sites is the Partner Network (the backlink exchange).
+ *
+ * dofollow_source/dofollow_until are the RESOLVED link state, recomputed by
+ * lib/club/dofollow.ts syncDofollow from the facts (a paid subscription, the
+ * purchased_* grant, badge_ok); each source carries an end so a stale row
+ * expires by itself.
+ */
+export const clubProfiles = pgTable(
+  "club_profiles",
+  {
+    id: pk(),
+    websiteId: uuid("website_id").references(() => websites.id, { onDelete: "cascade" }),
+    /** The owning workspace; null for a team profile with no website. */
+    organizationId: text("organization_id").references(() => organization.id, { onDelete: "cascade" }),
+    /** RepGet's own profile (blog_profiles): its blog comments link here. */
+    blogProfileId: uuid("blog_profile_id").references(() => blogProfiles.id, { onDelete: "set null" }),
+    /** Lowercase [a-z0-9-], 2-40 characters (lib/club/handles.ts). */
+    handle: text("handle").notNull(),
+    businessName: text("business_name").notNull(),
+    /** One line (the design's tagline). */
+    description: text("description"),
+    /** Paragraphs, plain text. */
+    about: text("about"),
+    logoUrl: text("logo_url"),
+    websiteUrl: text("website_url"),
+    category: text("category"),
+    country: text("country"),
+    /** "visible" | "hidden". */
+    visibility: text("visibility").default("visible").notNull(),
+    hiddenAt: timestamp("hidden_at"),
+    /** "plan" | "purchase" | "badge" | "none" - resolved (lib/club/dofollow.ts). */
+    dofollowSource: text("dofollow_source").default("none").notNull(),
+    /** When the resolved source ends; null with "none" or a forever purchase. */
+    dofollowUntil: timestamp("dofollow_until"),
+    dofollowSyncedAt: timestamp("dofollow_synced_at"),
+    /** The bought dofollow (EUR 4.99/year: until; EUR 24.99: forever). Written by the checkout. */
+    purchasedDofollowUntil: timestamp("purchased_dofollow_until"),
+    purchasedDofollowForever: boolean("purchased_dofollow_forever").default(false).notNull(),
+    /** The weekly badge check: does the website link to RepGet? */
+    badgeOk: boolean("badge_ok").default(false).notNull(),
+    badgeCheckedAt: timestamp("badge_checked_at"),
+    badgeOkSince: timestamp("badge_ok_since"),
+    /** "backfill" | "onboarding" | "team" | "sync". */
+    createdVia: text("created_via").default("sync").notNull(),
+    /** The "your profile is live - hide it in one click" email went out. */
+    hideEmailSentAt: timestamp("hide_email_sent_at"),
+    /** The day-2 "get a dofollow link" email went out. */
+    dofollowOfferSentAt: timestamp("dofollow_offer_sent_at"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("club_profiles_handle_uidx").on(table.handle),
+    uniqueIndex("club_profiles_website_uidx").on(table.websiteId),
+    uniqueIndex("club_profiles_blog_profile_uidx").on(table.blogProfileId),
+    index("club_profiles_org_idx").on(table.organizationId),
+    index("club_profiles_listing_idx").on(table.visibility, table.dofollowSource),
+    check("club_profiles_visibility_check", sql`${table.visibility} in ('visible', 'hidden')`),
+    check("club_profiles_dofollow_source_check", sql`${table.dofollowSource} in ('plan', 'purchase', 'badge', 'none')`),
+    check("club_profiles_handle_check", sql`${table.handle} ~ '^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$'`),
+  ],
+);
+
+/**
+ * Upvotes on a profile: one per voter, toggled. A team profile's upvote
+ * (the daily job) is its owner's user id plus team_profile_id, one per team
+ * profile - the blog_post_upvotes pattern.
+ */
+export const clubProfileUpvotes = pgTable(
+  "club_profile_upvotes",
+  {
+    id: pk(),
+    profileId: uuid("profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    voterUserId: text("voter_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    teamProfileId: uuid("team_profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("club_profile_upvotes_user_uidx")
+      .on(table.profileId, table.voterUserId)
+      .where(sql`${table.teamProfileId} is null`),
+    uniqueIndex("club_profile_upvotes_team_uidx")
+      .on(table.profileId, table.teamProfileId)
+      .where(sql`${table.teamProfileId} is not null`),
+    index("club_profile_upvotes_profile_created_idx").on(table.profileId, table.createdAt),
+  ],
+);
+
+/** A profile following another (the feed's Follow button). */
+export const clubFollows = pgTable(
+  "club_follows",
+  {
+    id: pk(),
+    followerProfileId: uuid("follower_profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    followedProfileId: uuid("followed_profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("club_follows_pair_uidx").on(table.followerProfileId, table.followedProfileId),
+    index("club_follows_followed_idx").on(table.followedProfileId),
+    check("club_follows_not_self_check", sql`${table.followerProfileId} <> ${table.followedProfileId}`),
+  ],
+);
+
+/**
+ * The feed: live at once. Reported posts stay live and are listed in Admin ->
+ * Growth Club; an administrator removes one (removed_at, restorable); its
+ * author deletes their own (deleted_at).
+ */
+export const clubPosts = pgTable(
+  "club_posts",
+  {
+    id: pk(),
+    profileId: uuid("profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    /** Who wrote it (a member of the profile's workspace). */
+    userId: userId(),
+    body: text("body").notNull(),
+    linkUrl: text("link_url"),
+    reportCount: integer("report_count").default(0).notNull(),
+    reportedAt: timestamp("reported_at"),
+    removedAt: timestamp("removed_at"),
+    removedBy: text("removed_by"),
+    deletedAt: timestamp("deleted_at"),
+    ...timestamps,
+  },
+  (table) => [
+    index("club_posts_created_idx").on(table.createdAt),
+    index("club_posts_profile_created_idx").on(table.profileId, table.createdAt),
+    index("club_posts_reported_idx").on(table.reportedAt).where(sql`${table.reportedAt} is not null`),
+    check("club_posts_body_length_check", sql`char_length(${table.body}) between 1 and 3000`),
+  ],
+);
+
+export const clubPostUpvotes = pgTable(
+  "club_post_upvotes",
+  {
+    id: pk(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => clubPosts.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("club_post_upvotes_post_user_uidx").on(table.postId, table.userId)],
+);
+
+/** Private messages between two profiles. */
+export const clubMessages = pgTable(
+  "club_messages",
+  {
+    id: pk(),
+    senderProfileId: uuid("sender_profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    recipientProfileId: uuid("recipient_profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    senderUserId: text("sender_user_id").references(() => user.id, { onDelete: "set null" }),
+    body: text("body").notNull(),
+    readAt: timestamp("read_at"),
+    reportedAt: timestamp("reported_at"),
+    reportedBy: text("reported_by"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("club_messages_recipient_created_idx").on(table.recipientProfileId, table.createdAt),
+    index("club_messages_sender_created_idx").on(table.senderProfileId, table.createdAt),
+    index("club_messages_reported_idx").on(table.reportedAt).where(sql`${table.reportedAt} is not null`),
+    check("club_messages_body_length_check", sql`char_length(${table.body}) between 1 and 2000`),
+    check("club_messages_not_self_check", sql`${table.senderProfileId} <> ${table.recipientProfileId}`),
+  ],
+);
+
+/** Messages a profile sent on one UTC day: the 10/30 a day limit (lib/club/messages.ts). */
+export const clubMessageDays = pgTable(
+  "club_message_days",
+  {
+    id: pk(),
+    profileId: uuid("profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    sent: integer("sent").default(0).notNull(),
+  },
+  (table) => [uniqueIndex("club_message_days_profile_day_uidx").on(table.profileId, table.day)],
+);
+
+/** Who reported which post or message - once per person. */
+export const clubReports = pgTable(
+  "club_reports",
+  {
+    id: pk(),
+    /** "post" | "message". */
+    targetType: text("target_type").notNull(),
+    targetId: uuid("target_id").notNull(),
+    reporterUserId: text("reporter_user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    reason: text("reason"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("club_reports_target_reporter_uidx").on(table.targetType, table.targetId, table.reporterUserId),
+    check("club_reports_target_type_check", sql`${table.targetType} in ('post', 'message')`),
+  ],
+);

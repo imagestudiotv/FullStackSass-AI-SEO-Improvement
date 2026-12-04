@@ -7,6 +7,7 @@ import { adsenseConfig } from "./src/lib/ads/adsense-config";
 import { cspIntegrations, cspMode, securityHeaders } from "./src/lib/security-headers";
 import { partnerLinkRedirects } from "./src/lib/partners/presentation/link-redirect";
 import { movedPageRedirects } from "./src/lib/seo/moved-pages";
+import { networkRedirects, networkRewrites } from "./src/lib/seo/network-routes";
 import { legacyHostRedirects } from "./src/lib/site-url";
 
 /*
@@ -127,7 +128,17 @@ const nextConfig: NextConfig = {
     // Removed pages, for good, to the page that replaced them: src/lib/seo/moved-pages.ts. Before the
     // partner rule, so /publishers?ref=<name> first moves to /partners and the click is counted there.
     // Partner links (?ref=<name> on any public page): src/lib/partners/presentation/link-redirect.ts.
-    return [...legacyHostRedirects(), ...movedPageRedirects(), ...partnerLinkRedirects()];
+    // The customer directory moved into the Network (src/lib/seo/network-routes.ts), before the partner rule like the moved pages.
+    return [...legacyHostRedirects(), ...movedPageRedirects(), ...networkRedirects(), ...partnerLinkRedirects()];
+  },
+
+  /**
+   * Network profiles at /@<handle> (src/lib/seo/network-routes.ts): "@"
+   * folders are parallel-route slots, so the page is /network/u/[handle] and
+   * this maps the public address onto it before the filesystem is checked.
+   */
+  async rewrites() {
+    return { beforeFiles: networkRewrites(), afterFiles: [], fallback: [] };
   },
 
   /**

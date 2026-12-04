@@ -1,0 +1,120 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { getSession } from "@/lib/auth-guard";
+
+import { createPost, deletePost, reportPost, togglePostUpvote, type PostError } from "./feed";
+import { verifyHideToken } from "./hide-token";
+import { reportMessage, sendMessage, type Quota, type SendError } from "./messages";
+import { actingProfile, canActAs } from "./ownership";
+import { hideOrganizationProfiles, setProfileVisibility, updateClubProfile, type EditError, type ProfileEdit } from "./profiles";
+import { toggleFollow, toggleProfileUpvote } from "./upvotes";
+
+/**
+ * The Network's calls from the browser (docs/network.md). Every one checks
+ * the session and, where it acts as a profile, that the member may act as
+ * it (lib/club/ownership.ts) - an action is a public endpoint whatever the
+ * page shows. Errors are codes the page words in the reader's language
+ * (lib/i18n/network.ts).
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function userId(): Promise<string | null> {
+  const session = await getSession();
+  return session?.user?.id ?? null;
+}
+
+type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
+
+export async function upvoteProfileAction(profileId: string): Promise<{ ok: true; on: boolean; count: number } | Fail<"own" | "not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
+  return toggleProfileUpvote(id, profileId);
+}
+
+export async function followProfileAction(profileId: string, asProfileId?: string | null): Promise<{ ok: true; on: boolean; followers: number } | Fail<"own" | "not_found" | "no_profile">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
+  const acting = await actingProfile(id, asProfileId ?? null);
+  return toggleFollow(id, acting?.id ?? null, profileId);
+}
+
+export async function upvotePostAction(postId: string): Promise<{ ok: true; on: boolean; count: number } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
+  const result = await togglePostUpvote(id, postId);
+  return result.ok ? result : { ok: false, error: "not_found" };
+}
+
+export async function publishPostAction(input: { body: string; linkUrl?: string | null; asProfileId?: string | null }): Promise<{ ok: true; id: string } | Fail<PostError>> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  const acting = await actingProfile(id, input.asProfileId ?? null);
+  if (!acting) return { ok: false, error: "no_profile" };
+  const result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), linkUrl: input.linkUrl ?? null });
+  if (result.ok) revalidatePath("/network");
+  return result;
+}
+
+export async function reportPostAction(postId: string): Promise<{ ok: true; state: "reported" | "already" } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
+  const state = await reportPost(id, postId, null);
+  return state === "not_found" ? { ok: false, error: "not_found" } : { ok: true, state };
+}
+
+export async function deletePostAction(postId: string): Promise<{ ok: true } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
+  return (await deletePost(id, postId)) ? { ok: true } : { ok: false, error: "not_found" };
+}
+
+export async function sendMessageAction(input: { toProfileId: string; body: string; asProfileId?: string | null }): Promise<{ ok: true; id: string; quota: Quota } | (Fail<SendError> & { quota?: Quota })> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(input.toProfileId))) return { ok: false, error: "recipient" };
+  const acting = await actingProfile(id, input.asProfileId ?? null);
+  if (!acting) return { ok: false, error: "no_profile" };
+  const result = await sendMessage({ userId: id, fromProfileId: acting.id, toProfileId: input.toProfileId, body: String(input.body ?? "") });
+  if (result.ok) revalidatePath("/network/messages");
+  return result;
+}
+
+export async function reportMessageAction(messageId: string): Promise<{ ok: true } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(messageId))) return { ok: false, error: "not_found" };
+  return (await reportMessage(id, messageId)) === "not_found" ? { ok: false, error: "not_found" } : { ok: true };
+}
+
+export async function saveProfileAction(profileId: string, input: ProfileEdit): Promise<{ ok: true; handle: string } | Fail<EditError>> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(profileId)) || !(await canActAs(id, profileId))) return { ok: false, error: "not_found" };
+  const result = await updateClubProfile(profileId, input);
+  if (result.ok) revalidatePath("/network/profile");
+  return result;
+}
+
+export async function setProfileVisibilityAction(profileId: string, visible: boolean): Promise<{ ok: true } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(profileId)) || !(await canActAs(id, profileId))) return { ok: false, error: "not_found" };
+  await setProfileVisibility(profileId, visible === true);
+  revalidatePath("/network/profile");
+  return { ok: true };
+}
+
+/** The one-click hide page's button: the signed token names the workspace; no sign-in needed. */
+export async function hideByTokenAction(token: string): Promise<{ ok: true; hidden: number } | { ok: false }> {
+  const organizationId = verifyHideToken(String(token ?? ""));
+  if (!organizationId) return { ok: false };
+  return { ok: true, hidden: await hideOrganizationProfiles(organizationId) };
+}

@@ -207,7 +207,7 @@ describe("comments across languages", () => {
     const refreshed = cache.revalidatePath.mock.calls.map((call) => call[0]);
     expect(refreshed).toEqual(expect.arrayContaining(await discussionPaths(en.discussionId)));
     expect(await discussionPaths(en.discussionId)).toHaveLength(6);
-    expect(refreshed).toEqual(expect.arrayContaining([expect.stringMatching(/^\/blog\//), expect.stringMatching(/^\/it\/blog\//), expect.stringMatching(/^\/it\/discover\/mod-/)]));
+    expect(refreshed).toEqual(expect.arrayContaining([expect.stringMatching(/^\/blog\//), expect.stringMatching(/^\/it\/blog\//), expect.stringMatching(/^\/it\/@mod-/)]));
     for (const version of [en, it, es]) expect((await postEngagement(version.id, null)).comments.map((c) => c.body)).toEqual(["To be deleted"]);
     await expect(setCommentUpvote(b, removed.commentId, true)).rejects.toThrow("not_found");
 

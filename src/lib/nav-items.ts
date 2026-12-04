@@ -9,6 +9,7 @@ import {
   House,
   Link2,
   ListTodo,
+  Network,
   Puzzle,
   Rocket,
   Settings,
@@ -102,6 +103,8 @@ export const navEntries: NavEntry[] = [
   },
   { kind: "link", title: "plannedArticles", segment: "content", icon: FileText },
   { kind: "link", title: "backlinkExchange", segment: "backlinks", icon: Link2 },
+  /** The Network (Daniel, 2026-12-04; docs/network.md): the public feed; lit on its member pages too. */
+  { kind: "link", title: "network", href: "/network", icon: Network, alsoActive: (pathname) => pathname.startsWith("/network") },
   {
     kind: "group",
     id: "social",

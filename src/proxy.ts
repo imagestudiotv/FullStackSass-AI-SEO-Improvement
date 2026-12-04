@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { adsenseConfig, isBlogPath } from "./lib/ads/adsense-config";
+import { adsenseConfig, isBlogPath, isNetworkPath } from "./lib/ads/adsense-config";
 import { REQUEST_PATH_HEADER } from "./lib/auth/next";
 import { rewardedAdsConfig } from "./lib/earn/rewarded-ads-config";
 import { contentSecurityPolicy, cspHeaderName, cspIntegrations, cspMode } from "./lib/security-headers";
@@ -53,7 +53,7 @@ export function proxy(request: NextRequest) {
   // Google Publisher Tag, for "Watch an ad to earn credits": on that page only, and only while it is on.
   const rewardedAds = request.nextUrl.pathname === "/earn-credits" && rewardedAdsConfig(process.env).enabled;
   // AdSense: on the blog's pages (articles are reached from its index by client navigation), only while the publisher is configured (lib/ads/adsense-config.ts).
-  const adsense = isBlogPath(request.nextUrl.pathname) && adsenseConfig({ NEXT_PUBLIC_ADSENSE_CLIENT: process.env.NEXT_PUBLIC_ADSENSE_CLIENT }).client !== null;
+  const adsense = (isBlogPath(request.nextUrl.pathname) || isNetworkPath(request.nextUrl.pathname)) && adsenseConfig({ NEXT_PUBLIC_ADSENSE_CLIENT: process.env.NEXT_PUBLIC_ADSENSE_CLIENT }).client !== null;
   const policy = contentSecurityPolicy({ ...integrations, rewardedAds, adsense }, nonce);
   // Never trust a nonce or CSP supplied by a caller. Next reads the request
   // policy to nonce its framework scripts, including in report-only mode.
@@ -95,6 +95,11 @@ export const config = {
     // The customer showcase: rendered per request, with members' comments.
     "/discover/:path*",
     "/:locale/discover/:path*",
+    // The Network (docs/network.md): per request (members' posts, counts, the viewer), with the feed's AdSense unit.
+    "/network/:path*",
+    "/:locale/network/:path*",
+    "/@:handle",
+    "/:locale/@:handle",
     "/audit",
     "/:locale/audit",
     // The growth plan: one visitor's website, per request.

@@ -50,6 +50,9 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
   referral_reward: { kind: "referral_reward", credits: 50 },
   weekly_summary: { kind: "weekly_summary", articlesPublished: 3, liveArticles: 12, socialPosts: 4, videosPosted: 2, credits: 120 },
   winback: { kind: "winback", websiteId: "w1", ended: "plan", percentOff: 20, credits: 100 },
+  network_profile_live: { kind: "network_profile_live", name: "Acme", profilePath: "/@acme", hideUrl: "https://app.test/network/hide/token" },
+  network_upvote: { kind: "network_upvote", name: "Acme", profilePath: "/@acme", count: 2, total: 5 },
+  network_dofollow_offer: { kind: "network_dofollow_offer", name: "Acme", domain: "acme.com" },
 };
 
 describe("lifecycle email copy", () => {

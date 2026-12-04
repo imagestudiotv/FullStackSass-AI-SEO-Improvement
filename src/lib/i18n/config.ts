@@ -129,8 +129,10 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/success-stories",
   // lib/marketing/case-study-image-studio.ts CASE_STUDY_PATH (client, 2026-10-15: the first case study).
   "/success-stories/image-studio",
-  // The customer directory (client, 2026-11-11 round 2); its profiles, /discover/<slug>, are database pages (lib/discover/paths.ts).
-  "/discover",
+  // The Network (Daniel, 2026-12-04; docs/network.md): the feed and the directory. Its profiles,
+  // /@<handle>, are database pages (lib/club/links.ts). /discover redirects to /network/explore.
+  "/network",
+  "/network/explore",
   "/affiliate",
   // The cash partner program (lib/partners/presentation/copy.ts).
   "/partners",

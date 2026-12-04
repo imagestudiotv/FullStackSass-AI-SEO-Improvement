@@ -1,16 +1,16 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 /**
- * The customer directory's addresses (client, 2026-11-11 round 2): /discover
- * lists the businesses, /discover/<slug> shows one; in another language under
- * its prefix (/it/discover/<slug>). The directory is in TRANSLATED_PATHS; a
- * profile is a database page with addresses of its own in each language, so
- * it is built here rather than by localePath (which only prefixes the fixed
- * pages).
+ * The customer directory's addresses. Since the Network (Daniel,
+ * 2026-12-04; docs/network.md) the directory is /network/explore and a
+ * business is /@<slug> - the old /discover addresses redirect there
+ * (lib/seo/network-routes.ts) - so every link built here (the stories'
+ * "see the profile", the language switcher, the sitemap) points at the new
+ * addresses. In another language under its prefix (/it/@<slug>).
  */
 export function discoverPath(locale: Locale, slug?: string): string {
-  const base = locale === DEFAULT_LOCALE ? "/discover" : `/${locale}/discover`;
-  return slug ? `${base}/${slug}` : base;
+  const prefix = locale === DEFAULT_LOCALE ? "" : `/${locale}`;
+  return slug ? `${prefix}/@${slug}` : `${prefix}/network/explore`;
 }
 
 /**

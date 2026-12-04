@@ -7,7 +7,8 @@ import { blogLocale, blogPath } from "@/lib/blog/locale";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { user } from "@/lib/db/auth-tables";
 import { blogCategories, blogCommentUpvotes, blogComments, blogPosts, blogPostUpvotes, blogPostViews, blogProfiles } from "@/lib/db/schema";
-import { profileHref } from "@/lib/blog/profile-fields";
+import { clubProfilePath, profileHref } from "@/lib/blog/profile-fields";
+import { handlesForBlogProfiles, handlesForUsers } from "@/lib/club/profiles";
 import { blogSiteHosts } from "@/lib/blog/site-hosts";
 import { discoverPath } from "@/lib/discover/paths";
 import { commentBadge, type CommentBadge } from "@/lib/i18n/blog-page-blocks";
@@ -475,6 +476,16 @@ export async function postEngagement(postId: string, viewerId: string | null): P
       : [],
   );
   const siteHosts = rows.some((row) => row.profileLink) ? blogSiteHosts() : new Set<string>();
+  /*
+    Names open the author's Network profile, /@<handle> (Daniel, 2026-12-04):
+    RepGet's own profiles by their blog profile, members by their workspace's
+    first visible profile. Before migration 0109, or on any failure, the
+    names keep their old links (a profile's website) or none.
+  */
+  const [teamHandles, memberHandles] = await Promise.all([
+    handlesForBlogProfiles([...new Set(rows.map((row) => row.profileId).filter((id): id is string => Boolean(id)))]).catch(() => new Map<string, string>()),
+    handlesForUsers([...new Set(rows.filter((row) => row.profileId === null).map((row) => row.userId))]).catch(() => new Map<string, string>()),
+  ]);
   return {
     postId,
     upvotes,
@@ -494,16 +505,21 @@ export async function postEngagement(postId: string, viewerId: string | null): P
         ...(asProfile
           ? {
               badge: commentBadge({ role: row.profileRole, founder: row.profileFounder }),
-              profile: profileByline({ slug: row.profileSlug ?? "", linkUrl: row.profileLink, pictureUrl: row.profilePicture }, siteHosts),
+              profile: profileByline(
+                { slug: row.profileSlug ?? "", linkUrl: row.profileLink, pictureUrl: row.profilePicture, clubHandle: teamHandles.get(row.profileId!) ?? null },
+                siteHosts,
+              ),
             }
-          : {}),
+          : memberHandles.has(row.userId)
+            ? { profile: { pictureUrl: null, href: clubProfilePath(memberHandles.get(row.userId)!), external: false } }
+            : {}),
       };
     }),
   };
 }
 
 /** A blog profile's picture and link as its comments show them. */
-function profileByline(profile: { slug: string; linkUrl: string | null; pictureUrl: string | null }, siteHosts: Set<string>): ProfileByline {
+function profileByline(profile: { slug: string; linkUrl: string | null; pictureUrl: string | null; clubHandle?: string | null }, siteHosts: Set<string>): ProfileByline {
   const href = profileHref(profile);
   let external = false;
   if (href && /^https?:\/\//i.test(href)) {

@@ -62,6 +62,10 @@ export type AdminAction =
   /* Readers' comments on the blog (lib/admin/blog-comments.ts). */
   | "blog.comment_removed"
   | "blog.comment_restored"
+  /* The Network (lib/club, Admin -> Growth Club). */
+  | "club.post_removed"
+  | "club.post_restored"
+  | "club.backfill_requested"
   /* RepGet's blog profiles (lib/admin/blog-profiles.ts). */
   | "blog.profile_created"
   | "blog.profile_saved"

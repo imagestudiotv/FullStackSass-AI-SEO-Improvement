@@ -192,6 +192,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         description: "Review queue, placements and missing links",
       },
       {
+        href: "/admin/growth-club",
+        label: "Growth Club",
+        icon: Users,
+        keywords: ["network", "profiles", "nofollow", "dofollow", "posts", "reports", "messages", "explore", "discover"],
+        description: "The public Network: profiles, the nofollow switch, reported posts and messages",
+      },
+      {
         href: "/admin/blog",
         label: "Blog",
         icon: Newspaper,

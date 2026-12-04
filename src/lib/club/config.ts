@@ -1,0 +1,78 @@
+/**
+ * The Network's numbers and keys in one place (docs/network.md). Pure: the
+ * pages, the jobs and the tests all read these, so changing a limit or a
+ * grace period is a one-line change here.
+ */
+
+/** Messages one profile may send per UTC day (Daniel, 2026-12-04). */
+export const MESSAGES_PER_DAY = { free: 10, paid: 30 } as const;
+
+/** Subscription statuses that count as a paid plan for the Network (same as the app's entitlement). */
+export const PAID_STATUSES = ["active", "trialing", "past_due"] as const;
+
+/** A paid plan's dofollow lasts this long past the period end, so a renewal webhook arriving late does not flip the link. */
+export const PLAN_GRACE_DAYS = 3;
+
+/** A badge found by the weekly check counts this long; the next check renews it. */
+export const BADGE_GRACE_DAYS = 10;
+
+/** platform_controls key: ON forces every link to nofollow (Admin -> Growth Club). A missing row is OFF. */
+export const FORCE_NOFOLLOW_CONTROL_KEY = "network_force_nofollow";
+
+/** Team upvotes: each of at most this many active blog profiles upvotes a new profile once, one per day. */
+export const TEAM_UPVOTERS = 3;
+
+/** New profiles the daily job also creates when the analysis event was missed: websites added in the last N days. */
+export const RECENT_WEBSITE_DAYS = 3;
+
+/** Feed page size, and an ad after every AD_EVERY posts. */
+export const FEED_PAGE_SIZE = 20;
+export const FEED_MAX = 200;
+export const AD_EVERY = 5;
+
+/** Directory page size ("Load more profiles" adds as many again). */
+export const DIRECTORY_PAGE_SIZE = 24;
+export const DIRECTORY_MAX = 600;
+
+/** Text limits (the database checks the same). */
+export const POST_MAX = 3000;
+export const MESSAGE_MAX = 2000;
+export const NAME_MAX = 80;
+export const DESCRIPTION_MAX = 200;
+export const ABOUT_MAX = 1500;
+
+/** Posts one profile may publish per UTC day (spam guard). */
+export const POSTS_PER_DAY = 10;
+
+/**
+ * Profiles listed first in the directory whatever the order (client,
+ * 2026-11-19, about /discover: "imagestudio website will be always first").
+ */
+export const PINNED_HANDLES: readonly string[] = ["image-studio"];
+
+/** Handles no website may take: app and site paths, and words that read as official. */
+export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
+  "admin",
+  "administrator",
+  "api",
+  "app",
+  "blog",
+  "dashboard",
+  "explore",
+  "help",
+  "me",
+  "messages",
+  "network",
+  "official",
+  "pricing",
+  "profile",
+  "root",
+  "settings",
+  "support",
+  "system",
+  "www",
+]);
+
+/** Inngest events (src/inngest/functions/club.ts). */
+export const CLUB_BACKFILL_EVENT = "club/backfill.requested";
+export const CLUB_ENSURE_EVENT = "club/profile.ensure";
