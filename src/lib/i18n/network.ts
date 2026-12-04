@@ -1625,3 +1625,6 @@ const ro: NetworkCopy = {
 };
 
 export const NETWORK_COPY: Record<Locale, NetworkCopy> = { en, es, fr, it, de, ro };
+
+// --- The Network's paid side (Pro, promotions, promo credits, link upgrade): lib/i18n/network-pay.ts ---
+export { NETWORK_PAY_COPY, type NetworkPayCopy } from "./network-pay";

@@ -274,7 +274,8 @@ const followerCount = sql<number>`(select count(*)::int from ${clubFollows} f wh
 const followingCount = sql<number>`(select count(*)::int from ${clubFollows} f where f.follower_profile_id = "club_profiles"."id")`;
 const postCount = sql<number>`(select count(*)::int from ${clubPosts} p where p.profile_id = "club_profiles"."id" and p.removed_at is null and p.deleted_at is null)`;
 
-const cardColumns = {
+/** Exported for the sponsored places (lib/club/promotions.ts), which list the same cards. */
+export const cardColumns = {
   id: clubProfiles.id,
   handle: clubProfiles.handle,
   businessName: clubProfiles.businessName,
@@ -309,7 +310,7 @@ export type ClubCard = {
   followers: number;
 };
 
-function card(row: {
+export function card(row: {
   id: string;
   handle: string;
   businessName: string;

@@ -9,6 +9,7 @@ import type { Executor } from "@/lib/db/types";
 import { MESSAGE_MAX, MESSAGES_PER_DAY } from "./config";
 import { paidWebsiteIds } from "./dofollow";
 import { canActAs } from "./ownership";
+import { isProProfile } from "./pro";
 import { utcDay } from "./upvotes";
 
 /**
@@ -29,13 +30,14 @@ async function isPaidProfile(profileId: string, executor: Executor): Promise<boo
     .limit(1);
   if (!row) return false;
   if (row.blogProfileId) return true;
-  if (!row.websiteId) return false;
-  return (await paidWebsiteIds([row.websiteId], executor)).has(row.websiteId);
+  if (row.websiteId && (await paidWebsiteIds([row.websiteId], executor)).has(row.websiteId)) return true;
+  // Network Pro (lib/club/pro.ts) sends as many as a paid plan (Daniel: "Pro also 30").
+  return isProProfile(profileId, executor);
 }
 
-/** Messages a day for this profile (next wave: Network Pro also gets MESSAGES_PER_DAY.paid here). */
-export function messageLimitFor(paid: boolean): number {
-  return paid ? MESSAGES_PER_DAY.paid : MESSAGES_PER_DAY.free;
+/** Messages a day for this profile: a paid plan or Network Pro gets MESSAGES_PER_DAY.paid. */
+export function messageLimitFor(paid: boolean, pro = false): number {
+  return paid || pro ? MESSAGES_PER_DAY.paid : MESSAGES_PER_DAY.free;
 }
 
 export async function messageQuota(profileId: string, now: Date = new Date(), executor: Executor = db): Promise<Quota> {

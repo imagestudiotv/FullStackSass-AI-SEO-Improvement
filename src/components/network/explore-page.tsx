@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 
-import { networkFeedAd } from "@/components/ads/article-ads";
 import { AD_EVERY, DIRECTORY_MAX, DIRECTORY_PAGE_SIZE } from "@/lib/club/config";
 import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { explorePath, isDofollow, messagesPath, profileLinkRel, profilePath } from "@/lib/club/links";
@@ -20,6 +19,8 @@ import { FollowButton, UpvoteProfileButton } from "./buttons";
 import { railData } from "./feed-page";
 import { Icon } from "./icon";
 import { NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
+// The paid side (docs/network.md "Monetisation"): no ads for Pro, labelled sponsored slots.
+import { networkAdFor, SponsoredChip, withSponsoredProfiles } from "./pay/sponsored";
 
 /**
  * /network/explore - the directory (the design's explorePage, which
@@ -49,7 +50,8 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
   } catch (error) {
     if (!isMissingClubSchema(error)) throw error;
   }
-  const [rails, marks, ad, forced] = await Promise.all([railData(), viewerMarks(viewer, { profileIds: entries.map((entry) => entry.id) }), networkFeedAd(locale), forceNofollowEnabled()]);
+  const placed = await withSponsoredProfiles(entries, !q && !category);
+  const [rails, marks, ad, forced] = await Promise.all([railData(), viewerMarks(viewer, { profileIds: placed.map(({ item }) => item.id) }), networkAdFor(locale, viewer), forceNofollowEnabled()]);
   const here = explorePath(locale, { q: q || undefined, category: category || undefined });
   const signIn = viewer.signedIn ? null : signInHref(here);
   const now = new Date();
@@ -124,7 +126,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
             <b style={{ color: "var(--ink)" }}>{total === 1 ? copy.explore.resultsOne : format(copy.explore.resultsMany, { count: formatNumber(total, locale) })}</b> · {copy.explore.members}
           </span>
         </div>
-        {entries.length === 0 ? (
+        {placed.length === 0 ? (
           <div className="panel empty">
             <Icon name="search" />
             <h3>{copy.explore.noneTitle}</h3>
@@ -132,7 +134,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
           </div>
         ) : (
           <div className="explore-list">
-            {entries.map((entry, index) => {
+            {placed.map(({ item: entry, label }, index) => {
               const href = profilePath(locale, entry.handle);
               const own = marks.own.has(entry.id);
               const rel = profileLinkRel(isDofollow({ source: entry.dofollowSource, until: entry.dofollowUntil }, forced, now));
@@ -151,6 +153,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
                           <Link href={href}>{entry.businessName}</Link>
                         </h3>
                         {entry.category ? <span className="chip neutral">{entry.category}</span> : null}
+                        <SponsoredChip label={label} locale={locale} />
                       </div>
                       {entry.description ? <p>{entry.description}</p> : null}
                       <div className="row flexwrap explore-list-meta">
@@ -167,7 +170,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
                           {copy.explore.viewProfile}
                         </Link>
                         {entry.websiteUrl ? (
-                          <a className="btn sm" href={entry.websiteUrl} target="_blank" rel={rel}>
+                          <a className="btn sm" href={entry.websiteUrl} target="_blank" rel={rel} data-club-click={entry.id}>
                             {copy.explore.visitWebsite} <Icon name="external" className="sm" />
                           </a>
                         ) : null}

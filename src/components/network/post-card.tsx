@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import type { FeedPost } from "@/lib/club/feed";
 import { displayHost } from "@/lib/club/handles";
@@ -26,6 +27,7 @@ export function PostCard({
   following,
   own,
   signIn,
+  badge,
 }: {
   post: FeedPost;
   locale: Locale;
@@ -38,6 +40,8 @@ export function PostCard({
   own: boolean;
   /** Sign-in address for a visitor; null when signed in. */
   signIn: string | null;
+  /** A label beside the author (the paid side's "Sponsored" chip, components/network/pay/sponsored.tsx). */
+  badge?: ReactNode;
 }) {
   const authorHref = profilePath(locale, post.author.handle);
   return (
@@ -55,6 +59,7 @@ export function PostCard({
               @{post.author.handle} · {when}
             </div>
           </div>
+          {badge}
           {own ? null : (
             <>
               <FollowButton profileId={post.author.id} initialOn={following} labels={{ follow: copy.follow, following: copy.following }} signInHref={signIn} />

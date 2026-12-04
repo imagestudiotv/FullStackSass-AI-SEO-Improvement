@@ -10,6 +10,7 @@ import { db } from "@/lib/db";
 import { blogSponsorships, paypalOrders, paypalPlanChanges } from "@/lib/db/schema";
 import { isLocale, type Locale } from "@/lib/i18n/config";
 import { settlePayPalOrder } from "@/lib/paypal/order-fulfilment";
+import { clubPayPalReturnPath } from "@/lib/club/paypal-club";
 
 /**
  * Where PayPal sends a buyer back after a one-off purchase (lib/paypal/
@@ -65,6 +66,9 @@ export async function GET(request: NextRequest) {
     console.error(`[paypal-orders] return for ${row.id} could not settle; the webhook and the sweep will`, error);
     state = "unknown";
   }
+
+  // A Network purchase (lib/club/purchases.ts): back to the page it was bought on, which reports the state.
+  if (row.purpose === "club_purchase") return to(await clubPayPalReturnPath(row.referenceId, state));
 
   if (row.purpose === "plan_upgrade") {
     /*
