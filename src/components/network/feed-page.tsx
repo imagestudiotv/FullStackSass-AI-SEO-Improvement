@@ -4,7 +4,6 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Fragment } from "react";
 
-import { networkFeedAd } from "@/components/ads/article-ads";
 import { AD_EVERY, FEED_MAX, FEED_PAGE_SIZE } from "@/lib/club/config";
 import { listFeed, trendingTopics, type FeedPost, type FeedSort } from "@/lib/club/feed";
 import { feedPath } from "@/lib/club/links";
@@ -21,6 +20,8 @@ import { Icon } from "./icon";
 import { PostCard } from "./post-card";
 import { NetworkShell, signInHref } from "./shell";
 import { SortSelect } from "./sort-select";
+// The paid side (docs/network.md "Monetisation"): no ads for Pro, labelled sponsored slots.
+import { networkAdFor, SponsoredChip, withSponsoredPosts } from "./pay/sponsored";
 
 /**
  * /network - the Network's landing: the community feed (the design's
@@ -59,10 +60,11 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
   }
   const more = posts.length > limit;
   posts = posts.slice(0, limit);
+  const placed = await withSponsoredPosts(posts, sort === "recommended" && !topic);
   const [rails, marks, ad] = await Promise.all([
     railData(),
-    viewerMarks(viewer, { postIds: posts.map((post) => post.id), profileIds: [...new Set(posts.map((post) => post.author.id))] }),
-    networkFeedAd(locale),
+    viewerMarks(viewer, { postIds: placed.map(({ item }) => item.id), profileIds: [...new Set(placed.map(({ item }) => item.author.id))] }),
+    networkAdFor(locale, viewer),
   ]);
   const query = { sort: sort === "latest" ? "latest" : undefined, topic: topic || undefined };
   const here = feedPath(locale, query);
@@ -97,14 +99,14 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
             hrefs={{ recommended: feedPath(locale, { topic: query.topic }), latest: feedPath(locale, { sort: "latest", topic: query.topic }) }}
           />
           <div id="feedStream" className="paged-feed">
-            {posts.length === 0 ? (
+            {placed.length === 0 ? (
               <div className="panel empty">
                 <Icon name="message" />
                 <h3>{copy.feed.emptyTitle}</h3>
                 <p>{copy.feed.emptyBody}</p>
               </div>
             ) : null}
-            {posts.map((post, index) => (
+            {placed.map(({ item: post, label }, index) => (
               <Fragment key={post.id}>
                 <PostCard
                   post={post}
@@ -115,6 +117,7 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
                   following={marks.following.has(post.author.id)}
                   own={marks.own.has(post.author.id)}
                   signIn={signIn}
+                  badge={label ? <SponsoredChip label={label} locale={locale} /> : null}
                 />
                 {ad && (index + 1) % AD_EVERY === 0 ? <div className="rgn-ad">{ad}</div> : null}
               </Fragment>

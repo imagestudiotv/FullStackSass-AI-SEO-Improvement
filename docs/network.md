@@ -155,7 +155,7 @@ backfill only runs when an administrator presses its button.
 
 ## For the next wave (Network Pro, promotions, rewards...)
 
-- Pro membership: add a resolver beside `isPaidWebsite` (`lib/club/dofollow.ts`) and read it in
+- (Done in wave 2, see "Monetisation".) Pro membership: add a resolver beside `isPaidWebsite` (`lib/club/dofollow.ts`) and read it in
   `messageLimitFor` (`lib/club/messages.ts`) - limits are in `config.ts`.
 - Dofollow purchase: write `purchased_dofollow_*`, call `syncDofollow([id])`. The buy buttons hide
   when the price is not configured.
@@ -187,6 +187,178 @@ backfill only runs when an administrator presses its button.
   views, notifications page, photos/video/background/poll posts, profile feedback, featured
   services, contact card, socials, Network Pro, promotions, rewards/streaks, reputation,
   achievements, challenges, verification, the EUR 4.99/24.99 dofollow checkout, analytics.
+  (Wave 2 built Network Pro, promotions, promo credits, the dofollow checkout, the Pro contact
+  options and showcase, and analytics: see "Monetisation" below.)
 - **Old /discover code.** The /discover routes are removed (the redirects answer first); the
   directory component (`app/(marketing)/discover/discover-directory.tsx`) is now unused, and the
   profile showcase (`[slug]/profile-view.tsx`) still serves story-only addresses at /@slug.
+
+## Monetisation (wave 2, 2026-12-04)
+
+Everything the Network sells: the dofollow link upgrade, Network Pro, promo credits, paid
+promotions and the two editorial requests. Migration `drizzle/0110_network_monetisation.sql`
+(tables in `src/lib/db/club-pay-tables.ts`, re-exported by `schema.ts`; RLS on like every table;
+it also widens `paypal_orders_purpose_check` with `club_purchase`). Every price, duration and
+allowance is in `src/lib/club/pay-config.ts`.
+
+### Products (`pay-config.ts` `CLUB_PRODUCTS`)
+
+| product | price | what it does |
+| --- | --- | --- |
+| `dofollow_year` | EUR 4.99 / year | card: a Stripe subscription (renews); PayPal: one prepaid year. Writes `purchased_dofollow_until` (period end + 3 days) and calls `syncDofollow` |
+| `dofollow_forever` | EUR 24.99 once | writes `purchased_dofollow_forever = true`, `syncDofollow` |
+| `pro_month` / `pro_year` | EUR 9 / month, EUR 79 / year ("save 27%") | a `club_memberships` row (product `pro`); card renews, PayPal = one prepaid period |
+| `showcase` | EUR 4.99 once (Pro only) | unlocks the three-item "Products & services" showcase on the public profile (shown while Pro) |
+| `credits_5` / `_10` / `_25` | EUR 1 per credit | promo credits into the profile's wallet |
+| `quick_boost` | EUR 2.99 or 3 credits | 24 h "Sponsored" in Explore |
+| `featured_profile` | EUR 9.99 or 10 credits | 7 days "Featured" in Explore |
+| `visibility_plus` | EUR 24.99 or 25 credits | 30 days "Sponsored" in Explore |
+| `promote_post` | EUR 4.99 or 5 credits | 3 days "Sponsored" in the feed (one of the buyer's own live posts) |
+| `sponsored_article` | EUR 99 (money only) | request form; paid -> admins emailed, handled by hand |
+| `newsletter_spotlight` | EUR 19 or 19 credits | request form; paid -> admins emailed, handled by hand |
+
+Credits price = the euro price rounded up (`creditsPrice`).
+
+### Network Pro (`pro-rules.ts`, `pro.ts`)
+
+A profile is Pro when it is one of RepGet's team profiles, its website's paid plan is a tier in
+`PRO_INCLUDED_TIERS` (`grow`, `scale`, `grow_visibility` - a Launch/legacy paid plan keeps the
+paid dofollow and 30 messages but not Pro), or it has a live Pro membership (status
+active/trialing/past_due and period end + `MEMBERSHIP_GRACE_DAYS` ahead). Pro gives:
+
+- 30 messages a day (`messageLimitFor(paid, pro)`; `isPaidProfile` in `messages.ts` also asks `isProProfile`);
+- ad-free Network pages (`components/network/pay/sponsored.tsx` `networkAdFor`: no AdSense unit when any of the viewer's profiles is Pro);
+- `PRO_MONTHLY_CREDITS` (5) promo credits per UTC month (`grantProAllowance`, key `pro_allowance:<profile>:<YYYY-MM>`; the daily job and the credits page both call it);
+- additional contact options (`club_profile_contacts`: business email, phone, contact page, booking link; edited on /network/pro, shown on /@handle while Pro);
+- the optional showcase (EUR 4.99 once, `club_showcase_items`, edited on /network/showcase);
+- analytics ranges of 30 and 90 days (Free sees 7) and the engagement panel.
+
+### Promo credits (`promo-credits.ts`) - for the engagement wave
+
+A wallet per **profile**, separate from the app's credits. The balance is the sum of
+`club_promo_ledger` rows; every row has a unique `idempotency_key`; a spend takes
+`pg_advisory_xact_lock(hashtext('club-promo:<profileId>'))` and checks the sum first, so the
+balance never goes below 0 (tested with 12 concurrent spends on real Postgres).
+
+```ts
+import { grantPromoCredits } from "@/lib/club/promo-credits";
+
+await grantPromoCredits({
+  profileId,               // or organizationId: the workspace's first visible profile is the wallet
+  amount: 5,               // whole credits, 1..PROMO_GRANT_MAX (1000)
+  reason: "7-day streak",  // shown in the wallet's history
+  idempotencyKey: `streak:${profileId}:${day}`, // the same key never grants twice
+  // kind: "reward" (default) | "purchase" | "pro_allowance" | "refund" | "adjustment"
+}, tx /* optional: commit with the reward's own rows */);
+// -> { ok: true, profileId, granted: boolean, balance } | { ok: false, error: "no_profile" | "amount" | "key" }
+```
+
+`spendPromoCredits(tx, { profileId, amount, idempotencyKey, reason })` must run inside a transaction.
+
+### Promotions (`promotions.ts`, `promotion-rules.ts`)
+
+`club_promotions` (one per purchase): kind, label (`sponsored` | `featured`), `starts_at`,
+`ends_at`. Bought again while one runs, the next starts when it ends. Reads only take rows with
+`starts_at <= now < ends_at` and not cancelled, so they expire by themselves (no job).
+Placement is NOT part of the organic order: `placeSponsored` puts at most
+`SPONSORED_SLOTS.explore` (positions 0 and 6) / `SPONSORED_SLOTS.feed` (0 and 8) items into fixed
+slots, removes the same item from the organic list on that page, and labels each one
+("Sponsored" / "Featured" chip). Only the unfiltered first view gets them (no search, category,
+topic, and the feed's "Recommended" sort). Several running promotions rotate hourly
+(md5 of id + hour).
+
+### Payments (`purchases.ts`, `pay-actions.ts`, `fulfil.ts`, `stripe-club.ts`, `paypal-club.ts`)
+
+1. `checkPurchase` (ownership via `canActAs`, team profiles refused, Pro/dofollow already owned,
+   showcase needs Pro, post must be the buyer's own live post, request form validated) and a
+   `club_purchases` row `pending` with the server's price.
+2. Card: Stripe Checkout with the product's price id (`mode: payment`, or `subscription` for Pro /
+   yearly dofollow), metadata `clubPurchaseId` (also on `subscription_data`). PayPal: the existing
+   one-off order flow (`lib/paypal/orders.ts` purpose `club_purchase`, reference = purchase id).
+   Promo credits: purchase + spend + grant in ONE transaction.
+3. Grant only from the verified payment: `lib/billing/stripe-events.ts` sends sessions,
+   subscription events and invoices carrying `clubPurchaseId` (or a known Network subscription
+   id) to `stripe-club.ts` before anything else, so a Network subscription never reaches the plan
+   sync; PayPal's settle (return page, webhook, sweep) calls `fulfilClubPayPalOrder`.
+   `fulfilInTransaction` locks the purchase (`for update`), refuses a session/order that is not
+   the purchase's own, and moves `pending -> paid` with the grant in the same transaction: a
+   replayed or concurrent webhook grants nothing (tested: 8 concurrent deliveries = 1 grant).
+   Renewal invoices are recorded in `payments` (Admin -> Payments) once.
+4. Price ids come from the environment; a product without one shows "Coming soon" and no buy
+   button (`pay-prices.ts` `payMethodsFor`), so nothing can be bought before the owner creates it.
+   Promotions stay payable with promo credits.
+
+Card subscriptions can be stopped from /network/pro and /network/link ("Cancel renewal" =
+`cancel_at_period_end`). A cancelled promotion or a refund is handled by hand (Admin).
+
+### Analytics (`stats.ts`)
+
+`club_profile_stats` (profile, UTC day, views, clicks): a view is counted when /@handle renders
+for someone who does not own it (bots by user agent left out); a website click by a beacon
+(`components/network/pay/click-beacon.tsx` -> `POST /api/network/click`) from any element with
+`data-club-click`, so the website link itself stays a direct (dofollow) link. Upvotes and new
+followers come from their own tables. No visitor is stored. Not built: discovery sources,
+referral analytics (the engagement wave's referrals can add a panel), CSV export.
+
+### Pages (signed-in app, dashboard shell, all 6 languages - `src/lib/i18n/network-pay.ts`)
+
+| address | page |
+| --- | --- |
+| `/network/pro` | Free vs Pro, monthly/yearly toggle, buy, membership state, cancel renewal, Pro tools (contact options) |
+| `/network/promote` | the six offers, the "Create your campaign" dialog (target, credits/card/PayPal, request form), your campaigns |
+| `/network/credits` | promo-credit balance, packs, history (Pro allowance granted on arrival) |
+| `/network/analytics` | views, clicks, upvotes, followers; 7 days (Free) / 30 / 90 (Pro); chart; top posts |
+| `/network/link` | link state; free badge (light/dark, copy HTML) OR EUR 4.99/year OR EUR 24.99 forever |
+| `/network/showcase` | Pro: unlock (EUR 4.99) then edit the three placements |
+
+Each takes `?id=<profile id>` (a member with several websites gets a switcher) and shows the
+`?paid=success|pending|cancelled|failed` line after a checkout. The public profile shows the
+owner a mini "Turn on the dofollow link - free with the badge, or 4,99 EUR without the badge"
+card (and Promote) while the link is nofollow, and shows Pro contact options and the showcase.
+The Network menu has a "VISIBILITY" group (Analytics, Promote, Website link, Promotional credits,
+Network Pro) - `components/network/pay/menu-group.ts`.
+
+### Admin -> Growth Club
+
+`PaySections` (`app/(site)/admin/growth-club/pay-sections.tsx`): what is on sale now, paid
+sponsored-article / newsletter requests (status new / in progress / done / declined + note),
+Pro and dofollow memberships, running promotions (Stop), the latest purchases, promo-credit
+grants and a "grant promo credits by hand" form. All audited (`club.request_updated`,
+`club.promotion_cancelled`, `club.promo_credits_granted`). The force-nofollow switch overrides
+purchased dofollow too (`isDofollow` checks it first; tested).
+
+### Jobs
+
+`club-pay-daily` (`src/inngest/functions/club-pay.ts`, cron `40 8 * * *`): Pro's monthly promo
+credits for every Pro candidate. Promotions need no job; the bought dofollow's end is re-checked
+by `club-daily`'s `syncDofollow`.
+
+### Owner setup (before selling)
+
+Create these in **Stripe (live mode)**, currency EUR, then set the env var on Vercel
+(Production) to the price id (`price_...`). A product without its env var stays "Coming soon".
+PayPal needs nothing new (the existing PayPal credentials; it charges the amounts in
+`pay-config.ts`), but it is offered only for products whose Stripe price id is set.
+
+| env var | Stripe product / price |
+| --- | --- |
+| `STRIPE_PRICE_NETWORK_PRO_MONTHLY` | "RepGet Network Pro" - EUR 9.00, recurring monthly |
+| `STRIPE_PRICE_NETWORK_PRO_YEARLY` | same product - EUR 79.00, recurring yearly |
+| `STRIPE_PRICE_NETWORK_DOFOLLOW_YEARLY` | "Network dofollow website link" - EUR 4.99, recurring yearly |
+| `STRIPE_PRICE_NETWORK_DOFOLLOW_FOREVER` | "Network dofollow website link (forever)" - EUR 24.99, one-time |
+| `STRIPE_PRICE_NETWORK_SHOWCASE` | "Network profile showcase" - EUR 4.99, one-time |
+| `STRIPE_PRICE_NETWORK_CREDITS_5` | "Network promotional credits x5" - EUR 5.00, one-time |
+| `STRIPE_PRICE_NETWORK_CREDITS_10` | "Network promotional credits x10" - EUR 10.00, one-time |
+| `STRIPE_PRICE_NETWORK_CREDITS_25` | "Network promotional credits x25" - EUR 25.00, one-time |
+| `STRIPE_PRICE_NETWORK_QUICK_BOOST` | "Network Quick Boost (24 h)" - EUR 2.99, one-time |
+| `STRIPE_PRICE_NETWORK_FEATURED_PROFILE` | "Network Featured Profile (7 days)" - EUR 9.99, one-time |
+| `STRIPE_PRICE_NETWORK_VISIBILITY_PLUS` | "Network Visibility Plus (30 days)" - EUR 24.99, one-time |
+| `STRIPE_PRICE_NETWORK_PROMOTE_POST` | "Network Promote a Post (3 days)" - EUR 4.99, one-time |
+| `STRIPE_PRICE_NETWORK_SPONSORED_ARTICLE` | "RepGet blog sponsored article" - EUR 99.00, one-time |
+| `STRIPE_PRICE_NETWORK_NEWSLETTER` | "Network Newsletter Spotlight" - EUR 19.00, one-time |
+
+Also: the existing Stripe webhook endpoint must keep sending `checkout.session.completed`,
+`checkout.session.async_payment_succeeded/failed`, `customer.subscription.*`, `invoice.paid`,
+`invoice.payment_failed` (it already does for plans). The amounts set in Stripe should match
+`pay-config.ts`; a different amount is still granted but logged. Apply migration 0110 (backup
+first) before deploying.

@@ -55,6 +55,14 @@ vi.mock("@/lib/club/profiles", () => ({
   directoryCategories: async () => ["Photography"],
   getProfileByHandle: async () => data.profile,
 }));
+// The paid side's hooks (components/network/pay; tested in pay.render.test.ts and lib/club/pay*.test.ts): pass-through here.
+vi.mock("./pay/sponsored", () => ({
+  networkAdFor: async () => data.ad,
+  withSponsoredProfiles: async (items: unknown[]) => items.map((item) => ({ item, label: null })),
+  withSponsoredPosts: async (items: unknown[]) => items.map((item) => ({ item, label: null })),
+  SponsoredChip: () => null,
+}));
+vi.mock("./pay/profile-extras", () => ({ ProfileExtras: () => null }));
 vi.mock("@/app/(marketing)/discover/[slug]/profile-view", () => ({
   loadProfile: async () => null,
   profileEngagement: async () => null,
@@ -148,8 +156,8 @@ describe("the directory", () => {
     data.directory = { total: 2, entries: [card(1, { dofollowSource: "plan", dofollowUntil: new Date(Date.now() + 86_400_000) }), card(2)] };
     const html = await render(ExplorePage({ locale: "en", search: { q: "biz" } }));
     expect(html.indexOf("Business 1")).toBeLessThan(html.indexOf("Business 2"));
-    expect(html).toContain('<a class="btn sm" href="https://biz1.com/" target="_blank">');
-    expect(html).toContain('<a class="btn sm" href="https://biz2.com/" target="_blank" rel="nofollow ugc noopener">');
+    expect(html).toContain('<a class="btn sm" href="https://biz1.com/" target="_blank" data-club-click="00000000-0000-4000-8000-000000000001">');
+    expect(html).toContain('<a class="btn sm" href="https://biz2.com/" target="_blank" rel="nofollow ugc noopener" data-club-click="00000000-0000-4000-8000-000000000002">');
     expect(html).toContain('href="/@biz-1"');
     expect(html).toContain('name="q"');
     expect(html).toContain("2 profiles found");
@@ -186,7 +194,7 @@ describe("a profile", () => {
     expect(html).toContain("@biz-3");
     expect(html).toContain("About Business 3");
     expect(html).toContain("On Lake Como.");
-    expect(html).toContain('href="https://biz3.com/" target="_blank">');
+    expect(html).toContain('href="https://biz3.com/" target="_blank" data-club-click=');
     expect(html).toContain("profile-upvote");
     expect(html).toContain("Copy link");
   });

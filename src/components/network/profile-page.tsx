@@ -25,6 +25,8 @@ import { railData } from "./feed-page";
 import { Icon } from "./icon";
 import { PostCard } from "./post-card";
 import { NetworkShell, signInHref } from "./shell";
+// The paid side (docs/network.md "Monetisation"): view count, Pro contact options and showcase, the owner's link boost.
+import { ProfileExtras } from "./pay/profile-extras";
 
 /**
  * /@<handle> (rewritten to /network/u/<handle>; lib/seo/network-routes.ts):
@@ -94,7 +96,8 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
   const now = new Date();
   const here = profilePath(locale, profile.handle);
   const signIn = viewer.signedIn ? null : signInHref(here);
-  const rel = profileLinkRel(isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced, now));
+  const dofollow = isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced, now);
+  const rel = profileLinkRel(dofollow);
   const website = profile.websiteUrl;
   return (
     <NetworkShell locale={locale} viewer={viewer} active={owner ? "profile" : "none"} here={here} ranking={rails.ranking} topics={rails.topics}>
@@ -168,7 +171,7 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
               <Icon name="calendar" className="sm" /> {format(copy.profile.joined, { date: formatDate(profile.createdAt, locale, { month: "short", year: "numeric" }) })}
             </span>
             {website ? (
-              <a className="btn primary sm" href={website} target="_blank" rel={rel}>
+              <a className="btn primary sm" href={website} target="_blank" rel={rel} data-club-click={profile.id}>
                 {copy.explore.visitWebsite} <Icon name="external" className="sm" />
               </a>
             ) : null}
@@ -213,7 +216,7 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
                 <div className="divider" />
                 <div className="row between flexwrap">
                   <span className="muted small">{copy.profile.website}</span>
-                  <a className="textlink" href={website} target="_blank" rel={rel}>
+                  <a className="textlink" href={website} target="_blank" rel={rel} data-club-click={profile.id}>
                     {displayHost(website)} <Icon name="external" className="sm" />
                   </a>
                 </div>
@@ -228,6 +231,7 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
               </>
             ) : null}
           </div>
+          <ProfileExtras profileId={profile.id} businessName={profile.businessName} locale={locale} owner={owner} dofollow={dofollow} forced={forced} />
           <div className="section-head" id="profile-posts">
             <h3>{copy.profile.recent}</h3>
           </div>

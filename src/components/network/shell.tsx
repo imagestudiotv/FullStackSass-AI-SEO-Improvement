@@ -12,6 +12,9 @@ import { NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { MenuTrigger, NetworkMenu, type MenuGroup } from "./menu";
+// The paid side (docs/network.md "Monetisation"): its menu group and the website-click counter.
+import { ClickBeacon } from "./pay/click-beacon";
+import { payMenuGroup } from "./pay/menu-group";
 
 import "./network.css";
 
@@ -223,9 +226,11 @@ export function NetworkShell({
         { key: "messages", label: copy.menu.messages, href: locked(MESSAGES_PATH), icon: "messages", locked: visitor, count: viewer.unread },
       ],
     },
+    payMenuGroup(locale, locked, visitor),
   ];
   return (
     <div className="rgn" data-view={visitor ? "visitor" : "member"}>
+      <ClickBeacon />
       <div className={`layout ${visitor ? "visitor-layout" : "member-layout"}`}>
         <aside className="network-left" aria-label={visitor ? copy.join.kicker : copy.menu.myProfile}>
           {visitor ? <RegistrationPanel copy={copy.join} next={here} /> : <MemberCard viewer={viewer} locale={locale} copy={copy} />}

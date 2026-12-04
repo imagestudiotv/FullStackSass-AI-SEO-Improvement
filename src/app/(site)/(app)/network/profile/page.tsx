@@ -8,9 +8,10 @@ import { requireSession } from "@/lib/auth-guard";
 import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { EDIT_PROFILE_PATH, isDofollow, profilePath } from "@/lib/club/links";
 import { ownedProfiles } from "@/lib/club/ownership";
+import { LINK_BOOST_PATH } from "@/lib/club/pay-config";
 import { getProfileByHandle } from "@/lib/club/profiles";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
-import { NETWORK_COPY } from "@/lib/i18n/network";
+import { NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { siteUrl } from "@/lib/site-url";
 
 import "@/components/network/network.css";
@@ -125,8 +126,12 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
                   <b>{copy.edit.badgeTitle}</b>
                   <textarea className="rgn-badge-code" readOnly rows={2} value={badge} aria-label={copy.edit.badgeTitle} />
                   <span className="muted small">{copy.edit.badgeHint}</span>
+                  {/* The paid side: dofollow free with the badge, or bought (docs/network.md "Monetisation"). */}
+                  <Link className="btn primary" href={`${LINK_BOOST_PATH}?id=${profile.id}`}>
+                    <Icon name="link" /> {NETWORK_PAY_COPY[locale].link.miniCta}
+                  </Link>
                   {profile.websiteId ? (
-                    <Link className="btn primary" href={`/billing?site=${encodeURIComponent(profile.websiteId)}`}>
+                    <Link className="btn" href={`/billing?site=${encodeURIComponent(profile.websiteId)}`}>
                       <Icon name="arrow" /> Grow / Scale
                     </Link>
                   ) : null}

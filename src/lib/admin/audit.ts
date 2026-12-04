@@ -63,6 +63,10 @@ export type AdminAction =
   | "club.post_removed"
   | "club.post_restored"
   | "club.backfill_requested"
+  /* The Network's paid side (lib/admin/growth-club-pay.ts). */
+  | "club.request_updated"
+  | "club.promotion_cancelled"
+  | "club.promo_credits_granted"
   /* RepGet's blog profiles (lib/admin/blog-profiles.ts). */
   | "blog.profile_created"
   | "blog.profile_saved"

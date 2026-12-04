@@ -38,6 +38,7 @@ import { publishSocialPost, socialSuggestionsDaily, suggestSocial } from "./soci
 import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, videoIdeasDaily } from "./videos";
 import { chatCleanupDaily } from "./chat";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile } from "./club";
+import { clubPayDaily } from "./club-pay";
 import { crispDigestDaily } from "./support-crisp";
 import { lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
 
@@ -48,6 +49,8 @@ export const functions = [
   clubBackfill,
   clubDaily,
   clubBadgeWeekly,
+  // The Network's paid side: Pro's monthly promo credits.
+  clubPayDaily,
   analyzeWebsite,
   auditWebsite,
   researchKeywords,

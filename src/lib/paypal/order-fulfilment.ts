@@ -1,6 +1,7 @@
 import "server-only";
 
 import { confirmSponsorshipPayPal } from "@/lib/blog/sponsorship";
+import { fulfilClubPayPalOrder } from "@/lib/club/paypal-club";
 import { db } from "@/lib/db";
 import { paypalOrders } from "@/lib/db/schema";
 import { fulfilPlanUpgrade } from "@/lib/paypal/plan-changes";
@@ -15,6 +16,7 @@ export const FULFILMENTS: Record<OrderPurpose, Fulfilment> = {
   addon_credits: fulfilCreditPack,
   blog_sponsorship: (row) => confirmSponsorshipPayPal(row),
   plan_upgrade: fulfilPlanUpgrade,
+  club_purchase: fulfilClubPayPalOrder,
 };
 
 /** Settles our order row, whatever it is for. */

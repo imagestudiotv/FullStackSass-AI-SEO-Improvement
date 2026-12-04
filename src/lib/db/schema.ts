@@ -45,6 +45,8 @@ export * from "./auth-tables";
 export * from "./partner-tables";
 // The live chat's onboarding welcome and support tracking (ticket 2026-11-19).
 export * from "./support-tables";
+// The Network's paid side: purchases, Pro, promotions, promo credits (docs/network.md "Monetisation").
+export * from "./club-pay-tables";
 
 /** FK to websites.id. Declared here because websites lives in this module. */
 const websiteId = () =>
@@ -3700,7 +3702,8 @@ export const paypalOrders = pgTable(
       .where(sql`${table.purpose} = 'blog_sponsorship' and ${table.status} in ('creating', 'created', 'pending', 'unknown')`),
     index("paypal_orders_status_idx").on(table.status, table.updatedAt),
     index("paypal_orders_org_idx").on(table.organizationId),
-    check("paypal_orders_purpose_check", sql`${table.purpose} in ('addon_credits', 'blog_sponsorship', 'plan_upgrade')`),
+    // club_purchase: a Network purchase (lib/club/purchases.ts, docs/network.md "Monetisation").
+    check("paypal_orders_purpose_check", sql`${table.purpose} in ('addon_credits', 'blog_sponsorship', 'plan_upgrade', 'club_purchase')`),
     check(
       "paypal_orders_status_check",
       sql`${table.status} in ('creating', 'created', 'pending', 'completed', 'failed', 'voided', 'unknown')`,

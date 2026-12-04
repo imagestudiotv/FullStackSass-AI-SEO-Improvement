@@ -6,6 +6,8 @@ import { formatDate } from "@/lib/i18n/format";
 
 import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
 import { BackfillButton, NofollowSwitch, PostRemoveButton } from "./controls";
+// The paid side (docs/network.md "Monetisation").
+import { PaySections } from "./pay-sections";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Growth Club" };
@@ -35,6 +37,7 @@ export default async function GrowthClubAdminPage() {
           </Link>
         </div>
       </AdminSection>
+      <PaySections />
       <AdminSection title="Reported posts" description="Posts stay live when reported; remove one here (it can be restored).">
         {data.reportedPosts.length === 0 ? (
           <p className="text-sm text-muted-foreground">No reported posts.</p>
