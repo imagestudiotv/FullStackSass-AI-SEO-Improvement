@@ -8,7 +8,7 @@ import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 
 import type { CommentItem, CommentsCopy } from "./comments";
 import type { PollCopy } from "./poll";
-import { rankCopy, type RankCopy } from "./rank-button";
+import { rankCopy, type RankCopy } from "./rank-copy";
 
 /**
  * What a post card shows in the engagement wave (docs/network.md, "Wave 2"),

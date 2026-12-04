@@ -6,33 +6,14 @@ import { RP_LEVELS } from "@/lib/club/engage-config";
 import { rpLevel } from "@/lib/club/engage-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
-import type { EngageCopy } from "@/lib/i18n/network-engage";
 
 import { Avatar } from "./avatar";
 import { Modal } from "./modal";
 import { RankEmblem } from "./rank";
+import type { RankCopy } from "./rank-copy";
 
-export type RankCopy = {
-  levels: EngageCopy["levels"];
-  title: string;
-  currentLevel: string;
-  thresholdPlus: string;
-  earnedTotal: string;
-  badgeLabel: string;
-  close: string;
-};
-
-export function rankCopy(copy: EngageCopy): RankCopy {
-  return {
-    levels: copy.levels,
-    title: copy.rp.rankModalTitle,
-    currentLevel: copy.rp.currentLevelSmall,
-    thresholdPlus: copy.rp.thresholdPlus,
-    earnedTotal: copy.rp.earnedTotal,
-    badgeLabel: copy.rp.badgeLabel,
-    close: copy.common.close,
-  };
-}
+// The copy builder lives in rank-copy.ts: server code calls it, and a function exported from this client file cannot run on the server.
+export type { RankCopy } from "./rank-copy";
 
 /**
  * The reputation emblem beside an author's name (design postRankBadge); a
