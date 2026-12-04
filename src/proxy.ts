@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { adsenseConfig, isBlogPath } from "./lib/ads/adsense-config";
+import { REQUEST_PATH_HEADER } from "./lib/auth/next";
 import { rewardedAdsConfig } from "./lib/earn/rewarded-ads-config";
 import { contentSecurityPolicy, cspHeaderName, cspIntegrations, cspMode } from "./lib/security-headers";
 
@@ -32,7 +33,12 @@ export function effectiveCspMode(built: string | undefined, runtime: string | un
  * page matched here is ever prerendered.
  */
 export function proxy(request: NextRequest) {
-  if (process.env.NODE_ENV !== "production") return NextResponse.next();
+  const headers = new Headers(request.headers);
+  // The page being rendered or posted to, so an ended session comes back here
+  // after sign-in (lib/auth/sign-in-redirect.ts). Always overwritten - never a
+  // value the caller sent. In development too: only the CSP is production-only.
+  headers.set(REQUEST_PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
+  if (process.env.NODE_ENV !== "production") return NextResponse.next({ request: { headers } });
   const nonce = randomBytes(24).toString("base64");
   // Written out so Next inlines each one at build, as in the browser bundles.
   const integrations = cspIntegrations({
@@ -49,7 +55,6 @@ export function proxy(request: NextRequest) {
   // AdSense: on the blog's pages (articles are reached from its index by client navigation), only while the publisher is configured (lib/ads/adsense-config.ts).
   const adsense = isBlogPath(request.nextUrl.pathname) && adsenseConfig({ NEXT_PUBLIC_ADSENSE_CLIENT: process.env.NEXT_PUBLIC_ADSENSE_CLIENT }).client !== null;
   const policy = contentSecurityPolicy({ ...integrations, rewardedAds, adsense }, nonce);
-  const headers = new Headers(request.headers);
   // Never trust a nonce or CSP supplied by a caller. Next reads the request
   // policy to nonce its framework scripts, including in report-only mode.
   headers.set("x-nonce", nonce);

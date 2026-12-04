@@ -81,7 +81,11 @@ describe("the contact box", () => {
       expect(Object.values(BLOG_CONTACT_COPY[locale]).every((text) => text.trim())).toBe(true);
       expect(TEAM_BADGE_COPY[locale].team.trim()).not.toBe("");
       expect(TEAM_BADGE_COPY[locale].partner.trim()).not.toBe("");
+      // The founder's label (client, 2026-12-04): its own words in every language, never the team's.
+      expect(TEAM_BADGE_COPY[locale].founder).toMatch(/RepGet/);
+      expect(TEAM_BADGE_COPY[locale].founder).not.toBe(TEAM_BADGE_COPY[locale].team);
     }
+    expect(TEAM_BADGE_COPY.en.founder).toBe("RepGet Founder");
     expect(BLOG_CONTACT.replyTime.en).toBe("We usually reply within a few hours on business days.");
   });
 });

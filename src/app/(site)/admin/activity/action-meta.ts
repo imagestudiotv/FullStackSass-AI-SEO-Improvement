@@ -61,6 +61,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "organization.deleted": { label: "Workspace deleted", icon: Trash2, removal: true },
   "website.deleted": { label: "Website deleted", icon: Trash2, removal: true },
   "website.articles_per_day_changed": { label: "Articles per day changed", icon: Gauge },
+  "website.analysis_retried": { label: "Website analysis retried", icon: Globe },
+  "website.analysis_failure_dismissed": { label: "Failed website analysis dismissed", icon: Globe },
   "user.deleted": { label: "User deleted", icon: Trash2, removal: true },
 
   "article.updated": { label: "Article edited", icon: FileText },

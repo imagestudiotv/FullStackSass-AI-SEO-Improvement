@@ -28,6 +28,7 @@ const comments: PublicComment[] = [
   },
   { ...base, id: "c2", authorName: "RepGet", body: "As RepGet.", badge: "team", profile: { pictureUrl: null, href: "https://www.repget.com", external: false } },
   { ...base, id: "c3", authorName: "A reader", body: "A reader's comment." },
+  { ...base, id: "c4", authorName: "The Founder", body: "As the founder.", badge: "founder", profile: { pictureUrl: null, href: null, external: false } },
 ];
 
 function render(locale: "en" | "it") {
@@ -52,6 +53,8 @@ describe("a blog profile's comment", () => {
     // RepGet's own site: a plain link, no new tab.
     expect(html).toMatch(/<a class="[^"]*" href="https:\/\/www.repget.com">/);
     expect(html).toContain(">RepGet team<");
+    // The founder's profile (client, 2026-12-04).
+    expect(html).toContain(">RepGet Founder<");
     // A reader: a plain name, no link, no label.
     expect(html).toMatch(/<span class="[^"]*">A reader<\/span>/);
   });
@@ -59,6 +62,7 @@ describe("a blog profile's comment", () => {
   it("labels it in the page's language", () => {
     const html = render("it");
     expect(html).toContain(">Team RepGet<");
+    expect(html).toContain(">Fondatore di RepGet<");
     expect(html).toContain(">Partner<");
   });
 });

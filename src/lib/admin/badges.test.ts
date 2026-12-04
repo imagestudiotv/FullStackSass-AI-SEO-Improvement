@@ -409,7 +409,8 @@ describe("the address", () => {
       state.session = session;
       expect((await GET(request("GET"))).status).toBe(404);
       expect((await POST(request("POST", { path: "/admin/users" }))).status).toBe(404);
-      await expect(getAdminBadges({})).rejects.toThrow("Not found");
+      // Signed out (an expired session), the data itself asks for a sign-in rather than an error page (client, 2026-12-04); the route above stays a 404.
+      await expect(getAdminBadges({})).rejects.toThrow(session === null ? "NEXT_REDIRECT" : "Not found");
     }
   });
 

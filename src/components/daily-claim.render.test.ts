@@ -18,7 +18,7 @@ vi.mock("next/link", () => ({
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/credits/daily-actions", () => ({ claimDailyCreditsAction: vi.fn() }));
 
-import { DailyClaim } from "./daily-claim";
+import { afterCloseHref, DailyClaim, EARN_CREDITS_PATH } from "./daily-claim";
 
 const PAID = { plan: "paid", eligible: true, perDay: 3, paidPerDay: 3, today: 0, claimable: true, nextAt: null, streak: 0, progress: [], trialEndsAt: null } as const;
 const TRIAL = { ...PAID, plan: "trial", perDay: 15, trialEndsAt: new Date("2026-11-08T23:00:00Z") } as const;
@@ -26,6 +26,22 @@ const TRIAL = { ...PAID, plan: "trial", perDay: 15, trialEndsAt: new Date("2026-
 function render(status: object, locale: (typeof LOCALES)[number] = "en", variant: "row" | "chip" | "button" = "row") {
   return renderToStaticMarkup(createElement(DailyClaim, { status: status as never, copy: DAILY_CLAIM_COPY[locale], locale, variant }));
 }
+
+describe("closing the window (client, 2026-12-04)", () => {
+  it("after a successful claim, leads to Earn Credits", () => {
+    expect(EARN_CREDITS_PATH).toBe("/earn-credits");
+    expect(afterCloseHref(true, "/dashboard")).toBe("/earn-credits");
+    expect(afterCloseHref(true, "/websites/abc/articles")).toBe("/earn-credits");
+  });
+
+  it("without a claim, stays where it is", () => {
+    expect(afterCloseHref(false, "/dashboard")).toBeNull();
+  });
+
+  it("on Earn Credits itself, does not navigate again", () => {
+    expect(afterCloseHref(true, "/earn-credits")).toBeNull();
+  });
+});
 
 describe("the sidebar's row", () => {
   const claimed = { ...PAID, today: 3, claimable: false, nextAt: new Date("2026-11-06T00:00:00Z") };

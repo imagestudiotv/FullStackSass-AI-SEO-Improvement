@@ -31,11 +31,16 @@ export function HeaderTrailing({
   /** Shared words, defaulting to English. */
   t?: Messages["app"]["common"];
   /**
-   * Where "Skip for now" goes. With no website yet the dashboard only sends
-   * someone straight back here, so the layout points it at the one screen that
-   * works without one (lib/website-projects).
+   * Where "Skip for now" goes, or null for no skip at all.
+   *
+   * NULL UNTIL THE WORKSPACE HAS A WEBSITE (client, 2026-12-04: "we don't
+   * need to allow registering without a website"). Setup is for a website, so
+   * the website step cannot be skipped; someone without one follows "No
+   * website? We'll build one for you" under the form (lib/website-projects).
+   * An invitee never needs it: setup sends them to the shared site. With a
+   * website (adding another) it goes back to the dashboard.
    */
-  skipHref?: string;
+  skipHref?: string | null;
 } = {}) {
   const pathname = usePathname();
   const onPlanStep = pathname?.startsWith("/onboarding/plan") ?? false;
@@ -48,6 +53,8 @@ export function HeaderTrailing({
       </span>
     );
   }
+
+  if (!skipHref) return null;
 
   return (
     <Link

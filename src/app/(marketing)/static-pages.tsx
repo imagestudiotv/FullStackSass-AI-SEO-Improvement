@@ -6,7 +6,8 @@ import type { Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 
 /**
- * About, FAQ and Contact, rendered from the dictionary.
+ * FAQ and Contact, rendered from the dictionary. (About has its own design and
+ * copy since 2026-12-04: about/about-page.tsx, lib/marketing/about/copy.ts.)
  *
  * Shared by the English routes and the localised ones, the way the homepage
  * already works. The alternative — a copy of each page per language — is how
@@ -15,41 +16,6 @@ import type { Messages } from "@/lib/i18n/messages";
  * visibly downgraded the site. Taking the copy from `Messages` makes that
  * impossible.
  */
-
-export function AboutContent({ t }: { t: Messages }) {
-  return (
-    <div className="mx-auto max-w-2xl px-4 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">{t.about.title}</h1>
-
-      <div className="mt-8 space-y-6 text-sm leading-relaxed text-muted-foreground">
-        {t.about.intro.map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
-
-        <h2 className="pt-4 text-base font-semibold text-foreground">
-          {t.about.beliefTitle}
-        </h2>
-        <p>
-          {/*
-            The lead sits inside the first paragraph rather than as its own
-            heading: it is the sentence the paragraph explains, and splitting
-            them made the page read as a list of slogans.
-          */}
-          <strong className="text-foreground">{t.about.beliefLead}</strong>{" "}
-          {t.about.belief[0]}
-        </p>
-        {t.about.belief.slice(1).map((paragraph) => (
-          <p key={paragraph}>{paragraph}</p>
-        ))}
-
-        <h2 className="pt-4 text-base font-semibold text-foreground">
-          {t.about.audienceTitle}
-        </h2>
-        <p>{t.about.audience}</p>
-      </div>
-    </div>
-  );
-}
 
 export function FaqContent({ t }: { t: Messages }) {
   /**

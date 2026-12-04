@@ -14,6 +14,7 @@ import { saveBlogProfile, setBlogTeamEngagement, type AdminBlogProfile } from "@
 import { AdminStatus } from "../../_ui/status";
 
 const ROLE_LABELS = { team: "RepGet team", partner: "Partner" } as const;
+const FOUNDER_LABEL = "RepGet Founder";
 
 /** The automatic engagement's on/off switch. */
 export function EngagementSwitch({ enabled, activeProfiles, changed }: { enabled: boolean; activeProfiles: number; changed: string }) {
@@ -83,7 +84,7 @@ export function ProfilesManager({ profiles, adminEmail }: { profiles: AdminBlogP
                   <div className="min-w-0 flex-1 space-y-1 text-sm">
                     <p className="flex flex-wrap items-center gap-2 font-medium">
                       {profile.name}
-                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{ROLE_LABELS[profile.role]}</span>
+                      <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{profile.founder ? FOUNDER_LABEL : ROLE_LABELS[profile.role]}</span>
                       <AdminStatus tone={profile.active ? "success" : "neutral"} label={profile.active ? "Active" : "Off"} />
                     </p>
                     <p className="text-muted-foreground wrap-anywhere">
@@ -152,6 +153,7 @@ function ProfileForm({
   const [linkUrl, setLinkUrl] = useState(profile?.linkUrl ?? "");
   const [sortOrder, setSortOrder] = useState(String(profile?.sortOrder ?? nextOrder));
   const [active, setActive] = useState(profile?.active ?? true);
+  const [founder, setFounder] = useState(profile?.founder ?? false);
   const [ownerEmail, setOwnerEmail] = useState(profile?.ownerEmail ?? adminEmail);
   const picturePreview = /^(\/[^/]|https:\/\/)/.test(pictureUrl.trim()) ? pictureUrl.trim() : null;
 
@@ -162,6 +164,7 @@ function ProfileForm({
         name,
         slug,
         role,
+        founder,
         pictureUrl,
         linkUrl,
         sortOrder: Number(sortOrder),
@@ -223,6 +226,13 @@ function ProfileForm({
             <option value="team">RepGet team</option>
             <option value="partner">Partner</option>
           </NativeLikeSelect>
+          <label className="flex items-center gap-3 pt-1 text-sm">
+            <Switch checked={founder} onCheckedChange={setFounder} aria-describedby={`${id}-founder-help`} />
+            Founder
+          </label>
+          <p id={`${id}-founder-help`} className={help}>
+            On: its comments say &ldquo;{FOUNDER_LABEL}&rdquo; (in each language) instead of the label above. It still takes part as RepGet team.
+          </p>
         </div>
         <div className={field}>
           <label htmlFor={`${id}-order`} className={label}>

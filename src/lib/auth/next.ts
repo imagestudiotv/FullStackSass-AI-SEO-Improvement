@@ -55,10 +55,30 @@ export function safeNext(value: string | null): string {
   return value;
 }
 
+/**
+ * The sign-in page, returning to `next` afterwards. `next` is checked by
+ * safeNext first, so a crafted value never rides along; the default (the
+ * dashboard) is left out because sign-in falls back to it anyway.
+ */
+export function signInPath(next: string | null): string {
+  const safe = safeNext(next);
+  return safe === CALLBACK_URL ? "/sign-in" : `/sign-in?next=${encodeURIComponent(safe)}`;
+}
+
 /** Where a failed Google sign-in lands: the sign-in page, still going to `next`. */
 export function googleErrorPath(next: string): string {
-  return next === CALLBACK_URL ? "/sign-in" : `/sign-in?next=${encodeURIComponent(next)}`;
+  return signInPath(next);
 }
+
+/**
+ * The request header src/proxy.ts sets to the path (and query) of the page
+ * being rendered or posted to - a server component cannot read its own URL.
+ * Used to send someone whose session ended back to the same page after
+ * signing in (client, 2026-12-04: an expired session on /admin showed an
+ * error page). Always overwritten by the proxy, and only ever used through
+ * signInPath, so a value a caller sends cannot redirect off-site.
+ */
+export const REQUEST_PATH_HEADER = "x-repget-path";
 
 /**
  * The link from sign-in to sign-up (or back) that keeps where the person was

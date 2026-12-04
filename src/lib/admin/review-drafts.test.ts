@@ -178,6 +178,7 @@ describe("deleting selected drafts", () => {
     expect((await deleteReviewDrafts(Array.from({ length: 101 }, () => randomUUID()), "Old tests", "DELETE")).ok).toBe(false);
     for (const who of [null, { ...asAdmin, user: { ...asAdmin.user, email: "customer@shop.example" } }]) {
       state.session = who;
+      // Signed out, requireAdmin asks for a sign-in (client, 2026-12-04); this file's redirect() is a no-op, so the 404 behind it still refuses.
       await expect(deleteReviewDrafts([row.id], "Old tests", "DELETE")).rejects.toThrow("Not found");
     }
     expect(await exists(row.id)).toBe(true);

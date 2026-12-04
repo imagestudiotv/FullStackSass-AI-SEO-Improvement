@@ -88,6 +88,20 @@ const nextConfig: NextConfig = {
     /Googlebot|Pinterest|[\w-]+-Google|Google-[\w-]+|Chrome-Lighthouse|Slurp|DuckDuckBot|baiduspider|yandex|sogou|bitlybot|tumblr|vkShare|quora link preview|redditbot|ia_archiver|Bingbot|BingPreview|applebot|facebookexternalhit|facebookcatalog|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|SkypeUriPreview|Yeti|googleweblight|AhrefsBot|AhrefsSiteAudit|SemrushBot|GPTBot|OAI-SearchBot|ChatGPT-User|ClaudeBot|Claude-SearchBot|Claude-User|PerplexityBot|Perplexity-User/i,
   reactCompiler: true,
 
+  experimental: {
+    /*
+      Server Actions posted from the bare brand domain (client, 2026-12-04:
+      logs showed blog-page actions from https://repget.com aborted with
+      "origin does not match host"). repget.com redirects to www, but a page
+      already open there - or served before the redirect - posts with that
+      Origin. Next always allows the request's own host, so previews and
+      local development keep working without being listed here.
+    */
+    serverActions: {
+      allowedOrigins: ["repget.com", "www.repget.com"],
+    },
+  },
+
   compiler: {
     /*
       Strips the Sentry SDK's debug logging from every bundle. Sentry's own

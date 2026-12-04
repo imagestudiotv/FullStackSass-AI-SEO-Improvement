@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/table";
 import { listWebsites, type AdminWebsite } from "@/lib/admin/actions";
 import { getBadgeNotice } from "@/lib/admin/badges";
+import { dismissedFailures, openFailedAnalyses } from "@/lib/admin/failed-analysis";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
 import { firstArticleStatus } from "@/lib/articles/first-article-status";
 import { cmsBadge } from "@/lib/admin/website-cms";
@@ -33,6 +34,7 @@ import {
   SubscriptionStatus,
 } from "../organizations/list-parts";
 import { pageHref, Pagination } from "../pagination";
+import { FailedAnalyses } from "./failed-analyses";
 import { FirstArticleSettings } from "./first-article-settings";
 import { WebsiteActions } from "./website-actions";
 
@@ -51,6 +53,9 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Websites" };
 
 const BASE = "/admin/websites";
+
+/** Failed analyses listed with Retry and Dismiss above the table; the rest are under Status: Failed. */
+const FAILED_SHOWN = 10;
 
 /** How long a website without an article says why under its name. */
 const NO_ARTICLE_DAYS = 30;
@@ -130,6 +135,9 @@ export default async function AdminWebsitesPage({
   // What the sidebar's number counts (owner, 2026-11-27): read with the cookie as it was before this visit cleared "new".
   const notice = await getBadgeNotice(BASE).catch(() => []);
   const firstArticle = await readFirstArticleSettings();
+  // Failed analyses still counted, to retry or dismiss (client, 2026-12-04), and which listed rows were dismissed.
+  const failed = await openFailedAnalyses(FAILED_SHOWN + 1).catch(() => []);
+  const dismissed = await dismissedFailures(rows.filter((row) => row.status === "failed").map((row) => row.id)).catch(() => new Set<string>());
 
   const listParams = {
     q: search || undefined,
@@ -145,7 +153,16 @@ export default async function AdminWebsitesPage({
         description="Every website across all workspaces, with its analysis status and the workspace that owns it. Newest first."
       />
 
-      <BadgeNotice page="Websites" items={notice} note="Failed analyses count until they are fixed; new websites count until you open this page again." />
+      <BadgeNotice
+        page="Websites"
+        items={notice}
+        note="Failed analyses count until they are analysed again, dismissed (below) or deleted; new websites count until you open this page again."
+      />
+
+      <FailedAnalyses
+        sites={failed.slice(0, FAILED_SHOWN).map((site) => ({ id: site.id, domain: site.domain, failedAt: site.failedAt.toISOString() }))}
+        more={failed.length > FAILED_SHOWN}
+      />
 
       <AdminToolbar
         searchPlaceholder="Search domain or workspace"
@@ -308,6 +325,7 @@ export default async function AdminWebsitesPage({
                       </TableCell>
                       <TableCell>
                         <WebsiteStatus status={row.status} />
+                        {dismissed.has(row.id) ? <p className="mt-0.5 text-xs text-muted-foreground">Dismissed - not counted</p> : null}
                       </TableCell>
                       <TableCell>
                         {/* Whether articles can reach the site (lib/admin/website-cms.ts). */}
@@ -347,6 +365,8 @@ export default async function AdminWebsitesPage({
                           organizationId={row.organizationId}
                           organizationName={row.organizationName}
                           perDay={perDayOf.get(row.id) ?? null}
+                          status={row.status}
+                          dismissed={dismissed.has(row.id)}
                         />
                       </TableCell>
                     </BulkRow>

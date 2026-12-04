@@ -33,6 +33,8 @@ export type AdminBlogProfile = {
   name: string;
   slug: string;
   role: TeamBadgeRole;
+  /** Its comments say "RepGet Founder" instead of the role's label. */
+  founder: boolean;
   pictureUrl: string | null;
   linkUrl: string | null;
   sortOrder: number;
@@ -67,6 +69,7 @@ export async function getBlogProfilesAdmin(): Promise<BlogProfilesAdmin> {
         name: blogProfiles.name,
         slug: blogProfiles.slug,
         role: blogProfiles.role,
+        founder: blogProfiles.founder,
         pictureUrl: blogProfiles.pictureUrl,
         linkUrl: blogProfiles.linkUrl,
         sortOrder: blogProfiles.sortOrder,

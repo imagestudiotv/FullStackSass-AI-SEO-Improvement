@@ -76,12 +76,14 @@ describe("the guard", () => {
     ["listed but unverified", { user: { id: "u", email: ADMIN, emailVerified: false }, session: { id: "s" } }],
   ])("refuses every action %s, and writes nothing", async (_label, session) => {
     state.session = session;
-    await expect(saveSuccessStory({ id: null, story: input() })).rejects.toThrow("Not found");
-    await expect(listSuccessStoriesAdmin()).rejects.toThrow("Not found");
-    await expect(getSuccessStoryAdmin("00000000-0000-4000-8000-000000000001")).rejects.toThrow("Not found");
-    await expect(setSuccessStoryPublished("00000000-0000-4000-8000-000000000001", true)).rejects.toThrow("Not found");
-    await expect(moveSuccessStory("00000000-0000-4000-8000-000000000001", "up")).rejects.toThrow("Not found");
-    await expect(deleteSuccessStory("00000000-0000-4000-8000-000000000001")).rejects.toThrow("Not found");
+    // Signed out: sent to sign-in, not an error page (client, 2026-12-04). Either way nothing is written.
+    const refused = session === null ? "NEXT_REDIRECT" : "Not found";
+    await expect(saveSuccessStory({ id: null, story: input() })).rejects.toThrow(refused);
+    await expect(listSuccessStoriesAdmin()).rejects.toThrow(refused);
+    await expect(getSuccessStoryAdmin("00000000-0000-4000-8000-000000000001")).rejects.toThrow(refused);
+    await expect(setSuccessStoryPublished("00000000-0000-4000-8000-000000000001", true)).rejects.toThrow(refused);
+    await expect(moveSuccessStory("00000000-0000-4000-8000-000000000001", "up")).rejects.toThrow(refused);
+    await expect(deleteSuccessStory("00000000-0000-4000-8000-000000000001")).rejects.toThrow(refused);
     expect(await test.db.select().from(successStories)).toEqual([]);
   });
 });

@@ -2,6 +2,7 @@ import "server-only";
 
 import { and, count, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 
+import { openFailedAnalysisSql } from "@/lib/admin/failed-analysis";
 import { requireAdmin } from "@/lib/admin/guard";
 import { waitingForReviewSql } from "@/lib/admin/review-queue-sql";
 import { sinceFrom } from "@/lib/admin/shared";
@@ -105,7 +106,8 @@ export async function getAttention(): Promise<Attention> {
         ),
       ),
       settle(() => one(db.select({ n: count() }).from(subscriptions).where(eq(subscriptions.status, "past_due")))),
-      settle(() => one(db.select({ n: count() }).from(websites).where(eq(websites.status, "failed")))),
+      // Not the failures an administrator dismissed (lib/admin/failed-analysis.ts).
+      settle(() => one(db.select({ n: count() }).from(websites).where(openFailedAnalysisSql()))),
       settle(() => readControls()),
       settle(() => one(db.select({ n: count() }).from(feedback).where(eq(feedback.status, "new")))),
       settle(() => one(db.select({ n: count() }).from(socialAccounts).where(isNotNull(socialAccounts.pausedAt)))),

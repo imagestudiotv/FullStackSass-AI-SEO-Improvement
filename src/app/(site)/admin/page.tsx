@@ -16,6 +16,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
+import { unstable_rethrow } from "next/navigation";
 
 import { LineChart } from "@/components/reports/line-chart";
 import { getPlatformStats } from "@/lib/admin/actions";
@@ -53,6 +54,8 @@ async function attempt<T>(work: () => Promise<T>): Promise<T | null> {
   try {
     return await work();
   } catch (error) {
+    // A sign-in redirect (the session ended) is not a failed section: let it through.
+    unstable_rethrow(error);
     console.error("[admin/overview] section failed", error);
     return null;
   }

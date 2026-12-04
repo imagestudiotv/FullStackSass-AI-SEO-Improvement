@@ -162,7 +162,8 @@ describe("only an administrator", () => {
       () => startBroadcastImageUpload({ type: "image/png", size: 10 }),
       () => finishBroadcastImageUpload({ upload: "x", name: "x" }),
     ];
-    for (const call of calls) await expect(call()).rejects.toThrow("Not found");
+    // Signed out ("nobody"): sent to sign-in, not an error page (client, 2026-12-04). Either way nothing is done.
+    for (const call of calls) await expect(call()).rejects.toThrow(who === null ? "NEXT_REDIRECT" : "Not found");
     expect(mail.send).not.toHaveBeenCalled();
     expect((await broadcastOf(d.id)).status).toBe("draft");
   });

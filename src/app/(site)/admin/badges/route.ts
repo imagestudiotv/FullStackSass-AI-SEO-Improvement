@@ -4,7 +4,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getAdminBadges } from "@/lib/admin/badges";
 import { readSeen, SEEN_COOKIE, SEEN_COOKIE_OPTIONS, writeSeen } from "@/lib/admin/badges-seen";
 import { seenPathOf } from "@/lib/admin/badges-shared";
-import { NotAdminError, requireAdmin } from "@/lib/admin/guard";
+import { adminFromSession } from "@/lib/admin/guard";
+import { getSession } from "@/lib/auth-guard";
 
 /**
  * GET  /admin/badges         the sidebar's counts for this administrator.
@@ -22,13 +23,10 @@ const HEADERS = { "cache-control": "private, no-store" };
 const notFound = () => new NextResponse("Not found", { status: 404, headers: HEADERS });
 
 async function answer(request: NextRequest, openedPath: string | null) {
-  let admin;
-  try {
-    admin = await requireAdmin();
-  } catch (error) {
-    if (error instanceof NotAdminError) return notFound();
-    throw error;
-  }
+  // The admin rule without requireAdmin's sign-in redirect: the sidebar fetches this, and a
+  // signed-out caller gets the 404 the rest of /admin gives, not the sign-in page's HTML.
+  const admin = adminFromSession(await getSession());
+  if (!admin) return notFound();
   const store = await cookies();
   const seen = readSeen(store.get(SEEN_COOKIE)?.value, admin.userId);
   const opened = openedPath ? seenPathOf(openedPath) : null;

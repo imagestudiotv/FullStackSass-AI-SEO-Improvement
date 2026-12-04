@@ -215,15 +215,26 @@ export const BLOG_CONTACT_COPY: Record<Locale, BlogContactCopy> = {
  * The small label on comments written by RepGet's own profiles
  * (blog_profiles, lib/blog/team-profiles.ts; set per profile in Admin ->
  * Blog -> Blog profiles): "team" for RepGet's own, "partner" for a
- * partner's. Change the words here.
+ * partner's, and "founder" on the profile marked as the founder's
+ * (blog_profiles.founder; client, 2026-12-04: "RepGet Founder", not
+ * "RepGet team"). Change the words here.
  */
 export type TeamBadgeRole = "team" | "partner";
 
-export const TEAM_BADGE_COPY: Record<Locale, Record<TeamBadgeRole, string>> = {
-  en: { team: "RepGet team", partner: "Partner" },
-  es: { team: "Equipo de RepGet", partner: "Socio" },
-  fr: { team: "Équipe RepGet", partner: "Partenaire" },
-  it: { team: "Team RepGet", partner: "Partner" },
-  de: { team: "RepGet-Team", partner: "Partner" },
-  ro: { team: "Echipa RepGet", partner: "Partener" },
+/** The label a profile's comments carry: its role's, or the founder's. */
+export type CommentBadge = TeamBadgeRole | "founder";
+
+/** A profile's label from its row: the founder flag wins over the role. */
+export function commentBadge(profile: { role: string | null; founder: boolean | null }): CommentBadge {
+  if (profile.founder) return "founder";
+  return profile.role === "partner" ? "partner" : "team";
+}
+
+export const TEAM_BADGE_COPY: Record<Locale, Record<CommentBadge, string>> = {
+  en: { team: "RepGet team", partner: "Partner", founder: "RepGet Founder" },
+  es: { team: "Equipo de RepGet", partner: "Socio", founder: "Fundador de RepGet" },
+  fr: { team: "Équipe RepGet", partner: "Partenaire", founder: "Fondateur de RepGet" },
+  it: { team: "Team RepGet", partner: "Partner", founder: "Fondatore di RepGet" },
+  de: { team: "RepGet-Team", partner: "Partner", founder: "RepGet-Gründer" },
+  ro: { team: "Echipa RepGet", partner: "Partener", founder: "Fondator RepGet" },
 };

@@ -3307,6 +3307,10 @@ export const blogPosts = pgTable(
  *
  * - role: "team" | "partner" - the label its comments carry
  *   (TEAM_BADGE_COPY, lib/i18n/blog-page-blocks.ts).
+ * - founder: the founder's profile (client, 2026-12-04: Dumitru Culiuc's
+ *   comments said "RepGet team", they must say "RepGet Founder"). Its
+ *   comments carry the founder label instead of the role's; the role stays
+ *   ("team"), so everything that picks RepGet's team profiles still does.
  * - slug: unique, reserved for the profile's own page (the future "Growth
  *   Club"); until then its name links to link_url.
  * - picture_url: a site path (/images/...) or an https address, shown round.
@@ -3324,6 +3328,8 @@ export const blogProfiles = pgTable(
     slug: text("slug").notNull(),
     /** "team" | "partner" (TeamBadgeRole). */
     role: text("role").default("team").notNull(),
+    /** The founder's profile: its comments are labelled "RepGet Founder" (TEAM_BADGE_COPY.founder). */
+    founder: boolean("founder").default(false).notNull(),
     pictureUrl: text("picture_url"),
     linkUrl: text("link_url"),
     sortOrder: integer("sort_order").default(0).notNull(),

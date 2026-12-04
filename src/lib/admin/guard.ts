@@ -1,4 +1,5 @@
 import { getSession } from "@/lib/auth-guard";
+import { redirectToSignIn } from "@/lib/auth/sign-in-redirect";
 
 /**
  * Platform administrator access.
@@ -74,11 +75,26 @@ export function adminFromSession(session: SessionLike): AdminContext | null {
   return { userId: session.user.id, email: session.user.email };
 }
 
-/** Throws NotAdminError unless the caller is a verified, listed administrator. */
+/**
+ * The caller as a verified, listed administrator - or:
+ *  - NO SESSION (signed out, or it expired): a redirect to sign-in that
+ *    comes back to the same page. Client, 2026-12-04: an admin tab left open
+ *    past the session's end showed "This page could not be loaded" on /admin
+ *    and /admin/network, because this threw NotAdminError into the page's
+ *    error boundary. Asking a signed-out visitor to sign in reveals nothing:
+ *    every private page of the app does the same.
+ *  - SIGNED IN BUT NOT AN ADMIN: NotAdminError (a 404), as before.
+ *
+ * Route handlers answering fetch() calls use adminFromSession instead, so a
+ * script gets its 404 rather than the sign-in page's HTML.
+ */
 export async function requireAdmin(): Promise<AdminContext> {
-  const admin = adminFromSession(await getSession());
-  if (!admin) throw new NotAdminError();
-  return admin;
+  const session = await getSession();
+  const admin = adminFromSession(session);
+  if (admin) return admin;
+  // redirect() throws; should it ever return, the 404 below still refuses - never an undefined "admin".
+  if (!session?.user) await redirectToSignIn("/admin");
+  throw new NotAdminError();
 }
 
 /**

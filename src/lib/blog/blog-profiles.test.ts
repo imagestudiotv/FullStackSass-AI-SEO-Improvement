@@ -164,6 +164,12 @@ describe("the counts", () => {
     expect(engagement.upvotes).toBe(3);
     expect(engagement.comments.map((comment) => [comment.authorName, comment.badge])).toEqual([["RepGet", "team"]]);
     expect(await upvotesThisWeek(id)).toBe(3);
+
+    // The founder's profile (client, 2026-12-04): "RepGet Founder", not "RepGet team", while its role stays team.
+    const founder = await profile(owner, { name: "The Founder", role: "team", founder: true });
+    await test.db.insert(blogComments).values({ postId: id, discussionId, userId: owner, profileId: founder, body: "A comment as the founder." });
+    const labels = Object.fromEntries((await postEngagement(id, null)).comments.map((comment) => [comment.authorName, comment.badge]));
+    expect(labels).toMatchObject({ "The Founder": "founder", RepGet: "team" });
     // The reader's own state is theirs only.
     expect((await postEngagement(id, reader)).upvoted).toBe(true);
     expect((await postEngagement(id, owner)).upvoted).toBe(false);
@@ -248,6 +254,15 @@ describe("the fields", () => {
     for (const bad of ["javascript:alert(1)", "https://user:pass@example.com", "mailto:a@b.co", "//example.com"]) expect(cleanProfileLink(bad)).toBeUndefined();
     expect(cleanProfileFields({ name: "X", slug: "Bad Slug", role: "team" }).ok).toBe(false);
     expect(cleanProfileFields({ name: "X", slug: "ok", role: "boss" }).ok).toBe(false);
+    // The founder flag: only a real true marks it.
+    const fields = (input: object) => {
+      const result = cleanProfileFields({ name: "X", slug: "ok", role: "team", ...input });
+      if (!result.ok) throw new Error(result.error);
+      return result.fields;
+    };
+    expect(fields({ founder: true }).founder).toBe(true);
+    expect(fields({}).founder).toBe(false);
+    expect(fields({ founder: "true" }).founder).toBe(false);
     expect(profileHref({ slug: "repget", linkUrl: "https://www.repget.com" })).toBe("https://www.repget.com");
     expect(profileHref({ slug: "repget", linkUrl: null })).toBeNull();
   });
@@ -272,16 +287,17 @@ describe("Admin -> Blog -> Blog profiles", () => {
 
     const owner = await member("Agency");
     const [ownerRow] = await test.db.select({ email: user.email }).from(user).where(eq(user.id, owner));
-    const saved = await saveBlogProfile({ id: created.data.id, name: "Image Studio", slug: `image-studio-${tag}`, role: "team", pictureUrl: "", linkUrl: "", sortOrder: 5, active: false, ownerEmail: ownerRow.email.toUpperCase() });
+    expect(row.founder).toBe(false);
+    const saved = await saveBlogProfile({ id: created.data.id, name: "Image Studio", slug: `image-studio-${tag}`, role: "team", founder: true, pictureUrl: "", linkUrl: "", sortOrder: 5, active: false, ownerEmail: ownerRow.email.toUpperCase() });
     expect(saved.ok).toBe(true);
     const [after] = await test.db.select().from(blogProfiles).where(eq(blogProfiles.id, created.data.id));
-    expect(after).toMatchObject({ ownerUserId: owner, role: "team", pictureUrl: null, linkUrl: null, sortOrder: 5, active: false });
+    expect(after).toMatchObject({ ownerUserId: owner, role: "team", founder: true, pictureUrl: null, linkUrl: null, sortOrder: 5, active: false });
 
     const audit = await test.db.select({ action: adminAuditLog.action }).from(adminAuditLog).where(eq(adminAuditLog.targetId, created.data.id));
     expect(audit.map((entry) => entry.action).sort()).toEqual(["blog.profile_created", "blog.profile_saved"]);
 
     const listed = (await getBlogProfilesAdmin()).profiles.find((p) => p.id === created.data.id);
-    expect(listed).toMatchObject({ name: "Image Studio", ownerEmail: ownerRow.email, comments: 0, active: false });
+    expect(listed).toMatchObject({ name: "Image Studio", ownerEmail: ownerRow.email, comments: 0, active: false, founder: true });
   });
 
   it("refuses bad fields, a taken address name and an unknown owner - and creates no account", async () => {

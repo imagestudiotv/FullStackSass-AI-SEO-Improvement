@@ -7,8 +7,15 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * /api/stripe/whoami and the menu - must give the same answer.
  */
 
-const state = vi.hoisted(() => ({ session: null as unknown }));
+const state = vi.hoisted(() => ({ session: null as unknown, path: null as string | null }));
 vi.mock("@/lib/auth-guard", () => ({ getSession: vi.fn(async () => state.session) }));
+// The page being rendered, as src/proxy.ts passes it on.
+vi.mock("next/headers", () => ({ headers: async () => new Headers(state.path ? { "x-repget-path": state.path } : {}) }));
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => {
+    throw Object.assign(new Error(`redirect:${to}`), { redirectTo: to });
+  },
+}));
 
 import { adminFromSession, isAdmin, NotAdminError, requireAdmin } from "./guard";
 
@@ -32,11 +39,27 @@ async function decision() {
 beforeEach(() => {
   vi.stubEnv("ADMIN_EMAILS", "owner@admin.test, second@admin.test");
   state.session = null;
+  state.path = null;
 });
 
 describe("admin authorization", () => {
-  it("refuses an unauthenticated caller", async () => {
-    expect(await decision()).toBe(false);
+  it("sends an unauthenticated caller (expired session) to sign-in, back to the same page - not an error page (client, 2026-12-04)", async () => {
+    state.path = "/admin/network?page=2";
+    await expect(requireAdmin()).rejects.toMatchObject({ redirectTo: "/sign-in?next=%2Fadmin%2Fnetwork%3Fpage%3D2" });
+    expect(await isAdmin()).toBe(false);
+    // Without the proxy's header: back to the admin overview.
+    state.path = null;
+    await expect(requireAdmin()).rejects.toMatchObject({ redirectTo: "/sign-in?next=%2Fadmin" });
+    // A crafted header never becomes an off-site redirect.
+    state.path = "//evil.example";
+    await expect(requireAdmin()).rejects.toMatchObject({ redirectTo: "/sign-in" });
+  });
+
+  it("still answers a signed-in non-admin with NotAdminError (404), never the sign-in page", async () => {
+    state.path = "/admin";
+    state.session = session({ email: "customer@example.test", emailVerified: true });
+    await expect(requireAdmin()).rejects.toBeInstanceOf(NotAdminError);
+    await expect(requireAdmin()).rejects.toMatchObject({ status: 404 });
   });
 
   it("refuses an allowlisted address that is not verified", async () => {

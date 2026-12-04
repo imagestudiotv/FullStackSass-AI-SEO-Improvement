@@ -10,7 +10,7 @@ import { blogCategories, blogCommentUpvotes, blogComments, blogPosts, blogPostUp
 import { profileHref } from "@/lib/blog/profile-fields";
 import { blogSiteHosts } from "@/lib/blog/site-hosts";
 import { discoverPath } from "@/lib/discover/paths";
-import type { TeamBadgeRole } from "@/lib/i18n/blog-page-blocks";
+import { commentBadge, type CommentBadge } from "@/lib/i18n/blog-page-blocks";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 /**
@@ -386,8 +386,8 @@ export type PublicComment = {
   /** The viewer's own state; false when signed out. */
   upvoted: boolean;
   own: boolean;
-  /** Written as one of RepGet's blog profiles (lib/blog/team-profiles.ts): its label's role. */
-  badge?: TeamBadgeRole;
+  /** Written as one of RepGet's blog profiles (lib/blog/team-profiles.ts): its label (the role's, or the founder's). */
+  badge?: CommentBadge;
   /** Written as one of RepGet's blog profiles: its round picture and where its name leads (authorName is its name). */
   profile?: ProfileByline;
 };
@@ -450,6 +450,7 @@ export async function postEngagement(postId: string, viewerId: string | null): P
         profileName: blogProfiles.name,
         profileSlug: blogProfiles.slug,
         profileRole: blogProfiles.role,
+        profileFounder: blogProfiles.founder,
         profilePicture: blogProfiles.pictureUrl,
         profileLink: blogProfiles.linkUrl,
         upvotes: sql<number>`coalesce(${commentUpvotes.n}, 0)::int`,
@@ -492,7 +493,7 @@ export async function postEngagement(postId: string, viewerId: string | null): P
         own: viewerId !== null && row.userId === viewerId && row.profileId === null,
         ...(asProfile
           ? {
-              badge: row.profileRole === "partner" ? ("partner" as const) : ("team" as const),
+              badge: commentBadge({ role: row.profileRole, founder: row.profileFounder }),
               profile: profileByline({ slug: row.profileSlug ?? "", linkUrl: row.profileLink, pictureUrl: row.profilePicture }, siteHosts),
             }
           : {}),

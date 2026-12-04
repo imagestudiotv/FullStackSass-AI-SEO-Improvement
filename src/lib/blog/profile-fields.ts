@@ -15,6 +15,8 @@ export type ProfileFields = {
   name: string;
   slug: string;
   role: TeamBadgeRole;
+  /** The founder's profile: its comments say "RepGet Founder" whatever the role (client, 2026-12-04). */
+  founder: boolean;
   pictureUrl: string | null;
   linkUrl: string | null;
   sortOrder: number;
@@ -25,6 +27,7 @@ export type ProfileFieldsInput = {
   name?: unknown;
   slug?: unknown;
   role?: unknown;
+  founder?: unknown;
   pictureUrl?: unknown;
   linkUrl?: unknown;
   sortOrder?: unknown;
@@ -87,7 +90,7 @@ export function cleanProfileFields(input: ProfileFieldsInput): { ok: true; field
   if (linkUrl === undefined) return { ok: false, error: "The link must be a path on this site or an http(s) address" };
   const order = Number(input.sortOrder ?? 0);
   if (!Number.isInteger(order) || order < 0 || order > 9999) return { ok: false, error: "The order is a whole number from 0 to 9999" };
-  return { ok: true, fields: { name, slug, role: role as TeamBadgeRole, pictureUrl, linkUrl, sortOrder: order, active: input.active !== false } };
+  return { ok: true, fields: { name, slug, role: role as TeamBadgeRole, founder: input.founder === true, pictureUrl, linkUrl, sortOrder: order, active: input.active !== false } };
 }
 
 /**
