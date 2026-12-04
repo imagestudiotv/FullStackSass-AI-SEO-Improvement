@@ -21,7 +21,7 @@ import { createTestDb, type TestDb } from "@/test/db";
 
 /**
  * The Network on a disposable database replayed from the real migrations
- * (0109 included): profile creation and the backfill (idempotent, test sites
+ * (0110 included): profile creation and the backfill (idempotent, test sites
  * skipped, team and story handles kept), the directory's order, upvotes and
  * the team's daily round, the message limits, the feed's posting, reporting
  * and removal, the link-state sync and the emails.

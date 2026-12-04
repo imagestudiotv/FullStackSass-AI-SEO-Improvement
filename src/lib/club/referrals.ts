@@ -10,8 +10,8 @@ import type { Executor } from "@/lib/db/types";
 import { NETWORK_REF_COOKIE, REFERRAL_PROMO_CREDITS } from "./engage-config";
 import { parseNetworkRefCookie, referralOutcome } from "./engage-rules";
 import { notify } from "./notifications";
-import { grantPromoCredits } from "./promo-credits";
 import { awardRp } from "./reputation";
+import { grantReward } from "./reward-grants";
 
 /**
  * Network referrals (design inviteFriendsPanel; decisions 2026-12-04): each
@@ -21,7 +21,7 @@ import { awardRp } from "./reputation";
  * referred account). It is validated when that account has verified its
  * email AND added a website (and is not in the referrer's own workspace):
  * then the referrer earns +100 reputation and 5 promo credits (through the
- * monetisation wave's grantPromoCredits; a stub until it lands), and five
+ * promo-credit wallet: reward-grants.ts records and applies it once), and five
  * validated referrals unlock the one-time "7 days of Network Pro" milestone.
  *
  * Separate from the legacy credit referrals ("ref" cookie, lib/referrals)
@@ -114,7 +114,8 @@ export async function validateClubReferrals(options: { now?: Date; limit?: numbe
     if (won.length === 0) continue;
     validated += 1;
     await awardRp({ profileId: row.referrerProfileId, reason: "referral", eventKey: `referral:${row.referredUserId}`, sourceUserId: row.referredUserId, now }, executor);
-    await grantPromoCredits({
+    await grantReward({
+      kind: "promo_credits",
       profileId: row.referrerProfileId,
       organizationId: row.referrerOrg ?? null,
       amount: REFERRAL_PROMO_CREDITS,

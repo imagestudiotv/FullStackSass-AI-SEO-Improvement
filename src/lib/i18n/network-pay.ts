@@ -14,7 +14,7 @@ import { NETWORK_PAY_DE, NETWORK_PAY_ES, NETWORK_PAY_FR, NETWORK_PAY_IT, NETWORK
 export type OfferCopy = { label: string; title: string; desc: string; duration: string; cta: string };
 
 export type NetworkPayCopy = {
-  menu: { visibility: string; analytics: string; promote: string; link: string; credits: string; pro: string };
+  menu: { analytics: string; promote: string; link: string; credits: string; pro: string };
   common: {
     payCard: string;
     payPayPal: string;
@@ -224,7 +224,7 @@ export type NetworkPayCopy = {
 };
 
 const en: NetworkPayCopy = {
-  menu: { visibility: "VISIBILITY", analytics: "Analytics", promote: "Promote", link: "Website link", credits: "Credits & referrals", pro: "Network Pro" },
+  menu: { analytics: "Analytics", promote: "Promote", link: "Website link", credits: "Credits & referrals", pro: "Network Pro" },
   common: {
     payCard: "Pay by card",
     payPayPal: "Pay with PayPal",

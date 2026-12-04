@@ -36,7 +36,7 @@ export async function loadViewer(): Promise<ClubViewer> {
     const unread = await unreadCount(profiles.map((profile) => profile.id));
     return { signedIn: true, userId, profiles, acting, unread };
   } catch (error) {
-    // Before migration 0109, or a database hiccup: the page still renders, as for a member with no profile.
+    // Before migration 0110, or a database hiccup: the page still renders, as for a member with no profile.
     console.error("[club] the viewer's profiles could not be read", error);
     return { signedIn: true, userId, profiles: [], acting: null, unread: 0 };
   }

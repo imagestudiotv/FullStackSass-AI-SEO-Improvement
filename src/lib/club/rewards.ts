@@ -11,15 +11,15 @@ import { dayOf, milestoneStates, shiftDay, streakStats, type MilestoneState, typ
 import { notify } from "./notifications";
 import { canActAs } from "./ownership";
 import { grantProfileBoost, grantProTrialDays } from "./pro-grants";
-import { grantPromoCredits } from "./promo-credits";
+import { grantReward } from "./reward-grants";
 
 /**
  * Network Rewards (design networkRewardsPanel): a qualifying activity on a
  * UTC day (a live post, a genuine upvote received, a helpful endorsement
  * received) makes the day count; consecutive days are the streak; streak
  * and referral milestones are claimed once each (club_reward_claims), and
- * what they grant goes through the monetisation wave's functions (stubs
- * until it lands: promo-credits.ts, pro-grants.ts).
+ * what they grant is recorded and applied once through the monetisation
+ * code (reward-grants.ts, pro-grants.ts).
  */
 
 /** Records a qualifying activity (idempotent per task and source). */
@@ -95,11 +95,11 @@ export async function claimMilestone(
     .onConflictDoNothing()
     .returning({ id: clubRewardClaims.id });
   if (claimed.length === 0) return { ok: false, error: "claimed" };
-  // The grant functions (monetisation wave; stubs for now) use their own connection and an idempotency key.
+  // The grants (reward-grants.ts: recorded, then applied once through the monetisation code) use their own connection and an idempotency key.
   if (milestone.grant.kind === "promo_credits") {
-    await grantPromoCredits({ profileId: input.profileId, organizationId: profile?.organizationId ?? null, amount: milestone.grant.amount, reason: `network_${milestone.id}`, idempotencyKey: key });
+    await grantReward({ kind: "promo_credits", profileId: input.profileId, organizationId: profile?.organizationId ?? null, amount: milestone.grant.amount, reason: `network_${milestone.id}`, idempotencyKey: key });
   } else if (milestone.grant.kind === "pro_trial_days") {
-    await grantProTrialDays({ organizationId: profile!.organizationId!, days: milestone.grant.amount, idempotencyKey: key });
+    await grantProTrialDays({ organizationId: profile!.organizationId!, profileId: input.profileId, days: milestone.grant.amount, idempotencyKey: key });
   } else {
     await grantProfileBoost({ profileId: input.profileId, hours: milestone.grant.amount, idempotencyKey: key });
   }

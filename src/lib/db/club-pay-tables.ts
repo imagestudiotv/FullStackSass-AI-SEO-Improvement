@@ -24,6 +24,8 @@ export type ClubPurchaseDetails = {
   postId?: string;
   /** Sponsored article / newsletter spotlight: the request form. */
   request?: { email: string; website: string; message: string };
+  /** A free engagement reward (provider "reward"): its club_reward_grants idempotency key. */
+  rewardKey?: string;
   /** Where the buyer was, to send them back there. */
   returnPath?: string;
 };
@@ -45,7 +47,7 @@ export const clubPurchases = pgTable(
     userId: text("user_id").references(() => user.id, { onDelete: "set null" }),
     /** lib/club/pay-config.ts ClubProductId. */
     product: text("product").notNull(),
-    /** "stripe" | "paypal" | "credits". */
+    /** "stripe" | "paypal" | "credits" | "reward" (an engagement reward, free: lib/club/reward-grants.ts). */
     provider: text("provider").notNull(),
     /** "pending" | "paid" | "failed" | "cancelled". */
     status: text("status").default("pending").notNull(),
@@ -71,7 +73,7 @@ export const clubPurchases = pgTable(
     uniqueIndex("club_purchases_paypal_order_uidx").on(table.paypalOrderId).where(sql`${table.paypalOrderId} is not null`),
     index("club_purchases_profile_created_idx").on(table.profileId, table.createdAt),
     index("club_purchases_status_product_idx").on(table.status, table.product),
-    check("club_purchases_provider_check", sql`${table.provider} in ('stripe', 'paypal', 'credits')`),
+    check("club_purchases_provider_check", sql`${table.provider} in ('stripe', 'paypal', 'credits', 'reward')`),
     check("club_purchases_status_check", sql`${table.status} in ('pending', 'paid', 'failed', 'cancelled')`),
     check(
       "club_purchases_request_status_check",
@@ -99,7 +101,7 @@ export const clubMemberships = pgTable(
     product: text("product").notNull(),
     /** "month" | "year". */
     interval: text("interval").notNull(),
-    /** "stripe" | "paypal". */
+    /** "stripe" | "paypal" | "reward" (free Pro days from an engagement reward; never renews). */
     provider: text("provider").notNull(),
     /** Stripe's subscription status, or "active" / "expired" for a prepaid PayPal interval. */
     status: text("status").notNull(),
@@ -116,7 +118,7 @@ export const clubMemberships = pgTable(
     index("club_memberships_profile_product_idx").on(table.profileId, table.product),
     check("club_memberships_product_check", sql`${table.product} in ('pro', 'dofollow')`),
     check("club_memberships_interval_check", sql`${table.interval} in ('month', 'year')`),
-    check("club_memberships_provider_check", sql`${table.provider} in ('stripe', 'paypal')`),
+    check("club_memberships_provider_check", sql`${table.provider} in ('stripe', 'paypal', 'reward')`),
   ],
 );
 

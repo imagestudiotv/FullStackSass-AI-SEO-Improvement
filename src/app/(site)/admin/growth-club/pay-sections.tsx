@@ -8,7 +8,8 @@ import { AdminSection } from "../_ui/page";
 import { CancelPromotionButton, GrantCreditsForm, RequestStatusControl } from "./pay-controls";
 
 const when = (value: Date | null) => (value ? formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : "-");
-const money = (row: { provider: string; amountCents: number; creditsPaid: number }) => (row.provider === "credits" ? `${row.creditsPaid} credits` : formatEuro(row.amountCents, "en"));
+const money = (row: { provider: string; amountCents: number; creditsPaid: number }) =>
+  row.provider === "credits" ? `${row.creditsPaid} credits` : row.provider === "reward" ? "free reward" : formatEuro(row.amountCents, "en");
 
 /**
  * Admin -> Growth Club, the paid side (docs/network.md "Monetisation"):

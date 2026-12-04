@@ -37,7 +37,7 @@ export function feedMetadata(locale: Locale): Metadata {
 
 export type FeedSearch = { sort?: string; topic?: string; limit?: string };
 
-/** The rails' data, shared by every Network page; empty before migration 0109. */
+/** The rails' data, shared by every Network page; empty before migration 0110. */
 export async function railData(): Promise<{ ranking: ClubCard[]; topics: { topic: string; posts: number }[] }> {
   try {
     const [ranking, topics] = await Promise.all([miniRanking(3), trendingTopics(5)]);

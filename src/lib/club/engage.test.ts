@@ -4,7 +4,19 @@ import { and, eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
-import { clubActivityDays, clubNotifications, clubProfiles, clubReferrals, clubRewardClaims, clubRewardGrants, clubRpEvents, websites } from "@/lib/db/schema";
+import {
+  clubActivityDays,
+  clubMemberships,
+  clubNotifications,
+  clubProfiles,
+  clubPromotions,
+  clubPurchases,
+  clubReferrals,
+  clubRewardClaims,
+  clubRewardGrants,
+  clubRpEvents,
+  websites,
+} from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -13,7 +25,9 @@ import { createTestDb, type TestDb } from "@/test/db";
  * day, never for self-votes or members without a profile), level-up
  * notifications, streak milestones claimed once, the validated-referral
  * rule end to end, ownership verification with DNS and fetch mocked,
- * comments' helpful endorsements, polls, saves and challenges.
+ * comments' helpful endorsements, polls, saves and challenges, and the
+ * reward grants applied once through the monetisation code (wallet, reward
+ * Pro membership, boost promotion).
  */
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
@@ -27,9 +41,13 @@ import { addComment, reportComment, toggleCommentUpvote } from "./comments";
 import { onPostPublished, onPostRemoved, onPostUpvoteToggled, syncProfileMilestones } from "./engage-hooks";
 import { createPost, togglePostUpvote } from "./feed";
 import { createPollPost, pollsFor, votePoll } from "./polls";
+import { proState } from "./pro";
+import { grantProfileBoost, grantProTrialDays } from "./pro-grants";
 import { ensureClubProfileForWebsite } from "./profiles";
+import { promoBalance } from "./promo-credits";
 import { recordClubReferral, validateClubReferrals } from "./referrals";
 import { awardRp, rpTotal } from "./reputation";
+import { applyPendingRewardGrants, applyRewardGrant, recordRewardGrant } from "./reward-grants";
 import { claimMilestone, recordActivity, rewardsSummary } from "./rewards";
 import { listSavedPosts, toggleSave } from "./saves";
 import { ensureVerification, verifiedProfiles, verifyProfileDomain, type OwnershipDeps } from "./verification";
@@ -177,6 +195,9 @@ describe("streak milestones", () => {
     const grants = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.profileId, a.profileId));
     expect(grants).toHaveLength(1);
     expect(grants[0]).toMatchObject({ kind: "promo_credits", amount: 5, organizationId: a.orgId, idempotencyKey: `club-milestone:${a.profileId}:streak-7` });
+    // Applied to the real wallet, once.
+    expect(grants[0].appliedAt).not.toBeNull();
+    expect(await promoBalance(a.profileId)).toBe(5);
   });
 });
 
@@ -199,6 +220,8 @@ describe("referrals", () => {
     expect(await rpTotal(referrer.profileId)).toBe(100);
     const grants = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.profileId, referrer.profileId));
     expect(grants).toEqual([expect.objectContaining({ kind: "promo_credits", amount: 5 })]);
+    expect(grants[0].appliedAt).not.toBeNull();
+    expect(await promoBalance(referrer.profileId)).toBe(5);
     const [row] = await test.db.select().from(clubReferrals).where(eq(clubReferrals.referredUserId, newcomer));
     expect(row.validatedAt).not.toBeNull();
   });
@@ -318,5 +341,67 @@ describe("polls, saves and challenges", () => {
     expect(await setChallenge({ userId: a.ownerId, profileId: a.profileId, challengeId: "seven-day-sprint", complete: true })).toEqual({ ok: true, status: "complete" });
     expect(Object.fromEntries(await challengeProgress(a.profileId))).toEqual({ "seven-day-sprint": "complete" });
     expect(await rpTotal(a.profileId)).toBe(0);
+  });
+});
+
+describe("reward grants", () => {
+  it("give 7 days of Network Pro once, as a reward membership that never renews", async () => {
+    const a = await member_();
+    const key = `club-milestone:${a.profileId}:referral-5`;
+    const before = Date.now();
+    const [one, two] = await Promise.all([
+      grantProTrialDays({ organizationId: a.orgId, profileId: a.profileId, days: 7, idempotencyKey: key }),
+      grantProTrialDays({ organizationId: a.orgId, profileId: a.profileId, days: 7, idempotencyKey: key }),
+    ]);
+    expect([one, two].filter(Boolean)).toHaveLength(1);
+    expect(await grantProTrialDays({ organizationId: a.orgId, profileId: a.profileId, days: 7, idempotencyKey: key })).toBe(false);
+    const memberships = await test.db.select().from(clubMemberships).where(eq(clubMemberships.profileId, a.profileId));
+    expect(memberships).toHaveLength(1);
+    expect(memberships[0]).toMatchObject({ product: "pro", provider: "reward", status: "active", cancelAtPeriodEnd: true });
+    const days = (memberships[0].currentPeriodEnd!.getTime() - before) / DAY;
+    expect(days).toBeGreaterThan(6.9);
+    expect(days).toBeLessThan(7.1);
+    const state = await proState(a.profileId);
+    expect(state).toMatchObject({ pro: true, source: "membership" });
+    const purchases = await test.db.select().from(clubPurchases).where(eq(clubPurchases.profileId, a.profileId));
+    expect(purchases).toEqual([expect.objectContaining({ provider: "reward", status: "paid", amountCents: 0, product: "pro_month" })]);
+    const [grant] = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.idempotencyKey, key));
+    expect(grant).toMatchObject({ kind: "pro_trial_days", amount: 7, profileId: a.profileId });
+    expect(grant.appliedAt).not.toBeNull();
+    expect(await applyRewardGrant(grant.id)).toEqual({ applied: false, reason: "already" });
+  });
+
+  it("give a 24-hour boost once, as a sponsored promotion", async () => {
+    const a = await member_();
+    const key = `club-milestone:${a.profileId}:streak-30`;
+    expect(await grantProfileBoost({ profileId: a.profileId, hours: 24, idempotencyKey: key })).toBe(true);
+    expect(await grantProfileBoost({ profileId: a.profileId, hours: 24, idempotencyKey: key })).toBe(false);
+    const promotions = await test.db.select().from(clubPromotions).where(eq(clubPromotions.profileId, a.profileId));
+    expect(promotions).toHaveLength(1);
+    expect(promotions[0]).toMatchObject({ kind: "quick_boost", label: "sponsored" });
+    expect(promotions[0].endsAt.getTime() - promotions[0].startsAt.getTime()).toBe(DAY);
+  });
+
+  it("left unapplied are applied by the daily retry, once", async () => {
+    const a = await member_();
+    const key = `retry:${tag()}`;
+    // Recorded for the workspace only (its wallet is its first visible profile), not applied yet.
+    const recorded = await recordRewardGrant({ kind: "promo_credits", organizationId: a.orgId, amount: 3, reason: "network_test", idempotencyKey: key });
+    expect(recorded.created).toBe(true);
+    expect(await promoBalance(a.profileId)).toBe(0);
+    const [first, second] = await Promise.all([applyPendingRewardGrants(), applyPendingRewardGrants()]);
+    expect(first + second).toBeGreaterThanOrEqual(1);
+    expect(await applyPendingRewardGrants()).toBe(0);
+    expect(await promoBalance(a.profileId)).toBe(3);
+    const [grant] = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.idempotencyKey, key));
+    expect(grant).toMatchObject({ profileId: a.profileId });
+    expect(grant.appliedAt).not.toBeNull();
+  });
+
+  it("stay unapplied while there is no profile to receive them", async () => {
+    const recorded = await recordRewardGrant({ kind: "promo_credits", organizationId: `org_${tag()}`, amount: 2, reason: "network_test", idempotencyKey: `none:${tag()}` });
+    expect(await applyRewardGrant(recorded.id!)).toEqual({ applied: false, reason: "no_profile" });
+    const [grant] = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.id, recorded.id!));
+    expect(grant.appliedAt).toBeNull();
   });
 });

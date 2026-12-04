@@ -69,6 +69,11 @@ function addInterval(from: Date, interval: "month" | "year"): Date {
  * running membership of the product (so paying again extends it), or now.
  */
 async function prepaidEnd(tx: Executor, profileId: string, product: "pro" | "dofollow", interval: "month" | "year", now: Date): Promise<Date> {
+  return addInterval(await prepaidStart(tx, profileId, product, now), interval);
+}
+
+/** Where a prepaid period starts: the end of the latest running membership of the product, or now. */
+async function prepaidStart(tx: Executor, profileId: string, product: "pro" | "dofollow", now: Date): Promise<Date> {
   const [latest] = await tx
     .select({ end: clubMemberships.currentPeriodEnd })
     .from(clubMemberships)
@@ -82,7 +87,40 @@ async function prepaidEnd(tx: Executor, profileId: string, product: "pro" | "dof
     )
     .orderBy(desc(clubMemberships.currentPeriodEnd))
     .limit(1);
-  return addInterval(latest?.end && latest.end > now ? latest.end : now, interval);
+  return latest?.end && latest.end > now ? latest.end : now;
+}
+
+/**
+ * Free Network Pro days from an engagement reward (lib/club/reward-grants.ts,
+ * "5 validated referrals = 7 days of Pro"), inside the caller's transaction:
+ * a membership (provider "reward", status active, cancel_at_period_end so it
+ * never renews or shows a renewal) from the end of the profile's running Pro
+ * (or now) for `days`. One per reward purchase row (unique purchase_id).
+ */
+export async function grantRewardMembership(
+  tx: Executor,
+  input: { profileId: string; organizationId: string | null; purchaseId: string; days: number },
+  now: Date = new Date(),
+): Promise<Date> {
+  const start = await prepaidStart(tx, input.profileId, "pro", now);
+  const end = new Date(start.getTime() + input.days * DAY_MS);
+  await tx
+    .insert(clubMemberships)
+    .values({
+      profileId: input.profileId,
+      organizationId: input.organizationId,
+      product: "pro",
+      interval: "month",
+      provider: "reward",
+      status: "active",
+      purchaseId: input.purchaseId,
+      currentPeriodEnd: end,
+      cancelAtPeriodEnd: true,
+      createdAt: now,
+      updatedAt: now,
+    })
+    .onConflictDoNothing();
+  return end;
 }
 
 /** The bought dofollow lasts to the period end plus the grace; it never shortens an end already granted. */

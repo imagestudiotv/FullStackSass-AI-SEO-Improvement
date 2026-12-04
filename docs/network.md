@@ -32,7 +32,11 @@ because "network" is already taken by the **Partner Network** (the managed backl
 - All 6 languages (en es fr it de ro) for the public pages and the emails.
 - Ads in the feed: the blog's AdSense display unit (`NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_END`).
 
-## Tables (`src/lib/db/club-tables.ts`, migration `drizzle/0109_network_base.sql`)
+## Tables (`src/lib/db/club-tables.ts`, migration `drizzle/0110_network.sql`)
+
+All three waves (base, monetisation, engagement) ship as ONE migration, `drizzle/0110_network.sql`
+(28 new tables, RLS on every one; the only change to an existing table widens
+`paypal_orders_purpose_check` with `club_purchase`). It follows `0109_dec4_blog_founder`.
 
 Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled with no policy
 (server-only access, like every other table; checked by `rls.postgres.test.ts`).
@@ -196,7 +200,7 @@ backfill only runs when an administrator presses its button.
 ## Monetisation (wave 2, 2026-12-04)
 
 Everything the Network sells: the dofollow link upgrade, Network Pro, promo credits, paid
-promotions and the two editorial requests. Migration `drizzle/0110_network_monetisation.sql`
+promotions and the two editorial requests. Migration `drizzle/0110_network.sql`
 (tables in `src/lib/db/club-pay-tables.ts`, re-exported by `schema.ts`; RLS on like every table;
 it also widens `paypal_orders_purpose_check` with `club_purchase`). Every price, duration and
 allowance is in `src/lib/club/pay-config.ts`.
@@ -364,7 +368,7 @@ Also: the existing Stripe webhook endpoint must keep sending `checkout.session.c
 first) before deploying.
 ## Wave 2: engagement (reputation, rewards, referrals, comments, polls, verification)
 
-Branch `feat/network-engagement`, migration `drizzle/0110_network_engagement.sql` (13 new tables,
+Branch `feat/network-engagement`, migration `drizzle/0110_network.sql` (13 of its tables,
 RLS on; the only change to an existing table is `club_reports.target_type` also accepting
 `comment`). Tables: `src/lib/db/club-engage-tables.ts` (re-exported at the end of `schema.ts`).
 Numbers and keys: `src/lib/club/engage-config.ts`; pure rules: `engage-rules.ts`; words (6
@@ -399,10 +403,17 @@ lock. Levels: Newcomer 0, Contributor 500, Established 2,000, Advanced 5,000, El
 received makes the UTC day count; streak = consecutive days (alive until the end of the next day).
 Milestones (best streak / validated referrals), each claimed once: 7 days = 5 promo credits, 14 = 10,
 30 = 24-hour profile boost, 5 referrals = 7 days of Network Pro (one-time, no renewal). Grants go
-through `promo-credits.ts` `grantPromoCredits` and `pro-grants.ts` `grantProTrialDays` /
-`grantProfileBoost` - **stubs** (`// STUB: replaced by feat/network-monetisation`) that only record
-the grant in `club_reward_grants`; the monetisation wave replaces them (same signatures) and applies
-unapplied rows.
+through `reward-grants.ts` `grantReward` (and `pro-grants.ts` `grantProTrialDays` /
+`grantProfileBoost`, which call it): the grant is recorded in `club_reward_grants` (unique
+idempotency key, `applied_at` null), then applied in ONE transaction that locks the row, skips it
+if `applied_at` is set, writes the real grant and sets `applied_at` - promo credits into the
+wallet (`promo-credits.ts` `grantPromoCredits`, same idempotency key, kind `reward`), Pro days as
+a `club_memberships` row with provider `reward` (`fulfil.ts` `grantRewardMembership`: from the
+end of a running Pro, `cancel_at_period_end` so it never renews), a boost as a 24-hour Quick Boost
+promotion (`promotions.ts` `startPromotion` with `days`). Pro days and boosts are free
+`club_purchases` rows (provider `reward`, 0 EUR, paid, `details.rewardKey`). A grant that could not
+be applied (e.g. no profile yet) stays unapplied; `club-pay-daily` retries it
+(`applyPendingRewardGrants`).
 
 **Referrals** (`referrals.ts`): `/network/join/<handle>` (route handler) sets `repget_network_ref`
 (profile id + time, 30 days) and redirects to `/sign-up`; the Better Auth user-create hook

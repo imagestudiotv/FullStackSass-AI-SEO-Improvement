@@ -25,7 +25,7 @@ import { clubProfiles, websites } from "@/lib/db/schema";
  * - club-badge-weekly: the RepGet-link check that keeps a Free profile
  *   dofollow.
  *
- * Every step tolerates the tables not existing yet (migration 0109 not
+ * Every step tolerates the tables not existing yet (migration 0110 not
  * applied): it logs and does nothing.
  */
 
@@ -36,7 +36,7 @@ async function guarded<T>(label: string, work: () => Promise<T>, fallback: T): P
     return await work();
   } catch (error) {
     if (isMissingClubSchema(error)) {
-      console.warn(`[club] ${label}: the Network tables do not exist yet (migration 0109)`);
+      console.warn(`[club] ${label}: the Network tables do not exist yet (migration 0110)`);
       return fallback;
     }
     throw error;

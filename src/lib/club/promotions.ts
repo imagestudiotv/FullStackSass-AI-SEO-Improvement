@@ -112,10 +112,12 @@ export async function sponsoredPosts(limit: number, executor: Executor = db, now
  * Starts the promotion a purchase paid for, inside the fulfilment's
  * transaction. One per purchase (unique purchase_id): a replay finds it and
  * adds nothing. Bought again while one runs, it starts when that one ends.
+ * `days` overrides the product's length, for an engagement reward's boost
+ * (lib/club/reward-grants.ts); a purchase always runs the product's own.
  */
 export async function startPromotion(
   tx: Executor,
-  input: { purchaseId: string; profileId: string; product: ClubProductId; postId?: string | null },
+  input: { purchaseId: string; profileId: string; product: ClubProductId; postId?: string | null; days?: number },
   now: Date = new Date(),
 ): Promise<boolean> {
   const product = CLUB_PRODUCTS[input.product];
@@ -134,7 +136,7 @@ export async function startPromotion(
       ),
     );
   const latestEnd = latest?.endsAt ? new Date(latest.endsAt) : null;
-  const window = promotionWindow(product.days, latestEnd, now);
+  const window = promotionWindow(input.days && input.days > 0 ? input.days : product.days, latestEnd, now);
   const rows = await tx
     .insert(clubPromotions)
     .values({ profileId: input.profileId, postId, kind: input.product, label: product.label, purchaseId: input.purchaseId, ...window, createdAt: now })

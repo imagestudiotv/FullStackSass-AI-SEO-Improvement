@@ -29,7 +29,7 @@ function isUniqueViolation(error: unknown): boolean {
   return (e?.code ?? e?.cause?.code) === "23505";
 }
 
-/** True for "relation does not exist" (before migration 0109). */
+/** True for "relation does not exist" (before migration 0110). */
 export function isMissingClubSchema(error: unknown): boolean {
   const e = error as { code?: string; cause?: { code?: string } } | null;
   const code = e?.code ?? e?.cause?.code;
@@ -589,7 +589,7 @@ export async function organizationProfiles(organizationId: string, executor: Exe
     .orderBy(asc(clubProfiles.createdAt));
 }
 
-/** Visible profiles for the sitemap (/@<handle>); empty before migration 0109. */
+/** Visible profiles for the sitemap (/@<handle>); empty before migration 0110. */
 export async function clubSitemapProfiles(executor: Executor = db): Promise<{ handle: string; updatedAt: Date }[]> {
   if (executor === db && !isDatabaseConfigured()) return [];
   try {

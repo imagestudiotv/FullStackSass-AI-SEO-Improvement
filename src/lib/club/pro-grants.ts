@@ -1,38 +1,30 @@
-// STUB: replaced by feat/network-monetisation
-//
-// Network Pro and paid promotions (profile boosts) belong to the
-// monetisation wave. Until it lands, these record the intent in the
-// engagement wave's own ledger (club_reward_grants, applied_at null): the
-// real implementations keep these exact signatures and apply every
-// unapplied "pro_trial_days" / "profile_boost_hours" row once. The
-// "7 days of Network Pro" reward is one-time and never renews by itself.
 import "server-only";
 
-import { db } from "@/lib/db";
-import { clubRewardGrants } from "@/lib/db/schema";
+import { grantReward } from "./reward-grants";
 
-async function record(
-  values: { profileId: string | null; organizationId: string | null; kind: "pro_trial_days" | "profile_boost_hours"; amount: number; reason: string; idempotencyKey: string },
-): Promise<boolean> {
-  try {
-    const rows = await db.insert(clubRewardGrants).values(values).onConflictDoNothing().returning({ id: clubRewardGrants.id });
-    return rows.length > 0;
-  } catch (error) {
-    console.error(`[club] ${values.kind} grant could not be recorded`, { key: values.idempotencyKey }, error);
-    return false;
-  }
+/**
+ * The engagement wave's Pro and boost rewards (docs/network.md, "Rewards"),
+ * applied through the monetisation code by reward-grants.ts: recorded in
+ * club_reward_grants (one row per idempotency key), then applied once in a
+ * transaction - Pro days as a "reward" Network Pro membership (fulfil.ts
+ * grantRewardMembership: never renews), a boost as a sponsored Explore
+ * promotion (promotions.ts startPromotion) of `hours`. Never throw; a grant
+ * that could not be applied stays recorded for the daily job's retry.
+ */
+
+/** "7 days of Network Pro" for a workspace's profile (the earning profile when given), once per key; never auto-renews. Returns whether the grant was new. */
+export async function grantProTrialDays(input: { organizationId: string; days: number; idempotencyKey: string; profileId?: string | null }): Promise<boolean> {
+  return grantReward({
+    kind: "pro_trial_days",
+    profileId: input.profileId ?? null,
+    organizationId: input.organizationId,
+    amount: input.days,
+    reason: "network_reward",
+    idempotencyKey: input.idempotencyKey,
+  });
 }
 
-/** STUB: "7 days of Network Pro" for a workspace, once per key; never auto-renews. Never throws. */
-export async function grantProTrialDays(input: { organizationId: string; days: number; idempotencyKey: string }): Promise<boolean> {
-  return record(
-    { profileId: null, organizationId: input.organizationId, kind: "pro_trial_days", amount: Math.max(0, Math.floor(input.days)), reason: "network_reward", idempotencyKey: input.idempotencyKey },
-  );
-}
-
-/** STUB: a free profile boost (a sponsored placement, separate from organic ranking), once per key. Never throws. */
+/** A free profile boost (a sponsored placement, separate from organic ranking) for `hours`, once per key. Returns whether the grant was new. */
 export async function grantProfileBoost(input: { profileId: string; hours: number; idempotencyKey: string }): Promise<boolean> {
-  return record(
-    { profileId: input.profileId, organizationId: null, kind: "profile_boost_hours", amount: Math.max(0, Math.floor(input.hours)), reason: "network_reward", idempotencyKey: input.idempotencyKey },
-  );
+  return grantReward({ kind: "profile_boost_hours", profileId: input.profileId, amount: input.hours, reason: "network_reward", idempotencyKey: input.idempotencyKey });
 }

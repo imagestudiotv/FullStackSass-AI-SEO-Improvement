@@ -479,7 +479,7 @@ export async function postEngagement(postId: string, viewerId: string | null): P
   /*
     Names open the author's Network profile, /@<handle> (Daniel, 2026-12-04):
     RepGet's own profiles by their blog profile, members by their workspace's
-    first visible profile. Before migration 0109, or on any failure, the
+    first visible profile. Before migration 0110, or on any failure, the
     names keep their old links (a profile's website) or none.
   */
   const [teamHandles, memberHandles] = await Promise.all([

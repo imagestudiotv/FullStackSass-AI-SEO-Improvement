@@ -58,7 +58,8 @@ export async function getGrowthClubPayAdmin() {
     recentPromoGrants(),
     db
       .select({
-        paid: sql<number>`count(*) filter (where ${clubPurchases.status} = 'paid')::int`,
+        // Free engagement rewards (provider "reward") are listed but are not sales.
+        paid: sql<number>`count(*) filter (where ${clubPurchases.status} = 'paid' and ${clubPurchases.provider} <> 'reward')::int`,
         revenue: sql<number>`coalesce(sum(${clubPurchases.amountCents}) filter (where ${clubPurchases.status} = 'paid'), 0)::int`,
         pending: sql<number>`count(*) filter (where ${clubPurchases.status} = 'pending')::int`,
       })

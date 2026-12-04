@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, useTransition } from "react";
 
 import { hideByTokenAction } from "@/lib/club/actions";
@@ -27,9 +28,9 @@ export function HideProfileForm({
           <Icon name="checkcircle" /> {copy.doneTitle}
         </p>
         <p className="sub">{copy.doneBody}</p>
-        <a className="btn" href="/network/profile">
+        <Link className="btn" href="/network/profile">
           {copy.dashboard}
-        </a>
+        </Link>
       </>
     );
   }
