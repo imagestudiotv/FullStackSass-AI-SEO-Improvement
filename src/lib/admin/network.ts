@@ -655,7 +655,7 @@ export async function approveForRelease(input: {
   }
   // After the commit: delivery follows the customer's mode and planned day.
   const release = await releaseAfterApproval(input.articleId);
-  // Step 2 of the two-step flow: the customer is told their article is ready.
+  // The customer is told their article is ready, with the two-step flow on or off.
   await notifyReady(input.articleId, release);
   refresh(input.articleId);
   return { ok: true, data: { placements: approved.placements, release } };

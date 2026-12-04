@@ -484,6 +484,18 @@ export async function claimDispatch(input: {
     if (lastSent && lastSent.revisionHash === revisionHash && lastSent.requestedStatus === status && !(existingDraft && lastSent.remoteStatus !== "publish")) {
       return { ok: false, reason: "already_sent" } as const;
     }
+    /*
+      This exact revision is already LIVE on the site, and nobody pressed for
+      this send: an automatic path (the daily release, an approval, a plugin's
+      due feed) has nothing to deliver. Without this a "CMS draft on the planned
+      day" release that picked the article up while the customer's Publish now
+      was on its way would send it again as a draft - turning the live post
+      back into one (client ticket, 2026-12-04). A person's press still decides.
+    */
+    const pressed = input.trigger === "manual" || (input.trigger === "plugin" && (row.publishRequested === "publish" || row.publishRequested === "draft"));
+    if (!pressed && lastSent && lastSent.revisionHash === revisionHash && (lastSent.remoteStatus ?? lastSent.requestedStatus) === "publish") {
+      return { ok: false, reason: "already_sent" } as const;
+    }
 
     if (input.refuseAfterUncertain) {
       const [last] = await tx

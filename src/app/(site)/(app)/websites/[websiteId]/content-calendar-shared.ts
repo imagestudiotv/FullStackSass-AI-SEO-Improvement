@@ -1,5 +1,7 @@
 import type { Locale } from "@/lib/i18n/config";
 import { intlTag } from "@/lib/i18n/format";
+import { emptyCounts, type QueueCounts, type QueueState } from "@/lib/articles/publishing-queue-state";
+import { matchesCalendarFilter, type CalendarFilter } from "@/lib/articles/publishing-filters";
 
 /**
  * The calendar's pure parts (content-calendar.tsx), kept apart from the
@@ -62,4 +64,50 @@ export function calendarCounts(
     else counts.queued += 1;
   }
   return counts;
+}
+
+/*
+  The publishing centre's states on the calendar (client design, 2026-12-04,
+  repget-publishing-experience-v2.html: calendar(), dayCard()).
+*/
+
+/**
+ * An article's state when the page's queue has none for it - only possible
+ * for an article written after the page loaded - from its own status.
+ */
+export function stateFromStatus(status: string): QueueState {
+  if (status === "published") return "published";
+  if (status === "generating" || status === "queued" || status === "preparing") return "writing";
+  if (status === "failed") return "warning";
+  return "review";
+}
+
+/** One plan item's state: its article's, or "planned" while nothing is written. */
+export function itemState(
+  itemId: string,
+  articleByItem: Map<string, { id: string; status: string }>,
+  byArticle: Record<string, QueueState>,
+): QueueState {
+  const article = articleByItem.get(itemId);
+  if (!article) return "planned";
+  return byArticle[article.id] ?? stateFromStatus(article.status);
+}
+
+/** How many plan items are in each state: the calendar filter bar's numbers. */
+export function stateCounts(states: readonly QueueState[]): QueueCounts {
+  const counts = emptyCounts();
+  for (const state of states) counts[state] += 1;
+  return counts;
+}
+
+/** The order a day cell's tags read in, as the design draws them. */
+export const DAY_TAG_ORDER: readonly QueueState[] = ["approved", "review", "warning", "scheduled", "published", "writing", "planned"];
+
+/**
+ * A day cell's tags under a filter: one per state present, with its count,
+ * in DAY_TAG_ORDER ("1 to publish", "2 to review", "3 Planned").
+ */
+export function dayTags(states: readonly QueueState[], filter: CalendarFilter = "all"): { state: QueueState; count: number }[] {
+  const counts = stateCounts(states.filter((state) => matchesCalendarFilter(state, filter)));
+  return DAY_TAG_ORDER.filter((state) => counts[state] > 0).map((state) => ({ state, count: counts[state] }));
 }

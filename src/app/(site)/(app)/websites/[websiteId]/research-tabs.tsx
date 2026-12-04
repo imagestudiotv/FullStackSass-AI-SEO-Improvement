@@ -20,6 +20,10 @@ import { toast } from "sonner";
 
 import { ArticleList } from "@/components/articles/article-list";
 import { ContentCalendar } from "./content-calendar";
+import { PlanBanner } from "./plan-banner";
+import type { ArticleFilter, ResearchTab } from "@/lib/articles/publishing-filters";
+import { readyCount, type QueueCounts, type QueueState } from "@/lib/articles/publishing-queue-state";
+import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
 import { useRefreshWhile } from "@/components/refresh-while";
 import { TablePager } from "@/components/table-pager";
 import { paginate } from "@/lib/pagination";
@@ -59,6 +63,17 @@ import {
 
 type ResearchTabsProps = {
   websiteId: string;
+  /**
+   * The publishing centre (lib/articles/publishing-queue.ts): every article's
+   * state and the counts, for the banner, the calendar and the Articles tab.
+   */
+  queue: { counts: QueueCounts; byArticle: Record<string, QueueState> };
+  /** The publishing centre's words, in the reader's language. */
+  pc: PublishingCenterCopy;
+  /** The tab to open on (?tab=articles from the dashboard); the content plan otherwise. */
+  initialTab?: ResearchTab;
+  /** The Articles filter to open on (?filter=ready); every article otherwise. */
+  initialFilter?: ArticleFilter;
   keywords: KeywordRow[];
   calendar: CalendarRow[];
   articles: ArticleRow[];
@@ -117,6 +132,10 @@ function difficultyLabel(
 
 export function ResearchTabs({
   websiteId,
+  queue,
+  pc,
+  initialTab = "calendar",
+  initialFilter = "all",
   keywords,
   calendar,
   articles,
@@ -134,6 +153,17 @@ export function ResearchTabs({
   const [busyId, setBusyId] = useState<string | null>(null);
   /** The add-keywords field. */
   const [newKeywords, setNewKeywords] = useState("");
+  /** The open tab and the Articles filter: the banner sets both at once. */
+  const [tab, setTab] = useState<ResearchTab>(initialTab);
+  const [articleFilter, setArticleFilter] = useState<ArticleFilter>(initialFilter);
+  const waiting = readyCount(queue.counts);
+  /** The banner's button: the Articles tab on "Ready", or on every article while nothing waits. */
+  const bannerFilter: ArticleFilter = waiting > 0 ? "ready" : "all";
+
+  function openQueue() {
+    setTab("articles");
+    setArticleFilter(bannerFilter);
+  }
 
   /*
     The Opportunities table, a page at a time.
@@ -363,7 +393,15 @@ export function ResearchTabs({
   }
 
   return (
-    <Tabs defaultValue="calendar">
+    <>
+    {/* What waits on the customer, under the research notice (client design, 2026-12-04). */}
+    <PlanBanner
+      counts={queue.counts}
+      pc={pc}
+      onReview={openQueue}
+      showing={tab === "articles" && articleFilter === bannerFilter}
+    />
+    <Tabs value={tab} onValueChange={(value) => setTab(value as ResearchTab)}>
       {/*
         Wraps on a narrow screen. Three tabs and a button on one unwrapping
         row measured 515px against a 390px phone, so the whole page scrolled
@@ -384,6 +422,12 @@ export function ResearchTabs({
           <TabsTrigger value="articles" className="min-h-11 flex-none">
             <FileText className="size-4" />
             {t.articlesTab} ({articles.length})
+            {/* How many wait on the customer, as on the menu (client design, 2026-12-04). */}
+            {waiting > 0 ? (
+              <span className="min-w-[22px] rounded-full bg-orange-100 px-1.5 text-center text-[11px] font-bold text-primary tabular-nums dark:bg-primary/15">
+                {waiting}
+              </span>
+            ) : null}
           </TabsTrigger>
           <TabsTrigger value="keywords" className="min-h-11 flex-none">
             <Search className="size-4" />
@@ -455,15 +499,14 @@ export function ResearchTabs({
           </Card>
         ) : (
         <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t.plannedArticles}</CardTitle>
-            <CardDescription>{t.plannedHelp}</CardDescription>
-          </CardHeader>
           <CardContent>
             <ContentCalendar
               websiteId={websiteId}
               calendar={calendar}
               articles={articles}
+              byArticle={queue.byArticle}
+              heading={{ title: t.plannedArticles, description: t.plannedHelp }}
+              pc={pc}
               t={tCalendar}
               tCommon={tCommon}
               tStatus={tStatus}
@@ -486,8 +529,9 @@ export function ResearchTabs({
                 {t.nothingWritten} <strong>{t.write}</strong>
               </p>
             ) : (
-              <ArticleList websiteId={websiteId} articles={articles} pending={pending} busyId={busyId}
-                onDelete={handleDeleteArticle} t={t} tStatus={tStatus} />
+              <ArticleList websiteId={websiteId} articles={articles} byArticle={queue.byArticle} counts={queue.counts}
+                filter={articleFilter} onFilter={setArticleFilter} pending={pending} busyId={busyId}
+                onDelete={handleDeleteArticle} t={t} tStatus={tStatus} pc={pc} />
             )}
           </CardContent>
         </Card>
@@ -686,5 +730,6 @@ export function ResearchTabs({
         </Card>
       </TabsContent>
     </Tabs>
+    </>
   );
 }

@@ -170,6 +170,35 @@ describe("SidebarNav", () => {
     expect(home(OTHER)).toContain(`href="/dashboard?site=${OTHER}"`);
   });
 
+  describe("the count beside Planned Articles (client design, 2026-12-04)", () => {
+    const badge = { websiteId: SITE, count: 3, label: "3 articles are waiting for your next action" };
+    const withBadge = (plannedBadge: { websiteId: string; count: number; label: string } | null) =>
+      renderToStaticMarkup(createElement(SidebarNav, { t: en.app.nav, selectedWebsiteId: SITE, addons: [], plannedBadge }));
+
+    it("shows the number on the Planned Articles link, with a sentence for a screen reader", () => {
+      const html = withBadge(badge);
+      const link = html.match(new RegExp(`<a href="/websites/${SITE}/content"[^>]*>.*?</a>`))?.[0] ?? "";
+      expect(link).toContain("data-planned-count");
+      expect(link).toContain(`<span aria-hidden="true">3</span>`);
+      expect(link).toContain(`<span class="sr-only">${badge.label}</span>`);
+      expect(html.match(/data-planned-count/g)).toHaveLength(1);
+      // The order test above still finds the label on its own.
+      expect(html).toContain(">Planned Articles<");
+    });
+
+    it("shows nothing when the count failed (null) or is 0", () => {
+      expect(withBadge(null)).not.toContain("data-planned-count");
+      expect(withBadge({ ...badge, count: 0 })).not.toContain("data-planned-count");
+    });
+
+    it("never shows one website's count beside another's link", () => {
+      state.pathname = `/websites/${OTHER}/content`;
+      const html = withBadge(badge);
+      expect(html).toContain(`href="/websites/${OTHER}/content"`);
+      expect(html).not.toContain("data-planned-count");
+    });
+  });
+
   it("lights the current page, and Settings for every settings tab", () => {
     state.pathname = `/websites/${SITE}/videos`;
     expect(render()).toMatch(new RegExp(`aria-current="page"[^>]*href="/websites/${SITE}/videos"|href="/websites/${SITE}/videos"[^>]*aria-current="page"`));

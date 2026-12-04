@@ -783,6 +783,42 @@ describe("publishing the customer chose: automatic and scheduled", () => {
     expect(cms.posts.map((post) => post.status)).toEqual(["draft", "publish"]);
   });
 
+  /*
+    The client's case (2026-12-04): the team approves an article on a website set to "CMS draft on the
+    planned day", before that day. The customer is told it is ready, Publish now sends it live, and the
+    day's automatic send then changes nothing: not a second post, and never the live post turned back into
+    a draft - not even by a daily release that picked the row up while the press was still on its way.
+  */
+  for (const flow of ["on", "off"] as const) {
+    it(`approved before its day as a CMS draft, flow ${flow}: told once, Publish now goes live, the day sends nothing again`, async () => {
+      // No picture: a flow-off send would store the CMS picture URL, a new revision the gate holds anyway.
+      const s = await scene({ autoPublish: true, publishAs: "draft", plannedInDays: 3, fields: { researchReviewRequired: false, imageUrl: null, imageAlt: null } });
+      if (flow === "off") await twoStep(false);
+      expect(await approveAndRelease(s.post.id)).toBe("waiting_for_day");
+      expect(jobs.queued).toEqual([]);
+      expect(bell.sent).toHaveLength(1);
+      expect(bell.sent[0]).toMatchObject({ type: "article.ready", title: ARTICLE_DELIVERY.en.notifyReady });
+      expect(bell.sent[0].body).toContain("on its planned day, or you can publish it now");
+
+      // (a) The press is allowed before the day.
+      expect(await checkReleasable(s.post.id)).toEqual({ ok: true });
+      expect((await publishArticle(s.websiteId, s.post.id, "publish")).ok).toBe(true);
+      await expect(runJob(s, "manual")).resolves.toMatchObject({ status: "publish" });
+      expect(cms.posts.map((post) => post.status)).toEqual(["publish"]);
+
+      // (b) Its day comes: the daily release does not pick it up again ...
+      await test.db.update(calendarItems).set({ scheduledFor: new Date(Date.now() - 86_400_000) }).where(eq(calendarItems.id, s.post.calendarItemId!));
+      expect(await dailyReleaseSends(s.post.id)).toEqual([]);
+      // ... and an automatic send queued before the press landed (a race) is refused at its claim.
+      expect(await runJob(s, "automatic")).toEqual({ held: "already_sent" });
+      expect(await claimDispatch({ articleId: s.post.id, websiteId: s.websiteId, channel: "plugin", trigger: "plugin" })).toEqual({ ok: false, reason: "already_sent" });
+      expect(cms.posts.map((post) => post.status)).toEqual(["publish"]);
+      expect(await row(s.post.id)).toMatchObject({ status: "published" });
+      // A person's press is still theirs: Send as draft is not refused by this rule.
+      expect(await claimDispatch({ articleId: s.post.id, websiteId: s.websiteId, channel: "direct", trigger: "manual", requestedStatus: "draft" })).toMatchObject({ ok: true });
+    });
+  }
+
   it("a new website starts automatic and live, with the switch on or off", () => {
     expect(NEW_SITE_DEFAULTS).toMatchObject({ autoPublish: true, publishAs: "live" });
   });
@@ -1667,10 +1703,13 @@ describe("with the switch off, nothing changes", () => {
     expect(kinds).not.toContain("readyToPublish");
   });
 
-  it("no ready notification is sent by this flow, and a press twice is the job's to refuse", async () => {
+  it("the team's approval sends the one ready notification here too, and a press twice is the job's to refuse", async () => {
     const s = await scene({ fields: { researchReviewRequired: false, imageUrl: null, imageAlt: null } });
     expect(await approveAndRelease(s.post.id)).toBe("customer_publishes");
-    expect(bell.sent).toEqual([]);
+    // Changed deliberately (client, 2026-12-04): this asserted NO notification with the flow off, and that
+    // silence is why customers never published approved articles. One approval, one "ready" message, flow on or off.
+    expect(bell.sent).toHaveLength(1);
+    expect(bell.sent[0]).toMatchObject({ type: "article.ready", title: ARTICLE_DELIVERY.en.notifyReady, body: STAFF_TITLE, href: `/websites/${s.websiteId}/articles/${s.post.id}` });
     await runJob(s);
     expect((await publishArticle(s.websiteId, s.post.id)).ok).toBe(true);
     expect(await runJob(s)).toEqual({ held: "already_sent" });

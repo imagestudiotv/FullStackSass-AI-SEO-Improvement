@@ -11,9 +11,9 @@ import {
   AuthorityCard,
   BestArticlesCard,
   SearchPanels,
-  TodaysArticleCard,
   WinsCard,
 } from "@/components/dashboard/overview-cards";
+import { PublishingCard, PublishingProgressCard, PublishingReminder } from "@/components/dashboard/publishing-center";
 import { PendingInvitations } from "@/components/dashboard/pending-invitations";
 import { BusinessQuestions } from "@/components/dashboard/business-questions";
 import { RememberWebsite } from "@/components/dashboard/remember-website";
@@ -24,10 +24,13 @@ import { EmptyState } from "@/components/ui/states";
 import { requireSession } from "@/lib/auth-guard";
 import { readCheckoutReturn } from "@/lib/billing/return-to";
 import { justStarted, waitsForPayment } from "@/lib/dashboard/checkout-wait";
+import { loadPublishingQueue } from "@/lib/articles/publishing-queue";
+import type { PublishingQueue } from "@/lib/articles/publishing-queue-state";
 import { resolveDashboard } from "@/lib/dashboard/gate";
 import { getDashboardOverview } from "@/lib/dashboard/overview";
 import { format } from "@/lib/i18n/format";
 import { getAppMessages } from "@/lib/i18n/app-locale";
+import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import type { Locale } from "@/lib/i18n/config";
 import { TASKS_COPY } from "@/lib/i18n/tasks";
 import { getOnboardingState } from "@/lib/onboarding/steps";
@@ -50,6 +53,11 @@ export const dynamic = "force-dynamic";
  * written now, what changed this week and what is performing, what needs
  * attention, what all of it has been worth, then Google and AI search. The
  * daily check-in is in the sidebar, on every page.
+ *
+ * Above all of it since 2026-12-04, the next article to publish (client:
+ * customers did not publish because they could not find their articles), with
+ * publishing progress in place of "Today's article" beside Backlinks and a
+ * reminder in the corner (components/dashboard/publishing-center.tsx).
  *
  * One website at a time, chosen in the switcher. Showing every site at once
  * would mean five copies of six panels on a plan with five sites, and no
@@ -315,6 +323,21 @@ export default async function DashboardPage({
   const metric = (["value", "articles", "backlinks", "impressions", "clicks", "sessions"] as const).find((m) => m === params.metric) ?? "value";
   const view = params.view === "details" ? "details" : "chart";
 
+  /*
+    The publishing centre (client, 2026-12-04: customers did not publish
+    because they could not find their articles). The site is already
+    authorised by the gate. A failure hides the two cards and the reminder;
+    it must never take Home down with it.
+  */
+  let queue: PublishingQueue | null = null;
+  try {
+    queue = await loadPublishingQueue(ctx.site.id);
+  } catch (error) {
+    console.error("dashboard: publishing queue failed", error);
+  }
+  const pc = PUBLISHING_CENTER[locale];
+  const canAct = ctx.access !== "viewer";
+
   return (
     <PageShell width="wide">
       {remember}
@@ -353,6 +376,11 @@ export default async function DashboardPage({
       {/* Quality v2: two short questions when the analysis could not tell what the business sells or where (lib/quality/questions.ts). */}
       {questions ? <BusinessQuestions websiteId={ctx.site.id} open={questions} t={t.app.quality} /> : null}
 
+      {/* The next article to publish, first thing on the page (design repget-publishing-experience-v2.html). */}
+      {queue ? (
+        <PublishingCard websiteId={ctx.site.id} queue={queue} copy={pc} locale={locale} canAct={canAct} />
+      ) : null}
+
       <Suspense fallback={<div className="h-72 animate-pulse rounded-xl border bg-card" aria-hidden="true" />}>
         {/* Keyed by the website: a conversation belongs to one, and must not follow the reader to another. */}
         <HomeCopilot
@@ -367,10 +395,10 @@ export default async function DashboardPage({
         />
       </Suspense>
 
-      {/* Authority and today's article side by side, the week's wins and best articles beneath. */}
+      {/* Authority and publishing progress side by side, the week's wins and best articles beneath. */}
       <div className="grid items-start gap-4 lg:grid-cols-2">
         <AuthorityCard overview={overview} t={r} locale={locale} />
-        <TodaysArticleCard overview={overview} t={r} locale={locale} />
+        {queue ? <PublishingProgressCard websiteId={ctx.site.id} queue={queue} copy={pc} locale={locale} /> : null}
         <WinsCard overview={overview} t={r} locale={locale} />
         <BestArticlesCard overview={overview} t={r} locale={locale} />
       </div>
@@ -393,6 +421,8 @@ export default async function DashboardPage({
       )}
 
       <SearchPanels overview={overview} t={r} locale={locale} />
+
+      {queue ? <PublishingReminder websiteId={ctx.site.id} queue={queue} copy={pc} canAct={canAct} /> : null}
     </PageShell>
   );
 }
