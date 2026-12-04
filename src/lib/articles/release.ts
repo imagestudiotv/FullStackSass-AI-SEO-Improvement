@@ -122,18 +122,25 @@ export async function notifyDraftRefused(input: { organizationId: string; href: 
 }
 
 /**
- * The two-step flow's one "ready" notification, sent after an approval when
- * the customer has something to do or to expect. One approval is one message:
- * approving twice is refused (approveArticle), and an article going out right
- * now tells them when it is live or if it failed (the publish job). Never
- * fails the approval, and nothing with the flow off.
+ * The one "ready" notification after the team's approval, sent when the
+ * customer has something to do or to expect: they publish it, it waits for its
+ * planned day (Publish now sends it sooner), or their website is not connected
+ * yet. One approval is one message: approving twice is refused
+ * (approveArticle), and an article going out right now tells them when it is
+ * live or if it failed (the publish job). Never fails the approval.
+ *
+ * With the two-step flow on AND off (client, 2026-12-04: nothing told
+ * customers an approved article was ready, so nobody published it). It used to
+ * be sent under the flow only, so with the flow off a team-approved article
+ * waiting for its planned day said nothing at all. The flow-off first-article
+ * auto-release does not call this: the generation job's own message covers it
+ * (lib/articles/first-article-release.ts).
  */
 export async function notifyReady(articleId: string, release: ReleaseOutcome): Promise<void> {
   // The website's first article, by email, with the flow on or off: the team's approval is when it can be read and published. Never throws.
   await emailFirstArticleReady({ articleId, publishing: release === "queued" || release === "plugin" });
   if (release === "queued" || release === "plugin") return;
   try {
-    if (!(await twoStepArticles())) return;
     const [target] = await db
       .select({
         organizationId: websites.organizationId,

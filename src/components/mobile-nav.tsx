@@ -5,7 +5,7 @@ import { useState, type ReactNode } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { WebsiteSwitcher, type SwitcherWebsite } from "@/components/dashboard/website-switcher";
-import { SidebarNav, type SidebarAddon } from "@/components/sidebar-nav";
+import { SidebarNav, type PlannedBadge, type SidebarAddon } from "@/components/sidebar-nav";
 import type { Messages } from "@/lib/i18n/messages";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,6 +24,7 @@ export function MobileNav({
   addons = [],
   hideAddons = false,
   hideCredits = false,
+  plannedBadge = null,
   websites = [],
   currentWebsite,
   switcherText,
@@ -46,6 +47,8 @@ export function MobileNav({
   hideAddons?: boolean;
   /** Forwarded to SidebarNav, like hideAddons. */
   hideCredits?: boolean;
+  /** Forwarded to SidebarNav: the phone menu shows the same count beside Planned Articles. */
+  plannedBadge?: PlannedBadge | null;
   /** Forwarded to SidebarNav: the phone menu shows the same labels. */
   t: Messages["app"]["nav"];
   /** Forwarded to SidebarNav, so the phone menu shows the same progress. */
@@ -96,6 +99,7 @@ export function MobileNav({
           addons={addons}
           hideAddons={hideAddons}
           hideCredits={hideCredits}
+          plannedBadge={plannedBadge}
           t={t}
         />
         {footer ? <div className="mt-4">{footer}</div> : null}

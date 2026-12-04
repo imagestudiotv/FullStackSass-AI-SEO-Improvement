@@ -88,6 +88,21 @@ vi.mock("@/components/dashboard/overview-cards", () => ({
   BestArticlesCard: () => null,
   SearchPanels: () => null,
 }));
+/** The queue's states are publishing-queue's business; one ready article, so the reminder is drawn for those who can act. */
+vi.mock("@/lib/articles/publishing-queue", () => ({
+  loadPublishingQueue: vi.fn(async () => ({
+    counts: { approved: 1, review: 0, warning: 0, scheduled: 0, published: 0, planned: 0, writing: 0 },
+    ready: 1,
+    written: 1,
+    next: [{ id: "a1", title: "Stub", state: "approved", plannedDay: null, volume: null }],
+    byArticle: { a1: "approved" },
+  })),
+}));
+vi.mock("@/components/dashboard/publishing-center", () => ({
+  PublishingCard: () => null,
+  PublishingProgressCard: () => null,
+  PublishingReminder: () => null,
+}));
 vi.mock("@/components/dashboard/home-copilot", () => ({ HomeCopilot: () => null }));
 vi.mock("@/components/dashboard/achievements", () => ({
   AchievementsSection: () => null,
@@ -112,7 +127,9 @@ import DashboardPage from "@/app/(site)/(app)/dashboard/page";
 import { CheckoutPending } from "@/app/(site)/(onboarding)/onboarding/plan/checkout-pending";
 import { HomeCopilot } from "@/components/dashboard/home-copilot";
 import { NextActions } from "@/components/dashboard/next-actions";
-import { AuthorityCard, BestArticlesCard, SearchPanels, TodaysArticleCard, WinsCard } from "@/components/dashboard/overview-cards";
+import { AuthorityCard, BestArticlesCard, SearchPanels, WinsCard } from "@/components/dashboard/overview-cards";
+import { PublishingCard, PublishingProgressCard, PublishingReminder } from "@/components/dashboard/publishing-center";
+import { loadPublishingQueue } from "@/lib/articles/publishing-queue";
 import { RememberWebsite } from "@/components/dashboard/remember-website";
 import { PayPalReturn } from "@/components/paypal-return";
 import { Badge } from "@/components/ui/badge";
@@ -368,10 +385,28 @@ describe("dashboard page - Growth Copilot and the order of the sections", () => 
     return [...(types.includes(node.type) ? [node.type] : []), ...Object.values(node.props as Props).flatMap((value) => order(value, types))];
   }
 
-  it("opens with the chat, then authority, today's article, wins, best articles, needs attention and search", async () => {
+  it("opens with the article to publish, then the chat, authority, publishing progress, wins, best articles, needs attention and search", async () => {
     signIn(OWNER_USER, OWNER_ORG);
-    const wanted = [HomeCopilot, AuthorityCard, TodaysArticleCard, WinsCard, BestArticlesCard, NextActions, SearchPanels];
+    const wanted = [PublishingCard, HomeCopilot, AuthorityCard, PublishingProgressCard, WinsCard, BestArticlesCard, NextActions, SearchPanels, PublishingReminder];
     expect(order(await renderPage(), wanted)).toEqual(wanted);
+  });
+
+  it("lets owners and editors act on the publishing card and reminder, never a viewer", async () => {
+    signIn(GUEST_USER, GUEST_ORG);
+    expect(findAll(await renderPage(sharedA), PublishingCard)).toEqual([expect.objectContaining({ websiteId: sharedA, canAct: true })]);
+    expect(findAll(await renderPage(sharedB), PublishingCard)).toEqual([expect.objectContaining({ websiteId: sharedB, canAct: false })]);
+    expect(findAll(await renderPage(sharedB), PublishingReminder)).toEqual([expect.objectContaining({ canAct: false })]);
+  });
+
+  it("still draws Home without the publishing cards when the queue cannot be read", async () => {
+    signIn(OWNER_USER, OWNER_ORG);
+    vi.mocked(loadPublishingQueue).mockRejectedValueOnce(new Error("db down"));
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const tree = await renderPage();
+    error.mockRestore();
+    expect(findAll(tree, PublishingCard)).toHaveLength(0);
+    expect(findAll(tree, PublishingProgressCard)).toHaveLength(0);
+    expect(findAll(tree, HomeCopilot)).toHaveLength(1);
   });
 
   it("gives the chat the website on screen, its paying workspace and the reader's access", async () => {

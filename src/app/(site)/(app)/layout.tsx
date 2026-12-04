@@ -43,6 +43,9 @@ import {
 } from "@/lib/websites/accessible";
 import { readSelectedWebsite, resolveWebsiteId } from "@/lib/websites/selected";
 import { addonsForMarket } from "@/lib/addons/market";
+import { plannedArticlesCount } from "@/lib/articles/publishing-queue-count";
+import { plural } from "@/lib/i18n/format";
+import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { websiteMarket } from "@/lib/addons/market-server";
 
 /**
@@ -191,6 +194,19 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { t, locale } = await getAppMessages(session.user.id);
   // The cash partner portal, in the account menu of users who are partners (lib/partners).
   const partnerPortalLabel = (await partnerPortalLink(session.user.id, locale)) ?? undefined;
+
+  /**
+   * The orange count beside "Planned Articles" (client design, 2026-12-04):
+   * articles ready to publish or review on the selected website - one this
+   * person can open (it comes from accessibleWebsites). A failure only means
+   * no badge (lib/articles/publishing-queue-count.ts). The sidebar shows it
+   * only while that website is the one its links point at.
+   */
+  const plannedCount = await plannedArticlesCount(fallbackWebsiteId);
+  const plannedBadge =
+    fallbackWebsiteId && plannedCount
+      ? { websiteId: fallbackWebsiteId, count: plannedCount, label: plural(PUBLISHING_CENTER[locale].bannerTitle, plannedCount) }
+      : null;
 
   const org = await db.query.organization.findFirst({
     where: eq(organization.id, orgId),
@@ -355,6 +371,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           addons={sidebarAddons}
           hideAddons={hideAddons}
           hideCredits={sharedWorkOnly}
+          plannedBadge={plannedBadge}
         />
       </AppSidebar>
 
@@ -373,6 +390,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             addons={sidebarAddons}
             hideAddons={hideAddons}
             hideCredits={sharedWorkOnly}
+            plannedBadge={plannedBadge}
             footer={
               <>
                 {freeIndicator}

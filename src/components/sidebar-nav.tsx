@@ -37,6 +37,13 @@ function websiteIdFrom(pathname: string): string | null {
   return match[1] === "new" ? null : match[1];
 }
 
+/**
+ * The count beside "Planned Articles": articles ready to publish or review on
+ * one website (lib/articles/publishing-queue-count.ts), with the sentence a
+ * screen reader hears for it.
+ */
+export type PlannedBadge = { websiteId: string; count: number; label: string };
+
 /** One purchasable add-on, as the sidebar needs it. */
 export type SidebarAddon = {
   id: string;
@@ -89,8 +96,16 @@ export function SidebarNav({
   hideAddons = false,
   hideCredits = false,
   setupProgress = null,
+  plannedBadge = null,
   t,
 }: {
+  /**
+   * The orange count beside "Planned Articles" (client design, 2026-12-04).
+   * Counted on the server for the layout's selected website, so shown only
+   * while that is the website the menu points at - never one site's number
+   * beside another's link. Null or 0 shows nothing.
+   */
+  plannedBadge?: PlannedBadge | null;
   /**
    * Hides the Add-ons group whatever the catalogue holds.
    *
@@ -247,6 +262,12 @@ export function SidebarNav({
       <Link key={item.title} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined} title={t[item.title]} className={linkClass(active, child)}>
         <Icon className={cn("shrink-0", child ? "size-3.5" : "size-4", active && "text-primary")} aria-hidden="true" />
         <span className={labelClass}>{t[item.title]}</span>
+        {item.title === "plannedArticles" && plannedBadge && plannedBadge.count > 0 && plannedBadge.websiteId === websiteId ? (
+          <span data-planned-count className="ml-auto min-w-[22px] shrink-0 rounded-full bg-orange-100 px-1.5 py-0.5 text-center text-[11px] font-bold text-primary tabular-nums dark:bg-primary/15">
+            <span aria-hidden="true">{plannedBadge.count}</span>
+            <span className="sr-only">{plannedBadge.label}</span>
+          </span>
+        ) : null}
         {/* Progress beside "Set up", only while there is progress to report. */}
         {item.href === "/setup" && setupProgress ? (
           <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary tabular-nums">
