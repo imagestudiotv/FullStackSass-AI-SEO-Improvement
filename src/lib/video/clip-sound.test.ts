@@ -12,6 +12,7 @@ import { mergeProduction, productionOf } from "./strategy/production";
  */
 
 const POV = { povClip: { id: "2026-12-03-pov-alpaca-unimpressed" } } as unknown as ShotPlan;
+const QUIET_POV = { povClip: { id: "2026-12-04-pov-cutout-fox-smug-squint" } } as unknown as ShotPlan;
 const AI_HOOK = { hookClip: { type: "anticipation", pick: { provider: "ai", id: "2026-12-03-bottle-flip-lands" } } } as unknown as ShotPlan;
 const PIXABAY_HOOK = { hookClip: { type: "anticipation", pick: { provider: "pixabay", id: "123" } } } as unknown as ShotPlan;
 const idea = (plan: ShotPlan | null, production: object | null = {}, musicTrack: string | null = null) => ({ plan, production, musicTrack });
@@ -19,6 +20,7 @@ const idea = (plan: ShotPlan | null, production: object | null = {}, musicTrack:
 describe("a video's AI clip", () => {
   it("is a POV clip, or a hook opening on one of RepGet's AI clips - never a Pixabay one", () => {
     expect(aiClipKind(POV)).toBe("pov");
+    expect(aiClipKind(QUIET_POV)).toBe("quiet-pov");
     expect(aiClipKind(AI_HOOK)).toBe("hook");
     expect(aiClipKind(PIXABAY_HOOK)).toBeNull();
     expect(aiClipKind({ hookClip: { type: "danger" } } as unknown as ShotPlan)).toBeNull();
@@ -51,6 +53,8 @@ describe("the library music", () => {
     expect(musicPlays("pov", "both")).toBe(true);
     expect(musicPlays("pov", "music")).toBe(true);
     expect(musicPlays("hook", "original")).toBe(true);
+    expect(musicPlays(aiClipKind(QUIET_POV), "original")).toBe(true);
+    expect(clipSoundOf(idea(QUIET_POV))).toBe("original");
     expect(musicPlays(null, null)).toBe(true);
   });
 
