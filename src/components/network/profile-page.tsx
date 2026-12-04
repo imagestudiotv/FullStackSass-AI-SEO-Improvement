@@ -13,13 +13,22 @@ import { EDIT_PROFILE_PATH, isDofollow, messagesPath, profileLinkRel, profilePat
 import { getProfileByHandle, isMissingClubSchema, type ClubProfilePage } from "@/lib/club/profiles";
 import { timeAgo } from "@/lib/club/time";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
+import { ENGAGE_PATHS } from "@/lib/club/engage-config";
+import { loadEngageSummary, postExtras, profileExtras } from "@/lib/club/engage-data";
+import { achievementsFor } from "@/lib/club/engage-rules";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
-import { NETWORK_COPY } from "@/lib/i18n/network";
+import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
 import { SHARE_IMAGE } from "@/lib/share-image";
 
+import { AchievementGrid } from "./achievements";
 import { Avatar } from "./avatar";
+import { SaveButton } from "./engage-buttons";
+import { EngageIcon } from "./engage-icon";
+import { postEngageCopy, postEngageProps } from "./post-engage";
+import { RankTag } from "./rank";
+import { RankButton } from "./rank-button";
 import { CopyLinkButton, FollowButton, UpvoteProfileButton } from "./buttons";
 import { railData } from "./feed-page";
 import { Icon } from "./icon";
@@ -85,19 +94,26 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
   } catch (error) {
     if (!isMissingClubSchema(error)) throw error;
   }
-  const [rails, marks, forced, story] = await Promise.all([
+  const [rails, marks, forced, story, extras, mine, engage] = await Promise.all([
     railData(),
     viewerMarks(viewer, { postIds: posts.map((post) => post.id), profileIds: [profile.id] }),
     forceNofollowEnabled(),
     loadProfile(locale, profile.handle).catch(() => null),
+    postExtras(posts, viewer),
+    profileExtras(profile.id, viewer),
+    loadEngageSummary(viewer),
   ]);
+  // Network wave 2: reputation, verified domain, achievements, saved.
+  const engageCopy = ENGAGE_COPY[locale];
+  const cardEngage = postEngageCopy(locale);
+  const achievements = mine.stats ? achievementsFor(mine.stats) : [];
   const now = new Date();
   const here = profilePath(locale, profile.handle);
   const signIn = viewer.signedIn ? null : signInHref(here);
   const rel = profileLinkRel(isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced, now));
   const website = profile.websiteUrl;
   return (
-    <NetworkShell locale={locale} viewer={viewer} active={owner ? "profile" : "none"} here={here} ranking={rails.ranking} topics={rails.topics}>
+    <NetworkShell locale={locale} viewer={viewer} active={owner ? "profile" : "none"} here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       {profile.visibility !== "visible" ? (
         <div className="notice" role="status">
           <Icon name="hide" /> {copy.profile.hiddenNotice}{" "}
@@ -129,12 +145,20 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
                     <Icon name="message" />
                     {copy.feed.message}
                   </Link>
+                  <SaveButton targetType="profile" targetId={profile.id} initialOn={mine.saved} labels={cardEngage.save} signInHref={signIn} className="btn" />
                 </>
               )}
               <CopyLinkButton path={here} label={copy.profile.copyLink} copiedLabel={copy.profile.linkCopied} className="btn profile-copy-btn" icon="link" />
             </div>
           </div>
-          <h1>{profile.businessName}</h1>
+          <h1>
+            {profile.businessName} <RankButton name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} total={mine.rp} locale={locale} copy={cardEngage.rank} />
+            {mine.verified ? (
+              <span className="verified" title={engageCopy.verify.chipTitle}>
+                <Icon name="badge" />
+              </span>
+            ) : null}
+          </h1>
           <div className="profile-sub">
             <span>@{profile.handle}</span>
             {profile.category ? (
@@ -154,6 +178,14 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
             ) : null}
           </div>
           {profile.description ? <p className="profile-bio">{profile.description}</p> : null}
+          <div className="rp-profile-level">
+            <RankTag total={mine.rp} copy={engageCopy} />
+            {mine.verified ? (
+              <span className="chip green" title={engageCopy.verify.chipTitle}>
+                <Icon name="shield" className="sm" /> {engageCopy.verify.chip}
+              </span>
+            ) : null}
+          </div>
           <div className="profile-statline profile-social-stats">
             <span className="profile-stat-button">
               <b>{formatNumber(profile.followers, locale)}</b> {copy.profile.followers}
@@ -192,6 +224,7 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
           <a href="#profile-posts">
             {copy.profile.postsTab} {profile.posts ? <span className="profile-tab-count">{profile.posts}</span> : null}
           </a>
+          {achievements.length ? <a href="#profile-achievements">{engageCopy.achievements.title}</a> : null}
         </div>
       </div>
       <div className="profile-grid member-profile-grid">
@@ -228,6 +261,29 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
               </>
             ) : null}
           </div>
+          {achievements.length ? (
+            <div className="panel pad rp-profile-achievements" id="profile-achievements">
+              <div className="section-head">
+                <h3>{owner ? engageCopy.rp.yourAchievements : engageCopy.achievements.title}</h3>
+              </div>
+              <AchievementGrid
+                owner={{ name: profile.businessName, handle: profile.handle, logoUrl: profile.logoUrl }}
+                items={achievements}
+                copy={{ ...engageCopy.achievements, close: engageCopy.common.close }}
+                locale={locale}
+                onlyEarned={!owner}
+                showOpener
+              />
+              {owner ? (
+                <>
+                  <div className="divider" />
+                  <Link className="btn soft" href={ENGAGE_PATHS.reputation}>
+                    <EngageIcon name="award" /> {engageCopy.rp.viewProgress}
+                  </Link>
+                </>
+              ) : null}
+            </div>
+          ) : null}
           <div className="section-head" id="profile-posts">
             <h3>{copy.profile.recent}</h3>
           </div>
@@ -243,6 +299,7 @@ export async function ProfilePage({ locale, handle }: { locale: Locale; handle: 
               following={marks.following.has(profile.id)}
               own={owner}
               signIn={signIn}
+              engage={postEngageProps(post, extras, locale, now, cardEngage)}
             />
           ))}
         </section>

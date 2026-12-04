@@ -190,3 +190,71 @@ backfill only runs when an administrator presses its button.
 - **Old /discover code.** The /discover routes are removed (the redirects answer first); the
   directory component (`app/(marketing)/discover/discover-directory.tsx`) is now unused, and the
   profile showcase (`[slug]/profile-view.tsx`) still serves story-only addresses at /@slug.
+
+## Wave 2: engagement (reputation, rewards, referrals, comments, polls, verification)
+
+Branch `feat/network-engagement`, migration `drizzle/0110_network_engagement.sql` (13 new tables,
+RLS on; the only change to an existing table is `club_reports.target_type` also accepting
+`comment`). Tables: `src/lib/db/club-engage-tables.ts` (re-exported at the end of `schema.ts`).
+Numbers and keys: `src/lib/club/engage-config.ts`; pure rules: `engage-rules.ts`; words (6
+languages): `src/lib/i18n/network-engage.ts` + `network-engage-locales.ts`, re-exported from
+`network.ts` as `ENGAGE_COPY`. Styles: `src/components/network/engage.css` (the design's rules for
+these classes, scoped like `network.css`).
+
+| table | what | key rules |
+| --- | --- | --- |
+| `club_rp_events` | reputation ledger, one row per earned event | `(profile_id, event_key)` unique = idempotent; `kind` milestone/vote/helpful/referral; `day` (UTC) for the caps; total = sum |
+| `club_activity_days` | qualifying activity per UTC day (the streak) | `(profile_id, task, source_key)` unique; task contribution/upvote/helpful |
+| `club_reward_claims` | milestone claimed | `(profile_id, milestone)` unique = once |
+| `club_reward_grants` | what a reward grants (promo credits, Pro days, boost hours) | `idempotency_key` unique; `applied_at` set by the monetisation wave |
+| `club_referrals` | sign-up through `/network/join/<handle>` | one per referred user; `validated_at` (verified email AND a website, not the referrer's own workspace) or `rejected_reason` "self" |
+| `club_comments`, `club_comment_upvotes` | comments (one level of replies), "helpful" endorsements | body 1-1200; report/remove like posts; one endorsement per member |
+| `club_saves` | saved posts/profiles per member | `(user, type, id)` unique |
+| `club_notifications` | per profile | `(profile_id, dedupe_key)` unique (an upvote toggled twice notifies once) |
+| `club_polls`, `club_poll_votes` | poll options per post; votes | one vote per profile and poll (unique), never the author's |
+| `club_challenge_progress` | joined/complete per profile and challenge | self-reported: no reputation |
+| `club_verifications` | domain ownership token + result | verified = `verified_at` set AND domain = the profile's current website domain |
+
+**Reputation** (`reputation.ts`, `engage-hooks.ts`): first post +20, complete profile +50 (name,
+category, country, tagline, About >= 20 chars), verified domain +100, genuine post upvote +5 (max 5
+a day), helpful comment endorsement +10 (max 3 a day), validated referral +100. Anti-abuse: no
+reward when the voter may act as the author's profile; the voter must own a Network profile; keys
+per (post, voter) so toggling never counts twice; withdrawing an upvote takes it back; an admin
+removing a post takes back its upvote reputation; caps are serialised per profile with an advisory
+lock. Levels: Newcomer 0, Contributor 500, Established 2,000, Advanced 5,000, Elite 15,000 (design
+`RP_LEVELS`); a level-up writes a notification once. Never bought, never spent, never a backlink.
+
+**Rewards** (`rewards.ts`): a live post, a genuine upvote received or a helpful endorsement
+received makes the UTC day count; streak = consecutive days (alive until the end of the next day).
+Milestones (best streak / validated referrals), each claimed once: 7 days = 5 promo credits, 14 = 10,
+30 = 24-hour profile boost, 5 referrals = 7 days of Network Pro (one-time, no renewal). Grants go
+through `promo-credits.ts` `grantPromoCredits` and `pro-grants.ts` `grantProTrialDays` /
+`grantProfileBoost` - **stubs** (`// STUB: replaced by feat/network-monetisation`) that only record
+the grant in `club_reward_grants`; the monetisation wave replaces them (same signatures) and applies
+unapplied rows.
+
+**Referrals** (`referrals.ts`): `/network/join/<handle>` (route handler) sets `repget_network_ref`
+(profile id + time, 30 days) and redirects to `/sign-up`; the Better Auth user-create hook
+(`lib/auth.ts`) records the referral for a NEW account; `validateClubReferrals` (daily job and after
+a website's profile is created) validates it: +100 reputation and 5 promo credits to the referrer.
+Separate from `?ref=` partner links and `/r/` credit referrals.
+
+**Verification** (`verification.ts`): DNS TXT (root or www), `<meta name="repget-verification">` on
+the homepage, or `/repget-verify.txt`, checked on the server (system DNS resolver; `safeFetch`,
+public internet only); 30-second cooldown; "Verified" chip on the profile. The badge (link to
+RepGet) is shown on the same page with a "check now" (same check as the weekly job).
+
+Routes (signed-in, dashboard shell like messages; `?as=<profile id>` for another profile):
+`/network/reputation` (reputation, rewards, achievements, invitations), `/network/challenges`,
+`/network/verify`, `/network/notifications` (`?filter=unread`), `/network/saved` (`?tab=profiles`).
+Public pages: post cards gain the author's reputation emblem (levels modal), polls, comments,
+bookmark; the composer a Poll tool; profiles a level tag, the Verified chip, Save and an
+Achievements section; the rail the member's daily progress; the menu Reputation, Saved,
+Notifications and a "Grow your visibility" group (Verification & badge, Challenges).
+
+Admin: reported comments in Admin -> Growth Club (`lib/admin/growth-club-comments.ts`), audited
+as `club.comment_removed` / `club.comment_restored`.
+
+Not built (no data source yet): achievements for profile views, website clicks, profile feedback,
+collaborations and the weekly editorial award; the design's demo buttons; the credits wallet card
+(monetisation); post editing (posts cannot be edited, so a poll never changes after a vote).

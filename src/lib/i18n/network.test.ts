@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NETWORK_EMAIL_COPY } from "@/lib/club/email-copy";
 import { LOCALES } from "@/lib/i18n/config";
 import { getMessages } from "@/lib/i18n/messages";
-import { NETWORK_COPY } from "@/lib/i18n/network";
+import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 
 /**
  * The Network's words in all six languages (docs/network.md): every string
@@ -24,6 +24,7 @@ const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((mat
 describe.each([
   ["pages", NETWORK_COPY],
   ["emails", NETWORK_EMAIL_COPY],
+  ["engagement (wave 2)", ENGAGE_COPY],
 ] as const)("the Network's %s copy", (_name, copy) => {
   const english = strings(copy.en);
   it.each(LOCALES)("%s has every string, with the English placeholders", (locale) => {

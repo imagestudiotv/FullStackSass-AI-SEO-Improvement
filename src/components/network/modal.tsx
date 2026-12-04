@@ -1,0 +1,39 @@
+"use client";
+
+import { useEffect, type ReactNode } from "react";
+
+import { Icon } from "./icon";
+
+/**
+ * The design's modal (openModal: .overlay > section.modal with .modal-head
+ * and .modal-body), rendered in place inside the .rgn tree so its scoped
+ * styles apply. Closes on Escape, the close button and a click outside.
+ */
+export function Modal({ title, sub, size = "", closeLabel, onClose, children }: { title: string; sub?: string; size?: "" | "wide" | "narrow"; closeLabel: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      document.body.style.overflow = overflow;
+    };
+  }, [onClose]);
+  return (
+    <div className="overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
+      <section className={`modal ${size}`.trim()} role="dialog" aria-modal="true" aria-label={title}>
+        <div className="modal-head">
+          <div>
+            <h2 className="rgn-modal-title">{title}</h2>
+            {sub ? <p>{sub}</p> : null}
+          </div>
+          <button type="button" className="iconbtn" aria-label={closeLabel} title={closeLabel} onClick={onClose}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="modal-body">{children}</div>
+      </section>
+    </div>
+  );
+}

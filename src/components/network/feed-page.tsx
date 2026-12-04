@@ -11,14 +11,16 @@ import { feedPath } from "@/lib/club/links";
 import { isMissingClubSchema, miniRanking, type ClubCard } from "@/lib/club/profiles";
 import { timeAgo } from "@/lib/club/time";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
+import { loadEngageSummary, postExtras } from "@/lib/club/engage-data";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
-import { NETWORK_COPY } from "@/lib/i18n/network";
+import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
 import { Composer } from "./composer";
 import { Icon } from "./icon";
 import { PostCard } from "./post-card";
+import { postEngageCopy, postEngageProps } from "./post-engage";
 import { NetworkShell, signInHref } from "./shell";
 import { SortSelect } from "./sort-select";
 
@@ -59,23 +61,28 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
   }
   const more = posts.length > limit;
   posts = posts.slice(0, limit);
-  const [rails, marks, ad] = await Promise.all([
+  const [rails, marks, ad, extras, engage] = await Promise.all([
     railData(),
     viewerMarks(viewer, { postIds: posts.map((post) => post.id), profileIds: [...new Set(posts.map((post) => post.author.id))] }),
     networkFeedAd(locale),
+    postExtras(posts, viewer),
+    loadEngageSummary(viewer),
   ]);
+  const engageCopy = postEngageCopy(locale);
+  const pollCopy = { ...ENGAGE_COPY[locale].polls, errors: { ...ENGAGE_COPY[locale].polls.errors, generic: ENGAGE_COPY[locale].common.generic } };
   const query = { sort: sort === "latest" ? "latest" : undefined, topic: topic || undefined };
   const here = feedPath(locale, query);
   const signIn = viewer.signedIn ? null : signInHref(here);
   const now = new Date();
   return (
-    <NetworkShell locale={locale} viewer={viewer} active="feed" here={here} ranking={rails.ranking} topics={rails.topics}>
+    <NetworkShell locale={locale} viewer={viewer} active="feed" here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       <div className="content-grid">
         <section className="feed-main">
           <Composer
             copy={{ ...copy.feed, errors: copy.feed.errors }}
             author={viewer.acting ? { name: viewer.acting.businessName, handle: viewer.acting.handle, logoUrl: viewer.acting.logoUrl } : null}
             signInHref={signIn}
+            poll={pollCopy}
           />
           {topic ? (
             <div className="directory-query row between">
@@ -115,6 +122,7 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
                   following={marks.following.has(post.author.id)}
                   own={marks.own.has(post.author.id)}
                   signIn={signIn}
+                  engage={postEngageProps(post, extras, locale, now, engageCopy)}
                 />
                 {ad && (index + 1) % AD_EVERY === 0 ? <div className="rgn-ad">{ad}</div> : null}
               </Fragment>

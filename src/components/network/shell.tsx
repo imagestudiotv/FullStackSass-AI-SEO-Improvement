@@ -3,15 +3,20 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { ClubCard } from "@/lib/club/profiles";
+import { ENGAGE_PATHS } from "@/lib/club/engage-config";
+import type { EngageSummary } from "@/lib/club/engage-data";
 import { EDIT_PROFILE_PATH, explorePath, feedPath, MESSAGES_PATH, profilePath } from "@/lib/club/links";
 import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
-import { NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
+import { ENGAGE_COPY, NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
 
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { MenuTrigger, NetworkMenu, type MenuGroup } from "./menu";
+import { DailyProgressPanel } from "./rewards-panel";
+
+import "./engage.css";
 
 import "./network.css";
 
@@ -22,7 +27,7 @@ import "./network.css";
  * the middle, the Network menu and its cards on the right.
  */
 
-export type ActiveItem = "feed" | "explore" | "profile" | "none";
+export type ActiveItem = "feed" | "explore" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
 
 export function signInHref(next: string): string {
   return `/sign-in?next=${encodeURIComponent(next)}`;
@@ -192,6 +197,7 @@ export function NetworkShell({
   ranking,
   topics,
   children,
+  engage,
 }: {
   locale: Locale;
   viewer: ClubViewer;
@@ -201,8 +207,11 @@ export function NetworkShell({
   ranking: ClubCard[];
   topics: { topic: string; posts: number }[];
   children: ReactNode;
+  /** Network wave 2: the member's unread notifications and today's streak (lib/club/engage-data.ts). */
+  engage?: EngageSummary | null;
 }) {
   const copy = NETWORK_COPY[locale];
+  const engageCopy = ENGAGE_COPY[locale];
   const visitor = !viewer.signedIn;
   const locked = (href: string) => (visitor ? signInHref(href) : href);
   const acting = viewer.acting;
@@ -221,6 +230,18 @@ export function NetworkShell({
         { key: "profile", label: copy.menu.myProfile, href: acting ? profilePath(locale, acting.handle) : locked(EDIT_PROFILE_PATH), icon: "user", locked: visitor },
         { key: "edit", label: copy.menu.editProfile, href: locked(EDIT_PROFILE_PATH), icon: "edit", locked: visitor },
         { key: "messages", label: copy.menu.messages, href: locked(MESSAGES_PATH), icon: "messages", locked: visitor, count: viewer.unread },
+        // Network wave 2 (engagement): the design's "YOUR NETWORK" items.
+        { key: "reputation", label: engageCopy.menu.reputation, href: locked(ENGAGE_PATHS.reputation), icon: "badge", locked: visitor },
+        { key: "saved", label: engageCopy.menu.saved, href: locked(ENGAGE_PATHS.saved), icon: "bookmark", locked: visitor },
+        { key: "notifications", label: engageCopy.menu.notifications, href: locked(ENGAGE_PATHS.notifications), icon: "bell", locked: visitor, count: engage?.notifications },
+      ],
+    },
+    // Network wave 2 (engagement): the design's "GROW YOUR VISIBILITY" group (monetisation adds its items here).
+    {
+      label: engageCopy.menu.growth,
+      items: [
+        { key: "verify", label: engageCopy.menu.verify, href: locked(ENGAGE_PATHS.verify), icon: "shield", locked: visitor },
+        { key: "challenges", label: engageCopy.menu.challenges, href: locked(ENGAGE_PATHS.challenges), icon: "trending", locked: visitor },
       ],
     },
   ];
@@ -248,6 +269,7 @@ export function NetworkShell({
             member={acting ? { name: acting.businessName, handle: acting.handle, logoUrl: acting.logoUrl, href: profilePath(locale, acting.handle) } : null}
           />
           <div className="network-right-extras">
+            {engage?.streak ? <DailyProgressPanel streak={engage.streak} copy={engageCopy} href={`${ENGAGE_PATHS.reputation}#networkRewards`} /> : null}
             <ExplorePanel locale={locale} copy={copy} ranking={ranking} />
             <TrendingPanel locale={locale} copy={copy} topics={topics} />
           </div>

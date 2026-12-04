@@ -2,9 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { getGrowthClubAdmin } from "@/lib/admin/growth-club";
+import { getReportedComments } from "@/lib/admin/growth-club-comments";
 import { formatDate } from "@/lib/i18n/format";
 
 import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
+import { CommentRemoveButton } from "./comment-controls";
 import { BackfillButton, NofollowSwitch, PostRemoveButton } from "./controls";
 
 export const dynamic = "force-dynamic";
@@ -18,7 +20,7 @@ const when = (value: Date | null) => (value ? formatDate(value, "en", { day: "nu
  * button that creates the existing websites' profiles (lib/admin/growth-club.ts).
  */
 export default async function GrowthClubAdminPage() {
-  const data = await getGrowthClubAdmin();
+  const [data, reportedComments] = await Promise.all([getGrowthClubAdmin(), getReportedComments()]);
   const changed = data.updatedAt ? `Last changed by ${data.updatedBy ?? "an administrator"} on ${when(data.updatedAt)} UTC.` : "Never switched on.";
   return (
     <AdminPage width="default">
@@ -51,6 +53,27 @@ export default async function GrowthClubAdminPage() {
                   {post.linkUrl ? <p className="text-xs break-all text-muted-foreground">{post.linkUrl}</p> : null}
                 </div>
                 <PostRemoveButton postId={post.id} removed={post.removedAt !== null} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </AdminSection>
+      {/* Network wave 2: reported comments. */}
+      <AdminSection title="Reported comments" description="Comments stay live when reported; remove one here (it can be restored).">
+        {reportedComments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No reported comments.</p>
+        ) : (
+          <ul className="divide-y">
+            {reportedComments.map((comment) => (
+              <li key={comment.id} className="flex flex-wrap items-start justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1 space-y-1">
+                  <p className="text-sm font-medium">
+                    {comment.businessName} <span className="text-muted-foreground">@{comment.handle}</span> · {comment.reportCount} report{comment.reportCount === 1 ? "" : "s"} · {when(comment.reportedAt)}
+                    {comment.removedAt ? " · removed" : ""}
+                  </p>
+                  <p className="text-sm whitespace-pre-line text-muted-foreground">{comment.body.slice(0, 600)}</p>
+                </div>
+                <CommentRemoveButton commentId={comment.id} removed={comment.removedAt !== null} />
               </li>
             ))}
           </ul>

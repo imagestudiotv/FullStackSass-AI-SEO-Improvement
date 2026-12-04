@@ -5,6 +5,7 @@ import { checkBadges } from "@/lib/club/badge";
 import { CLUB_BACKFILL_EVENT, CLUB_ENSURE_EVENT, RECENT_WEBSITE_DAYS } from "@/lib/club/config";
 import { syncDofollow } from "@/lib/club/dofollow";
 import { sendDofollowOffers, sendProfileLiveEmails, sendUpvoteEmails } from "@/lib/club/emails";
+import { validateClubReferrals } from "@/lib/club/referrals";
 import { backfillClubProfiles, ensureClubProfileForWebsite, ensureTeamClubProfiles, isMissingClubSchema } from "@/lib/club/profiles";
 import { teamUpvoteRound } from "@/lib/club/upvotes";
 import { db } from "@/lib/db";
@@ -47,9 +48,12 @@ export const clubEnsureProfile = inngest.createFunction(
   async ({ event, step }) => {
     const websiteId = String((event.data as { websiteId?: string })?.websiteId ?? "");
     if (!websiteId) return { skipped: "no_website" };
-    return step.run("ensure-profile", () =>
+    const result = await step.run("ensure-profile", () =>
       guarded("ensure", async () => (await ensureClubProfileForWebsite(websiteId, "onboarding")) ?? { skipped: "not_listable" }, { skipped: "no_schema" }),
     );
+    // Network wave 2: a website added can validate a pending invitation referral (verified email + website).
+    await step.run("validate-referrals", () => guarded("referrals", () => validateClubReferrals({ limit: 200 }), { checked: 0, validated: 0, rejected: 0 }));
+    return result;
   },
 );
 
@@ -98,8 +102,10 @@ export const clubDaily = inngest.createFunction(
     const upvoted = await step.run("team-upvotes", () => guarded("upvotes", async () => (await teamUpvoteRound()).length, 0));
     const upvoteEmails = await step.run("upvote-emails", () => guarded("upvote emails", () => sendUpvoteEmails(new Date(Date.now() - DAY_MS)), 0));
     const offers = await step.run("dofollow-offers", () => guarded("offers", () => sendDofollowOffers(), 0));
-    logger.info({ recent, synced, upvoted, upvoteEmails, offers }, "Network daily");
-    return { recent, synced, upvoted, upvoteEmails, offers };
+    // Network wave 2: invitation referrals whose account has since verified its email and added a website.
+    const referrals = await step.run("validate-referrals", () => guarded("referrals", () => validateClubReferrals(), { checked: 0, validated: 0, rejected: 0 }));
+    logger.info({ recent, synced, upvoted, upvoteEmails, offers, referrals }, "Network daily");
+    return { recent, synced, upvoted, upvoteEmails, offers, referrals };
   },
 );
 

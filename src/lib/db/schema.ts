@@ -5090,7 +5090,7 @@ export const clubReports = pgTable(
   "club_reports",
   {
     id: pk(),
-    /** "post" | "message". */
+    /** "post" | "message" | "comment" (comments: Network wave 2, club-engage-tables.ts). */
     targetType: text("target_type").notNull(),
     targetId: uuid("target_id").notNull(),
     reporterUserId: text("reporter_user_id")
@@ -5101,6 +5101,13 @@ export const clubReports = pgTable(
   },
   (table) => [
     uniqueIndex("club_reports_target_reporter_uidx").on(table.targetType, table.targetId, table.reporterUserId),
-    check("club_reports_target_type_check", sql`${table.targetType} in ('post', 'message')`),
+    check("club_reports_target_type_check", sql`${table.targetType} in ('post', 'message', 'comment')`),
   ],
 );
+
+/* ------------------------------------------------------------------------- */
+/* Network wave 2 - engagement (reputation, rewards, referrals, comments,     */
+/* polls, saved, notifications, challenges, verification): its own file,      */
+/* exported here, after clubProfiles and clubPosts which it references.       */
+/* ------------------------------------------------------------------------- */
+export * from "./club-engage-tables";
