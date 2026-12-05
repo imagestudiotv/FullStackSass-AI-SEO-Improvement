@@ -3,13 +3,14 @@ import "server-only";
 import { and, asc, desc, eq, ilike, inArray, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
 
 import { db, isDatabaseConfigured } from "@/lib/db";
-import { blogPosts, blogProfiles, clubFollows, clubPosts, clubProfiles, clubProfileUpvotes, websites } from "@/lib/db/schema";
+import { blogPosts, blogProfiles, clubFollows, clubPosts, clubProfileContacts, clubProfiles, clubProfileUpvotes, clubRpEvents, websites } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { ABOUT_MAX, DESCRIPTION_MAX, NAME_MAX, PINNED_HANDLES } from "./config";
 import { syncDofollow } from "./dofollow";
 import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl } from "./handles";
 import type { DofollowSource } from "./links";
+import { parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
 /**
  * Network profiles (docs/network.md): created for every listable website
@@ -272,6 +273,8 @@ export async function backfillClubProfiles(executor: Executor = db): Promise<{ c
 const upvoteCount = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id")`;
 const followerCount = sql<number>`(select count(*)::int from ${clubFollows} f where f.followed_profile_id = "club_profiles"."id")`;
 const followingCount = sql<number>`(select count(*)::int from ${clubFollows} f where f.follower_profile_id = "club_profiles"."id")`;
+/** The reputation total (club_rp_events, the ledger lib/club/reputation.ts sums). */
+const rpCount = sql<number>`(select coalesce(sum(r.amount), 0)::int from ${clubRpEvents} r where r.profile_id = "club_profiles"."id")`;
 const postCount = sql<number>`(select count(*)::int from ${clubPosts} p where p.profile_id = "club_profiles"."id" and p.removed_at is null and p.deleted_at is null)`;
 
 /** Exported for the sponsored places (lib/club/promotions.ts), which list the same cards. */
@@ -290,6 +293,7 @@ export const cardColumns = {
   createdAt: clubProfiles.createdAt,
   upvotes: upvoteCount,
   followers: followerCount,
+  rp: rpCount,
 };
 
 export type ClubCard = {
@@ -308,6 +312,8 @@ export type ClubCard = {
   createdAt: Date;
   upvotes: number;
   followers: number;
+  /** The reputation total (the rank emblem); 0 when not read. */
+  rp?: number;
 };
 
 export function card(row: {
@@ -325,10 +331,12 @@ export function card(row: {
   createdAt: Date;
   upvotes: number;
   followers: number;
+  rp?: number;
 }): ClubCard {
   const { blogProfileId, ...rest } = row;
   return {
     ...rest,
+    rp: Number(row.rp ?? 0),
     dofollowSource: (["plan", "purchase", "badge"].includes(row.dofollowSource) ? row.dofollowSource : "none") as DofollowSource,
     team: blogProfileId !== null,
     upvotes: Number(row.upvotes),
@@ -339,7 +347,7 @@ export function card(row: {
 /**
  * The directory's order (Daniel: "the paid users will have the link dofollow
  * and shows first than the free users"): pinned handles, then paid plans,
- * then most upvoted, then newest.
+ * then the design's order - reputation total, profile upvotes, name.
  */
 function directoryOrder(): SQL[] {
   const pinned = PINNED_HANDLES.length
@@ -348,7 +356,7 @@ function directoryOrder(): SQL[] {
         sql`, `,
       )}) then 0 else 1 end`
     : sql`1`;
-  return [pinned, sql`case when ${clubProfiles.dofollowSource} = 'plan' then 0 else 1 end`, sql`${upvoteCount} desc`, desc(clubProfiles.createdAt), asc(clubProfiles.id)];
+  return [pinned, sql`case when ${clubProfiles.dofollowSource} = 'plan' then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
 }
 
 export type DirectoryQuery = { q?: string; category?: string; limit: number; offset?: number };
@@ -499,10 +507,15 @@ export type ProfileEdit = {
   websiteUrl: string;
   category: string;
   country: string;
-  logoUrl: string;
+  /** Left out: unchanged (the logo is uploaded from the profile, lib/club/profile-images.ts). */
+  logoUrl?: string;
+  /** The public contact email (club_profile_contacts); left out: unchanged. */
+  email?: string;
+  /** "Other website links", one "Label | https://..." per line (lib/club/socials.ts); left out: unchanged. */
+  links?: string;
 };
 
-export type EditError = "name" | "handle_format" | "handle_taken" | "website" | "logo" | "not_found";
+export type EditError = "name" | "handle_format" | "handle_taken" | "website" | "logo" | "not_found" | "required" | "description" | "email" | "links_format" | "links_limit";
 
 function clip(value: unknown, max: number): string {
   return String(value ?? "")
@@ -524,19 +537,44 @@ export function cleanLogoUrl(raw: string): string | null {
   }
 }
 
-/** Saves the edit form; the handle is checked for format and taken-ness. */
-export async function updateClubProfile(profileId: string, input: ProfileEdit, executor: Executor = db): Promise<{ ok: true; handle: string } | { ok: false; error: EditError }> {
+/**
+ * Saves the edit form (the design's profileModal): category, country and
+ * the short description are required; the handle is checked for format and
+ * taken-ness; the public email goes to the contact details; "other website
+ * links" are limited by plan (`pro`: 8, else 4, the website counted) and a
+ * link on a social network fills that empty Socials field instead.
+ */
+export async function updateClubProfile(
+  profileId: string,
+  input: ProfileEdit,
+  executor: Executor = db,
+  options: { pro?: boolean } = {},
+): Promise<{ ok: true; handle: string } | { ok: false; error: EditError; limit?: number }> {
   const name = clip(input.businessName, NAME_MAX);
   if (name.length < 2) return { ok: false, error: "name" };
-  const handle = clip(input.handle, 60).toLowerCase();
+  const handle = clip(input.handle, 60).toLowerCase().replace(/^@/, "");
   if (!isValidHandle(handle)) return { ok: false, error: "handle_format" };
+  if (!clip(input.category, 60) || !clip(input.country, 60)) return { ok: false, error: "required" };
+  if (!clip(input.description, DESCRIPTION_MAX)) return { ok: false, error: "description" };
   const website = clip(input.websiteUrl, 300);
   const websiteUrl = website ? profileWebsiteUrl(website) : null;
   if (website && !websiteUrl) return { ok: false, error: "website" };
-  const logo = cleanLogoUrl(clip(input.logoUrl, 500));
+  const logo = input.logoUrl === undefined ? undefined : cleanLogoUrl(clip(input.logoUrl, 500));
   if (logo === null) return { ok: false, error: "logo" };
-  const [current] = await executor.select({ id: clubProfiles.id, handle: clubProfiles.handle }).from(clubProfiles).where(eq(clubProfiles.id, profileId)).limit(1);
+  const email = input.email === undefined ? undefined : String(input.email).trim().toLowerCase();
+  if (email && (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254)) return { ok: false, error: "email" };
+  const [current] = await executor
+    .select({ id: clubProfiles.id, handle: clubProfiles.handle, socials: clubProfiles.socials })
+    .from(clubProfiles)
+    .where(eq(clubProfiles.id, profileId))
+    .limit(1);
   if (!current) return { ok: false, error: "not_found" };
+  let links: { links: ProfileLink[]; socials: Socials } | undefined;
+  if (input.links !== undefined) {
+    const parsed = parseOtherLinks(input.links, { hasWebsite: Boolean(websiteUrl), pro: options.pro === true, socials: readSocials(current.socials) });
+    if (!parsed.ok) return parsed.error === "limit" ? { ok: false, error: "links_limit", limit: parsed.limit } : { ok: false, error: "links_format" };
+    links = { links: parsed.links, socials: parsed.socials };
+  }
   if (handle !== current.handle) {
     const [taken] = await executor.select({ id: clubProfiles.id }).from(clubProfiles).where(eq(clubProfiles.handle, handle)).limit(1);
     if (taken) return { ok: false, error: "handle_taken" };
@@ -552,12 +590,19 @@ export async function updateClubProfile(profileId: string, input: ProfileEdit, e
         websiteUrl,
         category: clip(input.category, 60) || null,
         country: clip(input.country, 60) || null,
-        logoUrl: logo || null,
+        ...(logo === undefined ? {} : { logoUrl: logo || null }),
+        ...(links ? { links: links.links, socials: links.socials } : {}),
       })
       .where(eq(clubProfiles.id, profileId));
   } catch (error) {
     if (isUniqueViolation(error)) return { ok: false, error: "handle_taken" };
     throw error;
+  }
+  if (email !== undefined) {
+    await executor
+      .insert(clubProfileContacts)
+      .values({ profileId, email: email || null })
+      .onConflictDoUpdate({ target: clubProfileContacts.profileId, set: { email: email || null, updatedAt: new Date() } });
   }
   return { ok: true, handle };
 }

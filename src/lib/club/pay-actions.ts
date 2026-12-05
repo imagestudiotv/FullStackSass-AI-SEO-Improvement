@@ -12,9 +12,8 @@ import { stripe } from "@/lib/stripe/client";
 import { canActAs } from "./ownership";
 import { CLUB_PRODUCTS, isClubProductId, type ClubProductId } from "./pay-config";
 import { payMethodsFor, stripePriceFor } from "./pay-prices";
-import { proState } from "./pro";
-import { buyWithPromoCredits, checkPurchase, createPendingPurchase, showcaseUnlocked, type PurchaseError, type RequestInput } from "./purchases";
-import { removeShowcaseItem, saveContacts, saveShowcaseItem, type ContactsError, type ShowcaseError } from "./showcase";
+import { buyWithPromoCredits, checkPurchase, createPendingPurchase, type PurchaseError, type RequestInput } from "./purchases";
+import { removeShowcaseItem, saveContacts, saveShowcaseItem, showcaseActive, type ContactsError, type ShowcaseError } from "./showcase";
 
 /**
  * The Network's paid actions from the browser (docs/network.md,
@@ -151,12 +150,12 @@ export async function cancelRenewalAction(membershipId: string): Promise<{ ok: t
   return { ok: true };
 }
 
-/** The showcase editor: only for a Pro profile that bought it. */
-async function showcaseOwner(profileId: string): Promise<{ userId: string } | Fail<"needs_pro" | "no_profile">> {
+/** The showcase editor: only for a profile that bought it (any plan: the design does not gate it on Pro). */
+async function showcaseOwner(profileId: string): Promise<{ userId: string } | Fail<"locked" | "no_profile">> {
   const userId = await signedInUser();
   if (!userId) return { ok: false, error: "signin" };
   if (!UUID.test(String(profileId)) || !(await canActAs(userId, profileId))) return { ok: false, error: "no_profile" };
-  if (!(await proState(profileId)).pro || !(await showcaseUnlocked(profileId))) return { ok: false, error: "needs_pro" };
+  if (!(await showcaseActive(profileId))) return { ok: false, error: "locked" };
   return { userId };
 }
 
@@ -167,34 +166,36 @@ export async function saveShowcaseItemAction(input: {
   description?: string;
   url?: string;
   imageUrl?: string;
-}): Promise<{ ok: true } | Fail<ShowcaseError | "needs_pro" | "no_profile">> {
+  icon?: string;
+}): Promise<{ ok: true } | Fail<ShowcaseError | "locked" | "no_profile">> {
   const owner = await showcaseOwner(input.profileId);
   if ("ok" in owner) return owner;
   const result = await saveShowcaseItem(input.profileId, input);
   if (result.ok) revalidatePath("/network/showcase");
+  if (result.ok) revalidatePath("/network/u/[handle]", "page");
   return result;
 }
 
-export async function removeShowcaseItemAction(profileId: string, position: number): Promise<{ ok: true } | Fail<"needs_pro" | "no_profile">> {
+export async function removeShowcaseItemAction(profileId: string, position: number): Promise<{ ok: true } | Fail<"locked" | "no_profile">> {
   const owner = await showcaseOwner(profileId);
   if ("ok" in owner) return owner;
   await removeShowcaseItem(profileId, position);
   revalidatePath("/network/showcase");
+  revalidatePath("/network/u/[handle]", "page");
   return { ok: true };
 }
 
-/** Pro's additional contact options (saved for any owner; shown on the profile while Pro). */
+/** The profile's public contact details (every plan: the design's Contact card; Pro's page edits the booking link too). */
 export async function saveContactsAction(input: {
   profileId: string;
   email?: string;
   phone?: string;
   contactUrl?: string;
   bookingUrl?: string;
-}): Promise<{ ok: true } | Fail<ContactsError | "no_profile" | "needs_pro">> {
+}): Promise<{ ok: true } | Fail<ContactsError | "no_profile">> {
   const userId = await signedInUser();
   if (!userId) return { ok: false, error: "signin" };
   if (!UUID.test(String(input.profileId)) || !(await canActAs(userId, input.profileId))) return { ok: false, error: "no_profile" };
-  if (!(await proState(input.profileId)).pro) return { ok: false, error: "needs_pro" };
   const result = await saveContacts(input.profileId, input);
   if (result.ok) revalidatePath("/network/pro");
   return result;

@@ -115,10 +115,13 @@ export const SPONSORED_SLOTS = {
   feed: [0, 8],
 } as const;
 
-/** The three-item showcase (Pro feature, EUR 4.99 once). */
+/** The three-item showcase (EUR 4.99 once, any plan; the design's productModal limits). */
 export const SHOWCASE_ITEMS = 3;
 export const SHOWCASE_TITLE_MAX = 80;
-export const SHOWCASE_TEXT_MAX = 240;
+export const SHOWCASE_TEXT_MAX = 400;
+/** The designed artwork's symbols (the design's "Artwork style" select). */
+export const SHOWCASE_ICONS = ["box", "image", "sparkle", "briefcase", "globe", "file", "video", "chart", "users", "link"] as const;
+export type ShowcaseIcon = (typeof SHOWCASE_ICONS)[number];
 
 /** Most promo credits one call may grant or one administrator adjustment may move. */
 export const PROMO_GRANT_MAX = 1000;
