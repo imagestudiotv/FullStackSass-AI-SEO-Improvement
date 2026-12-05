@@ -9,6 +9,7 @@ import { isMissingClubSchema } from "@/lib/club/profiles";
 import { showcaseUnlocked } from "@/lib/club/purchases";
 import { getContacts, listShowcase, type Contacts, type ShowcaseItem } from "@/lib/club/showcase";
 import { isBotAgent, recordProfileView } from "@/lib/club/stats";
+import { viewSource } from "@/lib/club/stats-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { NETWORK_PAY_COPY } from "@/lib/i18n/network";
 
@@ -18,7 +19,9 @@ import "./network-pay.css";
 
 /**
  * The paid side's part of a public profile (/@handle; docs/network.md):
- *  - counts the view for the analytics page (not the owner's, not bots);
+ *  - counts the view for the analytics page (not the owner's, not bots),
+ *    in its discovery source (the Referer: Explore, the feed, a search
+ *    engine, or direct / shared - lib/club/stats-rules.ts viewSource);
  *  - Pro: the additional contact options and the three-item showcase
  *    (links out marked rel="sponsored", as the design says);
  *  - the owner only: the mini link boost ("Turn on the dofollow link - free
@@ -45,7 +48,10 @@ export async function ProfileExtras({
   let contacts: Contacts | null = null;
   let items: ShowcaseItem[] = [];
   try {
-    if (!owner && !isBotAgent((await headers()).get("user-agent"))) await recordProfileView(profileId);
+    const request = await headers();
+    if (!owner && !isBotAgent(request.get("user-agent"))) {
+      await recordProfileView(profileId, undefined, undefined, viewSource(request.get("referer"), request.get("x-forwarded-host") ?? request.get("host")));
+    }
     pro = (await proState(profileId)).pro;
     if (pro) {
       const [found, unlocked] = await Promise.all([getContacts(profileId), showcaseUnlocked(profileId)]);
