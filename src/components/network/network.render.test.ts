@@ -244,7 +244,7 @@ describe("the directory", () => {
     expect(html).toContain('<a class="btn sm" href="https://biz1.com/" target="_blank" data-club-click="00000000-0000-4000-8000-000000000001">');
     expect(html).toContain('<a class="btn sm" href="https://biz2.com/" target="_blank" rel="nofollow ugc noopener" data-club-click="00000000-0000-4000-8000-000000000002">');
     expect(html).toContain('href="/@biz-1"');
-    expect(html).toContain('name="q"');
+    expect(html).not.toContain('name="q"'); // no inline search form (design: the Search Network modal)
     expect(html).toContain("2</b> profiles found");
     expect(html).toContain("Results for");
   });
