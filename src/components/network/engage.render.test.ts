@@ -31,7 +31,7 @@ vi.mock("@/lib/club/feed-actions", () => ({}));
 vi.mock("./feed-load", () => ({}));
 
 import { ChallengesView } from "./challenges-page";
-import { NotificationsView } from "./notifications-page";
+import { notificationWords, NotificationsView } from "./notifications-page";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
 import { ReputationView, type ReputationData } from "./reputation-page";
@@ -229,10 +229,10 @@ describe("the notifications page", () => {
     ];
     const en = html(createElement(NotificationsView, { locale: "en", items, unread: 4, filter: "all", hasProfile: true, now: NOW }));
     expect(en).toContain(`Other Co left feedback on @${OWNED.handle}.`);
-    expect(en).toContain(`href="/@${OWNED.handle}?tab=feedback#profileFeedbackPanel"`);
+    // Each opens what it is about (the rows navigate on click, so the links are read from the words).
+    expect(items.map((entry) => notificationWords(entry, "en").href)).toEqual([`/@${OWNED.handle}?tab=feedback#profileFeedbackPanel`, "/network/collaborations", "/network/collaborations", "/network/reputation"]);
     expect(en).toContain("Other Co asks you to confirm the collaboration: Joint webinar.");
     expect(en).toContain("Collaboration confirmed");
-    expect(en).toContain('href="/network/collaborations"');
     expect(en).toContain("Contributor of the week: +250 Reputation.");
     for (const locale of ["es", "fr", "it", "de", "ro"] as const) {
       const out = html(createElement(NotificationsView, { locale, items, unread: 4, filter: "all", hasProfile: true, now: NOW }));
