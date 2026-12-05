@@ -14,7 +14,9 @@ import { NOTIFICATIONS_SHOWN } from "./engage-config";
  * posts, comments and replies, messages, level-ups, rewards, validated
  * referrals, a verified domain; and (the design's seeds) a new follower,
  * the welcome on a new profile, Network Pro switched on, a campaign
- * created, the weekly visibility report. A `dedupeKey` makes the same fact notify
+ * created, the weekly visibility report; feedback received on the profile,
+ * a collaboration request and its confirmation, Contributor of the week.
+ * A `dedupeKey` makes the same fact notify
  * once (an upvote toggled off and on, the same level reached again).
  * Writing one never fails the action that caused it.
  */
@@ -32,7 +34,12 @@ export type NotificationKind =
   | "welcome"
   | "pro_activated"
   | "campaign_created"
-  | "weekly_report";
+  | "weekly_report"
+  // The gap build: feedback received on the profile, a collaboration asked for and confirmed, the weekly editorial award.
+  | "feedback"
+  | "collab_request"
+  | "collab_confirmed"
+  | "weekly_award";
 
 export async function notify(
   input: {

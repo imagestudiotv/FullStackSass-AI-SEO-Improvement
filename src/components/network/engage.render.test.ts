@@ -7,6 +7,7 @@ import type { FeedPost } from "@/lib/club/feed";
 import type { NotificationView } from "@/lib/club/notifications";
 import type { OwnedProfile } from "@/lib/club/ownership";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { SHELL_COPY } from "@/lib/i18n/network-shell";
 
 /**
  * The engagement wave's pages as a member sees them (design:
@@ -217,6 +218,27 @@ describe("the notifications page", () => {
     expect(out).toContain("Unread (3)");
     expect(out).toContain("Mark all as read");
     expect(out.match(/class="unread-dot"/g)).toHaveLength(3);
+  });
+
+  it("words feedback, collaborations and the weekly award in every language", () => {
+    const items = [
+      item({ id: "f1", kind: "feedback", postId: null }),
+      item({ id: "c1", kind: "collab_request", postId: null, data: { title: "Joint webinar" } }),
+      item({ id: "c2", kind: "collab_confirmed", postId: null, data: { title: "Joint webinar" } }),
+      item({ id: "w1", kind: "weekly_award", postId: null, actor: null, data: { week: "2026-11-30" } }),
+    ];
+    const en = html(createElement(NotificationsView, { locale: "en", items, unread: 4, filter: "all", hasProfile: true, now: NOW }));
+    expect(en).toContain(`Other Co left feedback on @${OWNED.handle}.`);
+    expect(en).toContain(`href="/@${OWNED.handle}?tab=feedback#profileFeedbackPanel"`);
+    expect(en).toContain("Other Co asks you to confirm the collaboration: Joint webinar.");
+    expect(en).toContain("Collaboration confirmed");
+    expect(en).toContain('href="/network/collaborations"');
+    expect(en).toContain("Contributor of the week: +250 Reputation.");
+    for (const locale of ["es", "fr", "it", "de", "ro"] as const) {
+      const out = html(createElement(NotificationsView, { locale, items, unread: 4, filter: "all", hasProfile: true, now: NOW }));
+      const words = SHELL_COPY[locale].notifications;
+      for (const title of [words.feedback, words.collabRequest, words.collabConfirmed, words.weeklyAward]) expect(out).toContain(title);
+    }
   });
 
   it("is all caught up when empty", () => {

@@ -24,6 +24,7 @@ vi.mock("@/lib/db", () => ({
 import { loadCompletion } from "./completion";
 import { addFeedback, countFeedbackReceived, deleteFeedback, feedbackCounts, listFeedback, reportFeedback, setFeedbackRemoved, toggleFeedbackVote } from "./feedback";
 import { countLive, feedbackThreads } from "./feedback-rules";
+import { listNotifications } from "./notifications";
 import { listConnections, profileTotals } from "./profile-data";
 import { ensureClubProfileForWebsite } from "./profiles";
 import { saveContacts } from "./showcase";
@@ -72,6 +73,8 @@ describe("profile feedback", () => {
     expect(await toggleFeedbackVote(visitor.userId, replyId)).toEqual({ ok: true, on: true, count: 1 });
 
     expect((await feedbackCounts([owner.profileId])).get(owner.profileId)).toBe(2);
+    // The owner hears of the visitor's feedback, not of their own reply.
+    expect((await listNotifications([owner.profileId])).filter((n) => n.kind === "feedback")).toHaveLength(1);
     // Trusted Feedback counts feedback received from others: the visitor's item, not the owner's own reply.
     expect(await countFeedbackReceived(owner.profileId)).toBe(1);
     expect(await countFeedbackReceived(visitor.profileId)).toBe(0);

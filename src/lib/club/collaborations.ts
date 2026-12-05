@@ -10,6 +10,7 @@ import type { Executor } from "@/lib/db/types";
 import { cleanCollabReview, cleanCollabTitle, collabComplete, collabEventKey, collabSide, type CollabSide, type CollabStatus } from "./collab-rules";
 import { awardWeek, COLLAB_REQUESTS_PER_DAY } from "./engage-config";
 import { dayOf } from "./engage-rules";
+import { notify } from "./notifications";
 import { canActAs, ownedProfiles } from "./ownership";
 import { awardRp } from "./reputation";
 
@@ -75,6 +76,7 @@ export async function requestCollaboration(
     .onConflictDoNothing()
     .returning({ id: clubCollaborations.id });
   if (inserted.length === 0) return { ok: false, error: "open" };
+  await notify({ profileId: partner.id, kind: "collab_request", actorProfileId: input.profileId, data: { title }, dedupeKey: `collab_request:${inserted[0].id}`, now }, executor);
   return { ok: true, id: inserted[0].id, partnerName: partner.businessName };
 }
 
@@ -86,7 +88,7 @@ async function loadFor(userId: string, id: string, executor: Executor) {
   return side ? { row, side } : null;
 }
 
-/** The partner's members confirm or decline a waiting request. */
+/** The partner's members confirm or decline a waiting request (a confirmation notifies the requester). */
 export async function respondCollaboration(input: { userId: string; id: string; accept: boolean; now?: Date }, executor: Executor = db): Promise<Result> {
   const found = await loadFor(input.userId, input.id, executor);
   if (!found || found.side !== "partner") return { ok: false, error: "not_found" };
@@ -95,7 +97,12 @@ export async function respondCollaboration(input: { userId: string; id: string; 
     .set({ status: input.accept ? "confirmed" : "declined", respondedByUserId: input.userId, respondedAt: input.now ?? new Date() })
     .where(and(eq(clubCollaborations.id, input.id), eq(clubCollaborations.status, "pending")))
     .returning({ id: clubCollaborations.id });
-  return updated.length ? { ok: true } : { ok: false, error: "state" };
+  if (updated.length === 0) return { ok: false, error: "state" };
+  if (input.accept) {
+    const { row } = found;
+    await notify({ profileId: row.requesterProfileId, kind: "collab_confirmed", actorProfileId: row.partnerProfileId, data: { title: row.title }, dedupeKey: `collab_confirmed:${row.id}`, now: input.now }, executor);
+  }
+  return { ok: true };
 }
 
 /** The requester withdraws a request nobody answered yet. */
@@ -230,6 +237,7 @@ export async function grantEditorialAward(
     .returning({ id: clubEditorialAwards.id });
   if (inserted.length === 0) return { ok: false, error: "duplicate" };
   await awardRp({ profileId: profile.id, reason: "weekly", eventKey: `weekly:${week}`, now }, executor);
+  await notify({ profileId: profile.id, kind: "weekly_award", data: { week }, dedupeKey: `weekly_award:${week}`, now }, executor);
   return { ok: true, profileId: profile.id, week };
 }
 

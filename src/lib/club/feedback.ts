@@ -8,6 +8,7 @@ import type { Executor } from "@/lib/db/types";
 
 import { dayOf } from "./engage-rules";
 import { FEEDBACK_MAX, FEEDBACK_PER_DAY, FEEDBACK_SHOWN, type FeedbackRow } from "./feedback-rules";
+import { notify } from "./notifications";
 import { canActAs } from "./ownership";
 import { rpTotals } from "./reputation";
 
@@ -153,6 +154,8 @@ export async function addFeedback(
     .insert(clubProfileFeedback)
     .values({ profileId: input.profileId, authorProfileId: input.authorProfileId, userId: input.userId, parentId: input.parentId ?? null, body, createdAt: now })
     .returning({ id: clubProfileFeedback.id });
+  // The profile hears of feedback from someone else (never of its owner's own replies: notify skips actor = profile).
+  await notify({ profileId: input.profileId, kind: "feedback", actorProfileId: input.authorProfileId, dedupeKey: `feedback:${row.id}`, now }, executor);
   return { ok: true, id: row.id };
 }
 

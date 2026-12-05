@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { ENGAGE_PATHS, RP_LEVELS, type MilestoneId } from "@/lib/club/engage-config";
+import { COLLAB_PATH, ENGAGE_PATHS, RP_AWARDS, RP_LEVELS, type MilestoneId } from "@/lib/club/engage-config";
 import { EDIT_PROFILE_PATH, messagesPath, profilePath } from "@/lib/club/links";
 import { postPath } from "@/lib/club/post-rules";
 import type { NotificationView } from "@/lib/club/notifications";
@@ -20,7 +20,9 @@ import { EngageIcon, type EngageIconName } from "./engage-icon";
  * all as read", one row per notification (upvotes, comments, replies,
  * messages, level-ups, rewards, validated referrals, a verified domain, a
  * new follower, the welcome, Network Pro switched on, a campaign created,
- * the weekly visibility report); opening one marks it read. A post's
+ * the weekly visibility report, feedback received on the profile, a
+ * collaboration request and its confirmation, Contributor of the week);
+ * opening one marks it read. A post's
  * notification opens the post's own page (/post/<id>).
  */
 
@@ -38,6 +40,10 @@ const ICONS: Record<NotificationView["kind"], EngageIconName> = {
   pro_activated: "sparkle",
   campaign_created: "rocket",
   weekly_report: "chart",
+  feedback: "message",
+  collab_request: "handshake",
+  collab_confirmed: "handshake",
+  weekly_award: "trophy",
 };
 
 export function notificationWords(item: NotificationView, locale: Locale): { title: string; text: string | null; href: string } {
@@ -90,6 +96,18 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
         title: shell.weekly,
         text: format(shell.weeklyText, { views: formatNumber(Number(item.data.views) || 0, locale), clicks: formatNumber(Number(item.data.clicks) || 0, locale) }),
         href: ANALYTICS_PATH,
+      };
+    case "feedback":
+      return { title: shell.feedback, text: format(shell.feedbackText, { name, profile: `@${item.handle}` }), href: `${profilePath(locale, item.handle)}?tab=feedback#profileFeedbackPanel` };
+    case "collab_request":
+      return { title: shell.collabRequest, text: format(shell.collabRequestText, { name, title: String(item.data.title ?? "") }), href: COLLAB_PATH };
+    case "collab_confirmed":
+      return { title: shell.collabConfirmed, text: format(shell.collabConfirmedText, { name, title: String(item.data.title ?? "") }), href: COLLAB_PATH };
+    case "weekly_award":
+      return {
+        title: shell.weeklyAward,
+        text: format(shell.weeklyAwardText, { profile: `@${item.handle}`, amount: formatNumber(RP_AWARDS.weekly.amount, locale) }),
+        href: ENGAGE_PATHS.reputation,
       };
   }
 }

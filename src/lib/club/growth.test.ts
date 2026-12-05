@@ -25,6 +25,7 @@ vi.mock("@/lib/db", () => ({
 
 import { grantEditorialAward, listCollaborations, requestCollaboration, respondCollaboration, reviewCollaboration, waitingCollaborations, withdrawCollaboration } from "./collaborations";
 import { profileStats } from "./engage-data";
+import { listNotifications } from "./notifications";
 import { ensureClubProfileForWebsite } from "./profiles";
 import { claimMilestone, rewardsSummary } from "./rewards";
 import { profileAnalytics, recordProfileClick, recordProfileView, referralAnalytics } from "./stats";
@@ -73,6 +74,9 @@ describe("collaborations", () => {
     expect(await respondCollaboration({ userId: a.ownerId, id: asked.id, accept: true })).toEqual({ ok: false, error: "not_found" });
     expect(await respondCollaboration({ userId: b.ownerId, id: asked.id, accept: true })).toEqual({ ok: true });
     expect(await respondCollaboration({ userId: b.ownerId, id: asked.id, accept: false })).toEqual({ ok: false, error: "state" });
+    // The partner hears of the request, the requester of the confirmation.
+    expect((await listNotifications([b.profileId])).filter((n) => n.kind === "collab_request")).toMatchObject([{ data: { title: "Joint webinar on local SEO" }, actor: { handle: a.handle } }]);
+    expect((await listNotifications([a.profileId])).filter((n) => n.kind === "collab_confirmed")).toMatchObject([{ data: { title: "Joint webinar on local SEO" }, actor: { handle: b.handle } }]);
     expect(await reviewCollaboration({ userId: a.ownerId, id: asked.id, review: "short" })).toEqual({ ok: false, error: "review" });
     expect(await reviewCollaboration({ userId: a.ownerId, id: asked.id, review: "A fast, reliable partner for the webinar." })).toEqual({ ok: true, completed: false });
     expect(await reviewCollaboration({ userId: b.ownerId, id: asked.id, review: "Great preparation and clear communication." })).toEqual({ ok: true, completed: true });
@@ -119,6 +123,7 @@ describe("Contributor of the week", () => {
     const events = await test.db.select().from(clubRpEvents).where(eq(clubRpEvents.profileId, a.profileId));
     expect(events.filter((e) => e.kind === "weekly")).toMatchObject([{ amount: 250, eventKey: "weekly:2026-11-30" }]);
     expect((await profileStats(a.profileId))?.weekly).toBe(1);
+    expect((await listNotifications([a.profileId])).filter((n) => n.kind === "weekly_award")).toMatchObject([{ data: { week: "2026-11-30" } }]);
   });
 });
 

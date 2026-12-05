@@ -115,6 +115,14 @@ export type ShellCopy = {
     campaignReview: string;
     weekly: string;
     weeklyText: string;
+    feedback: string;
+    feedbackText: string;
+    collabRequest: string;
+    collabRequestText: string;
+    collabConfirmed: string;
+    collabConfirmedText: string;
+    weeklyAward: string;
+    weeklyAwardText: string;
   };
   messages: { plan: string; free: string; pro: string };
 };
@@ -263,6 +271,14 @@ const en: ShellCopy = {
     campaignReview: "{offer} is pending editorial review.",
     weekly: "Your weekly visibility report",
     weeklyText: "Your profile recorded {views} views and {clicks} website clicks this week.",
+    feedback: "New feedback on your profile",
+    feedbackText: "{name} left feedback on {profile}.",
+    collabRequest: "Collaboration request",
+    collabRequestText: "{name} asks you to confirm the collaboration: {title}.",
+    collabConfirmed: "Collaboration confirmed",
+    collabConfirmedText: "{name} confirmed the collaboration: {title}. Write your review to complete it.",
+    weeklyAward: "Contributor of the week",
+    weeklyAwardText: "The RepGet team named {profile} Contributor of the week: +{amount} Reputation.",
   },
   messages: { plan: "{plan} plan", free: "Free", pro: "Pro" },
 };
@@ -411,6 +427,14 @@ const es: ShellCopy = {
     campaignReview: "{offer} está pendiente de revisión editorial.",
     weekly: "Su informe semanal de visibilidad",
     weeklyText: "Su perfil registró {views} visitas y {clicks} clics al sitio web esta semana.",
+    feedback: "Nueva opinión en su perfil",
+    feedbackText: "{name} dejó una opinión en {profile}.",
+    collabRequest: "Solicitud de colaboración",
+    collabRequestText: "{name} le pide que confirme la colaboración: {title}.",
+    collabConfirmed: "Colaboración confirmada",
+    collabConfirmedText: "{name} confirmó la colaboración: {title}. Escriba su reseña para completarla.",
+    weeklyAward: "Colaborador de la semana",
+    weeklyAwardText: "El equipo de RepGet nombró a {profile} Colaborador de la semana: +{amount} de reputación.",
   },
   messages: { plan: "Plan {plan}", free: "Gratis", pro: "Pro" },
 };
@@ -559,6 +583,14 @@ const fr: ShellCopy = {
     campaignReview: "{offer} est en attente de validation éditoriale.",
     weekly: "Votre rapport de visibilité hebdomadaire",
     weeklyText: "Votre profil a enregistré {views} vues et {clicks} clics vers votre site cette semaine.",
+    feedback: "Nouvel avis sur votre profil",
+    feedbackText: "{name} a laissé un avis sur {profile}.",
+    collabRequest: "Demande de collaboration",
+    collabRequestText: "{name} vous demande de confirmer la collaboration : {title}.",
+    collabConfirmed: "Collaboration confirmée",
+    collabConfirmedText: "{name} a confirmé la collaboration : {title}. Rédigez votre avis pour la finaliser.",
+    weeklyAward: "Contributeur de la semaine",
+    weeklyAwardText: "L'équipe RepGet a nommé {profile} Contributeur de la semaine : +{amount} de réputation.",
   },
   messages: { plan: "Offre {plan}", free: "Gratuite", pro: "Pro" },
 };
@@ -707,6 +739,14 @@ const it: ShellCopy = {
     campaignReview: "{offer} è in attesa di revisione editoriale.",
     weekly: "Il Suo report settimanale di visibilità",
     weeklyText: "Questa settimana il Suo profilo ha registrato {views} visite e {clicks} clic al sito.",
+    feedback: "Nuovo feedback sul Suo profilo",
+    feedbackText: "{name} ha lasciato un feedback su {profile}.",
+    collabRequest: "Richiesta di collaborazione",
+    collabRequestText: "{name} Le chiede di confermare la collaborazione: {title}.",
+    collabConfirmed: "Collaborazione confermata",
+    collabConfirmedText: "{name} ha confermato la collaborazione: {title}. Scriva la Sua recensione per completarla.",
+    weeklyAward: "Collaboratore della settimana",
+    weeklyAwardText: "Il team RepGet ha nominato {profile} Collaboratore della settimana: +{amount} di reputazione.",
   },
   messages: { plan: "Piano {plan}", free: "Gratis", pro: "Pro" },
 };
@@ -855,6 +895,14 @@ const de: ShellCopy = {
     campaignReview: "{offer} wartet auf die redaktionelle Prüfung.",
     weekly: "Ihr wöchentlicher Sichtbarkeitsbericht",
     weeklyText: "Ihr Profil hatte diese Woche {views} Aufrufe und {clicks} Website-Klicks.",
+    feedback: "Neues Feedback zu Ihrem Profil",
+    feedbackText: "{name} hat Feedback zu {profile} hinterlassen.",
+    collabRequest: "Anfrage zur Zusammenarbeit",
+    collabRequestText: "{name} bittet Sie, die Zusammenarbeit zu bestätigen: {title}.",
+    collabConfirmed: "Zusammenarbeit bestätigt",
+    collabConfirmedText: "{name} hat die Zusammenarbeit bestätigt: {title}. Schreiben Sie Ihre Bewertung, um sie abzuschließen.",
+    weeklyAward: "Mitwirkender der Woche",
+    weeklyAwardText: "Das RepGet-Team hat {profile} zum Mitwirkenden der Woche ernannt: +{amount} Reputation.",
   },
   messages: { plan: "Tarif {plan}", free: "Free", pro: "Pro" },
 };
@@ -1003,6 +1051,14 @@ const ro: ShellCopy = {
     campaignReview: "{offer} așteaptă revizuirea editorială.",
     weekly: "Raportul săptămânal de vizibilitate",
     weeklyText: "Profilul dumneavoastră a înregistrat {views} vizualizări și {clicks} clicuri spre site săptămâna aceasta.",
+    feedback: "Feedback nou pe profilul dumneavoastră",
+    feedbackText: "{name} a lăsat un feedback pe {profile}.",
+    collabRequest: "Cerere de colaborare",
+    collabRequestText: "{name} vă roagă să confirmați colaborarea: {title}.",
+    collabConfirmed: "Colaborare confirmată",
+    collabConfirmedText: "{name} a confirmat colaborarea: {title}. Scrieți recenzia pentru a o finaliza.",
+    weeklyAward: "Contributorul săptămânii",
+    weeklyAwardText: "Echipa RepGet a numit {profile} Contributorul săptămânii: +{amount} reputație.",
   },
   messages: { plan: "Planul {plan}", free: "Gratuit", pro: "Pro" },
 };
