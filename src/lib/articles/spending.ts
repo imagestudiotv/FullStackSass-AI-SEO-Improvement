@@ -18,7 +18,11 @@ import { paidCall, type Reservation } from "@/lib/billing/spend-quota";
  *  - fromAllowance: the run's reservations are held for the call, and the
  *    first call that is paid - or may have been - uses up every one of them
  *    (consumed is final). With research on that is the research, otherwise
- *    the outline. A provider's provable refusal uses up nothing.
+ *    the outline. A provider's provable refusal uses up nothing. This is how
+ *    the job behaved when the paying was gathered here (5 Dec 2026), kept as
+ *    it was, not a decision: whether a failed article whose research was
+ *    paid for keeps its slot used is an open question for the owner
+ *    (docs/specs/article-allowance/issues/01-article-spending-in-one-place.md).
  *  - withoutAllowance: checked and paid the same way, but the run's
  *    reservations are left as they are. Only the article format's search and
  *    classification pay this way (see the "article-format" step); a new use

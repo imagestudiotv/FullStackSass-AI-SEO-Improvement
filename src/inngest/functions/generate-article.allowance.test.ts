@@ -5,6 +5,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 
 import { autoRetryKey } from "@/lib/articles/pace";
 import type { ResearchBrief } from "@/lib/articles/research-types";
+import type { Reservation } from "@/lib/billing/spend-quota";
 import { member, organization, user } from "@/lib/db/auth-tables";
 import { articles, subscriptions, websiteMembers, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
@@ -205,7 +206,6 @@ async function onFreeArticles() {
   return seeded;
 }
 
-type Reservation = { id: string; key: string };
 type EventData = { articleId: string; websiteId: string; organizationId: string; reservations: Reservation[] };
 
 /** The event the admission queued, as Inngest would deliver it. */
@@ -233,12 +233,14 @@ function runOf(data: EventData) {
   const attempts: string[][] = [];
   return {
     attempts,
-    async attempt(): Promise<unknown> {
+    /** One attempt; `diesAt` stops it as a process dying inside that step would, before the step finishes. */
+    async attempt(options: { diesAt?: string } = {}): Promise<unknown> {
       const steps: string[] = [];
       attempts.push(steps);
       const step = {
         run: async (id: string, fn: () => unknown) => {
           steps.push(id);
+          if (id === options.diesAt) throw new Error(`the process stopped during ${id}`);
           if (done.has(id)) return done.get(id);
           const value = await fn();
           done.set(id, value);
@@ -281,6 +283,7 @@ async function statusOf(articleId: string) {
   return row?.status;
 }
 
+/** The customer cancels (as in generate-article.test.ts): the plan is no longer entitled to spend. */
 async function cancel(websiteId: string) {
   await test.client.query("update subscriptions set status = 'canceled' where website_id = $1", [websiteId]);
 }
@@ -290,10 +293,13 @@ const consumedPaid = { state: "consumed", outcome: "paid", reason: null };
 const consumedAmbiguous = { state: "consumed", outcome: "ambiguous", reason: null };
 
 /*
-  The three outcomes a-c, set up for a run already admitted. Each makes the
-  run fail, so onFailure follows; the slot's end state is what differs.
+  The three outcomes a-c, set up for a run already admitted, with or without
+  research. Each makes the run fail, so onFailure follows; the slot's end
+  state is what differs.
 */
-const OUTCOMES = {
+type Ending = { state: string; outcome: string | null; reason: string | null };
+type Outcome = { arrange: (research: boolean) => void; steps: string[][]; expected: Ending };
+const OUTCOMES: Record<"refused" | "timedOut" | "bodyFailed", Outcome> = {
   /** a. The first allowance-paying call is refused, and every one after it up to the outline. */
   refused: { arrange: () => allowancePayersRefuse(), steps: [TO_OUTLINE], expected: released },
   /** b. The first allowance-paying call times out; the rest up to the outline are refused. */
@@ -307,11 +313,13 @@ const OUTCOMES = {
   },
   /** c. The outline is written and paid; the body is refused. */
   bodyFailed: {
-    arrange: () => calls.body.mockReset().mockRejectedValue(refused()),
+    arrange: () => {
+      calls.body.mockReset().mockRejectedValue(refused());
+    },
     steps: [TO_BODY],
     expected: consumedPaid,
   },
-} as const;
+};
 
 describe.each([
   { mode: "off", research: false },
@@ -364,7 +372,8 @@ describe.each([
   });
 
   it("e. only the article format was paid for, then the outline is refused: the slot is returned", async () => {
-    // The format's search is made only with DataForSEO configured; its result is faked.
+    // The format's search is made only with DataForSEO configured; its result is faked. It
+    // searches the article's keyword: the calendar item's title from seedCalendarItem (src/test/fixtures.ts).
     vi.stubEnv("DATAFORSEO_LOGIN", "test");
     vi.stubEnv("DATAFORSEO_PASSWORD", "test");
     const { orgId, websiteId } = await website();
@@ -406,39 +415,119 @@ describe.each([
   });
 
   /*
-    The checks a paid step makes before its paid call: a plan cancelled while
-    the run is under way stops it at the next one, and nothing further is
-    paid. Research on: research-sources, research-brief and check-evidence
-    ask before their call; research off: the body's paid call asks.
+    f2 (beyond the ticket's row f): the check each of the nine steps makes
+    before its work. A plan cancelled while the run is under way stops the
+    run at that step, for good, and nothing further is paid. Without the
+    check, the step's own catch would swallow the refusal of its paid call
+    and the run would go on. Research off, no such step comes before the
+    body, whose paid call asks the same question.
+
+    article-format's check cannot be told apart on its own: its paid calls
+    ask the same question, and its catch rethrows the refusal, so the run
+    stops at the same step with nothing paid either way.
   */
-  it.each(
-    research
-      ? [
-          { after: "plan", next: "collect", steps: ["build-brief", "research-policy", "research-search-plan", "research-sources"] },
-          { after: "collect", next: "synthesize", steps: ["build-brief", "research-policy", "research-search-plan", "research-sources", "research-brief"] },
-          { after: "body", next: "check", steps: [...TO_BODY, "check-format", "correct-format", "recheck-format", "check-evidence"] },
-        ]
-      : [{ after: "outline", next: "body", steps: TO_BODY }],
-  )("f. entitlement lost during the run, after $after: $next is never paid", async ({ after, next, steps }) => {
+  const ISSUES = { checked: true, issues: ["An unsupported claim"] };
+  const CORRECTED = { bodyHtml: "<h2>A</h2><p>Corrected.</p>", wordCount: 10 };
+  const TO_EVIDENCE = [...TO_BODY, "check-format", "correct-format", "recheck-format", "check-evidence"];
+  /** A provider that answers, and meanwhile the customer cancels. */
+  const cancelling = (websiteId: string, value: unknown) => async () => {
+    await cancel(websiteId);
+    return value;
+  };
+  type LostDuringRun = { check: string; arrange: (websiteId: string) => void; unpaid: () => void; steps: string[] };
+  const lostDuringRun: LostDuringRun[] = research
+    ? [
+        {
+          check: "research-sources",
+          arrange: (w) => calls.plan.mockImplementation(cancelling(w, { primaryQuery: "reader question" })),
+          unpaid: () => expect(calls.collect).not.toHaveBeenCalled(),
+          steps: TO_OUTLINE.slice(0, 4),
+        },
+        {
+          check: "research-brief",
+          arrange: (w) => calls.collect.mockImplementation(cancelling(w, [])),
+          unpaid: () => expect(calls.synthesize).not.toHaveBeenCalled(),
+          steps: TO_OUTLINE.slice(0, 5),
+        },
+        {
+          check: "check-evidence",
+          arrange: (w) => calls.body.mockImplementation(cancelling(w, BODY)),
+          unpaid: () => expect(calls.check).not.toHaveBeenCalled(),
+          steps: TO_EVIDENCE,
+        },
+        {
+          check: "correct-evidence",
+          arrange: (w) => calls.check.mockImplementationOnce(cancelling(w, ISSUES)),
+          unpaid: () => expect(calls.correct).not.toHaveBeenCalled(),
+          steps: [...TO_EVIDENCE, "correct-evidence"],
+        },
+        {
+          check: "recheck-evidence",
+          arrange: (w) => {
+            calls.check.mockResolvedValueOnce(ISSUES);
+            calls.correct.mockImplementationOnce(cancelling(w, CORRECTED));
+          },
+          unpaid: () => expect(calls.check).toHaveBeenCalledTimes(1),
+          steps: [...TO_EVIDENCE, "correct-evidence", "recheck-evidence"],
+        },
+        {
+          check: "correct-remaining-evidence",
+          arrange: (w) => {
+            calls.check.mockResolvedValueOnce(ISSUES).mockImplementationOnce(cancelling(w, ISSUES));
+          },
+          unpaid: () => expect(calls.correct).toHaveBeenCalledTimes(1),
+          steps: [...TO_EVIDENCE, "correct-evidence", "recheck-evidence", "correct-remaining-evidence"],
+        },
+        {
+          check: "check-final-evidence",
+          arrange: (w) => {
+            calls.check.mockResolvedValueOnce(ISSUES).mockResolvedValueOnce(ISSUES);
+            calls.correct.mockResolvedValueOnce(CORRECTED).mockImplementationOnce(cancelling(w, CORRECTED));
+          },
+          unpaid: () => expect(calls.check).toHaveBeenCalledTimes(2),
+          steps: [...TO_EVIDENCE, "correct-evidence", "recheck-evidence", "correct-remaining-evidence", "check-final-evidence"],
+        },
+      ]
+    : [
+        {
+          check: "write-body's paid call",
+          arrange: (w) => calls.outline.mockImplementation(cancelling(w, OUTLINE)),
+          unpaid: () => expect(calls.body).not.toHaveBeenCalled(),
+          steps: TO_BODY,
+        },
+      ];
+  it.each(lostDuringRun)("f2. entitlement lost during the run: $check refuses, and nothing further is paid", async ({ arrange, unpaid, steps }) => {
     const { orgId, websiteId } = await website();
     const data = await admitNew(websiteId);
-    const provider = calls[after as keyof typeof calls];
-    const answer = provider.getMockImplementation();
-    provider.mockImplementation(async (...args: unknown[]) => {
-      const value = await answer!(...args);
-      await cancel(websiteId);
-      return value;
-    });
+    arrange(websiteId);
 
     const run = runOf(data);
     const error = await run.attempt();
     expect(error).toBeInstanceOf(NonRetriableError);
     await run.fail(error);
 
-    expect(calls[next as keyof typeof calls]).not.toHaveBeenCalled();
+    unpaid();
     expect(run.attempts).toEqual([steps]);
     // Something was paid before the plan went: the slot is used.
     expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...consumedPaid }]);
+  });
+
+  it.runIf(research)("f2. entitlement lost while research-search-plan was under way: its check refuses on the retry", async () => {
+    const { orgId, websiteId } = await website();
+    const data = await admitNew(websiteId);
+
+    const run = runOf(data);
+    // The first attempt dies inside the step, before it finishes; build-brief's "yes" is cached.
+    expect(await run.attempt({ diesAt: "research-search-plan" })).toBeInstanceOf(Error);
+    await cancel(websiteId);
+    const error = await run.attempt();
+    expect(error).toBeInstanceOf(NonRetriableError);
+    await run.fail(error);
+
+    expect(calls.plan).not.toHaveBeenCalled();
+    const toPlan = TO_OUTLINE.slice(0, 3);
+    expect(run.attempts).toEqual([toPlan, toPlan]);
+    expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...released }]);
   });
 
   it("g. a retry after a refusal pays for no cached step again, and ends as a single run does", async () => {
@@ -466,8 +555,7 @@ describe.each([
     expect(calls.body).toHaveBeenCalledTimes(1);
     expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...consumedPaid }]);
     // The single run's slot ended the same way (each website has its own key and owner).
-    const ending = ({ state, outcome, reason }: { state: string; outcome: string | null; reason: string | null }) =>
-      ({ state, outcome, reason });
+    const ending = ({ state, outcome, reason }: Ending): Ending => ({ state, outcome, reason });
     expect((await rowsOf(singleData.reservations)).map(ending)).toEqual((await rowsOf(data.reservations)).map(ending));
     expect(await statusOf(data.articleId)).toBe("draft");
   });
@@ -505,13 +593,10 @@ describe.each([
     expect(await statusOf(articleId)).toBe("failed");
   });
 
-  it.each([
-    ["refused", OUTCOMES.refused],
-    ["bodyFailed", OUTCOMES.bodyFailed],
-  ] as const)("j. onFailure run twice after %s changes nothing more", async (_name, outcome) => {
+  it.each(Object.entries(OUTCOMES))("j. onFailure run twice after %s changes nothing more", async (_name, outcome) => {
     const { orgId, websiteId } = await website();
     const data = await admitNew(websiteId);
-    outcome.arrange();
+    outcome.arrange(research);
     const run = runOf(data);
     const error = await run.attempt();
     await run.fail(error);
@@ -522,6 +607,7 @@ describe.each([
 
     await run.fail(error);
 
+    expect(run.attempts).toEqual(outcome.steps);
     expect(await rowsOf(data.reservations)).toEqual(once);
     expect(once).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...outcome.expected }]);
     expect(await count()).toBe(rowsAfterOnce);
@@ -530,7 +616,12 @@ describe.each([
 
   it("k. an invited editor's article: every slot and the failure notice are the website owner's", async () => {
     const owner = await website();
-    // An editor of this one website, working from their own workspace.
+    /*
+      An editor of this one website, working from their own workspace. The
+      admission takes no actor at all - it reads the payer from the website
+      (articleAllowanceRule, ownerOf) - so the editor's workspace has no way
+      in; this pins that the rows and the notice carry the owner.
+    */
     const editorOrg = `org_${crypto.randomUUID()}`;
     const editor = `user_${crypto.randomUUID()}`;
     const now = new Date();
@@ -553,6 +644,8 @@ describe.each([
     const second = runOf(rewrite);
     await second.fail(await second.attempt());
 
+    expect(first.attempts).toEqual([TO_BODY]);
+    expect(second.attempts).toEqual([TO_OUTLINE]);
     for (const data of [created, rewrite]) {
       expect(data.organizationId).toBe(owner.orgId);
       for (const row of await rowsOf(data.reservations)) expect(row.org).toBe(owner.orgId);
