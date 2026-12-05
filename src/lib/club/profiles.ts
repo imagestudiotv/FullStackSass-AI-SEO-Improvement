@@ -8,6 +8,7 @@ import type { Executor } from "@/lib/db/types";
 
 import { ABOUT_MAX, DESCRIPTION_MAX, NAME_MAX, PINNED_HANDLES } from "./config";
 import { syncDofollow } from "./dofollow";
+import { notify } from "./notifications";
 import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl } from "./handles";
 import type { DofollowSource } from "./links";
 
@@ -236,7 +237,11 @@ export async function ensureClubProfileForWebsite(
     executor,
   );
   if (!id) return null;
-  if (id.inserted) await syncDofollow([id.id], executor);
+  if (id.inserted) {
+    await syncDofollow([id.id], executor);
+    // "Welcome to RepGet Network" (design notification seed), once per profile.
+    await notify({ profileId: id.id, kind: "welcome", dedupeKey: "welcome" }, executor);
+  }
   return { id: id.id, created: id.inserted };
 }
 

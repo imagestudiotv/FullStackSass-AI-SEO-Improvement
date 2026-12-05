@@ -7,6 +7,7 @@ import { blogProfiles, clubFollows, clubProfiles, clubProfileUpvotes } from "@/l
 import type { Executor } from "@/lib/db/types";
 
 import { TEAM_UPVOTERS } from "./config";
+import { notify } from "./notifications";
 import { canActAs } from "./ownership";
 
 /**
@@ -143,6 +144,8 @@ export async function toggleFollow(userId: string, actorProfileId: string | null
   if (removed.length === 0) {
     await executor.insert(clubFollows).values({ followerProfileId: actorProfileId, followedProfileId: targetProfileId }).onConflictDoNothing();
     on = true;
+    // "A new follower" (design notification seed); once per follower, however often they toggle.
+    await notify({ profileId: targetProfileId, kind: "follow", actorProfileId, dedupeKey: `follow:${actorProfileId}` }, executor);
   }
   const [row] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubFollows).where(eq(clubFollows.followedProfileId, targetProfileId));
   return { ok: true, on, followers: Number(row?.n ?? 0) };

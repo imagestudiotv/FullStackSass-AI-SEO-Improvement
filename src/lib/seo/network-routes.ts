@@ -14,6 +14,11 @@
  * /@<slug>. The backfill gives each Customer Stories business its story's
  * address as its handle, so the old links land on the same business.
  *
+ * The design's retired Network addresses (canonicalNetworkPath), permanent
+ * too: /network/settings and below -> the feed; /network/leaderboard,
+ * /network/opportunities, /network/launches and below -> Explore.
+ * /network/credits stays: the promo wallet is separate (Daniel).
+ *
  * Imported by next.config.ts, so: no "@/" imports. The languages are written
  * out (network-routes.test.ts checks them against PREFIXED_LOCALES).
  */
@@ -30,6 +35,14 @@ export function networkRewrites() {
   ];
 }
 
+/** The design's retired Network sections and where they went (lib/club/shell-rules.ts canonicalNetworkPath). */
+const RETIRED = [
+  { source: "/network/settings", destination: "/network" },
+  { source: "/network/settings/:path*", destination: "/network" },
+  { source: "/network/:section(leaderboard|opportunities|launches)", destination: "/network/explore" },
+  { source: "/network/:section(leaderboard|opportunities|launches)/:path*", destination: "/network/explore" },
+];
+
 export function networkRedirects() {
   const locales = NETWORK_ROUTE_LOCALES.join("|");
   return [
@@ -37,5 +50,9 @@ export function networkRedirects() {
     { source: `/:locale(${locales})/discover`, destination: "/:locale/network/explore", permanent: true },
     { source: "/discover/:slug", destination: "/@:slug", permanent: true },
     { source: `/:locale(${locales})/discover/:slug`, destination: "/:locale/@:slug", permanent: true },
+    ...RETIRED.flatMap(({ source, destination }) => [
+      { source, destination, permanent: true },
+      { source: `/:locale(${locales})${source}`, destination: `/:locale${destination}`, permanent: true },
+    ]),
   ];
 }

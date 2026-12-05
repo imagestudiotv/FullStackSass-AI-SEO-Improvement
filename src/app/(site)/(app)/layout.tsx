@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AppSidebar, HeaderBrand } from "@/components/app-sidebar";
 import { FeedbackButton } from "@/components/feedback-button";
 import { MobileNav } from "@/components/mobile-nav";
-import { NotificationBell } from "@/components/notification-bell";
+import { NetworkAwareBell } from "@/components/network/network-bell";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandLogo, BrandMark } from "@/components/brand-logo";
 import { CrispOnboarding } from "@/components/crisp-onboarding";
@@ -15,6 +15,7 @@ import { PhoneDailyClaim, SidebarCredits, SidebarUsage } from "@/components/side
 import { UserMenu } from "@/components/user-menu";
 import { WebsiteSwitcher } from "@/components/dashboard/website-switcher";
 import { isAdmin } from "@/lib/admin/guard";
+import { networkHeaderData } from "@/lib/club/header-data";
 import { partnerPortalLink } from "@/lib/partners/presentation/portal-link";
 import { FEEDBACK_COPY } from "@/lib/feedback/copy";
 import { requireSession } from "@/lib/auth-guard";
@@ -194,6 +195,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const { t, locale } = await getAppMessages(session.user.id);
   // The cash partner portal, in the account menu of users who are partners (lib/partners).
   const partnerPortalLabel = (await partnerPortalLink(session.user.id, locale)) ?? undefined;
+  // On the Network's pages the bell is the Network's and the account menu gains its items (design dashboardHeader).
+  const network = await networkHeaderData(session.user.id, locale);
 
   /**
    * The orange count beside "Planned Articles" (client design, 2026-12-04):
@@ -421,7 +424,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             <FeedbackButton copy={FEEDBACK_COPY[locale]} locale={locale} accountEmail={session.user.email} />
             <ThemeToggle label={t.app.common.darkMode} />
             {/* Count rendered on the server so the badge is right on first paint. */}
-            <NotificationBell initialUnread={unread} t={t.app.auth} />
+            <NetworkAwareBell initialUnread={unread} t={t.app.auth} networkUnread={network.unread} networkLabel={network.bellLabel} />
             {/* The admin link lives in the account menu, which every authenticated layout renders. */}
             <UserMenu
               name={session.user.name}
@@ -430,6 +433,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
               isAdmin={admin}
               adminLabel={t.app.common.admin}
               partnerPortalLabel={partnerPortalLabel}
+              network={network.account ?? undefined}
             />
           </div>
         </header>

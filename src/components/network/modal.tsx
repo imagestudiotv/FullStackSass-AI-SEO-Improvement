@@ -9,7 +9,7 @@ import { Icon } from "./icon";
  * and .modal-body), rendered in place inside the .rgn tree so its scoped
  * styles apply. Closes on Escape, the close button and a click outside.
  */
-export function Modal({ title, sub, size = "", closeLabel, onClose, children }: { title: string; sub?: string; size?: "" | "wide" | "narrow"; closeLabel: string; onClose: () => void; children: ReactNode }) {
+export function Modal({ title, sub, size = "", closeLabel, onClose, children }: { title: string; sub?: string; size?: "" | "wide" | "narrow" | "pro-split-modal"; closeLabel: string; onClose: () => void; children: ReactNode }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
     window.addEventListener("keydown", onKey);

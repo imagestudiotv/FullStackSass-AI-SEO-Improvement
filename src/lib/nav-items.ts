@@ -25,7 +25,7 @@ import type { Messages } from "@/lib/i18n/messages";
 /**
  * The sidebar, as the client designed it (2026-11-02):
  *
- *   Home (Growth Copilot, Tasks) · Planned Articles · Backlink Exchange ·
+ *   Home (Growth Copilot, Tasks) · Network · Planned Articles · Backlink Exchange ·
  *   Social Distribution (Opportunities, Social Content) ·
  *   Growth Audit (Website Health, Google Search & Analytics, AI Visibility, Losing Traffic) ·
  *   — Credits · Add-Ons · Settings — and Earn Credits at the bottom.
@@ -101,10 +101,14 @@ export const navEntries: NavEntry[] = [
       { title: "tasks", href: "/tasks", icon: ListTodo },
     ],
   },
+  /**
+   * The Network (Daniel, 2026-12-04; docs/network.md): the public feed; lit
+   * on its member pages too, with the design's active dot. Right after Home,
+   * before Planned Articles (design dashboardSidebar).
+   */
+  { kind: "link", title: "network", href: "/network", icon: Network, alsoActive: (pathname) => pathname.startsWith("/network") },
   { kind: "link", title: "plannedArticles", segment: "content", icon: FileText },
   { kind: "link", title: "backlinkExchange", segment: "backlinks", icon: Link2 },
-  /** The Network (Daniel, 2026-12-04; docs/network.md): the public feed; lit on its member pages too. */
-  { kind: "link", title: "network", href: "/network", icon: Network, alsoActive: (pathname) => pathname.startsWith("/network") },
   {
     kind: "group",
     id: "social",

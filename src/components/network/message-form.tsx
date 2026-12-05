@@ -8,6 +8,7 @@ import { MESSAGE_MAX } from "@/lib/club/config";
 import type { Quota } from "@/lib/club/messages";
 
 import { Icon } from "./icon";
+import { openNetworkModal } from "./shell-events";
 
 export type MessageCopy = {
   quota: string;
@@ -27,7 +28,22 @@ function fill(template: string, values: Record<string, string | number>) {
 }
 
 /** The design's daily quota box (.message-quota) and message form (.chat-form). */
-export function MessageForm({ toProfileId, asProfileId, initialQuota, copy, upgradeHref }: { toProfileId: string; asProfileId: string; initialQuota: Quota; copy: MessageCopy; upgradeHref: string }) {
+export function MessageForm({
+  toProfileId,
+  asProfileId,
+  initialQuota,
+  copy,
+  upgradeHref,
+  planLabel,
+}: {
+  toProfileId: string;
+  asProfileId: string;
+  initialQuota: Quota;
+  copy: MessageCopy;
+  upgradeHref: string;
+  /** "{plan} plan" (design messageQuotaMarkup: Free / Pro / the RepGet plan); without it, Free / Paid. */
+  planLabel?: string;
+}) {
   const router = useRouter();
   const [quota, setQuota] = useState(initialQuota);
   const [text, setText] = useState("");
@@ -41,7 +57,7 @@ export function MessageForm({ toProfileId, asProfileId, initialQuota, copy, upgr
           <b>
             <Icon name="messages" className="sm" /> {fill(copy.quota, { remaining: quota.remaining, limit: quota.limit })}
           </b>
-          <span>{quota.paid ? copy.paidPlan : copy.freePlan}</span>
+          <span>{planLabel ?? (quota.paid ? copy.paidPlan : copy.freePlan)}</span>
         </div>
         <div className="quota-track">
           <span style={{ width: `${Math.min(100, (quota.used / Math.max(1, quota.limit)) * 100)}%` }} />
@@ -49,7 +65,15 @@ export function MessageForm({ toProfileId, asProfileId, initialQuota, copy, upgr
         <div className="row between">
           <small>{copy.resets}</small>
           {quota.paid ? null : (
-            <a className="textlink" href={upgradeHref}>
+            <a
+              className="textlink"
+              href={upgradeHref}
+              onClick={(event) => {
+                // Design: "Get 30/day" opens the Network Pro offer in place (shell-modals.tsx); the href is the fallback.
+                event.preventDefault();
+                openNetworkModal("pro");
+              }}
+            >
               {copy.getMore}
             </a>
           )}

@@ -58,6 +58,7 @@ export function AchievementGrid({
   locale,
   onlyEarned = false,
   showOpener = false,
+  mini = false,
 }: {
   owner: Owner;
   items: Achievement[];
@@ -66,6 +67,8 @@ export function AchievementGrid({
   onlyEarned?: boolean;
   /** The "N achievements unlocked" button that opens the collection. */
   showOpener?: boolean;
+  /** The rail's summary (design rpSummary full): up to 6 earned medals instead of the grid. */
+  mini?: boolean;
 }) {
   const [open, setOpen] = useState<Open>(null);
   const earned = items.filter((item) => item.earned).length;
@@ -81,7 +84,29 @@ export function AchievementGrid({
           <EngageIcon name="arrow" className="sm" />
         </button>
       ) : null}
-      {shown.length ? (
+      {mini ? (
+        <div className="rp-mini-badges">
+          {items
+            .filter((item) => item.earned)
+            .slice(0, 6)
+            .map((item) => {
+              const name = copy.items[item.id]?.name ?? item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  className="achievement-mini"
+                  title={name}
+                  aria-label={name}
+                  style={{ ["--medal" as string]: item.color }}
+                  onClick={() => setOpen({ kind: "detail", id: item.id, from: null })}
+                >
+                  <EngageIcon name={item.icon} />
+                </button>
+              );
+            })}
+        </div>
+      ) : shown.length ? (
         <div className="rp-badges collection-grid">
           {shown.map((item) => (
             <Tile key={item.id} item={item} copy={copy} locale={locale} onOpen={() => setOpen({ kind: "detail", id: item.id, from: null })} />

@@ -23,7 +23,7 @@ import { format, formatDate } from "@/lib/i18n/format";
  */
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Network Pro | RepGet" };
+export const metadata: Metadata = { title: "Network Pro | RepGet Network" };
 
 type Props = { searchParams: Promise<PaySearch> };
 

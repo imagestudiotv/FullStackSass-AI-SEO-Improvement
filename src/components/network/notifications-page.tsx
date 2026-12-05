@@ -1,13 +1,15 @@
 import Link from "next/link";
 
 import { ENGAGE_PATHS, RP_LEVELS, type MilestoneId } from "@/lib/club/engage-config";
-import { messagesPath, profilePath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, messagesPath, profilePath } from "@/lib/club/links";
 import { postPath } from "@/lib/club/post-rules";
 import type { NotificationView } from "@/lib/club/notifications";
+import { ANALYTICS_PATH, CLUB_PRODUCTS, isClubProductId, PRO_PATH, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { timeAgo } from "@/lib/club/time";
 import type { Locale } from "@/lib/i18n/config";
-import { format } from "@/lib/i18n/format";
-import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { format, formatNumber } from "@/lib/i18n/format";
+import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
+import { SHELL_COPY } from "@/lib/i18n/network-shell";
 
 import { AppFrame, NoProfile } from "./app-frame";
 import { MarkAllReadButton, NotificationLink } from "./engage-buttons";
@@ -16,8 +18,10 @@ import { EngageIcon, type EngageIconName } from "./engage-icon";
 /**
  * /network/notifications (design notificationsPage): All / Unread, "Mark
  * all as read", one row per notification (upvotes, comments, replies,
- * messages, level-ups, rewards, validated referrals, a verified domain);
- * opening one marks it read.
+ * messages, level-ups, rewards, validated referrals, a verified domain, a
+ * new follower, the welcome, Network Pro switched on, a campaign created,
+ * the weekly visibility report); opening one marks it read. A post's
+ * notification opens the post's own page (/post/<id>).
  */
 
 const ICONS: Record<NotificationView["kind"], EngageIconName> = {
@@ -29,12 +33,18 @@ const ICONS: Record<NotificationView["kind"], EngageIconName> = {
   reward: "gift",
   referral: "users",
   verified: "shield",
+  follow: "users",
+  welcome: "gift",
+  pro_activated: "sparkle",
+  campaign_created: "rocket",
+  weekly_report: "chart",
 };
 
 export function notificationWords(item: NotificationView, locale: Locale): { title: string; text: string | null; href: string } {
   const copy = ENGAGE_COPY[locale];
   const k = copy.notifications.kinds;
   const name = item.actor?.businessName ?? copy.notifications.someone;
+  const shell = SHELL_COPY[locale].notifications;
   // A post's notifications open its discussion page (comments and replies at the thread).
   const postHref = item.postId ? `${postPath(locale, item.postId)}${item.kind === "comment" || item.kind === "reply" ? "#commentsSection" : ""}` : profilePath(locale, item.handle);
   switch (item.kind) {
@@ -58,6 +68,29 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
       return { title: k.referral, text: format(k.referralText, { amount: Number(item.data.amount) || 0 }), href: ENGAGE_PATHS.reputation };
     case "verified":
       return { title: k.verified, text: format(k.verifiedText, { domain: String(item.data.domain ?? "") }), href: ENGAGE_PATHS.verify };
+    case "follow":
+      return {
+        title: shell.follow,
+        text: format(shell.followText, { name, profile: `@${item.handle}` }),
+        href: item.actor ? profilePath(locale, item.actor.handle) : profilePath(locale, item.handle),
+      };
+    case "welcome":
+      return { title: shell.welcome, text: shell.welcomeText, href: EDIT_PROFILE_PATH };
+    case "pro_activated":
+      return { title: shell.proActivated, text: shell.proActivatedText, href: PRO_PATH };
+    case "campaign_created": {
+      const product = String(item.data.product ?? "");
+      const offers = NETWORK_PAY_COPY[locale].promote.offers as Record<string, { title: string } | undefined>;
+      const offer = offers[product]?.title ?? product;
+      const review = isClubProductId(product) && CLUB_PRODUCTS[product].kind === "request";
+      return { title: shell.campaign, text: format(review ? shell.campaignReview : shell.campaignText, { offer }), href: PROMOTE_PATH };
+    }
+    case "weekly_report":
+      return {
+        title: shell.weekly,
+        text: format(shell.weeklyText, { views: formatNumber(Number(item.data.views) || 0, locale), clicks: formatNumber(Number(item.data.clicks) || 0, locale) }),
+        href: ANALYTICS_PATH,
+      };
   }
 }
 
