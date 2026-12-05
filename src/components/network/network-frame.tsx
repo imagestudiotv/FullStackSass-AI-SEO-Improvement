@@ -286,8 +286,12 @@ export function NetworkRightColumn({
   );
 }
 
-/** The phone bar, the back-to-top button and the modals, once per page (inside .rgn). */
-export function ShellFixtures({ locale, viewer, rail, here }: { locale: Locale; viewer: ClubViewer; rail: MemberRail | null; here: string }) {
+/**
+ * The phone bar, the back-to-top button and the modals, once per page
+ * (inside .rgn). `overlays` false: the streamed shell's placeholder, which
+ * must not handle ?offer=pro before the member's data is there.
+ */
+export function ShellFixtures({ locale, viewer, rail, here, overlays = true }: { locale: Locale; viewer: ClubViewer; rail: MemberRail | null; here: string; overlays?: boolean }) {
   const shell: ShellCopy = SHELL_COPY[locale];
   const acting = viewer.acting;
   return (
@@ -305,7 +309,7 @@ export function ShellFixtures({ locale, viewer, rail, here }: { locale: Locale; 
         visitor={!viewer.signedIn}
       />
       <BackToTop label={shell.backToTop} />
-      <NetworkOverlays {...overlayProps(locale, viewer, rail, here)} />
+      {overlays ? <NetworkOverlays {...overlayProps(locale, viewer, rail, here)} /> : null}
     </>
   );
 }

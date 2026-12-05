@@ -101,7 +101,7 @@ function railModeOf(active: ActiveItem): RailMode {
 type RightProps = { locale: Locale; viewer: ClubViewer; active: ActiveItem; here: string; topics: { topic: string; posts: number }[]; engage: EngageSummary | null; mode: RailMode };
 
 /** The right column and the shell's fixtures, with or without the rail's data. */
-function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, explore }: RightProps & { rail: MemberRail | null; explore: ClubCard[] }) {
+function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, explore, placeholder = false }: RightProps & { rail: MemberRail | null; explore: ClubCard[]; placeholder?: boolean }) {
   return (
     <>
       <NetworkRightColumn
@@ -112,7 +112,7 @@ function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, 
         active={active}
         extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode={mode} engage={engage} topics={topics} explore={explore} />}
       />
-      <ShellFixtures locale={locale} viewer={viewer} rail={rail} here={here} />
+      <ShellFixtures locale={locale} viewer={viewer} rail={rail} here={here} overlays={!placeholder} />
     </>
   );
 }
@@ -167,7 +167,7 @@ export function NetworkShell({
           <MenuRow locale={locale} />
           {children}
         </main>
-        <Suspense fallback={<ShellRight {...right} rail={null} explore={[]} />}>
+        <Suspense fallback={<ShellRight {...right} rail={null} explore={[]} placeholder />}>
           <LoadedShellRight {...right} />
         </Suspense>
       </div>

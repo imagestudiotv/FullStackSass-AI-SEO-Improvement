@@ -78,7 +78,12 @@ export function NetworkOverlays(props: OverlayProps) {
     window.addEventListener(OPEN_MODAL_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_MODAL_EVENT, onOpen);
   }, [show]);
+  // Each address is read once (the parameters are taken off it below; a re-render must not reopen a closed modal).
+  const handled = useRef<string | null>(null);
   useEffect(() => {
+    const key = params?.toString() ?? "";
+    if (handled.current === key) return;
+    handled.current = key;
     const wanted = params ? modalFromParams(params) : null;
     if (!wanted) return;
     show(wanted);
