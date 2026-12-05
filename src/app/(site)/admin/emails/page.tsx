@@ -27,6 +27,9 @@ const KIND_ADMIN: Record<LifecycleKind, { label: string; when: string }> = {
   referral_reward: { label: "Referral reward", when: "When referral credits are added to the referrer's balance." },
   weekly_summary: { label: "Weekly summary", when: "Monday 08:00 UTC, to workspaces on a plan that published something that week." },
   winback: { label: "Win-back offer", when: "About 2 days after a subscription the customer left has ended, if they have no other; once per person. Needs WINBACK_OFFER_ENABLED=1." },
+  network_profile_live: { label: "Network profile is live (hide link)", when: "Once per workspace, when the Network backfill creates its first profile; carries the one-click hide link." },
+  network_upvote: { label: "Network: new upvotes", when: "At most once a day per Network profile, after it received upvotes (the team's included)." },
+  network_dofollow_offer: { label: "Network: get a dofollow link (day 2)", when: "Once per Network profile without a paid plan, from its website's second day (existing ones: once)." },
 };
 
 /**

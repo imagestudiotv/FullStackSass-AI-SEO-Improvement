@@ -13,6 +13,7 @@ import {
   type SyncResult,
 } from "@/lib/billing/subscription-sync";
 import { confirmSponsorship, isSponsorshipSession } from "@/lib/blog/sponsorship";
+import { handleClubCheckoutSession, handleClubInvoice, isClubSession, isClubStripeSubscription, syncClubStripeSubscription } from "@/lib/club/stripe-club";
 import { reportFirstPayment } from "@/lib/conversions/conversions";
 import { reportMetaPurchase } from "@/lib/conversions/meta-purchases";
 import { db } from "@/lib/db";
@@ -307,6 +308,12 @@ async function processBillingEvent(event: Stripe.Event): Promise<void> {
     case "checkout.session.completed": {
       const session = event.data.object;
 
+      // The Network (docs/network.md "Payments"): a session carrying clubPurchaseId is a Network purchase.
+      if (isClubSession(session)) {
+        await handleClubCheckoutSession(session, event.type);
+        return;
+      }
+
       /*
         A "Get Featured" payment on RepGet's blog (lib/blog/sponsorship.ts)
         carries its request's id. It is a placement, not an add-on, and
@@ -342,12 +349,20 @@ async function processBillingEvent(event: Stripe.Event): Promise<void> {
     */
     case "checkout.session.async_payment_succeeded": {
       const session = event.data.object;
+      if (isClubSession(session)) {
+        await handleClubCheckoutSession(session, event.type);
+        return;
+      }
       if (session.mode === "payment" && !isSponsorshipSession(session)) await fulfilSettledAddon(session);
       return;
     }
 
     case "checkout.session.async_payment_failed": {
       const session = event.data.object;
+      if (isClubSession(session)) {
+        await handleClubCheckoutSession(session, event.type);
+        return;
+      }
       if (session.mode !== "payment" || isSponsorshipSession(session)) return;
       const organizationId = session.metadata?.organizationId;
       const addonId = session.metadata?.addonId;
@@ -365,6 +380,11 @@ async function processBillingEvent(event: Stripe.Event): Promise<void> {
         the event was created, and a delayed "updated" carrying an old active
         snapshot after a "deleted" used to bring a cancelled plan back.
       */
+      // A Network Pro / yearly dofollow subscription is not a plan: its membership follows it instead.
+      if (await isClubStripeSubscription(event.data.object.id, event.data.object.metadata)) {
+        await syncClubStripeSubscription(event.data.object.id);
+        return;
+      }
       // A plan changed at any time: its REPGET launch-price coupon follows it (lib/billing/repget-subscription.ts).
       if (event.type === "customer.subscription.updated") await matchOfferToPlan(event.data.object);
       await syncStripeSubscription(event.data.object.id);
@@ -379,6 +399,12 @@ async function processBillingEvent(event: Stripe.Event): Promise<void> {
         console.error(
           `[stripe-webhook] ${event.type} ${invoice.id} carries no subscription id`,
         );
+        return;
+      }
+
+      // A Network subscription's invoice (Pro, yearly dofollow): recorded and synced apart from the plans.
+      if (await isClubStripeSubscription(subscriptionId, invoice.parent?.subscription_details?.metadata)) {
+        await handleClubInvoice(invoice, subscriptionId, event.type);
         return;
       }
 

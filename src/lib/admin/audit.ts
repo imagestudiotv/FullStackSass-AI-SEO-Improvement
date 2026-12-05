@@ -62,6 +62,21 @@ export type AdminAction =
   /* Readers' comments on the blog (lib/admin/blog-comments.ts). */
   | "blog.comment_removed"
   | "blog.comment_restored"
+  /* The Network (lib/club, Admin -> Growth Club). */
+  | "club.post_removed"
+  | "club.post_restored"
+  | "club.backfill_requested"
+  /* The Network's paid side (lib/admin/growth-club-pay.ts). */
+  | "club.request_updated"
+  | "club.promotion_cancelled"
+  | "club.promo_credits_granted"
+  | "club.editorial_award_granted"
+  // Network wave 2 (engagement): comment moderation.
+  | "club.comment_removed"
+  | "club.comment_restored"
+  // The profile's feedback moderation (lib/admin/growth-club-feedback.ts).
+  | "club.feedback_removed"
+  | "club.feedback_restored"
   /* RepGet's blog profiles (lib/admin/blog-profiles.ts). */
   | "blog.profile_created"
   | "blog.profile_saved"

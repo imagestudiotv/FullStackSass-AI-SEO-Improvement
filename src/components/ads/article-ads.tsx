@@ -42,3 +42,24 @@ export async function articleAds(locale: Locale): Promise<ArticleAds | null> {
     end: end ? <AdsenseSlot client={config.client} slot={end} format="display" label={label} consented={consented} /> : null,
   };
 }
+
+/**
+ * The Network's in-feed unit (Daniel, 2026-12-04: "where you see
+ * advertisement banner on the network feed that will be adsense banner"):
+ * the SAME display unit as the end of a blog article (the "end" slot), drawn
+ * by the same component - after consent only, nothing when AdSense is off or
+ * the slot is not set. The CSP allows it on the Network's pages
+ * (lib/ads/adsense-config.ts isNetworkPath).
+ */
+export async function networkFeedAd(locale: Locale): Promise<ReactNode | null> {
+  const config = adsenseConfig({
+    NEXT_PUBLIC_ADSENSE_CLIENT: process.env.NEXT_PUBLIC_ADSENSE_CLIENT,
+    NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_TOP: process.env.NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_TOP,
+    NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_END: process.env.NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_END,
+  });
+  if (!config.client || !config.slots.end) return null;
+  const store = await cookies();
+  const cookie = store.get(CONSENT_COOKIE)?.value;
+  const consented = cookie ? parseConsent(`${CONSENT_COOKIE}=${cookie}`) === "granted" : false;
+  return <AdsenseSlot client={config.client} slot={config.slots.end} format="display" label={BLOG_CHROME[locale].advertisement} consented={consented} />;
+}

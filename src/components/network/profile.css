@@ -1,0 +1,109 @@
+/*
+ * The Network profile's rules from the design (repget-network-rewards-edition.html)
+ * that network.css / engage.css / network-pay.css do not carry yet: cover colours
+ * and image, connections modal, contact modal, socials, image upload, feedback
+ * form and threads, designed showcase artwork, country suggestions and the
+ * website link spotlight. Scoped under .rgn like the rest; kept in its own file
+ * so the four parallel builders do not collide in network.css.
+ */
+.rgn .cover1{background:#eee1ec;color:#6654df}
+.rgn .cover2{background:#deefe6;color:#257e60}
+.rgn .cover3{background:#e0eaf8;color:#356aa0}
+.rgn .cover4{background:#f3e2e8;color:#a94e71}
+.rgn .cover5{background:#f5e9d8;color:#a36a2d}
+.rgn .cover6{background:#e8e8f0;color:#69667d}
+.rgn .cover7{background:#dcebef;color:#297583}
+.rgn .link-spotlight{box-shadow:inset 0 0 0 1px #ff783d60}
+.rgn .spotlight-mini{font-size:9px;display:inline-flex;align-items:center;gap:2px;white-space:nowrap;color:inherit}
+.rgn .member-cover-image{width:100%;height:100%;object-fit:cover;display:block}
+.rgn .contact-modal-profile{padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid var(--line)}
+.rgn .modal-contact-grid{grid-template-columns:1fr}
+.rgn .feedback-list{display:flex;flex-direction:column;gap:0;margin:6px 0}
+.rgn .feedback-form{padding:14px;background:var(--soft);border:1px solid var(--line);border-radius:11px;display:grid;gap:11px;margin:12px 0}
+.rgn .feedback-form textarea{flex:1;min-width:0;min-height:85px;resize:vertical;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:11px;color:var(--ink);font:inherit}
+.rgn .feedback-form .row>.avatar{flex-shrink:0}
+.rgn .connection-toggle{display:flex;gap:7px;border-bottom:1px solid var(--line);padding-bottom:12px;margin:5px 0 12px}
+.rgn .connection-toggle button{padding:8px 13px;border:1px solid var(--line);border-radius:8px;color:var(--muted);font-size:13px;font-weight:600;background:var(--paper)}
+.rgn .connection-toggle button.active{background:var(--tint);border-color:var(--tint);color:var(--accent)}
+.rgn .connection-toggle b{margin-left:4px}
+.rgn .connection-person{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line);padding:13px 0}
+.rgn .connection-person:last-child{border-bottom:0}
+.rgn .connection-person .grow{min-width:0}
+.rgn .connection-person .small{overflow-wrap:anywhere}
+.rgn .connection-avatar{border:0;background:none;padding:0;flex-shrink:0}
+.rgn .connection-explanation{margin-bottom:6px}
+.rgn .profile-image-preview{display:grid;place-items:center;background:var(--soft);border-radius:12px;overflow:hidden;min-height:150px;padding:18px}
+.rgn .profile-image-preview.logo-preview .avatar{margin:0;width:140px;height:140px;border-radius:24px}
+.rgn .profile-image-preview.cover-preview{padding:0;min-height:0;aspect-ratio:4.5}
+.rgn .profile-image-preview.cover-preview .profile-cover{width:100%;height:100%;min-height:0}
+.rgn .profile-image-preview.cover-preview .cover-brand{font-size:40px}
+.rgn .image-edit-result{display:block;object-fit:cover;width:100%;height:100%}
+.rgn .logo-preview .image-edit-result{width:140px;height:140px;border-radius:24px}
+.rgn .profile-image-upload{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:15px 0 8px}
+.rgn .designed-service{display:flex;flex-direction:column;justify-content:space-between;padding:13px 12px;gap:6px}
+.rgn .designed-service.repget{background:linear-gradient(125deg,#211f2b,#4a2d28);color:#fff}
+.rgn .designed-service.ink{background:linear-gradient(140deg,#1d2738,#465971)}
+.rgn .designed-service.blue{background:linear-gradient(140deg,#233c6a,#4c71a5)}
+.rgn .designed-service.sage{background:linear-gradient(140deg,#174741,#4a8070)}
+.rgn .designed-service:after{content:'';position:absolute;right:-28px;top:-40px;width:165px;height:165px;border:1px solid #ffffff36;border-radius:50%;box-shadow:0 0 0 17px #ffffff0d,0 0 0 35px #ffffff0b;z-index:-1}
+.rgn .profile-social-buttons{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.rgn .profile-social-btn{display:inline-flex;align-items:center;gap:8px;padding:11px 13px;border-radius:10px;color:#fff!important;font-size:12px;font-weight:700;line-height:1.2;text-decoration:none;transition:opacity .15s,transform .15s}
+.rgn .profile-social-btn:hover{opacity:.9;transform:translateY(-1px)}
+.rgn .profile-social-btn svg{width:17px;height:17px;flex-shrink:0}
+.rgn .social-linkedin{background:#0966c2}
+.rgn .social-facebook{background:#1877f2}
+.rgn .social-instagram{background:linear-gradient(112deg,#f67839,#dc3479,#7028b8)}
+.rgn .social-x,.rgn .social-threads,.rgn .social-tiktok{background:#14171c}
+.rgn .social-youtube{background:#d90016}
+.rgn .social-pinterest{background:#bd081c}
+.rgn .profile-social-card{min-width:0}
+.rgn .country-input-wrap{position:relative}
+.rgn .country-input-wrap input{width:100%}
+.rgn .country-suggestions{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:60;background:var(--paper);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:0 10px 24px #15182322;max-height:210px;overflow-y:auto}
+.rgn .country-suggestions[hidden]{display:none}
+.rgn .country-suggestion{display:flex;width:100%;align-items:center;gap:8px;text-align:left;padding:9px;border-radius:6px;font-size:13px;color:var(--ink)}
+.rgn .country-suggestion:hover,.rgn .country-suggestion[aria-selected=true]{background:var(--tint);color:var(--accent)}
+.rgn .feedback-thread .feedback-author{align-items:center}
+.rgn .feedback-thread .feedback-nested{padding:5px 0;border:0}
+.rgn .feedback-reply-form{margin:8px 0 2px}
+.rgn .feedback-reply-form textarea{min-height:75px;width:100%;resize:vertical}
+.rgn .feedback-thread .feedback-author .person-name:hover{text-decoration:underline}
+.rgn .feedback-author .muted{white-space:normal}
+.rgn .feedback-reply-form .btn{width:auto}
+@media(max-width:640px){
+.rgn .connection-person .avatar.large{width:39px;height:39px}
+.rgn .connection-person{gap:8px}
+.rgn .connection-person>.btn{padding:6px 8px;font-size:11px}
+.rgn .feedback-form{padding:10px}
+}
+@media(max-width:600px){
+.rgn .profile-social-btn{padding:10px 12px}
+}
+/* Names in the connections modal and feedback threads (the design's button.person-name, here a link). */
+.rgn .connection-person .person-name,.rgn .feedback-author .person-name{font-weight:650;color:var(--ink);text-decoration:none}
+.rgn .connection-person .person-name:hover{color:var(--accent)}
+/* The design's buttons reset: the profile's text-link buttons. */
+.rgn .rp-summary .section-head .textlink,.rgn .profile-social-card .section-head .textlink{background:none;border:0;padding:0;cursor:pointer;font:inherit}
+/* Profile feedback items and threads (design .feedback-item / .feedback-thread) */
+.rgn .feedback-item{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.rgn .feedback-item:last-child{border-bottom:0}
+.rgn .feedback-item .grow{min-width:0}
+.rgn .feedback-item p{font-size:13px;line-height:1.6;color:var(--sub);margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rgn .feedback-thread{min-width:0;padding:9px 0;border-bottom:1px solid var(--line)}
+.rgn .feedback-thread:last-child{border-bottom:0}
+.rgn .feedback-thread .feedback-item{border:0;padding:3px 0;gap:10px}
+.rgn .feedback-thread .feedback-actions{margin-top:5px;padding:0;gap:17px}
+.rgn .feedback-actions button:disabled{opacity:.55;cursor:default}
+.rgn .feedback-actions button:disabled:hover{color:var(--muted)}
+.rgn .feedback-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.rgn .feedback-thread .feedback-item p{margin:5px 0}
+.rgn .feedback-thread .feedback-item .grow{min-width:0}
+@media(max-width:600px){.rgn .feedback-thread .feedback-actions{gap:12px}.rgn .feedback-thread .feedback-item{gap:8px}}
+/* The profile header and grid (design .member-profile-header / .member-profile-grid): compact actions, wrapped title, the right column as a 2-up grid under the page; stacked on phones. */
+.rgn .member-profile-header .profile-actions{gap:6px;max-width:calc(100% - 120px)}
+.rgn .member-profile-header .profile-actions .btn{font-size:12px;min-height:34px;padding:7px 10px}
+.rgn .member-profile-header h1{flex-wrap:wrap}
+.rgn .member-profile-grid{grid-template-columns:minmax(0,1fr)!important}
+.rgn .member-profile-grid>.rightcol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:13px}
+@media(max-width:1100px){.rgn .member-profile-header .profile-actions .btn{font-size:11px;padding:6px 8px}}
+@media(max-width:640px){.rgn .member-profile-header .profile-actions{max-width:100%;width:100%;justify-content:flex-start;margin-top:5px}.rgn .member-profile-header .profile-actions .btn{min-height:32px;padding:6px 9px}.rgn .member-profile-grid>.rightcol{grid-template-columns:1fr}}

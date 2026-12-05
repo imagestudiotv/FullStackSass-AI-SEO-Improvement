@@ -47,6 +47,16 @@ export function isBlogPath(pathname: string): boolean {
   return /^(?:\/[a-z]{2})?\/blog(?:\/|$)/.test(pathname);
 }
 
+/**
+ * The Network's public pages (docs/network.md), whose feed and directory
+ * carry the blog's display unit (Daniel, 2026-12-04: "the same AdSense unit
+ * as the blog"): /network..., /<locale>/network..., and the profiles at
+ * /@<handle>, which are reached from them by client navigation.
+ */
+export function isNetworkPath(pathname: string): boolean {
+  return /^(?:\/[a-z]{2})?\/(?:network(?:\/|$)|@)/.test(pathname);
+}
+
 export function adsenseScriptUrl(client: string): string {
   return `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${encodeURIComponent(client)}`;
 }

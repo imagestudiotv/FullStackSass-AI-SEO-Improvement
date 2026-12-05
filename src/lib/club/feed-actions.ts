@@ -1,0 +1,157 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { getSession } from "@/lib/auth-guard";
+import { db } from "@/lib/db";
+import { storedImagePath } from "@/lib/images/storage";
+import { isVideoStorageConfigured, signedUpload, videoFilePath } from "@/lib/video/storage";
+
+import { onPostPublished } from "./engage-hooks";
+import { createPost, hidePost, reportPost, updatePost, type EditError, type PostError } from "./feed";
+import { actingProfile, ownedProfiles } from "./ownership";
+import { createPollPost, type PollError } from "./polls";
+import { mediaProblem, pollDraftValid, REPORT_REASONS, type ComposeMode } from "./post-rules";
+
+/**
+ * The feed's calls from the browser (the composer modal, the post "..."
+ * menu): publish a text / photo / video / background / poll post, edit one,
+ * hide one from one's feed, report one with a reason, and prepare a video
+ * upload. Like lib/club/actions.ts, each checks the session and acts only as
+ * a profile the member may act as; errors are codes the page words
+ * (lib/i18n/network-feed.ts).
+ */
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function userId(): Promise<string | null> {
+  const session = await getSession();
+  return session?.user?.id ?? null;
+}
+
+type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
+
+const uuidOrNull = (value: unknown) => (UUID.test(String(value ?? "")) ? String(value) : null);
+
+/** The video bucket's folder for a profile's post videos (lib/video/storage.ts signedUpload's first argument). */
+function videoFolder(profileId: string): string {
+  return `network-${profileId}`;
+}
+
+/** A photo or video address is one of ours, uploaded for one of the member's profiles. */
+async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null): Promise<boolean> {
+  if (!imageUrl && !videoUrl) return true;
+  const ids = (await ownedProfiles(user)).map((profile) => profile.id);
+  if (imageUrl) {
+    const path = storedImagePath(imageUrl);
+    // app/api/network/post-image stores them under network/posts/<profile id>/.
+    if (!path || path.includes("..") || !ids.some((id) => path.startsWith(`network/posts/${id}/`))) return false;
+  }
+  if (videoUrl && !ids.some((id) => videoFilePath(videoUrl, videoFolder(id)))) return false;
+  return true;
+}
+
+export type ComposeInput = {
+  mode: ComposeMode;
+  body: string;
+  background?: string | null;
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  videoName?: string | null;
+  pollOptions?: string[];
+  asProfileId?: string | null;
+};
+
+type ComposeError = PostError | PollError | EditError | "media";
+
+/** Publishes the composer's post (design composeModal "Post"): live at once, as the acting profile. */
+export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: true; id: string } | Fail<ComposeError>> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  const acting = await actingProfile(id, uuidOrNull(input.asProfileId));
+  if (!acting) return { ok: false, error: "no_profile" };
+  let result: { ok: true; id: string } | { ok: false; error: ComposeError };
+  if (input.mode === "poll") {
+    const options = Array.isArray(input.pollOptions) ? input.pollOptions.slice(0, 12).map(String) : [];
+    if (!pollDraftValid(String(input.body ?? ""), options)) return { ok: false, error: "options" };
+    result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options });
+  } else {
+    const background = input.mode === "background" ? (input.background ?? null) : null;
+    const imageUrl = input.mode === "normal" ? (input.imageUrl ?? null) : null;
+    const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
+    if (!(await mediaIsTheirs(id, imageUrl, videoUrl))) return { ok: false, error: "media" };
+    result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), background, imageUrl, videoUrl, videoName: input.videoName ?? null });
+  }
+  if (!result.ok) return result;
+  try {
+    await onPostPublished({ profileId: acting.id, postId: result.id });
+  } catch (error) {
+    console.error("[club] engagement after a post not recorded", error);
+  }
+  revalidatePath("/network");
+  return result;
+}
+
+/** Saves the author's edit (design "Edit post" / "Save"); a poll is locked once someone has voted. */
+export async function updateFeedPostAction(postId: string, input: ComposeInput): Promise<{ ok: true } | Fail<ComposeError>> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
+  const background = input.mode === "background" ? (input.background ?? null) : null;
+  const imageUrl = input.mode === "normal" ? (input.imageUrl ?? null) : null;
+  const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
+  if (input.mode === "poll" && !pollDraftValid(String(input.body ?? ""), Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [])) return { ok: false, error: "options" };
+  if (!(await mediaIsTheirs(id, imageUrl, videoUrl))) return { ok: false, error: "media" };
+  const result = await updatePost({
+    userId: id,
+    postId,
+    body: String(input.body ?? ""),
+    background,
+    imageUrl,
+    videoUrl,
+    videoName: input.videoName ?? null,
+    poll: input.mode === "poll" ? { options: Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [] } : null,
+  });
+  if (result.ok) revalidatePath("/network");
+  return result;
+}
+
+/** "Hide from feed" (other people's posts). */
+export async function hidePostAction(postId: string): Promise<{ ok: true } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
+  return (await hidePost(id, postId)) ? { ok: true } : { ok: false, error: "not_found" };
+}
+
+/** "Report this post" with its reason and optional context. */
+export async function reportPostReasonAction(postId: string, reason: string, context: string): Promise<{ ok: true; state: "reported" | "already" } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
+  const known = (REPORT_REASONS as readonly string[]).includes(String(reason)) ? String(reason) : REPORT_REASONS[0];
+  const state = await reportPost(id, postId, known, db, String(context ?? ""));
+  return state === "not_found" ? { ok: false, error: "not_found" } : { ok: true, state };
+}
+
+/**
+ * A signed address the browser uploads a post's video to (straight to
+ * storage: a 50 MB file never passes through a server function), in the
+ * acting profile's folder of the video bucket.
+ */
+export async function preparePostVideoAction(file: { type: string; size: number }, asProfileId?: string | null): Promise<{ ok: true; signedUrl: string; publicUrl: string } | Fail<"no_profile" | "not_configured" | "video" | "video_size">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  const acting = await actingProfile(id, uuidOrNull(asProfileId));
+  if (!acting) return { ok: false, error: "no_profile" };
+  const problem = mediaProblem("video", { type: String(file?.type ?? ""), size: Number(file?.size ?? Infinity) });
+  if (problem === "video" || problem === "video_size") return { ok: false, error: problem };
+  if (!isVideoStorageConfigured()) return { ok: false, error: "not_configured" };
+  try {
+    const upload = await signedUpload(videoFolder(acting.id), file.type);
+    return { ok: true, ...upload };
+  } catch (error) {
+    console.error("[club] post video upload not prepared", error);
+    return { ok: false, error: "generic" };
+  }
+}

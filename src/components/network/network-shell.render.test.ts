@@ -1,0 +1,179 @@
+import { createElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it, vi } from "vitest";
+
+import type { Achievement } from "@/lib/club/engage-rules";
+import type { MemberRail } from "@/lib/club/rail-data";
+import type { ClubViewer } from "@/lib/club/viewer";
+
+/**
+ * The Network shell as each viewer sees it (design shell, navGroups,
+ * memberProPanel, rightSidebar, brandRankingPanel, inviteFriendsPanel,
+ * arrangeNetworkRails): the menu's groups and locks, the member's account
+ * button and Pro panel, the rail's cards in the design's order and the
+ * phone bar.
+ */
+
+vi.mock("next/link", async () => {
+  const { createElement: h } = await import("react");
+  return { default: ({ href, children, prefetch: _p, scroll: _s, ...rest }: { href: string; children: ReactNode; [key: string]: unknown }) => h("a", { href, ...rest }, children) };
+});
+vi.mock("next/navigation", () => ({ usePathname: () => "/network/messages", useSearchParams: () => new URLSearchParams(), useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+vi.mock("@/lib/club/pay-actions", () => ({ startClubCheckoutAction: vi.fn() }));
+vi.mock("@/lib/club/engage-actions", () => ({}));
+
+import { MemberProPanel, NetworkRightColumn, RightExtras, ShellFixtures } from "./network-frame";
+
+const OWNED = { id: "11111111-1111-4111-8111-111111111111", handle: "my-shop", businessName: "My Shop", logoUrl: null, visibility: "visible" as const, websiteId: "w1", organizationId: "o1" };
+const MEMBER: ClubViewer = { signedIn: true, userId: "u1", profiles: [OWNED], acting: OWNED, unread: 2 };
+const VISITOR: ClubViewer = { signedIn: false, userId: null, profiles: [], acting: null, unread: 0 };
+const NO = { card: false, paypal: false, credits: false };
+
+const achievement = (id: string, earned: boolean): Achievement =>
+  ({ id, icon: "award", color: "#ff783d", category: "getting_started", stat: "rp", target: 1, progress: earned ? 1 : 0, earned }) as unknown as Achievement;
+
+function rail(extra: Partial<MemberRail> = {}): MemberRail {
+  return {
+    profile: { id: OWNED.id, handle: "my-shop", businessName: "My Shop", logoUrl: null, verified: true },
+    visibility: { views: 1234, clicks: 56, followers: 7, strength: 60, pro: false },
+    rp: { total: 320, achievements: [achievement("first-post", true), achievement("rising-star", false)] },
+    ranking: [
+      { brand: { id: "a", handle: "alpha", businessName: "Alpha", logoUrl: null, rp: 900, upvotes: 3 }, position: 1, mine: false },
+      { brand: { id: "b", handle: "beta", businessName: "Beta", logoUrl: null, rp: 800, upvotes: 2 }, position: 2, mine: false },
+      { brand: { id: "c", handle: "gamma", businessName: "Gamma", logoUrl: null, rp: 700, upvotes: 1 }, position: 3, mine: false },
+      { brand: { id: OWNED.id, handle: "my-shop", businessName: "My Shop", logoUrl: null, rp: 320, upvotes: 0 }, position: 12, mine: true },
+    ],
+    invite: { link: "https://www.repget.com/network/join/my-shop", validated: 2, pending: 1 },
+    pro: { kind: "free" },
+    proMethods: { month: NO, year: NO },
+    ...extra,
+  };
+}
+
+const html = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(node);
+
+describe("the Network menu", () => {
+  it("gives a member the design's groups, the account button and the Pro offer", () => {
+    const out = html(
+      createElement(NetworkRightColumn, { locale: "en", viewer: MEMBER, rail: rail(), engage: { notifications: 3, streak: null }, extras: null }),
+    );
+    for (const label of ["Search Network", "Feed", "Explore", "My profile", "Edit my profile", "Reputation", "Saved", "Messages", "Notifications", "Analytics", "Promote", "Verification &amp; badge", "Credits &amp; referrals"]) {
+      expect(out).toContain(label);
+    }
+    // The design's 4 GROW items: no Challenges, Website link or Network Pro item.
+    expect(out).not.toContain('href="/network/challenges"');
+    expect(out).not.toContain('href="/network/link"');
+    expect(out).not.toContain(`href="/network/pro" class="navitem`);
+    // The account button with the verified mark, and the page lit from the address.
+    expect(out).toContain('aria-label="Account menu"');
+    expect(out).toContain("Verified website");
+    expect(out).toContain('href="/network/messages" class="navitem active"');
+    // The Pro panel for a Free profile.
+    expect(out).toContain("NETWORK PRO");
+    expect(out).toContain("Give your business a bigger stage.");
+    expect(out).toContain("Unlock Network Pro");
+    expect(out).toContain("From €6.58/mo, billed €79 yearly");
+    expect(out).not.toContain("guest-side-note");
+  });
+
+  it("locks a visitor's private items, hides Edit my profile and shows the guest note", () => {
+    const out = html(createElement(NetworkRightColumn, { locale: "en", viewer: VISITOR, rail: null, engage: null, extras: null }));
+    expect(out).toContain("Network menu");
+    expect(out).not.toContain("Edit my profile");
+    expect(out).toContain("guest-nav-lock");
+    expect(out).toContain('href="/sign-in?next=%2Fnetwork%2Freputation"');
+    expect(out).toContain("Join for free to unlock your personal tools.");
+    expect(out).not.toContain("member-pro-panel");
+  });
+
+  it("is in the member's language", () => {
+    const out = html(createElement(NetworkRightColumn, { locale: "it", viewer: MEMBER, rail: rail(), engage: null, extras: null }));
+    expect(out).toContain("Sblocchi Network Pro");
+    expect(out).toContain('href="/it/@my-shop"');
+  });
+});
+
+describe("the Network Pro panel", () => {
+  const panel = (pro: MemberRail["pro"]) => html(createElement(MemberProPanel, { locale: "en", rail: rail({ pro }) }));
+  it("says which Pro the member has", () => {
+    expect(panel({ kind: "membership", interval: "year" })).toContain("Annual plan");
+    expect(panel({ kind: "membership", interval: "month" })).toContain("Monthly plan");
+    const reward = panel({ kind: "reward", daysLeft: 4 });
+    expect(reward).toContain("NETWORK PRO REWARD");
+    expect(reward).toContain("Free reward access · 4 days left · No renewal");
+    const active = panel({ kind: "plan" });
+    expect(active).toContain("NETWORK PRO ACTIVE");
+    expect(active).toContain("Make more of your presence.");
+    expect(active).toContain('href="/network/pro"');
+    expect(active).toContain("Manage plan");
+  });
+});
+
+describe("the rail", () => {
+  it("puts the member's cards in the design's order on the feed", () => {
+    const out = html(
+      createElement(RightExtras, {
+        locale: "en",
+        viewer: MEMBER,
+        rail: rail(),
+        mode: "feed",
+        engage: { notifications: 0, streak: { current: 3, done: 1, active: false } },
+        topics: [{ topic: "Growth", posts: 3 }],
+        explore: [],
+      }),
+    );
+    const order = ["daily-progress-panel", "Your brand in the ranking", "invite-friends-panel", "Your visibility", "rp-summary", "Trending now", "Community guidelines"].map((mark) => out.indexOf(mark));
+    expect(order.every((at) => at >= 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // Members never see "Explore people & businesses".
+    expect(out).not.toContain("explore-people-panel");
+    // Ranking: the top 3 and the member's own row at its position.
+    expect(out).toContain("ALL-TIME REPUTATION");
+    expect(out).toMatch(/brand-rank-row mine"><span class="brand-rank-position">12</);
+    expect(out).toContain("Turn on the dofollow link - free with the badge");
+    expect(out).toContain('href="/network/link"');
+    // Visibility: metrics, strength and the boost.
+    expect(out).toContain("1,234");
+    expect(out).toContain("Profile strength");
+    expect(out).toContain("60%");
+    expect(out).toContain('href="/network/promote"');
+    // Invite: the copy row, the modal button and the credits link.
+    expect(out).toContain("invite-link-row");
+    expect(out).toContain("invite-main-button");
+    expect(out).toContain('href="/network/credits"');
+    // Reputation: total, achievements opener and the earned medal only.
+    expect(out).toContain("1 achievements unlocked");
+    expect(out.match(/achievement-mini/g)).toHaveLength(1);
+    // Trending: each topic and "See all" open the trending page.
+    expect(out).toContain('href="/network/trending?topic=Growth"');
+    expect(out).toContain('href="/network/trending"');
+  });
+
+  it("shows the daily progress on the feed only, and no Trending on other pages", () => {
+    const out = html(createElement(RightExtras, { locale: "en", viewer: MEMBER, rail: rail(), mode: "plain", engage: { notifications: 0, streak: { current: 3, done: 1, active: false } }, topics: [], explore: [] }));
+    expect(out).not.toContain("daily-progress-panel");
+    expect(out).not.toContain("Trending now");
+    expect(out).toContain("Your visibility");
+  });
+
+  it("gives visitors Explore people, Trending and the note on the feed, and nothing elsewhere", () => {
+    const explore = [{ id: "p1", handle: "alpha", businessName: "Alpha", logoUrl: null, upvotes: 42 }] as never;
+    const feed = html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "rail", engage: null, topics: [], explore }));
+    expect(feed).toContain("explore-people-panel");
+    expect(feed).toContain('title="Upvotes received on posts"');
+    expect(feed).toContain("Trending now");
+    expect(feed).toContain("Community guidelines");
+    expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "plain", engage: null, topics: [], explore }))).toBe("");
+  });
+});
+
+describe("the phone bar and the fixtures", () => {
+  it("links Feed, Explore, Create (the composer), Reputation and Profile", () => {
+    const out = html(createElement(ShellFixtures, { locale: "en", viewer: MEMBER, rail: rail(), here: "/network" }));
+    expect(out).toContain('class="mobile-nav"');
+    expect(out).toContain('href="/network?compose=1"');
+    expect(out).toContain('href="/network/reputation"');
+    expect(out).toContain('href="/@my-shop"');
+    expect(out).toContain("Back to top");
+  });
+});

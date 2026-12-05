@@ -55,7 +55,13 @@ const LANDING_PATHS = [
   "/partners",
   "/affiliate",
   "/growth-plan",
+  // Redirects to /network/explore (next.config.ts); kept so an old partner link still lands there.
   "/discover",
+  // The Network (docs/network.md).
+  "/network",
+  "/network/explore",
+  // A Network post's discussion page (/post/<id>).
+  "/post",
   "/social-publishing",
   "/privacy",
   "/terms",

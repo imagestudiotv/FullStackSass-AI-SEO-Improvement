@@ -1,0 +1,70 @@
+import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
+
+/**
+ * The Network's addresses (docs/network.md) and how a profile's website link
+ * is marked. Pure, browser-safe.
+ *
+ * /@<handle> is served by a rewrite in next.config.ts to /network/u/<handle>
+ * ("@" folders are parallel-route slots in this Next.js), in each language
+ * under its prefix (/it/@<handle>).
+ */
+
+function prefix(locale: Locale): string {
+  return locale === DEFAULT_LOCALE ? "" : `/${locale}`;
+}
+
+/** /@image-studio, /it/@image-studio. */
+export function profilePath(locale: Locale, handle: string): string {
+  return `${prefix(locale)}/@${handle}`;
+}
+
+/** /network, /it/network. */
+export function feedPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
+  return withQuery(`${prefix(locale)}/network`, query);
+}
+
+/** /network/explore, /it/network/explore. */
+export function explorePath(locale: Locale, query?: Record<string, string | number | undefined>): string {
+  return withQuery(`${prefix(locale)}/network/explore`, query);
+}
+
+/** The signed-in pages (English-only app). */
+export const MESSAGES_PATH = "/network/messages";
+export const EDIT_PROFILE_PATH = "/network/profile";
+
+export function messagesPath(handle?: string): string {
+  return handle ? `${MESSAGES_PATH}?with=${encodeURIComponent(handle)}` : MESSAGES_PATH;
+}
+
+function withQuery(path: string, query?: Record<string, string | number | undefined>): string {
+  if (!query) return path;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
+  const text = params.toString();
+  return text ? `${path}?${text}` : path;
+}
+
+export type DofollowSource = "plan" | "purchase" | "badge" | "none";
+
+/**
+ * Whether a profile's website link passes authority right now: its resolved
+ * source is not "none", its end (when it has one) is still ahead, and the
+ * administrators' switch is not forcing nofollow.
+ */
+export function isDofollow(state: { source: DofollowSource; until: Date | string | null }, forceNofollow: boolean, now: Date = new Date()): boolean {
+  if (forceNofollow || state.source === "none") return false;
+  // No end: a forever purchase, or a plan whose provider gave no period end (the daily sync re-checks it).
+  if (state.until === null) return true;
+  return new Date(state.until).getTime() > now.getTime();
+}
+
+/**
+ * The rel of a profile's website link: none at all when dofollow (Daniel:
+ * "dofollow"), else "nofollow ugc noopener" like the design's member links.
+ * Links in posts are always nofollow (linkRelUgc).
+ */
+export function profileLinkRel(dofollow: boolean): string | undefined {
+  return dofollow ? undefined : "nofollow ugc noopener";
+}
+
+export const UGC_REL = "nofollow ugc noopener";

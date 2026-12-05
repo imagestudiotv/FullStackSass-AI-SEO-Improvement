@@ -94,12 +94,12 @@ describe("elsewhere", () => {
   });
 });
 
-describe("on a business profile (/discover/<slug>)", () => {
+describe("on a Network profile (/@<handle>)", () => {
   it("leads to the same profile in each language: the address is the same everywhere", () => {
-    state.pathname = "/it/discover/image-studio";
+    state.pathname = "/it/@image-studio";
     const menu = links();
-    expect(menu.en).toEqual({ href: "/discover/image-studio", text: "English" });
-    expect(menu.it.href).toBe("/it/discover/image-studio");
-    expect(menu.de.href).toBe("/de/discover/image-studio");
+    expect(menu.en).toEqual({ href: "/@image-studio", text: "English" });
+    expect(menu.it.href).toBe("/it/@image-studio");
+    expect(menu.de.href).toBe("/de/@image-studio");
   });
 });

@@ -243,6 +243,18 @@ function createAuth() {
             }
 
             /*
+              The Network's invitation link (/network/join/<handle>, wave 2):
+              a new account opened from it is recorded once for the inviting
+              profile; validated later (verified email + a website). Never throws.
+            */
+            try {
+              const { captureClubReferral } = await import("@/lib/club/referrals");
+              await captureClubReferral(user, context as Parameters<typeof captureClubReferral>[1]);
+            } catch (error) {
+              console.error("[auth] Network referral capture could not run", error);
+            }
+
+            /*
               A sign-up that came from a free tool (the tool cookie, set when
               the tool was used) is counted for that tool, once, for Admin ->
               Free tools. On demand, like the partner capture; never throws.

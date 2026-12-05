@@ -1,5 +1,6 @@
 import { emailButton, emailFallback, emailLayout, emailNote, emailText, escapeHtml } from "@/lib/email/layout";
-import type { Locale } from "@/lib/i18n/config";
+import { NETWORK_EMAIL_COPY, type NetworkEmailCopy } from "@/lib/club/email-copy";
+import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { TRIAL_DAYS } from "@/lib/plans/features";
 
@@ -41,6 +42,10 @@ export const LIFECYCLE_KINDS = [
   "referral_reward",
   "weekly_summary",
   "winback",
+  // The Network (docs/network.md; copy in lib/club/email-copy.ts).
+  "network_profile_live",
+  "network_upvote",
+  "network_dofollow_offer",
 ] as const;
 
 export type LifecycleKind = (typeof LIFECYCLE_KINDS)[number];
@@ -69,6 +74,10 @@ export const ESSENTIAL: Record<LifecycleKind, boolean> = {
   referral_reward: true,
   weekly_summary: false,
   winback: false,
+  // A business made public without being asked is told so, with the way to hide it.
+  network_profile_live: true,
+  network_upvote: false,
+  network_dofollow_offer: false,
 };
 
 /** What each email says about itself, by kind. */
@@ -143,9 +152,19 @@ export type LifecycleEmail =
       /** The offer's terms (lib/billing/winback-offer.ts), never written in the copy. */
       percentOff: number;
       credits: number;
-    };
+    }
+  | {
+      kind: "network_profile_live";
+      /** The business's name and its profile's path (/@handle). */
+      name: string;
+      profilePath: string;
+      /** The absolute one-click hide page (lib/club/hide-token.ts). */
+      hideUrl: string;
+    }
+  | { kind: "network_upvote"; name: string; profilePath: string; count: number; total: number }
+  | { kind: "network_dofollow_offer"; name: string; domain: string };
 
-type Copy = {
+type BaseCopy = {
   greeting: string;
   greetingNamed: string;
   signOff: string;
@@ -254,7 +273,9 @@ type Copy = {
   };
 };
 
-export const LIFECYCLE_COPY: Record<Locale, Copy> = {
+type Copy = BaseCopy & NetworkEmailCopy;
+
+const BASE_COPY: Record<Locale, BaseCopy> = {
   en: {
     greeting: "Hello,",
     greetingNamed: "Hello {name},",
@@ -1205,6 +1226,10 @@ export const LIFECYCLE_COPY: Record<Locale, Copy> = {
   },
 };
 
+export const LIFECYCLE_COPY: Record<Locale, Copy> = Object.fromEntries(
+  LOCALES.map((locale) => [locale, { ...BASE_COPY[locale], ...NETWORK_EMAIL_COPY[locale] }]),
+) as Record<Locale, Copy>;
+
 export type LifecycleContext = {
   locale: Locale;
   /** The recipient's name, for the greeting; null for "Hello,". */
@@ -1449,6 +1474,42 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
         facts: [format(c.discount, values), format(c.credits, values)],
         closing: [c.terms],
         button: { label: c.button, path: email.websiteId ? billing(email.websiteId) : "/billing" },
+      };
+    }
+    case "network_profile_live": {
+      const c = copy.network_profile_live;
+      const values = { name: email.name };
+      return {
+        subject: c.subject,
+        heading: c.heading,
+        preheader: format(c.preheader, values),
+        paragraphs: [format(c.body, values), c.details, c.hide],
+        link: { label: c.hideLink, href: email.hideUrl },
+        button: { label: c.button, path: email.profilePath },
+      };
+    }
+    case "network_upvote": {
+      const c = copy.network_upvote;
+      const values = { name: email.name, count: formatNumber(email.count, locale), total: formatNumber(email.total, locale) };
+      const one = email.count === 1;
+      return {
+        subject: format(one ? c.subjectOne : c.subjectMany, values),
+        heading: format(c.heading, values),
+        preheader: c.preheader,
+        paragraphs: [format(one ? c.bodyOne : c.bodyMany, values), c.next],
+        button: { label: c.button, path: email.profilePath },
+      };
+    }
+    case "network_dofollow_offer": {
+      const c = copy.network_dofollow_offer;
+      const values = { name: email.name, domain: email.domain };
+      return {
+        subject: format(c.subject, values),
+        heading: c.heading,
+        preheader: format(c.preheader, values),
+        paragraphs: [format(c.body, values), c.waysIntro],
+        facts: [c.plan, c.badge],
+        button: { label: c.button, path: "/network/profile" },
       };
     }
   }

@@ -125,7 +125,7 @@ async function runAnalysis(websiteId: string, organizationId: string) {
   return { steps, result };
 }
 
-const TODAY_STEPS = ["load-website", "fetch-homepage", "record-page", "extract-profile", "save-profile", "discover-link-pages", "start-first-plan"];
+const TODAY_STEPS = ["load-website", "fetch-homepage", "record-page", "extract-profile", "save-profile", "discover-link-pages", "network-profile", "start-first-plan"];
 
 beforeEach(() => {
   for (const fake of Object.values(fakes)) fake.mockClear();
@@ -224,7 +224,7 @@ describe("analyze-website with quality v2 ON", () => {
     const { steps, result } = await runAnalysis(websiteId, orgId);
 
     expect(result.status).toBe("ready");
-    expect(steps).toEqual(["load-website", "fetch-homepage", "record-page", "read-key-pages", "extract-site-profile", "google-view", "save-profile", "save-business-sheet", "discover-link-pages", "start-first-plan"]);
+    expect(steps).toEqual(["load-website", "fetch-homepage", "record-page", "read-key-pages", "extract-site-profile", "google-view", "save-profile", "save-business-sheet", "discover-link-pages", "network-profile", "start-first-plan"]);
     // The homepage once, then each key page once.
     expect(fakes.fetchHomepage.mock.calls.slice(1).map((c) => c[0]).sort()).toEqual(Object.keys(PAGES).filter((u) => u !== HOME).sort());
     expect(fakes.haiku).not.toHaveBeenCalled();
