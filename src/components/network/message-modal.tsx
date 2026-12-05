@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { sendMessageAction } from "@/lib/club/actions";
@@ -27,6 +29,7 @@ import { showToast } from "./profile-toast";
  */
 export function MessageButton({ handle, name, logoUrl, locale, className = "post-message", label }: { handle: string; name: string; logoUrl: string | null; locale: Locale; className?: string; label?: string }) {
   const copy = MESSAGE_MODAL_COPY[locale];
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<MessageTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -44,7 +47,7 @@ export function MessageButton({ handle, name, logoUrl, locale, className = "post
         return;
       }
       if (result.target.state === "signin") {
-        window.location.assign(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+        router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
       if (result.target.state === "own") {
@@ -91,9 +94,9 @@ export function MessageButton({ handle, name, logoUrl, locale, className = "post
           {target?.state === "no_profile" ? (
             <div className="stack">
               <p className="sub">{copy.noProfile}</p>
-              <a className="btn primary" href="/websites/new">
+              <Link className="btn primary" href="/websites/new">
                 <Icon name="plus" /> {copy.addWebsite}
-              </a>
+              </Link>
             </div>
           ) : quota ? (
             <>

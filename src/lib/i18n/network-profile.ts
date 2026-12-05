@@ -1,6 +1,5 @@
 import type { CompletionKey } from "@/lib/club/completion-rules";
 import type { ShowcaseIcon } from "@/lib/club/pay-config";
-import type { SocialKey } from "@/lib/club/socials";
 import type { Locale } from "@/lib/i18n/config";
 
 import { PROFILE_DE, PROFILE_ES, PROFILE_FR, PROFILE_IT, PROFILE_RO } from "./network-profile-translations";

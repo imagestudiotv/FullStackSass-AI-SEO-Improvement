@@ -98,6 +98,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "club.promo_credits_granted": { label: "Network promo credits granted", icon: Newspaper },
   "club.comment_removed": { label: "Network comment removed", icon: Trash2, removal: true },
   "club.comment_restored": { label: "Network comment restored", icon: Newspaper },
+  "club.feedback_removed": { label: "Network profile feedback removed", icon: Trash2, removal: true },
+  "club.feedback_restored": { label: "Network profile feedback restored", icon: Newspaper },
   "blog.profile_created": { label: "Blog profile added", icon: Newspaper },
   "blog.profile_saved": { label: "Blog profile changed", icon: Newspaper },
   "blog.autopilot_settings_saved": { label: "Blog autopilot settings changed", icon: Newspaper },
