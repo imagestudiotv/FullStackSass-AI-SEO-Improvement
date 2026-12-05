@@ -347,7 +347,12 @@ export async function releaseUnspent(
   }
 }
 
-export type SpendOutcome = "paid" | "ambiguous";
+/**
+ * paid / ambiguous: a provider call that happened or may have (paidCall).
+ * delivered: the thing the reservation stood for was delivered, whatever was
+ * spent on the way (an article's slot: lib/articles/spending.ts).
+ */
+export type SpendOutcome = "paid" | "ambiguous" | "delivered";
 
 /**
  * Records that spending happened (or may have), and is a no-op on a row
@@ -380,6 +385,36 @@ export async function consumeReservation(
     .where(eq(spendReservations.id, id))
     .limit(1);
   return row ? "already_consumed" : "not_found";
+}
+
+/**
+ * Consumes a reservation only while it still HOLDS capacity, inside the
+ * caller's transaction, so the consumption commits or rolls back with what
+ * it pays for. A row already consumed is left as it is ("already_consumed"),
+ * so a repeated delivery consumes once. A released row is NOT consumed:
+ * its capacity may belong to someone else by now, and the caller should
+ * re-take it (holdReservation) or refuse, rather than go over the limit.
+ */
+export async function consumeHeldReservation(
+  id: string,
+  outcome: SpendOutcome,
+  executor: AnyExecutor,
+): Promise<"consumed" | "already_consumed" | "released" | "not_found"> {
+  const now = new Date();
+  const rows = await executor
+    .update(spendReservations)
+    .set({ state: "consumed", spendOutcome: outcome, consumedAt: now, updatedAt: now })
+    .where(and(eq(spendReservations.id, id), eq(spendReservations.state, "reserved")))
+    .returning({ id: spendReservations.id });
+  if (rows.length > 0) return "consumed";
+
+  const [row] = await executor
+    .select({ state: spendReservations.state })
+    .from(spendReservations)
+    .where(eq(spendReservations.id, id))
+    .limit(1);
+  if (!row) return "not_found";
+  return row.state === "consumed" ? "already_consumed" : "released";
 }
 
 /**

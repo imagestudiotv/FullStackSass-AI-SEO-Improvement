@@ -425,15 +425,24 @@ describe("the generation job", () => {
     return { orgId, websiteId, articleId: outcome.articleId, data };
   }
 
-  it("keeps the allowance consumed when a paid step succeeded and a later one failed", async () => {
+  /*
+    Owner, 5 Dec 2026: a slot is used only by a delivered article. Until then
+    this test was "keeps the allowance consumed when a paid step succeeded and
+    a later one failed" and expected ["consumed"]; the outline was paid for
+    and the body failed, and that no longer uses the customer's article up.
+  */
+  it("returns the allowance when a paid step succeeded but the article was never delivered", async () => {
     const { websiteId, data } = await queued();
     providers.generateOutline.mockResolvedValue(OUTLINE);
     providers.generateBody.mockRejectedValue(new Anthropic.APIConnectionTimeoutError());
 
     await expect(job.handler({ event: { data }, step: memoisedStep(), logger })).rejects.toThrow();
+    // Held while the job may still be retried.
+    expect(await reservationStates(`articles:${websiteId}`)).toEqual(["reserved"]);
     await job.config.onFailure({ event: { data: { event: { data } } }, error: new Error("body failed"), logger });
 
-    expect(await reservationStates(`articles:${websiteId}`)).toEqual(["consumed"]);
+    expect(providers.generateOutline).toHaveBeenCalledTimes(1);
+    expect(await reservationStates(`articles:${websiteId}`)).toEqual(["released"]);
   });
 
   it("returns the allowance when the job failed before spending anything", async () => {

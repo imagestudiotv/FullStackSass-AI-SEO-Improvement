@@ -30,7 +30,7 @@ import {
 } from "@/lib/articles/generate";
 import { cleanDashes } from "@/lib/articles/dashes";
 import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
-import { articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
+import { articleAllowanceKey, articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
 import { backlinkRequests, placements } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
 import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
@@ -71,7 +71,7 @@ import {
   type QuotaRule,
   type Reservation,
 } from "@/lib/billing/spend-quota";
-import { articleSpending } from "@/lib/articles/spending";
+import { articleSpending, returnUndelivered } from "@/lib/articles/spending";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { freePlanMessage } from "@/lib/plans/free-plan";
 import { endFreeTrialIfUsed } from "@/lib/billing/end-free-trial";
@@ -133,14 +133,13 @@ export const generateArticle = inngest.createFunction(
         .where(eq(articles.id, articleId));
 
       /*
-        Hands back only what was never spent. A run that paid for an outline
-        and then failed on the body keeps its allowance consumed: failing is
-        not the same as not spending. See lib/billing/spend-quota.ts.
+        The article was not delivered, so the customer's article slot goes
+        back, whatever research or writing was paid for on the way (owner,
+        5 Dec 2026). One already used up - the article was saved and a later
+        step failed - stays used. RepGet's own cost limits go back only if
+        nothing was spent on them. See lib/articles/spending.ts.
       */
-      await releaseUnspent(
-        event.data.event.data.reservations as Reservation[] | undefined,
-        "job_failed_before_spend",
-      );
+      await returnUndelivered(event.data.event.data.reservations as Reservation[] | undefined);
 
       /**
        * The failure the customer most needs to hear about: they asked for an
@@ -419,8 +418,9 @@ export const generateArticle = inngest.createFunction(
     });
 
     /*
-      Every paid call below pays through this, from the allowance the run was
-      admitted under, with entitlement asked at the moment of each call
+      Every paid call below pays through this, within the reservations the run
+      was admitted under, with entitlement asked at the moment of each call;
+      the article's slot is used up only when save-article delivers it
       (lib/articles/spending.ts). Built from values, so a replay builds the same.
     */
     const spending = articleSpending(brief.websiteId, reservations);
@@ -441,7 +441,7 @@ export const generateArticle = inngest.createFunction(
       await db.update(articles).set({ generationStep: "research", updatedAt: new Date() }).where(eq(articles.id, articleId));
       await spending.requireEntitled();
       try {
-        return await spending.fromAllowance(() => planResearchSearch(brief.brief, meter));
+        return await spending.withinLimits(() => planResearchSearch(brief.brief, meter));
       } catch {
         logger.warn({ articleId, step: "research-search-plan" }, "Research planning unavailable; using the original query");
         return null;
@@ -461,9 +461,9 @@ export const generateArticle = inngest.createFunction(
           primaryDomain: searchPlan?.primaryDomain,
           primaryPath: searchPlan?.primaryPath,
           supportingQuery: searchPlan?.supportingQuery,
-          rank: candidates => spending.fromAllowance(() => rankResearchSources(brief.brief, candidates, meter)),
+          rank: candidates => spending.withinLimits(() => rankResearchSources(brief.brief, candidates, meter)),
           // Each search rechecks entitlement and records spend independently.
-          search: (...args) => spending.fromAllowance(() => articleSearch(...args)),
+          search: (...args) => spending.withinLimits(() => articleSearch(...args)),
         });
       } catch {
         logger.warn({ articleId, step: "research-sources" }, "Research unavailable; article will require review");
@@ -475,7 +475,7 @@ export const generateArticle = inngest.createFunction(
       await spending.requireEntitled();
       let result: ResearchBrief;
       try {
-        result = await spending.fromAllowance(() => synthesizeResearch(brief.brief, sources, mode, meter));
+        result = await spending.withinLimits(() => synthesizeResearch(brief.brief, sources, mode, meter));
       } catch {
         result = { version: 1, mode, status: "unavailable", question: brief.brief.title,
           intent: brief.brief.intent ?? "informational", businessAngle: "", subquestions: [], claims: [],
@@ -494,11 +494,10 @@ export const generateArticle = inngest.createFunction(
      * paid for by research - and one Haiku call, both metered. Anything that
      * fails leaves the format unknown and the article is written as before.
      *
-     * Entitlement is checked before each call (beforeSpend), but the article's
-     * reservation is not consumed here: a fraction of a cent spent before the
-     * outline must not cost the customer the article's slot when the outline
-     * then fails - that slot is given back, as before, until the writing
-     * itself has been paid for.
+     * Entitlement is checked before each call, and nothing the run reserved is
+     * held or used up here (outsideLimits): a fraction of a cent, kept out of
+     * even RepGet's own daily limits. The customer's article slot is used up
+     * only when the article is saved (lib/articles/spending.ts).
      */
     const formatPlan = await step.run("article-format", async () => {
       const startedAt = Date.now();
@@ -508,7 +507,7 @@ export const generateArticle = inngest.createFunction(
         let results: SerpResult[] = [];
         if (market) {
           try {
-            const found = await spending.withoutAllowance(() => articleSearch(brief.brief.targetKeyword, market.location, market.language, costUsd =>
+            const found = await spending.outsideLimits(() => articleSearch(brief.brief.targetKeyword, market.location, market.language, costUsd =>
               track(organizationId, {
                 kind: "seo_api", provider: "dataforseo", websiteId: brief.websiteId, costUsd,
                 metadata: { purpose: "article_format_search", articleId, costBasis: costUsd === undefined ? "unknown" : "provider_reported" },
@@ -519,7 +518,7 @@ export const generateArticle = inngest.createFunction(
             logger.warn({ articleId, step: "article-format" }, "Search results for the format unavailable; judging from the keyword");
           }
         }
-        const plan = await spending.withoutAllowance(() => classifyArticleFormat(brief.brief, results, meter));
+        const plan = await spending.outsideLimits(() => classifyArticleFormat(brief.brief, results, meter));
         logger.info({ step: "article-format", articleId, format: plan.format, minItems: plan.minItems, basis: plan.basis, results: plan.results, durationMs: Date.now() - startedAt }, "Article format chosen");
         return plan;
       } catch (error) {
@@ -585,7 +584,7 @@ export const generateArticle = inngest.createFunction(
       const modelExperiment = articleModelExperiment();
       // Entitlement and allowance re-checked HERE, inside the paid step, so a
       // retry after cancellation cannot replay build-brief's cached answer.
-      const result = await spending.fromAllowance(() => generateOutline(writingBrief, meter));
+      const result = await spending.withinLimits(() => generateOutline(writingBrief, meter));
 
       await db
         .update(articles)
@@ -617,7 +616,7 @@ export const generateArticle = inngest.createFunction(
     const firstDraft = await step.run("write-body", async () => {
       const startedAt = Date.now();
       const modelExperiment = articleModelExperiment();
-      const result = await spending.fromAllowance(() => generateBody(writingBrief, outline, meter));
+      const result = await spending.withinLimits(() => generateBody(writingBrief, outline, meter));
 
       /**
        * Length, not text. The body is the customer's content and never belongs
@@ -654,7 +653,7 @@ export const generateArticle = inngest.createFunction(
     const formatReview = await step.run("check-format", async () => {
       if (!needsFormatCheck(formatPlan, firstDraft.bodyHtml)) return null;
       try {
-        return await spending.fromAllowance(() => checkArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, meter));
+        return await spending.withinLimits(() => checkArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, meter));
       } catch (error) {
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "check-format" }, "Format check unavailable; keeping the draft");
@@ -665,7 +664,7 @@ export const generateArticle = inngest.createFunction(
       if (!formatPlan || !formatReview || formatReview.delivers) return null;
       const modelExperiment = articleModelExperiment();
       try {
-        const result = await spending.fromAllowance(() => correctArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, formatReview, meter));
+        const result = await spending.withinLimits(() => correctArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, formatReview, meter));
         logger.info({ step: "correct-format", articleId, format: formatPlan.format, problems: formatReview.problems.length, wordsBefore: firstDraft.wordCount, wordsAfter: result.wordCount }, "Draft corrected to its format");
         return { ...result, modelExperiment };
       } catch (error) {
@@ -682,7 +681,7 @@ export const generateArticle = inngest.createFunction(
     const formatRecheck = await step.run("recheck-format", async () => {
       if (!formatPlan || !formatFix) return null;
       try {
-        return await spending.fromAllowance(() => checkArticleFormat(formatFix.bodyHtml, writingBrief, formatPlan, meter));
+        return await spending.withinLimits(() => checkArticleFormat(formatFix.bodyHtml, writingBrief, formatPlan, meter));
       } catch (error) {
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "recheck-format" }, "Corrected draft could not be re-checked; holding it for review");
@@ -702,7 +701,7 @@ export const generateArticle = inngest.createFunction(
       if (!research) return null;
       await spending.requireEntitled();
       try {
-        const quality = await spending.fromAllowance(() => checkResearchEvidence(draft.bodyHtml, writingBrief, research, meter));
+        const quality = await spending.withinLimits(() => checkResearchEvidence(draft.bodyHtml, writingBrief, research, meter));
         return { ...research, quality };
       } catch {
         return { ...research, quality: { checked: false, issues: ["The evidence check could not finish. Review before publishing."] } };
@@ -717,7 +716,7 @@ export const generateArticle = inngest.createFunction(
       const modelExperiment = articleModelExperiment();
       await spending.requireEntitled();
       try {
-        const result = await spending.fromAllowance(() => correctResearchDraft(draft.bodyHtml, writingBrief, checkedResearch, meter));
+        const result = await spending.withinLimits(() => correctResearchDraft(draft.bodyHtml, writingBrief, checkedResearch, meter));
         return { result, modelExperiment, audit: {
           attempted: true as const, applied: true, initialIssues: checkedResearch.quality!.issues,
         } };
@@ -736,7 +735,7 @@ export const generateArticle = inngest.createFunction(
       if (!correction.result) return correctedResearch;
       await spending.requireEntitled();
       try {
-        const quality = await spending.fromAllowance(() => checkResearchEvidence(firstRevision.bodyHtml, writingBrief, research!, meter));
+        const quality = await spending.withinLimits(() => checkResearchEvidence(firstRevision.bodyHtml, writingBrief, research!, meter));
         return { ...correctedResearch, quality };
       } catch {
         return { ...correctedResearch, quality: { checked: false,
@@ -751,7 +750,7 @@ export const generateArticle = inngest.createFunction(
       const modelExperiment = articleModelExperiment();
       await spending.requireEntitled();
       try {
-        const result = await spending.fromAllowance(() => correctResearchDraft(firstRevision.bodyHtml, writingBrief, firstReview, meter));
+        const result = await spending.withinLimits(() => correctResearchDraft(firstRevision.bodyHtml, writingBrief, firstReview, meter));
         return { result, modelExperiment, audit: { applied: true, issues: firstReview.quality!.issues } };
       } catch {
         return { result: null, modelExperiment, audit: { applied: false, issues: firstReview.quality!.issues,
@@ -766,7 +765,7 @@ export const generateArticle = inngest.createFunction(
       if (!followUp.result) return correctedResearch;
       await spending.requireEntitled();
       try {
-        const quality = await spending.fromAllowance(() => checkResearchEvidence(written.bodyHtml, writingBrief, research!, meter));
+        const quality = await spending.withinLimits(() => checkResearchEvidence(written.bodyHtml, writingBrief, research!, meter));
         return { ...correctedResearch, quality };
       } catch {
         return { ...correctedResearch, quality: { checked: false,
@@ -870,7 +869,7 @@ export const generateArticle = inngest.createFunction(
         // Both calls are paid; a cancellation between them stops the second.
         // Quality switch only: a cover set where the business is, in its colour (lib/images/generate.ts CoverLocal). Off: today's prompts.
         const local = brief.qualityV2 ? await coverLocalFor(brief.websiteId).catch(() => null) : null;
-        const scene = await spending.fromAllowance(
+        const scene = await spending.withinLimits(
           () =>
             describeArticleScene({
               title: brief.brief.title,
@@ -882,7 +881,7 @@ export const generateArticle = inngest.createFunction(
             }, meter),
         );
 
-        const generated = await spending.fromAllowance(
+        const generated = await spending.withinLimits(
           () =>
             generateArticleImage(brief.brief.title, brief.brief.industry, null, {
               style: brief.brief.imageStyle,
@@ -963,7 +962,7 @@ export const generateArticle = inngest.createFunction(
       const slots = imageSlots(written.bodyHtml, brief.bodyImages, { faq: Boolean(brief.brief.faqSection) });
       if (slots.length === 0) return null;
       try {
-        const scenes = await spending.fromAllowance(
+        const scenes = await spending.withinLimits(
           () =>
             describeBodyScenes({
               title: brief.brief.title,
@@ -997,7 +996,7 @@ export const generateArticle = inngest.createFunction(
       const placed = await step.run(`body-image-${n + 1}`, async (): Promise<PlacedImage | null> => {
         const startedAt = Date.now();
         try {
-          const generated = await spending.fromAllowance(
+          const generated = await spending.withinLimits(
             () =>
               generateArticleImage(brief.brief.title, brief.brief.industry, null, {
                 style: brief.brief.imageStyle,
@@ -1192,7 +1191,7 @@ export const generateArticle = inngest.createFunction(
           { title: brief.brief.title, html: linkedHtml.html, faq: Boolean(brief.brief.faqSection) },
           {
             measure: meter,
-            paid: spending.fromAllowance,
+            paid: spending.withinLimits,
           },
         );
       } catch (error) {
@@ -1249,7 +1248,7 @@ export const generateArticle = inngest.createFunction(
           },
           {
             measure: meter,
-            paid: spending.fromAllowance,
+            paid: spending.withinLimits,
             store: isImageStorageConfigured() ? (data, contentType, name) => storeArticleImage(brief.websiteId, articleId, data, contentType, name) : undefined,
           },
         );
@@ -1307,7 +1306,16 @@ export const generateArticle = inngest.createFunction(
         and approve it before any publishing path may deliver it
         (lib/articles/review.ts). Decided now, from the website as it is
         today. A rewrite of an approved article is held again: it is new text.
+
+        THE ARTICLE IS DELIVERED HERE: its text, status and first version
+        commit in this transaction, and the customer can open it from then on.
+        Its monthly slot is used up in the same transaction (owner, 5 Dec 2026:
+        a slot is used only by a delivered article; lib/articles/spending.ts),
+        after everything else, so a save that fails uses nothing - a deleted
+        article fails the version insert. Held first: a slot given back
+        meanwhile is re-taken, or the save refused when the month has filled.
       */
+      await spending.holdSlots();
       await db.transaction(async (tx) => {
         // Decided in this transaction, under the managed-review lock: see reviewStatusForNewDraft.
         const reviewStatus = await reviewStatusForNewDraft(tx, brief.websiteId);
@@ -1347,6 +1355,8 @@ export const generateArticle = inngest.createFunction(
           articleId,
           bodyHtml: articleHtml,
       });
+
+        await spending.deliver(tx);
       });
 
       if (brief.calendarItemId) {
@@ -1765,6 +1775,57 @@ async function ownerOf(websiteId: string): Promise<string | null> {
   return row?.organizationId ?? null;
 }
 
+type ArticleAllowance = Extract<Awaited<ReturnType<typeof articleAllowanceRule>>, { ok: true }>;
+
+/** What a customer is told when this period's articles are all used. */
+function allowanceUsedMessage(allowance: ArticleAllowance): string {
+  return allowance.freeArticles
+    ? freeArticlesUsedMessage()
+    : allowance.free
+      ? freePlanMessage("articlesUsed")
+      : allowance.trial
+        ? trialArticlesUsedMessage(allowance.rule.limit)
+        : `Your plan includes ${allowance.rule.limit} articles per month, and they have all been used.`;
+}
+
+/**
+ * An article's own monthly slot, for a retry (lib/articles/spending.ts: a
+ * slot is used up only when its article is delivered).
+ *
+ *  - paid: used up - delivered, counted before the ledger existed ("legacy"),
+ *    or failed under the rule before 5 Dec 2026, which kept it. A retry
+ *    takes no monthly slot.
+ *  - held: still reserved by a run that died without onFailure; the retry
+ *    carries it.
+ *  - returned: given back (the run failed for good). A retry that may deliver
+ *    the article must take a slot again.
+ *  - none: the article never had one (a translation, or written before the
+ *    ledger and outside its baseline). A retry takes no monthly slot.
+ */
+async function articleSlotOf(
+  executor: Executor,
+  websiteId: string,
+  articleId: string,
+): Promise<{ kind: "paid" | "returned" | "none" } | { kind: "held"; reservation: Reservation }> {
+  const rows = await executor
+    .select({ id: spendReservations.id, key: spendReservations.key, state: spendReservations.state, operation: spendReservations.operation })
+    .from(spendReservations)
+    .where(
+      and(
+        eq(spendReservations.key, articleAllowanceKey(websiteId)),
+        or(eq(spendReservations.subjectId, articleId), sql`${spendReservations.metadata} ->> 'articleId' = ${articleId}`),
+      ),
+    );
+  if (rows.some((row) => row.state === "consumed")) return { kind: "paid" };
+  const generated = rows.filter((row) => row.operation === "article.generate");
+  const held = generated.find((row) => row.state === "reserved");
+  if (held) return { kind: "held", reservation: { id: held.id, key: held.key } };
+  return { kind: generated.length > 0 ? "returned" : "none" };
+}
+
+/** A refusal found inside a transaction: thrown to roll it back, caught outside. */
+class RetryRefused extends Error {}
+
 /**
  * The generation job for some work, recorded in the outbox (lib/jobs/
  * outbox.ts) inside the caller's transaction. Its id is derived from the
@@ -1912,13 +1973,7 @@ export async function queueArticleForCalendarItem(
       }
       return {
         ok: false as const,
-        error: allowance.freeArticles
-          ? freeArticlesUsedMessage()
-          : allowance.free
-            ? freePlanMessage("articlesUsed")
-            : allowance.trial
-              ? trialArticlesUsedMessage(allowance.rule.limit)
-              : `Your plan includes ${allowance.rule.limit} articles per month, and they have all been used.`,
+        error: allowanceUsedMessage(allowance),
         freeArticlesUsed: allowance.freeArticles,
       };
     }
@@ -1991,7 +2046,8 @@ export async function queueArticleForCalendarItem(
  *  3. an atomic claim of the row. The UPDATE matches only while the article
  *     is not already queued or generating, and Postgres re-checks that after
  *     a concurrent press's write, so of two simultaneous presses exactly one
- *     queues a job.
+ *     queues a job. Under the claim, an article whose monthly slot was given
+ *     back because its writing failed takes one again (articleSlotOf).
  */
 export async function requeueArticle(input: {
   websiteId: string;
@@ -2077,48 +2133,82 @@ export async function requeueArticle(input: {
     };
   }
 
-  const job = generationJob({
-    articleId,
-    websiteId,
-    organizationId,
-    reservations: slot.reservations,
-    // If the job can never be delivered, a draft goes back to being a draft.
-    previousStatus: current.status,
-  });
-  const claimed = await db.transaction(async (tx) => {
-    /*
-      A rewrite replaces what the article delivers, so it waits while a
-      revision is being sent to the site (lib/publishing/dispatch.ts).
-    */
-    try {
-      await lockForEdit(tx, articleId);
-    } catch (error) {
-      if (error instanceof ArticleInFlightError) return "in_flight" as const;
-      throw error;
-    }
-    const rows = await tx
-      .update(articles)
-      .set({
-        status: input.status,
-        error: null,
-        generationStep: null,
-        updatedAt: new Date(),
-      })
-      .where(
-        and(
-          eq(articles.id, articleId),
-          eq(articles.websiteId, websiteId),
-          or(
-            notInArray(articles.status, ["queued", "generating"]),
-            lt(articles.updatedAt, new Date(Date.now() - STALE_CLAIM_MS)),
+  let claimed: "in_flight" | false | ReturnType<typeof generationJob>;
+  try {
+    claimed = await db.transaction(async (tx) => {
+      /*
+        A rewrite replaces what the article delivers, so it waits while a
+        revision is being sent to the site (lib/publishing/dispatch.ts).
+      */
+      try {
+        await lockForEdit(tx, articleId);
+      } catch (error) {
+        if (error instanceof ArticleInFlightError) return "in_flight" as const;
+        throw error;
+      }
+      const rows = await tx
+        .update(articles)
+        .set({
+          status: input.status,
+          error: null,
+          generationStep: null,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(articles.id, articleId),
+            eq(articles.websiteId, websiteId),
+            or(
+              notInArray(articles.status, ["queued", "generating"]),
+              lt(articles.updatedAt, new Date(Date.now() - STALE_CLAIM_MS)),
+            ),
           ),
-        ),
-      )
-      .returning({ id: articles.id });
-    // The claim and its job commit together (lib/jobs/outbox.ts).
-    if (rows.length > 0) await enqueueJob(tx, job);
-    return rows.length > 0;
-  });
+        )
+        .returning({ id: articles.id });
+      if (rows.length === 0) return false as const;
+
+      /*
+        The article's own monthly slot, decided by the press that holds the
+        claim (the row is locked until this commits), so two presses never
+        both take or carry it. One given back - its run failed for good
+        before delivering - is taken again, so the article is never
+        delivered without one: refused, like a new article, when the month
+        is full, and the claim rolled back. One still held by a run that
+        died is carried over.
+      */
+      const own = await articleSlotOf(tx, websiteId, articleId);
+      let monthly: Reservation[] = [];
+      if (own.kind === "held") monthly = [own.reservation];
+      if (own.kind === "returned") {
+        const allowance = await articleAllowanceRule(websiteId, tx);
+        if (!allowance.ok) throw new RetryRefused(NOT_ENTITLED);
+        const taken = await reserveAll(
+          [allowance.rule],
+          { operation: "article.generate", organizationId, websiteId, metadata: { articleId, retry: true } },
+          { executor: tx, now: input.now },
+        );
+        if (!taken.ok) throw new RetryRefused(allowanceUsedMessage(allowance));
+        monthly = taken.reservations;
+      }
+
+      const job = generationJob({
+        articleId,
+        websiteId,
+        organizationId,
+        // The rewrite slot first: the job's id derives from it, as before.
+        reservations: [...slot.reservations, ...monthly],
+        // If the job can never be delivered, a draft goes back to being a draft.
+        previousStatus: current.status,
+      });
+      // The claim and its job commit together (lib/jobs/outbox.ts).
+      await enqueueJob(tx, job);
+      return job;
+    });
+  } catch (error) {
+    if (!(error instanceof RetryRefused)) throw error;
+    await releaseUnspent(slot.reservations, "article_allowance_used");
+    return { ok: false, error: error.message };
+  }
 
   if (claimed === "in_flight") {
     await releaseUnspent(slot.reservations, "already_running");
@@ -2129,7 +2219,7 @@ export async function requeueArticle(input: {
     return { ok: false, error: ALREADY_WRITING };
   }
 
-  await deliverNow(job.id);
+  await deliverNow(claimed.id);
   return { ok: true, articleId };
 }
 
