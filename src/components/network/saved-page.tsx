@@ -30,6 +30,7 @@ export function SavedView({
   extras,
   ownProfileIds,
   upvotedIds = [],
+  followingIds = [],
   now = new Date(),
 }: {
   locale: Locale;
@@ -39,6 +40,8 @@ export function SavedView({
   extras: PostExtras | null;
   ownProfileIds: string[];
   upvotedIds?: string[];
+  /** Authors the acting profile follows (their cards say Following). */
+  followingIds?: string[];
   now?: Date;
 }) {
   const copy = ENGAGE_COPY[locale];
@@ -47,6 +50,7 @@ export function SavedView({
   const cardCopy = postEngageCopy(locale);
   const own = new Set(ownProfileIds);
   const upvoted = new Set(upvotedIds);
+  const followed = new Set(followingIds);
   const empty = tab === "posts" ? posts.length === 0 : profiles.length === 0;
   return (
     <AppFrame eyebrow={network.network} title={s.title} subtitle={s.subtitle}>
@@ -79,7 +83,7 @@ export function SavedView({
               copy={network.feed}
               when={timeAgo(post.createdAt, now, network.feed)}
               upvoted={upvoted.has(post.id)}
-              following={false}
+              following={followed.has(post.author.id)}
               own={own.has(post.author.id)}
               signIn={null}
               engage={extras ? { ...postEngageProps(post, extras, locale, now, cardCopy), saved: true } : null}

@@ -18,7 +18,7 @@ export default async function NetworkSavedPage({ searchParams }: Props) {
   const [locale, search, viewer] = await Promise.all([resolveAppLocale(session.user.id), searchParams, loadViewer()]);
   const tab = search.tab === "profiles" ? "profiles" : "posts";
   const data = await loadSaved(session.user.id, tab, viewer);
-  const marks = await viewerMarks(viewer, { postIds: data.posts.map((post) => post.id) });
+  const marks = await viewerMarks(viewer, { postIds: data.posts.map((post) => post.id), profileIds: data.posts.map((post) => post.author.id) });
   return (
     <SavedView
       locale={locale}
@@ -28,6 +28,7 @@ export default async function NetworkSavedPage({ searchParams }: Props) {
       extras={data.extras}
       ownProfileIds={viewer.profiles.map((profile) => profile.id)}
       upvotedIds={[...marks.upvotedPosts]}
+      followingIds={[...marks.following]}
     />
   );
 }
