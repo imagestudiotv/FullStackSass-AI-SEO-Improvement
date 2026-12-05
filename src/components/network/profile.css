@@ -84,3 +84,18 @@
 .rgn .connection-person .person-name:hover{color:var(--accent)}
 /* The design's buttons reset: the profile's text-link buttons. */
 .rgn .rp-summary .section-head .textlink,.rgn .profile-social-card .section-head .textlink{background:none;border:0;padding:0;cursor:pointer;font:inherit}
+/* Profile feedback items and threads (design .feedback-item / .feedback-thread) */
+.rgn .feedback-item{display:flex;gap:10px;align-items:flex-start;padding:12px 0;border-bottom:1px solid var(--line)}
+.rgn .feedback-item:last-child{border-bottom:0}
+.rgn .feedback-item .grow{min-width:0}
+.rgn .feedback-item p{font-size:13px;line-height:1.6;color:var(--sub);margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rgn .feedback-thread{min-width:0;padding:9px 0;border-bottom:1px solid var(--line)}
+.rgn .feedback-thread:last-child{border-bottom:0}
+.rgn .feedback-thread .feedback-item{border:0;padding:3px 0;gap:10px}
+.rgn .feedback-thread .feedback-actions{margin-top:5px;padding:0;gap:17px}
+.rgn .feedback-actions button:disabled{opacity:.55;cursor:default}
+.rgn .feedback-actions button:disabled:hover{color:var(--muted)}
+.rgn .feedback-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.rgn .feedback-thread .feedback-item p{margin:5px 0}
+.rgn .feedback-thread .feedback-item .grow{min-width:0}
+@media(max-width:600px){.rgn .feedback-thread .feedback-actions{gap:12px}.rgn .feedback-thread .feedback-item{gap:8px}}
