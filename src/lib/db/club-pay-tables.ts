@@ -239,6 +239,17 @@ export const clubProfileStats = pgTable(
     day: date("day").notNull(),
     views: integer("views").default(0).notNull(),
     clicks: integer("clicks").default(0).notNull(),
+    /**
+     * The same day's views by where the visitor came from (the analytics
+     * page's "Discovery sources"; lib/club/stats-rules.ts viewSource): the
+     * Network directory, the community feed (and post pages), an external
+     * search engine, or anything else (direct, shared links, other sites).
+     * Added by the growth gap build (drizzle/pending/growth.sql).
+     */
+    viewsExplore: integer("views_explore").default(0).notNull(),
+    viewsFeed: integer("views_feed").default(0).notNull(),
+    viewsDirect: integer("views_direct").default(0).notNull(),
+    viewsSearch: integer("views_search").default(0).notNull(),
   },
   (table) => [uniqueIndex("club_profile_stats_profile_day_uidx").on(table.profileId, table.day)],
 );

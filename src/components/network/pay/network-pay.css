@@ -352,3 +352,10 @@
 .rgn .contact-lines a{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--sub)}
 .rgn .contact-lines a:hover{color:var(--accent)}
 .rgn .rgn-showcase-image{width:100%;height:150px;object-fit:cover;border-radius:10px;margin-bottom:10px;background:var(--soft)}
+
+/* Growth gap build (design repget-network-rewards-edition.html): the verify page's integration links and the "Website link spotlight" dialog. */
+.rgn .integration-inline{display:inline-flex!important;align-items:center;gap:5px;margin-top:8px;font-size:12px}
+.rgn .integration-button{margin-top:9px!important}
+.rgn .modal.link-boost-modal{max-width:480px}
+.rgn .link-boost-modal .modal-body{padding:18px}
+.rgn .rgn-sponsored-profile .row{gap:9px}

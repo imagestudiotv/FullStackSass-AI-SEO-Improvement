@@ -5136,3 +5136,8 @@ export * from "./club-engage-tables";
 
 /* The feed's hidden posts and post impressions (lib/club/hidden-posts.ts, lib/club/post-stats.ts). */
 export * from "./club-feed-tables";
+/* ------------------------------------------------------------------------- */
+/* Network growth gap build - collaborations and the weekly editorial award:  */
+/* its own file, exported here, after clubProfiles which it references.       */
+/* ------------------------------------------------------------------------- */
+export * from "./club-growth-tables";

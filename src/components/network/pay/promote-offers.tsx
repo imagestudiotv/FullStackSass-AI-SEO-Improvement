@@ -9,6 +9,7 @@ import type { PayMethods } from "@/lib/club/pay-prices";
 import { format } from "@/lib/i18n/format";
 import type { NetworkPayCopy } from "@/lib/i18n/network-pay";
 
+import { Modal } from "../modal";
 import { PayIcon, type PayIconName } from "./pay-icon";
 
 /**
@@ -17,7 +18,9 @@ import { PayIcon, type PayIconName } from "./pay-icon";
  * credits when the offer takes them, card / PayPal when configured), the
  * request form for the two editorial offers, and the "not a purchase of
  * backlinks" notice. Payment by credits is immediate; card and PayPal go to
- * the provider and come back to this page.
+ * the provider and come back to this page. Promote a Post with no post yet
+ * opens "Create a post first", whose button opens the feed's composer
+ * (/network?compose=1).
  */
 
 export type OfferView = {
@@ -42,6 +45,7 @@ export function PromoteOffers({
   balance,
   posts,
   createPostHref,
+  createFirst,
   copy,
   common,
   defaultEmail,
@@ -53,6 +57,7 @@ export function PromoteOffers({
   balance: number;
   posts: { id: string; excerpt: string }[];
   createPostHref: string;
+  createFirst: { createFirstTitle: string; createFirstBody: string };
   copy: NetworkPayCopy["promote"];
   common: NetworkPayCopy["common"];
   defaultEmail: string;
@@ -60,6 +65,7 @@ export function PromoteOffers({
 }) {
   const router = useRouter();
   const [open, setOpen] = useState<OfferView | null>(null);
+  const [needPost, setNeedPost] = useState(false);
   const [method, setMethod] = useState<Method>("credits");
   const [postId, setPostId] = useState(posts[0]?.id ?? "");
   const [request, setRequest] = useState({ email: defaultEmail, website: defaultWebsite, message: "" });
@@ -70,6 +76,10 @@ export function PromoteOffers({
   const titleId = useId();
 
   const begin = (offer: OfferView) => {
+    if (offer.needsPost && posts.length === 0) {
+      setNeedPost(true);
+      return;
+    }
     const usable: Method[] = [
       ...(offer.creditsAllowed && balance >= offer.credits ? (["credits"] as const) : []),
       ...(offer.methods.card ? (["card"] as const) : []),
@@ -138,6 +148,16 @@ export function PromoteOffers({
           );
         })}
       </div>
+      {needPost ? (
+        <Modal title={createFirst.createFirstTitle} closeLabel={common.close} onClose={() => setNeedPost(false)}>
+          <p className="sub">{createFirst.createFirstBody}</p>
+          <div style={{ marginTop: 14 }}>
+            <a className="btn primary" href={createPostHref}>
+              <PayIcon name="plus" /> {copy.createPost}
+            </a>
+          </div>
+        </Modal>
+      ) : null}
       {open ? (
         <div className="overlay" role="presentation" onClick={(event) => event.target === event.currentTarget && setOpen(null)}>
           <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId}>

@@ -1,15 +1,17 @@
 import Link from "next/link";
 
-import { ENGAGE_PATHS, RP_AWARDS, type RpReason } from "@/lib/club/engage-config";
+import { COLLAB_PATH, ENGAGE_PATHS, RP_AWARDS, type RpReason } from "@/lib/club/engage-config";
 import type { Achievement } from "@/lib/club/engage-rules";
 import { rpLevel } from "@/lib/club/engage-rules";
-import { EDIT_PROFILE_PATH, feedPath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, explorePath, feedPath } from "@/lib/club/links";
 import type { OwnedProfile } from "@/lib/club/ownership";
 import type { RpActivity } from "@/lib/club/reputation";
 import type { RewardsSummary } from "@/lib/club/rewards";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
+import { CREDITS_PATH } from "@/lib/club/pay-config";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { GROWTH_COPY } from "@/lib/i18n/network-growth";
 
 import { AchievementGrid } from "./achievements";
 import { AppFrame, ProfilePicker } from "./app-frame";
@@ -22,8 +24,11 @@ import { InviteFriendsPanel, NetworkRewardsPanel } from "./rewards-panel";
  * hero (score, level, progress, this month, achievements), the Network
  * Rewards panel (streak, today's activities, milestones), how to earn
  * reputation, the achievements, the activity list; on the side the level
- * track, the invitation panel and "Fair by design". The design's demo lab
- * and the credits wallet card (monetisation wave) are not here.
+ * track, the invitation panel and "Fair by design"; beside the Reputation
+ * balance, the Credits wallet card (the separate promo-credit wallet,
+ * /network/credits). "Invite" opens the invitation dialog (?invite=1, the
+ * Network shell) and "Create post" the feed's composer (?compose=1). The
+ * design's demo lab is not here.
  */
 
 export type ReputationData = {
@@ -38,15 +43,24 @@ export type ReputationData = {
   done: string[];
   referrals: { validated: number; pending: number };
   inviteLink: string;
+  /** The promo-credit wallet's balance (the Credits card). */
+  credits: number;
+  /** Collaboration requests waiting for this profile's confirmation. */
+  collabWaiting: number;
 };
+
+/** This page with the invitation dialog open (handled by the Network shell). */
+const INVITE_HREF = `${ENGAGE_PATHS.reputation}?invite=1`;
 
 const TASK_ORDER: { reason: RpReason; icon: EngageIconName; href: (locale: Locale) => string }[] = [
   { reason: "profile_complete", icon: "edit", href: () => EDIT_PROFILE_PATH },
   { reason: "domain_verified", icon: "shield", href: () => ENGAGE_PATHS.verify },
-  { reason: "first_post", icon: "plus", href: (locale) => feedPath(locale) },
+  { reason: "first_post", icon: "plus", href: (locale) => feedPath(locale, { compose: 1 }) },
   { reason: "post_upvote", icon: "message", href: (locale) => feedPath(locale) },
   { reason: "helpful", icon: "message", href: (locale) => feedPath(locale) },
-  { reason: "referral", icon: "users", href: () => "#invite-friends" },
+  { reason: "referral", icon: "users", href: () => INVITE_HREF },
+  { reason: "collaboration", icon: "handshake", href: (locale) => explorePath(locale) },
+  { reason: "weekly", icon: "message", href: (locale) => feedPath(locale) },
 ];
 
 const ONE_TIME = new Set<RpReason>(["profile_complete", "domain_verified", "first_post"]);
@@ -58,6 +72,7 @@ export function ReputationView({ locale, data }: { locale: Locale; data: Reputat
   const levelName = copy.levels[state.level.key].name;
   const earned = data.achievements.filter((item) => item.earned).length;
   const done = new Set(data.done);
+  const g = GROWTH_COPY[locale].rp;
   return (
     <AppFrame eyebrow={NETWORK_COPY[locale].network} title={rp.title} subtitle={rp.subtitle}>
       <ProfilePicker owned={data.owned} current={data.profile.id} label={NETWORK_COPY[locale].messages.as} />
@@ -106,10 +121,23 @@ export function ReputationView({ locale, data }: { locale: Locale; data: Reputat
           </div>
           <strong>{formatNumber(state.total, locale)}</strong>
         </div>
+        <div className="panel rp-balance">
+          <span className="rp-small-icon credit">
+            <EngageIcon name="wallet" className="lg" />
+          </span>
+          <div className="grow">
+            <b>{g.walletTitle}</b>
+            <div className="muted small">{g.walletSub}</div>
+          </div>
+          <strong>{formatNumber(data.credits, locale)}</strong>
+          <Link className="textlink" href={`${CREDITS_PATH}?id=${data.profile.id}`}>
+            {g.wallet}
+          </Link>
+        </div>
       </div>
       <div className="rp-layout">
         <section className="stack">
-          <NetworkRewardsPanel summary={data.rewards} profileId={data.profile.id} copy={copy} inviteHref="#invite-friends" />
+          <NetworkRewardsPanel summary={data.rewards} profileId={data.profile.id} copy={copy} inviteHref={INVITE_HREF} />
           <div className="panel pad">
             <div className="section-head">
               <h3>{rp.earnTitle}</h3>
@@ -127,6 +155,12 @@ export function ReputationView({ locale, data }: { locale: Locale; data: Reputat
                     <div className="grow">
                       <b>{words.name}</b>
                       <div className="muted small">{words.desc}</div>
+                      {task.reason === "collaboration" ? (
+                        <Link className="textlink small" href={COLLAB_PATH}>
+                          {g.collabManage}
+                          {data.collabWaiting > 0 ? ` · ${format(g.collabWaiting, { count: data.collabWaiting })}` : ""}
+                        </Link>
+                      ) : null}
                     </div>
                     <span className="rp-reward">{format(rp.plusRp, { amount: RP_AWARDS[task.reason].amount })}</span>
                     {isDone ? (

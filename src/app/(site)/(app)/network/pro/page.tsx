@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { BuyButtons } from "@/components/network/pay/buy-buttons";
-import { CancelRenewalButton } from "@/components/network/pay/cancel-renewal";
+import { SwitchToFreeButton } from "@/components/network/pay/cancel-renewal";
 import { ContactsForm } from "@/components/network/pay/contacts-form";
 import { loadPayContext, PayFrame, type PaySearch } from "@/components/network/pay/pay-frame";
 import { PayIcon } from "@/components/network/pay/pay-icon";
@@ -11,15 +11,19 @@ import { currentMembership } from "@/lib/club/memberships";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PRO_PATH, PROMOTE_PATH, SHOWCASE_PATH } from "@/lib/club/pay-config";
 import { allPayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
+import { daysLeft } from "@/lib/club/pro-rules";
 import { getContacts } from "@/lib/club/showcase";
 import { format, formatDate } from "@/lib/i18n/format";
+import { GROWTH_COPY } from "@/lib/i18n/network-growth";
 
 /**
  * /network/pro - Network Pro (the design's proPage): Free and Pro side by
  * side with the monthly / yearly toggle (EUR 9 / EUR 79, "save 27%"), the
  * buy buttons (hidden until the price ids exist - pay-prices.ts), and for a
- * Pro profile its source (plan, membership), renewal, and the Pro tools
- * (contact options, showcase, analytics).
+ * Pro profile its source (plan, membership, a free reward: "Reward access"
+ * and the days left), renewal, the Free card's "Switch to Free" (confirm,
+ * then the card renewal is cancelled), and the Pro tools (contact options,
+ * showcase, analytics).
  */
 export const dynamic = "force-dynamic";
 
@@ -37,6 +41,11 @@ export default async function NetworkProPage({ searchParams }: Props) {
   const membership = profile && state?.source === "membership" ? await currentMembership(profile.id, "pro") : null;
   const contacts = profile && state?.pro ? await getContacts(profile.id) : null;
   const methods = allPayMethods();
+  const g = GROWTH_COPY[locale].pro;
+  // A free engagement reward (5 validated referrals -> 7 days): "Reward access", no payment, no renewal.
+  const reward = membership?.provider === "reward" ? membership : null;
+  const rewardDays = daysLeft(reward?.currentPeriodEnd ?? null);
+  const renewing = membership?.provider === "stripe" && !membership.cancelAtPeriodEnd ? membership : null;
   const date = (value: Date) => formatDate(value, locale, { day: "numeric", month: "long", year: "numeric" });
   const billingHref = (value: "monthly" | "annual") => `${PRO_PATH}?${new URLSearchParams({ ...(profile ? { id: profile.id } : {}), ...(value === "annual" ? { billing: "annual" } : {}) })}`;
   return (
@@ -93,16 +102,23 @@ export default async function NetworkProPage({ searchParams }: Props) {
                   </div>
                 ))}
               </div>
-              <Link className="btn full" href={profilePath(locale, profile.handle)}>
-                {copy.pro.yourFreeProfile}
-              </Link>
+              {renewing ? (
+                <SwitchToFreeButton
+                  membershipId={renewing.id}
+                  copy={{ label: g.switchFree, title: g.switchTitle, body: g.switchBody, cancel: copy.common.cancel, close: copy.common.close, done: g.switched, failed: copy.common.errors.generic }}
+                />
+              ) : (
+                <Link className="btn full" href={profilePath(locale, profile.handle)}>
+                  {copy.pro.yourFreeProfile}
+                </Link>
+              )}
             </div>
             <div className="panel pricecard recommended">
               <div className="row between">
                 <h2>{copy.pro.title}</h2>
-                <span className="chip purple">{state.pro ? copy.pro.currentPlan : copy.pro.forBusinesses}</span>
+                <span className="chip purple">{reward ? g.rewardAccess : state.pro ? copy.pro.currentPlan : copy.pro.forBusinesses}</span>
               </div>
-              <p className="muted small">{copy.pro.proBody}</p>
+              <p className="muted small">{reward ? format(g.rewardEnds, { count: rewardDays }) : copy.pro.proBody}</p>
               <div className="price">
                 {formatEuro(CLUB_PRODUCTS[product].cents, locale)} <span>/ {annual ? copy.pro.perYear : copy.pro.perMonth}</span>
               </div>
@@ -117,20 +133,19 @@ export default async function NetworkProPage({ searchParams }: Props) {
               </div>
               {state.pro ? (
                 <div className="stack">
-                  <p className="small green">
-                    {state.source === "plan"
-                      ? copy.pro.includedPlan
-                      : state.source === "team"
-                        ? copy.pro.includedTeam
-                        : membership?.provider === "paypal" && membership.currentPeriodEnd
-                          ? format(copy.pro.paidUntil, { date: date(membership.currentPeriodEnd) })
-                          : membership?.currentPeriodEnd
-                            ? format(membership.cancelAtPeriodEnd ? copy.pro.ends : copy.pro.renews, { date: date(membership.currentPeriodEnd) })
-                            : copy.pro.currentPlan}
-                  </p>
-                  {membership?.provider === "stripe" && !membership.cancelAtPeriodEnd ? (
-                    <CancelRenewalButton membershipId={membership.id} label={copy.pro.cancelRenewal} done={copy.pro.renewalCancelled} failed={copy.common.errors.generic} />
-                  ) : null}
+                  {reward ? null : (
+                    <p className="small green">
+                      {state.source === "plan"
+                        ? copy.pro.includedPlan
+                        : state.source === "team"
+                          ? copy.pro.includedTeam
+                          : membership?.provider === "paypal" && membership.currentPeriodEnd
+                            ? format(copy.pro.paidUntil, { date: date(membership.currentPeriodEnd) })
+                            : membership?.currentPeriodEnd
+                              ? format(membership.cancelAtPeriodEnd ? copy.pro.ends : copy.pro.renews, { date: date(membership.currentPeriodEnd) })
+                              : copy.pro.currentPlan}
+                    </p>
+                  )}
                   <Link className="btn primary full" href={`${ANALYTICS_PATH}?id=${profile.id}`}>
                     {copy.pro.yourAnalytics}
                   </Link>

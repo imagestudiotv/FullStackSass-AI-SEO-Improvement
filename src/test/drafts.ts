@@ -9,8 +9,9 @@ import path from "node:path";
  * removed (each draft is also safe to run twice, should it be left in).
  */
 export const DRAFT_MIGRATIONS: string[] = [
-  // Network gap build, feed stream: combined into 0111 by the lead.
+  // Network gap build: combined into 0111 by the lead.
   "drizzle/pending/feed.sql",
+  "drizzle/pending/growth.sql",
 ];
 
 const root = path.resolve(__dirname, "../..");

@@ -101,7 +101,7 @@ export type EngageCopy = {
     progressDays: string;
     progressReferrals: string;
     claimedNow: string;
-    errors: Record<"no_profile" | "not_ready" | "claimed" | "no_workspace" | "unknown", string>;
+    errors: Record<"no_profile" | "not_ready" | "claimed" | "no_workspace" | "blocked" | "unknown", string>;
     growTitle: string;
     growBody: string;
     invite: string;
@@ -113,6 +113,8 @@ export type EngageCopy = {
     dailyCounts: string;
     dailyKeep: string;
     dailyView: string;
+    /** The Pro reward while the profile already has Pro (design: "Available when on Free"). */
+    availableOnFree: string;
   };
   invite: {
     title: string;
@@ -286,6 +288,8 @@ const en: EngageCopy = {
       post_upvote: { name: "Receive a genuine upvote", desc: "Other eligible members only. Maximum 5 rewarded votes per day.", action: "Join discussion" },
       helpful: { name: "Write a helpful comment", desc: "Rewarded only after a helpful endorsement. Maximum 3 per day.", action: "Explore feed" },
       referral: { name: "Refer an active member", desc: "Reward after validated activation, not just registration.", action: "Invite members" },
+      collaboration: { name: "Complete a collaboration", desc: "Mutual confirmation and review required.", action: "Find partners" },
+      weekly: { name: "Contributor of the week", desc: "Editorial recognition for exceptional contributions.", action: "Explore feed" },
     },
     completed: "Completed",
     yourAchievements: "Your achievements",
@@ -300,6 +304,8 @@ const en: EngageCopy = {
       post_upvote: "Community upvote",
       helpful: "Helpful endorsement",
       referral: "Validated referral",
+      collaboration: "Confirmed collaboration",
+      weekly: "Contributor of the week",
     },
     from: "{reason} · {name}",
     trackTitle: "Level progression",
@@ -331,16 +337,18 @@ const en: EngageCopy = {
     noneFilter: "No achievements in this filter.",
     groupCount: "{earned} of {total}",
     openCollection: "{count} achievements unlocked",
-    categories: { getting_started: "Getting started", participation: "Participation", connections: "Connections", reputation: "Reputation" },
+    categories: { getting_started: "Getting started", participation: "Participation", connections: "Connections", visibility: "Visibility", reputation: "Reputation" },
     items: {
       "early-adopter": { name: "Early Adopter", desc: "Join during the founding period." },
       verified: { name: "Verified", desc: "Verify your current website domain." },
       "profile-complete": { name: "Profile Complete", desc: "Complete your public profile." },
       "first-publication": { name: "First Publication", desc: "Publish your first approved post." },
       "rising-star": { name: "Rising Star", desc: "Earn 500 reputation." },
+      collaborator: { name: "Collaborator", desc: "Complete a confirmed collaboration." },
       connector: { name: "Connector", desc: "Reach 100 followers." },
       "community-voice": { name: "Community Voice", desc: "Receive 3 helpful endorsements." },
       influential: { name: "Influential", desc: "Earn 5,000 reputation." },
+      "top-contributor": { name: "Top Contributor", desc: "Receive a weekly editorial award." },
       "network-legend": { name: "Network Legend", desc: "Earn 50,000 reputation." },
       "first-reply": { name: "First Reply", desc: "Reply to another member’s comment." },
       "conversation-starter": { name: "Conversation Starter", desc: "Write 5 comments or replies." },
@@ -352,8 +360,13 @@ const en: EngageCopy = {
       "first-follower": { name: "First Follower", desc: "Welcome your first follower." },
       "growing-circle": { name: "Growing Circle", desc: "Reach 50 followers." },
       "network-magnet": { name: "Network Magnet", desc: "Reach 500 followers." },
+      "profile-discovery": { name: "Profile Discovery", desc: "Receive 1,000 profile views." },
+      "in-the-spotlight": { name: "In the Spotlight", desc: "Receive 5,000 profile views." },
+      "website-explorer": { name: "Website Explorer", desc: "Receive 50 website clicks." },
+      "traffic-builder": { name: "Traffic Builder", desc: "Receive 100 website clicks." },
       "regular-publisher": { name: "Regular Publisher", desc: "Publish 5 posts." },
       "creative-momentum": { name: "Creative Momentum", desc: "Publish 15 posts." },
+      "trusted-feedback": { name: "Trusted Feedback", desc: "Receive 3 profile feedback entries." },
       "open-to-connect": { name: "Open to Connect", desc: "Follow 5 profiles." },
       "network-ambassador": { name: "Network Ambassador", desc: "Refer your first validated active member." },
     },
@@ -397,6 +410,7 @@ const en: EngageCopy = {
       not_ready: "This reward is not available yet.",
       claimed: "This reward was already claimed.",
       no_workspace: "This reward needs a website workspace.",
+      blocked: "This reward is available when you are on Network Free.",
       unknown: "This reward does not exist.",
     },
     growTitle: "Grow with friends",
@@ -410,6 +424,7 @@ const en: EngageCopy = {
     dailyCounts: "Today counts toward your streak.",
     dailyKeep: "Complete a qualifying activity today to keep your streak going.",
     dailyView: "View rewards",
+    availableOnFree: "Available when on Free",
   },
   invite: {
     title: "Invite friends",

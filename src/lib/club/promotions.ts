@@ -55,6 +55,33 @@ export async function sponsoredProfiles(limit: number, executor: Executor = db, 
   return out;
 }
 
+/**
+ * Visibility Plus ("A 30-day sponsored profile campaign across eligible
+ * Network placements"): besides Explore's sponsored slots (sponsoredProfiles
+ * above), its profiles also fill the sponsored profile places of the feed
+ * and the right rail (components/network/pay/sponsored.tsx
+ * sponsoredProfilesFor). Rotated hourly, one entry per profile, at most
+ * `limit`, never one of `exclude` (e.g. the viewer's own profiles).
+ */
+export async function visibilityPlusProfiles(limit: number, exclude: string[] = [], executor: Executor = db, now: Date = new Date()): Promise<{ item: ClubCard; label: PromotionLabel }[]> {
+  if (limit <= 0) return [];
+  const rows = await executor
+    .select(cardColumns)
+    .from(clubPromotions)
+    .innerJoin(clubProfiles, eq(clubProfiles.id, clubPromotions.profileId))
+    .where(and(liveAt(now), eq(clubPromotions.kind, "visibility_plus"), eq(clubProfiles.visibility, "visible")))
+    .orderBy(sql`md5(${clubPromotions.id}::text || ${hourOf(now)})`)
+    .limit((limit + exclude.length) * 4);
+  const skip = new Set(exclude);
+  const out: { item: ClubCard; label: PromotionLabel }[] = [];
+  for (const row of rows) {
+    if (skip.has(row.id)) continue;
+    skip.add(row.id);
+    out.push({ item: card(row), label: "sponsored" });
+    if (out.length >= limit) break;
+  }
+  return out;
+}
 
 /** Live posts with a running Promote a Post, rotated, at most `limit`. */
 export async function sponsoredPosts(limit: number, executor: Executor = db, now: Date = new Date()): Promise<{ item: FeedPost; label: PromotionLabel }[]> {

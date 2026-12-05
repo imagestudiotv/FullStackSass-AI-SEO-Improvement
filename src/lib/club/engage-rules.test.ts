@@ -82,7 +82,14 @@ describe("milestones", () => {
     const states = milestoneStates({ bestStreak: 8, referrals: 5, claimed: ["streak-7"] });
     expect(states.find((m) => m.id === "streak-7")).toMatchObject({ claimed: true, ready: false });
     expect(states.find((m) => m.id === "streak-14")).toMatchObject({ current: 8, target: 14, ready: false });
-    expect(states.find((m) => m.id === "referral-5")).toMatchObject({ current: 5, ready: true });
+    expect(states.find((m) => m.id === "referral-5")).toMatchObject({ current: 5, ready: true, blocked: false });
+  });
+
+  it("blocks the Pro reward while the profile already has Pro (design: Available when on Free)", () => {
+    const states = milestoneStates({ bestStreak: 8, referrals: 5, claimed: [], pro: true });
+    expect(states.find((m) => m.id === "referral-5")).toMatchObject({ ready: true, blocked: true });
+    expect(states.find((m) => m.id === "streak-7")).toMatchObject({ ready: true, blocked: false });
+    expect(milestoneStates({ bestStreak: 0, referrals: 5, claimed: ["referral-5"], pro: true }).find((m) => m.id === "referral-5")?.blocked).toBe(false);
   });
 });
 
@@ -130,6 +137,11 @@ describe("profile completion and achievements", () => {
       postUpvotes: 30,
       posts: 5,
       referrals: 0,
+      views: 1200,
+      clicks: 60,
+      collaborations: 1,
+      weekly: 0,
+      feedback: 2,
     };
     const byId = Object.fromEntries(achievementsFor(stats).map((a) => [a.id, a]));
     expect(byId["early-adopter"].earned).toBe(true);
@@ -143,6 +155,15 @@ describe("profile completion and achievements", () => {
     expect(byId["regular-publisher"].earned).toBe(true);
     expect(byId["conversation-starter"]).toMatchObject({ earned: false, progress: 4 });
     expect(byId["network-ambassador"].earned).toBe(false);
+    // The growth gap build: Visibility (views, clicks), Collaborator, Top Contributor, Trusted Feedback.
+    expect(byId["profile-discovery"].earned).toBe(true);
+    expect(byId["in-the-spotlight"]).toMatchObject({ earned: false, progress: 1200, target: 5000, category: "visibility" });
+    expect(byId["website-explorer"].earned).toBe(true);
+    expect(byId["traffic-builder"]).toMatchObject({ earned: false, progress: 60 });
+    expect(byId.collaborator.earned).toBe(true);
+    expect(byId["top-contributor"].earned).toBe(false);
+    expect(byId["trusted-feedback"]).toMatchObject({ earned: false, progress: 2, target: 3 });
+    expect(achievementsFor(stats)).toHaveLength(30);
     expect(achievementsFor({ ...stats, createdAt: new Date("2027-06-01T00:00:00Z") }).find((a) => a.id === "early-adopter")?.earned).toBe(false);
   });
 });

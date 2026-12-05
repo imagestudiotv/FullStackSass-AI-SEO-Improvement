@@ -126,7 +126,7 @@ export const PROMO_GRANT_MAX = 1000;
 /** The request form (sponsored article, newsletter spotlight). */
 export const REQUEST_MESSAGE_MAX = 1500;
 
-/** Analytics ranges in days: Free sees the first, Pro all of them. */
+/** Analytics ranges in days (and "All time": lib/club/stats-rules.ts ANALYTICS_RANGE_KEYS). The design locks none of them to Pro; the default is the first. */
 export const ANALYTICS_RANGES = [7, 30, 90] as const;
 export type AnalyticsRange = (typeof ANALYTICS_RANGES)[number];
 export const FREE_ANALYTICS_RANGE: AnalyticsRange = 7;

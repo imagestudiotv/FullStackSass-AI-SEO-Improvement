@@ -3,6 +3,7 @@ import "server-only";
 import { siteUrl } from "@/lib/site-url";
 
 import { challengeProgress, type ChallengeStatus } from "./challenges";
+import { waitingCollaborations } from "./collaborations";
 import { invitePath, type ChallengeId } from "./engage-config";
 import { postExtras, profileStats, type PostExtras } from "./engage-data";
 import { syncProfileMilestones } from "./engage-hooks";
@@ -10,7 +11,8 @@ import { achievementsFor } from "./engage-rules";
 import type { FeedPost } from "./feed";
 import { listNotifications, unreadNotificationCount, type NotificationView } from "./notifications";
 import { actingProfile, ownedProfiles, type OwnedProfile } from "./ownership";
-import { getProfileByHandle } from "./profiles";
+import { getProfileByHandle, isMissingClubSchema } from "./profiles";
+import { promoBalance } from "./promo-credits";
 import { referralCounts } from "./referrals";
 import { earnedKeys, rpActivity, rpThisMonth, rpTotal } from "./reputation";
 import { rewardsSummary } from "./rewards";
@@ -36,7 +38,13 @@ export async function loadReputation(userId: string, as?: string | null, now: Da
   const id = who.profile.id;
   // The one-time profile awards are checked here too (a profile completed before this wave, a domain verified).
   await syncProfileMilestones(id).catch((error) => console.error("[club] profile milestones not synced", error));
-  const [total, month, activity, rewards, stats, done, referrals] = await Promise.all([
+  // The growth gap build: the credits wallet card and the collaboration requests waiting (tolerant of their tables not existing yet).
+  const soft = <T,>(work: Promise<T>, fallback: T) =>
+    work.catch((error) => {
+      if (!isMissingClubSchema(error)) console.error("[club] reputation extras not read", error);
+      return fallback;
+    });
+  const [total, month, activity, rewards, stats, done, referrals, credits, collabWaiting] = await Promise.all([
     rpTotal(id),
     rpThisMonth(id, now),
     rpActivity(id, 25),
@@ -44,6 +52,8 @@ export async function loadReputation(userId: string, as?: string | null, now: Da
     profileStats(id),
     earnedKeys(id, ["profile_complete", "domain_verified", "first_post"]),
     referralCounts(id),
+    soft(promoBalance(id), 0),
+    soft(waitingCollaborations(id), 0),
   ]);
   return {
     profile: { id, handle: who.profile.handle, businessName: who.profile.businessName, logoUrl: who.profile.logoUrl },
@@ -56,6 +66,8 @@ export async function loadReputation(userId: string, as?: string | null, now: Da
     done: [...done],
     referrals,
     inviteLink: `${siteUrl()}${invitePath(who.profile.handle)}`,
+    credits,
+    collabWaiting,
   };
 }
 

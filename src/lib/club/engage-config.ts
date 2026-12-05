@@ -39,18 +39,26 @@ export const RP_AWARDS = {
   helpful: { amount: 10, daily: 3 },
   /** A validated referral (decisions: verified email AND a website added). */
   referral: { amount: 100, daily: 0 },
+  /** A collaboration both profiles confirmed and reviewed (lib/club/collaborations.ts): once per pair of profiles (its event key). */
+  collaboration: { amount: 150, daily: 0 },
+  /** "Contributor of the week": an administrator's editorial award (Admin -> Growth Club), once per week. */
+  weekly: { amount: 250, daily: 0 },
 } as const;
 
 export type RpReason = keyof typeof RP_AWARDS;
 
 /** The ledger's kinds (club_rp_events.kind): what a row counts towards. */
-export const RP_KIND: Record<RpReason, "milestone" | "vote" | "helpful" | "referral"> = {
+export type RpKind = "milestone" | "vote" | "helpful" | "referral" | "collaboration" | "weekly";
+
+export const RP_KIND: Record<RpReason, RpKind> = {
   profile_complete: "milestone",
   domain_verified: "milestone",
   first_post: "milestone",
   post_upvote: "vote",
   helpful: "helpful",
   referral: "referral",
+  collaboration: "collaboration",
+  weekly: "weekly",
 };
 
 /** A profile's "About" must be at least this long to count as complete (design rpComplete). */
@@ -98,8 +106,8 @@ export function invitePath(handle: string): string {
  */
 export const FOUNDING_PERIOD_ENDS = new Date("2027-03-01T00:00:00Z");
 
-/** Achievements (design rpBadges), the ones real data can earn. Words: lib/i18n/network-engage.ts. */
-export const ACHIEVEMENT_CATEGORIES = ["getting_started", "participation", "connections", "reputation"] as const;
+/** Achievements (design rpBadges: all 30, in the design's order). Words: lib/i18n/network-engage.ts. */
+export const ACHIEVEMENT_CATEGORIES = ["getting_started", "participation", "connections", "visibility", "reputation"] as const;
 export type AchievementCategory = (typeof ACHIEVEMENT_CATEGORIES)[number];
 
 export type AchievementStat =
@@ -115,7 +123,12 @@ export type AchievementStat =
   | "comments"
   | "postUpvotes"
   | "posts"
-  | "referrals";
+  | "referrals"
+  | "views"
+  | "clicks"
+  | "collaborations"
+  | "weekly"
+  | "feedback";
 
 export const ACHIEVEMENTS: readonly { id: string; icon: string; color: string; category: AchievementCategory; stat: AchievementStat; target: number }[] = [
   { id: "early-adopter", icon: "rocket", color: "#7664db", category: "getting_started", stat: "early", target: 1 },
@@ -123,9 +136,11 @@ export const ACHIEVEMENTS: readonly { id: string; icon: string; color: string; c
   { id: "profile-complete", icon: "checkcircle", color: "#14966f", category: "getting_started", stat: "complete", target: 1 },
   { id: "first-publication", icon: "message", color: "#15956d", category: "participation", stat: "firstPost", target: 1 },
   { id: "rising-star", icon: "sparkle", color: "#c48b37", category: "reputation", stat: "rp", target: 500 },
+  { id: "collaborator", icon: "handshake", color: "#397e9c", category: "connections", stat: "collaborations", target: 1 },
   { id: "connector", icon: "users", color: "#208a92", category: "connections", stat: "followers", target: 100 },
   { id: "community-voice", icon: "heart", color: "#c35a83", category: "participation", stat: "helpful", target: 3 },
   { id: "influential", icon: "gem", color: "#8b5bd3", category: "reputation", stat: "rp", target: 5000 },
+  { id: "top-contributor", icon: "trophy", color: "#b98927", category: "participation", stat: "weekly", target: 1 },
   { id: "network-legend", icon: "crown", color: "#d47c30", category: "reputation", stat: "rp", target: 50000 },
   { id: "first-reply", icon: "messages", color: "#457abd", category: "participation", stat: "replies", target: 1 },
   { id: "conversation-starter", icon: "message", color: "#15956d", category: "participation", stat: "comments", target: 5 },
@@ -137,8 +152,13 @@ export const ACHIEVEMENTS: readonly { id: string; icon: string; color: string; c
   { id: "first-follower", icon: "user", color: "#4f84bf", category: "connections", stat: "followers", target: 1 },
   { id: "growing-circle", icon: "users", color: "#2a8f80", category: "connections", stat: "followers", target: 50 },
   { id: "network-magnet", icon: "users", color: "#885dd0", category: "connections", stat: "followers", target: 500 },
+  { id: "profile-discovery", icon: "eye", color: "#3f81d7", category: "visibility", stat: "views", target: 1000 },
+  { id: "in-the-spotlight", icon: "eye", color: "#b68137", category: "visibility", stat: "views", target: 5000 },
+  { id: "website-explorer", icon: "globe", color: "#169b82", category: "visibility", stat: "clicks", target: 50 },
+  { id: "traffic-builder", icon: "chart", color: "#4774bb", category: "visibility", stat: "clicks", target: 100 },
   { id: "regular-publisher", icon: "file", color: "#6b69cf", category: "participation", stat: "posts", target: 5 },
   { id: "creative-momentum", icon: "bolt", color: "#df8641", category: "participation", stat: "posts", target: 15 },
+  { id: "trusted-feedback", icon: "checkcircle", color: "#169b82", category: "connections", stat: "feedback", target: 3 },
   { id: "open-to-connect", icon: "handshake", color: "#4088a8", category: "connections", stat: "following", target: 5 },
   { id: "network-ambassador", icon: "gift", color: "#ba8637", category: "connections", stat: "referrals", target: 1 },
 ];
@@ -182,3 +202,18 @@ export const ENGAGE_PATHS = {
   notifications: "/network/notifications",
   saved: "/network/saved",
 } as const;
+
+/** Collaborations (/network/collaborations): what the request and each review may hold, and how many requests one profile may send per UTC day. */
+export const COLLAB_TITLE_MIN = 3;
+export const COLLAB_TITLE_MAX = 160;
+export const COLLAB_REVIEW_MIN = 20;
+export const COLLAB_REVIEW_MAX = 600;
+export const COLLAB_REQUESTS_PER_DAY = 10;
+export const COLLAB_PATH = "/network/collaborations";
+
+/** "Contributor of the week": the UTC Monday that starts the week of `at` ("2026-11-30"). */
+export function awardWeek(at: Date): string {
+  const day = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+  const weekday = (new Date(day).getUTCDay() + 6) % 7;
+  return new Date(day - weekday * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}

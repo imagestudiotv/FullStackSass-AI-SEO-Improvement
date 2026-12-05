@@ -30,7 +30,7 @@ export const clubRpEvents = pgTable(
       .references(() => clubProfiles.id, { onDelete: "cascade" }),
     /** e.g. "first_post", "vote:<post id>:<voter user id>", "referral:<user id>". */
     eventKey: text("event_key").notNull(),
-    /** "milestone" | "vote" | "helpful" | "referral" - what the daily caps and achievements count. */
+    /** "milestone" | "vote" | "helpful" | "referral" | "collaboration" | "weekly" - what the daily caps and achievements count. */
     kind: text("kind").notNull(),
     /** lib/club/engage-config.ts RP_AWARDS key ("post_upvote", "helpful", ...), worded by the page. */
     reason: text("reason").notNull(),
@@ -46,7 +46,8 @@ export const clubRpEvents = pgTable(
     uniqueIndex("club_rp_events_profile_key_uidx").on(table.profileId, table.eventKey),
     index("club_rp_events_profile_created_idx").on(table.profileId, table.createdAt),
     index("club_rp_events_profile_kind_day_idx").on(table.profileId, table.kind, table.day),
-    check("club_rp_events_kind_check", sql`${table.kind} in ('milestone', 'vote', 'helpful', 'referral')`),
+    // 'collaboration' and 'weekly': the growth gap build (drizzle/pending/growth.sql).
+    check("club_rp_events_kind_check", sql`${table.kind} in ('milestone', 'vote', 'helpful', 'referral', 'collaboration', 'weekly')`),
     check("club_rp_events_amount_check", sql`${table.amount} > 0`),
   ],
 );

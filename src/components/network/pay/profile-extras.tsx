@@ -1,14 +1,23 @@
 import "server-only";
 
+import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import Link from "next/link";
 
+import { getSession } from "@/lib/auth-guard";
+import { COLLAB_PATH } from "@/lib/club/engage-config";
+import { ownedProfiles } from "@/lib/club/ownership";
+import { db } from "@/lib/db";
+import { clubProfiles } from "@/lib/db/schema";
+import { format } from "@/lib/i18n/format";
+import { GROWTH_COPY } from "@/lib/i18n/network-growth";
 import { LINK_BOOST_PATH, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { proState } from "@/lib/club/pro";
 import { isMissingClubSchema } from "@/lib/club/profiles";
 import { showcaseUnlocked } from "@/lib/club/purchases";
 import { getContacts, listShowcase, type Contacts, type ShowcaseItem } from "@/lib/club/showcase";
 import { isBotAgent, recordProfileView } from "@/lib/club/stats";
+import { viewSource } from "@/lib/club/stats-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { NETWORK_PAY_COPY } from "@/lib/i18n/network";
 
@@ -18,9 +27,14 @@ import "./network-pay.css";
 
 /**
  * The paid side's part of a public profile (/@handle; docs/network.md):
- *  - counts the view for the analytics page (not the owner's, not bots);
+ *  - counts the view for the analytics page (not the owner's, not bots),
+ *    in its discovery source (the Referer: Explore, the feed, a search
+ *    engine, or direct / shared - lib/club/stats-rules.ts viewSource);
  *  - Pro: the additional contact options and the three-item showcase
  *    (links out marked rel="sponsored", as the design says);
+ *  - a signed-in member with a profile of their own, on someone else's
+ *    profile: "Worked with ...? Request a collaboration" (the reputation
+ *    task "Complete a collaboration"; /network/collaborations?with=<handle>);
  *  - the owner only: the mini link boost ("Turn on the dofollow link - free
  *    with the badge, or 4,99 EUR without the badge") while the link is
  *    nofollow, and Promote.
@@ -44,9 +58,21 @@ export async function ProfileExtras({
   let pro = false;
   let contacts: Contacts | null = null;
   let items: ShowcaseItem[] = [];
+  let collabHandle: string | null = null;
   try {
-    if (!owner && !isBotAgent((await headers()).get("user-agent"))) await recordProfileView(profileId);
+    const request = await headers();
+    if (!owner && !isBotAgent(request.get("user-agent"))) {
+      await recordProfileView(profileId, undefined, undefined, viewSource(request.get("referer"), request.get("x-forwarded-host") ?? request.get("host")));
+    }
     pro = (await proState(profileId)).pro;
+    if (!owner) {
+      const userId = (await getSession().catch(() => null))?.user?.id;
+      const mine = userId ? await ownedProfiles(userId) : [];
+      if (mine.length > 0 && !mine.some((item) => item.id === profileId)) {
+        const [row] = await db.select({ handle: clubProfiles.handle }).from(clubProfiles).where(eq(clubProfiles.id, profileId)).limit(1);
+        collabHandle = row?.handle ?? null;
+      }
+    }
     if (pro) {
       const [found, unlocked] = await Promise.all([getContacts(profileId), showcaseUnlocked(profileId)]);
       contacts = found;
@@ -83,6 +109,21 @@ export async function ProfileExtras({
                 <PayIcon name="rocket" /> {copy.profile.promote}
               </Link>
             </div>
+          </div>
+        </div>
+      ) : null}
+      {collabHandle ? (
+        <div className="panel pad rgn-collab-ask">
+          <div className="row between flexwrap">
+            <div>
+              <h3>{format(GROWTH_COPY[locale].collab.profileTitle, { name: businessName })}</h3>
+              <p className="muted small" style={{ marginTop: 4 }}>
+                {GROWTH_COPY[locale].collab.profileBody}
+              </p>
+            </div>
+            <Link className="btn sm" href={`${COLLAB_PATH}?with=${collabHandle}`}>
+              <PayIcon name="users" /> {GROWTH_COPY[locale].collab.profileCta}
+            </Link>
           </div>
         </div>
       ) : null}

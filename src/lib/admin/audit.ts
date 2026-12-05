@@ -70,6 +70,7 @@ export type AdminAction =
   | "club.request_updated"
   | "club.promotion_cancelled"
   | "club.promo_credits_granted"
+  | "club.editorial_award_granted"
   // Network wave 2 (engagement): comment moderation.
   | "club.comment_removed"
   | "club.comment_restored"

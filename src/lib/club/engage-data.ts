@@ -3,10 +3,11 @@ import "server-only";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubComments, clubFollows, clubPosts, clubPostUpvotes, clubProfiles, clubReferrals, clubRpEvents } from "@/lib/db/schema";
+import { clubComments, clubFollows, clubPosts, clubPostUpvotes, clubProfiles, clubProfileStats, clubReferrals, clubRpEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { listComments, type CommentView } from "./comments";
+import { countFeedbackGiven } from "./feedback";
 import { profileComplete, type ProfileStats } from "./engage-rules";
 import { unreadNotificationCount } from "./notifications";
 import { pollsFor, type PollView } from "./polls";
@@ -53,7 +54,7 @@ export async function profileStats(profileId: string, executor: Executor = db): 
   const liveComment = and(eq(clubComments.profileId, profileId), isNull(clubComments.removedAt), isNull(clubComments.deletedAt));
   const count = async (query: PromiseLike<{ n: number }[]>) => Number((await query)[0]?.n ?? 0);
   const n = sql<number>`count(*)::int`;
-  const [rp, verified, posts, firstPost, comments, replies, postUpvotes, followers, following, helpful, referrals] = await Promise.all([
+  const [rp, verified, posts, firstPost, comments, replies, postUpvotes, followers, following, helpful, referrals, visibility, collaborations, weekly, feedback] = await Promise.all([
     rpTotal(profileId, executor),
     isProfileVerified(profileId, executor),
     count(executor.select({ n }).from(clubPosts).where(livePost)),
@@ -65,6 +66,15 @@ export async function profileStats(profileId: string, executor: Executor = db): 
     count(executor.select({ n }).from(clubFollows).where(eq(clubFollows.followerProfileId, profileId))),
     count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.kind, "helpful")))),
     count(executor.select({ n }).from(clubReferrals).where(and(eq(clubReferrals.referrerProfileId, profileId), isNotNull(clubReferrals.validatedAt)))),
+    // The growth gap build: Visibility (all-time views and clicks), Collaborator, Top Contributor, Trusted Feedback.
+    executor
+      .select({ views: sql<number>`coalesce(sum(${clubProfileStats.views}), 0)::int`, clicks: sql<number>`coalesce(sum(${clubProfileStats.clicks}), 0)::int` })
+      .from(clubProfileStats)
+      .where(eq(clubProfileStats.profileId, profileId))
+      .then((rows) => rows[0]),
+    count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.kind, "collaboration")))),
+    count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.kind, "weekly")))),
+    countFeedbackGiven(profileId).catch(() => 0),
   ]);
   return {
     createdAt: profile.createdAt,
@@ -80,6 +90,11 @@ export async function profileStats(profileId: string, executor: Executor = db): 
     postUpvotes,
     posts,
     referrals,
+    views: Number(visibility?.views ?? 0),
+    clicks: Number(visibility?.clicks ?? 0),
+    collaborations,
+    weekly,
+    feedback,
   };
 }
 

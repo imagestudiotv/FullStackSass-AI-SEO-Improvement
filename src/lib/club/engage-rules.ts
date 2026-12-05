@@ -144,6 +144,14 @@ export type ProfileStats = {
   postUpvotes: number;
   posts: number;
   referrals: number;
+  /** All-time profile views and website clicks (club_profile_stats): the Visibility achievements. */
+  views: number;
+  clicks: number;
+  /** Completed collaborations and weekly editorial awards (club_rp_events kinds). */
+  collaborations: number;
+  weekly: number;
+  /** Profile feedback entries (lib/club/feedback.ts countFeedbackGiven). */
+  feedback: number;
 };
 
 export type Achievement = (typeof ACHIEVEMENTS)[number] & { progress: number; earned: boolean };
@@ -175,15 +183,21 @@ export function achievementsFor(stats: ProfileStats): Achievement[] {
 /* Milestones                                                                 */
 /* ------------------------------------------------------------------------- */
 
-export type MilestoneState = { id: MilestoneId; current: number; target: number; claimed: boolean; ready: boolean };
+export type MilestoneState = { id: MilestoneId; current: number; target: number; claimed: boolean; ready: boolean; blocked: boolean };
 
-/** Each milestone's progress: best streak or validated referrals, claimed once. */
-export function milestoneStates(facts: { bestStreak: number; referrals: number; claimed: Iterable<string> }): MilestoneState[] {
+/**
+ * Each milestone's progress: best streak or validated referrals, claimed
+ * once. The Network Pro reward (7 days of Pro for 5 referrals) is blocked
+ * while the profile already has Pro (design milestoneStatus: "Available
+ * when on Free"); it stays claimable for later.
+ */
+export function milestoneStates(facts: { bestStreak: number; referrals: number; claimed: Iterable<string>; pro?: boolean }): MilestoneState[] {
   const claimed = new Set(facts.claimed);
   return REWARD_MILESTONES.map((milestone) => {
     const current = milestone.basis === "referrals" ? facts.referrals : facts.bestStreak;
     const isClaimed = claimed.has(milestone.id);
-    return { id: milestone.id, current, target: milestone.target, claimed: isClaimed, ready: !isClaimed && current >= milestone.target };
+    const blocked = milestone.grant.kind === "pro_trial_days" && Boolean(facts.pro) && !isClaimed;
+    return { id: milestone.id, current, target: milestone.target, claimed: isClaimed, ready: !isClaimed && current >= milestone.target, blocked };
   });
 }
 

@@ -129,8 +129,10 @@ export function NetworkRewardsPanel({ summary, profileId, copy, inviteHref }: { 
                 <span className="muted">
                   {format(milestone.basis === "referrals" ? r.progressReferrals : r.progressDays, { current: Math.min(state.current, state.target), target: state.target })}
                 </span>
-                {state.claimed ? null : state.ready ? (
+                {state.claimed ? null : state.ready && !state.blocked ? (
                   <ClaimButton milestone={milestone.id} profileId={profileId} label={r.claim} doneLabel={r.claimed} errors={{ ...r.errors, generic: copy.common.generic, signin: copy.common.signin }} />
+                ) : state.ready && state.blocked ? (
+                  <span className="muted">{r.availableOnFree}</span>
                 ) : (
                   <span className="muted">{format(r.toGo, { count: Math.max(0, state.target - state.current) })}</span>
                 )}

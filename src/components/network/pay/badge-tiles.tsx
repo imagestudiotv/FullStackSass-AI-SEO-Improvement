@@ -1,6 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRouter } from "next/navigation";
+import { useState, useTransition } from "react";
+
+import { checkBadgeAction } from "@/lib/club/engage-actions";
 
 import { PayIcon } from "./pay-icon";
 
@@ -8,9 +11,21 @@ import { PayIcon } from "./pay-icon";
  * The design's two badge tiles (badgeTile): click one to copy its HTML
  * (badgeMarkup) - a link to the member's /@handle, which the weekly badge
  * check (lib/club/badge-rules.ts: any link to repget.com) recognises.
+ *
+ * With `check`, the design's "Check badge" (check-network-badge) follows
+ * the tiles: it runs the real check now (engage-actions.ts checkBadgeAction).
+ * The design's guard - "Copy a badge before checking its placement" - is the
+ * answer when the badge is not found and no badge was copied here yet, so a
+ * member whose badge is already on the site is never blocked.
  */
-export function BadgeTiles({ light, dark, hint, copied }: { light: string; dark: string; hint: string; copied: string }) {
+
+export type BadgeCheckCopy = { label: string; found: string; missing: string; copyFirst: string; errors: Record<string, string>; generic: string };
+
+export function BadgeTiles({ light, dark, hint, copied, check }: { light: string; dark: string; hint: string; copied: string; check?: { profileId: string; copy: BadgeCheckCopy } }) {
+  const router = useRouter();
   const [done, setDone] = useState<string | null>(null);
+  const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null);
+  const [pending, start] = useTransition();
   const copy = async (theme: "light" | "dark") => {
     try {
       await navigator.clipboard.writeText(theme === "dark" ? dark : light);
@@ -39,6 +54,31 @@ export function BadgeTiles({ light, dark, hint, copied }: { light: string; dark:
       <p className="small muted" role="status">
         {done ? copied : hint}
       </p>
+      {check ? (
+        <>
+          <button
+            type="button"
+            className="btn primary full"
+            disabled={pending}
+            onClick={() =>
+              start(async () => {
+                const response = await checkBadgeAction(check.profileId);
+                if (!response.ok) setNote({ ok: false, text: check.copy.errors[response.error] ?? check.copy.generic });
+                else if (response.found) setNote({ ok: true, text: check.copy.found });
+                else setNote({ ok: false, text: done ? check.copy.missing : check.copy.copyFirst });
+                if (response.ok) router.refresh();
+              })
+            }
+          >
+            <PayIcon name="refresh" /> {check.copy.label}
+          </button>
+          {note ? (
+            <p className={note.ok ? "rgn-ok" : "rgn-error"} role="status">
+              {note.text}
+            </p>
+          ) : null}
+        </>
+      ) : null}
     </>
   );
 }
