@@ -11,6 +11,7 @@ import { addFeedback, deleteFeedback, reportFeedback, toggleFeedbackVote, type F
 import { messageQuota, type Quota } from "./messages";
 import { actingProfile, canActAs, ownedProfiles } from "./ownership";
 import { SHOWCASE_ITEMS } from "./pay-config";
+import { planLabel, type PlanLabel } from "./plan-label";
 import { proState } from "./pro";
 import { listConnections, type Connection, type ConnectionKind } from "./profile-data";
 import { dropProfileImage, storeProfileImage, type ImageError } from "./profile-images";
@@ -168,7 +169,7 @@ export type MessageTarget =
   | { state: "signin" }
   | { state: "no_profile" }
   | { state: "own" }
-  | { state: "ready"; toProfileId: string; fromProfileId: string; quota: Quota };
+  | { state: "ready"; toProfileId: string; fromProfileId: string; quota: Quota; plan: PlanLabel | null };
 
 /** The message modal's facts: who it goes to, as whom, and today's quota (the design's messageQuotaMarkup). */
 export async function messageTargetAction(handle: string): Promise<{ ok: true; target: MessageTarget } | Fail<"not_found">> {
@@ -179,7 +180,7 @@ export async function messageTargetAction(handle: string): Promise<{ ok: true; t
   if (await canActAs(id, profile.id)) return { ok: true, target: { state: "own" } };
   const acting = await actingProfile(id, null);
   if (!acting) return { ok: true, target: { state: "no_profile" } };
-  return { ok: true, target: { state: "ready", toProfileId: profile.id, fromProfileId: acting.id, quota: await messageQuota(acting.id) } };
+  return { ok: true, target: { state: "ready", toProfileId: profile.id, fromProfileId: acting.id, quota: await messageQuota(acting.id), plan: await planLabel(acting.id).catch(() => null) } };
 }
 
 /* ------------------------------------------------------------------------- */

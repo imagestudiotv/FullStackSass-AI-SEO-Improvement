@@ -12,6 +12,8 @@ export type MessageModalCopy = {
   quota: string;
   freePlan: string;
   paidPlan: string;
+  /** A named plan, as the messages page says it: "Pro plan", "Grow plan" (design messageQuotaMarkup "{plan} plan"). */
+  planFormat: string;
   resets: string;
   getMore: string;
   label: string;
@@ -36,6 +38,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     quota: "{remaining} of {limit} messages left today",
     freePlan: "Free plan",
     paidPlan: "Paid plan",
+    planFormat: "{plan} plan",
     resets: "Resets at midnight (UTC)",
     getMore: "Get 30/day",
     label: "Your message",
@@ -66,6 +69,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     quota: "Le quedan {remaining} de {limit} mensajes hoy",
     freePlan: "Plan Free",
     paidPlan: "Plan de pago",
+    planFormat: "Plan {plan}",
     resets: "Se reinicia a medianoche (UTC)",
     getMore: "Obtenga 30/día",
     label: "Su mensaje",
@@ -96,6 +100,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     quota: "Il vous reste {remaining} messages sur {limit} aujourd'hui",
     freePlan: "Formule Free",
     paidPlan: "Formule payante",
+    planFormat: "Offre {plan}",
     resets: "Remise à zéro à minuit (UTC)",
     getMore: "Passer à 30/jour",
     label: "Votre message",
@@ -126,6 +131,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     quota: "Le restano {remaining} messaggi su {limit} oggi",
     freePlan: "Piano Free",
     paidPlan: "Piano a pagamento",
+    planFormat: "Piano {plan}",
     resets: "Si azzera a mezzanotte (UTC)",
     getMore: "Passa a 30/giorno",
     label: "Il suo messaggio",
@@ -156,6 +162,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     quota: "Noch {remaining} von {limit} Nachrichten heute",
     freePlan: "Free-Tarif",
     paidPlan: "Bezahlter Tarif",
+    planFormat: "Tarif {plan}",
     resets: "Wird um Mitternacht (UTC) zurückgesetzt",
     getMore: "30/Tag erhalten",
     label: "Ihre Nachricht",
@@ -186,6 +193,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     quota: "Vă mai rămân {remaining} din {limit} mesaje astăzi",
     freePlan: "Plan Free",
     paidPlan: "Plan plătit",
+    planFormat: "Planul {plan}",
     resets: "Se resetează la miezul nopții (UTC)",
     getMore: "Obțineți 30/zi",
     label: "Mesajul dvs.",

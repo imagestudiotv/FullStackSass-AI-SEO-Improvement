@@ -74,6 +74,9 @@ export function MessageButton({ handle, name, logoUrl, locale, className = "post
     });
 
   const quota = target?.state === "ready" ? target.quota : null;
+  // The plan by name, as on the messages page ("Pro plan", "Grow plan"); else Free / Paid.
+  const plan = target?.state === "ready" ? target.plan : null;
+  const planName = plan?.kind === "pro" ? "Pro" : plan?.kind === "plan" ? plan.name : null;
   const empty = quota ? quota.remaining <= 0 : false;
   return (
     <>
@@ -104,7 +107,7 @@ export function MessageButton({ handle, name, logoUrl, locale, className = "post
                   <b>
                     <Icon name="messages" className="sm" /> {format(copy.quota, { remaining: quota.remaining, limit: quota.limit })}
                   </b>
-                  <span>{quota.paid ? copy.paidPlan : copy.freePlan}</span>
+                  <span>{planName ? format(copy.planFormat, { plan: planName }) : quota.paid ? copy.paidPlan : copy.freePlan}</span>
                 </div>
                 <div className="quota-track">
                   <span style={{ width: `${Math.min(100, (quota.used / Math.max(1, quota.limit)) * 100)}%` }} />
