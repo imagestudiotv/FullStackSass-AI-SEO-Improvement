@@ -8,10 +8,13 @@ import { requireSession } from "@/lib/auth-guard";
 import { explorePath, messagesPath, profilePath } from "@/lib/club/links";
 import { listConversation, listThreads, markConversationRead, messageQuota } from "@/lib/club/messages";
 import { actingProfile, ownedProfiles } from "@/lib/club/ownership";
+import { PRO_PATH } from "@/lib/club/pay-config";
+import { planLabel } from "@/lib/club/plan-label";
 import { getProfileByHandle } from "@/lib/club/profiles";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
-import { formatDate } from "@/lib/i18n/format";
+import { format, formatDate } from "@/lib/i18n/format";
 import { NETWORK_COPY } from "@/lib/i18n/network";
+import { SHELL_COPY } from "@/lib/i18n/network-shell";
 
 import "@/components/network/network.css";
 
@@ -63,7 +66,9 @@ export default async function NetworkMessagesPage({ searchParams }: Props) {
       : otherFromThread;
   const conversation = other ? await listConversation(acting.id, other.profileId) : [];
   if (other) await markConversationRead(acting.id, other.profileId);
-  const quota = await messageQuota(acting.id);
+  const [quota, plan] = await Promise.all([messageQuota(acting.id), planLabel(acting.id).catch(() => null)]);
+  const planWords = SHELL_COPY[locale].messages;
+  const planName = plan ? format(planWords.plan, { plan: plan.kind === "plan" ? plan.name : plan.kind === "pro" ? planWords.pro : planWords.free }) : undefined;
   const list = other && !threads.some((thread) => thread.profileId === other.profileId) ? [{ ...other, lastBody: copy.messages.start, lastAt: new Date(), unread: 0 }, ...threads] : threads;
 
   return (
@@ -150,7 +155,8 @@ export default async function NetworkMessagesPage({ searchParams }: Props) {
                 toProfileId={other.profileId}
                 asProfileId={acting.id}
                 initialQuota={quota}
-                upgradeHref={acting.websiteId ? `/billing?site=${encodeURIComponent(acting.websiteId)}` : "/billing"}
+                upgradeHref={`${PRO_PATH}?offer=pro`}
+                planLabel={planName}
                 copy={{ ...copy.messages, errors: copy.messages.errors }}
               />
             </div>

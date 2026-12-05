@@ -39,6 +39,7 @@ import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, v
 import { chatCleanupDaily } from "./chat";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile } from "./club";
 import { clubPayDaily } from "./club-pay";
+import { clubWeeklyReport } from "./club-weekly";
 import { crispDigestDaily } from "./support-crisp";
 import { lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
 
@@ -51,6 +52,8 @@ export const functions = [
   clubBadgeWeekly,
   // The Network's paid side: Pro's monthly promo credits.
   clubPayDaily,
+  // The Network's weekly visibility report notification.
+  clubWeeklyReport,
   analyzeWebsite,
   auditWebsite,
   researchKeywords,

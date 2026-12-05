@@ -15,6 +15,7 @@ import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network"
 import { SHELL_COPY, type ShellCopy } from "@/lib/i18n/network-shell";
 
 import { Icon } from "./icon";
+import { ShellIcon } from "./shell-icon";
 import { MenuTrigger, NetworkMenu, type MenuGroup, type MenuMember } from "./menu";
 import { payMenuItems } from "./pay/menu-group";
 import { RankTag } from "./rank";
@@ -130,7 +131,7 @@ export function MemberProPanel({ locale, rail }: { locale: Locale; rail: MemberR
   return (
     <div className="member-pro-panel">
       <div className="member-pro-kicker">
-        <Icon name="badge" className="sm" /> {state.kind === "reward" ? p.kickerReward : paid ? p.kickerActive : p.kicker}
+        <ShellIcon name="crown" className="sm" /> {state.kind === "reward" ? p.kickerReward : paid ? p.kickerActive : p.kicker}
       </div>
       <h3>{paid ? p.headingPro : p.headingFree}</h3>
       <p>{paid ? p.bodyPro : p.bodyFree}</p>

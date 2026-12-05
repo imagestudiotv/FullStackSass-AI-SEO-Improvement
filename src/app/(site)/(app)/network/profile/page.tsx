@@ -23,7 +23,7 @@ import "@/components/network/network.css";
  */
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Your Network profile | RepGet" };
+export const metadata: Metadata = { title: "Edit my profile | RepGet Network" };
 
 type Props = { searchParams: Promise<{ id?: string }> };
 

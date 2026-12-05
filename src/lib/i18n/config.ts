@@ -133,6 +133,8 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   // /@<handle>, are database pages (lib/club/links.ts). /discover redirects to /network/explore.
   "/network",
   "/network/explore",
+  // design trendingPage: every topic and the most upvoted discussions (components/network/trending-page.tsx).
+  "/network/trending",
   "/affiliate",
   // The cash partner program (lib/partners/presentation/copy.ts).
   "/partners",

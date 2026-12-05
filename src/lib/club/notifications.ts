@@ -12,12 +12,27 @@ import { NOTIFICATIONS_SHOWN } from "./engage-config";
 /**
  * Notifications for a profile's owners (/network/notifications): upvotes on
  * posts, comments and replies, messages, level-ups, rewards, validated
- * referrals, a verified domain. A `dedupeKey` makes the same fact notify
+ * referrals, a verified domain; and (the design's seeds) a new follower,
+ * the welcome on a new profile, Network Pro switched on, a campaign
+ * created, the weekly visibility report. A `dedupeKey` makes the same fact notify
  * once (an upvote toggled off and on, the same level reached again).
  * Writing one never fails the action that caused it.
  */
 
-export type NotificationKind = "post_upvote" | "comment" | "reply" | "message" | "level_up" | "reward" | "referral" | "verified";
+export type NotificationKind =
+  | "post_upvote"
+  | "comment"
+  | "reply"
+  | "message"
+  | "level_up"
+  | "reward"
+  | "referral"
+  | "verified"
+  | "follow"
+  | "welcome"
+  | "pro_activated"
+  | "campaign_created"
+  | "weekly_report";
 
 export async function notify(
   input: {

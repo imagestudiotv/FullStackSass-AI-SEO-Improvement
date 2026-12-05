@@ -11,6 +11,7 @@ import { sendEmail } from "@/lib/email/send";
 import { siteUrl } from "@/lib/site-url";
 
 import { syncDofollow } from "./dofollow";
+import { notify } from "./notifications";
 import { CLUB_PRODUCTS, formatEuro, isClubProductId, MEMBERSHIP_GRACE_DAYS, type ClubProductId } from "./pay-config";
 import { LIVE_MEMBERSHIP_STATUSES } from "./pro-rules";
 import { grantProAllowance, grantPromoCredits } from "./promo-credits";
@@ -276,6 +277,11 @@ export async function afterGrant(purchaseId: string, database: Database = db): P
     if (product.kind === "dofollow") await syncDofollow([purchase.profileId], database);
     if (product.kind === "pro") await grantProAllowance(purchase.profileId, database);
     if (product.kind === "request") await emailRequestToAdmins(purchase, database);
+    // The design's "Welcome to Network Pro" and "Campaign created" notifications, once per purchase.
+    if (product.kind === "pro") await notify({ profileId: purchase.profileId, kind: "pro_activated", dedupeKey: `pro:${purchase.id}` }, database);
+    if (product.kind === "promotion" || product.kind === "request") {
+      await notify({ profileId: purchase.profileId, kind: "campaign_created", data: { product: purchase.product }, dedupeKey: `campaign:${purchase.id}` }, database);
+    }
   } catch (error) {
     console.error(`[club-pay] purchase ${purchaseId} granted; the follow-up failed`, error);
   }
