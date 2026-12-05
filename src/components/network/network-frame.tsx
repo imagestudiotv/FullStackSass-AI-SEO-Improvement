@@ -145,11 +145,11 @@ export function MemberProPanel({ locale, rail }: { locale: Locale; rail: MemberR
       </div>
       {paid ? (
         <Link className="btn member-pro-cta full" href={PRO_PATH}>
-          {p.manage} <Icon name="arrow" className="sm" />
+          <Icon name="arrow" /> {p.manage}
         </Link>
       ) : (
         <OpenModalButton modal="pro" className="btn member-pro-cta full">
-          {p.unlock} <Icon name="arrow" className="sm" />
+          <Icon name="arrow" /> {p.unlock}
         </OpenModalButton>
       )}
       <small>{line}</small>

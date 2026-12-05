@@ -115,7 +115,7 @@ function Cards({
                 </a>
               ) : (
                 <button type="button" className="service-link service-stretched-link" onClick={() => onDetails(item)}>
-                  {copy.viewOffer} <Icon name="arrow" className="sm" />
+                  <Icon name="arrow" className="sm" /> {copy.viewOffer}
                 </button>
               )}
             </div>
@@ -223,7 +223,7 @@ export function ShowcasePanel({
               ) : null}
               {featured ? (
                 <Link className="textlink" href={servicesHref}>
-                  {copy.seeAll} <Icon name="arrow" className="sm" />
+                  <Icon name="arrow" className="sm" /> {copy.seeAll}
                 </Link>
               ) : null}
             </div>

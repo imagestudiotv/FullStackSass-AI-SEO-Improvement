@@ -178,7 +178,7 @@ export function DailyProgressPanel({ streak, copy, href }: { streak: { current: 
       </div>
       <p className="muted small">{streak.active ? r.dailyCounts : r.dailyKeep}</p>
       <Link className="btn soft full" href={href}>
-        {r.dailyView} <EngageIcon name="arrow" />
+        <EngageIcon name="arrow" /> {r.dailyView}
       </Link>
     </section>
   );
