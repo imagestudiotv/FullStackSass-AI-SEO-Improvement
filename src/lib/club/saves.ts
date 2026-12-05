@@ -3,10 +3,10 @@ import "server-only";
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubPosts, clubPostUpvotes, clubProfiles, clubProfileUpvotes, clubSaves } from "@/lib/db/schema";
+import { clubPosts, clubProfiles, clubProfileUpvotes, clubSaves } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import type { FeedPost } from "./feed";
+import { feedPostColumns, toFeedPost, type FeedPost } from "./feed";
 
 /**
  * Saved posts and profiles (/network/saved; design savedPage): a member's
@@ -39,23 +39,11 @@ export async function savedIds(userId: string | null, targetType: SaveTarget, id
   return new Set(rows.map((row) => row.id));
 }
 
-const postUpvotes = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
 
 /** The member's saved live posts, newest save first. */
 export async function listSavedPosts(userId: string, limit = 50, executor: Executor = db): Promise<FeedPost[]> {
   const rows = await executor
-    .select({
-      id: clubPosts.id,
-      body: clubPosts.body,
-      linkUrl: clubPosts.linkUrl,
-      createdAt: clubPosts.createdAt,
-      upvotes: postUpvotes,
-      authorId: clubProfiles.id,
-      handle: clubProfiles.handle,
-      businessName: clubProfiles.businessName,
-      logoUrl: clubProfiles.logoUrl,
-      blogProfileId: clubProfiles.blogProfileId,
-    })
+    .select(feedPostColumns)
     .from(clubSaves)
     .innerJoin(clubPosts, eq(clubPosts.id, clubSaves.targetId))
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
@@ -64,14 +52,7 @@ export async function listSavedPosts(userId: string, limit = 50, executor: Execu
     )
     .orderBy(desc(clubSaves.createdAt))
     .limit(limit);
-  return rows.map((row) => ({
-    id: row.id,
-    body: row.body,
-    linkUrl: row.linkUrl,
-    createdAt: row.createdAt,
-    upvotes: Number(row.upvotes),
-    author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },
-  }));
+  return rows.map(toFeedPost);
 }
 
 export type SavedProfile = { id: string; handle: string; businessName: string; description: string | null; logoUrl: string | null; category: string | null; upvotes: number };

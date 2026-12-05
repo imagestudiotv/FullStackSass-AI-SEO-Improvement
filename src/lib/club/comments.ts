@@ -14,7 +14,8 @@ import { canActAs } from "./ownership";
 
 /**
  * Comments on posts (design commentsHTML / commentBranch): written as one of
- * the member's profiles, one level of replies, upvoted as "helpful" by other
+ * the member's profiles, replies nested to any depth (a reply keeps the
+ * comment it answers as its parent), upvoted as "helpful" by other
  * members (+10 reputation to the author, at most 3 rewarded a day; never
  * one's own), reported once per member and removed by an administrator, or
  * deleted by their author.
@@ -36,11 +37,12 @@ export type CommentView = {
   author: { id: string; handle: string; businessName: string; logoUrl: string | null };
 };
 
-/** Live comments of these posts, oldest first, with the viewer's marks; at most COMMENTS_SHOWN per post. */
+/** Live comments of these posts, oldest first, with the viewer's marks; at most `perPost` (COMMENTS_SHOWN) per post. */
 export async function listComments(
   postIds: string[],
   viewer: { userId: string | null; profileIds: string[] } = { userId: null, profileIds: [] },
   executor: Executor = db,
+  perPost: number = COMMENTS_SHOWN,
 ): Promise<Map<string, CommentView[]>> {
   const ids = [...new Set(postIds)];
   const out = new Map<string, CommentView[]>();
@@ -62,7 +64,7 @@ export async function listComments(
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubComments.profileId))
     .where(and(inArray(clubComments.postId, ids), liveComment, eq(clubProfiles.visibility, "visible")))
     .orderBy(asc(clubComments.createdAt), asc(clubComments.id))
-    .limit(ids.length * COMMENTS_SHOWN);
+    .limit(ids.length * perPost);
   const mine = viewer.userId && rows.length
     ? new Set(
         (
@@ -76,7 +78,7 @@ export async function listComments(
   const own = new Set(viewer.profileIds);
   for (const row of rows) {
     const list = out.get(row.postId) ?? [];
-    if (list.length >= COMMENTS_SHOWN) continue;
+    if (list.length >= perPost) continue;
     list.push({
       id: row.id,
       postId: row.postId,
@@ -117,8 +119,8 @@ export async function addComment(
       .where(and(eq(clubComments.id, input.parentId), eq(clubComments.postId, post.id), liveComment))
       .limit(1);
     if (!row) return { ok: false, error: "not_found" };
-    // One level of replies: a reply to a reply joins its thread.
-    parent = { id: row.parentId ?? row.id, profileId: row.profileId };
+    // Replies nest (design commentBranch): a reply to a reply stays under the comment it answers.
+    parent = { id: row.id, profileId: row.profileId };
   }
   const now = input.now ?? new Date();
   const [today] = await executor

@@ -3,12 +3,13 @@ import "server-only";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
+import { clubHiddenPosts, clubPolls, clubPollVotes, clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import { POST_MAX, POSTS_PER_DAY } from "./config";
+import { POSTS_PER_DAY } from "./config";
 import { profileWebsiteUrl } from "./handles";
 import { canActAs } from "./ownership";
+import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput } from "./post-rules";
 import { utcDay } from "./upvotes";
 
 /**
@@ -32,7 +33,66 @@ export type FeedPost = {
   createdAt: Date;
   upvotes: number;
   author: { id: string; handle: string; businessName: string; logoUrl: string | null; team: boolean };
+  /** The feed gap build's media and background (lib/club/post-rules.ts); absent on posts read before it. */
+  imageUrl?: string | null;
+  videoUrl?: string | null;
+  videoName?: string | null;
+  background?: string | null;
+  editedAt?: Date | null;
 };
+
+/** The columns a FeedPost is read from (feed, saved posts, sponsored posts), with toFeedPost. */
+export const feedPostColumns = {
+  id: clubPosts.id,
+  body: clubPosts.body,
+  linkUrl: clubPosts.linkUrl,
+  imageUrl: clubPosts.imageUrl,
+  videoUrl: clubPosts.videoUrl,
+  videoName: clubPosts.videoName,
+  background: clubPosts.background,
+  editedAt: clubPosts.editedAt,
+  createdAt: clubPosts.createdAt,
+  upvotes: upvoteCount,
+  authorId: clubProfiles.id,
+  handle: clubProfiles.handle,
+  businessName: clubProfiles.businessName,
+  logoUrl: clubProfiles.logoUrl,
+  blogProfileId: clubProfiles.blogProfileId,
+};
+
+type FeedPostRow = {
+  id: string;
+  body: string;
+  linkUrl: string | null;
+  imageUrl: string | null;
+  videoUrl: string | null;
+  videoName: string | null;
+  background: string | null;
+  editedAt: Date | null;
+  createdAt: Date;
+  upvotes: number;
+  authorId: string;
+  handle: string;
+  businessName: string;
+  logoUrl: string | null;
+  blogProfileId: string | null;
+};
+
+export function toFeedPost(row: FeedPostRow): FeedPost {
+  return {
+    id: row.id,
+    body: row.body,
+    linkUrl: row.linkUrl,
+    imageUrl: row.imageUrl,
+    videoUrl: row.videoUrl,
+    videoName: row.videoName,
+    background: row.background,
+    editedAt: row.editedAt,
+    createdAt: row.createdAt,
+    upvotes: Number(row.upvotes),
+    author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },
+  };
+}
 
 /** Hashtags in a text ("#SEO" -> "SEO"), as the design reads them. */
 export function hashtagsOf(text: string): string[] {
@@ -42,14 +102,19 @@ export function hashtagsOf(text: string): string[] {
 /**
  * Live posts by visible profiles. "recommended" ranks by upvotes against
  * age (a post's score halves roughly every day); "latest" is newest first.
- * `topic` keeps posts carrying that hashtag; `profileId` one author's.
+ * `topic` keeps posts carrying that hashtag; `profileId` one author's;
+ * `hiddenFor` leaves out the posts that member hid ("Hide from feed");
+ * `offset` skips the ones already shown (the feed's infinite scroll).
  */
 export async function listFeed(
-  options: { sort: FeedSort; limit: number; topic?: string | null; profileId?: string | null },
+  options: { sort: FeedSort; limit: number; topic?: string | null; profileId?: string | null; hiddenFor?: string | null; offset?: number },
   executor: Executor = db,
 ): Promise<FeedPost[]> {
   const conditions: (SQL | undefined)[] = [live, eq(clubProfiles.visibility, "visible")];
   if (options.profileId) conditions.push(eq(clubPosts.profileId, options.profileId));
+  if (options.hiddenFor) {
+    conditions.push(sql`not exists (select 1 from ${clubHiddenPosts} h where h.post_id = "club_posts"."id" and h.user_id = ${options.hiddenFor})`);
+  }
   const topic = String(options.topic ?? "").trim().replace(/^#/, "");
   if (topic) conditions.push(sql`${clubPosts.body} ~* ${`(^|[^[:alnum:]_])#${topic.replace(/[^\p{L}\p{N}_-]/gu, "")}([^[:alnum:]_-]|$)`}`);
   const order =
@@ -60,31 +125,25 @@ export async function listFeed(
           desc(clubPosts.createdAt),
         ];
   const rows = await executor
-    .select({
-      id: clubPosts.id,
-      body: clubPosts.body,
-      linkUrl: clubPosts.linkUrl,
-      createdAt: clubPosts.createdAt,
-      upvotes: upvoteCount,
-      authorId: clubProfiles.id,
-      handle: clubProfiles.handle,
-      businessName: clubProfiles.businessName,
-      logoUrl: clubProfiles.logoUrl,
-      blogProfileId: clubProfiles.blogProfileId,
-    })
+    .select(feedPostColumns)
     .from(clubPosts)
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
     .where(and(...conditions))
     .orderBy(...order)
-    .limit(options.limit);
-  return rows.map((row) => ({
-    id: row.id,
-    body: row.body,
-    linkUrl: row.linkUrl,
-    createdAt: row.createdAt,
-    upvotes: Number(row.upvotes),
-    author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },
-  }));
+    .limit(options.limit)
+    .offset(Math.max(0, Math.floor(options.offset ?? 0)));
+  return rows.map(toFeedPost);
+}
+
+/** One live post by a visible profile (the /post/<id> discussion page); null when gone. */
+export async function getPost(postId: string, executor: Executor = db): Promise<FeedPost | null> {
+  const [row] = await executor
+    .select(feedPostColumns)
+    .from(clubPosts)
+    .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
+    .where(and(eq(clubPosts.id, postId), live, eq(clubProfiles.visibility, "visible")))
+    .limit(1);
+  return row ? toFeedPost(row) : null;
 }
 
 /** The most used hashtags in the last 30 days of live posts ("Trending now"). */
@@ -108,20 +167,25 @@ export async function trendingTopics(limit = 5, executor: Executor = db, now: Da
   return [...counts.values()].sort((a, b) => b.posts - a.posts || a.topic.localeCompare(b.topic)).slice(0, limit);
 }
 
-export type PostError = "no_profile" | "hidden" | "empty" | "too_long" | "link" | "rate";
+export type PostError = "no_profile" | "hidden" | "link" | "rate" | ContentError;
 
-/** Publishes a post as `profileId` (one the member may act as); live at once. */
+/**
+ * Publishes a post as `profileId` (one the member may act as); live at once.
+ * Its text, photo, video or background are checked by checkPostContent
+ * (lib/club/post-rules.ts); the caller has checked that a photo or video
+ * address is one of ours, uploaded for this profile.
+ */
 export async function createPost(
-  input: { userId: string; profileId: string; body: string; linkUrl?: string | null; now?: Date },
+  input: { userId: string; profileId: string; body: string; linkUrl?: string | null; now?: Date } & Omit<PostContentInput, "body">,
   executor: Executor = db,
 ): Promise<{ ok: true; id: string } | { ok: false; error: PostError }> {
   if (!(await canActAs(input.userId, input.profileId, executor))) return { ok: false, error: "no_profile" };
   const [profile] = await executor.select({ visibility: clubProfiles.visibility }).from(clubProfiles).where(eq(clubProfiles.id, input.profileId)).limit(1);
   if (!profile) return { ok: false, error: "no_profile" };
   if (profile.visibility !== "visible") return { ok: false, error: "hidden" };
-  const body = String(input.body ?? "").replace(/\r\n/g, "\n").trim();
-  if (!body) return { ok: false, error: "empty" };
-  if (body.length > POST_MAX) return { ok: false, error: "too_long" };
+  const checked = checkPostContent(input);
+  if (!checked.ok) return checked;
+  const { body, background, imageUrl, videoUrl, videoName } = checked.content;
   const rawLink = String(input.linkUrl ?? "").trim();
   const linkUrl = rawLink ? profileWebsiteUrl(rawLink) : null;
   if (rawLink && !linkUrl) return { ok: false, error: "link" };
@@ -133,9 +197,53 @@ export async function createPost(
   if (Number(today?.n ?? 0) >= POSTS_PER_DAY) return { ok: false, error: "rate" };
   const [row] = await executor
     .insert(clubPosts)
-    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, createdAt: now })
+    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, background, createdAt: now })
     .returning({ id: clubPosts.id });
   return { ok: true, id: row.id };
+}
+
+export type EditError = "not_found" | "poll_locked" | "options" | ContentError;
+
+/**
+ * The author edits a live post (design "Edit post"): its text, photo, video
+ * or background, and a poll's question and options - but never a poll once
+ * someone has voted. Its link is kept. edited_at records the change.
+ */
+export async function updatePost(
+  input: { userId: string; postId: string; poll?: { options: string[] } | null; now?: Date } & PostContentInput,
+  executor: Executor = db,
+): Promise<{ ok: true } | { ok: false; error: EditError }> {
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
+  if (!post || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
+  const now = input.now ?? new Date();
+  const [poll] = await executor.select({ postId: clubPolls.postId }).from(clubPolls).where(eq(clubPolls.postId, post.id)).limit(1);
+  if (poll) {
+    const [votes] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubPollVotes).where(eq(clubPollVotes.postId, post.id));
+    if (Number(votes?.n ?? 0) > 0) return { ok: false, error: "poll_locked" };
+    const { cleanPollOptions } = await import("./engage-rules");
+    const { POLL_MAX_OPTIONS, POLL_MIN_OPTIONS, POLL_OPTION_MAX, POLL_QUESTION_MAX } = await import("./engage-config");
+    const question = String(input.body ?? "").trim();
+    if (!question) return { ok: false, error: "empty" };
+    if (question.length > POLL_QUESTION_MAX) return { ok: false, error: "too_long" };
+    const options = cleanPollOptions(input.poll?.options ?? [], { min: POLL_MIN_OPTIONS, max: POLL_MAX_OPTIONS, length: POLL_OPTION_MAX });
+    if (!options) return { ok: false, error: "options" };
+    await executor.update(clubPosts).set({ body: question, editedAt: now }).where(eq(clubPosts.id, post.id));
+    await executor.update(clubPolls).set({ options }).where(eq(clubPolls.postId, post.id));
+    return { ok: true };
+  }
+  const checked = checkPostContent(input);
+  if (!checked.ok) return checked;
+  const { body, background, imageUrl, videoUrl, videoName } = checked.content;
+  await executor.update(clubPosts).set({ body, background, imageUrl, videoUrl, videoName, editedAt: now }).where(eq(clubPosts.id, post.id));
+  return { ok: true };
+}
+
+/** "Hide from feed": the member stops seeing a post in their feed (once; hiding twice is the same). */
+export async function hidePost(userId: string, postId: string, executor: Executor = db): Promise<boolean> {
+  const [post] = await executor.select({ id: clubPosts.id }).from(clubPosts).where(and(eq(clubPosts.id, postId), live)).limit(1);
+  if (!post) return false;
+  await executor.insert(clubHiddenPosts).values({ userId, postId }).onConflictDoNothing();
+  return true;
 }
 
 /** The author (anyone who may act as its profile) deletes their post. */
@@ -146,13 +254,18 @@ export async function deletePost(userId: string, postId: string, executor: Execu
   return true;
 }
 
-/** Reports a live post, once per member; the post stays live and appears in Admin -> Growth Club. */
-export async function reportPost(userId: string, postId: string, reason: string | null, executor: Executor = db): Promise<"reported" | "already" | "not_found"> {
+/**
+ * Reports a live post, once per member, with a reason (design: Spam,
+ * Misleading content, Harassment, Impersonation, Other) and optional
+ * context; the post stays live and appears in Admin -> Growth Club.
+ */
+export async function reportPost(userId: string, postId: string, reason: string | null, executor: Executor = db, context: string | null = null): Promise<"reported" | "already" | "not_found"> {
   const [post] = await executor.select({ id: clubPosts.id }).from(clubPosts).where(and(eq(clubPosts.id, postId), live)).limit(1);
   if (!post) return "not_found";
+  const known = (REPORT_REASONS as readonly string[]).includes(String(reason ?? "")) ? String(reason) : reason?.trim().slice(0, 500) || null;
   const inserted = await executor
     .insert(clubReports)
-    .values({ targetType: "post", targetId: postId, reporterUserId: userId, reason: reason?.trim().slice(0, 500) || null })
+    .values({ targetType: "post", targetId: postId, reporterUserId: userId, reason: known, context: context?.trim().slice(0, REPORT_CONTEXT_MAX) || null })
     .onConflictDoNothing()
     .returning({ id: clubReports.id });
   if (inserted.length === 0) return "already";

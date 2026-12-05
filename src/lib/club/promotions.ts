@@ -3,10 +3,10 @@ import "server-only";
 import { and, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubPostUpvotes, clubPosts, clubProfiles, clubPromotions } from "@/lib/db/schema";
+import { clubPosts, clubProfiles, clubPromotions } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import type { FeedPost } from "./feed";
+import { feedPostColumns, toFeedPost, type FeedPost } from "./feed";
 import { CLUB_PRODUCTS, type ClubProductId, type PromotionLabel } from "./pay-config";
 import { card, cardColumns, type ClubCard } from "./profiles";
 import { promotionWindow } from "./promotion-rules";
@@ -55,24 +55,12 @@ export async function sponsoredProfiles(limit: number, executor: Executor = db, 
   return out;
 }
 
-const postUpvotes = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
 
 /** Live posts with a running Promote a Post, rotated, at most `limit`. */
 export async function sponsoredPosts(limit: number, executor: Executor = db, now: Date = new Date()): Promise<{ item: FeedPost; label: PromotionLabel }[]> {
   if (limit <= 0) return [];
   const rows = await executor
-    .select({
-      id: clubPosts.id,
-      body: clubPosts.body,
-      linkUrl: clubPosts.linkUrl,
-      createdAt: clubPosts.createdAt,
-      upvotes: postUpvotes,
-      authorId: clubProfiles.id,
-      handle: clubProfiles.handle,
-      businessName: clubProfiles.businessName,
-      logoUrl: clubProfiles.logoUrl,
-      blogProfileId: clubProfiles.blogProfileId,
-    })
+    .select(feedPostColumns)
     .from(clubPromotions)
     .innerJoin(clubPosts, eq(clubPosts.id, clubPromotions.postId))
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
@@ -94,14 +82,7 @@ export async function sponsoredPosts(limit: number, executor: Executor = db, now
     seen.add(row.id);
     out.push({
       label: "sponsored",
-      item: {
-        id: row.id,
-        body: row.body,
-        linkUrl: row.linkUrl,
-        createdAt: row.createdAt,
-        upvotes: Number(row.upvotes),
-        author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },
-      },
+      item: toFeedPost(row),
     });
     if (out.length >= limit) break;
   }

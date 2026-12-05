@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubPolls, clubPollVotes, clubPosts } from "@/lib/db/schema";
+import { clubPolls, clubPollVotes, clubPosts, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { POLL_MAX_OPTIONS, POLL_MIN_OPTIONS, POLL_OPTION_MAX, POLL_QUESTION_MAX } from "./engage-config";
@@ -15,11 +15,14 @@ import { canActAs } from "./ownership";
  * Poll posts (design pollCard / pollFields): the post's text is the
  * question, 2-6 options, one vote per profile (club_poll_votes unique on
  * post and profile, so two votes at once still make one), results as bars
- * once voted (the author always sees them). Posts cannot be edited, so a
- * poll never changes once someone has voted.
+ * once voted (the author always sees them, and who voted for what - design
+ * poll-author-details). A poll can be edited until someone votes
+ * (lib/club/feed.ts updatePost), never after.
  */
 
-export type PollView = { options: string[]; counts: number[]; total: number; mine: number | null; author: boolean };
+export type PollVoter = { name: string; handle: string; option: number };
+
+export type PollView = { options: string[]; counts: number[]; total: number; mine: number | null; author: boolean; voters?: PollVoter[] };
 
 export type PollError = PostError | "options" | "question";
 
@@ -64,6 +67,16 @@ export async function pollsFor(postIds: string[], viewerProfileIds: string[] = [
         .where(and(inArray(clubPollVotes.postId, polls.map((poll) => poll.postId)), inArray(clubPollVotes.profileId, viewerProfileIds)))
     : [];
   const own = new Set(viewerProfileIds);
+  // The author's view: each voter and their choice ("Only you as the author can see individual votes").
+  const authored = polls.filter((poll) => own.has(poll.authorId)).map((poll) => poll.postId);
+  const voters = authored.length
+    ? await executor
+        .select({ postId: clubPollVotes.postId, option: clubPollVotes.optionIndex, name: clubProfiles.businessName, handle: clubProfiles.handle })
+        .from(clubPollVotes)
+        .innerJoin(clubProfiles, eq(clubProfiles.id, clubPollVotes.profileId))
+        .where(inArray(clubPollVotes.postId, authored))
+        .orderBy(clubPollVotes.createdAt)
+    : [];
   for (const poll of polls) {
     const options = Array.isArray(poll.options) ? poll.options.map(String) : [];
     const tally = options.map((_, index) => Number(counts.find((row) => row.postId === poll.postId && row.option === index)?.n ?? 0));
@@ -73,6 +86,7 @@ export async function pollsFor(postIds: string[], viewerProfileIds: string[] = [
       total: tally.reduce((sum, n) => sum + n, 0),
       mine: mine.find((row) => row.postId === poll.postId)?.option ?? null,
       author: own.has(poll.authorId),
+      ...(own.has(poll.authorId) ? { voters: voters.filter((row) => row.postId === poll.postId).map((row) => ({ name: row.name, handle: row.handle, option: row.option })) } : {}),
     });
   }
   return out;

@@ -5021,8 +5021,18 @@ export const clubPosts = pgTable(
       .references(() => clubProfiles.id, { onDelete: "cascade" }),
     /** Who wrote it (a member of the profile's workspace). */
     userId: userId(),
+    /** The text; empty only when a photo or a video carries the post (lib/club/post-rules.ts). */
     body: text("body").notNull(),
     linkUrl: text("link_url"),
+    /** The post's photo (our image storage, WebP). */
+    imageUrl: text("image_url"),
+    /** The post's video (our video storage) and its file name as chosen. */
+    videoUrl: text("video_url"),
+    videoName: text("video_name"),
+    /** "Post with background": a palette key (bg1..bg13, lib/club/post-rules.ts); its text is up to 500. */
+    background: text("background"),
+    /** When its author last edited it. */
+    editedAt: timestamp("edited_at"),
     reportCount: integer("report_count").default(0).notNull(),
     reportedAt: timestamp("reported_at"),
     removedAt: timestamp("removed_at"),
@@ -5034,7 +5044,8 @@ export const clubPosts = pgTable(
     index("club_posts_created_idx").on(table.createdAt),
     index("club_posts_profile_created_idx").on(table.profileId, table.createdAt),
     index("club_posts_reported_idx").on(table.reportedAt).where(sql`${table.reportedAt} is not null`),
-    check("club_posts_body_length_check", sql`char_length(${table.body}) between 1 and 3000`),
+    check("club_posts_body_length_check", sql`char_length(${table.body}) between 0 and 3000`),
+    check("club_posts_content_check", sql`char_length(${table.body}) > 0 or ${table.imageUrl} is not null or ${table.videoUrl} is not null`),
   ],
 );
 
@@ -5106,6 +5117,8 @@ export const clubReports = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     reason: text("reason"),
+    /** The reporter's optional details (the report modal's "Additional context", up to 600 characters). */
+    context: text("context"),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
@@ -5120,3 +5133,6 @@ export const clubReports = pgTable(
 /* exported here, after clubProfiles and clubPosts which it references.       */
 /* ------------------------------------------------------------------------- */
 export * from "./club-engage-tables";
+
+/* The feed's hidden posts and post impressions (lib/club/hidden-posts.ts, lib/club/post-stats.ts). */
+export * from "./club-feed-tables";

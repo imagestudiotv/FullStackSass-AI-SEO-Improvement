@@ -10,6 +10,7 @@ import { listComments, type CommentView } from "./comments";
 import { profileComplete, type ProfileStats } from "./engage-rules";
 import { unreadNotificationCount } from "./notifications";
 import { pollsFor, type PollView } from "./polls";
+import { postImpressions } from "./post-stats";
 import { isMissingClubSchema } from "./profiles";
 import { rpTotal, rpTotals } from "./reputation";
 import { rewardsSummary } from "./rewards";
@@ -86,28 +87,33 @@ export async function safeProfileStats(profileId: string): Promise<ProfileStats 
   return tolerant(() => profileStats(profileId), null);
 }
 
-/** What the post cards need beyond the base: comments, polls, the authors' reputation, saved marks. */
+/** What the post cards need beyond the base: comments, polls, the authors' reputation, saved marks, impressions (Views). */
 export type PostExtras = {
   comments: Map<string, CommentView[]>;
   polls: Map<string, PollView>;
   rp: Map<string, number>;
   saved: Set<string>;
+  /** Impressions of all time (lib/club/post-stats.ts); absent before the feed gap build. */
+  views?: Map<string, number>;
 };
 
-export const NO_EXTRAS: PostExtras = { comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set() };
+export const NO_EXTRAS: PostExtras = { comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set(), views: new Map() };
 
-export async function postExtras(posts: { id: string; author: { id: string } }[], viewer: ClubViewer): Promise<PostExtras> {
+/** `commentsPerPost`: the discussion page lists more than a feed card counts. */
+export async function postExtras(posts: { id: string; author: { id: string } }[], viewer: ClubViewer, options: { commentsPerPost?: number } = {}): Promise<PostExtras> {
   if (posts.length === 0) return NO_EXTRAS;
   return tolerant(async () => {
     const postIds = posts.map((post) => post.id);
     const profileIds = viewer.profiles.map((profile) => profile.id);
     const [comments, polls, saved] = await Promise.all([
-      listComments(postIds, { userId: viewer.userId, profileIds }),
+      listComments(postIds, { userId: viewer.userId, profileIds }, db, options.commentsPerPost),
       pollsFor(postIds, profileIds),
       savedIds(viewer.userId, "post", postIds),
     ]);
     const authors = [...posts.map((post) => post.author.id), ...[...comments.values()].flat().map((comment) => comment.author.id)];
-    return { comments, polls, rp: await rpTotals(authors), saved };
+    // Views are read on their own: before the feed's tables exist the rest still shows.
+    const views = await tolerant(() => postImpressions(postIds), new Map<string, number>());
+    return { comments, polls, rp: await rpTotals(authors), saved, views };
   }, NO_EXTRAS);
 }
 
