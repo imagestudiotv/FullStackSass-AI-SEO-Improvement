@@ -66,13 +66,13 @@ import { isImageStorageConfigured, storeArticleImage } from "@/lib/images/storag
 import { chooseLibraryPictures } from "@/lib/sites/pictures";
 import { notify } from "@/lib/notifications/create";
 import {
-  paidCall,
   releaseUnspent,
   reserveAll,
   type QuotaRule,
   type Reservation,
 } from "@/lib/billing/spend-quota";
-import { isEntitledToSpend, requireEntitledForSpend } from "@/lib/billing/entitled";
+import { articleSpending } from "@/lib/articles/spending";
+import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { freePlanMessage } from "@/lib/plans/free-plan";
 import { endFreeTrialIfUsed } from "@/lib/billing/end-free-trial";
 import { freeArticlesDailyRule, freeArticlesUsedMessage, trialArticlesUsedMessage } from "@/lib/billing/free-articles";
@@ -418,6 +418,13 @@ export const generateArticle = inngest.createFunction(
       };
     });
 
+    /*
+      Every paid call below pays through this, from the allowance the run was
+      admitted under, with entitlement asked at the moment of each call
+      (lib/articles/spending.ts). Built from values, so a replay builds the same.
+    */
+    const spending = articleSpending(brief.websiteId, reservations);
+
     const meter: MeasureAi = async measurement => {
       await track(organizationId, {
         kind: "llm", websiteId: brief.websiteId, provider: "anthropic", model: measurement.model,
@@ -432,10 +439,9 @@ export const generateArticle = inngest.createFunction(
     const searchPlan = await step.run("research-search-plan", async () => {
       if (mode === "off") return null;
       await db.update(articles).set({ generationStep: "research", updatedAt: new Date() }).where(eq(articles.id, articleId));
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       try {
-        return await paidCall(reservations, () => planResearchSearch(brief.brief, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        return await spending.fromAllowance(() => planResearchSearch(brief.brief, meter));
       } catch {
         logger.warn({ articleId, step: "research-search-plan" }, "Research planning unavailable; using the original query");
         return null;
@@ -444,7 +450,7 @@ export const generateArticle = inngest.createFunction(
     const sources = await step.run("research-sources", async () => {
       if (mode === "off") return [];
       await db.update(articles).set({ generationStep: "research", updatedAt: new Date() }).where(eq(articles.id, articleId));
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       try {
         return await collectResearchSources(brief.brief, costUsd =>
           track(organizationId, {
@@ -455,11 +461,9 @@ export const generateArticle = inngest.createFunction(
           primaryDomain: searchPlan?.primaryDomain,
           primaryPath: searchPlan?.primaryPath,
           supportingQuery: searchPlan?.supportingQuery,
-          rank: candidates => paidCall(reservations, () => rankResearchSources(brief.brief, candidates, meter),
-            { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) }),
+          rank: candidates => spending.fromAllowance(() => rankResearchSources(brief.brief, candidates, meter)),
           // Each search rechecks entitlement and records spend independently.
-          search: (...args) => paidCall(reservations, () => articleSearch(...args),
-            { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) }),
+          search: (...args) => spending.fromAllowance(() => articleSearch(...args)),
         });
       } catch {
         logger.warn({ articleId, step: "research-sources" }, "Research unavailable; article will require review");
@@ -468,11 +472,10 @@ export const generateArticle = inngest.createFunction(
     });
     const research = await step.run("research-brief", async (): Promise<ResearchBrief | null> => {
       if (mode === "off") return null;
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       let result: ResearchBrief;
       try {
-        result = await paidCall(reservations, () => synthesizeResearch(brief.brief, sources, mode, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        result = await spending.fromAllowance(() => synthesizeResearch(brief.brief, sources, mode, meter));
       } catch {
         result = { version: 1, mode, status: "unavailable", question: brief.brief.title,
           intent: brief.brief.intent ?? "informational", businessAngle: "", subquestions: [], claims: [],
@@ -500,24 +503,23 @@ export const generateArticle = inngest.createFunction(
     const formatPlan = await step.run("article-format", async () => {
       const startedAt = Date.now();
       try {
-        await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+        await spending.requireEntitled();
         const market = isDataForSeoConfigured() ? formatSearchMarket(brief.brief.country, brief.brief.language) : null;
         let results: SerpResult[] = [];
         if (market) {
           try {
-            const found = await paidCall(undefined, () => articleSearch(brief.brief.targetKeyword, market.location, market.language, costUsd =>
+            const found = await spending.withoutAllowance(() => articleSearch(brief.brief.targetKeyword, market.location, market.language, costUsd =>
               track(organizationId, {
                 kind: "seo_api", provider: "dataforseo", websiteId: brief.websiteId, costUsd,
                 metadata: { purpose: "article_format_search", articleId, costBasis: costUsd === undefined ? "unknown" : "provider_reported" },
               // Titles are all the format reads: Google's redirect links stay unresolved, the search stays fast.
-              }), { resolveGoto: false }), { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+              }), { resolveGoto: false }));
             results = found.items;
           } catch {
             logger.warn({ articleId, step: "article-format" }, "Search results for the format unavailable; judging from the keyword");
           }
         }
-        const plan = await paidCall(undefined, () => classifyArticleFormat(brief.brief, results, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        const plan = await spending.withoutAllowance(() => classifyArticleFormat(brief.brief, results, meter));
         logger.info({ step: "article-format", articleId, format: plan.format, minItems: plan.minItems, basis: plan.basis, results: plan.results, durationMs: Date.now() - startedAt }, "Article format chosen");
         return plan;
       } catch (error) {
@@ -583,11 +585,7 @@ export const generateArticle = inngest.createFunction(
       const modelExperiment = articleModelExperiment();
       // Entitlement and allowance re-checked HERE, inside the paid step, so a
       // retry after cancellation cannot replay build-brief's cached answer.
-      const result = await paidCall(
-        reservations,
-        () => generateOutline(writingBrief, meter),
-        { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) },
-      );
+      const result = await spending.fromAllowance(() => generateOutline(writingBrief, meter));
 
       await db
         .update(articles)
@@ -619,11 +617,7 @@ export const generateArticle = inngest.createFunction(
     const firstDraft = await step.run("write-body", async () => {
       const startedAt = Date.now();
       const modelExperiment = articleModelExperiment();
-      const result = await paidCall(
-        reservations,
-        () => generateBody(writingBrief, outline, meter),
-        { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) },
-      );
+      const result = await spending.fromAllowance(() => generateBody(writingBrief, outline, meter));
 
       /**
        * Length, not text. The body is the customer's content and never belongs
@@ -660,8 +654,7 @@ export const generateArticle = inngest.createFunction(
     const formatReview = await step.run("check-format", async () => {
       if (!needsFormatCheck(formatPlan, firstDraft.bodyHtml)) return null;
       try {
-        return await paidCall(reservations, () => checkArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        return await spending.fromAllowance(() => checkArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, meter));
       } catch (error) {
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "check-format" }, "Format check unavailable; keeping the draft");
@@ -672,8 +665,7 @@ export const generateArticle = inngest.createFunction(
       if (!formatPlan || !formatReview || formatReview.delivers) return null;
       const modelExperiment = articleModelExperiment();
       try {
-        const result = await paidCall(reservations, () => correctArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, formatReview, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        const result = await spending.fromAllowance(() => correctArticleFormat(firstDraft.bodyHtml, writingBrief, formatPlan, formatReview, meter));
         logger.info({ step: "correct-format", articleId, format: formatPlan.format, problems: formatReview.problems.length, wordsBefore: firstDraft.wordCount, wordsAfter: result.wordCount }, "Draft corrected to its format");
         return { ...result, modelExperiment };
       } catch (error) {
@@ -690,8 +682,7 @@ export const generateArticle = inngest.createFunction(
     const formatRecheck = await step.run("recheck-format", async () => {
       if (!formatPlan || !formatFix) return null;
       try {
-        return await paidCall(reservations, () => checkArticleFormat(formatFix.bodyHtml, writingBrief, formatPlan, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        return await spending.fromAllowance(() => checkArticleFormat(formatFix.bodyHtml, writingBrief, formatPlan, meter));
       } catch (error) {
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "recheck-format" }, "Corrected draft could not be re-checked; holding it for review");
@@ -709,10 +700,9 @@ export const generateArticle = inngest.createFunction(
 
     const checkedResearch = await step.run("check-evidence", async () => {
       if (!research) return null;
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       try {
-        const quality = await paidCall(reservations, () => checkResearchEvidence(draft.bodyHtml, writingBrief, research, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        const quality = await spending.fromAllowance(() => checkResearchEvidence(draft.bodyHtml, writingBrief, research, meter));
         return { ...research, quality };
       } catch {
         return { ...research, quality: { checked: false, issues: ["The evidence check could not finish. Review before publishing."] } };
@@ -725,10 +715,9 @@ export const generateArticle = inngest.createFunction(
     const correction = await step.run("correct-evidence", async () => {
       if (!checkedResearch || !needsEvidenceCorrection(draft.bodyHtml, checkedResearch)) return null;
       const modelExperiment = articleModelExperiment();
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       try {
-        const result = await paidCall(reservations, () => correctResearchDraft(draft.bodyHtml, writingBrief, checkedResearch, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        const result = await spending.fromAllowance(() => correctResearchDraft(draft.bodyHtml, writingBrief, checkedResearch, meter));
         return { result, modelExperiment, audit: {
           attempted: true as const, applied: true, initialIssues: checkedResearch.quality!.issues,
         } };
@@ -745,10 +734,9 @@ export const generateArticle = inngest.createFunction(
       if (!checkedResearch || !correction) return checkedResearch;
       const correctedResearch = { ...checkedResearch, correction: correction.audit };
       if (!correction.result) return correctedResearch;
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       try {
-        const quality = await paidCall(reservations, () => checkResearchEvidence(firstRevision.bodyHtml, writingBrief, research!, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        const quality = await spending.fromAllowance(() => checkResearchEvidence(firstRevision.bodyHtml, writingBrief, research!, meter));
         return { ...correctedResearch, quality };
       } catch {
         return { ...correctedResearch, quality: { checked: false,
@@ -761,10 +749,9 @@ export const generateArticle = inngest.createFunction(
     const followUp = await step.run("correct-remaining-evidence", async () => {
       if (!correction?.result || !firstReview || !needsEvidenceCorrection(firstRevision.bodyHtml, firstReview)) return null;
       const modelExperiment = articleModelExperiment();
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       try {
-        const result = await paidCall(reservations, () => correctResearchDraft(firstRevision.bodyHtml, writingBrief, firstReview, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        const result = await spending.fromAllowance(() => correctResearchDraft(firstRevision.bodyHtml, writingBrief, firstReview, meter));
         return { result, modelExperiment, audit: { applied: true, issues: firstReview.quality!.issues } };
       } catch {
         return { result: null, modelExperiment, audit: { applied: false, issues: firstReview.quality!.issues,
@@ -777,10 +764,9 @@ export const generateArticle = inngest.createFunction(
       if (!firstReview || !followUp) return firstReview;
       const correctedResearch = { ...firstReview, correction: { ...correction!.audit, followUp: followUp.audit } };
       if (!followUp.result) return correctedResearch;
-      await requireEntitledForSpend(brief.websiteId, { freeArticles: true });
+      await spending.requireEntitled();
       try {
-        const quality = await paidCall(reservations, () => checkResearchEvidence(written.bodyHtml, writingBrief, research!, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) });
+        const quality = await spending.fromAllowance(() => checkResearchEvidence(written.bodyHtml, writingBrief, research!, meter));
         return { ...correctedResearch, quality };
       } catch {
         return { ...correctedResearch, quality: { checked: false,
@@ -882,11 +868,9 @@ export const generateArticle = inngest.createFunction(
       const startedAt = Date.now();
       try {
         // Both calls are paid; a cancellation between them stops the second.
-        const beforeSpend = () => requireEntitledForSpend(brief.websiteId, { freeArticles: true });
         // Quality switch only: a cover set where the business is, in its colour (lib/images/generate.ts CoverLocal). Off: today's prompts.
         const local = brief.qualityV2 ? await coverLocalFor(brief.websiteId).catch(() => null) : null;
-        const scene = await paidCall(
-          reservations,
+        const scene = await spending.fromAllowance(
           () =>
             describeArticleScene({
               title: brief.brief.title,
@@ -896,11 +880,9 @@ export const generateArticle = inngest.createFunction(
               bodyHtml: written.bodyHtml,
               ...(local?.place ? { place: local.place } : {}),
             }, meter),
-          { beforeSpend },
         );
 
-        const generated = await paidCall(
-          reservations,
+        const generated = await spending.fromAllowance(
           () =>
             generateArticleImage(brief.brief.title, brief.brief.industry, null, {
               style: brief.brief.imageStyle,
@@ -910,7 +892,6 @@ export const generateArticle = inngest.createFunction(
               alt: scene?.alt,
               ...(local ? { local } : {}),
             }),
-          { beforeSpend },
         );
 
         const url = await storeArticleImage(
@@ -982,8 +963,7 @@ export const generateArticle = inngest.createFunction(
       const slots = imageSlots(written.bodyHtml, brief.bodyImages, { faq: Boolean(brief.brief.faqSection) });
       if (slots.length === 0) return null;
       try {
-        const scenes = await paidCall(
-          reservations,
+        const scenes = await spending.fromAllowance(
           () =>
             describeBodyScenes({
               title: brief.brief.title,
@@ -993,7 +973,6 @@ export const generateArticle = inngest.createFunction(
               coverScene: image?.scene ?? null,
               sections: slots.map((slot) => ({ heading: slot.heading, text: slot.text })),
             }, meter),
-          { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) },
         );
         const planned = slots.flatMap((slot, i) => (scenes?.[i] ? [{ h2: slot.h2, scene: scenes[i].scene, alt: scenes[i].alt }] : []));
         logger.info(
@@ -1018,8 +997,7 @@ export const generateArticle = inngest.createFunction(
       const placed = await step.run(`body-image-${n + 1}`, async (): Promise<PlacedImage | null> => {
         const startedAt = Date.now();
         try {
-          const generated = await paidCall(
-            reservations,
+          const generated = await spending.fromAllowance(
             () =>
               generateArticleImage(brief.brief.title, brief.brief.industry, null, {
                 style: brief.brief.imageStyle,
@@ -1028,7 +1006,6 @@ export const generateArticle = inngest.createFunction(
                 scene: planned.scene,
                 alt: planned.alt,
               }),
-            { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) },
           );
           const url = await storeArticleImage(brief.websiteId, articleId, generated.data, generated.contentType);
           await track(organizationId, {
@@ -1215,7 +1192,7 @@ export const generateArticle = inngest.createFunction(
           { title: brief.brief.title, html: linkedHtml.html, faq: Boolean(brief.brief.faqSection) },
           {
             measure: meter,
-            paid: (call) => paidCall(reservations, call, { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) }),
+            paid: spending.fromAllowance,
           },
         );
       } catch (error) {
@@ -1272,7 +1249,7 @@ export const generateArticle = inngest.createFunction(
           },
           {
             measure: meter,
-            paid: (call) => paidCall(reservations, call, { beforeSpend: () => requireEntitledForSpend(brief.websiteId, { freeArticles: true }) }),
+            paid: spending.fromAllowance,
             store: isImageStorageConfigured() ? (data, contentType, name) => storeArticleImage(brief.websiteId, articleId, data, contentType, name) : undefined,
           },
         );
