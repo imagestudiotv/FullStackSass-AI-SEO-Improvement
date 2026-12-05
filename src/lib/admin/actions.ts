@@ -723,6 +723,16 @@ export type AdminWebsite = {
   organizationName: string | null;
   createdAt: Date;
   articleCount: number;
+  /** Articles on the customer's website (a live address recorded). */
+  articlesLive: number;
+  /** Articles still held for the team's review. */
+  articlesHeld: number;
+  /**
+   * When the website's first article was ready for the customer: approved (by
+   * the team or the automatic checks), or written when nothing held it. Null
+   * while none is ready. With createdAt it says how long it took.
+   */
+  firstReadyAt: Date | null;
   /** Null when the workspace has never subscribed. */
   subscriptionStatus: string | null;
   /**
@@ -812,6 +822,13 @@ export async function listWebsites(
         size.
       */
       articleCount: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id})::int`,
+      articlesLive: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.published_url is not null)::int`,
+      articlesHeld: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.review_status = 'pending')::int`,
+      firstReadyAt: raw<Date | null>`(
+        select min(coalesce(a.review_approved_at, a.updated_at)) from articles a
+        where a.website_id = ${websites.id} and a.translation_of is null and a.body_html is not null
+          and a.review_status is distinct from 'pending'
+      )`.mapWith((value: string | Date | null) => (value ? new Date(value) : null)),
       /*
         The workspace's subscription, chosen rather than joined: billing is per
         website, so a join by workspace repeated each site once per
