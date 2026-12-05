@@ -134,7 +134,9 @@ export function ComposeModal({
   useEffect(() => {
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const key = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
     window.addEventListener("keydown", key);
     return () => {
       document.body.style.overflow = overflow;
@@ -156,7 +158,9 @@ export function ComposeModal({
     setDraft((current) => ({ ...current, mode: "normal", background: "", imageUrl: null, videoUrl: null, videoName: kind === "video" ? file.name : null }));
     if (kind === "photo") {
       const reader = new FileReader();
-      reader.onload = () => upload.current === ticket && setPreview(String(reader.result));
+      reader.onload = () => {
+        if (upload.current === ticket) setPreview(String(reader.result));
+      };
       reader.onerror = () => toast.error(copy.photoRead);
       reader.readAsDataURL(file);
     } else setPreview(URL.createObjectURL(file));

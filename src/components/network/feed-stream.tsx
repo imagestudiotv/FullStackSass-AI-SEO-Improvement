@@ -61,7 +61,12 @@ export function FeedStream({
   useEffect(() => {
     const target = sentinel.current;
     if (!target || !next.more || !("IntersectionObserver" in window)) return;
-    const observer = new IntersectionObserver((entries) => entries.some((entry) => entry.isIntersecting) && void load(), { rootMargin: "220px 0px" });
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) void load();
+      },
+      { rootMargin: "220px 0px" },
+    );
     observer.observe(target);
     return () => observer.disconnect();
   }, [load, next.more]);
