@@ -56,29 +56,24 @@ export async function sponsoredProfiles(limit: number, executor: Executor = db, 
 }
 
 /**
- * Visibility Plus ("A 30-day sponsored profile campaign across eligible
- * Network placements"): besides Explore's sponsored slots (sponsoredProfiles
- * above), its profiles also fill the sponsored profile places of the feed
- * and the right rail (components/network/pay/sponsored.tsx
- * sponsoredProfilesFor). Rotated hourly, one entry per profile, at most
- * `limit`, never one of `exclude` (e.g. the viewer's own profiles).
+ * The profiles among `profileIds` with a running profile promotion (Quick
+ * Boost, Featured Profile, Visibility Plus) and its label: the design marks
+ * such a profile "Sponsored" wherever Explore lists it (exploreListCard
+ * `promoted`), not only in the sponsored slots. Featured wins over
+ * sponsored when both run.
  */
-export async function visibilityPlusProfiles(limit: number, exclude: string[] = [], executor: Executor = db, now: Date = new Date()): Promise<{ item: ClubCard; label: PromotionLabel }[]> {
-  if (limit <= 0) return [];
+export async function promotedProfileLabels(profileIds: string[], executor: Executor = db, now: Date = new Date()): Promise<Map<string, PromotionLabel>> {
+  const ids = [...new Set(profileIds)];
+  if (ids.length === 0) return new Map();
   const rows = await executor
-    .select(cardColumns)
+    .select({ profileId: clubPromotions.profileId, label: clubPromotions.label })
     .from(clubPromotions)
-    .innerJoin(clubProfiles, eq(clubProfiles.id, clubPromotions.profileId))
-    .where(and(liveAt(now), eq(clubPromotions.kind, "visibility_plus"), eq(clubProfiles.visibility, "visible")))
-    .orderBy(sql`md5(${clubPromotions.id}::text || ${hourOf(now)})`)
-    .limit((limit + exclude.length) * 4);
-  const skip = new Set(exclude);
-  const out: { item: ClubCard; label: PromotionLabel }[] = [];
+    .where(and(liveAt(now), inArray(clubPromotions.kind, [...PROFILE_KINDS]), inArray(clubPromotions.profileId, ids)));
+  const out = new Map<string, PromotionLabel>();
   for (const row of rows) {
-    if (skip.has(row.id)) continue;
-    skip.add(row.id);
-    out.push({ item: card(row), label: "sponsored" });
-    if (out.length >= limit) break;
+    if (!row.profileId) continue;
+    if (row.label === "featured") out.set(row.profileId, "featured");
+    else if (!out.has(row.profileId)) out.set(row.profileId, "sponsored");
   }
   return out;
 }
