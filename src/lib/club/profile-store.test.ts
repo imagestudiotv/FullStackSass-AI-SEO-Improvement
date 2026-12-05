@@ -8,10 +8,10 @@ import { clubFollows, clubProfiles, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
- * The profile stream's stores on a real schema (PGlite, the journal plus
- * drizzle/pending/profile.sql): feedback threads (only replies on one's own
+ * The profile stream's stores on a real schema (PGlite, the journal with
+ * 0111_network_gaps.sql): feedback threads (only replies on one's own
  * profile, no upvote on one's own, a deleted item with replies stays as
- * "Comment removed", report once, feedback given), the completion read, the
+ * "Comment removed", report once, feedback received), the completion read, the
  * connections lists and the all-time view totals.
  */
 

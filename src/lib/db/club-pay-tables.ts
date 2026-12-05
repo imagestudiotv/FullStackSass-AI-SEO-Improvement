@@ -246,7 +246,7 @@ export const clubProfileStats = pgTable(
      * page's "Discovery sources"; lib/club/stats-rules.ts viewSource): the
      * Network directory, the community feed (and post pages), an external
      * search engine, or anything else (direct, shared links, other sites).
-     * Added by the growth gap build (drizzle/pending/growth.sql).
+     * Added by the growth gap build (drizzle/0111_network_gaps.sql).
      */
     viewsExplore: integer("views_explore").default(0).notNull(),
     viewsFeed: integer("views_feed").default(0).notNull(),

@@ -8,8 +8,8 @@ import { clubMemberships, clubProfiles, clubProfileStats, clubReferrals, clubRpE
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
- * The growth gap build on a disposable database (the real migrations, then
- * drizzle/pending/growth.sql through src/test/drafts.ts): collaborations
+ * The growth gap build on a disposable database (the real migrations,
+ * 0111_network_gaps.sql included): collaborations
  * (request -> confirm -> both reviews -> +150 each, once per pair), the
  * weekly editorial award (+250, once per week), profile views counted in
  * their discovery source with the analytics' totals and all-time series,

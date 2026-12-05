@@ -8,8 +8,8 @@ import { clubPollVotes, clubPosts, clubProfiles, clubReports, websites } from "@
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
- * The feed gap build on a disposable database (the migrations, then
- * drizzle/pending/feed.sql through src/test/drafts.ts): photo, video and
+ * The feed gap build on a disposable database (the migrations, 0111_network_gaps.sql
+ * included): photo, video and
  * background posts, editing (a poll locks once voted), "Hide from feed",
  * reports with a reason and context, nested replies, the poll author's
  * voter list and post impressions.

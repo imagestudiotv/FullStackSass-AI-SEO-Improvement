@@ -46,7 +46,7 @@ export const clubRpEvents = pgTable(
     uniqueIndex("club_rp_events_profile_key_uidx").on(table.profileId, table.eventKey),
     index("club_rp_events_profile_created_idx").on(table.profileId, table.createdAt),
     index("club_rp_events_profile_kind_day_idx").on(table.profileId, table.kind, table.day),
-    // 'collaboration' and 'weekly': the growth gap build (drizzle/pending/growth.sql).
+    // 'collaboration' and 'weekly': the growth gap build (drizzle/0111_network_gaps.sql).
     check("club_rp_events_kind_check", sql`${table.kind} in ('milestone', 'vote', 'helpful', 'referral', 'collaboration', 'weekly')`),
     check("club_rp_events_amount_check", sql`${table.amount} > 0`),
   ],

@@ -63,7 +63,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
     try {
       posts = await listFeed({ sort, limit: limit + 1, offset, topic, hiddenFor: viewer.userId });
     } catch (error) {
-      // Before the migrations (0110, and drizzle/pending/feed.sql's columns and tables): an empty feed.
+      // Before the migrations (0110, and 0111_network_gaps.sql's columns and tables): an empty feed.
       if (!isMissingClubSchema(error)) throw error;
     }
   }
