@@ -72,8 +72,6 @@ const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
   },
   achievements: achievementsFor(stats),
   done: [],
-  referrals: { validated: 5, pending: 0 },
-  inviteLink: "https://www.repget.com/network/join/my-shop",
   credits: 12,
   collabWaiting: 2,
   ...extra,

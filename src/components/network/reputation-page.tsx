@@ -17,14 +17,15 @@ import { AchievementGrid } from "./achievements";
 import { AppFrame, ProfilePicker } from "./app-frame";
 import { EngageIcon, type EngageIconName } from "./engage-icon";
 import { RankEmblem, RpLevelTrack, RpProgress } from "./rank";
-import { InviteFriendsPanel, NetworkRewardsPanel } from "./rewards-panel";
+import { NetworkRewardsPanel } from "./rewards-panel";
 
 /**
  * /network/reputation (design reputationPage): the member's reputation
  * hero (score, level, progress, this month, achievements), the Network
  * Rewards panel (streak, today's activities, milestones), how to earn
  * reputation, the achievements, the activity list; on the side the level
- * track, the invitation panel and "Fair by design"; beside the Reputation
+ * track and "Fair by design" (the invitation panel is in the Network
+ * rail beside every member page); beside the Reputation
  * balance, the Credits wallet card (the separate promo-credit wallet,
  * /network/credits). "Invite" opens the invitation dialog (?invite=1, the
  * Network shell) and "Create post" the feed's composer (?compose=1). The
@@ -41,8 +42,6 @@ export type ReputationData = {
   achievements: Achievement[];
   /** One-time awards already earned ("profile_complete", "domain_verified", "first_post"). */
   done: string[];
-  referrals: { validated: number; pending: number };
-  inviteLink: string;
   /** The promo-credit wallet's balance (the Credits card). */
   credits: number;
   /** Collaboration requests waiting for this profile's confirmation. */
@@ -220,7 +219,6 @@ export function ReputationView({ locale, data }: { locale: Locale; data: Reputat
             </div>
             <RpLevelTrack total={data.total} locale={locale} copy={copy} />
           </div>
-          <InviteFriendsPanel id="invite-friends" link={data.inviteLink} counts={data.referrals} copy={copy} />
           <div className="panel pad">
             <h3>{rp.fairTitle}</h3>
             <p className="sub small" style={{ marginTop: 8 }}>

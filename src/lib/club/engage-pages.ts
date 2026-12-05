@@ -1,10 +1,8 @@
 import "server-only";
 
-import { siteUrl } from "@/lib/site-url";
-
 import { challengeProgress, type ChallengeStatus } from "./challenges";
 import { waitingCollaborations } from "./collaborations";
-import { invitePath, type ChallengeId } from "./engage-config";
+import type { ChallengeId } from "./engage-config";
 import { postExtras, profileStats, type PostExtras } from "./engage-data";
 import { syncProfileMilestones } from "./engage-hooks";
 import { achievementsFor } from "./engage-rules";
@@ -13,7 +11,6 @@ import { listNotifications, unreadNotificationCount, type NotificationView } fro
 import { actingProfile, ownedProfiles, type OwnedProfile } from "./ownership";
 import { getProfileByHandle, isMissingClubSchema } from "./profiles";
 import { promoBalance } from "./promo-credits";
-import { referralCounts } from "./referrals";
 import { earnedKeys, rpActivity, rpThisMonth, rpTotal } from "./reputation";
 import { rewardsSummary } from "./rewards";
 import { listSavedPosts, listSavedProfiles, type SavedProfile } from "./saves";
@@ -44,14 +41,13 @@ export async function loadReputation(userId: string, as?: string | null, now: Da
       if (!isMissingClubSchema(error)) console.error("[club] reputation extras not read", error);
       return fallback;
     });
-  const [total, month, activity, rewards, stats, done, referrals, credits, collabWaiting] = await Promise.all([
+  const [total, month, activity, rewards, stats, done, credits, collabWaiting] = await Promise.all([
     rpTotal(id),
     rpThisMonth(id, now),
     rpActivity(id, 25),
     rewardsSummary(id, now),
     profileStats(id),
     earnedKeys(id, ["profile_complete", "domain_verified", "first_post"]),
-    referralCounts(id),
     soft(promoBalance(id), 0),
     soft(waitingCollaborations(id), 0),
   ]);
@@ -64,8 +60,6 @@ export async function loadReputation(userId: string, as?: string | null, now: Da
     rewards,
     achievements: stats ? achievementsFor(stats) : [],
     done: [...done],
-    referrals,
-    inviteLink: `${siteUrl()}${invitePath(who.profile.handle)}`,
     credits,
     collabWaiting,
   };

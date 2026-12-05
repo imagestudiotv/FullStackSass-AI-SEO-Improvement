@@ -4,27 +4,20 @@ import Link from "next/link";
 import { BuyButtons } from "@/components/network/pay/buy-buttons";
 import { loadPayContext, PayFrame, type PaySearch } from "@/components/network/pay/pay-frame";
 import { PayIcon } from "@/components/network/pay/pay-icon";
-import { InviteFriendsPanel } from "@/components/network/rewards-panel";
-import { invitePath } from "@/lib/club/engage-config";
 import { CLUB_PRODUCTS, CREDIT_PACKS, CREDITS_PATH, formatEuro, PRO_MONTHLY_CREDITS, PRO_PATH, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { allPayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
 import { grantProAllowance, promoBalance, promoHistory } from "@/lib/club/promo-credits";
-import { referralCounts } from "@/lib/club/referrals";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
-import { ENGAGE_COPY } from "@/lib/i18n/network";
-import { siteUrl } from "@/lib/site-url";
-
-import "@/components/network/engage.css";
 
 /**
  * /network/credits - the design's "Credits & referrals": the promo-credit
  * wallet (lib/club/promo-credits.ts): the balance, the packs (5/10/25 at
  * EUR 1 each, hidden until their price ids exist), Network Pro's monthly
  * credits (granted here too when a Pro member arrives before the daily job)
- * and the history; then the engagement wave's invitations panel (each
- * validated referral adds promo credits to this wallet). Separate from the
- * app's credits (/credits).
+ * and the history. The invitations panel (each validated referral adds
+ * promo credits to this wallet) is in the Network rail beside the page.
+ * Separate from the app's credits (/credits).
  */
 export const dynamic = "force-dynamic";
 
@@ -40,9 +33,7 @@ export default async function NetworkCreditsPage({ searchParams }: Props) {
   const state = profile ? await proState(profile.id) : null;
   // This month's Pro credits, if the daily job has not granted them yet (idempotent).
   if (profile && state?.pro) await grantProAllowance(profile.id);
-  const [balance, history, referrals] = profile
-    ? await Promise.all([promoBalance(profile.id), promoHistory(profile.id), referralCounts(profile.id)])
-    : [0, [], { validated: 0, pending: 0 }];
+  const [balance, history] = profile ? await Promise.all([promoBalance(profile.id), promoHistory(profile.id)]) : [0, []];
   return (
     <PayFrame
       context={context}
@@ -129,9 +120,6 @@ export default async function NetworkCreditsPage({ searchParams }: Props) {
                 </table>
               </div>
             )}
-          </div>
-          <div style={{ marginTop: 18 }}>
-            <InviteFriendsPanel id="invite-friends" link={`${siteUrl()}${invitePath(profile.handle)}`} counts={referrals} copy={ENGAGE_COPY[locale]} />
           </div>
         </>
       ) : null}

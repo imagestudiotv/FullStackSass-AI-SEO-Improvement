@@ -83,8 +83,6 @@ const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
   },
   achievements: achievementsFor(stats),
   done: ["profile_complete", "first_post"],
-  referrals: { validated: 1, pending: 2 },
-  inviteLink: "https://www.repget.com/network/join/my-shop",
   credits: 12,
   collabWaiting: 1,
   ...extra,
@@ -112,7 +110,8 @@ describe("the reputation page", () => {
     expect(out).toContain("Community upvote · Other Co");
     expect(out).toContain("Earned, never purchased");
     expect(out).toContain("Rising Star");
-    expect(out).toContain("https://www.repget.com/network/join/my-shop");
+    // The invitation panel is in the Network rail, not on the page (design reputationPage).
+    expect(out).not.toContain("invite-friends-panel");
     expect(out).toContain("Reputation never guarantees a followed backlink.");
     expect(out).not.toContain("Demo");
   });
