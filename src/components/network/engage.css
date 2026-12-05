@@ -32,6 +32,8 @@
 .rgn .notification-row b{font-size:13px}
 .rgn .notification-row p{font-size:12px;color:var(--sub)}
 .rgn .notification-row time{font-size:10px;color:var(--muted)}
+/* Rows without a text line (comments, replies, upvotes) keep the time on its own line, as rows with one do. */
+.rgn .notification-row b,.rgn .notification-row time{display:block}
 .rgn .unread-dot{width:7px;height:7px;background:#ff783d;border-radius:50%;flex-shrink:0;margin-top:7px}
 .rgn .comment-body{background:var(--soft);padding:10px 12px;border-radius:9px;flex:1;min-width:0}
 .rgn .comment-body b{font-size:12px}
