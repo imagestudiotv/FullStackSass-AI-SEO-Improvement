@@ -16,6 +16,7 @@ import { getProfileByHandle } from "@/lib/club/profiles";
 import { db } from "@/lib/db";
 import { user } from "@/lib/db/schema";
 import { format, formatDate } from "@/lib/i18n/format";
+import { GROWTH_COPY } from "@/lib/i18n/network-growth";
 
 /**
  * /network/promote - paid promotions (the design's promotePage and its
@@ -103,7 +104,8 @@ export default async function NetworkPromotePage({ searchParams }: Props) {
             profileName={profile.businessName}
             balance={balance}
             posts={posts.map((post) => ({ id: post.id, excerpt: post.body.replace(/\s+/g, " ").slice(0, 80) }))}
-            createPostHref={feedPath(locale)}
+            createPostHref={feedPath(locale, { compose: 1 })}
+            createFirst={GROWTH_COPY[locale].promote}
             copy={copy.promote}
             common={copy.common}
             defaultEmail={account?.email ?? ""}
