@@ -16,7 +16,7 @@ import { listFeed, type FeedPost } from "@/lib/club/feed";
 import { feedbackCounts, listFeedback } from "@/lib/club/feedback";
 import { countLive, feedbackThreads, type FeedbackNode } from "@/lib/club/feedback-rules";
 import { displayHost } from "@/lib/club/handles";
-import { EDIT_PROFILE_PATH, feedPath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
+import { feedPath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { payMethodsFor, type PayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
@@ -24,6 +24,7 @@ import { profileMedia, profileTotals, type ProfileMedia } from "@/lib/club/profi
 import { linkSpotlight, profileColor, profileType } from "@/lib/club/profile-look";
 import { getProfileByHandle, isMissingClubSchema, type ClubProfilePage } from "@/lib/club/profiles";
 import { earnedKeys } from "@/lib/club/reputation";
+import { formatLinks } from "@/lib/club/socials";
 import { getContacts, listShowcase, showcaseActive, type Contacts, type ShowcaseItem } from "@/lib/club/showcase";
 import { timeAgo } from "@/lib/club/time";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
@@ -52,6 +53,7 @@ import { postEngageCopy, postEngageProps } from "./post-engage";
 import { ImagePencil } from "./profile-image";
 import { notFoundLocale } from "./profile-not-found";
 import { CompletionPanel, InsightsPanel, ProfileRpSummary } from "./profile-parts";
+import { EditProfileModal } from "./profile-form";
 import { RankTag } from "./rank";
 import { RankButton } from "./rank-button";
 import { SaveIconButton } from "./save-icon-button";
@@ -202,7 +204,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   const spotlightCopy = { paidTitle: pcopy.header.spotlightPaid, badgeTitle: pcopy.header.spotlightBadge, sponsored: pcopy.showcase.sponsored };
   const website = profile.websiteUrl;
   const member = { name: profile.businessName, handle: profile.handle, logoUrl: profile.logoUrl };
-  const editHref = `${EDIT_PROFILE_PATH}?id=${profile.id}`;
+  // The owner's Edit profile links open the design's profile modal in place (profile-form.tsx EditProfileModal).
+  const editHref = "#edit-profile";
   const showServices = showcase.active || owner;
   const tabs: ProfileTab[] = ["overview", "posts", ...(showServices ? (["services"] as const) : []), "achievements", "feedback", ...(owner ? (["insights"] as const) : [])];
   const tab: ProfileTab = tabs.includes(wantedTab as ProfileTab) ? (wantedTab as ProfileTab) : "overview";
@@ -308,10 +311,41 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
       {profile.visibility !== "visible" ? (
         <div className="notice" role="status">
           <Icon name="hide" /> {copy.profile.hiddenNotice}{" "}
-          <Link className="textlink" href={editHref}>
+          <a className="textlink" href={editHref}>
             {copy.profile.edit}
-          </Link>
+          </a>
         </div>
+      ) : null}
+      {owner ? (
+        <EditProfileModal
+          title={pcopy.edit.modalTitle}
+          sub={pcopy.edit.modalSub}
+          closeLabel={pcopy.common.close}
+          pathTemplate={profilePath(locale, "HANDLE")}
+          profileId={profile.id}
+          visible={profile.visibility === "visible"}
+          initial={{
+            businessName: profile.businessName,
+            handle: profile.handle,
+            description: profile.description ?? "",
+            about: profile.about ?? "",
+            websiteUrl: profile.websiteUrl ?? "",
+            category: profile.category ?? "",
+            country: profile.country ?? "",
+            email: contacts?.email ?? "",
+            links: formatLinks(media.links),
+          }}
+          copy={{
+            ...pcopy.edit,
+            handle: copy.edit.handle,
+            save: copy.edit.save,
+            saved: copy.edit.saved,
+            hide: copy.edit.hide,
+            show: copy.edit.show,
+            generic: pcopy.common.generic,
+            errors: { ...pcopy.edit.errors },
+          }}
+        />
       ) : null}
       {paid === "success" && owner ? (
         <div className="notice" role="status">
@@ -348,10 +382,10 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
             <div className="profile-actions">
               {owner ? (
                 <>
-                  <Link className="btn" href={editHref}>
+                  <a className="btn" href={editHref}>
                     <Icon name="edit" />
                     {copy.profile.edit}
-                  </Link>
+                  </a>
                   <Link className="btn primary" href={`${PROMOTE_PATH}?id=${profile.id}`}>
                     <Icon name="rocket" />
                     {pcopy.header.promote}
@@ -475,9 +509,9 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                 <div className="section-head">
                   <h3>{format(copy.profile.about, { name: profile.businessName })}</h3>
                   {owner ? (
-                    <Link className="textlink" href={editHref}>
+                    <a className="textlink" href={editHref}>
                       <Icon name="edit" className="sm" /> {pcopy.about.edit}
-                    </Link>
+                    </a>
                   ) : null}
                 </div>
                 {(profile.about || profile.description || pcopy.fallback.about)

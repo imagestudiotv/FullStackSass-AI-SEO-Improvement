@@ -104,9 +104,9 @@ export function CompletionPanel({ completion, rewardEarned, editHref, copy }: { 
       </div>
       <div className="row between completion-foot">
         <span className="muted small">{rewardEarned ? copy.earned : copy.reward}</span>
-        <Link className="textlink" href={editHref}>
+        <a className="textlink" href={editHref}>
           <Icon name="edit" className="sm" /> {copy.edit}
-        </Link>
+        </a>
       </div>
     </div>
   );

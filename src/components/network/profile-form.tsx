@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useCallback, useState, useSyncExternalStore, useTransition } from "react";
 
 import { setProfileVisibilityAction } from "@/lib/club/actions";
 import { ABOUT_MAX, DESCRIPTION_MAX, NAME_MAX } from "@/lib/club/config";
@@ -12,6 +12,7 @@ import type { ProfileCopy } from "@/lib/i18n/network-profile";
 
 import { CountryField } from "./country-field";
 import { Icon } from "./icon";
+import { Modal } from "./modal";
 
 export type ProfileFormCopy = ProfileCopy["edit"] & { handle: string; save: string; saved: string; hide: string; show: string; generic: string };
 
@@ -36,7 +37,20 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
  * the hide/show switch. The logo and cover are changed with the pencils on
  * the public profile.
  */
-export function ProfileForm({ profileId, initial, visible, copy }: { profileId: string; initial: Values; visible: boolean; copy: ProfileFormCopy }) {
+export function ProfileForm({
+  profileId,
+  initial,
+  visible,
+  copy,
+  onSaved,
+}: {
+  profileId: string;
+  initial: Values;
+  visible: boolean;
+  copy: ProfileFormCopy;
+  /** After a save, with the (maybe new) handle: the profile modal moves to the new address. */
+  onSaved?: (handle: string) => void;
+}) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(initial);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -55,7 +69,8 @@ export function ProfileForm({ profileId, initial, visible, copy }: { profileId: 
           if (result?.ok) {
             setValues((current) => ({ ...current, handle: result.handle }));
             setMessage({ ok: true, text: copy.saved });
-            router.refresh();
+            if (onSaved) onSaved(result.handle);
+            else router.refresh();
           } else if (result && !result.ok) {
             const text = (copy.errors as Record<string, string>)[result.error] ?? copy.generic;
             setMessage({ ok: false, text: format(text, { limit: "limit" in result ? (result.limit ?? "") : "" }) });
@@ -125,5 +140,39 @@ function VisibilityButton({ profileId, visible, copy }: { profileId: string; vis
     >
       <Icon name={visible ? "hide" : "eye"} /> {visible ? copy.hide : copy.show}
     </button>
+  );
+}
+
+/** Where links that open the profile modal point (the owner's Edit profile buttons on /@handle; profile-page.tsx). */
+const EDIT_PROFILE_HASH = "#edit-profile";
+
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+/**
+ * The design's "Edit your profile" modal (profileModal, "Update your public presence.") on the
+ * owner's public profile: every Edit profile link there points to #edit-profile, which opens it in
+ * place. The same form is also a page (/network/profile) for the menu and the dashboard.
+ */
+export function EditProfileModal({ title, sub, closeLabel, pathTemplate, ...form }: { title: string; sub: string; closeLabel: string; /** The profile address with HANDLE in place of the handle (after a handle change). */ pathTemplate: string; profileId: string; initial: Values; visible: boolean; copy: ProfileFormCopy }) {
+  const router = useRouter();
+  const hash = useSyncExternalStore(subscribeHash, () => window.location.hash, () => "");
+  const close = useCallback(() => {
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    window.dispatchEvent(new HashChangeEvent("hashchange"));
+  }, []);
+  if (hash !== EDIT_PROFILE_HASH) return null;
+  return (
+    <Modal title={title} sub={sub} size="wide" closeLabel={closeLabel} onClose={close}>
+      <ProfileForm
+        {...form}
+        onSaved={(handle) => {
+          if (handle !== form.initial.handle) window.location.assign(pathTemplate.replace("HANDLE", handle));
+          else router.refresh();
+        }}
+      />
+    </Modal>
   );
 }
