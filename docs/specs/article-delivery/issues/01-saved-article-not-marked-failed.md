@@ -36,7 +36,13 @@ The slot correctly stayed used ([ticket 02 of article-allowance](../../article-a
    - `save-article` is the only step that moves an article out of `queued`/`generating`, in the transaction that uses its slot.
    - **Not delivered** (still `queued`/`generating`, `failed` by an earlier `onFailure`, or deleted): exactly as before. Mark it `failed`, return the unused slot, and say "could not be written".
    - **Delivered** (anything else): see 2.
-2. **After delivery, `onFailure` leaves the article as saved**, with its slot used, and records what failed. It runs only once per failure: a repeated `onFailure` finds the same failure already recorded.
+2. **After delivery, `onFailure` leaves the article as saved**, with its slot used, and records what failed. The recovery is **resumable and idempotent** (review of #221): each part is done unless it already is, and the failure is marked handled only after the last part succeeded. Run again after stopping anywhere, it finishes what is left; run again after finishing, it does nothing. The parts:
+   - record the failure (`afterDeliveryRecord`: `pending`);
+   - add the history entry, unless one for this failure exists;
+   - write the notice, which must actually be written (see 3);
+   - mark it handled: `told` (publishing; still shown on the article) or `sentAgain` (the ready notice; not shown).
+
+   Stopped between a notice written and its mark, the next run writes the notice again: at least once, never zero.
    - **The publish request failed:**
      - `articles.error` = "Publishing could not be requested: …";
      - a `failed` row in `publish_logs` (the publishing history shows it);
@@ -45,12 +51,16 @@ The slot correctly stayed used ([ticket 02 of article-allowance](../../article-a
    - **The ready notice failed:**
      - `articles.error` = "The article-ready notice could not be sent: …";
      - the notice is sent once more from `onFailure`;
-     - once it goes, the record becomes "Sent again after: …", which the page does not show.
-3. **The two steps name their operation** in the error they throw (`lib/articles/after-delivery.ts`: `afterDelivery`, `afterDeliveryOperation`).
+     - only once the notice is actually written, the record becomes "Sent again after: …", which the page does not show.
+3. **`notify()` answering `false` is a failure where recovery depends on it.** `notify()` is best-effort: it never throws, and answers `false` when the notice was not written (`lib/notifications/create.ts`).
+   - `notify-ready` throws on `false`, so Inngest retries it and `onFailure` then recovers it.
+   - The recovery throws on `false` instead of marking anything handled.
+   - Only an explicit `false` counts. `notify()` and its other callers are unchanged, including the not-delivered "could not be written" notice, which stays best-effort.
+4. **The two steps name their operation** in the error they throw (`lib/articles/after-delivery.ts`: `afterDelivery`, `afterDeliveryOperation`).
    - The name travels in the message, because Inngest serialises errors.
    - Step ids are unchanged, and Inngest still retries them: a retry replays the saved steps and runs only what was left.
-4. **One publication request per run.** `auto-publish` sends `article/publish.requested` with the id `article-publish:<generation event id>`, so a retry after a lost answer is dropped by Inngest. The dispatch claim still guards the revision.
-5. **The article page shows the failed operation.**
+5. **One publication request per run.** `auto-publish` sends `article/publish.requested` with the id `article-publish:<generation event id>`, so a retry after a lost answer is dropped by Inngest. The dispatch claim still guards the revision.
+6. **The article page shows the failed operation.**
    - The server classifies `articles.error` (only the kind reaches the browser, as for generation failures).
    - A saved article shows a warning: "Saved, not published", or "Saved and ready" with "We could not send you the notice that it was ready".
    - Both are in the six languages of `lib/i18n/messages.ts`.
@@ -60,8 +70,8 @@ No migration. No new status. Allowance and approval rules unchanged.
 
 ## Not changed, noted
 
-- A rewrite of a published article that fails before its save still marks it `failed`, as before. The previous text stays in its versions.
-- If a person requeues the article while a finished run's later step is still retrying, that run's `onFailure` sees `queued` and treats it as not delivered. This was the case before too. The window is seconds.
+- A rewrite of a published article that fails before its save still marks it `failed`, as before. The previous text stays in its versions. Regression ticket: [02](02-rewrite-failure-marks-published-article-failed.md) (#220).
+- If a person requeues the article while a finished run's later step is still retrying, that run's `onFailure` sees `queued` and treats it as not delivered. This was the case before too. Regression ticket: [03](03-requeue-during-late-retries.md) (#220).
 - Customer notices are English, as every `notify` title is today.
 
 ## Tests
@@ -73,9 +83,12 @@ No migration. No new status. Allowance and approval rules unchanged.
   - the same request id on every attempt;
   - `onFailure` twice gives one `publish_logs` row and one "could not be published" notice;
   - the stored error is classified `publish_request`.
-- **Ready notice failing on all attempts:**
-  - recovers by `onFailure`: one ready notice, the record says it was sent again, the page shows nothing;
-  - still down: `onFailure` throws, the article stays a draft with the recorded failure, and nothing says it was not written.
+- **Ready notice not written (`notify` answers `false`, its real contract) on all attempts:**
+  - `notify` answers `true` by `onFailure`: one ready notice, recorded as sent again, the page shows nothing;
+  - `notify` keeps answering `false`: every `onFailure` throws, it is never recorded as sent, the article stays a draft, nothing says it was not written; when `notify` answers `true` again, the notice goes once.
+- **Recovery stopped after recording, before the history entry** (the entry blocked once): the next recovery adds it and tells, once.
+- **Recovery stopped after the history entry, before the notice** (`notify` `false`): the next recovery tells, without a second entry.
+- **Repeated recovery after success:** no further history entry or notice.
 
 `article-editor.render.test.ts`: each warning's text, Publish present, no "could not write", no Try again. A failed article keeps its writing failure.
 
