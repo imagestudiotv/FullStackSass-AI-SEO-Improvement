@@ -3,22 +3,30 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
+import { toast } from "sonner";
 
-import { COMMENT_MAX, RP_LEVELS } from "@/lib/club/engage-config";
+import { COMMENT_MAX } from "@/lib/club/engage-config";
 import { addCommentAction, deleteCommentAction, reportCommentAction, upvoteCommentAction } from "@/lib/club/engage-actions";
-import { format } from "@/lib/i18n/format";
+import type { Locale } from "@/lib/i18n/config";
+import { format, formatNumber } from "@/lib/i18n/format";
 import type { EngageCopy } from "@/lib/i18n/network-engage";
+import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { Avatar } from "./avatar";
 import { EngageIcon } from "./engage-icon";
-import { RankEmblem } from "./rank";
+import { LinkedText } from "./post-text";
+import { RankButton, type RankCopy } from "./rank-button";
 
 /**
  * A post's footer and its discussion (design postCard footer, commentsHTML,
- * commentBranch): upvote, comments, save and share; the thread opens under
- * the post with one level of replies, "helpful" upvotes (never one's own),
- * reply, report and delete. Comments are rendered by the server
- * (lib/club/comments.ts); after a change the page refreshes.
+ * commentBranch). The footer: Upvote, Comments, Views, then Visit, Share
+ * and the bookmark. Comments lead to the post's discussion page
+ * (/post/<id>), where the thread shows under the post: replies nest to any
+ * depth (flattened from the third level, design flat-child), #hashtags are
+ * links, each author's rank opens the levels, comments are upvoted by
+ * other members (never one's own), replied to, reported or deleted.
+ * Comments are rendered by the server (lib/club/comments.ts); after a
+ * change the page refreshes.
  */
 
 export type CommentItem = {
@@ -29,8 +37,10 @@ export type CommentItem = {
   upvotes: number;
   upvoted: boolean;
   own: boolean;
-  /** The author's reputation level index (0-4), for the emblem. */
+  /** The author's reputation level index (0-4). */
   level: number;
+  /** The author's reputation total, for the rank button. */
+  rp?: number;
   author: { handle: string; businessName: string; logoUrl: string | null; href: string };
 };
 
@@ -40,12 +50,15 @@ function go(href: string) {
   window.location.assign(href);
 }
 
-function CommentForm({ postId, parentId, placeholder, submit, cancel, onDone, copy }: { postId: string; parentId: string | null; placeholder: string; submit: string; cancel?: () => void; onDone: () => void; copy: CommentsCopy }) {
+type ThreadContext = { postId: string; all: CommentItem[]; signIn: string | null; copy: CommentsCopy; refresh: () => void; locale: Locale; rank: RankCopy };
+
+function CommentForm({ postId, parentId, placeholder, submit, cancel, onDone, copy, locale }: { postId: string; parentId: string | null; placeholder: string; submit: string; cancel?: () => void; onDone: () => void; copy: CommentsCopy; locale: Locale }) {
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <form
+      id={parentId ? undefined : "commentForm"}
       className={`stack ${parentId ? "comment-reply-form" : "root-comment-form"}`}
       onSubmit={(event) => {
         event.preventDefault();
@@ -58,6 +71,7 @@ function CommentForm({ postId, parentId, placeholder, submit, cancel, onDone, co
             return;
           }
           setBody("");
+          toast.success(parentId ? FEED_COPY[locale].comments.replyPublished : FEED_COPY[locale].comments.commentPublished);
           onDone();
         });
       }}
@@ -82,12 +96,14 @@ function CommentForm({ postId, parentId, placeholder, submit, cancel, onDone, co
   );
 }
 
-function Comment({ item, replies, postId, depth, signIn, copy, refresh }: { item: CommentItem; replies: CommentItem[]; postId: string; depth: number; signIn: string | null; copy: CommentsCopy; refresh: () => void }) {
+function Comment({ item, depth, context }: { item: CommentItem; depth: number; context: ThreadContext }) {
+  const { postId, all, signIn, copy, refresh, locale, rank } = context;
   const [vote, setVote] = useState({ on: item.upvoted, count: item.upvotes });
   const [replying, setReplying] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [pending, start] = useTransition();
-  const level = RP_LEVELS[Math.max(0, Math.min(RP_LEVELS.length - 1, item.level))];
+  const upvoteWord = FEED_COPY[locale].comments.upvote;
+  const replies = all.filter((reply) => reply.parentId === item.id);
   return (
     <div className={`comment-thread ${depth ? "comment-reply" : ""}`.trim()} id={`comment-${item.id}`}>
       <div className="comment-item">
@@ -101,13 +117,13 @@ function Comment({ item, replies, postId, depth, signIn, copy, refresh }: { item
                 <Link className="comment-author-name" href={item.author.href}>
                   {item.author.businessName}
                 </Link>
-                <span className="post-rank" aria-hidden="true">
-                  <RankEmblem level={level} />
-                </span>
+                <RankButton name={item.author.businessName} handle={item.author.handle} logoUrl={item.author.logoUrl} total={item.rp ?? 0} locale={locale} copy={rank} />
               </div>
               <time>{item.when}</time>
             </div>
-            <p style={{ whiteSpace: "pre-line" }}>{item.body}</p>
+            <p style={{ whiteSpace: "pre-line" }}>
+              <LinkedText text={item.body} locale={locale} />
+            </p>
           </div>
           <div className="comment-actions">
             <button
@@ -115,7 +131,7 @@ function Comment({ item, replies, postId, depth, signIn, copy, refresh }: { item
               className={`comment-vote ${vote.on ? "active" : ""}`.trim()}
               aria-pressed={vote.on}
               disabled={pending || item.own}
-              title={item.own ? copy.errors.own : copy.helpful}
+              title={item.own ? copy.errors.own : upvoteWord}
               onClick={() => {
                 if (signIn) return go(signIn);
                 start(async () => {
@@ -125,7 +141,7 @@ function Comment({ item, replies, postId, depth, signIn, copy, refresh }: { item
                 });
               }}
             >
-              <EngageIcon name="up" className="sm" /> {vote.count} <span>{copy.helpful}</span>
+              <EngageIcon name="up" className="sm" /> {vote.count} <span>{upvoteWord}</span>
             </button>
             <button type="button" onClick={() => (signIn ? go(signIn) : setReplying(true))}>
               <EngageIcon name="message" className="sm" /> {copy.reply}
@@ -176,77 +192,106 @@ function Comment({ item, replies, postId, depth, signIn, copy, refresh }: { item
                 refresh();
               }}
               copy={copy}
+              locale={locale}
             />
           ) : null}
         </div>
       </div>
       {replies.map((reply) => (
-        <div className={`thread-children ${depth >= 1 ? "flat-child" : ""}`.trim()} key={reply.id}>
-          <Comment item={reply} replies={[]} postId={postId} depth={depth + 1} signIn={signIn} copy={copy} refresh={refresh} />
+        <div className={`thread-children ${depth >= 2 ? "flat-child" : ""}`.trim()} key={reply.id}>
+          <Comment item={reply} depth={depth + 1} context={context} />
         </div>
       ))}
     </div>
   );
 }
 
-/** The post's footer (upvote, comment, save, share) and, when opened, its discussion. */
+/** The post's footer and, on its discussion page, the discussion. */
 export function PostEngage({
   postId,
   comments,
   upvote,
   save,
   share,
+  visit,
+  views,
   signIn,
   copy,
-  initiallyOpen = false,
+  locale,
+  rank,
+  discussionHref,
+  full = false,
 }: {
   postId: string;
   comments: CommentItem[];
   upvote: ReactNode;
   save: ReactNode;
   share: ReactNode;
+  /** The footer's Visit (posts with a link). */
+  visit?: ReactNode;
+  /** Impressions (lib/club/post-stats.ts). */
+  views: number;
   signIn: string | null;
   copy: CommentsCopy;
-  initiallyOpen?: boolean;
+  locale: Locale;
+  rank: RankCopy;
+  /** The post's discussion page, scrolled to the comment form. */
+  discussionHref: string;
+  /** The discussion page: the thread shows. */
+  full?: boolean;
 }) {
   const router = useRouter();
-  const [open, setOpen] = useState(initiallyOpen);
+  const feed = FEED_COPY[locale].card;
   const roots = comments.filter((comment) => !comment.parentId || !comments.some((other) => other.id === comment.parentId));
-  const refresh = () => router.refresh();
+  const context: ThreadContext = { postId, all: comments, signIn, copy, refresh: () => router.refresh(), locale, rank };
+  const count = (
+    <>
+      <EngageIcon name="message" /> {comments.length} <span className="label-hide">{feed.comments}</span>
+    </>
+  );
   return (
     <>
       <div className="post-footer">
         {upvote}
-        <button type="button" className={`post-action ${open ? "active" : ""}`.trim()} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-          <EngageIcon name="message" /> {comments.length} <span className="label-hide">{copy.comment}</span>
-        </button>
-        {save}
+        {full ? (
+          <button
+            type="button"
+            className="post-action"
+            onClick={() => {
+              const form = document.getElementById("commentForm");
+              form?.scrollIntoView({ block: "center", behavior: "smooth" });
+              form?.querySelector("textarea")?.focus({ preventScroll: true });
+            }}
+          >
+            {count}
+          </button>
+        ) : (
+          <Link className="post-action" href={discussionHref}>
+            {count}
+          </Link>
+        )}
+        <span className="post-action" title={feed.views} aria-label={`${feed.views}: ${formatNumber(views, locale)}`}>
+          <EngageIcon name="eye" /> {formatNumber(views, locale)}
+        </span>
         <span className="grow" />
+        {visit}
         {share}
+        {save}
       </div>
-      {open ? (
-        <section className="thread-comments">
+      {full ? (
+        <section className="thread-comments" id="commentsSection">
           <div className="row between thread-heading">
             <h3>{format(copy.discussion, { count: comments.length })}</h3>
           </div>
           {roots.map((comment) => (
-            <Comment
-              key={comment.id}
-              item={comment}
-              replies={comments.filter((reply) => reply.parentId === comment.id)}
-              postId={postId}
-              depth={0}
-              signIn={signIn}
-              copy={copy}
-              refresh={refresh}
-            />
+            <Comment key={comment.id} item={comment} depth={0} context={context} />
           ))}
           {signIn ? (
             <a className="btn primary sm" href={signIn}>
               {copy.send}
             </a>
           ) : (
-            <CommentForm postId={postId} parentId={null} placeholder={copy.placeholder} submit={copy.send} onDone={refresh} copy={copy} />
+            <CommentForm postId={postId} parentId={null} placeholder={copy.placeholder} submit={copy.send} onDone={context.refresh} copy={copy} locale={locale} />
           )}
         </section>
       ) : null}

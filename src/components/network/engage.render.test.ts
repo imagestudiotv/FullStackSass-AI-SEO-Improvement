@@ -25,6 +25,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/club/actions", () => ({}));
 vi.mock("@/lib/club/engage-actions", () => ({}));
+// The feed gap build's server actions (lib/club/feed-actions.ts; components/network/feed-load.ts).
+vi.mock("@/lib/club/feed-actions", () => ({}));
+vi.mock("./feed-load", () => ({}));
 
 import { ChallengesView } from "./challenges-page";
 import { NotificationsView } from "./notifications-page";
@@ -249,7 +252,7 @@ describe("a post card in the engagement wave", () => {
     expect(out).toContain("Vote recorded");
     expect(out).toContain("Discussion (1)");
     expect(out).toContain("SEO for us");
-    expect(out).toContain('aria-pressed="true" title="Saved"');
+    expect(out).toContain('title="Remove from saved" aria-label="Remove from saved" aria-pressed="true"');
     expect(out).toContain("Add a useful comment…");
   });
 

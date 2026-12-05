@@ -909,3 +909,88 @@
 .rgn .tabs a:hover { color: var(--accent); }
 .rgn .side-profile { text-decoration: none; }
 .rgn .navcount { margin-left: auto; font-size: 10px; min-width: 18px; text-align: center; padding: 1px 6px; border-radius: 9px; background: var(--soft); color: var(--muted); }
+
+/* Feed gap build: ported from the design for the composer modal (photo, video, background), post media and
+ * background cards, the share menu and its modals, the "..." popup, the sponsored placement label and the
+ * feed's loading / end states (repget-network-rewards-edition.html, value for value, scoped under .rgn). */
+.rgn .adlabel{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:9px;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+.rgn .popup{position:fixed;z-index:60;min-width:214px;max-width:290px;background:var(--paper);border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 35px #18172520;padding:6px}
+.rgn .popup button{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;border-radius:7px;color:var(--sub);font-size:12px}
+.rgn .popup button:hover{background:var(--soft);color:var(--ink)}
+.rgn .popup .icon{width:16px;height:16px;color:var(--muted)}
+.rgn .post-background-card{min-height:180px;border-radius:12px;color:#fff;padding:22px;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
+.rgn .post-background-card .bg-mini{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#fff9d9;font-weight:800}
+.rgn .post-background-card .bg-title{font-size:28px;line-height:1.08;font-weight:800;max-width:80%}
+.rgn .post-background-card .bg-copy{font-size:14px;line-height:1.6;max-width:75%;color:rgba(255,255,255,.92)}
+.rgn .video-placeholder{display:flex;flex-direction:column;gap:8px;justify-content:center;min-height:170px;padding:22px;background:linear-gradient(135deg,#171a23,#3a4256);color:#fff}
+.rgn .video-placeholder.mini{min-height:0;padding:14px;border-radius:10px}
+.rgn .video-placeholder h4{font-size:20px}
+.rgn .video-placeholder p{color:rgba(255,255,255,.82);font-size:13px}
+.rgn .video-badge{display:inline-flex;align-items:center;gap:7px;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#ffd5c2}
+.rgn .video-badge .icon{width:15px;height:15px}
+@media (max-width:900px){.rgn .post-background-card .bg-title,.rgn .post-background-card .bg-copy{max-width:100%}}
+.rgn .social-modal.background-mode{max-width:576px}
+.rgn .social-modal.background-mode .social-editor-scroll{padding:18px 16px 10px}
+.rgn .social-modal-header{position:relative;display:flex;align-items:center;justify-content:center;min-height:70px;padding:16px;border-bottom:1px solid var(--line);flex-shrink:0}
+.rgn .social-modal-header h2{font-size:19px;font-weight:750;letter-spacing:-.025em}
+.rgn .social-modal-header .social-close{position:absolute;right:15px;top:17px}
+.rgn .background-mode .social-identity .avatar{width:42px;height:42px}
+.rgn .social-close:hover,.rgn .background-mode .social-close{background:var(--soft)}
+.rgn .background-mode .social-author-row{margin-bottom:13px}
+.rgn .background-mode .social-writing textarea{font-size:23px;min-height:155px;height:190px;padding:14px 5px;line-height:1.35}
+.rgn .social-writing.styled textarea{color:#fff;font-size:24px;font-weight:700;text-align:center;padding:46px 18px;min-height:200px;height:220px;line-height:1.35}
+.rgn .social-writing.styled textarea::placeholder{color:#fff;opacity:.85}
+.rgn .social-swatches{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;padding:3px 2px}
+.rgn .social-swatch{display:grid;place-items:center;width:39px;height:39px;flex-shrink:0;border:1px solid #00000012;border-radius:50%;box-shadow:0 2px 3px #0001;padding:0;color:white;transition:box-shadow .12s,transform .12s}
+.rgn .social-swatch.plain{color:#0099d6;background:var(--soft)}
+.rgn .social-swatch.chosen{box-shadow:0 0 0 2px var(--paper),0 0 0 4px #00a3e4}
+.rgn .social-swatch .composer-symbol{width:15px;height:15px;background:#ffffffc9;border-radius:50%;color:#008bc9;stroke-width:2;padding:2px}
+.rgn .social-swatch:hover{transform:translateY(-1px)}
+.rgn .social-guest-note{font-size:11px;color:var(--muted);line-height:1.3}
+.rgn .background-mode .social-modal-footer{padding:10px 16px 16px}
+.rgn .background-mode .social-modal-tools{border:1px solid var(--line);border-radius:10px;padding:6px 10px;margin-bottom:11px;gap:6px}
+.rgn .background-mode .social-publish-row{display:flex;flex-wrap:wrap;gap:7px}
+.rgn .background-mode .social-submit{width:100%;border-radius:8px}
+.rgn .background-mode .social-counter{margin-right:auto}
+.rgn .social-attachment{position:relative;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:6px 0 12px;background:var(--soft)}
+.rgn .social-attachment img,.rgn .social-attachment video{display:block;width:100%;max-height:240px;object-fit:contain;background:#17191d}
+.rgn .attachment-remove{position:absolute;right:8px;top:8px;display:grid;place-items:center;border-radius:50%;background:#15171bd9;color:white;width:30px;height:30px}
+.rgn .attachment-remove .composer-symbol{width:16px;height:16px}
+.rgn .attachment-name{font-size:11px;padding:6px 10px;overflow-wrap:anywhere;color:var(--muted)}
+.rgn .post-background-card.social-bg-post{min-height:200px;padding:30px 24px;align-items:center;justify-content:center;text-align:center}
+.rgn .social-bg-post .bg-copy{font-size:clamp(20px,3vw,30px);line-height:1.3;font-weight:750;max-width:100%;white-space:pre-wrap;overflow-wrap:anywhere;color:#fff}
+.rgn .social-bg-post .bg-title{max-width:100%;font-size:17px}
+.rgn .feed-video{display:block;width:100%;max-height:480px;background:#18191c}
+@media(max-width:600px){.rgn .social-overlay{padding:10px}.rgn .modal.social-modal{max-height:94dvh;border-radius:12px}.rgn .social-editor-scroll{padding:16px 14px 10px}.rgn .social-writing textarea{min-height:220px;font-size:17px}.rgn .social-modal-footer{padding:10px 14px 13px}.rgn .social-modal-header{min-height:58px}.rgn .social-modal-header .social-close{top:11px}.rgn .social-swatches{gap:8px}.rgn .social-swatch{width:34px;height:34px}.rgn .social-modal.background-mode .social-editor-scroll{padding:14px 12px 8px}.rgn .background-mode .social-writing textarea{height:150px;min-height:140px;font-size:20px}.rgn .social-writing.styled textarea{height:180px;font-size:20px;padding:35px 12px}.rgn .social-publish-row{gap:8px}.rgn .social-guest-note{max-width:100px}.rgn .social-submit{padding-inline:17px}}
+.rgn .popup.share-popup{width:238px;min-width:0;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow-y:auto;overflow-x:hidden;padding:7px;border-radius:15px;box-shadow:0 12px 35px #18172526,0 3px 8px #1817250e;z-index:80}
+.rgn .share-popup .share-menu-item{font-size:13px;font-weight:550;min-height:44px;gap:12px;padding:10px 12px;border-radius:8px;color:var(--ink);white-space:nowrap}
+.rgn .share-popup .share-menu-item:hover,.rgn .share-popup .share-menu-item:focus-visible{background:var(--soft);outline:none}
+.rgn .share-popup .share-symbol-link,.rgn .share-popup .share-symbol-embed,.rgn .share-popup .share-symbol-download,.rgn .share-popup .share-symbol-more{color:var(--sub)}
+.rgn .share-divider{height:1px;background:var(--line);margin:4px 10px}
+.rgn .share-more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
+.rgn .share-more-grid button{display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 5px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--ink)}
+.rgn .share-more-grid button:hover{background:var(--soft)}
+.rgn .share-more-grid .share-symbol{width:32px;height:32px}
+.rgn .share-embed-preview{border:1px solid var(--line);border-left:3px solid #ff783d;padding:14px;border-radius:8px;margin:14px 0;background:var(--soft)}
+.rgn .share-embed-preview p{font-size:13px;line-height:1.6;margin:8px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.rgn .share-embed-code{width:100%;border:1px solid var(--line);border-radius:8px;padding:12px;font:12px/1.5 monospace;background:var(--paper);color:var(--ink);margin-bottom:10px;resize:vertical}
+.rgn .selected-share-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.rgn .selected-share-grid button{min-width:0}
+.rgn .selected-share-grid .share-symbol{width:30px;height:30px}
+@media(max-width:740px){.rgn .selected-share-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.rgn .feed-loading{display:flex;justify-content:center;align-items:center;gap:10px;padding:18px;color:var(--muted);font-size:13px;font-weight:650}
+.rgn .feed-spinner{width:20px;height:20px;border:2px solid var(--line);border-top-color:var(--primary,#ff783d);border-radius:50%;animation:feedspin .75s linear infinite}
+.rgn .feed-loading-skeleton{padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--surface,#fff);display:grid;grid-template-columns:34px 1fr;gap:12px;animation:feedpulse 1s ease-in-out infinite alternate}
+.rgn .feed-loading-skeleton span{width:34px;height:34px;border-radius:50%;background:var(--line);grid-row:span 2}
+.rgn .feed-loading-skeleton i{height:11px;background:var(--line);border-radius:20px;width:68%;align-self:center}
+.rgn .feed-loading-skeleton i:last-child{width:42%}
+.rgn .feed-end{display:flex;align-items:center;flex-direction:column;gap:6px;padding:25px 10px;color:var(--muted);font-size:13px}
+.rgn .feed-end .icon{color:#15956d}
+.rgn .feed-end small{font-size:12px}
+@media(prefers-reduced-motion:reduce){.rgn .feed-spinner,.rgn .feed-loading-skeleton{animation:none}}
+@media(max-width:600px){.rgn .composer.composer-social{padding:12px 10px 5px}.rgn .composer-social .composer-top{gap:8px}.rgn .composer-social .composer-top .avatar{width:38px;height:38px}.rgn .composer-social .compose-starter{font-size:14px;height:40px;padding:8px 13px}.rgn .composer-social .compose-actions.modern{grid-template-columns:1fr 1fr 1.55fr;gap:0;margin-top:9px;padding-top:4px}.rgn .composer-social .compose-actions button.compose-tool{gap:5px;font-size:11px;min-height:42px;padding:8px 3px}.rgn .composer-social .composer-symbol{width:18px;height:18px}}
+@media(max-width:600px){.rgn .thread-children{margin-left:11px;padding-left:8px}}
+@media(max-width:740px){.rgn .post .post-head{gap:6px}.rgn .post .post-head>.btn{min-height:31px;padding-inline:8px}.rgn .post-head .post-meta{font-size:10px}.rgn .post-head .avatar{width:37px;height:37px}}
+@keyframes feedspin{to{transform:rotate(360deg)}}
+@keyframes feedpulse{to{opacity:.42}}
+.rgn .popup button:disabled{opacity:.55;cursor:default}

@@ -133,6 +133,7 @@ export type FeedCopy = {
     emptyBody: string;
     exploreProfiles: string;
     loading: string;
+    loadMore: string;
     endTitle: string;
     endBody: string;
     sponsoredPlacement: string;
@@ -286,6 +287,7 @@ const en: FeedCopy = {
     emptyBody: "Follow people or start a conversation to make this space yours.",
     exploreProfiles: "Explore profiles",
     loading: "Loading more posts…",
+    loadMore: "Load more posts",
     endTitle: "You're all caught up.",
     endBody: "Come back to discover more conversations.",
     sponsoredPlacement: "Sponsored placement",
@@ -439,6 +441,7 @@ const es: FeedCopy = {
     emptyBody: "Siga a otros miembros o inicie una conversación para hacer suyo este espacio.",
     exploreProfiles: "Explorar perfiles",
     loading: "Cargando más publicaciones…",
+    loadMore: "Cargar más publicaciones",
     endTitle: "Ya lo ha visto todo.",
     endBody: "Vuelva para descubrir más conversaciones.",
     sponsoredPlacement: "Espacio patrocinado",
@@ -592,6 +595,7 @@ const fr: FeedCopy = {
     emptyBody: "Suivez des membres ou lancez une conversation pour vous approprier cet espace.",
     exploreProfiles: "Explorer les profils",
     loading: "Chargement d'autres publications…",
+    loadMore: "Charger plus de publications",
     endTitle: "Vous êtes à jour.",
     endBody: "Revenez pour découvrir d'autres conversations.",
     sponsoredPlacement: "Emplacement sponsorisé",
@@ -745,6 +749,7 @@ const it: FeedCopy = {
     emptyBody: "Segua altri membri o avvii una conversazione per rendere Suo questo spazio.",
     exploreProfiles: "Esplora i profili",
     loading: "Caricamento di altri post…",
+    loadMore: "Carica altri post",
     endTitle: "Ha visto tutto.",
     endBody: "Torni per scoprire altre conversazioni.",
     sponsoredPlacement: "Spazio sponsorizzato",
@@ -898,6 +903,7 @@ const de: FeedCopy = {
     emptyBody: "Folgen Sie anderen oder beginnen Sie eine Unterhaltung, um diesen Bereich zu Ihrem zu machen.",
     exploreProfiles: "Profile entdecken",
     loading: "Weitere Beiträge werden geladen…",
+    loadMore: "Weitere Beiträge laden",
     endTitle: "Sie sind auf dem neuesten Stand.",
     endBody: "Schauen Sie wieder vorbei, um weitere Unterhaltungen zu entdecken.",
     sponsoredPlacement: "Gesponserte Platzierung",
@@ -1051,6 +1057,7 @@ const ro: FeedCopy = {
     emptyBody: "Urmăriți alți membri sau începeți o conversație pentru a face acest spațiu al dumneavoastră.",
     exploreProfiles: "Explorați profilurile",
     loading: "Se încarcă mai multe postări…",
+    loadMore: "Încărcați mai multe postări",
     endTitle: "Ați văzut tot.",
     endBody: "Reveniți pentru a descoperi mai multe conversații.",
     sponsoredPlacement: "Plasare sponsorizată",

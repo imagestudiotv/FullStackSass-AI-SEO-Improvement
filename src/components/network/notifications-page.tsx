@@ -2,6 +2,7 @@ import Link from "next/link";
 
 import { ENGAGE_PATHS, RP_LEVELS, type MilestoneId } from "@/lib/club/engage-config";
 import { messagesPath, profilePath } from "@/lib/club/links";
+import { postPath } from "@/lib/club/post-rules";
 import type { NotificationView } from "@/lib/club/notifications";
 import { timeAgo } from "@/lib/club/time";
 import type { Locale } from "@/lib/i18n/config";
@@ -34,7 +35,8 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
   const copy = ENGAGE_COPY[locale];
   const k = copy.notifications.kinds;
   const name = item.actor?.businessName ?? copy.notifications.someone;
-  const postHref = item.postId ? `${profilePath(locale, item.handle)}#post-${item.postId}` : profilePath(locale, item.handle);
+  // A post's notifications open its discussion page (comments and replies at the thread).
+  const postHref = item.postId ? `${postPath(locale, item.postId)}${item.kind === "comment" || item.kind === "reply" ? "#commentsSection" : ""}` : profilePath(locale, item.handle);
   switch (item.kind) {
     case "post_upvote":
       return { title: format(k.post_upvote, { name }), text: null, href: postHref };

@@ -1,9 +1,9 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
 
-import { deletePostAction, followProfileAction, reportPostAction, upvotePostAction, upvoteProfileAction } from "@/lib/club/actions";
+import { followProfileAction, upvotePostAction, upvoteProfileAction } from "@/lib/club/actions";
 
 import { Icon } from "./icon";
 
@@ -70,6 +70,7 @@ export function FollowButton({
   signInHref,
   small = true,
   onCount,
+  toasts,
 }: {
   profileId: string;
   initialOn: boolean;
@@ -77,6 +78,8 @@ export function FollowButton({
   signInHref: string | null;
   small?: boolean;
   onCount?: (followers: number) => void;
+  /** The design's toasts, already worded: "Following X" / "Unfollowed X". */
+  toasts?: { on: string; off: string };
 }) {
   const [on, setOn] = useState(initialOn);
   const [pending, start] = useTransition();
@@ -93,6 +96,7 @@ export function FollowButton({
           if (result.ok) {
             setOn(result.on);
             onCount?.(result.followers);
+            if (toasts) toast.success(result.on ? toasts.on : toasts.off);
           } else if (result.error === "signin") go("/sign-in");
         });
       }}
@@ -151,82 +155,5 @@ export function CopyLinkButton({ path, label, copiedLabel, className = "post-act
       <Icon name={icon} />
       <span>{copied ? copiedLabel : label}</span>
     </button>
-  );
-}
-
-/** The post's "..." menu: report it, or delete one's own. */
-export function PostMenu({
-  postId,
-  own,
-  labels,
-  signInHref,
-}: {
-  postId: string;
-  own: boolean;
-  labels: { options: string; report: string; reported: string; alreadyReported: string; remove: string; removed: string };
-  signInHref: string | null;
-}) {
-  const router = useRouter();
-  const [open, setOpen] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const [pending, start] = useTransition();
-  const box = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const close = (event: MouseEvent) => {
-      if (box.current && !box.current.contains(event.target as Node)) setOpen(false);
-    };
-    document.addEventListener("click", close);
-    return () => document.removeEventListener("click", close);
-  }, [open]);
-  return (
-    <div className="rgn-relative" ref={box}>
-      <button type="button" className="iconbtn" title={labels.options} aria-label={labels.options} aria-expanded={open} onClick={() => setOpen((value) => !value)}>
-        <Icon name="more" />
-      </button>
-      {open ? (
-        <div className="rgn-menu" role="menu">
-          <button
-            type="button"
-            role="menuitem"
-            disabled={pending}
-            onClick={() => {
-              if (signInHref) return go(signInHref);
-              start(async () => {
-                const result = await reportPostAction(postId);
-                setNote(result.ok ? (result.state === "already" ? labels.alreadyReported : labels.reported) : labels.alreadyReported);
-                setOpen(false);
-              });
-            }}
-          >
-            <Icon name="flag" /> {labels.report}
-          </button>
-          {own ? (
-            <button
-              type="button"
-              role="menuitem"
-              disabled={pending}
-              onClick={() =>
-                start(async () => {
-                  const result = await deletePostAction(postId);
-                  if (result.ok) {
-                    setNote(labels.removed);
-                    router.refresh();
-                  }
-                  setOpen(false);
-                })
-              }
-            >
-              <Icon name="close" /> {labels.remove}
-            </button>
-          ) : null}
-        </div>
-      ) : null}
-      {note ? (
-        <span className="rgn-ok" role="status" style={{ position: "absolute", right: 0, top: "100%", whiteSpace: "nowrap" }}>
-          {note}
-        </span>
-      ) : null}
-    </div>
   );
 }

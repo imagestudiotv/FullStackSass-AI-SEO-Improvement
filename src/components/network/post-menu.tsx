@@ -1,0 +1,263 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useRef, useState, useTransition, type ReactNode } from "react";
+import { toast } from "sonner";
+
+import { deletePostAction } from "@/lib/club/actions";
+import { toggleSaveAction } from "@/lib/club/engage-actions";
+import { hidePostAction, reportPostReasonAction } from "@/lib/club/feed-actions";
+import { feedPath } from "@/lib/club/links";
+import { REPORT_CONTEXT_MAX, REPORT_REASONS, type ReportReason } from "@/lib/club/post-rules";
+import type { Locale } from "@/lib/i18n/config";
+import { FEED_COPY } from "@/lib/i18n/network-feed";
+
+import { ComposeModal, type ComposeAuthor, type ComposeDraft } from "./compose-modal";
+import { Icon, type IconName } from "./icon";
+import { Modal } from "./modal";
+import { Popup } from "./popup";
+import { copyWithToast } from "./share-menu";
+import { markGone, setSaved, useGone, useSaved } from "./post-store";
+
+/**
+ * A post's "..." menu (design post-menu): Copy post link and Save post /
+ * Remove from saved for everyone; Edit post and Delete post (with its
+ * confirmation) on one's own; Hide from feed and Report post (a reason and
+ * optional context) on other people's. A visitor's actions lead to sign-in.
+ * Also the footer's bookmark (PostSaveButton) and the card's frame that
+ * leaves the page once the post is hidden or deleted (PostFrame).
+ */
+
+function go(href: string) {
+  window.location.assign(href);
+}
+
+export function PostFrame({ postId, id, className, children }: { postId: string; id: string; className: string; children: ReactNode }) {
+  const gone = useGone(postId);
+  if (gone) return null;
+  return (
+    <article className={className} id={id}>
+      {children}
+    </article>
+  );
+}
+
+async function toggleSaved(postId: string, locale: Locale, signIn: string | null) {
+  const copy = FEED_COPY[locale].menu;
+  if (signIn) return go(signIn);
+  const result = await toggleSaveAction("post", postId);
+  if (result.ok) {
+    setSaved(postId, result.on);
+    toast.success(result.on ? copy.saved : copy.unsaved);
+  } else if (result.error === "signin") go("/sign-in");
+  else toast.error(copy.generic);
+}
+
+/** The footer's bookmark, last and icon only (design: title "Save post"). */
+export function PostSaveButton({ postId, initialOn, locale, signIn }: { postId: string; initialOn: boolean; locale: Locale; signIn: string | null }) {
+  const on = useSaved(postId, initialOn);
+  const [pending, start] = useTransition();
+  const copy = FEED_COPY[locale].card;
+  return (
+    <button
+      type="button"
+      className={`post-action ${on ? "active" : ""}`.trim()}
+      title={on ? copy.removeSaved : copy.savePost}
+      aria-label={on ? copy.removeSaved : copy.savePost}
+      aria-pressed={on}
+      disabled={pending}
+      onClick={() => start(() => toggleSaved(postId, locale, signIn))}
+    >
+      <Icon name="bookmark" />
+    </button>
+  );
+}
+
+export type PostEditData = Omit<ComposeDraft, "id"> & { votes: number };
+
+export function PostMenu({
+  postId,
+  own,
+  locale,
+  signIn,
+  shareUrl,
+  saved,
+  edit,
+  author,
+}: {
+  postId: string;
+  own: boolean;
+  locale: Locale;
+  /** Sign-in address for a visitor; null when signed in. */
+  signIn: string | null;
+  shareUrl: string;
+  saved: boolean;
+  /** The post as the composer edits it (own posts). */
+  edit: PostEditData | null;
+  /** The profile the edit shows as. */
+  author: ComposeAuthor | null;
+}) {
+  const copy = FEED_COPY[locale];
+  const router = useRouter();
+  const button = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  const [modal, setModal] = useState<"report" | "delete" | "edit" | null>(null);
+  const [reason, setReason] = useState<ReportReason>(REPORT_REASONS[0]);
+  const [context, setContext] = useState("");
+  const [pending, start] = useTransition();
+  const isSaved = useSaved(postId, saved);
+  const close = () => setOpen(false);
+
+  const item = (icon: IconName, label: string, onClick: () => void) => (
+    <button type="button" role="menuitem" disabled={pending} onClick={onClick}>
+      <Icon name={icon} />
+      {label}
+    </button>
+  );
+
+  return (
+    <>
+      <button ref={button} type="button" className="iconbtn" title={copy.menu.options} aria-label={copy.menu.options} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((value) => !value)}>
+        <Icon name="more" />
+      </button>
+      {open ? (
+        <Popup anchor={button} onClose={close} label={copy.menu.options}>
+          {item("link", copy.menu.copyLink, () => {
+            close();
+            void copyWithToast(shareUrl, copy.menu.linkCopied, copy.share.shareLink);
+          })}
+          {item("bookmark", isSaved ? copy.menu.removeSaved : copy.menu.savePost, () => {
+            close();
+            start(() => toggleSaved(postId, locale, signIn));
+          })}
+          {own ? (
+            <>
+              {edit
+                ? item("edit", copy.menu.editPost, () => {
+                    close();
+                    if (edit.mode === "poll" && edit.votes > 0) {
+                      toast.error(copy.composer.pollLocked);
+                      return;
+                    }
+                    setModal("edit");
+                  })
+                : null}
+              {item("close", copy.menu.deletePost, () => {
+                close();
+                setModal("delete");
+              })}
+            </>
+          ) : (
+            <>
+              {item("hide", copy.menu.hide, () => {
+                close();
+                if (signIn) return go(signIn);
+                start(async () => {
+                  const result = await hidePostAction(postId);
+                  if (result.ok) {
+                    markGone(postId);
+                    toast.success(copy.menu.hidden);
+                  } else toast.error(copy.menu.generic);
+                });
+              })}
+              {item("flag", copy.menu.report, () => {
+                close();
+                if (signIn) return go(signIn);
+                setModal("report");
+              })}
+            </>
+          )}
+        </Popup>
+      ) : null}
+      {modal === "delete" ? (
+        <Modal title={copy.menu.deleteTitle} size="narrow" closeLabel={copy.menu.cancel} onClose={() => setModal(null)}>
+          <p className="sub">{copy.menu.deleteBody}</p>
+          <div className="form-footer">
+            <button type="button" className="btn" onClick={() => setModal(null)}>
+              {copy.menu.cancel}
+            </button>
+            <button
+              type="button"
+              className="btn primary"
+              disabled={pending}
+              onClick={() =>
+                start(async () => {
+                  const result = await deletePostAction(postId);
+                  if (!result.ok) {
+                    toast.error(copy.menu.generic);
+                    return;
+                  }
+                  setModal(null);
+                  markGone(postId);
+                  toast.success(copy.menu.deleted);
+                  // design confirm-delete-post: back to the feed.
+                  if (/\/post\//.test(window.location.pathname)) router.push(feedPath(locale));
+                  router.refresh();
+                })
+              }
+            >
+              <Icon name="check" /> {copy.menu.deletePost}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
+      {modal === "report" ? (
+        <Modal title={copy.menu.reportTitle} closeLabel={copy.menu.cancel} onClose={() => setModal(null)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              start(async () => {
+                const result = await reportPostReasonAction(postId, reason, context);
+                if (!result.ok) {
+                  if (result.error === "signin") return go(signIn ?? "/sign-in");
+                  toast.error(copy.menu.generic);
+                  return;
+                }
+                setModal(null);
+                setContext("");
+                toast.success(result.state === "already" ? copy.menu.alreadyReported : copy.menu.reported);
+              });
+            }}
+          >
+            <label className="field">
+              <span>{copy.menu.reason}</span>
+              <select name="reason" value={reason} onChange={(event) => setReason(event.target.value as ReportReason)}>
+                {REPORT_REASONS.map((key) => (
+                  <option key={key} value={key}>
+                    {copy.menu.reasons[key]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="field">
+              <span>{copy.menu.context}</span>
+              <textarea name="context" maxLength={REPORT_CONTEXT_MAX} placeholder={copy.menu.contextPlaceholder} value={context} onChange={(event) => setContext(event.target.value)} />
+            </label>
+            <div className="form-footer">
+              <button type="button" className="btn" onClick={() => setModal(null)}>
+                {copy.menu.cancel}
+              </button>
+              <button type="submit" className="btn primary" disabled={pending}>
+                <Icon name="flag" /> {copy.menu.submitReport}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+      {modal === "edit" && edit ? (
+        <ComposeModal
+          locale={locale}
+          author={author}
+          visitor={false}
+          initial={{ ...edit, id: postId }}
+          join={{ signUp: "/sign-up", signIn: "/sign-in" }}
+          onClose={() => setModal(null)}
+          onDone={() => {
+            setModal(null);
+            router.refresh();
+          }}
+        />
+      ) : null}
+    </>
+  );
+}

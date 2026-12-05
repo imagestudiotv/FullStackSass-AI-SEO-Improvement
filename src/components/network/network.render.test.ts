@@ -23,6 +23,8 @@ const data = vi.hoisted(() => ({
   profile: null as unknown,
   forced: false,
   ad: null as unknown,
+  sponsored: [] as unknown[],
+  post: null as unknown,
 }));
 
 vi.mock("next/link", async () => {
@@ -43,6 +45,10 @@ vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/club/actions", () => ({}));
 // Network wave 2 (engagement): its actions and reads (engage.render.test.ts tests them with data).
 vi.mock("@/lib/club/engage-actions", () => ({}));
+// The feed gap build: its actions, the infinite scroll's action, the sponsored placement under the composer.
+vi.mock("@/lib/club/feed-actions", () => ({}));
+vi.mock("./feed-load", () => ({}));
+vi.mock("@/lib/club/promotions", () => ({ sponsoredPosts: async () => data.sponsored }));
 vi.mock("@/lib/club/engage-data", () => ({
   NO_EXTRAS: { comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set() },
   postExtras: async () => ({ comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set() }),
@@ -54,7 +60,7 @@ vi.mock("@/lib/club/viewer", () => ({
   loadViewer: async () => data.viewer,
   viewerMarks: async (viewer: ClubViewer) => ({ upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own: new Set(viewer.profiles.map((p) => p.id)) }),
 }));
-vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
+vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
 vi.mock("@/lib/club/profiles", () => ({
   isMissingClubSchema: () => false,
@@ -80,6 +86,7 @@ vi.mock("@/app/(marketing)/discover/[slug]/profile-view", () => ({
 
 import { ExplorePage } from "./explore-page";
 import { FeedPage } from "./feed-page";
+import { PostPage } from "./post-page";
 import { ProfilePage } from "./profile-page";
 
 const VISITOR: ClubViewer = { signedIn: false, userId: null, profiles: [], acting: null, unread: 0 };
@@ -123,6 +130,8 @@ beforeEach(() => {
   data.profile = null;
   data.forced = false;
   data.ad = null;
+  data.sponsored = [];
+  data.post = null;
 });
 
 describe("the feed", () => {
@@ -133,10 +142,14 @@ describe("the feed", () => {
     expect(html).toContain("Get discovered.");
     expect(html).toContain('href="/sign-up"');
     expect(html).toContain("Start a post");
-    expect(html).toContain('href="/network?topic=Growth"');
+    expect(html).toContain('href="/network/trending?topic=Growth"');
     expect(html).toContain("Business 6");
-    expect(html).toContain('rel="nofollow ugc noopener noreferrer"');
+    expect(html).toContain('rel="noopener noreferrer nofollow ugc"');
+    // After the 5th post, never after the last one.
     expect(html.match(/class="adsbygoogle"/g)).toHaveLength(1);
+    // The composer's four tools, the share menu, the views and the end of the feed.
+    for (const word of ["Photo", "Video", "Post with background", "Poll", "Share", "You&#x27;re all caught up."]) expect(html).toContain(word);
+    expect(html).toContain('href="/post/20000000-0000-4000-8000-000000000001#commentsSection"');
     expect(html).toContain("Network menu");
     // A visitor's actions lead to sign-in and back.
     expect(html).toContain("/sign-in?next=%2Fnetwork");
@@ -148,14 +161,57 @@ describe("the feed", () => {
     expect(html).toContain("My Shop");
     expect(html).toContain('href="/@my-shop"');
     expect(html).toContain('href="/network/messages"');
-    expect(html).toContain("No posts yet");
+    expect(html).toContain("Nothing in this feed yet");
+    expect(html).toContain('href="/network/explore"');
     expect(html).not.toContain("Get discovered.");
+  });
+
+  it("puts a promoted post under the composer, labelled, in place of Follow, with sponsored links", async () => {
+    data.sponsored = [{ item: post(7, { linkUrl: "https://promo.example/" }), label: "sponsored" }];
+    data.posts = [post(1)];
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    expect(html).toContain("Sponsored placement");
+    expect(html.indexOf("Sponsored placement")).toBeLessThan(html.indexOf("Sort posts"));
+    expect(html).toContain('id="sponsored-20000000-0000-4000-8000-000000000007"');
+    expect(html).toContain('href="https://promo.example/" target="_blank" rel="noopener noreferrer nofollow sponsored"');
+  });
+
+  it("shows a member's own post with You, and photo, video and background posts", async () => {
+    data.viewer = MEMBER;
+    data.posts = [
+      post(1, { author: { id: OWNED.id, handle: OWNED.handle, businessName: OWNED.businessName, logoUrl: null, team: false }, background: "bg3", body: "Big news #Launch" }),
+      post(2, { imageUrl: "https://cdn.example/a.webp" }),
+      post(3, { body: "", videoUrl: "https://cdn.example/v.mp4", videoName: "tour.mp4" }),
+    ];
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    expect(html).toContain('<span class="chip neutral">You</span>');
+    expect(html).toContain('class="post-background-card social-bg-post" style="background:linear-gradient(145deg,#f65c39,#c91d58)"');
+    expect(html).toContain('<div class="bg-copy">Big news #Launch</div>');
+    expect(html).toContain('href="/network/trending?topic=Launch"');
+    expect(html).toContain('src="https://cdn.example/a.webp" alt="Attached post image"');
+    expect(html).toContain('<video class="feed-video" src="https://cdn.example/v.mp4" controls="" playsInline="" preload="metadata">');
   });
 
   it("is in the page's language", async () => {
     const html = await render(FeedPage({ locale: "it", search: {} }));
     expect(html).toContain(NETWORK_COPY.it.join.titleLine);
     expect(html).toContain('href="/it/network/explore"');
+  });
+});
+
+describe("a post's discussion page", () => {
+  it("shows the post in full with its discussion and the way back", async () => {
+    data.post = post(1, { body: `${"word ".repeat(80)}#Growth` });
+    const html = await render(PostPage({ locale: "en", id: "20000000-0000-4000-8000-000000000001" }));
+    expect(html).toContain("Back to feed");
+    expect(html).toContain("Discussion (0)");
+    expect(html).not.toContain("See more");
+  });
+
+  it("says when the post is gone, in the reader's language", async () => {
+    const html = await render(PostPage({ locale: "fr", id: "20000000-0000-4000-8000-000000000009" }));
+    expect(html).toContain("Publication introuvable");
+    expect(html).toContain('href="/fr/network"');
   });
 });
 

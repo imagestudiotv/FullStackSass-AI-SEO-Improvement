@@ -100,6 +100,9 @@ export const config = {
     "/:locale/network/:path*",
     "/@:handle",
     "/:locale/@:handle",
+    // A Network post's discussion page (components/network/post-page.tsx).
+    "/post/:path*",
+    "/:locale/post/:path*",
     "/audit",
     "/:locale/audit",
     // The growth plan: one visitor's website, per request.

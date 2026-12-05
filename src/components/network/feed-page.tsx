@@ -2,32 +2,38 @@ import "server-only";
 
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment } from "react";
 
-import { AD_EVERY, FEED_MAX, FEED_PAGE_SIZE } from "@/lib/club/config";
-import { listFeed, trendingTopics, type FeedPost, type FeedSort } from "@/lib/club/feed";
-import { feedPath } from "@/lib/club/links";
-import { isMissingClubSchema, miniRanking, type ClubCard } from "@/lib/club/profiles";
-import { timeAgo } from "@/lib/club/time";
-import { loadViewer, viewerMarks } from "@/lib/club/viewer";
+import { FEED_MAX, FEED_PAGE_SIZE } from "@/lib/club/config";
 import { loadEngageSummary, postExtras } from "@/lib/club/engage-data";
+import { trendingTopics, type FeedPost, type FeedSort } from "@/lib/club/feed";
+import { explorePath, feedPath } from "@/lib/club/links";
+import { isMissingClubSchema, miniRanking, type ClubCard } from "@/lib/club/profiles";
+import type { PromotionLabel } from "@/lib/club/pay-config";
+import { sponsoredPosts } from "@/lib/club/promotions";
+import { timeAgo } from "@/lib/club/time";
+import { loadViewer, viewerMarks, type ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
-import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { NETWORK_COPY } from "@/lib/i18n/network";
+import { FEED_COPY } from "@/lib/i18n/network-feed";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
 import { Composer } from "./composer";
+import { feedBatch, countImpressions } from "./feed-items";
+import { FeedStream } from "./feed-stream";
 import { Icon } from "./icon";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
-import { NetworkShell, signInHref } from "./shell";
+import { NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
 import { SortSelect } from "./sort-select";
-// The paid side (docs/network.md "Monetisation"): no ads for Pro, labelled sponsored slots.
-import { networkAdFor, SponsoredChip, withSponsoredPosts } from "./pay/sponsored";
+// The paid side (docs/network.md "Monetisation"): the labelled chip of a paid placement.
+import { SponsoredChip } from "./pay/sponsored";
 
 /**
  * /network - the Network's landing: the community feed (the design's
- * feedPage, visitor and member views), in every language.
+ * feedPage, visitor and member views), in every language: the composer, the
+ * sponsored placement under it (Promote a Post), the sort, the stream with
+ * its infinite scroll and the end of the feed, or the empty state.
  */
 
 export function feedMetadata(locale: Locale): Metadata {
@@ -35,7 +41,7 @@ export function feedMetadata(locale: Locale): Metadata {
   return { title: { absolute: copy.metaTitle }, description: copy.metaDescription, ...publicPageMetadata("/network", { locale }) };
 }
 
-export type FeedSearch = { sort?: string; topic?: string; limit?: string };
+export type FeedSearch = { sort?: string; topic?: string; limit?: string; compose?: string };
 
 /** The rails' data, shared by every Network page; empty before migration 0110. */
 export async function railData(): Promise<{ ranking: ClubCard[]; topics: { topic: string; posts: number }[] }> {
@@ -48,45 +54,72 @@ export async function railData(): Promise<{ ranking: ClubCard[]; topics: { topic
   }
 }
 
+/** The design's sponsoredFeed: one running Promote a Post, in full, under "Sponsored placement". */
+async function SponsoredSlot({ locale, viewer, here }: { locale: Locale; viewer: ClubViewer; here: string }) {
+  let entry: { item: FeedPost; label: PromotionLabel } | undefined;
+  try {
+    [entry] = await sponsoredPosts(1);
+  } catch (error) {
+    if (!isMissingClubSchema(error)) throw error;
+  }
+  if (!entry) return null;
+  const post = entry.item;
+  const [marks, extras] = await Promise.all([viewerMarks(viewer, { postIds: [post.id], profileIds: [post.author.id] }), postExtras([post], viewer)]);
+  await countImpressions([post], viewer);
+  const copy = NETWORK_COPY[locale].feed;
+  const now = new Date();
+  return (
+    <div>
+      <div className="adlabel" style={{ padding: "0 3px 6px" }}>
+        {FEED_COPY[locale].feed.sponsoredPlacement}
+      </div>
+      <PostCard
+        post={post}
+        locale={locale}
+        copy={copy}
+        when={timeAgo(post.createdAt, now, copy)}
+        upvoted={marks.upvotedPosts.has(post.id)}
+        following={marks.following.has(post.author.id)}
+        own={marks.own.has(post.author.id)}
+        signIn={viewer.signedIn ? null : signInHref(here)}
+        badge={<SponsoredChip label={entry.label} locale={locale} />}
+        sponsored
+        engage={postEngageProps(post, extras, locale, now, postEngageCopy(locale))}
+      />
+    </div>
+  );
+}
+
 export async function FeedPage({ locale, search }: { locale: Locale; search: FeedSearch }) {
   const copy = NETWORK_COPY[locale];
+  const feedCopy = FEED_COPY[locale];
   const sort: FeedSort = search.sort === "latest" ? "latest" : "recommended";
   const topic = String(search.topic ?? "").replace(/^#/, "").slice(0, 30);
   const limit = Math.min(FEED_MAX, Math.max(FEED_PAGE_SIZE, Number.parseInt(search.limit ?? "", 10) || FEED_PAGE_SIZE));
   const viewer = await loadViewer();
-  let posts: FeedPost[] = [];
-  try {
-    posts = await listFeed({ sort, limit: limit + 1, topic: topic || null });
-  } catch (error) {
-    if (!isMissingClubSchema(error)) throw error;
-  }
-  const more = posts.length > limit;
-  posts = posts.slice(0, limit);
-  const placed = await withSponsoredPosts(posts, sort === "recommended" && !topic);
-  const placedPosts = placed.map(({ item }) => item);
-  const [rails, marks, ad, extras, engage] = await Promise.all([
-    railData(),
-    viewerMarks(viewer, { postIds: placedPosts.map((post) => post.id), profileIds: [...new Set(placedPosts.map((post) => post.author.id))] }),
-    networkAdFor(locale, viewer),
-    postExtras(placedPosts, viewer),
-    loadEngageSummary(viewer),
-  ]);
-  const engageCopy = postEngageCopy(locale);
-  const pollCopy = { ...ENGAGE_COPY[locale].polls, errors: { ...ENGAGE_COPY[locale].polls.errors, generic: ENGAGE_COPY[locale].common.generic } };
   const query = { sort: sort === "latest" ? "latest" : undefined, topic: topic || undefined };
   const here = feedPath(locale, query);
-  const signIn = viewer.signedIn ? null : signInHref(here);
-  const now = new Date();
+  const [batch, rails, engage, sponsored] = await Promise.all([
+    feedBatch({ locale, viewer, sort, topic: topic || null, offset: 0, limit, here }),
+    railData(),
+    loadEngageSummary(viewer),
+    topic ? Promise.resolve(null) : SponsoredSlot({ locale, viewer, here }),
+  ]);
+  // A visitor who writes and joins comes back here with ?compose=1 and the draft.
+  const back = feedPath(locale, { compose: 1 });
+  const acting = viewer.acting;
   return (
     <NetworkShell locale={locale} viewer={viewer} active="feed" here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       <div className="content-grid">
         <section className="feed-main">
           <Composer
-            copy={{ ...copy.feed, errors: copy.feed.errors }}
-            author={viewer.acting ? { name: viewer.acting.businessName, handle: viewer.acting.handle, logoUrl: viewer.acting.logoUrl } : null}
-            signInHref={signIn}
-            poll={pollCopy}
+            locale={locale}
+            author={acting ? { id: acting.id, name: acting.businessName, handle: acting.handle, logoUrl: acting.logoUrl } : null}
+            visitor={!viewer.signedIn}
+            autoOpen={search.compose === "1"}
+            join={{ signUp: `${SIGN_UP_HREF}?next=${encodeURIComponent(back)}`, signIn: signInHref(back) }}
           />
+          {sponsored}
           {topic ? (
             <div className="directory-query row between">
               <span>
@@ -106,39 +139,20 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
             ]}
             hrefs={{ recommended: feedPath(locale, { topic: query.topic }), latest: feedPath(locale, { sort: "latest", topic: query.topic }) }}
           />
-          <div id="feedStream" className="paged-feed">
-            {placed.length === 0 ? (
-              <div className="panel empty">
-                <Icon name="message" />
-                <h3>{copy.feed.emptyTitle}</h3>
-                <p>{copy.feed.emptyBody}</p>
-              </div>
-            ) : null}
-            {placed.map(({ item: post, label }, index) => (
-              <Fragment key={post.id}>
-                <PostCard
-                  post={post}
-                  locale={locale}
-                  copy={copy.feed}
-                  when={timeAgo(post.createdAt, now, copy.feed)}
-                  upvoted={marks.upvotedPosts.has(post.id)}
-                  following={marks.following.has(post.author.id)}
-                  own={marks.own.has(post.author.id)}
-                  signIn={signIn}
-                  badge={label ? <SponsoredChip label={label} locale={locale} /> : null}
-                  engage={postEngageProps(post, extras, locale, now, engageCopy)}
-                />
-                {ad && (index + 1) % AD_EVERY === 0 ? <div className="rgn-ad">{ad}</div> : null}
-              </Fragment>
-            ))}
-          </div>
-          {more ? (
-            <div className="feed-pagination">
-              <Link className="btn feed-load-button" href={feedPath(locale, { ...query, limit: limit + FEED_PAGE_SIZE })} scroll={false}>
-                <Icon name="plus" className="sm" /> {copy.feed.loadMore}
+          {batch.count === 0 ? (
+            <div className="panel empty">
+              <Icon name="message" />
+              <h3>{feedCopy.feed.emptyTitle}</h3>
+              <p>{feedCopy.feed.emptyBody}</p>
+              <Link className="btn primary" href={explorePath(locale)}>
+                {feedCopy.feed.exploreProfiles}
               </Link>
             </div>
-          ) : null}
+          ) : (
+            <FeedStream locale={locale} sort={sort} topic={topic} offset={batch.count} more={batch.more} fallbackHref={feedPath(locale, { ...query, limit: limit + FEED_PAGE_SIZE })}>
+              {batch.nodes}
+            </FeedStream>
+          )}
         </section>
       </div>
     </NetworkShell>

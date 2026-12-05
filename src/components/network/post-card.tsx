@@ -3,26 +3,39 @@ import type { ReactNode } from "react";
 
 import type { FeedPost } from "@/lib/club/feed";
 import { displayHost } from "@/lib/club/handles";
-import { feedPath, messagesPath, profilePath, UGC_REL } from "@/lib/club/links";
+import { profilePath } from "@/lib/club/links";
+import { backgroundCss, postPath, postTopics, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
-import type { NetworkCopy } from "@/lib/i18n/network";
 import { format } from "@/lib/i18n/format";
+import { NETWORK_PAY_COPY, type NetworkCopy } from "@/lib/i18n/network";
+import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { Avatar } from "./avatar";
-import { CopyLinkButton, FollowButton, PostMenu, PostUpvoteButton } from "./buttons";
+import { FollowButton, PostUpvoteButton } from "./buttons";
 import { PostEngage } from "./comments";
-import { SaveButton } from "./engage-buttons";
+import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
+import { MessageButton } from "./message-modal";
 import { PollCard } from "./poll";
 import type { PostEngageProps } from "./post-engage";
+import { PostFrame, PostMenu, PostSaveButton, type PostEditData } from "./post-menu";
 import { PostText } from "./post-text";
 import { RankButton } from "./rank-button";
+import { ShareMenu } from "./share-menu";
 
 /**
- * One post (the design's article.panel.post): the author's line with Follow,
- * Message and the "..." menu (report, or delete one's own), the text with
- * its hashtags, the link card, and the footer's upvote and share.
+ * One post (design postCard): the author's line with "You", "Sponsored" or
+ * Follow, Message and the "..." menu; the text with "See more" (whole on the
+ * discussion page), the poll, the topic chips, the photo / video /
+ * background card and the link card; the footer's Upvote, Comments, Views,
+ * Visit, Share and Save. A sponsored post's links are rel "sponsored".
  */
+
+/** The design's extLink rel: nofollow always, "sponsored" on a paid placement, else "ugc". */
+export function postLinkRel(sponsored: boolean): string {
+  return `noopener noreferrer nofollow ${sponsored ? "sponsored" : "ugc"}`;
+}
+
 export function PostCard({
   post,
   locale,
@@ -33,6 +46,7 @@ export function PostCard({
   own,
   signIn,
   badge,
+  sponsored = false,
   engage,
 }: {
   post: FeedPost;
@@ -46,14 +60,55 @@ export function PostCard({
   own: boolean;
   /** Sign-in address for a visitor; null when signed in. */
   signIn: string | null;
-  /** A label beside the author (the paid side's "Sponsored" chip, components/network/pay/sponsored.tsx). */
+  /** The paid side's label ("Sponsored" chip, components/network/pay/sponsored.tsx); it takes Follow's place. */
   badge?: ReactNode;
-  /** Network wave 2: comments, poll, reputation emblem, save (post-engage.ts); without it the base card. */
+  /** A paid placement (the feed's sponsored slot): its links are rel "sponsored". */
+  sponsored?: boolean;
+  /** Network wave 2: comments, poll, reputation emblem, save, views (post-engage.ts); without it the base card. */
   engage?: PostEngageProps | null;
 }) {
+  const feed = FEED_COPY[locale];
   const authorHref = profilePath(locale, post.author.handle);
+  const paid = sponsored || Boolean(badge);
+  const rel = postLinkRel(paid);
+  const background = backgroundCss(post.background);
+  const topics = postTopics(post.body);
+  const full = engage?.open ?? false;
+  const discussion = postPath(locale, post.id);
+  const shareUrl = `${SHARE_ORIGIN}${discussion}`;
+  const edit: PostEditData | null = own
+    ? {
+        mode: engage?.poll ? "poll" : background ? "background" : "normal",
+        text: post.body,
+        background: post.background ?? "",
+        imageUrl: post.imageUrl ?? null,
+        videoUrl: post.videoUrl ?? null,
+        videoName: post.videoName ?? null,
+        pollOptions: engage?.poll ? [...engage.poll.options] : ["", ""],
+        votes: engage?.poll?.total ?? 0,
+      }
+    : null;
+  const topAction = paid
+    ? (badge ?? <span className="chip amber">{NETWORK_PAY_COPY[locale].common.sponsored}</span>)
+    : own && !signIn
+      ? <span className="chip neutral">{feed.card.you}</span>
+      : (
+        <FollowButton
+          profileId={post.author.id}
+          initialOn={following}
+          labels={{ follow: copy.follow, following: copy.following }}
+          signInHref={signIn}
+          toasts={{ on: format(feed.menu.following, { name: post.author.businessName }), off: format(feed.menu.unfollowed, { name: post.author.businessName }) }}
+        />
+      );
+  const visit = post.linkUrl ? (
+    <a href={post.linkUrl} target="_blank" rel={rel} className="post-action">
+      {copy.visit} <Icon name="external" className="sm" />
+    </a>
+  ) : null;
+  const share = <ShareMenu url={shareUrl} title={post.body.slice(0, 200)} text={post.body} kind="post" name={post.author.businessName} handle={post.author.handle} locale={locale} />;
   return (
-    <article className="panel post" id={`post-${post.id}`}>
+    <PostFrame postId={post.id} id={`${paid ? "sponsored" : "post"}-${post.id}`} className="panel post">
       <div className="post-body">
         <div className="row post-head">
           <Link href={authorHref} aria-label={post.author.businessName}>
@@ -66,27 +121,60 @@ export function PostCard({
             </div>
             <div className="post-meta">
               @{post.author.handle} · {when}
+              {post.editedAt ? <span title={new Date(post.editedAt).toISOString()}> · {feed.card.edited}</span> : null}
             </div>
           </div>
-          {badge}
-          {own ? null : (
-            <>
-              <FollowButton profileId={post.author.id} initialOn={following} labels={{ follow: copy.follow, following: copy.following }} signInHref={signIn} />
-              <Link className="post-message" href={signIn ?? messagesPath(post.author.handle)} title={format(copy.messageTo, { name: post.author.businessName })}>
-                <Icon name="message" />
-                <span>{copy.message}</span>
-              </Link>
-            </>
-          )}
+          {topAction}
+          {own && !signIn ? null : <MessageButton handle={post.author.handle} name={post.author.businessName} logoUrl={post.author.logoUrl} locale={locale} />}
           <PostMenu
             postId={post.id}
-            own={own}
-            signInHref={signIn}
-            labels={{ options: copy.options, report: copy.report, reported: copy.reported, alreadyReported: copy.alreadyReported, remove: copy.remove, removed: copy.removed }}
+            own={own && !signIn}
+            locale={locale}
+            signIn={signIn}
+            shareUrl={shareUrl}
+            saved={engage?.saved ?? false}
+            edit={edit}
+            author={{ id: post.author.id, name: post.author.businessName, handle: post.author.handle, logoUrl: post.author.logoUrl }}
           />
         </div>
-        <PostText text={post.body} seeMore={copy.seeMore} topicBase={feedPath(locale)} />
+        {background || !post.body ? null : <PostText text={post.body} locale={locale} full={full} />}
         {engage?.poll ? <PollCard postId={post.id} initial={engage.poll} signIn={signIn} locale={locale} copy={engage.copy.polls} /> : null}
+        {topics.length > 0 ? (
+          <div className="post-tags">
+            {topics.map((topic) => (
+              <Link key={topic} className="post-hashtag" href={topicPath(locale, topic)}>
+                #{topic}
+              </Link>
+            ))}
+          </div>
+        ) : null}
+        {background ? (
+          <div className="post-visual">
+            <div className="post-background-card social-bg-post" style={{ background }}>
+              <div className="bg-copy">{post.body}</div>
+            </div>
+          </div>
+        ) : post.imageUrl ? (
+          <div className="post-visual">
+            {/* A member's photo from our storage (WebP, at most 1600 px wide). */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={post.imageUrl} alt={feed.card.attachedImage} loading="lazy" decoding="async" />
+          </div>
+        ) : post.videoUrl ? (
+          <div className="post-visual">
+            <video className="feed-video" src={post.videoUrl} controls playsInline preload="metadata" />
+          </div>
+        ) : post.videoName ? (
+          <div className="post-visual">
+            <div className="video-placeholder">
+              <span className="video-badge">
+                <ComposerIcon name="video" /> {feed.card.videoBadge}
+              </span>
+              <h4>{post.videoName}</h4>
+              <p>{feed.card.videoUnavailable}</p>
+            </div>
+          </div>
+        ) : null}
         {post.linkUrl ? (
           <div className="linkpreview">
             <Icon name="link" className="lg" />
@@ -94,7 +182,7 @@ export function PostCard({
               <div className="strong small">{displayHost(post.linkUrl)}</div>
               <div className="muted small wrap">{post.linkUrl}</div>
             </div>
-            <a href={post.linkUrl} target="_blank" rel={`${UGC_REL} noreferrer`} className="btn sm">
+            <a href={post.linkUrl} target="_blank" rel={rel} className="btn sm">
               {copy.visit} <Icon name="external" className="sm" />
             </a>
           </div>
@@ -104,20 +192,26 @@ export function PostCard({
         <PostEngage
           postId={post.id}
           comments={engage.comments}
-          upvote={<PostUpvoteButton postId={post.id} initialOn={upvoted} initialCount={post.upvotes} word={copy.upvote} signInHref={signIn} />}
-          save={<SaveButton targetType="post" targetId={post.id} initialOn={engage.saved} labels={engage.copy.save} signInHref={signIn} />}
-          share={<CopyLinkButton path={`${authorHref}#post-${post.id}`} label={copy.share} copiedLabel={copy.copied} />}
+          upvote={<PostUpvoteButton postId={post.id} initialOn={upvoted} initialCount={post.upvotes} word={feed.card.upvote} signInHref={signIn} />}
+          save={<PostSaveButton postId={post.id} initialOn={engage.saved} locale={locale} signIn={signIn} />}
+          share={share}
+          visit={visit}
+          views={engage.views ?? 0}
           signIn={signIn}
           copy={engage.copy.comments}
-          initiallyOpen={engage.open}
+          locale={locale}
+          rank={engage.copy.rank}
+          discussionHref={`${discussion}#commentsSection`}
+          full={full}
         />
       ) : (
         <div className="post-footer">
-          <PostUpvoteButton postId={post.id} initialOn={upvoted} initialCount={post.upvotes} word={copy.upvote} signInHref={signIn} />
+          <PostUpvoteButton postId={post.id} initialOn={upvoted} initialCount={post.upvotes} word={feed.card.upvote} signInHref={signIn} />
           <span className="grow" />
-          <CopyLinkButton path={`${authorHref}#post-${post.id}`} label={copy.share} copiedLabel={copy.copied} />
+          {visit}
+          {share}
         </div>
       )}
-    </article>
+    </PostFrame>
   );
 }

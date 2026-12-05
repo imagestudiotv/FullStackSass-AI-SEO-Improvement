@@ -220,6 +220,9 @@ export function shareEmbedCode(input: { url: string; name: string; text: string;
   return `<blockquote class="repget-network-${kind}" cite="${escapeHtml(url)}" style="border-left:3px solid #ff783d;padding:16px;margin:16px 0;font-family:system-ui,sans-serif;line-height:1.55"><p><strong>${escapeHtml(name)}</strong> ${escapeHtml(input.onNetwork)}</p><p style="white-space:pre-wrap">${escapeHtml(text.slice(0, 1200))}</p><p><a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(input.viewLabel)}</a></p></blockquote>`;
 }
 
+/** The infinite scroll loads this many posts at a time (design loadFeedBatch). */
+export const FEED_BATCH = 5;
+
 /** A feed position gets the ad after it (design renderFeedStream): every 5th post, never after the very last one. */
 export function adAfter(index: number, total: number, more: boolean, every: number): boolean {
   return (index + 1) % every === 0 && (more || index < total - 1);

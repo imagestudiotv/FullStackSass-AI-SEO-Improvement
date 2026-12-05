@@ -118,6 +118,8 @@ describe("localePath", () => {
       "/blog/category/[category]": [],
       // Network profiles (/@<handle> is rewritten here): database pages (lib/club/links.ts).
       "/network/u/[handle]": [],
+      // A Network post's discussion page (/post/<id>): database pages (lib/club/post-rules.ts postPath).
+      "/post/[id]": [],
       // Stories added in Admin -> Success stories: database pages, canonical in English (story-page.tsx).
       "/success-stories/[slug]": [],
     };
