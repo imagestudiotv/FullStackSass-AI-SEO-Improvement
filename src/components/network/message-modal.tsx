@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
 import { sendMessageAction } from "@/lib/club/actions";
@@ -17,6 +16,7 @@ import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { showToast } from "./profile-toast";
+import { askToJoin } from "./shell-events";
 
 /**
  * "Message" in place (the design's contactModal + messageQuotaMarkup): a
@@ -29,7 +29,6 @@ import { showToast } from "./profile-toast";
  */
 export function MessageButton({ handle, name, logoUrl, locale, className = "post-message", label }: { handle: string; name: string; logoUrl: string | null; locale: Locale; className?: string; label?: string }) {
   const copy = MESSAGE_MODAL_COPY[locale];
-  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<MessageTarget | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -47,7 +46,7 @@ export function MessageButton({ handle, name, logoUrl, locale, className = "post
         return;
       }
       if (result.target.state === "signin") {
-        router.push(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
+        askToJoin(`/sign-in?next=${encodeURIComponent(window.location.pathname + window.location.search)}`);
         return;
       }
       if (result.target.state === "own") {

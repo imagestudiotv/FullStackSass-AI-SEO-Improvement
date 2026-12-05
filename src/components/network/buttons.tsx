@@ -6,11 +6,12 @@ import { followProfileAction, upvotePostAction, upvoteProfileAction } from "@/li
 
 import { Icon } from "./icon";
 import { showToast } from "./profile-toast";
+import { askToJoin } from "./shell-events";
 
 /**
  * The Network's buttons that act (lib/club/actions.ts). Signed out, each
- * one leads to sign-in and back (the design's join prompt); the server
- * decides everything again.
+ * one opens the shell's join prompt (design showJoinPrompt; sign-in and
+ * back where no shell is on the page); the server decides everything again.
  */
 
 function go(href: string) {
@@ -63,7 +64,7 @@ export function UpvoteProfileButton({
       title={disabled ? ownTitle : undefined}
       disabled={disabled || pending}
       onClick={() => {
-        if (signInHref) return go(signInHref);
+        if (signInHref) return askToJoin(signInHref);
         start(async () => {
           const result = await upvoteProfileAction(profileId);
           if (result.ok) {
@@ -108,7 +109,7 @@ export function FollowButton({
       aria-pressed={on}
       disabled={pending}
       onClick={() => {
-        if (signInHref) return go(signInHref);
+        if (signInHref) return askToJoin(signInHref);
         start(async () => {
           const result = await followProfileAction(profileId);
           if (result.ok) {
@@ -136,7 +137,7 @@ export function PostUpvoteButton({ postId, initialOn, initialCount, word, signIn
       aria-pressed={state.on}
       disabled={pending}
       onClick={() => {
-        if (signInHref) return go(signInHref);
+        if (signInHref) return askToJoin(signInHref);
         start(async () => {
           const result = await upvotePostAction(postId);
           if (result.ok) setState({ on: result.on, count: result.count });

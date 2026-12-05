@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { toggleSaveAction } from "@/lib/club/engage-actions";
 
 import { EngageIcon } from "./engage-icon";
+import { askToJoin } from "./shell-events";
 
 /** The design's icon-only "Save profile" (aBtn save-profile: .iconbtn, "on" when saved). */
 export function SaveIconButton({ profileId, initialOn, labels, signInHref }: { profileId: string; initialOn: boolean; labels: { save: string; saved: string }; signInHref: string | null }) {
@@ -21,7 +22,7 @@ export function SaveIconButton({ profileId, initialOn, labels, signInHref }: { p
       aria-label={labels.save}
       disabled={pending}
       onClick={() => {
-        if (signInHref) return router.push(signInHref);
+        if (signInHref) return askToJoin(signInHref);
         start(async () => {
           const result = await toggleSaveAction("profile", profileId);
           if (result.ok) setOn(result.on);

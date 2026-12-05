@@ -18,6 +18,7 @@ import { Modal } from "./modal";
 import { Popup } from "./popup";
 import { copyWithToast } from "./share-menu";
 import { markGone, setSaved, useGone, useSaved } from "./post-store";
+import { askToJoin } from "./shell-events";
 
 /**
  * A post's "..." menu (design post-menu): Copy post link and Save post /
@@ -44,7 +45,7 @@ export function PostFrame({ postId, id, className, children }: { postId: string;
 
 async function toggleSaved(postId: string, locale: Locale, signIn: string | null) {
   const copy = FEED_COPY[locale].menu;
-  if (signIn) return go(signIn);
+  if (signIn) return askToJoin(signIn);
   const result = await toggleSaveAction("post", postId);
   if (result.ok) {
     setSaved(postId, result.on);
@@ -151,7 +152,7 @@ export function PostMenu({
             <>
               {item("hide", copy.menu.hide, () => {
                 close();
-                if (signIn) return go(signIn);
+                if (signIn) return askToJoin(signIn);
                 start(async () => {
                   const result = await hidePostAction(postId);
                   if (result.ok) {
@@ -162,7 +163,7 @@ export function PostMenu({
               })}
               {item("flag", copy.menu.report, () => {
                 close();
-                if (signIn) return go(signIn);
+                if (signIn) return askToJoin(signIn);
                 setModal("report");
               })}
             </>

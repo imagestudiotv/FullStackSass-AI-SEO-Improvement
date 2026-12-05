@@ -16,6 +16,7 @@ import { Avatar } from "./avatar";
 import { EngageIcon } from "./engage-icon";
 import { LinkedText } from "./post-text";
 import { RankButton, type RankCopy } from "./rank-button";
+import { askToJoin } from "./shell-events";
 
 /**
  * A post's footer and its discussion (design postCard footer, commentsHTML,
@@ -133,7 +134,7 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
               disabled={pending || item.own}
               title={item.own ? copy.errors.own : upvoteWord}
               onClick={() => {
-                if (signIn) return go(signIn);
+                if (signIn) return askToJoin(signIn);
                 start(async () => {
                   const result = await upvoteCommentAction(item.id);
                   if (result.ok) setVote({ on: result.on, count: result.count });
@@ -143,7 +144,7 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
             >
               <EngageIcon name="up" className="sm" /> {vote.count} <span>{upvoteWord}</span>
             </button>
-            <button type="button" onClick={() => (signIn ? go(signIn) : setReplying(true))}>
+            <button type="button" onClick={() => (signIn ? askToJoin(signIn) : setReplying(true))}>
               <EngageIcon name="message" className="sm" /> {copy.reply}
             </button>
             {item.own ? (
@@ -164,7 +165,7 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
                 type="button"
                 disabled={pending}
                 onClick={() => {
-                  if (signIn) return go(signIn);
+                  if (signIn) return askToJoin(signIn);
                   start(async () => {
                     const result = await reportCommentAction(item.id);
                     setNote(result.ok ? (result.state === "already" ? copy.alreadyReported : copy.reported) : copy.alreadyReported);
@@ -287,9 +288,9 @@ export function PostEngage({
             <Comment key={comment.id} item={comment} depth={0} context={context} />
           ))}
           {signIn ? (
-            <a className="btn primary sm" href={signIn}>
+            <button type="button" className="btn primary sm" onClick={() => askToJoin(signIn)}>
               {copy.send}
-            </a>
+            </button>
           ) : (
             <CommentForm postId={postId} parentId={null} placeholder={copy.placeholder} submit={copy.send} onDone={context.refresh} copy={copy} locale={locale} />
           )}

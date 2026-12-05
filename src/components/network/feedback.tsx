@@ -14,6 +14,7 @@ import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { RankButton, type RankCopy } from "./rank-button";
 import { showToast } from "./profile-toast";
+import { askToJoin } from "./shell-events";
 
 /**
  * The profile's feedback (the design's feedbackPanel, feedbackList,
@@ -58,7 +59,7 @@ function Branch({ node, depth, common, replying, setReplying }: { node: Feedback
   const [pending, start] = useTransition();
   const guard = () => {
     if (signInHref) {
-      window.location.assign(signInHref);
+      askToJoin(signInHref);
       return false;
     }
     return true;
@@ -250,7 +251,7 @@ export function FeedbackPanel({
           className="feedback-form"
           onSubmit={(event) => {
             event.preventDefault();
-            if (signInHref) return window.location.assign(signInHref);
+            if (signInHref) return askToJoin(signInHref);
             setError(null);
             start(async () => {
               const result = await postFeedbackAction({ profileId, body: text }).catch(() => null);

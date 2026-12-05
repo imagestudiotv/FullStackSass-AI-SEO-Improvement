@@ -75,7 +75,11 @@ export function NetworkOverlays(props: OverlayProps) {
     [props.signedIn, props.pro],
   );
   useEffect(() => {
-    const onOpen = (event: Event) => show((event as CustomEvent<NetworkModal>).detail);
+    const onOpen = (event: Event) => {
+      // Taken: the caller (shell-events.ts) does not fall back to a navigation.
+      event.preventDefault();
+      show((event as CustomEvent<NetworkModal>).detail);
+    };
     window.addEventListener(OPEN_MODAL_EVENT, onOpen);
     return () => window.removeEventListener(OPEN_MODAL_EVENT, onOpen);
   }, [show]);

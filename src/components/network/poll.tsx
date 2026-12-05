@@ -12,6 +12,7 @@ import type { EngageCopy } from "@/lib/i18n/network-engage";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { EngageIcon } from "./engage-icon";
+import { askToJoin } from "./shell-events";
 
 /**
  * A poll in a post (design pollCard): the choices until one votes (one vote
@@ -51,7 +52,7 @@ export function PollCard({ postId, initial, signIn, locale, copy }: { postId: st
               className="poll-choice"
               disabled={pending}
               onClick={() => {
-                if (signIn) return window.location.assign(signIn);
+                if (signIn) return askToJoin(signIn);
                 setError(null);
                 start(async () => {
                   const result = await votePollAction(postId, index);

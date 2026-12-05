@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition, type ReactNode } from "react";
 import { challengeAction, claimRewardAction, markNotificationsReadAction, toggleSaveAction } from "@/lib/club/engage-actions";
 
 import { EngageIcon, type EngageIconName } from "./engage-icon";
+import { askToJoin } from "./shell-events";
 
 /**
  * The engagement wave's small buttons that act (lib/club/engage-actions.ts).
@@ -160,7 +161,7 @@ export function SaveButton({
       title={on ? labels.saved : labels.save}
       disabled={pending}
       onClick={() => {
-        if (signInHref) return go(signInHref);
+        if (signInHref) return askToJoin(signInHref);
         start(async () => {
           const result = await toggleSaveAction(targetType, targetId);
           if (result.ok) setOn(result.on);
