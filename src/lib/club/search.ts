@@ -22,7 +22,7 @@ export type SearchResults = { profiles: SearchProfile[]; posts: SearchPost[] };
 const rpOf = sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id"), 0)`;
 
 function escapeLike(word: string): string {
-  return word.replace(/[\%_]/g, (c) => `\${c}`);
+  return word.replace(/[\\%_]/g, (c) => `\\${c}`);
 }
 
 export async function searchNetwork(query: string, executor: Executor = db): Promise<SearchResults> {

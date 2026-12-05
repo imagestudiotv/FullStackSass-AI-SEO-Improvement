@@ -163,7 +163,7 @@ export function compareBrands(a: RankedBrand, b: RankedBrand): number {
  * hidden profile) and shows "–".
  */
 export function brandRankingRows(top: RankedBrand[], mine: RankedBrand | null, minePosition: number | null): { brand: RankedBrand; position: number | null; mine: boolean }[] {
-  const rows = top.slice(0, 3).map((brand, index) => ({ brand, position: index + 1, mine: mine !== null && brand.id === mine.id }));
+  const rows: { brand: RankedBrand; position: number | null; mine: boolean }[] = top.slice(0, 3).map((brand, index) => ({ brand, position: index + 1, mine: mine !== null && brand.id === mine.id }));
   if (mine && !rows.some((row) => row.mine)) rows.push({ brand: mine, position: minePosition, mine: true });
   return rows;
 }

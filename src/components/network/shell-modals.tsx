@@ -83,13 +83,20 @@ export function NetworkOverlays(props: OverlayProps) {
   useEffect(() => {
     const key = params?.toString() ?? "";
     if (handled.current === key) return;
-    handled.current = key;
     const wanted = params ? modalFromParams(params) : null;
-    if (!wanted) return;
-    show(wanted);
-    // Taken off the address so a reload or a shared link does not reopen it.
-    const rest = withoutModalParams(window.location.search);
-    window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest}${window.location.hash}`);
+    if (!wanted) {
+      handled.current = key;
+      return;
+    }
+    // Opened from a callback once the address is read (the address is the external system here).
+    const timer = window.setTimeout(() => {
+      handled.current = key;
+      show(wanted);
+      // Taken off the address so a reload or a shared link does not reopen it.
+      const rest = withoutModalParams(window.location.search);
+      window.history.replaceState(window.history.state, "", `${window.location.pathname}${rest}${window.location.hash}`);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, [params, show]);
   const close = useCallback(() => setOpen(null), []);
   if (!open) return null;
