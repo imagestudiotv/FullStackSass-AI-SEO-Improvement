@@ -1,8 +1,10 @@
 import { randomBytes } from "node:crypto";
+import { getSessionCookie } from "better-auth/cookies";
 import { NextResponse, type NextRequest } from "next/server";
 
 import { adsenseConfig, isBlogPath, isNetworkPath } from "./lib/ads/adsense-config";
 import { REQUEST_PATH_HEADER } from "./lib/auth/next";
+import { memberViewRoute, memberViewTarget } from "./lib/club/member-view";
 import { rewardedAdsConfig } from "./lib/earn/rewarded-ads-config";
 import { contentSecurityPolicy, cspHeaderName, cspIntegrations, cspMode } from "./lib/security-headers";
 
@@ -38,7 +40,15 @@ export function proxy(request: NextRequest) {
   // after sign-in (lib/auth/sign-in-redirect.ts). Always overwritten - never a
   // value the caller sent. In development too: only the CSP is production-only.
   headers.set(REQUEST_PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
-  if (process.env.NODE_ENV !== "production") return NextResponse.next({ request: { headers } });
+  // The design's member view: with a session cookie, a public Network page (feed, Explore, Trending,
+  // a profile, a discussion) is drawn inside the dashboard, at the same address (lib/club/member-view.ts).
+  // Only the cookie's presence is checked here; the app layout checks the session itself.
+  const member = getSessionCookie(request) ? memberViewRoute(request.nextUrl.pathname) : null;
+  const forward = () =>
+    member
+      ? NextResponse.rewrite(new URL(`${memberViewTarget(member)}${request.nextUrl.search}`, request.url), { request: { headers } })
+      : NextResponse.next({ request: { headers } });
+  if (process.env.NODE_ENV !== "production") return forward();
   const nonce = randomBytes(24).toString("base64");
   // Written out so Next inlines each one at build, as in the browser bundles.
   const integrations = cspIntegrations({
@@ -60,7 +70,7 @@ export function proxy(request: NextRequest) {
   headers.set("x-nonce", nonce);
   headers.set("Content-Security-Policy", policy);
   headers.delete("Content-Security-Policy-Report-Only");
-  const response = NextResponse.next({ request: { headers } });
+  const response = forward();
   const mode = effectiveCspMode(process.env.REPGET_CSP_MODE, process.env.CSP_MODE);
   // One policy per response: the baseline next.config.ts adds is replaced, not doubled.
   response.headers.delete(cspHeaderName(mode === "enforce" ? "report-only" : "enforce"));

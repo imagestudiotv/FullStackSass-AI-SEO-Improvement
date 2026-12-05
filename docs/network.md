@@ -171,11 +171,13 @@ backfill only runs when an administrator presses its button.
 
 ## Notes and known gaps (base wave, 2026-12-04)
 
-- **Where members see it.** The public pages (/network, /network/explore, /@handle) use the
-  marketing shell for everyone; a signed-in member sees their profile card instead of the join
-  panel and the menu unlocks. Messages and profile editing are app pages (dashboard shell), and
-  the app sidebar has a "Network" entry (lib/nav-items.ts). The design's member view puts the
-  whole feed inside the dashboard shell; that would need a cookie-based rewrite and is not built.
+- **Where members see it.** Visitors see the public pages (/network, /network/explore,
+  /network/trending, /@handle, /post/<id>) in the marketing shell. A request with a session cookie
+  is rewritten by the proxy (src/proxy.ts, lib/club/member-view.ts) to the internal route
+  app/(site)/(app)/network-in-app, so a member sees the same pages inside the dashboard (sidebar,
+  header, bell) at the same address, as in the design's member view. The app pages (messages,
+  notifications, ...) are in the dashboard shell too, and the app sidebar has a "Network" entry
+  (lib/nav-items.ts).
 - **Acting profile.** A member with several websites acts as their first visible profile on the
   public pages; the messages page has an "as" selector, and /network/profile?id= edits each.
 - **Team upvotes** go to every visible profile created in the last 7 days (backfilled ones

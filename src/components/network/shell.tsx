@@ -10,6 +10,7 @@ import { NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
 
 import { EngageIcon } from "./engage-icon";
 import { Icon } from "./icon";
+import { memberView } from "./member-view-state";
 import { MenuRow, NetworkRightColumn, RightExtras, ShellFixtures, SIGN_UP_HREF, signInHref, type RailMode } from "./network-frame";
 // The paid side (docs/network.md "Monetisation"): the website-click counter.
 import { ClickBeacon } from "./pay/click-beacon";
@@ -26,6 +27,11 @@ export { SIGN_UP_HREF, signInHref };
  * Network menu and the rail's cards on the right (network-frame.tsx), in
  * the design's order (arrangeNetworkRails). A member has no left column
  * (the design's member layout) - their account is the menu's head.
+ *
+ * A signed-in member reaches these pages through the proxy's member view
+ * (lib/club/member-view.ts): inside the dashboard, drawn like the app's
+ * Network pages (network-app-frame.tsx: .rgn-in-app > .dashboard-main-area >
+ * .member-layout), as the design's shell() does for a member.
  */
 
 export type ActiveItem = "feed" | "explore" | "trending" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
@@ -154,23 +160,27 @@ export function NetworkShell({
   const copy = NETWORK_COPY[locale];
   const visitor = !viewer.signedIn;
   const right: RightProps = { locale, viewer, active, here, topics, engage: engage ?? null, mode: mode ?? railModeOf(active) };
+  const inApp = !visitor && memberView().inApp;
+  const layout = (
+    <div className={`layout ${visitor ? "visitor-layout" : "member-layout member-only"}`}>
+      {visitor ? (
+        <aside className="network-left" aria-label={copy.join.kicker}>
+          <RegistrationPanel copy={copy.join} next={here} />
+        </aside>
+      ) : null}
+      <main className="main" id="main" tabIndex={-1}>
+        <MenuRow locale={locale} />
+        {children}
+      </main>
+      <Suspense fallback={<ShellRight {...right} rail={null} explore={[]} placeholder />}>
+        <LoadedShellRight {...right} />
+      </Suspense>
+    </div>
+  );
   return (
-    <div className="rgn" data-view={visitor ? "visitor" : "member"}>
+    <div className={inApp ? "rgn rgn-in-app" : "rgn"} data-view={visitor ? "visitor" : "member"}>
       <ClickBeacon />
-      <div className={`layout ${visitor ? "visitor-layout" : "member-layout member-only"}`}>
-        {visitor ? (
-          <aside className="network-left" aria-label={copy.join.kicker}>
-            <RegistrationPanel copy={copy.join} next={here} />
-          </aside>
-        ) : null}
-        <main className="main" id="main" tabIndex={-1}>
-          <MenuRow locale={locale} />
-          {children}
-        </main>
-        <Suspense fallback={<ShellRight {...right} rail={null} explore={[]} placeholder />}>
-          <LoadedShellRight {...right} />
-        </Suspense>
-      </div>
+      {inApp ? <div className="dashboard-main-area">{layout}</div> : layout}
     </div>
   );
 }
