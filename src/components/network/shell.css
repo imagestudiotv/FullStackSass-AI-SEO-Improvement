@@ -1,0 +1,113 @@
+/*
+ * The Network shell's styles (repget-network-rewards-edition.html), value for
+ * value, scoped under .rgn like network.css: the account popup, the search
+ * modal's results, the back-to-top button, "Your brand in the ranking", the
+ * invite modal's share grid, the Pro offer's split modal and the member
+ * layout inside the dashboard (.dashboard-main-area .member-layout at the
+ * design's breakpoints). Kept in its own file so the shell's rules have one
+ * home; imported by the shell's components.
+ */
+
+/* Account popup (design popupAt + account-menu). */
+.rgn .popup{position:fixed;z-index:60;min-width:214px;max-width:290px;background:var(--paper);border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 35px #18172520;padding:6px}
+.rgn .popup button,.rgn .popup a{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;border-radius:7px;color:var(--sub);font-size:12px;text-decoration:none}
+.rgn .popup button:hover,.rgn .popup a:hover{background:var(--soft);color:var(--ink)}
+.rgn .popup .icon{width:16px;height:16px;color:var(--muted)}
+.rgn .popup .menuhead{padding:9px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
+.rgn button.side-profile{width:100%;border:0;background:none;border-radius:9px}
+.rgn button.side-profile:hover{background:var(--soft)}
+.rgn .side-profile>.icon{color:var(--muted)}
+
+/* Search modal (design searchModal / searchResults). */
+.rgn .search-result{display:flex;align-items:center;gap:11px;width:100%;padding:12px 8px;text-align:left;border-bottom:1px solid var(--line);border-radius:7px}
+.rgn .search-result:hover{background:var(--soft)}
+.rgn .search-result b{display:block;font-size:13px}
+.rgn .search-result small{color:var(--muted);font-size:11px}
+.rgn .search-result:last-child{border:0}
+.rgn .live-search-label{font-size:11px;font-weight:750;color:var(--muted);text-transform:uppercase;letter-spacing:.08em;margin:19px 0 7px}
+.rgn .search-no-results{padding:18px 5px 5px}
+.rgn .live-search-results .search-result b{display:block;overflow-wrap:anywhere}
+
+/* Back to top (design #backToTop, updateBackToTop). */
+.rgn .back-to-top[hidden]{display:none!important}
+.rgn .back-to-top{position:fixed;right:max(15px,calc((100vw - var(--site-max))/2));bottom:24px;z-index:55;display:flex;align-items:center;justify-content:center;gap:7px;min-height:40px;padding:10px 14px;border:1px solid var(--line);border-radius:11px;background:var(--paper);color:var(--ink);box-shadow:0 6px 25px #15172216;font-size:12px;font-weight:650}
+.rgn .back-to-top .icon{width:17px;height:17px;transform:rotate(180deg)}
+.rgn .back-to-top:hover{border-color:var(--accent);color:var(--accent)}
+@media(max-width:1050px){.rgn .back-to-top{bottom:24px}}
+@media(max-width:740px){.rgn .back-to-top{bottom:77px;right:13px;padding:9px 11px}}
+
+/* Phone bottom bar: links as well as buttons (design .mobile-nav button). */
+@media(max-width:740px){
+.rgn .mobile-nav a{display:flex;align-items:center;flex-direction:column;gap:2px;color:var(--muted);font-size:10px;padding:4px 7px;text-decoration:none}
+.rgn .mobile-nav a.active{color:var(--accent);font-weight:750}
+}
+
+/* "Your brand in the ranking" (design brandRankingPanel). */
+.rgn .brand-ranking-panel{padding:15px!important}
+.rgn .brand-rank-kicker{display:flex;gap:5px;align-items:center;letter-spacing:.07em;color:var(--muted);font-size:10px;font-weight:750;margin:12px 0}
+.rgn .brand-ranking-list{display:grid;gap:4px}
+.rgn .brand-rank-row{display:flex;align-items:center;gap:7px;min-width:0;padding:7px 5px;border:1px solid transparent;border-radius:8px}
+.rgn .brand-rank-row.mine{background:var(--tint);border-color:#ff783d40}
+.rgn .brand-rank-position{font-size:12px;color:var(--muted);font-weight:750;min-width:15px;text-align:center}
+.rgn .brand-rank-name{min-width:0;display:flex;flex:1;align-items:center;gap:6px;text-align:left;font-weight:650;font-size:12px}
+.rgn .brand-rank-name span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgn .brand-rank-name .avatar{width:26px;height:26px;flex:none;border-radius:7px}
+.rgn .brand-rank-score{font-size:11px;font-weight:750;white-space:nowrap;color:var(--ink)}
+.rgn .ranking-link-offer{display:flex;width:100%;text-align:left;align-items:center;gap:9px;padding:12px 10px;border:1px solid #ffc8a7;border-radius:10px;background:var(--tint);color:var(--ink);margin:10px 0 4px;line-height:1.45;cursor:pointer}
+.rgn .ranking-link-offer:hover{border-color:var(--accent)}
+.rgn .ranking-link-icon{color:var(--accent);flex-shrink:0}
+.rgn .ranking-link-offer b{display:block;font-size:12px;font-weight:700}
+.rgn .ranking-link-offer small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
+
+/* Invite modal's channels (design networkInviteModal, shareIcon). */
+.rgn .share-symbol{width:21px;height:21px;flex-shrink:0;display:block;vertical-align:middle}
+.rgn .share-more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
+.rgn .share-more-grid button,.rgn .share-more-grid a{display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 5px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--ink);text-decoration:none}
+.rgn .share-more-grid button:hover,.rgn .share-more-grid a:hover{background:var(--soft)}
+.rgn .share-more-grid .share-symbol{width:32px;height:32px}
+.rgn .selected-share-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
+.rgn .selected-share-grid button,.rgn .selected-share-grid a{min-width:0}
+.rgn .selected-share-grid .share-symbol{width:30px;height:30px}
+@media(max-width:740px){.rgn .selected-share-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* The Pro offer (design networkProModal): the split modal without its head. */
+.rgn .modal.pro-split-modal{max-width:850px;max-height:92dvh;border-radius:19px}
+.rgn .pro-split-modal>.modal-head{display:none}
+.rgn .pro-split-modal>.modal-body{padding:0}
+
+/* The member layout inside the dashboard (design .dashboard-main-area .member-layout). The page's padding is the app's own <main>. */
+.rgn .dashboard-main-area .member-layout{display:grid;width:100%;max-width:1280px;grid-template-columns:minmax(0,1fr) 265px;gap:20px;align-items:start;margin:0 auto;min-height:0}
+.rgn .dashboard-main-area .main{width:100%;padding-bottom:30px;min-width:0}
+.rgn .dashboard-main-area .network-right{grid-column:auto;min-width:0}
+.rgn .dashboard-main-area .network-right .sidebar,.rgn .dashboard-main-area .panel{border-color:var(--line);box-shadow:none}
+.rgn .dashboard-main-area .network-right .sidebar{background:var(--paper);border-radius:12px}
+.rgn .dashboard-main-area .network-right-extras{display:flex;flex-direction:column;gap:12px}
+.rgn .dashboard-main-area .post-message span{display:inline}
+.rgn .dashboard-main-area .post-message{width:auto}
+.rgn .dashboard-main-area .network-right .side-profile{padding-bottom:9px}
+.rgn .dashboard-main-area .page-head h1{font-size:24px;letter-spacing:-.03em}
+.rgn .dashboard-main-area .section-banner{box-shadow:none}
+.rgn .dashboard-main-area .rgn-app{max-width:none}
+.rgn .dashboard-main-area .rgn-menu-row{display:flex;justify-content:flex-end}
+@media(min-width:1450px){.rgn .dashboard-main-area .member-layout{grid-template-columns:minmax(0,1fr) 280px;gap:19px}}
+@media(min-width:1051px) and (max-width:1250px){.rgn .dashboard-main-area .member-layout{grid-template-columns:minmax(0,1fr) 235px;gap:12px}
+.rgn .dashboard-main-area .post-message span{display:none}
+.rgn .dashboard-main-area .post-message{width:34px}
+.rgn .dashboard-main-area .explore-list-card{flex-wrap:wrap}
+.rgn .dashboard-main-area .explore-list-side{margin-left:auto}
+.rgn .dashboard-main-area .explore-list-info{flex:1 1 60%}
+}
+@media(max-width:1050px){.rgn .dashboard-main-area .member-layout{grid-template-columns:minmax(0,1fr);gap:12px}
+.rgn .dashboard-main-area .network-right{grid-column:1;padding-bottom:30px}
+.rgn .dashboard-main-area .network-right-extras{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+.rgn .dashboard-main-area .network-drawer-trigger{display:inline-flex}
+.rgn .dashboard-main-area .post-message{width:34px}
+.rgn .dashboard-main-area .post-message span{display:none}
+}
+@media(max-width:740px){.rgn .dashboard-main-area .member-layout{display:flex;flex-direction:column;gap:12px}
+.rgn .dashboard-main-area .network-right-extras{display:flex}
+.rgn .dashboard-main-area .main{padding-bottom:0}
+.rgn .dashboard-main-area .network-right{padding-bottom:65px}
+}
+.rgn .pro-pay-buttons .btn.primary{background:#ff783d!important;color:#1c171b!important;border-color:#ff783d!important;min-height:45px;font-weight:800!important}
+.rgn .icon.xl{width:28px;height:28px}

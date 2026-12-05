@@ -35,6 +35,8 @@ vi.mock("next/image", async () => {
 });
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/network",
+  useSearchParams: () => new URLSearchParams(),
   notFound: () => {
     throw new Error("NOT_FOUND");
   },
@@ -56,6 +58,8 @@ vi.mock("@/lib/club/viewer", () => ({
 }));
 vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
+// The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.
+vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null, explorePeopleRanking: async () => [] }));
 vi.mock("@/lib/club/profiles", () => ({
   isMissingClubSchema: () => false,
   miniRanking: async () => [],

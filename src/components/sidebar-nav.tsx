@@ -268,6 +268,8 @@ export function SidebarNav({
             <span className="sr-only">{plannedBadge.label}</span>
           </span>
         ) : null}
+        {/* The Network's active dot (design dashboardSidebar .admin-active-dot). */}
+        {item.title === "network" && active ? <span data-network-dot className="ml-auto size-1.5 shrink-0 rounded-full bg-primary" aria-hidden="true" /> : null}
         {/* Progress beside "Set up", only while there is progress to report. */}
         {item.href === "/setup" && setupProgress ? (
           <span className="shrink-0 rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold text-primary tabular-nums">

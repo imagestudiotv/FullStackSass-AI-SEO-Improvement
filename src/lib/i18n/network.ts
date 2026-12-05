@@ -228,7 +228,7 @@ const en: NetworkCopy = {
     benefits: [
       { title: "Your own public profile", text: "Showcase your work and website." },
       { title: "New opportunities", text: "Connect, collaborate and grow." },
-      { title: "Build your reputation", text: "Earn upvotes and recognition." },
+      { title: "Build your reputation", text: "Earn points and recognition." },
     ],
     previewTitle: "Your space to grow",
     previewHandle: "@yourname",
@@ -463,7 +463,7 @@ const es: NetworkCopy = {
     benefits: [
       { title: "Su propio perfil público", text: "Muestre su trabajo y su sitio web." },
       { title: "Nuevas oportunidades", text: "Conecte, colabore y crezca." },
-      { title: "Construya su reputación", text: "Gane votos y reconocimiento." },
+      { title: "Construya su reputación", text: "Gane puntos y reconocimiento." },
     ],
     previewTitle: "Su espacio para crecer",
     previewHandle: "@sunombre",
@@ -698,7 +698,7 @@ const fr: NetworkCopy = {
     benefits: [
       { title: "Votre propre profil public", text: "Présentez votre travail et votre site web." },
       { title: "De nouvelles opportunités", text: "Connectez-vous, collaborez et grandissez." },
-      { title: "Bâtissez votre réputation", text: "Gagnez des votes et de la reconnaissance." },
+      { title: "Bâtissez votre réputation", text: "Gagnez des points et de la reconnaissance." },
     ],
     previewTitle: "Votre espace pour grandir",
     previewHandle: "@votrenom",
@@ -933,7 +933,7 @@ const it: NetworkCopy = {
     benefits: [
       { title: "Il Suo profilo pubblico", text: "Mostri il Suo lavoro e il Suo sito web." },
       { title: "Nuove opportunità", text: "Si connetta, collabori e cresca." },
-      { title: "Costruisca la Sua reputazione", text: "Ottenga voti e riconoscimento." },
+      { title: "Costruisca la Sua reputazione", text: "Ottenga punti e riconoscimento." },
     ],
     previewTitle: "Il Suo spazio per crescere",
     previewHandle: "@tuonome",
@@ -1168,7 +1168,7 @@ const de: NetworkCopy = {
     benefits: [
       { title: "Ihr eigenes öffentliches Profil", text: "Zeigen Sie Ihre Arbeit und Ihre Website." },
       { title: "Neue Möglichkeiten", text: "Vernetzen, zusammenarbeiten und wachsen." },
-      { title: "Bauen Sie Ihren Ruf auf", text: "Sammeln Sie Upvotes und Anerkennung." },
+      { title: "Bauen Sie Ihren Ruf auf", text: "Sammeln Sie Punkte und Anerkennung." },
     ],
     previewTitle: "Ihr Raum zum Wachsen",
     previewHandle: "@ihrname",
@@ -1403,7 +1403,7 @@ const ro: NetworkCopy = {
     benefits: [
       { title: "Propriul profil public", text: "Prezentați-vă munca și site-ul." },
       { title: "Oportunități noi", text: "Conectați-vă, colaborați și creșteți." },
-      { title: "Construiți-vă reputația", text: "Câștigați voturi și recunoaștere." },
+      { title: "Construiți-vă reputația", text: "Câștigați puncte și recunoaștere." },
     ],
     previewTitle: "Spațiul dumneavoastră de creștere",
     previewHandle: "@numele",

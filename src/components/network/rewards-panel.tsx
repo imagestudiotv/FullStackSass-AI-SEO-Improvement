@@ -1,12 +1,16 @@
 import Link from "next/link";
 
 import { REFERRAL_PROMO_CREDITS, REWARD_MILESTONES, REWARD_TASKS } from "@/lib/club/engage-config";
+import { CREDITS_PATH } from "@/lib/club/pay-config";
 import type { RewardsSummary } from "@/lib/club/rewards";
+import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
-import type { EngageCopy } from "@/lib/i18n/network-engage";
+import { ENGAGE_COPY, type EngageCopy } from "@/lib/i18n/network-engage";
+import { SHELL_COPY } from "@/lib/i18n/network-shell";
 
-import { ClaimButton, CopyField } from "./engage-buttons";
+import { ClaimButton } from "./engage-buttons";
 import { EngageIcon } from "./engage-icon";
+import { InviteLinkRow, OpenModalButton } from "./shell-widgets";
 
 /**
  * Network Rewards (design networkRewardsPanel, streakStrip,
@@ -178,16 +182,16 @@ export function DailyProgressPanel({ streak, copy, href }: { streak: { current: 
   );
 }
 
-const SHARE_CHANNELS = [
-  { key: "linkedin", label: "LinkedIn", url: (link: string) => `https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(link)}` },
-  { key: "x", label: "X", url: (link: string, text: string) => `https://twitter.com/intent/tweet?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}` },
-  { key: "facebook", label: "Facebook", url: (link: string) => `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(link)}` },
-  { key: "whatsapp", label: "WhatsApp", url: (link: string, text: string) => `https://wa.me/?text=${encodeURIComponent(`${text}\n${link}`)}` },
-] as const;
-
-/** "Invite friends" (design inviteFriendsPanel): the profile's link, counts, and share links. */
-export function InviteFriendsPanel({ link, counts, copy, id }: { link: string; counts: { validated: number; pending: number }; copy: EngageCopy; id?: string }) {
+/**
+ * "Invite friends" (design inviteFriendsPanel): the profile's invitation
+ * link with an icon copy button, the counts, the "Invite friends" button
+ * (opens the invitation modal, shell-modals.tsx) and "View credits" (the
+ * promo wallet, where referral credits land - Daniel: a separate wallet).
+ */
+export function InviteFriendsPanel({ link, counts, copy, id, locale }: { link: string; counts: { validated: number; pending: number }; copy: EngageCopy; id?: string; locale?: Locale }) {
   const c = copy.invite;
+  const lang = locale ?? LOCALES.find((code) => ENGAGE_COPY[code] === copy) ?? "en";
+  const shell = SHELL_COPY[lang].invite;
   return (
     <section className="panel rightcard invite-friends-panel" id={id}>
       <div className="section-head">
@@ -221,14 +225,13 @@ export function InviteFriendsPanel({ link, counts, copy, id }: { link: string; c
           {counts.pending} · {c.pending}
         </p>
       ) : null}
-      <CopyField value={link} label={c.linkLabel} copyLabel={c.copyLink} copiedLabel={copy.common.copied} />
-      <div className="row flexwrap" style={{ gap: 8, marginTop: 10 }}>
-        {SHARE_CHANNELS.map((channel) => (
-          <a key={channel.key} className="btn sm" href={channel.url(link, c.shareText)} target="_blank" rel="noopener noreferrer" aria-label={format(c.shareOn, { channel: channel.label })}>
-            {channel.label}
-          </a>
-        ))}
-      </div>
+      <InviteLinkRow link={link} label={c.linkLabel} copyLabel={c.copyLink} copiedLabel={shell.copied} />
+      <OpenModalButton modal="invite" className="btn invite-main-button full">
+        <EngageIcon name="users" /> {shell.button}
+      </OpenModalButton>
+      <Link className="invite-credit-link" href={CREDITS_PATH}>
+        {shell.viewCredits} <EngageIcon name="arrow" className="sm" />
+      </Link>
     </section>
   );
 }

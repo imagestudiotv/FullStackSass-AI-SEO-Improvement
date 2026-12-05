@@ -1,43 +1,37 @@
 import Image from "next/image";
-import Link from "next/link";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
 
 import type { ClubCard } from "@/lib/club/profiles";
-import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import type { EngageSummary } from "@/lib/club/engage-data";
-import { EDIT_PROFILE_PATH, explorePath, feedPath, MESSAGES_PATH, profilePath } from "@/lib/club/links";
+import { explorePeopleRanking, safeMemberRail, type MemberRail } from "@/lib/club/rail-data";
 import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
-import { format, formatNumber } from "@/lib/i18n/format";
-import { ENGAGE_COPY, NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
+import { NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
 
-import { Avatar } from "./avatar";
+import { EngageIcon } from "./engage-icon";
 import { Icon } from "./icon";
-import { MenuTrigger, NetworkMenu, type MenuGroup } from "./menu";
-// The paid side (docs/network.md "Monetisation"): its menu group and the website-click counter.
+import { MenuRow, NetworkRightColumn, RightExtras, ShellFixtures, SIGN_UP_HREF, signInHref, type RailMode } from "./network-frame";
+// The paid side (docs/network.md "Monetisation"): the website-click counter.
 import { ClickBeacon } from "./pay/click-beacon";
-import { payMenuItems } from "./pay/menu-group";
-import { DailyProgressPanel } from "./rewards-panel";
 
 import "./engage.css";
 import "./network.css";
 
+export { SIGN_UP_HREF, signInHref };
+
 /**
- * The Network's frame (repget-network-rewards-edition.html, its visitor and
- * member views) inside the site's own header and footer: the join panel on
- * the left for visitors (the member's profile card for members), the page in
- * the middle, the Network menu and its cards on the right.
+ * The Network's frame on its public pages (repget-network-rewards-edition.html,
+ * its visitor and member views) inside the site's own header and footer:
+ * for a visitor the join panel on the left; the page in the middle; the
+ * Network menu and the rail's cards on the right (network-frame.tsx), in
+ * the design's order (arrangeNetworkRails). A member has no left column
+ * (the design's member layout) - their account is the menu's head.
  */
 
-export type ActiveItem = "feed" | "explore" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
-
-export function signInHref(next: string): string {
-  return `/sign-in?next=${encodeURIComponent(next)}`;
-}
-
-export const SIGN_UP_HREF = "/sign-up";
+export type ActiveItem = "feed" | "explore" | "trending" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
 
 function RegistrationPanel({ copy, next }: { copy: NetworkCopy["join"]; next: string }) {
+  const icons = ["globe", "handshake", "award"] as const;
   return (
     <section className="registration-panel" aria-labelledby="join-network-heading">
       <div className="registration-copy">
@@ -64,7 +58,7 @@ function RegistrationPanel({ copy, next }: { copy: NetworkCopy["join"]; next: st
         {copy.benefits.map((benefit, index) => (
           <div key={benefit.title}>
             <span className="join-benefit-icon">
-              <Icon name={index === 0 ? "globe" : index === 1 ? "users" : "badge"} className="sm" />
+              <EngageIcon name={icons[index] ?? "award"} className="sm" />
             </span>
             <span>
               <b>{benefit.title}</b>
@@ -86,7 +80,7 @@ function RegistrationPanel({ copy, next }: { copy: NetworkCopy["join"]; next: st
             </small>
           </span>
           <span className="join-profile-star">
-            <Icon name="badge" className="sm" />
+            <EngageIcon name="sparkle" className="sm" />
           </span>
         </div>
         <div className="join-mascots" aria-label={copy.mascots}>
@@ -98,97 +92,39 @@ function RegistrationPanel({ copy, next }: { copy: NetworkCopy["join"]; next: st
   );
 }
 
-/** The member's own card in place of the join panel. */
-function MemberCard({ viewer, locale, copy }: { viewer: ClubViewer; locale: Locale; copy: NetworkCopy }) {
-  const profile = viewer.acting;
+function railModeOf(active: ActiveItem): RailMode {
+  if (active === "feed") return "feed";
+  if (active === "trending") return "rail";
+  return "plain";
+}
+
+type RightProps = { locale: Locale; viewer: ClubViewer; active: ActiveItem; here: string; topics: { topic: string; posts: number }[]; engage: EngageSummary | null; mode: RailMode };
+
+/** The right column and the shell's fixtures, with or without the rail's data. */
+function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, explore }: RightProps & { rail: MemberRail | null; explore: ClubCard[] }) {
   return (
-    <section className="panel rightcard rgn-member-card">
-      {profile ? (
-        <>
-          <div className="row">
-            <Avatar name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} />
-            <div className="grow">
-              <b className="wrap">{profile.businessName}</b>
-              <div className="muted small">@{profile.handle}</div>
-            </div>
-          </div>
-          <Link className="btn primary full" href={profilePath(locale, profile.handle)}>
-            <Icon name="user" /> {copy.menu.myProfile}
-          </Link>
-          <Link className="btn full" href={EDIT_PROFILE_PATH}>
-            <Icon name="edit" /> {copy.menu.editProfile}
-          </Link>
-          <Link className="btn full" href={MESSAGES_PATH}>
-            <Icon name="messages" /> {copy.menu.messages}
-            {viewer.unread ? <span className="navcount">{viewer.unread}</span> : null}
-          </Link>
-        </>
-      ) : (
-        <>
-          <b>{copy.edit.noProfileTitle}</b>
-          <p className="muted small">{copy.edit.noProfileBody}</p>
-          <Link className="btn primary full" href="/websites/new">
-            <Icon name="plus" /> {copy.edit.addWebsite}
-          </Link>
-        </>
-      )}
-    </section>
+    <>
+      <NetworkRightColumn
+        locale={locale}
+        viewer={viewer}
+        rail={rail}
+        engage={engage}
+        active={active}
+        extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode={mode} engage={engage} topics={topics} explore={explore} />}
+      />
+      <ShellFixtures locale={locale} viewer={viewer} rail={rail} here={here} />
+    </>
   );
 }
 
-/** "Explore people & businesses": the most upvoted profiles. */
-function ExplorePanel({ locale, copy, ranking }: { locale: Locale; copy: NetworkCopy; ranking: ClubCard[] }) {
-  if (ranking.length === 0) return null;
-  return (
-    <section className="panel rightcard explore-people-panel">
-      <div className="section-head">
-        <h3>{copy.rail.exploreTitle}</h3>
-      </div>
-      <div className="mini-ranking-label">
-        <Icon name="users" className="sm" /> {copy.rail.active}
-      </div>
-      <div className="mini-ranking-list">
-        {ranking.map((profile, index) => (
-          <div className="explore-mini-row" key={profile.id}>
-            <span className="mini-position">{index + 1}</span>
-            <Link className="mini-profile" href={profilePath(locale, profile.handle)}>
-              <Avatar name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} size="small" />
-              <span>{profile.businessName}</span>
-            </Link>
-            <span className="mini-votes" title={copy.rail.upvotesTitle}>
-              <Icon name="up" className="sm" /> {formatNumber(profile.upvotes, locale)}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="muted small mini-explore-caption">{copy.rail.caption}</p>
-      <Link className="btn primary full" href={explorePath(locale)}>
-        <Icon name="compass" />
-        {copy.rail.cta}
-      </Link>
-    </section>
-  );
-}
-
-function TrendingPanel({ locale, copy, topics }: { locale: Locale; copy: NetworkCopy; topics: { topic: string; posts: number }[] }) {
-  return (
-    <div className="panel rightcard">
-      <div className="section-head">
-        <h3>{copy.rail.trending}</h3>
-      </div>
-      {topics.length === 0 ? <p className="muted small">{copy.rail.noTopics}</p> : null}
-      {topics.map((topic, index) => (
-        <Link className="topicline" key={topic.topic} href={feedPath(locale, { topic: topic.topic })}>
-          <span className="rank">{String(index + 1).padStart(2, "0")}</span>
-          <div className="grow">
-            <b>#{topic.topic}</b>
-            <small>{topic.posts === 1 ? copy.rail.discussionsOne : format(copy.rail.discussionsMany, { count: formatNumber(topic.posts, locale) })}</small>
-          </div>
-          <Icon name="trending" className="sm" />
-        </Link>
-      ))}
-    </div>
-  );
+/** The same, once the member's rail (or the visitors' ranking) is read; streamed after the page. */
+async function LoadedShellRight(props: RightProps) {
+  const visitor = !props.viewer.signedIn;
+  const [rail, explore] = await Promise.all([
+    visitor ? Promise.resolve(null) : safeMemberRail(props.viewer),
+    visitor && props.mode !== "plain" ? explorePeopleRanking(3) : Promise.resolve([] as ClubCard[]),
+  ]);
+  return <ShellRight {...props} rail={rail} explore={explore} />;
 }
 
 export function NetworkShell({
@@ -196,94 +132,44 @@ export function NetworkShell({
   viewer,
   active,
   here,
-  ranking,
   topics,
   children,
   engage,
+  rail: mode,
 }: {
   locale: Locale;
   viewer: ClubViewer;
   active: ActiveItem;
   /** This page's address, for "sign in and come back". */
   here: string;
-  ranking: ClubCard[];
+  /** No longer read: the visitors' "Explore people" ranks by upvotes received on posts (lib/club/rail-data.ts). */
+  ranking?: ClubCard[];
   topics: { topic: string; posts: number }[];
   children: ReactNode;
   /** Network wave 2: the member's unread notifications and today's streak (lib/club/engage-data.ts). */
   engage?: EngageSummary | null;
+  /** Which rail cards (network-frame.tsx RailMode); by default from `active` (a post's page passes "rail"). */
+  rail?: RailMode;
 }) {
   const copy = NETWORK_COPY[locale];
-  const engageCopy = ENGAGE_COPY[locale];
   const visitor = !viewer.signedIn;
-  const locked = (href: string) => (visitor ? signInHref(href) : href);
-  const acting = viewer.acting;
-  const pay = payMenuItems(locale, locked, visitor);
-  // The design's navigation (repget-network-rewards-edition.html navGroups): COMMUNITY, YOUR NETWORK,
-  // GROW YOUR VISIBILITY. The two wave-2 branches meet in the last group: engagement (verify,
-  // challenges) and monetisation (analytics, promote, credits, link, pro), each item once.
-  const groups: MenuGroup[] = [
-    {
-      label: copy.menu.community,
-      items: [
-        { key: "search", label: copy.menu.search, href: `${explorePath(locale)}#network-search`, icon: "search" },
-        { key: "feed", label: copy.menu.feed, href: feedPath(locale), icon: "home" },
-        { key: "explore", label: copy.menu.explore, href: explorePath(locale), icon: "compass" },
-      ],
-    },
-    {
-      label: copy.menu.yours,
-      items: [
-        { key: "profile", label: copy.menu.myProfile, href: acting ? profilePath(locale, acting.handle) : locked(EDIT_PROFILE_PATH), icon: "user", locked: visitor },
-        { key: "edit", label: copy.menu.editProfile, href: locked(EDIT_PROFILE_PATH), icon: "edit", locked: visitor },
-        { key: "reputation", label: engageCopy.menu.reputation, href: locked(ENGAGE_PATHS.reputation), icon: "award", locked: visitor },
-        { key: "saved", label: engageCopy.menu.saved, href: locked(ENGAGE_PATHS.saved), icon: "bookmark", locked: visitor },
-        { key: "messages", label: copy.menu.messages, href: locked(MESSAGES_PATH), icon: "messages", locked: visitor, count: viewer.unread },
-        { key: "notifications", label: engageCopy.menu.notifications, href: locked(ENGAGE_PATHS.notifications), icon: "bell", locked: visitor, count: engage?.notifications },
-      ],
-    },
-    {
-      label: engageCopy.menu.growth,
-      items: [
-        pay.analytics,
-        pay.promote,
-        { key: "verify", label: engageCopy.menu.verify, href: locked(ENGAGE_PATHS.verify), icon: "shield", locked: visitor },
-        pay.credits,
-        { key: "challenges", label: engageCopy.menu.challenges, href: locked(ENGAGE_PATHS.challenges), icon: "target", locked: visitor },
-        pay.link,
-        pay.pro,
-      ],
-    },
-  ];
+  const right: RightProps = { locale, viewer, active, here, topics, engage: engage ?? null, mode: mode ?? railModeOf(active) };
   return (
     <div className="rgn" data-view={visitor ? "visitor" : "member"}>
       <ClickBeacon />
-      <div className={`layout ${visitor ? "visitor-layout" : "member-layout"}`}>
-        <aside className="network-left" aria-label={visitor ? copy.join.kicker : copy.menu.myProfile}>
-          {visitor ? <RegistrationPanel copy={copy.join} next={here} /> : <MemberCard viewer={viewer} locale={locale} copy={copy} />}
-        </aside>
+      <div className={`layout ${visitor ? "visitor-layout" : "member-layout member-only"}`}>
+        {visitor ? (
+          <aside className="network-left" aria-label={copy.join.kicker}>
+            <RegistrationPanel copy={copy.join} next={here} />
+          </aside>
+        ) : null}
         <main className="main" id="main" tabIndex={-1}>
-          <div className="row" style={{ justifyContent: "flex-end" }}>
-            <MenuTrigger label={copy.menu.open} ariaLabel={copy.menu.openLabel} />
-          </div>
+          <MenuRow locale={locale} />
           {children}
         </main>
-        <div className="network-right">
-          <NetworkMenu
-            title={copy.menu.title}
-            subtitle={copy.menu.subtitle}
-            groups={groups}
-            active={active}
-            note={visitor ? copy.menu.guestNote : null}
-            footer={copy.menu.footer}
-            closeLabel={copy.menu.close}
-            member={acting ? { name: acting.businessName, handle: acting.handle, logoUrl: acting.logoUrl, href: profilePath(locale, acting.handle) } : null}
-          />
-          <div className="network-right-extras">
-            {engage?.streak ? <DailyProgressPanel streak={engage.streak} copy={engageCopy} href={`${ENGAGE_PATHS.reputation}#networkRewards`} /> : null}
-            <ExplorePanel locale={locale} copy={copy} ranking={ranking} />
-            <TrendingPanel locale={locale} copy={copy} topics={topics} />
-          </div>
-        </div>
+        <Suspense fallback={<ShellRight {...right} rail={null} explore={[]} />}>
+          <LoadedShellRight {...right} />
+        </Suspense>
       </div>
     </div>
   );
