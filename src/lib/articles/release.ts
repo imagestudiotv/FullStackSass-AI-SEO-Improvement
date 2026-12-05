@@ -1,12 +1,12 @@
 import "server-only";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { queueJob } from "@/inngest/send";
 import { plannedDayHasCome, twoStepArticles, type DraftRefusal } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { member, user } from "@/lib/db/auth-tables";
-import { articles, calendarItems, websites } from "@/lib/db/schema";
+import { articles, calendarItems, integrationKeys, websites } from "@/lib/db/schema";
 import { ARTICLE_DELIVERY, draftRefusalText, type ArticleDeliveryCopy } from "@/lib/i18n/article-delivery";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
@@ -89,9 +89,26 @@ export async function releaseAfterApproval(articleId: string): Promise<ReleaseOu
     });
     return "queued";
   }
+  /*
+    No CMS and no plugin: nothing will collect it. Without this a website that
+    connected nothing came out as "plugin" (the nudge answers "no-endpoint" for
+    a website with no key), so the first-article email said "being published on
+    your website now" and the ready notification was skipped (2026-12-05).
+  */
+  if (!(await hasPluginKey(row.websiteId))) return "nothing_connected";
   // WordPress plugin sites pull: ask it to collect now (it only receives due articles).
   const nudged = await nudgePluginIfDue(row.websiteId);
   return nudged === "nothing-due" ? "nothing_connected" : "plugin";
+}
+
+/** A WordPress plugin has connected with a key still valid (the same test as notifyReady's "connected"). */
+async function hasPluginKey(websiteId: string): Promise<boolean> {
+  const [key] = await db
+    .select({ id: integrationKeys.id })
+    .from(integrationKeys)
+    .where(and(eq(integrationKeys.websiteId, websiteId), isNull(integrationKeys.revokedAt), isNotNull(integrationKeys.lastUsedAt)))
+    .limit(1);
+  return Boolean(key);
 }
 
 /** Notifications are stored once, for everyone in the workspace, in its owner's language. */

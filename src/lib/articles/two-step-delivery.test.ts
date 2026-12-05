@@ -175,8 +175,8 @@ import { NEXT_ACTIONS_COPY } from "@/lib/i18n/next-actions";
 import { coveredTopics } from "@/lib/sites/covered";
 import { creditsFor } from "@/lib/backlinks/managed";
 import { ARTICLE_DELIVERY, articleTitleText, draftRefusalText, PREPARING_TITLE } from "@/lib/i18n/article-delivery";
-import { emailArticleFailed } from "@/lib/email/lifecycle-triggers";
-import { triggerPluginSync } from "@/lib/plugin/sync";
+import { emailArticleFailed, emailFirstArticleReady } from "@/lib/email/lifecycle-triggers";
+import { nudgePluginIfDue, triggerPluginSync } from "@/lib/plugin/sync";
 import { queueArticleForCalendarItem } from "@/inngest/functions/generate-article";
 import { checkLimit } from "@/lib/usage";
 import { publishArticleJob } from "@/inngest/functions/publish-article";
@@ -680,6 +680,19 @@ describe("after the team's approval: the exact revision, one notification, one P
     expect(await publishArticle(s.websiteId, s.post.id)).toEqual({ ok: false, error: "Connect somewhere to publish to first" });
     const after = await row(s.post.id);
     expect(after).toMatchObject({ status: "draft", publishedUrl: null, publishRequested: null });
+    expect(jobs.queued).toEqual([]);
+  });
+
+  it("auto-publish with nothing connected (no CMS, no plugin key): not 'plugin', and the bell and the email say connect", async () => {
+    // What the plugin nudge answers for a website that never connected a plugin (2026-12-05, pyrexxai.com).
+    vi.mocked(nudgePluginIfDue).mockResolvedValueOnce("no-endpoint");
+    vi.mocked(emailFirstArticleReady).mockClear();
+    const s = await scene({ connected: false, autoPublish: true, plannedInDays: 0 });
+    expect(await approveAndRelease(s.post.id)).toBe("nothing_connected");
+    expect(bell.sent).toHaveLength(1);
+    expect(bell.sent[0]).toMatchObject({ type: "article.ready" });
+    expect(bell.sent[0].body).toContain("Connect your website");
+    expect(vi.mocked(emailFirstArticleReady)).toHaveBeenCalledWith(expect.objectContaining({ articleId: s.post.id, publishing: false }));
     expect(jobs.queued).toEqual([]);
   });
 

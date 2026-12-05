@@ -12,6 +12,7 @@ import { listWebsites, type AdminWebsite } from "@/lib/admin/actions";
 import { getBadgeNotice } from "@/lib/admin/badges";
 import { dismissedFailures, openFailedAnalyses } from "@/lib/admin/failed-analysis";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
+import { articleStateLines } from "@/lib/admin/article-state";
 import { firstArticleStatus } from "@/lib/articles/first-article-status";
 import { cmsBadge } from "@/lib/admin/website-cms";
 import { readFirstArticleSettings } from "@/lib/onboarding/first-article-settings";
@@ -76,6 +77,19 @@ const WEBSITE_STATUS: Record<string, { tone: StatusTone; label: string; title: s
 function WebsiteStatus({ status }: { status: string }) {
   const known = WEBSITE_STATUS[status];
   return <AdminStatus tone={known?.tone ?? "neutral"} label={known?.label ?? status} title={known?.title} />;
+}
+
+/** Under the count: how fast the first article was ready, and where the articles are (lib/admin/article-state.ts). */
+function ArticleState({ row }: { row: AdminWebsite }) {
+  const lines = articleStateLines(row);
+  if (lines.length === 0) return null;
+  return (
+    <div className="mt-0.5 space-y-0.5 text-xs whitespace-nowrap text-muted-foreground">
+      {lines.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
+  );
 }
 
 function CmsStatus({ cms, pluginSeenAt }: { cms: string; pluginSeenAt: string | null }) {
@@ -343,6 +357,7 @@ export default async function AdminWebsitesPage({
                         ) : (
                           <span className="text-muted-foreground">0</span>
                         )}
+                        {row.articleCount > 0 ? <ArticleState row={row} /> : null}
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">
                         {/*
