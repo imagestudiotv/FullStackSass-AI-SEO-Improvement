@@ -27,6 +27,7 @@ import { BackToTop, MobileNav, OpenModalButton } from "./shell-widgets";
 import "./engage.css";
 import "./network.css";
 import "./pay/network-pay.css";
+import "./profile.css";
 import "./shell.css";
 
 /**

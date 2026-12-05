@@ -8,11 +8,9 @@
  * home; imported by the shell's components.
  */
 
-/* Account popup (design popupAt + account-menu). */
-.rgn .popup{position:fixed;z-index:60;min-width:214px;max-width:290px;background:var(--paper);border:1px solid var(--line);border-radius:11px;box-shadow:0 10px 35px #18172520;padding:6px}
-.rgn .popup button,.rgn .popup a{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;border-radius:7px;color:var(--sub);font-size:12px;text-decoration:none}
-.rgn .popup button:hover,.rgn .popup a:hover{background:var(--soft);color:var(--ink)}
-.rgn .popup .icon{width:16px;height:16px;color:var(--muted)}
+/* Account popup (design popupAt + account-menu): .popup, its buttons and icons are in network.css; its links look like its buttons. */
+.rgn .popup a{display:flex;align-items:center;gap:10px;text-align:left;width:100%;padding:10px;border-radius:7px;color:var(--sub);font-size:12px;text-decoration:none}
+.rgn .popup a:hover{background:var(--soft);color:var(--ink)}
 .rgn .popup .menuhead{padding:9px 10px;border-bottom:1px solid var(--line);margin-bottom:4px}
 .rgn button.side-profile{width:100%;border:0;background:none;border-radius:9px}
 .rgn button.side-profile:hover{background:var(--soft)}
@@ -60,15 +58,10 @@
 .rgn .ranking-link-offer small{display:block;color:var(--muted);font-size:11px;margin-top:3px}
 
 /* Invite modal's channels (design networkInviteModal, shareIcon). */
-.rgn .share-symbol{width:21px;height:21px;flex-shrink:0;display:block;vertical-align:middle}
-.rgn .share-more-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:20px 0}
-.rgn .share-more-grid button,.rgn .share-more-grid a{display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 5px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--ink);text-decoration:none}
-.rgn .share-more-grid button:hover,.rgn .share-more-grid a:hover{background:var(--soft)}
-.rgn .share-more-grid .share-symbol{width:32px;height:32px}
-.rgn .selected-share-grid{grid-template-columns:repeat(5,minmax(0,1fr))}
-.rgn .selected-share-grid button,.rgn .selected-share-grid a{min-width:0}
-.rgn .selected-share-grid .share-symbol{width:30px;height:30px}
-@media(max-width:740px){.rgn .selected-share-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+/* The share grid (.share-symbol, .share-more-grid, .selected-share-grid) is in network.css; its links look like its buttons. */
+.rgn .share-more-grid a{display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 5px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--ink);text-decoration:none}
+.rgn .share-more-grid a:hover{background:var(--soft)}
+.rgn .selected-share-grid a{min-width:0}
 
 /* The Pro offer (design networkProModal): the split modal without its head. */
 .rgn .modal.pro-split-modal{max-width:850px;max-height:92dvh;border-radius:19px}
