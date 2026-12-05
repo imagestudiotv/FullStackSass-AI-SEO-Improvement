@@ -9,12 +9,17 @@ import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { EDIT_PROFILE_PATH, isDofollow, profilePath } from "@/lib/club/links";
 import { ownedProfiles } from "@/lib/club/ownership";
 import { LINK_BOOST_PATH } from "@/lib/club/pay-config";
+import { profileMedia } from "@/lib/club/profile-data";
 import { getProfileByHandle } from "@/lib/club/profiles";
+import { getContacts } from "@/lib/club/showcase";
+import { formatLinks } from "@/lib/club/socials";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
 import { NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
+import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 import { siteUrl } from "@/lib/site-url";
 
 import "@/components/network/network.css";
+import "@/components/network/profile.css";
 
 /**
  * /network/profile - edit one's Network profile(s), hide or show them, and
@@ -52,7 +57,7 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
     );
   }
 
-  const forced = await forceNofollowEnabled();
+  const [forced, contacts, media] = await Promise.all([forceNofollowEnabled(), getContacts(profile.id), profileMedia(profile.id)]);
   const dofollow = isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced);
   const linkState = forced
     ? copy.edit.linkForced
@@ -71,8 +76,8 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
         <div className="page-head">
           <div>
             <div className="eyebrow">{copy.network}</div>
-            <h1>{copy.edit.title}</h1>
-            <p>{copy.edit.subtitle}</p>
+            <h1>{PROFILE_COPY[locale].edit.modalTitle}</h1>
+            <p>{PROFILE_COPY[locale].edit.modalSub}</p>
           </div>
           <Link className="btn" href={profilePath(locale, profile.handle)}>
             <Icon name="user" /> {copy.edit.viewPublic}
@@ -110,9 +115,19 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
                   websiteUrl: profile.websiteUrl ?? "",
                   category: profile.category ?? "",
                   country: profile.country ?? "",
-                  logoUrl: profile.logoUrl ?? "",
+                  email: contacts?.email ?? "",
+                  links: formatLinks(media.links),
                 }}
-                copy={{ ...copy.edit, errors: copy.edit.errors }}
+                copy={{
+                  ...PROFILE_COPY[locale].edit,
+                  handle: copy.edit.handle,
+                  save: copy.edit.save,
+                  saved: copy.edit.saved,
+                  hide: copy.edit.hide,
+                  show: copy.edit.show,
+                  generic: PROFILE_COPY[locale].common.generic,
+                  errors: { ...PROFILE_COPY[locale].edit.errors },
+                }}
               />
             </div>
             <div className="panel pad stack">

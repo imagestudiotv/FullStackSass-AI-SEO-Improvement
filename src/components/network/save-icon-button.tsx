@@ -1,0 +1,33 @@
+"use client";
+
+import { useState, useTransition } from "react";
+
+import { toggleSaveAction } from "@/lib/club/engage-actions";
+
+import { EngageIcon } from "./engage-icon";
+
+/** The design's icon-only "Save profile" (aBtn save-profile: .iconbtn, "on" when saved). */
+export function SaveIconButton({ profileId, initialOn, labels, signInHref }: { profileId: string; initialOn: boolean; labels: { save: string; saved: string }; signInHref: string | null }) {
+  const [on, setOn] = useState(initialOn);
+  const [pending, start] = useTransition();
+  return (
+    <button
+      type="button"
+      className={`iconbtn ${on ? "on" : ""}`.trim()}
+      aria-pressed={on}
+      title={on ? labels.saved : labels.save}
+      aria-label={labels.save}
+      disabled={pending}
+      onClick={() => {
+        if (signInHref) return window.location.assign(signInHref);
+        start(async () => {
+          const result = await toggleSaveAction("profile", profileId);
+          if (result.ok) setOn(result.on);
+          else if (result.error === "signin") window.location.assign("/sign-in");
+        });
+      }}
+    >
+      <EngageIcon name="bookmark" />
+    </button>
+  );
+}

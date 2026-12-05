@@ -3,29 +3,21 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
-import { saveProfileAction, setProfileVisibilityAction } from "@/lib/club/actions";
+import { setProfileVisibilityAction } from "@/lib/club/actions";
 import { ABOUT_MAX, DESCRIPTION_MAX, NAME_MAX } from "@/lib/club/config";
+import { saveProfileEditAction } from "@/lib/club/profile-actions";
 import type { ProfileEdit } from "@/lib/club/profiles";
+import { format } from "@/lib/i18n/format";
+import type { ProfileCopy } from "@/lib/i18n/network-profile";
 
+import { CountryField } from "./country-field";
 import { Icon } from "./icon";
 
-export type ProfileFormCopy = {
-  name: string;
-  handle: string;
-  handleHint: string;
-  category: string;
-  country: string;
-  website: string;
-  logo: string;
-  logoHint: string;
-  tagline: string;
-  about: string;
-  save: string;
-  saved: string;
-  hide: string;
-  show: string;
-  errors: Record<string, string>;
-};
+export type ProfileFormCopy = ProfileCopy["edit"] & { handle: string; save: string; saved: string; hide: string; show: string; generic: string };
+
+type Values = Required<Omit<ProfileEdit, "logoUrl">>;
+
+const HANDLE_RE = /^[a-z0-9][a-z0-9-]{1,39}$/;
 
 function Field({ id, label, hint, children }: { id: string; label: string; hint?: string; children: React.ReactNode }) {
   return (
@@ -37,54 +29,70 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
   );
 }
 
-/** The design's "Edit your profile" form (profileModal), as a page section, and the hide/show switch. */
-export function ProfileForm({ profileId, initial, visible, copy }: { profileId: string; initial: ProfileEdit; visible: boolean; copy: ProfileFormCopy }) {
+/**
+ * The design's "Edit your profile" form (profileModal) as a page section:
+ * name, handle, category and country (with suggestions), website, public
+ * contact email, short description, about and other website links; and
+ * the hide/show switch. The logo and cover are changed with the pencils on
+ * the public profile.
+ */
+export function ProfileForm({ profileId, initial, visible, copy }: { profileId: string; initial: Values; visible: boolean; copy: ProfileFormCopy }) {
   const router = useRouter();
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState<Values>(initial);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
-  const set = (key: keyof ProfileEdit) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((current) => ({ ...current, [key]: event.target.value }));
+  const set = (key: keyof Values) => (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => setValues((current) => ({ ...current, [key]: event.target.value }));
   return (
     <form
       onSubmit={(event) => {
         event.preventDefault();
         setMessage(null);
+        const handle = values.handle.trim().toLowerCase().replace(/^@/, "");
+        if (!values.category.trim() || !values.country.trim()) return setMessage({ ok: false, text: copy.errors.required });
+        if (!HANDLE_RE.test(handle) || handle.endsWith("-")) return setMessage({ ok: false, text: copy.errors.handle_format });
         start(async () => {
-          const result = await saveProfileAction(profileId, values);
-          if (result.ok) {
+          const result = await saveProfileEditAction(profileId, { ...values, handle }).catch(() => null);
+          if (result?.ok) {
             setValues((current) => ({ ...current, handle: result.handle }));
             setMessage({ ok: true, text: copy.saved });
             router.refresh();
-          } else setMessage({ ok: false, text: copy.errors[result.error] ?? copy.errors.generic });
+          } else if (result && !result.ok) {
+            const text = (copy.errors as Record<string, string>)[result.error] ?? copy.generic;
+            setMessage({ ok: false, text: format(text, { limit: "limit" in result ? (result.limit ?? "") : "" }) });
+          } else setMessage({ ok: false, text: copy.generic });
         });
       }}
     >
       <Field id="f-name" label={`${copy.name} *`}>
-        <input id="f-name" value={values.businessName} onChange={set("businessName")} required maxLength={NAME_MAX} />
+        <input id="f-name" value={values.businessName} onChange={set("businessName")} required maxLength={NAME_MAX} placeholder={copy.namePh} />
       </Field>
-      <Field id="f-handle" label={`${copy.handle} *`} hint={copy.handleHint.replace("{handle}", values.handle || "…")}>
-        <input id="f-handle" value={values.handle} onChange={set("handle")} required maxLength={40} pattern="[a-z0-9-]{2,40}" />
+      <Field id="f-handle" label={`${copy.handle} *`} hint={format(copy.handleHint, { handle: values.handle || copy.handlePh })}>
+        <input id="f-handle" value={values.handle} onChange={set("handle")} required maxLength={40} pattern="[a-z0-9][a-z0-9\-]{1,39}" placeholder={copy.handlePh} />
       </Field>
       <div className="fieldrow">
-        <Field id="f-category" label={copy.category}>
-          <input id="f-category" value={values.category} onChange={set("category")} maxLength={60} />
+        <Field id="f-category" label={`${copy.category} *`}>
+          <input id="f-category" value={values.category} onChange={set("category")} required maxLength={60} placeholder={copy.categoryPh} />
         </Field>
-        <Field id="f-country" label={copy.country}>
-          <input id="f-country" value={values.country} onChange={set("country")} maxLength={60} />
-        </Field>
+        <CountryField value={values.country} onChange={(country) => setValues((current) => ({ ...current, country }))} label={copy.country} placeholder={copy.countryPh} />
       </div>
       <Field id="f-website" label={copy.website}>
-        <input id="f-website" value={values.websiteUrl} onChange={set("websiteUrl")} maxLength={300} placeholder="https://" />
+        <input id="f-website" value={values.websiteUrl} onChange={set("websiteUrl")} maxLength={300} placeholder={copy.websitePh} />
       </Field>
-      <Field id="f-logo" label={copy.logo} hint={copy.logoHint}>
-        <input id="f-logo" value={values.logoUrl} onChange={set("logoUrl")} maxLength={500} placeholder="https://" />
+      <Field id="f-email" label={copy.publicEmail} hint={copy.publicEmailHint}>
+        <input id="f-email" type="email" value={values.email} onChange={set("email")} maxLength={254} placeholder={copy.emailPh} />
       </Field>
-      <Field id="f-tagline" label={copy.tagline}>
-        <input id="f-tagline" value={values.description} onChange={set("description")} maxLength={DESCRIPTION_MAX} />
+      <Field id="f-tagline" label={`${copy.tagline} *`}>
+        <input id="f-tagline" value={values.description} onChange={set("description")} required maxLength={DESCRIPTION_MAX} placeholder={copy.taglinePh} />
       </Field>
       <Field id="f-about" label={copy.about}>
-        <textarea id="f-about" value={values.about} onChange={set("about")} maxLength={ABOUT_MAX} rows={6} />
+        <textarea id="f-about" value={values.about} onChange={set("about")} maxLength={ABOUT_MAX} rows={6} placeholder={copy.aboutPh} />
       </Field>
+      <Field id="f-links" label={copy.links} hint={copy.linksHint}>
+        <textarea id="f-links" value={values.links} onChange={set("links")} maxLength={1000} rows={3} placeholder={copy.linksPh} />
+      </Field>
+      <p className="muted small">
+        <Icon name="edit" className="sm" /> {copy.logoNote}
+      </p>
       {message ? (
         <p className={message.ok ? "rgn-ok" : "rgn-error"} role="status">
           {message.text}

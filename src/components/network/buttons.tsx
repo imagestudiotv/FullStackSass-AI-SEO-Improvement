@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { deletePostAction, followProfileAction, reportPostAction, upvotePostAction, upvoteProfileAction } from "@/lib/club/actions";
 
 import { Icon } from "./icon";
+import { showToast } from "./profile-toast";
 
 /**
  * The Network's buttons that act (lib/club/actions.ts). Signed out, each
@@ -17,13 +18,21 @@ function go(href: string) {
   window.location.assign(href);
 }
 
-/** The design's profile upvote (.profile-upvote): arrow, count, "Upvotes". */
+/**
+ * The design's profile upvote (.profile-upvote, profileEngagement): arrow,
+ * count, "Upvote" / "Upvotes"; on one's own profile disabled with a title;
+ * a toast when it changes ("Profile upvoted" / "Profile upvote removed").
+ */
 export function UpvoteProfileButton({
   profileId,
   initialOn,
   initialCount,
   word,
+  wordOne,
   ariaLabel,
+  ariaLabelOn,
+  ownTitle,
+  toasts,
   signInHref,
   disabled = false,
 }: {
@@ -31,7 +40,14 @@ export function UpvoteProfileButton({
   initialOn: boolean;
   initialCount: number;
   word: string;
+  /** The word for a count of 1 ("Upvote"). */
+  wordOne?: string;
   ariaLabel: string;
+  /** The label while upvoted ("Remove upvote from {name}", filled). */
+  ariaLabelOn?: string;
+  /** The title on one's own profile ("You cannot upvote your own profile"). */
+  ownTitle?: string;
+  toasts?: { on: string; off: string };
   /** Null when signed in. */
   signInHref: string | null;
   /** The member's own profile. */
@@ -43,21 +59,24 @@ export function UpvoteProfileButton({
     <button
       type="button"
       className={`profile-upvote ${state.on ? "active" : ""}`}
-      aria-label={ariaLabel}
+      aria-label={state.on && ariaLabelOn ? ariaLabelOn : ariaLabel}
       aria-pressed={state.on}
+      title={disabled ? ownTitle : undefined}
       disabled={disabled || pending}
       onClick={() => {
         if (signInHref) return go(signInHref);
         start(async () => {
           const result = await upvoteProfileAction(profileId);
-          if (result.ok) setState({ on: result.on, count: result.count });
-          else if (result.error === "signin") go(signInHref ?? "/sign-in");
+          if (result.ok) {
+            setState({ on: result.on, count: result.count });
+            if (toasts) showToast(result.on ? toasts.on : toasts.off);
+          } else if (result.error === "signin") go(signInHref ?? "/sign-in");
         });
       }}
     >
       <Icon name="up" className="sm" />
       <b>{state.count.toLocaleString()}</b>
-      <span>{word}</span>
+      <span>{state.count === 1 && wordOne ? wordOne : word}</span>
     </button>
   );
 }
@@ -70,6 +89,7 @@ export function FollowButton({
   signInHref,
   small = true,
   onCount,
+  toasts,
 }: {
   profileId: string;
   initialOn: boolean;
@@ -77,6 +97,8 @@ export function FollowButton({
   signInHref: string | null;
   small?: boolean;
   onCount?: (followers: number) => void;
+  /** The design's toasts: "Following {name}" / "Unfollowed {name}". */
+  toasts?: { on: string; off: string; name: string };
 }) {
   const [on, setOn] = useState(initialOn);
   const [pending, start] = useTransition();
@@ -93,6 +115,7 @@ export function FollowButton({
           if (result.ok) {
             setOn(result.on);
             onCount?.(result.followers);
+            if (toasts) showToast((result.on ? toasts.on : toasts.off).replace("{name}", toasts.name));
           } else if (result.error === "signin") go("/sign-in");
         });
       }}
