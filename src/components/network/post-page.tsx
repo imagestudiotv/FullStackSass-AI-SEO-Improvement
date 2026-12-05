@@ -106,7 +106,7 @@ export async function PostPage({ locale, id }: { locale: Locale; id: string }) {
     );
   }
   return (
-    <NetworkShell locale={locale} viewer={viewer} active="feed" here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
+    <NetworkShell locale={locale} viewer={viewer} active="feed" rail="rail" here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       {content}
     </NetworkShell>
   );
