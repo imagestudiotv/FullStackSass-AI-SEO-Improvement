@@ -53,10 +53,10 @@ export function sourceShares(counts: Record<ViewSource, number>): Record<ViewSou
   return Object.fromEntries(VIEW_SOURCES.map((key) => [key, total > 0 ? Math.round((Math.max(0, counts[key] || 0) * 100) / total) : 0])) as Record<ViewSource, number>;
 }
 
-/** The analytics ranges (design: "7 days / 30 days / 90 days / All time"); no range is locked to Pro. */
+/** The analytics ranges (design: "7 days / 30 days / 90 days / All time", 30 days by default); no range is locked to Pro. */
 export const ANALYTICS_RANGE_KEYS = ["7", "30", "90", "all"] as const;
 export type AnalyticsRangeKey = (typeof ANALYTICS_RANGE_KEYS)[number];
-export const DEFAULT_ANALYTICS_RANGE: AnalyticsRangeKey = "7";
+export const DEFAULT_ANALYTICS_RANGE: AnalyticsRangeKey = "30";
 
 export function parseAnalyticsRange(value: unknown): AnalyticsRangeKey {
   const text = String(value ?? "");

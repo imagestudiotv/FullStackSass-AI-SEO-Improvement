@@ -39,11 +39,11 @@ describe("the discovery source of a profile view", () => {
 });
 
 describe("analytics ranges", () => {
-  it("knows 7, 30, 90 days and All time, else 7", () => {
+  it("knows 7, 30, 90 days and All time, else 30 (the design's default)", () => {
     expect(parseAnalyticsRange("30")).toBe("30");
     expect(parseAnalyticsRange("all")).toBe("all");
-    expect(parseAnalyticsRange("365")).toBe("7");
-    expect(parseAnalyticsRange(undefined)).toBe("7");
+    expect(parseAnalyticsRange("365")).toBe("30");
+    expect(parseAnalyticsRange(undefined)).toBe("30");
   });
 
   it("lists every UTC month of the all-time chart, at least one", () => {
