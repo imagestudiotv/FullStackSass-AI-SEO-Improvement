@@ -103,10 +103,11 @@ export const navEntries: NavEntry[] = [
   },
   /**
    * The Network (Daniel, 2026-12-04; docs/network.md): the public feed; lit
-   * on its member pages too, with the design's active dot. Right after Home,
+   * on its member pages too (and on /@handle and /post/<id>, which members see in
+   * the dashboard, any language), with the design's active dot. Right after Home,
    * before Planned Articles (design dashboardSidebar).
    */
-  { kind: "link", title: "network", href: "/network", icon: Network, alsoActive: (pathname) => pathname.startsWith("/network") },
+  { kind: "link", title: "network", href: "/network", icon: Network, alsoActive: (pathname) => /^(\/(es|fr|it|de|ro))?\/(network(\/|$)|@|post\/)/.test(pathname) },
   { kind: "link", title: "plannedArticles", segment: "content", icon: FileText },
   { kind: "link", title: "backlinkExchange", segment: "backlinks", icon: Link2 },
   {
