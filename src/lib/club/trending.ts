@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { clubPosts, clubPostUpvotes, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import { hashtagsOf, type FeedPost } from "./feed";
+import { feedPostColumns, hashtagsOf, toFeedPost, type FeedPost } from "./feed";
 import { cleanTopic } from "./shell-rules";
 
 /**
@@ -39,35 +39,17 @@ export async function allTopics(limit = 60, executor: Executor = db): Promise<{ 
   return [...counts.values()].sort((a, b) => b.posts - a.posts || a.topic.localeCompare(b.topic)).slice(0, limit);
 }
 
-/** The most upvoted live posts, optionally of one #topic. */
+/** The most upvoted live posts, optionally of one #topic; read like the feed's (photo, video, background, edited). */
 export async function topDiscussions(options: { topic?: string | null; limit: number }, executor: Executor = db): Promise<FeedPost[]> {
   const conditions: (SQL | undefined)[] = [live];
   const topic = cleanTopic(options.topic);
   if (topic) conditions.push(sql`${clubPosts.body} ~* ${`(^|[^[:alnum:]_])#${topic}([^[:alnum:]_-]|$)`}`);
   const rows = await executor
-    .select({
-      id: clubPosts.id,
-      body: clubPosts.body,
-      linkUrl: clubPosts.linkUrl,
-      createdAt: clubPosts.createdAt,
-      upvotes: upvoteCount,
-      authorId: clubProfiles.id,
-      handle: clubProfiles.handle,
-      businessName: clubProfiles.businessName,
-      logoUrl: clubProfiles.logoUrl,
-      blogProfileId: clubProfiles.blogProfileId,
-    })
+    .select(feedPostColumns)
     .from(clubPosts)
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
     .where(and(...conditions))
     .orderBy(desc(upvoteCount), desc(clubPosts.createdAt), desc(clubPosts.id))
     .limit(options.limit);
-  return rows.map((row) => ({
-    id: row.id,
-    body: row.body,
-    linkUrl: row.linkUrl,
-    createdAt: row.createdAt,
-    upvotes: Number(row.upvotes),
-    author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },
-  }));
+  return rows.map(toFeedPost);
 }

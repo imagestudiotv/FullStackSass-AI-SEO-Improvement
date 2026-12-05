@@ -18,6 +18,7 @@ import { SHELL_COPY } from "@/lib/i18n/network-shell";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
 import { EngageIcon } from "./engage-icon";
+import { countImpressions } from "./feed-items";
 import { trendingPath } from "./network-frame";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
@@ -55,6 +56,7 @@ export async function TrendingPage({ locale, search }: { locale: Locale; search:
     postExtras(posts, viewer),
     loadEngageSummary(viewer),
   ]);
+  await countImpressions(posts, viewer);
   const here = trendingPath(locale, topic || undefined);
   const signIn = viewer.signedIn ? null : signInHref(here);
   const engageCopy = postEngageCopy(locale);
