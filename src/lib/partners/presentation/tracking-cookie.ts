@@ -60,6 +60,8 @@ const LANDING_PATHS = [
   // The Network (docs/network.md).
   "/network",
   "/network/explore",
+  // A Network post's discussion page (/post/<id>).
+  "/post",
   "/social-publishing",
   "/privacy",
   "/terms",
