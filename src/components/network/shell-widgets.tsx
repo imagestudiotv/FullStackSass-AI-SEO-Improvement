@@ -1,0 +1,122 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { toast } from "sonner";
+
+import { mobileActive, type NetworkModal } from "@/lib/club/shell-rules";
+
+import { Icon } from "./icon";
+import { openNetworkModal } from "./shell-events";
+import { ShellIcon, type ShellIconName } from "./shell-icon";
+
+/**
+ * The shell's small browser pieces (design shell): a button that opens a
+ * shell modal, the floating "Back to top" (shown after 350px of scroll),
+ * the phone's bottom bar (Feed, Explore, Create, Reputation, Profile), and
+ * the invitation link's field with its copy button.
+ */
+
+export function OpenModalButton({ modal, className, children, label }: { modal: NetworkModal; className?: string; children: ReactNode; label?: string }) {
+  return (
+    <button type="button" className={className} aria-label={label} onClick={() => openNetworkModal(modal)}>
+      {children}
+    </button>
+  );
+}
+
+/** Design #backToTop / updateBackToTop: hidden until the page is scrolled 350px. */
+export function BackToTop({ label }: { label: string }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const update = () => setShown(window.scrollY >= 350);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, []);
+  return (
+    <button
+      type="button"
+      className="back-to-top"
+      aria-label={label}
+      hidden={!shown}
+      onClick={() => window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" })}
+    >
+      <Icon name="chevron" />
+      <span>{label}</span>
+    </button>
+  );
+}
+
+export type MobileNavCopy = { label: string; feed: string; explore: string; create: string; reputation: string; profile: string };
+
+/**
+ * The phone's bottom bar (design nav.mobile-nav, shown at 740px and
+ * narrower by network.css). Create opens the composer on the feed
+ * (?compose=1, the feed's parameter); a visitor's Reputation and Profile
+ * open the join prompt.
+ */
+export function MobileNav({
+  copy,
+  hrefs,
+  ownHandle,
+  visitor,
+}: {
+  copy: MobileNavCopy;
+  hrefs: { feed: string; explore: string; compose: string; reputation: string; profile: string };
+  ownHandle: string | null;
+  visitor: boolean;
+}) {
+  const pathname = usePathname() ?? "";
+  const lit = mobileActive(pathname, ownHandle);
+  const items: { key: "feed" | "explore" | "create" | "reputation" | "profile"; icon: ShellIconName; href: string; locked: boolean }[] = [
+    { key: "feed", icon: "home", href: hrefs.feed, locked: false },
+    { key: "explore", icon: "compass", href: hrefs.explore, locked: false },
+    { key: "create", icon: "plus", href: hrefs.compose, locked: false },
+    { key: "reputation", icon: "award", href: hrefs.reputation, locked: visitor },
+    { key: "profile", icon: "user", href: hrefs.profile, locked: visitor },
+  ];
+  return (
+    <nav className="mobile-nav" aria-label={copy.label}>
+      {items.map((item) => (
+        <Link
+          key={item.key}
+          href={item.href}
+          className={lit === item.key ? "active" : undefined}
+          aria-current={lit === item.key ? "page" : undefined}
+          onClick={(event) => {
+            if (!item.locked) return;
+            event.preventDefault();
+            openNetworkModal("join");
+          }}
+        >
+          <ShellIcon name={item.icon} />
+          {copy[item.key]}
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/** The invitation link and its icon copy button (design .invite-link-row, copy-referral). */
+export function InviteLinkRow({ link, label, copyLabel, copiedLabel }: { link: string; label: string; copyLabel: string; copiedLabel: string }) {
+  return (
+    <div className="invite-link-row">
+      <input aria-label={label} value={link} readOnly onClick={(event) => event.currentTarget.select()} />
+      <button type="button" className="btn invite-copy" title={copyLabel} aria-label={copyLabel} onClick={() => copyText(link, copiedLabel, label)}>
+        <Icon name="copy" />
+      </button>
+    </div>
+  );
+}
+
+/** Copies a text and says so; where the clipboard is refused, shows it to copy by hand. */
+export async function copyText(text: string, done: string, label: string): Promise<void> {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(done);
+  } catch {
+    window.prompt(label, text);
+  }
+}

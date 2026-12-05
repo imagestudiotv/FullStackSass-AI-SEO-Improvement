@@ -37,11 +37,23 @@ import { verifyBacklinks } from "./verify-backlinks";
 import { publishSocialPost, socialSuggestionsDaily, suggestSocial } from "./social-media";
 import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, videoIdeasDaily } from "./videos";
 import { chatCleanupDaily } from "./chat";
+import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile } from "./club";
+import { clubPayDaily } from "./club-pay";
+import { clubWeeklyReport } from "./club-weekly";
 import { crispDigestDaily } from "./support-crisp";
 import { lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
 
 export const functions = [
   activateExchange,
+  // The Network (docs/network.md).
+  clubEnsureProfile,
+  clubBackfill,
+  clubDaily,
+  clubBadgeWeekly,
+  // The Network's paid side: Pro's monthly promo credits.
+  clubPayDaily,
+  // The Network's weekly visibility report notification.
+  clubWeeklyReport,
   analyzeWebsite,
   auditWebsite,
   researchKeywords,

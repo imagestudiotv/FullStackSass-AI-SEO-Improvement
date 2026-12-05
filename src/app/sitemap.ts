@@ -4,6 +4,8 @@ import { blogPath, categoryPath } from "@/lib/blog/locale";
 import { listSitemapPosts } from "@/lib/blog/posts";
 import { discoverPath } from "@/lib/discover/paths";
 import { discoverSitemapProfiles } from "@/lib/discover/profiles";
+import { clubSitemapProfiles } from "@/lib/club/profiles";
+import { profilePath } from "@/lib/club/links";
 import { DEFAULT_LOCALE, localePath, PREFIXED_LOCALES, TRANSLATED_PATHS } from "@/lib/i18n/config";
 import { INTEGRATION_DOC_PAGES, PUBLIC_PAGES, TOOL_PAGES } from "@/lib/seo/public-pages";
 import { siteUrl as canonicalSiteUrl } from "@/lib/site-url";
@@ -49,7 +51,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
    * included, one after the other), the directory's profiles and the
    * success stories.
    */
-  const [everyPost, profileRows, storyRows] = await Promise.all([listSitemapPosts(), discoverSitemapProfiles(), listPublishedSuccessStories()]);
+  const [everyPost, profileRows, storyRows, clubRows] = await Promise.all([listSitemapPosts(), discoverSitemapProfiles(), listPublishedSuccessStories(), clubSitemapProfiles()]);
 
   /** The public pages, from the list the language-prefix redirect also reads (lib/seo/public-pages.ts). */
   const pages: MetadataRoute.Sitemap = PUBLIC_PAGES.map((page) => ({
@@ -156,9 +158,20 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
    * each language they are published in - not the pages that only show the
    * English profile, which name it as their canonical.
    */
-  const profiles: MetadataRoute.Sitemap = profileRows.map((profile) => ({
-    url: `${base}${discoverPath(profile.locale, profile.slug)}`,
-    lastModified: profile.updatedAt,
+  const clubHandles = new Set(clubRows.map((row) => row.handle));
+  const profiles: MetadataRoute.Sitemap = profileRows
+    // A business that has a Network profile under the same handle is listed once, below.
+    .filter((profile) => !clubHandles.has(profile.slug))
+    .map((profile) => ({
+      url: `${base}${discoverPath(profile.locale, profile.slug)}`,
+      lastModified: profile.updatedAt,
+      priority: 0.5,
+    }));
+
+  /** The Network's profiles, /@<handle> (docs/network.md), at their English address; the other languages are in their hreflang. */
+  const clubProfiles: MetadataRoute.Sitemap = clubRows.map((row) => ({
+    url: `${base}${profilePath(DEFAULT_LOCALE, row.handle)}`,
+    lastModified: row.updatedAt,
     priority: 0.5,
   }));
 
@@ -174,5 +187,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...pages, ...tools, ...docs, ...posts, ...categories, ...translated, ...translatedPosts, ...translatedCategories, ...profiles, ...stories];
+  return [...pages, ...tools, ...docs, ...posts, ...categories, ...translated, ...translatedPosts, ...translatedCategories, ...profiles, ...clubProfiles, ...stories];
 }

@@ -23,6 +23,7 @@ import { GOOGLE_LOCAL_SOURCE } from "@/lib/geo/competitor-sources";
 import { lookUpGoogle, profileFromPages, readSitePages, storeSiteRead } from "@/lib/quality/analysis";
 import { isQualityV2 } from "@/lib/quality/switch";
 import { discoverSitePages } from "@/lib/articles/site-pages";
+import { ensureClubProfileForWebsite } from "@/lib/club/profiles";
 
 /**
  * Website onboarding analysis: fetch the homepage, extract a profile, save it.
@@ -515,6 +516,21 @@ export const analyzeWebsite = inngest.createFunction(
         return found;
       } catch (error) {
         logger.warn({ step: "discover-link-pages", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Website pages not discovered - the article's link step looks again");
+        return null;
+      }
+    });
+
+    /*
+      The website's public Network profile (Daniel, 2026-12-04: one for
+      every new website, free and paid; docs/network.md), now that its
+      name and description are known. Never fails the analysis: the daily
+      Network job creates any that is missed.
+    */
+    await step.run("network-profile", async () => {
+      try {
+        return await ensureClubProfileForWebsite(websiteId, "onboarding");
+      } catch (error) {
+        logger.warn({ step: "network-profile", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Network profile not created - the daily job retries");
         return null;
       }
     });

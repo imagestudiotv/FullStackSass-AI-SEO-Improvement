@@ -1,0 +1,355 @@
+import { createElement, type ReactElement, type ReactNode } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { FeedPost } from "@/lib/club/feed";
+import type { ClubCard, ClubProfilePage } from "@/lib/club/profiles";
+import type { ClubViewer } from "@/lib/club/viewer";
+import { NETWORK_COPY } from "@/lib/i18n/network";
+
+/**
+ * The Network's pages as each viewer sees them (design:
+ * repget-network-rewards-edition.html): the feed with the join panel for a
+ * visitor and the member card for a member, posts with their hashtags and
+ * link card, the AdSense unit every 5 posts; the directory's rows with the
+ * dofollow/nofollow rel and the search form; a profile's header, its
+ * website link and the hidden-profile rule; in another language.
+ */
+
+const data = vi.hoisted(() => ({
+  viewer: null as unknown,
+  posts: [] as unknown[],
+  directory: { total: 0, entries: [] as unknown[] },
+  profile: null as unknown,
+  forced: false,
+  ad: null as unknown,
+  sponsored: [] as unknown[],
+  post: null as unknown,
+}));
+
+vi.mock("next/link", async () => {
+  const { createElement: h } = await import("react");
+  return { default: ({ href, children, scroll: _s, prefetch: _p, ...rest }: { href: string; children: ReactNode; [key: string]: unknown }) => h("a", { href, ...rest }, children) };
+});
+vi.mock("next/image", async () => {
+  const { createElement: h } = await import("react");
+  return { default: ({ src, alt }: { src: string; alt: string }) => h("img", { src, alt }) };
+});
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/network",
+  useSearchParams: () => new URLSearchParams(),
+  notFound: () => {
+    throw new Error("NOT_FOUND");
+  },
+}));
+vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
+vi.mock("@/lib/club/actions", () => ({}));
+// Network wave 2 (engagement): its actions and reads (engage.render.test.ts tests them with data).
+vi.mock("@/lib/club/engage-actions", () => ({}));
+// The feed gap build: its actions, the infinite scroll's action, the sponsored placement under the composer.
+vi.mock("@/lib/club/feed-actions", () => ({}));
+vi.mock("./feed-load", () => ({}));
+vi.mock("@/lib/club/promotions", () => ({ sponsoredPosts: async () => data.sponsored }));
+vi.mock("@/lib/club/engage-data", () => ({
+  NO_EXTRAS: { comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set() },
+  postExtras: async () => ({ comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set() }),
+  loadEngageSummary: async () => null,
+  profileExtras: async () => ({ verified: false, rp: 0, saved: false, stats: null }),
+}));
+vi.mock("@/components/ads/article-ads", () => ({ networkFeedAd: async () => data.ad }));
+vi.mock("@/lib/club/viewer", () => ({
+  loadViewer: async () => data.viewer,
+  viewerMarks: async (viewer: ClubViewer) => ({ upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own: new Set(viewer.profiles.map((p) => p.id)) }),
+}));
+vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
+vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
+// The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.
+vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null, explorePeopleRanking: async () => [] }));
+vi.mock("@/lib/club/profiles", () => ({
+  isMissingClubSchema: () => false,
+  miniRanking: async () => [],
+  listDirectory: async () => data.directory,
+  directoryCategories: async () => ["Photography"],
+  getProfileByHandle: async () => data.profile,
+}));
+// The paid side's hooks (components/network/pay; tested in pay.render.test.ts and lib/club/pay*.test.ts): pass-through here.
+vi.mock("./pay/sponsored", () => ({
+  networkAdFor: async () => data.ad,
+  withSponsoredProfiles: async (items: unknown[]) => items.map((item) => ({ item, label: null })),
+  withSponsoredPosts: async (items: unknown[]) => items.map((item) => ({ item, label: null })),
+  SponsoredChip: () => null,
+}));
+vi.mock("./pay/profile-extras", () => ({ ProfileExtras: () => null }));
+// The profile stream's actions and reads (lib/club/profile-rules.test.ts and club.test.ts test them): empty here.
+vi.mock("@/lib/club/profile-actions", () => ({}));
+vi.mock("@/lib/club/pay-actions", () => ({}));
+vi.mock("@/lib/club/profile-data", () => ({ profileMedia: async () => ({ coverUrl: null, socials: {}, links: [] }), profileTotals: async () => new Map() }));
+vi.mock("@/lib/club/feedback", () => ({ listFeedback: async () => [], feedbackCounts: async () => new Map() }));
+vi.mock("@/lib/club/showcase", () => ({ getContacts: async () => null, listShowcase: async () => [], showcaseActive: async () => false }));
+vi.mock("@/lib/club/pro", () => ({ proState: async () => ({ pro: false, source: null, until: null }) }));
+vi.mock("@/lib/club/completion", async () => {
+  const { profileCompletion } = await import("@/lib/club/completion-rules");
+  return {
+    loadCompletion: async () =>
+      profileCompletion({ businessName: "B", handle: "b", category: "C", country: "Italy", description: null, about: null, logoUrl: null, coverUrl: null, email: null, socials: null, websiteUrl: null, contactUrl: null }),
+  };
+});
+vi.mock("@/lib/club/reputation", () => ({ earnedKeys: async () => new Set() }));
+vi.mock("@/lib/club/saves", () => ({ savedIds: async () => new Set() }));
+vi.mock("@/lib/club/pay-prices", () => ({ payMethodsFor: () => ({ card: false, paypal: false, credits: false }) }));
+vi.mock("@/app/(marketing)/discover/[slug]/profile-view", () => ({
+  loadProfile: async () => null,
+  profileEngagement: async () => null,
+  profileMetadata: () => ({}),
+  ProfileView: () => null,
+}));
+
+import { ExplorePage } from "./explore-page";
+import { FeedPage } from "./feed-page";
+import { PostPage } from "./post-page";
+import { ProfilePage } from "./profile-page";
+
+const VISITOR: ClubViewer = { signedIn: false, userId: null, profiles: [], acting: null, unread: 0 };
+const OWNED = { id: "11111111-1111-4111-8111-111111111111", handle: "my-shop", businessName: "My Shop", logoUrl: null, visibility: "visible" as const, websiteId: "w1", organizationId: "o1" };
+const MEMBER: ClubViewer = { signedIn: true, userId: "u1", profiles: [OWNED], acting: OWNED, unread: 2 };
+
+const card = (n: number, extra: Partial<ClubCard> = {}): ClubCard => ({
+  id: `00000000-0000-4000-8000-00000000000${n}`,
+  handle: `biz-${n}`,
+  businessName: `Business ${n}`,
+  description: `Tagline ${n}`,
+  logoUrl: null,
+  websiteUrl: `https://biz${n}.com/`,
+  category: "Photography",
+  country: "Italy",
+  dofollowSource: "none",
+  dofollowUntil: null,
+  team: false,
+  createdAt: new Date("2026-11-01T00:00:00Z"),
+  upvotes: 10 - n,
+  followers: n,
+  ...extra,
+});
+
+const post = (n: number, extra: Partial<FeedPost> = {}): FeedPost => ({
+  id: `20000000-0000-4000-8000-00000000000${n}`,
+  body: `Post number ${n} about #Growth and more`,
+  linkUrl: null,
+  createdAt: new Date(Date.now() - n * 60 * 60 * 1000),
+  upvotes: n,
+  author: { id: `00000000-0000-4000-8000-00000000000${n}`, handle: `biz-${n}`, businessName: `Business ${n}`, logoUrl: null, team: false },
+  ...extra,
+});
+
+const render = async (element: Promise<ReactElement>) => renderToStaticMarkup(await element);
+
+beforeEach(() => {
+  data.viewer = VISITOR;
+  data.posts = [];
+  data.directory = { total: 0, entries: [] };
+  data.profile = null;
+  data.forced = false;
+  data.ad = null;
+  data.sponsored = [];
+  data.post = null;
+});
+
+describe("the feed", () => {
+  it("shows a visitor the join panel, the posts with hashtags and link cards, and an ad every 5 posts", async () => {
+    data.posts = [1, 2, 3, 4, 5, 6].map((n) => post(n, n === 1 ? { linkUrl: "https://example.org/page" } : {}));
+    data.ad = createElement("ins", { className: "adsbygoogle" });
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    expect(html).toContain("Get discovered.");
+    expect(html).toContain('href="/sign-up"');
+    expect(html).toContain("Start a post");
+    expect(html).toContain('href="/network/trending?topic=Growth"');
+    expect(html).toContain("Business 6");
+    expect(html).toContain('rel="noopener noreferrer nofollow ugc"');
+    // After the 5th post, never after the last one.
+    expect(html.match(/class="adsbygoogle"/g)).toHaveLength(1);
+    // The composer's four tools, the share menu, the views and the end of the feed.
+    for (const word of ["Photo", "Video", "Post with background", "Poll", "Share", "You&#x27;re all caught up."]) expect(html).toContain(word);
+    expect(html).toContain('href="/post/20000000-0000-4000-8000-000000000001#commentsSection"');
+    expect(html).toContain("Network menu");
+    // A visitor's actions lead to sign-in and back.
+    expect(html).toContain("/sign-in?next=%2Fnetwork");
+  });
+
+  it("shows a member their card and an empty feed's invitation", async () => {
+    data.viewer = MEMBER;
+    const html = await render(FeedPage({ locale: "en", search: { sort: "latest" } }));
+    expect(html).toContain("My Shop");
+    expect(html).toContain('href="/@my-shop"');
+    expect(html).toContain('href="/network/messages"');
+    expect(html).toContain("Nothing in this feed yet");
+    expect(html).toContain('href="/network/explore"');
+    expect(html).not.toContain("Get discovered.");
+  });
+
+  it("puts a promoted post under the composer, labelled, in place of Follow, with sponsored links", async () => {
+    data.sponsored = [{ item: post(7, { linkUrl: "https://promo.example/" }), label: "sponsored" }];
+    data.posts = [post(1)];
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    expect(html).toContain("Sponsored placement");
+    expect(html.indexOf("Sponsored placement")).toBeLessThan(html.indexOf("Sort posts"));
+    expect(html).toContain('id="sponsored-20000000-0000-4000-8000-000000000007"');
+    expect(html).toContain('href="https://promo.example/" target="_blank" rel="noopener noreferrer nofollow sponsored"');
+  });
+
+  it("shows a member's own post with You, and photo, video and background posts", async () => {
+    data.viewer = MEMBER;
+    data.posts = [
+      post(1, { author: { id: OWNED.id, handle: OWNED.handle, businessName: OWNED.businessName, logoUrl: null, team: false }, background: "bg3", body: "Big news #Launch" }),
+      post(2, { imageUrl: "https://cdn.example/a.webp" }),
+      post(3, { body: "", videoUrl: "https://cdn.example/v.mp4", videoName: "tour.mp4" }),
+    ];
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    expect(html).toContain('<span class="chip neutral">You</span>');
+    expect(html).toContain('class="post-background-card social-bg-post" style="background:linear-gradient(145deg,#f65c39,#c91d58)"');
+    expect(html).toContain('<div class="bg-copy">Big news #Launch</div>');
+    expect(html).toContain('href="/network/trending?topic=Launch"');
+    expect(html).toContain('src="https://cdn.example/a.webp" alt="Attached post image"');
+    expect(html).toContain('<video class="feed-video" src="https://cdn.example/v.mp4" controls="" playsInline="" preload="metadata">');
+  });
+
+  it("is in the page's language", async () => {
+    const html = await render(FeedPage({ locale: "it", search: {} }));
+    expect(html).toContain(NETWORK_COPY.it.join.titleLine);
+    expect(html).toContain('href="/it/network/explore"');
+  });
+});
+
+describe("a post's discussion page", () => {
+  it("shows the post in full with its discussion and the way back", async () => {
+    data.post = post(1, { body: `${"word ".repeat(80)}#Growth` });
+    const html = await render(PostPage({ locale: "en", id: "20000000-0000-4000-8000-000000000001" }));
+    expect(html).toContain("Back to feed");
+    expect(html).toContain("Discussion (0)");
+    expect(html).not.toContain("See more");
+  });
+
+  it("says when the post is gone, in the reader's language", async () => {
+    const html = await render(PostPage({ locale: "fr", id: "20000000-0000-4000-8000-000000000009" }));
+    expect(html).toContain("Publication introuvable");
+    expect(html).toContain('href="/fr/network"');
+  });
+});
+
+describe("the directory", () => {
+  it("lists the rows in the order given, dofollow without rel and nofollow otherwise", async () => {
+    data.directory = { total: 2, entries: [card(1, { dofollowSource: "plan", dofollowUntil: new Date(Date.now() + 86_400_000) }), card(2)] };
+    const html = await render(ExplorePage({ locale: "en", search: { q: "biz" } }));
+    expect(html.indexOf("Business 1")).toBeLessThan(html.indexOf("Business 2"));
+    expect(html).toContain('<a class="btn sm" href="https://biz1.com/" target="_blank" data-club-click="00000000-0000-4000-8000-000000000001">');
+    expect(html).toContain('<a class="btn sm" href="https://biz2.com/" target="_blank" rel="nofollow ugc noopener" data-club-click="00000000-0000-4000-8000-000000000002">');
+    expect(html).toContain('href="/@biz-1"');
+    expect(html).not.toContain('name="q"'); // no inline search form (design: the Search Network modal)
+    expect(html).toContain("2</b> profiles found");
+    expect(html).toContain("Results for");
+  });
+
+  it("says when nothing matches, with Clear filters", async () => {
+    const html = await render(ExplorePage({ locale: "en", search: { q: "nothing" } }));
+    expect(html).toContain("No profiles match");
+    expect(html).toContain("Clear filters");
+    expect(html).toContain("0</b> profiles found");
+  });
+
+  it("shows each card's type, fallbacks, views, comments and save", async () => {
+    data.directory = { total: 1, entries: [card(1, { description: null, country: null, category: null })] };
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(html).toContain("New member of the Network.");
+    expect(html).toContain("Worldwide");
+    expect(html).toContain('<span class="chip neutral">Website</span>');
+    expect(html).toContain("profile-view-count");
+    expect(html).toContain("profile-feedback-link");
+    expect(html).toContain('title="Save profile"');
+    expect(html).toContain('title="View followers"');
+  });
+
+  it("makes every link nofollow while the admin switch is on", async () => {
+    data.forced = true;
+    data.directory = { total: 1, entries: [card(1, { dofollowSource: "plan", dofollowUntil: null })] };
+    const html = await render(ExplorePage({ locale: "de", search: {} }));
+    expect(html).toContain('href="https://biz1.com/" target="_blank" rel="nofollow ugc noopener"');
+    expect(html).toContain(NETWORK_COPY.de.explore.title);
+  });
+});
+
+describe("a profile", () => {
+  const page = (extra: Partial<ClubProfilePage> = {}): ClubProfilePage => ({
+    ...card(3),
+    about: "We photograph weddings.\n\nOn Lake Como.",
+    visibility: "visible",
+    organizationId: "o3",
+    websiteId: "w3",
+    following: 4,
+    posts: 0,
+    badgeOk: false,
+    badgeCheckedAt: null,
+    ...extra,
+  });
+
+  it("shows the header, the stats, the upvote and the website link", async () => {
+    data.profile = page({ dofollowSource: "badge", dofollowUntil: new Date(Date.now() + 86_400_000) });
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    // Wave 2 adds the reputation emblem inside the heading.
+    expect(html).toContain("<h1>Business 3 <button");
+    expect(html).toContain("@biz-3");
+    expect(html).toContain("About Business 3");
+    expect(html).toContain("On Lake Como.");
+    expect(html).toContain('href="https://biz3.com/" target="_blank" data-club-click=');
+    expect(html).toContain("profile-upvote");
+    expect(html).toContain("Copy link");
+    // The badge's dofollow is a link spotlight (a sparkle mark).
+    expect(html).toContain("link-spotlight");
+    expect(html).toContain('class="spotlight-mini" title="Network badge link spotlight"');
+  });
+
+  it("shows a visitor the tabs, the fallbacks, Contact, Socials and Feedback", async () => {
+    data.profile = page({ description: null, about: null, country: null });
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    for (const tab of ["Overview", "Posts", "Achievements", "Feedback"]) expect(html).toContain(`>${tab}</a>`);
+    expect(html).not.toContain(">Insights</a>");
+    expect(html).not.toContain("Products &amp; services</a>");
+    expect(html).toContain("A new member of the Network.");
+    expect(html).toContain("This member has not added a bio yet.");
+    expect(html).toContain("Worldwide");
+    expect(html).toContain("profile-view-count");
+    expect(html).toContain("0</b><span>Comments</span>");
+    expect(html).toContain("Not provided");
+    expect(html).toContain("No social profiles added yet.");
+    expect(html).toContain("No feedback yet. Start a conversation with this member.");
+    expect(html).toContain('placeholder="Share your feedback about Business 3…"');
+    expect(html).toContain("Follow this profile to see future activity.");
+    expect(html).toContain("cover");
+  });
+
+  it("gives its owner the pencils, Promote, Insights, the showcase offer and the completion panel", async () => {
+    data.viewer = MEMBER;
+    data.profile = page({ id: OWNED.id });
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3", tab: "overview" }));
+    expect(html).toContain("profile-avatar-edit");
+    expect(html).toContain("profile-cover-edit");
+    expect(html).toContain("Promote");
+    expect(html).toContain(">Insights</a>");
+    expect(html).toContain("Products &amp; services</a>");
+    expect(html).toContain("Give your best work the spotlight.");
+    expect(html).toContain("Complete your profile");
+    expect(html).toContain("3 of 10 profile details added");
+    expect(html).toContain("Add your social media profiles.");
+    expect(html).toContain("Feedback from other Network members.");
+    const insights = await render(ProfilePage({ locale: "en", handle: "biz-3", tab: "insights" }));
+    expect(insights).toContain("Profile performance");
+    expect(insights).toContain("Website clicks");
+  });
+
+  it("is a 404 when hidden, except for its owner", async () => {
+    data.profile = page({ visibility: "hidden", id: OWNED.id });
+    await expect(render(ProfilePage({ locale: "en", handle: "biz-3" }))).rejects.toThrow("NOT_FOUND");
+    data.viewer = MEMBER;
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    expect(html).toContain(NETWORK_COPY.en.profile.hiddenNotice);
+  });
+});

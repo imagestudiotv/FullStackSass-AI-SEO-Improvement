@@ -1,11 +1,12 @@
 "use client";
 
-import { Handshake, LogOut, ShieldCheck } from "lucide-react";
+import { Award, Handshake, LogOut, Moon, Pencil, ShieldCheck, Sun, User, Wallet } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 
+import { setTheme, useDarkTheme } from "@/components/theme-toggle";
 import { authClient } from "@/lib/auth-client";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -49,6 +50,23 @@ type UserMenuProps = {
    * on the server. Absent for everyone else.
    */
   partnerPortalLabel?: string;
+  /**
+   * The Network's account items (design account-menu: My profile, Edit my
+   * profile, Credits & referrals, My reputation, Light/Dark mode), shown at
+   * the top while a Network page is open. Absent for a member with no
+   * Network profile.
+   */
+  network?: NetworkAccount;
+};
+
+export type NetworkAccount = {
+  name: string;
+  handle: string;
+  profileHref: string;
+  editHref: string;
+  creditsHref: string;
+  reputationHref: string;
+  labels: { myProfile: string; editProfile: string; credits: string; myReputation: string; lightMode: string; darkMode: string };
 };
 
 /**
@@ -73,8 +91,12 @@ export function UserMenu({
   isAdmin = false,
   adminLabel = "Admin",
   partnerPortalLabel,
+  network,
 }: UserMenuProps) {
   const router = useRouter();
+  const pathname = usePathname() ?? "";
+  const dark = useDarkTheme();
+  const onNetwork = Boolean(network) && pathname.startsWith("/network");
   const [pending, setPending] = useState(false);
 
   const initials =
@@ -117,6 +139,45 @@ export function UserMenu({
           </div>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {onNetwork && network ? (
+          <>
+            <DropdownMenuLabel className="font-normal">
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">{network.name}</span>
+                <span className="text-xs text-muted-foreground">@{network.handle}</span>
+              </div>
+            </DropdownMenuLabel>
+            <DropdownMenuItem asChild>
+              <Link href={network.profileHref}>
+                <User className="size-4" />
+                {network.labels.myProfile}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={network.editHref}>
+                <Pencil className="size-4" />
+                {network.labels.editProfile}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={network.creditsHref}>
+                <Wallet className="size-4" />
+                {network.labels.credits}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={network.reputationHref}>
+                <Award className="size-4" />
+                {network.labels.myReputation}
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setTheme(dark ? "light" : "dark")}>
+              {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+              {dark ? network.labels.lightMode : network.labels.darkMode}
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
         {/*
           Above Sign out, and separated from it. The two are the only items
           here, and putting a navigation directly beside the control that ends

@@ -78,8 +78,8 @@ describe("the directory", () => {
     expect(html).toMatch(new RegExp(`aria-pressed="true">${t.all}</button>.*>Creative</button>.*>Travel</button>`));
     expect(html).toContain(esc(t.countOther.replace("{n}", "2")));
     expect(html.match(/<article/g)).toHaveLength(2);
-    expect(html).toContain(`href="${prefix}/discover/business-1"`);
-    expect(html).toContain(`href="${prefix}/discover/business-1#comments"`);
+    expect(html).toContain(`href="${prefix}/@business-1"`);
+    expect(html).toContain(`href="${prefix}/@business-1#comments"`);
     // Monogram without a logo; the logo with one.
     expect(html).toMatch(/aria-hidden="true">IS<\/span>/);
     expect(html).toContain('src="https://store.example/logo.png"');
@@ -112,7 +112,7 @@ describe("the directory", () => {
       );
       expect(pinned.indexOf("Image Studio")).toBeLessThan(pinned.indexOf("Business 1"));
       expect(pinned.match(/>Image Studio</g)).toHaveLength(1);
-      expect(pinned).toMatch(/class="[^"]*rank[^"]*">1<\/span>.*?\/discover\/business-4"/);
+      expect(pinned).toMatch(/class="[^"]*rank[^"]*">1<\/span>.*?\/@business-4"/);
     }
 
     const one = renderToStaticMarkup(createElement(DiscoverDirectory, { locale: "en", copy: t, entries: [entry(1)] }));
@@ -159,7 +159,7 @@ describe("a business's profile", () => {
     const t = DISCOVER_COPY[locale].profile;
     const prefix = locale === "en" ? "" : `/${locale}`;
     const html = renderToStaticMarkup(createElement(ProfileView, { profile: profile({ locale }), locale, initial: null }));
-    expect(html).toContain(`href="${prefix}/discover">${esc(t.businesses)}</a>`);
+    expect(html).toContain(`href="${prefix}/network/explore">${esc(t.businesses)}</a>`);
     expect(html).toContain(`>Photography</span>`);
     expect(html).toContain(`>${esc(t.featured)}</span>`);
     expect(html).toContain("<h1");
@@ -179,8 +179,8 @@ describe("a business's profile", () => {
     // Signed out: the design's box, returning to this profile's comments.
     expect(html).toContain('id="comments"');
     expect(html).toContain(`<strong>${esc(t.joinTitle)}</strong>`);
-    expect(html).toContain(`href="/sign-in?next=${encodeURIComponent(`${prefix}/discover/image-studio#comments`)}"`);
-    expect(html).toContain(`href="/sign-up?next=${encodeURIComponent(`${prefix}/discover/image-studio#comments`)}"`);
+    expect(html).toContain(`href="/sign-in?next=${encodeURIComponent(`${prefix}/@image-studio#comments`)}"`);
+    expect(html).toContain(`href="/sign-up?next=${encodeURIComponent(`${prefix}/@image-studio#comments`)}"`);
     expect(html).toContain(esc(t.noComments));
     expect(html).toContain(`href="${prefix}/pricing">${esc(t.featureLink)}</a>`);
     // The design's placeholder without a picture.
@@ -212,7 +212,7 @@ describe("a business's profile", () => {
 
   it("a fallback page copies the English profile's address", () => {
     const html = renderToStaticMarkup(createElement(ProfileView, { profile: profile({ locale: "en" }), locale: "it", initial: null }));
-    expect(html).toContain('"url":"https://www.repget.com/discover/image-studio"');
+    expect(html).toContain('"url":"https://www.repget.com/@image-studio"');
     expect(html).toContain(`>${DISCOVER_COPY.it.profile.commentsTitle}</h2>`);
     expect(COMMENTS_COPY.it.post).toBeTruthy();
   });
