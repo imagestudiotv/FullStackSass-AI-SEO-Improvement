@@ -5120,3 +5120,9 @@ export const clubReports = pgTable(
 /* exported here, after clubProfiles and clubPosts which it references.       */
 /* ------------------------------------------------------------------------- */
 export * from "./club-engage-tables";
+
+/* ------------------------------------------------------------------------- */
+/* Network growth gap build - collaborations and the weekly editorial award:  */
+/* its own file, exported here, after clubProfiles which it references.       */
+/* ------------------------------------------------------------------------- */
+export * from "./club-growth-tables";
