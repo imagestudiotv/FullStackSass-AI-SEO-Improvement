@@ -57,7 +57,7 @@ import { RankButton } from "./rank-button";
 import { SaveIconButton } from "./save-icon-button";
 import { ShareMenu } from "./share-menu";
 import { ShowcasePanel, type ShowcaseCopy } from "./showcase-panel";
-import { NetworkShell, signInHref } from "./shell";
+import { NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
 import { SocialCard } from "./socials";
 import { WebsiteLink } from "./website-link";
 
@@ -544,7 +544,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           ) : tab === "posts" ? (
             <>
               {owner ? (
-                <Composer copy={{ ...copy.feed, errors: copy.feed.errors }} author={member} signInHref={signIn} poll={{ ...engageCopy.polls, errors: { ...engageCopy.polls.errors, generic: engageCopy.common.generic } }} />
+                <Composer locale={locale} author={{ id: profile.id, ...member }} visitor={false} join={{ signUp: SIGN_UP_HREF, signIn: signInHref(here) }} />
               ) : null}
               {posts.length ? (
                 posts.map(postCard)

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { siteUrl } from "@/lib/site-url";
+
 import { challengeProgress, type ChallengeStatus } from "./challenges";
 import { waitingCollaborations } from "./collaborations";
 import type { ChallengeId } from "./engage-config";
