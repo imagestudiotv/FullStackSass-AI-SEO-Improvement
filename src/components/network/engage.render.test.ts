@@ -51,6 +51,11 @@ const stats: ProfileStats = {
   postUpvotes: 3,
   posts: 1,
   referrals: 0,
+  views: 0,
+  clicks: 0,
+  collaborations: 0,
+  weekly: 0,
+  feedback: 0,
 };
 
 const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
@@ -66,10 +71,10 @@ const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
     streak: { current: 8, best: 8, today: "2026-12-04", active: true },
     todayTasks: ["contribution"],
     milestones: [
-      { id: "streak-7", current: 8, target: 7, claimed: false, ready: true },
-      { id: "streak-14", current: 8, target: 14, claimed: false, ready: false },
-      { id: "streak-30", current: 8, target: 30, claimed: false, ready: false },
-      { id: "referral-5", current: 0, target: 5, claimed: false, ready: false },
+      { id: "streak-7", current: 8, target: 7, claimed: false, ready: true, blocked: false },
+      { id: "streak-14", current: 8, target: 14, claimed: false, ready: false, blocked: false },
+      { id: "streak-30", current: 8, target: 30, claimed: false, ready: false, blocked: false },
+      { id: "referral-5", current: 0, target: 5, claimed: false, ready: false, blocked: false },
     ],
     referrals: 0,
   },

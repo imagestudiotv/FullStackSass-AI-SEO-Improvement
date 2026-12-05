@@ -14,7 +14,8 @@ import { EngageIcon } from "./engage-icon";
 
 /**
  * /network/challenges (design challengesPage): three small growth
- * experiments; join, mark complete, then share the results in the feed.
+ * experiments; join, mark complete, then share the results in the feed
+ * (the feed opens its composer for ?compose=1).
  * Progress is stored per profile (club_challenge_progress); no reputation.
  */
 export function ChallengesView({ locale, owned, profile, progress }: { locale: Locale; owned: OwnedProfile[]; profile: OwnedProfile; progress: Partial<Record<ChallengeId, ChallengeStatus>> }) {
@@ -49,7 +50,7 @@ export function ChallengesView({ locale, owned, profile, progress }: { locale: L
                   <div className="row green">
                     <EngageIcon name="checkcircle" /> {c.completed}
                   </div>
-                  <Link className="btn primary" href={feedPath(locale)}>
+                  <Link className="btn primary" href={feedPath(locale, { compose: 1 })}>
                     <EngageIcon name="message" /> {c.share}
                   </Link>
                 </>

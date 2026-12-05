@@ -280,7 +280,8 @@ const en: NetworkPayCopy = {
     freeFeatures: [
       "Public profile and custom @handle",
       "Website link and public contact details",
-      "Follow, publish and upvote",
+      "Follow, publish, comment and save",
+      "Free domain ownership verification",
       "10 direct messages per day",
       "Basic visibility statistics",
       "Explore the Network and discover members",
@@ -289,7 +290,7 @@ const en: NetworkPayCopy = {
       "Everything in Network Free",
       "30 direct messages per day",
       "Optional three-item showcase (€4.99 one time)",
-      "Advanced visibility analytics",
+      "Advanced visibility and referral analytics",
       "Additional profile contact options",
       "5 promotional credits every month",
       "Ad-free Network experience",

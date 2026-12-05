@@ -6,7 +6,7 @@ import { db } from "@/lib/db";
 import { clubActivityDays, clubProfiles, clubRpEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import { RP_AWARDS, RP_KIND, type RpReason } from "./engage-config";
+import { RP_AWARDS, RP_KIND, type RpKind, type RpReason } from "./engage-config";
 import { dayOf, rpLevel } from "./engage-rules";
 import { notify } from "./notifications";
 
@@ -157,7 +157,7 @@ export async function earnedKeys(profileId: string, keys: string[], executor: Ex
 }
 
 /** How many events of a kind a profile has (achievements: helpful endorsements, referrals). */
-export async function rpKindCount(profileId: string, kind: "vote" | "helpful" | "referral" | "milestone", executor: Executor = db): Promise<number> {
+export async function rpKindCount(profileId: string, kind: RpKind, executor: Executor = db): Promise<number> {
   const [row] = await executor
     .select({ n: sql<number>`count(*)::int` })
     .from(clubRpEvents)

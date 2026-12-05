@@ -10,6 +10,7 @@ import { REWARD_MILESTONES, type MilestoneId, type RewardTask } from "./engage-c
 import { dayOf, milestoneStates, shiftDay, streakStats, type MilestoneState, type StreakStats } from "./engage-rules";
 import { notify } from "./notifications";
 import { canActAs } from "./ownership";
+import { proState } from "./pro";
 import { grantProfileBoost, grantProTrialDays } from "./pro-grants";
 import { grantReward } from "./reward-grants";
 
@@ -52,21 +53,23 @@ export async function validatedReferralCount(profileId: string, executor: Execut
 export type RewardsSummary = { streak: StreakStats; todayTasks: RewardTask[]; milestones: MilestoneState[]; referrals: number };
 
 export async function rewardsSummary(profileId: string, now: Date = new Date(), executor: Executor = db): Promise<RewardsSummary> {
-  const [facts, referrals, claims] = await Promise.all([
+  const [facts, referrals, claims, pro] = await Promise.all([
     activityFacts(profileId, now, executor),
     validatedReferralCount(profileId, executor),
     executor.select({ milestone: clubRewardClaims.milestone }).from(clubRewardClaims).where(eq(clubRewardClaims.profileId, profileId)),
+    // The Pro reward waits while the profile already has Pro (design: "Available when on Free").
+    proState(profileId, executor, now).then((state) => state.pro),
   ]);
   const streak = streakStats(facts.days, now);
   return {
     streak,
     todayTasks: [...facts.todayTasks],
-    milestones: milestoneStates({ bestStreak: streak.best, referrals, claimed: claims.map((row) => row.milestone) }),
+    milestones: milestoneStates({ bestStreak: streak.best, referrals, claimed: claims.map((row) => row.milestone), pro }),
     referrals,
   };
 }
 
-export type ClaimError = "no_profile" | "not_ready" | "claimed" | "no_workspace" | "unknown";
+export type ClaimError = "no_profile" | "not_ready" | "claimed" | "no_workspace" | "blocked" | "unknown";
 
 /**
  * Claims a milestone once: the claim row is the guard (unique per profile
@@ -85,6 +88,7 @@ export async function claimMilestone(
   const state = summary.milestones.find((m) => m.id === milestone.id)!;
   if (state.claimed) return { ok: false, error: "claimed" };
   if (!state.ready) return { ok: false, error: "not_ready" };
+  if (state.blocked) return { ok: false, error: "blocked" };
   const [profile] = await executor.select({ organizationId: clubProfiles.organizationId }).from(clubProfiles).where(eq(clubProfiles.id, input.profileId)).limit(1);
   if (milestone.grant.kind === "pro_trial_days" && !profile?.organizationId) return { ok: false, error: "no_workspace" };
   const key = `club-milestone:${input.profileId}:${milestone.id}`;
