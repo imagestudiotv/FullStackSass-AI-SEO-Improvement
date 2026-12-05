@@ -181,7 +181,7 @@
 :root.dark .rgn .rgn[data-theme=dark] .notice.warning{background:#4b3525;color:#ffdda5;border-color:#795c3b}
 :root.dark .rgn .rgn[data-theme=dark] .notice.warning .icon{color:#f3c078}
 @media(prefers-reduced-motion:reduce){.rgn .rp-progress>span{transition:none}}
-.rgn .challenge-intro{margin-bottom:18px;background:linear-gradient(110deg,var(--paper),var(--tint))}
+.rgn .panel.challenge-intro{margin-bottom:18px;background:linear-gradient(110deg,var(--paper),var(--tint))}
 .rgn .challenge-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
 .rgn .challenge-card{display:flex;flex-direction:column;align-items:stretch;gap:13px}
 .rgn .challenge-card p{flex:1}

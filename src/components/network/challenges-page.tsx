@@ -23,7 +23,7 @@ export function ChallengesView({ locale, owned, profile, progress }: { locale: L
   const c = copy.challenges;
   const errors = { ...c.errors, generic: copy.common.generic, signin: copy.common.signin };
   return (
-    <AppFrame eyebrow={NETWORK_COPY[locale].network} title={c.title} subtitle={c.subtitle}>
+    <AppFrame eyebrow={`${NETWORK_COPY[locale].network} / ${c.title}`} title={c.title} subtitle={c.subtitle}>
       <ProfilePicker owned={owned} current={profile.id} label={NETWORK_COPY[locale].messages.as} />
       <div className="panel pad challenge-intro">
         <span className="eyebrow">{c.eyebrow}</span>
