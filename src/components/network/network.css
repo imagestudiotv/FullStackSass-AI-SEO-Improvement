@@ -23,6 +23,8 @@
 .rgn h1,.rgn h2,.rgn h3,.rgn h4,.rgn p{margin:0}
 .rgn h1,.rgn h2,.rgn h3{letter-spacing:-.035em;line-height:1.2}
 .rgn h1{font-size:34px;font-weight:750}
+/* The design leaves h2-h4 at the browser default (bold); Tailwind preflight resets that, so it is restated here. */
+.rgn h2,.rgn h3,.rgn h4{font-weight:700}
 .rgn h2{font-size:23px}
 .rgn h3{font-size:17px}
 .rgn small,.rgn .small{font-size:12px}
