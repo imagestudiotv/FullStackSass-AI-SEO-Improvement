@@ -45,3 +45,13 @@ describe("the weekly editorial award's week", () => {
     expect(awardWeek(new Date("2026-12-07T00:00:00Z"))).toBe("2026-12-07");
   });
 });
+
+describe("Pro reward days left", () => {
+  it("rounds up and never goes below 0", async () => {
+    const { daysLeft } = await import("./pro-rules");
+    const now = new Date("2026-12-05T12:00:00Z");
+    expect(daysLeft(new Date("2026-12-12T11:00:00Z"), now)).toBe(7);
+    expect(daysLeft(new Date("2026-12-01T00:00:00Z"), now)).toBe(0);
+    expect(daysLeft(null, now)).toBe(0);
+  });
+});

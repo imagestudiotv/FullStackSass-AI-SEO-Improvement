@@ -11,6 +11,7 @@ import { currentMembership } from "@/lib/club/memberships";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PRO_PATH, PROMOTE_PATH, SHOWCASE_PATH } from "@/lib/club/pay-config";
 import { allPayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
+import { daysLeft } from "@/lib/club/pro-rules";
 import { getContacts } from "@/lib/club/showcase";
 import { format, formatDate } from "@/lib/i18n/format";
 import { GROWTH_COPY } from "@/lib/i18n/network-growth";
@@ -43,7 +44,7 @@ export default async function NetworkProPage({ searchParams }: Props) {
   const g = GROWTH_COPY[locale].pro;
   // A free engagement reward (5 validated referrals -> 7 days): "Reward access", no payment, no renewal.
   const reward = membership?.provider === "reward" ? membership : null;
-  const rewardDays = reward?.currentPeriodEnd ? Math.max(0, Math.ceil((reward.currentPeriodEnd.getTime() - Date.now()) / 86_400_000)) : 0;
+  const rewardDays = daysLeft(reward?.currentPeriodEnd ?? null);
   const renewing = membership?.provider === "stripe" && !membership.cancelAtPeriodEnd ? membership : null;
   const date = (value: Date) => formatDate(value, locale, { day: "numeric", month: "long", year: "numeric" });
   const billingHref = (value: "monthly" | "annual") => `${PRO_PATH}?${new URLSearchParams({ ...(profile ? { id: profile.id } : {}), ...(value === "annual" ? { billing: "annual" } : {}) })}`;

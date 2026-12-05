@@ -96,6 +96,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "club.request_updated": { label: "Network sponsored request updated", icon: Newspaper },
   "club.promotion_cancelled": { label: "Network promotion stopped", icon: Trash2, removal: true },
   "club.promo_credits_granted": { label: "Network promo credits granted", icon: Newspaper },
+  "club.editorial_award_granted": { label: "Network Contributor of the week awarded", icon: Newspaper },
   "club.comment_removed": { label: "Network comment removed", icon: Trash2, removal: true },
   "club.comment_restored": { label: "Network comment restored", icon: Newspaper },
   "blog.profile_created": { label: "Blog profile added", icon: Newspaper },

@@ -47,3 +47,9 @@ export function resolvePro(facts: ProFacts, now: Date = new Date()): ProState {
   const latest = Math.max(...ends);
   return { pro: true, source: "membership", until: Number.isFinite(latest) ? new Date(latest) : null };
 }
+
+/** Whole days left until `end` (rounded up, never negative): "Your free Pro reward ends in N days". */
+export function daysLeft(end: Date | null, now: Date = new Date()): number {
+  if (!end) return 0;
+  return Math.max(0, Math.ceil((end.getTime() - now.getTime()) / DAY_MS));
+}
