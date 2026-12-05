@@ -7,7 +7,7 @@ import { clubComments, clubFollows, clubPosts, clubPostUpvotes, clubProfiles, cl
 import type { Executor } from "@/lib/db/types";
 
 import { listComments, type CommentView } from "./comments";
-import { countFeedbackGiven } from "./feedback";
+import { countFeedbackReceived } from "./feedback";
 import { profileComplete, type ProfileStats } from "./engage-rules";
 import { unreadNotificationCount } from "./notifications";
 import { pollsFor, type PollView } from "./polls";
@@ -74,7 +74,7 @@ export async function profileStats(profileId: string, executor: Executor = db): 
       .then((rows) => rows[0]),
     count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.kind, "collaboration")))),
     count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.kind, "weekly")))),
-    countFeedbackGiven(profileId).catch(() => 0),
+    countFeedbackReceived(profileId, executor).catch(() => 0),
   ]);
   return {
     createdAt: profile.createdAt,

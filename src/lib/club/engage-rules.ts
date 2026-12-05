@@ -150,7 +150,7 @@ export type ProfileStats = {
   /** Completed collaborations and weekly editorial awards (club_rp_events kinds). */
   collaborations: number;
   weekly: number;
-  /** Profile feedback entries (lib/club/feedback.ts countFeedbackGiven). */
+  /** Feedback received on the profile from other members (lib/club/feedback.ts countFeedbackReceived). */
   feedback: number;
 };
 

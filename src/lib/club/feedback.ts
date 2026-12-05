@@ -89,12 +89,28 @@ export async function feedbackCounts(profileIds: string[], executor: Executor = 
   return new Map(rows.map((row) => [row.profileId, Number(row.n)]));
 }
 
-/** Live feedback this profile gave on other members' profiles (growth: the Trusted Feedback achievement). */
-export async function countFeedbackGiven(profileId: string, executor: Executor = db): Promise<number> {
+/**
+ * Feedback this profile RECEIVED (growth: the Trusted Feedback achievement,
+ * "Receive 3 feedback on your profile"): live items on its profile - neither
+ * deleted by their author nor removed by an administrator - first-level
+ * feedback and replies alike, written by another visible profile outside
+ * its own workspace. So the owner's replies on its own profile, and items
+ * written as another website of the same workspace, never count.
+ */
+export async function countFeedbackReceived(profileId: string, executor: Executor = db): Promise<number> {
   const [row] = await executor
     .select({ n: sql<number>`count(*)::int` })
     .from(clubProfileFeedback)
-    .where(and(eq(clubProfileFeedback.authorProfileId, profileId), ne(clubProfileFeedback.profileId, profileId), live));
+    .innerJoin(clubProfiles, eq(clubProfiles.id, clubProfileFeedback.authorProfileId))
+    .where(
+      and(
+        eq(clubProfileFeedback.profileId, profileId),
+        ne(clubProfileFeedback.authorProfileId, profileId),
+        eq(clubProfiles.visibility, "visible"),
+        sql`${clubProfiles.organizationId} is distinct from (select p.organization_id from ${clubProfiles} p where p.id = ${profileId})`,
+        live,
+      ),
+    );
   return Number(row?.n ?? 0);
 }
 

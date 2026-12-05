@@ -22,7 +22,7 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { loadCompletion } from "./completion";
-import { addFeedback, countFeedbackGiven, deleteFeedback, feedbackCounts, listFeedback, reportFeedback, setFeedbackRemoved, toggleFeedbackVote } from "./feedback";
+import { addFeedback, countFeedbackReceived, deleteFeedback, feedbackCounts, listFeedback, reportFeedback, setFeedbackRemoved, toggleFeedbackVote } from "./feedback";
 import { countLive, feedbackThreads } from "./feedback-rules";
 import { listConnections, profileTotals } from "./profile-data";
 import { ensureClubProfileForWebsite } from "./profiles";
@@ -72,9 +72,9 @@ describe("profile feedback", () => {
     expect(await toggleFeedbackVote(visitor.userId, replyId)).toEqual({ ok: true, on: true, count: 1 });
 
     expect((await feedbackCounts([owner.profileId])).get(owner.profileId)).toBe(2);
-    expect(await countFeedbackGiven(visitor.profileId)).toBe(1);
-    // The owner's reply on their own profile is not feedback given to others.
-    expect(await countFeedbackGiven(owner.profileId)).toBe(0);
+    // Trusted Feedback counts feedback received from others: the visitor's item, not the owner's own reply.
+    expect(await countFeedbackReceived(owner.profileId)).toBe(1);
+    expect(await countFeedbackReceived(visitor.profileId)).toBe(0);
 
     // Only the author deletes; with a reply below it stays as "Comment removed".
     expect(await deleteFeedback(owner.userId, rootId)).toBe(false);
@@ -86,6 +86,8 @@ describe("profile feedback", () => {
     expect(threads[0].children[0]).toMatchObject({ id: replyId, body: "Thank you!", upvoted: true, upvotes: 1, own: false });
     expect(countLive(threads)).toBe(1);
     expect((await feedbackCounts([owner.profileId])).get(owner.profileId)).toBe(1);
+    // A deleted item is no longer received feedback.
+    expect(await countFeedbackReceived(owner.profileId)).toBe(0);
     // No reply to a deleted item.
     expect(await addFeedback({ userId: owner.userId, authorProfileId: owner.profileId, profileId: owner.profileId, parentId: rootId, body: "Hello?" })).toEqual({ ok: false, error: "parent" });
   });
