@@ -293,6 +293,7 @@ export const cardColumns = {
   createdAt: clubProfiles.createdAt,
   upvotes: upvoteCount,
   followers: followerCount,
+  following: followingCount,
   rp: rpCount,
 };
 
@@ -314,6 +315,8 @@ export type ClubCard = {
   followers: number;
   /** The reputation total (the rank emblem); 0 when not read. */
   rp?: number;
+  /** Profiles it follows (the connections modal's toggle). */
+  following?: number;
 };
 
 export function card(row: {
@@ -332,11 +335,13 @@ export function card(row: {
   upvotes: number;
   followers: number;
   rp?: number;
+  following?: number;
 }): ClubCard {
   const { blogProfileId, ...rest } = row;
   return {
     ...rest,
     rp: Number(row.rp ?? 0),
+    following: Number(row.following ?? 0),
     dofollowSource: (["plan", "purchase", "badge"].includes(row.dofollowSource) ? row.dofollowSource : "none") as DofollowSource,
     team: blogProfileId !== null,
     upvotes: Number(row.upvotes),

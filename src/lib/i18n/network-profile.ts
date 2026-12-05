@@ -40,6 +40,9 @@ export type ProfileCopy = {
     yourProfile: string;
     followingToast: string;
     unfollowedToast: string;
+    spotlightPaid: string;
+    spotlightBadge: string;
+    postOne: string;
   };
   fallback: { bio: string; cardBio: string; about: string; country: string };
   type: { website: string; business: string };
@@ -271,6 +274,9 @@ const en: ProfileCopy = {
     yourProfile: "Your profile",
     followingToast: "Following {name}",
     unfollowedToast: "Unfollowed {name}",
+    spotlightPaid: "Paid link spotlight",
+    spotlightBadge: "Network badge link spotlight",
+    postOne: "post",
   },
   fallback: { bio: "A new member of the Network.", cardBio: "New member of the Network.", about: "This member has not added a bio yet.", country: "Worldwide" },
   type: { website: "Website", business: "Business" },

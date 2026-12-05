@@ -71,6 +71,23 @@ vi.mock("./pay/sponsored", () => ({
   SponsoredChip: () => null,
 }));
 vi.mock("./pay/profile-extras", () => ({ ProfileExtras: () => null }));
+// The profile stream's actions and reads (lib/club/profile-rules.test.ts and club.test.ts test them): empty here.
+vi.mock("@/lib/club/profile-actions", () => ({}));
+vi.mock("@/lib/club/pay-actions", () => ({}));
+vi.mock("@/lib/club/profile-data", () => ({ profileMedia: async () => ({ coverUrl: null, socials: {}, links: [] }), profileTotals: async () => new Map() }));
+vi.mock("@/lib/club/feedback", () => ({ listFeedback: async () => [], feedbackCounts: async () => new Map() }));
+vi.mock("@/lib/club/showcase", () => ({ getContacts: async () => null, listShowcase: async () => [], showcaseActive: async () => false }));
+vi.mock("@/lib/club/pro", () => ({ proState: async () => ({ pro: false, source: null, until: null }) }));
+vi.mock("@/lib/club/completion", async () => {
+  const { profileCompletion } = await import("@/lib/club/completion-rules");
+  return {
+    loadCompletion: async () =>
+      profileCompletion({ businessName: "B", handle: "b", category: "C", country: "Italy", description: null, about: null, logoUrl: null, coverUrl: null, email: null, socials: null, websiteUrl: null, contactUrl: null }),
+  };
+});
+vi.mock("@/lib/club/reputation", () => ({ earnedKeys: async () => new Set() }));
+vi.mock("@/lib/club/saves", () => ({ savedIds: async () => new Set() }));
+vi.mock("@/lib/club/pay-prices", () => ({ payMethodsFor: () => ({ card: false, paypal: false, credits: false }) }));
 vi.mock("@/app/(marketing)/discover/[slug]/profile-view", () => ({
   loadProfile: async () => null,
   profileEngagement: async () => null,
@@ -168,8 +185,27 @@ describe("the directory", () => {
     expect(html).toContain('<a class="btn sm" href="https://biz2.com/" target="_blank" rel="nofollow ugc noopener" data-club-click="00000000-0000-4000-8000-000000000002">');
     expect(html).toContain('href="/@biz-1"');
     expect(html).toContain('name="q"');
-    expect(html).toContain("2 profiles found");
+    expect(html).toContain("2</b> profiles found");
     expect(html).toContain("Results for");
+  });
+
+  it("says when nothing matches, with Clear filters", async () => {
+    const html = await render(ExplorePage({ locale: "en", search: { q: "nothing" } }));
+    expect(html).toContain("No profiles match");
+    expect(html).toContain("Clear filters");
+    expect(html).toContain("0</b> profiles found");
+  });
+
+  it("shows each card's type, fallbacks, views, comments and save", async () => {
+    data.directory = { total: 1, entries: [card(1, { description: null, country: null, category: null })] };
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(html).toContain("New member of the Network.");
+    expect(html).toContain("Worldwide");
+    expect(html).toContain('<span class="chip neutral">Website</span>');
+    expect(html).toContain("profile-view-count");
+    expect(html).toContain("profile-feedback-link");
+    expect(html).toContain('title="Save profile"');
+    expect(html).toContain('title="View followers"');
   });
 
   it("makes every link nofollow while the admin switch is on", async () => {
@@ -206,6 +242,47 @@ describe("a profile", () => {
     expect(html).toContain('href="https://biz3.com/" target="_blank" data-club-click=');
     expect(html).toContain("profile-upvote");
     expect(html).toContain("Copy link");
+    // The badge's dofollow is a link spotlight (a sparkle mark).
+    expect(html).toContain("link-spotlight");
+    expect(html).toContain('class="spotlight-mini" title="Network badge link spotlight"');
+  });
+
+  it("shows a visitor the tabs, the fallbacks, Contact, Socials and Feedback", async () => {
+    data.profile = page({ description: null, about: null, country: null });
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    for (const tab of ["Overview", "Posts", "Achievements", "Feedback"]) expect(html).toContain(`>${tab}</a>`);
+    expect(html).not.toContain(">Insights</a>");
+    expect(html).not.toContain("Products &amp; services</a>");
+    expect(html).toContain("A new member of the Network.");
+    expect(html).toContain("This member has not added a bio yet.");
+    expect(html).toContain("Worldwide");
+    expect(html).toContain("profile-view-count");
+    expect(html).toContain("0</b><span>Comments</span>");
+    expect(html).toContain("Not provided");
+    expect(html).toContain("No social profiles added yet.");
+    expect(html).toContain("No feedback yet. Start a conversation with this member.");
+    expect(html).toContain('placeholder="Share your feedback about Business 3…"');
+    expect(html).toContain("Follow this profile to see future activity.");
+    expect(html).toContain("cover");
+  });
+
+  it("gives its owner the pencils, Promote, Insights, the showcase offer and the completion panel", async () => {
+    data.viewer = MEMBER;
+    data.profile = page({ id: OWNED.id });
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3", tab: "overview" }));
+    expect(html).toContain("profile-avatar-edit");
+    expect(html).toContain("profile-cover-edit");
+    expect(html).toContain("Promote");
+    expect(html).toContain(">Insights</a>");
+    expect(html).toContain("Products &amp; services</a>");
+    expect(html).toContain("Give your best work the spotlight.");
+    expect(html).toContain("Complete your profile");
+    expect(html).toContain("3 of 10 profile details added");
+    expect(html).toContain("Add your social media profiles.");
+    expect(html).toContain("Feedback from other Network members.");
+    const insights = await render(ProfilePage({ locale: "en", handle: "biz-3", tab: "insights" }));
+    expect(insights).toContain("Profile performance");
+    expect(insights).toContain("Website clicks");
   });
 
   it("is a 404 when hidden, except for its owner", async () => {
