@@ -34,7 +34,7 @@ function SocialLogo({ platform }: { platform: SocialKey }) {
   return <span style={{ display: "contents" }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: LOGOS[platform] }} />;
 }
 
-export type SocialsCopy = ProfileCopy["socials"] & { close: string; generic: string };
+export type SocialsCopy = ProfileCopy["socials"] & { close: string; cancel: string; generic: string };
 
 export function SocialCard({ profileId, socials, owner, copy }: { profileId: string; socials: Socials; owner: boolean; copy: SocialsCopy }) {
   const [editing, setEditing] = useState(false);

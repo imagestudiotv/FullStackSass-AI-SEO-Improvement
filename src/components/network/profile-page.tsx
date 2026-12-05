@@ -625,7 +625,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
         </section>
         <aside className="rightcol">
           <ProfileRpSummary member={member} total={mine.rp} achievements={achievements} owner={owner} locale={locale} copy={pcopy.rp} engage={engageCopy} rankCopy={rankCopy} />
-          <SocialCard profileId={profile.id} socials={media.socials} owner={owner} copy={{ ...pcopy.socials, close: pcopy.common.close, generic: pcopy.common.generic }} />
+          <SocialCard profileId={profile.id} socials={media.socials} owner={owner} copy={{ ...pcopy.socials, close: pcopy.common.close, cancel: pcopy.common.cancel, generic: pcopy.common.generic }} />
         </aside>
       </div>
     </NetworkShell>

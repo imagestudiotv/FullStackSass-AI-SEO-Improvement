@@ -5,7 +5,6 @@ import { useState, useTransition } from "react";
 
 import { sendMessageAction } from "@/lib/club/actions";
 import { MESSAGE_MAX } from "@/lib/club/config";
-import { messagesPath } from "@/lib/club/links";
 import { PRO_PATH } from "@/lib/club/pay-config";
 import { messageTargetAction, type MessageTarget } from "@/lib/club/profile-actions";
 import type { Locale } from "@/lib/i18n/config";
@@ -155,9 +154,9 @@ export function MessageButton({ handle, name, logoUrl, locale, className = "post
                   </>
                 ) : (
                   <div className="form-footer">
-                    <a className="btn ghost" href={messagesPath(handle)}>
-                      {copy.openConversation}
-                    </a>
+                    <button type="button" className="btn" onClick={() => setOpen(false)}>
+                      {copy.cancel}
+                    </button>
                     <button type="submit" className="btn primary" disabled={pending || !text.trim()}>
                       <Icon name="send" /> {copy.send}
                     </button>

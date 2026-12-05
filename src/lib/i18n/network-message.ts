@@ -27,6 +27,7 @@ export type MessageModalCopy = {
   addWebsite: string;
   loading: string;
   openConversation: string;
+  cancel: string;
   close: string;
   errors: { recipient: string; self: string; empty: string; too_long: string; limit: string; no_profile: string; generic: string };
 };
@@ -52,6 +53,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     addWebsite: "Add a website",
     loading: "Loading…",
     openConversation: "Open conversation",
+    cancel: "Cancel",
     close: "Close",
     errors: {
       recipient: "This profile cannot receive messages.",
@@ -83,6 +85,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     addWebsite: "Añadir un sitio web",
     loading: "Cargando…",
     openConversation: "Abrir conversación",
+    cancel: "Cancelar",
     close: "Cerrar",
     errors: {
       recipient: "Este perfil no puede recibir mensajes.",
@@ -114,6 +117,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     addWebsite: "Ajouter un site web",
     loading: "Chargement…",
     openConversation: "Ouvrir la conversation",
+    cancel: "Annuler",
     close: "Fermer",
     errors: {
       recipient: "Ce profil ne peut pas recevoir de messages.",
@@ -145,6 +149,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     addWebsite: "Aggiungi un sito web",
     loading: "Caricamento…",
     openConversation: "Apri la conversazione",
+    cancel: "Annulla",
     close: "Chiudi",
     errors: {
       recipient: "Questo profilo non può ricevere messaggi.",
@@ -176,6 +181,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     addWebsite: "Website hinzufügen",
     loading: "Wird geladen…",
     openConversation: "Unterhaltung öffnen",
+    cancel: "Abbrechen",
     close: "Schließen",
     errors: {
       recipient: "Dieses Profil kann keine Nachrichten empfangen.",
@@ -207,6 +213,7 @@ export const MESSAGE_MODAL_COPY: Record<Locale, MessageModalCopy> = {
     addWebsite: "Adăugați un site web",
     loading: "Se încarcă…",
     openConversation: "Deschideți conversația",
+    cancel: "Anulează",
     close: "Închideți",
     errors: {
       recipient: "Acest profil nu poate primi mesaje.",
