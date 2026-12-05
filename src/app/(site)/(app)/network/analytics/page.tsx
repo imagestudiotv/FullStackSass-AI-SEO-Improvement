@@ -7,6 +7,7 @@ import { loadPayContext, PayFrame, type PaySearch } from "@/components/network/p
 import { PayIcon, type PayIconName } from "@/components/network/pay/pay-icon";
 import { ViewsChart } from "@/components/network/pay/views-chart";
 import { ANALYTICS_PATH } from "@/lib/club/pay-config";
+import { postPath } from "@/lib/club/post-rules";
 import { proState } from "@/lib/club/pro";
 import { changePercent, profileAnalytics, referralAnalytics, topPosts } from "@/lib/club/stats";
 import { ANALYTICS_RANGE_KEYS, labelPositions, parseAnalyticsRange, sourceShares, VIEW_SOURCES, type AnalyticsRangeKey } from "@/lib/club/stats-rules";
@@ -28,9 +29,6 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Analytics | RepGet Network" };
 
 type Props = { searchParams: Promise<PaySearch> };
-
-/** The feed's post page (the feed stream's /post/[id] route). */
-const postHref = (id: string) => `/post/${id}`;
 
 export default async function NetworkAnalyticsPage({ searchParams }: Props) {
   const search = await searchParams;
@@ -227,7 +225,7 @@ export default async function NetworkAnalyticsPage({ searchParams }: Props) {
                         <td>{formatNumber(post.upvotes, locale)}</td>
                         <td>{formatNumber(post.comments, locale)}</td>
                         <td>
-                          <Link className="textlink" href={postHref(post.id)}>
+                          <Link className="textlink" href={postPath(locale, post.id)}>
                             {copy.analytics.view}
                           </Link>
                         </td>

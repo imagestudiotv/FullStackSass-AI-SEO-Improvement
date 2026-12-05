@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { profilePath } from "@/lib/club/links";
 import type { ClubProductId } from "@/lib/club/pay-config";
 import type { PayMethods } from "@/lib/club/pay-prices";
+import { postPath } from "@/lib/club/post-rules";
 import { INVITE_CHANNELS, inviteShareUrl, modalFromParams, withoutModalParams, type NetworkModal } from "@/lib/club/shell-rules";
 import type { SearchResults } from "@/lib/club/search";
 import type { Locale } from "@/lib/i18n/config";
@@ -200,7 +201,7 @@ function SearchModal({ locale, copy, closeLabel, onClose }: Closable) {
           <>
             <div className="live-search-label">{copy.menu.posts}</div>
             {shown.posts.map((post) => (
-              <Link key={post.id} className="search-result" href={`/post/${post.id}`} onClick={onClose}>
+              <Link key={post.id} className="search-result" href={postPath(locale, post.id)} onClick={onClose}>
                 <Avatar name={post.author.businessName} handle={post.author.handle} logoUrl={post.author.logoUrl} size="small" />
                 <div className="grow">
                   <b>{post.title}</b>
