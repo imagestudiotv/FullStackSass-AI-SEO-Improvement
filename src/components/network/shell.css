@@ -96,6 +96,9 @@
 .rgn .dashboard-main-area .network-drawer-trigger{display:inline-flex}
 .rgn .dashboard-main-area .post-message{width:34px}
 .rgn .dashboard-main-area .post-message span{display:none}
+/* The design's later dashboard rule beats its (max-width:600px) .explore-list-links one: icon-only Message on member Explore cards too. */
+.rgn .dashboard-main-area .explore-list-links .post-message{width:34px;padding:0}
+.rgn .dashboard-main-area .explore-list-links .post-message span{display:none}
 }
 @media(max-width:740px){.rgn .dashboard-main-area .member-layout{display:flex;flex-direction:column;gap:12px}
 .rgn .dashboard-main-area .network-right-extras{display:flex}
