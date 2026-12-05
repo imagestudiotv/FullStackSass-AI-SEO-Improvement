@@ -36,6 +36,21 @@ export async function afterDelivery<T>(operation: AfterDeliveryOperation, run: (
   }
 }
 
+/**
+ * What is stored on the article (articles.error) while a failure after
+ * delivery is being recovered, so a recovery that stopped part-way resumes
+ * instead of being skipped:
+ *
+ *   pending  - recorded; its history entry and notice may not be done yet;
+ *   told     - publishing not requested, its history entry and notice done
+ *              (still shown on the article until it is published);
+ *   sentAgain - the ready notice went on the retry (not shown).
+ */
+export function afterDeliveryRecord(message: string) {
+  const pending = message.slice(0, 500);
+  return { pending, told: `${pending} (customer told)`, sentAgain: `Sent again after: ${pending}` };
+}
+
 /** The operation a reported or stored failure names, or null when it names none. */
 export function afterDeliveryOperation(message: string | null | undefined): AfterDeliveryOperation | null {
   if (!message) return null;

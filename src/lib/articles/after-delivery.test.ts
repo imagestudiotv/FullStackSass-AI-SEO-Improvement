@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { afterDelivery, afterDeliveryOperation } from "./after-delivery";
+import { afterDelivery, afterDeliveryOperation, afterDeliveryRecord } from "./after-delivery";
 
 describe("a failure after delivery", () => {
   it("is thrown again, with its operation named first, so Inngest still retries it", async () => {
@@ -19,5 +19,17 @@ describe("a failure after delivery", () => {
     expect(afterDeliveryOperation("WordPress returned 401")).toBeNull();
     expect(afterDeliveryOperation("Sent again after: The article-ready notice could not be sent: x")).toBeNull();
     expect(afterDeliveryOperation(null)).toBeNull();
+  });
+
+  it("is recorded so a recovery resumes: pending and told still show on the article, sent-again does not", () => {
+    const publish = afterDeliveryRecord("Publishing could not be requested: the queue is down");
+    expect(afterDeliveryOperation(publish.pending)).toBe("publish_request");
+    expect(afterDeliveryOperation(publish.told)).toBe("publish_request");
+    const notice = afterDeliveryRecord("The article-ready notice could not be sent: x");
+    expect(afterDeliveryOperation(notice.pending)).toBe("ready_notice");
+    expect(afterDeliveryOperation(notice.sentAgain)).toBeNull();
+    // Three different values, so each state is told apart.
+    expect(new Set([publish.pending, publish.told, publish.sentAgain]).size).toBe(3);
+    expect(afterDeliveryRecord("x".repeat(900)).pending).toHaveLength(500);
   });
 });

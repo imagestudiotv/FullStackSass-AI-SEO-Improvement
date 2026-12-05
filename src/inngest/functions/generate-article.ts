@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, lt, notInArray, or, sql } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
@@ -72,7 +72,7 @@ import {
   type Reservation,
 } from "@/lib/billing/spend-quota";
 import { articleSpending, returnUndelivered } from "@/lib/articles/spending";
-import { afterDelivery, afterDeliveryOperation } from "@/lib/articles/after-delivery";
+import { afterDelivery, afterDeliveryOperation, afterDeliveryRecord } from "@/lib/articles/after-delivery";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { freePlanMessage } from "@/lib/plans/free-plan";
 import { endFreeTrialIfUsed } from "@/lib/billing/end-free-trial";
@@ -1678,7 +1678,8 @@ export const generateArticle = inngest.createFunction(
         team has approved it (notifyReady, lib/articles/release.ts), once.
       */
       if (await twoStepArticles()) return;
-      await notify({
+      // notify() answers false rather than throwing: here that is the notice not sent, retried and then recovered by onFailure.
+      const sent = await notify({
         organizationId,
         type: "article.ready",
         // The message says what actually happened. "Ready to review" on an
@@ -1691,6 +1692,7 @@ export const generateArticle = inngest.createFunction(
           : `${written.wordCount} words. Read it before publishing.`,
         href: `/websites/${brief.websiteId}/articles/${articleId}`,
       });
+      if (sent === false) throw new Error("the notification could not be written");
     }));
 
     // "Your first article is ready to publish", once per website; held for the team, it goes with their approval (lib/articles/release.ts).
@@ -1801,11 +1803,19 @@ function isInactive(reason: string | null): boolean {
  *    published". Publishing it from its page is the retry: no rewrite, no
  *    slot, and the dispatch claim (lib/publishing/dispatch.ts) keeps one
  *    revision from going out twice;
- *  - the ready notice could not be sent: sent once more from here; once it
- *    goes, the record says so ("Sent again after: ..."), which the page does
- *    not show.
- * Recorded once: a repeated onFailure finds the same failure already stored,
- * or already sent again, and tells nobody twice.
+ *  - the ready notice could not be sent: sent once more from here.
+ *
+ * RESUMABLE AND IDEMPOTENT. Each part is done unless it is already done, and
+ * the failure is marked handled only after the last one succeeded:
+ *   1. the failure recorded (afterDeliveryRecord: pending);
+ *   2. the history entry, unless one for this failure exists;
+ *   3. the notice, which must actually be written: notify() is best-effort
+ *      and answers false rather than throwing, so false is a failure here,
+ *      thrown so the recovery runs again;
+ *   4. marked handled (told / sentAgain).
+ * A recovery stopped anywhere resumes at the part it did not finish; one that
+ * finished does nothing more. (Stopped between a notice written and the mark,
+ * the notice is written again: at least once, never zero.)
  */
 async function deliveredButNotFinished(input: {
   articleId: string;
@@ -1816,44 +1826,58 @@ async function deliveredButNotFinished(input: {
 }): Promise<void> {
   const { articleId, organizationId, websiteId, error, logger } = input;
   const operation = afterDeliveryOperation(error.message);
-  const stored = error.message.slice(0, 500);
-  const sentAgain = `Sent again after: ${stored}`;
+  const record = afterDeliveryRecord(error.message);
   logger.error(
     { step: "on-failure", articleId, operation, reason: error.message },
     "Article saved, then a later step failed after all retries - the article stays as saved",
   );
 
-  const recorded = await db
-    .update(articles)
-    .set({ error: stored, updatedAt: new Date() })
-    .where(and(eq(articles.id, articleId), or(isNull(articles.error), and(ne(articles.error, stored), ne(articles.error, sentAgain)))))
-    .returning({ title: articles.title });
-  if (recorded.length === 0) return;
+  const [current] = await db
+    .select({ title: articles.title, error: articles.error })
+    .from(articles)
+    .where(eq(articles.id, articleId))
+    .limit(1);
+  if (!current || current.error === record.told || current.error === record.sentAgain) return;
+  if (current.error !== record.pending) {
+    await db.update(articles).set({ error: record.pending, updatedAt: new Date() }).where(eq(articles.id, articleId));
+  }
   const href = websiteId ? `/websites/${websiteId}/articles/${articleId}` : null;
+  const handled = async (mark: string) =>
+    db
+      .update(articles)
+      .set({ error: mark, updatedAt: new Date() })
+      .where(and(eq(articles.id, articleId), eq(articles.error, record.pending)));
 
   if (operation === "publish_request") {
-    await db.insert(publishLogs).values({ articleId, status: "failed", error: stored });
-    await notify({
+    // One entry per failure, however many times this runs.
+    await db.execute(sql`
+      insert into ${publishLogs} (article_id, status, error)
+      select ${articleId}, 'failed', ${record.pending}
+      where not exists (
+        select 1 from ${publishLogs}
+        where article_id = ${articleId} and status = 'failed' and error = ${record.pending}
+      )`);
+    const told = await notify({
       organizationId,
       type: "article.failed",
       title: "An article could not be published",
       body: "It is written and saved. Open it to publish it.",
       href,
     });
+    if (told === false) throw new Error(`The customer could not be told that publishing was not requested for ${articleId}`);
+    await handled(record.told);
     return;
   }
   if (operation === "ready_notice") {
-    await notify({
+    const sent = await notify({
       organizationId,
       type: "article.ready",
-      title: `"${recorded[0].title}" is ready to review`,
+      title: `"${current.title}" is ready to review`,
       body: "Read it before publishing.",
       href,
     });
-    await db
-      .update(articles)
-      .set({ error: sentAgain, updatedAt: new Date() })
-      .where(and(eq(articles.id, articleId), eq(articles.error, stored)));
+    if (sent === false) throw new Error(`The article-ready notice for ${articleId} could not be sent again`);
+    await handled(record.sentAgain);
   }
 }
 
