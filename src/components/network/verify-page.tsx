@@ -1,16 +1,18 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import type { VerifyData } from "@/lib/club/engage-pages";
 import { profilePath } from "@/lib/club/links";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate } from "@/lib/i18n/format";
-import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
+import { GROWTH_COPY } from "@/lib/i18n/network-growth";
 
 import { AppFrame, ProfilePicker } from "./app-frame";
 import { Avatar } from "./avatar";
-import { CopyField } from "./engage-buttons";
 import { EngageIcon } from "./engage-icon";
-import { BadgeCheckButton, VerifyMethods, type VerifyCopy } from "./verify-panel";
+import { ModalButton } from "./pay/modal-button";
+import { VerifyMethods, type VerifyCopy } from "./verify-panel";
 
 /**
  * /network/verify (design verifyPage + verifyModal): website ownership -
@@ -18,12 +20,20 @@ import { BadgeCheckButton, VerifyMethods, type VerifyCopy } from "./verify-panel
  * tag or a file (checked on the server; lib/club/verification.ts) - and the
  * RepGet badge, the link whose presence keeps a Free profile dofollow
  * (checked weekly, or now). Verification confirms ownership, not a followed
- * backlink. The design's link-spotlight panel belongs to the paid
- * promotions (monetisation wave).
+ * backlink. As in the design: the website's integrations link (step 1 and
+ * "Connect / manage integration"), the methods in the "Verify your website"
+ * dialog, the "Website link visibility" block with "Manage website link"
+ * (the "Website link spotlight" dialog), and the link-boost panel on the
+ * right - `linkBoost`, the server-rendered pay/link-boost-panel.tsx
+ * contents, shown in both places.
  */
-export function VerifyView({ locale, data }: { locale: Locale; data: VerifyData }) {
+export function VerifyView({ locale, data, linkBoost, linkActive = false }: { locale: Locale; data: VerifyData; linkBoost?: ReactNode; linkActive?: boolean }) {
   const copy = ENGAGE_COPY[locale];
   const v = copy.verify;
+  const g = GROWTH_COPY[locale].verify;
+  const close = NETWORK_PAY_COPY[locale].common.close;
+  // Design websiteIntegrationLink: the website's integrations, else the dashboard to pick one.
+  const integrations = data.profile.websiteId ? `/websites/${data.profile.websiteId}/integrations` : "/dashboard";
   const words: VerifyCopy = { ...v, generic: copy.common.generic, signin: copy.common.signin, copied: copy.common.copied };
   const state = data.verification;
   const when = (date: Date | null) => (date ? formatDate(date, locale, { day: "numeric", month: "short", year: "numeric" }) : "");
@@ -60,6 +70,9 @@ export function VerifyView({ locale, data }: { locale: Locale; data: VerifyData 
               <div>
                 <h4>{v.step1Title}</h4>
                 <p>{data.websiteUrl ? v.step1Body : v.errors.no_domain}</p>
+                <Link className="textlink integration-inline" href={integrations}>
+                  <EngageIcon name="link" className="sm" /> {g.openIntegrations}
+                </Link>
               </div>
             </div>
             <div className="step">
@@ -78,29 +91,52 @@ export function VerifyView({ locale, data }: { locale: Locale; data: VerifyData 
             <p className="muted small">{format(v.lastChecked, { date: when(state.lastCheckedAt) })}</p>
           ) : null}
           {state.domain && state.token ? (
-            <VerifyMethods profileId={data.profile.id} domain={state.domain} token={state.token} verified={state.verified} copy={words} />
+            <>
+              <ModalButton label={state.verified ? g.methodsButton : g.verifyWebsite} icon="shield" className="btn primary full" title={g.modalTitle} sub={g.modalSub} closeLabel={close}>
+                <VerifyMethods profileId={data.profile.id} domain={state.domain} token={state.token} verified={state.verified} copy={words} />
+              </ModalButton>
+              <Link className="btn integration-button full" href={integrations}>
+                <EngageIcon name="link" className="sm" /> {g.manageIntegration}
+              </Link>
+            </>
           ) : (
-            <Link className="btn primary full" href="/network/profile">
-              <EngageIcon name="edit" /> {v.errors.no_domain}
+            <Link className="btn primary full" href={integrations}>
+              <EngageIcon name="link" className="sm" /> {g.connectWebsite}
             </Link>
           )}
           <p className="muted small" style={{ marginTop: 12 }}>
             {v.rpNote}
           </p>
+          <div className="divider" />
+          <h3>{g.linkTitle}</h3>
+          <p className="muted small" style={{ margin: "9px 0 15px" }}>
+            {linkActive ? g.linkActive : g.linkFree} {g.linkEnhance}
+          </p>
+          {linkBoost ? (
+            <ModalButton label={g.manageLink} icon="link" className="btn soft full" title={g.linkModalTitle} modalClass="link-boost-modal" closeLabel={close}>
+              {linkBoost}
+            </ModalButton>
+          ) : (
+            <Link className="btn soft full" href="/network/link">
+              <EngageIcon name="link" /> {g.manageLink}
+            </Link>
+          )}
         </section>
         <section className="panel pad link-boost-panel">
-          <div className="section-head">
-            <h3>{v.badgeTitle}</h3>
-            <span className={`chip ${data.badge.ok ? "green" : "neutral"}`}>{data.badge.ok ? v.badgeOk : data.badge.checkedAt ? v.badgeMissing : v.badgeNever}</span>
-          </div>
-          <p className="muted small" style={{ margin: "9px 0 15px" }}>
-            {v.badgeBody}
-          </p>
-          <CopyField value={data.badge.code} label={v.badgeTitle} copyLabel={v.copyCode} copiedLabel={copy.common.copied} multiline />
-          {data.badge.checkedAt ? <p className="muted small">{format(v.lastChecked, { date: when(data.badge.checkedAt) })}</p> : null}
-          <div style={{ marginTop: 12 }}>
-            <BadgeCheckButton profileId={data.profile.id} copy={words} />
-          </div>
+          {linkBoost ?? (
+            <>
+              <div className="section-head">
+                <h3>{v.badgeTitle}</h3>
+                <span className={`chip ${data.badge.ok ? "green" : "neutral"}`}>{data.badge.ok ? v.badgeOk : data.badge.checkedAt ? v.badgeMissing : v.badgeNever}</span>
+              </div>
+              <p className="muted small" style={{ margin: "9px 0 15px" }}>
+                {v.badgeBody}
+              </p>
+              <Link className="btn soft full" href="/network/link">
+                <EngageIcon name="link" /> {g.manageLink}
+              </Link>
+            </>
+          )}
         </section>
       </div>
     </AppFrame>
