@@ -99,3 +99,11 @@
 .rgn .feedback-thread .feedback-item p{margin:5px 0}
 .rgn .feedback-thread .feedback-item .grow{min-width:0}
 @media(max-width:600px){.rgn .feedback-thread .feedback-actions{gap:12px}.rgn .feedback-thread .feedback-item{gap:8px}}
+/* The profile header and grid (design .member-profile-header / .member-profile-grid): compact actions, wrapped title, the right column as a 2-up grid under the page; stacked on phones. */
+.rgn .member-profile-header .profile-actions{gap:6px;max-width:calc(100% - 120px)}
+.rgn .member-profile-header .profile-actions .btn{font-size:12px;min-height:34px;padding:7px 10px}
+.rgn .member-profile-header h1{flex-wrap:wrap}
+.rgn .member-profile-grid{grid-template-columns:minmax(0,1fr)!important}
+.rgn .member-profile-grid>.rightcol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:13px}
+@media(max-width:1100px){.rgn .member-profile-header .profile-actions .btn{font-size:11px;padding:6px 8px}}
+@media(max-width:640px){.rgn .member-profile-header .profile-actions{max-width:100%;width:100%;justify-content:flex-start;margin-top:5px}.rgn .member-profile-header .profile-actions .btn{min-height:32px;padding:6px 9px}.rgn .member-profile-grid>.rightcol{grid-template-columns:1fr}}
