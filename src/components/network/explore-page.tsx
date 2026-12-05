@@ -11,7 +11,7 @@ import { feedbackCounts } from "@/lib/club/feedback";
 import { explorePath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
 import { profileTotals } from "@/lib/club/profile-data";
 import { linkSpotlight, profileType } from "@/lib/club/profile-look";
-import { directoryCategories, isMissingClubSchema, listDirectory, type ClubCard } from "@/lib/club/profiles";
+import { isMissingClubSchema, listDirectory, type ClubCard } from "@/lib/club/profiles";
 import { savedIds } from "@/lib/club/saves";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
@@ -69,9 +69,8 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
   const viewer = await loadViewer();
   let total = 0;
   let entries: ClubCard[] = [];
-  let categories: string[] = [];
   try {
-    [{ total, entries }, categories] = await Promise.all([listDirectory({ q, category: category || undefined, limit }), directoryCategories()]);
+    ({ total, entries } = await listDirectory({ q, category: category || undefined, limit }));
   } catch (error) {
     if (!isMissingClubSchema(error)) throw error;
   }
@@ -140,25 +139,6 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
           </a>
         )}
       </div>
-      <form className="rgn-filters" action={explorePath(locale)} method="get" role="search">
-        <label className="searchfield live-search-field">
-          <Icon name="search" />
-          <input id="network-search" type="search" name="q" defaultValue={q} placeholder={copy.explore.searchPlaceholder} aria-label={copy.explore.searchLabel} />
-        </label>
-        {categories.length > 0 ? (
-          <select className="sort" name="category" defaultValue={category} aria-label={copy.explore.categoryLabel}>
-            <option value="">{copy.explore.allCategories}</option>
-            {categories.map((value) => (
-              <option key={value} value={value}>
-                {value}
-              </option>
-            ))}
-          </select>
-        ) : null}
-        <button type="submit" className="btn primary">
-          {copy.explore.saveSearch}
-        </button>
-      </form>
       {q || category ? (
         <div className="directory-query row between">
           <span>
