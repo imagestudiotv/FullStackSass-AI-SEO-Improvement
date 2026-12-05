@@ -8,7 +8,8 @@ import path from "node:path";
  * When a draft becomes a numbered migration in drizzle/, its entry here is
  * removed (each draft is also safe to run twice, should it be left in).
  */
-export const DRAFT_MIGRATIONS: string[] = [];
+// The Network growth gap build (net-gap/growth), until the lead folds it into 0111.
+export const DRAFT_MIGRATIONS: string[] = ["drizzle/pending/growth.sql"];
 
 const root = path.resolve(__dirname, "../..");
 
