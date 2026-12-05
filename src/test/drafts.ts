@@ -12,6 +12,7 @@ export const DRAFT_MIGRATIONS: string[] = [
   // Network gap build: combined into 0111 by the lead.
   "drizzle/pending/feed.sql",
   "drizzle/pending/growth.sql",
+  "drizzle/pending/profile.sql",
 ];
 
 const root = path.resolve(__dirname, "../..");

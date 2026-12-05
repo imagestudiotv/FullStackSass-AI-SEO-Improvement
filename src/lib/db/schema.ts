@@ -4944,6 +4944,12 @@ export const clubProfiles = pgTable(
     hideEmailSentAt: timestamp("hide_email_sent_at"),
     /** The day-2 "get a dofollow link" email went out. */
     dofollowOfferSentAt: timestamp("dofollow_offer_sent_at"),
+    /** The uploaded cover (1440 x 320 WebP, lib/club/profile-images.ts); null = the coloured default. */
+    coverUrl: text("cover_url"),
+    /** Public social profiles by platform key (lib/club/socials.ts SOCIAL_PLATFORMS): { linkedin: "https://..." }. */
+    socials: jsonb("socials").$type<Record<string, string>>(),
+    /** "Other website links" (Label | https://...): 4 on Free, 8 on Pro (lib/club/socials.ts). */
+    links: jsonb("links").$type<{ label: string; url: string }[]>(),
     ...timestamps,
   },
   (table) => [
@@ -5123,7 +5129,8 @@ export const clubReports = pgTable(
   },
   (table) => [
     uniqueIndex("club_reports_target_reporter_uidx").on(table.targetType, table.targetId, table.reporterUserId),
-    check("club_reports_target_type_check", sql`${table.targetType} in ('post', 'message', 'comment')`),
+    // "feedback": profile feedback (club-profile-tables.ts).
+    check("club_reports_target_type_check", sql`${table.targetType} in ('post', 'message', 'comment', 'feedback')`),
   ],
 );
 
@@ -5141,3 +5148,5 @@ export * from "./club-feed-tables";
 /* its own file, exported here, after clubProfiles which it references.       */
 /* ------------------------------------------------------------------------- */
 export * from "./club-growth-tables";
+// The profile's feedback threads (the design's profile Feedback tab).
+export * from "./club-profile-tables";

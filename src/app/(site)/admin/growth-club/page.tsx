@@ -8,6 +8,7 @@ import { formatDate } from "@/lib/i18n/format";
 import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
 import { CommentRemoveButton } from "./comment-controls";
 import { BackfillButton, NofollowSwitch, PostRemoveButton } from "./controls";
+import { ReportedFeedbackSection } from "./feedback-section";
 // The paid side (docs/network.md "Monetisation").
 import { PaySections } from "./pay-sections";
 // The growth gap build: the weekly editorial award.
@@ -85,6 +86,8 @@ export default async function GrowthClubAdminPage() {
           </ul>
         )}
       </AdminSection>
+      {/* The profile's Feedback tab: reported feedback. */}
+      <ReportedFeedbackSection />
       <AdminSection title="Reported messages" description="Reported by their recipient. Read them to decide whether to warn or remove the sender's profile.">
         {data.reportedMessages.length === 0 ? (
           <p className="text-sm text-muted-foreground">No reported messages.</p>

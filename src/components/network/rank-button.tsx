@@ -19,15 +19,38 @@ export type { RankCopy } from "./rank-copy";
  * The reputation emblem beside an author's name (design postRankBadge); a
  * click opens the five levels with the author's own marked (design rankInfo).
  */
-export function RankButton({ name, handle, logoUrl, total, locale, copy }: { name: string; handle: string; logoUrl: string | null; total: number; locale: Locale; copy: RankCopy }) {
+export function RankButton({
+  name,
+  handle,
+  logoUrl,
+  total,
+  locale,
+  copy,
+  label,
+}: {
+  name: string;
+  handle: string;
+  logoUrl: string | null;
+  total: number;
+  locale: Locale;
+  copy: RankCopy;
+  /** A text link in place of the emblem (the profile's "View level", design rpSummary). */
+  label?: string;
+}) {
   const [open, setOpen] = useState(false);
   const state = rpLevel(total);
   const levelName = copy.levels[state.level.key].name;
   return (
     <>
-      <button type="button" className="post-rank" title={levelName} aria-label={format(copy.badgeLabel, { name, level: levelName })} onClick={() => setOpen(true)}>
-        <RankEmblem level={state.level} />
-      </button>
+      {label ? (
+        <button type="button" className="textlink" onClick={() => setOpen(true)}>
+          {label}
+        </button>
+      ) : (
+        <button type="button" className="post-rank" title={levelName} aria-label={format(copy.badgeLabel, { name, level: levelName })} onClick={() => setOpen(true)}>
+          <RankEmblem level={state.level} />
+        </button>
+      )}
       {open ? (
         <Modal title={copy.title} size="wide" closeLabel={copy.close} onClose={() => setOpen(false)}>
           <div className="rank-modal-member">

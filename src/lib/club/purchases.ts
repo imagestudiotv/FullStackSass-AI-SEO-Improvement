@@ -84,6 +84,7 @@ export async function checkPurchase(
   const [profile] = await executor
     .select({
       id: clubProfiles.id,
+      handle: clubProfiles.handle,
       organizationId: clubProfiles.organizationId,
       blogProfileId: clubProfiles.blogProfileId,
       businessName: clubProfiles.businessName,
@@ -109,8 +110,10 @@ export async function checkPurchase(
       if (profile.dofollowSource === "plan" || profile.purchasedForever) return { ok: false, error: "already_dofollow" };
       break;
     case "showcase": {
-      if (!(await proState(profile.id, executor, now)).pro) return { ok: false, error: "needs_pro" };
+      // Any owner may buy it (the design: EUR 4.99 once, "separate from the existing Network Pro subscription").
       if (await showcaseUnlocked(profile.id, executor)) return { ok: false, error: "unavailable" };
+      // Back to the profile's Products & services tab (the design's confirm-showcase).
+      details.returnPath = `/@${profile.handle}?tab=services`;
       break;
     }
     case "promotion": {

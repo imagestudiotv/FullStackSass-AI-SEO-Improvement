@@ -74,6 +74,9 @@ export type AdminAction =
   // Network wave 2 (engagement): comment moderation.
   | "club.comment_removed"
   | "club.comment_restored"
+  // The profile's feedback moderation (lib/admin/growth-club-feedback.ts).
+  | "club.feedback_removed"
+  | "club.feedback_restored"
   /* RepGet's blog profiles (lib/admin/blog-profiles.ts). */
   | "blog.profile_created"
   | "blog.profile_saved"

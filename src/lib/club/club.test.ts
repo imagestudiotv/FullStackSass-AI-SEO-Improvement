@@ -54,6 +54,7 @@ import {
   listDirectory,
   updateClubProfile,
 } from "./profiles";
+import { getContacts } from "./showcase";
 import { teamUpvoteRound, toggleFollow, toggleProfileUpvote, upvotesReceivedSince } from "./upvotes";
 
 let test: TestDb;
@@ -223,13 +224,22 @@ describe("the directory", () => {
     await ensureClubProfileForWebsite(b.websiteId, "sync");
     const rowA = await profileOf(a.websiteId);
     const rowB = await profileOf(b.websiteId);
-    const edit = { businessName: "New Name", handle: rowB.handle, description: "x", about: "", websiteUrl: "acme.com", category: "", country: "", logoUrl: "" };
+    const edit = { businessName: "New Name", handle: rowB.handle, description: "x", about: "", websiteUrl: "acme.com", category: "Design", country: "Italy", logoUrl: "" };
     expect(await updateClubProfile(rowA.id, edit)).toEqual({ ok: false, error: "handle_taken" });
+    // The design's required fields: category, country, short description.
+    expect(await updateClubProfile(rowA.id, { ...edit, handle: `req-${tag()}`, country: " " })).toEqual({ ok: false, error: "required" });
+    expect(await updateClubProfile(rowA.id, { ...edit, handle: `req-${tag()}`, description: "" })).toEqual({ ok: false, error: "description" });
+    expect(await updateClubProfile(rowA.id, { ...edit, handle: `req-${tag()}`, links: ["A | a.test", "B | b.test", "C | c.test", "D | d.test"].join("\n") })).toEqual({ ok: false, error: "links_limit", limit: 4 });
     expect(await updateClubProfile(rowA.id, { ...edit, handle: "Bad Handle" })).toEqual({ ok: false, error: "handle_format" });
     expect(await updateClubProfile(rowA.id, { ...edit, handle: `new-${tag()}`, logoUrl: "http://insecure.com/x.png" })).toEqual({ ok: false, error: "logo" });
     const fresh = `fresh-${tag()}`;
     expect(await updateClubProfile(rowA.id, { ...edit, handle: fresh })).toEqual({ ok: true, handle: fresh });
     expect((await getProfileByHandle(fresh))?.websiteUrl).toBe("https://acme.com/");
+    // The public email and other links; a social network link moves into Socials.
+    expect(await updateClubProfile(rowA.id, { ...edit, handle: fresh, email: "Hello@Acme.com", links: ["Shop | shop.acme.com", "Insta | instagram.com/acme"].join("\n") })).toEqual({ ok: true, handle: fresh });
+    const [saved] = await test.db.select({ links: clubProfiles.links, socials: clubProfiles.socials }).from(clubProfiles).where(eq(clubProfiles.id, rowA.id));
+    expect(saved).toEqual({ links: [{ label: "Shop", url: "https://shop.acme.com/" }], socials: { instagram: "https://instagram.com/acme" } });
+    expect((await getContacts(rowA.id))?.email).toBe("hello@acme.com");
   });
 });
 

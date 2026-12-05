@@ -1,45 +1,23 @@
-// STUB - replaced at integration (the profile stream owns src/lib/club/completion.ts; this keeps the shell's "Profile strength" compiling).
 import "server-only";
 
 import { eq } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubProfiles } from "@/lib/db/schema";
+import { clubProfileContacts, clubProfiles } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
 
-import { PROFILE_ABOUT_MIN } from "./engage-config";
+import { profileCompletion, type Completion } from "./completion-rules";
 
-export type CompletionInput = {
-  businessName?: string | null;
-  handle?: string | null;
-  category?: string | null;
-  country?: string | null;
-  description?: string | null;
-  about?: string | null;
-  logoUrl?: string | null;
-  websiteUrl?: string | null;
-};
+/**
+ * Profile completion (the design's profileCompletion / profileCompletionPanel):
+ * the ten checks over the profile row and its public contact details. The
+ * shell's "Profile strength" reads `percent`.
+ */
+export { COMPLETION_KEYS, profileCompletion, type Completion, type CompletionInput, type CompletionKey } from "./completion-rules";
 
-/** The design's 10 profile details (profileCompletion); the stub knows the columns that exist today. */
-export function profileCompletion(input: CompletionInput): { done: number; total: 10; percent: number; checks: { key: string; done: boolean }[] } {
-  const has = (value: string | null | undefined) => Boolean(value && value.trim());
-  const checks = [
-    { key: "name", done: has(input.businessName) && has(input.handle) },
-    { key: "category", done: has(input.category) },
-    { key: "country", done: has(input.country) },
-    { key: "description", done: has(input.description) },
-    { key: "about", done: (input.about ?? "").trim().length >= PROFILE_ABOUT_MIN },
-    { key: "logo", done: has(input.logoUrl) },
-    { key: "cover", done: false },
-    { key: "email", done: false },
-    { key: "socials", done: false },
-    { key: "website", done: has(input.websiteUrl) },
-  ];
-  const done = checks.filter((check) => check.done).length;
-  return { done, total: 10, percent: Math.round((done / 10) * 100), checks };
-}
-
-export async function loadCompletion(profileId: string) {
-  const [row] = await db
+/** The profile's completion now; null for an unknown profile. */
+export async function loadCompletion(profileId: string, executor: Executor = db): Promise<Completion | null> {
+  const [row] = await executor
     .select({
       businessName: clubProfiles.businessName,
       handle: clubProfiles.handle,
@@ -48,9 +26,14 @@ export async function loadCompletion(profileId: string) {
       description: clubProfiles.description,
       about: clubProfiles.about,
       logoUrl: clubProfiles.logoUrl,
+      coverUrl: clubProfiles.coverUrl,
+      socials: clubProfiles.socials,
       websiteUrl: clubProfiles.websiteUrl,
+      email: clubProfileContacts.email,
+      contactUrl: clubProfileContacts.contactUrl,
     })
     .from(clubProfiles)
+    .leftJoin(clubProfileContacts, eq(clubProfileContacts.profileId, clubProfiles.id))
     .where(eq(clubProfiles.id, profileId))
     .limit(1);
   return row ? profileCompletion(row) : null;

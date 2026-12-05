@@ -30,8 +30,8 @@ export const FEED_PAGE_SIZE = 20;
 export const FEED_MAX = 200;
 export const AD_EVERY = 5;
 
-/** Directory page size ("Load more profiles" adds as many again). */
-export const DIRECTORY_PAGE_SIZE = 24;
+/** Directory page size ("Load more profiles" adds as many again; the design shows 9). */
+export const DIRECTORY_PAGE_SIZE = 9;
 export const DIRECTORY_MAX = 600;
 
 /** Text limits (the database checks the same). */

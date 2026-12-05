@@ -207,6 +207,8 @@ export const clubShowcaseItems = pgTable(
     description: text("description"),
     url: text("url"),
     imageUrl: text("image_url"),
+    /** The designed artwork's symbol when there is no picture (lib/club/showcase.ts SHOWCASE_ICONS); null = "box". */
+    icon: text("icon"),
     ...timestamps,
   },
   (table) => [
