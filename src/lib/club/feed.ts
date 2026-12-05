@@ -309,9 +309,16 @@ export async function upvotedPosts(userId: string, postIds: string[], executor: 
   return new Set(rows.map((row) => row.postId));
 }
 
-/** Reported posts, newest report first (Admin -> Growth Club), removed ones included so they can be restored. */
+export type PostReport = { reason: string | null; context: string | null; createdAt: Date };
+
+/**
+ * Reported posts, newest report first (Admin -> Growth Club), removed ones
+ * included so they can be restored; each with its reports (club_reports:
+ * the reason - a REPORT_REASONS key, or older free text - and the
+ * reporter's additional context), newest first.
+ */
 export async function listReportedPosts(limit = 100, executor: Executor = db) {
-  return executor
+  const posts = await executor
     .select({
       id: clubPosts.id,
       body: clubPosts.body,
@@ -329,6 +336,15 @@ export async function listReportedPosts(limit = 100, executor: Executor = db) {
     .where(and(isNotNull(clubPosts.reportedAt), isNull(clubPosts.deletedAt)))
     .orderBy(desc(clubPosts.reportedAt))
     .limit(limit);
+  if (posts.length === 0) return [];
+  const reports = await executor
+    .select({ targetId: clubReports.targetId, reason: clubReports.reason, context: clubReports.context, createdAt: clubReports.createdAt })
+    .from(clubReports)
+    .where(and(eq(clubReports.targetType, "post"), inArray(clubReports.targetId, posts.map((post) => post.id))))
+    .orderBy(desc(clubReports.createdAt));
+  const byPost = new Map<string, PostReport[]>();
+  for (const { targetId, ...report } of reports) byPost.set(targetId, [...(byPost.get(targetId) ?? []), report]);
+  return posts.map((post) => ({ ...post, reports: byPost.get(post.id) ?? [] }));
 }
 
 /** The newest live posts (Admin -> Growth Club, to remove one nobody reported). */

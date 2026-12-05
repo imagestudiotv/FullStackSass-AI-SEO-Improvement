@@ -4,6 +4,7 @@ import Link from "next/link";
 import { getGrowthClubAdmin } from "@/lib/admin/growth-club";
 import { getReportedComments } from "@/lib/admin/growth-club-comments";
 import { formatDate } from "@/lib/i18n/format";
+import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
 import { CommentRemoveButton } from "./comment-controls";
@@ -16,6 +17,10 @@ import { AwardSection } from "./award-section";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Growth Club" };
+
+/** A report's reason as the reporter chose it (the report modal's English words); older free text as written, none as "No reason given". */
+const REASON_WORDS: Record<string, string> = FEED_COPY.en.menu.reasons;
+const reportReason = (reason: string | null) => (reason ? (REASON_WORDS[reason] ?? reason) : "No reason given");
 
 const when = (value: Date | null) => (value ? formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) : "-");
 
@@ -58,6 +63,17 @@ export default async function GrowthClubAdminPage() {
                   </p>
                   <p className="text-sm whitespace-pre-line text-muted-foreground">{post.body.slice(0, 600)}</p>
                   {post.linkUrl ? <p className="text-xs break-all text-muted-foreground">{post.linkUrl}</p> : null}
+                  {post.reports.length > 0 ? (
+                    <ul className="space-y-1 border-l-2 pl-3">
+                      {post.reports.map((report, index) => (
+                        <li key={index} className="text-xs">
+                          <span className="font-medium">{reportReason(report.reason)}</span>
+                          <span className="text-muted-foreground"> · {when(report.createdAt)}</span>
+                          {report.context ? <span className="block whitespace-pre-line text-muted-foreground">{report.context}</span> : null}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
                 </div>
                 <PostRemoveButton postId={post.id} removed={post.removedAt !== null} />
               </li>

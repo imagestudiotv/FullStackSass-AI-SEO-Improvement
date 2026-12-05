@@ -346,9 +346,12 @@ describe("the feed", () => {
 
     const reader = await account();
     expect(await togglePostUpvote(reader, postId)).toEqual({ ok: true, on: true, count: 1 });
-    expect(await reportPost(reader, postId, null)).toBe("reported");
+    expect(await reportPost(reader, postId, "spam", undefined, "  Same link every day.  ")).toBe("reported");
     expect(await reportPost(reader, postId, null)).toBe("already");
-    expect((await listReportedPosts()).find((post) => post.id === postId)?.reportCount).toBe(1);
+    const reported = (await listReportedPosts()).find((post) => post.id === postId);
+    expect(reported?.reportCount).toBe(1);
+    // The admin list shows each report's reason and context.
+    expect(reported?.reports).toEqual([{ reason: "spam", context: "Same link every day.", createdAt: expect.any(Date) }]);
     await setPostRemoved(postId, true, "admin@repget.test");
     expect((await listFeed({ sort: "latest", limit: 50 })).some((post) => post.id === postId)).toBe(false);
     await setPostRemoved(postId, false, "admin@repget.test");
