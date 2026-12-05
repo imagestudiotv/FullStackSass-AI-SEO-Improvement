@@ -188,7 +188,7 @@ export function ShareMenu(props: {
   const channel = (target: ShareChannel) => {
     close();
     const href = shareChannelUrl(target, url, message, subject);
-    if (target === "email") window.location.href = href;
+    if (target === "email") window.location.assign(href);
     else window.open(href, "_blank", "noopener,noreferrer");
   };
   const item = (label: string, icon: string, onClick: () => void) => (
