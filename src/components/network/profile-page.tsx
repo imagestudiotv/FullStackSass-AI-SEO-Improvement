@@ -560,10 +560,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
             showcasePanel(false)
           ) : tab === "achievements" ? (
             <div className="panel pad rp-profile-achievements" id="profile-achievements">
-              <div className="section-head">
-                <h3>{owner ? pcopy.achievements.yours : pcopy.achievements.earned}</h3>
-              </div>
               <AchievementGrid
+                head={<h3>{owner ? pcopy.achievements.yours : pcopy.achievements.earned}</h3>}
                 owner={member}
                 items={achievements}
                 copy={{ ...engageCopy.achievements, openCollection: pcopy.achievements.unlocked, none: pcopy.achievements.none, close: engageCopy.common.close }}

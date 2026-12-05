@@ -12,6 +12,7 @@ import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { CREDITS_PATH } from "@/lib/club/pay-config";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { GROWTH_COPY } from "@/lib/i18n/network-growth";
+import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 
 import { AchievementGrid } from "./achievements";
 import { AppFrame, ProfilePicker } from "./app-frame";
@@ -175,13 +176,11 @@ export function ReputationView({ locale, data }: { locale: Locale; data: Reputat
             </div>
           </div>
           <div className="panel pad">
-            <div className="section-head">
-              <h3>{rp.yourAchievements}</h3>
-            </div>
             <AchievementGrid
+              head={<h3>{rp.yourAchievements}</h3>}
               owner={{ name: data.profile.businessName, handle: data.profile.handle, logoUrl: data.profile.logoUrl }}
               items={data.achievements}
-              copy={{ ...copy.achievements, close: copy.common.close }}
+              copy={{ ...copy.achievements, openCollection: PROFILE_COPY[locale].achievements.unlocked, close: copy.common.close }}
               locale={locale}
               showOpener
             />

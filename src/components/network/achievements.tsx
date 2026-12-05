@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { ACHIEVEMENT_CATEGORIES } from "@/lib/club/engage-config";
 import type { Achievement } from "@/lib/club/engage-rules";
@@ -59,6 +59,7 @@ export function AchievementGrid({
   onlyEarned = false,
   showOpener = false,
   mini = false,
+  head,
 }: {
   owner: Owner;
   items: Achievement[];
@@ -69,21 +70,31 @@ export function AchievementGrid({
   showOpener?: boolean;
   /** The rail's summary (design rpSummary full): up to 6 earned medals instead of the grid. */
   mini?: boolean;
+  /** A section heading: the opener then sits beside it in a .section-head row (design reputation page and profile tab). */
+  head?: ReactNode;
 }) {
   const [open, setOpen] = useState<Open>(null);
   const earned = items.filter((item) => item.earned).length;
   const shown = onlyEarned ? items.filter((item) => item.earned) : items;
   const detail = open?.kind === "detail" ? items.find((item) => item.id === open.id) : null;
   const filter = open?.kind === "collection" ? open.filter : "all";
+  const opener = showOpener ? (
+    <button type="button" className="achievement-open" onClick={() => setOpen({ kind: "collection", filter: "all" })}>
+      <b>{format(copy.openCollection, { count: earned })}</b>
+      <EngageIcon name="arrow" className="sm" />
+    </button>
+  ) : null;
   const visible = items.filter((item) => filter === "all" || (filter === "unlocked" ? item.earned : !item.earned));
   return (
     <>
-      {showOpener ? (
-        <button type="button" className="achievement-open" onClick={() => setOpen({ kind: "collection", filter: "all" })}>
-          <b>{format(copy.openCollection, { count: earned })}</b>
-          <EngageIcon name="arrow" className="sm" />
-        </button>
-      ) : null}
+      {head ? (
+        <div className="section-head">
+          {head}
+          {opener}
+        </div>
+      ) : (
+        opener
+      )}
       {mini ? (
         <div className="rp-mini-badges">
           {items
