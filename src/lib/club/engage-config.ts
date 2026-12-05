@@ -39,8 +39,8 @@ export const RP_AWARDS = {
   helpful: { amount: 10, daily: 3 },
   /** A validated referral (decisions: verified email AND a website added). */
   referral: { amount: 100, daily: 0 },
-  /** A collaboration both profiles confirmed and reviewed (lib/club/collaborations.ts): once per pair of profiles, at most one a day. */
-  collaboration: { amount: 150, daily: 1 },
+  /** A collaboration both profiles confirmed and reviewed (lib/club/collaborations.ts): once per pair of profiles (its event key). */
+  collaboration: { amount: 150, daily: 0 },
   /** "Contributor of the week": an administrator's editorial award (Admin -> Growth Club), once per week. */
   weekly: { amount: 250, daily: 0 },
 } as const;
@@ -202,3 +202,18 @@ export const ENGAGE_PATHS = {
   notifications: "/network/notifications",
   saved: "/network/saved",
 } as const;
+
+/** Collaborations (/network/collaborations): what the request and each review may hold, and how many requests one profile may send per UTC day. */
+export const COLLAB_TITLE_MIN = 3;
+export const COLLAB_TITLE_MAX = 160;
+export const COLLAB_REVIEW_MIN = 20;
+export const COLLAB_REVIEW_MAX = 600;
+export const COLLAB_REQUESTS_PER_DAY = 10;
+export const COLLAB_PATH = "/network/collaborations";
+
+/** "Contributor of the week": the UTC Monday that starts the week of `at` ("2026-11-30"). */
+export function awardWeek(at: Date): string {
+  const day = Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate());
+  const weekday = (new Date(day).getUTCDay() + 6) % 7;
+  return new Date(day - weekday * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}

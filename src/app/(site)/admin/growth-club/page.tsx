@@ -10,6 +10,8 @@ import { CommentRemoveButton } from "./comment-controls";
 import { BackfillButton, NofollowSwitch, PostRemoveButton } from "./controls";
 // The paid side (docs/network.md "Monetisation").
 import { PaySections } from "./pay-sections";
+// The growth gap build: the weekly editorial award.
+import { AwardSection } from "./award-section";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Growth Club" };
@@ -40,6 +42,7 @@ export default async function GrowthClubAdminPage() {
         </div>
       </AdminSection>
       <PaySections />
+      <AwardSection />
       <AdminSection title="Reported posts" description="Posts stay live when reported; remove one here (it can be restored).">
         {data.reportedPosts.length === 0 ? (
           <p className="text-sm text-muted-foreground">No reported posts.</p>

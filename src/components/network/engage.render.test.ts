@@ -82,6 +82,8 @@ const reputation = (extra: Partial<ReputationData> = {}): ReputationData => ({
   done: ["profile_complete", "first_post"],
   referrals: { validated: 1, pending: 2 },
   inviteLink: "https://www.repget.com/network/join/my-shop",
+  credits: 12,
+  collabWaiting: 1,
   ...extra,
 });
 
@@ -132,7 +134,7 @@ describe("the challenges page", () => {
 });
 
 describe("the verification page", () => {
-  it("shows the token for the DNS check, the badge code and that it is not a backlink", () => {
+  it("shows the ownership steps, the integrations, the verify dialog's button, the link visibility block and the link-boost panel", () => {
     const out = html(
       createElement(VerifyView, {
         locale: "en",
@@ -143,19 +145,22 @@ describe("the verification page", () => {
           verification: { domain: "myshop.com", token: "repget-verify-abc", verified: false, method: null, verifiedAt: null, lastCheckedAt: null, lastError: null },
           badge: { ok: false, checkedAt: null, code: '<a href="https://www.repget.com/@my-shop">RepGet Network: My Shop</a>' },
         },
+        linkBoost: createElement("p", null, "LINK-BOOST-PANEL"),
       }),
     );
     expect(out).toContain("Website ownership");
     expect(out).toContain("Not verified");
     expect(out).toContain("myshop.com");
-    expect(out).toContain("Value: repget-verify-abc");
-    expect(out).toContain("DNS TXT");
-    expect(out).toContain("Meta tag");
-    expect(out).toContain("HTML file");
+    // The methods are in the "Verify your website" dialog behind this button (closed on first render).
     expect(out).toContain("Verify website");
-    expect(out).toContain("Verification confirms ownership, not a followed backlink.");
-    expect(out).toContain("RepGet Network: My Shop");
-    expect(out).toContain("Check my badge now");
+    expect(out).not.toContain("Value: repget-verify-abc");
+    expect(out).toContain("Open integrations");
+    expect(out).toContain("Connect / manage integration");
+    expect(out).toContain(OWNED.websiteId ? `/websites/${OWNED.websiteId}/integrations` : 'href="/dashboard"');
+    expect(out).toContain("Website link visibility");
+    expect(out).toContain("Your free profile already includes a website link. Enhance its placement in your profile and Explore.");
+    expect(out).toContain("Manage website link");
+    expect(out.match(/LINK-BOOST-PANEL/g)).toHaveLength(1);
   });
 
   it("says when and how it was verified", () => {
