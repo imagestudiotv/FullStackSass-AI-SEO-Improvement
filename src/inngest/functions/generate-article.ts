@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, eq, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
@@ -31,7 +31,7 @@ import {
 import { cleanDashes } from "@/lib/articles/dashes";
 import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
 import { articleAllowanceKey, articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
-import { backlinkRequests, placements } from "@/lib/db/schema";
+import { backlinkRequests, placements, publishLogs } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
 import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
 import {
@@ -72,6 +72,7 @@ import {
   type Reservation,
 } from "@/lib/billing/spend-quota";
 import { articleSpending, returnUndelivered } from "@/lib/articles/spending";
+import { afterDelivery, afterDeliveryOperation } from "@/lib/articles/after-delivery";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { freePlanMessage } from "@/lib/plans/free-plan";
 import { endFreeTrialIfUsed } from "@/lib/billing/end-free-trial";
@@ -111,6 +112,26 @@ export const generateArticle = inngest.createFunction(
     concurrency: { key: "event.data.articleId", limit: 1 },
     onFailure: async ({ event, error, logger }) => {
       const articleId = event.data.event.data.articleId as string;
+      const organizationId = event.data.event.data.organizationId as string;
+      const websiteId = event.data.event.data.websiteId as string | undefined;
+
+      /*
+        Did this run deliver the article before it failed? save-article is
+        the only step that moves it out of queued/generating (to a draft), in
+        the transaction that uses its slot. Still there - or failed by an
+        earlier onFailure, or deleted - it was not delivered: the writing
+        failed. Anything else, a later step failed AFTER delivery (owner,
+        5 Dec 2026): see deliveredButNotFinished.
+      */
+      const [current] = await db
+        .select({ status: articles.status })
+        .from(articles)
+        .where(eq(articles.id, articleId))
+        .limit(1);
+      if (current && !["queued", "generating", "failed"].includes(current.status)) {
+        await deliveredButNotFinished({ articleId, organizationId, websiteId, error, logger });
+        return;
+      }
 
       /*
         The terminal record for this article: every retry is spent and the row
@@ -146,8 +167,6 @@ export const generateArticle = inngest.createFunction(
        * article, and there is no article. Read from the event rather than
        * re-queried, since the row update above already succeeded.
        */
-      const organizationId = event.data.event.data.organizationId as string;
-      const websiteId = event.data.event.data.websiteId as string | undefined;
       await notify({
         organizationId,
         type: "article.failed",
@@ -1455,7 +1474,14 @@ export const generateArticle = inngest.createFunction(
      * Read here rather than passed in the brief because the setting may have
      * been changed while the article was being written.
      */
-    const autoPublished = await step.run("auto-publish", async () => {
+    /*
+      One publication request per run: a retry after a lost answer sends the
+      same event id, which Inngest drops. The dispatch claim (lib/publishing/
+      dispatch.ts) keeps one revision from going out twice in any case.
+    */
+    const publishRequest = event.id ? { id: `article-publish:${event.id}` } : {};
+    // After delivery: a failure here is publication not requested, never the article failing (lib/articles/after-delivery.ts).
+    const autoPublished = await step.run("auto-publish", () => afterDelivery("publish_request", async () => {
       /*
         The two-step flow: what was just written goes to the team. Nothing is
         released from here; the approval or the daily release does that.
@@ -1519,6 +1545,7 @@ export const generateArticle = inngest.createFunction(
         }
         // Live, in every mode - the first article is the one exception.
         await inngest.send({
+          ...publishRequest,
           name: "article/publish.requested",
           data: {
             articleId,
@@ -1622,6 +1649,7 @@ export const generateArticle = inngest.createFunction(
       }
 
       await inngest.send({
+        ...publishRequest,
         name: "article/publish.requested",
         data: { articleId, websiteId: brief.websiteId, organizationId, status, trigger: "automatic" },
       });
@@ -1631,7 +1659,7 @@ export const generateArticle = inngest.createFunction(
         "Publish requested for this article",
       );
       return true;
-    });
+    }));
 
     /*
       The team, for an article held for its review (ticket 2026-11-19: "we
@@ -1643,7 +1671,8 @@ export const generateArticle = inngest.createFunction(
       emailTeamArticleHeld({ articleId, failedChecks: !firstRelease.released && "failed" in firstRelease ? firstRelease.failed : undefined }),
     );
 
-    await step.run("notify-ready", async () => {
+    // After delivery as well: a failure here is the notice not sent (lib/articles/after-delivery.ts).
+    await step.run("notify-ready", () => afterDelivery("ready_notice", async () => {
       /*
         The two-step flow: written is not ready. The customer hears when the
         team has approved it (notifyReady, lib/articles/release.ts), once.
@@ -1662,7 +1691,7 @@ export const generateArticle = inngest.createFunction(
           : `${written.wordCount} words. Read it before publishing.`,
         href: `/websites/${brief.websiteId}/articles/${articleId}`,
       });
-    });
+    }));
 
     // "Your first article is ready to publish", once per website; held for the team, it goes with their approval (lib/articles/release.ts).
     await step.run("email-first-article", () => emailFirstArticleReady({ articleId, publishing: autoPublished, written: true }));
@@ -1757,6 +1786,75 @@ export const RETRIES_USED = "This article could not be written after several tri
 
 function isInactive(reason: string | null): boolean {
   return reason === "no_active_plan" || reason === "subscription_inactive";
+}
+
+/**
+ * onFailure for a run that DELIVERED its article - saved, its slot used - and
+ * then failed on a later step on every attempt (lib/articles/after-delivery.ts).
+ *
+ * The article is not failed and is not touched: it stays as saved, there to
+ * open, and its slot stays used. What did not happen is recorded on the row
+ * (its error, classified for the article page) and the customer is told that,
+ * never that the article could not be written:
+ *  - publication could not be requested: a failed entry in its publishing
+ *    history, as the publish job records its own, and "could not be
+ *    published". Publishing it from its page is the retry: no rewrite, no
+ *    slot, and the dispatch claim (lib/publishing/dispatch.ts) keeps one
+ *    revision from going out twice;
+ *  - the ready notice could not be sent: sent once more from here; once it
+ *    goes, the record says so ("Sent again after: ..."), which the page does
+ *    not show.
+ * Recorded once: a repeated onFailure finds the same failure already stored,
+ * or already sent again, and tells nobody twice.
+ */
+async function deliveredButNotFinished(input: {
+  articleId: string;
+  organizationId: string;
+  websiteId: string | undefined;
+  error: { message: string };
+  logger: { error: (fields: object, message: string) => void };
+}): Promise<void> {
+  const { articleId, organizationId, websiteId, error, logger } = input;
+  const operation = afterDeliveryOperation(error.message);
+  const stored = error.message.slice(0, 500);
+  const sentAgain = `Sent again after: ${stored}`;
+  logger.error(
+    { step: "on-failure", articleId, operation, reason: error.message },
+    "Article saved, then a later step failed after all retries - the article stays as saved",
+  );
+
+  const recorded = await db
+    .update(articles)
+    .set({ error: stored, updatedAt: new Date() })
+    .where(and(eq(articles.id, articleId), or(isNull(articles.error), and(ne(articles.error, stored), ne(articles.error, sentAgain)))))
+    .returning({ title: articles.title });
+  if (recorded.length === 0) return;
+  const href = websiteId ? `/websites/${websiteId}/articles/${articleId}` : null;
+
+  if (operation === "publish_request") {
+    await db.insert(publishLogs).values({ articleId, status: "failed", error: stored });
+    await notify({
+      organizationId,
+      type: "article.failed",
+      title: "An article could not be published",
+      body: "It is written and saved. Open it to publish it.",
+      href,
+    });
+    return;
+  }
+  if (operation === "ready_notice") {
+    await notify({
+      organizationId,
+      type: "article.ready",
+      title: `"${recorded[0].title}" is ready to review`,
+      body: "Read it before publishing.",
+      href,
+    });
+    await db
+      .update(articles)
+      .set({ error: sentAgain, updatedAt: new Date() })
+      .where(and(eq(articles.id, articleId), eq(articles.error, stored)));
+  }
 }
 
 /**

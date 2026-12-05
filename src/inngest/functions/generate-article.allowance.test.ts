@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { afterDeliveryOperation } from "@/lib/articles/after-delivery";
 import { autoRetryKey } from "@/lib/articles/pace";
 import type { ResearchBrief } from "@/lib/articles/research-types";
 import type { Reservation } from "@/lib/billing/spend-quota";
@@ -726,45 +727,150 @@ describe.each([
   });
 
   /*
-    Delivered is delivered: once save-article has committed, a later step that
-    fails on every attempt - the customer's notification, or publishing - does
-    not give the slot back. (onFailure still marks the saved article "failed":
-    a separate finding, ticket 02 "Things noted".)
+    Delivered is delivered (owner, 5 Dec 2026; docs/specs/article-delivery/
+    issues/01-saved-article-not-marked-failed.md). Once save-article has
+    committed, a later step that fails on every attempt - asking for
+    publication, or the customer's ready notice - does not fail the article: it
+    stays a draft, there to open, its slot stays used, and the customer hears
+    what actually did not happen. Until then onFailure marked the saved article
+    "failed" and told the customer it "could not be written".
   */
-  it.each([
-    {
-      later: "notify-ready",
-      arrange: () => calls.notify.mockImplementation(async (notice: { type: string }) => {
-        if (notice.type === "article.ready") throw new Error("notifications are down");
-      }),
-    },
-    {
-      later: "auto-publish",
-      arrange: () => queue.send.mockImplementation(async (event: { name: string }) => {
-        if (event.name === "article/publish.requested") throw new Error("the queue is down");
-        return { ids: ["evt"] };
-      }),
-    },
-  ])("delivered, then $later fails on every attempt: the slot stays used", async ({ later, arrange }) => {
-    const { orgId, websiteId } = await website();
-    // A connected CMS, so the website's first article is published at once (lib/publishing/policy.ts).
-    await test.db.insert(integrations).values({ websiteId, kind: "wordpress", status: "connected" });
-    const data = await admitNew(websiteId);
-    arrange();
+  const titles = () => calls.notify.mock.calls.map(([notice]) => (notice as { title: string }).title);
+  const publishLogsOf = async (articleId: string) =>
+    (await test.client.query<{ status: string; error: string | null }>(
+      "select status, error from publish_logs where article_id = $1 order by created_at",
+      [articleId],
+    )).rows;
+  const versionsOf = async (articleId: string) =>
+    (await test.client.query("select id from article_versions where article_id = $1", [articleId])).rows.length;
+  const storedErrorOf = async (articleId: string) =>
+    (await test.client.query<{ error: string | null }>("select error from articles where id = $1", [articleId])).rows[0].error;
 
+  /** A connected CMS, so the website's first article is published at once (lib/publishing/policy.ts). */
+  async function connectedWebsite() {
+    const seeded = await website();
+    await test.db.insert(integrations).values({ websiteId: seeded.websiteId, kind: "wordpress", status: "connected" });
+    return seeded;
+  }
+
+  /** Three attempts, each failing at `later`, after the article was saved: a draft with its slot used all along. */
+  async function failsAfterSaving(data: EventData, websiteId: string, orgId: string, later: string) {
     const run = runOf(data);
     let error: unknown;
     for (let attempt = 0; attempt < 3; attempt += 1) {
       error = await run.attempt();
       expect((error as Error).message).toMatch(/down/);
       expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...delivered }]);
+      expect(await statusOf(data.articleId)).toBe("draft");
     }
+    // The retries ran only what was left: written once, saved once.
+    expect(run.attempts).toEqual([upTo(later), upTo(later), upTo(later)]);
+    expect(calls.outline).toHaveBeenCalledTimes(1);
+    expect(calls.body).toHaveBeenCalledTimes(1);
+    expect(await versionsOf(data.articleId)).toBe(1);
+    return { run, error };
+  }
+
+  it("before saving: failing for good marks the article failed, gives its slot back, and says it could not be written", async () => {
+    const { orgId, websiteId } = await connectedWebsite();
+    const data = await admitNew(websiteId);
+    calls.body.mockReset().mockRejectedValue(refused());
+
+    const run = runOf(data);
+    let error: unknown;
+    for (let attempt = 0; attempt < 3; attempt += 1) error = await run.attempt();
     await run.fail(error);
 
-    expect(run.attempts).toEqual([upTo(later), upTo(later), upTo(later)]);
+    expect(await statusOf(data.articleId)).toBe("failed");
+    expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...returned }]);
+    expect(titles()).toEqual(["An article could not be written"]);
+    expect(afterDeliveryOperation(await storedErrorOf(data.articleId))).toBeNull();
+    expect(await publishLogsOf(data.articleId)).toEqual([]);
+    expect(await versionsOf(data.articleId)).toBe(0);
+  });
+
+  it("saved, then publication could not be requested on every attempt: still a draft with its slot; its history and the notice say publishing", async () => {
+    const { orgId, websiteId } = await connectedWebsite();
+    const data = await admitNew(websiteId);
+    queue.send.mockImplementation(async (event: { name: string }) => {
+      if (event.name === "article/publish.requested") throw new Error("the queue is down");
+      return { ids: ["evt"] };
+    });
+
+    const { run, error } = await failsAfterSaving(data, websiteId, orgId, "auto-publish");
+    // Every attempt asked with the same event id: one request, however many retries (Inngest drops the repeats).
+    const requests = queue.send.mock.calls
+      .map(([event]) => event as { name: string; id?: string })
+      .filter((event) => event.name === "article/publish.requested")
+      .map((event) => event.id);
+    expect(requests).toHaveLength(3);
+    expect(new Set(requests).size).toBe(1);
+    expect(requests[0]).toMatch(/^article-publish:/);
+
+    // Repeated failure handling records and tells once.
+    await run.fail(error);
+    await run.fail(error);
+
+    expect(await statusOf(data.articleId)).toBe("draft");
     expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...delivered }]);
     expect((await checkLimit(websiteId, "articles")).used).toBe(1);
-    expect(await statusOf(data.articleId)).toBe("failed");
+    const stored = await storedErrorOf(data.articleId);
+    expect(stored).toMatch(/^Publishing could not be requested: .*the queue is down/);
+    expect(afterDeliveryOperation(stored)).toBe("publish_request");
+    expect(await publishLogsOf(data.articleId)).toEqual([{ status: "failed", error: stored }]);
+    expect(titles()).toEqual(["An article could not be published"]);
+    expect(calls.notify).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId: orgId,
+      type: "article.failed",
+      body: "It is written and saved. Open it to publish it.",
+      href: `/websites/${websiteId}/articles/${data.articleId}`,
+    }));
+  });
+
+  it("saved, then the ready notice could not be sent: still a draft with its slot; onFailure sends the notice once more", async () => {
+    const { orgId, websiteId } = await website();
+    const data = await admitNew(websiteId);
+    calls.notify.mockImplementation(async (notice: { type: string }) => {
+      if (notice.type === "article.ready") throw new Error("notifications are down");
+    });
+
+    const { run, error } = await failsAfterSaving(data, websiteId, orgId, "notify-ready");
+    // The notifications are back by the time onFailure runs.
+    calls.notify.mockReset().mockResolvedValue(undefined);
+    await run.fail(error);
+    await run.fail(error);
+
+    expect(await statusOf(data.articleId)).toBe("draft");
+    expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...delivered }]);
+    expect(titles()).toEqual(['"How to test spend controls" is ready to review']);
+    expect(calls.notify).toHaveBeenCalledWith(expect.objectContaining({
+      organizationId: orgId,
+      type: "article.ready",
+      href: `/websites/${websiteId}/articles/${data.articleId}`,
+    }));
+    // It went: recorded as sent again, which the article page does not show.
+    expect(await storedErrorOf(data.articleId)).toMatch(/^Sent again after: The article-ready notice could not be sent: /);
+    expect(afterDeliveryOperation(await storedErrorOf(data.articleId))).toBeNull();
+    expect(await publishLogsOf(data.articleId)).toEqual([]);
+  });
+
+  it("saved, and the ready notice cannot be sent even from onFailure: still a draft; the failed notice is recorded; nothing says it was not written", async () => {
+    const { orgId, websiteId } = await website();
+    const data = await admitNew(websiteId);
+    calls.notify.mockImplementation(async (notice: { type: string }) => {
+      if (notice.type === "article.ready") throw new Error("notifications are down");
+    });
+
+    const { run, error } = await failsAfterSaving(data, websiteId, orgId, "notify-ready");
+    await expect(run.fail(error)).rejects.toThrow(/notifications are down/);
+
+    expect(await statusOf(data.articleId)).toBe("draft");
+    expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...delivered }]);
+    const stored = await storedErrorOf(data.articleId);
+    expect(stored).toMatch(/^The article-ready notice could not be sent: .*notifications are down/);
+    expect(afterDeliveryOperation(stored)).toBe("ready_notice");
+    expect(titles()).not.toContain("An article could not be written");
+    expect(calls.notify.mock.calls.every(([notice]) => (notice as { type: string }).type === "article.ready")).toBe(true);
   });
 
   it("the same event run twice at once: one slot, used once", async () => {
