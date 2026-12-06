@@ -129,10 +129,11 @@ export const generateArticle = inngest.createFunction(
         .where(eq(articles.id, articleId))
         .limit(1);
       if (current && !NOT_DELIVERED.includes(current.status)) {
+        const reservations = event.data.event.data.reservations as Reservation[] | undefined;
         const run: FailedRun = {
-          key: generationRunOf({ reservations: event.data.event.data.reservations as Reservation[] | undefined }),
+          key: generationRunOf({ reservations }),
           requestedAt: (event.data.event as { ts?: number }).ts,
-          reservationIds: ((event.data.event.data.reservations as Reservation[] | undefined) ?? []).map((r) => r.id),
+          reservationIds: (reservations ?? []).map((r) => r.id),
         };
         await deliveredButNotFinished({ articleId, organizationId, websiteId, run, error, logger });
         return;
@@ -1904,7 +1905,7 @@ async function deliveredButNotFinished(input: {
 
     const dispatched = (sent: boolean) =>
       save.kind === "marked"
-        ? dispatchedRevision(tx, articleId, [save.revision, current.revision], { sent })
+        ? dispatchedRevision(tx, articleId, [save.revision, current.revision].filter((hash): hash is string => Boolean(hash)), { sent })
         : dispatchedSinceSaved(tx, articleId, run, { sent });
     if (current.status === "published" || (await dispatched(true))) return nothingToSay();
     if (operation === "ready_notice" && (await dispatched(false))) return nothingToSay();
@@ -1986,9 +1987,12 @@ type FailedRun = {
  * Whose save the article is, read under the recovery's row lock. save-article
  * marks the version it writes with its run and the revision it saved:
  *  - marked: this run's save is the article's latest run save;
- *  - superseded: a newer run has saved since (a run's mark is only ever
- *    newer than an unmarked save: marks began with this build); this run's
- *    recovery leaves that run's article alone;
+ *  - superseded: a newer run has saved since; this run's recovery leaves that
+ *    run's article alone. Runs of one article never save at once (the job's
+ *    concurrency key is the article), so the latest mark is the latest run's,
+ *    and marks began with this build, so a marked save is newer than an
+ *    unmarked one (the ticket notes the two exceptions: a rollback window,
+ *    and an event without reservations, which no current build sends);
  *  - unmarked: no run's save is marked (saved by an earlier build, or an
  *    event with no identity): the earlier rules, by time and by words.
  */
@@ -1996,7 +2000,7 @@ async function savedBy(
   tx: Pick<Executor, "select">,
   articleId: string,
   run: FailedRun,
-): Promise<{ kind: "marked"; run: string; revision: string } | { kind: "superseded"; by: string } | { kind: "unmarked" }> {
+): Promise<{ kind: "marked"; run: string; revision: string | null } | { kind: "superseded"; by: string } | { kind: "unmarked" }> {
   const [latest] = await tx
     .select({ run: articleVersions.generationRun, revision: articleVersions.revisionHash })
     .from(articleVersions)
@@ -2005,7 +2009,7 @@ async function savedBy(
     .limit(1);
   if (!latest?.run) return { kind: "unmarked" };
   if (latest.run !== run.key) return { kind: "superseded", by: latest.run };
-  return { kind: "marked", run: latest.run, revision: latest.revision ?? "" };
+  return { kind: "marked", run: latest.run, revision: latest.revision };
 }
 
 /**

@@ -1109,6 +1109,28 @@ describe.each([
       expect(await noticesOf(orgId)).toEqual([]);
     });
 
+    it("a retry of an article never written (by hand: its monthly slot taken again): a failure after its save is its own; recorded and told once", async () => {
+      const { orgId, websiteId } = await connectedWebsite();
+      const first = await admitNew(websiteId);
+      calls.outline.mockRejectedValueOnce(refused());
+      const failed = runOf(first);
+      await failed.fail(await failed.attempt()); // not delivered: failed, its slot returned
+
+      expect(await requeueArticle({ websiteId, articleId: first.articleId, status: "queued" })).toEqual({ ok: true, articleId: first.articleId });
+      const retry = lastEvent();
+      expect(retry.reservations.map((r) => r.key)).toEqual([`article-rewrite:${websiteId}`, `articles:${websiteId}`]);
+      publishRequestsFail();
+      const run = runOf(retry);
+      const error = await failsEveryAttempt(run, /^Publishing could not be requested: .*the queue is down/);
+      await run.fail(error);
+      await run.fail(error);
+
+      expect(await statusOf(first.articleId)).toBe("draft");
+      expect(await storedErrorOf(first.articleId)).toMatch(/\(customer told\)$/);
+      expect((await publishLogsOf(first.articleId)).filter((entry) => entry.status === "failed")).toHaveLength(1);
+      expect((await noticesOf(orgId)).map((n) => n.title)).toEqual(["An article could not be published"]);
+    });
+
     it("two runs of one article failing with exactly the same words: each is recorded, has its own history entry, and is told", async () => {
       const { orgId, websiteId } = await connectedWebsite();
       const first = await admitNew(websiteId);
