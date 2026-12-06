@@ -1043,6 +1043,14 @@ export const articleVersions = pgTable("article_versions", {
   bodyHtml: text("body_html"),
   createdBy: userId(),
   createdAt: timestamp("created_at").defaultNow().notNull(),
+  /**
+   * The generation run that saved this version (save-article), as its job id
+   * (article-generate:<first reservation id>; generationRunOf). Null for every
+   * other version: an edit, a snapshot, a run saved by an earlier build.
+   */
+  generationRun: text("generation_run"),
+  /** That save's revision, as reviewHash: what a dispatch of it records as revision_hash. */
+  revisionHash: text("revision_hash"),
 });
 
 export const nextActionPreferences = pgTable("next_action_preferences", {
@@ -1320,6 +1328,8 @@ export const publishLogs = pgTable("publish_logs", {
   /** The dispatch this row records. One "published" row per dispatch, so a repeated report logs once. */
   dispatchId: uuid("dispatch_id").references(() => publicationDispatches.id, { onDelete: "set null" }),
   error: text("error"),
+  /** A generation run's failure to request publication (its recovery, generate-article.ts): that run's job id. */
+  generationRun: text("generation_run"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 }, (table) => [
   uniqueIndex("publish_logs_dispatch_uidx").on(table.dispatchId).where(sql`${table.dispatchId} is not null and ${table.status} = 'published'`),

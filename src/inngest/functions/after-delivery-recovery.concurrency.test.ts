@@ -33,6 +33,7 @@ const queue = vi.hoisted(() => ({
 vi.mock("@/inngest/client", () => ({ inngest: queue }));
 
 import { generateArticle } from "@/inngest/functions/generate-article";
+import { reviewHashSql } from "@/lib/articles/review";
 import { articles, articleVersions, calendarItems } from "@/lib/db/schema";
 import type { TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
@@ -74,8 +75,17 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
     await dispose?.();
   }, 180_000);
 
-  /** A saved draft (save-article's state: its version written, no error) and the event of the run that saved it. */
-  async function savedDraft() {
+  /** The revision the article holds now, as a dispatch records the revision it sends. */
+  const currentRevision = (articleId: string) => sql`(select ${reviewHashSql} from ${articles} where ${articles.id} = ${articleId})`;
+
+  /**
+   * A saved draft (save-article's state: its version written, no error) and the event of the run that saved it.
+   * As save-article writes it: its version marked with the run (its job id) and the revision it saved. 
+   * `marked: false`: saved by an earlier build, which did not mark it. `rewrite`: admitted as requeueArticle admits
+   * the rewrite of a delivered article, with its rewrite allowance only (used at its first paid call, long before
+   * the save); the monthly slot was used by the run that first delivered the article.
+   */
+  async function savedDraft({ marked = true, rewrite = false }: { marked?: boolean; rewrite?: boolean } = {}) {
     const seeded = (await seedWebsite({ db: dbs[0] } as unknown as TestDb, { articleLimit: 4 })) as { orgId: string; websiteId: string };
     const [item] = await dbs[0].insert(calendarItems).values({ websiteId: seeded.websiteId, title: "Topic", status: "planned" }).returning({ id: calendarItems.id });
     const [article] = await dbs[0]
@@ -87,17 +97,54 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
     const savedAt = new Date(requestedAt + 30_000);
     const at = (seconds: number) => new Date(requestedAt + seconds * 1_000);
     await dbs[0].insert(articleVersions).values({ articleId: article.id, bodyHtml: "<p>Saved.</p>", createdAt: savedAt });
+    const firstDelivered = rewrite ? new Date(requestedAt - 86_400_000) : savedAt;
     const [slot] = await raw<{ id: string }[]>`
       insert into spend_reservations (key, operation, organization_id, website_id, state, limit_value, spend_outcome, consumed_at, subject_id)
       values (${`articles:${seeded.websiteId}`}, 'article', ${seeded.orgId}, ${seeded.websiteId}, 'consumed', 4, 'delivered',
-              ${savedAt.toISOString()}::timestamp, ${article.id})
+              ${firstDelivered.toISOString()}::timestamp, ${article.id})
       returning id`;
+    const reservation = rewrite ? await rewriteAllowance(seeded.orgId, seeded.websiteId, at(5)) : { id: slot.id, key: `articles:${seeded.websiteId}` };
     const event = {
       id: `evt-${article.id}`,
       ts: requestedAt,
-      data: { articleId: article.id, organizationId: seeded.orgId, websiteId: seeded.websiteId, reservations: [{ id: slot.id, key: `articles:${seeded.websiteId}` }] },
+      data: { articleId: article.id, organizationId: seeded.orgId, websiteId: seeded.websiteId, reservations: [reservation] },
     };
+    if (marked) await markSave(0, article.id, `article-generate:${reservation.id}`);
     return { ...seeded, articleId: article.id, event, savedAt, at };
+  }
+
+  /** A rewrite's own allowance (article-rewrite:<websiteId>), used up at its first paid call. */
+  async function rewriteAllowance(orgId: string, websiteId: string, usedAt: Date) {
+    const key = `article-rewrite:${websiteId}`;
+    const [row] = await raw<{ id: string }[]>`
+      insert into spend_reservations (key, operation, organization_id, website_id, state, limit_value, spend_outcome, consumed_at)
+      values (${key}, 'article.rewrite', ${orgId}, ${websiteId}, 'consumed', 10, 'paid', ${usedAt.toISOString()}::timestamp)
+      returning id`;
+    return { id: row.id, key };
+  }
+
+  /** save-article's mark on the latest version: the run that saved it, and the revision it saved. */
+  const markSave = (i: number, articleId: string, run: string) =>
+    dbs[i].execute(sql`update article_versions set generation_run = ${run}, revision_hash = ${currentRevision(articleId)}
+      where id = (select id from article_versions where article_id = ${articleId} order by created_at desc limit 1)`);
+
+  /**
+   * A newer run (a rewrite) saves the article, as save-article does: new text, a draft, no error, its version
+   * marked. Inside `within` when given, before it commits. Returns that run's event.
+   */
+  async function newerRunSaves(i: number, saved: { articleId: string; orgId: string; websiteId: string }, within?: () => Promise<void>) {
+    const reservation = await rewriteAllowance(saved.orgId, saved.websiteId, new Date());
+    await dbs[i].transaction(async (tx) => {
+      await tx.execute(sql`update articles set body_html = '<p>Rewritten.</p>', status = 'draft', error = null where id = ${saved.articleId}`);
+      await tx.execute(sql`insert into article_versions (article_id, body_html, generation_run, revision_hash)
+        values (${saved.articleId}, '<p>Rewritten.</p>', ${`article-generate:${reservation.id}`}, ${currentRevision(saved.articleId)})`);
+      await within?.();
+    });
+    return {
+      id: `evt-b-${saved.articleId}`,
+      ts: Date.now(),
+      data: { articleId: saved.articleId, organizationId: saved.orgId, websiteId: saved.websiteId, reservations: [reservation] },
+    };
   }
 
   /** Inngest's failure handler for that run, as one attempt of it. */
@@ -109,11 +156,11 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
    * history entry (settleDispatch), then, separately, the article: published (or, sent as a WordPress
    * draft, still a draft with its address), its error cleared.
    */
-  async function dispatchSent(i: number, articleId: string, websiteId: string, claimedAt: Date, remoteStatus = "publish") {
+  async function dispatchSent(i: number, articleId: string, websiteId: string, claimedAt: Date, remoteStatus = "publish", revision?: string) {
     await dbs[i].transaction(async (tx) => {
       const [{ id }] = (await tx.execute(sql`
         insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, remote_status, claimed_at, completed_at)
-        values (${articleId}, ${websiteId}, 'direct', 'manual', 'hash', ${remoteStatus}, 'sent', ${remoteStatus},
+        values (${articleId}, ${websiteId}, 'direct', 'manual', ${revision ?? currentRevision(articleId)}, ${remoteStatus}, 'sent', ${remoteStatus},
                 ${claimedAt.toISOString()}::timestamp, ${claimedAt.toISOString()}::timestamp)
         returning id`)) as unknown as [{ id: string }];
       await tx.execute(sql`insert into publish_logs (article_id, status, remote_status, dispatch_id) values (${articleId}, 'published', ${remoteStatus}, ${id})`);
@@ -121,8 +168,8 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
   }
   const articlePublished = (i: number, articleId: string, live = true) =>
     dbs[i].execute(sql`update articles set status = ${live ? "published" : "draft"}, published_url = 'https://example.test/a', error = null where id = ${articleId}`);
-  async function publish(i: number, articleId: string, websiteId: string, claimedAt: Date) {
-    await dispatchSent(i, articleId, websiteId, claimedAt);
+  async function publish(i: number, articleId: string, websiteId: string, claimedAt: Date, revision?: string) {
+    await dispatchSent(i, articleId, websiteId, claimedAt, "publish", revision);
     await articlePublished(i, articleId);
   }
 
@@ -253,7 +300,7 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
   it("only an EARLIER version was published (before this run saved): the failure is still recorded and told", async () => {
     const { articleId, orgId, websiteId, event, savedAt } = await savedDraft();
     // Published before the rewrite; the rewrite saved its draft after (as a rewrite sets the article back to draft).
-    await publish(0, articleId, websiteId, new Date(savedAt.getTime() - 20_000));
+    await publish(0, articleId, websiteId, new Date(savedAt.getTime() - 20_000), "the earlier text");
     await raw`update articles set status = 'draft', error = null where id = ${articleId}`;
 
     await on(0, () => recover(event, PUBLISH));
@@ -276,11 +323,11 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
   }, 60_000);
 
   describe("which publication is this run's: it went out after this run saved its article", () => {
-    it("a snapshot written while the run was writing, and an earlier version published after it, before the save: not this run's; still told", async () => {
-      const { articleId, orgId, websiteId, event, at } = await savedDraft();
-      // Adding links (lib/articles/internal-links.ts) keeps a snapshot of the body it changes: here, during the rewrite.
+    it("a rewrite (its rewrite allowance only): a snapshot kept while it was being written, and the earlier text sent after it, before the save: not this run's; still told", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft({ rewrite: true });
+      // The publish job's link repair (lib/articles/internal-links.ts) keeps a snapshot of the body it changes: here, during the rewrite.
       await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Before the rewrite.</p>", createdAt: at(10) });
-      await dispatchSent(0, articleId, websiteId, at(20)); // the earlier version, sent before the save at 30s
+      await dispatchSent(0, articleId, websiteId, at(20), "publish", "the earlier text"); // sent before the save at 30s
 
       await on(0, () => recover(event, PUBLISH));
 
@@ -292,7 +339,9 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
       const { articleId, orgId, websiteId, event, at } = await savedDraft();
       await dispatchSent(0, articleId, websiteId, at(40), "draft");
       await articlePublished(0, articleId, false); // a WordPress draft: still a draft here, with its address
-      await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Edited.</p>", createdAt: at(50) });
+      // An edit: the text it replaces kept as a version, the article changed.
+      await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Saved.</p>", createdAt: at(50) });
+      await raw`update articles set body_html = '<p>Edited.</p>' where id = ${articleId}`;
       await raw`update articles set error = ${PUBLISH} where id = ${articleId}`; // a record left pending by an earlier attempt
 
       await on(0, () => recover(event, PUBLISH));
@@ -301,8 +350,20 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
       expect(await noticesOf(orgId)).toEqual([]);
     }, 60_000);
 
-    it("an event without reservations (an older build's): the first version after the event is the save", async () => {
-      const { articleId, orgId, websiteId, event, at } = await savedDraft();
+    it("edited after the save, and the EDIT sent: a later revision of this run's article went out; nothing said", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft({ rewrite: true });
+      await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Saved.</p>", createdAt: at(50) });
+      await raw`update articles set body_html = '<p>Edited.</p>' where id = ${articleId}`;
+      await dispatchSent(0, articleId, websiteId, at(60), "draft");
+
+      await on(0, () => recover(event, PUBLISH));
+
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: null });
+      expect(await noticesOf(orgId)).toEqual([]);
+    }, 60_000);
+
+    it("an event without reservations (an older build's), its save unmarked: the first version after the event is the save", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft({ marked: false });
       const older = { ...event, data: { ...event.data, reservations: undefined } };
       await dispatchSent(0, articleId, websiteId, at(40), "draft");
       await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Edited.</p>", createdAt: at(50) });
@@ -311,6 +372,78 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
 
       expect(await stateOf(articleId)).toEqual({ status: "draft", error: null });
       expect(await noticesOf(orgId)).toEqual([]);
+    }, 60_000);
+
+    it("a run in flight at the deploy, saved by the earlier build (unmarked): its slot's use is the save, as before", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft({ marked: false });
+      await dispatchSent(0, articleId, websiteId, at(20), "publish", "the earlier text"); // before its save at 30s
+      await on(0, () => recover(event, PUBLISH));
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: TOLD });
+
+      await dispatchSent(0, articleId, websiteId, at(40), "draft"); // after it
+      await raw`update articles set error = ${PUBLISH} where id = ${articleId}`;
+      await on(0, () => recover(event, PUBLISH));
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: null });
+      expect(await noticesOf(orgId)).toEqual(["An article could not be published"]);
+    }, 60_000);
+  });
+
+  describe("each run's recovery is its own", () => {
+    it("an earlier run's recovery, run late after a newer run saved: it leaves the newer run's article, record and history alone", async () => {
+      const saved = await savedDraft();
+      await newerRunSaves(1, saved);
+      await raw`update articles set error = ${READY} where id = ${saved.articleId}`; // the newer run's own pending record
+
+      await on(0, () => recover(saved.event, PUBLISH));
+      await on(0, () => recover(saved.event, READY));
+
+      expect(await stateOf(saved.articleId)).toEqual({ status: "draft", error: READY });
+      expect(await historyOf(saved.articleId)).toEqual([]);
+      expect(await noticesOf(saved.orgId)).toEqual([]);
+    }, 60_000);
+
+    it("an earlier run's recovery reaching the article while a newer run is saving it: it waits for the save, then leaves it alone", async () => {
+      const saved = await savedDraft();
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => (release = resolve));
+      let recovery: Promise<void> | undefined;
+      const saving = newerRunSaves(1, saved, async () => {
+        recovery = on(0, () => recover(saved.event, PUBLISH));
+        await waitUntil("the recovery waits for the saving run's row lock", async () => (await waitingOnLocks()) >= 1);
+        release();
+      });
+      await held;
+      await saving;
+      await recovery;
+
+      expect(await stateOf(saved.articleId)).toEqual({ status: "draft", error: null });
+      expect(await historyOf(saved.articleId)).toEqual([]);
+      expect(await noticesOf(saved.orgId)).toEqual([]);
+    }, 60_000);
+
+    it("a save by the earlier build, then a newer run's marked save: the earlier run's recovery leaves it alone", async () => {
+      const saved = await savedDraft({ marked: false });
+      await newerRunSaves(1, saved);
+
+      await on(0, () => recover(saved.event, PUBLISH));
+
+      expect(await stateOf(saved.articleId)).toEqual({ status: "draft", error: null });
+      expect(await historyOf(saved.articleId)).toEqual([]);
+      expect(await noticesOf(saved.orgId)).toEqual([]);
+    }, 60_000);
+
+    it("two runs failing with exactly the same words: each has its own history entry and notice; neither is told twice", async () => {
+      const saved = await savedDraft();
+      await on(0, () => recover(saved.event, PUBLISH));
+      const newer = await newerRunSaves(1, saved);
+
+      await on(0, () => recover(newer, PUBLISH));
+      await on(1, () => recover(newer, PUBLISH));
+      await on(0, () => recover(saved.event, PUBLISH));
+
+      expect(await stateOf(saved.articleId)).toEqual({ status: "draft", error: TOLD });
+      expect(await historyOf(saved.articleId)).toEqual(["failed", "failed"]);
+      expect(await noticesOf(saved.orgId)).toEqual(["An article could not be published", "An article could not be published"]);
     }, 60_000);
   });
 
@@ -345,8 +478,8 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
 
     it("ready notice: publishing was attempted since the save (it failed, and said so): no \"ready to review\" now", async () => {
       const { articleId, orgId, websiteId, event, at } = await savedDraft();
-      await raw`insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, claimed_at, completed_at, error)
-        values (${articleId}, ${websiteId}, 'direct', 'automatic', 'hash', 'publish', 'failed', ${at(40).toISOString()}::timestamp, ${at(41).toISOString()}::timestamp, 'The site refused it')`;
+      await dbs[0].execute(sql`insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, claimed_at, completed_at, error)
+        values (${articleId}, ${websiteId}, 'direct', 'automatic', ${currentRevision(articleId)}, 'publish', 'failed', ${at(40).toISOString()}::timestamp, ${at(41).toISOString()}::timestamp, 'The site refused it')`);
 
       await on(0, () => recover(event, READY));
 
