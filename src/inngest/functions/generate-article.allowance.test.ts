@@ -97,7 +97,9 @@ vi.mock("@/lib/websites/fetch-page", () => ({
     throw new Error("ETIMEDOUT");
   }),
 }));
-vi.mock("@/lib/notifications/create", () => ({ notify: calls.notify }));
+// notify() (the job's steps, best-effort) is faked; recordNotification, which the recovery after delivery
+// writes through its own transaction, is real: its notices are rows in the notifications table.
+vi.mock("@/lib/notifications/create", async (original) => ({ ...(await original<object>()), notify: calls.notify }));
 vi.mock("@/lib/email/lifecycle-triggers", () => ({ emailFirstArticleReady: vi.fn(async () => undefined) }));
 vi.mock("@/lib/articles/team-notify", () => ({ emailTeamArticleHeld: vi.fn(async () => undefined) }));
 vi.mock("@/lib/billing/end-free-trial", () => ({ endFreeTrialIfUsed: vi.fn(async () => "not_yet") }));
@@ -246,6 +248,8 @@ async function failedArticle(websiteId: string) {
 function runOf(data: EventData) {
   const done = new Map<string, unknown>();
   const attempts: string[][] = [];
+  // The event's id and time, as Inngest sends them; the time comes before anything the run saves.
+  const event = { data, id: `run-${data.articleId}`, ts: Date.now() };
   return {
     attempts,
     /** One attempt; `diesAt` stops it as a process dying inside that step would, before the step finishes. */
@@ -263,7 +267,7 @@ function runOf(data: EventData) {
         },
       };
       try {
-        await job.handler({ event: { data, id: `run-${data.articleId}` }, step, logger });
+        await job.handler({ event, step, logger });
         return null;
       } catch (error) {
         return error;
@@ -272,7 +276,7 @@ function runOf(data: EventData) {
     /** Inngest's onFailure, after the last attempt. */
     async fail(error: unknown) {
       const message = error instanceof Error ? error.message : String(error);
-      await job.config.onFailure({ event: { data: { event: { data } } }, error: new Error(message), logger });
+      await job.config.onFailure({ event: { data: { event } }, error: new Error(message), logger });
     },
   };
 }
@@ -738,11 +742,25 @@ describe.each([
     "failed" and told the customer it "could not be written".
 
     notify() is best-effort: it never throws, it answers false when the notice
-    was not written (lib/notifications/create.ts). These cases use that
-    contract. The recovery is resumable: run again after stopping anywhere, it
-    finishes what is left; run again after finishing, it does nothing.
+    was not written (lib/notifications/create.ts). The job's steps use it, and
+    these cases fake it with that contract. The recovery writes its notice
+    through its own transaction (recordNotification, real here): its notices
+    are rows in the notifications table, and one that cannot be written is a
+    real failed insert. Run again after it failed, the recovery does what is
+    left; run again after it finished, nothing. Overlapping recoveries and
+    publication: after-delivery-recovery.concurrency.test.ts (real Postgres).
   */
   const titles = () => calls.notify.mock.calls.map(([notice]) => (notice as { title: string }).title);
+  /** The notices the recovery wrote. */
+  const noticesOf = async (orgId: string) =>
+    (await test.client.query<{ type: string; title: string; body: string | null; href: string | null }>(
+      "select type, title, body, href from notifications where organization_id = $1 order by created_at",
+      [orgId],
+    )).rows;
+  /** No notice can be written for this workspace until noticesUp(). */
+  const noticesDown = (orgId: string) =>
+    test.client.exec(`alter table notifications add constraint test_down check (organization_id <> '${orgId}') not valid`);
+  const noticesUp = () => test.client.exec("alter table notifications drop constraint test_down");
   /** notify() as it really fails: false for the notices `fails` picks, true for the rest. */
   const notifyAnswers = (fails: (notice: { type: string }) => boolean) =>
     calls.notify.mockImplementation(async (notice: { type: string }) => !fails(notice));
@@ -840,16 +858,16 @@ describe.each([
     await run.fail(error);
 
     await expectPublishingRecovered(data, websiteId, orgId);
-    expect(titles()).toEqual(["An article could not be published"]);
-    expect(calls.notify).toHaveBeenCalledWith(expect.objectContaining({
-      organizationId: orgId,
+    expect(await noticesOf(orgId)).toEqual([{
       type: "article.failed",
+      title: "An article could not be published",
       body: "It is written and saved. Open it to publish it.",
       href: `/websites/${websiteId}/articles/${data.articleId}`,
-    }));
+    }]);
+    expect(titles()).not.toContain("An article could not be written");
   });
 
-  it("recovery stopped after the failure was recorded, before the history entry: the next one adds it and tells, once", async () => {
+  it("the history entry could not be written: nothing is left half-done, and the next recovery records, adds it and tells, once", async () => {
     const { orgId, websiteId, data, run, error } = await publishingNotRequested();
     // The history entry cannot be written for this article, the first time.
     await test.client.exec(`alter table publish_logs add constraint test_blocked check (article_id <> '${data.articleId}')`);
@@ -858,33 +876,60 @@ describe.each([
     } finally {
       await test.client.exec("alter table publish_logs drop constraint test_blocked");
     }
-    // Recorded, so the page already says it; nothing else done yet.
-    expect(afterDeliveryOperation(await storedErrorOf(data.articleId))).toBe("publish_request");
-    expect(await storedErrorOf(data.articleId)).not.toMatch(/customer told/);
+    // One transaction: nothing of it stayed.
+    expect(await storedErrorOf(data.articleId)).toBeNull();
     expect(await publishLogsOf(data.articleId)).toEqual([]);
-    expect(titles()).toEqual([]);
+    expect(await noticesOf(orgId)).toEqual([]);
 
     await run.fail(error);
     await run.fail(error);
 
     await expectPublishingRecovered(data, websiteId, orgId);
-    expect(titles()).toEqual(["An article could not be published"]);
+    expect((await noticesOf(orgId)).map((n) => n.title)).toEqual(["An article could not be published"]);
   });
 
-  it("recovery stopped after the history entry, when the notice was not written: the next one tells, without a second entry", async () => {
+  it("the notice could not be written: recorded and in the history, never marked told; once it can be, it goes once, without a second entry", async () => {
     const { orgId, websiteId, data, run, error } = await publishingNotRequested();
-    notifyAnswers((notice) => notice.type === "article.failed");
-    await expect(run.fail(error)).rejects.toThrow(/could not be told/);
-    await expect(run.fail(error)).rejects.toThrow(/could not be told/);
+    await noticesDown(orgId);
+    try {
+      // Inngest's two attempts (onFailure: retries { attempts: 1 }), both without a notice.
+      await expect(run.fail(error)).rejects.toThrow(/could not be told/);
+      await expect(run.fail(error)).rejects.toThrow(/could not be told/);
+    } finally {
+      await noticesUp();
+    }
     expect(await publishLogsOf(data.articleId)).toHaveLength(1);
-    expect(await storedErrorOf(data.articleId)).not.toMatch(/customer told/);
+    expect(await storedErrorOf(data.articleId)).toMatch(/^Publishing could not be requested: .*the queue is down$/);
+    expect(afterDeliveryOperation(await storedErrorOf(data.articleId))).toBe("publish_request");
+    expect(await noticesOf(orgId)).toEqual([]);
 
-    calls.notify.mockReset().mockResolvedValue(true);
+    // A person re-runs it once the notifications are back (the ticket says how), twice for good measure.
     await run.fail(error);
     await run.fail(error);
 
     await expectPublishingRecovered(data, websiteId, orgId);
-    expect(titles()).toEqual(["An article could not be published"]);
+    expect((await noticesOf(orgId)).map((n) => n.title)).toEqual(["An article could not be published"]);
+  });
+
+  it("the notice and its handled mark commit together: when the mark cannot be written, neither stays; the next recovery writes both, once", async () => {
+    const { orgId, websiteId, data, run, error } = await publishingNotRequested();
+    await test.client.exec(`create function test_no_mark() returns trigger language plpgsql as $$
+      begin raise exception 'the mark cannot be written'; end $$`);
+    await test.client.exec(`create trigger test_no_mark before update on articles for each row
+      when (new.error like '% (customer told)') execute function test_no_mark()`);
+    try {
+      await expect(run.fail(error)).rejects.toThrow(/could not be told/);
+    } finally {
+      await test.client.exec("drop trigger test_no_mark on articles; drop function test_no_mark()");
+    }
+    expect(await noticesOf(orgId)).toEqual([]);
+    expect(await storedErrorOf(data.articleId)).not.toMatch(/customer told/);
+
+    await run.fail(error);
+    await run.fail(error);
+
+    await expectPublishingRecovered(data, websiteId, orgId);
+    expect((await noticesOf(orgId)).map((n) => n.title)).toEqual(["An article could not be published"]);
   });
 
   it("saved, then the ready notice was not written (notify false), then it is: still a draft with its slot; the notice goes once", async () => {
@@ -893,19 +938,19 @@ describe.each([
     notifyAnswers((notice) => notice.type === "article.ready");
 
     const { run, error } = await failsAfterSaving(data, websiteId, orgId, "notify-ready", /^The article-ready notice could not be sent: the notification could not be written/);
-    // The notifications are back by the time onFailure runs.
-    calls.notify.mockReset().mockResolvedValue(true);
+    calls.notify.mockClear();
     await run.fail(error);
     await run.fail(error);
 
     expect(await statusOf(data.articleId)).toBe("draft");
     expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...delivered }]);
-    expect(titles()).toEqual(['"How to test spend controls" is ready to review']);
-    expect(calls.notify).toHaveBeenCalledWith(expect.objectContaining({
-      organizationId: orgId,
+    expect(await noticesOf(orgId)).toEqual([{
       type: "article.ready",
+      title: '"How to test spend controls" is ready to review',
+      body: "Read it before publishing.",
       href: `/websites/${websiteId}/articles/${data.articleId}`,
-    }));
+    }]);
+    expect(calls.notify).not.toHaveBeenCalled();
     // It went: recorded as sent again, which the article page does not show.
     expect(await storedErrorOf(data.articleId)).toMatch(/^Sent again after: The article-ready notice could not be sent: /);
     expect(afterDeliveryOperation(await storedErrorOf(data.articleId))).toBeNull();
@@ -918,8 +963,13 @@ describe.each([
     notifyAnswers((notice) => notice.type === "article.ready");
 
     const { run, error } = await failsAfterSaving(data, websiteId, orgId, "notify-ready", /could not be written/);
-    await expect(run.fail(error)).rejects.toThrow(/could not be sent again/);
-    await expect(run.fail(error)).rejects.toThrow(/could not be sent again/);
+    await noticesDown(orgId);
+    try {
+      await expect(run.fail(error)).rejects.toThrow(/could not be sent again/);
+      await expect(run.fail(error)).rejects.toThrow(/could not be sent again/);
+    } finally {
+      await noticesUp();
+    }
 
     expect(await statusOf(data.articleId)).toBe("draft");
     expect(await rowsOf(data.reservations)).toEqual([{ key: `articles:${websiteId}`, org: orgId, ...delivered }]);
@@ -927,13 +977,13 @@ describe.each([
     expect(stored).toMatch(/^The article-ready notice could not be sent: /);
     expect(stored).not.toMatch(/Sent again/);
     expect(afterDeliveryOperation(stored)).toBe("ready_notice");
+    expect(await noticesOf(orgId)).toEqual([]);
     expect(titles()).not.toContain("An article could not be written");
     expect(calls.notify.mock.calls.every(([notice]) => (notice as { type: string }).type === "article.ready")).toBe(true);
 
-    calls.notify.mockReset().mockResolvedValue(true);
     await run.fail(error);
     await run.fail(error);
-    expect(titles()).toEqual(['"How to test spend controls" is ready to review']);
+    expect((await noticesOf(orgId)).map((n) => n.title)).toEqual(['"How to test spend controls" is ready to review']);
     expect(await storedErrorOf(data.articleId)).toMatch(/^Sent again after: /);
   });
 

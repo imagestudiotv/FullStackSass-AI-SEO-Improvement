@@ -1,0 +1,297 @@
+import { AsyncLocalStorage } from "node:async_hooks";
+
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+
+import { createPostgresTestDb, testPostgresUrl } from "@/test/postgres";
+
+/**
+ * The recovery after delivery (docs/specs/article-delivery/issues/
+ * 01-saved-article-not-marked-failed.md), on REAL Postgres with each party on
+ * its own connection: PGlite has one, so it can only run them in turn.
+ *
+ * "Delivered" here is the article's sense: written, saved, its allowance used
+ * - not the publishing sense, delivered to the CMS.
+ *
+ * Overlap is made deterministic, not hoped for: a test trigger makes the
+ * first party wait on an advisory lock the test holds, and the test releases
+ * it only once Postgres shows the second party waiting too. Notices are the
+ * real notifications table, written by the real helpers; a notice that cannot
+ * be written is a real failed insert.
+ */
+
+const route = vi.hoisted(() => ({ store: null as unknown as AsyncLocalStorage<unknown>, fallback: null as unknown }));
+vi.mock("@/lib/db", async () => {
+  const { AsyncLocalStorage: Als } = await import("node:async_hooks");
+  route.store = new Als();
+  return { db: new Proxy({}, { get: (_t, p) => Reflect.get((route.store.getStore() ?? route.fallback) as object, p) }) };
+});
+const queue = vi.hoisted(() => ({
+  send: vi.fn(async () => ({ ids: [] })),
+  createFunction: vi.fn((config: unknown, handler: unknown) => ({ config, handler })),
+}));
+vi.mock("@/inngest/client", () => ({ inngest: queue }));
+
+import { generateArticle } from "@/inngest/functions/generate-article";
+import { articles, articleVersions, calendarItems } from "@/lib/db/schema";
+import type { TestDb } from "@/test/db";
+import { seedWebsite } from "@/test/fixtures";
+
+const job = generateArticle as unknown as { config: { onFailure: (ctx: unknown) => Promise<void> } };
+const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
+const available = Boolean(testPostgresUrl());
+
+const PUBLISH = "Publishing could not be requested: the queue is down";
+const READY = "The article-ready notice could not be sent: the notification could not be written";
+const TOLD = `${PUBLISH} (customer told)`;
+const SENT_AGAIN = `Sent again after: ${READY}`;
+const GATE = 424242;
+
+describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
+  type Db = typeof import("@/lib/db").db;
+  let dbs: Db[];
+  let raw: ReturnType<typeof import("@/vendor/postgres").default>;
+  let dispose: () => Promise<void>;
+  const on = <T>(i: number, fn: () => Promise<T>) => (route.store as AsyncLocalStorage<unknown>).run(dbs[i], fn);
+
+  beforeAll(async () => {
+    const created = await createPostgresTestDb(3);
+    dbs = created.dbs as unknown as Db[];
+    raw = created.sql as never;
+    dispose = created.dispose;
+    route.fallback = dbs[0];
+    // Every change to an article's stored error, in order: a completed mark must never go back to pending.
+    await raw.unsafe(`create table test_error_changes (article_id uuid, old_error text, new_error text, seq bigserial)`);
+    await raw.unsafe(`create function test_error_change() returns trigger language plpgsql as $$
+      begin insert into test_error_changes (article_id, old_error, new_error) values (new.id, old.error, new.error); return new; end $$`);
+    await raw.unsafe(`create trigger test_error_change after update on articles for each row
+      when (old.error is distinct from new.error) execute function test_error_change()`);
+    // The gate: a statement that reaches it waits until the test lets go of GATE.
+    await raw.unsafe(`create function test_gate() returns trigger language plpgsql as $$
+      begin perform pg_advisory_xact_lock(${GATE}); return new; end $$`);
+  }, 180_000);
+  afterAll(async () => {
+    await dispose?.();
+  }, 180_000);
+
+  /** A saved draft (save-article's state: its version written, no error) and the event of the run that saved it. */
+  async function savedDraft() {
+    const seeded = (await seedWebsite({ db: dbs[0] } as unknown as TestDb, { articleLimit: 4 })) as { orgId: string; websiteId: string };
+    const [item] = await dbs[0].insert(calendarItems).values({ websiteId: seeded.websiteId, title: "Topic", status: "planned" }).returning({ id: calendarItems.id });
+    const [article] = await dbs[0]
+      .insert(articles)
+      .values({ websiteId: seeded.websiteId, calendarItemId: item.id, title: "Saved one", status: "draft", bodyHtml: "<p>Saved.</p>" })
+      .returning({ id: articles.id });
+    const requestedAt = Date.now() - 60_000;
+    await dbs[0].insert(articleVersions).values({ articleId: article.id, bodyHtml: "<p>Saved.</p>", createdAt: new Date(requestedAt + 30_000) });
+    const event = {
+      id: `evt-${article.id}`,
+      ts: requestedAt,
+      data: { articleId: article.id, organizationId: seeded.orgId, websiteId: seeded.websiteId, reservations: [] },
+    };
+    return { ...seeded, articleId: article.id, event, savedAt: new Date(requestedAt + 30_000) };
+  }
+
+  /** Inngest's failure handler for that run, as one attempt of it. */
+  const recover = (event: object, message: string) =>
+    job.config.onFailure({ event: { data: { event } }, error: new Error(message), logger });
+
+  /** What a successful publication writes (publish-article.ts): its dispatch sent, the history entry, the article published. */
+  async function publish(i: number, articleId: string, websiteId: string, claimedAt: Date) {
+    await dbs[i].transaction(async (tx) => {
+      const [{ id }] = await tx.execute<{ id: string }>(sql`
+        insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, claimed_at, completed_at)
+        values (${articleId}, ${websiteId}, 'direct', 'manual', 'hash', 'publish', 'sent', ${claimedAt.toISOString()}::timestamp, ${claimedAt.toISOString()}::timestamp)
+        returning id`) as unknown as [{ id: string }];
+      await tx.execute(sql`insert into publish_logs (article_id, status, dispatch_id) values (${articleId}, 'published', ${id})`);
+      await tx.execute(sql`update articles set status = 'published', published_url = 'https://example.test/a', error = null where id = ${articleId}`);
+    });
+  }
+
+  const stateOf = async (articleId: string) =>
+    (await raw<{ status: string; error: string | null }[]>`select status, error from articles where id = ${articleId}`)[0];
+  const historyOf = async (articleId: string) =>
+    (await raw<{ status: string }[]>`select status from publish_logs where article_id = ${articleId} order by status`).map((r) => r.status);
+  const noticesOf = async (orgId: string) =>
+    (await raw<{ title: string }[]>`select title from notifications where organization_id = ${orgId} order by created_at`).map((r) => r.title);
+  const markRegressions = async (articleId: string) =>
+    (await raw<{ n: number }[]>`select count(*)::int as n from test_error_changes
+      where article_id = ${articleId} and (old_error like '% (customer told)' or old_error like 'Sent again after: %')
+        and new_error is not null and new_error not like '% (customer told)' and new_error not like 'Sent again after: %'`)[0].n;
+
+  /** Exactly what the ticket gives as the query for an exhausted recovery. */
+  const exhausted = async () =>
+    (await raw<{ id: string }[]>`select id from articles
+      where (error like 'Publishing could not be requested: %' and error not like '% (customer told)')
+         or error like 'The article-ready notice could not be sent: %'`).map((r) => r.id);
+
+  async function waitUntil(what: string, done: () => Promise<boolean>) {
+    for (let i = 0; i < 400; i += 1) {
+      if (await done()) return;
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    throw new Error(`timed out waiting until ${what}`);
+  }
+  const waitingOnLocks = async () =>
+    (await raw<{ n: number }[]>`select count(*)::int as n from pg_stat_activity
+      where datname = current_database() and wait_event_type = 'Lock'`)[0].n;
+
+  /** Runs `body` with a gate on `trigger` (a CREATE TRIGGER tail): held at the start, released by `open`. */
+  async function gated<T>(trigger: string, body: (open: () => Promise<void>) => Promise<T>) {
+    await raw`select pg_advisory_lock(${GATE})`;
+    await raw.unsafe(`create trigger test_gate ${trigger} execute function test_gate()`);
+    let opened = false;
+    const open = async () => {
+      if (opened) return;
+      opened = true;
+      await raw`select pg_advisory_unlock(${GATE})`;
+    };
+    try {
+      return await body(open);
+    } finally {
+      await open();
+      await raw.unsafe(`drop trigger test_gate on ${trigger.match(/ on (\w+)/)![1]}`);
+    }
+  }
+
+  it("two publishing recoveries at once: one history entry, one notice, recorded once", async () => {
+    const { articleId, orgId, event } = await savedDraft();
+    await gated("before insert on publish_logs for each row", async (open) => {
+      const first = on(0, () => recover(event, PUBLISH));
+      await waitUntil("the first recovery waits at its history entry", async () => (await waitingOnLocks()) >= 1);
+      const second = on(1, () => recover(event, PUBLISH));
+      await waitUntil("the second recovery waits too", async () => (await waitingOnLocks()) >= 2);
+      await open();
+      await Promise.all([first, second]);
+    });
+
+    expect(await historyOf(articleId)).toEqual(["failed"]);
+    expect(await noticesOf(orgId)).toEqual(["An article could not be published"]);
+    expect(await stateOf(articleId)).toEqual({ status: "draft", error: TOLD });
+    expect(await markRegressions(articleId)).toBe(0);
+  }, 60_000);
+
+  it("a second ready-notice recovery reaching the article while the first records it: one notice; the completed mark is never set back to pending", async () => {
+    const { articleId, orgId, event } = await savedDraft();
+    // The first recovery stops as it records the failure (null -> pending); the second arrives meanwhile.
+    await gated("before update on articles for each row when (old.error is null and new.error is not null)", async (open) => {
+      const first = on(0, () => recover(event, READY));
+      await waitUntil("the first recovery waits as it records", async () => (await waitingOnLocks()) >= 1);
+      const second = on(1, () => recover(event, READY));
+      await waitUntil("the second recovery waits too", async () => (await waitingOnLocks()) >= 2);
+      await open();
+      await Promise.all([first, second]);
+    });
+
+    expect(await noticesOf(orgId)).toEqual(['"Saved one" is ready to review']);
+    expect(await stateOf(articleId)).toEqual({ status: "draft", error: SENT_AGAIN });
+    expect(await markRegressions(articleId)).toBe(0);
+  }, 60_000);
+
+  it("published while the recovery is being processed: the article ends published, nothing says it is not, and a later recovery adds nothing", async () => {
+    const { articleId, orgId, websiteId, event, savedAt } = await savedDraft();
+    await gated("before insert on notifications for each row", async (open) => {
+      const recovery = on(0, () => recover(event, PUBLISH));
+      await waitUntil("the recovery waits at its notice", async () => (await waitingOnLocks()) >= 1);
+      let published = false;
+      const publication = on(2, () => publish(2, articleId, websiteId, new Date(savedAt.getTime() + 1_000))).then(() => {
+        published = true;
+      });
+      // The publication either waits for the recovery to finish with the article, or (unserialised) gets through.
+      await waitUntil("the publication waits or is done", async () => published || (await waitingOnLocks()) >= 2);
+      await open();
+      await Promise.all([recovery, publication]);
+    });
+    expect(await stateOf(articleId)).toEqual({ status: "published", error: null });
+
+    // Inngest's retry, or a person re-running it: the publication is this run's article, so there is nothing to say.
+    await on(0, () => recover(event, PUBLISH));
+    expect(await stateOf(articleId)).toEqual({ status: "published", error: null });
+    expect(await historyOf(articleId)).toEqual(["failed", "published"]);
+    expect(await noticesOf(orgId)).toEqual(["An article could not be published"]);
+  }, 60_000);
+
+  it("published before the recovery ran: it records nothing and tells no one", async () => {
+    const { articleId, orgId, websiteId, event, savedAt } = await savedDraft();
+    await publish(0, articleId, websiteId, new Date(savedAt.getTime() + 1_000));
+
+    await on(0, () => recover(event, PUBLISH));
+    await on(1, () => recover(event, PUBLISH));
+
+    expect(await stateOf(articleId)).toEqual({ status: "published", error: null });
+    expect(await historyOf(articleId)).toEqual(["published"]);
+    expect(await noticesOf(orgId)).toEqual([]);
+  }, 60_000);
+
+  it("only an EARLIER version was published (before this run saved): the failure is still recorded and told", async () => {
+    const { articleId, orgId, websiteId, event, savedAt } = await savedDraft();
+    // Published before the rewrite; the rewrite saved its draft after (as a rewrite sets the article back to draft).
+    await publish(0, articleId, websiteId, new Date(savedAt.getTime() - 20_000));
+    await raw`update articles set status = 'draft', error = null where id = ${articleId}`;
+
+    await on(0, () => recover(event, PUBLISH));
+
+    expect(await stateOf(articleId)).toEqual({ status: "draft", error: TOLD });
+    expect(await historyOf(articleId)).toEqual(["failed", "published"]);
+    expect(await noticesOf(orgId)).toEqual(["An article could not be published"]);
+  }, 60_000);
+
+  it("an unrelated error written after the save is kept, and nothing is added over it", async () => {
+    const { articleId, orgId, event } = await savedDraft();
+    const later = "The plugin refused the post: the site is in maintenance mode";
+    await raw`update articles set error = ${later} where id = ${articleId}`;
+
+    await on(0, () => recover(event, PUBLISH));
+
+    expect(await stateOf(articleId)).toEqual({ status: "draft", error: later });
+    expect(await historyOf(articleId)).toEqual([]);
+    expect(await noticesOf(orgId)).toEqual([]);
+  }, 60_000);
+
+  describe("notifications down through both of Inngest's attempts (onFailure: retries { attempts: 1 })", () => {
+    const down = (orgId: string) =>
+      raw.unsafe(`alter table notifications add constraint test_down check (organization_id <> '${orgId}') not valid`);
+    const up = () => raw.unsafe(`alter table notifications drop constraint test_down`);
+
+    it("exhausted: recorded and in the history, no notice, found by the ticket's query; a later re-run tells once, and again adds nothing", async () => {
+      const { articleId, orgId, event } = await savedDraft();
+      await down(orgId);
+      try {
+        await expect(on(0, () => recover(event, PUBLISH))).rejects.toThrow(/could not be/);
+        await expect(on(0, () => recover(event, PUBLISH))).rejects.toThrow(/could not be/);
+      } finally {
+        await up();
+      }
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: PUBLISH });
+      expect(await historyOf(articleId)).toEqual(["failed"]);
+      expect(await noticesOf(orgId)).toEqual([]);
+      expect(await exhausted()).toContain(articleId);
+
+      await on(0, () => recover(event, PUBLISH));
+      await on(1, () => recover(event, PUBLISH));
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: TOLD });
+      expect(await historyOf(articleId)).toEqual(["failed"]);
+      expect(await noticesOf(orgId)).toEqual(["An article could not be published"]);
+      expect(await exhausted()).not.toContain(articleId);
+    }, 60_000);
+
+    it("exhausted, then the customer published: a later re-run leaves the published article alone", async () => {
+      const { articleId, orgId, websiteId, event, savedAt } = await savedDraft();
+      await down(orgId);
+      try {
+        await expect(on(0, () => recover(event, PUBLISH))).rejects.toThrow();
+        await expect(on(0, () => recover(event, PUBLISH))).rejects.toThrow();
+      } finally {
+        await up();
+      }
+      await publish(0, articleId, websiteId, new Date(savedAt.getTime() + 120_000));
+
+      await on(0, () => recover(event, PUBLISH));
+
+      expect(await stateOf(articleId)).toEqual({ status: "published", error: null });
+      expect(await historyOf(articleId)).toEqual(["failed", "published"]);
+      expect(await noticesOf(orgId)).toEqual([]);
+      expect(await exhausted()).not.toContain(articleId);
+    }, 60_000);
+  });
+});
