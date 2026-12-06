@@ -6,9 +6,11 @@ Coordination: the other active RepGet session confirmed on 5 Dec 2026 that none 
 
 ## Terms
 
-- **Delivered** (an article): written, saved, its allowance used: `save-article` commits it, and its `spend_reservations` row is `consumed` with outcome `delivered` ([article-allowance 02](../../article-allowance/issues/02-article-slot-used-on-delivery.md)). Not the publishing sense, "delivered to the CMS" (`publish_logs.status = "published"`; GLOSSARY.md, *Draft in WordPress*). Code and tests in this ticket mean the article sense.
+- **Delivered** (an article): written, saved, its allowance used: `save-article` commits it, and its `spend_reservations` row is `consumed` with outcome `delivered` ([article-allowance 02](../../article-allowance/issues/02-article-slot-used-on-delivery.md)). Not the publishing sense, "delivered to the CMS" (`publish_logs.status = "published"`). Both senses are in the glossary's **Delivered** entry: GLOSSARY.md is added by #210 and is not yet on `main`. Code and tests in this ticket mean the article sense.
 - **Recovery**: the part of the job's `onFailure` that runs for a delivered article (`deliveredButNotFinished`).
-- **Published since saved**: a publication of the article this run saved, or of a later revision of it. A publication of an earlier version does not count.
+- **This run's save**: the moment `save-article` committed: the `consumed_at` of the run's article slot reservation (written with the app's clock in that transaction).
+- **Sent since saved**: a dispatch of this article claimed at or after this run's save, and sent (delivered to the CMS, live or as a WordPress draft) and not `late`. It covers this run's article and later revisions of it. A publication of an earlier version does not count.
+- **Exhausted**: a recovery that failed on both of Inngest's attempts, leaving its record pending.
 
 ## Problem
 
@@ -52,13 +54,24 @@ The slot correctly stayed used ([ticket 02 of article-allowance](../../article-a
      - `articles.error` = "The article-ready notice could not be sent: …";
      - the notice is sent once more;
      - with it, the record becomes "Sent again after: …", which the page does not show.
-3. **One recovery at a time per article, all or nothing** (review of #221, 6 Dec 2026). The recovery is one transaction holding the article's row lock (`SELECT … FOR UPDATE`), and reads the row again under it:
+3. **One recovery at a time per article, all or nothing** (owner, 6 Dec 2026, after the review of #221). The recovery is one transaction holding the article's row lock (`SELECT … FOR UPDATE`), and reads the row again under it:
    - **Overlapping recoveries** (Inngest retrying an attempt that timed out while it still runs, or a person's re-run) go one after the other; the second sees what the first did. One history entry, one notice.
-   - **Nothing to do** when the article is gone or back in the writing (`queued`/`generating`/`failed`: newer work has it), when this failure is already handled (`… (customer told)` / `Sent again after: …`), or when the article carries an error this failure did not write (a later failure, already reported by whoever wrote it: kept as it is).
-   - **Published since saved** (publication not requested, but it went out anyway, or the customer published it): nothing recorded and no notice; a pending record of it is cleared. "Since saved" is a dispatch `sent` and not `late` (as `lib/articles/review.ts` reads one) claimed at or after the version this run saved: the first `article_versions` row written after the run's event time (Inngest's event `ts`), or the latest version for an event without a time. A publication of an earlier version (before a rewrite saved this one) does not count.
+   - **The lock is `FOR NO KEY UPDATE`**: it serialises recoveries and holds up writes to the article row, but not rows that only reference the article (a dispatch settling, history entries, version snapshots).
+   - **Nothing to do** (and a pending record of this failure is cleared) when:
+     - the article is gone or back in the writing (`queued`/`generating`/`failed`): newer work has it;
+     - this failure is already handled (`… (customer told)` / `Sent again after: …`);
+     - the article carries an error this failure did not write: a later failure, already reported by whoever wrote it, kept as it is;
+     - **the article is `published` now, or was sent since saved** (see Terms): publication was not requested, but the article went out anyway, or the customer published it;
+     - **ready notice only:** publishing was attempted since the save (any dispatch claimed since). The article is past "ready to review", and the publishing notices say what happened;
+     - **publication request only:** this failure's history entry exists but its record was cleared since, by a publication or by a person's or an operator's "not on the site" decision (`lib/publishing/actions.ts`, `lib/admin/network-operations.ts`). Entry and record are written together, so it was handled.
+   - **"This run's save"** comes from the run's own article slot reservation, from the event's `reservations`. For an event without reservations (an older build's), it is the first version written after the event's `ts`, failing that the latest version. A snapshot written during the writing (adding links, `lib/articles/internal-links.ts`) is not mistaken for the save, and neither is an edit after it.
    - **Otherwise:** the failure recorded (pending), its history entry unless it has one, then the notice and the handled mark in a savepoint, so they commit together or not at all.
    - **The notice is written through the recovery's transaction, explicitly:** `recordNotification(tx, …)` (`lib/notifications/create.ts`) throws when it cannot write. `notify()` now calls it with the global db and is otherwise unchanged: best-effort, `false` on failure, for every other caller. The global db is never enlisted in a transaction by itself.
-   - **A publication that happens while the recovery runs** waits for the row lock (its write to the article), then clears the error and sets the article published: the customer may have the "could not be published" notice from just before, and the article ends published with nothing saying otherwise.
+   - **A publication that happens while the recovery runs:**
+     - its dispatch settles at once;
+     - its write to the article waits for the row lock, then clears the error and sets the article published.
+
+     The customer may have the "could not be published" notice from just before, and the article ends published with nothing saying otherwise.
    - If the notice cannot be written, the record and the history entry commit, and the recovery throws so Inngest tries again. If the history entry cannot be written, nothing commits.
 4. **`notify-ready` treats `notify()` answering `false` as a failure**, so Inngest retries the step and the recovery then sends it. `notify()` is best-effort: it never throws, and answers `false` when the notice was not written.
 5. **The two steps name their operation** in the error they throw (`lib/articles/after-delivery.ts`: `afterDelivery`, `afterDeliveryOperation`).
@@ -79,7 +92,7 @@ No migration. No new status. Allowance and approval rules unchanged.
 - `node_modules/inngest/components/InngestFunction.js`, `getConfig`;
 - printed from the real SDK's config: the job registers `{"attempts":2}` (`retries: 2`: three attempts), and the failure function `{"attempts":1}` with no concurrency key.
 
-Nothing else runs the recovery: there is no sweep or schedule (not added here; a separate decision).
+Nothing else runs the recovery: there is no sweep or schedule. The owner ruled on 6 Dec 2026 that no scheduled recovery goes into this change; one would be a separate ticket.
 
 **If the notice cannot be written on either attempt**, the recovery is **exhausted**:
 - the article stays a saved draft with its slot used;
@@ -101,7 +114,9 @@ Nothing guarantees that a notice eventually goes out.
 **Re-running it safely:** once notices can be written again, rerun that failed `generate-article-failure` run from the Inngest dashboard. It replays the same failure event, so the recovery does what is left:
 - a recovery that finished does nothing;
 - one that ran halfway adds no second history entry and writes the notice once, with its mark;
-- an article published since this run saved it gets nothing written over it;
+- an article published, or sent to the CMS since this run saved it, gets nothing written over it;
+- a ready notice is not sent once publishing has been attempted since the save;
+- a handled failure whose record a person or an operator cleared since is not told again;
 - an article back in the writing, or carrying a newer error, is left alone.
 
 Re-runs at the same time are serialised by the row lock. A notice and its mark commit together, so a re-run does not write a notice that already went. This is a promise about rows in our notifications table only. Nothing here promises that the customer reads a notice, or that any email goes out.
@@ -133,6 +148,13 @@ Re-runs at the same time are serialised by the row lock. A notice and its mark c
 | 14 | An earlier version's publication is not this run's: still recorded and told | real Postgres, "only an EARLIER version was published" |
 | 15 | An unrelated, later error is kept, nothing added over it | real Postgres, "an unrelated error written after the save is kept" |
 | 16 | `notify()` stays best-effort for every other caller | `lib/notifications` suite; `notify` unchanged but for calling `recordNotification(db, …)` |
+| 17 | "This run's save" is its slot reservation: a snapshot during the writing, with an earlier version sent after it, is not this run's; still told | real Postgres, "a snapshot written while the run was writing …" |
+| 18 | Sent to the CMS as a draft after the save, then edited: this run's article went out; nothing said, the pending record cleared | real Postgres, "sent to WordPress as a draft after the save, then edited" |
+| 19 | An event without reservations falls back to the first version after the event | real Postgres, "an event without reservations" |
+| 20 | Told, then a person cleared the record ("not on the site"): a re-run tells no one again | real Postgres, "publication: told, then a person confirmed …" |
+| 21 | Ready notice sent again, then published: a re-run sends nothing more | real Postgres, "ready notice: sent again, then the article was published" |
+| 22 | Ready notice after a publication attempt since the save: no "ready to review" | real Postgres, "ready notice: publishing was attempted since the save" |
+| 23 | The lock holds up the article row, not rows that only reference it (a dispatch settles at once, the article write waits) | real Postgres, "published while the recovery is being processed" |
 
 ## Tests and evidence
 
@@ -152,13 +174,27 @@ Assertions are on the article row, `publish_logs`, the `notifications` table, `s
 
   The 2 real-Postgres cases that guard the other direction (an earlier version's publication; an exhausted recovery re-run later) pass on both.
 
+**Failing signal, second round** (the spec review of 176b90e3): 5 of the 14 real-Postgres cases fail on 176b90e3's recovery:
+- the article write during a recovery (its `FOR UPDATE` also held up the dispatch settling);
+- a snapshot during the writing taken for the save;
+- re-telling after a person cleared the record;
+- the ready notice re-sent after publication;
+- the ready notice sent after a publication attempt.
+
+The 2 that pass there (sent as a WordPress draft then edited; an event without reservations) guard against the "latest version" anchor, as the breaks show.
+
 **Deliberate breaks**, one at a time, not committed. Each fails the case written for it:
 
 | Break | Fails |
 |---|---|
-| no row lock (`FOR UPDATE` removed) | 2: overlapping publishing recoveries; marker set back to pending |
-| publication since the save ignored | 3: published before / during the recovery; exhausted then published |
-| any publication counts (earlier versions too) | 1: only an earlier version was published |
+| no row lock | 2: overlapping publishing recoveries; marker set back to pending |
+| `FOR UPDATE` instead of `FOR NO KEY UPDATE` | 1: published while the recovery runs (the dispatch could not settle) |
+| a published article, or one sent since the save, ignored | 3: published before the recovery; sent as a draft then edited; event without reservations |
+| any publication counts (earlier versions too) | 2: only an earlier version published; snapshot during the writing |
+| "saved" = the latest version | 2: sent as a draft then edited; event without reservations |
+| "saved" = the first version after the event | 1: snapshot during the writing |
+| ready notice ignores a publication attempt since the save | 1 |
+| a handled failure whose record was cleared is told again | 1 |
 | a later, unrelated error overwritten | 1: unrelated error kept |
 | a notice that cannot be written rolls back the record and the history entry (no savepoint) | 8 |
 
@@ -169,9 +205,9 @@ The earlier breaks (#221, 5 Dec 2026) still apply to the parts they cover.
 | Command | Result |
 |---|---|
 | `npx next typegen`, `npx tsc --noEmit` | clean |
-| `npx eslint` on the changed `.ts` files | clean |
-| `npx vitest run src/inngest/functions/ src/lib/articles/ src/lib/publishing/ src/lib/i18n/ "src/app/(site)/(app)/websites/" src/lib/notifications/` | 130 files and 2,279 tests passed; 7 files and 41 tests skipped (the real-Postgres and opt-in suites, run next) |
-| `TEST_POSTGRES_URL=… npx vitest run --no-file-parallelism --maxWorkers=1 postgres.test concurrency.test cutover.test` | 40 files passed, 246 tests passed, including `after-delivery-recovery.concurrency.test.ts` (8 of 8). 2 failed in `src/lib/db/rls.postgres.test.ts`: the known local-only password-auth failure (`28P01`, docs/agents/testing.md). CI's Postgres uses trust auth |
+| `npm run lint` | 0 errors; 19 warnings, all in files this change does not touch |
+| `npx vitest run src/inngest/functions/ src/lib/articles/ src/lib/publishing/ src/lib/i18n/ "src/app/(site)/(app)/websites/" src/lib/notifications/` | 130 files and 2,279 tests passed; 7 files skipped (the real-Postgres and opt-in suites, run next). With the machine under outside load (74% CPU), 22 files first timed out in their database setup (`beforeAll`, 60 s) with no test failing; re-run with `--maxWorkers=2`, all 22 passed (439 tests) |
+| `TEST_POSTGRES_URL=… npx vitest run --no-file-parallelism --maxWorkers=1 postgres.test concurrency.test cutover.test` | 40 files and 252 tests passed, including `after-delivery-recovery.concurrency.test.ts` (14 of 14). 2 failed in `src/lib/db/rls.postgres.test.ts`: the known local-only password-auth failure (`28P01`, docs/agents/testing.md); CI's Postgres uses trust auth |
 
 CI on #221 runs the whole suite with `REQUIRE_TEST_POSTGRES=1`. Its results are recorded on the pull request.
 

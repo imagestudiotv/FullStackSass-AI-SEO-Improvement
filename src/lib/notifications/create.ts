@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { notifications } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
 
 /**
  * Writing a notification.
@@ -66,7 +67,7 @@ export type NewNotification = {
 };
 
 /** Anything that can insert: the app's db, or a transaction its caller passes on purpose. */
-type Writer = Pick<typeof db, "insert">;
+type Writer = Pick<Executor, "insert">;
 
 /**
  * Writes a notification through `writer`, and throws if it cannot.

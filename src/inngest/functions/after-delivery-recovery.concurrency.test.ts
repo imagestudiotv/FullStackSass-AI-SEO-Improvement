@@ -82,30 +82,48 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
       .insert(articles)
       .values({ websiteId: seeded.websiteId, calendarItemId: item.id, title: "Saved one", status: "draft", bodyHtml: "<p>Saved.</p>" })
       .returning({ id: articles.id });
-    const requestedAt = Date.now() - 60_000;
-    await dbs[0].insert(articleVersions).values({ articleId: article.id, bodyHtml: "<p>Saved.</p>", createdAt: new Date(requestedAt + 30_000) });
+    // The run: its event at T, its save at T+30s, where save-article writes the version and consumes the article slot.
+    const requestedAt = Date.now() - 600_000;
+    const savedAt = new Date(requestedAt + 30_000);
+    const at = (seconds: number) => new Date(requestedAt + seconds * 1_000);
+    await dbs[0].insert(articleVersions).values({ articleId: article.id, bodyHtml: "<p>Saved.</p>", createdAt: savedAt });
+    const [slot] = await raw<{ id: string }[]>`
+      insert into spend_reservations (key, operation, organization_id, website_id, state, limit_value, spend_outcome, consumed_at, subject_id)
+      values (${`articles:${seeded.websiteId}`}, 'article', ${seeded.orgId}, ${seeded.websiteId}, 'consumed', 4, 'delivered',
+              ${savedAt.toISOString()}::timestamp, ${article.id})
+      returning id`;
     const event = {
       id: `evt-${article.id}`,
       ts: requestedAt,
-      data: { articleId: article.id, organizationId: seeded.orgId, websiteId: seeded.websiteId, reservations: [] },
+      data: { articleId: article.id, organizationId: seeded.orgId, websiteId: seeded.websiteId, reservations: [{ id: slot.id, key: `articles:${seeded.websiteId}` }] },
     };
-    return { ...seeded, articleId: article.id, event, savedAt: new Date(requestedAt + 30_000) };
+    return { ...seeded, articleId: article.id, event, savedAt, at };
   }
 
   /** Inngest's failure handler for that run, as one attempt of it. */
   const recover = (event: object, message: string) =>
     job.config.onFailure({ event: { data: { event } }, error: new Error(message), logger });
 
-  /** What a successful publication writes (publish-article.ts): its dispatch sent, the history entry, the article published. */
-  async function publish(i: number, articleId: string, websiteId: string, claimedAt: Date) {
+  /**
+   * A publication, in the publish job's order (publish-article.ts): the dispatch settled as sent with its
+   * history entry (settleDispatch), then, separately, the article: published (or, sent as a WordPress
+   * draft, still a draft with its address), its error cleared.
+   */
+  async function dispatchSent(i: number, articleId: string, websiteId: string, claimedAt: Date, remoteStatus = "publish") {
     await dbs[i].transaction(async (tx) => {
-      const [{ id }] = await tx.execute<{ id: string }>(sql`
-        insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, claimed_at, completed_at)
-        values (${articleId}, ${websiteId}, 'direct', 'manual', 'hash', 'publish', 'sent', ${claimedAt.toISOString()}::timestamp, ${claimedAt.toISOString()}::timestamp)
-        returning id`) as unknown as [{ id: string }];
-      await tx.execute(sql`insert into publish_logs (article_id, status, dispatch_id) values (${articleId}, 'published', ${id})`);
-      await tx.execute(sql`update articles set status = 'published', published_url = 'https://example.test/a', error = null where id = ${articleId}`);
+      const [{ id }] = (await tx.execute(sql`
+        insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, remote_status, claimed_at, completed_at)
+        values (${articleId}, ${websiteId}, 'direct', 'manual', 'hash', ${remoteStatus}, 'sent', ${remoteStatus},
+                ${claimedAt.toISOString()}::timestamp, ${claimedAt.toISOString()}::timestamp)
+        returning id`)) as unknown as [{ id: string }];
+      await tx.execute(sql`insert into publish_logs (article_id, status, remote_status, dispatch_id) values (${articleId}, 'published', ${remoteStatus}, ${id})`);
     });
+  }
+  const articlePublished = (i: number, articleId: string, live = true) =>
+    dbs[i].execute(sql`update articles set status = ${live ? "published" : "draft"}, published_url = 'https://example.test/a', error = null where id = ${articleId}`);
+  async function publish(i: number, articleId: string, websiteId: string, claimedAt: Date) {
+    await dispatchSent(i, articleId, websiteId, claimedAt);
+    await articlePublished(i, articleId);
   }
 
   const stateOf = async (articleId: string) =>
@@ -193,12 +211,21 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
     await gated("before insert on notifications for each row", async (open) => {
       const recovery = on(0, () => recover(event, PUBLISH));
       await waitUntil("the recovery waits at its notice", async () => (await waitingOnLocks()) >= 1);
-      let published = false;
-      const publication = on(2, () => publish(2, articleId, websiteId, new Date(savedAt.getTime() + 1_000))).then(() => {
-        published = true;
+      // The dispatch settles as sent: rows that only reference the article are not held up by the recovery.
+      let settled = false;
+      const settling = on(2, () => dispatchSent(2, articleId, websiteId, new Date(savedAt.getTime() + 1_000))).then(() => {
+        settled = true;
       });
-      // The publication either waits for the recovery to finish with the article, or (unserialised) gets through.
-      await waitUntil("the publication waits or is done", async () => published || (await waitingOnLocks()) >= 2);
+      await waitUntil("the dispatch settles or waits", async () => settled || (await waitingOnLocks()) >= 2);
+      expect(settled).toBe(true);
+      await settling;
+      // Then the publish job writes the article: that waits until the recovery is done with it.
+      let written = false;
+      const publication = on(2, () => articlePublished(2, articleId)).then(() => {
+        written = true;
+      });
+      await waitUntil("the article write waits or is done", async () => written || (await waitingOnLocks()) >= 2);
+      expect(written).toBe(false);
       await open();
       await Promise.all([recovery, publication]);
     });
@@ -247,6 +274,86 @@ describe.skipIf(!available)("recovery after delivery, on real Postgres", () => {
     expect(await historyOf(articleId)).toEqual([]);
     expect(await noticesOf(orgId)).toEqual([]);
   }, 60_000);
+
+  describe("which publication is this run's: it went out after this run saved its article", () => {
+    it("a snapshot written while the run was writing, and an earlier version published after it, before the save: not this run's; still told", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft();
+      // Adding links (lib/articles/internal-links.ts) keeps a snapshot of the body it changes: here, during the rewrite.
+      await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Before the rewrite.</p>", createdAt: at(10) });
+      await dispatchSent(0, articleId, websiteId, at(20)); // the earlier version, sent before the save at 30s
+
+      await on(0, () => recover(event, PUBLISH));
+
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: TOLD });
+      expect(await noticesOf(orgId)).toEqual(["An article could not be published"]);
+    }, 60_000);
+
+    it("sent to WordPress as a draft after the save, then edited: this run's article went out; nothing said, the record cleared", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft();
+      await dispatchSent(0, articleId, websiteId, at(40), "draft");
+      await articlePublished(0, articleId, false); // a WordPress draft: still a draft here, with its address
+      await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Edited.</p>", createdAt: at(50) });
+      await raw`update articles set error = ${PUBLISH} where id = ${articleId}`; // a record left pending by an earlier attempt
+
+      await on(0, () => recover(event, PUBLISH));
+
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: null });
+      expect(await noticesOf(orgId)).toEqual([]);
+    }, 60_000);
+
+    it("an event without reservations (an older build's): the first version after the event is the save", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft();
+      const older = { ...event, data: { ...event.data, reservations: undefined } };
+      await dispatchSent(0, articleId, websiteId, at(40), "draft");
+      await dbs[0].insert(articleVersions).values({ articleId, bodyHtml: "<p>Edited.</p>", createdAt: at(50) });
+
+      await on(0, () => recover(older, PUBLISH));
+
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: null });
+      expect(await noticesOf(orgId)).toEqual([]);
+    }, 60_000);
+  });
+
+  describe("a finished recovery whose record someone cleared since", () => {
+    it("publication: told, then a person confirmed an uncertain send was not on the site (error cleared): a re-run tells no one again", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft();
+      await on(0, () => recover(event, PUBLISH));
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: TOLD });
+      // lib/publishing/actions.ts: the uncertain send settled as failed, the article's error cleared.
+      await raw`insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, claimed_at, completed_at, error)
+        values (${articleId}, ${websiteId}, 'direct', 'manual', 'hash', 'publish', 'failed', ${at(60).toISOString()}::timestamp, ${at(60).toISOString()}::timestamp, 'Confirmed not on the site by a person')`;
+      await raw`update articles set error = null where id = ${articleId}`;
+
+      await on(0, () => recover(event, PUBLISH));
+
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: null });
+      expect(await historyOf(articleId)).toEqual(["failed"]);
+      expect(await noticesOf(orgId)).toEqual(["An article could not be published"]);
+    }, 60_000);
+
+    it("ready notice: sent again, then the article was published (error cleared): a re-run sends nothing more", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft();
+      await on(0, () => recover(event, READY));
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: SENT_AGAIN });
+      await publish(0, articleId, websiteId, at(60));
+
+      await on(0, () => recover(event, READY));
+
+      expect(await stateOf(articleId)).toEqual({ status: "published", error: null });
+      expect(await noticesOf(orgId)).toEqual(['"Saved one" is ready to review']);
+    }, 60_000);
+
+    it("ready notice: publishing was attempted since the save (it failed, and said so): no \"ready to review\" now", async () => {
+      const { articleId, orgId, websiteId, event, at } = await savedDraft();
+      await raw`insert into publication_dispatches (article_id, website_id, channel, trigger, revision_hash, requested_status, status, claimed_at, completed_at, error)
+        values (${articleId}, ${websiteId}, 'direct', 'automatic', 'hash', 'publish', 'failed', ${at(40).toISOString()}::timestamp, ${at(41).toISOString()}::timestamp, 'The site refused it')`;
+
+      await on(0, () => recover(event, READY));
+
+      expect(await stateOf(articleId)).toEqual({ status: "draft", error: null });
+      expect(await noticesOf(orgId)).toEqual([]);
+    }, 60_000);
+  });
 
   describe("notifications down through both of Inngest's attempts (onFailure: retries { attempts: 1 })", () => {
     const down = (orgId: string) =>

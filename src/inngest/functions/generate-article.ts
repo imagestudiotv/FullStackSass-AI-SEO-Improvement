@@ -128,9 +128,12 @@ export const generateArticle = inngest.createFunction(
         .from(articles)
         .where(eq(articles.id, articleId))
         .limit(1);
-      if (current && !["queued", "generating", "failed"].includes(current.status)) {
-        const requestedAt = (event.data.event as { ts?: number }).ts;
-        await deliveredButNotFinished({ articleId, organizationId, websiteId, requestedAt, error, logger });
+      if (current && !NOT_DELIVERED.includes(current.status)) {
+        const run: FailedRun = {
+          requestedAt: (event.data.event as { ts?: number }).ts,
+          reservationIds: ((event.data.event.data.reservations as Reservation[] | undefined) ?? []).map((r) => r.id),
+        };
+        await deliveredButNotFinished({ articleId, organizationId, websiteId, run, error, logger });
         return;
       }
 
@@ -1808,30 +1811,37 @@ function isInactive(reason: string | null): boolean {
  * "Delivered" is the article's sense (written, saved, its allowance used),
  * not the publishing sense (delivered to the CMS).
  *
- * ONE RECOVERY AT A TIME PER ARTICLE, AND ALL OR NOTHING. It runs in one
- * transaction holding the article's row lock (FOR UPDATE), and reads the row
- * again under it, so overlapping recoveries (Inngest's retry of a timed-out
- * attempt, a person's re-run) go one after the other, and the second sees
- * what the first did. A successful publication's own write to the article
- * waits for the same lock. Under it:
- *   - nothing to do when the article is gone or back in the writing
- *     (queued / generating / failed: newer work has it), when this failure is
- *     already handled (told / sentAgain), or when its error is one this
- *     failure did not write (a later failure, already reported: kept);
- *   - publication not requested, but this run's article has been published
- *     since it was saved (publishedSinceSaved): nothing to say, and a pending
- *     record of it is cleared;
- *   - otherwise: the failure recorded (afterDeliveryRecord: pending), its
- *     history entry unless it has one, then the notice and the handled mark
- *     (told / sentAgain) in a savepoint, so they commit together or not at
- *     all. The notice is written through this transaction on purpose
- *     (recordNotification), never by notify(), whose global db would commit
- *     it on its own.
- * If the notice cannot be written, the record and history entry commit, and
- * this throws so Inngest tries again.
+ * ONE RECOVERY AT A TIME PER ARTICLE, AND ALL OR NOTHING (owner, 6 Dec
+ * 2026). It runs in one transaction holding the article's row lock (FOR NO
+ * KEY UPDATE: rows that only reference the article are not held up), and
+ * reads the row again under it, so overlapping recoveries (Inngest's retry of
+ * a timed-out attempt, a person's re-run) go one after the other, and the
+ * second sees what the first did. A publication's own write to the article
+ * waits for the same lock. Under it, nothing is done:
+ *   - when the article is gone or back in the writing (queued / generating /
+ *     failed: newer work has it);
+ *   - when this failure is already handled (told / sentAgain);
+ *   - when its error is one this failure did not write (a later failure,
+ *     already reported: kept);
+ *   - when the article is published now, or this run's article has gone to
+ *     the CMS since it was saved (sentSinceSaved);
+ *   - for the ready notice, when publishing was attempted since the save:
+ *     past "ready to review", and its own notices say what happened;
+ *   - for the publication request, when its history entry exists but its
+ *     record was cleared since (by a publication, or a person's or
+ *     operator's "not on the site" decision): it was handled.
+ * A pending record of this failure is cleared in those cases. Otherwise: the
+ * failure recorded (afterDeliveryRecord: pending), its history entry unless
+ * it has one, then the notice and the handled mark (told / sentAgain) in a
+ * savepoint, so they commit together or not at all. The notice is written
+ * through this transaction on purpose (recordNotification), never by
+ * notify(), whose global db would commit it on its own. If the notice cannot
+ * be written, the record and history entry commit, and this throws so
+ * Inngest tries again.
  *
- * NO GUARANTEED NOTICE. Inngest gives this handler 2 attempts (the SDK
- * registers onFailure as its own function with retries { attempts: 1 }:
+ * NO GUARANTEED NOTICE (owner, 6 Dec 2026: no scheduled recovery in this
+ * change). Inngest gives this handler 2 attempts (the SDK registers onFailure
+ * as its own function with retries { attempts: 1 }:
  * node_modules/inngest/components/InngestFunction.js), and nothing else runs
  * it. If neither can write the notice, the record stays pending and the
  * article page shows the warning, but no notice goes out until someone
@@ -1843,12 +1853,11 @@ async function deliveredButNotFinished(input: {
   articleId: string;
   organizationId: string;
   websiteId: string | undefined;
-  /** When the failed run's event was sent (Inngest's event ts, ms): the run saved its version after it. */
-  requestedAt: number | undefined;
+  run: FailedRun;
   error: { message: string };
   logger: { error: (fields: object, message: string) => void };
 }): Promise<void> {
-  const { articleId, organizationId, websiteId, requestedAt, error, logger } = input;
+  const { articleId, organizationId, websiteId, run, error, logger } = input;
   const operation = afterDeliveryOperation(error.message);
   const record = afterDeliveryRecord(error.message);
   logger.error(
@@ -1857,36 +1866,41 @@ async function deliveredButNotFinished(input: {
   );
   const href = websiteId ? `/websites/${websiteId}/articles/${articleId}` : null;
 
-  const noticeFailed = await db.transaction(async (tx) => {
+  const noticeError = await db.transaction(async (tx) => {
     const [current] = await tx
       .select({ status: articles.status, title: articles.title, error: articles.error })
       .from(articles)
       .where(eq(articles.id, articleId))
-      .for("update");
-    if (!current || ["queued", "generating", "failed"].includes(current.status)) return null;
+      .for("no key update");
+    if (!current || NOT_DELIVERED.includes(current.status)) return null;
     if (current.error === record.told || current.error === record.sentAgain) return null;
     if (current.error !== null && current.error !== record.pending) {
       logger.error({ step: "on-failure", articleId, operation, kept: current.error }, "A later error is on the article - kept, nothing added");
       return null;
     }
     const setError = (value: string | null) => tx.update(articles).set({ error: value, updatedAt: new Date() }).where(eq(articles.id, articleId));
-
-    if (operation === "publish_request" && (await publishedSinceSaved(tx, articleId, requestedAt))) {
+    const nothingToSay = async () => {
       if (current.error === record.pending) await setError(null);
       return null;
-    }
+    };
+
+    if (current.status === "published" || (await dispatchedSinceSaved(tx, articleId, run, { sent: true }))) return nothingToSay();
+    if (operation === "ready_notice" && (await dispatchedSinceSaved(tx, articleId, run, { sent: false }))) return nothingToSay();
+    const [logged] =
+      operation === "publish_request"
+        ? await tx
+            .select({ id: publishLogs.id })
+            .from(publishLogs)
+            .where(and(eq(publishLogs.articleId, articleId), eq(publishLogs.status, "failed"), eq(publishLogs.error, record.pending)))
+            .limit(1)
+        : [];
+    // Its entry and its record are written together, so an entry without its record means the record was cleared since.
+    if (logged && current.error === null) return nothingToSay();
+
     if (current.error === null) await setError(record.pending);
     if (!operation) return null;
-
-    if (operation === "publish_request") {
-      // One entry per failure: the row lock makes this check and insert one step.
-      const [logged] = await tx
-        .select({ id: publishLogs.id })
-        .from(publishLogs)
-        .where(and(eq(publishLogs.articleId, articleId), eq(publishLogs.status, "failed"), eq(publishLogs.error, record.pending)))
-        .limit(1);
-      if (!logged) await tx.insert(publishLogs).values({ articleId, status: "failed", error: record.pending });
-    }
+    // One entry per failure: under the row lock, this check and insert are one step.
+    if (operation === "publish_request" && !logged) await tx.insert(publishLogs).values({ articleId, status: "failed", error: record.pending });
     try {
       await tx.transaction(async (savepoint) => {
         await recordNotification(
@@ -1905,44 +1919,64 @@ async function deliveredButNotFinished(input: {
       return cause;
     }
   });
-  if (noticeFailed) {
+  if (noticeError) {
     throw new Error(
       operation === "publish_request"
         ? `The customer could not be told that publishing was not requested for ${articleId}`
         : `The article-ready notice for ${articleId} could not be sent again`,
-      { cause: noticeFailed },
+      { cause: noticeError },
     );
   }
 }
 
+/** Statuses of an article that is not delivered (article sense): still being written, or failed. */
+const NOT_DELIVERED = ["queued", "generating", "failed"];
+
+/** The run whose onFailure this is, as its event tells it. */
+type FailedRun = {
+  /** When its event was sent (Inngest's event ts, ms): before anything the run saved. */
+  requestedAt: number | undefined;
+  /** The reservations it was admitted under: its article slot is consumed in the transaction that saves. */
+  reservationIds: string[];
+};
+
 /**
- * Has the article this run saved been published since? A dispatch sent (and
- * not settled late, as lib/articles/review.ts reads one) that was claimed at
- * or after the version this run saved: the first version written after its
- * event, or (an event without a time) the latest one. A publication of an
- * EARLIER version - before a rewrite saved this one - does not count.
+ * Has this run's article been handed to the CMS since the run saved it? A
+ * dispatch claimed at or after the save; with `sent`, one that was sent
+ * (delivered to the CMS, live or as a draft) and not settled late, as
+ * lib/articles/review.ts reads one; without, any attempt. An EARLIER
+ * version's publication - before a rewrite saved this one - does not count.
+ *
+ * When the run saved: its article slot's consumed_at, written with the app's
+ * clock in the transaction that saves (lib/articles/spending.ts), as a
+ * dispatch's claimed_at is. For an event without reservations, the first
+ * version written after the event; failing that, the latest version.
  */
-async function publishedSinceSaved(tx: Pick<typeof db, "select">, articleId: string, requestedAt: number | undefined) {
-  const latest = sql`(select max(${articleVersions.createdAt}) from ${articleVersions} where ${articleVersions.articleId} = ${articleId})`;
-  const saved =
-    requestedAt === undefined
-      ? latest
-      : sql`coalesce((select min(${articleVersions.createdAt}) from ${articleVersions}
+async function dispatchedSinceSaved(tx: Pick<Executor, "select">, articleId: string, run: FailedRun, { sent }: { sent: boolean }) {
+  const slot = run.reservationIds.length
+    ? sql`(select max(${spendReservations.consumedAt}) from ${spendReservations}
+        where ${spendReservations.id} in (${sql.join(run.reservationIds.map((id) => sql`${id}`), sql`, `)})
+          and ${spendReservations.key} like 'articles:%' and ${spendReservations.state} = 'consumed')`
+    : sql`null::timestamp`;
+  const firstVersion =
+    run.requestedAt === undefined
+      ? sql`null::timestamp`
+      : sql`(select min(${articleVersions.createdAt}) from ${articleVersions}
           where ${articleVersions.articleId} = ${articleId}
-            and ${articleVersions.createdAt} >= to_timestamp(${requestedAt / 1000}) at time zone 'UTC'), ${latest})`;
-  const [sent] = await tx
+            and ${articleVersions.createdAt} >= to_timestamp(${run.requestedAt / 1000}) at time zone 'UTC')`;
+  const latestVersion = sql`(select max(${articleVersions.createdAt}) from ${articleVersions} where ${articleVersions.articleId} = ${articleId})`;
+  const [dispatch] = await tx
     .select({ id: publicationDispatches.id })
     .from(publicationDispatches)
     .where(
       and(
         eq(publicationDispatches.articleId, articleId),
-        eq(publicationDispatches.status, "sent"),
-        eq(publicationDispatches.late, false),
-        sql`${publicationDispatches.claimedAt} >= ${saved}`,
+        sent ? and(eq(publicationDispatches.status, "sent"), eq(publicationDispatches.late, false)) : undefined,
+        sql`${publicationDispatches.claimedAt} >= coalesce(${slot}, ${firstVersion}, ${latestVersion})`,
       ),
     )
     .limit(1);
-  return Boolean(sent);
+  return Boolean(dispatch);
 }
 
 /**
