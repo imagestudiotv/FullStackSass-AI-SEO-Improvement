@@ -104,6 +104,10 @@ Where a word has two meanings, both are listed. **Open questions** at the end ar
 
 **Draft in WordPress** — delivered to the CMS as a draft: the article stays `draft` in RepGet but has a `published_url`. Likewise `publish_logs.status = "published"` means **delivered**, not live.
 
+**Delivered** — two senses; say which.
+- *An article is delivered* (allowance): written and saved, its allowance used. `save-article` commits it, and its `spend_reservations` row becomes `consumed` with outcome `delivered` (`lib/articles/spending.ts`). From then on a failure of a later step never marks the article `failed` ([article-delivery 01](docs/specs/article-delivery/issues/01-saved-article-not-marked-failed.md)).
+- *Delivered to the CMS* (publishing): sent to the website; `publish_logs.status = "published"`, see *Draft in WordPress*.
+
 **Publishing mode** — per website: `review`, `draft` or `live` (`lib/publishing/policy.ts`).
 
 ## Switches
