@@ -209,6 +209,30 @@ describe("the article workspace", () => {
     expect(button(html, en.app.editor.tryAgain)).not.toBeNull();
   });
 
+  /*
+    Saved, then a later step failed (lib/articles/after-delivery.ts): the
+    article is there, with Publish; the note says what did not happen, and
+    nothing says it could not be written or offers to write it again.
+  */
+  it.each([
+    ["publish_request", "savedNotPublishedTitle", "savedNotPublished"],
+    ["ready_notice", "savedNoticeNotSentTitle", "savedNoticeNotSent"],
+  ] as const)("a saved article whose %s failed afterwards: says so, keeps the article and Publish, never \"could not write\"", (kind, title, body) => {
+    const html = render({ afterDeliveryFailure: kind });
+    expect(html).toContain(en.app.editor[title]);
+    expect(html).toContain(en.app.editor[body]);
+    expect(html).not.toContain(en.app.editor.couldNotWrite);
+    expect(button(html, en.app.editor.tryAgain)).toBeNull();
+    expect(button(html, en.app.editor.publish)).not.toBeNull();
+    expect(html).toContain(ARTICLE.title);
+  });
+
+  it("a failed article keeps the writing failure and no saved-article note", () => {
+    const html = render({ article: { ...ARTICLE, status: "failed", bodyHtml: null }, failureKind: "busy", afterDeliveryFailure: "publish_request" });
+    expect(html).toContain(en.app.editor.couldNotWrite);
+    expect(html).not.toContain(en.app.editor.savedNotPublishedTitle);
+  });
+
   it("pauses editing and publishing while the article is being rewritten", () => {
     const html = render({ article: { ...ARTICLE, status: "generating", generationStep: "body" } });
     expect(html).toContain(en.app.editor.writingBody);

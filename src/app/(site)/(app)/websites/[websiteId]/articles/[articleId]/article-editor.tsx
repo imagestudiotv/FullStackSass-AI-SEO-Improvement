@@ -32,6 +32,7 @@ import { listReusableImages, uploadInlineImage } from "@/lib/articles/image-acti
 import { articleStats } from "@/lib/articles/stats";
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
 import { ARTICLE_DOWNLOAD_COPY } from "@/lib/i18n/article-download";
+import type { AfterDeliveryOperation } from "@/lib/articles/after-delivery";
 import type { Locale } from "@/lib/i18n/config";
 import { CONTENT_COPY } from "@/lib/i18n/content-improvements";
 import { format, formatNumber, intlTag, plural } from "@/lib/i18n/format";
@@ -96,6 +97,8 @@ export type ArticleEditorProps = {
   historyLimit: number;
   /** Why writing failed, when the article's status is failed. */
   failureKind: GenerationFailureKind | null;
+  /** Saved, then publishing could not be requested or its ready notice not sent (lib/articles/after-delivery.ts). */
+  afterDeliveryFailure?: AfterDeliveryOperation | null;
   /** The latest direct send got no answer: the notice with its confirmation. */
   uncertain: boolean;
   /**
@@ -141,6 +144,7 @@ export function ArticleEditor({
   history,
   historyLimit,
   failureKind,
+  afterDeliveryFailure = null,
   uncertain,
   downloadable = false,
   lastSaved,
@@ -591,6 +595,16 @@ export function ArticleEditor({
                 {rewriteError}
               </p>
             ) : null}
+          </Notice>
+        ) : null}
+
+        {afterDeliveryFailure && article.status !== "failed" ? (
+          <Notice
+            tone="warning"
+            role="status"
+            title={afterDeliveryFailure === "publish_request" ? t.savedNotPublishedTitle : t.savedNoticeNotSentTitle}
+          >
+            <p>{afterDeliveryFailure === "publish_request" ? t.savedNotPublished : t.savedNoticeNotSent}</p>
           </Notice>
         ) : null}
 

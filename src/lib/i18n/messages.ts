@@ -1317,6 +1317,12 @@ export type Messages = {
       genUnusable: string;
       genQuota: string;
       genGeneric: string;
+      savedNotPublishedTitle: string;
+      /** A saved article whose publication could not be requested (lib/articles/after-delivery.ts). */
+      savedNotPublished: string;
+      savedNoticeNotSentTitle: string;
+      /** A saved article whose ready notice could not be sent. */
+      savedNoticeNotSent: string;
       /** Why a publish attempt failed, by provider error kind; provider-neutral. */
       pubErrAuth: string;
       pubErrPermission: string;
@@ -4835,6 +4841,10 @@ const en: Messages = {
       genUnusable: "We could not build a usable article from this topic. Try again, or make the topic and target keyword more specific.",
       genQuota: "This workspace has used all of its articles for the month. Upgrade the plan to write more.",
       genGeneric: "Writing this article did not finish. Try again. If it keeps happening, contact support.",
+      savedNotPublishedTitle: "Saved, not published",
+      savedNotPublished: "The article is written and saved. Publishing could not be started. Publish it from this page when you are ready.",
+      savedNoticeNotSentTitle: "Saved and ready",
+      savedNoticeNotSent: "The article is written and saved. We could not send you the notice that it was ready.",
       pubErrAuth: "Your website refused the saved login. Reconnect it on the Integrations page.",
       pubErrPermission: "The connected account is not allowed to publish posts. Connect an account that can publish.",
       pubErrNotFound: "Your website's address could not be found. Check it on the Integrations page.",
@@ -8150,6 +8160,10 @@ const es: Messages = {
       genUnusable: "No pudimos crear un artículo útil con este tema. Vuelva a intentarlo o concrete más el tema y la palabra clave objetivo.",
       genQuota: "Este espacio de trabajo ha usado todos sus artículos del mes. Mejore el plan para escribir más.",
       genGeneric: "La redacción de este artículo no terminó. Vuelva a intentarlo. Si sigue ocurriendo, contacte con soporte.",
+      savedNotPublishedTitle: "Guardado, sin publicar",
+      savedNotPublished: "El artículo está escrito y guardado. No se pudo iniciar la publicación. Publíquelo desde esta página cuando quiera.",
+      savedNoticeNotSentTitle: "Guardado y listo",
+      savedNoticeNotSent: "El artículo está escrito y guardado. No pudimos enviarle el aviso de que estaba listo.",
       pubErrAuth: "Su sitio web rechazó el acceso guardado. Vuelva a conectarlo en la página Integraciones.",
       pubErrPermission: "La cuenta conectada no tiene permiso para publicar entradas. Conecte una cuenta que pueda publicar.",
       pubErrNotFound: "No se encontró la dirección de su sitio web. Compruébela en la página Integraciones.",
@@ -11461,6 +11475,10 @@ const fr: Messages = {
       genUnusable: "Nous n’avons pas pu tirer un article exploitable de ce sujet. Réessayez, ou précisez le sujet et le mot-clé cible.",
       genQuota: "Cet espace de travail a utilisé tous ses articles du mois. Passez à une offre supérieure pour en rédiger davantage.",
       genGeneric: "La rédaction de cet article n’a pas abouti. Réessayez. Si cela se reproduit, contactez le support.",
+      savedNotPublishedTitle: "Enregistré, non publié",
+      savedNotPublished: "L’article est rédigé et enregistré. La publication n’a pas pu démarrer. Publiez-le depuis cette page quand vous le souhaitez.",
+      savedNoticeNotSentTitle: "Enregistré et prêt",
+      savedNoticeNotSent: "L’article est rédigé et enregistré. Nous n’avons pas pu vous envoyer l’avis indiquant qu’il était prêt.",
       pubErrAuth: "Votre site a refusé l’identifiant enregistré. Reconnectez-le sur la page Intégrations.",
       pubErrPermission: "Le compte connecté n’a pas le droit de publier des articles. Connectez un compte qui peut publier.",
       pubErrNotFound: "L’adresse de votre site est introuvable. Vérifiez-la sur la page Intégrations.",
@@ -14775,6 +14793,10 @@ const it: Messages = {
       genUnusable: "Non siamo riusciti a ricavare un articolo utilizzabile da questo argomento. Riprovi, oppure renda più specifici l’argomento e la parola chiave obiettivo.",
       genQuota: "Questo spazio di lavoro ha usato tutti gli articoli del mese. Passi a un piano superiore per scriverne altri.",
       genGeneric: "La scrittura di questo articolo non è terminata. Riprovi. Se continua a succedere, contatti l’assistenza.",
+      savedNotPublishedTitle: "Salvato, non pubblicato",
+      savedNotPublished: "L’articolo è scritto e salvato. Non è stato possibile avviare la pubblicazione. Lo pubblichi da questa pagina quando vuole.",
+      savedNoticeNotSentTitle: "Salvato e pronto",
+      savedNoticeNotSent: "L’articolo è scritto e salvato. Non siamo riusciti a inviarle l’avviso che era pronto.",
       pubErrAuth: "Il suo sito ha rifiutato l’accesso salvato. Lo ricolleghi nella pagina Integrazioni.",
       pubErrPermission: "L’account collegato non può pubblicare articoli. Colleghi un account con i permessi di pubblicazione.",
       pubErrNotFound: "Non è stato possibile trovare l’indirizzo del suo sito. Lo controlli nella pagina Integrazioni.",
@@ -18091,6 +18113,10 @@ const de: Messages = {
       genUnusable: "Aus diesem Thema konnten wir keinen brauchbaren Artikel erstellen. Versuchen Sie es erneut oder formulieren Sie Thema und Ziel-Suchbegriff genauer.",
       genQuota: "Dieser Arbeitsbereich hat alle Artikel des Monats verbraucht. Wählen Sie einen größeren Tarif, um mehr zu schreiben.",
       genGeneric: "Das Schreiben dieses Artikels wurde nicht abgeschlossen. Versuchen Sie es erneut. Wenn es weiter passiert, wenden Sie sich an den Support.",
+      savedNotPublishedTitle: "Gespeichert, nicht veröffentlicht",
+      savedNotPublished: "Der Artikel ist geschrieben und gespeichert. Die Veröffentlichung konnte nicht gestartet werden. Veröffentlichen Sie ihn auf dieser Seite, wann Sie möchten.",
+      savedNoticeNotSentTitle: "Gespeichert und bereit",
+      savedNoticeNotSent: "Der Artikel ist geschrieben und gespeichert. Wir konnten Ihnen die Nachricht, dass er bereit ist, nicht senden.",
       pubErrAuth: "Ihre Website hat die gespeicherte Anmeldung abgelehnt. Verbinden Sie sie auf der Seite Integrationen neu.",
       pubErrPermission: "Das verbundene Konto darf keine Beiträge veröffentlichen. Verbinden Sie ein Konto mit Veröffentlichungsrechten.",
       pubErrNotFound: "Die Adresse Ihrer Website wurde nicht gefunden. Prüfen Sie sie auf der Seite Integrationen.",
@@ -21393,6 +21419,10 @@ const ro: Messages = {
       genUnusable: "Nu am putut crea un articol utilizabil pe acest subiect. Încercați din nou sau formulați mai precis subiectul și cuvântul-cheie țintă.",
       genQuota: "Acest spațiu de lucru a folosit toate articolele lunii. Treceți la un plan superior pentru a scrie mai multe.",
       genGeneric: "Scrierea acestui articol nu s-a încheiat. Încercați din nou. Dacă problema persistă, contactați asistența.",
+      savedNotPublishedTitle: "Salvat, nepublicat",
+      savedNotPublished: "Articolul este scris și salvat. Publicarea nu a putut fi pornită. Publicați-l din această pagină când doriți.",
+      savedNoticeNotSentTitle: "Salvat și gata",
+      savedNoticeNotSent: "Articolul este scris și salvat. Nu v-am putut trimite notificarea că este gata.",
       pubErrAuth: "Site-ul dumneavoastră a refuzat datele de autentificare salvate. Reconectați-l pe pagina Integrări.",
       pubErrPermission: "Contul conectat nu are permisiunea să publice articole. Conectați un cont care poate publica.",
       pubErrNotFound: "Adresa site-ului dumneavoastră nu a fost găsită. Verificați-o pe pagina Integrări.",

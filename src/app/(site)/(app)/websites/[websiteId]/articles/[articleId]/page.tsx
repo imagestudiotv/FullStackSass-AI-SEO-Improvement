@@ -25,6 +25,7 @@ import { ArticleIndexingStatus } from "@/components/articles/indexing-status";
 import { ResearchPanel } from "@/components/articles/research-panel";
 import { formatWhen, HISTORY_LIMIT, loadPublishing, partnerLinksInText, pickDestination } from "./article-data";
 import { generationFailureKind } from "./failure-copy";
+import { afterDeliveryOperation } from "@/lib/articles/after-delivery";
 import { previewSiteOrigin } from "./site-origin";
 
 // Status changes while generation and publishing run; never serve a cached view.
@@ -174,6 +175,8 @@ export default async function ArticlePage({
       // answers); only its classification reaches the browser.
       article={{ ...article, title: articleTitleText(article.title, locale), error: null }}
       failureKind={article.status === "failed" ? generationFailureKind(article.error) : null}
+      // Saved, then a later step failed: which one (lib/articles/after-delivery.ts). Only the kind crosses.
+      afterDeliveryFailure={article.status === "failed" ? null : afterDeliveryOperation(article.error)}
       canEdit={gate.access !== "viewer"}
       locale={locale}
       websiteDomain={gate.site.domain}

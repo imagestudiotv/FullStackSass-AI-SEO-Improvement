@@ -1,5 +1,6 @@
 import { db } from "@/lib/db";
 import { notifications } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
 
 /**
  * Writing a notification.
@@ -65,6 +66,30 @@ export type NewNotification = {
   userId?: string | null;
 };
 
+/** Anything that can insert: the app's db, or a transaction its caller passes on purpose. */
+type Writer = Pick<Executor, "insert">;
+
+/**
+ * Writes a notification through `writer`, and throws if it cannot.
+ *
+ * NOT best-effort. For the rare caller whose notice must commit or roll back
+ * with its own writes: it passes its transaction here explicitly (the
+ * recovery after delivery, inngest/functions/generate-article.ts). The global
+ * db is never enlisted in a transaction by itself. Everyone else calls
+ * notify().
+ */
+export async function recordNotification(writer: Writer, input: NewNotification): Promise<void> {
+  await writer.insert(notifications).values({
+    organizationId: input.organizationId,
+    userId: input.userId ?? null,
+    type: input.type,
+    // Trimmed to keep a runaway error message out of the UI.
+    title: input.title.slice(0, 200),
+    body: input.body?.slice(0, 500) ?? null,
+    href: input.href ?? null,
+  });
+}
+
 /**
  * Records a notification, swallowing any failure.
  *
@@ -73,15 +98,7 @@ export type NewNotification = {
  */
 export async function notify(input: NewNotification): Promise<boolean> {
   try {
-    await db.insert(notifications).values({
-      organizationId: input.organizationId,
-      userId: input.userId ?? null,
-      type: input.type,
-      // Trimmed to keep a runaway error message out of the UI.
-      title: input.title.slice(0, 200),
-      body: input.body?.slice(0, 500) ?? null,
-      href: input.href ?? null,
-    });
+    await recordNotification(db, input);
     return true;
   } catch (error) {
     /**

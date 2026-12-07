@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 
-import { and, eq, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
@@ -31,7 +31,7 @@ import {
 import { cleanDashes } from "@/lib/articles/dashes";
 import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
 import { articleAllowanceKey, articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
-import { backlinkRequests, placements } from "@/lib/db/schema";
+import { backlinkRequests, placements, publicationDispatches, publishLogs } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
 import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
 import {
@@ -46,7 +46,7 @@ import { siteScope } from "@/lib/articles/link-guard";
 import { emailFirstArticleReady } from "@/lib/email/lifecycle-triggers";
 import { emailTeamArticleHeld } from "@/lib/articles/team-notify";
 import { releaseFirstArticleIfChecked } from "@/lib/articles/first-article-release";
-import { checkReleasable, heldFromCustomer, PREPARING_MESSAGE, reviewStatusForNewDraft, twoStepArticles } from "@/lib/articles/review";
+import { checkReleasable, heldFromCustomer, PREPARING_MESSAGE, reviewHashSql, reviewStatusForNewDraft, twoStepArticles } from "@/lib/articles/review";
 import { ArticleInFlightError, lockForEdit } from "@/lib/publishing/dispatch";
 import {
   generateArticleImage,
@@ -64,7 +64,7 @@ import { imageSlots, placeBodyImages, type PlacedImage } from "@/lib/articles/bo
 import { nudgePluginIfDue } from "@/lib/plugin/sync";
 import { isImageStorageConfigured, storeArticleImage } from "@/lib/images/storage";
 import { chooseLibraryPictures } from "@/lib/sites/pictures";
-import { notify } from "@/lib/notifications/create";
+import { notify, recordNotification } from "@/lib/notifications/create";
 import {
   releaseUnspent,
   reserveAll,
@@ -72,6 +72,7 @@ import {
   type Reservation,
 } from "@/lib/billing/spend-quota";
 import { articleSpending, returnUndelivered } from "@/lib/articles/spending";
+import { afterDelivery, afterDeliveryOperation, afterDeliveryRecord } from "@/lib/articles/after-delivery";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { freePlanMessage } from "@/lib/plans/free-plan";
 import { endFreeTrialIfUsed } from "@/lib/billing/end-free-trial";
@@ -111,6 +112,32 @@ export const generateArticle = inngest.createFunction(
     concurrency: { key: "event.data.articleId", limit: 1 },
     onFailure: async ({ event, error, logger }) => {
       const articleId = event.data.event.data.articleId as string;
+      const organizationId = event.data.event.data.organizationId as string;
+      const websiteId = event.data.event.data.websiteId as string | undefined;
+
+      /*
+        Did this run deliver the article before it failed? save-article is
+        the only step that moves it out of queued/generating (to a draft), in
+        the transaction that uses its slot. Still there - or failed by an
+        earlier onFailure, or deleted - it was not delivered: the writing
+        failed. Anything else, a later step failed AFTER delivery (owner,
+        5 Dec 2026): see deliveredButNotFinished.
+      */
+      const [current] = await db
+        .select({ status: articles.status })
+        .from(articles)
+        .where(eq(articles.id, articleId))
+        .limit(1);
+      if (current && !NOT_DELIVERED.includes(current.status)) {
+        const reservations = event.data.event.data.reservations as Reservation[] | undefined;
+        const run: FailedRun = {
+          key: generationRunOf({ reservations }),
+          requestedAt: (event.data.event as { ts?: number }).ts,
+          reservationIds: (reservations ?? []).map((r) => r.id),
+        };
+        await deliveredButNotFinished({ articleId, organizationId, websiteId, run, error, logger });
+        return;
+      }
 
       /*
         The terminal record for this article: every retry is spent and the row
@@ -146,8 +173,6 @@ export const generateArticle = inngest.createFunction(
        * article, and there is no article. Read from the event rather than
        * re-queried, since the row update above already succeeded.
        */
-      const organizationId = event.data.event.data.organizationId as string;
-      const websiteId = event.data.event.data.websiteId as string | undefined;
       await notify({
         organizationId,
         type: "article.failed",
@@ -1354,7 +1379,14 @@ export const generateArticle = inngest.createFunction(
         await tx.insert(articleVersions).values({
           articleId,
           bodyHtml: articleHtml,
-      });
+          /*
+            Which run saved it, and the revision it saved (the row as updated
+            above, hashed as a dispatch records the revision it sends): the
+            run's recovery knows its own save by these (deliveredButNotFinished).
+          */
+          generationRun: generationRunOf({ reservations }),
+          revisionHash: sql<string>`(select ${reviewHashSql} from ${articles} where ${articles.id} = ${articleId})`,
+        });
 
         await spending.deliver(tx);
       });
@@ -1455,7 +1487,14 @@ export const generateArticle = inngest.createFunction(
      * Read here rather than passed in the brief because the setting may have
      * been changed while the article was being written.
      */
-    const autoPublished = await step.run("auto-publish", async () => {
+    /*
+      One publication request per run: a retry after a lost answer sends the
+      same event id, which Inngest drops. The dispatch claim (lib/publishing/
+      dispatch.ts) keeps one revision from going out twice in any case.
+    */
+    const publishRequest = event.id ? { id: `article-publish:${event.id}` } : {};
+    // After delivery: a failure here is publication not requested, never the article failing (lib/articles/after-delivery.ts).
+    const autoPublished = await step.run("auto-publish", () => afterDelivery("publish_request", async () => {
       /*
         The two-step flow: what was just written goes to the team. Nothing is
         released from here; the approval or the daily release does that.
@@ -1519,6 +1558,7 @@ export const generateArticle = inngest.createFunction(
         }
         // Live, in every mode - the first article is the one exception.
         await inngest.send({
+          ...publishRequest,
           name: "article/publish.requested",
           data: {
             articleId,
@@ -1622,6 +1662,7 @@ export const generateArticle = inngest.createFunction(
       }
 
       await inngest.send({
+        ...publishRequest,
         name: "article/publish.requested",
         data: { articleId, websiteId: brief.websiteId, organizationId, status, trigger: "automatic" },
       });
@@ -1631,7 +1672,7 @@ export const generateArticle = inngest.createFunction(
         "Publish requested for this article",
       );
       return true;
-    });
+    }));
 
     /*
       The team, for an article held for its review (ticket 2026-11-19: "we
@@ -1643,13 +1684,15 @@ export const generateArticle = inngest.createFunction(
       emailTeamArticleHeld({ articleId, failedChecks: !firstRelease.released && "failed" in firstRelease ? firstRelease.failed : undefined }),
     );
 
-    await step.run("notify-ready", async () => {
+    // After delivery as well: a failure here is the notice not sent (lib/articles/after-delivery.ts).
+    await step.run("notify-ready", () => afterDelivery("ready_notice", async () => {
       /*
         The two-step flow: written is not ready. The customer hears when the
         team has approved it (notifyReady, lib/articles/release.ts), once.
       */
       if (await twoStepArticles()) return;
-      await notify({
+      // notify() answers false rather than throwing: here that is the notice not sent, retried and then recovered by onFailure.
+      const sent = await notify({
         organizationId,
         type: "article.ready",
         // The message says what actually happened. "Ready to review" on an
@@ -1662,7 +1705,8 @@ export const generateArticle = inngest.createFunction(
           : `${written.wordCount} words. Read it before publishing.`,
         href: `/websites/${brief.websiteId}/articles/${articleId}`,
       });
-    });
+      if (sent === false) throw new Error("the notification could not be written");
+    }));
 
     // "Your first article is ready to publish", once per website; held for the team, it goes with their approval (lib/articles/release.ts).
     await step.run("email-first-article", () => emailFirstArticleReady({ articleId, publishing: autoPublished, written: true }));
@@ -1760,6 +1804,278 @@ function isInactive(reason: string | null): boolean {
 }
 
 /**
+ * onFailure for a run that DELIVERED its article - saved, its slot used - and
+ * then failed on a later step on every attempt (lib/articles/after-delivery.ts).
+ *
+ * The article is not failed and is not touched: it stays as saved, there to
+ * open, and its slot stays used. What did not happen is recorded on the row
+ * (its error, classified for the article page) and the customer is told that,
+ * never that the article could not be written:
+ *  - publication could not be requested: a failed entry in its publishing
+ *    history, as the publish job records its own, and "could not be
+ *    published". Publishing it from its page is the retry: no rewrite, no
+ *    slot, and the dispatch claim (lib/publishing/dispatch.ts) keeps one
+ *    revision from going out twice;
+ *  - the ready notice could not be sent: sent once more from here.
+ * "Delivered" is the article's sense (written, saved, its allowance used),
+ * not the publishing sense (delivered to the CMS).
+ *
+ * ONE RECOVERY AT A TIME PER ARTICLE, AND ALL OR NOTHING (owner, 6 Dec
+ * 2026). It runs in one transaction holding the article's row lock (FOR NO
+ * KEY UPDATE: rows that only reference the article are not held up), and
+ * reads the row again under it, so overlapping recoveries (Inngest's retry of
+ * a timed-out attempt, a person's re-run) go one after the other, and the
+ * second sees what the first did. A publication's own write to the article
+ * waits for the same lock. Under it, nothing is done:
+ *   - when the article is gone or back in the writing (queued / generating /
+ *     failed: newer work has it);
+ *   - when a newer run has saved it since (savedBy: superseded): that run's
+ *     text, record and history are its own;
+ *   - when this failure is already handled (told / sentAgain);
+ *   - when its error is one this failure did not write (a later failure,
+ *     already reported: kept);
+ *   - when the article is published now, or this run's article has gone to
+ *     the CMS (dispatchedRevision: its saved revision or a later edit of it;
+ *     for a save an earlier build made, dispatchedSinceSaved);
+ *   - for the ready notice, when publishing of this run's article was
+ *     attempted: past "ready to review" (follow-up 04: an expired plugin
+ *     hand-over has no notice of its own);
+ *   - for the publication request, when this run's own history entry exists
+ *     (publish_logs.generation_run) but its record was cleared since (by a
+ *     publication, or a person's or operator's "not on the site"
+ *     decision): it was handled. Another run's entry is not this run's.
+ * A pending record of this failure is cleared in those cases. Otherwise: the
+ * failure recorded (afterDeliveryRecord: pending), its history entry (with
+ * its run) unless it has one, then the notice and the handled mark (told /
+ * sentAgain) in a savepoint, so they commit together or not at all. The notice is written
+ * through this transaction on purpose (recordNotification), never by
+ * notify(), whose global db would commit it on its own. If the notice cannot
+ * be written, the record and history entry commit, and this throws so
+ * Inngest tries again.
+ *
+ * NO GUARANTEED NOTICE (owner, 6 Dec 2026: no scheduled recovery in this
+ * change). Inngest gives this handler 2 attempts (the SDK registers onFailure
+ * as its own function with retries { attempts: 1 }:
+ * node_modules/inngest/components/InngestFunction.js), and nothing else runs
+ * it. If neither can write the notice, the record stays pending and the
+ * article page shows the warning, but no notice goes out until someone
+ * re-runs the failed "generate-article-failure" run; the ticket says how to
+ * find those. A re-run is safe: it does only what is left, and nothing over
+ * a publication or a newer error.
+ */
+async function deliveredButNotFinished(input: {
+  articleId: string;
+  organizationId: string;
+  websiteId: string | undefined;
+  run: FailedRun;
+  error: { message: string };
+  logger: { error: (fields: object, message: string) => void };
+}): Promise<void> {
+  const { articleId, organizationId, websiteId, run, error, logger } = input;
+  const operation = afterDeliveryOperation(error.message);
+  const record = afterDeliveryRecord(error.message);
+  logger.error(
+    { step: "on-failure", articleId, operation, reason: error.message },
+    "Article saved, then a later step failed after all retries - the article stays as saved",
+  );
+  const href = websiteId ? `/websites/${websiteId}/articles/${articleId}` : null;
+
+  const noticeError = await db.transaction(async (tx) => {
+    const [current] = await tx
+      .select({ status: articles.status, title: articles.title, error: articles.error, revision: reviewHashSql })
+      .from(articles)
+      .where(eq(articles.id, articleId))
+      .for("no key update");
+    if (!current || NOT_DELIVERED.includes(current.status)) return null;
+    const save = await savedBy(tx, articleId, run);
+    if (save.kind === "superseded") {
+      logger.error({ step: "on-failure", articleId, operation, savedBy: save.by }, "A newer run has saved the article since - left alone");
+      return null;
+    }
+    if (current.error === record.told || current.error === record.sentAgain) return null;
+    if (current.error !== null && current.error !== record.pending) {
+      logger.error({ step: "on-failure", articleId, operation, kept: current.error }, "A later error is on the article - kept, nothing added");
+      return null;
+    }
+    const setError = (value: string | null) => tx.update(articles).set({ error: value, updatedAt: new Date() }).where(eq(articles.id, articleId));
+    const nothingToSay = async () => {
+      if (current.error === record.pending) await setError(null);
+      return null;
+    };
+
+    const dispatched = (sent: boolean) =>
+      save.kind === "marked"
+        ? dispatchedRevision(tx, articleId, [save.revision, current.revision].filter((hash): hash is string => Boolean(hash)), { sent })
+        : dispatchedSinceSaved(tx, articleId, run, { sent });
+    if (current.status === "published" || (await dispatched(true))) return nothingToSay();
+    if (operation === "ready_notice" && (await dispatched(false))) return nothingToSay();
+    const [logged] =
+      operation === "publish_request"
+        ? await tx
+            .select({ id: publishLogs.id })
+            .from(publishLogs)
+            .where(
+              and(
+                eq(publishLogs.articleId, articleId),
+                eq(publishLogs.status, "failed"),
+                save.kind === "marked" ? eq(publishLogs.generationRun, save.run) : eq(publishLogs.error, record.pending),
+              ),
+            )
+            .limit(1)
+        : [];
+    // Its entry and its record are written together, so an entry without its record means the record was cleared since.
+    if (logged && current.error === null) return nothingToSay();
+
+    if (current.error === null) await setError(record.pending);
+    if (!operation) return null;
+    // One entry per failure: under the row lock, this check and insert are one step.
+    if (operation === "publish_request" && !logged) await tx.insert(publishLogs).values({ articleId, status: "failed", error: record.pending, generationRun: run.key });
+    try {
+      await tx.transaction(async (savepoint) => {
+        await recordNotification(
+          savepoint,
+          operation === "publish_request"
+            ? { organizationId, type: "article.failed", title: "An article could not be published", body: "It is written and saved. Open it to publish it.", href }
+            : { organizationId, type: "article.ready", title: `"${current.title}" is ready to review`, body: "Read it before publishing.", href },
+        );
+        await savepoint
+          .update(articles)
+          .set({ error: operation === "publish_request" ? record.told : record.sentAgain, updatedAt: new Date() })
+          .where(eq(articles.id, articleId));
+      });
+      return null;
+    } catch (cause) {
+      return cause;
+    }
+  });
+  if (noticeError) {
+    throw new Error(
+      operation === "publish_request"
+        ? `The customer could not be told that publishing was not requested for ${articleId}`
+        : `The article-ready notice for ${articleId} could not be sent again`,
+      { cause: noticeError },
+    );
+  }
+}
+
+/** Statuses of an article that is not delivered (article sense): still being written, or failed. */
+const NOT_DELIVERED = ["queued", "generating", "failed"];
+
+/**
+ * A generation run's identity: its job's id (generationJob), from the first
+ * reservation it was admitted under - a new article's monthly slot, a retry's
+ * or rewrite's own rewrite allowance. The same for every attempt and every
+ * delivery of that admission, different for the next one. Null for an event
+ * without reservations (an older build's), which has no identity of its own.
+ */
+export function generationRunOf(data: { reservations?: Reservation[] }): string | null {
+  const first = data.reservations?.[0];
+  return first ? `article-generate:${first.id}` : null;
+}
+
+/** The run whose onFailure this is, as its event tells it. */
+type FailedRun = {
+  /** Its identity (generationRunOf), or null for an event from an older build. */
+  key: string | null;
+  /** When its event was sent (Inngest's event ts, ms): before anything the run saved. */
+  requestedAt: number | undefined;
+  /** The reservations it was admitted under: its article slot is consumed in the transaction that saves. */
+  reservationIds: string[];
+};
+
+/**
+ * Whose save the article is, read under the recovery's row lock. save-article
+ * marks the version it writes with its run and the revision it saved:
+ *  - marked: this run's save is the article's latest run save;
+ *  - superseded: a newer run has saved since; this run's recovery leaves that
+ *    run's article alone. Runs of one article never save at once (the job's
+ *    concurrency key is the article), so the latest mark is the latest run's,
+ *    and marks began with this build, so a marked save is newer than an
+ *    unmarked one (the ticket notes the two exceptions: a rollback window,
+ *    and an event without reservations, which no current build sends);
+ *  - unmarked: no run's save is marked (saved by an earlier build, or an
+ *    event with no identity): the earlier rules, by time and by words.
+ */
+async function savedBy(
+  tx: Pick<Executor, "select">,
+  articleId: string,
+  run: FailedRun,
+): Promise<{ kind: "marked"; run: string; revision: string | null } | { kind: "superseded"; by: string } | { kind: "unmarked" }> {
+  const [latest] = await tx
+    .select({ run: articleVersions.generationRun, revision: articleVersions.revisionHash })
+    .from(articleVersions)
+    .where(and(eq(articleVersions.articleId, articleId), isNotNull(articleVersions.generationRun)))
+    .orderBy(desc(articleVersions.createdAt))
+    .limit(1);
+  if (!latest?.run) return { kind: "unmarked" };
+  if (latest.run !== run.key) return { kind: "superseded", by: latest.run };
+  return { kind: "marked", run: latest.run, revision: latest.revision };
+}
+
+/**
+ * Has this run's article been handed to the CMS? A dispatch of the revision
+ * the run saved, or of the article as it is now (a later edit of it), as
+ * lib/publishing/dispatch.ts records the revision it sends; with `sent`, one
+ * sent (live or as a draft) and not settled late, as lib/articles/review.ts
+ * reads one; without, any attempt. No clock is compared: text sent before the
+ * save, or while the run was writing, is another revision and does not count.
+ */
+async function dispatchedRevision(tx: Pick<Executor, "select">, articleId: string, revisions: string[], { sent }: { sent: boolean }) {
+  const [dispatch] = await tx
+    .select({ id: publicationDispatches.id })
+    .from(publicationDispatches)
+    .where(
+      and(
+        eq(publicationDispatches.articleId, articleId),
+        inArray(publicationDispatches.revisionHash, revisions),
+        sent ? and(eq(publicationDispatches.status, "sent"), eq(publicationDispatches.late, false)) : undefined,
+      ),
+    )
+    .limit(1);
+  return Boolean(dispatch);
+}
+
+/**
+ * For a save no run marked (an earlier build's): has this run's article been
+ * handed to the CMS since the run saved it? A
+ * dispatch claimed at or after the save; with `sent`, one that was sent
+ * (delivered to the CMS, live or as a draft) and not settled late, as
+ * lib/articles/review.ts reads one; without, any attempt. An EARLIER
+ * version's publication - before a rewrite saved this one - does not count.
+ *
+ * When the run saved: its article slot's consumed_at, written with the app's
+ * clock in the transaction that saves (lib/articles/spending.ts), as a
+ * dispatch's claimed_at is. For an event without reservations, the first
+ * version written after the event; failing that, the latest version.
+ */
+async function dispatchedSinceSaved(tx: Pick<Executor, "select">, articleId: string, run: FailedRun, { sent }: { sent: boolean }) {
+  const slot = run.reservationIds.length
+    ? sql`(select max(${spendReservations.consumedAt}) from ${spendReservations}
+        where ${spendReservations.id} in (${sql.join(run.reservationIds.map((id) => sql`${id}`), sql`, `)})
+          and ${spendReservations.key} like 'articles:%' and ${spendReservations.state} = 'consumed')`
+    : sql`null::timestamp`;
+  const firstVersion =
+    run.requestedAt === undefined
+      ? sql`null::timestamp`
+      : sql`(select min(${articleVersions.createdAt}) from ${articleVersions}
+          where ${articleVersions.articleId} = ${articleId}
+            and ${articleVersions.createdAt} >= to_timestamp(${run.requestedAt / 1000}) at time zone 'UTC')`;
+  const latestVersion = sql`(select max(${articleVersions.createdAt}) from ${articleVersions} where ${articleVersions.articleId} = ${articleId})`;
+  const [dispatch] = await tx
+    .select({ id: publicationDispatches.id })
+    .from(publicationDispatches)
+    .where(
+      and(
+        eq(publicationDispatches.articleId, articleId),
+        sent ? and(eq(publicationDispatches.status, "sent"), eq(publicationDispatches.late, false)) : undefined,
+        sql`${publicationDispatches.claimedAt} >= coalesce(${slot}, ${firstVersion}, ${latestVersion})`,
+      ),
+    )
+    .limit(1);
+  return Boolean(dispatch);
+}
+
+/**
  * The organization that pays for a website: its OWNER.
  *
  * Read from the row rather than taken from the caller. An editor invited to
@@ -1841,7 +2157,7 @@ function generationJob(data: {
   previousStatus?: string;
 }) {
   return {
-    id: `article-generate:${data.reservations[0]?.id ?? data.articleId}`,
+    id: generationRunOf(data) ?? `article-generate:${data.articleId}`,
     name: "article/generate.requested",
     data,
   };
