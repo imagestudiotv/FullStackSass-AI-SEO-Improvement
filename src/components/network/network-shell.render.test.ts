@@ -60,6 +60,9 @@ describe("the Network menu", () => {
     for (const label of ["Search Network", "Feed", "Explore", "My profile", "Edit my profile", "Reputation", "Saved", "Messages", "Notifications", "Analytics", "Promote", "Verification &amp; badge", "Credits &amp; referrals"]) {
       expect(out).toContain(label);
     }
+    // Daniel, 2026-12-08: Feed, Explore, then Search Network.
+    expect(out.indexOf(">Feed<")).toBeLessThan(out.indexOf(">Explore<"));
+    expect(out.indexOf(">Explore<")).toBeLessThan(out.indexOf(">Search Network<"));
     // The design's 4 GROW items: no Challenges, Website link or Network Pro item.
     expect(out).not.toContain('href="/network/challenges"');
     expect(out).not.toContain('href="/network/link"');

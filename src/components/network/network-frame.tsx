@@ -71,9 +71,10 @@ export function networkMenuGroups(locale: Locale, viewer: ClubViewer, notificati
     {
       label: copy.menu.community,
       items: [
-        { key: "search", label: copy.menu.search, href: explorePath(locale), icon: "search", action: "search" },
+        // Daniel, 2026-12-08: "Search Network" after Explore.
         { key: "feed", label: copy.menu.feed, href: feedPath(locale), icon: "home" },
         { key: "explore", label: copy.menu.explore, href: explorePath(locale), icon: "compass" },
+        { key: "search", label: copy.menu.search, href: explorePath(locale), icon: "search", action: "search" },
       ],
     },
     {
