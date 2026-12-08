@@ -472,7 +472,7 @@
     font-weight: 400;
   }
   .mobile-features .mobile-link {
-    justify-content: flex-start;
+    padding-left: 8px;
   }
   .mobile-integrations {
     padding: 6px 0 10px;

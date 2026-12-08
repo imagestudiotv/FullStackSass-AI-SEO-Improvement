@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 import { siteFrameWords } from "@/lib/i18n/frame/site-frame";
 import type { SectionProps } from "../types";
 import styles from "./final-cta.module.css";
@@ -28,12 +30,12 @@ export function FinalCta({ locale }: SectionProps) {
             <p className={styles.body}>{t.body}</p>
           </div>
           <div className={styles.actions}>
-            <a className={styles.button} href="/sign-up">
+            <Link prefetch={false} className={styles.button} href="/sign-up">
               {t.button}
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M5 12h14m-6-6 6 6-6 6" />
               </svg>
-            </a>
+            </Link>
           </div>
         </div>
       </div>

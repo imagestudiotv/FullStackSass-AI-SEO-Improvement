@@ -14,8 +14,10 @@ import { BANNER_WORDS, EMPTY_BANNER, liveBanner } from "@/lib/promo-banner/banne
 const nav = vi.hoisted(() => ({ pathname: "/" }));
 vi.mock("next/navigation", () => ({ usePathname: () => nav.pathname }));
 vi.mock("next/link", () => ({
-  default: ({ href, children, prefetch: _prefetch, ...rest }: { href: string; children: ReactNode; prefetch?: boolean; [key: string]: unknown }) =>
-    createElement("a", { href, ...rest }, children),
+  default: ({ href, children, ...rest }: { href: string; children: ReactNode; [key: string]: unknown }) => {
+    delete rest.prefetch;
+    return createElement("a", { href, ...rest }, children);
+  },
 }));
 
 import { PromoBanner, PromoBannerView, promoHref } from "./promo-banner";

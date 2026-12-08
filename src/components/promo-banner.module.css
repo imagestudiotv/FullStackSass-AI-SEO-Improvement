@@ -162,10 +162,6 @@ a.inner:hover .link {
   .close {
     right: 7px;
   }
-  /* A phone wraps every group: the bold label and the boxes separate the parts. */
-  .dot {
-    display: none;
-  }
 }
 
 @media (prefers-reduced-motion: no-preference) {
