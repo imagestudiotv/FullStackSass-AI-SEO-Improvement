@@ -126,6 +126,7 @@ const card = (n: number, extra: Partial<ClubCard> = {}): ClubCard => ({
   dofollowSource: "none",
   dofollowUntil: null,
   team: false,
+  pro: false,
   createdAt: new Date("2026-11-01T00:00:00Z"),
   upvotes: 10 - n,
   followers: n,

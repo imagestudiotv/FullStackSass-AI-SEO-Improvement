@@ -445,7 +445,7 @@ const en: ProfileCopy = {
         "Edit or replace your three items anytime",
         "Direct sponsored links to your website",
       ],
-      note: "This unlock is separate from the Network Pro subscription and the website link spotlight.",
+      note: "This unlock is separate from the Business Pro subscription and the website link spotlight.",
       cancel: "Cancel",
       activate: "Activate for {price}",
       paypal: "Pay with PayPal",

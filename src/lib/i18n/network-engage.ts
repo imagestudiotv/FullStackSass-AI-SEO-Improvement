@@ -397,7 +397,7 @@ const en: EngageCopy = {
       "streak-7": { title: "7-day streak", reward: "5 credits", desc: "Use them toward your next promotion." },
       "streak-14": { title: "14-day streak", reward: "10 credits", desc: "Keep building your visibility." },
       "streak-30": { title: "30-day streak", reward: "Free 24-hour profile boost", desc: "A sponsored placement, separate from organic ranking." },
-      "referral-5": { title: "5 validated referrals", reward: "7 days of Network Pro", desc: "One free reward trial. No automatic renewal." },
+      "referral-5": { title: "5 validated referrals", reward: "7 days of Business Pro", desc: "One free reward trial. No automatic renewal." },
     },
     claimed: "Claimed",
     claim: "Claim reward",

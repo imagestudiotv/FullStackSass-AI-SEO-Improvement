@@ -63,14 +63,14 @@ export async function PaySections() {
           </ul>
         )}
       </AdminSection>
-      <AdminSection title="Pro and dofollow members" description="Network Pro and the EUR 4.99/year dofollow, by card (renews) or PayPal (one period, no renewal). Pro included with Grow/Scale is not listed here.">
+      <AdminSection title="Pro and dofollow members" description="Business Pro (Network Pro) and the EUR 4.99/year dofollow, by card (renews) or PayPal (one period, no renewal). Pro included with Grow/Scale is not listed here.">
         {data.memberships.length === 0 ? (
           <p className="text-sm text-muted-foreground">No memberships yet.</p>
         ) : (
           <ul className="divide-y">
             {data.memberships.map((row) => (
               <li key={row.id} className="py-2 text-sm">
-                <span className="font-medium">{row.businessName}</span> <span className="text-muted-foreground">@{row.handle}</span> · {row.product === "pro" ? "Network Pro" : "Dofollow"} ({row.interval}, {row.provider}) · {row.status}
+                <span className="font-medium">{row.businessName}</span> <span className="text-muted-foreground">@{row.handle}</span> · {row.product === "pro" ? "Business Pro" : "Dofollow"} ({row.interval}, {row.provider}) · {row.status}
                 {row.cancelAtPeriodEnd ? ", ends" : ""} · until {when(row.currentPeriodEnd)}
               </li>
             ))}

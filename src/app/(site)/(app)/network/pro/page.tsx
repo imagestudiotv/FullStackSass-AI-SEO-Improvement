@@ -27,7 +27,7 @@ import { GROWTH_COPY } from "@/lib/i18n/network-growth";
  */
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "Network Pro | RepGet Network" };
+export const metadata: Metadata = { title: "Business Pro | RepGet Network" };
 
 type Props = { searchParams: Promise<PaySearch> };
 

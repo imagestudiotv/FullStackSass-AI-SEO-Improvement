@@ -144,8 +144,9 @@ describe("profile look", () => {
     expect(profileColor("acme")).toBe(profileColor("acme"));
     expect(profileColor("acme")).toBeGreaterThanOrEqual(0);
     expect(profileColor("acme")).toBeLessThan(8);
-    expect(profileType({ team: true })).toBe("business");
-    expect(profileType({ team: false })).toBe("website");
+    // Daniel, 2026-12-08: Network Pro (paid) reads "Business", free reads "Website".
+    expect(profileType({ pro: true })).toBe("business");
+    expect(profileType({ pro: false })).toBe("website");
   });
 
   it("marks only badge and purchase dofollow links, never while forced nofollow", () => {

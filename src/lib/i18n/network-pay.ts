@@ -224,7 +224,7 @@ export type NetworkPayCopy = {
 };
 
 const en: NetworkPayCopy = {
-  menu: { analytics: "Analytics", promote: "Promote", link: "Website link", credits: "Credits & referrals", pro: "Network Pro" },
+  menu: { analytics: "Analytics", promote: "Promote", link: "Website link", credits: "Credits & referrals", pro: "Business Pro" },
   common: {
     payCard: "Pay by card",
     payPayPal: "Pay with PayPal",
@@ -252,16 +252,16 @@ const en: NetworkPayCopy = {
       no_profile: "This profile is not yours, or no longer exists.",
       team: "RepGet's own profiles already have every feature.",
       hidden: "Show your profile in the Network first.",
-      already_pro: "This profile already has Network Pro.",
+      already_pro: "This profile already has Business Pro.",
       already_dofollow: "This profile's website link is already dofollow.",
-      needs_pro: "This is a Network Pro feature.",
+      needs_pro: "This is a Business Pro feature.",
       post: "Choose one of your own published posts.",
       request: "Enter a valid email, website and a short description.",
       credits: "Not enough promotional credits: {price} needed, {balance} available.",
     },
   },
   pro: {
-    title: "Network Pro",
+    title: "Business Pro",
     subtitle: "More tools to turn your Network presence into business growth.",
     promotions: "One-time promotions",
     eyebrow: "Make your presence count",
@@ -298,7 +298,7 @@ const en: NetworkPayCopy = {
     yourFreeProfile: "Your free profile",
     upgrade: "Upgrade to Pro",
     yourAnalytics: "Your Pro analytics",
-    includedPlan: "Network Pro is included in your RepGet plan.",
+    includedPlan: "Business Pro is included in your RepGet plan.",
     includedTeam: "RepGet profile: every Pro feature is on.",
     renews: "Renews on {date}.",
     ends: "Active until {date}; it will not renew.",
@@ -323,9 +323,9 @@ const en: NetworkPayCopy = {
     },
     showcaseLink: "Products & services showcase",
     growthTitle: "Already a RepGet Growth subscriber?",
-    growthBody: "Network Pro is included in the Grow and Scale plans.",
+    growthBody: "Business Pro is included in the Grow and Scale plans.",
     growthCta: "Explore RepGet plans",
-    notice: "Network Pro is a visibility and functionality upgrade. A dofollow website link comes with a paid RepGet plan, the RepGet badge on your website or the website link upgrade.",
+    notice: "Business Pro is a visibility and functionality upgrade. A dofollow website link comes with a paid RepGet plan, the RepGet badge on your website or the website link upgrade.",
   },
   promote: {
     title: "Promote your business",
@@ -385,8 +385,8 @@ const en: NetworkPayCopy = {
     promote: "Promote",
     balance: "promotional credits available",
     separate: "Promotional credits pay for Network promotions only.",
-    proAllowance: "Network Pro adds {count} credits every month.",
-    getPro: "Get {count} free credits every month with Network Pro",
+    proAllowance: "Business Pro adds {count} credits every month.",
+    getPro: "Get {count} free credits every month with Business Pro",
     packsTitle: "Top up your credits",
     pack: "{count} credits",
     perCredit: "€1 per credit",
@@ -396,7 +396,7 @@ const en: NetworkPayCopy = {
     date: "Date",
     description: "Description",
     amount: "Credits",
-    kinds: { purchase: "Credit purchase", pro_allowance: "Network Pro monthly credits", reward: "Reward", spend: "Promotion", refund: "Refund", adjustment: "Adjustment by RepGet" },
+    kinds: { purchase: "Credit purchase", pro_allowance: "Business Pro monthly credits", reward: "Reward", spend: "Promotion", refund: "Refund", adjustment: "Adjustment by RepGet" },
   },
   analytics: {
     title: "Visibility analytics",
@@ -450,7 +450,7 @@ const en: NetworkPayCopy = {
   showcase: {
     title: "Products & services showcase",
     subtitle: "Three rich product or service cards on your public profile.",
-    needsPro: "The showcase is a Network Pro feature. Upgrade to Pro to add it.",
+    needsPro: "The showcase is a Business Pro feature. Upgrade to Pro to add it.",
     eyebrow: "ONE-TIME PROFILE UPGRADE",
     heading: "Make your best work impossible to miss.",
     body: "Publish three rich, clickable product or service cards on your public profile.",

@@ -7,8 +7,8 @@ import { clubMemberships, clubProfiles, plans, subscriptions } from "@/lib/db/sc
 import type { Executor } from "@/lib/db/types";
 
 import { PAID_STATUSES } from "./config";
-import { PRO_INCLUDED_TIERS } from "./pay-config";
-import { resolvePro, type ProState } from "./pro-rules";
+import { MEMBERSHIP_GRACE_DAYS, PRO_INCLUDED_TIERS } from "./pay-config";
+import { LIVE_MEMBERSHIP_STATUSES, resolvePro, type ProState } from "./pro-rules";
 
 /**
  * Network Pro membership (docs/network.md, "Monetisation"), the resolver
@@ -17,6 +17,28 @@ import { resolvePro, type ProState } from "./pro-rules";
  * analytics ranges, the showcase and contact options, and the monthly
  * promo-credit allowance.
  */
+
+/**
+ * The same rule as resolvePro, as a column of a club_profiles query (the
+ * directory orders and labels by it - "Business" for Pro, "Website" for
+ * Free; Daniel, 2026-12-08): a team profile, a website on a Pro-including
+ * paid plan, or a live Pro membership (status live and its period end plus
+ * MEMBERSHIP_GRACE_DAYS ahead, or no end yet).
+ */
+function list(values: readonly string[]) {
+  return sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  );
+}
+export const proProfileSql = sql<boolean>`(
+  "club_profiles"."blog_profile_id" is not null
+  or exists (select 1 from ${subscriptions} s join ${plans} pl on pl.id = s.plan_id
+    where s.website_id = "club_profiles"."website_id" and s.status in (${list(PAID_STATUSES)}) and pl.tier in (${list(PRO_INCLUDED_TIERS)}))
+  or exists (select 1 from ${clubMemberships} m
+    where m.profile_id = "club_profiles"."id" and m.product = 'pro' and m.status in (${list(LIVE_MEMBERSHIP_STATUSES)})
+      and (m.current_period_end is null or m.current_period_end + ${MEMBERSHIP_GRACE_DAYS}::int * interval '1 day' > now()))
+)`;
 
 export const NOT_PRO: ProState = { pro: false, source: null, until: null };
 

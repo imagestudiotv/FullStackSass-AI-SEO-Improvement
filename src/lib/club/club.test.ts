@@ -7,10 +7,12 @@ import { member, organization, user } from "@/lib/db/auth-tables";
 import {
   blogPosts,
   blogProfiles,
+  clubMemberships,
   clubMessageDays,
   clubPosts,
   clubProfiles,
   clubProfileUpvotes,
+  clubRpEvents,
   lifecycleEmails,
   plans,
   platformControls,
@@ -200,21 +202,46 @@ describe("the backfill", () => {
   });
 });
 
+async function reputation(profileId: string, amount: number) {
+  await test.db.insert(clubRpEvents).values({ profileId, eventKey: `test:${tag()}`, kind: "milestone", reason: "first_post", amount, day: "2026-12-01" });
+}
+
+async function proMembership(profileId: string, end: Date | null = new Date(Date.now() + 20 * DAY), status = "active") {
+  await test.db.insert(clubMemberships).values({ profileId, product: "pro", interval: "month", provider: "stripe", status, currentPeriodEnd: end });
+}
+
 describe("the directory", () => {
-  it("lists paid profiles first, then the most upvoted, and searches", async () => {
-    const free = await workspace({ brand: `Zeta Free ${tag()}` });
-    const paid = await workspace({ brand: `Zeta Paid ${tag()}`, paid: true });
-    await ensureClubProfileForWebsite(free.websiteId, "sync");
-    await ensureClubProfileForWebsite(paid.websiteId, "sync");
-    const freeRow = await profileOf(free.websiteId);
+  it("lists Business (Network Pro) profiles first by reputation, then the Website ones, and searches", async () => {
+    const word = `zeta${tag()}`;
+    const free = await workspace({ brand: `${word} Free` });
+    const launch = await workspace({ brand: `${word} Launch`, paid: true });
+    const businessLow = await workspace({ brand: `${word} Business Low` });
+    const businessHigh = await workspace({ brand: `${word} Business High` });
+    const lapsed = await workspace({ brand: `${word} Lapsed` });
+    for (const site of [free, launch, businessLow, businessHigh, lapsed]) await ensureClubProfileForWebsite(site.websiteId, "sync");
+    const [freeRow, launchRow, lowRow, highRow, lapsedRow] = await Promise.all([free, launch, businessLow, businessHigh, lapsed].map((site) => profileOf(site.websiteId)));
+    // The free website has the most reputation, yet the Business profiles come first.
+    await reputation(freeRow.id, 900);
+    await reputation(highRow.id, 300);
+    await reputation(lowRow.id, 20);
+    await proMembership(lowRow.id);
+    await proMembership(highRow.id, null);
+    // A Pro membership that ended (beyond the grace days) is a Website again.
+    await proMembership(lapsedRow.id, new Date(Date.now() - 10 * DAY));
     const voter = await account();
     await toggleProfileUpvote(voter, freeRow.id);
-    const { entries } = await listDirectory({ q: "zeta", limit: 50 });
-    const order = entries.map((entry) => entry.id);
-    expect(order.indexOf((await profileOf(paid.websiteId)).id)).toBeLessThan(order.indexOf(freeRow.id));
+    const { entries } = await listDirectory({ q: word, limit: 50 });
+    expect(entries.map((entry) => entry.id)).toEqual([highRow.id, lowRow.id, freeRow.id, lapsedRow.id, launchRow.id]);
+    expect(entries.map((entry) => entry.pro)).toEqual([true, true, false, false, false]);
     expect(entries.find((entry) => entry.id === freeRow.id)?.upvotes).toBe(1);
+    // A paid plan that includes Pro (Grow) is Business without a membership.
+    const [grow] = await test.db.select({ id: plans.id }).from(plans).where(eq(plans.tier, "grow")).limit(1);
+    const planId = grow?.id ?? (await test.db.insert(plans).values({ name: "Grow", tier: "grow", priceCents: 9900, articleLimit: 30, keywordLimit: 100, siteLimit: 1, monthlyCredits: 0 }).returning({ id: plans.id }))[0].id;
+    await test.db.insert(subscriptions).values({ organizationId: launch.orgId, websiteId: launch.websiteId, planId, status: "active", currentPeriodEnd: new Date(Date.now() + 20 * DAY) });
+    expect((await getProfileByHandle(launchRow.handle))?.pro).toBe(true);
+    expect((await listDirectory({ q: word, limit: 50 })).entries.map((entry) => entry.id).indexOf(launchRow.id)).toBe(2);
     await hideOrganizationProfiles(free.orgId);
-    expect((await listDirectory({ q: "zeta", limit: 50 })).entries.some((entry) => entry.id === freeRow.id)).toBe(false);
+    expect((await listDirectory({ q: word, limit: 50 })).entries.some((entry) => entry.id === freeRow.id)).toBe(false);
   });
 
   it("edits a profile, refusing a taken or malformed handle", async () => {

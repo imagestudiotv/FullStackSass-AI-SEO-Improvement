@@ -11,6 +11,7 @@ import { syncDofollow } from "./dofollow";
 import { notify } from "./notifications";
 import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl } from "./handles";
 import type { DofollowSource } from "./links";
+import { proProfileSql } from "./pro";
 import { parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
 /**
@@ -298,6 +299,7 @@ export const cardColumns = {
   createdAt: clubProfiles.createdAt,
   upvotes: upvoteCount,
   followers: followerCount,
+  pro: proProfileSql,
   following: followingCount,
   rp: rpCount,
 };
@@ -315,6 +317,8 @@ export type ClubCard = {
   dofollowUntil: Date | null;
   /** RepGet's own profile. */
   team: boolean;
+  /** Network Pro now (lib/club/pro.ts proProfileSql): labelled "Business" and listed before the free "Website" profiles. */
+  pro: boolean;
   createdAt: Date;
   upvotes: number;
   followers: number;
@@ -339,6 +343,7 @@ export function card(row: {
   createdAt: Date;
   upvotes: number;
   followers: number;
+  pro?: boolean | null;
   rp?: number;
   following?: number;
 }): ClubCard {
@@ -349,15 +354,18 @@ export function card(row: {
     following: Number(row.following ?? 0),
     dofollowSource: (["plan", "purchase", "badge"].includes(row.dofollowSource) ? row.dofollowSource : "none") as DofollowSource,
     team: blogProfileId !== null,
+    pro: row.pro === true || blogProfileId !== null,
     upvotes: Number(row.upvotes),
     followers: Number(row.followers),
   };
 }
 
 /**
- * The directory's order (Daniel: "the paid users will have the link dofollow
- * and shows first than the free users"): pinned handles, then paid plans,
- * then the design's order - reputation total, profile upvotes, name.
+ * The directory's order: pinned handles (Image Studio), then the Business
+ * profiles (Network Pro: a team profile, a Grow/Scale plan or a Pro
+ * membership), then the free Website profiles (Daniel, 2026-12-08: "put the
+ * business first in the list ... by the reputation, and under are going the
+ * free websites"); inside each, reputation total, profile upvotes, name.
  */
 function directoryOrder(): SQL[] {
   const pinned = PINNED_HANDLES.length
@@ -366,7 +374,7 @@ function directoryOrder(): SQL[] {
         sql`, `,
       )}) then 0 else 1 end`
     : sql`1`;
-  return [pinned, sql`case when ${clubProfiles.dofollowSource} = 'plan' then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
+  return [pinned, sql`case when ${proProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
 }
 
 export type DirectoryQuery = { q?: string; category?: string; limit: number; offset?: number };

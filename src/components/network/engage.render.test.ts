@@ -104,7 +104,7 @@ describe("the reputation page", () => {
     expect(out).toContain("1/3 complete");
     expect(out).toContain("Claim reward");
     expect(out).toContain("6 to go");
-    expect(out).toContain("7 days of Network Pro");
+    expect(out).toContain("7 days of Business Pro");
     // One-time tasks done, the rest with their actions.
     expect(out.match(/class="rp-done"/g)).toHaveLength(2);
     expect(out).toContain('href="/network/verify"');
