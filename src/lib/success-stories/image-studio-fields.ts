@@ -115,7 +115,6 @@ export function isMonth(value: unknown): value is string {
 }
 
 // Control characters (but not tab or newline) never belong in a label.
-// eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g;
 
 function text(value: unknown, { multiline = false } = {}): string {

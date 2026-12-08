@@ -1,5 +1,4 @@
 import { eq } from "drizzle-orm";
-import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
