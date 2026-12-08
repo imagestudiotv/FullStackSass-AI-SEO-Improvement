@@ -11,7 +11,6 @@ export type SiteErrorCopy = {
   reference: string;
   retry: string;
   home: string;
-  reloading: string;
 };
 
 export const SITE_ERROR_COPY: Record<Locale, SiteErrorCopy> = {
@@ -21,7 +20,6 @@ export const SITE_ERROR_COPY: Record<Locale, SiteErrorCopy> = {
     reference: "If it keeps happening, quote reference {ref} to support.",
     retry: "Try again",
     home: "Go to homepage",
-    reloading: "Loading the latest version of the page…",
   },
   es: {
     title: "Algo ha fallado",
@@ -29,7 +27,6 @@ export const SITE_ERROR_COPY: Record<Locale, SiteErrorCopy> = {
     reference: "Si vuelve a ocurrir, indica la referencia {ref} al soporte.",
     retry: "Intentar de nuevo",
     home: "Ir a la página de inicio",
-    reloading: "Cargando la versión más reciente de la página…",
   },
   fr: {
     title: "Un problème est survenu",
@@ -37,7 +34,6 @@ export const SITE_ERROR_COPY: Record<Locale, SiteErrorCopy> = {
     reference: "Si cela se reproduit, indiquez la référence {ref} au support.",
     retry: "Réessayer",
     home: "Aller à l’accueil",
-    reloading: "Chargement de la dernière version de la page…",
   },
   it: {
     title: "Qualcosa è andato storto",
@@ -45,7 +41,6 @@ export const SITE_ERROR_COPY: Record<Locale, SiteErrorCopy> = {
     reference: "Se succede ancora, comunica al supporto il riferimento {ref}.",
     retry: "Riprova",
     home: "Vai alla home",
-    reloading: "Caricamento dell’ultima versione della pagina…",
   },
   de: {
     title: "Etwas ist schiefgelaufen",
@@ -53,7 +48,6 @@ export const SITE_ERROR_COPY: Record<Locale, SiteErrorCopy> = {
     reference: "Wenn es wieder passiert, nenne dem Support die Referenz {ref}.",
     retry: "Erneut versuchen",
     home: "Zur Startseite",
-    reloading: "Die neueste Version der Seite wird geladen…",
   },
   ro: {
     title: "Ceva nu a mers bine",
@@ -61,6 +55,5 @@ export const SITE_ERROR_COPY: Record<Locale, SiteErrorCopy> = {
     reference: "Dacă se repetă, comunică echipei de suport referința {ref}.",
     retry: "Încearcă din nou",
     home: "Mergi la pagina principală",
-    reloading: "Se încarcă cea mai nouă versiune a paginii…",
   },
 };
