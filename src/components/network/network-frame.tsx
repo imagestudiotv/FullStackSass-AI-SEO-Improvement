@@ -12,6 +12,7 @@ import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
+import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 import { SHELL_COPY, type ShellCopy } from "@/lib/i18n/network-shell";
 
 import { Icon } from "./icon";
@@ -109,6 +110,9 @@ function menuMember(locale: Locale, viewer: ClubViewer, rail: MemberRail | null)
     reputationHref: ENGAGE_PATHS.reputation,
     verified: rail?.profile.verified ?? false,
     tag: rail ? <RankTag total={rail.rp.total} copy={ENGAGE_COPY[locale]} /> : null,
+    actingId: acting.id,
+    profiles: viewer.profiles.map((profile) => ({ id: profile.id, name: profile.businessName, handle: profile.handle, logoUrl: profile.logoUrl, hidden: profile.visibility !== "visible" })),
+    switcher: NETWORK_DEC8_COPY[locale].switcher,
   };
 }
 

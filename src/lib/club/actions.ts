@@ -1,14 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { getSession } from "@/lib/auth-guard";
+import { readSelectedWebsite, writeSelectedWebsite } from "@/lib/websites/selected";
+
+import { ACTING_COOKIE, ACTING_COOKIE_MAX_AGE, actingCookieValue } from "./acting-choice";
 
 import { onMessageSent, onPostPublished, onPostUpvoteToggled, syncProfileMilestones } from "./engage-hooks";
 import { createPost, deletePost, reportPost, togglePostUpvote, type PostError } from "./feed";
 import { verifyHideToken } from "./hide-token";
 import { reportMessage, sendMessage, type Quota, type SendError } from "./messages";
-import { actingProfile, canActAs } from "./ownership";
+import { actingProfile, canActAs, ownedProfiles } from "./ownership";
 import { hideOrganizationProfiles, setProfileVisibility, updateClubProfile, type EditError, type ProfileEdit } from "./profiles";
 import { toggleFollow, toggleProfileUpvote } from "./upvotes";
 
@@ -152,4 +156,35 @@ export async function hideByTokenAction(token: string): Promise<{ ok: true; hidd
   const organizationId = verifyHideToken(String(token ?? ""));
   if (!organizationId) return { ok: false };
   return { ok: true, hidden: await hideOrganizationProfiles(organizationId) };
+}
+
+/**
+ * The Network menu's profile switcher (Daniel, 2026-12-08: "how I can
+ * interact with other businesses from the website I want?"): a profile with
+ * a website of its own becomes the dashboard's selected website too (the
+ * "site" cookie), so the dashboard and the Network agree; one without (a
+ * RepGet team profile) is remembered for the website selected now
+ * (lib/club/acting-choice.ts).
+ */
+export async function switchActingProfileAction(profileId: string): Promise<{ ok: true; handle: string } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
+  const profile = (await ownedProfiles(id)).find((item) => item.id === profileId);
+  if (!profile) return { ok: false, error: "not_found" };
+  const jar = await cookies();
+  if (profile.websiteId) {
+    await writeSelectedWebsite(profile.websiteId);
+    jar.delete(ACTING_COOKIE);
+  } else {
+    jar.set(ACTING_COOKIE, actingCookieValue(profile.id, await readSelectedWebsite()), {
+      path: "/",
+      maxAge: ACTING_COOKIE_MAX_AGE,
+      sameSite: "lax",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+    });
+  }
+  refreshNetworkPages();
+  return { ok: true, handle: profile.handle };
 }

@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { blogProfiles, clubProfiles, member } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import { defaultActing } from "./acting";
+
 /**
  * Who may edit a profile and act as it (post, message, follow): the members
  * of its workspace (club_profiles.organization_id - the workspace that owns
@@ -76,11 +78,14 @@ export async function canActAs(userId: string, profileId: string, executor: Exec
 }
 
 /**
- * The profile this account acts as: the one asked for when it may, else its
- * first visible one; null when it owns none.
+ * The profile this account acts as: the one asked for when it may, else the
+ * one this request acts as (lib/club/acting-choice.ts: the Network
+ * switcher's pick, the dashboard's selected website, the first visible);
+ * null when it owns none.
  */
 export async function actingProfile(userId: string, wanted: string | null | undefined, executor: Executor = db): Promise<OwnedProfile | null> {
   const owned = await ownedProfiles(userId, executor);
   if (owned.length === 0) return null;
-  return (wanted ? owned.find((profile) => profile.id === wanted) : undefined) ?? owned[0];
+  const asked = wanted ? owned.find((profile) => profile.id === wanted) : undefined;
+  return asked ?? (await defaultActing(owned)) ?? owned[0];
 }

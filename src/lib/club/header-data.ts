@@ -5,6 +5,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { ENGAGE_COPY } from "@/lib/i18n/network";
 import { SHELL_COPY } from "@/lib/i18n/network-shell";
 
+import { defaultActing } from "./acting";
 import { ENGAGE_PATHS } from "./engage-config";
 import { EDIT_PROFILE_PATH, profilePath } from "./links";
 import { unreadNotificationCount } from "./notifications";
@@ -22,7 +23,7 @@ export async function networkHeaderData(userId: string, locale: Locale): Promise
   const bellLabel = ENGAGE_COPY[locale].notifications.title;
   try {
     const owned = await ownedProfiles(userId);
-    const acting = owned.find((profile) => profile.visibility === "visible") ?? owned[0] ?? null;
+    const acting = await defaultActing(owned);
     const unread = await unreadNotificationCount(owned.map((profile) => profile.id));
     const labels = SHELL_COPY[locale].menu;
     return {

@@ -11,7 +11,7 @@ const calls = vi.hoisted(() => ({ revalidated: [] as string[][] }));
 vi.mock("next/cache", () => ({ revalidatePath: (...args: string[]) => calls.revalidated.push(args) }));
 vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/auth-guard", () => ({ getSession: async () => ({ user: { id: "u_1" } }) }));
-vi.mock("./ownership", () => ({ actingProfile: async () => ({ id: "11111111-1111-4111-8111-111111111111" }), canActAs: async () => true }));
+vi.mock("./ownership", () => ({ actingProfile: async () => ({ id: "11111111-1111-4111-8111-111111111111" }), canActAs: async () => true, ownedProfiles: async () => [] }));
 vi.mock("./upvotes", () => ({
   toggleFollow: async () => ({ ok: true, on: true, followers: 4 }),
   toggleProfileUpvote: async () => ({ ok: true, on: true, count: 2 }),
