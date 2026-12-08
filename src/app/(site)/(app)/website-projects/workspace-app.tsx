@@ -136,22 +136,20 @@ export function WorkspaceApp({ locale, ui, names, account, concept, projects, pr
   }
 
   // The funnel's draft, saved before sign-up, becomes a project in this workspace (lib/website-projects/draft-actions.ts).
+  // Once per mount, even when an effect runs twice: the second claim would find the draft gone.
+  const claimStarted = useRef(false);
   useEffect(() => {
-    if (!draftPending) return;
-    let live = true;
+    if (!draftPending || claimStarted.current) return;
+    claimStarted.current = true;
     void claimWebsiteDraft()
       .then((result) => {
-        if (!live) return;
         if (result.ok) {
           toast.success(ui.toasts.claimed);
           router.replace(`/website-projects?project=${encodeURIComponent(result.id)}`);
         } else if (result.error) toast.error(result.error);
         router.refresh();
       })
-      .finally(() => live && setClaiming(false));
-    return () => {
-      live = false;
-    };
+      .finally(() => setClaiming(false));
   }, [draftPending, router, ui.toasts.claimed]);
 
   // The team's messages are read once the conversation is on screen.
