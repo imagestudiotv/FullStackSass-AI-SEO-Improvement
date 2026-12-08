@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { reloadOnceForChunkError, reportCaughtError } from "@/lib/client-errors";
+
 /**
  * Last-resort error screen.
  *
@@ -31,9 +33,15 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Sentry captures this through its Next integration; this is the copy a
-    // developer sees in the browser console.
+    /*
+      Next only logs an error a boundary caught (this one included) to the
+      console, so it is handed to Sentry here (lib/client-errors.ts). A page
+      left open across a deploy, whose script files are gone, reloads itself
+      once instead of staying on this screen.
+    */
+    reportCaughtError(error);
     console.error("[global] unrecoverable render error", error);
+    reloadOnceForChunkError(error);
   }, [error]);
 
   return (

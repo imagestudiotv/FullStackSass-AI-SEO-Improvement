@@ -1,3 +1,4 @@
+import { takeReloadedChunkError } from "@/lib/client-errors";
 import type { KeptError } from "@/lib/sentry-browser";
 
 /**
@@ -75,6 +76,16 @@ function loadWhenIdle() {
 
 window.addEventListener("error", keepError);
 window.addEventListener("unhandledrejection", keepRejection);
+
+/*
+  The previous page reloaded itself over a script file a deploy had removed
+  (lib/client-errors.ts): reported from here, as the reload cut it off there.
+*/
+const reloadedFor = takeReloadedChunkError();
+if (reloadedFor) {
+  kept.push({ value: reloadedFor, kind: "onerror" });
+  loadSentry();
+}
 for (const type of FIRST_INTERACTION) {
   window.addEventListener(type, loadWhenIdle, {
     capture: true,
