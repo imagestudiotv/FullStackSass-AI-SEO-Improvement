@@ -56,6 +56,12 @@ import { recordSupportChatEventAction } from "@/lib/support/actions";
 const WEBSITE_ID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** The deployment's Crisp website id, when it is a real one; null leaves the chat out. */
+export function crispWebsiteId(): string | null {
+  const id = process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID?.trim();
+  return id && WEBSITE_ID_RE.test(id) ? id : null;
+}
+
 export type CrispCommand = [string, string?, unknown?];
 
 /**
@@ -143,14 +149,21 @@ export function loadCrispScript(): void {
 export function LiveChat({
   user,
   locale,
+  ownLauncher = true,
 }: {
   /** Omitted for visitors, who chat anonymously. */
   user?: ChatUser | null;
   /** Marketing pages exist in five languages; the widget follows. */
   locale?: string;
+  /**
+   * False on the public pages: the RepGet Support button (components/support-panel.tsx)
+   * stands in for Crisp's bubble and opens the chat from its "Contact our
+   * team"; Crisp stays hidden until then and hides again when closed.
+   */
+  ownLauncher?: boolean;
 } = {}) {
-  const websiteId = process.env.NEXT_PUBLIC_CRISP_WEBSITE_ID?.trim();
-  const enabled = Boolean(websiteId && WEBSITE_ID_RE.test(websiteId));
+  const websiteId = crispWebsiteId();
+  const enabled = websiteId !== null;
 
   /**
    * Tell Crisp who this is.
@@ -252,7 +265,9 @@ export function LiveChat({
      * show, and it says nothing the bubble does not.
      */
     pushToCrisp(["config", "availability:tooltip", [false]]);
-  }, [enabled]);
+    // Queued before the script loads, so Crisp starts hidden behind the support panel.
+    if (!ownLauncher) pushToCrisp(["do", "chat:hide"]);
+  }, [enabled, ownLauncher]);
 
 
   // Initialize from the trusted application bundle, not an inline script.

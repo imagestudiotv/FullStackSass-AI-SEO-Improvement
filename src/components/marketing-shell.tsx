@@ -13,6 +13,9 @@ import { LiveChat } from "@/components/live-chat";
 import { PreviousPageTracker } from "@/components/previous-page";
 import { PromoBanner } from "@/components/promo-banner";
 import { RenderAllOnJump } from "@/components/render-all-on-jump";
+import { SupportPanel } from "@/components/support-panel";
+import type { Locale } from "@/lib/i18n/config";
+import type { SiteFrameWords } from "@/lib/i18n/frame/site-frame";
 import { siteChrome } from "@/lib/i18n/site-chrome";
 import type { LiveBanner } from "@/lib/promo-banner/banner";
 
@@ -40,15 +43,15 @@ export function MarketingShell({ children, banner = null }: { children: React.Re
   return (
     <MarketingFrame className="flex min-h-svh flex-col">
       {/*
-        The analytics cookie banner, and the Google Analytics it controls. It
-        floats over the page, so its place in the document only sets the
-        reading order: first, so a keyboard or screen-reader visitor meets the
-        question before the page.
+        The analytics cookie notice - a compact bar at the bottom since
+        2026-12-08 - and the tags it controls. It floats over the page, so its
+        place in the document only sets the reading order: first, so a
+        keyboard or screen-reader visitor meets the question before the page.
       */}
-      <ConsentBanner copy={Object.fromEntries(Object.entries(chrome).map(([locale, words]) => [locale, words.consent]))} />
+      <ConsentBanner copy={Object.fromEntries(Object.entries(chrome).map(([locale, words]) => [locale, { ...words.consent, ...words.frame.cookies }]))} />
       {/*
-        The design's floating bar (client, 2026-11-03), sticky 16px from the
-        top. Its menus and the phone drawer hang from it; see marketing-nav.
+        The header (2026-12-08 design): a flat bar, sticky at the top. Its
+        menus and the phone menu hang from it; see marketing-nav.
         z-index 50 sits above page content but below dialogs.
       */}
       {/* Above the header; it scrolls away with the page while the header stays sticky. */}
@@ -93,9 +96,12 @@ export function MarketingShell({ children, banner = null }: { children: React.Re
 
       {/*
         Anonymous visitors. The signed-in app mounts its own copy with the
-        customer attached, so a message arrives already identified.
+        customer attached, so a message arrives already identified. Here
+        Crisp's own bubble gives way to the RepGet Support button and panel
+        (2026-12-08 design), whose "Contact our team" opens the chat.
       */}
-      <LiveChat />
+      <LiveChat ownLauncher={false} />
+      <SupportPanel words={Object.fromEntries(Object.entries(chrome).map(([locale, words]) => [locale, words.frame.support])) as Record<Locale, SiteFrameWords["support"]>} />
     </MarketingFrame>
   );
 }
