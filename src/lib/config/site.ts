@@ -20,6 +20,8 @@
  * redesigns.
  */
 export const WEBSITE_CREATION_PATH = "/website-creation";
+/** Fixes and improvements to an existing website (Dec 8 ticket); replaced the "We fix the errors for you" add-on. */
+export const WEBSITE_IMPROVEMENTS_PATH = "/website-improvements";
 
 /**
  * The old way there, /contact?about=website_build. Links to it are out in the

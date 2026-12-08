@@ -79,6 +79,7 @@ const LANDING_PATHS = [
   "/docs",
   "/contact",
   "/website-creation",
+  "/website-improvements",
 ];
 const LOCALE_PREFIX = new RegExp(`^/(?:${PREFIXED_LOCALES.join("|")})(?=/|$)`);
 
