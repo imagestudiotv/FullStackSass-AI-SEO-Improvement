@@ -31,6 +31,7 @@ describe("which panel the layout shows", () => {
   const p = (text: string) => createElement("p", null, text);
   const shown = () =>
     renderToStaticMarkup(
+      // eslint-disable-next-line react/no-children-prop -- AuthFrame's props type requires children; passing it in the props object keeps the test type-checked.
       createElement(AuthFrame, {
         lang: "en",
         consent: null,
