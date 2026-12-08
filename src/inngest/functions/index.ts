@@ -19,6 +19,7 @@ import { collectAuthority } from "./collect-authority";
 import { generateArticle } from "./generate-article";
 import { importAnalytics, importAnalyticsDaily } from "./import-analytics";
 import { indexArticles } from "./index-articles";
+import { findLiveArticles } from "./find-live-articles";
 import { partnerCommissionsSweep, partnerProviderEvent, partnerTiersDaily } from "./partner-commissions";
 import { partnerApplicationNotice, partnerWelcome } from "./partner-onboarding";
 import { partnerPayoutsMonthly, partnerPayoutsSweep, partnerSettlementExecute } from "./partner-payouts";
@@ -73,6 +74,7 @@ export const functions = [
   billingMaintenance,
   collectAuthority,
   indexArticles,
+  findLiveArticles,
   blogAutopilotRun,
   blogAutopilotSchedule,
   blogTeamEngagement,

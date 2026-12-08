@@ -61,7 +61,7 @@ export type VerifyDeps = {
 /* ------------------------------------------------------------------------ */
 
 type Fetched =
-  | { ok: true; status: number; finalUrl: string; contentType: string; body: string | null }
+  | { ok: true; status: number; finalUrl: string; contentType: string; body: string | null; /** The X-Robots-Tag header, for callers that must respect noindex. */ robotsTag?: string | null }
   | { ok: false; status: LinkStatus; reason: string; httpStatus?: number };
 
 /**
@@ -131,7 +131,7 @@ export async function fetchWithinScope(
         return { ok: false, status: "unavailable", reason: "the page stopped loading part way" };
       }
       const body = options.readBody(contentType) ? text : null;
-      return { ok: true, status: response.status, finalUrl: current, contentType, body };
+      return { ok: true, status: response.status, finalUrl: current, contentType, body, robotsTag: response.headers.get("x-robots-tag") };
     }
 
     await drain(response).catch(() => "");
