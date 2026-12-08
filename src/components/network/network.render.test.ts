@@ -24,6 +24,7 @@ const data = vi.hoisted(() => ({
   forced: false,
   ad: null as unknown,
   businesses: [] as unknown[],
+  admin: false,
   sponsored: [] as unknown[],
   post: null as unknown,
 }));
@@ -67,6 +68,8 @@ vi.mock("@/lib/club/viewer", () => ({
 vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
 vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => data.businesses }));
+vi.mock("@/lib/admin/guard", () => ({ isAdmin: async () => data.admin }));
+vi.mock("@/lib/admin/growth-club", () => ({}));
 // The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.
 vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null, explorePeopleRanking: async () => [] }));
 vi.mock("@/lib/club/profiles", () => ({
@@ -156,6 +159,7 @@ beforeEach(() => {
   data.forced = false;
   data.ad = null;
   data.businesses = [];
+  data.admin = false;
   data.sponsored = [];
   data.post = null;
 });
@@ -274,7 +278,55 @@ describe("a post's discussion page", () => {
   });
 });
 
+describe("Explore's invite banner (Daniel's mockup, 2026-12-08)", () => {
+  it("opens the member's own invitation dialog: /network/join/<handle>, never ?ref=", async () => {
+    data.viewer = MEMBER;
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(html).toContain('<section class="rg-invite-banner" aria-labelledby="rg-banner-title">');
+    expect(html).toContain("Your next connection starts here.");
+    expect(html).toContain("Discover new businesses, build relationships and grow together.");
+    expect(html).toContain('href="/network/explore?invite=1" aria-haspopup="dialog" aria-controls="rg-invite-dialog"');
+    expect(html).toContain('<dialog class="rg-dialog" id="rg-invite-dialog"');
+    expect(html).toContain('value="https://www.repget.com/network/join/my-shop"');
+    expect(html).not.toContain("?ref=");
+    for (const text of ["Invite a business", "Good connections.", "Greater opportunities.", "Your invitation link", "Copy link", "Share your invitation", "LinkedIn", "Facebook", "WhatsApp", "Email", "you earn 100 reputation and 5 promotional credits"]) expect(html).toContain(text);
+    expect(html).toContain("https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.repget.com%2Fnetwork%2Fjoin%2Fmy-shop");
+    // The old banner's search button is gone (Search Network stays in the menu).
+    expect(html).not.toContain("Find people &amp; businesses");
+  });
+
+  it("sends a visitor to sign-up and a member without a visible profile to their profile", async () => {
+    const visitor = await render(ExplorePage({ locale: "it", search: {} }));
+    expect(visitor).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/sign-up">');
+    expect(visitor).not.toContain("rg-invite-dialog");
+    data.viewer = { ...MEMBER, profiles: [{ ...OWNED, visibility: "hidden" as const }], acting: { ...OWNED, visibility: "hidden" as const } };
+    const hidden = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(hidden).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/network/profile">');
+    data.viewer = { ...MEMBER, profiles: [], acting: null };
+    expect(await render(ExplorePage({ locale: "en", search: {} }))).toContain('href="/network/profile"');
+  });
+});
+
 describe("the directory", () => {
+  it("gives administrators an X on each member card to remove a spam profile (Daniel, 2026-12-08)", async () => {
+    data.directory = { total: 2, entries: [card(1), card(2, { team: true, pro: true })] };
+    data.viewer = MEMBER;
+    expect(await render(ExplorePage({ locale: "en", search: {} }))).not.toContain("admin-remove-profile");
+    data.admin = true;
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    // Only on member profiles: RepGet's own team profiles have none.
+    expect(html.match(/class="admin-remove-profile"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Remove Business 1 from the Network"');
+    expect(html).not.toContain('aria-label="Remove Business 2 from the Network"');
+  });
+
+  it("labels Business (Network Pro) and Website profiles", async () => {
+    data.directory = { total: 2, entries: [card(1, { pro: true }), card(2)] };
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(html).toContain('<span class="chip neutral">Business</span>');
+    expect(html).toContain('<span class="chip neutral">Website</span>');
+  });
+
   it("lists the rows in the order given, dofollow without rel and nofollow otherwise", async () => {
     data.directory = { total: 2, entries: [card(1, { dofollowSource: "plan", dofollowUntil: new Date(Date.now() + 86_400_000) }), card(2)] };
     const html = await render(ExplorePage({ locale: "en", search: { q: "biz" } }));
