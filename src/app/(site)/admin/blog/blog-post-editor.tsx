@@ -563,7 +563,7 @@ export function BlogPostEditor({
               <AdminSection
                 id="post-text"
                 title="Text"
-                description="Headings (H2) become the post's contents list. Links to RepGet's own pages stay normal links; links to other sites open in a new tab. Click a picture to replace it or edit its description (alt text). The picture button suggests the pictures in this post's language."
+                description="Headings (H2) become the post's contents list. Every link is followed (dofollow); links to other sites open in a new tab. To mark one link nofollow or sponsored, put the caret on it and choose in the link menu. Click a picture to replace it or edit its description (alt text). The picture button suggests the pictures in this post's language."
               >
                 {/* The editor's own toolbar is sticky; park it under the admin top bar (and the action bar from md up). */}
                 <div className="[&_.sticky]:top-16 [&_.sticky]:z-10 md:[&_.sticky]:top-30">
@@ -575,6 +575,7 @@ export function BlogPostEditor({
                     onListImages={listBlogImagesForPicker}
                     imageScopes={pictureScopes(locale)}
                     ariaLabel="Post text"
+                    linkRel
                   />
                 </div>
               </AdminSection>

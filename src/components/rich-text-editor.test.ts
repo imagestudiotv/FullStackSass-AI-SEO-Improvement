@@ -142,3 +142,18 @@ describe("linkHref", () => {
     expect(linkHref("words")).toBeNull();
   });
 });
+
+/** RepGet's blog: the administrator's per-link nofollow / sponsored survives the editor (2026-12-08). */
+describe("the full editor's link", () => {
+  it("keeps data-link-rel, and writes nothing extra for an ordinary link", async () => {
+    const { default: StarterKit } = await import("@tiptap/starter-kit");
+    const { FullLink } = await import("@/components/rich-text-editor");
+    const schema = getSchema([StarterKit.configure({ link: false }), FullLink.configure({ HTMLAttributes: { rel: "noopener nofollow", target: "_blank" } })]);
+    const toDom = (attrs: Record<string, unknown>) => schema.marks.link.spec.toDOM!(schema.marks.link.create(attrs), true) as [string, Record<string, unknown>, 0];
+    expect(toDom({ href: "https://paid.example/", linkRel: "sponsored" })[1]).toMatchObject({ "data-link-rel": "sponsored" });
+    expect(toDom({ href: "https://example.com/" })[1]).not.toHaveProperty("data-link-rel");
+    const stored = sanitizeHtml('<a href="https://paid.example/" data-link-rel="sponsored">x</a>', { followAllLinks: true });
+    expect(stored).toContain('data-link-rel="sponsored"');
+    expect(stored).toContain('rel="noopener sponsored"');
+  });
+});

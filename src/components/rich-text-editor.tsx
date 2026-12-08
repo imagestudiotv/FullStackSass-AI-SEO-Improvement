@@ -44,6 +44,7 @@ import { BannerTextDialog, DesignedBlock, HtmlBlock, HtmlBlockDialog, looksLikeD
 import { withBannerFields, type BannerFields } from "@/lib/articles/blocks/banner-fields";
 import { ImagePicker, type PickerImage, type PickerScopes } from "@/components/image-picker";
 import { cn } from "@/lib/utils";
+import { LINK_REL_ATTRIBUTE, LINK_REL_CHOICES, linkRelChoice } from "@/lib/articles/link-rel";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 
 /**
@@ -123,14 +124,75 @@ function promptForLink(editor: Editor) {
     .run();
 }
 
+/**
+ * The full editor's Link, which also keeps a link's data-link-rel: the
+ * RepGet blog's per-link exception (lib/articles/link-rel.ts). Without the
+ * attribute in the schema the editor would drop it on the first edit. Other
+ * pages never set it, and their sanitise drops it.
+ */
+export const FullLink = Link.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      linkRel: {
+        default: null,
+        parseHTML: (element: HTMLElement) => linkRelChoice(element.getAttribute(LINK_REL_ATTRIBUTE)),
+        renderHTML: (attributes: Record<string, unknown>) => (attributes.linkRel ? { [LINK_REL_ATTRIBUTE]: attributes.linkRel } : {}),
+      },
+    };
+  },
+});
+
+/**
+ * RepGet's blog only (client, 2026-12-08): every link is followed, and the
+ * administrator may mark the link at the caret nofollow or sponsored. A
+ * native select: keyboard and screen readers get it for free.
+ */
+function LinkRelControl({ editor }: { editor: Editor }) {
+  const state = useEditorState({
+    editor,
+    selector: ({ editor: current }) => ({
+      active: current.isActive("link"),
+      rel: linkRelChoice(current.getAttributes("link").linkRel as string | null) ?? "",
+    }),
+  });
+  return (
+    <select
+      aria-label="Link at the caret: followed, nofollow or sponsored"
+      title={state.active ? "Every link is followed (dofollow) unless you mark this one" : "Put the caret on a link to mark it nofollow or sponsored"}
+      disabled={!state.active}
+      value={state.active ? state.rel : ""}
+      onChange={(event) =>
+        editor
+          .chain()
+          .focus()
+          .extendMarkRange("link")
+          .updateAttributes("link", { linkRel: linkRelChoice(event.target.value) })
+          .run()
+      }
+      className="h-8 rounded-md border border-input bg-background px-2 text-xs text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
+    >
+      <option value="">Followed</option>
+      {LINK_REL_CHOICES.map((choice) => (
+        <option key={choice} value={choice}>
+          {choice}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 function Toolbar({
   editor,
   onInsertImage,
   onInsertHtmlBlock,
   uploading,
+  linkRel = false,
   t,
 }: {
   editor: Editor;
+  /** RepGet's blog: the per-link nofollow / sponsored menu. */
+  linkRel?: boolean;
   /** Opens the file picker. Absent when the page cannot store images. */
   onInsertImage?: () => void;
   /** Opens the designed-block dialog (components/html-block-editor.tsx). */
@@ -246,6 +308,7 @@ function Toolbar({
       >
         <Link2Off className="size-4" />
       </ToolbarButton>
+      {linkRel ? <LinkRelControl editor={editor} /> : null}
 
       <div className="mx-1 h-5 w-px bg-border" aria-hidden="true" />
 
@@ -900,8 +963,15 @@ export function RichTextEditor({
   editable = true,
   contentClassName,
   describedBy,
+  linkRel = false,
 }: {
   value: string;
+  /**
+   * RepGet's own blog: a menu on the classic toolbar marks the link at the
+   * caret nofollow or sponsored (data-link-rel); every other link is
+   * followed (lib/articles/sanitize.ts followAllLinks).
+   */
+  linkRel?: boolean;
   onChange: (html: string) => void;
   ariaLabel?: string;
   /**
@@ -1125,7 +1195,7 @@ export function RichTextEditor({
               heading: { levels: [2, 3, 4] },
             },
       ),
-      Link.configure({
+      FullLink.configure({
         openOnClick: false,
         autolink: true,
         // rel and target are applied by the sanitiser on save, so pasted
@@ -1438,6 +1508,7 @@ export function RichTextEditor({
             onUploadImage ? openPickerAtCaret : undefined
           }
           onInsertHtmlBlock={() => openHtmlBlock(null, "")}
+          linkRel={linkRel}
           t={t}
         />
       )}
