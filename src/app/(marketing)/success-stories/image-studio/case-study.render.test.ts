@@ -259,6 +259,19 @@ describe("the case study, as edited in the admin", () => {
     expect(it).toContain('<dt lang="en" class="text-sm text-muted-foreground">clicks from Google in November</dt>');
   });
 
+  it("drops the October \"What comes next\" once a month has been published, not for a draft", () => {
+    const next = `id="next"`;
+    expect(render("en")).toContain(next);
+    expect(html("en", story())).not.toContain(next);
+    expect(html("it", story())).not.toContain(esc(CASE_STUDY_COPY.it.nextTitle));
+    const drafts = story({ updates: [month({ published: false })] });
+    expect(html("en", drafts)).toContain(next);
+    expect(html("en", drafts, true)).toContain(next);
+    // The results text and the FAQ stay.
+    expect(html("en", story())).toContain(`id="results"`);
+    expect(html("en", story())).toContain(`id="faq"`);
+  });
+
   it("keeps drafts off the public page; the admin preview shows them, marked", () => {
     const data = story({ updates: [month({ month: "2026-12", title: { en: "A draft" }, published: false }), month({ month: "2026-11" })] });
     expect(html("en", data)).not.toContain("A draft");

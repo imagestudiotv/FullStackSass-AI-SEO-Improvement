@@ -112,6 +112,8 @@ export function CaseStudyPage({
   const u = CASE_STUDY_UPDATES_COPY[locale];
   const settings = story?.settings ?? imageStudioDefaults();
   const updates = (story?.updates ?? []).filter((update) => preview || update.published);
+  // "What comes next" is the October plan ("On 1 November, the first full month..."): once a month has been reported, it is out of date.
+  const reported = (story?.updates ?? []).some((update) => update.published);
   const monthName = (month: string) => formatDate(utc(`${month}-01`), locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const t = getMessages(locale);
   const d = dates(locale);
@@ -460,16 +462,18 @@ export function CaseStudyPage({
           </figure>
         </section>
 
-        <section aria-labelledby="next" className="flex flex-col gap-4">
-          <h2 id="next" className="text-2xl font-semibold tracking-tight">
-            {c.nextTitle}
-          </h2>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5">
-            {c.next.map((item) => (
-              <li key={item}>{format(item, { scheduled: n(scheduled), next: d.long(s.nextUpdate) })}</li>
-            ))}
-          </ul>
-        </section>
+        {reported ? null : (
+          <section aria-labelledby="next" className="flex flex-col gap-4">
+            <h2 id="next" className="text-2xl font-semibold tracking-tight">
+              {c.nextTitle}
+            </h2>
+            <ul className="flex list-disc flex-col gap-1.5 pl-5">
+              {c.next.map((item) => (
+                <li key={item}>{format(item, { scheduled: n(scheduled), next: d.long(s.nextUpdate) })}</li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-labelledby="cta" className="flex flex-col gap-3 rounded-2xl border bg-muted/40 p-6 sm:p-8">
           <h2 id="cta" className="text-2xl font-semibold tracking-tight text-balance">
