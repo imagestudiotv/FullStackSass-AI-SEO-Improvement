@@ -306,6 +306,32 @@ describe("a post card in the engagement wave", () => {
     expect(out).toContain('class="poll-choice"');
     expect(out).toContain(ENGAGE_COPY.es.polls.choose);
   });
+
+  it("lets the author vote in their own poll, then shows the results (Daniel, 2026-12-08)", () => {
+    const p = post();
+    const render = (poll: { mine: number | null; counts: number[]; total: number }) =>
+      html(
+        createElement(PostCard, {
+          post: p,
+          locale: "en",
+          copy: NETWORK_COPY.en.feed,
+          when: "1 h",
+          upvoted: false,
+          following: false,
+          own: true,
+          signIn: null,
+          engage: postEngageProps(p, { comments: new Map(), polls: new Map([[p.id, { options: ["SEO", "Ads"], author: true, voters: [], ...poll }]]), rp: new Map(), saved: new Set<string>() }, "en", NOW, postEngageCopy("en")),
+        }),
+      );
+    const before = render({ mine: null, counts: [2, 1], total: 3 });
+    expect(before).toContain('class="poll-choice"');
+    expect(before).not.toContain("poll-result");
+    expect(before).toContain(ENGAGE_COPY.en.polls.choose);
+    const after = render({ mine: 1, counts: [2, 2], total: 4 });
+    expect(after).not.toContain('class="poll-choice"');
+    expect(after).toContain("poll-result my-vote");
+    expect(after).toContain(ENGAGE_COPY.en.polls.recorded);
+  });
 });
 
 describe("the saved page", () => {
