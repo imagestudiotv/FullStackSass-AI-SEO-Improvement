@@ -36,6 +36,7 @@ import {
 } from "@/lib/db/schema";
 import { partnerDeps } from "@/lib/partners/server";
 import { IN_FLIGHT_TIMEOUT_MS, UNACKNOWLEDGED } from "@/lib/publishing/dispatch";
+import { newRequestSql, unreadForTeamSql } from "@/lib/website-projects/inbox-sql";
 
 import { readSeen, SEEN_COOKIE } from "./badges-seen";
 import { assembleBadges, type AdminBadges, type BadgeNoticeItem, type BadgePart, type SeenPath } from "./badges-shared";
@@ -80,14 +81,17 @@ const partnerEnvironment = () => partnerDeps().settings.environment();
 /** Exported for the test that checks every one of them. */
 export const WAITING_SOURCES: WaitingSource[] = [
   {
+    // Dec 8 ticket: the project inbox's count - new requests, and conversations with something from the client unread.
     href: "/admin/website-projects",
-    what: "to quote",
-    count: () => one(db.select({ n: count() }).from(websiteProjects).where(eq(websiteProjects.status, "quote_requested"))),
+    what: "new requests",
+    one: "new request",
+    count: () => one(db.select({ n: count() }).from(websiteProjects).where(newRequestSql)),
   },
   {
     href: "/admin/website-projects",
-    what: "to deliver",
-    count: () => one(db.select({ n: count() }).from(websiteProjects).where(eq(websiteProjects.status, "paid"))),
+    what: "projects with unread client messages",
+    one: "project with unread client messages",
+    count: () => one(db.select({ n: count() }).from(websiteProjects).where(unreadForTeamSql)),
   },
   {
     href: "/admin/feedback",

@@ -37,6 +37,7 @@ import { verifyBacklinks } from "./verify-backlinks";
 import { publishSocialPost, socialSuggestionsDaily, suggestSocial } from "./social-media";
 import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, videoIdeasDaily } from "./videos";
 import { chatCleanupDaily } from "./chat";
+import { websiteProjectFilesCleanup } from "./website-project-files";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
@@ -96,6 +97,8 @@ export const functions = [
   publishVideoJob,
   videoFollowupDaily,
   chatCleanupDaily,
+  // Website project files, six months after the project ends (lib/website-projects/service.ts).
+  websiteProjectFilesCleanup,
   // The daily Crisp digest to the admins; inert without the Crisp API token (lib/support/crisp-digest.ts).
   crispDigestDaily,
   // Lifecycle emails (docs/emails.md): nothing is sent until Admin -> Emails is switched on.
