@@ -292,7 +292,9 @@ describe("upvotes and follows", () => {
     }
     const site = await workspace();
     const { id } = (await ensureClubProfileForWebsite(site.websiteId, "sync"))!;
-    const day1 = new Date();
+    // Never in the profile's first hour (Daniel, 2026-12-08).
+    expect(await teamUpvoteRound(new Date(Date.now() + 30 * 60 * 1000))).not.toContain(id);
+    const day1 = new Date(Date.now() + 2 * 60 * 60 * 1000);
     expect(await teamUpvoteRound(day1)).toContain(id);
     expect(await teamUpvoteRound(day1)).not.toContain(id);
     await teamUpvoteRound(new Date(day1.getTime() + DAY));
@@ -301,6 +303,36 @@ describe("upvotes and follows", () => {
     const given = await test.db.select().from(clubProfileUpvotes).where(and(eq(clubProfileUpvotes.profileId, id), isNotNull(clubProfileUpvotes.teamProfileId)));
     expect(given.map((row) => row.teamProfileId).sort()).toEqual([...ids].sort());
     expect((await upvotesReceivedSince(new Date(day1.getTime() - DAY))).find((row) => row.profileId === id)?.total).toBe(3);
+  });
+
+  it("gives a new profile its first team upvote an hour after it is created, and never to a team profile", async () => {
+    await test.db.update(blogProfiles).set({ active: false });
+    const agency = await account("Agency");
+    const team = [];
+    for (let n = 0; n < 2; n += 1) {
+      const [row] = await test.db.insert(blogProfiles).values({ ownerUserId: agency, name: `Team ${n}`, slug: `team${n}-${tag()}`, sortOrder: n }).returning({ id: blogProfiles.id });
+      team.push(row.id);
+    }
+    // A team profile is a Network profile too: it never receives automatic upvotes.
+    const [teamProfile] = await test.db.insert(clubProfiles).values({ blogProfileId: team[1], handle: `team-${tag()}`, businessName: "Team", createdVia: "team" }).returning({ id: clubProfiles.id });
+    const site = await workspace();
+    const { id } = (await ensureClubProfileForWebsite(site.websiteId, "sync"))!;
+    const [created] = await test.db.select({ at: clubProfiles.createdAt }).from(clubProfiles).where(eq(clubProfiles.id, id));
+    const at = (minutes: number) => new Date(created.at.getTime() + minutes * 60 * 1000);
+    const hourly = (now: Date) => teamUpvoteRound(now, undefined, { firstOnly: true });
+    expect(await hourly(at(59))).not.toContain(id);
+    expect(await hourly(at(61))).toContain(id);
+    // The hourly job gives only the first; the next ones come from the daily round on later days.
+    expect(await hourly(at(61 + 60))).not.toContain(id);
+    expect(await hourly(at(61 + 25 * 60))).not.toContain(id);
+    expect(await teamUpvoteRound(at(61 + 25 * 60))).toContain(id);
+    const given = await test.db.select().from(clubProfileUpvotes).where(and(eq(clubProfileUpvotes.profileId, id), isNotNull(clubProfileUpvotes.teamProfileId)));
+    expect(given).toHaveLength(2);
+    for (const now of [at(61), at(61 + 25 * 60)]) {
+      expect(await teamUpvoteRound(now)).not.toContain(teamProfile.id);
+      expect(await hourly(now)).not.toContain(teamProfile.id);
+    }
+    expect(await test.db.select().from(clubProfileUpvotes).where(eq(clubProfileUpvotes.profileId, teamProfile.id))).toEqual([]);
   });
 
   it("follows as a profile the member owns", async () => {
