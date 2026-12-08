@@ -8,6 +8,7 @@ import { metaNoscriptSrc, metaPixelId } from "@/lib/meta-pixel";
 import type { Locale } from "@/lib/i18n/config";
 import { siteUrl as canonicalSiteUrl } from "@/lib/site-url";
 import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
+import { PROMO_CLOSED_SCRIPT } from "@/lib/promo-banner/closed";
 import { THEME_SCRIPT } from "@/lib/theme";
 
 /**
@@ -154,6 +155,12 @@ export function RootDocument({ lang, children }: { lang: Locale; children: React
           above is what lets React accept that.
         */}
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+        {/*
+          The offer bar a visitor closed stays closed, without showing for a
+          moment first (lib/promo-banner/closed.ts): also before the first
+          paint, also allowed by its hash, also an attribute React did not render.
+        */}
+        <script dangerouslySetInnerHTML={{ __html: PROMO_CLOSED_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col">
         {/*
