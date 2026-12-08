@@ -101,3 +101,19 @@ describe("the blocks of a blog post", () => {
     expect(html).toContain(`href="/${locale}/contact"`);
   });
 });
+
+describe("a YouTube video in a post (2026-12-08)", () => {
+  const ID = "dQw4w9WgXcQ";
+  it("is a click-to-load player: thumbnail and a named play button, no iframe until pressed", () => {
+    const html = render(post({ body: `<h2>One</h2><p>a</p><p><a href="https://www.youtube.com/watch?v=${ID}">Our tour</a></p><p>b</p>`, locale: "it" }));
+    expect(html).toContain(`src="https://i.ytimg.com/vi/${ID}/hqdefault.jpg"`);
+    expect(html).toContain('aria-label="Riproduci il video: Our tour"');
+    expect(html).toMatch(/<button[^>]*type="button"/);
+    expect(html).toContain("aspect-video");
+    expect(html).not.toContain("<iframe");
+    expect(html).not.toContain(`href="https://www.youtube.com/watch?v=${ID}"`);
+    // The text around it stays.
+    expect(at(html, ">a</p>")).toBeLessThan(at(html, "i.ytimg.com"));
+    expect(at(html, "i.ytimg.com")).toBeLessThan(at(html, ">b</p>"));
+  });
+});
