@@ -47,6 +47,7 @@ vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/club/actions", () => ({}));
 // Network wave 2 (engagement): its actions and reads (engage.render.test.ts tests them with data).
 vi.mock("@/lib/club/engage-actions", () => ({}));
+vi.mock("@/lib/club/thread-actions", () => ({}));
 // The feed gap build: its actions, the infinite scroll's action, the sponsored placement under the composer.
 vi.mock("@/lib/club/feed-actions", () => ({}));
 vi.mock("./feed-load", () => ({}));

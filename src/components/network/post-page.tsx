@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
+import { DISCUSSION_COMMENTS } from "@/lib/club/engage-config";
 import { loadEngageSummary, postExtras } from "@/lib/club/engage-data";
 import { getPost, type FeedPost } from "@/lib/club/feed";
 import { feedPath } from "@/lib/club/links";
@@ -32,9 +33,6 @@ import { NetworkShell, signInHref } from "./shell";
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** All of a discussion's comments, not a feed card's count. */
-const DISCUSSION_COMMENTS = 500;
 
 /** Read once per request (the metadata and the page both ask). */
 const findPost = cache(async (id: string): Promise<FeedPost | null> => {

@@ -177,6 +177,8 @@ export const COMMENT_MAX = 1200;
 export const COMMENTS_PER_DAY = 50;
 /** Comments shown per post on a list page. */
 export const COMMENTS_SHOWN = 30;
+/** A post's whole discussion: the /post/<id> page and a feed card's comments opened in place. */
+export const DISCUSSION_COMMENTS = 500;
 
 /** Polls (design composer): 2-6 options of up to 100 characters, a question of up to 300. */
 export const POLL_MIN_OPTIONS = 2;
