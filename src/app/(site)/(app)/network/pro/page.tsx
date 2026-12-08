@@ -8,7 +8,7 @@ import { loadPayContext, PayFrame, type PaySearch } from "@/components/network/p
 import { PayIcon } from "@/components/network/pay/pay-icon";
 import { profilePath } from "@/lib/club/links";
 import { currentMembership } from "@/lib/club/memberships";
-import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PRO_PATH, PROMOTE_PATH, SHOWCASE_PATH } from "@/lib/club/pay-config";
+import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PRO_PATH, proBillingHref, PROMOTE_PATH, SHOWCASE_PATH } from "@/lib/club/pay-config";
 import { allPayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
 import { daysLeft } from "@/lib/club/pro-rules";
@@ -188,7 +188,8 @@ export default async function NetworkProPage({ searchParams }: Props) {
                   {copy.pro.growthBody}
                 </p>
               </div>
-              <Link className="btn" href="/pricing">
+              {/* Daniel, 2026-12-08: to Billing, where a member takes a paid plan (for this profile's website when it has one). */}
+              <Link className="btn" href={proBillingHref(profile.websiteId)}>
                 {copy.pro.growthCta} <PayIcon name="external" className="sm" />
               </Link>
             </div>

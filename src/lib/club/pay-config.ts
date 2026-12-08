@@ -146,6 +146,15 @@ export const ANALYTICS_PATH = "/network/analytics";
 export const LINK_BOOST_PATH = "/network/link";
 export const SHOWCASE_PATH = "/network/showcase";
 
+/**
+ * "Explore RepGet plans" on /network/pro (Daniel, 2026-12-08: it "should
+ * redirect to the billing page, where users can get a paid plan"): Billing,
+ * opened on the profile's website when it has one.
+ */
+export function proBillingHref(websiteId: string | null | undefined): string {
+  return websiteId ? `/billing?site=${encodeURIComponent(websiteId)}` : "/billing";
+}
+
 /** "4.99 €" / "€4.99" in the page's language. */
 export function formatEuro(cents: number, locale: string): string {
   return new Intl.NumberFormat(locale === "en" ? "en-IE" : locale, { style: "currency", currency: "EUR", minimumFractionDigits: cents % 100 === 0 ? 0 : 2 }).format(cents / 100);

@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { profileCompletion, type CompletionInput } from "./completion-rules";
 import { countrySuggestions } from "./countries";
 import { countLive, feedbackThreads, type FeedbackRow } from "./feedback-rules";
+import { proBillingHref } from "./pay-config";
 import { linkSpotlight, profileColor, profileType } from "./profile-look";
 import { cleanSocials, formatLinks, parseOtherLinks, readLinks, readSocials, socialKeyFor } from "./socials";
 
@@ -156,5 +157,12 @@ describe("profile look", () => {
     expect(linkSpotlight({ source: "plan", until: null }, false, now)).toBeNull();
     expect(linkSpotlight({ source: "purchase", until: null }, true, now)).toBeNull();
     expect(linkSpotlight({ source: "badge", until: "2026-12-01T00:00:00Z" }, false, now)).toBeNull();
+  });
+});
+
+describe("Explore RepGet plans (/network/pro)", () => {
+  it("leads to Billing, on the profile's website when it has one (Daniel, 2026-12-08)", () => {
+    expect(proBillingHref("11111111-1111-4111-8111-111111111111")).toBe("/billing?site=11111111-1111-4111-8111-111111111111");
+    expect(proBillingHref(null)).toBe("/billing");
   });
 });
