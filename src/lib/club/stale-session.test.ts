@@ -45,7 +45,7 @@ describe("an ended session on a public Network page", () => {
 
   it("names only public Network pages on this site", () => {
     expect(publicNetworkReturn("/network/explore?q=a#x")).toBe("/network/explore?q=a#x");
-    for (const bad of [null, "", "//evil.example/network", "https://evil.example/network", "/network/messages", "/\evil.example"]) expect(publicNetworkReturn(bad)).toBeNull();
+    for (const bad of [null, "", "//evil.example/network", "https://evil.example/network", "/network/messages", "/\\evil.example/network"]) expect(publicNetworkReturn(bad)).toBeNull();
     expect(isSessionCookieName("better-auth.session_token")).toBe(true);
     expect(isSessionCookieName("__Secure-better-auth.session_data")).toBe(true);
     expect(isSessionCookieName("better-auth-session_token")).toBe(true);
