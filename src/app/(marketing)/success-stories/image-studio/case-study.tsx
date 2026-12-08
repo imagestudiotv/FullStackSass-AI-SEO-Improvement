@@ -6,12 +6,15 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { BLOG_CHROME, homePath } from "@/lib/blog/locale";
 import { jsonLdScript } from "@/lib/blog/shared";
+import { CASE_STUDY_UPDATES_COPY } from "@/lib/i18n/case-study-updates";
 import { DEFAULT_LOCALE, localePath, type Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
 import { CASE_STUDY_COPY, CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { siteUrl } from "@/lib/site-url";
+import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
+import { fallbackLang, inLocale, paragraphs, type ImageStudioStory } from "@/lib/success-stories/image-studio-fields";
 import { breadcrumbList, organizationRef } from "@/lib/structured-data";
 import { cn } from "@/lib/utils";
 
@@ -20,8 +23,13 @@ import { cn } from "@/lib/utils";
  * case-study-image-studio.ts holds the numbers and the words): /success-stories/
  * image-studio and /it/success-stories/image-studio and the rest render this.
  *
- * Every figure is drawn from IMAGE_STUDIO, the chart included, so the monthly
- * update is one file and nothing on the page can disagree with it.
+ * The October reading - the starting point, the work, the chart - is drawn
+ * from IMAGE_STUDIO. What the owner edits in Admin -> Success stories ->
+ * Image Studio (lib/success-stories/image-studio-fields.ts; client,
+ * 2026-12-08) comes in as `story`: the headline figures, the "updated" and
+ * "next update" dates, and the monthly updates, newest first, under the
+ * figures. Without it (tests, a build without a database) the page is the
+ * October one (image-studio-defaults.ts).
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -89,8 +97,22 @@ export function caseStudyMetadata(locale: Locale): Metadata {
   };
 }
 
-export function CaseStudyPage({ locale }: { locale: Locale }) {
+export function CaseStudyPage({
+  locale,
+  story,
+  preview = false,
+}: {
+  locale: Locale;
+  /** From the database (lib/success-stories/image-studio-read.ts); none: the October page. */
+  story?: ImageStudioStory;
+  /** The admin preview: draft updates are shown, marked as drafts. */
+  preview?: boolean;
+}) {
   const c = CASE_STUDY_COPY[locale];
+  const u = CASE_STUDY_UPDATES_COPY[locale];
+  const settings = story?.settings ?? imageStudioDefaults();
+  const updates = (story?.updates ?? []).filter((update) => preview || update.published);
+  const monthName = (month: string) => formatDate(utc(`${month}-01`), locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const t = getMessages(locale);
   const d = dates(locale);
   const n = (value: number) => formatNumber(value, locale);
@@ -123,7 +145,7 @@ export function CaseStudyPage({ locale }: { locale: Locale }) {
       url: `${site}${path}`,
       mainEntityOfPage: `${site}${path}`,
       datePublished: s.published,
-      dateModified: s.updated,
+      dateModified: settings.updatedOn,
       author: organizationRef(site),
       publisher: organizationRef(site),
       about: { "@type": "Organization", name: "Image Studio", url: s.site },
@@ -131,14 +153,7 @@ export function CaseStudyPage({ locale }: { locale: Locale }) {
     breadcrumbList(site, trail),
   ];
 
-  const figures = [
-    { value: n(s.dayOne.keywords), label: c.figures.keywords },
-    { value: n(s.plannedArticles), label: c.figures.planned },
-    { value: n(s.writtenArticles), label: format(c.figures.written, { live, scheduled }) },
-    { value: n(s.aiQuestions), label: c.figures.ai },
-    { value: `≈ ${n(s.baseline.clicks)}`, label: c.figures.clicks },
-    { value: `≈ ${n(s.baseline.position)}`, label: c.figures.position },
-  ];
+  const figures = settings.figures.map((figure) => ({ value: figure.value, label: inLocale(figure.label, locale), lang: fallbackLang(figure.label, locale) }));
 
   return (
     <div className="px-4 py-14 sm:py-16">
@@ -163,19 +178,71 @@ export function CaseStudyPage({ locale }: { locale: Locale }) {
           <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">{format(c.eyebrow, { date: d.long(s.started) })}</p>
           <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{c.title}</h1>
           <p className="text-lg text-pretty text-muted-foreground">{c.lede}</p>
-          <p className="text-sm text-muted-foreground">{format(c.updated, { date: d.long(s.updated), next: d.long(s.nextUpdate) })}</p>
+          <p className="text-sm text-muted-foreground">
+            {settings.nextUpdate
+              ? format(c.updated, { date: d.long(settings.updatedOn), next: d.long(settings.nextUpdate) })
+              : format(u.updatedOnly, { date: d.long(settings.updatedOn) })}
+          </p>
         </header>
 
         <section>
           <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
-            {figures.map((figure) => (
-              <div key={figure.label} className="flex flex-col-reverse gap-1 bg-background p-4">
-                <dt className="text-sm text-muted-foreground">{figure.label}</dt>
+            {figures.map((figure, index) => (
+              <div key={index} className="flex flex-col-reverse gap-1 bg-background p-4">
+                <dt lang={figure.lang} className="text-sm text-muted-foreground">
+                  {figure.label}
+                </dt>
                 <dd className="font-mono text-2xl font-medium tracking-tight tabular-nums">{figure.value}</dd>
               </div>
             ))}
           </dl>
         </section>
+
+        {updates.length > 0 ? (
+          <section aria-labelledby="updates" className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1">
+              <h2 id="updates" className="text-2xl font-semibold tracking-tight">
+                {u.title}
+              </h2>
+              <p className="text-muted-foreground">{u.intro}</p>
+            </div>
+            <ol className="flex flex-col border-l-2 border-border">
+              {updates.map((update) => {
+                const month = monthName(update.month);
+                return (
+                  <Step
+                    key={update.id}
+                    when={month}
+                    title={inLocale(update.title, locale)}
+                    titleLang={fallbackLang(update.title, locale)}
+                    draft={preview && !update.published}
+                    data={update.month}
+                  >
+                    <div lang={fallbackLang(update.body, locale)} className="flex flex-col gap-2">
+                      {paragraphs(inLocale(update.body, locale)).map((paragraph, index) => (
+                        <p key={index} className="whitespace-pre-line text-pretty">
+                          {paragraph}
+                        </p>
+                      ))}
+                    </div>
+                    {update.figures.length > 0 ? (
+                      <dl aria-label={format(u.figuresLabel, { month })} className="mt-3 grid gap-3 sm:grid-cols-3">
+                        {update.figures.map((figure, index) => (
+                          <div key={index} className="flex flex-col-reverse gap-0.5 border-t-2 border-foreground pt-2">
+                            <dt lang={fallbackLang(figure.label, locale)} className="text-sm text-muted-foreground">
+                              {inLocale(figure.label, locale)}
+                            </dt>
+                            <dd className="font-mono text-xl text-foreground tabular-nums">{figure.value}</dd>
+                          </div>
+                        ))}
+                      </dl>
+                    ) : null}
+                  </Step>
+                );
+              })}
+            </ol>
+          </section>
+        ) : null}
 
         <section aria-labelledby="client" className="flex flex-col gap-4">
           <h2 id="client" className="text-2xl font-semibold tracking-tight">
@@ -453,13 +520,34 @@ export function CaseStudyPage({ locale }: { locale: Locale }) {
   );
 }
 
-/** One dated step of the work, on the timeline's line. */
-function Step({ when, title, children }: { when: string; title: string; children: ReactNode }) {
+/** One dated step of the work (or one monthly update), on the timeline's line. */
+function Step({
+  when,
+  title,
+  titleLang,
+  draft = false,
+  data,
+  children,
+}: {
+  when: string;
+  title: string;
+  titleLang?: string;
+  /** The admin preview's marker on an update that is not public yet. */
+  draft?: boolean;
+  /** data-month, for the tests. */
+  data?: string;
+  children: ReactNode;
+}) {
   return (
-    <li className="relative flex flex-col gap-1 pb-6 pl-6 last:pb-0">
+    <li data-month={data} className="relative flex flex-col gap-1 pb-6 pl-6 last:pb-0">
       <span aria-hidden="true" className="absolute -left-1.75 top-1.5 size-3 rounded-full border-2 border-primary bg-background" />
-      <span className="font-mono text-xs text-primary tabular-nums">{when}</span>
-      <h3 className="font-semibold">{title}</h3>
+      <span className="font-mono text-xs text-primary tabular-nums">
+        {when}
+        {draft ? <span className="ml-2 rounded-sm bg-warning-soft px-1.5 py-0.5 font-sans font-semibold text-warning">Draft - not on the public page</span> : null}
+      </span>
+      <h3 lang={titleLang} className="font-semibold">
+        {title}
+      </h3>
       <div className="text-muted-foreground">{children}</div>
     </li>
   );
