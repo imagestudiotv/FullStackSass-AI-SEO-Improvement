@@ -30,27 +30,39 @@ function Field({ id, label, hint, children }: { id: string; label: string; hint?
   );
 }
 
-/**
- * The design's "Edit your profile" form (profileModal) as a page section:
- * name, handle, category and country (with suggestions), website, public
- * contact email, short description, about and other website links; and
- * the hide/show switch. The logo and cover are changed with the pencils on
- * the public profile.
- */
-export function ProfileForm({
-  profileId,
-  initial,
-  visible,
-  copy,
-  onSaved,
-}: {
+type ProfileFormProps = {
   profileId: string;
   initial: Values;
   visible: boolean;
   copy: ProfileFormCopy;
   /** After a save, with the (maybe new) handle: the profile modal moves to the new address. */
   onSaved?: (handle: string) => void;
-}) {
+};
+
+/**
+ * The design's "Edit your profile" form (profileModal) as a page section:
+ * name, handle, category and country (with suggestions), website, public
+ * contact email, short description, about and other website links; and
+ * the hide/show switch. The logo and cover are changed with the pencils on
+ * the public profile.
+ *
+ * The fields live in state seeded from `initial`, so the form is keyed by
+ * its profile: an owner of several profiles switching between them on
+ * /network/profile?id= (a client navigation that keeps the component) gets
+ * a fresh form with that profile's values, and Save can never send one
+ * profile's fields to another (8 Dec: Image Studio showed RepGet's values).
+ */
+export function ProfileForm(props: ProfileFormProps) {
+  return <ProfileFields key={props.profileId} {...props} />;
+}
+
+function ProfileFields({
+  profileId,
+  initial,
+  visible,
+  copy,
+  onSaved,
+}: ProfileFormProps) {
   const router = useRouter();
   const [values, setValues] = useState<Values>(initial);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
