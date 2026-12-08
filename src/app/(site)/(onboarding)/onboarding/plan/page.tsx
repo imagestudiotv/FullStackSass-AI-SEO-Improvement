@@ -160,7 +160,7 @@ export default async function OnboardingPlanPage({
 
   /*
     The Network funnel (client, 2026-12-08, repget-funnel-business-pro-preview.html):
-    Free first, then Grow and Scale with the Network Business profile
+    Free first, then Grow and Scale with the Business Pro profile
     included; Free goes on to the profile review, a paid plan to checkout and
     then the dashboard. Never the Grow + Visibility bundle or Launch.
   */

@@ -18,6 +18,7 @@ vi.mock("@/lib/plans/free-plan-actions", () => ({ startFreePlanAction: vi.fn() }
 vi.mock("@/lib/auth-client", () => ({ authClient: { emailOtp: { sendVerificationOtp: vi.fn() } } }));
 vi.mock("@/lib/auth/confirm-email-actions", () => ({ confirmEmail: vi.fn() }));
 
+import { LOCALES } from "@/lib/i18n/config";
 import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
 import { PAYPAL_PENDING_COPY } from "@/lib/i18n/paypal-pending";
 
@@ -98,11 +99,12 @@ describe("the Network funnel's plans", () => {
     expect(html).not.toContain("€89");
   });
 
-  it("puts the Business profile, with its real perks, on the paid cards only", () => {
+  it("puts the Business Pro profile, with its real perks, on the paid cards only", () => {
     const html = render();
-    expect(html.match(/Network Business profile included/g)).toHaveLength(2);
+    expect(html.match(/Business Pro profile included/g)).toHaveLength(2);
     expect(html).toContain("30 daily messages · Advanced analytics · Ad-free Network");
     expect(html).not.toContain("Network Pro");
+    expect(html).not.toContain("Network Business");
   });
 
   it("drops the pricing copy's bold marks", () => {
@@ -137,5 +139,14 @@ describe("the Network funnel's plans", () => {
     expect(html).toContain("3-day free trial for new accounts");
     expect(html).toContain("Then €149 / month after the trial.");
     expect(html).toContain(copy.paypal);
+  });
+});
+
+/* Owner, 2026-12-09: the paid Network product is "Business Pro", in every language. */
+describe("the paid profile's name", () => {
+  it.each(LOCALES)("is Business Pro in %s, never Network Business or Network Pro", (locale) => {
+    const text = JSON.stringify(networkFunnelCopy(locale));
+    expect(text).toContain("Business Pro");
+    expect(text).not.toMatch(/Network[ -]Business|Network Pro/);
   });
 });

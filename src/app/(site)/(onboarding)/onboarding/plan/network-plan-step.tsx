@@ -49,7 +49,7 @@ const plain = (text: string) => text.replace(/\*\*/g, "");
  * (planDisplayPrice, the same function checkout and /pricing use), the
  * saving worked out from the two prices charged, the plans' own lists, the
  * Free plan's limits. No Launch, no Grow + Visibility (client: not in this
- * funnel). A paid plan includes the Network Business profile
+ * funnel). A paid plan includes the Business Pro profile
  * (lib/club/pay-config.ts PRO_INCLUDED_TIERS), with its real perks.
  *
  * Free starts at once (an emailed code first when the address is not

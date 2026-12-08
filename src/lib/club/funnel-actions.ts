@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * "Approve & publish" on the Network funnel's profile review. The member must
  * be able to act as the profile (lib/club/ownership.ts); the website the
  * funnel read is the profile's website, and the public email is kept only
- * for a Business profile (Network Pro, from a paid plan) - as the profile
+ * for a Business Pro profile (from a paid plan) - as the profile
  * page already does. Then to the Network, which says the profile is
  * published.
  */
