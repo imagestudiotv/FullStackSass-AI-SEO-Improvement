@@ -14,6 +14,8 @@
  * share them (no database, no provider SDK).
  */
 
+import type { WebsiteProjectKind } from "@/lib/website-projects/shared";
+
 import { BUY_CREDITS_PATH } from "./buy-credits";
 
 /** The inactive add-on every quote top-up is recorded under (addon_purchases.addon_id). */
@@ -102,7 +104,7 @@ export type TopUpStatus = "open" | "paid" | "failed";
 export type QuoteTopUpOffer = {
   projectId: string;
   revision: string;
-  kind: "new" | "redesign";
+  kind: WebsiteProjectKind;
   /** The quote's price in credits. */
   quoteCredits: number;
   /** What the workspace can spend now. */

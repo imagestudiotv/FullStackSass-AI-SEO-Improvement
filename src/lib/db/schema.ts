@@ -2856,6 +2856,12 @@ export const addonPurchasesRelations = relations(addonPurchases, ({ one }) => ({
  * second order, and the spend key "addon:<id>" refuses a second debit.
  *
  * quote_requested -> quoted -> paid -> fulfilled, or declined before payment.
+ *
+ * THE WORKSPACE (Dec 8 ticket, migration website_project_workspace): the
+ * status above stays the commercial state (no quote / quoted / paid /
+ * delivered / declined); `stage` is where the work is, 0-5, named per track
+ * (lib/website-projects/workspace-shared.ts). The conversation, files and
+ * approvals are in website_project_messages and website_project_files.
  */
 export const websiteProjects = pgTable(
   "website_projects",
@@ -2864,9 +2870,34 @@ export const websiteProjects = pgTable(
     organizationId: organizationId(),
     /** Who asked. */
     userId: userId(),
-    /** "new" | "redesign". */
+    /** "new" | "redesign" | "improvements". */
     kind: text("kind").notNull(),
     status: text("status").default("quote_requested").notNull(),
+    /** The business or project name the customer gave (the workspace's name for older rows). */
+    name: text("name"),
+    /** The website type (creation) or the improvement focus (improvements); workspace-shared.ts. */
+    siteType: text("site_type"),
+    /** The fixed concept template the customer saw, when one was chosen (no AI). */
+    conceptTemplate: text("concept_template"),
+    /** The desired domain (new website) or the existing website's address. */
+    domain: text("domain"),
+    /** 0-5: where the work is (workspace-shared.ts STAGE_NAMES_EN). */
+    stage: integer("stage").default(0).notNull(),
+    /** The team member leading it, as the team writes their name. */
+    assignee: text("assignee"),
+    /** The quote's title ("Website development"); the quote itself is scope + credit_cost. */
+    quoteTitle: text("quote_title"),
+    /** The live address given at handover. */
+    finalUrl: text("final_url"),
+    /** The last message from anyone, for the inbox's order. */
+    lastMessageAt: timestamp("last_message_at").defaultNow().notNull(),
+    /** The last message the customer sent; newer than team_read_at = unread for the team. */
+    lastClientMessageAt: timestamp("last_client_message_at"),
+    /** The last message the team showed the customer; newer than client_read_at = unread for them. */
+    lastTeamMessageAt: timestamp("last_team_message_at"),
+    /** When the team, and the customer, last opened the conversation. */
+    teamReadAt: timestamp("team_read_at"),
+    clientReadAt: timestamp("client_read_at"),
     /** One per form opened, so a double click or a retried request makes one project. */
     requestKey: text("request_key").notNull(),
     brief: text("brief").notNull(),
@@ -2899,7 +2930,13 @@ export const websiteProjects = pgTable(
     uniqueIndex("website_projects_request_key").on(table.organizationId, table.requestKey),
     index("website_projects_org_idx").on(table.organizationId, table.createdAt),
     index("website_projects_status_idx").on(table.status, table.createdAt),
-    check("website_projects_kind_check", sql`${table.kind} in ('new', 'redesign')`),
+    index("website_projects_activity_idx").on(table.lastMessageAt),
+    check("website_projects_kind_check", sql`${table.kind} in ('new', 'redesign', 'improvements')`),
+    check("website_projects_stage_check", sql`${table.stage} between 0 and 5`),
+    // Work starts once the quote is paid: no stage past the proposal before that.
+    check("website_projects_stage_paid_check", sql`${table.stage} <= 1 or ${table.status} in ('paid', 'fulfilled')`),
+    // Launched / completed is the handover, and nothing else.
+    check("website_projects_final_stage_check", sql`(${table.stage} = 5) = (${table.status} = 'fulfilled')`),
     check("website_projects_status_check", sql`${table.status} in ('quote_requested', 'quoted', 'paid', 'fulfilled', 'declined')`),
     // The rules a bug must not be able to break: no price, no quote; no credits, not paid.
     check("website_projects_cost_check", sql`${table.creditCost} is null or ${table.creditCost} > 0`),
@@ -2910,6 +2947,100 @@ export const websiteProjects = pgTable(
     check(
       "website_projects_paid_check",
       sql`${table.status} not in ('paid', 'fulfilled') or (${table.creditsPaid} > 0 and ${table.paidAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * A file in a project's conversation (Dec 8 ticket): pictures, PDF, Word, ZIP,
+ * at most 10 MB, in the private "website-project-files" bucket under
+ * storage_path, served only through a signed link after the reader's access
+ * is checked (lib/website-projects/files.ts). Uploaded straight from the
+ * browser to a signed address: "pending" until the server has checked what
+ * arrived, then "ready". The retention job deletes the stored file six months
+ * after the project ends and marks the row "deleted" (the message stays).
+ */
+export const websiteProjectFiles = pgTable(
+  "website_project_files",
+  {
+    id: pk(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => websiteProjects.id, { onDelete: "cascade" }),
+    organizationId: organizationId(),
+    /** Who uploaded it. */
+    userId: userId(),
+    /** "client" | "team". */
+    author: text("author").notNull(),
+    /** Visible to the team only. */
+    internal: boolean("internal").default(false).notNull(),
+    storagePath: text("storage_path").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    /** "pending" | "ready" | "deleted". */
+    status: text("status").default("pending").notNull(),
+    deletedAt: timestamp("deleted_at"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("website_project_files_path_key").on(table.storagePath),
+    index("website_project_files_project_idx").on(table.projectId, table.createdAt),
+    check("website_project_files_author_check", sql`${table.author} in ('client', 'team')`),
+    check("website_project_files_status_check", sql`${table.status} in ('pending', 'ready', 'deleted')`),
+    check("website_project_files_size_check", sql`${table.sizeBytes} > 0 and ${table.sizeBytes} <= 10485760`),
+    check("website_project_files_internal_check", sql`not ${table.internal} or ${table.author} = 'team'`),
+  ],
+);
+
+/**
+ * One entry in a project's conversation (Dec 8 ticket). `kind` says what it
+ * is: a message, a file, the quote (each version), an approval request, a
+ * progress update or stage change, the concept, the handover. "internal"
+ * entries are the team's notes, never shown to the customer.
+ *
+ * status: a quote "open" | "paid" | "replaced"; an approval "pending" |
+ * "approved" | "revision" (the customer's answer in response).
+ */
+export const websiteProjectMessages = pgTable(
+  "website_project_messages",
+  {
+    id: pk(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => websiteProjects.id, { onDelete: "cascade" }),
+    organizationId: organizationId(),
+    /** "client" | "team" | "system". */
+    author: text("author").notNull(),
+    userId: userId(),
+    /** The team member's name as shown, when the team wrote it. */
+    authorName: text("author_name"),
+    kind: text("kind").default("text").notNull(),
+    body: text("body"),
+    internal: boolean("internal").default(false).notNull(),
+    fileId: uuid("file_id").references(() => websiteProjectFiles.id, { onDelete: "set null" }),
+    title: text("title"),
+    details: text("details"),
+    credits: integer("credits"),
+    stage: integer("stage"),
+    status: text("status"),
+    response: text("response"),
+    respondedAt: timestamp("responded_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("website_project_messages_project_idx").on(table.projectId, table.createdAt),
+    check("website_project_messages_author_check", sql`${table.author} in ('client', 'team', 'system')`),
+    check(
+      "website_project_messages_kind_check",
+      sql`${table.kind} in ('text', 'file', 'quote', 'approval', 'progress', 'concept', 'handover')`,
+    ),
+    check("website_project_messages_internal_check", sql`not ${table.internal} or ${table.author} = 'team'`),
+    check("website_project_messages_stage_check", sql`${table.stage} is null or ${table.stage} between 0 and 5`),
+    check("website_project_messages_credits_check", sql`${table.kind} <> 'quote' or ${table.credits} > 0`),
+    check(
+      "website_project_messages_status_check",
+      sql`(${table.kind} = 'quote' and ${table.status} in ('open', 'paid', 'replaced')) or (${table.kind} = 'approval' and ${table.status} in ('pending', 'approved', 'revision')) or (${table.kind} not in ('quote', 'approval') and ${table.status} is null)`,
     ),
   ],
 );

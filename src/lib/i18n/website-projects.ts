@@ -98,9 +98,10 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     buyCredits: "Buy credits",
     options: {
       new: { title: "New website", body: "No website or domain yet? Tell us about your business and what the site should do.", cta: "Request a quote" },
-      redesign: { title: "Website redesign", body: "Have a site that needs a serious upgrade? Tell us what is not working and what you want instead.", cta: "Request a quote" },
+      redesign: { title: "Website redesign", body: "Have a site that needs a serious upgrade? Tell us what is not working and what you want instead. This is design only: for fixes, choose Website improvements.", cta: "Request a quote" },
+      improvements: { title: "Website improvements", body: "Have a website that is slow, shows errors or is hard to use? Tell us what needs attention and we will agree the fixes with you.", cta: "Request a quote" },
     },
-    formTitle: { new: "Request a quote for a new website", redesign: "Request a quote for a redesign" },
+    formTitle: { new: "Request a quote for a new website", redesign: "Request a quote for a redesign", improvements: "Request a quote for website improvements" },
     formHelp: "This asks for a quote and costs nothing. Our team reviews it and agrees the scope with you.",
     fields: {
       brief: { label: "Your brief", hint: "Your business, who the site is for and what it should achieve." },
@@ -128,7 +129,7 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     listTitle: "Your projects",
     listHelp: "Where each request stands.",
     listEmpty: "No projects yet. Choose an option above to send your first brief.",
-    kind: { new: "New website", redesign: "Website redesign" },
+    kind: { new: "New website", redesign: "Website redesign", improvements: "Website improvements" },
     status: {
       quote_requested: { label: "Quote requested", help: "Our team is reviewing your brief. Nothing has been charged and nothing has been ordered yet." },
       quoted: { label: "Quote ready", help: "Check the scope and the price. Paying in credits accepts the quote." },
@@ -175,7 +176,8 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     },
     addons: {
       new: { name: "New website", description: "Our team builds a website for you. Send a brief and we will agree the scope and quote a price in credits." },
-      redesign: { name: "Website redesign", description: "Our team redesigns your current website. Send a brief and we will agree the scope and quote a price in credits." },
+      redesign: { name: "Website redesign", description: "Our team redesigns your current website. Send a brief and we will agree the scope and quote a price in credits. This is design only: for fixes, choose Website improvements." },
+      improvements: { name: "Website improvements", description: "Our team fixes and improves your existing website: speed, errors, mobile use and search foundations. Send a request and we will agree the scope and quote a price in credits." },
     },
   },
   es: {
@@ -187,9 +189,10 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     buyCredits: "Comprar créditos",
     options: {
       new: { title: "Sitio web nuevo", body: "¿Aún no tiene sitio web ni dominio? Cuéntenos sobre su negocio y qué debe hacer el sitio.", cta: "Solicitar presupuesto" },
-      redesign: { title: "Rediseño web", body: "¿Su sitio necesita una mejora seria? Cuéntenos qué no funciona y qué desea en su lugar.", cta: "Solicitar presupuesto" },
+      redesign: { title: "Rediseño web", body: "¿Su sitio necesita una mejora seria? Cuéntenos qué no funciona y qué desea en su lugar. Es solo diseño: para correcciones, elija Mejoras web.", cta: "Solicitar presupuesto" },
+      improvements: { title: "Mejoras web", body: "¿Su sitio es lento, muestra errores o es difícil de usar? Cuéntenos qué necesita atención y acordaremos las correcciones con usted.", cta: "Solicitar presupuesto" },
     },
-    formTitle: { new: "Solicitar presupuesto para un sitio web nuevo", redesign: "Solicitar presupuesto para un rediseño" },
+    formTitle: { new: "Solicitar presupuesto para un sitio web nuevo", redesign: "Solicitar presupuesto para un rediseño", improvements: "Solicitar presupuesto para mejoras web" },
     formHelp: "Esto solicita un presupuesto y no cuesta nada. Nuestro equipo lo revisa y acuerda el alcance con usted.",
     fields: {
       brief: { label: "Su briefing", hint: "Su negocio, a quién se dirige el sitio y qué debe conseguir." },
@@ -217,7 +220,7 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     listTitle: "Sus proyectos",
     listHelp: "En qué punto está cada solicitud.",
     listEmpty: "Aún no hay proyectos. Elija una opción arriba para enviar su primer briefing.",
-    kind: { new: "Sitio web nuevo", redesign: "Rediseño web" },
+    kind: { new: "Sitio web nuevo", redesign: "Rediseño web", improvements: "Mejoras web" },
     status: {
       quote_requested: { label: "Presupuesto solicitado", help: "Nuestro equipo está revisando su briefing. Aún no se ha cobrado ni pedido nada." },
       quoted: { label: "Presupuesto listo", help: "Revise el alcance y el precio. Al pagar en créditos acepta el presupuesto." },
@@ -264,7 +267,8 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     },
     addons: {
       new: { name: "Sitio web nuevo", description: "Nuestro equipo crea un sitio web para usted. Envíe un briefing y acordaremos el alcance y un precio en créditos." },
-      redesign: { name: "Rediseño web", description: "Nuestro equipo rediseña su sitio actual. Envíe un briefing y acordaremos el alcance y un precio en créditos." },
+      redesign: { name: "Rediseño web", description: "Nuestro equipo rediseña su sitio actual. Envíe un briefing y acordaremos el alcance y un precio en créditos. Es solo diseño: para correcciones, elija Mejoras web." },
+      improvements: { name: "Mejoras web", description: "Nuestro equipo corrige y mejora su sitio actual: velocidad, errores, uso en móviles y bases para buscadores. Envíe una solicitud y acordaremos el alcance y un precio en créditos." },
     },
   },
   fr: {
@@ -276,9 +280,10 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     buyCredits: "Acheter des crédits",
     options: {
       new: { title: "Nouveau site web", body: "Pas encore de site ni de domaine ? Parlez-nous de votre activité et de ce que le site doit faire.", cta: "Demander un devis" },
-      redesign: { title: "Refonte de site web", body: "Votre site a besoin d'une vraie remise à niveau ? Dites-nous ce qui ne fonctionne pas et ce que vous souhaitez.", cta: "Demander un devis" },
+      redesign: { title: "Refonte de site web", body: "Votre site a besoin d'une vraie remise à niveau ? Dites-nous ce qui ne fonctionne pas et ce que vous souhaitez. Il s'agit uniquement du design : pour des corrections, choisissez Améliorations du site.", cta: "Demander un devis" },
+      improvements: { title: "Améliorations du site", body: "Votre site est lent, affiche des erreurs ou est difficile à utiliser ? Dites-nous ce qui doit être revu et nous conviendrons des corrections avec vous.", cta: "Demander un devis" },
     },
-    formTitle: { new: "Demander un devis pour un nouveau site", redesign: "Demander un devis pour une refonte" },
+    formTitle: { new: "Demander un devis pour un nouveau site", redesign: "Demander un devis pour une refonte", improvements: "Demander un devis pour des améliorations du site" },
     formHelp: "Cette demande de devis est gratuite. Notre équipe l'examine et convient du périmètre avec vous.",
     fields: {
       brief: { label: "Votre brief", hint: "Votre activité, à qui s'adresse le site et ce qu'il doit accomplir." },
@@ -306,7 +311,7 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     listTitle: "Vos projets",
     listHelp: "Où en est chaque demande.",
     listEmpty: "Aucun projet pour l'instant. Choisissez une option ci-dessus pour envoyer votre premier brief.",
-    kind: { new: "Nouveau site web", redesign: "Refonte de site web" },
+    kind: { new: "Nouveau site web", redesign: "Refonte de site web", improvements: "Améliorations du site" },
     status: {
       quote_requested: { label: "Devis demandé", help: "Notre équipe examine votre brief. Rien n'a été débité ni commandé pour l'instant." },
       quoted: { label: "Devis prêt", help: "Vérifiez le périmètre et le prix. Payer en crédits vaut acceptation du devis." },
@@ -353,7 +358,8 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     },
     addons: {
       new: { name: "Nouveau site web", description: "Notre équipe crée un site pour vous. Envoyez un brief et nous conviendrons du périmètre et d'un prix en crédits." },
-      redesign: { name: "Refonte de site web", description: "Notre équipe refond votre site actuel. Envoyez un brief et nous conviendrons du périmètre et d'un prix en crédits." },
+      redesign: { name: "Refonte de site web", description: "Notre équipe refond votre site actuel. Envoyez un brief et nous conviendrons du périmètre et d'un prix en crédits. Il s'agit uniquement du design : pour des corrections, choisissez Améliorations du site." },
+      improvements: { name: "Améliorations du site", description: "Notre équipe corrige et améliore votre site actuel : vitesse, erreurs, usage mobile et bases du référencement. Envoyez une demande et nous conviendrons du périmètre et d'un prix en crédits." },
     },
   },
   it: {
@@ -365,9 +371,10 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     buyCredits: "Acquista crediti",
     options: {
       new: { title: "Nuovo sito web", body: "Non ha ancora un sito o un dominio? Ci parli della sua attività e di cosa deve fare il sito.", cta: "Richiedi un preventivo" },
-      redesign: { title: "Redesign del sito", body: "Il suo sito ha bisogno di un vero salto di qualità? Ci dica cosa non funziona e cosa desidera.", cta: "Richiedi un preventivo" },
+      redesign: { title: "Redesign del sito", body: "Il suo sito ha bisogno di un vero salto di qualità? Ci dica cosa non funziona e cosa desidera. Riguarda solo il design: per le correzioni scelga Miglioramenti del sito.", cta: "Richiedi un preventivo" },
+      improvements: { title: "Miglioramenti del sito", body: "Il suo sito è lento, mostra errori o è difficile da usare? Ci dica cosa va sistemato e concorderemo con lei gli interventi.", cta: "Richiedi un preventivo" },
     },
-    formTitle: { new: "Richiedi un preventivo per un nuovo sito", redesign: "Richiedi un preventivo per un redesign" },
+    formTitle: { new: "Richiedi un preventivo per un nuovo sito", redesign: "Richiedi un preventivo per un redesign", improvements: "Richiedi un preventivo per miglioramenti del sito" },
     formHelp: "Questa richiesta di preventivo è gratuita. Il nostro team la esamina e concorda l'ambito con lei.",
     fields: {
       brief: { label: "Il suo brief", hint: "La sua attività, a chi si rivolge il sito e cosa deve ottenere." },
@@ -395,7 +402,7 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     listTitle: "I suoi progetti",
     listHelp: "A che punto è ogni richiesta.",
     listEmpty: "Ancora nessun progetto. Scelga un'opzione qui sopra per inviare il suo primo brief.",
-    kind: { new: "Nuovo sito web", redesign: "Redesign del sito" },
+    kind: { new: "Nuovo sito web", redesign: "Redesign del sito", improvements: "Miglioramenti del sito" },
     status: {
       quote_requested: { label: "Preventivo richiesto", help: "Il nostro team sta esaminando il suo brief. Finora non è stato addebitato né ordinato nulla." },
       quoted: { label: "Preventivo pronto", help: "Controlli l'ambito e il prezzo. Pagando in crediti accetta il preventivo." },
@@ -442,7 +449,8 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     },
     addons: {
       new: { name: "Nuovo sito web", description: "Il nostro team crea un sito per lei. Invii un brief e concorderemo l'ambito e un prezzo in crediti." },
-      redesign: { name: "Redesign del sito", description: "Il nostro team ridisegna il suo sito attuale. Invii un brief e concorderemo l'ambito e un prezzo in crediti." },
+      redesign: { name: "Redesign del sito", description: "Il nostro team ridisegna il suo sito attuale. Invii un brief e concorderemo l'ambito e un prezzo in crediti. Riguarda solo il design: per le correzioni scelga Miglioramenti del sito." },
+      improvements: { name: "Miglioramenti del sito", description: "Il nostro team corregge e migliora il suo sito attuale: velocità, errori, uso da mobile e basi per i motori di ricerca. Invii una richiesta e concorderemo l'ambito e un prezzo in crediti." },
     },
   },
   de: {
@@ -454,9 +462,10 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     buyCredits: "Credits kaufen",
     options: {
       new: { title: "Neue Website", body: "Noch keine Website oder Domain? Erzählen Sie uns von Ihrem Unternehmen und was die Website leisten soll.", cta: "Angebot anfordern" },
-      redesign: { title: "Website-Redesign", body: "Ihre Website braucht ein echtes Upgrade? Sagen Sie uns, was nicht funktioniert und was Sie stattdessen möchten.", cta: "Angebot anfordern" },
+      redesign: { title: "Website-Redesign", body: "Ihre Website braucht ein echtes Upgrade? Sagen Sie uns, was nicht funktioniert und was Sie stattdessen möchten. Nur Design: Für Korrekturen wählen Sie Website-Verbesserungen.", cta: "Angebot anfordern" },
+      improvements: { title: "Website-Verbesserungen", body: "Ist Ihre Website langsam, zeigt Fehler oder ist schwer zu bedienen? Sagen Sie uns, was verbessert werden muss, und wir stimmen die Korrekturen mit Ihnen ab.", cta: "Angebot anfordern" },
     },
-    formTitle: { new: "Angebot für eine neue Website anfordern", redesign: "Angebot für ein Redesign anfordern" },
+    formTitle: { new: "Angebot für eine neue Website anfordern", redesign: "Angebot für ein Redesign anfordern", improvements: "Angebot für Website-Verbesserungen anfordern" },
     formHelp: "Diese Angebotsanfrage ist kostenlos. Unser Team prüft sie und stimmt den Umfang mit Ihnen ab.",
     fields: {
       brief: { label: "Ihr Briefing", hint: "Ihr Unternehmen, für wen die Website ist und was sie erreichen soll." },
@@ -484,7 +493,7 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     listTitle: "Ihre Projekte",
     listHelp: "Wo jede Anfrage steht.",
     listEmpty: "Noch keine Projekte. Wählen Sie oben eine Option, um Ihr erstes Briefing zu senden.",
-    kind: { new: "Neue Website", redesign: "Website-Redesign" },
+    kind: { new: "Neue Website", redesign: "Website-Redesign", improvements: "Website-Verbesserungen" },
     status: {
       quote_requested: { label: "Angebot angefordert", help: "Unser Team prüft Ihr Briefing. Bisher wurde nichts abgebucht und nichts bestellt." },
       quoted: { label: "Angebot bereit", help: "Prüfen Sie Umfang und Preis. Mit der Zahlung in Credits nehmen Sie das Angebot an." },
@@ -531,7 +540,8 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     },
     addons: {
       new: { name: "Neue Website", description: "Unser Team erstellt eine Website für Sie. Senden Sie ein Briefing, und wir vereinbaren Umfang und Preis in Credits." },
-      redesign: { name: "Website-Redesign", description: "Unser Team überarbeitet Ihre aktuelle Website. Senden Sie ein Briefing, und wir vereinbaren Umfang und Preis in Credits." },
+      redesign: { name: "Website-Redesign", description: "Unser Team überarbeitet Ihre aktuelle Website. Senden Sie ein Briefing, und wir vereinbaren Umfang und Preis in Credits. Nur Design: Für Korrekturen wählen Sie Website-Verbesserungen." },
+      improvements: { name: "Website-Verbesserungen", description: "Unser Team korrigiert und verbessert Ihre bestehende Website: Geschwindigkeit, Fehler, mobile Nutzung und Suchgrundlagen. Senden Sie eine Anfrage, und wir vereinbaren Umfang und Preis in Credits." },
     },
   },
   ro: {
@@ -543,9 +553,10 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     buyCredits: "Cumpărați credite",
     options: {
       new: { title: "Site nou", body: "Nu aveți încă un site sau un domeniu? Spuneți-ne despre afacerea dumneavoastră și ce ar trebui să facă site-ul.", cta: "Cereți o ofertă" },
-      redesign: { title: "Reproiectarea site-ului", body: "Aveți un site care are nevoie de o îmbunătățire serioasă? Spuneți-ne ce nu funcționează și ce ați dori în schimb.", cta: "Cereți o ofertă" },
+      redesign: { title: "Reproiectarea site-ului", body: "Aveți un site care are nevoie de o îmbunătățire serioasă? Spuneți-ne ce nu funcționează și ce ați dori în schimb. Doar design: pentru remedieri, alegeți Îmbunătățiri website.", cta: "Cereți o ofertă" },
+      improvements: { title: "Îmbunătățiri website", body: "Site-ul dumneavoastră este lent, afișează erori sau este greu de folosit? Spuneți-ne ce trebuie rezolvat și vom stabili împreună remedierile.", cta: "Cereți o ofertă" },
     },
-    formTitle: { new: "Cereți o ofertă pentru un site nou", redesign: "Cereți o ofertă pentru reproiectare" },
+    formTitle: { new: "Cereți o ofertă pentru un site nou", redesign: "Cereți o ofertă pentru reproiectare", improvements: "Cereți o ofertă pentru îmbunătățiri website" },
     formHelp: "Cererea de ofertă este gratuită. Echipa noastră o analizează și stabilește sfera de lucru împreună cu dumneavoastră.",
     fields: {
       brief: { label: "Descrierea proiectului", hint: "Afacerea dumneavoastră, cui se adresează site-ul și ce ar trebui să realizeze." },
@@ -573,7 +584,7 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     listTitle: "Proiectele dumneavoastră",
     listHelp: "Stadiul fiecărei cereri.",
     listEmpty: "Încă nu aveți proiecte. Alegeți o opțiune de mai sus pentru a trimite prima descriere.",
-    kind: { new: "Site nou", redesign: "Reproiectarea site-ului" },
+    kind: { new: "Site nou", redesign: "Reproiectarea site-ului", improvements: "Îmbunătățiri website" },
     status: {
       quote_requested: { label: "Ofertă cerută", help: "Echipa noastră analizează descrierea. Nu s-a perceput nimic și nu s-a comandat încă nimic." },
       quoted: { label: "Ofertă pregătită", help: "Verificați sfera de lucru și prețul. Plata în credite înseamnă acceptarea ofertei." },
@@ -620,7 +631,8 @@ export const WEBSITE_PROJECT_COPY: Record<Locale, WebsiteProjectCopy> = {
     },
     addons: {
       new: { name: "Site nou", description: "Echipa noastră vă creează un site. Trimiteți o descriere, iar noi stabilim sfera de lucru și vă comunicăm prețul în credite." },
-      redesign: { name: "Reproiectarea site-ului", description: "Echipa noastră vă reproiectează site-ul actual. Trimiteți o descriere, iar noi stabilim sfera de lucru și vă comunicăm prețul în credite." },
+      redesign: { name: "Reproiectarea site-ului", description: "Echipa noastră vă reproiectează site-ul actual. Trimiteți o descriere, iar noi stabilim sfera de lucru și vă comunicăm prețul în credite. Doar design: pentru remedieri, alegeți Îmbunătățiri website." },
+      improvements: { name: "Îmbunătățiri website", description: "Echipa noastră remediază și îmbunătățește site-ul dumneavoastră actual: viteză, erori, utilizare pe mobil și baze pentru căutare. Trimiteți o cerere, iar noi stabilim sfera de lucru și vă comunicăm prețul în credite." },
     },
   },
 };
