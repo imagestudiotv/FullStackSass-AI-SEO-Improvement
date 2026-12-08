@@ -6,7 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { requestClubBackfill, setClubPostRemoved, setForceNofollow } from "@/lib/admin/growth-club";
+import { requestClubBackfill, setClubPostRemoved, setClubProfileRemoved, setForceNofollow } from "@/lib/admin/growth-club";
 
 /** The one switch: every Network link nofollow (Daniel, 2026-12-04). */
 export function NofollowSwitch({ enabled, changed }: { enabled: boolean; changed: string }) {
@@ -82,6 +82,30 @@ export function PostRemoveButton({ postId, removed }: { postId: string; removed:
       }
     >
       {removed ? "Restore" : "Remove"}
+    </Button>
+  );
+}
+
+/** Puts a profile removed from the Network (the Explore X) back, visible. */
+export function ProfileRestoreButton({ profileId }: { profileId: string }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={pending}
+      onClick={() =>
+        start(async () => {
+          const result = await setClubProfileRemoved(profileId, false).catch(() => null);
+          if (result?.ok) toast.success("Profile restored: it is back in the Network.");
+          else toast.error(result && !result.ok ? result.error : "The server did not finish this. Try again.");
+          router.refresh();
+        })
+      }
+    >
+      Restore
     </Button>
   );
 }

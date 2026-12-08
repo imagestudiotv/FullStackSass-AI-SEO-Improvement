@@ -13,7 +13,12 @@ import type { Executor } from "@/lib/db/types";
  * profile (blog_profiles.owner_user_id, the agency account). Someone invited
  * to work on one website is not a member of its workspace and does not speak
  * for the business.
+ *
+ * A profile an administrator removed (spam, lib/club/profiles.ts
+ * removeClubProfile) is nobody's to act as until it is restored.
  */
+
+const notRemoved = sql`${clubProfiles.visibility} <> 'removed'`;
 
 export type OwnedProfile = {
   id: string;
@@ -39,9 +44,12 @@ export async function ownedProfiles(userId: string, executor: Executor = db): Pr
     })
     .from(clubProfiles)
     .where(
-      or(
-        inArray(clubProfiles.organizationId, executor.select({ id: member.organizationId }).from(member).where(eq(member.userId, userId))),
-        inArray(clubProfiles.blogProfileId, executor.select({ id: blogProfiles.id }).from(blogProfiles).where(eq(blogProfiles.ownerUserId, userId))),
+      and(
+        notRemoved,
+        or(
+          inArray(clubProfiles.organizationId, executor.select({ id: member.organizationId }).from(member).where(eq(member.userId, userId))),
+          inArray(clubProfiles.blogProfileId, executor.select({ id: blogProfiles.id }).from(blogProfiles).where(eq(blogProfiles.ownerUserId, userId))),
+        ),
       ),
     )
     .orderBy(sql`case when ${clubProfiles.visibility} = 'visible' then 0 else 1 end`, asc(clubProfiles.createdAt), asc(clubProfiles.id));
@@ -56,6 +64,7 @@ export async function canActAs(userId: string, profileId: string, executor: Exec
     .where(
       and(
         eq(clubProfiles.id, profileId),
+        notRemoved,
         or(
           inArray(clubProfiles.organizationId, executor.select({ id: member.organizationId }).from(member).where(eq(member.userId, userId))),
           inArray(clubProfiles.blogProfileId, executor.select({ id: blogProfiles.id }).from(blogProfiles).where(eq(blogProfiles.ownerUserId, userId))),

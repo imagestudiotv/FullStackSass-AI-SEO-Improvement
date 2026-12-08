@@ -4933,9 +4933,12 @@ export const clubProfiles = pgTable(
     websiteUrl: text("website_url"),
     category: text("category"),
     country: text("country"),
-    /** "visible" | "hidden". */
+    /** "visible" | "hidden" | "removed" (an administrator took it out of the Network as spam; Restore in Admin -> Growth Club). */
     visibility: text("visibility").default("visible").notNull(),
     hiddenAt: timestamp("hidden_at"),
+    /** Set with visibility "removed": when, and the administrator (email, like club_posts.removed_by). */
+    removedAt: timestamp("removed_at"),
+    removedBy: text("removed_by"),
     /** "plan" | "purchase" | "badge" | "none" - resolved (lib/club/dofollow.ts). */
     dofollowSource: text("dofollow_source").default("none").notNull(),
     /** When the resolved source ends; null with "none" or a forever purchase. */
@@ -4968,7 +4971,7 @@ export const clubProfiles = pgTable(
     uniqueIndex("club_profiles_blog_profile_uidx").on(table.blogProfileId),
     index("club_profiles_org_idx").on(table.organizationId),
     index("club_profiles_listing_idx").on(table.visibility, table.dofollowSource),
-    check("club_profiles_visibility_check", sql`${table.visibility} in ('visible', 'hidden')`),
+    check("club_profiles_visibility_check", sql`${table.visibility} in ('visible', 'hidden', 'removed')`),
     check("club_profiles_dofollow_source_check", sql`${table.dofollowSource} in ('plan', 'purchase', 'badge', 'none')`),
     check("club_profiles_handle_check", sql`${table.handle} ~ '^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$'`),
   ],

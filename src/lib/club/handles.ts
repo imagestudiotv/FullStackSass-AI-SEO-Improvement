@@ -76,15 +76,39 @@ const TEST_WORDS = /(^|[^a-z])(test|testing|demo|sample|example|asdf|qwerty|dumm
 const LOCAL_HOSTS = /(^|\.)(localhost|local|test|example|invalid|internal)$|^\d{1,3}(\.\d{1,3}){3}$/i;
 
 /**
+ * Social networks and platforms: an address there is a page on someone
+ * else's site, not the member's own website (Daniel, 2026-12-08: a
+ * "vm.tiktok.com" profile in the directory). The host itself and every
+ * subdomain (vm.tiktok.com, m.facebook.com, apps.shopify.com). A shop on
+ * its own subdomain of a store builder (name.myshopify.com) is the
+ * member's site and stays.
+ */
+export const PLATFORM_HOSTS: readonly string[] = [
+  "facebook.com", "fb.com", "fb.me", "instagram.com", "threads.net", "tiktok.com", "linkedin.com", "lnkd.in",
+  "youtube.com", "youtu.be", "x.com", "twitter.com", "t.co", "pinterest.com", "pin.it", "snapchat.com", "reddit.com",
+  "tumblr.com", "telegram.org", "t.me", "whatsapp.com", "wa.me", "discord.com", "discord.gg", "twitch.tv", "vimeo.com",
+  "shopify.com", "amazon.com", "etsy.com", "ebay.com", "fiverr.com", "upwork.com", "linktr.ee", "bit.ly", "tinyurl.com",
+  "google.com", "goo.gl", "g.page", "apple.com", "play.google.com", "medium.com", "github.com", "wikipedia.org",
+];
+
+/** Whether a host is a social network or platform (PLATFORM_HOSTS), with or without a subdomain. */
+export function isPlatformHost(host: string): boolean {
+  const clean = String(host ?? "").trim().toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+  if (!clean) return false;
+  return PLATFORM_HOSTS.some((platform) => clean === platform || clean.endsWith(`.${platform}`));
+}
+
+/**
  * Whether a website gets a public profile (Daniel: "leave out obvious
  * test/broken ones - status failed, no domain, names like 'test',
- * '<h1>TEST</h1>'").
+ * '<h1>TEST</h1>'"; 2026-12-08: and no social network or platform page).
  */
 export function isListableWebsite(site: { domain: string | null; brandName: string | null; status: string }): boolean {
   if (site.status === "failed") return false;
   const domain = String(site.domain ?? "").trim().toLowerCase();
   if (!domain || !domain.includes(".")) return false;
   if (LOCAL_HOSTS.test(domain)) return false;
+  if (isPlatformHost(domain.replace(/^https?:\/\//, "").split(/[/?#:]/)[0])) return false;
   const name = String(site.brandName ?? "");
   if (/[<>]/.test(name)) return false;
   if (TEST_WORDS.test(name) || TEST_WORDS.test(domainLabel(domain))) return false;

@@ -439,7 +439,8 @@ export async function miniRanking(limit = 3, executor: Executor = db): Promise<C
 
 export type ClubProfilePage = ClubCard & {
   about: string | null;
-  visibility: "visible" | "hidden";
+  /** "removed": an administrator took it out (a 404 for everyone). */
+  visibility: "visible" | "hidden" | "removed";
   organizationId: string | null;
   websiteId: string | null;
   following: number;
@@ -473,7 +474,7 @@ export async function getProfileByHandle(handle: string, executor: Executor = db
   return {
     ...card(rest),
     about,
-    visibility: visibility === "hidden" ? "hidden" : "visible",
+    visibility: visibility === "hidden" || visibility === "removed" ? visibility : "visible",
     organizationId,
     websiteId,
     following: Number(following),
@@ -625,12 +626,49 @@ export async function updateClubProfile(
   return { ok: true, handle };
 }
 
-/** Shows or hides one profile. */
+/** Shows or hides one profile (the owner's switch); a profile an administrator removed stays removed. */
 export async function setProfileVisibility(profileId: string, visible: boolean, executor: Executor = db): Promise<void> {
   await executor
     .update(clubProfiles)
     .set({ visibility: visible ? "visible" : "hidden", hiddenAt: visible ? null : new Date() })
-    .where(eq(clubProfiles.id, profileId));
+    .where(and(eq(clubProfiles.id, profileId), sql`${clubProfiles.visibility} <> 'removed'`));
+}
+
+/**
+ * An administrator takes a spam profile out of the Network (Daniel,
+ * 2026-12-08: "cancel any website from the directory with one X"): state
+ * "removed", so every list, search, the feed, the sitemap and /@handle
+ * (404) leave it out - they all read visibility = 'visible' - and the owner
+ * can neither show it again nor act as it (lib/club/ownership.ts). Undone
+ * by restoreClubProfile (Admin -> Growth Club). Returns whether it changed.
+ */
+export async function removeClubProfile(profileId: string, removedBy: string, executor: Executor = db, now: Date = new Date()): Promise<boolean> {
+  const rows = await executor
+    .update(clubProfiles)
+    .set({ visibility: "removed", removedAt: now, removedBy })
+    .where(and(eq(clubProfiles.id, profileId), sql`${clubProfiles.visibility} <> 'removed'`))
+    .returning({ id: clubProfiles.id });
+  return rows.length > 0;
+}
+
+/** Puts a removed profile back in the Network, visible. Returns whether it changed. */
+export async function restoreClubProfile(profileId: string, executor: Executor = db): Promise<boolean> {
+  const rows = await executor
+    .update(clubProfiles)
+    .set({ visibility: "visible", removedAt: null, removedBy: null, hiddenAt: null })
+    .where(and(eq(clubProfiles.id, profileId), eq(clubProfiles.visibility, "removed")))
+    .returning({ id: clubProfiles.id });
+  return rows.length > 0;
+}
+
+/** The removed profiles, latest first (Admin -> Growth Club, with Restore). */
+export async function listRemovedProfiles(limit = 100, executor: Executor = db) {
+  return executor
+    .select({ id: clubProfiles.id, handle: clubProfiles.handle, businessName: clubProfiles.businessName, websiteUrl: clubProfiles.websiteUrl, removedAt: clubProfiles.removedAt, removedBy: clubProfiles.removedBy })
+    .from(clubProfiles)
+    .where(eq(clubProfiles.visibility, "removed"))
+    .orderBy(desc(clubProfiles.removedAt))
+    .limit(limit);
 }
 
 /** The one-click link in the "your profile is live" email: every profile of the workspace hidden. Returns how many. */

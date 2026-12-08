@@ -48,12 +48,17 @@ import { messageQuota, sendMessage, listThreads, listConversation } from "./mess
 import { canActAs, ownedProfiles } from "./ownership";
 import {
   backfillClubProfiles,
+  clubSitemapProfiles,
   ensureClubProfileForWebsite,
   getProfileByHandle,
   handlesForBlogProfiles,
   handlesForUsers,
   hideOrganizationProfiles,
   listDirectory,
+  listRemovedProfiles,
+  removeClubProfile,
+  restoreClubProfile,
+  setProfileVisibility,
   updateClubProfile,
 } from "./profiles";
 import { businessesYouMightLike } from "./businesses";
@@ -388,6 +393,41 @@ describe("messages", () => {
     expect(await sendMessage({ userId: b.ownerId, fromProfileId: pa, toProfileId: pb, body: "x" })).toMatchObject({ ok: false, error: "no_profile" });
     expect(await sendMessage({ userId: a.ownerId, fromProfileId: pa, toProfileId: pa, body: "x" })).toMatchObject({ ok: false, error: "self" });
     expect(await sendMessage({ userId: a.ownerId, fromProfileId: pa, toProfileId: pb, body: "   " })).toMatchObject({ ok: false, error: "empty" });
+  });
+});
+
+describe("removing a spam profile (administrators)", () => {
+  it("takes it out of every list, the feed, the sitemap and its owner's hands, and restores it", async () => {
+    const word = `spam${tag()}`;
+    const site = await workspace({ brand: `${word} Shop` });
+    const { id } = (await ensureClubProfileForWebsite(site.websiteId, "sync"))!;
+    const row = await profileOf(site.websiteId);
+    const post = await createPost({ userId: site.ownerId, profileId: id, body: `Buy now ${word}` });
+    expect(post.ok).toBe(true);
+    expect(await removeClubProfile(id, "admin@repget.test")).toBe(true);
+    expect(await removeClubProfile(id, "admin@repget.test")).toBe(false);
+    const [stored] = await test.db.select().from(clubProfiles).where(eq(clubProfiles.id, id));
+    expect(stored.visibility).toBe("removed");
+    expect(stored.removedBy).toBe("admin@repget.test");
+    expect(stored.removedAt).toBeInstanceOf(Date);
+    expect((await listDirectory({ q: word, limit: 50 })).entries).toEqual([]);
+    expect((await listFeed({ sort: "latest", limit: 100 })).some((item) => item.author.id === id)).toBe(false);
+    expect((await clubSitemapProfiles()).some((item) => item.handle === row.handle)).toBe(false);
+    expect((await getProfileByHandle(row.handle))?.visibility).toBe("removed");
+    // The owner can neither act as it nor show it again.
+    expect((await ownedProfiles(site.ownerId)).some((item) => item.id === id)).toBe(false);
+    expect(await canActAs(site.ownerId, id)).toBe(false);
+    await setProfileVisibility(id, true);
+    expect((await getProfileByHandle(row.handle))?.visibility).toBe("removed");
+    // Its website keeps it (no second profile is made for it).
+    expect(await ensureClubProfileForWebsite(site.websiteId, "sync")).toEqual({ id, created: false });
+    expect((await listRemovedProfiles()).some((item) => item.id === id)).toBe(true);
+    expect(await restoreClubProfile(id)).toBe(true);
+    expect(await restoreClubProfile(id)).toBe(false);
+    expect((await listDirectory({ q: word, limit: 50 })).entries.map((entry) => entry.id)).toEqual([id]);
+    expect(await canActAs(site.ownerId, id)).toBe(true);
+    const [restored] = await test.db.select().from(clubProfiles).where(eq(clubProfiles.id, id));
+    expect([restored.visibility, restored.removedAt, restored.removedBy]).toEqual(["visible", null, null]);
   });
 });
 
