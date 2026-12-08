@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 
 import { authClient } from "@/lib/auth-client";
@@ -40,7 +41,9 @@ function headerOffset(): number {
  */
 export function useHeroScene(
   cx: Cx,
-  refs: { scene: RefObject<HTMLDivElement | null>; hero: RefObject<HTMLElement | null>; cta: RefObject<HTMLElement | null> },
+  sceneRef: RefObject<HTMLDivElement | null>,
+  heroRef: RefObject<HTMLElement | null>,
+  ctaRef: RefObject<HTMLElement | null>,
   setBeat: (beat: 1 | 2 | 3) => void,
   active: boolean,
 ) {
@@ -50,9 +53,9 @@ export function useHeroScene(
     let raf = 0;
     const update = () => {
       raf = 0;
-      const hero = refs.hero.current;
-      const scene = refs.scene.current;
-      const cta = refs.cta.current;
+      const hero = heroRef.current;
+      const scene = sceneRef.current;
+      const cta = ctaRef.current;
       if (!hero || !scene || !cta) return;
       const navH = headerOffset();
       const vh = window.innerHeight;
@@ -98,7 +101,7 @@ export function useHeroScene(
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
-    if (refs.hero.current) observer?.observe(refs.hero.current);
+    if (heroRef.current) observer?.observe(heroRef.current);
     update();
     return () => {
       window.removeEventListener("scroll", schedule);
@@ -106,7 +109,7 @@ export function useHeroScene(
       observer?.disconnect();
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [cx, refs, setBeat, active]);
+  }, [cx, sceneRef, heroRef, ctaRef, setBeat, active]);
 }
 
 export function scrollToId(id: string, block: ScrollLogicalPosition = "start") {
@@ -381,6 +384,7 @@ export function RegisterForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState<string | null>(null);
+  const router = useRouter();
 
   useEffect(() => {
     let live = true;
@@ -467,7 +471,7 @@ export function RegisterForm({
 
   async function signInInstead(event: React.MouseEvent<HTMLAnchorElement>) {
     event.preventDefault();
-    if (await save()) window.location.assign(`${signInPath}?next=${encodeURIComponent(WEBSITE_PROJECTS_PATH)}`);
+    if (await save()) router.push(`${signInPath}?next=${encodeURIComponent(WEBSITE_PROJECTS_PATH)}`);
   }
 
   const head = (

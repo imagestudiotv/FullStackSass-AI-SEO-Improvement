@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { HERO_WIRES_SVG, IMPROVEMENT_TILES, moduleSvg, PROJECT_ART_IMPROVEMENTS_SVG } from "@/components/website-funnel/art";
@@ -110,10 +110,11 @@ export function WebsiteImprovementsFunnel({
   const [beat, setBeat] = useState<1 | 2 | 3>(1);
   const domainInput = useRef<HTMLInputElement>(null);
   const addressInput = useRef<HTMLInputElement>(null);
-  const refs = { scene: useRef<HTMLDivElement>(null), hero: useRef<HTMLElement>(null), cta: useRef<HTMLFormElement>(null) };
-  const stableRefs = useMemo(() => refs, []); // eslint-disable-line react-hooks/exhaustive-deps -- the refs never change
+  const sceneRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const ctaRef = useRef<HTMLFormElement>(null);
   const onBeat = useCallback((value: 1 | 2 | 3) => setBeat(value), []);
-  useHeroScene(cx, stableRefs, onBeat, view === "landing");
+  useHeroScene(cx, sceneRef, heroRef, ctaRef, onBeat, view === "landing");
 
   function focusDomain() {
     setView("landing");
@@ -300,8 +301,8 @@ export function WebsiteImprovementsFunnel({
   return (
     <div className={cx("root")}>
       <div>
-        <div className={cx("hero-scroll-scene")} ref={stableRefs.scene}>
-          <section className={cx("hero")} id="hero" ref={stableRefs.hero}>
+        <div className={cx("hero-scroll-scene")} ref={sceneRef}>
+          <section className={cx("hero")} id="hero" ref={heroRef}>
             <svg
               className={cx("hero-wires")}
               viewBox="0 0 1600 800"
@@ -331,7 +332,7 @@ export function WebsiteImprovementsFunnel({
                 <em>{t.hero.titleEm}</em>
               </h1>
               <p>{t.hero.body}</p>
-              <form className={cx("hero-cta idea-composer improve-composer")} id="heroIdeaForm" ref={stableRefs.cta} onSubmit={submitHero} noValidate>
+              <form className={cx("hero-cta idea-composer improve-composer")} id="heroIdeaForm" ref={ctaRef} onSubmit={submitHero} noValidate>
                 <div className={cx("composer-heading")}>
                   <div className={cx("row")}>
                     <span className={cx("composer-spark")}>
