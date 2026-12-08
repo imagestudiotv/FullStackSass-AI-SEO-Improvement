@@ -2,7 +2,7 @@ import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { CASE_STUDY_COPY, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 
-import type { CaseStudySettings, LocalizedText } from "./image-studio-fields";
+import { inLocale, type CaseStudySettings, type LocalizedText } from "./image-studio-fields";
 
 /**
  * What the Image Studio case study showed before it was editable (October
@@ -85,4 +85,26 @@ export function imageStudioDefaults(): CaseStudySettings {
     updatedOn: s.updated,
     nextUpdate: s.nextUpdate,
   };
+}
+
+/**
+ * The first `ownLabels.length` homepage-card figures (Admin -> Success
+ * stories -> Image Studio), for a page with its own words for them - the
+ * About page's "Keywords researched at the start" / "Articles written in the
+ * first two weeks". The value is always the saved one. The page's own label
+ * is kept while the figure's card label is still the October one in that
+ * language (only the number was updated); once the owner rewrites the label,
+ * his label is shown instead, so a page can never put a new figure under an
+ * old description. Fewer figures on the card: fewer here.
+ */
+export function cardFiguresWithOwnLabels(settings: CaseStudySettings, locale: Locale, ownLabels: string[]): { value: string; label: string }[] {
+  const october = imageStudioDefaults().figures.filter((figure) => figure.onCard);
+  return settings.figures
+    .filter((figure) => figure.onCard)
+    .slice(0, ownLabels.length)
+    .map((figure, index) => {
+      const saved = inLocale(figure.cardLabel, locale) || inLocale(figure.label, locale);
+      const unchanged = october[index] !== undefined && saved === inLocale(october[index].cardLabel, locale);
+      return { value: figure.value, label: unchanged ? ownLabels[index] : saved };
+    });
 }

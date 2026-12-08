@@ -183,7 +183,7 @@ describe("saving the figures", () => {
     expect(audit).toMatchObject({ actorEmail: ADMIN, targetType: "case_study", targetId: "image-studio" });
     const paths = cache.revalidatePath.mock.calls.map(([path]) => path);
     expect(paths).toEqual(
-      expect.arrayContaining(["/success-stories/image-studio", "/it/success-stories/image-studio", "/ro/success-stories/image-studio", "/success-stories", "/de/success-stories", "/", "/es"]),
+      expect.arrayContaining(["/success-stories/image-studio", "/it/success-stories/image-studio", "/ro/success-stories/image-studio", "/success-stories", "/de/success-stories", "/", "/es", "/about", "/fr/about"]),
     );
   });
 

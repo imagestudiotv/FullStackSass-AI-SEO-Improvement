@@ -45,6 +45,8 @@ function refresh() {
     revalidatePath(localePath(locale, "/success-stories"));
     // The homepage's Image Studio card (getImageStudioCard).
     revalidatePath(localePath(locale, "/"));
+    // The About page's two figures.
+    revalidatePath(localePath(locale, "/about"));
   }
   revalidatePath("/admin/success-stories");
   revalidatePath("/admin/success-stories/image-studio");
