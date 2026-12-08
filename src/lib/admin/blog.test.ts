@@ -288,7 +288,7 @@ describe("writing and publishing a post", () => {
     expect((await row(post.id)).title).toBe("First admin's title");
   });
 
-  it("the text and FAQ answers are sanitised; links to RepGet stay followed, others are nofollow", async () => {
+  it("the text and FAQ answers are sanitised; every link is followed, others open in a new tab (2026-12-08)", async () => {
     const post = await create("published", {
       bodyHtml:
         '<p>Read <a href="https://repget.test/pricing">our prices</a> and <a href="https://example.com/guide">this guide</a>.</p>' +
@@ -298,7 +298,8 @@ describe("writing and publishing a post", () => {
     const stored = await row(post.id);
     expect(stored.bodyHtml).not.toMatch(/script|onerror|javascript:/i);
     expect(stored.bodyHtml).toContain('<a href="https://repget.test/pricing">our prices</a>');
-    expect(stored.bodyHtml).toContain('href="https://example.com/guide" target="_blank" rel="noopener nofollow"');
+    // RepGet's own blog: dofollow, no nofollow added (lib/articles/sanitize.ts followAllLinks).
+    expect(stored.bodyHtml).toContain('href="https://example.com/guide" target="_blank" rel="noopener"');
     expect(stored.faqs[0].answer).not.toMatch(/script|onerror/i);
     expect(stored.faqs[0].answer).toContain("Yes.");
   });
@@ -356,7 +357,7 @@ describe("writing and publishing a post", () => {
       {
         question: "How long?",
         answer:
-          '<p><strong>About a week</strong>, <em>sometimes</em> see <a href="https://example.com/guide" target="_blank" rel="noopener nofollow">the guide</a>:</p>' +
+          '<p><strong>About a week</strong>, <em>sometimes</em> see <a href="https://example.com/guide" target="_blank" rel="noopener">the guide</a>:</p>' +
           "<ol><li><p>filming: a day</p></li><li><p>editing: the rest</p></li></ol>",
       },
     ]);
@@ -365,7 +366,7 @@ describe("writing and publishing a post", () => {
   it("a FAQ answer over the limit is refused, not cut: a cut could leave half a tag on the page", async () => {
     const tail = ' <a href="https://example.com/a-page">link</a></p>';
     // What the sanitiser adds to a link off the site, counted with the rest: the limit is on the answer as stored.
-    const outside = ' target="_blank" rel="noopener nofollow"';
+    const outside = ' target="_blank" rel="noopener"';
     const atLimit = `<p>${"a".repeat(FAQ_ANSWER_LIMIT - 3 - tail.length - outside.length)}${tail}`;
     // The link starting just before the limit: the old cut ended inside its tag.
     const over = `<p>${"a".repeat(FAQ_ANSWER_LIMIT - 15)}${tail}`;
@@ -386,7 +387,7 @@ describe("writing and publishing a post", () => {
 
     const post = await create("draft", { faqs: [{ question: "Long?", answer: atLimit }] });
     const [stored] = (await row(post.id)).faqs;
-    expect(stored.answer).toMatch(/^<p>a+ <a href="https:\/\/example\.com\/a-page" target="_blank" rel="noopener nofollow">link<\/a><\/p>$/);
+    expect(stored.answer).toMatch(/^<p>a+ <a href="https:\/\/example\.com\/a-page" target="_blank" rel="noopener">link<\/a><\/p>$/);
     expect(stored.answer).toHaveLength(FAQ_ANSWER_LIMIT);
   });
 
