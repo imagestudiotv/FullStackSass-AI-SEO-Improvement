@@ -4,7 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { adsenseConfig, isBlogPath, isNetworkPath } from "./lib/ads/adsense-config";
 import { REQUEST_PATH_HEADER } from "./lib/auth/next";
-import { memberViewRoute, memberViewTarget } from "./lib/club/member-view";
+import { memberViewRoute, memberViewTarget, PUBLIC_VIEW_COOKIE } from "./lib/club/member-view";
 import { rewardedAdsConfig } from "./lib/earn/rewarded-ads-config";
 import { contentSecurityPolicy, cspHeaderName, cspIntegrations, cspMode } from "./lib/security-headers";
 
@@ -42,8 +42,10 @@ export function proxy(request: NextRequest) {
   headers.set(REQUEST_PATH_HEADER, `${request.nextUrl.pathname}${request.nextUrl.search}`);
   // The design's member view: with a session cookie, a public Network page (feed, Explore, Trending,
   // a profile, a discussion) is drawn inside the dashboard, at the same address (lib/club/member-view.ts).
-  // Only the cookie's presence is checked here; the app layout checks the session itself.
-  const member = getSessionCookie(request) ? memberViewRoute(request.nextUrl.pathname) : null;
+  // Only the cookie's presence is checked here; the app layout checks the session itself, and a dead
+  // one is cleared through /network/signed-out, which also sets PUBLIC_VIEW_COOKIE for a minute so a
+  // cookie the browser keeps anyway cannot bounce between the two (lib/club/member-view.ts).
+  const member = getSessionCookie(request) && !request.cookies.has(PUBLIC_VIEW_COOKIE) ? memberViewRoute(request.nextUrl.pathname) : null;
   const forward = () =>
     member
       ? NextResponse.rewrite(new URL(`${memberViewTarget(member)}${request.nextUrl.search}`, request.url), { request: { headers } })
