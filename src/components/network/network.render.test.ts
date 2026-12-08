@@ -229,6 +229,15 @@ describe("a post's discussion page", () => {
     expect(html).toContain("Back to feed");
     expect(html).toContain("Discussion (0)");
     expect(html).not.toContain("See more");
+    expect(html).not.toContain("adsbygoogle");
+  });
+
+  it("carries the feed's AdSense unit under the discussion (Daniel, 2026-12-08)", async () => {
+    data.post = post(1);
+    data.ad = createElement("ins", { className: "adsbygoogle" });
+    const html = await render(PostPage({ locale: "en", id: "20000000-0000-4000-8000-000000000001" }));
+    expect(html).toContain('<div class="rgn-ad"><ins class="adsbygoogle"></ins></div>');
+    expect(html.indexOf("Discussion (0)")).toBeLessThan(html.indexOf("adsbygoogle"));
   });
 
   it("says when the post is gone, in the reader's language", async () => {

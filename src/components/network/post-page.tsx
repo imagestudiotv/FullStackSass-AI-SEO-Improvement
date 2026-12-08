@@ -23,6 +23,7 @@ import { countImpressions } from "./feed-items";
 import { Icon } from "./icon";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
+import { networkAdFor } from "./pay/sponsored";
 import { NetworkShell, signInHref } from "./shell";
 
 /**
@@ -76,9 +77,11 @@ export async function PostPage({ locale, id }: { locale: Locale; id: string }) {
       </div>
     );
   } else {
-    const [marks, extras] = await Promise.all([
+    const [marks, extras, ad] = await Promise.all([
       viewerMarks(viewer, { postIds: [post.id], profileIds: [post.author.id] }),
       postExtras([post], viewer, { commentsPerPost: DISCUSSION_COMMENTS }),
+      // The feed's AdSense unit under the discussion (Daniel, 2026-12-08); none for Pro, as in the feed.
+      networkAdFor(locale, viewer),
     ]);
     await countImpressions([post], viewer);
     const now = new Date();
@@ -99,6 +102,7 @@ export async function PostPage({ locale, id }: { locale: Locale; id: string }) {
             signIn={viewer.signedIn ? null : signInHref(here)}
             engage={postEngageProps(post, extras, locale, now, postEngageCopy(locale), true)}
           />
+          {ad ? <div className="rgn-ad">{ad}</div> : null}
         </section>
       </div>
     );

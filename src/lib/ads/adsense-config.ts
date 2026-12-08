@@ -50,11 +50,12 @@ export function isBlogPath(pathname: string): boolean {
 /**
  * The Network's public pages (docs/network.md), whose feed and directory
  * carry the blog's display unit (Daniel, 2026-12-04: "the same AdSense unit
- * as the blog"): /network..., /<locale>/network..., and the profiles at
- * /@<handle>, which are reached from them by client navigation.
+ * as the blog"): /network..., /<locale>/network..., the profiles at
+ * /@<handle> and the discussions at /post/<id> (Daniel, 2026-12-08: the
+ * unit under the thread too), all reached from the feed by client navigation.
  */
 export function isNetworkPath(pathname: string): boolean {
-  return /^(?:\/[a-z]{2})?\/(?:network(?:\/|$)|@)/.test(pathname);
+  return /^(?:\/[a-z]{2})?\/(?:network(?:\/|$)|@|post\/)/.test(pathname);
 }
 
 export function adsenseScriptUrl(client: string): string {
