@@ -180,7 +180,7 @@ export function WebsiteImprovementsFunnel({
     const json = reviewPlanJson(built.focus, built.domain, t);
     return (
       <div className={cx("root")}>
-        <main className={cx("build-page")}>
+        <div className={cx("build-page")}>
           <BuildScreen
             cx={cx}
             f={f}
@@ -290,7 +290,7 @@ export function WebsiteImprovementsFunnel({
               </div>
             }
           />
-        </main>
+        </div>
       </div>
     );
   }
@@ -299,7 +299,7 @@ export function WebsiteImprovementsFunnel({
 
   return (
     <div className={cx("root")}>
-      <main>
+      <div>
         <div className={cx("hero-scroll-scene")} ref={stableRefs.scene}>
           <section className={cx("hero")} id="hero" ref={stableRefs.hero}>
             <svg
@@ -729,7 +729,7 @@ export function WebsiteImprovementsFunnel({
             </div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }

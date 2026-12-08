@@ -151,7 +151,7 @@ export function WebsiteCreationFunnel({
     const concept = conceptHtml(built.type, { name: built.name, idea: built.idea, lang: locale }, t);
     return (
       <div className={cx("root")}>
-        <main className={cx("build-page")}>
+        <div className={cx("build-page")}>
           <BuildScreen
             cx={cx}
             f={f}
@@ -246,14 +246,14 @@ export function WebsiteCreationFunnel({
               </div>
             }
           />
-        </main>
+        </div>
       </div>
     );
   }
 
   return (
     <div className={cx("root")}>
-      <main>
+      <div>
         <div className={cx("hero-scroll-scene")} ref={stableRefs.scene}>
           <section className={cx("hero")} id="hero" ref={stableRefs.hero}>
             <svg
@@ -692,7 +692,7 @@ export function WebsiteCreationFunnel({
             </div>
           </div>
         </section>
-      </main>
+      </div>
     </div>
   );
 }
