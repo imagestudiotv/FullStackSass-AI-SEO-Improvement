@@ -21,7 +21,13 @@ import { db } from "@/lib/db";
 import { getOnboardingState } from "@/lib/onboarding/steps";
 import { isPayPalAvailable } from "@/lib/paypal/actions";
 import { planBenefits } from "@/lib/plans/benefits";
-import { isDirectPurchaseTier, toPickerPlan, TRIAL_DAYS } from "@/lib/plans/features";
+import { isDirectPurchaseTier, planFeatures, toPickerPlan, TRIAL_DAYS } from "@/lib/plans/features";
+import { eq } from "drizzle-orm";
+import { isNetworkSource } from "@/lib/auth/new-user";
+import { MESSAGES_PER_DAY } from "@/lib/club/config";
+import { clubProfiles, websites } from "@/lib/db/schema";
+import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
+import { NETWORK_FUNNEL_TIERS } from "@/lib/club/funnel";
 import { requireOrg } from "@/lib/tenant";
 import { format } from "@/lib/i18n/format";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
@@ -32,6 +38,7 @@ import { OnboardingQuestions } from "@/components/onboarding/onboarding-question
 import { ONBOARDING_QUESTIONS_COPY } from "@/lib/i18n/onboarding-questions";
 import { CheckoutPending } from "./checkout-pending";
 import { FreeStep } from "./free-step";
+import { NetworkPlanStep, type NetworkPaidCard } from "./network-plan-step";
 import { PlanStep } from "./plan-step";
 
 export const metadata = { title: "Choose your plan" };
@@ -146,6 +153,76 @@ export default async function OnboardingPlanPage({
         <CheckoutPending
           websiteId={state.websiteId}
           t={t.app.onboarding}
+        />
+      </div>
+    );
+  }
+
+  /*
+    The Network funnel (client, 2026-12-08, repget-funnel-business-pro-preview.html):
+    Free first, then Grow and Scale with the Network Business profile
+    included; Free goes on to the profile review, a paid plan to checkout and
+    then the dashboard. Never the Grow + Visibility bundle or Launch.
+  */
+  if (isNetworkSource(typeof params.source === "string" ? params.source : null) && !isDirectPurchaseTier(chosenTier)) {
+    const funnel = networkFunnelCopy(locale);
+    const [site] = await db
+      .select({ domain: websites.domain, brandName: websites.brandName, status: websites.status, logoUrl: clubProfiles.logoUrl })
+      .from(websites)
+      .leftJoin(clubProfiles, eq(clubProfiles.websiteId, websites.id))
+      .where(eq(websites.id, state.websiteId))
+      .limit(1);
+    const domain = site?.domain ?? "";
+    const paid: NetworkPaidCard[] = [];
+    for (const tier of NETWORK_FUNNEL_TIERS) {
+      const monthly = allPlans.find((plan) => plan.interval === "month" && plan.tier === tier);
+      if (!monthly) continue;
+      const annual = allPlans.find((plan) => plan.interval === "year" && plan.tier === tier);
+      const picker = toPickerPlan(monthly);
+      paid.push({
+        tier,
+        monthly: picker,
+        annual: annual ? toPickerPlan(annual) : null,
+        features: planBenefits(picker, locale)?.features ?? planFeatures(picker),
+      });
+    }
+    const counter = await getFreePlanCounter();
+    const freeCard = freePlanDisplay(locale, counter);
+    const offer = await planScreenOffer(db, orgId);
+    const unfinished = await hasUnfinishedPayPalApproval(db, { organizationId: orgId, websiteId: state.websiteId });
+    const siteQuery = `site=${encodeURIComponent(state.websiteId)}`;
+    return (
+      <div>
+        <PayPalReturn outcome={paypalResult} websiteId={state.websiteId} />
+        {unfinished ? (
+          <div className="mx-auto max-w-6xl px-4 pt-6">
+            <PayPalPendingNotice websiteId={state.websiteId} copy={PAYPAL_PENDING_COPY[locale]} />
+          </div>
+        ) : null}
+        <NetworkPlanStep
+          copy={funnel.plans}
+          websiteId={state.websiteId}
+          domain={domain}
+          businessName={site?.brandName?.trim() || domain}
+          // The profile's picture once the analysis stored it, else the site's own favicon (initials if it does not load).
+          logoUrl={site?.logoUrl ?? (domain ? `https://${domain}/favicon.ico` : null)}
+          prepared={site?.status === "ready" || site?.status === "researching"}
+          paid={paid}
+          freeFeatures={[...freeCard.features, ...funnel.plans.freeNetwork.map((line) => format(line, { n: MESSAGES_PER_DAY.free }))]}
+          freeFull={freeCard.counter?.full ?? false}
+          freeStarted={choosing}
+          repgetOn={offer === "repget"}
+          trialEligible={trialEligible}
+          trialDays={TRIAL_DAYS}
+          paypalAvailable={paypalAvailable}
+          paypalPlanIds={allPlans.filter((plan) => plan.paypalPlanId).map((plan) => plan.id)}
+          paypalTrialPlanIds={allPlans.filter((plan) => plan.paypalPlanId && plan.paypalTrialPlanId).map((plan) => plan.id)}
+          emailVerified={session.user.emailVerified === true}
+          email={session.user.email}
+          businessMessages={MESSAGES_PER_DAY.paid}
+          reviewHref={`/onboarding/profile?${siteQuery}`}
+          websiteHref={`/onboarding/website?source=network&change=${encodeURIComponent(state.websiteId)}`}
+          paypalPendingCopy={PAYPAL_PENDING_COPY[locale]}
         />
       </div>
     );
