@@ -38,7 +38,7 @@ export const DIRECTORY_MAX = 600;
 export const POST_MAX = 3000;
 export const MESSAGE_MAX = 2000;
 export const NAME_MAX = 80;
-export const DESCRIPTION_MAX = 200;
+export const DESCRIPTION_MAX = 240;
 export const ABOUT_MAX = 1500;
 
 /** Posts one profile may publish per UTC day (spam guard). */

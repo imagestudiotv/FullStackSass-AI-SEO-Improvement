@@ -24,6 +24,7 @@ import { lookUpGoogle, profileFromPages, readSitePages, storeSiteRead } from "@/
 import { isQualityV2 } from "@/lib/quality/switch";
 import { discoverSitePages } from "@/lib/articles/site-pages";
 import { ensureClubProfileForWebsite } from "@/lib/club/profiles";
+import { fillProfileImagesFromSite } from "@/lib/club/funnel";
 
 /**
  * Website onboarding analysis: fetch the homepage, extract a profile, save it.
@@ -533,7 +534,14 @@ export const analyzeWebsite = inngest.createFunction(
     */
     await step.run("network-profile", async () => {
       try {
-        return await ensureClubProfileForWebsite(websiteId, "onboarding");
+        const profile = await ensureClubProfileForWebsite(websiteId, "onboarding");
+        /*
+          Its picture and cover from the website (client, 2026-12-08): the
+          favicon and og:image the homepage read found, where the profile
+          has none. The owner checks them on "Review your profile".
+        */
+        if (profile) await fillProfileImagesFromSite(profile.id, { faviconUrl: snapshot.faviconUrl, coverUrl: snapshot.ogImageUrl });
+        return profile;
       } catch (error) {
         logger.warn({ step: "network-profile", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Network profile not created - the daily job retries");
         return null;
