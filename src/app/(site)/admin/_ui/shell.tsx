@@ -79,6 +79,19 @@ export function AdminShell({
 
   const crumbs = adminCrumbs(pathname);
 
+  /*
+    Website projects is its own full-screen workspace, with its own top bar
+    and sidebar (Dec 8 ticket, the client's mockups): Overview there leads
+    back here. The guard in the layout still ran.
+  */
+  if (pathname === "/admin/website-projects" || pathname.startsWith("/admin/website-projects/")) {
+    return (
+      <div className="admin-root" id="admin-root">
+        {children}
+      </div>
+    );
+  }
+
   return (
     <div className="admin-root flex min-h-svh bg-admin-canvas text-foreground">
       <a

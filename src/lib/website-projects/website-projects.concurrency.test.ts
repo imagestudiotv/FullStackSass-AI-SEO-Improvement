@@ -47,6 +47,8 @@ const notifications = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@/lib/notifications/create", () => notifications);
 const emails = vi.hoisted(() => ({ emailWebsiteProjectToAdmins: vi.fn(async () => ({ sent: 1 })) }));
 vi.mock("./notify", () => emails);
+vi.mock("@/lib/auth-guard", () => ({ getSession: vi.fn(async () => null) }));
+vi.mock("./emails", () => ({ tellClient: vi.fn(async () => ({ sent: false })) }));
 vi.mock("@/lib/admin/guard", () => ({
   requireAdmin: vi.fn(async () => {
     if (!state.admin) throw new Error("Not found");
@@ -92,6 +94,7 @@ describe.skipIf(!available)("website projects on real Postgres", () => {
     state.dbs = dbs;
     dispose = created.dispose;
     await dbs[0].insert(user).values({ id: state.userId, name: "Ada", email: "ada@example.com", emailVerified: true, createdAt: new Date(), updatedAt: new Date() });
+    await dbs[0].insert(user).values({ id: "admin_1", name: "Admin", email: "admin@repget.test", emailVerified: true, createdAt: new Date(), updatedAt: new Date() });
   }, 600_000);
 
   afterAll(async () => {
