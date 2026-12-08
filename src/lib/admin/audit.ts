@@ -127,6 +127,8 @@ export type AdminAction =
   | "website_project.quoted"
   | "website_project.declined"
   | "website_project.fulfilled"
+  | "website_project.stage"
+  | "website_project.assigned"
   /* Service orders delivered by hand (lib/admin/service-orders.ts). */
   | "service_order.delivered"
   /* Email broadcasts (lib/admin/broadcasts.ts, lib/broadcasts). */

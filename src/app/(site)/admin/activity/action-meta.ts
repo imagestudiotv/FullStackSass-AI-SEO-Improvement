@@ -54,6 +54,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "website_project.quoted": { label: "Website project quoted", icon: Globe },
   "website_project.declined": { label: "Website project declined", icon: Globe },
   "website_project.fulfilled": { label: "Website project delivered", icon: Globe },
+  "website_project.stage": { label: "Website project stage changed", icon: Globe },
+  "website_project.assigned": { label: "Website project assigned", icon: Globe },
 
   "organization.limits_changed": { label: "Workspace limits changed", icon: Building2 },
   "organization.deactivated": { label: "Workspace deactivated", icon: Building2 },
