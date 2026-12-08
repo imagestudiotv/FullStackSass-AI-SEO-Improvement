@@ -42,11 +42,26 @@ async function userId(): Promise<string | null> {
 
 type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
 
+/**
+ * After a follow or a profile upvote: the Network pages (public, and the
+ * member view the proxy rewrites them to) are drawn again on the next visit
+ * and the browser drops its cached copies, so a count never comes back
+ * stale after a reload or a back navigation (Daniel, 2026-12-08: "follower
+ * numbers stays on zero"). The pages are per request; this only clears
+ * caches.
+ */
+function refreshNetworkPages(): void {
+  revalidatePath("/network", "layout");
+  revalidatePath("/network-in-app", "layout");
+}
+
 export async function upvoteProfileAction(profileId: string): Promise<{ ok: true; on: boolean; count: number } | Fail<"own" | "not_found">> {
   const id = await userId();
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
-  return toggleProfileUpvote(id, profileId);
+  const result = await toggleProfileUpvote(id, profileId);
+  if (result.ok) refreshNetworkPages();
+  return result;
 }
 
 export async function followProfileAction(profileId: string, asProfileId?: string | null): Promise<{ ok: true; on: boolean; followers: number } | Fail<"own" | "not_found" | "no_profile">> {
@@ -54,7 +69,9 @@ export async function followProfileAction(profileId: string, asProfileId?: strin
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
   const acting = await actingProfile(id, asProfileId ?? null);
-  return toggleFollow(id, acting?.id ?? null, profileId);
+  const result = await toggleFollow(id, acting?.id ?? null, profileId);
+  if (result.ok) refreshNetworkPages();
+  return result;
 }
 
 export async function upvotePostAction(postId: string): Promise<{ ok: true; on: boolean; count: number } | Fail<"not_found">> {
