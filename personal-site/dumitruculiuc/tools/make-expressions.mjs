@@ -8,6 +8,7 @@
 // from it), named after what they show:
 //
 //   rest.png                      the unedited photo (required)
+//   rest-*.png                    helpers of prepare-expressions.mjs, ignored here
 //   look-<dir>.png                eyes looking that way; <dir> is one of the 8
 //                                 compass points n ne e se s sw w nw, seen from
 //                                 the visitor ("look-e" looks to his left, the
@@ -49,9 +50,10 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const target = path.join(here, "..", "theme", "dumitru", "assets", "images", "portrait", "expressions");
 const out = target + ".staging";
 
-// The 535x486 base is a 1:1 crop of the 896x1195 original at (180, 152), so
-// make-portrait.mjs's CROP (238, 128, 424) is (58, -24, 424) here. The 24px
-// above the photo are filled with white (made transparent below).
+// The 535x486 base (2026-12-08: his cut-out on white, 0.3338 of the original at
+// 361,273) is framed so the 640px square is (58, -24, 424) here, as before;
+// make-portrait.mjs uses the same square. The 24px above the photo are filled
+// with white (made transparent below).
 const BASE = { width: 535, height: 486 };
 const CROP = { left: 58, top: -24, size: 424 };
 const SIZE = 640;
@@ -71,7 +73,8 @@ for (const dir of [source, path.join(source, "prepared")]) {
   if (!existsSync(dir)) continue;
   for (const f of readdirSync(dir).filter((f) => /\.png$/i.test(f))) {
     const name = f.replace(/\.png$/i, "").toLowerCase();
-    if (names.includes(name)) continue;
+    // rest-fit.png and other rest-* helpers belong to prepare-expressions.mjs.
+    if (names.includes(name) || name.startsWith("rest-")) continue;
     files.push(path.join(dir, f));
     names.push(name);
   }

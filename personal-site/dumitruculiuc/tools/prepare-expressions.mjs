@@ -15,6 +15,10 @@
 // part, and laid onto rest.png with a soft edge. His hair, outline, neck,
 // clothes and shoulders always stay those of rest.png.
 //
+// If the folder also holds rest-fit.png (the same photo before its background
+// was replaced, at the same size), masters are lined up on that instead: an AI
+// edit of the original photo keeps the original background around the hair.
+//
 // A master that cannot be lined up closely enough is rejected and listed. The
 // new set is built in a staging folder and replaces prepared/ only when every
 // master has been handled, so a failed run changes nothing.
@@ -42,23 +46,31 @@ const out = target + ".staging";
 // checking the result by eye: annoyed's frown wrinkles the whole forehead and
 // narrows the cheeks, and the last yawn frame lifts the brows next to the
 // eyes; both read as a difference without showing as a seam.
+// `shift` and `match` loosen the fit limits (LIMIT) for one master, also only
+// after checking the result by eye.
 const PLAN = {
+  smile: { from: "smile", keep: "face" },
+  laugh: { from: "laugh", keep: "face" },
+  wink: { from: "wink", keep: "face" },
+  shock: { from: "shock", keep: "face" },
+  ouch: { from: "ouch", keep: "face" },
+  closed: { from: "closed", keep: "eyes" },
   annoyed: { from: "annoyed", keep: "face", edge: 20 },
   dizzy: { from: "dizzy", keep: "face" },
   "yawn-1": { from: "yawn-1", keep: "face" },
-  "yawn-2": { from: "yawn-2", keep: "face" },
+  "yawn-2": { from: "yawn-2", keep: "face", shift: 12 },
   "yawn-3": { from: "yawn-3", keep: "face" },
   "whistle-1": { from: "whistle-1", keep: "face" },
   "whistle-2": { from: "whistle-2", keep: "face" },
-  blow: { from: "blow", keep: "face" },
-  "look-n": { from: "look-n", keep: "eyes" },
-  "look-ne": { from: "look-ne", keep: "eyes" },
-  "look-e": { from: "look-e", keep: "eyes" },
+  blow: { from: "blow", keep: "face", match: 0.6 },
+  "look-n": { from: "look-n", keep: "eyes", iris: true },
+  "look-ne": { from: "whistle-1", keep: "eyes", iris: true },
+  "look-e": { from: "look-e", keep: "eyes", iris: true },
   "look-se": { from: "look-se", keep: "eyes" },
   "look-s": { from: "look-s", keep: "eyes" },
   "look-sw": { from: "look-sw", keep: "eyes" },
-  "look-w": { from: "look-w", keep: "eyes" },
-  "look-nw": { from: "look-nw", keep: "eyes" },
+  "look-w": { from: "look-w", keep: "eyes", match: 0.88 },
+  "look-nw": { from: "look-nw", keep: "eyes", iris: true },
   // Sleepy lids: the eyes of the first yawn frame, then of the last, nearly shut.
   half: { from: "yawn-1", keep: "eyes" },
   drowsy: { from: "yawn-3", keep: "eyes", edge: 18 },
@@ -67,18 +79,18 @@ const PLAN = {
 };
 
 const BASE = { width: 535, height: 486 };
-// Places in rest.png, in its pixels.
-const C = { x: 262, y: 150 }; // the head's turning point
-const FACE = { x: 263, y: 168, rx: 60, ry: 98, soft: 16 };
+// Places in rest.png, in its pixels (the 2026-12-08 photo).
+const C = { x: 258, y: 150 }; // the head's turning point
+const FACE = { x: 256, y: 172, rx: 68, ry: 106, soft: 18 };
 const EYES = [
-  { x: 228.5, y: 136, rx: 19, ry: 10, soft: 6 },
-  { x: 292.5, y: 138.5, rx: 18, ry: 10, soft: 6 },
+  { x: 229, y: 129, rx: 27, ry: 16, soft: 6 },
+  { x: 290, y: 137, rx: 26, ry: 16, soft: 6 },
 ];
 // The parts that never move, to line a master up on: the head without the
 // brows, eyes, mouth and jaw ("face" masters), or without the eyes only.
 const STILL = {
-  face: (x, y) => inEllipse(x, y, { x: 265, y: 140, rx: 95, ry: 120 }) && !inBox(x, y, [200, 98, 320, 150]) && !(y > 172 && x > 205 && x < 325),
-  eyes: (x, y) => inEllipse(x, y, { x: 265, y: 150, rx: 95, ry: 125 }) && !inBox(x, y, [208, 118, 248, 146]) && !inBox(x, y, [274, 120, 310, 148]),
+  face: (x, y) => inEllipse(x, y, { x: 256, y: 140, rx: 100, ry: 125 }) && !inBox(x, y, [195, 100, 322, 152]) && !(y > 166 && x > 198 && x < 322),
+  eyes: (x, y) => inEllipse(x, y, { x: 256, y: 150, rx: 100, ry: 130 }) && !inBox(x, y, [206, 114, 252, 144]) && !inBox(x, y, [268, 122, 312, 152]),
 };
 // How far a master may be off before it is rejected rather than fitted.
 const LIMIT = { ncc: { face: 0.65, eyes: 0.9 }, scale: 0.05, turn: 3, shift: 8, colour: 16 };
@@ -258,7 +270,25 @@ process.on("exit", (code) => { if (code) rmSync(out, { recursive: true, force: t
 
 const restImg = await rgb(restFile, 0);
 const rest = Buffer.from(restImg.d);
-const restDetail = detail(await rgb(restFile, 0.6), 6);
+const fitFile = path.join(source, "rest-fit.png");
+if (existsSync(fitFile)) {
+  const m = await sharp(fitFile).metadata();
+  if (m.width !== BASE.width || m.height !== BASE.height) { console.error(`rest-fit.png must be ${BASE.width}x${BASE.height}`); process.exit(1); }
+}
+const restDetail = detail(await rgb(existsSync(fitFile) ? fitFile : restFile, 0.6), 6);
+// How much each pixel is him (1) or background (0). With rest-fit.png the two
+// backgrounds differ and he does not, so this is exact; without it, all of
+// the photo counts. Only he is taken from a master and colour-matched: a
+// face part reaching past his cheek would otherwise bring the master's
+// background with it.
+const person = new Float32Array(BASE.width * BASE.height).fill(1);
+if (existsSync(fitFile)) {
+  const other = (await rgb(fitFile, 0)).d;
+  for (let i = 0; i < person.length; i++) {
+    const d = Math.abs(rest[i * 3] - other[i * 3]) + Math.abs(rest[i * 3 + 1] - other[i * 3 + 1]) + Math.abs(rest[i * 3 + 2] - other[i * 3 + 2]);
+    person[i] = 1 - smooth(12, 120, d);
+  }
+}
 const fits = {}; // master -> { file, P, kx, ky, img }
 // Gaze masters change only the eyes, so everything else lines them up; the
 // others are lined up on the parts no expression moves.
@@ -270,14 +300,39 @@ async function lineUp(name) {
   const kx = meta.width / BASE.width, ky = meta.height / BASE.height;
   const master = detail(await rgb(file, 0.6 * kx), Math.round(6 * kx));
   const P = fit(restDetail, master, kx, ky, STILL[keep]);
-  const problems = [];
-  if (P.ncc < LIMIT.ncc[keep]) problems.push(`does not line up (match ${P.ncc.toFixed(3)} < ${LIMIT.ncc[keep]})`);
-  if (Math.abs(P.s - 1) > LIMIT.scale) problems.push(`scale ${P.s.toFixed(3)}`);
-  if (Math.abs((P.r * 180) / Math.PI) > LIMIT.turn) problems.push(`turned ${((P.r * 180) / Math.PI).toFixed(2)}°`);
-  if (Math.hypot(P.tx, P.ty) > LIMIT.shift) problems.push(`shifted ${Math.hypot(P.tx, P.ty).toFixed(1)}px`);
   const sha = createHash("sha256").update(readFileSync(file)).digest("hex");
-  fits[key] = { file, sha, size: `${meta.width}x${meta.height}`, P, kx, ky, problems, img: problems.length ? null : await warp(file, P, kx, ky) };
+  fits[key] = { file, sha, size: `${meta.width}x${meta.height}`, P, kx, ky, keep, img: null };
   return fits[key];
+}
+// Irises back to his own darkness: the AI tends to draw lighter, greyer
+// irises than the photo's. Inside one eye, the darkest tones of the master
+// (iris, pupil, lash line) take the matching tones of rest.png, darkest for
+// darkest; tones above the darkest third stay as they are. Only for photos
+// with `iris: true`, where the iris is open (a closed lid's lash line is not
+// an iris).
+const lum = (b, i) => 0.299 * b[i * 3] + 0.587 * b[i * 3 + 1] + 0.114 * b[i * 3 + 2];
+function darkenIris(img, inside) {
+  const core = inside.filter(([, m]) => m > 0.5).map(([i]) => i);
+  const want = core.map((i) => lum(rest, i)).sort((a, b) => a - b);
+  const have = core.map((i) => [lum(img, i), i]).sort((a, b) => a[0] - b[0]);
+  const n = have.length;
+  have.forEach(([L, i], k) => {
+    const p = k / n, w = 1 - smooth(0.15, 0.33, p);
+    if (w <= 0 || L < 1) return;
+    const k2 = Math.min(n - 1, Math.round(p * (want.length - 1)));
+    const f = Math.min(1, want[k2] / L) * w + (1 - w);
+    for (let c = 0; c < 3; c++) img[i * 3 + c] = clamp(Math.round(img[i * 3 + c] * f), 0, 255);
+  });
+}
+
+// What keeps a fitted master out, with one photo's loosened limits.
+function problems(f, plan) {
+  const { P, keep } = f, out = [], match = plan.match ?? LIMIT.ncc[keep], shift = plan.shift ?? LIMIT.shift;
+  if (P.ncc < match) out.push(`does not line up (match ${P.ncc.toFixed(3)} < ${match})`);
+  if (Math.abs(P.s - 1) > LIMIT.scale) out.push(`scale ${P.s.toFixed(3)}`);
+  if (Math.abs((P.r * 180) / Math.PI) > LIMIT.turn) out.push(`turned ${((P.r * 180) / Math.PI).toFixed(2)}°`);
+  if (Math.hypot(P.tx, P.ty) > shift) out.push(`shifted ${Math.hypot(P.tx, P.ty).toFixed(1)}px`);
+  return out;
 }
 
 const report = { rest: createHash("sha256").update(readFileSync(restFile)).digest("hex"), photos: {}, rejected: {} };
@@ -290,14 +345,16 @@ for (const name of usable) {
   let bad = null;
   for (const part of parts) {
     const f = await lineUp(part.from);
-    if (f.problems.length) { bad = `${part.from}.png: ${f.problems.join(", ")}`; break; }
+    const wrong = problems(f, plan);
+    if (wrong.length) { bad = `${part.from}.png: ${wrong.join(", ")}`; break; }
+    if (!f.img) f.img = await warp(f.file, f.P, f.kx, f.ky);
     // The soft edge and a band just outside it: where master and rest meet.
     const { e } = part, ring = [], inside = [];
     const outer = { ...e, rx: e.rx + e.soft * 0.6, ry: e.ry + e.soft * 0.6 };
     for (let y = Math.floor(e.y - outer.ry); y <= e.y + outer.ry; y++) for (let x = Math.floor(e.x - outer.rx); x <= e.x + outer.rx; x++) {
       if (x < 0 || y < 0 || x >= BASE.width || y >= BASE.height || !inEllipse(x, y, outer)) continue;
-      const m = part.mask(x, y), i = y * BASE.width + x;
-      if (m < 0.97) ring.push(i);
+      const i = y * BASE.width + x, m = part.mask(x, y) * person[i];
+      if (m < 0.97 && person[i] > 0.97) ring.push(i);
       if (m > 0) inside.push([i, m]);
     }
     const colour = matchColour(rest, f.img, ring);
@@ -306,6 +363,7 @@ for (const name of usable) {
     const graded = Buffer.alloc(f.img.length);
     for (let i = 0; i < f.img.length; i++) { const c = i % 3; graded[i] = clamp(Math.round(f.img[i] * colour.lin[c].g + colour.lin[c].o), 0, 255); }
     const sharpness = await matchSharpness(rest, graded, ring);
+    if (plan.iris) darkenIris(sharpness.buf, inside);
     for (const [i, m] of inside) for (let c = 0; c < 3; c++) result[i * 3 + c] = Math.round(rest[i * 3 + c] * (1 - m) + sharpness.buf[i * 3 + c] * m);
     notes.push({
       master: path.basename(f.file), sha256: f.sha, size: f.size,

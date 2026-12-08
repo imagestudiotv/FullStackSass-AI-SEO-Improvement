@@ -135,14 +135,19 @@ function foreByMaterial(rgba, solid, todo, width, height, reach) {
  * so the edge colour, once the backdrop is taken out, came out skin-coloured
  * (a yellowish patch on the lapel). Here each edge pixel keeps the colour of
  * its own material: fabric stays fabric, skin stays skin.
+ *
+ * Both were measured on the 2026-11 photo (white shirt, grey ear gap). The
+ * 2026-12-08 photo is a clean cut-out on white with a black top and needs
+ * neither, so both are off; a zone set to null is skipped.
  */
 export const CORRECTIONS = {
-  earGap: { x0: 176, y0: 118, x1: 205, y1: 155 },
-  lapelNeck: { x0: 215, y0: 255, x1: 258, y1: 296 },
+  earGap: null, // 2026-11 photo: { x0: 176, y0: 118, x1: 205, y1: 155 }
+  lapelNeck: null, // 2026-11 photo: { x0: 215, y0: 255, x1: 258, y1: 296 }
 };
 
-/** The zone, in the 640px square, as a test on a pixel index. */
+/** The zone, in the 640px square, as a test on a pixel index (never, when the zone is off). */
 function zone(name, width) {
+  if (!CORRECTIONS[name]) return () => false;
   const k = width / BASE_FRAME.size, g = CORRECTIONS[name];
   const x0 = Math.floor((g.x0 - BASE_FRAME.left) * k), x1 = Math.ceil((g.x1 - BASE_FRAME.left) * k);
   const y0 = Math.floor((g.y0 - BASE_FRAME.top) * k), y1 = Math.ceil((g.y1 - BASE_FRAME.top) * k);
@@ -194,7 +199,7 @@ export function matte(rgba, width, height) {
     if (minOf(i) > 228 && spread(i) < 16) pocketPx[i] = 1;
   }
   // The ear gap (CORRECTIONS.earGap): light, not warm, not strongly coloured.
-  {
+  if (CORRECTIONS.earGap) {
     const k = width / BASE_FRAME.size, g = CORRECTIONS.earGap;
     const fx0 = Math.floor((g.x0 - BASE_FRAME.left) * k), fx1 = Math.ceil((g.x1 - BASE_FRAME.left) * k);
     const fy0 = Math.floor((g.y0 - BASE_FRAME.top) * k), fy1 = Math.ceil((g.y1 - BASE_FRAME.top) * k);

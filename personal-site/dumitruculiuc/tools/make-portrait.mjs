@@ -1,10 +1,12 @@
-// Builds the portrait derivatives the theme ships, from Daniel's original photo.
-// The original is only read, never changed or copied into the theme.
+// Builds the portrait derivatives the theme ships, from the base photo the
+// expressions are made from, at any size with its 535:486 shape (for the
+// 2026-12-08 photo: rest-hi.png, 1316x1195, his cut-out on white). The photo
+// is only read, never changed or copied into the theme.
 //
-//   node tools/make-portrait.mjs "<path to Dumitru Culiuc.png>" [path to a folder whose node_modules has sharp]
+//   node tools/make-portrait.mjs "<path to the base photo>" [path to a folder whose node_modules has sharp]
 //
 // Output (theme/dumitru/assets/images/portrait/):
-//   portrait-{320,480,640}.webp   head and shoulders on the original white, square
+//   portrait-{320,480,640}.webp   head and shoulders on white, square
 //   portrait-640.jpg              the same for the no-JavaScript fallback / old browsers
 //   cutout-{480,640}.webp         the same crop with the white background made transparent
 //                                 (flood-filled from the edges, so the white shirt stays)
@@ -14,11 +16,11 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { matte, unmix } from "./matte.mjs";
+import { BASE_FRAME, matte, unmix } from "./matte.mjs";
 
 const [source, sharpHome = process.cwd()] = process.argv.slice(2);
 if (!source) {
-  console.error('usage: node tools/make-portrait.mjs "<original.png>" [folder with sharp installed]');
+  console.error('usage: node tools/make-portrait.mjs "<base photo.png>" [folder with sharp installed]');
   process.exit(1);
 }
 const sharp = createRequire(path.join(sharpHome, "package.json"))("sharp");
@@ -26,15 +28,19 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const out = path.join(here, "..", "theme", "dumitru", "assets", "images", "portrait");
 mkdirSync(out, { recursive: true });
 
-// Head and shoulders of the 896x1195 original: the face is centred on x~450,
-// the crown at y~180 and the shoulders at y~520.
-const CROP = { left: 238, top: 128, width: 424, height: 424 };
-
+// The same square as the expressions (matte.mjs BASE_FRAME, in the 535x486
+// base photo's pixels), scaled to this photo. It starts above the photo: that
+// strip is filled with white, like the background.
 const meta = await sharp(source).metadata();
-if (meta.width !== 896 || meta.height !== 1195) {
-  console.warn(`expected 896x1195, got ${meta.width}x${meta.height}: check CROP before using the output`);
+const k = meta.width / 535;
+if (Math.abs(meta.height / k - 486) > 1) {
+  console.error(`the base photo must have the 535x486 shape, got ${meta.width}x${meta.height}`);
+  process.exit(1);
 }
-const crop = () => sharp(source).extract(CROP);
+const pad = Math.max(0, Math.ceil(-BASE_FRAME.top * k));
+const CROP = { left: Math.round(BASE_FRAME.left * k), top: Math.round(BASE_FRAME.top * k) + pad, width: Math.round(BASE_FRAME.size * k), height: Math.round(BASE_FRAME.size * k) };
+const padded = await sharp(source).flatten({ background: "#ffffff" }).extend({ top: pad, background: "#ffffff" }).png().toBuffer();
+const crop = () => sharp(padded).extract(CROP);
 
 for (const size of [320, 480, 640]) {
   await crop().resize(size, size, { kernel: "lanczos3" }).webp({ quality: 86 }).toFile(path.join(out, `portrait-${size}.webp`));

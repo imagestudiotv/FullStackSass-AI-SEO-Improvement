@@ -2,101 +2,101 @@
   "version": 1,
   "size": 640,
   "faces": {
-    "rest": "face-rest.webp?v=e32827b0a0",
-    "laugh": "face-laugh.webp?v=e383e6c254",
-    "ouch": "face-ouch.webp?v=fb12d8092c",
-    "shock": "face-shock.webp?v=090eca820f",
-    "smile": "face-smile.webp?v=b951c3f2b9",
-    "wink": "face-wink.webp?v=fdcaa07294",
-    "annoyed": "face-annoyed.webp?v=874a398215",
-    "blow": "face-blow.webp?v=6b1bd703e3",
-    "dizzy": "face-dizzy.webp?v=3fdddbfe93",
-    "whistle-1": "face-whistle-1.webp?v=36a01aa5d5",
-    "whistle-2": "face-whistle-2.webp?v=ff756f4b18",
-    "yawn-1": "face-yawn-1.webp?v=02affb1c17",
-    "yawn-2": "face-yawn-2.webp?v=609b19e53a",
-    "yawn-3": "face-yawn-3.webp?v=1fac4f1774"
+    "rest": "face-rest.webp?v=d06f32c76d",
+    "annoyed": "face-annoyed.webp?v=897af84ce7",
+    "blow": "face-blow.webp?v=444a937213",
+    "dizzy": "face-dizzy.webp?v=3c9bb458ad",
+    "laugh": "face-laugh.webp?v=596e9f94ca",
+    "ouch": "face-ouch.webp?v=d8cfe46637",
+    "shock": "face-shock.webp?v=986eef6bb7",
+    "smile": "face-smile.webp?v=f9916530e4",
+    "whistle-1": "face-whistle-1.webp?v=760de8d23c",
+    "whistle-2": "face-whistle-2.webp?v=81993349e7",
+    "wink": "face-wink.webp?v=c94b4d72a9",
+    "yawn-1": "face-yawn-1.webp?v=11c4d8c61f",
+    "yawn-2": "face-yawn-2.webp?v=acc2ca634e",
+    "yawn-3": "face-yawn-3.webp?v=58821e404f"
   },
   "eyes": {
-    "sheet": "eyes.webp?v=5a2be31913",
+    "sheet": "eyes.webp?v=32f151815f",
     "rect": [
-      0.34375,
-      0.2875,
-      0.27813,
-      0.15
+      0.33906,
+      0.28594,
+      0.26406,
+      0.125
     ],
     "cells": {
       "look-n": [
-        0.00275,
-        0.00667,
-        0.24451,
-        0.32
+        0.00289,
+        0.00794,
+        0.24422,
+        0.31746
       ],
       "look-ne": [
-        0.25275,
-        0.00667,
-        0.24451,
-        0.32
+        0.25289,
+        0.00794,
+        0.24422,
+        0.31746
       ],
       "look-e": [
-        0.50275,
-        0.00667,
-        0.24451,
-        0.32
+        0.50289,
+        0.00794,
+        0.24422,
+        0.31746
       ],
       "look-se": [
-        0.75275,
-        0.00667,
-        0.24451,
-        0.32
+        0.75289,
+        0.00794,
+        0.24422,
+        0.31746
       ],
       "look-s": [
-        0.00275,
-        0.34,
-        0.24451,
-        0.32
+        0.00289,
+        0.34127,
+        0.24422,
+        0.31746
       ],
       "look-sw": [
-        0.25275,
-        0.34,
-        0.24451,
-        0.32
+        0.25289,
+        0.34127,
+        0.24422,
+        0.31746
       ],
       "look-w": [
-        0.50275,
-        0.34,
-        0.24451,
-        0.32
+        0.50289,
+        0.34127,
+        0.24422,
+        0.31746
       ],
       "look-nw": [
-        0.75275,
-        0.34,
-        0.24451,
-        0.32
+        0.75289,
+        0.34127,
+        0.24422,
+        0.31746
       ],
       "closed": [
-        0.00275,
-        0.67333,
-        0.24451,
-        0.32
+        0.00289,
+        0.6746,
+        0.24422,
+        0.31746
       ],
       "half": [
-        0.25275,
-        0.67333,
-        0.24451,
-        0.32
+        0.25289,
+        0.6746,
+        0.24422,
+        0.31746
       ],
       "drowsy": [
-        0.50275,
-        0.67333,
-        0.24451,
-        0.32
+        0.50289,
+        0.6746,
+        0.24422,
+        0.31746
       ],
       "fly-cross": [
-        0.75275,
-        0.67333,
-        0.24451,
-        0.32
+        0.75289,
+        0.6746,
+        0.24422,
+        0.31746
       ]
     }
   }

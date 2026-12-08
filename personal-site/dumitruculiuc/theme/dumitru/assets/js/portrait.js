@@ -33,7 +33,7 @@
 
   var N = 34; // grid nodes per side
   var CIRCLE = { x: 0.5, y: 0.6, r: 0.4 };
-  var HEAD = { x: 0.5, y: 0.37, rx: 0.2, ry: 0.27 }; // in picture space
+  var HEAD = { x: 0.462, y: 0.385, rx: 0.21, ry: 0.265 }; // in picture space (2026-12-08 photo)
   var MARGIN = 0.4; // canvas reaches this far past the picture on each side
   var MAX_PULL = 0.42; // how far (picture widths) skin can be dragged
   var HOVER = { pull: 0.11, hold: 0.75, radius: 0.1, slip: 0.13 }; // the resting mouse's half-hold
@@ -43,7 +43,7 @@
 
   // Expressions (assets/images/portrait/expressions, built by
   // tools/make-expressions.mjs). Points on his face, in picture space.
-  var FACE = { eyes: { x: 0.475, y: 0.362 }, nose: { x: 0.474, y: 0.428 }, mouth: { x: 0.53, y: 0.505 } };
+  var FACE = { eyes: { x: 0.475, y: 0.37 }, nose: { x: 0.472, y: 0.436 }, mouth: { x: 0.49, y: 0.515 } };
   var FADE = 0.12; // seconds to fade into a reaction (and back out of it)
   var GAZE_HOLD = 2000; // ms his eyes stay on a pointer that has stopped moving
   var GAZE_FADE = 0.06; // a glance: quick, like a real eye movement
