@@ -162,7 +162,7 @@ For 1.4.0, see `deploy/RELEASE.md` → Rollback. In general:
   - he yawns (opening, the big moment with the head tipping back, closing)
   - he whistles a tune with notes, glancing one way then the other
   - he winks
-  - a fly buzzes around him while his eyes follow it, lands on his nose (cross-eyed), and he grimaces, shakes his head and blows it away
+  - a fly buzzes around him while his eyes follow it, lands on his nose (cross-eyed), and he grimaces, shakes his head and blows it away. Since 1.4.6 it is drawn as a real house fly (red-brown eyes, striped grey thorax, smoky wings folded when landed, a blur when flying) and flies like one: short straight darts, dead stops and sharp turns, a hover before it touches down, and on his nose it rubs its front legs and shuffles round
 - Any movement, key or scroll ends the act at once (its fly and notes too). A reaction to being handled shows over the hover face.
 - Every change cross-fades from whatever is on screen, so interrupting one never jumps or flashes back to the plain face. The eyes and the mouth swap in a frame or so half-way through, so two mouths never show at once.
 - **Reduced motion:** no fly, notes, head movement or hint; the faces still change.
