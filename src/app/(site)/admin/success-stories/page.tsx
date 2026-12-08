@@ -1,4 +1,4 @@
-import { Award, ExternalLink, Pin, Plus } from "lucide-react";
+import { Award, ExternalLink, Pencil, Pin, Plus } from "lucide-react";
 import Link from "next/link";
 
 import { Button } from "@/components/ui/button";
@@ -18,8 +18,9 @@ export const metadata = { title: "Success stories" };
 /**
  * Admin -> Success stories (lib/admin/success-stories.ts): the customer
  * stories after Image Studio's, in their public order. Image Studio is shown
- * pinned first and cannot be moved: its case study is built into the site
- * (client, 2026-11-19: "always first stable fixed").
+ * pinned first and cannot be moved (client, 2026-11-19: "always first stable
+ * fixed"); its figures, dates and monthly updates are edited on its own page,
+ * /admin/success-stories/image-studio (client, 2026-12-08).
  */
 export default async function AdminSuccessStoriesPage() {
   const [stories, sent] = await Promise.all([listSuccessStoriesAdmin(), countStoryClaims().catch(() => 0)]);
@@ -65,10 +66,24 @@ export default async function AdminSuccessStoriesPage() {
             <Pin className="size-4" aria-hidden="true" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="font-semibold">Image Studio</p>
-            <p className="mt-1 text-sm text-muted-foreground">Always first, on every page. Its case study is built into the site (/success-stories/image-studio).</p>
+            <p>
+              <Link href="/admin/success-stories/image-studio" className="font-semibold underline-offset-4 hover:underline">
+                Image Studio
+              </Link>
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Always first, on every page (/success-stories/image-studio). Edit its figures and add the monthly update, in every language.
+            </p>
           </div>
-          <AdminStatus tone="success" label="Pinned" />
+          <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+            <AdminStatus tone="success" label="Pinned" />
+            <Button variant="outline" size="sm" asChild>
+              <Link href="/admin/success-stories/image-studio">
+                <Pencil aria-hidden="true" />
+                Edit
+              </Link>
+            </Button>
+          </div>
         </li>
         {stories.map((story, index) => (
           <li key={story.id} className="flex min-w-0 flex-col gap-4 rounded-xl border bg-card p-4 sm:flex-row sm:items-start">
