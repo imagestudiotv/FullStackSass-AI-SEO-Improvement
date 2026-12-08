@@ -25,6 +25,8 @@ import { cn } from "@/lib/utils";
  */
 
 const DAY = 24 * 60 * 60 * 1000;
+/** Image Studio's logo, as its success story card shows it (lib/success-stories/stories.ts): 128x128. */
+const IMAGE_STUDIO_LOGO = "/images/testimonials/image-studio.webp";
 const utc = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
 export function dates(locale: Locale) {
@@ -126,7 +128,8 @@ export function CaseStudyPage({ locale }: { locale: Locale }) {
       dateModified: s.updated,
       author: organizationRef(site),
       publisher: organizationRef(site),
-      about: { "@type": "Organization", name: "Image Studio", url: s.site },
+      // With its logo, the one the testimonials show (Ahrefs, 2026-12-08: an Organization with no logo).
+      about: { "@type": "Organization", name: "Image Studio", url: s.site, logo: { "@type": "ImageObject", url: `${site}${IMAGE_STUDIO_LOGO}`, width: 128, height: 128 } },
     },
     breadcrumbList(site, trail),
   ];

@@ -147,7 +147,14 @@ describe("the Image Studio case study", () => {
       url: "https://www.repget.com/it/success-stories/image-studio",
       datePublished: IMAGE_STUDIO.published,
       dateModified: IMAGE_STUDIO.updated,
-      about: { "@type": "Organization", name: "Image Studio", url: "https://imagestudio.com" },
+      about: {
+        "@type": "Organization",
+        name: "Image Studio",
+        url: "https://imagestudio.com",
+        // Both Organizations carry a logo (Ahrefs, 2026-12-08).
+        logo: { "@type": "ImageObject", url: "https://www.repget.com/images/testimonials/image-studio.webp", width: 128, height: 128 },
+      },
+      publisher: { logo: { "@type": "ImageObject", url: "https://www.repget.com/icon-512.png" } },
       // Named here, not only by @id: on this page a bare reference is an author without a name.
       author: { "@type": "Organization", "@id": "https://www.repget.com/#organization", name: "RepGet", url: "https://www.repget.com/" },
     });
