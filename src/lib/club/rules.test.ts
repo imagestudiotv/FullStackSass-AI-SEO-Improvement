@@ -144,8 +144,8 @@ describe("addresses", () => {
   });
 
   it("carry the feed's AdSense unit (CSP) on the Network's pages only", () => {
-    for (const path of ["/network", "/network/explore", "/it/network", "/@acme", "/de/@acme"]) expect(isNetworkPath(path), path).toBe(true);
-    for (const path of ["/", "/pricing", "/networking", "/blog"]) expect(isNetworkPath(path), path).toBe(false);
+    for (const path of ["/network", "/network/explore", "/it/network", "/@acme", "/de/@acme", "/post/abc", "/fr/post/abc"]) expect(isNetworkPath(path), path).toBe(true);
+    for (const path of ["/", "/pricing", "/networking", "/blog", "/posts", "/post"]) expect(isNetworkPath(path), path).toBe(false);
   });
 
   it("know every prefixed language", () => {
