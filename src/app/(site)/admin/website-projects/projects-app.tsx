@@ -196,7 +196,13 @@ export function ProjectsApp({ view, inbox, newCount, unreadCount, project }: Pro
   // The latest message in view, as a chat opens.
   const messageCount = project?.messages.length ?? 0;
   useEffect(() => {
-    if (tab === "conversation" && log.current) log.current.scrollTop = log.current.scrollHeight;
+    const scroll = () => {
+      if (tab === "conversation" && log.current) log.current.scrollTop = log.current.scrollHeight;
+    };
+    scroll();
+    // Again once pictures and fonts have laid out.
+    const frame = requestAnimationFrame(() => window.setTimeout(scroll, 150));
+    return () => cancelAnimationFrame(frame);
   }, [projectId, messageCount, tab]);
 
   const listed = useMemo(() => {
