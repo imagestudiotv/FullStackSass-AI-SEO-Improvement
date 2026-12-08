@@ -1,0 +1,208 @@
+/*
+ * The Growth Copilot band, ported from the client's step-34 design
+ * (repget-step-34-graphite-backlink.html: .section.tight, .shell,
+ * .copilot-band, .eyebrow, .btn, .btn.lime, .btn.rg-copilot-white). Values
+ * are the design's; `body.hero-dark` became `:global(.dark)`. The chat card
+ * itself is the guest Copilot's own window (guest-copilot.module.css
+ * .window-band), which stays light in dark mode, as the design's .chat does.
+ */
+
+.section {
+  --ink: #0a0e13;
+  --accent: #ff7b21;
+  font-size: 15px;
+  line-height: 1.55;
+}
+:global(.dark) .section {
+  --ink: #f4f2ee;
+}
+.section.tight {
+  padding: 56px 0;
+}
+.shell {
+  width: min(1280px, calc(100% - 88px));
+  margin: auto;
+}
+
+.copilot-band {
+  display: grid;
+  grid-template-columns: 1fr 1.02fr;
+  gap: 45px;
+  padding: 51px 50px;
+  border-radius: 27px;
+  background: radial-gradient(ellipse at top left, #663a1f 0, transparent 65%), #22202a;
+  color: white;
+  align-items: center;
+  overflow: hidden;
+  position: relative;
+}
+.copilot-band > * {
+  min-width: 0;
+}
+.copilot-band h2 {
+  margin: 0;
+  font-size: clamp(32px, 3.5vw, 51px);
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 1.08;
+  color: inherit;
+}
+.copilot-band p {
+  color: #dbd8d4;
+  max-width: 500px;
+  margin: 15px 0 21px;
+}
+
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  font-weight: 800;
+  color: var(--accent);
+  margin-bottom: 17px;
+}
+.eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ff7b21;
+  box-shadow: 0 0 0 4px #ff7b2128;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 12px 19px;
+  border-radius: 10px;
+  font-weight: 750;
+  font-size: 14px;
+  white-space: nowrap;
+  line-height: 1.2;
+  text-decoration: none;
+  transition:
+    transform 0.18s,
+    background 0.18s,
+    box-shadow 0.18s;
+}
+.btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 7px 20px #22202a20;
+}
+.btn:focus-visible {
+  outline: 3px solid #ff7b21;
+  outline-offset: 3px;
+}
+.btn.lime {
+  background: var(--accent);
+  color: var(--ink);
+}
+.btn.lime:hover {
+  background: #ff9853;
+}
+.btn.rg-copilot-white {
+  background: #fff;
+  border: 1px solid #fff;
+  color: #171c1b;
+  box-shadow: none;
+}
+.btn.rg-copilot-white:hover {
+  background: #fff2e9;
+  border-color: #fff2e9;
+}
+.ico {
+  display: inline-block;
+  width: 20px;
+  height: 20px;
+  vertical-align: middle;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.note {
+  display: block;
+  color: #e7dbd2;
+  margin-top: 12px;
+  font-size: 0.83em;
+}
+
+.chat {
+  display: flex;
+  min-width: 0;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 1120px) {
+  .shell {
+    width: calc(100% - 54px);
+  }
+}
+@media (max-width: 930px) {
+  .shell {
+    width: calc(100% - 40px);
+  }
+  .section.tight {
+    padding: 42px 0;
+  }
+  .copilot-band {
+    padding: 35px;
+    gap: 25px;
+  }
+}
+@media (max-width: 690px) {
+  .shell {
+    width: calc(100% - 32px);
+  }
+  .section.tight {
+    padding: 30px 0;
+  }
+  .copilot-band {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 24px 18px;
+    gap: 20px;
+    border-radius: 20px;
+  }
+  .copilot-band p {
+    font-size: 14px;
+  }
+  .eyebrow {
+    font-size: 10px;
+    margin-bottom: 12px;
+  }
+}
+@media (max-width: 360px) {
+  .shell {
+    width: calc(100% - 24px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .btn {
+    transition: none;
+  }
+  .btn:hover {
+    transform: none;
+  }
+}
