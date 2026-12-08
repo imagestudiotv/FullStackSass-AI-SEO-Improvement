@@ -1,4 +1,5 @@
 import { isInternalHostname, normalizeHostname } from "@/lib/net/ip";
+import { NOT_OWN_WEBSITE_HOSTS } from "@/lib/websites/platform-domains";
 
 /**
  * URL normalisation for website records.
@@ -27,20 +28,10 @@ export type NormalizedUrl = {
 /**
  * Hosts that are never a customer's own website. Someone pasting a Google or
  * Facebook URL has misunderstood the field, and letting it through produces a
- * crawl of a site we have no business crawling.
+ * crawl of a site we have no business crawling. The list is shared with the
+ * automatic Free start (lib/websites/platform-domains.ts).
  */
-const BLOCKED_HOSTS = new Set([
-  "google.com",
-  "facebook.com",
-  "instagram.com",
-  "twitter.com",
-  "x.com",
-  "linkedin.com",
-  "youtube.com",
-  "tiktok.com",
-  "amazon.com",
-  "wikipedia.org",
-]);
+const BLOCKED_HOSTS = NOT_OWN_WEBSITE_HOSTS;
 
 /**
  * Rejects hosts that are not a public website by NAME or by IP literal.

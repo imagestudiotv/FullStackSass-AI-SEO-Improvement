@@ -71,8 +71,12 @@ describe("firstArticleStatus", () => {
 
   it("with the automatic Free start on (the default), says Free is starting by itself", async () => {
     const none = await seedWebsite(test, { status: null });
-    await owner(none.orgId, false);
+    await owner(none.orgId, true);
     expect(await firstArticleStatus(none.websiteId)).toMatchObject({ code: "free_starting", waiting: true });
+    // Not before sign-up is finished (2026-12-08): the email is confirmed first.
+    const unconfirmed = await seedWebsite(test, { status: null });
+    await owner(unconfirmed.orgId, false);
+    expect(await firstArticleStatus(unconfirmed.websiteId)).toMatchObject({ code: "email_unconfirmed", waiting: false });
   });
 
   it("names a plan that was never started, an unconfirmed email and an ended plan", async () => {

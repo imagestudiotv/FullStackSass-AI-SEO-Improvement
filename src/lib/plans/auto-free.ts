@@ -3,10 +3,11 @@ import "server-only";
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { member } from "@/lib/db/auth-tables";
+import { member, user } from "@/lib/db/auth-tables";
 import { agencyWorkspaces, billingCheckouts, freePlanAccounts, freePlanEvents, subscriptions, websites } from "@/lib/db/schema";
 import { firstArticleSettingOn } from "@/lib/onboarding/first-article-settings";
 import { countFreePlanAccounts, freePlanDomain, readFreePlanCap, startFreePlan, type StartFreePlanRefusal } from "@/lib/plans/free-plan-server";
+import { isPlatformDomain } from "@/lib/websites/platform-domains";
 
 /**
  * A new website starts the Free plan by itself (owner, 2026-12-02; setting
@@ -31,6 +32,19 @@ import { countFreePlanAccounts, freePlanDomain, readFreePlanCap, startFreePlan, 
  * one Free website per workspace, one Free account per domain. Only the email
  * confirmation is not asked: nobody is there to type the code.
  *
+ * ONLY ONCE SIGN-UP IS FINISHED (owner, 2026-12-08, option b). An article
+ * was written for an abandoned sign-up - email never confirmed, plan step
+ * never reached - and for shopify.com. Free starts by itself only when
+ * somebody in the workspace has confirmed their email (code, Google, code
+ * sign-in), or the website reached the plan step and a plan was chosen there
+ * (a checkout opened and left: the "paying" wait above, then Free). Until
+ * then the analysis ends without it ("sign_up_unfinished") and the
+ * every-10-minutes sweep (first-content-plan.ts), which calls this for every
+ * new website with no plan, starts it once the email is confirmed - whichever
+ * way it was confirmed. Pressing "Start Free" starts it at once
+ * (free-plan-actions.ts). And never for a platform's own domain or an
+ * address a platform hosts (lib/websites/platform-domains.ts).
+ *
  * A plan bought later wins as always (lib/usage.ts resolvePlan), and the plan
  * step keeps offering the paid plans to a website whose Free started this way
  * (autoStartedFree).
@@ -51,17 +65,22 @@ export type AutoFreeOutcome =
   | "agency"
   | "has_subscription"
   | "paying"
+  /** Nobody in the workspace confirmed an email and no plan was chosen: the sweep starts it once one is. */
+  | "sign_up_unfinished"
+  /** shopify.com, facebook.com, <store>.myshopify.com...: never started by RepGet itself. */
+  | "platform_domain"
   | StartFreePlanRefusal;
 
 export async function startFreeAutomatically(websiteId: string, now: Date = new Date()): Promise<AutoFreeOutcome> {
   if (!(await firstArticleSettingOn("auto_free"))) return "off";
 
   const [site] = await db
-    .select({ id: websites.id, organizationId: websites.organizationId, status: websites.status })
+    .select({ id: websites.id, organizationId: websites.organizationId, status: websites.status, domain: websites.domain })
     .from(websites)
     .where(eq(websites.id, websiteId))
     .limit(1);
   if (!site) return "not_found";
+  if (isPlatformDomain(site.domain)) return "platform_domain";
   // Analysed: a website still being read, or whose analysis failed, is not started.
   if (site.status !== "ready" && site.status !== "researching") return "not_ready";
 
@@ -89,6 +108,7 @@ export async function startFreeAutomatically(websiteId: string, now: Date = new 
     )
     .limit(1);
   if (paying) return "paying";
+  if (!(await signUpFinished(site.organizationId, site.id))) return "sign_up_unfinished";
 
   // Recorded as the workspace's owner's start, as if they had pressed it.
   const [owner] = await db
@@ -116,6 +136,28 @@ export async function startFreeAutomatically(websiteId: string, now: Date = new 
 }
 
 /**
+ * Whether the person who added this website finished signing up: somebody in
+ * its workspace confirmed their email address (the code, Google, a code
+ * sign-in: Better Auth's user.email_verified), or a plan was chosen for the
+ * website at the plan step (a checkout was opened for it). An abandoned
+ * sign-up - an unconfirmed address that never chose anything - is neither.
+ */
+export async function signUpFinished(organizationId: string, websiteId: string): Promise<boolean> {
+  const [row] = await db
+    .select({
+      verified: sql<boolean>`exists (
+        select 1 from ${member} m inner join ${user} u on u.id = m.user_id
+        where m.organization_id = ${organizationId} and u.email_verified = true
+      )`,
+      chose: sql<boolean>`exists (select 1 from ${billingCheckouts} c where c.website_id = ${websiteId}::uuid)`,
+    })
+    .from(websites)
+    .where(eq(websites.id, websiteId))
+    .limit(1);
+  return Boolean(row?.verified || row?.chose);
+}
+
+/**
  * True while the website's only plan is a Free that RepGet started by itself:
  * the plan step still shows the paid plans next to Free instead of sending
  * the customer on, so starting Free for them never takes the choice away.
@@ -140,7 +182,15 @@ export async function autoStartedFree(websiteId: string): Promise<boolean> {
   return Boolean(row);
 }
 
-export type AutoFreeBlocker = "off" | "other_website" | "domain_taken" | "full" | "agency" | "has_subscription";
+export type AutoFreeBlocker =
+  | "off"
+  | "other_website"
+  | "domain_taken"
+  | "full"
+  | "agency"
+  | "has_subscription"
+  | "platform_domain"
+  | "sign_up_unfinished";
 
 /**
  * Why the automatic Free start would NOT start this website, without starting
@@ -155,6 +205,7 @@ export async function autoFreeBlocker(websiteId: string): Promise<AutoFreeBlocke
     .where(eq(websites.id, websiteId))
     .limit(1);
   if (!site) return null;
+  if (isPlatformDomain(site.domain)) return "platform_domain";
   const [state] = await db
     .select({
       agency: sql<boolean>`exists (select 1 from ${agencyWorkspaces} a where a.organization_id = ${site.organizationId})`,
@@ -170,5 +221,6 @@ export async function autoFreeBlocker(websiteId: string): Promise<AutoFreeBlocke
   if (state?.domainTaken) return "domain_taken";
   const [cap, used] = await Promise.all([readFreePlanCap(), countFreePlanAccounts()]);
   if (used >= cap) return "full";
+  if (!(await signUpFinished(site.organizationId, websiteId))) return "sign_up_unfinished";
   return null;
 }
