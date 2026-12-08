@@ -6,6 +6,7 @@ import { AuthAside } from "@/components/auth-aside";
 import { AuthShowcase } from "@/components/auth-showcase";
 import { assistantWords, notCheckedWords } from "@/lib/geo/engine-words";
 import { ConsentBanner } from "@/components/consent-banner";
+import { siteFrameWords } from "@/lib/i18n/frame/site-frame";
 import { SignUpShowcase } from "@/components/signup-showcase";
 import { getAuthMessages } from "@/lib/i18n/app-locale";
 
@@ -43,7 +44,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
         The analytics cookie banner: sign-in and sign-up count as public pages
         (components/consent-banner.tsx). First, so it is read before the form.
       */}
-      <ConsentBanner copy={{ [locale]: t.consent }} locale={locale} clearOfForm />
+      <ConsentBanner copy={{ [locale]: { ...t.consent, ...siteFrameWords(locale).cookies } }} locale={locale} clearOfForm />
       {/*
         Form side.
 
