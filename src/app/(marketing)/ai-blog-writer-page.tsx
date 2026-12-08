@@ -24,7 +24,14 @@ import { planDisplayPrice } from "@/lib/billing/display-prices";
 import { aiBlogWriterCopy, type AiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
-import { AI_BLOG_WRITER_SAMPLE, sampleStats, type AiBlogWriterSample } from "@/lib/marketing/ai-blog-writer-sample";
+import {
+  AI_BLOG_WRITER_SAMPLE,
+  SAMPLE_BOX_LOGO,
+  sampleInline,
+  sampleStats,
+  type AiBlogWriterSample,
+  type SampleBlock,
+} from "@/lib/marketing/ai-blog-writer-sample";
 import { CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
 import { FREE_PLAN, isRetiredFromSale } from "@/lib/plans/free-plan";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
@@ -45,7 +52,7 @@ import { SectionHeading } from "./home-sections";
  * Grow, Scale) - so the Grow + Visibility bundle and its struck-through list
  * price are never shown here.
  *
- * Server-rendered and static: no script, no video, the one picture lazy. The
+ * Server-rendered and static: no script, no video, the pictures lazy. The
  * questions are native <details>, published as FAQPage data with the same
  * words.
  */
@@ -469,10 +476,18 @@ function SampleSection({ t, locale, sample }: { t: AiBlogWriterCopy; locale: Loc
               <p lang={locale} className="font-sans text-xs font-semibold tracking-[0.12em] text-primary uppercase">
                 {t.sample.tldr}
               </p>
-              <p className="mt-1 leading-relaxed">{sample.tldr}</p>
+              <ul className="mt-2 list-disc space-y-1.5 pl-5 leading-relaxed">
+                {sample.tldr.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
+              </ul>
             </div>
 
-            <p className="mt-6 text-lg leading-relaxed">{sample.intro}</p>
+            {sample.intro.map((paragraph, index) => (
+              <p key={paragraph} className={index === 0 ? "mt-6 text-lg leading-relaxed" : "mt-4 leading-relaxed"}>
+                <SampleText text={paragraph} />
+              </p>
+            ))}
 
             <nav lang={locale} aria-label={t.sample.contents} className="mt-6 rounded-xl border bg-muted/30 p-4 font-sans text-sm">
               <p className="font-semibold">{t.sample.contents}</p>
@@ -500,6 +515,13 @@ function SampleSection({ t, locale, sample }: { t: AiBlogWriterCopy; locale: Loc
                     {sample.faqHeading}
                   </a>
                 </li>
+                {sample.closing.map((part) => (
+                  <li key={part.id}>
+                    <a href={`#${part.id}`} className="underline-offset-4 hover:underline">
+                      {part.heading}
+                    </a>
+                  </li>
+                ))}
               </ol>
             </nav>
 
@@ -514,6 +536,7 @@ function SampleSection({ t, locale, sample }: { t: AiBlogWriterCopy; locale: Loc
                 className="h-auto w-full rounded-xl object-cover"
               />
             </figure>
+            <SampleBlocks blocks={sample.afterCover} />
 
             {sample.sections.map((section) => (
               <div key={section.id}>
@@ -522,18 +545,14 @@ function SampleSection({ t, locale, sample }: { t: AiBlogWriterCopy; locale: Loc
                   <Level n={2} />
                   {section.heading}
                 </h4>
-                {section.paragraphs.map((paragraph) => (
-                  <p key={paragraph} className="mt-3 leading-relaxed">
-                    {paragraph}
-                  </p>
-                ))}
+                <SampleBlocks blocks={section.blocks} />
                 {section.subsections.map((sub) => (
                   <div key={sub.id}>
                     <h5 id={sub.id} className="mt-6 flex scroll-mt-28 items-baseline gap-2 text-lg font-semibold">
                       <Level n={3} />
                       {sub.heading}
                     </h5>
-                    <p className="mt-2 leading-relaxed">{sub.paragraphs.join(" ")}</p>
+                    <SampleBlocks blocks={sub.blocks} />
                   </div>
                 ))}
               </div>
@@ -552,9 +571,28 @@ function SampleSection({ t, locale, sample }: { t: AiBlogWriterCopy; locale: Loc
               ))}
             </dl>
 
+            {sample.closing.map((part) => (
+              <div key={part.id}>
+                <h4 id={part.id} className="mt-8 flex scroll-mt-28 items-baseline gap-2 text-xl font-semibold tracking-tight">
+                  <Level n={2} />
+                  {part.heading}
+                </h4>
+                <SampleBlocks blocks={part.blocks} />
+              </div>
+            ))}
+
             <p lang={locale} className="mt-8 border-t pt-4 font-sans text-xs text-muted-foreground">
               {t.sample.disclaimer}
-              {t.sample.englishNote ? ` ${t.sample.englishNote}` : ""}
+              {t.sample.englishNote ? ` ${t.sample.englishNote}` : ""}{" "}
+              <a
+                href={sample.source.url}
+                target="_blank"
+                rel="noopener"
+                lang={sample.lang}
+                className="font-medium text-foreground underline underline-offset-4"
+              >
+                {sample.source.label}
+              </a>
             </p>
           </article>
 
@@ -598,4 +636,120 @@ function SampleSection({ t, locale, sample }: { t: AiBlogWriterCopy; locale: Loc
       </div>
     </section>
   );
+}
+
+/** A line of the sample: its [links](...) open the published site in a new tab, its **bold** stays bold (sampleInline). */
+function SampleText({ text }: { text: string }) {
+  return (
+    <>
+      {sampleInline(text).map((part, index) =>
+        part.href ? (
+          <a key={index} href={part.href} target="_blank" rel="noopener" className="text-primary underline underline-offset-4">
+            {part.text}
+          </a>
+        ) : part.bold ? (
+          <strong key={index}>{part.text}</strong>
+        ) : (
+          part.text
+        ),
+      )}
+    </>
+  );
+}
+
+/** The sample's paragraphs, lists, tables, pictures and boxes, as the published article shows them. */
+function SampleBlocks({ blocks }: { blocks: SampleBlock[] }) {
+  return blocks.map((block, index) => {
+    switch (block.kind) {
+      case "p":
+        return (
+          <p key={index} className="mt-3 leading-relaxed">
+            <SampleText text={block.text} />
+          </p>
+        );
+      case "list":
+        return (
+          <ul key={index} className="mt-3 list-disc space-y-1.5 pl-5 leading-relaxed">
+            {block.items.map((item) => (
+              <li key={item}>
+                <SampleText text={item} />
+              </li>
+            ))}
+          </ul>
+        );
+      case "table":
+        return (
+          <div key={index} className="mt-4 overflow-x-auto rounded-xl border font-sans text-sm">
+            <table className="w-full min-w-[32rem] border-collapse text-left">
+              <thead className="bg-muted/50">
+                <tr>
+                  {block.head.map((cell) => (
+                    <th key={cell} scope="col" className="px-3 py-2.5 font-semibold">
+                      {cell}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {block.rows.map((row) => (
+                  <tr key={row[0]} className="border-t">
+                    <th scope="row" className="px-3 py-2.5 align-top font-medium">
+                      {row[0]}
+                    </th>
+                    {row.slice(1).map((cell, column) => (
+                      <td key={column} className="px-3 py-2.5 align-top text-muted-foreground">
+                        {cell}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      case "image":
+        return (
+          <figure key={index} className="mt-5">
+            <Image
+              src={block.image.src}
+              alt={block.image.alt}
+              width={block.image.width}
+              height={block.image.height}
+              sizes="(min-width: 1024px) 44rem, 100vw"
+              loading="lazy"
+              className="h-auto w-full rounded-xl object-cover"
+            />
+          </figure>
+        );
+      case "box":
+        return (
+          <div key={index} data-sample-box className="mt-6 rounded-xl border bg-muted/40 p-4 font-sans text-sm sm:p-5">
+            <div className="flex items-start gap-3">
+              {block.logo ? (
+                <Image src={SAMPLE_BOX_LOGO} alt="" width={32} height={32} loading="lazy" className="size-8 shrink-0" />
+              ) : null}
+              <div className="min-w-0">
+                {block.label ? (
+                  <p className="text-xs font-semibold tracking-[0.1em] text-muted-foreground uppercase">{block.label}</p>
+                ) : null}
+                {block.title ? <p className="mt-0.5 text-base font-semibold">{block.title}</p> : null}
+                <p className="mt-1 leading-relaxed text-muted-foreground">{block.body}</p>
+                {block.address ? <p className="mt-2 leading-relaxed">{block.address}</p> : null}
+                {block.link ? (
+                  <a
+                    href={block.link.href}
+                    target="_blank"
+                    rel="noopener"
+                    className="mt-3 inline-flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
+                  >
+                    {block.link.label}
+                    <ArrowUpRight className="size-3.5" aria-hidden="true" />
+                  </a>
+                ) : null}
+              </div>
+            </div>
+          </div>
+        );
+    }
+  });
 }
