@@ -88,7 +88,7 @@ export function Compare({ locale, plans, offer }: SectionProps & { plans: PlanRo
 
   const shown = planDisplayPrice(grow, offer);
   const currency = grow.currency;
-  const number = (n: number) => n.toLocaleString(NUMBER_LOCALE[locale] ?? "en-IE");
+  const number = (n: number | null | undefined) => (n ?? 0).toLocaleString(NUMBER_LOCALE[locale] ?? "en-IE");
   const values = { articles: number(grow.articleLimit), posts: number(grow.socialPostLimit), terms: number(grow.keywordLimit) };
   const totalCents = SEPARATE_TOOL_COSTS.reduce((sum, tool) => sum + tool.cents, 0);
   // "~€1,200": the sum (€1,198.95) to the nearest hundred, as the design rounds it.
