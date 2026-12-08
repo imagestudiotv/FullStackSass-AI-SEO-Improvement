@@ -155,7 +155,7 @@ function zone(name, width) {
 }
 
 /** The base photo's pixels mapped into the 640px square (make-expressions' CROP). */
-export const BASE_FRAME = { left: 58, top: -24, size: 424 };
+export const BASE_FRAME = { left: 42, top: -24, size: 424 };
 
 /**
  * The shared alpha, worked out on the resting photo.

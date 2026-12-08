@@ -33,7 +33,7 @@
 
   var N = 34; // grid nodes per side
   var CIRCLE = { x: 0.5, y: 0.6, r: 0.4 };
-  var HEAD = { x: 0.462, y: 0.385, rx: 0.21, ry: 0.265 }; // in picture space (2026-12-08 photo)
+  var HEAD = { x: 0.5, y: 0.385, rx: 0.21, ry: 0.265 }; // in picture space (2026-12-08 photo, centred in 1.4.7)
   var MARGIN = 0.4; // canvas reaches this far past the picture on each side
   var MAX_PULL = 0.42; // how far (picture widths) skin can be dragged
   var HOVER = { pull: 0.11, hold: 0.75, radius: 0.1, slip: 0.13 }; // the resting mouse's half-hold
@@ -43,7 +43,7 @@
 
   // Expressions (assets/images/portrait/expressions, built by
   // tools/make-expressions.mjs). Points on his face, in picture space.
-  var FACE = { eyes: { x: 0.475, y: 0.37 }, nose: { x: 0.472, y: 0.436 }, mouth: { x: 0.49, y: 0.515 } };
+  var FACE = { eyes: { x: 0.513, y: 0.37 }, nose: { x: 0.51, y: 0.436 }, mouth: { x: 0.528, y: 0.515 } };
   var FADE = 0.12; // seconds to fade into a reaction (and back out of it)
   var GAZE_HOLD = 2000; // ms his eyes stay on a pointer that has stopped moving
   var GAZE_FADE = 0.06; // a glance: quick, like a real eye movement
@@ -145,7 +145,7 @@
     "    vec4 w = vec4(max(1.0 - fw, 0.0), uFaceW);",
     "    vec4 p = w / max(max(w.x, w.y), max(w.z, w.w));",
     "    p *= p; p *= p; p *= p; p *= p;",
-    "    float k = max(feature(vec2(0.475, 0.515), vec2(0.125, 0.09)), feature(vec2(0.475, 0.355), vec2(0.165, 0.075)));",
+    "    float k = max(feature(vec2(0.513, 0.515), vec2(0.125, 0.09)), feature(vec2(0.513, 0.355), vec2(0.165, 0.075)));",
     "    w = mix(w, p / dot(p, vec4(1.0)), k);",
     "    vec4 g = t * w.x;",
     "    if (uFaceW.x > 0.0) g += w.y * texture2D(uFace0, vUv);",
@@ -560,7 +560,7 @@
       var el = document.createElement("span");
       el.className = "dc-portrait__fly is-flying";
       el.innerHTML = FLY_SVG;
-      var centre = { x: 0.48, y: 0.42 };
+      var centre = { x: 0.518, y: 0.42 };
       var a0 = rand(0, Math.PI * 2);
       var f = { x: centre.x + Math.cos(a0) * 0.8, y: centre.y + Math.sin(a0) * 0.8, vx: 0, vy: 0, turn: 0, mode: "wander", speed: 1.5, pauseUntil: 0, around: centre, reach: 0.42 };
       f.turn = Math.atan2(centre.y - f.y, centre.x - f.x) * 180 / Math.PI + 90;

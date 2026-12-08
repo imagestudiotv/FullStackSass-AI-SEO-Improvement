@@ -51,11 +51,12 @@ const target = path.join(here, "..", "theme", "dumitru", "assets", "images", "po
 const out = target + ".staging";
 
 // The 535x486 base (2026-12-08: his cut-out on white, 0.3338 of the original at
-// 361,273) is framed so the 640px square is (58, -24, 424) here, as before;
+// 361,273) is framed so the 640px square is (42, -24, 424) here (58 until
+// 1.4.7, which moved it 16px left so his head sits in the middle of the circle);
 // make-portrait.mjs uses the same square. The 24px above the photo are filled
 // with white (made transparent below).
 const BASE = { width: 535, height: 486 };
-const CROP = { left: 58, top: -24, size: 424 };
+const CROP = { left: 42, top: -24, size: 424 };
 const SIZE = 640;
 const EYES = ["n", "ne", "e", "se", "s", "sw", "w", "nw"].map((d) => "look-" + d);
 const EYE_EXTRA = ["closed", "half", "drowsy", "fly-cross"];

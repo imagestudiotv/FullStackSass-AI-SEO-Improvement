@@ -99,7 +99,7 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 
 **Changing the photo** (last done in 1.4.5, 2026-12-08: a closer portrait from Daniel's new photo, with every expression remade from it):
 1. Cut him out on white at the 535:486 shape of `rest.png` (the head in the same place in that frame), and make `rest.png` (535x486) and a larger copy from it.
-2. Run `node tools/make-portrait.mjs "<the larger copy>" <folder with sharp installed>`; the square is `BASE_FRAME` in `tools/matte.mjs`.
+2. Run `node tools/make-portrait.mjs "<the larger copy>" <folder with sharp installed>`; the square is `BASE_FRAME` in `tools/matte.mjs` (and `CROP` in `tools/make-expressions.mjs`, kept equal). Pick its `left` so his head sits in the middle of the circle: 1.4.7 moved it from 58 to 42 for the 2026-12-08 photo, and moved `HEAD`, `FACE`, the eye/mouth `feature` boxes of the shader and the fly's `centre` in `portrait.js` right by the same 16/424 = 0.038.
 3. Remake the expressions (below) and measure the head, eyes, nose and mouth again for `HEAD` and `FACE` at the top of `portrait.js`, and the positions at the top of `tools/prepare-expressions.mjs`.
 
 ## Languages, newsletter, Analytics (1.4.0)

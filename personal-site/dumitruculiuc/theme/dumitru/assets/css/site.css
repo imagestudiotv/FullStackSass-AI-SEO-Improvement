@@ -325,11 +325,11 @@ p { margin: 0 0 1em; }
 .hero__follow:hover { color: var(--dc-ink); }
 .hero__follow .arrow { width: 0.8rem; height: 0.8rem; }
 
-/* The speech bubble on the portrait. */
+/* The speech bubble on the portrait, out to the right of his hair (moved out in 1.4.7, when the photo was centred). */
 .pitch {
   position: absolute;
-  top: -1rem;
-  right: -2.5rem;
+  top: -1.5rem;
+  right: clamp(-4.5rem, calc(226px - 26vw), -2.5rem); /* all the way out only where the card has room for it (about 1150px and wider) */
   z-index: 10;
   transform: rotate(6deg);
   text-decoration: none;
@@ -636,7 +636,7 @@ a:hover > .seat, a:hover .product__go { background: var(--dc-accent); color: var
   .hero__stage { order: -1; }
   .hero__portrait { width: min(78vw, 20rem); margin-top: 2.5rem; }
   .hero__hint { margin-top: 1.75rem; }
-  .pitch { right: -0.5rem; top: -1.6rem; }
+  .pitch { right: -1rem; top: -2.2rem; }
   .catalogue, .catalogue--2 { grid-template-columns: minmax(0, 1fr); }
   .product {
     grid-template-columns: 4rem minmax(0, 1fr) auto;
