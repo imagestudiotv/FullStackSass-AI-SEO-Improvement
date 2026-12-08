@@ -40,11 +40,13 @@ import "./shell.css";
  * the shell's modals.
  */
 
+/** Sign-in from the Network: back to `next`, with the Network's panel (?source=network). */
 export function signInHref(next: string): string {
-  return `/sign-in?next=${encodeURIComponent(next)}`;
+  return `/sign-in?source=network&next=${encodeURIComponent(next)}`;
 }
 
-export const SIGN_UP_HREF = "/sign-up";
+/** The Network's sign-up: its own words and panel, then the website step (lib/auth/new-user.ts). */
+export const SIGN_UP_HREF = "/sign-up?source=network";
 
 /** /network/trending in the page's language, optionally on one topic. */
 export function trendingPath(locale: Locale, topic?: string): string {

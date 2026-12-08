@@ -3,7 +3,9 @@ import { redirect } from "next/navigation";
 import { AuthForm } from "@/components/auth-form";
 import { safeNext } from "@/lib/auth/next";
 import { getSession } from "@/lib/auth-guard";
+import { isNetworkSource } from "@/lib/auth/new-user";
 import { getAuthMessages } from "@/lib/i18n/app-locale";
+import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
 
 export const metadata = { title: "Sign up" };
 
@@ -24,19 +26,21 @@ export const metadata = { title: "Sign up" };
 export default async function SignUpPage({
   searchParams,
 }: PageProps<"/sign-up">) {
-  const { next, email } = await searchParams;
+  const { next, email, source } = await searchParams;
   const safe = safeNext(typeof next === "string" ? next : null);
 
   if (await getSession()) {
     redirect(safe);
   }
-  const { t } = await getAuthMessages();
+  const { t, locale } = await getAuthMessages();
   return (
     <AuthForm
       mode="sign-up"
       /* An invitation link carries the invited address. See AuthForm. */
       initialEmail={typeof email === "string" ? email : ""}
       t={t.app.auth}
+      /* From the Network's links (?source=network): its own heading and button (lib/i18n/network-funnel.ts). */
+      network={isNetworkSource(typeof source === "string" ? source : null) ? networkFunnelCopy(locale).signUp : null}
     />
   );
 }

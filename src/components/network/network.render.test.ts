@@ -161,7 +161,7 @@ describe("the feed", () => {
     data.ad = createElement("ins", { className: "adsbygoogle" });
     const html = await render(FeedPage({ locale: "en", search: {} }));
     expect(html).toContain("Get discovered.");
-    expect(html).toContain('href="/sign-up"');
+    expect(html).toContain('href="/sign-up?source=network"');
     expect(html).toContain("Start a post");
     expect(html).toContain('href="/network/trending?topic=Growth"');
     expect(html).toContain("Business 6");
@@ -173,7 +173,7 @@ describe("the feed", () => {
     expect(html).toContain('href="/post/20000000-0000-4000-8000-000000000001#commentsSection"');
     expect(html).toContain("Network menu");
     // A visitor's actions lead to sign-in and back.
-    expect(html).toContain("/sign-in?next=%2Fnetwork");
+    expect(html).toContain("/sign-in?source=network&amp;next=%2Fnetwork");
   });
 
   it("shows a member their card and an empty feed's invitation", async () => {
