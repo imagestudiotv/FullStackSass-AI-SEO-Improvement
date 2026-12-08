@@ -23,6 +23,7 @@ const data = vi.hoisted(() => ({
   profile: null as unknown,
   forced: false,
   ad: null as unknown,
+  businesses: [] as unknown[],
   sponsored: [] as unknown[],
   post: null as unknown,
 }));
@@ -65,6 +66,7 @@ vi.mock("@/lib/club/viewer", () => ({
 }));
 vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
+vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => data.businesses }));
 // The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.
 vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null, explorePeopleRanking: async () => [] }));
 vi.mock("@/lib/club/profiles", () => ({
@@ -153,6 +155,7 @@ beforeEach(() => {
   data.profile = null;
   data.forced = false;
   data.ad = null;
+  data.businesses = [];
   data.sponsored = [];
   data.post = null;
 });
@@ -176,6 +179,30 @@ describe("the feed", () => {
     expect(html).toContain("Network menu");
     // A visitor's actions lead to sign-in and back.
     expect(html).toContain("/sign-in?next=%2Fnetwork");
+  });
+
+  it("puts \"Businesses you might like\" after the 5th post and moves that ad one post down (Daniel, 2026-12-08)", async () => {
+    data.posts = Array.from({ length: 11 }, (_, n) => post(n + 1));
+    data.ad = createElement("ins", { className: "adsbygoogle" });
+    data.businesses = [
+      { id: "30000000-0000-4000-8000-000000000001", handle: "atlas-studio", businessName: "Atlas Studio", description: "Design and branding.", logoUrl: null, coverUrl: "https://img.example/atlas.webp", category: "Creative Agency", country: "United States" },
+      { id: "30000000-0000-4000-8000-000000000002", handle: "fieldwork", businessName: "Fieldwork", description: null, logoUrl: null, coverUrl: null, category: null, country: null },
+    ];
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    const at = (text: string) => html.indexOf(text);
+    expect(html).toContain("Businesses you might like");
+    expect(html.match(/Businesses you might like/g)).toHaveLength(1);
+    expect(at("Business 5")).toBeLessThan(at("Businesses you might like"));
+    expect(at("Businesses you might like")).toBeLessThan(at("Business 6"));
+    // The card: cover, name, category, chips, Follow and View profile; the fallbacks for a bare profile.
+    for (const text of ["Atlas Studio", "Creative Agency", "United States", 'src="https://img.example/atlas.webp"', 'href="/@atlas-studio"', "View profile", "Explore all", "New member of the Network.", "Worldwide"]) expect(html).toContain(text);
+    // Never both at one place: the ads after the 6th and the 10th post.
+    const ads = [...html.matchAll(/class="adsbygoogle"/g)].map((match) => match.index ?? 0);
+    expect(ads).toHaveLength(2);
+    expect(ads[0]).toBeGreaterThan(at("Business 6<"));
+    expect(ads[0]).toBeLessThan(at("Business 7<"));
+    expect(ads[1]).toBeGreaterThan(at("Business 10<"));
+    expect(ads[1]).toBeLessThan(at("Business 11<"));
   });
 
   it("shows a member their card and an empty feed's invitation", async () => {

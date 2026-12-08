@@ -56,6 +56,7 @@ import {
   listDirectory,
   updateClubProfile,
 } from "./profiles";
+import { businessesYouMightLike } from "./businesses";
 import { getContacts } from "./showcase";
 import { teamUpvoteRound, toggleFollow, toggleProfileUpvote, upvotesReceivedSince } from "./upvotes";
 
@@ -474,5 +475,26 @@ describe("link states, ownership and emails", () => {
     expect(state.sent.filter((mail) => mail.to === `${site.ownerId}@mail.test` && /dofollow/i.test(mail.subject))).toHaveLength(1);
     const rows = await test.db.select().from(lifecycleEmails).where(eq(lifecycleEmails.organizationId, site.orgId));
     expect(rows.map((row) => row.kind).sort()).toEqual(["network_dofollow_offer", "network_profile_live", "network_upvote"]);
+  });
+});
+
+describe("businesses you might like (the feed's carousel)", () => {
+  it("are visible Business profiles, never the viewer's own or ones they already follow", async () => {
+    const mine = await workspace();
+    const followed = await workspace();
+    const suggested = await workspace();
+    const free = await workspace();
+    const hidden = await workspace();
+    const ids = [];
+    for (const site of [mine, followed, suggested, free, hidden]) ids.push((await ensureClubProfileForWebsite(site.websiteId, "sync"))!.id);
+    const [mineId, followedId, suggestedId, freeId, hiddenId] = ids;
+    for (const id of [mineId, followedId, suggestedId, hiddenId]) await proMembership(id);
+    await hideOrganizationProfiles(hidden.orgId);
+    await toggleFollow(mine.ownerId, mineId, followedId);
+    const picked = (await businessesYouMightLike({ ownIds: [mineId], actingId: mineId }, { limit: 500 })).map((item) => item.id);
+    expect(picked).toContain(suggestedId);
+    for (const id of [mineId, followedId, freeId, hiddenId]) expect(picked).not.toContain(id);
+    // A visitor (no profile) is offered the followed one too.
+    expect((await businessesYouMightLike({ ownIds: [], actingId: null }, { limit: 500 })).map((item) => item.id)).toContain(followedId);
   });
 });
