@@ -18,6 +18,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { GET as signedOut } from "@/app/(marketing)/network/signed-out/route";
+import { signInPath } from "@/lib/auth/next";
 import { redirectToSignIn } from "@/lib/auth/sign-in-redirect";
 
 import { isSessionCookieName, publicNetworkReturn, publicViewResetHref } from "./member-view";
@@ -39,7 +40,7 @@ describe("an ended session on a public Network page", () => {
   it("still sends the app's own pages to sign-in", async () => {
     for (const path of ["/network/messages", "/network/profile", "/dashboard"]) {
       state.path = path;
-      await expect(redirectToSignIn()).rejects.toMatchObject({ redirectTo: `/sign-in?next=${encodeURIComponent(path)}` });
+      await expect(redirectToSignIn()).rejects.toMatchObject({ redirectTo: signInPath(path) });
     }
   });
 

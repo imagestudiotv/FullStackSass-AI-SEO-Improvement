@@ -238,7 +238,7 @@ describe("the directory", () => {
     // A paid plan that includes Pro (Grow) is Business without a membership.
     const [grow] = await test.db.select({ id: plans.id }).from(plans).where(eq(plans.tier, "grow")).limit(1);
     const planId = grow?.id ?? (await test.db.insert(plans).values({ name: "Grow", tier: "grow", priceCents: 9900, articleLimit: 30, keywordLimit: 100, siteLimit: 1, monthlyCredits: 0 }).returning({ id: plans.id }))[0].id;
-    await test.db.insert(subscriptions).values({ organizationId: launch.orgId, websiteId: launch.websiteId, planId, status: "active", currentPeriodEnd: new Date(Date.now() + 20 * DAY) });
+    await test.db.update(subscriptions).set({ planId }).where(eq(subscriptions.websiteId, launch.websiteId));
     expect((await getProfileByHandle(launchRow.handle))?.pro).toBe(true);
     expect((await listDirectory({ q: word, limit: 50 })).entries.map((entry) => entry.id).indexOf(launchRow.id)).toBe(2);
     await hideOrganizationProfiles(free.orgId);
@@ -293,9 +293,10 @@ describe("upvotes and follows", () => {
     }
     const site = await workspace();
     const { id } = (await ensureClubProfileForWebsite(site.websiteId, "sync"))!;
-    // Never in the profile's first hour (Daniel, 2026-12-08).
-    expect(await teamUpvoteRound(new Date(Date.now() + 30 * 60 * 1000))).not.toContain(id);
-    const day1 = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    // Never in the profile's first hour (Daniel, 2026-12-08); times from the stored creation time.
+    const [created] = await test.db.select({ at: clubProfiles.createdAt }).from(clubProfiles).where(eq(clubProfiles.id, id));
+    expect(await teamUpvoteRound(new Date(created.at.getTime() + 30 * 60 * 1000))).not.toContain(id);
+    const day1 = new Date(created.at.getTime() + 2 * 60 * 60 * 1000);
     expect(await teamUpvoteRound(day1)).toContain(id);
     expect(await teamUpvoteRound(day1)).not.toContain(id);
     await teamUpvoteRound(new Date(day1.getTime() + DAY));
