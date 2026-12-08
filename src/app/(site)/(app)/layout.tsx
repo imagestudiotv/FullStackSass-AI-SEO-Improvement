@@ -48,6 +48,8 @@ import { plannedArticlesCount } from "@/lib/articles/publishing-queue-count";
 import { plural } from "@/lib/i18n/format";
 import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { websiteMarket } from "@/lib/addons/market-server";
+import { ENGAGE_COPY } from "@/lib/i18n/network";
+import { safeSection } from "@/lib/safe-section";
 
 /**
  * Every authenticated route is per-request by definition: it reads the
@@ -74,24 +76,130 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   */
   const { orgId } = await requireOrg();
 
-  /**
-   * Every website this person can open, for the switcher in the header and
-   * to work out which one the sidebar's sections belong to: the workspace's
-   * own, oldest first, then the ones shared with them, in the order they were
-   * granted (lib/websites/accessible.ts).
-   *
-   * Not just the workspace's own any more. An invited editor is not in the
-   * owner's workspace, and their own workspace is empty, so an owned-only
-   * list gave them no switcher and a sidebar with nothing in it - the site
-   * they were invited to was reachable only by typing its URL.
-   *
-   * FOR CHOOSING, NOT FOR READING. Every page these ids lead to checks access
-   * again through requireWebsitePage; nothing below reads a site's data on
-   * the strength of being in this list. Nor does the list carry any
-   * organisation id, which matters because it is handed to the switcher, a
-   * client component.
-   */
-  const accessibleWebsites = await listAccessibleWebsites();
+  /*
+    Everything after the session and workspace checks that does not wait on
+    another answer is read at the same time (8 Dec: some twenty lookups one
+    after another made every move into the app slow, and "Back to app" from
+    Admin sometimes ended on the global error screen).
+
+    The header's extras - the Network's bell and account items, the partner
+    portal link, the referral cookie, the conversions to report and the
+    unread count - go through safeSection (lib/safe-section.ts): a failure
+    there is logged and the page shows without it. The website list and the
+    shared-work check still throw exactly as before.
+  */
+  const messages = getAppMessages(session.user.id);
+  const [
+    /**
+     * Every website this person can open, for the switcher in the header and
+     * to work out which one the sidebar's sections belong to: the workspace's
+     * own, oldest first, then the ones shared with them, in the order they were
+     * granted (lib/websites/accessible.ts).
+     *
+     * Not just the workspace's own any more. An invited editor is not in the
+     * owner's workspace, and their own workspace is empty, so an owned-only
+     * list gave them no switcher and a sidebar with nothing in it - the site
+     * they were invited to was reachable only by typing its URL.
+     *
+     * FOR CHOOSING, NOT FOR READING. Every page these ids lead to checks access
+     * again through requireWebsitePage; nothing below reads a site's data on
+     * the strength of being in this list. Nor does the list carry any
+     * organisation id, which matters because it is handed to the switcher, a
+     * client component.
+     */
+    accessibleWebsites,
+    remembered,
+    /** See selectedOwned / sharedWorkOnly below. Request-cached: it reads the same list as above. */
+    sharedWorkOnly,
+    /** Plan name for the chat widget, so support can see what they pay for. */
+    subscription,
+    // Only admins see the link; the area itself 404s for everyone else.
+    admin,
+    { t, locale },
+    org,
+    activeAddons,
+    unread,
+    /**
+     * A referral left by a /r/CODE visit is attached by <ReferralClaim>, a
+     * Server Action, because clearing the cookie is a write and a render cannot
+     * do it (lib/referrals/actions.ts). Reading it here is free; with no cookie
+     * nothing is rendered and nothing runs.
+     */
+    referralPending,
+    /** A sign-up or free-articles start not yet reported to Google (lib/conversions/conversions.ts). */
+    conversions,
+    // The cash partner portal, in the account menu of users who are partners (lib/partners).
+    partnerPortal,
+    // On the Network's pages the bell is the Network's and the account menu gains its items (design dashboardHeader).
+    network,
+  ] = await Promise.all([
+    listAccessibleWebsites(),
+    readSelectedWebsite(),
+    hasOnlySharedWork(),
+    getSubscription(orgId),
+    isAdmin(),
+    messages,
+    db.query.organization.findFirst({
+      where: eq(organization.id, orgId),
+    }),
+    /**
+     * What the Add-ons menu expands into.
+     *
+     * The active catalogue, not what this account has bought: the item exists
+     * to show people what they can buy, and a customer who has bought nothing
+     * is exactly who it is for. Selected straight from the table rather than
+     * through listAddons() because this is a render, not an action, and the
+     * sidebar needs only the name.
+     */
+    db
+      .select({ id: addons.id, slug: addons.slug, name: addons.name, kind: addons.kind })
+      .from(addons)
+      .where(eq(addons.isActive, true))
+      .orderBy(asc(addons.sortOrder)),
+    /**
+     * Queried here rather than inside the bell so the badge is right on first
+     * paint — a count that appears a moment after the page reads as a glitch.
+     * The layout is already force-dynamic, so this adds a query, not a render.
+     */
+    safeSection(
+      "unread notifications",
+      async () => {
+        const [unreadRow] = await db
+          .select({ n: raw<number>`count(*)::int` })
+          .from(notifications)
+          .where(
+            and(
+              eq(notifications.organizationId, orgId),
+              isNull(notifications.readAt),
+            ),
+          );
+        return unreadRow?.n ?? 0;
+      },
+      0,
+    ),
+    safeSection("referral cookie", async () => Boolean(await readReferralCookie()), false),
+    safeSection(
+      "pending conversions",
+      () =>
+        pendingConversions(db, {
+          userId: session.user.id,
+          userCreatedAt: session.user.createdAt,
+          organizationId: orgId,
+        }),
+      [],
+    ),
+    messages.then(({ locale: language }) =>
+      safeSection("partner portal link", () => partnerPortalLink(session.user.id, language), null),
+    ),
+    messages.then(({ locale: language }) =>
+      safeSection("Network header", () => networkHeaderData(session.user.id, language), {
+        unread: 0,
+        bellLabel: ENGAGE_COPY[language].notifications.title,
+        account: null,
+      }),
+    ),
+  ]);
+  const partnerPortalLabel = partnerPortal ?? undefined;
 
   /**
    * The website to fall back to when the address does not name one.
@@ -102,7 +210,6 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    * when there is none — it knows the pathname on the client, and a layout
    * cannot read it without adding middleware for one value.
    */
-  const remembered = await readSelectedWebsite();
   const fallbackWebsiteId = resolveWebsiteId(
     null,
     remembered,
@@ -130,27 +237,36 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    */
   const selectedOwned = selected?.access === "owner";
   const selectedShared = selected !== null && !selectedOwned;
-  const sharedWorkOnly = await hasOnlySharedWork();
 
-  /**
-   * Whether to keep "Set up" in the sidebar, and what the floating tracker
-   * should list.
-   *
-   * The LAUNCH state now, not the signup wizard's: signup is finished by the
-   * time anyone sees this sidebar, and what is left is connecting the site,
-   * auditing it, switching on the exchange and so on. Null when the workspace
-   * has no website yet, in which case there is nothing to check off.
-   *
-   * Computed for a shared site too, but only `researching` is used from it
-   * then (see ResearchWatcher below). getLaunchState reads nothing but rows
-   * keyed on this website id - no workspace, plan or credit data - and the
-   * guard on every page already lets this person read the site, so it tells
-   * them nothing new. The checklist itself is the owner's to-do list, so it
-   * stays off a guest's screen.
-   */
-  const launch = fallbackWebsiteId
-    ? await getLaunchState(fallbackWebsiteId)
-    : null;
+  const [launch, plannedCount, market] = await Promise.all([
+    /**
+     * Whether to keep "Set up" in the sidebar, and what the floating tracker
+     * should list.
+     *
+     * The LAUNCH state now, not the signup wizard's: signup is finished by the
+     * time anyone sees this sidebar, and what is left is connecting the site,
+     * auditing it, switching on the exchange and so on. Null when the workspace
+     * has no website yet, in which case there is nothing to check off.
+     *
+     * Computed for a shared site too, but only `researching` is used from it
+     * then (see ResearchWatcher below). getLaunchState reads nothing but rows
+     * keyed on this website id - no workspace, plan or credit data - and the
+     * guard on every page already lets this person read the site, so it tells
+     * them nothing new. The checklist itself is the owner's to-do list, so it
+     * stays off a guest's screen.
+     */
+    fallbackWebsiteId ? getLaunchState(fallbackWebsiteId) : null,
+    /**
+     * The orange count beside "Planned Articles" (client design, 2026-12-04):
+     * articles ready to publish or review on the selected website - one this
+     * person can open (it comes from accessibleWebsites). A failure only means
+     * no badge (lib/articles/publishing-queue-count.ts). The sidebar shows it
+     * only while that website is the one its links point at.
+     */
+    safeSection("planned articles count", () => plannedArticlesCount(fallbackWebsiteId), null),
+    // An add-on for one country only (USA Local Citations): for a website in that market, or with none set (lib/addons/market.ts).
+    selectedOwned ? safeSection("website market", () => websiteMarket(fallbackWebsiteId), null) : null,
+  ]);
   const ownedLaunch = selectedOwned ? launch : null;
 
   /**
@@ -188,82 +304,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const switcherCurrent =
     switcherWebsites.find((site) => site.id === fallbackWebsiteId) ?? null;
 
-  /** Plan name for the chat widget, so support can see what they pay for. */
-  const subscription = await getSubscription(orgId);
-  // Only admins see the link; the area itself 404s for everyone else.
-  const admin = await isAdmin();
-  const { t, locale } = await getAppMessages(session.user.id);
-  // The cash partner portal, in the account menu of users who are partners (lib/partners).
-  const partnerPortalLabel = (await partnerPortalLink(session.user.id, locale)) ?? undefined;
-  // On the Network's pages the bell is the Network's and the account menu gains its items (design dashboardHeader).
-  const network = await networkHeaderData(session.user.id, locale);
-
-  /**
-   * The orange count beside "Planned Articles" (client design, 2026-12-04):
-   * articles ready to publish or review on the selected website - one this
-   * person can open (it comes from accessibleWebsites). A failure only means
-   * no badge (lib/articles/publishing-queue-count.ts). The sidebar shows it
-   * only while that website is the one its links point at.
-   */
-  const plannedCount = await plannedArticlesCount(fallbackWebsiteId);
   const plannedBadge =
     fallbackWebsiteId && plannedCount
       ? { websiteId: fallbackWebsiteId, count: plannedCount, label: plural(PUBLISHING_CENTER[locale].bannerTitle, plannedCount) }
       : null;
 
-  const org = await db.query.organization.findFirst({
-    where: eq(organization.id, orgId),
-  });
-
-  /**
-   * A referral left by a /r/CODE visit is attached by <ReferralClaim>, a
-   * Server Action, because clearing the cookie is a write and a render cannot
-   * do it (lib/referrals/actions.ts). Reading it here is free; with no cookie
-   * nothing is rendered and nothing runs.
-   */
-  const referralPending = Boolean(await readReferralCookie());
-
-  /** A sign-up or free-articles start not yet reported to Google (lib/conversions/conversions.ts). */
-  const conversions = await pendingConversions(db, {
-    userId: session.user.id,
-    userCreatedAt: session.user.createdAt,
-    organizationId: orgId,
-  });
-
-  /**
-   * Queried here rather than inside the bell so the badge is right on first
-   * paint — a count that appears a moment after the page reads as a glitch.
-   * The layout is already force-dynamic, so this adds a query, not a render.
-   */
-  const [unreadRow] = await db
-    .select({ n: raw<number>`count(*)::int` })
-    .from(notifications)
-    .where(
-      and(
-        eq(notifications.organizationId, orgId),
-        isNull(notifications.readAt),
-      ),
-    );
-  const unread = unreadRow?.n ?? 0;
-
-  /**
-   * What the Add-ons menu expands into.
-   *
-   * The active catalogue, not what this account has bought: the item exists
-   * to show people what they can buy, and a customer who has bought nothing
-   * is exactly who it is for. Selected straight from the table rather than
-   * through listAddons() because this is a render, not an action, and the
-   * sidebar needs only the name.
-   */
-  const addonRows = addonsForMarket(
-    await db
-      .select({ id: addons.id, slug: addons.slug, name: addons.name, kind: addons.kind })
-      .from(addons)
-      .where(eq(addons.isActive, true))
-      .orderBy(asc(addons.sortOrder)),
-    // An add-on for one country only (USA Local Citations): for a website in that market, or with none set (lib/addons/market.ts).
-    selectedOwned ? await websiteMarket(fallbackWebsiteId) : null,
-  );
+  const addonRows = addonsForMarket(activeAddons, market);
 
   /**
    * The credit packs collapse into one entry.
@@ -312,16 +358,18 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    */
   const welcome =
     onboardingWelcomeOn() && ownedLaunch && fallbackWebsiteId
-      ? await welcomeForLayout({
-          userId: session.user.id,
-          organizationId: orgId,
-          accountCreatedAt: new Date(session.user.createdAt),
-          ownsWorkspace: !sharedWorkOnly,
-          setupComplete: ownedLaunch.live,
-        }).catch((error: unknown) => {
-          console.error("[support] welcome check failed", error);
-          return false;
-        })
+      ? await safeSection(
+          "onboarding welcome",
+          () =>
+            welcomeForLayout({
+              userId: session.user.id,
+              organizationId: orgId,
+              accountCreatedAt: new Date(session.user.createdAt),
+              ownsWorkspace: !sharedWorkOnly,
+              setupComplete: ownedLaunch.live,
+            }),
+          false,
+        )
       : false;
 
   return (
