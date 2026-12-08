@@ -33,6 +33,7 @@ import { localizeLaunchSteps } from "@/lib/onboarding/launch-copy";
 import { FreePlanIndicator } from "@/components/free-plan/free-plan-indicator";
 import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { websiteProjectKindOf, websiteProjectsHref } from "@/lib/website-projects/shared";
+import { isWebsiteProjectMode, latestProjectKind, lockedToolsFor } from "@/lib/website-projects/project-mode";
 import { SetupTracker } from "@/components/setup-tracker";
 import { getSubscription } from "@/lib/billing";
 import { crispEmailSignature } from "@/lib/support/crisp-identity";
@@ -303,6 +304,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     selectedOwned && fallbackWebsiteId ? <FreePlanIndicator websiteId={fallbackWebsiteId} organizationId={orgId} locale={locale} /> : null;
   const creditWords = t.app.credits;
 
+  /*
+    Website-project mode (Dec 8 ticket): projects, no website of their own and
+    no growth plan - the growth tools show locked, with an upgrade popup, and
+    the sidebar leads to the projects (lib/website-projects/project-mode.ts).
+  */
+  const ownWebsites = accessibleWebsites.filter((site) => site.access === "owner").length;
+  const projectKind = ownWebsites === 0 && !sharedWorkOnly ? await latestProjectKind(orgId) : null;
+  const lockedTools = isWebsiteProjectMode({ ownWebsites, sharedWorkOnly, subscriptionStatus: subscription?.status, latestProjectKind: projectKind })
+    ? lockedToolsFor(locale, projectKind)
+    : null;
+
   /**
    * The live chat's onboarding welcome (lib/support/onboarding-welcome.ts):
    * whether to start the dashboard's 60-second wait for this person. Only
@@ -375,6 +387,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           hideAddons={hideAddons}
           hideCredits={sharedWorkOnly}
           plannedBadge={plannedBadge}
+          locked={lockedTools}
         />
       </AppSidebar>
 
@@ -394,6 +407,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             hideAddons={hideAddons}
             hideCredits={sharedWorkOnly}
             plannedBadge={plannedBadge}
+            locked={lockedTools}
             footer={
               <>
                 {freeIndicator}

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Package } from "lucide-react";
+import { ChevronDown, Globe, Lock, Package } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
@@ -9,6 +9,7 @@ import { navEntries, type NavEntry, type NavGroup, type NavLink } from "@/lib/na
 import type { Messages } from "@/lib/i18n/messages";
 import { selectWebsite } from "@/lib/websites/actions";
 import { cn } from "@/lib/utils";
+import { LockedToolDialog, type LockedTools } from "@/components/locked-tools";
 import { websiteSwitchDestination } from "@/lib/websites/switch-destination";
 import { sectionHref } from "@/lib/websites/sections";
 
@@ -89,6 +90,7 @@ function writeStored(state: OpenState) {
 
 export function SidebarNav({
   onNavigate,
+  locked = null,
   onboardingComplete = false,
   selectedWebsiteId = null,
   defaultWebsiteId = null,
@@ -106,6 +108,14 @@ export function SidebarNav({
    * beside another's link. Null or 0 shows nothing.
    */
   plannedBadge?: PlannedBadge | null;
+  /**
+   * Website-project mode (Dec 8 ticket, the client's workspace mockups): a
+   * workspace with website projects, no website of its own and no growth
+   * plan sees the growth tools with a lock, each opening an upgrade popup,
+   * and a link to its projects (lib/website-projects/project-mode.ts). Null
+   * otherwise.
+   */
+  locked?: LockedTools | null;
   /**
    * Hides the Add-ons group whatever the catalogue holds.
    *
@@ -153,6 +163,9 @@ export function SidebarNav({
   // whatever they last chose in the switcher.
   const websiteId = fromPath ?? selectedWebsiteId;
   const rememberedRoute = useRef<string | null | undefined>(undefined);
+  const [lockedTool, setLockedTool] = useState<string | null>(null);
+  /** In website-project mode the growth tools show, locked: the per-site ones, the overview and the tasks. */
+  const isLocked = (item: { segment?: string; href?: string }) => Boolean(locked) && (item.segment !== undefined || item.href === "/tasks" || item.href === "/dashboard");
 
   /**
    * Record the website when the address names one.
@@ -201,6 +214,7 @@ export function SidebarNav({
   function visible(item: NavLink): boolean {
     /* "Set up" goes once every REQUIRED launch step is done. */
     if (item.href === "/setup" && onboardingComplete) return false;
+    if (isLocked(item)) return true;
     /* No website yet, so every per-site link would 404. */
     if (item.segment !== undefined && !websiteId) return false;
     if (item.href === "/credits" && hideCredits) return false;
@@ -254,6 +268,16 @@ export function SidebarNav({
     );
 
   function renderLink(item: NavLink, child: boolean) {
+    if (isLocked(item)) {
+      const Icon = item.icon;
+      return (
+        <button key={item.title} type="button" data-locked-tool title={t[item.title]} onClick={() => setLockedTool(t[item.title])} className={cn(linkClass(false, child), "w-full text-left")}>
+          <Icon className={cn("shrink-0", child ? "size-3.5" : "size-4")} aria-hidden="true" />
+          <span className={labelClass}>{t[item.title]}</span>
+          <Lock className="ml-auto size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+        </button>
+      );
+    }
     const href = hrefOf(item);
     if (!href) return null;
     const active = isActive(item);
@@ -280,6 +304,22 @@ export function SidebarNav({
     );
   }
 
+  /** Website-project mode: the "Website studio" heading and the projects link, above Credits (the client's mockup). */
+  const studio = locked ? (
+    <div key="website-studio" className="mt-2">
+      <p className="px-3 pt-1 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{locked.sectionLabel}</p>
+      <Link
+        href={locked.projectsHref}
+        onClick={onNavigate}
+        aria-current={pathname === locked.projectsHref ? "page" : undefined}
+        className={linkClass(pathname === locked.projectsHref, false)}
+      >
+        <Globe className={cn("size-4 shrink-0", pathname === locked.projectsHref && "text-primary")} aria-hidden="true" />
+        <span className={labelClass}>{locked.projectsLabel}</span>
+      </Link>
+    </div>
+  ) : null;
+
   return (
     <nav className="flex flex-col gap-0.5 px-3" aria-label={t.main}>
       {navEntries.map((entry) => {
@@ -287,6 +327,7 @@ export function SidebarNav({
           if (!visible(entry)) return null;
           return (
             <div key={entry.title}>
+              {entry.title === "credits" ? studio : null}
               {entry.separatorBefore ? <div className="my-2 border-t" role="presentation" /> : null}
               {renderLink(entry, false)}
             </div>
@@ -302,7 +343,25 @@ export function SidebarNav({
 
         return (
           <div key={entry.id} className="mt-1 first:mt-0">
-            {entry.href ? (
+            {entry.href && isLocked({ href: entry.href }) ? (
+              <div className="flex items-center rounded-md text-sm text-foreground transition-colors hover:bg-accent/60">
+                <button type="button" data-locked-tool title={t[entry.title]} onClick={() => setLockedTool(t[entry.title])} className="flex min-w-0 flex-1 items-center gap-3 rounded-md px-3 py-2 text-left font-semibold">
+                  <Icon className="size-4 shrink-0" aria-hidden="true" />
+                  <span className={labelClass}>{t[entry.title]}</span>
+                  <Lock className="ml-auto size-3.5 shrink-0 opacity-70" aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggle(entry.id, isOpen)}
+                  aria-expanded={isOpen}
+                  aria-controls={listId}
+                  aria-label={t[entry.title]}
+                  className="grid size-9 shrink-0 place-items-center rounded-md hover:bg-accent"
+                >
+                  <ChevronDown className={cn("size-4 text-muted-foreground transition-transform", !isOpen && "-rotate-90")} aria-hidden="true" />
+                </button>
+              </div>
+            ) : entry.href ? (
               <div
                 className={cn(
                   "flex items-center rounded-md text-sm transition-colors",
@@ -373,6 +432,13 @@ export function SidebarNav({
           </div>
         );
       })}
+      {locked ? (
+        <div data-project-mode className="mx-1 mt-3 rounded-lg border bg-muted/40 p-3 text-xs text-muted-foreground">
+          <b className="block text-foreground">{locked.noteTitle}</b>
+          {locked.noteBody}
+        </div>
+      ) : null}
+      {locked ? <LockedToolDialog locked={locked} tool={lockedTool} onClose={() => setLockedTool(null)} /> : null}
     </nav>
   );
 }
