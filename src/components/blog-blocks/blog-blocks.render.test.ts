@@ -86,10 +86,23 @@ describe("the blocks of a blog post", () => {
     }
   });
 
-  it("shows the AI Crawler Checker on an AI-search post", () => {
+  it("shows the RepGet Network, not the AI Crawler Checker, on an AI-search post (2026-12-08)", () => {
     const html = render(post({ title: "AI Citations vs Backlinks", slug: "ai-citations-vs-backlinks" }));
-    expect(html).toContain(TOOL_BANNER_COPY.en.crawlers.title);
-    expect(html).toContain('href="/tools/ai-crawler-checker"');
+    expect(html).toContain(TOOL_BANNER_COPY.en.network.title);
+    expect(html).toContain(TOOL_BANNER_COPY.en.network.action);
+    expect(html).toContain('href="/network"');
+    expect(html).toContain('data-variant="network"');
+    expect(html).not.toContain("ai-crawler-checker");
+    expect(html).not.toContain("Can AI crawlers read your site?");
+    // The same graphic as the audit's.
+    expect(html).toContain('src="/images/repget-mark.png"');
+    expect(html).toContain(">repget.com<");
+  });
+
+  it.each(LOCALES.filter((locale) => locale !== "en"))("%s: the Network banner in the post's language, to its Network page", (locale) => {
+    const html = render(post({ locale, title: "AI Citations vs Backlinks", slug: "ai-citations-vs-backlinks" }));
+    expect(html).toContain(TOOL_BANNER_COPY[locale].network.action);
+    expect(html).toContain(`href="/${locale}/network"`);
   });
 
   it.each(LOCALES.filter((locale) => locale !== "en"))("%s: in the post's language, leading to its pages", (locale) => {

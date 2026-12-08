@@ -6,8 +6,10 @@ import type { ToolBannerVariant } from "@/lib/i18n/blog-page-blocks";
  *
  * THE RULE: a post about AI search - AI crawlers and bots, robots.txt or
  * llms.txt, AI assistants and answers (ChatGPT, Claude, Gemini, Perplexity,
- * AI Overviews), AI citations or visibility, GEO/AEO - shows the AI Crawler
- * Checker. Every other post shows the free website audit.
+ * AI Overviews), AI citations or visibility, GEO/AEO - shows the RepGet
+ * Network (Daniel, 2026-12-08: "the graphic is good, but promote the new
+ * network here instead of crawler tool"; it showed the AI Crawler Checker
+ * until then). Every other post shows the free website audit.
  *
  * Read from the post's title, primary and secondary keywords and slug, in any
  * of the blog's languages (the words for "AI" there: IA, KI). The same post
@@ -48,5 +50,5 @@ export type BannerPost = {
 
 export function toolBannerVariant(post: BannerPost): ToolBannerVariant {
   const text = [post.title, post.primaryKeyword ?? "", ...(post.secondaryKeywords ?? []), (post.slug ?? "").replace(/-/g, " ")].join(" \n ");
-  return BOUNDED.test(text) ? "crawlers" : "audit";
+  return BOUNDED.test(text) ? "network" : "audit";
 }
