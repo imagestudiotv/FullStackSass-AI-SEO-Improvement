@@ -202,11 +202,17 @@ export function AdminShell({
           <ThemeToggle label="Dark mode" />
 
           <Button variant="ghost" size="sm" asChild className="h-9 shrink-0 gap-1.5 text-muted-foreground">
-            <Link href="/dashboard">
+            {/*
+              A plain link, a full page load: moving from the admin layout into the app's is a
+              whole new tree, and as a client (RSC) transition it sometimes failed in Firefox and
+              ended on the global error screen (8 Dec). A fresh document does not depend on it.
+            */}
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+            <a href="/dashboard">
               <ArrowLeft className="size-4" aria-hidden="true" />
               <span className="hidden sm:inline">Back to app</span>
               <span className="sr-only sm:hidden">Back to app</span>
-            </Link>
+            </a>
           </Button>
 
           <div className="hidden border-l pl-3 xl:block">

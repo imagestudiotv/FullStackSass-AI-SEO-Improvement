@@ -2,6 +2,8 @@
 
 import { useEffect } from "react";
 
+import { claimAutoRetry, reportBoundaryError, sessionStore } from "@/lib/error-recovery";
+
 /**
  * Last-resort error screen.
  *
@@ -31,9 +33,14 @@ export default function GlobalError({
   reset: () => void;
 }) {
   useEffect(() => {
-    // Sentry captures this through its Next integration; this is the copy a
-    // developer sees in the browser console.
+    // The copy a developer sees in the browser console, and one for Sentry
+    // with the address (lib/error-recovery.ts).
     console.error("[global] unrecoverable render error", error);
+    reportBoundaryError("global-error", error, `${window.location.pathname}${window.location.search}`);
+    // One full reload per address a minute before this screen stays: most of
+    // these are a navigation that failed on the client (8 Dec, Admin -> Back
+    // to app), and a fresh document load recovers them.
+    if (claimAutoRetry(sessionStore(), `rg-global-reload:${window.location.pathname}`)) window.location.reload();
   }, [error]);
 
   return (
