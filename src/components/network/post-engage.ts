@@ -5,6 +5,7 @@ import type { PollView } from "@/lib/club/polls";
 import { timeAgo } from "@/lib/club/time";
 import type { Locale } from "@/lib/i18n/config";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 
 import type { CommentItem, CommentsCopy } from "./comments";
 import type { PollCopy } from "./poll";
@@ -25,7 +26,7 @@ export type PostEngageProps = { comments: CommentItem[]; poll: PollView | null; 
 export function postEngageCopy(locale: Locale): PostEngageCopy {
   const copy = ENGAGE_COPY[locale];
   return {
-    comments: { ...copy.comments, generic: copy.common.generic, signin: copy.common.signin },
+    comments: { ...copy.comments, generic: copy.common.generic, signin: copy.common.signin, thread: NETWORK_DEC8_COPY[locale].thread },
     polls: { ...copy.polls, generic: copy.common.generic },
     rank: rankCopy(copy),
     save: { save: copy.saved.save, saved: copy.saved.saved },

@@ -22,6 +22,14 @@ export const FORCE_NOFOLLOW_CONTROL_KEY = "network_force_nofollow";
 /** Team upvotes: each of at most this many active blog profiles upvotes a new profile once, one per day. */
 export const TEAM_UPVOTERS = 3;
 
+/**
+ * A new profile gets no automatic (team) upvote before it is this old
+ * (Daniel, 2026-12-08: "Users receive too quick the first automatic upvote -
+ * wait for about 1 hour"). The hourly club-first-upvote job gives the first
+ * one once a profile reaches it; club-daily gives the next ones.
+ */
+export const FIRST_UPVOTE_MIN_AGE_MS = 60 * 60 * 1000;
+
 /** New profiles the daily job also creates when the analysis event was missed: websites added in the last N days. */
 export const RECENT_WEBSITE_DAYS = 3;
 

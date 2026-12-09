@@ -6,6 +6,7 @@ import { getSession } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
 import { clubProfiles } from "@/lib/db/schema";
 
+import { defaultActing } from "./acting";
 import { syncProfileMilestones } from "./engage-hooks";
 import { addFeedback, deleteFeedback, reportFeedback, toggleFeedbackVote, type FeedbackError } from "./feedback";
 import { messageQuota, type Quota } from "./messages";
@@ -159,8 +160,8 @@ export async function connectionsAction(profileId: string, kind: ConnectionKind)
   if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
   const id = await userId();
   const owned = id ? await ownedProfiles(id) : [];
-  // The acting profile: the first visible one (lib/club/viewer.ts).
-  const acting = owned.find((profile) => profile.visibility === "visible") ?? owned[0] ?? null;
+  // The acting profile (lib/club/acting-choice.ts, as lib/club/viewer.ts).
+  const acting = await defaultActing(owned);
   const people = await listConnections(profileId, kind === "following" ? "following" : "followers", { actingId: acting?.id ?? null, profileIds: owned.map((profile) => profile.id) });
   return { ok: true, people };
 }

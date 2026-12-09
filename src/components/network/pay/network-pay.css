@@ -358,3 +358,9 @@
 .rgn .integration-button{margin-top:9px!important}
 .rgn .modal.link-boost-modal{max-width:480px}
 .rgn .link-boost-modal .modal-body{padding:18px}
+/* The showcase modal's picture box is the file picker too: click, Enter/Space or drop a picture (Daniel, 2026-12-08). */
+.service-dropzone{cursor:pointer;transition:border-color .15s,box-shadow .15s}
+.service-dropzone:hover,.service-dropzone.dragging{border-color:var(--accent)}
+.service-dropzone:hover .service-upload-placeholder,.service-dropzone.dragging .service-upload-placeholder{color:var(--accent)}
+.service-dropzone:focus-visible{outline:3px solid #fb954d;outline-offset:2px}
+.service-dropzone.dragging{box-shadow:0 0 0 3px var(--tint)}

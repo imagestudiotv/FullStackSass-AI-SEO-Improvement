@@ -1,0 +1,79 @@
+/*
+ * Network additions of the 8 Dec 2026 ticket, scoped under .rgn like
+ * network.css: the administrators' X on a directory card, the profile
+ * switcher in the account popup, and the feed's "Businesses you might like"
+ * carousel. (The Explore invite banner's rules are in invite-banner.css,
+ * ported from the client's mockup.)
+ */
+
+/* The administrators' X (explore-page.tsx, admin-remove-profile.tsx). */
+.rgn .explore-list-card{position:relative}
+.rgn .admin-remove-profile{position:absolute;top:9px;right:9px;z-index:2;display:grid;place-items:center;width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--paper);color:var(--muted);cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.rgn .admin-remove-profile:hover,.rgn .admin-remove-profile:focus-visible{background:#fdecef;border-color:#f3b8c2;color:var(--danger)}
+.rgn .admin-remove-profile:disabled{opacity:.5;cursor:wait}
+.rgn .admin-remove-profile .icon{width:13px;height:13px}
+:root.dark .rgn .admin-remove-profile:hover,:root.dark .rgn .admin-remove-profile:focus-visible{background:#4a2730;border-color:#7a3a48;color:#ff9fb0}
+
+/* The account popup's profile switcher (menu.tsx AccountButton): "Act as" and each profile. */
+.rgn .popup .acting-switcher{padding:2px 0 6px;margin:0 0 6px;border-bottom:1px solid var(--line)}
+.rgn .popup .acting-switcher-label{padding:6px 10px 4px;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.9px;text-transform:uppercase}
+.rgn .popup button.acting-switcher-item{gap:9px;padding:7px 10px}
+.rgn .popup button.acting-switcher-item .grow{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.rgn .popup .acting-switcher-name{color:var(--ink);font-weight:700;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgn .popup button.acting-switcher-item .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}
+.rgn .popup button.acting-switcher-item.current{background:var(--tint)}
+.rgn .popup button.acting-switcher-item.current .icon{color:var(--accent)}
+.rgn .popup button.acting-switcher-item .avatar{width:28px;height:28px;flex-shrink:0;font-size:11px}
+
+/* "Businesses you might like" after the feed's 5th post (businesses-carousel.tsx; Daniel's reference picture). */
+.rgn .biz-band{position:relative;overflow:hidden;padding:20px 20px 18px;border:0;border-radius:14px;background:linear-gradient(112deg,#28222f 0%,#392a30 43%,#654036 100%);color:#fff;box-shadow:none}
+.rgn .biz-band:after{content:"";position:absolute;right:-90px;top:-120px;width:300px;height:300px;border-radius:50%;background:radial-gradient(closest-side,#ff793e2e,transparent);pointer-events:none}
+.rgn .biz-band-head{position:relative;z-index:1;display:flex;align-items:center;gap:14px;margin-bottom:16px}
+.rgn .biz-band-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#ffffff14;border:1px solid #ffffff10;color:#ffa36d}
+.rgn .biz-band-icon .icon{width:22px;height:22px;color:#ffa36d}
+.rgn .biz-band-head h2{margin:0 0 4px;font-size:19px;line-height:1.2;letter-spacing:-.5px;font-weight:750;color:#fff}
+.rgn .biz-band-head p{margin:0;font-size:12.5px;line-height:1.5;color:#f0e9e9}
+.rgn .biz-band-all{flex-shrink:0;display:inline-flex;align-items:center;gap:7px;min-height:34px;padding:7px 14px;border:1px solid #ffffff59;border-radius:999px;color:#fff;font-size:12.5px;font-weight:700;text-decoration:none;white-space:nowrap;transition:background .15s,border-color .15s}
+.rgn .biz-band-all:hover{background:#ffffff14;border-color:#fff}
+.rgn .biz-band-all .icon{color:#ffa36d;width:15px;height:15px}
+.rgn .biz-band-row{position:relative;z-index:1}
+.rgn .biz-band-track{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 2px;padding:2px 2px 6px;scrollbar-width:none}
+.rgn .biz-band-track::-webkit-scrollbar{display:none}
+.rgn .biz-band-nav{position:absolute;top:50%;z-index:2;display:grid;place-items:center;width:32px;height:32px;margin-top:-16px;padding:0;border:1px solid #ffffff66;border-radius:50%;background:#28222fcc;color:#fff;cursor:pointer;transition:background .15s}
+.rgn .biz-band-nav:hover{background:#28222f}
+.rgn .biz-band-nav .icon{color:#fff;width:15px;height:15px}
+.rgn .biz-band-nav.prev{left:-12px}
+.rgn .biz-band-nav.next{right:-12px}
+.rgn .biz-card{flex:0 0 228px;scroll-snap-align:start;display:flex;flex-direction:column;overflow:hidden;border-radius:12px;background:var(--paper);color:var(--ink);box-shadow:0 8px 24px #0f0a1426}
+.rgn .biz-card-cover{display:block;height:86px;background-size:cover;background-position:center}
+.rgn .biz-card-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.rgn .biz-card-body{display:flex;flex-direction:column;flex:1;padding:0 13px 13px}
+.rgn .biz-card-id{display:flex;align-items:flex-end;gap:10px;margin-top:-24px;margin-bottom:9px}
+.rgn .biz-card-logo{flex-shrink:0;display:block;border:3px solid var(--paper);border-radius:12px;background:var(--paper);line-height:0}
+.rgn .biz-card-logo .avatar{width:48px;height:48px;border-radius:9px;font-size:17px}
+.rgn .biz-card-name{min-width:0;padding-bottom:2px}
+.rgn .biz-card-name h3{margin:0;font-size:14px;line-height:1.25;letter-spacing:-.2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgn .biz-card-name h3 a{color:var(--ink);text-decoration:none}
+.rgn .biz-card-name span{display:block;color:var(--muted);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgn .biz-card-text{margin:0 0 10px;font-size:12.5px;line-height:1.5;color:var(--sub);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:37px}
+.rgn .biz-card-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.rgn .biz-card-chips span{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 8px;border-radius:7px;background:var(--soft);color:var(--sub);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgn .biz-card-chips .icon{width:12px;height:12px;color:var(--muted);flex-shrink:0}
+.rgn .biz-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:auto}
+.rgn .biz-card-actions .btn{justify-content:center;min-width:0;padding-left:8px;padding-right:8px}
+.rgn .biz-card-actions .btn:first-child:not(.soft){background:#1d1b22;border-color:#1d1b22;color:#fff}
+.rgn .biz-card-actions .btn:first-child:not(.soft) .icon{color:#ff8a4c}
+.rgn .biz-card-actions .btn:first-child:not(.soft):hover{background:#000}
+:root.dark .rgn .biz-card-actions .btn:first-child:not(.soft){background:#f3eff6;border-color:#f3eff6;color:#1d1b22}
+:root.dark .rgn .biz-card{box-shadow:0 8px 24px #00000059}
+@media(max-width:670px){
+  .rgn .biz-band{padding:16px 14px 14px;border-radius:12px}
+  .rgn .biz-band-head{flex-wrap:wrap;gap:10px}
+  .rgn .biz-band-icon{flex-basis:40px;width:40px;height:40px;border-radius:11px}
+  .rgn .biz-band-head h2{font-size:17px}
+  .rgn .biz-band-head .grow{flex:1 1 calc(100% - 52px)}
+  .rgn .biz-band-all{margin-left:50px}
+  .rgn .biz-band-nav{display:none}
+  .rgn .biz-card{flex-basis:78%}
+}
+@media(prefers-reduced-motion:reduce){.rgn .biz-band-track{scroll-behavior:auto}}

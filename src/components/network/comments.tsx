@@ -11,6 +11,8 @@ import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import type { EngageCopy } from "@/lib/i18n/network-engage";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
+import type { NetworkDec8Copy } from "@/lib/i18n/network-dec8";
+import { postThreadAction } from "@/lib/club/thread-actions";
 
 import { Avatar } from "./avatar";
 import { EngageIcon } from "./engage-icon";
@@ -21,8 +23,10 @@ import { askToJoin } from "./shell-events";
 /**
  * A post's footer and its discussion (design postCard footer, commentsHTML,
  * commentBranch). The footer: Upvote, Comments, Views, then Visit, Share
- * and the bookmark. Comments lead to the post's discussion page
- * (/post/<id>), where the thread shows under the post: replies nest to any
+ * and the bookmark. In the feed, Comments opens the thread in place under
+ * the post (Daniel, 2026-12-08: stay on the feed), read again from the
+ * server after each change (lib/club/thread-actions.ts); on the post's
+ * discussion page (/post/<id>) the thread shows under the post: replies nest to any
  * depth (flattened from the third level, design flat-child), #hashtags are
  * links, each author's rank opens the levels, comments are upvoted by
  * other members (never one's own), replied to, reported or deleted.
@@ -45,7 +49,7 @@ export type CommentItem = {
   author: { handle: string; businessName: string; logoUrl: string | null; href: string };
 };
 
-export type CommentsCopy = EngageCopy["comments"] & { generic: string; signin: string };
+export type CommentsCopy = EngageCopy["comments"] & { generic: string; signin: string; thread: NetworkDec8Copy["thread"] };
 
 function go(href: string) {
   window.location.assign(href);
@@ -53,13 +57,36 @@ function go(href: string) {
 
 type ThreadContext = { postId: string; all: CommentItem[]; signIn: string | null; copy: CommentsCopy; refresh: () => void; locale: Locale; rank: RankCopy };
 
-function CommentForm({ postId, parentId, placeholder, submit, cancel, onDone, copy, locale }: { postId: string; parentId: string | null; placeholder: string; submit: string; cancel?: () => void; onDone: () => void; copy: CommentsCopy; locale: Locale }) {
+function CommentForm({
+  postId,
+  parentId,
+  placeholder,
+  submit,
+  cancel,
+  onDone,
+  copy,
+  locale,
+  formId,
+  autoFocus = false,
+}: {
+  postId: string;
+  parentId: string | null;
+  placeholder: string;
+  submit: string;
+  cancel?: () => void;
+  onDone: () => void;
+  copy: CommentsCopy;
+  locale: Locale;
+  /** The discussion page's root form ("commentForm", which its Comments button scrolls to). */
+  formId?: string;
+  autoFocus?: boolean;
+}) {
   const [body, setBody] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
     <form
-      id={parentId ? undefined : "commentForm"}
+      id={parentId || !formId ? undefined : formId}
       className={`stack ${parentId ? "comment-reply-form" : "root-comment-form"}`}
       onSubmit={(event) => {
         event.preventDefault();
@@ -77,7 +104,7 @@ function CommentForm({ postId, parentId, placeholder, submit, cancel, onDone, co
         });
       }}
     >
-      <textarea name="text" required maxLength={COMMENT_MAX} placeholder={placeholder} aria-label={placeholder} value={body} onChange={(event) => setBody(event.target.value)} autoFocus={Boolean(parentId)} />
+      <textarea name="text" required maxLength={COMMENT_MAX} placeholder={placeholder} aria-label={placeholder} value={body} onChange={(event) => setBody(event.target.value)} autoFocus={Boolean(parentId) || autoFocus} />
       {error ? (
         <p className="rgn-error" role="alert">
           {error}
@@ -243,11 +270,23 @@ export function PostEngage({
 }) {
   const router = useRouter();
   const feed = FEED_COPY[locale].card;
-  const roots = comments.filter((comment) => !comment.parentId || !comments.some((other) => other.id === comment.parentId));
-  const context: ThreadContext = { postId, all: comments, signIn, copy, refresh: () => router.refresh(), locale, rank };
+  // The feed card's thread, opened in place (full: the discussion page, always open).
+  const [open, setOpen] = useState(false);
+  // Read again after opening and after each change (null: the page's own copy).
+  const [loaded, setLoaded] = useState<CommentItem[] | null>(null);
+  const [, startReload] = useTransition();
+  const shown = full ? comments : (loaded ?? comments);
+  const roots = shown.filter((comment) => !comment.parentId || !shown.some((other) => other.id === comment.parentId));
+  const reload = () =>
+    startReload(async () => {
+      const result = await postThreadAction(postId, locale).catch(() => null);
+      if (result?.ok) setLoaded(result.comments);
+    });
+  const context: ThreadContext = { postId, all: shown, signIn, copy, refresh: full ? () => router.refresh() : reload, locale, rank };
+  const sectionId = full ? "commentsSection" : `comments-${postId}`;
   const count = (
     <>
-      <EngageIcon name="message" /> {comments.length} <span className="label-hide">{feed.comments}</span>
+      <EngageIcon name="message" /> {shown.length} <span className="label-hide">{feed.comments}</span>
     </>
   );
   return (
@@ -267,9 +306,22 @@ export function PostEngage({
             {count}
           </button>
         ) : (
-          <Link className="post-action" href={discussionHref}>
+          // The discussion page stays the link's address (a new tab, no script); a click opens the thread here.
+          <a
+            className={`post-action ${open ? "active" : ""}`.trim()}
+            href={discussionHref}
+            aria-expanded={open}
+            aria-controls={sectionId}
+            title={open ? copy.thread.hide : undefined}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+              event.preventDefault();
+              if (!open) reload();
+              setOpen((value) => !value);
+            }}
+          >
             {count}
-          </Link>
+          </a>
         )}
         <span className="post-action" title={feed.views} aria-label={`${feed.views}: ${formatNumber(views, locale)}`}>
           <EngageIcon name="eye" /> {formatNumber(views, locale)}
@@ -279,10 +331,15 @@ export function PostEngage({
         {share}
         {save}
       </div>
-      {full ? (
-        <section className="thread-comments" id="commentsSection">
+      {full || open ? (
+        <section className={`thread-comments ${full ? "" : "thread-inline"}`.trim()} id={sectionId}>
           <div className="row between thread-heading">
-            <h3>{format(copy.discussion, { count: comments.length })}</h3>
+            <h3>{format(copy.discussion, { count: shown.length })}</h3>
+            {full ? null : (
+              <Link className="textlink small" href={discussionHref}>
+                {copy.thread.full}
+              </Link>
+            )}
           </div>
           {roots.map((comment) => (
             <Comment key={comment.id} item={comment} depth={0} context={context} />
@@ -292,7 +349,17 @@ export function PostEngage({
               {copy.send}
             </button>
           ) : (
-            <CommentForm postId={postId} parentId={null} placeholder={copy.placeholder} submit={copy.send} onDone={context.refresh} copy={copy} locale={locale} />
+            <CommentForm
+              postId={postId}
+              parentId={null}
+              placeholder={copy.placeholder}
+              submit={copy.send}
+              onDone={context.refresh}
+              copy={copy}
+              locale={locale}
+              formId={full ? "commentForm" : undefined}
+              autoFocus={!full}
+            />
           )}
         </section>
       ) : null}

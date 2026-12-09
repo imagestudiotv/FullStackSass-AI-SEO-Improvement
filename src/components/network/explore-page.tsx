@@ -5,10 +5,13 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import { AD_EVERY, DIRECTORY_MAX, DIRECTORY_PAGE_SIZE } from "@/lib/club/config";
+import { isAdmin } from "@/lib/admin/guard";
 import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { loadEngageSummary } from "@/lib/club/engage-data";
 import { feedbackCounts } from "@/lib/club/feedback";
-import { explorePath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
+import { REFERRAL_PROMO_CREDITS, RP_AWARDS } from "@/lib/club/engage-config";
+import { inviteAction } from "@/lib/club/invite-share";
+import { EDIT_PROFILE_PATH, explorePath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
 import { profileTotals } from "@/lib/club/profile-data";
 import { linkSpotlight, profileType } from "@/lib/club/profile-look";
 import { isMissingClubSchema, listDirectory, type ClubCard } from "@/lib/club/profiles";
@@ -17,14 +20,18 @@ import { loadViewer, viewerMarks } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { NETWORK_COPY } from "@/lib/i18n/network";
+import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
+import { siteUrl } from "@/lib/site-url";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
+import { AdminRemoveProfileButton } from "./admin-remove-profile";
 import { Avatar } from "./avatar";
 import { FollowButton, UpvoteProfileButton } from "./buttons";
 import { ConnectionsButton, type ConnectionsCopy } from "./connections";
 import { railData } from "./feed-page";
 import { Icon } from "./icon";
+import { InviteBanner } from "./invite-banner";
 import { MessageButton } from "./message-modal";
 import { postEngageCopy } from "./post-engage";
 import { RankButton } from "./rank-button";
@@ -35,6 +42,7 @@ import { WebsiteLink } from "./website-link";
 import { networkAdFor, SponsoredChip, withSponsoredProfiles } from "./pay/sponsored";
 
 import "./profile.css";
+import "./network-dec8.css";
 
 /**
  * /network/explore - the directory (the design's explorePage,
@@ -62,6 +70,7 @@ async function tolerant<T>(work: () => Promise<T>, fallback: T): Promise<T> {
 
 export async function ExplorePage({ locale, search }: { locale: Locale; search: ExploreSearch }) {
   const copy = NETWORK_COPY[locale];
+  const dec8 = NETWORK_DEC8_COPY[locale];
   const pcopy = PROFILE_COPY[locale];
   const q = String(search.q ?? "").trim().slice(0, 80);
   const category = String(search.category ?? "").trim().slice(0, 60);
@@ -76,7 +85,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
   }
   const placed = await withSponsoredProfiles(entries, !q && !category);
   const ids = placed.map(({ item }) => item.id);
-  const [rails, marks, ad, forced, engage, totals, feedback, saved] = await Promise.all([
+  const [rails, marks, ad, forced, engage, totals, feedback, saved, admin] = await Promise.all([
     railData(),
     viewerMarks(viewer, { profileIds: ids }),
     networkAdFor(locale, viewer),
@@ -85,6 +94,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
     tolerant(() => profileTotals(ids), new Map<string, { views: number; clicks: number }>()),
     tolerant(() => feedbackCounts(ids), new Map<string, number>()),
     tolerant(() => savedIds(viewer.userId, "profile", ids), new Set<string>()),
+    viewer.signedIn ? isAdmin().catch(() => false) : Promise.resolve(false),
   ]);
   const here = explorePath(locale, { q: q || undefined, category: category || undefined });
   const signIn = viewer.signedIn ? null : signInHref(here);
@@ -117,28 +127,16 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
           </a>
         )}
       </div>
-      <div className="section-banner highlight explore-welcome">
-        <div className="feature-icon">
-          <Icon name="compass" />
-        </div>
-        <div className="grow">
-          <div className="eyebrow">{copy.explore.bannerKicker}</div>
-          <h2>{copy.explore.bannerTitle}</h2>
-          <p>{copy.explore.bannerBody}</p>
-        </div>
-        {viewer.signedIn ? (
-          // The shell's search modal opens on ?search=1 (cross-stream contract).
-          <Link className="btn" href={`${explorePath(locale)}?search=1`} scroll={false}>
-            <Icon name="search" />
-            {copy.explore.find}
-          </Link>
-        ) : (
-          <a className="btn" href={SIGN_UP_HREF}>
-            <Icon name="arrow" />
-            {copy.explore.joinNetwork}
-          </a>
+      {/* Daniel, 2026-12-08: "Invite a business" (his mockup) replaces the old banner; Search Network stays in the menu. */}
+      <InviteBanner
+        action={inviteAction(
+          { signedIn: viewer.signedIn, inviteHandle: (viewer.acting?.visibility === "visible" ? viewer.acting : viewer.profiles.find((profile) => profile.visibility === "visible"))?.handle ?? null },
+          { origin: siteUrl(), signUp: SIGN_UP_HREF, createProfile: EDIT_PROFILE_PATH },
         )}
-      </div>
+        openHref={`${explorePath(locale)}?invite=1`}
+        copy={dec8.invite}
+        footnote={format(dec8.invite.footnote, { rp: formatNumber(RP_AWARDS.referral.amount, locale), credits: formatNumber(REFERRAL_PROMO_CREDITS, locale) })}
+      />
       {q || category ? (
         <div className="directory-query row between">
           <span>
@@ -176,6 +174,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
               return (
                 <Fragment key={entry.id}>
                   <article className="panel launch-card explore-list-card">
+                    {admin && !entry.team ? <AdminRemoveProfileButton profileId={entry.id} name={entry.businessName} /> : null}
                     <div className="explore-index muted small" aria-hidden="true">
                       {String(index + 1).padStart(2, "0")}
                     </div>

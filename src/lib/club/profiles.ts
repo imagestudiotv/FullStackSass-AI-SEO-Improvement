@@ -11,6 +11,7 @@ import { syncDofollow } from "./dofollow";
 import { notify } from "./notifications";
 import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl } from "./handles";
 import type { DofollowSource } from "./links";
+import { proProfileSql } from "./pro";
 import { parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
 /**
@@ -298,6 +299,7 @@ export const cardColumns = {
   createdAt: clubProfiles.createdAt,
   upvotes: upvoteCount,
   followers: followerCount,
+  pro: proProfileSql,
   following: followingCount,
   rp: rpCount,
 };
@@ -315,6 +317,8 @@ export type ClubCard = {
   dofollowUntil: Date | null;
   /** RepGet's own profile. */
   team: boolean;
+  /** Network Pro now (lib/club/pro.ts proProfileSql): labelled "Business" and listed before the free "Website" profiles. */
+  pro: boolean;
   createdAt: Date;
   upvotes: number;
   followers: number;
@@ -339,6 +343,7 @@ export function card(row: {
   createdAt: Date;
   upvotes: number;
   followers: number;
+  pro?: boolean | null;
   rp?: number;
   following?: number;
 }): ClubCard {
@@ -349,15 +354,18 @@ export function card(row: {
     following: Number(row.following ?? 0),
     dofollowSource: (["plan", "purchase", "badge"].includes(row.dofollowSource) ? row.dofollowSource : "none") as DofollowSource,
     team: blogProfileId !== null,
+    pro: row.pro === true || blogProfileId !== null,
     upvotes: Number(row.upvotes),
     followers: Number(row.followers),
   };
 }
 
 /**
- * The directory's order (Daniel: "the paid users will have the link dofollow
- * and shows first than the free users"): pinned handles, then paid plans,
- * then the design's order - reputation total, profile upvotes, name.
+ * The directory's order: pinned handles (Image Studio), then the Business
+ * profiles (Network Pro: a team profile, a Grow/Scale plan or a Pro
+ * membership), then the free Website profiles (Daniel, 2026-12-08: "put the
+ * business first in the list ... by the reputation, and under are going the
+ * free websites"); inside each, reputation total, profile upvotes, name.
  */
 function directoryOrder(): SQL[] {
   const pinned = PINNED_HANDLES.length
@@ -366,7 +374,7 @@ function directoryOrder(): SQL[] {
         sql`, `,
       )}) then 0 else 1 end`
     : sql`1`;
-  return [pinned, sql`case when ${clubProfiles.dofollowSource} = 'plan' then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
+  return [pinned, sql`case when ${proProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
 }
 
 export type DirectoryQuery = { q?: string; category?: string; limit: number; offset?: number };
@@ -431,7 +439,8 @@ export async function miniRanking(limit = 3, executor: Executor = db): Promise<C
 
 export type ClubProfilePage = ClubCard & {
   about: string | null;
-  visibility: "visible" | "hidden";
+  /** "removed": an administrator took it out (a 404 for everyone). */
+  visibility: "visible" | "hidden" | "removed";
   organizationId: string | null;
   websiteId: string | null;
   following: number;
@@ -465,7 +474,7 @@ export async function getProfileByHandle(handle: string, executor: Executor = db
   return {
     ...card(rest),
     about,
-    visibility: visibility === "hidden" ? "hidden" : "visible",
+    visibility: visibility === "hidden" || visibility === "removed" ? visibility : "visible",
     organizationId,
     websiteId,
     following: Number(following),
@@ -617,12 +626,49 @@ export async function updateClubProfile(
   return { ok: true, handle };
 }
 
-/** Shows or hides one profile. */
+/** Shows or hides one profile (the owner's switch); a profile an administrator removed stays removed. */
 export async function setProfileVisibility(profileId: string, visible: boolean, executor: Executor = db): Promise<void> {
   await executor
     .update(clubProfiles)
     .set({ visibility: visible ? "visible" : "hidden", hiddenAt: visible ? null : new Date() })
-    .where(eq(clubProfiles.id, profileId));
+    .where(and(eq(clubProfiles.id, profileId), sql`${clubProfiles.visibility} <> 'removed'`));
+}
+
+/**
+ * An administrator takes a spam profile out of the Network (Daniel,
+ * 2026-12-08: "cancel any website from the directory with one X"): state
+ * "removed", so every list, search, the feed, the sitemap and /@handle
+ * (404) leave it out - they all read visibility = 'visible' - and the owner
+ * can neither show it again nor act as it (lib/club/ownership.ts). Undone
+ * by restoreClubProfile (Admin -> Growth Club). Returns whether it changed.
+ */
+export async function removeClubProfile(profileId: string, removedBy: string, executor: Executor = db, now: Date = new Date()): Promise<boolean> {
+  const rows = await executor
+    .update(clubProfiles)
+    .set({ visibility: "removed", removedAt: now, removedBy })
+    .where(and(eq(clubProfiles.id, profileId), sql`${clubProfiles.visibility} <> 'removed'`))
+    .returning({ id: clubProfiles.id });
+  return rows.length > 0;
+}
+
+/** Puts a removed profile back in the Network, visible. Returns whether it changed. */
+export async function restoreClubProfile(profileId: string, executor: Executor = db): Promise<boolean> {
+  const rows = await executor
+    .update(clubProfiles)
+    .set({ visibility: "visible", removedAt: null, removedBy: null, hiddenAt: null })
+    .where(and(eq(clubProfiles.id, profileId), eq(clubProfiles.visibility, "removed")))
+    .returning({ id: clubProfiles.id });
+  return rows.length > 0;
+}
+
+/** The removed profiles, latest first (Admin -> Growth Club, with Restore). */
+export async function listRemovedProfiles(limit = 100, executor: Executor = db) {
+  return executor
+    .select({ id: clubProfiles.id, handle: clubProfiles.handle, businessName: clubProfiles.businessName, websiteUrl: clubProfiles.websiteUrl, removedAt: clubProfiles.removedAt, removedBy: clubProfiles.removedBy })
+    .from(clubProfiles)
+    .where(eq(clubProfiles.visibility, "removed"))
+    .orderBy(desc(clubProfiles.removedAt))
+    .limit(limit);
 }
 
 /** The one-click link in the "your profile is live" email: every profile of the workspace hidden. Returns how many. */

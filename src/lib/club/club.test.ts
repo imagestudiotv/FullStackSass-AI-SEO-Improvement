@@ -7,10 +7,12 @@ import { member, organization, user } from "@/lib/db/auth-tables";
 import {
   blogPosts,
   blogProfiles,
+  clubMemberships,
   clubMessageDays,
   clubPosts,
   clubProfiles,
   clubProfileUpvotes,
+  clubRpEvents,
   lifecycleEmails,
   plans,
   platformControls,
@@ -46,14 +48,20 @@ import { messageQuota, sendMessage, listThreads, listConversation } from "./mess
 import { canActAs, ownedProfiles } from "./ownership";
 import {
   backfillClubProfiles,
+  clubSitemapProfiles,
   ensureClubProfileForWebsite,
   getProfileByHandle,
   handlesForBlogProfiles,
   handlesForUsers,
   hideOrganizationProfiles,
   listDirectory,
+  listRemovedProfiles,
+  removeClubProfile,
+  restoreClubProfile,
+  setProfileVisibility,
   updateClubProfile,
 } from "./profiles";
+import { businessesYouMightLike } from "./businesses";
 import { getContacts } from "./showcase";
 import { teamUpvoteRound, toggleFollow, toggleProfileUpvote, upvotesReceivedSince } from "./upvotes";
 
@@ -200,21 +208,46 @@ describe("the backfill", () => {
   });
 });
 
+async function reputation(profileId: string, amount: number) {
+  await test.db.insert(clubRpEvents).values({ profileId, eventKey: `test:${tag()}`, kind: "milestone", reason: "first_post", amount, day: "2026-12-01" });
+}
+
+async function proMembership(profileId: string, end: Date | null = new Date(Date.now() + 20 * DAY), status = "active") {
+  await test.db.insert(clubMemberships).values({ profileId, product: "pro", interval: "month", provider: "stripe", status, currentPeriodEnd: end });
+}
+
 describe("the directory", () => {
-  it("lists paid profiles first, then the most upvoted, and searches", async () => {
-    const free = await workspace({ brand: `Zeta Free ${tag()}` });
-    const paid = await workspace({ brand: `Zeta Paid ${tag()}`, paid: true });
-    await ensureClubProfileForWebsite(free.websiteId, "sync");
-    await ensureClubProfileForWebsite(paid.websiteId, "sync");
-    const freeRow = await profileOf(free.websiteId);
+  it("lists Business (Network Pro) profiles first by reputation, then the Website ones, and searches", async () => {
+    const word = `zeta${tag()}`;
+    const free = await workspace({ brand: `${word} Free` });
+    const launch = await workspace({ brand: `${word} Launch`, paid: true });
+    const businessLow = await workspace({ brand: `${word} Business Low` });
+    const businessHigh = await workspace({ brand: `${word} Business High` });
+    const lapsed = await workspace({ brand: `${word} Lapsed` });
+    for (const site of [free, launch, businessLow, businessHigh, lapsed]) await ensureClubProfileForWebsite(site.websiteId, "sync");
+    const [freeRow, launchRow, lowRow, highRow, lapsedRow] = await Promise.all([free, launch, businessLow, businessHigh, lapsed].map((site) => profileOf(site.websiteId)));
+    // The free website has the most reputation, yet the Business profiles come first.
+    await reputation(freeRow.id, 900);
+    await reputation(highRow.id, 300);
+    await reputation(lowRow.id, 20);
+    await proMembership(lowRow.id);
+    await proMembership(highRow.id, null);
+    // A Pro membership that ended (beyond the grace days) is a Website again.
+    await proMembership(lapsedRow.id, new Date(Date.now() - 10 * DAY));
     const voter = await account();
     await toggleProfileUpvote(voter, freeRow.id);
-    const { entries } = await listDirectory({ q: "zeta", limit: 50 });
-    const order = entries.map((entry) => entry.id);
-    expect(order.indexOf((await profileOf(paid.websiteId)).id)).toBeLessThan(order.indexOf(freeRow.id));
+    const { entries } = await listDirectory({ q: word, limit: 50 });
+    expect(entries.map((entry) => entry.id)).toEqual([highRow.id, lowRow.id, freeRow.id, lapsedRow.id, launchRow.id]);
+    expect(entries.map((entry) => entry.pro)).toEqual([true, true, false, false, false]);
     expect(entries.find((entry) => entry.id === freeRow.id)?.upvotes).toBe(1);
+    // A paid plan that includes Pro (Grow) is Business without a membership.
+    const [grow] = await test.db.select({ id: plans.id }).from(plans).where(eq(plans.tier, "grow")).limit(1);
+    const planId = grow?.id ?? (await test.db.insert(plans).values({ name: "Grow", tier: "grow", priceCents: 9900, articleLimit: 30, keywordLimit: 100, siteLimit: 1, monthlyCredits: 0 }).returning({ id: plans.id }))[0].id;
+    await test.db.update(subscriptions).set({ planId }).where(eq(subscriptions.websiteId, launch.websiteId));
+    expect((await getProfileByHandle(launchRow.handle))?.pro).toBe(true);
+    expect((await listDirectory({ q: word, limit: 50 })).entries.map((entry) => entry.id).indexOf(launchRow.id)).toBe(2);
     await hideOrganizationProfiles(free.orgId);
-    expect((await listDirectory({ q: "zeta", limit: 50 })).entries.some((entry) => entry.id === freeRow.id)).toBe(false);
+    expect((await listDirectory({ q: word, limit: 50 })).entries.some((entry) => entry.id === freeRow.id)).toBe(false);
   });
 
   it("edits a profile, refusing a taken or malformed handle", async () => {
@@ -265,7 +298,10 @@ describe("upvotes and follows", () => {
     }
     const site = await workspace();
     const { id } = (await ensureClubProfileForWebsite(site.websiteId, "sync"))!;
-    const day1 = new Date();
+    // Never in the profile's first hour (Daniel, 2026-12-08); times from the stored creation time.
+    const [created] = await test.db.select({ at: clubProfiles.createdAt }).from(clubProfiles).where(eq(clubProfiles.id, id));
+    expect(await teamUpvoteRound(new Date(created.at.getTime() + 30 * 60 * 1000))).not.toContain(id);
+    const day1 = new Date(created.at.getTime() + 2 * 60 * 60 * 1000);
     expect(await teamUpvoteRound(day1)).toContain(id);
     expect(await teamUpvoteRound(day1)).not.toContain(id);
     await teamUpvoteRound(new Date(day1.getTime() + DAY));
@@ -274,6 +310,36 @@ describe("upvotes and follows", () => {
     const given = await test.db.select().from(clubProfileUpvotes).where(and(eq(clubProfileUpvotes.profileId, id), isNotNull(clubProfileUpvotes.teamProfileId)));
     expect(given.map((row) => row.teamProfileId).sort()).toEqual([...ids].sort());
     expect((await upvotesReceivedSince(new Date(day1.getTime() - DAY))).find((row) => row.profileId === id)?.total).toBe(3);
+  });
+
+  it("gives a new profile its first team upvote an hour after it is created, and never to a team profile", async () => {
+    await test.db.update(blogProfiles).set({ active: false });
+    const agency = await account("Agency");
+    const team = [];
+    for (let n = 0; n < 2; n += 1) {
+      const [row] = await test.db.insert(blogProfiles).values({ ownerUserId: agency, name: `Team ${n}`, slug: `team${n}-${tag()}`, sortOrder: n }).returning({ id: blogProfiles.id });
+      team.push(row.id);
+    }
+    // A team profile is a Network profile too: it never receives automatic upvotes.
+    const [teamProfile] = await test.db.insert(clubProfiles).values({ blogProfileId: team[1], handle: `team-${tag()}`, businessName: "Team", createdVia: "team" }).returning({ id: clubProfiles.id });
+    const site = await workspace();
+    const { id } = (await ensureClubProfileForWebsite(site.websiteId, "sync"))!;
+    const [created] = await test.db.select({ at: clubProfiles.createdAt }).from(clubProfiles).where(eq(clubProfiles.id, id));
+    const at = (minutes: number) => new Date(created.at.getTime() + minutes * 60 * 1000);
+    const hourly = (now: Date) => teamUpvoteRound(now, undefined, { firstOnly: true });
+    expect(await hourly(at(59))).not.toContain(id);
+    expect(await hourly(at(61))).toContain(id);
+    // The hourly job gives only the first; the next ones come from the daily round on later days.
+    expect(await hourly(at(61 + 60))).not.toContain(id);
+    expect(await hourly(at(61 + 25 * 60))).not.toContain(id);
+    expect(await teamUpvoteRound(at(61 + 25 * 60))).toContain(id);
+    const given = await test.db.select().from(clubProfileUpvotes).where(and(eq(clubProfileUpvotes.profileId, id), isNotNull(clubProfileUpvotes.teamProfileId)));
+    expect(given).toHaveLength(2);
+    for (const now of [at(61), at(61 + 25 * 60)]) {
+      expect(await teamUpvoteRound(now)).not.toContain(teamProfile.id);
+      expect(await hourly(now)).not.toContain(teamProfile.id);
+    }
+    expect(await test.db.select().from(clubProfileUpvotes).where(eq(clubProfileUpvotes.profileId, teamProfile.id))).toEqual([]);
   });
 
   it("follows as a profile the member owns", async () => {
@@ -327,6 +393,41 @@ describe("messages", () => {
     expect(await sendMessage({ userId: b.ownerId, fromProfileId: pa, toProfileId: pb, body: "x" })).toMatchObject({ ok: false, error: "no_profile" });
     expect(await sendMessage({ userId: a.ownerId, fromProfileId: pa, toProfileId: pa, body: "x" })).toMatchObject({ ok: false, error: "self" });
     expect(await sendMessage({ userId: a.ownerId, fromProfileId: pa, toProfileId: pb, body: "   " })).toMatchObject({ ok: false, error: "empty" });
+  });
+});
+
+describe("removing a spam profile (administrators)", () => {
+  it("takes it out of every list, the feed, the sitemap and its owner's hands, and restores it", async () => {
+    const word = `spam${tag()}`;
+    const site = await workspace({ brand: `${word} Shop` });
+    const { id } = (await ensureClubProfileForWebsite(site.websiteId, "sync"))!;
+    const row = await profileOf(site.websiteId);
+    const post = await createPost({ userId: site.ownerId, profileId: id, body: `Buy now ${word}` });
+    expect(post.ok).toBe(true);
+    expect(await removeClubProfile(id, "admin@repget.test")).toBe(true);
+    expect(await removeClubProfile(id, "admin@repget.test")).toBe(false);
+    const [stored] = await test.db.select().from(clubProfiles).where(eq(clubProfiles.id, id));
+    expect(stored.visibility).toBe("removed");
+    expect(stored.removedBy).toBe("admin@repget.test");
+    expect(stored.removedAt).toBeInstanceOf(Date);
+    expect((await listDirectory({ q: word, limit: 50 })).entries).toEqual([]);
+    expect((await listFeed({ sort: "latest", limit: 100 })).some((item) => item.author.id === id)).toBe(false);
+    expect((await clubSitemapProfiles()).some((item) => item.handle === row.handle)).toBe(false);
+    expect((await getProfileByHandle(row.handle))?.visibility).toBe("removed");
+    // The owner can neither act as it nor show it again.
+    expect((await ownedProfiles(site.ownerId)).some((item) => item.id === id)).toBe(false);
+    expect(await canActAs(site.ownerId, id)).toBe(false);
+    await setProfileVisibility(id, true);
+    expect((await getProfileByHandle(row.handle))?.visibility).toBe("removed");
+    // Its website keeps it (no second profile is made for it).
+    expect(await ensureClubProfileForWebsite(site.websiteId, "sync")).toEqual({ id, created: false });
+    expect((await listRemovedProfiles()).some((item) => item.id === id)).toBe(true);
+    expect(await restoreClubProfile(id)).toBe(true);
+    expect(await restoreClubProfile(id)).toBe(false);
+    expect((await listDirectory({ q: word, limit: 50 })).entries.map((entry) => entry.id)).toEqual([id]);
+    expect(await canActAs(site.ownerId, id)).toBe(true);
+    const [restored] = await test.db.select().from(clubProfiles).where(eq(clubProfiles.id, id));
+    expect([restored.visibility, restored.removedAt, restored.removedBy]).toEqual(["visible", null, null]);
   });
 });
 
@@ -415,5 +516,26 @@ describe("link states, ownership and emails", () => {
     expect(state.sent.filter((mail) => mail.to === `${site.ownerId}@mail.test` && /dofollow/i.test(mail.subject))).toHaveLength(1);
     const rows = await test.db.select().from(lifecycleEmails).where(eq(lifecycleEmails.organizationId, site.orgId));
     expect(rows.map((row) => row.kind).sort()).toEqual(["network_dofollow_offer", "network_profile_live", "network_upvote"]);
+  });
+});
+
+describe("businesses you might like (the feed's carousel)", () => {
+  it("are visible Business profiles, never the viewer's own or ones they already follow", async () => {
+    const mine = await workspace();
+    const followed = await workspace();
+    const suggested = await workspace();
+    const free = await workspace();
+    const hidden = await workspace();
+    const ids = [];
+    for (const site of [mine, followed, suggested, free, hidden]) ids.push((await ensureClubProfileForWebsite(site.websiteId, "sync"))!.id);
+    const [mineId, followedId, suggestedId, freeId, hiddenId] = ids;
+    for (const id of [mineId, followedId, suggestedId, hiddenId]) await proMembership(id);
+    await hideOrganizationProfiles(hidden.orgId);
+    await toggleFollow(mine.ownerId, mineId, followedId);
+    const picked = (await businessesYouMightLike({ ownIds: [mineId], actingId: mineId }, { limit: 500 })).map((item) => item.id);
+    expect(picked).toContain(suggestedId);
+    for (const id of [mineId, followedId, freeId, hiddenId]) expect(picked).not.toContain(id);
+    // A visitor (no profile) is offered the followed one too.
+    expect((await businessesYouMightLike({ ownIds: [], actingId: null }, { limit: 500 })).map((item) => item.id)).toContain(followedId);
   });
 });

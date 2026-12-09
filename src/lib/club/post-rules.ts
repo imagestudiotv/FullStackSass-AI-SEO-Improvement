@@ -227,3 +227,19 @@ export const FEED_BATCH = 5;
 export function adAfter(index: number, total: number, more: boolean, every: number): boolean {
   return (index + 1) % every === 0 && (more || index < total - 1);
 }
+
+/** "Businesses you might like" comes after this many posts (Daniel, 2026-12-08: "After 5 posts"). */
+export const BUSINESSES_AFTER = 5;
+
+/**
+ * What follows the post at `index` (0-based, across the whole feed): the
+ * businesses carousel once, after the BUSINESSES_AFTER-th post (when there
+ * are businesses to show), and the AdSense unit (adAfter) - never both at
+ * one place: the unit that would sit with the carousel moves one post down
+ * (still never after the very last post).
+ */
+export function feedSlots(index: number, total: number, more: boolean, every: number, businesses: boolean): { businesses: boolean; ad: boolean } {
+  const carousel = businesses && index === BUSINESSES_AFTER - 1;
+  const moved = businesses && index === BUSINESSES_AFTER && adAfter(BUSINESSES_AFTER - 1, total, more, every) && (more || index < total - 1);
+  return { businesses: carousel, ad: (adAfter(index, total, more, every) && !carousel) || moved };
+}

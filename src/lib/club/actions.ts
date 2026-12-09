@@ -1,14 +1,18 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { cookies } from "next/headers";
 
 import { getSession } from "@/lib/auth-guard";
+import { readSelectedWebsite, writeSelectedWebsite } from "@/lib/websites/selected";
+
+import { ACTING_COOKIE, ACTING_COOKIE_MAX_AGE, actingCookieValue } from "./acting-choice";
 
 import { onMessageSent, onPostPublished, onPostUpvoteToggled, syncProfileMilestones } from "./engage-hooks";
 import { createPost, deletePost, reportPost, togglePostUpvote, type PostError } from "./feed";
 import { verifyHideToken } from "./hide-token";
 import { reportMessage, sendMessage, type Quota, type SendError } from "./messages";
-import { actingProfile, canActAs } from "./ownership";
+import { actingProfile, canActAs, ownedProfiles } from "./ownership";
 import { hideOrganizationProfiles, setProfileVisibility, updateClubProfile, type EditError, type ProfileEdit } from "./profiles";
 import { toggleFollow, toggleProfileUpvote } from "./upvotes";
 
@@ -42,11 +46,26 @@ async function userId(): Promise<string | null> {
 
 type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
 
+/**
+ * After a follow or a profile upvote: the Network pages (public, and the
+ * member view the proxy rewrites them to) are drawn again on the next visit
+ * and the browser drops its cached copies, so a count never comes back
+ * stale after a reload or a back navigation (Daniel, 2026-12-08: "follower
+ * numbers stays on zero"). The pages are per request; this only clears
+ * caches.
+ */
+function refreshNetworkPages(): void {
+  revalidatePath("/network", "layout");
+  revalidatePath("/network-in-app", "layout");
+}
+
 export async function upvoteProfileAction(profileId: string): Promise<{ ok: true; on: boolean; count: number } | Fail<"own" | "not_found">> {
   const id = await userId();
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
-  return toggleProfileUpvote(id, profileId);
+  const result = await toggleProfileUpvote(id, profileId);
+  if (result.ok) refreshNetworkPages();
+  return result;
 }
 
 export async function followProfileAction(profileId: string, asProfileId?: string | null): Promise<{ ok: true; on: boolean; followers: number } | Fail<"own" | "not_found" | "no_profile">> {
@@ -54,7 +73,9 @@ export async function followProfileAction(profileId: string, asProfileId?: strin
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
   const acting = await actingProfile(id, asProfileId ?? null);
-  return toggleFollow(id, acting?.id ?? null, profileId);
+  const result = await toggleFollow(id, acting?.id ?? null, profileId);
+  if (result.ok) refreshNetworkPages();
+  return result;
 }
 
 export async function upvotePostAction(postId: string): Promise<{ ok: true; on: boolean; count: number } | Fail<"not_found">> {
@@ -135,4 +156,35 @@ export async function hideByTokenAction(token: string): Promise<{ ok: true; hidd
   const organizationId = verifyHideToken(String(token ?? ""));
   if (!organizationId) return { ok: false };
   return { ok: true, hidden: await hideOrganizationProfiles(organizationId) };
+}
+
+/**
+ * The Network menu's profile switcher (Daniel, 2026-12-08: "how I can
+ * interact with other businesses from the website I want?"): a profile with
+ * a website of its own becomes the dashboard's selected website too (the
+ * "site" cookie), so the dashboard and the Network agree; one without (a
+ * RepGet team profile) is remembered for the website selected now
+ * (lib/club/acting-choice.ts).
+ */
+export async function switchActingProfileAction(profileId: string): Promise<{ ok: true; handle: string } | Fail<"not_found">> {
+  const id = await userId();
+  if (!id) return { ok: false, error: "signin" };
+  if (!UUID.test(String(profileId))) return { ok: false, error: "not_found" };
+  const profile = (await ownedProfiles(id)).find((item) => item.id === profileId);
+  if (!profile) return { ok: false, error: "not_found" };
+  const jar = await cookies();
+  if (profile.websiteId) {
+    await writeSelectedWebsite(profile.websiteId);
+    jar.delete(ACTING_COOKIE);
+  } else {
+    jar.set(ACTING_COOKIE, actingCookieValue(profile.id, await readSelectedWebsite()), {
+      path: "/",
+      maxAge: ACTING_COOKIE_MAX_AGE,
+      sameSite: "lax",
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+    });
+  }
+  refreshNetworkPages();
+  return { ok: true, handle: profile.handle };
 }

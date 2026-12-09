@@ -1,18 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition, type ReactNode } from "react";
+
+import { switchActingProfileAction } from "@/lib/club/actions";
+import type { NetworkDec8Copy } from "@/lib/i18n/network-dec8";
 
 import { setTheme, useDarkTheme } from "@/components/theme-toggle";
 import { activeMenuKey, type NetworkModal } from "@/lib/club/shell-rules";
 
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
+import { showToast } from "./profile-toast";
 import { ShellIcon, type ShellIconName } from "./shell-icon";
 import { openNetworkModal } from "./shell-events";
 
 import "./shell.css";
+import "./network-dec8.css";
 
 /**
  * The design's right-hand "Network menu" (.network-right .sidebar): on a
@@ -53,6 +58,10 @@ export type MenuMember = {
   verified: boolean;
   /** The level tag (design rpTag), rendered on the server. */
   tag: ReactNode;
+  /** The profile acted as, and every profile the member may act as (the switcher; shown with two or more). */
+  actingId: string;
+  profiles: { id: string; name: string; handle: string; logoUrl: string | null; hidden: boolean }[];
+  switcher: NetworkDec8Copy["switcher"];
 };
 
 export function MenuTrigger({ label, ariaLabel }: { label: string; ariaLabel: string }) {
@@ -64,8 +73,16 @@ export function MenuTrigger({ label, ariaLabel }: { label: string; ariaLabel: st
   );
 }
 
-/** The account popup (design account-menu): name and @handle, My profile, Edit my profile, Credits & referrals, My reputation, Light/Dark mode. */
+/**
+ * The account popup (design account-menu): name and @handle, then - for a
+ * member with several profiles - "Act as" with each of them (Daniel,
+ * 2026-12-08: the Network acted as RepGet while he was on Image Studio;
+ * lib/club/acting-choice.ts), then My profile, Edit my profile, Credits &
+ * referrals, My reputation, Light/Dark mode.
+ */
 function AccountButton({ member, copy, onNavigate }: { member: MenuMember; copy: AccountMenuCopy; onNavigate: () => void }) {
+  const router = useRouter();
+  const [switching, startSwitch] = useTransition();
   const [open, setOpen] = useState(false);
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null);
   const button = useRef<HTMLButtonElement>(null);
@@ -129,6 +146,45 @@ function AccountButton({ member, copy, onNavigate }: { member: MenuMember; copy:
             <b>{member.name}</b>
             <div className="muted small">@{member.handle}</div>
           </div>
+          {member.profiles.length > 1 ? (
+            <div className="acting-switcher" role="group" aria-label={member.switcher.title}>
+              <div className="acting-switcher-label">{member.switcher.title}</div>
+              {member.profiles.map((profile) => {
+                const current = profile.id === member.actingId;
+                return (
+                  <button
+                    key={profile.id}
+                    role="menuitemradio"
+                    aria-checked={current}
+                    type="button"
+                    className={`acting-switcher-item ${current ? "current" : ""}`.trim()}
+                    disabled={switching}
+                    title={current ? member.switcher.current : undefined}
+                    onClick={() => {
+                      if (current) return setOpen(false);
+                      startSwitch(async () => {
+                        const result = await switchActingProfileAction(profile.id).catch(() => null);
+                        if (!result?.ok) return showToast(member.switcher.failed, "error");
+                        setOpen(false);
+                        showToast(member.switcher.switched.replace("{name}", profile.name));
+                        router.refresh();
+                      });
+                    }}
+                  >
+                    <Avatar name={profile.name} handle={profile.handle} logoUrl={profile.logoUrl} size="small" />
+                    <span className="grow">
+                      <span className="acting-switcher-name">{profile.name}</span>
+                      <span className="muted small">
+                        @{profile.handle}
+                        {profile.hidden ? ` · ${member.switcher.hidden}` : ""}
+                      </span>
+                    </span>
+                    {current ? <Icon name="check" className="sm" /> : null}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           <Link role="menuitem" href={member.href} onClick={go}>
             <Icon name="user" /> {copy.myProfile}
           </Link>

@@ -93,6 +93,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.comment_restored": { label: "Blog comment restored", icon: Newspaper },
   "club.post_removed": { label: "Network post removed", icon: Trash2, removal: true },
   "club.post_restored": { label: "Network post restored", icon: Newspaper },
+  "club.profile_removed": { label: "Network profile removed", icon: Trash2, removal: true },
+  "club.profile_restored": { label: "Network profile restored", icon: Newspaper },
   "club.backfill_requested": { label: "Network profiles created for existing websites", icon: Newspaper },
   "club.request_updated": { label: "Network sponsored request updated", icon: Newspaper },
   "club.promotion_cancelled": { label: "Network promotion stopped", icon: Trash2, removal: true },

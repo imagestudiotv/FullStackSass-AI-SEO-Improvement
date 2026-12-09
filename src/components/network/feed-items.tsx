@@ -7,15 +7,24 @@ import { Fragment, type ReactNode } from "react";
 import { AD_EVERY, FEED_MAX } from "@/lib/club/config";
 import { postExtras } from "@/lib/club/engage-data";
 import { listFeed, type FeedPost, type FeedSort } from "@/lib/club/feed";
-import { adAfter } from "@/lib/club/post-rules";
+import { businessesYouMightLike, type BusinessCard } from "@/lib/club/businesses";
+import { explorePath, profilePath } from "@/lib/club/links";
+import { BUSINESSES_AFTER, feedSlots } from "@/lib/club/post-rules";
+import { profileColor } from "@/lib/club/profile-look";
 import { isMissingClubSchema } from "@/lib/club/profiles";
 import { isBotAgent } from "@/lib/club/stats";
 import { timeAgo } from "@/lib/club/time";
 import { viewerMarks, type ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { NETWORK_COPY } from "@/lib/i18n/network";
+import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
+import { PROFILE_COPY } from "@/lib/i18n/network-profile";
+
+import { BusinessesCarousel } from "./businesses-carousel";
 
 import { networkAdFor } from "./pay/sponsored";
+
+import "./network-dec8.css";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
 import { signInHref } from "./shell";
@@ -23,7 +32,9 @@ import { signInHref } from "./shell";
 /**
  * A batch of the feed (design renderFeedStream): the post cards with the
  * AdSense unit after every 5th post - never after the very last one - and
- * their impressions counted after the response. The feed page renders the
+ * "Businesses you might like" after the 5th (Daniel, 2026-12-08; the unit
+ * that would sit there moves one post down: lib/club/post-rules.ts
+ * feedSlots), and their impressions counted after the response. The feed page renders the
  * first batch; the infinite scroll asks for the next ones
  * (feed-load.ts loadFeedAction) with the same code.
  */
@@ -69,10 +80,13 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
   }
   const more = posts.length > limit && offset + limit < FEED_MAX;
   posts = posts.slice(0, limit);
-  const [marks, ad, extras] = await Promise.all([
+  // The carousel's place is in this batch (the 5th post of the whole feed, unfiltered feed only).
+  const carouselHere = !topic && offset < BUSINESSES_AFTER && offset + posts.length >= BUSINESSES_AFTER;
+  const [marks, ad, extras, businesses] = await Promise.all([
     viewerMarks(viewer, { postIds: posts.map((post) => post.id), profileIds: [...new Set(posts.map((post) => post.author.id))] }),
     networkAdFor(locale, viewer),
     postExtras(posts, viewer),
+    carouselHere ? suggestedBusinesses(viewer) : Promise.resolve([] as BusinessCard[]),
   ]);
   await countImpressions(posts, viewer);
   const copy = NETWORK_COPY[locale].feed;
@@ -80,7 +94,31 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
   const signIn = viewer.signedIn ? null : signInHref(input.here);
   const now = new Date();
   const total = offset + posts.length;
-  const nodes = posts.map((post, index) => (
+  const pcopy = PROFILE_COPY[locale];
+  const carousel =
+    businesses.length > 0 ? (
+      <BusinessesCarousel
+        items={businesses.map((item) => ({
+          id: item.id,
+          name: item.businessName,
+          handle: item.handle,
+          href: profilePath(locale, item.handle),
+          description: item.description || pcopy.fallback.cardBio,
+          logoUrl: item.logoUrl,
+          coverUrl: item.coverUrl,
+          color: profileColor(item.handle),
+          category: item.category,
+          country: item.country || pcopy.fallback.country,
+        }))}
+        exploreHref={explorePath(locale)}
+        copy={NETWORK_DEC8_COPY[locale].businesses}
+        follow={{ follow: copy.follow, following: copy.following, on: pcopy.header.followingToast, off: pcopy.header.unfollowedToast }}
+        signInHref={signIn}
+      />
+    ) : null;
+  const nodes = posts.map((post, index) => {
+    const slots = feedSlots(offset + index, total, more, AD_EVERY, carousel !== null);
+    return (
     <Fragment key={post.id}>
       <PostCard
         post={post}
@@ -93,8 +131,20 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
         signIn={signIn}
         engage={postEngageProps(post, extras, locale, now, engageCopy)}
       />
-      {ad && adAfter(offset + index, total, more, AD_EVERY) ? <div className="rgn-ad">{ad}</div> : null}
+      {slots.businesses ? carousel : null}
+      {ad && slots.ad ? <div className="rgn-ad">{ad}</div> : null}
     </Fragment>
-  ));
+    );
+  });
   return { nodes, count: posts.length, more, posts };
+}
+
+/** The carousel's businesses for this viewer; never fails the feed. */
+async function suggestedBusinesses(viewer: ClubViewer): Promise<BusinessCard[]> {
+  try {
+    return await businessesYouMightLike({ ownIds: viewer.profiles.map((profile) => profile.id), actingId: viewer.acting?.id ?? null });
+  } catch (error) {
+    if (!isMissingClubSchema(error)) console.error("[club] businesses you might like could not be read", error);
+    return [];
+  }
 }

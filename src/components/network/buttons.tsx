@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 
 import { followProfileAction, upvotePostAction, upvoteProfileAction } from "@/lib/club/actions";
 
+import { announceFollow, useFollowChange } from "./follow-sync";
 import { Icon } from "./icon";
 import { showToast } from "./profile-toast";
 import { askToJoin } from "./shell-events";
@@ -102,6 +103,8 @@ export function FollowButton({
 }) {
   const [on, setOn] = useState(initialOn);
   const [pending, start] = useTransition();
+  // Another Follow button for the same profile on this page (follow-sync.ts).
+  useFollowChange(profileId, (change) => setOn(change.on));
   return (
     <button
       type="button"
@@ -115,6 +118,8 @@ export function FollowButton({
           if (result.ok) {
             setOn(result.on);
             onCount?.(result.followers);
+            // Every follower count and Follow button for this profile on the page.
+            announceFollow({ profileId, on: result.on, followers: result.followers });
             if (toasts) showToast((result.on ? toasts.on : toasts.off).replace("{name}", toasts.name ?? ""));
           } else if (result.error === "signin") go("/sign-in");
         });

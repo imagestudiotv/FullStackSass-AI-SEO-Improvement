@@ -80,9 +80,11 @@ import "./profile.css";
 export const PROFILE_TABS = ["overview", "posts", "services", "achievements", "feedback", "insights"] as const;
 export type ProfileTab = (typeof PROFILE_TABS)[number];
 
+/** A profile an administrator removed (spam) is not found, for everyone (its old story page, if any, answers instead). */
 const findProfile = cache(async (handle: string): Promise<ClubProfilePage | null> => {
   try {
-    return await getProfileByHandle(handle.toLowerCase());
+    const profile = await getProfileByHandle(handle.toLowerCase());
+    return profile?.visibility === "removed" ? null : profile;
   } catch (error) {
     if (!isMissingClubSchema(error)) throw error;
     return null;

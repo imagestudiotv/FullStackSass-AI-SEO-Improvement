@@ -149,3 +149,14 @@ describe("AdSense on blog articles (ticket 2026-11-19)", () => {
     expect(policy("https://repget.test/blog/seo-guide")).not.toContain("fundingchoicesmessages");
   });
 });
+
+describe("a stale session cookie on the public Network (Daniel, 2026-12-08)", () => {
+  const cookie = (extra = "") => ({ headers: { cookie: `better-auth.session_token=old.token${extra}` } });
+
+  it("draws the member view for a session cookie, and the public page while the reset's marker is set", () => {
+    vi.stubEnv("NODE_ENV", "development");
+    expect(proxy(new NextRequest("https://repget.test/network/explore", cookie())).headers.get("x-middleware-rewrite")).toContain("/network-in-app/en/explore");
+    expect(proxy(new NextRequest("https://repget.test/network/explore", cookie("; rgn_public=1"))).headers.get("x-middleware-rewrite")).toBeNull();
+    expect(proxy(new NextRequest("https://repget.test/network/explore")).headers.get("x-middleware-rewrite")).toBeNull();
+  });
+});

@@ -63,3 +63,34 @@ export function parseMemberView(lang: string, rest: string[] | undefined): Membe
   if (parts.length === 2 && parts[0] === "post") return { kind: "post", locale, id: decodeURIComponent(parts[1]) };
   return null;
 }
+
+/**
+ * A stale session cookie on a public Network page (Daniel, 2026-12-08: in
+ * Edge and Opera the Network sent him to sign-in). The proxy only sees that
+ * a session cookie exists, so it rewrites to the member view; the app
+ * layout then finds no session. Instead of sign-in, that request goes
+ * through PUBLIC_VIEW_RESET_PATH, which clears the session cookies and
+ * returns to the public page; PUBLIC_VIEW_COOKIE (a minute) stops the proxy
+ * rewriting meanwhile, so a cookie the browser keeps anyway can never loop.
+ */
+export const PUBLIC_VIEW_RESET_PATH = "/network/signed-out";
+export const PUBLIC_VIEW_COOKIE = "rgn_public";
+export const PUBLIC_VIEW_COOKIE_MAX_AGE = 60;
+
+/** The public Network page a path (and query) names, as a safe same-site path; null when it is not one. */
+export function publicNetworkReturn(here: string | null | undefined): string | null {
+  const value = String(here ?? "");
+  if (!value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return null;
+  const [path] = value.split(/[?#]/);
+  return memberViewRoute(path) ? value : null;
+}
+
+/** Where a public Network page sends a request whose session cookie no longer works. */
+export function publicViewResetHref(here: string): string {
+  return `${PUBLIC_VIEW_RESET_PATH}?to=${encodeURIComponent(here)}`;
+}
+
+/** Whether a cookie is one of the session's (Better Auth: better-auth.* or better-auth-*, with __Secure- in production). */
+export function isSessionCookieName(name: string): boolean {
+  return /^(__Secure-|__Host-)?better-auth[.-]/.test(name);
+}

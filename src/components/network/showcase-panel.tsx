@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 
 import { removeShowcaseItemAction, startClubCheckoutAction } from "@/lib/club/pay-actions";
 import { SHOWCASE_ICONS, SHOWCASE_ITEMS, SHOWCASE_TEXT_MAX, SHOWCASE_TITLE_MAX, type ShowcaseIcon } from "@/lib/club/pay-config";
@@ -306,6 +306,23 @@ function ProductModal({ member, item, copy, onClose }: { member: Member; item: S
   const [image, setImage] = useState<{ blob: Blob; url: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const [dragging, setDragging] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+  // The picture from the file field, a click anywhere on the preview box or a drop on it (Daniel, 2026-12-08: "make this space clickable").
+  const pick = async (file: File | undefined) => {
+    if (!file) return;
+    if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
+      setError(copy.bad);
+      return;
+    }
+    try {
+      const blob = await cropToWebp(file, 1200, 900, true);
+      setImage({ blob, url: URL.createObjectURL(blob) });
+      setError(null);
+    } catch {
+      setError(copy.imageErrors.read);
+    }
+  };
   const draft: ShowcaseCard = { position: item?.position ?? 0, title: values.title, description: values.description, url: values.url, icon: values.icon as ShowcaseIcon, imageUrl: values.removeImage ? null : (item?.imageUrl ?? null) };
   return (
     <Modal title={item ? copy.modal.editTitle : copy.modal.addTitle} sub={copy.modal.sub} size="wide" closeLabel={copy.close} onClose={onClose}>
@@ -335,7 +352,29 @@ function ProductModal({ member, item, copy, onClose }: { member: Member; item: S
           });
         }}
       >
-        <div className="service-edit-preview">
+        <div
+          className={`service-edit-preview service-dropzone ${dragging ? "dragging" : ""}`.trim()}
+          role="button"
+          tabIndex={0}
+          aria-label={copy.modal.imageLabel}
+          aria-controls="serviceImageFile"
+          onClick={() => fileInput.current?.click()}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            event.preventDefault();
+            fileInput.current?.click();
+          }}
+          onDragOver={(event) => {
+            event.preventDefault();
+            setDragging(true);
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(event) => {
+            event.preventDefault();
+            setDragging(false);
+            void pick(event.dataTransfer.files?.[0]);
+          }}
+        >
           {image ? (
             <div className="service-art service-art-photo">
               {/* eslint-disable-next-line @next/next/no-img-element -- a local preview (blob: URL) of the picture being chosen. */}
@@ -353,26 +392,7 @@ function ProductModal({ member, item, copy, onClose }: { member: Member; item: S
         </div>
         <div className="field">
           <label htmlFor="serviceImageFile">{copy.modal.imageLabel}</label>
-          <input
-            id="serviceImageFile"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif"
-            onChange={async (event) => {
-              const file = event.target.files?.[0];
-              if (!file) return;
-              if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type) || file.size > 10 * 1024 * 1024) {
-                setError(copy.bad);
-                return;
-              }
-              try {
-                const blob = await cropToWebp(file, 1200, 900, true);
-                setImage({ blob, url: URL.createObjectURL(blob) });
-                setError(null);
-              } catch {
-                setError(copy.imageErrors.read);
-              }
-            }}
-          />
+          <input ref={fileInput} id="serviceImageFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif" onChange={(event) => void pick(event.target.files?.[0])} />
           <span className="hint">{copy.modal.imageHint}</span>
           {item?.imageUrl ? (
             <label className="checkrow">

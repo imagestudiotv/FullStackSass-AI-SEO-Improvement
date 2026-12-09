@@ -67,6 +67,9 @@ export type AdminAction =
   /* The Network (lib/club, Admin -> Growth Club). */
   | "club.post_removed"
   | "club.post_restored"
+  /* A spam profile taken out of the Network (Explore X) and put back (Admin -> Growth Club). */
+  | "club.profile_removed"
+  | "club.profile_restored"
   | "club.backfill_requested"
   /* The Network's paid side (lib/admin/growth-club-pay.ts). */
   | "club.request_updated"

@@ -1,20 +1,23 @@
 import "server-only";
 
-import { and, asc, eq, gte, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { blogProfiles, clubFollows, clubProfiles, clubProfileUpvotes } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import { TEAM_UPVOTERS } from "./config";
+import { FIRST_UPVOTE_MIN_AGE_MS, TEAM_UPVOTERS } from "./config";
 import { notify } from "./notifications";
 import { canActAs } from "./ownership";
 
 /**
  * Profile upvotes and follows (docs/network.md). Anyone signed in upvotes a
  * profile once (toggled), never their own. RepGet's team profiles upvote
- * each new profile once, one per UTC day (teamUpvoteRound, the daily job):
- * days 1-3 with three team profiles.
+ * each new profile once, one per UTC day (teamUpvoteRound): the first when
+ * the profile is an hour old (the hourly job), the next ones from the daily
+ * job - days 1-3 with three team profiles. RepGet's own (team) profiles
+ * never receive these automatic upvotes (Daniel, 2026-12-08: the team's
+ * profiles were upvoting each other).
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -70,22 +73,34 @@ export async function teamUpvoters(executor: Executor = db): Promise<{ id: strin
     .limit(TEAM_UPVOTERS);
 }
 
+export type TeamRoundOptions = {
+  /** Only profiles created in the last N days. */
+  windowDays?: number;
+  /** Only profiles at least this old (FIRST_UPVOTE_MIN_AGE_MS). */
+  minAgeMs?: number;
+  /** Only profiles with no team upvote yet (the hourly first-upvote job). */
+  firstOnly?: boolean;
+};
+
 /**
- * One round of team upvotes: every visible profile created in the last
- * `windowDays` days that had no team upvote today gets the next team
- * profile's upvote (a team profile never upvotes itself). Run once a day,
- * that is one per day until each team profile has given one. Returns the
+ * One round of team upvotes: every visible member profile (never a team
+ * profile) created in the last `windowDays` days, at least `minAgeMs` old,
+ * that had no team upvote today gets the next team profile's upvote. Run
+ * once a day, that is one per day until each team profile has given one;
+ * with `firstOnly` (hourly) only profiles that have none yet. Returns the
  * profiles upvoted.
  */
-export async function teamUpvoteRound(now: Date = new Date(), executor: Executor = db, windowDays = 7): Promise<string[]> {
+export async function teamUpvoteRound(now: Date = new Date(), executor: Executor = db, options: TeamRoundOptions = {}): Promise<string[]> {
+  const { windowDays = 7, minAgeMs = FIRST_UPVOTE_MIN_AGE_MS, firstOnly = false } = options;
   const team = await teamUpvoters(executor);
   if (team.length === 0) return [];
   const since = new Date(now.getTime() - windowDays * DAY_MS);
+  const oldEnough = new Date(now.getTime() - minAgeMs);
   const today = new Date(`${utcDay(now)}T00:00:00Z`);
   const candidates = await executor
     .select({ id: clubProfiles.id, blogProfileId: clubProfiles.blogProfileId })
     .from(clubProfiles)
-    .where(and(eq(clubProfiles.visibility, "visible"), gte(clubProfiles.createdAt, since)));
+    .where(and(eq(clubProfiles.visibility, "visible"), isNull(clubProfiles.blogProfileId), gte(clubProfiles.createdAt, since), lte(clubProfiles.createdAt, oldEnough)));
   if (candidates.length === 0) return [];
   const given = await executor
     .select({ profileId: clubProfileUpvotes.profileId, teamProfileId: clubProfileUpvotes.teamProfileId, createdAt: clubProfileUpvotes.createdAt })
@@ -94,6 +109,7 @@ export async function teamUpvoteRound(now: Date = new Date(), executor: Executor
   const upvoted: string[] = [];
   for (const candidate of candidates) {
     const mine = given.filter((row) => row.profileId === candidate.id);
+    if (firstOnly && mine.length > 0) continue;
     if (mine.some((row) => row.createdAt.getTime() >= today.getTime())) continue;
     const next = team.find((member) => member.id !== candidate.blogProfileId && !mine.some((row) => row.teamProfileId === member.id));
     if (!next) continue;

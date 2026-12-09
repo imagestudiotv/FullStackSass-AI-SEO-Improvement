@@ -14,9 +14,10 @@ import { canActAs } from "./ownership";
 /**
  * Poll posts (design pollCard / pollFields): the post's text is the
  * question, 2-6 options, one vote per profile (club_poll_votes unique on
- * post and profile, so two votes at once still make one), results as bars
- * once voted (the author always sees them, and who voted for what - design
- * poll-author-details). A poll can be edited until someone votes
+ * post and profile, so two votes at once still make one) - the author's
+ * own included (Daniel, 2026-12-08: "I need to be able vote my poll") -
+ * results as bars once voted; the author also sees who voted for what
+ * (design poll-author-details). A poll can be edited until someone votes
  * (lib/club/feed.ts updatePost), never after.
  */
 
@@ -94,7 +95,7 @@ export async function pollsFor(postIds: string[], viewerProfileIds: string[] = [
 
 export type VoteError = "no_profile" | "not_found" | "option" | "own" | "already";
 
-/** Votes as `profileId` (one the member may act as): once per profile and poll, never on one's own. */
+/** Votes as `profileId` (one the member may act as): once per profile and poll, the author's own poll included. */
 export async function votePoll(
   input: { userId: string; profileId: string; postId: string; option: number; now?: Date },
   executor: Executor = db,
@@ -107,7 +108,6 @@ export async function votePoll(
     .where(and(eq(clubPolls.postId, input.postId), isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt)))
     .limit(1);
   if (!poll) return { ok: false, error: "not_found" };
-  if (poll.authorId === input.profileId) return { ok: false, error: "own" };
   const option = Math.floor(Number(input.option));
   if (!Number.isInteger(option) || option < 0 || option >= (poll.options?.length ?? 0)) return { ok: false, error: "option" };
   const inserted = await executor
