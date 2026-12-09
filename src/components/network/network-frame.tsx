@@ -12,6 +12,7 @@ import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
+import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 import { SHELL_COPY, type ShellCopy } from "@/lib/i18n/network-shell";
 
 import { Icon } from "./icon";
@@ -40,11 +41,13 @@ import "./shell.css";
  * the shell's modals.
  */
 
+/** Sign-in from the Network: back to `next`, with the Network's panel (?source=network). */
 export function signInHref(next: string): string {
-  return `/sign-in?next=${encodeURIComponent(next)}`;
+  return `/sign-in?source=network&next=${encodeURIComponent(next)}`;
 }
 
-export const SIGN_UP_HREF = "/sign-up";
+/** The Network's sign-up: its own words and panel, then the website step (lib/auth/new-user.ts). */
+export const SIGN_UP_HREF = "/sign-up?source=network";
 
 /** /network/trending in the page's language, optionally on one topic. */
 export function trendingPath(locale: Locale, topic?: string): string {
@@ -71,9 +74,10 @@ export function networkMenuGroups(locale: Locale, viewer: ClubViewer, notificati
     {
       label: copy.menu.community,
       items: [
-        { key: "search", label: copy.menu.search, href: explorePath(locale), icon: "search", action: "search" },
+        // Daniel, 2026-12-08: "Search Network" after Explore.
         { key: "feed", label: copy.menu.feed, href: feedPath(locale), icon: "home" },
         { key: "explore", label: copy.menu.explore, href: explorePath(locale), icon: "compass" },
+        { key: "search", label: copy.menu.search, href: explorePath(locale), icon: "search", action: "search" },
       ],
     },
     {
@@ -108,6 +112,9 @@ function menuMember(locale: Locale, viewer: ClubViewer, rail: MemberRail | null)
     reputationHref: ENGAGE_PATHS.reputation,
     verified: rail?.profile.verified ?? false,
     tag: rail ? <RankTag total={rail.rp.total} copy={ENGAGE_COPY[locale]} /> : null,
+    actingId: acting.id,
+    profiles: viewer.profiles.map((profile) => ({ id: profile.id, name: profile.businessName, handle: profile.handle, logoUrl: profile.logoUrl, hidden: profile.visibility !== "visible" })),
+    switcher: NETWORK_DEC8_COPY[locale].switcher,
   };
 }
 

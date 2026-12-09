@@ -82,3 +82,5 @@ env.download
 # Local test scripts (not committed)
 /.local/
 /.remotion-public/
+# Website project files on a developer machine without Supabase (lib/website-projects/files.ts).
+/.data/

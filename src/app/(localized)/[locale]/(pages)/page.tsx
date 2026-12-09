@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { customerStoriesSection } from "@/lib/success-stories/stories";
+import { getImageStudioCard } from "@/lib/success-stories/image-studio-read";
 import { countContentCreated } from "@/lib/marketing/content-count";
 import { listPublishedTestimonials } from "@/lib/marketing/testimonials-db";
 import { listPlansForPrebuiltPage } from "@/lib/billing";
@@ -53,11 +54,13 @@ export default async function LocalisedHomePage({
   const { locale } = await params;
   if (!isLocale(locale) || locale === "en") notFound();
 
-  const [plans, testimonials, contentCount, customerStories] = await Promise.all([
+  const [plans, testimonials, contentCount, customerStories, imageStudio] = await Promise.all([
     listPlansForPrebuiltPage(),
     listPublishedTestimonials(),
     countContentCreated(),
     customerStoriesSection(locale),
+    // The Image Studio card's figures and note, as edited in Admin -> Success stories -> Image Studio.
+    getImageStudioCard(locale),
   ]);
   // The Free card's launch counter; optional, so a failed read only leaves it out.
   const freeCounter = await getFreePlanCounter().catch(() => null);
@@ -76,6 +79,7 @@ export default async function LocalisedHomePage({
         contentCount={contentCount}
         plans={plans}
         customerStories={customerStories}
+        imageStudio={imageStudio}
         freeCounter={freeCounter}
         offer={offer}
       />

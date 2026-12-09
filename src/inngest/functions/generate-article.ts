@@ -835,6 +835,8 @@ export const generateArticle = inngest.createFunction(
             keyword: brief.brief.targetKeyword ?? null,
             language: brief.brief.language ?? "English",
             sections: slots.map((slot) => ({ h2: slot.h2, heading: slot.heading, text: slot.text })),
+            // Pictures earlier articles of the website used are left out (lib/sites/pictures.ts); this one's own are not "earlier".
+            articleId,
           },
           meter,
         );

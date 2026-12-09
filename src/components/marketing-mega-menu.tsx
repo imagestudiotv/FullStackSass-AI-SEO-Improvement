@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useId, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useId } from "react";
 
-import { ChannelIcon, FeatureIcon, type ChannelIconName, type FeatureIconName } from "@/components/site-icons";
+import { ChannelIcon, type ChannelIconName, type FeatureIconName } from "@/components/site-icons";
 import type { Locale } from "@/lib/i18n/config";
 import type { SiteMenuCopy } from "@/lib/i18n/home/site-menu";
 import type { SiteChrome } from "@/lib/i18n/site-chrome";
@@ -11,20 +11,21 @@ import type { SiteChrome } from "@/lib/i18n/site-chrome";
 import styles from "./site-header.module.css";
 
 /**
- * What the header's Features and Integrations menus show (client's design,
- * 2026-11-03): the five-tool showcase with its "demo preview" windows, and
- * the channels RepGet creates for and the website/data connections.
+ * What the header's Integrations menu shows (client's design, 2026-11-03,
+ * kept by the 2026-12-08 one): the channels RepGet creates for and the
+ * website/data connections; and where the Features menu's five tools lead.
+ * (The 2026-11-03 five-tool showcase with its "demo preview" windows gave way
+ * to the 2026-12-08 design's simpler list, drawn in marketing-nav.tsx.)
  *
- * Each is ONE piece of markup that the header places either in its desktop
- * menu or, at 1190px and below, in the phone drawer's accordion - as the
- * design moves it - so ids are never duplicated and the selected tab
+ * The menu is ONE piece of markup that the header places either in its
+ * desktop menu or, at 1100px and below, in the phone menu's section - as the
+ * design moves it - so ids are never duplicated and the selected channel
  * survives the move (the state lives in marketing-nav.tsx).
  *
  * BEFORE A MENU IS ABOUT TO OPEN, ONLY ITS LINKS AND WORDS ARE DRAWN. Crawlers
- * read those exactly as before. The icons (`awake`) and the drawings (`drawings`,
- * whose words load separately) are about 250 of the header's 650 elements, and
- * every visitor's browser built them for menus most never open; on a phone it
- * built them twice, as the menus moved into the drawer.
+ * read those exactly as before. The icons (`awake`) and each channel's line
+ * (`drawings`, whose words load separately) wait for a visitor about to open
+ * it.
  *
  * The words come from the server with the rest of the header's
  * (lib/i18n/site-chrome.ts: `menu` and `site`); destinations and marks live
@@ -50,9 +51,9 @@ export const c = (names: string) =>
  * for Articles since 2026-11-27, /audit for Website Health, /backlinks,
  * /rank-on-chatgpt). Social points at its part of /features, with the
  * dashboard recordings, rather than an address made up to fill the menu.
- * The menu's "See all features" leads to /features itself. A missing entry
- * falls back rather than throwing, so a sixth translated tool never breaks
- * the header.
+ * The menu's "Explore all features" leads to /features itself. The menu's
+ * words for each are lib/i18n/frame/site-frame.ts `featuresMenu.tools`, in
+ * this order.
  */
 export const FEATURE_TOOLS: { key: Exclude<FeatureIconName, "arrow">; href: string }[] = [
   { key: "content", href: "/ai-blog-writer" },
@@ -61,13 +62,6 @@ export const FEATURE_TOOLS: { key: Exclude<FeatureIconName, "arrow">; href: stri
   { key: "social", href: "/features#social" },
   { key: "seo", href: "/audit" },
 ];
-
-export function featureTool(index: number) {
-  return FEATURE_TOOLS[index] ?? { key: "content" as const, href: "/" };
-}
-
-/** Each assistant's mark in the AI visibility drawing. */
-const GLYPHS: Record<string, string> = { ChatGPT: "✺", Gemini: "✦", Claude: "✳" };
 
 type ChannelKey = keyof SiteMenuCopy["channels"];
 export type Channel = {
@@ -126,450 +120,6 @@ export const INTEGRATIONS_HREF = "/docs/integrations";
 /** "{n} platforms" with the real count, so the pill cannot drift from the list. */
 export function countLabel(template: string, count: number) {
   return template.replace("{n}", String(count));
-}
-
-/* ------------------------------------------------------------------ */
-/* Features                                                            */
-/* ------------------------------------------------------------------ */
-
-/**
- * The five tools as tabs (roving tabindex, arrow keys, Home/End), the
- * selected one described below with its steps, "Next feature" and an
- * illustrative product window. Hovering a card selects it on a fine pointer,
- * as in the design. The heading is the link to the tool's page.
- */
-export function FeaturesShowcase({
-  menu,
-  site,
-  href,
-  active,
-  awake,
-  drawings,
-  onSelect,
-  onNavigate,
-}: {
-  menu: MegaMenuCopy;
-  site: SiteCopy;
-  href: (path: string) => string;
-  active: number;
-  /** A menu is about to open: draw the icons. */
-  awake: boolean;
-  /** The drawings' words, once loaded. */
-  drawings: SiteMenuCopy | null;
-  onSelect: (index: number) => void;
-  onNavigate: () => void;
-}) {
-  const base = useId();
-  const tabs = useRef<(HTMLButtonElement | null)[]>([]);
-  const count = menu.tools.length;
-  const tabId = (index: number) => `${base}-tab-${index}`;
-  const panelId = (index: number) => `${base}-panel-${index}`;
-
-  const select = (index: number, focus = false) => {
-    onSelect(index);
-    if (focus) tabs.current[index]?.focus({ preventScroll: true });
-  };
-
-  const onKeyDown = (index: number) => (event: ReactKeyboardEvent) => {
-    let next: number;
-    if (event.key === "ArrowRight" || event.key === "ArrowDown") next = (index + 1) % count;
-    else if (event.key === "ArrowLeft" || event.key === "ArrowUp") next = (index - 1 + count) % count;
-    else if (event.key === "Home") next = 0;
-    else if (event.key === "End") next = count - 1;
-    else return;
-    event.preventDefault();
-    select(next, true);
-  };
-
-  return (
-    <section aria-labelledby={`${base}-heading`} className={c("rgf-section")}>
-      <div className={c("rgf-wrap")}>
-        <div className={c("rgf-intro")}>
-          <div>
-            <div className={c("rgf-overline")}>{menu.featuresOverline}</div>
-            <div id={`${base}-heading`} className={c("rgf-title")}>
-              {menu.featuresTitle}
-            </div>
-          </div>
-          <p>
-            <span className={c("rgf-online-dot")} aria-hidden="true" /> {menu.featuresTagline}
-          </p>
-        </div>
-
-        <div role="tablist" aria-label={menu.featuresTitle} className={c("rgf-tabs")}>
-          {menu.tools.map((tool, index) => {
-            const { key } = featureTool(index);
-            const selected = index === active;
-            return (
-              <button
-                key={key}
-                ref={(node) => {
-                  tabs.current[index] = node;
-                }}
-                id={tabId(index)}
-                type="button"
-                role="tab"
-                aria-selected={selected}
-                aria-controls={panelId(index)}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => select(index)}
-                onMouseEnter={() => {
-                  if (window.matchMedia("(hover:hover) and (pointer:fine)").matches) select(index);
-                }}
-                onKeyDown={onKeyDown(index)}
-                className={c(`rgf-card rgf-card-${key}${selected ? " is-active" : ""}`)}
-              >
-                <div className={c("rgf-card-head")}>
-                  <div>
-                    <strong>{tool.title}</strong>
-                    <span>{tool.sub}</span>
-                  </div>
-                  <span className={c("rgf-iconbox")}>{awake ? <FeatureIcon name={key} className={c("rgf-svg")} /> : null}</span>
-                </div>
-                {drawings ? <MiniCard tool={key} site={drawings} assistants={menu.assistants} /> : null}
-              </button>
-            );
-          })}
-        </div>
-
-        <div className={c("rgf-detail")}>
-          {menu.tools.map((tool, index) => {
-            const { key, href: target } = featureTool(index);
-            return (
-              <div
-                key={key}
-                id={panelId(index)}
-                role="tabpanel"
-                aria-labelledby={tabId(index)}
-                hidden={index !== active}
-                className={c("rgf-panel")}
-              >
-                <div className={c("rgf-detail-copy")}>
-                  <div className={c("rgf-detail-kicker")}>{tool.kicker}</div>
-                  <div className={c("rgf-heading")}>
-                    <Link prefetch={false} href={href(target)} onClick={onNavigate}>
-                      {tool.heading}
-                    </Link>
-                  </div>
-                  <p>{tool.body}</p>
-                  <ul aria-label={site.workflowSteps} className={c("rgf-steps")}>
-                    {tool.steps.map((step) => (
-                      <li key={step}>{step}</li>
-                    ))}
-                  </ul>
-                  <button type="button" className={c("rgf-next")} onClick={() => select((index + 1) % count)}>
-                    {menu.next} {awake ? <FeatureIcon name="arrow" className={c("rgf-svg")} /> : null}
-                  </button>
-                </div>
-                <div className={c("rgf-detail-preview")}>
-                  {drawings ? <PreviewWindow tool={key} site={drawings} assistants={menu.assistants} /> : null}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className={c("rgf-bottom")}>
-          <span>{menu.bottom}</span>
-          {/* /features: every tool with its dashboard recordings (client, 2026-11-27). */}
-          <Link prefetch={false} href={href("/features")} onClick={onNavigate} className={c("rgf-all")}>
-            {menu.allFeatures} →
-          </Link>
-          <span>{site.illustrations}</span>
-        </div>
-      </div>
-    </section>
-  );
-}
-
-/** The little drawing at the foot of each tool card. */
-function MiniCard({ tool, site, assistants }: { tool: Exclude<FeatureIconName, "arrow">; site: SiteMenuCopy; assistants: string[] }) {
-  const m = site.mini;
-  const kicker = (text: string) => (
-    <div className={c("rgf-mini-kicker")}>
-      <span>{text}</span>
-      <i className={c("rgf-tiny-dot")} />
-    </div>
-  );
-  let body;
-  switch (tool) {
-    case "content":
-      body = (
-        <>
-          {kicker(m.content.kicker)}
-          <div className={c("rgf-article-line")}>
-            <i className={c("rgf-page-thumb")} />
-            <div className={c("rgf-article-text")}>
-              <b>{m.content.title}</b>
-              <span className={c("rgf-skeleton w78")} />
-            </div>
-          </div>
-          <div className={c("rgf-mini-bottom")}>
-            <span className={c("rgf-chip")}>{m.content.chip}</span>
-            <span className={c("rgf-mini-time")}>{m.content.status}</span>
-          </div>
-        </>
-      );
-      break;
-    case "social":
-      body = (
-        <>
-          {kicker(m.social.kicker)}
-          <div className={c("rgf-social-preview")}>
-            <span className={c("rgf-post-img")} />
-            <span className={c("rgf-post-lines")}>
-              <i />
-              <i />
-              <i />
-            </span>
-          </div>
-          <div className={c("rgf-mini-bottom")}>
-            <span className={c("rgf-social-bubbles")}>
-              <b>◎</b>
-              <b>in</b>
-              <b>p</b>
-            </span>
-            <span className={c("rgf-chip")}>{m.social.chip}</span>
-          </div>
-        </>
-      );
-      break;
-    case "seo":
-      body = (
-        <>
-          {kicker(m.seo.kicker)}
-          <div className={c("rgf-audit-mini")}>
-            <span className={c("rgf-mini-ring")}>A</span>
-            <span className={c("rgf-mini-checks")}>
-              <i>{"✓\u00a0 "}{m.seo.checks[0]}</i>
-              <i>{"✓\u00a0 "}{m.seo.checks[1]}</i>
-            </span>
-          </div>
-          <div className={c("rgf-mini-bottom")}>
-            <span>{m.seo.bottom}</span>
-            <span className={c("rgf-mini-tag")}>SEO</span>
-          </div>
-        </>
-      );
-      break;
-    case "backlinks":
-      body = (
-        <>
-          {kicker(m.backlinks.kicker)}
-          <div className={c("rgf-link-bars")}>
-            {["35%", "55%", "46%", "74%", "100%"].map((height) => (
-              <i key={height} style={{ height }} />
-            ))}
-          </div>
-          <div className={c("rgf-mini-bottom")}>
-            <span>{m.backlinks.bottom}</span>
-            <span className={c("rgf-mini-tag")}>DR</span>
-          </div>
-        </>
-      );
-      break;
-    case "ai":
-      body = (
-        <>
-          {kicker(m.ai.kicker)}
-          {/* The assistants this deployment asks, named by the server (lib/i18n/site-chrome.ts menu.assistants). */}
-          <div className={c("rgf-ai-mini-row")}>
-            <span className={c("rgf-ai-mark")}>✳</span>
-            <b>{assistants.join(" · ")}</b>
-            <i className={c("rgf-ai-signal")} />
-          </div>
-          <div className={c("rgf-mini-bottom")}>
-            <span>{m.ai.bottom}</span>
-            <span className={c("rgf-mini-tag")}>AI</span>
-          </div>
-        </>
-      );
-      break;
-  }
-  return (
-    <div className={c("rgf-card-mini")} aria-hidden="true">
-      {body}
-    </div>
-  );
-}
-
-/** The "demo preview" product window beside each tool's description. */
-function PreviewWindow({ tool, site, assistants }: { tool: Exclude<FeatureIconName, "arrow">; site: SiteMenuCopy; assistants: string[] }) {
-  const w = site.windows;
-  const kicker = (text: string) => <div className={c("rgf-form-kicker")}>{text}</div>;
-  let app: string;
-  let content;
-  switch (tool) {
-    case "content":
-      app = w.content.app;
-      content = (
-        <>
-          <div className={c("rgf-content-article")}>
-            {kicker(w.content.next)}
-            <div className={c("rgf-title-line")}>{w.content.title}</div>
-            <div className={c("rgf-fauxcopy")}>
-              <span />
-              <span />
-              <span />
-            </div>
-            <div className={c("rgf-editor-tags")}>
-              <span>{w.content.tags[0]}</span>
-              <span>{w.content.tags[1]}</span>
-            </div>
-          </div>
-          <div className={c("rgf-side-queue")}>
-            {kicker(w.content.queue)}
-            {w.content.rows.map(([step, state], index) => (
-              <div key={step} className={c("rgf-queue-row")}>
-                <span>{String(index + 1).padStart(2, "0")}</span>
-                <b>{step}</b>
-                <em>{state}</em>
-              </div>
-            ))}
-            <div className={c("rgf-queue-footer")}>
-              WordPress <i>•</i> Shopify
-            </div>
-          </div>
-        </>
-      );
-      break;
-    case "social":
-      app = w.social.app;
-      content = (
-        <>
-          <div className={c("rgf-social-post")}>
-            <div className={c("rgf-social-art")}>
-              <span className={c("rgf-social-art-orbit")} />
-              <b>
-                {w.social.art[0]}
-                <br />
-                {w.social.art[1]}
-              </b>
-            </div>
-            <div className={c("rgf-social-caption")}>
-              <span />
-              <span />
-            </div>
-          </div>
-          <div className={c("rgf-social-schedule")}>
-            {kicker(w.social.head)}
-            {(
-              [
-                ["insta", "◎", "Instagram"],
-                ["linkedin", "in", "LinkedIn"],
-                ["pin", "p", "Pinterest"],
-              ] as const
-            ).map(([mark, glyph, name], index) => (
-              <div key={name} className={c("rgf-schedule-row")}>
-                <span className={c(`rgf-platform ${mark}`)}>{glyph}</span>
-                <b>{name}</b>
-                <em>{w.social.statuses[index]}</em>
-              </div>
-            ))}
-            <div className={c("rgf-queue-footer")}>{w.social.footer}</div>
-          </div>
-        </>
-      );
-      break;
-    case "seo":
-      app = w.seo.app;
-      content = (
-        <>
-          <div className={c("rgf-seo-visual")}>
-            <div className={c("rgf-seo-ring")}>
-              <div>
-                {w.seo.ring[0]}
-                <br />
-                <b>{w.seo.ring[1]}</b>
-              </div>
-            </div>
-            <div className={c("rgf-seo-small")}>
-              {w.seo.summary[0]}
-              <br />
-              <strong>{w.seo.summary[1]}</strong>
-            </div>
-          </div>
-          <div className={c("rgf-seo-findings")}>
-            {kicker(w.seo.head)}
-            {w.seo.rows.map(([label, state], index) => (
-              <div key={label}>
-                <span className={c(index === 2 ? "rgf-review" : "rgf-done")}>{index === 2 ? "!" : "✓"}</span>
-                <b>{label}</b>
-                <em>{state}</em>
-              </div>
-            ))}
-            <div className={c("rgf-queue-footer")}>{w.seo.footer}</div>
-          </div>
-        </>
-      );
-      break;
-    case "backlinks":
-      app = w.backlinks.app;
-      content = (
-        <>
-          <div className={c("rgf-backlink-rows")}>
-            {kicker(w.backlinks.head)}
-            {w.backlinks.rows.map(([label, state]) => (
-              <div key={label} className={c("rgf-backlink-row")}>
-                <span className={c("rgf-linkicon")}>↗</span>
-                <b>{label}</b>
-                <em>{state}</em>
-              </div>
-            ))}
-          </div>
-          <div className={c("rgf-backlink-side")}>
-            {kicker(w.backlinks.flowHead)}
-            <div className={c("rgf-backlink-flow")}>
-              <b>{w.backlinks.flow[0]}</b>
-              <span>→</span>
-              <b>{w.backlinks.flow[1]}</b>
-              <span>→</span>
-              <b>{w.backlinks.flow[2]}</b>
-            </div>
-            <div className={c("rgf-backlink-foot")}>{w.backlinks.footer}</div>
-          </div>
-        </>
-      );
-      break;
-    case "ai":
-      app = w.ai.app;
-      content = (
-        <>
-          <div className={c("rgf-ai-question")}>
-            {kicker(w.ai.head)}
-            <div className={c("rgf-ai-quote")}>{w.ai.quote}</div>
-            <div className={c("rgf-ai-tags")}>
-              <span>{w.ai.tags[0]}</span>
-              <span>{w.ai.tags[1]}</span>
-            </div>
-          </div>
-          <div className={c("rgf-ai-results")}>
-            {kicker(w.ai.channels)}
-            {/* The assistants this deployment asks, named by the server (lib/i18n/site-chrome.ts menu.assistants). */}
-            {assistants.map((name) => [GLYPHS[name] ?? "✳", name] as const).map(([glyph, name]) => (
-              <div key={name}>
-                <span>{glyph}</span>
-                <b>{name}</b>
-                <em>{w.ai.status}</em>
-              </div>
-            ))}
-          </div>
-        </>
-      );
-      break;
-  }
-  return (
-    <div role="img" aria-label={site.windowLabel.replace("{app}", app)} className={c("rgf-window")}>
-      <div className={c("rgf-window-top")}>
-        <span className={c("rgf-appmark")}>R</span>
-        <strong>
-          RepGet <span>/ {app}</span>
-        </strong>
-        <span className={c("rgf-preview-tag")}>{site.demoPreview}</span>
-      </div>
-      <div className={c("rgf-window-content")}>{content}</div>
-    </div>
-  );
 }
 
 /* ------------------------------------------------------------------ */

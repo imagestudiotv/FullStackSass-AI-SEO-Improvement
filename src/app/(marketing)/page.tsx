@@ -10,6 +10,7 @@ import { siteUrl as canonicalSiteUrl } from "@/lib/site-url";
 import { HOME_META } from "@/lib/seo/home-metadata";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { customerStoriesSection } from "@/lib/success-stories/stories";
+import { getImageStudioCard } from "@/lib/success-stories/image-studio-read";
 import { repgetOfferEnabled } from "@/lib/billing/repget-offer";
 
 /**
@@ -48,11 +49,13 @@ export const metadata: Metadata = {
 };
 
 export default async function HomePage() {
-  const [plans, testimonials, contentCount, customerStories] = await Promise.all([
+  const [plans, testimonials, contentCount, customerStories, imageStudio] = await Promise.all([
     listPlansForPrebuiltPage(),
     listPublishedTestimonials(),
     countContentCreated(),
     customerStoriesSection("en"),
+    // The Image Studio card's figures and note, as edited in Admin -> Success stories -> Image Studio.
+    getImageStudioCard("en"),
   ]);
   // The Free card's launch counter; optional, so a failed read only leaves it out.
   const freeCounter = await getFreePlanCounter().catch(() => null);
@@ -78,6 +81,7 @@ export default async function HomePage() {
         contentCount={contentCount}
         plans={plans}
         customerStories={customerStories}
+        imageStudio={imageStudio}
         freeCounter={freeCounter}
         offer={offer}
       />

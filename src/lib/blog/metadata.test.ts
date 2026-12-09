@@ -85,7 +85,7 @@ describe("a blog post's title, for search engines and on the page", () => {
     expect(html).toContain("Jane Doe");
   });
 
-  it("keeps links to RepGet followed, in the body and the FAQ; only other sites get nofollow", () => {
+  it("keeps every link followed, in the body and the FAQ: other sites open in a new tab with noopener only (2026-12-08)", () => {
     const repget = "https://www.repget.com/audit";
     const html = renderToStaticMarkup(
       createElement(BlogArticle, {
@@ -102,7 +102,23 @@ describe("a blog post's title, for search engines and on the page", () => {
       ["https://repget.com/tools", undefined],
       [repget, undefined],
     ]);
-    expect(found.find((link) => link.href === "https://example.com/")?.rel).toBe("noopener nofollow");
+    // Old posts too: a stored "noopener nofollow" is not kept.
+    expect(found.find((link) => link.href === "https://example.com/")?.rel).toBe("noopener");
+  });
+
+  it("keeps the administrator's nofollow or sponsored on one link, and old posts' nofollow goes", () => {
+    const html = renderToStaticMarkup(
+      createElement(BlogArticle, {
+        post: {
+          ...post,
+          body: `<p><a href="https://old.example/" target="_blank" rel="noopener nofollow">Old</a> <a href="https://paid.example/" data-link-rel="sponsored">Paid</a> <a href="https://www.repget.com/x" data-link-rel="nofollow">Own</a></p>`,
+        },
+      }),
+    );
+    const rel = (href: string) => links(html).find((link) => link.href === href)?.rel;
+    expect(rel("https://old.example/")).toBe("noopener");
+    expect(rel("https://paid.example/")).toBe("noopener sponsored");
+    expect(rel("https://www.repget.com/x")).toBe("nofollow");
   });
 });
 

@@ -4,6 +4,7 @@ import path from "node:path";
 
 import { describe, expect, it } from "vitest";
 
+import { PROMO_CLOSED_SCRIPT } from "./promo-banner/closed";
 import { THEME_SCRIPT } from "./theme";
 import {
   ALL_INTEGRATIONS,
@@ -14,6 +15,7 @@ import {
   cspReportUri,
   hasTagManager,
   securityHeaders,
+  PROMO_CLOSED_SCRIPT_HASH,
   THEME_SCRIPT_HASH,
   type CspIntegrations,
 } from "./security-headers";
@@ -269,9 +271,17 @@ describe("contentSecurityPolicy", () => {
     expect(csp["script-src"]).not.toContain(hash);
   });
 
+  it("allows the offer bar's stay-closed script by its hash on the nonce pages, and only there", () => {
+    const hash = `'sha256-${createHash("sha256").update(PROMO_CLOSED_SCRIPT, "utf8").digest("base64")}'`;
+    expect(PROMO_CLOSED_SCRIPT_HASH).toBe(hash);
+    expect(directives(contentSecurityPolicy(ALL, NONCE))["script-src"]).toContain(hash);
+    expect(directives(contentSecurityPolicy(NONE, NONCE))["script-src"]).toContain(hash);
+    expect(csp["script-src"]).not.toContain(hash);
+  });
+
   it("allows no other inline script by hash: <html lang> comes from the server (app/root-document.tsx)", () => {
     const hashes = directives(contentSecurityPolicy(ALL, NONCE))["script-src"].filter((source) => source.startsWith("'sha256-"));
-    expect(hashes).toEqual([THEME_SCRIPT_HASH]);
+    expect(hashes).toEqual([THEME_SCRIPT_HASH, PROMO_CLOSED_SCRIPT_HASH]);
   });
 
   it("reports violations to the Sentry project in the DSN", () => {

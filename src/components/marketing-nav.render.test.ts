@@ -3,7 +3,6 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { LOCALES, PREFIXED_LOCALES, TRANSLATED_PATHS } from "@/lib/i18n/config";
-import { featuresMenuToggleLabel } from "@/lib/i18n/features-menu-toggle";
 import { getMessages } from "@/lib/i18n/messages";
 import { siteChrome } from "@/lib/i18n/site-chrome";
 
@@ -115,10 +114,11 @@ describe("the footer's AI Blog Writer link", () => {
     expect(html).toContain(`>${label}</a>`);
   });
 
-  it("is the Content tool's page in the header's Features menu", () => {
+  it("is the SEO articles tool's page in the header's Features menu", () => {
     nav.pathname = "/it";
-    const html = renderToStaticMarkup(createElement(MarketingNav, { chrome: siteChrome() }));
-    expect(html).toMatch(new RegExp(`href="/it/ai-blog-writer"[^>]*>${esc(siteChrome().it.menu.tools[0].heading).replace(/[.?*+()[\]]/g, "\\$&")}</a>`));
+    const chrome = siteChrome();
+    const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
+    expect(html).toMatch(new RegExp(`href="/it/ai-blog-writer"[^>]*><span[^>]*><svg[^]*?</span><span><strong>${esc(chrome.it.frame.featuresMenu.tools[0].name)}</strong>`));
   });
 });
 
@@ -237,43 +237,80 @@ describe("the header's screen-reader labels", () => {
 });
 
 /**
- * The Features and Integrations menus (client's design, 2026-11-03), on the
- * desktop bar and in the phone menu.
+ * The header of the 2026-12-08 design (repget-step-34-graphite-backlink.html):
+ * Features and Integrations are buttons that open their menus on a click
+ * (marketing-header-state.ts), the Features menu the design's five tools and
+ * its card, Integrations today's menu; the phone menu has both as <details>.
  */
-describe("the header's mega-menus", () => {
+describe("the header's menus", () => {
   const chrome = siteChrome();
   const social = ["Instagram", "Facebook", "TikTok", "LinkedIn", "X (Twitter)", "YouTube", "Threads", "Pinterest", "Bluesky", "Reddit", "Quora"];
   const connections = ["WordPress", "Shopify", "Webflow", "Wix", "Ghost", "Webhooks", "Search Console", "Analytics"];
 
   it.each(LOCALES.map((locale) => [locale === "en" ? "/" : `/${locale}`, locale] as const))(
-    "on %s both triggers are closed disclosure buttons, in the page's language, controlling a menu that exists",
+    "on %s both are closed disclosure buttons, in the page's language, controlling a menu that exists",
     (pathname, locale) => {
       nav.pathname = pathname;
       const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
-      const label = chrome[locale].menu.integrations;
-      const trigger = new RegExp(`<button id="([^"]+)" type="button" aria-expanded="false" aria-controls="([^"]+)"[^>]*>${label}<`).exec(html);
-      expect(trigger, label).not.toBeNull();
-      const [, triggerId, panelId] = trigger!;
-      expect(html).toContain(`id="${panelId}" role="region" aria-labelledby="${triggerId}"`);
-
-      // Features (client, 2026-12-02): the word is a link to the features page, the arrow beside it the menu's button.
-      const features = chrome[locale].menu.features;
-      const page = new RegExp(`<a href="(${pathname === "/" ? "" : pathname}/features)" id="([^"]+)" class="[^"]*">${features}</a>`).exec(html);
-      expect(page, features).not.toBeNull();
-      const arrow = new RegExp(
-        `^<button id="[^"]+" type="button" aria-expanded="false" aria-controls="([^"]+)" aria-label="${esc(featuresMenuToggleLabel(locale))}" data-menu-trigger="features"[^>]*><svg`,
-      ).exec(html.slice(html.indexOf("</a>", page!.index) + 4));
-      expect(arrow, "the Features arrow").not.toBeNull();
-      expect(html).toContain(`id="${arrow![1]}" role="region" aria-labelledby="${page![2]}"`);
+      for (const [id, label] of [
+        ["features", chrome[locale].menu.features],
+        ["integrations", chrome[locale].menu.integrations],
+      ] as const) {
+        const trigger = new RegExp(`<button type="button" aria-expanded="false" aria-controls="([^"]+)" data-menu-trigger="${id}" class="[^"]*">${esc(label)}<svg`).exec(html);
+        expect(trigger, label).not.toBeNull();
+        // The menu right after its button, closed.
+        const after = html.slice(html.indexOf(trigger![0]) + trigger![0].length);
+        expect(after).toMatch(new RegExp(`^[^]*?</button><div id="${trigger![1]}" role="region" aria-label="${esc(label)}" data-menu="${id}" class="[^"]*"`));
+        expect(new RegExp(`id="${trigger![1]}"[^>]*class="([^"]*)"`).exec(html)![1].split(" ")).not.toContain("open");
+      }
     },
   );
 
-  it("the desktop bar lists the design's pages and no How it works", () => {
+  it("the bar lists the design's pages, night mode, Sign in and Start free", () => {
     nav.pathname = "/";
     const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
-    for (const label of ["Success Stories", "Pricing", "Blog", "Contact", "Sign in", "Get Started"]) expect(html, label).toContain(`>${label}`);
+    for (const label of ["Success Stories", "Pricing", "Network", "Blog", "Contact", "Sign in", "Start free"]) expect(html, label).toContain(`>${label}`);
     expect(html).not.toContain(chrome.en.nav.howItWorks);
-    expect(hrefs(html)).toEqual(expect.arrayContaining(["/sign-in", "/sign-up", "/success-stories", "/pricing", "/blog", "/contact"]));
+    expect(hrefs(html)).toEqual(expect.arrayContaining(["/sign-in", "/sign-up", "/success-stories", "/pricing", "/network", "/blog", "/contact"]));
+  });
+
+  it.each(LOCALES)("%s: the Features menu is the design's five tools, each a link to its page, and the card to all features", (locale) => {
+    nav.pathname = locale === "en" ? "/" : `/${locale}`;
+    const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
+    const menu = html.slice(html.indexOf('data-menu="features"'), html.indexOf('data-menu-trigger="integrations"'));
+    const words = chrome[locale].frame.featuresMenu;
+    expect(words.tools).toHaveLength(5);
+    const prefix = locale === "en" ? "" : `/${locale}`;
+    expect(hrefs(menu)).toEqual([
+      `${prefix}/ai-blog-writer`,
+      `${prefix}/backlinks`,
+      `${prefix}/rank-on-chatgpt`,
+      `${prefix}/features#social`,
+      `${prefix}/audit`,
+      `${prefix}/features`,
+    ]);
+    for (const tool of words.tools) {
+      expect(menu).toContain(`<strong>${esc(tool.name)}</strong><small>${esc(tool.short)}</small>`);
+    }
+    for (const text of [words.kicker, words.title, words.body, words.all]) expect(menu).toContain(esc(text));
+  });
+
+  it("the English Features menu has the design's words", () => {
+    nav.pathname = "/";
+    const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
+    for (const text of [
+      "SEO articles",
+      "From ideas to published content",
+      "Backlinks &amp; authority",
+      "Understand where AI mentions you",
+      "Social content",
+      "Website health",
+      "One connected workspace",
+      "Everything works together.",
+      "Explore all features",
+    ]) {
+      expect(html, text).toContain(text);
+    }
   });
 
   it("the Integrations menu lists the eleven channels RepGet works with (no Google Business Profile) and eight connections, with their counts", () => {
@@ -288,17 +325,12 @@ describe("the header's mega-menus", () => {
     expect(html).toContain(`>${chrome.en.menu.explore} </a>`);
   });
 
-  it("closed menus hold their links and words for search engines, but no icons or drawings", () => {
+  it("the closed Integrations menu holds its links and words for search engines, but no icons", () => {
     nav.pathname = "/";
     const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
-    for (const tool of chrome.en.menu.tools) {
-      for (const words of [tool.title, tool.sub, tool.heading, tool.body, ...tool.steps]) expect(html, words).toContain(esc(words));
-    }
-    const between = (from: string, to: string) => html.slice(html.indexOf(from), html.indexOf(to, html.indexOf(from)));
-    expect(between('data-menu="features"', 'data-menu-trigger="integrations"')).not.toContain("<svg");
-    expect(between('data-menu="integrations"', "</nav>")).not.toContain("<svg");
-    expect(html).not.toContain("rgf-window");
-    expect(html).not.toContain("rgf-card-mini");
+    const menu = html.slice(html.indexOf('data-menu="integrations"'), html.indexOf("</nav>"));
+    expect(menu).toContain("WordPress");
+    expect(menu).not.toContain("<svg");
   });
 
   it("only connections with a public setup guide are links; the rest are buttons that preview", () => {
@@ -313,35 +345,13 @@ describe("the header's mega-menus", () => {
     }
   });
 
-  it("every tool's heading, guide and the explore link goes to a real page, in the page's language", () => {
+  it("every link in the header goes to a real page, in the page's language", () => {
     nav.pathname = "/de";
     const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
     const links = [...html.matchAll(/<a\s[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-    for (const path of [
-      "/de/ai-blog-writer",
-      "/de/audit",
-      // "Alle Funktionen ansehen" and the Social tool (client, 2026-11-27).
-      "/de/features",
-      "/de/features#social",
-      "/de/backlinks",
-      "/de/rank-on-chatgpt",
-      "/de/success-stories",
-      "/de/docs/integrations",
-      "/de/docs/integrations/wordpress-plugin",
-      "/de/docs/integrations/webhook",
-    ]) {
+    for (const path of ["/de/ai-blog-writer", "/de/audit", "/de/features", "/de/features#social", "/de/backlinks", "/de/rank-on-chatgpt", "/de/success-stories", "/de/network", "/de/docs/integrations", "/de/docs/integrations/wordpress-plugin"]) {
       expect(links).toContain(path);
     }
-    for (const tool of chrome.de.menu.tools) {
-      expect(html).toContain(`>${tool.title}</strong>`);
-      expect(html).toContain(`>${tool.heading}</a>`);
-    }
-    expect(html).toContain('role="tab" aria-selected="true"');
-    // The five tools (lib/marketing/product-tools.ts), no "Growth" tab.
-    expect(html.match(/role="tab"/g)).toHaveLength(5);
-    expect(html.match(/role="tabpanel"/g)).toHaveLength(5);
-    // Only the first tool's panel shows; the others are in the markup, hidden.
-    expect(html.match(/role="tabpanel"[^>]*hidden=""/g)).toHaveLength(4);
     for (const link of links) {
       const path = link.replace(/^\/de(?=[/?#]|$)/, "").split(/[?#]/)[0] || "/";
       if (path === "/sign-in" || path === "/sign-up") continue;
@@ -349,7 +359,13 @@ describe("the header's mega-menus", () => {
     }
   });
 
-  it("the phone drawer is a closed disclosure with both menus as collapsed sections, the pages and the two buttons", () => {
+  it("marks the page the visitor is on", () => {
+    nav.pathname = "/es/pricing";
+    const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
+    expect(html).toMatch(/<a aria-current="page" href="\/es\/pricing"|<a href="\/es\/pricing" aria-current="page"/);
+  });
+
+  it("the phone menu is a closed disclosure with both menus as <details>, the pages and Sign in", () => {
     nav.pathname = "/it";
     const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
     const button = /<button type="button" aria-controls="([^"]+)" aria-expanded="false" aria-label="([^"]+)"/.exec(html);
@@ -359,13 +375,27 @@ describe("the header's mega-menus", () => {
     const start = html.indexOf(`<nav id="${drawerId}"`);
     expect(start).toBeGreaterThan(0);
     const drawer = html.slice(start);
-    expect(drawer).toMatch(new RegExp(`<button type="button" aria-expanded="false" aria-controls="[^"]+"[^>]*>${chrome.it.menu.integrations}<`));
-    // "Funzioni" opens its page; the arrow beside it is the section's collapsed button.
-    expect(drawer).toMatch(
-      new RegExp(
-        `<a href="/it/features" class="[^"]*">${chrome.it.menu.features}</a><button type="button" aria-expanded="false" aria-controls="[^"]+" aria-label="${esc(featuresMenuToggleLabel("it"))}"`,
-      ),
-    );
-    expect(hrefs(drawer)).toEqual(["/it/features", "/it/success-stories", "/it/pricing", "/it/network", "/it/blog", "/it/contact", "/sign-in", "/sign-up"]);
+    expect(drawer).toMatch(new RegExp(`<details class="[^"]*"><summary class="[^"]*">${esc(chrome.it.menu.features)} <svg`));
+    expect(drawer).toMatch(new RegExp(`<details class="[^"]*"><summary class="[^"]*">${esc(chrome.it.menu.integrations)} <svg`));
+    // The sections' contents are drawn once the phone layout is known (in the browser); the pages are links.
+    expect(hrefs(drawer)).toEqual(["/it/success-stories", "/it/pricing", "/it/network", "/it/blog", "/it/contact", "/sign-in"]);
+  });
+});
+
+/** The Network in the footer (client, 2026-12-08: "we just add Network after About"). */
+describe("the footer's Network link", () => {
+  it.each([
+    ["/", "/about", "/network", "Network"],
+    ["/es", "/es/about", "/es/network", getMessages("es").nav.network],
+    ["/fr", "/fr/about", "/fr/network", getMessages("fr").nav.network],
+    ["/it", "/it/about", "/it/network", getMessages("it").nav.network],
+    ["/de", "/de/about", "/de/network", getMessages("de").nav.network],
+    ["/ro", "/ro/about", "/ro/network", getMessages("ro").nav.network],
+  ])("on %s comes right after About", (pathname, about, network, label) => {
+    nav.pathname = pathname;
+    const html = renderToStaticMarkup(createElement(MarketingFooterLinks, { chrome: siteChrome() }));
+    const links = hrefs(html);
+    expect(links.indexOf(network)).toBe(links.indexOf(about) + 1);
+    expect(html).toContain(`>${esc(label)}</a>`);
   });
 });

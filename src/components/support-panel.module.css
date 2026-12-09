@@ -1,0 +1,210 @@
+/*
+ * The RepGet Support button and panel (support-panel.tsx), from the
+ * 2026-12-08 homepage design (repget-step-34-graphite-backlink.html,
+ * `#rg29-chat-style`) with its values kept: a round white button 52px at the
+ * bottom right (48px on a phone), clear of the safe areas, and a white panel
+ * above it. The design's `.hero-dark` is the site's `.dark` on <html>.
+ */
+.launcher {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 80;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 9px;
+  border: 1px solid #f1e4da;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 6px 22px #25170918;
+  cursor: pointer;
+  transition: box-shadow 0.22s ease, transform 0.22s ease;
+}
+.launcher img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.launcher:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 8px 26px #e86c3330;
+}
+.launcher[aria-expanded="true"] {
+  border-color: #ff7b21;
+}
+.launcher:focus-visible,
+.close:focus-visible,
+.link:focus-visible {
+  outline: 3px solid #ff7b21;
+  outline-offset: 3px;
+}
+
+.panel {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(max(18px, env(safe-area-inset-bottom)) + 65px);
+  z-index: 80;
+  width: min(330px, calc(100vw - 40px));
+  max-height: calc(100dvh - 105px);
+  overflow: auto;
+  padding: 0;
+  border: 1px solid #e8dfd7;
+  border-radius: 19px;
+  background: #fff;
+  color: #0a0e13;
+  box-shadow: 0 18px 65px #25170929;
+  font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  text-align: left;
+  -webkit-font-smoothing: antialiased;
+}
+.panel[hidden] {
+  display: none;
+}
+.head {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 16px 18px;
+  border-bottom: 1px solid #f1ebe5;
+  background: #fbf8f5;
+}
+.head img {
+  width: 31px;
+  height: 31px;
+  object-fit: contain;
+}
+.head strong {
+  display: block;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.head small {
+  display: block;
+  color: #706b65;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.close {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 23px;
+  line-height: 1;
+  cursor: pointer;
+}
+.close:hover {
+  background: #eadfd6;
+}
+.content {
+  padding: 21px 18px 18px;
+}
+.heading {
+  margin: 0 0 8px;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.08;
+}
+.content p {
+  margin: 0 0 16px;
+  color: #686460;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid #e9e3dd;
+  border-radius: 10px;
+  background: #fff;
+  color: #0a0e13;
+  font-size: 13px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.link:hover {
+  border-color: #d9cfc6;
+}
+.primary {
+  border-color: #0a0e13;
+  background: #0a0e13;
+  color: #fff;
+}
+.primary:hover {
+  background: #292633;
+}
+
+:global(.dark) .panel {
+  border-color: #39363a;
+  background: #1b1c21;
+  color: #f9f7f2;
+  box-shadow: 0 18px 65px #0007;
+}
+:global(.dark) .head {
+  border-color: #39363a;
+  background: #24252b;
+}
+:global(.dark) .head small,
+:global(.dark) .content p {
+  color: #c1bdb7;
+}
+:global(.dark) .link {
+  border-color: #49464b;
+  background: #26272d;
+  color: #fff;
+}
+:global(.dark) .primary {
+  border-color: #ff7b21;
+  background: #ff7b21;
+  color: #0a0e13;
+}
+:global(.dark) .close:hover {
+  background: #383940;
+}
+
+@media (max-width: 600px) {
+  .launcher {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: 48px;
+    height: 48px;
+    padding: 8px;
+  }
+  .panel {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: calc(max(14px, env(safe-area-inset-bottom)) + 60px);
+    width: min(330px, calc(100vw - 28px));
+  }
+}
+/* The cookie bar spans a phone's bottom edge (consent-banner.tsx): the button waits until it is answered, as Crisp's did. */
+@media (max-width: 639.98px) {
+  :global(html[data-consent-open]) .launcher {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .launcher {
+    transition: none;
+  }
+}
+/* While the live chat it opened is in use, Crisp's own button (with its close icon) takes this place. */
+:global(html[data-support-chat]) .launcher {
+  display: none;
+}

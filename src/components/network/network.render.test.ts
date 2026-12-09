@@ -23,6 +23,8 @@ const data = vi.hoisted(() => ({
   profile: null as unknown,
   forced: false,
   ad: null as unknown,
+  businesses: [] as unknown[],
+  admin: false,
   sponsored: [] as unknown[],
   post: null as unknown,
 }));
@@ -47,6 +49,7 @@ vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/club/actions", () => ({}));
 // Network wave 2 (engagement): its actions and reads (engage.render.test.ts tests them with data).
 vi.mock("@/lib/club/engage-actions", () => ({}));
+vi.mock("@/lib/club/thread-actions", () => ({}));
 // The feed gap build: its actions, the infinite scroll's action, the sponsored placement under the composer.
 vi.mock("@/lib/club/feed-actions", () => ({}));
 vi.mock("./feed-load", () => ({}));
@@ -64,6 +67,9 @@ vi.mock("@/lib/club/viewer", () => ({
 }));
 vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
+vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => data.businesses }));
+vi.mock("@/lib/admin/guard", () => ({ isAdmin: async () => data.admin }));
+vi.mock("@/lib/admin/growth-club", () => ({}));
 // The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.
 vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null, explorePeopleRanking: async () => [] }));
 vi.mock("@/lib/club/profiles", () => ({
@@ -126,6 +132,7 @@ const card = (n: number, extra: Partial<ClubCard> = {}): ClubCard => ({
   dofollowSource: "none",
   dofollowUntil: null,
   team: false,
+  pro: false,
   createdAt: new Date("2026-11-01T00:00:00Z"),
   upvotes: 10 - n,
   followers: n,
@@ -151,6 +158,8 @@ beforeEach(() => {
   data.profile = null;
   data.forced = false;
   data.ad = null;
+  data.businesses = [];
+  data.admin = false;
   data.sponsored = [];
   data.post = null;
 });
@@ -161,7 +170,7 @@ describe("the feed", () => {
     data.ad = createElement("ins", { className: "adsbygoogle" });
     const html = await render(FeedPage({ locale: "en", search: {} }));
     expect(html).toContain("Get discovered.");
-    expect(html).toContain('href="/sign-up"');
+    expect(html).toContain('href="/sign-up?source=network"');
     expect(html).toContain("Start a post");
     expect(html).toContain('href="/network/trending?topic=Growth"');
     expect(html).toContain("Business 6");
@@ -173,7 +182,31 @@ describe("the feed", () => {
     expect(html).toContain('href="/post/20000000-0000-4000-8000-000000000001#commentsSection"');
     expect(html).toContain("Network menu");
     // A visitor's actions lead to sign-in and back.
-    expect(html).toContain("/sign-in?next=%2Fnetwork");
+    expect(html).toContain("/sign-in?source=network&amp;next=%2Fnetwork");
+  });
+
+  it("puts \"Businesses you might like\" after the 5th post and moves that ad one post down (Daniel, 2026-12-08)", async () => {
+    data.posts = Array.from({ length: 11 }, (_, n) => post(n + 1));
+    data.ad = createElement("ins", { className: "adsbygoogle" });
+    data.businesses = [
+      { id: "30000000-0000-4000-8000-000000000001", handle: "atlas-studio", businessName: "Atlas Studio", description: "Design and branding.", logoUrl: null, coverUrl: "https://img.example/atlas.webp", category: "Creative Agency", country: "United States" },
+      { id: "30000000-0000-4000-8000-000000000002", handle: "fieldwork", businessName: "Fieldwork", description: null, logoUrl: null, coverUrl: null, category: null, country: null },
+    ];
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    const at = (text: string) => html.indexOf(text);
+    expect(html).toContain("Businesses you might like");
+    expect(html.match(/Businesses you might like/g)).toHaveLength(1);
+    expect(at("Business 5")).toBeLessThan(at("Businesses you might like"));
+    expect(at("Businesses you might like")).toBeLessThan(at("Business 6"));
+    // The card: cover, name, category, chips, Follow and View profile; the fallbacks for a bare profile.
+    for (const text of ["Atlas Studio", "Creative Agency", "United States", 'src="https://img.example/atlas.webp"', 'href="/@atlas-studio"', "View profile", "Explore all", "New member of the Network.", "Worldwide"]) expect(html).toContain(text);
+    // Never both at one place: the ads after the 6th and the 10th post.
+    const ads = [...html.matchAll(/class="adsbygoogle"/g)].map((match) => match.index ?? 0);
+    expect(ads).toHaveLength(2);
+    expect(ads[0]).toBeGreaterThan(at("Business 6<"));
+    expect(ads[0]).toBeLessThan(at("Business 7<"));
+    expect(ads[1]).toBeGreaterThan(at("Business 10<"));
+    expect(ads[1]).toBeLessThan(at("Business 11<"));
   });
 
   it("shows a member their card and an empty feed's invitation", async () => {
@@ -227,6 +260,15 @@ describe("a post's discussion page", () => {
     expect(html).toContain("Back to feed");
     expect(html).toContain("Discussion (0)");
     expect(html).not.toContain("See more");
+    expect(html).not.toContain("adsbygoogle");
+  });
+
+  it("carries the feed's AdSense unit under the discussion (Daniel, 2026-12-08)", async () => {
+    data.post = post(1);
+    data.ad = createElement("ins", { className: "adsbygoogle" });
+    const html = await render(PostPage({ locale: "en", id: "20000000-0000-4000-8000-000000000001" }));
+    expect(html).toContain('<div class="rgn-ad"><ins class="adsbygoogle"></ins></div>');
+    expect(html.indexOf("Discussion (0)")).toBeLessThan(html.indexOf("adsbygoogle"));
   });
 
   it("says when the post is gone, in the reader's language", async () => {
@@ -236,7 +278,55 @@ describe("a post's discussion page", () => {
   });
 });
 
+describe("Explore's invite banner (Daniel's mockup, 2026-12-08)", () => {
+  it("opens the member's own invitation dialog: /network/join/<handle>, never ?ref=", async () => {
+    data.viewer = MEMBER;
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(html).toContain('<section class="rg-invite-banner" aria-labelledby="rg-banner-title">');
+    expect(html).toContain("Your next connection starts here.");
+    expect(html).toContain("Discover new businesses, build relationships and grow together.");
+    expect(html).toContain('href="/network/explore?invite=1" aria-haspopup="dialog" aria-controls="rg-invite-dialog"');
+    expect(html).toContain('<dialog class="rg-dialog" id="rg-invite-dialog"');
+    expect(html).toContain('value="https://www.repget.com/network/join/my-shop"');
+    expect(html).not.toContain("?ref=");
+    for (const text of ["Invite a business", "Good connections.", "Greater opportunities.", "Your invitation link", "Copy link", "Share your invitation", "LinkedIn", "Facebook", "WhatsApp", "Email", "you earn 100 reputation and 5 promotional credits"]) expect(html).toContain(text);
+    expect(html).toContain("https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.repget.com%2Fnetwork%2Fjoin%2Fmy-shop");
+    // The old banner's search button is gone (Search Network stays in the menu).
+    expect(html).not.toContain("Find people &amp; businesses");
+  });
+
+  it("sends a visitor to sign-up and a member without a visible profile to their profile", async () => {
+    const visitor = await render(ExplorePage({ locale: "it", search: {} }));
+    expect(visitor).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/sign-up?source=network">');
+    expect(visitor).not.toContain("rg-invite-dialog");
+    data.viewer = { ...MEMBER, profiles: [{ ...OWNED, visibility: "hidden" as const }], acting: { ...OWNED, visibility: "hidden" as const } };
+    const hidden = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(hidden).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/network/profile">');
+    data.viewer = { ...MEMBER, profiles: [], acting: null };
+    expect(await render(ExplorePage({ locale: "en", search: {} }))).toContain('href="/network/profile"');
+  });
+});
+
 describe("the directory", () => {
+  it("gives administrators an X on each member card to remove a spam profile (Daniel, 2026-12-08)", async () => {
+    data.directory = { total: 2, entries: [card(1), card(2, { team: true, pro: true })] };
+    data.viewer = MEMBER;
+    expect(await render(ExplorePage({ locale: "en", search: {} }))).not.toContain("admin-remove-profile");
+    data.admin = true;
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    // Only on member profiles: RepGet's own team profiles have none.
+    expect(html.match(/class="admin-remove-profile"/g)).toHaveLength(1);
+    expect(html).toContain('aria-label="Remove Business 1 from the Network"');
+    expect(html).not.toContain('aria-label="Remove Business 2 from the Network"');
+  });
+
+  it("labels Business (Network Pro) and Website profiles", async () => {
+    data.directory = { total: 2, entries: [card(1, { pro: true }), card(2)] };
+    const html = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(html).toContain('<span class="chip neutral">Business</span>');
+    expect(html).toContain('<span class="chip neutral">Website</span>');
+  });
+
   it("lists the rows in the order given, dofollow without rel and nofollow otherwise", async () => {
     data.directory = { total: 2, entries: [card(1, { dofollowSource: "plan", dofollowUntil: new Date(Date.now() + 86_400_000) }), card(2)] };
     const html = await render(ExplorePage({ locale: "en", search: { q: "biz" } }));

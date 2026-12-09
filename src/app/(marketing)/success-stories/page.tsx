@@ -1,6 +1,7 @@
 import { getMessages } from "@/lib/i18n/messages";
 import { SuccessStoriesContent } from "../success-stories-content";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
+import { readImageStudioSettings } from "@/lib/success-stories/image-studio-read";
 import { otherStoryCards } from "@/lib/success-stories/stories";
 
 const t = getMessages("en");
@@ -25,5 +26,5 @@ export const revalidate = 3600;
  * why this page is about measurements rather than named customers.
  */
 export default async function SuccessStoriesPage() {
-  return <SuccessStoriesContent t={t} locale="en" stories={await otherStoryCards("en")} />;
+  return <SuccessStoriesContent t={t} locale="en" stories={await otherStoryCards("en")} imageStudio={await readImageStudioSettings()} />;
 }

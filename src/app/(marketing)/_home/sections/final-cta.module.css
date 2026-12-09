@@ -1,61 +1,166 @@
 /*
- * The closing banner (client's design cta.html, 2026-11-11), ported as
- * written: the design's .hero is .rcta-box, its .layout is the box's grid, and
- * its demo page's padding is the section's. Its breakpoints are 1150, 850 and
- * 560px. Additions are marked "site:" at the end.
+ * The closing band (final-cta.tsx), from the 2026-12-08 homepage design
+ * (repget-step-34-graphite-backlink.html, `.rg27-final`) with its values
+ * kept; its breakpoints are 900 and 680px. The design's `.hero-dark` is the
+ * site's `.dark` on <html>.
  */
-.rcta-wrap{background:#fff;padding:22px 24px 86px;font-family:inherit;line-height:normal}
-.rcta-wrap *{box-sizing:border-box}
-.rcta-box{max-width:1280px;margin:auto;position:relative;isolation:isolate;overflow:hidden;display:grid;grid-template-columns:minmax(0,1.16fr) minmax(0,.84fr);gap:55px;align-items:center;background:radial-gradient(ellipse 45% 60% at 105% 2%,rgba(244,119,65,.07),transparent 72%),radial-gradient(ellipse 40% 60% at -7% 110%,rgba(244,119,65,.12),transparent 75%),#141917;border-radius:38px;padding:64px 64px 55px;box-shadow:0 16px 56px rgba(20,25,23,.08);color:#fff;text-align:left;-webkit-font-smoothing:antialiased}
-.rcta-box:before{content:"";pointer-events:none;position:absolute;inset:0;z-index:-1;opacity:.33;background-image:radial-gradient(circle,rgba(255,255,255,.42) 1.1px,transparent 1.4px);background-size:26px 26px;mask-image:linear-gradient(90deg,black,transparent 28%,transparent 65%,black);-webkit-mask-image:linear-gradient(90deg,black,transparent 28%,transparent 65%,black)}
-.rcta-main{min-width:0}
-.rcta-kicker{display:flex;align-items:center;gap:11px;margin:0 0 25px;color:#fa956b;font-size:11px;font-weight:850;letter-spacing:.18em;text-transform:uppercase}
-.rcta-kicker:before{content:"";flex:none;height:8px;width:8px;background:#f47741;border-radius:50%;box-shadow:0 0 0 5px rgba(244,119,65,.12)}
-.rcta-box h2{max-width:730px;margin:0;font-family:inherit;font-size:clamp(48px,5.2vw,76px);line-height:1.015;font-weight:830;letter-spacing:-.068em;color:#fff}
-.rcta-box h2 em{color:#f47741;font-style:normal}
-.rcta-desc{font-size:19px;line-height:1.65;color:#b8c0bb;max-width:650px;margin:24px 0 31px;letter-spacing:-.012em}
-.rcta-start-label{text-transform:uppercase;letter-spacing:.13em;color:#97a29b;font-size:10px;font-weight:800;margin:0 0 12px 3px}
-.rcta-tabs{display:flex;gap:8px;margin-bottom:11px;max-width:640px}
-.rcta-tab{font-family:inherit;font-size:14px;line-height:1.1;font-weight:800;appearance:none;cursor:pointer;flex:1;min-width:0;border-radius:13px;padding:14px 17px;background:rgba(255,255,255,.055);border:1px solid rgba(255,255,255,.14);color:#b9c2bc;transition:background .16s,border-color .16s,color .16s}
-.rcta-tab:hover{background:rgba(255,255,255,.1);color:#fff}
-.rcta-tab[aria-selected="true"]{color:#fff;background:rgba(244,119,65,.15);border-color:rgba(244,119,65,.65);box-shadow:inset 0 0 0 1px rgba(244,119,65,.08)}
-.rcta-tab-icon{color:#ff8d57;margin-right:6px;font-size:15px}
-.rcta-form{display:flex;align-items:center;gap:9px;max-width:640px;background:#fff;border-radius:20px;padding:8px;box-shadow:0 6px 28px rgba(0,0,0,.12)}
-.rcta-field{display:flex;align-items:center;gap:12px;flex:1;min-width:0;padding-left:14px;cursor:text}
-.rcta-icon{display:grid;place-items:center;flex-shrink:0;width:20px;height:20px}
-.rcta-icon svg{display:block;width:20px;height:20px;stroke:#969f99;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-.rcta-input{font-family:inherit;font-size:16px;line-height:1.2;font-weight:600;outline:0;border:0;min-width:0;width:100%;padding:14px 0;color:#202723;background:transparent;appearance:none}
-.rcta-input::placeholder{color:#9fa6a1;opacity:1}
-.rcta-submit{font-family:inherit;font-size:13px;line-height:1.15;font-weight:800;white-space:nowrap;cursor:pointer;border:0;background:#f47741;color:#fff;border-radius:14px;padding:17px 19px;transition:transform .14s,background .14s;min-height:53px}
-.rcta-submit:hover{background:#ff8651;transform:translateY(-1px)}
-.rcta-submit:focus-visible,.rcta-tab:focus-visible,.rcta-swap:focus-visible{outline:3px solid rgba(255,149,94,.7);outline-offset:3px}
-.rcta-help{max-width:640px;display:flex;gap:16px;align-items:center;justify-content:space-between;padding:12px 3px 0;font-size:12px;color:#a6b0a9}
-.rcta-swap{border:0;background:none;padding:2px 0;cursor:pointer;color:#ff9b70;text-decoration:none;font-family:inherit;font-size:12px;line-height:1.4;font-weight:700;white-space:nowrap}
-.rcta-swap:hover{text-decoration:underline}
-.rcta-trust{display:flex;gap:11px 20px;flex-wrap:wrap;margin:32px 0 0;padding:0;list-style:none;color:#aab5ad;font-size:12px;font-weight:550}
-.rcta-trust li{white-space:nowrap}
-.rcta-trust li span{color:#f47741;font-weight:700;margin-right:6px}
-.rcta-side{min-width:0;align-self:center;padding-top:26px}
-.rcta-pills{display:flex;gap:7px;justify-content:flex-end;margin:0 0 15px;padding:0;list-style:none;flex-wrap:wrap}
-.rcta-pills li{border:1px solid rgba(255,255,255,.14);border-radius:18px;padding:8px 11px;font-size:10px;font-weight:850;line-height:1;text-transform:uppercase;color:#dee3df;background:rgba(255,255,255,.065)}
-.rcta-card{border-radius:24px;background:linear-gradient(120deg,rgba(255,255,255,.105),rgba(255,255,255,.045));border:1px solid rgba(255,255,255,.2);padding:29px 28px 24px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
-.rcta-card h3{font-family:inherit;font-size:25px;line-height:1.15;font-weight:830;letter-spacing:-.048em;margin:0 0 10px;color:#fff}
-.rcta-card-intro{color:#bac4bc;line-height:1.55;margin:0 0 14px;font-size:14px}
-.rcta-benefits{margin:0;padding:0;list-style:none}
-.rcta-benefits li{display:flex;gap:12px;padding:15px 0;border-top:1px solid rgba(255,255,255,.13)}
-.rcta-check{width:26px;height:26px;flex:0 0 26px;border-radius:9px;background:rgba(244,119,65,.17);color:#ff915c;display:grid;place-items:center;font-size:16px;font-weight:900}
-.rcta-benefits strong{display:block;margin:0 0 4px;font-size:14px;font-weight:790;letter-spacing:-.02em;color:#fff}
-.rcta-benefits div span{display:block;margin:0;color:#b4beb5;font-size:12px;line-height:1.45}
-.rcta-side-note{display:flex;align-items:center;gap:9px;color:#aeb8b0;font-size:12px;margin:15px 5px 0}
-.rcta-side-note:before{content:"";height:7px;width:7px;border-radius:50%;background:#f47741;flex-shrink:0}
-@media (max-width:1150px){.rcta-box{padding:52px 43px;gap:33px;grid-template-columns:minmax(0,1.08fr) minmax(0,.92fr)}.rcta-box h2{font-size:clamp(48px,5vw,67px)}.rcta-submit{padding:16px 13px;font-size:12px}.rcta-card{padding:26px 23px 17px}}
-@media (max-width:850px){.rcta-wrap{padding:0 14px 65px}.rcta-box{border-radius:25px;padding:43px 30px 37px;grid-template-columns:1fr;gap:35px}.rcta-side{padding:0}.rcta-pills{justify-content:flex-start}.rcta-card{max-width:650px}.rcta-box h2{max-width:670px;font-size:clamp(46px,7.1vw,66px)}.rcta-desc{max-width:650px}.rcta-trust{margin-top:26px}}
-@media (max-width:560px){.rcta-wrap{padding:0 8px 56px}.rcta-box{padding:35px 19px;border-radius:24px}.rcta-kicker{font-size:9px;margin-bottom:22px}.rcta-box h2{font-size:clamp(42px,10.3vw,59px);letter-spacing:-.058em}.rcta-desc{font-size:16px;line-height:1.55;margin:21px 0 25px}.rcta-start-label{font-size:9px}.rcta-tabs{gap:7px}.rcta-tab{font-size:12px;padding:12px 9px;border-radius:11px}.rcta-tab-icon{margin-right:3px}.rcta-form{flex-direction:column;align-items:stretch;gap:3px;border-radius:16px;padding:7px}.rcta-field{min-height:52px;padding-left:11px}.rcta-input{font-size:15px}.rcta-submit{width:100%;font-size:14px;border-radius:12px}.rcta-help{align-items:flex-start;gap:10px;line-height:1.6}.rcta-help>span{max-width:58%}.rcta-swap{font-size:11px;text-align:right;white-space:normal}.rcta-trust{gap:9px 13px}.rcta-card{padding:25px 20px 17px}.rcta-card h3{font-size:24px}.rcta-benefits strong{font-size:13px}.rcta-pills li{font-size:9px}.rcta-side-note{font-size:11px}}
-@media (prefers-reduced-motion:reduce){.rcta-tab,.rcta-submit{transition:none}.rcta-submit:hover{transform:none}}
+.final {
+  background: #f9f7f2;
+  padding: 28px 0;
+  font-family: inherit;
+  -webkit-font-smoothing: antialiased;
+}
+.wrap {
+  width: min(1400px, calc(100% - 32px));
+  margin: auto;
+}
+.inner {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  min-height: 216px;
+  padding: 49px 46px;
+  overflow: hidden;
+  background: linear-gradient(115deg, #fff0e4, #f9e9dc 70%, #f1e4f6);
+  border: 1px solid #ecd3c3;
+  border-radius: 24px;
+}
+.inner::after {
+  content: "";
+  position: absolute;
+  top: -150px;
+  right: -70px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  border: 28px solid #c7998c24;
+  box-shadow: 0 0 0 32px #c7998c10;
+  pointer-events: none;
+}
+.inner > div {
+  z-index: 1;
+}
+.kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0 0 16px;
+  color: #ab4819;
+  font-size: 10px;
+  font-weight: 850;
+  letter-spacing: 1.75px;
+  text-transform: uppercase;
+}
+.kicker::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #f36b2b;
+  box-shadow: 0 0 0 4px #ff7b2120;
+}
+.inner h2 {
+  margin: 3px 0 14px;
+  color: #0a0e13;
+  font-size: clamp(33px, 3.7vw, 52px);
+  font-weight: 850;
+  letter-spacing: -0.06em;
+  line-height: 1.07;
+}
+.body {
+  margin: 0;
+  color: #585450;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 12px 19px;
+  border-radius: 10px;
+  background: #0a0e13;
+  color: #fff;
+  font-size: 14px;
+  font-weight: 750;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: transform 0.18s, background 0.18s, box-shadow 0.18s;
+}
+.button:hover {
+  transform: translateY(-2px);
+  background: #292633;
+  box-shadow: 0 7px 20px #22202a20;
+}
+.button:focus-visible {
+  outline: 3px solid #ff7b21;
+  outline-offset: 3px;
+}
+.button svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
 
-/* site: the section sits on the page's dark background; a hairline keeps the dark box's edge visible there. */
-:global(.dark) .rcta-wrap{background:#181b18}
-:global(.dark) .rcta-box{box-shadow:0 0 0 1px rgba(255,255,255,.08),0 16px 56px rgba(0,0,0,.3)}
-/* site: a long word in a narrow column (Italian "Realizziamolo" on a 320px phone) breaks rather than overflows. */
-.rcta-box h2{overflow-wrap:break-word}
-.rcta-submit:disabled{cursor:progress}
+:global(.dark) .final {
+  background: #121518;
+}
+:global(.dark) .inner {
+  background: linear-gradient(115deg, #38291f, #3c2938);
+  border-color: #654337;
+}
+:global(.dark) .inner h2 {
+  color: #f9f5ef;
+}
+:global(.dark) .body {
+  color: #d6cbc5;
+}
+:global(.dark) .kicker {
+  color: #ffad7a;
+}
+
+@media (max-width: 900px) {
+  .inner {
+    flex-wrap: wrap;
+    padding: 30px;
+  }
+}
+@media (max-width: 680px) {
+  .inner {
+    gap: 20px;
+    padding: 29px 22px;
+  }
+  .inner h2 {
+    font-size: 36px;
+  }
+  .body {
+    font-size: 14px;
+  }
+  .actions {
+    flex: 1;
+  }
+  .button {
+    padding: 11px 13px;
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}

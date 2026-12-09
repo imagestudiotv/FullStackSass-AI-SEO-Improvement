@@ -47,7 +47,14 @@ describe("entityIds", () => {
 
 describe("organizationRef", () => {
   it("names RepGet as well as pointing at the homepage's node, so a page without that node still has a named author", () => {
-    expect(organizationRef(`${SITE}/`)).toEqual({ "@type": "Organization", "@id": `${SITE}/#organization`, name: "RepGet", url: `${SITE}/` });
+    expect(organizationRef(`${SITE}/`)).toEqual({
+      "@type": "Organization",
+      "@id": `${SITE}/#organization`,
+      name: "RepGet",
+      url: `${SITE}/`,
+      // With its logo (Ahrefs, 2026-12-08: an Organization without one).
+      logo: { "@type": "ImageObject", url: `${SITE}/icon-512.png`, width: 512, height: 512 },
+    });
   });
 });
 

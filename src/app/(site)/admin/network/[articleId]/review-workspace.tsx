@@ -56,6 +56,12 @@ import { AdminStatus, type StatusTone } from "../../_ui/status";
 import { useReturnFocus } from "../../_ui/use-return-focus";
 import { useUnsavedChanges } from "../../_ui/use-unsaved-changes";
 
+/** A website's host with and without www., for the preview's internal links. */
+function hostsOf(domain: string | null | undefined): Set<string> {
+  const host = String(domain ?? "").trim().toLowerCase().replace(/^www\./, "");
+  return host ? new Set([host, `www.${host}`]) : new Set();
+}
+
 type Review = NonNullable<Awaited<ReturnType<typeof getReviewArticle>>>;
 type Placement = Review["placements"][number];
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -497,7 +503,8 @@ export function ReviewWorkspace({ review }: { review: Review }) {
                 {/* Sanitised on every save (lib/articles/sanitize.ts). */}
                 <div
                   className={`${PARTNER_LINK_SCOPE} ${ARTICLE_TABLE_CLASSES} prose prose-sm max-w-[72ch] dark:prose-invert wrap-anywhere [&_a]:text-primary [&_a]:underline [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:font-semibold [&_li]:my-1 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg`}
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.bodyHtml ?? "") }}
+                  // The host website's own links are internal links, followed (as delivery sends them), not shown as nofollow.
+                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.bodyHtml ?? "", { siteHosts: hostsOf(article.domain) }) }}
                 />
               </div>
             </div>

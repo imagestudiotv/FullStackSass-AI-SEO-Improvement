@@ -7,7 +7,7 @@ import { planDisplayPrice } from "@/lib/billing/display-prices";
 import { formatPrice } from "@/lib/billing-shared";
 import { aiBlogWriterCopy, type AiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
 import { LOCALES, localePath, type Locale } from "@/lib/i18n/config";
-import { AI_BLOG_WRITER_SAMPLE, sampleStats } from "@/lib/marketing/ai-blog-writer-sample";
+import { AI_BLOG_WRITER_SAMPLE, sampleBlocks, sampleInline, sampleStats } from "@/lib/marketing/ai-blog-writer-sample";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
 import { catalogRows } from "../../../scripts/plan-catalog.mjs";
@@ -122,27 +122,55 @@ describe.each(["en", "it"] as const)("the %s page", (locale) => {
     expect(articles).toContain(String(monthly("scale").articleLimit));
   });
 
-  it("shows the writing sample whole: answer, contents that jump to its headings, picture with alt text, FAQ and stats", () => {
+  it("shows the writing sample whole: answer, contents that jump to its headings, text, lists, tables, pictures, boxes, FAQ, stats and the credit", () => {
     const sample = AI_BLOG_WRITER_SAMPLE;
     expect(html).toContain(`<article lang="en"`);
     expect(html).toContain(esc(sample.title));
-    expect(html).toContain(esc(sample.tldr));
-    expect(html).toContain(esc(sample.intro));
+    for (const point of sample.tldr) expect(html).toContain(`<li>${esc(point)}</li>`);
+    expect(html).toContain(esc(sample.intro[0]));
     for (const section of sample.sections) {
       expect(html).toContain(`href="#${section.id}"`);
       expect(html).toContain(`id="${section.id}"`);
-      for (const sub of section.subsections) expect(html).toContain(`id="${sub.id}"`);
+      for (const sub of section.subsections) {
+        expect(html).toContain(`href="#${sub.id}"`);
+        expect(html).toContain(`id="${sub.id}"`);
+      }
     }
+    for (const part of sample.closing) expect(html).toContain(`id="${part.id}"`);
     for (const item of sample.faq) expect(html).toContain(esc(item.answer));
-    expect(html).toContain(`alt="${esc(sample.image.alt)}" loading="lazy"`);
+    const blocks = sampleBlocks(sample);
+    // Every paragraph's words, its links as links and its bold as bold.
+    for (const block of blocks) if (block.kind === "p") expect(html).toContain(esc(sampleInline(block.text).at(-1)!.text));
+    expect(html).toContain(`<a href="https://imagestudio.com/drone/" target="_blank" rel="noopener" class="text-primary underline underline-offset-4">Drone cinematography in Rome</a>`);
+    expect(html).toContain("<li><strong>Shoot days:</strong> the largest multiplier for crew and equipment.</li>");
+    // Three tables, header row and row headings.
+    expect(html.match(/<table/g)).toHaveLength(3);
+    expect(html).toContain('<th scope="col" class="px-3 py-2.5 font-semibold">Full-service production company</th>');
+    expect(html).toContain('<th scope="row" class="px-3 py-2.5 align-top font-medium">Weather risk</th>');
+    // The cover and every picture, with its alt text, lazy, from our own files.
+    const pictures = [sample.image, ...blocks.flatMap((block) => (block.kind === "image" ? [block.image] : []))];
+    expect(pictures).toHaveLength(5);
+    for (const picture of pictures) {
+      expect(html).toContain(`src="${picture.src}" alt="${esc(picture.alt)}" loading="lazy"`);
+      expect(picture.src).toMatch(/^\/images\/ai-blog-writer-sample\/[a-z-]+\.webp$/);
+    }
+    // RepGet's boxes: brand, visit, closing banner, contact.
+    expect(html.match(/data-sample-box/g)).toHaveLength(4);
+    expect(html).toContain("Plan Your Rome Shoot With Us");
+    expect(html).not.toMatch(/@imagestudio|\+39/);
     for (const item of t.sample.checklist) expect(html).toContain(esc(item.title));
     const stats = sampleStats(sample);
-    expect(stats.words).toBeGreaterThan(150);
+    expect(stats.words).toBeGreaterThan(1500);
     expect(html).toMatch(new RegExp(`${esc(t.sample.stats.words)}</dt><dd[^>]*>${stats.words.toLocaleString(locale === "en" ? "en-IE" : locale)}<`));
     expect(html).toContain(esc(t.sample.disclaimer));
-    // The sample links nowhere but within itself.
+    // The original, credited and linked.
+    expect(html).toContain(`href="${sample.source.url}"`);
+    expect(html).toContain(esc(sample.source.label));
+    // Links leave only for the published site (and its directions box), in a new tab.
     const article = html.slice(html.indexOf("<article"), html.indexOf("</article>"));
-    expect([...article.matchAll(/href="([^"]+)"/g)].every((m) => m[1].startsWith("#"))).toBe(true);
+    for (const [, href] of article.matchAll(/href="([^"]+)"/g)) {
+      expect(href.startsWith("#") || href.startsWith("https://imagestudio.com/") || href.startsWith("https://www.google.com/maps/"), href).toBe(true);
+    }
   });
 
   it("loads no script, video or frame beyond its structured data", () => {
@@ -225,15 +253,41 @@ describe("the words, in every language", () => {
 });
 
 describe("the writing sample", () => {
-  it("keeps the owner-approved title, credit and opening word for word", () => {
-    expect(AI_BLOG_WRITER_SAMPLE.title).toBe("How to plan Lake Como wedding portraits around the aperitivo");
-    expect(AI_BLOG_WRITER_SAMPLE.credit).toBe("Image Studio / Wedding photography · imagestudio.com");
-    expect(AI_BLOG_WRITER_SAMPLE.intro).toMatch(/^Start with the photograph you would hate to miss\./);
-    const headings = AI_BLOG_WRITER_SAMPLE.sections.flatMap((section) => [section.heading, ...section.subsections.map((sub) => sub.heading)]);
-    expect(headings).toEqual(expect.arrayContaining(["Choose your return time first", "Count the time outside the photograph", "Give the plan a shorter version"]));
+  it("is Image Studio's published Rome article, whole: its title, headings, tables and questions", () => {
+    const sample = AI_BLOG_WRITER_SAMPLE;
+    expect(sample.title).toBe("Film Production in Rome: Studios, Crews and Permits Explained");
+    expect(sample.source.url).toBe("https://imagestudio.com/editorial/post/film-production-in-rome-studios-crews-and-permits-explained/");
+    expect(sample.tldr).toHaveLength(5);
+    expect(sample.sections.map((section) => section.heading)).toEqual([
+      "What Hiring a Film Production Company in Rome Actually Covers",
+      "Full-Service Production Company or Freelance Crew in Rome",
+      "Filming Permits in Rome: Who Grants Them and What to Plan For",
+      "Studios or Real Locations: Choosing Where Your Rome Shoot Happens",
+      "What Film Production in Italy Costs and How to Choose a Company",
+      "Rome or Milan: Which City Suits Your Commercial Production",
+      "Our Perspective",
+    ]);
+    expect(sample.faq).toHaveLength(6);
+    const tables = sampleBlocks(sample).flatMap((block) => (block.kind === "table" ? [block] : []));
+    expect(tables.map((table) => table.rows.length)).toEqual([7, 7, 6]);
+    for (const table of tables) for (const row of table.rows) expect(row).toHaveLength(table.head.length);
+    // Ids unique, so the contents list jumps to the right heading.
+    const ids = [...sample.sections.flatMap((section) => [section.id, ...section.subsections.map((sub) => sub.id)]), ...sample.closing.map((part) => part.id)];
+    expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("states no figure: no times, prices or counts", () => {
-    expect(JSON.stringify(AI_BLOG_WRITER_SAMPLE).replace(/"(width|height)":\d+/g, "")).not.toMatch(/\d/);
+  it("counts what it shows: sections, sub-headings, questions, pictures with alt text, links off the article's site", () => {
+    expect(sampleStats(AI_BLOG_WRITER_SAMPLE)).toMatchObject({ sections: 9, subheadings: 15, questions: 6, picturesWithAlt: 5, outsideLinks: 1 });
+  });
+
+  it("reads its markup: links and bold, nothing else", () => {
+    expect(sampleInline("A [link](https://example.com/a) and **bold** words.")).toEqual([
+      { text: "A " },
+      { text: "link", href: "https://example.com/a" },
+      { text: " and " },
+      { text: "bold", bold: true },
+      { text: " words." },
+    ]);
+    expect(sampleInline("No [link](javascript:alert(1)) here.")).toEqual([{ text: "No [link](javascript:alert(1)) here." }]);
   });
 });

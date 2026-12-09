@@ -251,7 +251,7 @@ export function PostMenu({
           author={author}
           visitor={false}
           initial={{ ...edit, id: postId }}
-          join={{ signUp: "/sign-up", signIn: "/sign-in" }}
+          join={{ signUp: "/sign-up?source=network", signIn: "/sign-in?source=network" }}
           onClose={() => setModal(null)}
           onDone={() => {
             setModal(null);

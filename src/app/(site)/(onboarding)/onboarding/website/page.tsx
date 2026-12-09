@@ -1,8 +1,13 @@
+import { and, eq } from "drizzle-orm";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { requireSession } from "@/lib/auth-guard";
+import { db } from "@/lib/db";
+import { websites } from "@/lib/db/schema";
+import { isNetworkSource } from "@/lib/auth/new-user";
 import { getAppMessages } from "@/lib/i18n/app-locale";
+import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
 import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { getOnboardingState } from "@/lib/onboarding/steps";
 import { websiteProjectsHref } from "@/lib/website-projects/shared";
@@ -42,6 +47,26 @@ export default async function OnboardingWebsitePage({
   const initialUrl = typeof params.domain === "string" ? params.domain.trim().slice(0, 253) : "";
   /** The plan whose button was pressed (lib/plans/features.ts signUpForPlan), for the plan step. */
   const plan = typeof params.plan === "string" ? params.plan : undefined;
+  /**
+   * From the Network (?source=network: its sign-up, or its gate for a member
+   * with no website): the Network funnel's words, and its plan step next
+   * (client, 2026-12-08, repget-funnel-business-pro-preview.html).
+   */
+  const network = isNetworkSource(typeof params.source === "string" ? params.source : null);
+  const funnel = network ? networkFunnelCopy(locale) : null;
+  /**
+   * "Back" from the Network funnel's plan step: the website step again, with
+   * the address already added. The same address goes straight back to the
+   * plans; another one replaces it (website-step.tsx).
+   */
+  const changeId = network && typeof params.change === "string" ? params.change : null;
+  const [changing] = changeId
+    ? await db
+        .select({ id: websites.id, domain: websites.domain })
+        .from(websites)
+        .where(and(eq(websites.id, changeId), eq(websites.organizationId, orgId)))
+        .limit(1)
+    : [];
 
   const state = await getOnboardingState(orgId);
 
@@ -69,8 +94,9 @@ export default async function OnboardingWebsitePage({
    * had a site, which is every customer adding their second one. They got
    * bounced to the profile of a site they set up weeks ago.
    */
-  if (state.websiteId && !addingAnother) {
-    redirect(plan ? `/onboarding/plan?plan=${encodeURIComponent(plan)}` : "/onboarding/plan");
+  if (state.websiteId && !addingAnother && !changing) {
+    const query = [plan ? `plan=${encodeURIComponent(plan)}` : "", network ? "source=network" : ""].filter(Boolean).join("&");
+    redirect(query ? `/onboarding/plan?${query}` : "/onboarding/plan");
   }
 
   /**
@@ -101,13 +127,27 @@ export default async function OnboardingWebsitePage({
       shows. Two progress indicators on one screen is one too many.
     */
     <div className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
-      <WebsiteStep t={t.app.onboarding} initialUrl={initialUrl} plan={plan} />
+      <WebsiteStep
+        t={t.app.onboarding}
+        initialUrl={changing?.domain ?? initialUrl}
+        plan={plan}
+        networkNote={funnel?.website.note ?? null}
+        replaceSiteId={changing?.id ?? null}
+      />
       {/*
         The step is required for anyone with a site to set up, but not everyone
         has one. Below the form at every width, so nobody is held in a form they
         cannot answer.
       */}
-      {addingAnother ? null : (
+      {addingAnother ? null : funnel ? (
+        /* The Network: only websites and businesses join, so "no website" leads to having one built. */
+        <p className="mt-8 text-center text-sm text-muted-foreground">
+          {funnel.website.noSitePrompt}{" "}
+          <Link href="/website-creation" className="font-medium text-primary underline underline-offset-2">
+            {funnel.website.noSiteCta}
+          </Link>
+        </p>
+      ) : (
         <p className="mt-8 text-center text-sm text-muted-foreground">
           {noSite.onboardingPrompt}{" "}
           <Link href={websiteProjectsHref("new")} className="font-medium text-primary underline underline-offset-2">

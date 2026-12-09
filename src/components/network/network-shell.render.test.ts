@@ -60,6 +60,9 @@ describe("the Network menu", () => {
     for (const label of ["Search Network", "Feed", "Explore", "My profile", "Edit my profile", "Reputation", "Saved", "Messages", "Notifications", "Analytics", "Promote", "Verification &amp; badge", "Credits &amp; referrals"]) {
       expect(out).toContain(label);
     }
+    // Daniel, 2026-12-08: Feed, Explore, then Search Network.
+    expect(out.indexOf(">Feed<")).toBeLessThan(out.indexOf(">Explore<"));
+    expect(out.indexOf(">Explore<")).toBeLessThan(out.indexOf(">Search Network<"));
     // The design's 4 GROW items: no Challenges, Website link or Network Pro item.
     expect(out).not.toContain('href="/network/challenges"');
     expect(out).not.toContain('href="/network/link"');
@@ -69,9 +72,9 @@ describe("the Network menu", () => {
     expect(out).toContain("Verified website");
     expect(out).toContain('href="/network/messages" class="navitem active"');
     // The Pro panel for a Free profile.
-    expect(out).toContain("NETWORK PRO");
+    expect(out).toContain("BUSINESS PRO");
     expect(out).toContain("Give your business a bigger stage.");
-    expect(out).toContain("Unlock Network Pro");
+    expect(out).toContain("Unlock Business Pro");
     expect(out).toContain("From €6.58/mo, billed €79 yearly");
     expect(out).not.toContain("guest-side-note");
   });
@@ -81,14 +84,14 @@ describe("the Network menu", () => {
     expect(out).toContain("Network menu");
     expect(out).not.toContain("Edit my profile");
     expect(out).toContain("guest-nav-lock");
-    expect(out).toContain('href="/sign-in?next=%2Fnetwork%2Freputation"');
+    expect(out).toContain('href="/sign-in?source=network&amp;next=%2Fnetwork%2Freputation"');
     expect(out).toContain("Join for free to unlock your personal tools.");
     expect(out).not.toContain("member-pro-panel");
   });
 
   it("is in the member's language", () => {
     const out = html(createElement(NetworkRightColumn, { locale: "it", viewer: MEMBER, rail: rail(), engage: null, extras: null }));
-    expect(out).toContain("Sblocchi Network Pro");
+    expect(out).toContain("Sblocchi Business Pro");
     expect(out).toContain('href="/it/@my-shop"');
   });
 });
@@ -99,10 +102,10 @@ describe("the Network Pro panel", () => {
     expect(panel({ kind: "membership", interval: "year" })).toContain("Annual plan");
     expect(panel({ kind: "membership", interval: "month" })).toContain("Monthly plan");
     const reward = panel({ kind: "reward", daysLeft: 4 });
-    expect(reward).toContain("NETWORK PRO REWARD");
+    expect(reward).toContain("BUSINESS PRO REWARD");
     expect(reward).toContain("Free reward access · 4 days left · No renewal");
     const active = panel({ kind: "plan" });
-    expect(active).toContain("NETWORK PRO ACTIVE");
+    expect(active).toContain("BUSINESS PRO ACTIVE");
     expect(active).toContain("Make more of your presence.");
     expect(active).toContain('href="/network/pro"');
     expect(active).toContain("Manage plan");

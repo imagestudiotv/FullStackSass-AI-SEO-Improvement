@@ -12,13 +12,14 @@ export function profileColor(handle: string): number {
 }
 
 /**
- * The design's type chip. Every Network profile is one website's business
- * profile (Daniel, 2026-12-04), so it reads "Website"; RepGet's own team
- * profiles (no website of their own in the workspace sense) read "Business".
+ * The design's type chip (Daniel, 2026-12-08: "paid for Network Pro are
+ * named business, and free are named websites"): a Network Pro profile -
+ * RepGet's team profiles, a website on Grow/Scale, a Pro membership - reads
+ * "Business", every other one "Website".
  */
 export type ProfileType = "website" | "business";
-export function profileType(profile: { team: boolean }): ProfileType {
-  return profile.team ? "business" : "website";
+export function profileType(profile: { pro: boolean }): ProfileType {
+  return profile.pro ? "business" : "website";
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   adAfter,
+  feedSlots,
   backgroundCss,
   BACKGROUND_SWATCHES,
   checkPostContent,
@@ -122,5 +123,28 @@ describe("feed ads", () => {
     expect(adAfter(4, 5, false, 5)).toBe(false);
     expect(adAfter(4, 5, true, 5)).toBe(true);
     expect(adAfter(3, 10, false, 5)).toBe(false);
+  });
+});
+
+describe("the feed's slots between posts (Daniel, 2026-12-08)", () => {
+  const places = (total: number, more: boolean, businesses: boolean) =>
+    Array.from({ length: total }, (_, index) => ({ index, ...feedSlots(index, total, more, 5, businesses) }))
+      .filter((slot) => slot.ad || slot.businesses)
+      .map((slot) => `${slot.index + 1}:${slot.businesses ? "B" : ""}${slot.ad ? "A" : ""}`);
+
+  it("puts the businesses after the 5th post and the ad that was there one post down, never both at one place", () => {
+    expect(places(12, false, true)).toEqual(["5:B", "6:A", "10:A"]);
+    expect(places(20, true, true)).toEqual(["5:B", "6:A", "10:A", "15:A", "20:A"]);
+  });
+
+  it("keeps the ads where they were without businesses to show", () => {
+    expect(places(12, false, false)).toEqual(["5:A", "10:A"]);
+  });
+
+  it("never puts the moved ad after the very last post", () => {
+    expect(places(6, false, true)).toEqual(["5:B"]);
+    expect(places(5, false, true)).toEqual(["5:B"]);
+    expect(places(6, true, true)).toEqual(["5:B", "6:A"]);
+    expect(places(4, false, true)).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { requireSession } from "@/lib/auth-guard";
+import { defaultActing } from "@/lib/club/acting";
 import { ownedProfiles, type OwnedProfile } from "@/lib/club/ownership";
 import { isMissingClubSchema } from "@/lib/club/profiles";
 import type { Locale } from "@/lib/i18n/config";
@@ -44,7 +45,7 @@ export async function loadPayContext(search: PaySearch): Promise<PayContext> {
   } catch (error) {
     if (!isMissingClubSchema(error)) throw error;
   }
-  const profile = owned.find((item) => item.id === search.id) ?? owned.find((item) => item.visibility === "visible") ?? owned[0] ?? null;
+  const profile = owned.find((item) => item.id === search.id) ?? (await defaultActing(owned));
   return { userId, locale, copy: NETWORK_PAY_COPY[locale], net: NETWORK_COPY[locale], owned, profile };
 }
 

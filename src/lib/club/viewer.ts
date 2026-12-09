@@ -2,6 +2,7 @@ import "server-only";
 
 import { getSession } from "@/lib/auth-guard";
 
+import { defaultActing } from "./acting";
 import { unreadCount } from "./messages";
 import { ownedProfiles, type OwnedProfile } from "./ownership";
 
@@ -9,7 +10,8 @@ import { ownedProfiles, type OwnedProfile } from "./ownership";
  * Who is looking at a Network page (docs/network.md): signed out, or
  * signed in with the profiles they may act as. The pages are rendered per
  * request (their counts change with every upvote), so this is read on the
- * server. The acting profile is the first visible one they own.
+ * server. The acting profile follows the website selected in the dashboard
+ * or the Network menu's switcher (lib/club/acting-choice.ts).
  */
 export type ClubViewer = {
   signedIn: boolean;
@@ -32,7 +34,7 @@ export async function loadViewer(): Promise<ClubViewer> {
   if (!userId) return SIGNED_OUT;
   try {
     const profiles = await ownedProfiles(userId);
-    const acting = profiles.find((profile) => profile.visibility === "visible") ?? profiles[0] ?? null;
+    const acting = await defaultActing(profiles);
     const unread = await unreadCount(profiles.map((profile) => profile.id));
     return { signedIn: true, userId, profiles, acting, unread };
   } catch (error) {

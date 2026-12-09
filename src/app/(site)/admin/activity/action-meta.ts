@@ -54,6 +54,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "website_project.quoted": { label: "Website project quoted", icon: Globe },
   "website_project.declined": { label: "Website project declined", icon: Globe },
   "website_project.fulfilled": { label: "Website project delivered", icon: Globe },
+  "website_project.stage": { label: "Website project stage changed", icon: Globe },
+  "website_project.assigned": { label: "Website project assigned", icon: Globe },
 
   "organization.limits_changed": { label: "Workspace limits changed", icon: Building2 },
   "organization.deactivated": { label: "Workspace deactivated", icon: Building2 },
@@ -61,6 +63,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "organization.deleted": { label: "Workspace deleted", icon: Trash2, removal: true },
   "website.deleted": { label: "Website deleted", icon: Trash2, removal: true },
   "website.articles_per_day_changed": { label: "Articles per day changed", icon: Gauge },
+  "website.speedyindex_override_changed": { label: "Index with SpeedyIndex changed", icon: Gauge },
   "website.analysis_retried": { label: "Website analysis retried", icon: Globe },
   "website.analysis_failure_dismissed": { label: "Failed website analysis dismissed", icon: Globe },
   "user.deleted": { label: "User deleted", icon: Trash2, removal: true },
@@ -92,6 +95,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.comment_restored": { label: "Blog comment restored", icon: Newspaper },
   "club.post_removed": { label: "Network post removed", icon: Trash2, removal: true },
   "club.post_restored": { label: "Network post restored", icon: Newspaper },
+  "club.profile_removed": { label: "Network profile removed", icon: Trash2, removal: true },
+  "club.profile_restored": { label: "Network profile restored", icon: Newspaper },
   "club.backfill_requested": { label: "Network profiles created for existing websites", icon: Newspaper },
   "club.request_updated": { label: "Network sponsored request updated", icon: Newspaper },
   "club.promotion_cancelled": { label: "Network promotion stopped", icon: Trash2, removal: true },
@@ -125,6 +130,10 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "success_story.published": { label: "Success story published", icon: Award },
   "success_story.unpublished": { label: "Success story unpublished", icon: Award },
   "success_story.deleted": { label: "Success story deleted", icon: Trash2, removal: true },
+  "success_story.image_studio_saved": { label: "Image Studio figures saved", icon: Award },
+  "success_story.update_created": { label: "Image Studio update added", icon: Award },
+  "success_story.update_saved": { label: "Image Studio update saved", icon: Award },
+  "success_story.update_deleted": { label: "Image Studio update deleted", icon: Trash2, removal: true },
 
   "service_order.delivered": { label: "Service order delivered", icon: Coins },
 

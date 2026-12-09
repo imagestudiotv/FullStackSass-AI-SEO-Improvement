@@ -43,11 +43,14 @@ beforeEach(async () => {
 });
 afterEach(() => vi.unstubAllEnvs());
 
-/** A website nobody chose a plan for, analysed, its owner's email not confirmed. */
-async function unpaid() {
+/**
+ * A website nobody chose a plan for, analysed. Its owner confirmed the email
+ * address unless `verified` is false: an unfinished sign-up (2026-12-08).
+ */
+async function unpaid(verified = true) {
   const site = await seedWebsite(test, { status: null });
   const userId = `user_${randomUUID()}`;
-  await test.db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@example.test`, emailVerified: false, createdAt: new Date(), updatedAt: new Date() });
+  await test.db.insert(user).values({ id: userId, name: "Owner", email: `${userId}@example.test`, emailVerified: verified, createdAt: new Date(), updatedAt: new Date() });
   await test.db.insert(member).values({ id: randomUUID(), organizationId: site.orgId, userId, role: "owner", createdAt: new Date() });
   return { ...site, userId };
 }
@@ -55,7 +58,7 @@ const researchJobs = async (websiteId: string) =>
   (await test.client.query("select 1 from job_outbox where name = 'website/research.requested' and data ->> 'websiteId' = $1", [websiteId])).rows.length;
 
 describe("startFreeAutomatically", () => {
-  it("starts Free for an analysed website with no plan, without an email code, once", async () => {
+  it("starts Free for an analysed website with no plan, without asking the code again, once", async () => {
     const site = await unpaid();
     expect(await autoFreeBlocker(site.websiteId)).toBeNull();
     expect(await startFreeAutomatically(site.websiteId)).toBe("started");
@@ -72,7 +75,7 @@ describe("startFreeAutomatically", () => {
   });
 
   it("still asks the code of a press that would start Free", async () => {
-    const site = await unpaid();
+    const site = await unpaid(false);
     expect(await startFreePlan({ organizationId: site.orgId, userId: site.userId, websiteId: site.websiteId, emailVerified: false })).toEqual({ ok: false, reason: "email_unverified" });
   });
 
@@ -123,6 +126,62 @@ describe("startFreeAutomatically", () => {
     // The admin's "on" wins over the environment.
     await test.db.insert(creditSettings).values({ key: "first_article:auto_free", value: 1 });
     expect(await startFreeAutomatically(site.websiteId)).toBe("started");
+  });
+});
+
+describe("only once sign-up is finished (owner, 2026-12-08)", () => {
+  const sweep = () => {
+    const job = firstContentPlan as unknown as { handler: (ctx: unknown) => Promise<Record<string, number>> };
+    return job.handler({ step: { run: async (_id: string, fn: () => unknown) => fn() }, logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } });
+  };
+
+  it("waits while nobody confirmed an email or chose a plan, then the sweep starts it once, after the code", async () => {
+    const site = await unpaid(false);
+    expect(await startFreeAutomatically(site.websiteId)).toBe("sign_up_unfinished");
+    expect(await autoFreeBlocker(site.websiteId)).toBe("sign_up_unfinished");
+    expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "email_unconfirmed", waiting: false });
+    await sweep();
+    expect(await isFreePlanWebsite(site.websiteId)).toBe(false);
+    expect(await researchJobs(site.websiteId)).toBe(0);
+
+    // The code typed (or a Google / code sign-in): the next sweep starts Free and the first plan.
+    await test.db.update(user).set({ emailVerified: true }).where(eq(user.id, site.userId));
+    expect(await autoFreeBlocker(site.websiteId)).toBeNull();
+    await sweep();
+    expect(await isFreePlanWebsite(site.websiteId)).toBe(true);
+    expect(await researchJobs(site.websiteId)).toBe(1);
+    // Exactly once.
+    await sweep();
+    expect(await researchJobs(site.websiteId)).toBe(1);
+    const events = await test.db.select().from(freePlanEvents).where(eq(freePlanEvents.organizationId, site.orgId));
+    expect(events.map((e) => e.kind)).toEqual(["auto_start"]);
+  });
+
+  it("counts a plan chosen at the plan step: a checkout opened and left starts Free after the hour", async () => {
+    const site = await unpaid(false);
+    await test.db.insert(billingCheckouts).values({ organizationId: site.orgId, websiteId: site.websiteId, provider: "stripe", status: "open" });
+    expect(await startFreeAutomatically(site.websiteId)).toBe("paying");
+    await test.db.update(billingCheckouts).set({ createdAt: new Date(Date.now() - 61 * 60 * 1000) }).where(eq(billingCheckouts.websiteId, site.websiteId));
+    expect(await startFreeAutomatically(site.websiteId)).toBe("started");
+  });
+
+  it("a confirmed teammate is enough for a workspace's website", async () => {
+    const site = await unpaid(false);
+    const mateId = `user_${randomUUID()}`;
+    await test.db.insert(user).values({ id: mateId, name: "Mate", email: `${mateId}@example.test`, emailVerified: true, createdAt: new Date(), updatedAt: new Date() });
+    await test.db.insert(member).values({ id: randomUUID(), organizationId: site.orgId, userId: mateId, role: "member", createdAt: new Date() });
+    expect(await startFreeAutomatically(site.websiteId)).toBe("started");
+  });
+
+  it("never starts Free by itself for a platform's domain, confirmed or not", async () => {
+    for (const domain of ["shopify.com", "my-store.myshopify.com", "facebook.com", "amazon.de"]) {
+      const site = await unpaid();
+      await test.db.update(websites).set({ domain, url: `https://${domain}` }).where(eq(websites.id, site.websiteId));
+      expect(await startFreeAutomatically(site.websiteId)).toBe("platform_domain");
+      expect(await autoFreeBlocker(site.websiteId)).toBe("platform_domain");
+      expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "free_blocked", waiting: false });
+      expect(await isFreePlanWebsite(site.websiteId)).toBe(false);
+    }
   });
 });
 

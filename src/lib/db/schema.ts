@@ -33,6 +33,7 @@ import {
 
 import type { ComparisonBrief } from "../blog/autopilot/comparison-brief";
 import type { BannerCopyByLocale } from "../promo-banner/banner";
+import type { LocalizedText, StoryFigure, UpdateFigure } from "../success-stories/image-studio-fields";
 
 // Every table gets Row Level Security - see ./table.ts.
 import { pgTable } from "./table";
@@ -2856,6 +2857,12 @@ export const addonPurchasesRelations = relations(addonPurchases, ({ one }) => ({
  * second order, and the spend key "addon:<id>" refuses a second debit.
  *
  * quote_requested -> quoted -> paid -> fulfilled, or declined before payment.
+ *
+ * THE WORKSPACE (Dec 8 ticket, migration website_project_workspace): the
+ * status above stays the commercial state (no quote / quoted / paid /
+ * delivered / declined); `stage` is where the work is, 0-5, named per track
+ * (lib/website-projects/workspace-shared.ts). The conversation, files and
+ * approvals are in website_project_messages and website_project_files.
  */
 export const websiteProjects = pgTable(
   "website_projects",
@@ -2864,9 +2871,34 @@ export const websiteProjects = pgTable(
     organizationId: organizationId(),
     /** Who asked. */
     userId: userId(),
-    /** "new" | "redesign". */
+    /** "new" | "redesign" | "improvements". */
     kind: text("kind").notNull(),
     status: text("status").default("quote_requested").notNull(),
+    /** The business or project name the customer gave (the workspace's name for older rows). */
+    name: text("name"),
+    /** The website type (creation) or the improvement focus (improvements); workspace-shared.ts. */
+    siteType: text("site_type"),
+    /** The fixed concept template the customer saw, when one was chosen (no AI). */
+    conceptTemplate: text("concept_template"),
+    /** The desired domain (new website) or the existing website's address. */
+    domain: text("domain"),
+    /** 0-5: where the work is (workspace-shared.ts STAGE_NAMES_EN). */
+    stage: integer("stage").default(0).notNull(),
+    /** The team member leading it, as the team writes their name. */
+    assignee: text("assignee"),
+    /** The quote's title ("Website development"); the quote itself is scope + credit_cost. */
+    quoteTitle: text("quote_title"),
+    /** The live address given at handover. */
+    finalUrl: text("final_url"),
+    /** The last message from anyone, for the inbox's order. */
+    lastMessageAt: timestamp("last_message_at").defaultNow().notNull(),
+    /** The last message the customer sent; newer than team_read_at = unread for the team. */
+    lastClientMessageAt: timestamp("last_client_message_at"),
+    /** The last message the team showed the customer; newer than client_read_at = unread for them. */
+    lastTeamMessageAt: timestamp("last_team_message_at"),
+    /** When the team, and the customer, last opened the conversation. */
+    teamReadAt: timestamp("team_read_at"),
+    clientReadAt: timestamp("client_read_at"),
     /** One per form opened, so a double click or a retried request makes one project. */
     requestKey: text("request_key").notNull(),
     brief: text("brief").notNull(),
@@ -2899,7 +2931,13 @@ export const websiteProjects = pgTable(
     uniqueIndex("website_projects_request_key").on(table.organizationId, table.requestKey),
     index("website_projects_org_idx").on(table.organizationId, table.createdAt),
     index("website_projects_status_idx").on(table.status, table.createdAt),
-    check("website_projects_kind_check", sql`${table.kind} in ('new', 'redesign')`),
+    index("website_projects_activity_idx").on(table.lastMessageAt),
+    check("website_projects_kind_check", sql`${table.kind} in ('new', 'redesign', 'improvements')`),
+    check("website_projects_stage_check", sql`${table.stage} between 0 and 5`),
+    // Work starts once the quote is paid: no stage past the proposal before that.
+    check("website_projects_stage_paid_check", sql`${table.stage} <= 1 or ${table.status} in ('paid', 'fulfilled')`),
+    // Launched / completed is the handover, and nothing else.
+    check("website_projects_final_stage_check", sql`(${table.stage} = 5) = (${table.status} = 'fulfilled')`),
     check("website_projects_status_check", sql`${table.status} in ('quote_requested', 'quoted', 'paid', 'fulfilled', 'declined')`),
     // The rules a bug must not be able to break: no price, no quote; no credits, not paid.
     check("website_projects_cost_check", sql`${table.creditCost} is null or ${table.creditCost} > 0`),
@@ -2910,6 +2948,100 @@ export const websiteProjects = pgTable(
     check(
       "website_projects_paid_check",
       sql`${table.status} not in ('paid', 'fulfilled') or (${table.creditsPaid} > 0 and ${table.paidAt} is not null)`,
+    ),
+  ],
+);
+
+/**
+ * A file in a project's conversation (Dec 8 ticket): pictures, PDF, Word, ZIP,
+ * at most 10 MB, in the private "website-project-files" bucket under
+ * storage_path, served only through a signed link after the reader's access
+ * is checked (lib/website-projects/files.ts). Uploaded straight from the
+ * browser to a signed address: "pending" until the server has checked what
+ * arrived, then "ready". The retention job deletes the stored file six months
+ * after the project ends and marks the row "deleted" (the message stays).
+ */
+export const websiteProjectFiles = pgTable(
+  "website_project_files",
+  {
+    id: pk(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => websiteProjects.id, { onDelete: "cascade" }),
+    organizationId: organizationId(),
+    /** Who uploaded it. */
+    userId: userId(),
+    /** "client" | "team". */
+    author: text("author").notNull(),
+    /** Visible to the team only. */
+    internal: boolean("internal").default(false).notNull(),
+    storagePath: text("storage_path").notNull(),
+    fileName: text("file_name").notNull(),
+    contentType: text("content_type").notNull(),
+    sizeBytes: integer("size_bytes").notNull(),
+    /** "pending" | "ready" | "deleted". */
+    status: text("status").default("pending").notNull(),
+    deletedAt: timestamp("deleted_at"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("website_project_files_path_key").on(table.storagePath),
+    index("website_project_files_project_idx").on(table.projectId, table.createdAt),
+    check("website_project_files_author_check", sql`${table.author} in ('client', 'team')`),
+    check("website_project_files_status_check", sql`${table.status} in ('pending', 'ready', 'deleted')`),
+    check("website_project_files_size_check", sql`${table.sizeBytes} > 0 and ${table.sizeBytes} <= 10485760`),
+    check("website_project_files_internal_check", sql`not ${table.internal} or ${table.author} = 'team'`),
+  ],
+);
+
+/**
+ * One entry in a project's conversation (Dec 8 ticket). `kind` says what it
+ * is: a message, a file, the quote (each version), an approval request, a
+ * progress update or stage change, the concept, the handover. "internal"
+ * entries are the team's notes, never shown to the customer.
+ *
+ * status: a quote "open" | "paid" | "replaced"; an approval "pending" |
+ * "approved" | "revision" (the customer's answer in response).
+ */
+export const websiteProjectMessages = pgTable(
+  "website_project_messages",
+  {
+    id: pk(),
+    projectId: uuid("project_id")
+      .notNull()
+      .references(() => websiteProjects.id, { onDelete: "cascade" }),
+    organizationId: organizationId(),
+    /** "client" | "team" | "system". */
+    author: text("author").notNull(),
+    userId: userId(),
+    /** The team member's name as shown, when the team wrote it. */
+    authorName: text("author_name"),
+    kind: text("kind").default("text").notNull(),
+    body: text("body"),
+    internal: boolean("internal").default(false).notNull(),
+    fileId: uuid("file_id").references(() => websiteProjectFiles.id, { onDelete: "set null" }),
+    title: text("title"),
+    details: text("details"),
+    credits: integer("credits"),
+    stage: integer("stage"),
+    status: text("status"),
+    response: text("response"),
+    respondedAt: timestamp("responded_at"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("website_project_messages_project_idx").on(table.projectId, table.createdAt),
+    check("website_project_messages_author_check", sql`${table.author} in ('client', 'team', 'system')`),
+    check(
+      "website_project_messages_kind_check",
+      sql`${table.kind} in ('text', 'file', 'quote', 'approval', 'progress', 'concept', 'handover')`,
+    ),
+    check("website_project_messages_internal_check", sql`not ${table.internal} or ${table.author} = 'team'`),
+    check("website_project_messages_stage_check", sql`${table.stage} is null or ${table.stage} between 0 and 5`),
+    check("website_project_messages_credits_check", sql`${table.kind} <> 'quote' or ${table.credits} > 0`),
+    check(
+      "website_project_messages_status_check",
+      sql`(${table.kind} = 'quote' and ${table.status} in ('open', 'paid', 'replaced')) or (${table.kind} = 'approval' and ${table.status} in ('pending', 'approved', 'revision')) or (${table.kind} not in ('quote', 'approval') and ${table.status} is null)`,
     ),
   ],
 );
@@ -3627,6 +3759,53 @@ export const successStories = pgTable(
     uniqueIndex("success_stories_slug_uidx").on(table.slug),
     index("success_stories_published_order_idx").on(table.published, table.sortOrder),
   ],
+);
+
+/**
+ * The editable parts of a hand-built case study (client, 2026-12-08: "I need
+ * to be able to edit also image studio success story"), one row per case
+ * study - today only key "image-studio" (lib/success-stories/
+ * image-studio-fields.ts): its headline figures in every language (the story
+ * page, the /success-stories card and the homepage card), the homepage card's
+ * note and the page's dates. Seeded by 0113 with what the page showed in
+ * code. Written in Admin -> Success stories -> Image Studio
+ * (lib/admin/image-studio-story.ts).
+ */
+export const caseStudies = pgTable("case_studies", {
+  key: text("key").primaryKey(),
+  figures: jsonb("figures").$type<StoryFigure[]>().default([]).notNull(),
+  cardNote: jsonb("card_note").$type<LocalizedText>().default({}).notNull(),
+  updatedOn: date("updated_on", { mode: "string" }).notNull(),
+  nextUpdate: date("next_update", { mode: "string" }),
+  updatedBy: text("updated_by"),
+  ...timestamps,
+});
+
+/**
+ * A case study's monthly updates (client, 2026-12-08: "I want to upload the
+ * info after 1 month of using repget"), written by the owner in every
+ * language himself; newest first on the page, drafts only on the admin
+ * preview. One per month.
+ */
+export const caseStudyUpdates = pgTable(
+  "case_study_updates",
+  {
+    id: pk(),
+    caseStudy: text("case_study")
+      .notNull()
+      .references(() => caseStudies.key, { onDelete: "cascade" }),
+    /** YYYY-MM: the month the update reports on. */
+    month: text("month").notNull(),
+    title: jsonb("title").$type<LocalizedText>().default({}).notNull(),
+    /** Plain text per language; a blank line starts a paragraph. */
+    body: jsonb("body").$type<LocalizedText>().default({}).notNull(),
+    figures: jsonb("figures").$type<UpdateFigure[]>().default([]).notNull(),
+    published: boolean("published").default(false).notNull(),
+    createdBy: text("created_by"),
+    updatedBy: text("updated_by"),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("case_study_updates_month_uidx").on(table.caseStudy, table.month)],
 );
 
 /**
@@ -4933,9 +5112,12 @@ export const clubProfiles = pgTable(
     websiteUrl: text("website_url"),
     category: text("category"),
     country: text("country"),
-    /** "visible" | "hidden". */
+    /** "visible" | "hidden" | "removed" (an administrator took it out of the Network as spam; Restore in Admin -> Growth Club). */
     visibility: text("visibility").default("visible").notNull(),
     hiddenAt: timestamp("hidden_at"),
+    /** Set with visibility "removed": when, and the administrator (email, like club_posts.removed_by). */
+    removedAt: timestamp("removed_at"),
+    removedBy: text("removed_by"),
     /** "plan" | "purchase" | "badge" | "none" - resolved (lib/club/dofollow.ts). */
     dofollowSource: text("dofollow_source").default("none").notNull(),
     /** When the resolved source ends; null with "none" or a forever purchase. */
@@ -4968,7 +5150,7 @@ export const clubProfiles = pgTable(
     uniqueIndex("club_profiles_blog_profile_uidx").on(table.blogProfileId),
     index("club_profiles_org_idx").on(table.organizationId),
     index("club_profiles_listing_idx").on(table.visibility, table.dofollowSource),
-    check("club_profiles_visibility_check", sql`${table.visibility} in ('visible', 'hidden')`),
+    check("club_profiles_visibility_check", sql`${table.visibility} in ('visible', 'hidden', 'removed')`),
     check("club_profiles_dofollow_source_check", sql`${table.dofollowSource} in ('plan', 'purchase', 'badge', 'none')`),
     check("club_profiles_handle_check", sql`${table.handle} ~ '^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$'`),
   ],

@@ -9,9 +9,10 @@ import styles from "./blog-tool-banner.module.css";
 
 /**
  * The tool banner right after a post's short answer (Daniel, 2026-12-02,
- * shot1 + repget-blog-banner.html): the AI Crawler Checker on posts about AI
- * search, the free website audit on the rest (lib/blog/tool-banner.ts), in
- * the post's language, leading to that language's page.
+ * shot1 + repget-blog-banner.html): the RepGet Network on posts about AI
+ * search (the AI Crawler Checker until 2026-12-08), the free website audit on
+ * the rest (lib/blog/tool-banner.ts), in the post's language, leading to that
+ * language's page.
  */
 export function BlogToolBanner({ post, locale }: { post: BannerPost; locale: Locale }) {
   const variant = toolBannerVariant(post);

@@ -1,6 +1,6 @@
 import { permanentRedirect } from "next/navigation";
 
-import { SUPPORT_EMAIL, WEBSITE_BUILD_TOPIC, WEBSITE_CREATION_PATH, websiteBuildRedirect } from "@/lib/config/site";
+import { SUPPORT_EMAIL, WEBSITE_BUILD_TOPIC, WEBSITE_CREATION_PATH, WEBSITE_IMPROVEMENTS_PATH, websiteBuildRedirect } from "@/lib/config/site";
 import { getMessages } from "@/lib/i18n/messages";
 import { ContactContent } from "../static-pages";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
@@ -22,13 +22,13 @@ export default async function ContactPage({
   searchParams,
 }: PageProps<"/contact">) {
   /**
-   * Billing links here with ?about=audit_fix when someone asks for a quote on
-   * a service we price by hand. Without acknowledging it the page would look
-   * like a plain contact page, and the person would have to explain from
-   * scratch what they had just clicked.
+   * ?about=audit_fix was the "We fix the errors for you" add-on's quote
+   * request. That add-on was replaced by the website improvements page (Dec 8
+   * ticket), where the request opens a project with the team, so old links
+   * go there.
    */
   const params = await searchParams;
-  const quote = params.about === "audit_fix";
+  if (params.about === "audit_fix") permanentRedirect(WEBSITE_IMPROVEMENTS_PATH);
 
   // The homepage's old "We'll build one for you" link: that has a page of its own now.
   if (params.about === WEBSITE_BUILD_TOPIC) {
@@ -40,17 +40,7 @@ export default async function ContactPage({
       t={t}
       locale="en"
       supportEmail={SUPPORT_EMAIL}
-      subject={
-        quote
-          ? "Quote for fixing my website errors"
-          : "Question about RepGet"
-      }
-      title={quote ? "Ask us to fix it for you" : undefined}
-      subtitle={
-        quote
-          ? "Send us your website address and we will look at what the audit found, tell you what it takes to fix, and quote a price before doing any work."
-          : undefined
-      }
+      subject="Question about RepGet"
     />
   );
 }

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   BANNER_TONES,
+  bannerSignature,
   cleanBanner,
   countdownParts,
   EMPTY_BANNER,
@@ -80,7 +81,7 @@ describe("what visitors are sent", () => {
     expect(liveBanner({ ...saved, enabled: false }, NOW)).toBeNull();
     expect(liveBanner({ ...saved, copy: {} }, NOW)).toBeNull();
     expect(liveBanner(saved, new Date("2026-11-28T23:59:00Z"))).toBeNull();
-    expect(liveBanner(saved, NOW)).toMatchObject({ tone: "orange", endsAt: "2026-11-28T23:59:00.000Z" });
+    expect(liveBanner(saved, NOW)).toMatchObject({ tone: "graphite", endsAt: "2026-11-28T23:59:00.000Z" });
     expect(liveBanner({ ...saved, endsAt: null }, NOW)).toMatchObject({ endsAt: null });
   });
 
@@ -90,6 +91,32 @@ describe("what visitors are sent", () => {
     expect(copy.it).toEqual({ label: "", message: "Premium a vita -67%", linkText: "Vedi i prezzi", lang: "it" });
     expect(copy.es).toEqual(copy.en);
     expect(resolveBannerCopy({ en: { ...english, linkText: "Grab the deal" } }).de.linkText).toBe("Grab the deal");
+  });
+});
+
+describe("the offer's id (what a visitor's × remembers)", () => {
+  const saved = { ...EMPTY_BANNER, enabled: true, copy: { en: english }, endsAt: new Date("2026-11-28T23:59:00Z") };
+
+  it("is sent with the bar, short and plain", () => {
+    const live = liveBanner(saved, NOW)!;
+    expect(live.id).toBe(bannerSignature(english, "2026-11-28T23:59:00.000Z"));
+    expect(live.id).toMatch(/^[a-z0-9]{1,16}$/);
+  });
+
+  it("changes with a new offer - the English words or the countdown's end - and not with a colour or a translation", () => {
+    const id = liveBanner(saved, NOW)!.id;
+    expect(liveBanner({ ...saved, tone: "orange" }, NOW)!.id).toBe(id);
+    expect(liveBanner({ ...saved, copy: { en: english, it: { label: "", message: "Ciao", linkText: "" } } }, NOW)!.id).toBe(id);
+    expect(liveBanner({ ...saved, copy: { en: { ...english, message: "Another offer" } } }, NOW)!.id).not.toBe(id);
+    expect(liveBanner({ ...saved, endsAt: null }, NOW)!.id).not.toBe(id);
+    expect(liveBanner({ ...saved, endsAt: new Date("2026-12-31T23:59:00Z") }, NOW)!.id).not.toBe(id);
+  });
+});
+
+describe("the design's colour", () => {
+  it("is the default for a new banner and listed first", () => {
+    expect(EMPTY_BANNER.tone).toBe("graphite");
+    expect(BANNER_TONES[0]).toBe("graphite");
   });
 });
 

@@ -8,7 +8,7 @@ import { NETWORK_ROUTE_LOCALES, networkRedirects, networkRewrites } from "@/lib/
 
 import { badgeLinksToRepget } from "./badge-rules";
 import { resolveDofollow } from "./dofollow-rules";
-import { allocateHandle, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl, slugifyHandle } from "./handles";
+import { allocateHandle, domainLabel, handleFromName, isListableWebsite, isPlatformHost, isValidHandle, profileWebsiteUrl, slugifyHandle } from "./handles";
 import { hideToken, verifyHideToken } from "./hide-token";
 import { explorePath, isDofollow, profileLinkRel, profilePath } from "./links";
 
@@ -54,6 +54,18 @@ describe("handles", () => {
 });
 
 describe("listable websites", () => {
+  it("leave out social networks and platforms (Daniel, 2026-12-08: a vm.tiktok.com profile)", () => {
+    for (const domain of ["vm.tiktok.com", "tiktok.com", "www.facebook.com", "m.facebook.com", "instagram.com", "linkedin.com", "youtube.com", "x.com", "twitter.com", "apps.shopify.com", "shopify.com", "linktr.ee"]) {
+      expect(isListableWebsite({ domain, brandName: "Acme", status: "ready" }), domain).toBe(false);
+    }
+    // A store on its own subdomain is the member's website; a look-alike domain is not the platform.
+    for (const domain of ["acme.myshopify.com", "mytiktok.com", "x-ray.com", "facebookmarketing.agency"]) {
+      expect(isListableWebsite({ domain, brandName: "Acme", status: "ready" }), domain).toBe(true);
+    }
+    expect(isPlatformHost("VM.TikTok.com.")).toBe(true);
+    expect(isPlatformHost("")).toBe(false);
+  });
+
   it("leave out test and broken ones (Daniel: failed, no domain, 'test', '<h1>TEST</h1>')", () => {
     expect(isListableWebsite({ domain: "imagestudio.com", brandName: "Image Studio", status: "ready" })).toBe(true);
     expect(isListableWebsite({ domain: "acme.com", brandName: null, status: "pending" })).toBe(true);
@@ -144,8 +156,8 @@ describe("addresses", () => {
   });
 
   it("carry the feed's AdSense unit (CSP) on the Network's pages only", () => {
-    for (const path of ["/network", "/network/explore", "/it/network", "/@acme", "/de/@acme"]) expect(isNetworkPath(path), path).toBe(true);
-    for (const path of ["/", "/pricing", "/networking", "/blog"]) expect(isNetworkPath(path), path).toBe(false);
+    for (const path of ["/network", "/network/explore", "/it/network", "/@acme", "/de/@acme", "/post/abc", "/fr/post/abc"]) expect(isNetworkPath(path), path).toBe(true);
+    for (const path of ["/", "/pricing", "/networking", "/blog", "/posts", "/post"]) expect(isNetworkPath(path), path).toBe(false);
   });
 
   it("know every prefixed language", () => {

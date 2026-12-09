@@ -1,8 +1,8 @@
 import "server-only";
 
-import { assistantNames, withAssistants } from "@/lib/geo/engine-words";
 import { AI_BLOG_WRITER_LINK_LABEL } from "@/lib/i18n/ai-blog-writer";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
+import { siteFrameWords, type SiteFrameWords } from "@/lib/i18n/frame/site-frame";
 import { homeMenuCopy, type HomeRedesignCopy } from "@/lib/i18n/home-redesign";
 import { siteMenuCopy, type SiteFrameCopy } from "@/lib/i18n/home/site-menu";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
@@ -29,8 +29,8 @@ import { getMessages, type Messages } from "@/lib/i18n/messages";
  * mode button (also its hover tip). They were English on every page; the
  * words are the app's own (`app.common`).
  *
- * `menu` is the header's Features and Integrations mega-menus (client's
- * design, 2026-11-03). Its words live with the homepage redesign's copy
+ * `menu` is the header's Features and Integrations menus' names and the
+ * Integrations menu's words (client's design, 2026-11-03). Its words live with the homepage redesign's copy
  * (lib/i18n/home-redesign.ts); they are picked out here for the same reason,
  * so the header never imports that file either - only the menu's slice of it
  * reaches the browser.
@@ -50,8 +50,10 @@ export type SiteChrome = Record<
     /** The footer's words, plus the AI Blog Writer page's name (lib/i18n/ai-blog-writer.ts, its own file rather than messages.ts). */
     footer: Messages["footer"] & { aiBlogWriter: string };
     a11y: SiteChromeA11y;
-    menu: HomeRedesignCopy["menu"] & { assistants: string[] };
+    menu: HeaderMenuCopy;
     site: SiteFrameCopy;
+    /** The 2026-12-08 design's header button, Features menu, closing band, support panel and cookie bar (lib/i18n/frame/site-frame.ts). */
+    frame: SiteFrameWords;
   }
 >;
 
@@ -61,10 +63,26 @@ export type NotFoundCopy = Record<
   Pick<Messages, "nav" | "footer" | "notFound">
 >;
 
+/**
+ * The menus' words the header uses: the two menus' names and the Integrations
+ * menu's. (Since the 2026-12-08 design the Features menu is a plain list whose
+ * words are `frame.featuresMenu`; the old showcase's tool texts and drawings
+ * are no longer sent to every visitor.)
+ */
+export type HeaderMenuCopy = Pick<
+  HomeRedesignCopy["menu"],
+  "features" | "integrations" | "socialHead" | "socialSub" | "platforms" | "siteHead" | "siteSub" | "connections" | "footerTitle" | "footerBody" | "explore"
+>;
+
+function headerMenuCopy(locale: Locale): HeaderMenuCopy {
+  const { features, integrations, socialHead, socialSub, platforms, siteHead, siteSub, connections, footerTitle, footerBody, explore } = homeMenuCopy(locale);
+  return { features, integrations, socialHead, socialSub, platforms, siteHead, siteSub, connections, footerTitle, footerBody, explore };
+}
+
 /** What the header and footer need before any menu is open. */
 function siteFrameCopy(locale: Locale): SiteFrameCopy {
-  const { primaryNav, closeMenu, illustrations, workflowSteps, modes, backToTop, backToTopLabel } = siteMenuCopy(locale);
-  return { primaryNav, closeMenu, illustrations, workflowSteps, modes, backToTop, backToTopLabel };
+  const { primaryNav, closeMenu, modes, backToTop, backToTopLabel } = siteMenuCopy(locale);
+  return { primaryNav, closeMenu, modes, backToTop, backToTopLabel };
 }
 
 export function siteChrome(): SiteChrome {
@@ -79,9 +97,9 @@ export function siteChrome(): SiteChrome {
           footer: { ...t.footer, aiBlogWriter: AI_BLOG_WRITER_LINK_LABEL[locale] },
           consent: t.consent,
           a11y: { openMenu, changeLanguage, brandHome, close, darkMode },
-          // {assistants} filled in, and the names for the menu drawings: what this deployment asks (lib/geo/engine-words.ts).
-          menu: { ...withAssistants(homeMenuCopy(locale), locale), assistants: assistantNames() },
+          menu: headerMenuCopy(locale),
           site: siteFrameCopy(locale),
+          frame: siteFrameWords(locale),
         },
       ];
     }),

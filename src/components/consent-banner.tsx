@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "@/components/ui/button";
 import { adsenseConfig } from "@/lib/ads/adsense-config";
 import { onConsentChange, onConsentSettingsOpen, openConsentSettings, readConsent, saveConsent, type Consent } from "@/lib/consent";
+import { CONSENT_REGION_STORAGE_KEY, consentNoticeRegionOnly, noticeVisible, type NoticeRegion } from "@/lib/consent-region";
 import {
   cleanReferrer,
   consentMode,
@@ -17,6 +18,7 @@ import {
   tagsAllowed,
   trackGooglePage,
 } from "@/lib/google-analytics";
+import type { SiteFrameWords } from "@/lib/i18n/frame/site-frame";
 import { splitLocale, type Locale } from "@/lib/i18n/config";
 import type { Messages } from "@/lib/i18n/messages";
 import { forgetMetaPixel, metaPixelId, trackMetaPage } from "@/lib/meta-pixel";
@@ -34,15 +36,41 @@ const ADS = adsenseConfig({ NEXT_PUBLIC_ADSENSE_CLIENT: process.env.NEXT_PUBLIC_
 /** Whether there is anything to ask about: GA, a Tag Manager container, the Meta Pixel, the blog's ads. Without any, "Cookie settings" says so. */
 const ASKS = Boolean(TAGS.ga || TAGS.gtm || META_ID || ADS);
 const MODE = consentMode();
+/** Only in the EU, the EEA, the UK and Switzerland (lib/consent-region.ts); off unless NEXT_PUBLIC_CONSENT_NOTICE_REGION=eu. */
+const REGION_ONLY = consentNoticeRegionOnly(process.env.NEXT_PUBLIC_CONSENT_NOTICE_REGION);
 
-type Copy = Messages["consent"];
+/** The question and answers (messages.ts `consent`), and the compact bar's one-sentence first layer when the caller has it. */
+type Copy = Messages["consent"] & Partial<SiteFrameWords["cookies"]>;
+
+/** Whether this visitor is asked, once per visit: from the session, else /api/consent-region. Any failure asks. */
+async function lookUpRegion(): Promise<NoticeRegion> {
+  try {
+    const saved = window.sessionStorage.getItem(CONSENT_REGION_STORAGE_KEY);
+    if (saved === "ask" || saved === "skip") return saved;
+  } catch {
+    // Storage refused: ask the server.
+  }
+  try {
+    const response = await fetch("/api/consent-region", { cache: "no-store" });
+    const body: unknown = response.ok ? await response.json() : null;
+    const region: NoticeRegion = body && typeof body === "object" && (body as { ask?: unknown }).ask === false ? "skip" : "ask";
+    try {
+      window.sessionStorage.setItem(CONSENT_REGION_STORAGE_KEY, region);
+    } catch {
+      // Asked again on the next page.
+    }
+    return region;
+  } catch {
+    return "ask";
+  }
+}
 
 /** The server cannot know the answer; "unknown" until the browser has read it. */
 const UNKNOWN = "unknown" as const;
 const serverSnapshot = () => UNKNOWN;
 
 /**
- * The cookie banner, and the Google tags it controls (lib/google-analytics.ts):
+ * The cookie notice, and the Google tags it controls (lib/google-analytics.ts):
  * Google Analytics, and the Tag Manager container for Google Ads when the
  * deployment has one, under Consent Mode v2.
  *
@@ -61,6 +89,14 @@ const serverSnapshot = () => UNKNOWN;
  * banner, and "Cookie settings" (footer, privacy page) opens it again. In
  * advanced consent mode the tags also run, cookieless, while the banner waits
  * for an answer.
+ *
+ * A compact bar along the bottom of the screen since 2026-12-08 (client: "the
+ * big cookie box gone"): one sentence on who sets cookies and why, the
+ * privacy policy, Decline and Accept. It cannot go altogether - Google
+ * Analytics, Google Ads, the Meta Pixel and AdSense need the question first in
+ * the EU. With NEXT_PUBLIC_CONSENT_NOTICE_REGION=eu it shows only to visitors
+ * in the EU/EEA, the UK and Switzerland (lib/consent-region.ts); elsewhere it
+ * is not shown, which leaves the visitor with no answer - nothing is granted.
  *
  * The words come from the server as props (`copy`) - never import
  * messages.ts here (lib/i18n/site-chrome.ts explains why). The public pages
@@ -81,7 +117,21 @@ export function ConsentBanner({
   const t = copy[locale ?? splitLocale(pathname).locale] ?? copy.en;
   const consent = useSyncExternalStore(onConsentChange, readConsent, serverSnapshot);
   const [reopened, setReopened] = useState(false);
-  const visible = Boolean(t) && (reopened || (ASKS && consent === null));
+  const [region, setRegion] = useState<NoticeRegion>(REGION_ONLY ? "pending" : "ask");
+  const visible = noticeVisible({ hasWords: Boolean(t), reopened, asks: ASKS, consent, region });
+
+  // Where the visitor is, only while it matters: the region rule is on and there is no answer yet.
+  const needsRegion = REGION_ONLY && ASKS && consent === null && region === "pending";
+  useEffect(() => {
+    if (!needsRegion) return;
+    let cancelled = false;
+    void lookUpRegion().then((found) => {
+      if (!cancelled) setRegion(found);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [needsRegion]);
 
   const panel = useRef<HTMLElement>(null);
   /** Where focus was when "Cookie settings" was pressed, to return it there. */
@@ -158,37 +208,43 @@ export function ConsentBanner({
     opener.current = null;
   };
 
+  const message = ASKS ? (META_ID ? (t.shortWithMeta ?? t.messageWithMeta) : (t.short ?? t.message)) : t.nothingToChoose;
+  const ads = ADS ? (t.adsShort ?? t.ads) : null;
+
   return (
     <section
       ref={panel}
       aria-label={t.label}
       className={cn(
-        "fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-50 rounded-xl border bg-background p-4 text-sm shadow-lg sm:inset-x-auto sm:bottom-4 sm:left-4 sm:w-[22rem]",
-        clearOfForm && "lg:right-4 lg:left-auto",
+        "fixed inset-x-0 bottom-0 z-50 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] text-[13px] leading-snug text-foreground shadow-[0_-6px_24px_rgba(20,16,10,0.07)] backdrop-blur",
+        clearOfForm && "lg:left-1/2",
       )}
     >
-      <p className="text-foreground">
-        {ASKS ? (META_ID ? t.messageWithMeta : t.message) : t.nothingToChoose}
-        {ADS ? ` ${t.ads}` : null}{" "}
-        <Link prefetch={false} href="/privacy" className="font-medium underline underline-offset-4 hover:no-underline">
-          {t.privacy}
-        </Link>
-      </p>
-      {ASKS ? (
-        /* Same size and style, so neither answer is the easier one to give. Thumb-sized on phones. */
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          <Button type="button" variant="outline" size="lg" className="max-sm:h-10" onClick={() => choose("denied")}>
-            {t.decline}
+      {/* Room at the right on wider screens for the support button (components/support-panel.tsx); phones hide it while this is open. */}
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:gap-4 sm:pr-24">
+        <p className="min-w-0 flex-1 text-muted-foreground">
+          {message}
+          {ads ? ` ${ads}` : null}{" "}
+          <Link prefetch={false} href="/privacy" className="font-medium text-foreground underline underline-offset-4 hover:no-underline">
+            {t.privacy}
+          </Link>
+        </p>
+        {ASKS ? (
+          /* Same size and style, so neither answer is the easier one to give. */
+          <div className="grid shrink-0 grid-cols-2 gap-2">
+            <Button type="button" variant="outline" size="sm" className="h-9 px-4" onClick={() => choose("denied")}>
+              {t.decline}
+            </Button>
+            <Button type="button" variant="outline" size="sm" className="h-9 px-4" onClick={() => choose("granted")}>
+              {t.accept}
+            </Button>
+          </div>
+        ) : (
+          <Button type="button" variant="outline" size="sm" className="h-9 shrink-0 px-4" onClick={close}>
+            {t.close}
           </Button>
-          <Button type="button" variant="outline" size="lg" className="max-sm:h-10" onClick={() => choose("granted")}>
-            {t.accept}
-          </Button>
-        </div>
-      ) : (
-        <Button type="button" variant="outline" size="lg" className="mt-3 w-full max-sm:h-10" onClick={close}>
-          {t.close}
-        </Button>
-      )}
+        )}
+      </div>
     </section>
   );
 }

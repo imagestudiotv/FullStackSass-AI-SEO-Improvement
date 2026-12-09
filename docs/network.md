@@ -23,8 +23,16 @@ because "network" is already taken by the **Partner Network** (the managed backl
   nofollow). **One admin switch** (`platform_controls` key `network_force_nofollow`, Admin ->
   Growth Club) turns every dofollow link into nofollow at once (Google link-scheme risk).
 - **Upvotes**: anyone signed in can upvote a profile, once. Our 3 team profiles each upvote a new
-  profile once, one per day (days 1-3); every upvote emails the owner (at most one upvote email
-  per profile per UTC day, respecting "tips and reports" preferences).
+  profile once, one per day (days 1-3); the first only once the profile is an hour old (hourly
+  job `club-first-upvote`, Daniel 2026-12-08), and the team profiles never receive these
+  automatic upvotes themselves. Every upvote emails the owner (at most one upvote email per
+  profile per UTC day, respecting "tips and reports" preferences).
+- **Business / Website** (Daniel 2026-12-08): a Network Pro profile (team, Grow/Scale plan, Pro
+  membership; `proProfileSql` in `lib/club/pro.ts`) is labelled **Business**, every other one
+  **Website**. The product is called **Business Pro** in every language (code names stay `pro`).
+- **Spam profiles**: an administrator removes one with the X on its Explore card (state
+  `removed`, Restore in Admin -> Growth Club). Social networks and platforms
+  (`PLATFORM_HOSTS`, `lib/club/handles.ts`) never get a profile.
 - **Messages**: Free 10/day, paid 30/day (Pro also 30), per sending profile, per UTC day.
 - **Posts** go live immediately; anyone signed in can report one; an administrator removes it.
 - **Day-2 email** "get a dofollow link" to new non-paid owners on their second day, and once to
@@ -43,7 +51,7 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 
 | table | what | key rules |
 | --- | --- | --- |
-| `club_profiles` | one public profile per website (or per team blog profile) | `handle` unique (lowercase `[a-z0-9-]`, 2-40); `website_id` unique; `blog_profile_id` unique; `visibility` `visible`/`hidden` |
+| `club_profiles` | one public profile per website (or per team blog profile) | `handle` unique (lowercase `[a-z0-9-]`, 2-40); `website_id` unique; `blog_profile_id` unique; `visibility` `visible`/`hidden`/`removed` (+ `removed_at`, `removed_by`: an administrator took it out, migration `club_profile_removed`) |
 | `club_profile_upvotes` | one per voter per profile | voter = `voter_user_id`; a team profile's upvote also has `team_profile_id` (-> `blog_profiles`), one per team profile and profile (partial unique indexes, like `blog_post_upvotes`) |
 | `club_follows` | profile follows profile | unique pair, no self-follow |
 | `club_posts` | the feed | body 1-3000 chars, optional `link_url`; `report_count`/`reported_at`; `removed_at`/`removed_by` (admin); `deleted_at` (author) |
@@ -114,9 +122,10 @@ Public (marketing roots, all 6 languages, `force-dynamic`, nonce CSP via `src/pr
 | address | page | notes |
 | --- | --- | --- |
 | `/network`, `/<l>/network` | feed (the design's landing) | composer, posts, AdSense every 5 posts, right rail, left join panel for visitors |
-| `/network/explore`, `/<l>/network/explore` | directory | paid first, then upvotes; `?q=` search, `?category=` filter; AdSense in-list |
+| `/network/explore`, `/<l>/network/explore` | directory | Image Studio pinned, then Business, then Website, each by reputation; `?q=` search, `?category=` filter; AdSense in-list; the "Invite a business" banner (`invite-banner.tsx`, `?invite=1` opens its dialog); an administrator's X per card |
 | `/@<handle>`, `/<l>/@<handle>` | public profile | **rewrite** (next.config.ts `beforeFiles`) to `/network/u/<handle>` - `@` folders are parallel-route slots. Falls back to the old customer-story showcase when only a Customer Stories profile has that slug |
 | `/network/hide/<token>` | one-click hide page | GET shows a button (mail scanners must not hide anything); the POST hides every profile of the workspace |
+| `/network/signed-out?to=<page>` | route handler | a public Network page reached with a dead session cookie: clears the Better Auth cookies, sets `rgn_public` (60 s: the proxy does not rewrite meanwhile) and returns to the public page (`lib/club/member-view.ts`) |
 
 Redirects (permanent, all languages, `lib/seo/network-routes.ts` `networkRedirects`; rewrites `networkRewrites`):
 `/discover` -> `/network/explore`, `/discover/<slug>` -> `/@<slug>`. The backfill gives a website
@@ -143,7 +152,8 @@ in the app sidebar.
 | --- | --- | --- |
 | `club-ensure-profile` | event `club/profile.ensure` `{ websiteId }` (sent at the end of website analysis) | creates the website's profile if it has none |
 | `club-backfill` | event `club/backfill.requested` (admin button) | every listable website + team profiles; idempotent; then one `network_profile_live` email per workspace |
-| `club-daily` | cron `20 8 * * *` | ensures team profiles and profiles for websites of the last 3 days, `syncDofollow` all, team upvote round, upvote emails, day-2 offers |
+| `club-daily` | cron `20 8 * * *` | ensures team profiles and profiles for websites of the last 3 days, `syncDofollow` all, team upvote round (profiles at least an hour old, never team profiles), upvote emails, day-2 offers |
+| `club-first-upvote` | cron `5 * * * *` | a new member profile's first team upvote once it is an hour old (`FIRST_UPVOTE_MIN_AGE_MS`) |
 | `club-badge-weekly` | cron `0 5 * * 1` | fetches each non-paid profile's website, looks for a link to repget.com, sets `badge_ok`, re-syncs dofollow |
 
 Nothing here runs against production until the lead applies the migration and deploys; the
@@ -152,7 +162,9 @@ backfill only runs when an administrator presses its button.
 ## States
 
 - Profile: `visible` (listed, `/@handle` live) | `hidden` (not listed, `/@handle` 404s, owner
-  still sees it in the dashboard). Team profiles are never hidden by the backfill.
+  still sees it in the dashboard) | `removed` (an administrator's X: out of every list, the feed,
+  search and the sitemap, `/@handle` 404s for everyone, the owner can neither show it nor act as
+  it; Restore in Admin). Team profiles are never hidden by the backfill.
 - Link: `dofollow` (source plan/purchase/badge, `until` in the future, switch off) | `nofollow`.
 - Post: live | reported (still live, listed in admin) | removed (admin; hidden) | deleted (author).
 - Message: unread | read; reported (listed in admin).
@@ -178,8 +190,15 @@ backfill only runs when an administrator presses its button.
   header, bell) at the same address, as in the design's member view. The app pages (messages,
   notifications, ...) are in the dashboard shell too, and the app sidebar has a "Network" entry
   (lib/nav-items.ts).
-- **Acting profile.** A member with several websites acts as their first visible profile on the
-  public pages; the messages page has an "as" selector, and /network/profile?id= edits each.
+- **Acting profile** (`lib/club/acting-choice.ts`, Daniel 2026-12-08). The Network acts as the
+  profile of the website selected in the dashboard (the `site` cookie); the account popup in the
+  Network menu has an "Act as" switcher: a profile with a website becomes the selected website, one
+  without (a team profile) is remembered (`rgn_as`) while the same website stays selected. With
+  neither, the first visible profile. The messages page keeps its "as" selector.
+- **Feed slots** (`post-rules.ts feedSlots`): AdSense after every 5th post; "Businesses you might
+  like" (`businesses-carousel.tsx`, `lib/club/businesses.ts`) once after the 5th post of the
+  unfiltered feed, and the ad that would sit there moves one post down. A post's discussion page
+  carries the unit under the thread. Comments in the feed open in place (`thread-actions.ts`).
 - **Team upvotes** go to every visible profile created in the last 7 days (backfilled ones
   included), one team profile a day, the active blog profiles in their order (at most 3 -
   RepGet, Dumitru Culiuc, Image Studio; `TEAM_UPVOTERS`).
@@ -388,7 +407,7 @@ these classes, scoped like `network.css`).
 | `club_comments`, `club_comment_upvotes` | comments (one level of replies), "helpful" endorsements | body 1-1200; report/remove like posts; one endorsement per member |
 | `club_saves` | saved posts/profiles per member | `(user, type, id)` unique |
 | `club_notifications` | per profile | `(profile_id, dedupe_key)` unique (an upvote toggled twice notifies once) |
-| `club_polls`, `club_poll_votes` | poll options per post; votes | one vote per profile and poll (unique), never the author's |
+| `club_polls`, `club_poll_votes` | poll options per post; votes | one vote per profile and poll (unique), the author's own included (Daniel 2026-12-08) |
 | `club_challenge_progress` | joined/complete per profile and challenge | self-reported: no reputation |
 | `club_verifications` | domain ownership token + result | verified = `verified_at` set AND domain = the profile's current website domain |
 

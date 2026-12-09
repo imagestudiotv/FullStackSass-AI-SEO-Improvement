@@ -1,0 +1,600 @@
+/*
+ * "Review your profile" (client's design, 2026-12-08,
+ * repget-funnel-business-pro-preview.html, the review screen): the form on
+ * the left, the dark "RepGet Network" activation card on the right. The
+ * design's values, light and night.
+ */
+
+.main {
+  --card: #fff;
+  --ink: #131517;
+  --muted: #6d7177;
+  --line: #e4e3e1;
+  --accent: #c44b00;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: clamp(42px, 4.6vw, 64px);
+  max-width: 1270px;
+  margin: 0 auto;
+  padding: 25px 48px 80px;
+  color: var(--ink);
+}
+:global(.dark) .main {
+  --card: #202125;
+  --ink: #f4f4f3;
+  --muted: #a9adb2;
+  --line: #38393e;
+  --accent: #ff934d;
+}
+.main :where(button, a, input, textarea):focus-visible {
+  outline: 2px solid #ff8848;
+  outline-offset: 3px;
+}
+.left {
+  min-width: 0;
+}
+.steps {
+  margin: 0 0 14px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 750;
+  text-transform: uppercase;
+}
+.title {
+  margin: 0;
+  font-size: 39px;
+  font-weight: 750;
+  letter-spacing: -0.038em;
+  line-height: 1.13;
+}
+.intro {
+  max-width: 630px;
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  padding: 11px 13px;
+  border: 1px solid #d6ebde;
+  border-radius: 11px;
+  background: #edf7f1;
+  color: #157348;
+}
+.status > svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.status b {
+  display: block;
+  font-size: 12px;
+}
+.status small {
+  display: block;
+  margin-top: 2px;
+  color: #49725b;
+  font-size: 11px;
+  line-height: 1.45;
+}
+:global(.dark) .status {
+  border-color: #345340;
+  background: #203d30;
+  color: #9be2b8;
+}
+:global(.dark) .status small {
+  color: #b4d7c3;
+}
+.form {
+  margin-top: 18px;
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 65px;
+  height: 65px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 2px 6px #0000000b;
+  color: #242526;
+  font-size: 18px;
+  font-weight: 750;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  padding: 5px;
+  object-fit: contain;
+}
+.identityCopy {
+  flex: 1;
+  min-width: 0;
+}
+.identityCopy b {
+  font-size: 13px;
+}
+.identityCopy small {
+  display: block;
+  margin: 3px 0 7px;
+  color: var(--muted);
+  font-size: 10px;
+}
+.upload {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.field {
+  min-width: 0;
+  margin-bottom: 11px;
+}
+.field label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.field label small {
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.field input,
+.field textarea {
+  width: 100%;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  outline: none;
+  background: var(--card);
+  color: var(--ink);
+  font: inherit;
+  font-size: 16px;
+}
+.field input:focus,
+.field textarea:focus,
+.handle:focus-within {
+  border-color: #ff8848;
+  box-shadow: 0 0 0 3px #ff884819;
+}
+.field textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+.handle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-left: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+}
+.handle span {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+.field .handle input {
+  padding-left: 0;
+  border: 0;
+  box-shadow: none;
+}
+.note {
+  margin: 4px 0 15px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.error {
+  display: flex;
+  gap: 7px;
+  margin: 0 0 12px;
+  color: #b3261e;
+  font-size: 12px;
+}
+.publish {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 52px;
+  border: 1px solid #c44b00;
+  border-radius: 36px;
+  background: #c44b00;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 680;
+  cursor: pointer;
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.publish:not(:disabled):hover {
+  background: #a73e00;
+  box-shadow: 0 7px 20px #c44b0020;
+}
+.publish:disabled {
+  border-color: #969696;
+  background: #969696;
+  cursor: default;
+}
+.publish svg {
+  width: 17px;
+  height: 17px;
+}
+.back {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+  color: var(--muted);
+  font-size: 12px;
+  text-decoration: none;
+}
+.back svg {
+  width: 15px;
+  height: 15px;
+}
+
+/* ---------- The activation card ---------- */
+
+.preview {
+  position: sticky;
+  top: 24px;
+  min-width: 0;
+}
+.card {
+  position: relative;
+  overflow: hidden;
+  padding: 30px 32px 25px;
+  border: 1px solid #2d2d30;
+  border-radius: 22px;
+  background: radial-gradient(ellipse at 75% 38%, #36251f 0, transparent 58%), linear-gradient(140deg, #17181b, #202022 72%, #2c201c);
+  box-shadow: 0 24px 60px -45px #211d1a70;
+  color: #fff;
+}
+.cardTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.wordmark {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #ffb181;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1.75px;
+  text-transform: uppercase;
+}
+.wordmark svg {
+  width: 18px;
+  height: 18px;
+}
+.tier {
+  padding: 5px 11px;
+  border: 1px solid #ffffff26;
+  border-radius: 30px;
+  background: #ffffff09;
+  color: #dedddd;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.card.business .tier {
+  border-color: #ef985b66;
+  background: #ff985529;
+  color: #ffbc91;
+}
+.cardHead {
+  margin-top: 24px;
+}
+.cardHead h2 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(35px, 3.55vw, 52px);
+  font-weight: 770;
+  letter-spacing: -0.055em;
+  line-height: 1.04;
+}
+.cardHead h2 em {
+  display: block;
+  color: #ff9958;
+  font-style: normal;
+}
+.cardHead p {
+  max-width: 390px;
+  margin: 12px 0 0;
+  color: #bbb9b9;
+  font-size: 14px;
+  line-height: 1.65;
+}
+.art {
+  position: relative;
+  height: clamp(170px, 18vw, 220px);
+  margin: 6px -14px 0;
+}
+.art > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.center {
+  position: absolute;
+  z-index: 2;
+  top: 51%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 76px;
+  height: 76px;
+  border-radius: 23px;
+  background: linear-gradient(150deg, #ffad74, #eb702d);
+  box-shadow: 0 8px 26px #e9813a32, inset 0 0 0 1px #ffbd9355;
+  transform: translate(-50%, -50%);
+}
+.center svg {
+  width: 39px;
+  height: 39px;
+  color: #fff;
+  stroke-width: 1.5;
+}
+.orbit {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 11px;
+  border: 1px solid #ffffff25;
+  border-radius: 9px;
+  background: #28282b;
+  box-shadow: 0 5px 18px #0000001a;
+  color: #f5f2f0;
+  font-size: 11px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.orbit svg {
+  width: 15px;
+  height: 15px;
+  color: #ffac78;
+}
+.orbitA {
+  top: 18%;
+  left: 4%;
+}
+.orbitB {
+  top: 18%;
+  right: 4%;
+}
+.orbitC {
+  bottom: 16%;
+  left: 9%;
+}
+.orbitD {
+  right: 9%;
+  bottom: 16%;
+}
+.divider {
+  height: 1px;
+  margin-bottom: 20px;
+  background: #ffffff1a;
+}
+.benefitHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+.benefitHeading strong {
+  color: #fff;
+  font-size: 15px;
+  letter-spacing: -0.015em;
+}
+.benefitHeading span {
+  color: #ffa873;
+  font-size: 11px;
+  text-align: right;
+}
+.benefits {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 15px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.benefit {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+.benefit > span {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 31px;
+  height: 31px;
+  border: 1px solid #ffffff14;
+  border-radius: 9px;
+  background: #ffffff0b;
+  color: #ffb07d;
+}
+.benefit svg {
+  width: 16px;
+  height: 16px;
+}
+.benefit strong {
+  display: block;
+  color: #f9f8f7;
+  font-size: 12px;
+  line-height: 1.35;
+}
+.benefit small {
+  display: block;
+  margin-top: 3px;
+  color: #aaa9ab;
+  font-size: 11px;
+  line-height: 1.45;
+}
+.cardFoot {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-top: 23px;
+  padding-top: 18px;
+  border-top: 1px solid #ffffff1a;
+}
+.cardFoot > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  color: #93d6af;
+}
+.cardFoot strong {
+  color: #fff;
+  font-size: 12px;
+}
+.cardFoot p {
+  margin: 3px 0 0;
+  color: #b8b5b4;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+@media (max-width: 1050px) and (min-width: 761px) {
+  .main {
+    gap: 34px;
+    padding-right: 28px;
+    padding-left: 28px;
+  }
+  .card {
+    padding: 24px 23px;
+  }
+  .benefits {
+    gap: 12px 9px;
+  }
+  .art {
+    margin-right: -7px;
+    margin-left: -7px;
+  }
+  .orbit {
+    padding: 7px 8px;
+    font-size: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .main {
+    display: flex;
+    flex-direction: column;
+    gap: 31px;
+    max-width: 520px;
+    padding: 26px 20px 30px;
+  }
+  .title {
+    font-size: 31px;
+  }
+  .intro {
+    font-size: 13px;
+  }
+  .preview {
+    position: static;
+    width: 100%;
+  }
+  .card {
+    padding: 21px;
+    border-radius: 18px;
+  }
+  .cardHead {
+    margin-top: 18px;
+  }
+  .cardHead h2 {
+    font-size: 31px;
+  }
+  .cardHead p {
+    font-size: 12px;
+  }
+  .art {
+    display: none;
+  }
+  .divider {
+    margin: 18px 0 14px;
+  }
+  .benefitHeading strong {
+    font-size: 13px;
+  }
+  .benefits {
+    gap: 14px 9px;
+  }
+  .benefit > span {
+    width: 27px;
+    height: 27px;
+  }
+  .benefit strong {
+    font-size: 11px;
+  }
+  .benefit small {
+    font-size: 10px;
+  }
+  .cardFoot {
+    margin-top: 17px;
+    padding-top: 14px;
+  }
+}
+@media (max-width: 350px) {
+  .main {
+    padding-right: 15px;
+    padding-left: 15px;
+  }
+  .benefits {
+    grid-template-columns: 1fr;
+  }
+  .card {
+    padding: 17px;
+  }
+  .wordmark {
+    letter-spacing: 1px;
+  }
+  .cardHead h2 {
+    font-size: 28px;
+  }
+  .cardTop {
+    gap: 6px;
+  }
+}

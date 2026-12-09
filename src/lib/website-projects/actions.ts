@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { chargeCredits } from "@/lib/credits/spend";
 import { db } from "@/lib/db";
-import { addonPurchases, addons, websiteProjects } from "@/lib/db/schema";
+import { addonPurchases, addons, websiteProjectMessages, websiteProjects } from "@/lib/db/schema";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { format, plural } from "@/lib/i18n/format";
 import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
@@ -14,6 +14,7 @@ import { requireOrg } from "@/lib/tenant";
 import { hasOnlySharedWork } from "@/lib/websites/accessible";
 
 import { emailWebsiteProjectToAdmins } from "./notify";
+import { KIND_NAMES_EN, recordQuotePaid } from "./service";
 import {
   isWebsiteProjectKind,
   MAX_OPEN_QUOTE_REQUESTS,
@@ -127,6 +128,7 @@ export async function requestWebsiteQuote(input: WebsiteProjectRequestInput): Pr
       .where(and(eq(websiteProjects.organizationId, orgId), eq(websiteProjects.status, "quote_requested")));
     if (Number(waiting?.count ?? 0) >= MAX_OPEN_QUOTE_REQUESTS) return null;
 
+    const now = new Date();
     const [project] = await tx
       .insert(websiteProjects)
       .values({
@@ -136,12 +138,28 @@ export async function requestWebsiteQuote(input: WebsiteProjectRequestInput): Pr
         requestKey: data.requestKey,
         brief: data.brief,
         existingUrl: data.existingUrl,
+        domain: data.existingUrl ? new URL(data.existingUrl).hostname.replace(/^www./, "") : null,
         requirements: data.requirements,
         contactName: data.contactName,
         contactEmail: data.contactEmail,
         contactPhone: data.contactPhone,
+        lastMessageAt: now,
+        lastClientMessageAt: now,
+        clientReadAt: now,
       })
       .returning({ id: websiteProjects.id });
+    // The brief opens the project's conversation (lib/website-projects/service.ts).
+    await tx.insert(websiteProjectMessages).values({
+      projectId: project.id,
+      organizationId: orgId,
+      author: "client",
+      userId,
+      kind: "text",
+      body: data.requirements ? `${data.brief}
+
+${data.requirements}` : data.brief,
+      createdAt: now,
+    });
     return { id: project.id, created: true };
   });
   if (!outcome) return { ok: false, error: copy.tooManyOpen };
@@ -156,7 +174,7 @@ export async function requestWebsiteQuote(input: WebsiteProjectRequestInput): Pr
       body: copy.notify.requestedBody,
       href: WEBSITE_PROJECTS_PATH,
     });
-    await emailWebsiteProjectToAdmins({ organizationId: orgId, kindLabel: data.kind === "new" ? "New website" : "Website redesign", stage: "requested" });
+    await emailWebsiteProjectToAdmins({ organizationId: orgId, kindLabel: KIND_NAMES_EN[data.kind], stage: "requested", projectId: outcome.id });
   }
 
   revalidatePath(WEBSITE_PROJECTS_PATH);
@@ -191,7 +209,7 @@ export async function payWebsiteProject(projectId: string, expectedCredits: numb
   // Not a uuid, so it names no project: answered here rather than as a database error.
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(projectId)) return unavailable;
 
-  const outcome = await db.transaction(async (tx): Promise<PayProjectResult & { fresh?: boolean; kind?: string }> => {
+  const outcome = await db.transaction(async (tx): Promise<PayProjectResult & { fresh?: boolean; kind?: string; projectId?: string }> => {
     const [project] = await tx
       .select({
         id: websiteProjects.id,
@@ -257,12 +275,15 @@ export async function payWebsiteProject(projectId: string, expectedCredits: numb
       creditsPaid: price,
       status: "paid",
     });
+    const paidAt = new Date();
     await tx
       .update(websiteProjects)
-      .set({ status: "paid", creditsPaid: price, paidAt: new Date(), updatedAt: new Date() })
+      .set({ status: "paid", creditsPaid: price, paidAt, updatedAt: paidAt })
       .where(eq(websiteProjects.id, project.id));
+    // The workspace moves on: the next stage, the quote marked paid, a line in the conversation.
+    await recordQuotePaid(tx, { id: project.id, organizationId: orgId }, price, paidAt);
 
-    return { ok: true, credits: price, fresh: true, kind: project.kind };
+    return { ok: true, credits: price, fresh: true, kind: project.kind, projectId: project.id };
   });
 
   if (!outcome.ok) return outcome;
@@ -278,8 +299,9 @@ export async function payWebsiteProject(projectId: string, expectedCredits: numb
     });
     await emailWebsiteProjectToAdmins({
       organizationId: orgId,
-      kindLabel: outcome.kind === "new" ? "New website" : "Website redesign",
+      kindLabel: KIND_NAMES_EN[isWebsiteProjectKind(outcome.kind) ? outcome.kind : "new"],
       stage: "paid",
+      projectId: outcome.projectId,
       credits: outcome.credits,
     });
     refresh();

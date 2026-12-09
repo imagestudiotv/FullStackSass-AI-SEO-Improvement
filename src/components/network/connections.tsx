@@ -11,6 +11,7 @@ import { formatNumber } from "@/lib/i18n/format";
 
 import { Avatar } from "./avatar";
 import { FollowButton } from "./buttons";
+import { useFollowChange } from "./follow-sync";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { RankButton, type RankCopy } from "./rank-button";
@@ -63,6 +64,10 @@ export function ConnectionsButton({
   const [open, setOpen] = useState<ConnectionKind | null>(null);
   const [people, setPeople] = useState<Connection[] | null>(null);
   const [pending, start] = useTransition();
+  // A Follow button on the page changed this member's followers (follow-sync.ts): the count follows at once.
+  const [followers, setFollowers] = useState(counts.followers);
+  useFollowChange(member.id, (change) => setFollowers(change.followers));
+  const shown = { ...counts, followers };
   const load = (which: ConnectionKind) => {
     setOpen(which);
     setPeople(null);
@@ -75,12 +80,12 @@ export function ConnectionsButton({
     variant === "explore" ? (
       <button type="button" className="launch-vote explore-followers" title={copy.viewFollowers} onClick={() => load(kind)}>
         <Icon name="users" />
-        <b>{formatNumber(counts.followers, locale)}</b>
+        <b>{formatNumber(shown.followers, locale)}</b>
         <span>{copy.followers}</span>
       </button>
     ) : (
       <button type="button" className="profile-stat-button" onClick={() => load(kind)}>
-        <b>{formatNumber(kind === "followers" ? counts.followers : counts.following, locale)}</b> {kind === "followers" ? copy.statFollowers : copy.statFollowing}
+        <b>{formatNumber(kind === "followers" ? shown.followers : shown.following, locale)}</b> {kind === "followers" ? copy.statFollowers : copy.statFollowing}
       </button>
     );
   return (
@@ -98,7 +103,7 @@ export function ConnectionsButton({
           <div className="connection-toggle">
             {(["followers", "following"] as const).map((which) => (
               <button key={which} type="button" className={which === open ? "active" : ""} onClick={() => which !== open && load(which)}>
-                {which === "followers" ? copy.followers : copy.following} <b>{formatNumber(counts[which], locale)}</b>
+                {which === "followers" ? copy.followers : copy.following} <b>{formatNumber(shown[which], locale)}</b>
               </button>
             ))}
           </div>

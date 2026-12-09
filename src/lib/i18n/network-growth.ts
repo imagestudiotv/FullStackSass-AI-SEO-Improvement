@@ -110,7 +110,7 @@ const en: GrowthCopy = {
   analytics: {
     exportCsv: "Export CSV",
     exportTitle: "Unlock analytics export",
-    exportBody: "CSV export is a Network Pro feature.",
+    exportBody: "CSV export is a Business Pro feature.",
     explorePro: "Explore Pro",
     allTime: "All time",
     followers: "Followers",
@@ -131,7 +131,7 @@ const en: GrowthCopy = {
     referralPending: "Pending",
     referralCredits: "Credits earned",
     referralRp: "Reputation earned",
-    referralLocked: "See who joined through your invitation link and what it earned you with Network Pro.",
+    referralLocked: "See who joined through your invitation link and what it earned you with Business Pro.",
     referralInvite: "Invite friends",
     csvMetric: "Metric",
     csvPeriod: "Period",

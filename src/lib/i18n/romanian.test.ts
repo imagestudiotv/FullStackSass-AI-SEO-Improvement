@@ -50,6 +50,9 @@ import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { CASE_STUDY_COPY } from "@/lib/marketing/case-study-image-studio";
 import { ABOUT_COPY } from "@/lib/marketing/about/copy";
 import { WEBSITE_CREATION_COPY } from "@/lib/marketing/website-creation/copy";
+import { WEBSITE_IMPROVEMENTS_COPY } from "@/lib/marketing/website-improvements/copy";
+import { FUNNEL_COPY } from "@/lib/marketing/website-funnel/copy";
+import { WORKSPACE_UI_COPY } from "@/lib/i18n/website-workspace-ui";
 import { partnerCopy } from "@/lib/partners/presentation/copy";
 import { PAYOUT_STATUS_COPY } from "@/lib/partners/presentation/payout-status-copy";
 import { docsUi, integrationDocs } from "@/lib/publishing/docs";
@@ -88,6 +91,9 @@ const COPIES: [string, (locale: "en" | "ro") => unknown][] = [
   ["partners", partnerCopy],
   ["payout status", (l) => PAYOUT_STATUS_COPY[l]],
   ["website creation", (l) => WEBSITE_CREATION_COPY[l]],
+  ["website improvements", (l) => WEBSITE_IMPROVEMENTS_COPY[l]],
+  ["website funnel", (l) => FUNNEL_COPY[l]],
+  ["website project workspace", (l) => WORKSPACE_UI_COPY[l]],
   ["about page", (l) => ABOUT_COPY[l]],
   ["case study", (l) => CASE_STUDY_COPY[l]],
   ["audit", (l) => AUDIT_COPY[l]],

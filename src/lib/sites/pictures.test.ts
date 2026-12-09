@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { siteImages } from "@/lib/db/schema";
+import { articles, siteImages } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -19,7 +19,7 @@ vi.mock("@/lib/ai/client", () => ({
   isAiConfigured: () => ai.configured,
 }));
 
-import { CANDIDATES_SHOWN, chooseLibraryPictures, rankCandidates, usable } from "./pictures";
+import { CANDIDATES_SHOWN, chooseLibraryPictures, pictureKey, picturesUsedBefore, rankCandidates, usable } from "./pictures";
 
 let test: TestDb;
 let websiteId = "";
@@ -96,5 +96,57 @@ describe("pictures from the site's library", () => {
     await test.db.insert(siteImages).values({ ...LIBRARY[2], websiteId });
     expect(await chooseLibraryPictures({ websiteId, title: "Anything", keyword: null, language: "English", sections: [] })).toBeNull();
     expect(ai.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("pictures the website already used (client, 2026-12-08)", () => {
+  const usedOn = async (values: { imageUrl?: string | null; bodyHtml?: string | null; createdAt: Date }) => {
+    const [article] = await test.db.insert(articles).values({ websiteId, title: "Earlier article", ...values }).returning({ id: articles.id });
+    return article.id;
+  };
+  beforeEach(async () => {
+    await test.client.exec("delete from articles;");
+  });
+
+  it("spells one picture one way: scheme, www, query and WordPress size suffix ignored", () => {
+    expect(pictureKey("https://www.Studio.test/uploads/boat-1024x683.jpg?ver=2")).toBe(pictureKey("http://studio.test/uploads/boat.jpg"));
+    expect(pictureKey("https://studio.test/uploads/boat-scaled.jpg")).toBe("studio.test/uploads/boat.jpg");
+    expect(pictureKey("https://studio.test/uploads/boat-2.jpg")).not.toBe(pictureKey("https://studio.test/uploads/boat.jpg"));
+  });
+
+  it("are found in earlier covers and article text, the article being written left out", async () => {
+    await usedOn({ imageUrl: LIBRARY[0].url, createdAt: new Date("2026-12-04T09:00:00Z") });
+    const current = await usedOn({
+      bodyHtml: `<p>x</p><figure><img alt="v" src="https://studio.test/uploads/villa-balbianello-ceremony-1024x683.jpg" width="1024"></figure>`,
+      createdAt: new Date("2026-12-05T09:00:00Z"),
+    });
+    const used = await picturesUsedBefore(websiteId);
+    expect([...used.keys()].sort()).toEqual([pictureKey(LIBRARY[0].url), pictureKey(LIBRARY[1].url)].sort());
+    expect(used.get(pictureKey(LIBRARY[1].url))).toBe(new Date("2026-12-05T09:00:00Z").getTime());
+    expect([...(await picturesUsedBefore(websiteId, current)).keys()]).toEqual([pictureKey(LIBRARY[0].url)]);
+  });
+
+  it("never gives the cover an earlier article had while an unused picture remains", async () => {
+    // imagestudio.com, 4 and 5 December: the best match was the cover both days.
+    await usedOn({ imageUrl: LIBRARY[0].url, createdAt: new Date("2026-12-04T09:00:00Z") });
+    ai.create.mockRejectedValueOnce(new Error("overloaded"));
+    const chosen = await chooseLibraryPictures({ websiteId, title: "Lake Como boat tour for couples", keyword: null, language: "English", sections: SECTIONS });
+    expect(chosen?.cover?.remoteId).not.toBe(1);
+    expect(chosen?.cover).toBeTruthy();
+
+    answer({ cover: { picture: 1, alt: "x" }, sections: [] });
+    await chooseLibraryPictures({ websiteId, title: "Lake Como boat tour", keyword: null, language: "English", sections: SECTIONS });
+    const request = ai.create.mock.calls.at(-1)![0] as { messages: { content: string }[] };
+    expect(request.messages[0].content).not.toContain("Couple on a wooden boat");
+  });
+
+  it("every picture used: the least recently used come back, the last ones do not", async () => {
+    await usedOn({ imageUrl: LIBRARY[0].url, createdAt: new Date("2026-12-01T09:00:00Z") });
+    await usedOn({ imageUrl: LIBRARY[1].url, createdAt: new Date("2026-12-02T09:00:00Z") });
+    await usedOn({ imageUrl: LIBRARY[4].url, createdAt: new Date("2026-12-03T09:00:00Z") });
+    ai.create.mockRejectedValueOnce(new Error("overloaded"));
+    const chosen = await chooseLibraryPictures({ websiteId, title: "Castle wedding in Tuscany", keyword: null, language: "English", sections: [] });
+    // Three used: the two least recently used are offered, the castle (used last) is not.
+    expect([1, 2]).toContain(chosen?.cover?.remoteId);
   });
 });

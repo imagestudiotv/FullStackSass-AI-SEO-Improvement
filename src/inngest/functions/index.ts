@@ -19,6 +19,7 @@ import { collectAuthority } from "./collect-authority";
 import { generateArticle } from "./generate-article";
 import { importAnalytics, importAnalyticsDaily } from "./import-analytics";
 import { indexArticles } from "./index-articles";
+import { findLiveArticles } from "./find-live-articles";
 import { partnerCommissionsSweep, partnerProviderEvent, partnerTiersDaily } from "./partner-commissions";
 import { partnerApplicationNotice, partnerWelcome } from "./partner-onboarding";
 import { partnerPayoutsMonthly, partnerPayoutsSweep, partnerSettlementExecute } from "./partner-payouts";
@@ -37,7 +38,8 @@ import { verifyBacklinks } from "./verify-backlinks";
 import { publishSocialPost, socialSuggestionsDaily, suggestSocial } from "./social-media";
 import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, videoIdeasDaily } from "./videos";
 import { chatCleanupDaily } from "./chat";
-import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile } from "./club";
+import { websiteProjectFilesCleanup } from "./website-project-files";
+import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstUpvote } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
 import { crispDigestDaily } from "./support-crisp";
@@ -49,6 +51,8 @@ export const functions = [
   clubEnsureProfile,
   clubBackfill,
   clubDaily,
+  // A new Network profile's first team upvote, an hour after it is created.
+  clubFirstUpvote,
   clubBadgeWeekly,
   // The Network's paid side: Pro's monthly promo credits.
   clubPayDaily,
@@ -73,6 +77,7 @@ export const functions = [
   billingMaintenance,
   collectAuthority,
   indexArticles,
+  findLiveArticles,
   blogAutopilotRun,
   blogAutopilotSchedule,
   blogTeamEngagement,
@@ -96,6 +101,8 @@ export const functions = [
   publishVideoJob,
   videoFollowupDaily,
   chatCleanupDaily,
+  // Website project files, six months after the project ends (lib/website-projects/service.ts).
+  websiteProjectFilesCleanup,
   // The daily Crisp digest to the admins; inert without the Crisp API token (lib/support/crisp-digest.ts).
   crispDigestDaily,
   // Lifecycle emails (docs/emails.md): nothing is sent until Admin -> Emails is switched on.

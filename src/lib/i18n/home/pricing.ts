@@ -31,6 +31,20 @@ export type PricingCopy = {
   posts: string;
   getStarted: string;
   packages: Record<HomePackageId, { label: string; intro: string; bullets: string[] }>;
+  /**
+   * The Grow + Visibility band under the packages (client, 2026-12-08,
+   * step-34 design: "Featured offer"). {articles}, {posts} and {terms} are the
+   * grow_visibility row's limits and {price} its price - never written here.
+   */
+  offer: {
+    kicker: string;
+    title: string;
+    body: string;
+    perMonth: string;
+    cta: string;
+    /** The button's accessible name. */
+    ctaLabel: string;
+  };
   moreTitle: string;
   moreBody: string;
   talk: string;
@@ -92,6 +106,7 @@ const en: PricingCopy = {
       ],
     },
   },
+  offer: { kicker: "Featured offer", title: "Grow + Visibility.", body: "{articles} articles, {posts} social posts and {terms} search terms, plus exposure through RepGet's blog, social channels, email audience and Network business club.", perMonth: "/ mo", cta: "Explore offer", ctaLabel: "Explore Grow plus Visibility, a direct purchase offer at {price} per month" },
   moreTitle: "Need more capacity or a website built for you?",
   moreBody: "Add more social posts, backlink credits, website design credits or additional brand workspaces as your business grows.",
   talk: "Talk to our team",
@@ -151,6 +166,7 @@ const es: PricingCopy = {
       ],
     },
   },
+  offer: { kicker: "Oferta destacada", title: "Grow + Visibility.", body: "{articles} artículos, {posts} publicaciones sociales y {terms} términos de búsqueda, además de visibilidad en el blog, las redes sociales, la audiencia de email y el club de empresas de Network de RepGet.", perMonth: "/ mes", cta: "Ver la oferta", ctaLabel: "Ver Grow plus Visibility, una oferta de compra directa a {price} al mes" },
   moreTitle: "¿Necesita más capacidad o un sitio web hecho para usted?",
   moreBody: "Añada más publicaciones en redes, créditos de backlinks, créditos de diseño web o espacios de marca adicionales a medida que crece su negocio.",
   talk: "Hable con nuestro equipo",
@@ -210,6 +226,7 @@ const fr: PricingCopy = {
       ],
     },
   },
+  offer: { kicker: "Offre à la une", title: "Grow + Visibility.", body: "{articles} articles, {posts} publications sociales et {terms} termes de recherche, plus une visibilité sur le blog, les réseaux sociaux, l’audience e-mail et le club d’entreprises Network de RepGet.", perMonth: "/ mois", cta: "Voir l’offre", ctaLabel: "Voir Grow plus Visibility, une offre d’achat direct à {price} par mois" },
   moreTitle: "Besoin de plus de capacité ou d’un site web conçu pour vous ?",
   moreBody: "Ajoutez des publications sociales, des crédits backlinks, des crédits de création de site ou des espaces de marque supplémentaires à mesure que votre activité grandit.",
   talk: "Parler à notre équipe",
@@ -269,6 +286,7 @@ const it: PricingCopy = {
       ],
     },
   },
+  offer: { kicker: "Offerta in evidenza", title: "Grow + Visibility.", body: "{articles} articoli, {posts} post social e {terms} termini di ricerca, più visibilità sul blog, sui canali social, presso il pubblico email e nel business club Network di RepGet.", perMonth: "/ mese", cta: "Scopra l’offerta", ctaLabel: "Scopra Grow plus Visibility, un’offerta ad acquisto diretto a {price} al mese" },
   moreTitle: "Le serve più capacità o un sito web realizzato per Lei?",
   moreBody: "Aggiunga altri post social, crediti backlink, crediti per il design del sito o spazi di brand aggiuntivi man mano che la Sua attività cresce.",
   talk: "Parli con il nostro team",
@@ -328,6 +346,7 @@ const de: PricingCopy = {
       ],
     },
   },
+  offer: { kicker: "Empfohlenes Angebot", title: "Grow + Visibility.", body: "{articles} Artikel, {posts} Social-Media-Beiträge und {terms} Suchbegriffe, dazu Sichtbarkeit über den Blog, die Social-Media-Kanäle, das E-Mail-Publikum und den Network-Business-Club von RepGet.", perMonth: "/ Monat", cta: "Angebot ansehen", ctaLabel: "Grow plus Visibility ansehen, ein Direktkauf-Angebot für {price} pro Monat" },
   moreTitle: "Mehr Kapazität oder eine Website, die für Sie erstellt wird?",
   moreBody: "Fügen Sie weitere Social-Posts, Backlink-Credits, Webdesign-Credits oder zusätzliche Marken-Workspaces hinzu, während Ihr Unternehmen wächst.",
   talk: "Mit unserem Team sprechen",
@@ -387,6 +406,7 @@ const ro: PricingCopy = {
       ],
     },
   },
+  offer: { kicker: "Ofertă recomandată", title: "Grow + Visibility.", body: "{articles} articole, {posts} postări sociale și {terms} termeni de căutare, plus expunere prin blogul RepGet, canalele sociale, publicul de email și clubul de afaceri Network.", perMonth: "/ lună", cta: "Vezi oferta", ctaLabel: "Vezi Grow plus Visibility, o ofertă cu cumpărare directă la {price} pe lună" },
   moreTitle: "Aveți nevoie de mai multă capacitate sau de un site făcut pentru dumneavoastră?",
   moreBody: "Adăugați mai multe postări sociale, credite pentru backlinkuri, credite pentru design de site sau spații de lucru suplimentare pentru alte branduri, pe măsură ce afacerea crește.",
   talk: "Vorbiți cu echipa noastră",

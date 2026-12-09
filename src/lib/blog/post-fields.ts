@@ -248,13 +248,13 @@ export function cleanBlogPost(input: BlogPostInput, publishing: boolean): CleanB
   if (tooLong) {
     throw new BlogPostError(`The secondary keyword "${tooLong.slice(0, 40)}…" is too long - keep each one under ${SEARCH_LIMITS.keyword} characters`);
   }
-  const bodyHtml = sanitizeHtml(String(input.bodyHtml ?? ""), { siteHosts: blogSiteHosts() });
+  const bodyHtml = sanitizeHtml(String(input.bodyHtml ?? ""), { siteHosts: blogSiteHosts(), followAllLinks: true });
 
   const faqRows = Array.isArray(input.faqs) ? input.faqs.slice(0, 30) : [];
   const faqs: BlogFaq[] = [];
   for (const [index, faq] of faqRows.entries()) {
     const question = String(faq?.question ?? "").trim().slice(0, 300);
-    const answer = sanitizeHtml(String(faq?.answer ?? "").trim(), { siteHosts: blogSiteHosts() });
+    const answer = sanitizeHtml(String(faq?.answer ?? "").trim(), { siteHosts: blogSiteHosts(), followAllLinks: true });
     // An answer without a word in it ("<p></p>" from an emptied editor) is no answer.
     if (!question && !hasText(answer)) continue;
     if (!question || !hasText(answer)) throw new BlogPostError("Each FAQ needs both a question and an answer");

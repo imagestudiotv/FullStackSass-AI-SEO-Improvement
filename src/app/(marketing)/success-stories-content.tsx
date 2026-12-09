@@ -14,11 +14,13 @@ import { Card, CardContent } from "@/components/ui/card";
 import { businessInitial } from "@/lib/blog/business";
 import { CUSTOMER_STORIES_COPY } from "@/lib/i18n/blog-engagement";
 import { localePath, type Locale } from "@/lib/i18n/config";
-import { format, formatDate, formatNumber } from "@/lib/i18n/format";
+import { format, formatDate } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import { SUCCESS_STORY_COPY } from "@/lib/i18n/success-stories";
 import { CASE_STUDY_COPY, CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 import { TRIAL_DAYS } from "@/lib/plans/features";
+import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
+import { fallbackLang, inLocale, type CaseStudySettings } from "@/lib/success-stories/image-studio-fields";
 import type { StoryCard } from "@/lib/success-stories/order";
 
 /**
@@ -56,9 +58,12 @@ export function SuccessStoriesContent({
   t,
   locale,
   stories = [],
+  imageStudio,
 }: {
   t: Messages;
   locale: Locale;
+  /** Image Studio's figures and dates from Admin -> Success stories -> Image Studio (lib/success-stories/image-studio-read.ts); none: the October ones. The card shows the figures ticked for the homepage card, with the page's labels. */
+  imageStudio?: CaseStudySettings;
   /** The stories after Image Studio's, in order (lib/success-stories/stories.ts otherStoryCards). */
   stories?: StoryCard[];
 }) {
@@ -66,7 +71,10 @@ export function SuccessStoriesContent({
   const more = SUCCESS_STORY_COPY[locale];
   const byline = CUSTOMER_STORIES_COPY[locale];
   const study = CASE_STUDY_COPY[locale];
-  const n = (value: number) => formatNumber(value, locale);
+  const caseStudy = imageStudio ?? imageStudioDefaults();
+  const cardFigures = caseStudy.figures
+    .filter((figure) => figure.onCard)
+    .map((figure) => ({ value: figure.value, label: inLocale(figure.label, locale), lang: fallbackLang(figure.label, locale) }));
   const day = (iso: string) =>
     formatDate(new Date(`${iso}T00:00:00Z`), locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 
@@ -87,26 +95,18 @@ export function SuccessStoriesContent({
           <h2 className="mt-3 text-2xl font-semibold tracking-tight">Image Studio</h2>
           <p className="mt-2 max-w-2xl text-muted-foreground">{study.card.summary}</p>
           <dl className="mt-6 grid gap-4 sm:grid-cols-3">
-            {[
-              { value: n(IMAGE_STUDIO.dayOne.keywords), label: study.figures.keywords },
-              {
-                value: n(IMAGE_STUDIO.writtenArticles),
-                label: format(study.figures.written, {
-                  live: n(IMAGE_STUDIO.liveArticles.length),
-                  scheduled: n(IMAGE_STUDIO.writtenArticles - IMAGE_STUDIO.liveArticles.length),
-                }),
-              },
-              { value: `≈ ${n(IMAGE_STUDIO.baseline.clicks)}`, label: study.figures.clicks },
-            ].map((figure) => (
-              <div key={figure.label} className="flex flex-col-reverse gap-0.5">
-                <dt className="text-sm text-muted-foreground">{figure.label}</dt>
+            {cardFigures.map((figure, index) => (
+              <div key={index} className="flex flex-col-reverse gap-0.5">
+                <dt lang={figure.lang} className="text-sm text-muted-foreground">
+                  {figure.label}
+                </dt>
                 <dd className="font-mono text-2xl font-medium tabular-nums">{figure.value}</dd>
               </div>
             ))}
           </dl>
           <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
             <p className="text-sm text-muted-foreground">
-              {format(study.card.meta, { start: day(IMAGE_STUDIO.started), updated: day(IMAGE_STUDIO.updated) })}
+              {format(study.card.meta, { start: day(IMAGE_STUDIO.started), updated: day(caseStudy.updatedOn) })}
             </p>
             <Button asChild>
               <Link href={localePath(locale, CASE_STUDY_PATH)}>

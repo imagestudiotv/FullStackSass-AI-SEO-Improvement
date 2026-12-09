@@ -3,8 +3,8 @@
 import type { Messages } from "@/lib/i18n/messages";
 import Link from "next/link";
 import {
-  ArrowLeft,
   ArrowRight,
+  CircleCheck,
   Eye,
   EyeOff,
   KeyRound,
@@ -19,12 +19,15 @@ import { toast } from "sonner";
 
 import { authClient } from "@/lib/auth-client";
 import { localAuthRedirect } from "@/lib/auth/local-origin";
-import { authSwitchHref, googleErrorPath, safeNext } from "@/lib/auth/next";
+import { authSwitchHref, googleErrorPath } from "@/lib/auth/next";
+import { isNetworkSource, newUserPath, signedInPath, withNetworkSource } from "@/lib/auth/new-user";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
 import { Button } from "@/components/ui/button";
 import { GoogleMark } from "@/components/google-mark";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import styles from "@/components/auth/sign-in-compact.module.css";
+import type { NetworkSignUpCopy } from "@/lib/i18n/network-funnel";
 
 /**
  * What Better Auth's OAuth error codes mean to a customer.
@@ -62,8 +65,15 @@ export function AuthForm({
   mode,
   initialEmail = "",
   t,
+  network: networkCopy = null,
 }: {
   mode: "sign-in" | "sign-up";
+  /**
+   * The Network's sign-up words (client, 2026-12-08: "Create your free
+   * Network account", "Join the Network"), given by the page for
+   * /sign-up?source=network; null for every other sign-up.
+   */
+  network?: NetworkSignUpCopy | null;
   /**
    * The address an invitation was sent to, read from ?email= by the PAGE.
    *
@@ -149,8 +159,20 @@ export function AuthForm({
    * unknown visitor to sign-up returns them to the invitation once they
    * have an account, instead of stranding them on the dashboard with no
    * idea what they were invited to.
+   *
+   * From the Network's own links (?source=network): signing in returns to
+   * the Network, a new account starts the Network funnel at the website step
+   * (lib/auth/new-user.ts), and the switch link keeps the marker.
    */
-  const next = safeNext(searchParams.get("next"));
+  const network = isNetworkSource(searchParams.get("source"));
+  const next = signedInPath(searchParams.get("next"), network);
+  /**
+   * Where a NEW account lands. A Google sign-up from the Network's feed used
+   * to land in the feed with no website: its ?next= was Google's only
+   * callback. Google now gets it as newUserCallbackURL, and an email sign-up
+   * goes there directly.
+   */
+  const newUser = newUserPath(searchParams.get("next"), network);
 
   useEffect(() => {
     const code = searchParams.get("error");
@@ -206,14 +228,15 @@ export function AuthForm({
 
   // Start one fresh authenticated request. push + refresh rendered the
   // expensive dashboard twice and could retain the previous anonymous cache.
-  const enterApp = () => window.location.assign(next);
+  const enterApp = () => window.location.assign(isSignUp ? newUser : next);
 
   async function handleGoogle() {
     await runRequest(
       () => authClient.signIn.social({
         provider: "google",
         callbackURL: next,
-        errorCallbackURL: googleErrorPath(next),
+        newUserCallbackURL: newUser,
+        errorCallbackURL: network ? withNetworkSource(googleErrorPath(next)) : googleErrorPath(next),
       }),
       () => {}, // Better Auth performs the OAuth redirect.
       "Google sign-in failed",
@@ -263,6 +286,206 @@ export function AuthForm({
     );
   }
 
+  /** The legal line, its two documents linked (in English: /terms, /privacy). */
+  const legal = t.legal.split(/(\{terms\}|\{privacy\})/).map((part, index) =>
+    part === "{terms}" || part === "{privacy}" ? (
+      <Link key={index} href={part === "{terms}" ? "/terms" : "/privacy"} className="underline underline-offset-2">
+        {part === "{terms}" ? t.terms : t.privacy}
+      </Link>
+    ) : (
+      part
+    ),
+  );
+
+  /*
+    The switch keeps ?next= and the address. It was a bare link, so an
+    invitee sent to sign-up who already had an account and pressed
+    "Sign in" - or sent to sign-in by "Sign in as someone else" with no
+    account yet and pressed "Sign up" - arrived on a form that had
+    forgotten both, finished there, and never saw the invitation again.
+    `email` is whatever is in the field now, which starts as the invited
+    address. See authSwitchHref. The Network's marker goes with them.
+  */
+  const switchBase = authSwitchHref(isSignUp ? "/sign-in" : "/sign-up", searchParams.get("next"), email);
+  const switchHref = network ? withNetworkSource(switchBase) : switchBase;
+
+  if (!isSignUp) {
+    /*
+      SIGN-IN: the client's compact design (2026-12-08,
+      repget-sign-in-compact.html), its classes in
+      components/auth/sign-in-compact.module.css. The behaviour is the one
+      above: Google, a password, or a code by email (which is also the way
+      back in for a forgotten password), and the code-entry step.
+    */
+    return (
+      <div>
+        <p className={styles.eyebrow}>{t.signInEyebrow}</p>
+        <h1 className={styles.title}>{t.signInTitle}</h1>
+        <p className={styles.sub}>{t.signInSub}</p>
+
+        <button type="button" className={styles.google} onClick={handleGoogle} disabled={googlePending || pending}>
+          {googlePending ? (
+            <>
+              <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+              {t.redirecting}
+            </>
+          ) : (
+            <>
+              <GoogleMark className="size-[19px]" />
+              {t.continueWithGoogle}
+              <ArrowRight className={styles.googleArrow} size={17} strokeWidth={1.5} aria-hidden="true" />
+            </>
+          )}
+        </button>
+
+        <div className={styles.separator}>{t.orContinueWithEmail}</div>
+
+        {method === "code" && codeSent ? (
+          <form onSubmit={handleVerifyCode}>
+            <label className={styles.label} htmlFor="otp">
+              {t.codeLabel}
+            </label>
+            <div className={`${styles.field} ${styles.codeInput}`}>
+              <KeyRound size={17} strokeWidth={1.5} aria-hidden="true" />
+              <input
+                id="otp"
+                value={code}
+                // Digits only, never more than six: a pasted code often carries a space or its sentence.
+                onChange={(event) => setCode(event.target.value.replace(/\D/g, "").slice(0, 6))}
+                placeholder={t.codePlaceholder}
+                autoComplete="one-time-code"
+                inputMode="numeric"
+                autoFocus
+                required
+              />
+            </div>
+            <p className={styles.help}>{t.codeHelp.replace("{email}", email.trim())}</p>
+            <button type="submit" className={styles.primary} disabled={pending || code.length < 6}>
+              {pending ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                  {t.verifying}
+                </>
+              ) : (
+                <>
+                  {t.verifyCode}
+                  <ArrowRight size={17} strokeWidth={1.7} aria-hidden="true" />
+                </>
+              )}
+            </button>
+            {/* Both ways out: a code that never arrives is the common failure. */}
+            <div className={styles.codeLinks}>
+              <button type="button" className={styles.codeLink} onClick={handleRequestCode} disabled={pending}>
+                {t.resendCode}
+              </button>
+              <button
+                type="button"
+                className={styles.codeLink}
+                onClick={() => {
+                  setCodeSent(false);
+                  setCode("");
+                }}
+                disabled={pending}
+              >
+                {t.useDifferentEmail}
+              </button>
+            </div>
+          </form>
+        ) : (
+          <>
+            {/* In code mode Enter in the address asks for the code (it used to try a password sign-in with none). */}
+            <form
+              onSubmit={
+                method === "code"
+                  ? (event) => {
+                      event.preventDefault();
+                      void handleRequestCode();
+                    }
+                  : handleSubmit
+              }
+            >
+              <label className={styles.label} htmlFor="email">
+                {t.email}
+              </label>
+              <div className={styles.field}>
+                <Mail size={17} strokeWidth={1.5} aria-hidden="true" />
+                <input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder={t.emailPlaceholder}
+                  autoComplete="email"
+                  required
+                />
+              </div>
+              {/* Hidden, not disabled, in code mode: a greyed field beside "send a code" reads as broken. */}
+              {method === "password" ? (
+                <>
+                  <label className={styles.label} htmlFor="password">
+                    {t.password}
+                  </label>
+                  <div className={styles.field}>
+                    <Lock size={17} strokeWidth={1.5} aria-hidden="true" />
+                    <input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      autoComplete="current-password"
+                      required
+                    />
+                    <button
+                      type="button"
+                      className={styles.eye}
+                      onClick={() => setShowPassword((shown) => !shown)}
+                      aria-label={showPassword ? t.hidePassword : t.showPassword}
+                      aria-pressed={showPassword}
+                    >
+                      {showPassword ? <EyeOff size={18} strokeWidth={1.5} aria-hidden="true" /> : <Eye size={18} strokeWidth={1.5} aria-hidden="true" />}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {/* One button, two jobs: sign in, or ask for a code. The primary action never moves. */}
+              <button
+                type={method === "password" ? "submit" : "button"}
+                onClick={method === "code" ? handleRequestCode : undefined}
+                className={styles.primary}
+                disabled={pending || googlePending}
+              >
+                {pending ? (
+                  <>
+                    <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                    {method === "code" ? t.sendingCode : t.signingIn}
+                  </>
+                ) : (
+                  <>
+                    {method === "code" ? t.sendCode : t.signIn}
+                    <ArrowRight size={17} strokeWidth={1.7} aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </form>
+            <button
+              type="button"
+              className={styles.codeLink}
+              onClick={() => setMethod((current) => (current === "password" ? "code" : "password"))}
+            >
+              {method === "password" ? t.emailMeACode : t.usePasswordInstead}
+            </button>
+          </>
+        )}
+
+        <p className={styles.terms}>{legal}</p>
+        <p className={styles.signup}>
+          {t.noAccount} <Link href={switchHref}>{t.signUp}</Link>
+        </p>
+      </div>
+    );
+  }
+
+  // SIGN-UP: the form as it was; the Network's words when it came from the Network.
   return (
     <div>
       {/*
@@ -271,19 +494,13 @@ export function AuthForm({
         line and switch around Italian fields (found by the Italian landing
         page's E2E, 2026-11-17).
       */}
-      <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-        {isSignUp ? t.signUpEyebrow : t.signInEyebrow}
-      </p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-        {isSignUp ? t.signUpTitle : t.signInTitle}
-      </h1>
-      <p className="mt-2 text-muted-foreground">
-        {isSignUp ? t.signUpSub : t.signInSub}
-      </p>
+      <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">{t.signUpEyebrow}</p>
+      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{networkCopy?.title ?? t.signUpTitle}</h1>
+      <p className="mt-2 text-muted-foreground">{networkCopy?.sub ?? t.signUpSub}</p>
 
       {/*
         Google as the primary route, given its own weight.
-        
+
         Both reference designs make this the most prominent control on the
         screen — taller, rounded, its own ring — because it is one tap against
         three fields, and most people take it. The ring is the brand colour at
@@ -311,10 +528,7 @@ export function AuthForm({
               which dragged the logo and label to the left. The client asked
               for them centred in the row; the arrow stays where it was.
             */}
-            <ArrowRight
-              className="absolute right-5 size-4 text-muted-foreground"
-              aria-hidden="true"
-            />
+            <ArrowRight className="absolute right-5 size-4 text-muted-foreground" aria-hidden="true" />
           </>
         )}
       </Button>
@@ -322,128 +536,29 @@ export function AuthForm({
       {/* Rule with the label sitting in it, as the reference has. */}
       <div className="my-6 flex items-center gap-3">
         <span className="h-px flex-1 bg-border" />
-        <span className="text-xs text-muted-foreground">
-          {t.orContinueWithEmail}
-        </span>
+        <span className="text-xs text-muted-foreground">{t.orContinueWithEmail}</span>
         <span className="h-px flex-1 bg-border" />
       </div>
 
-      {/*
-        THE CODE STEP REPLACES THE FORM, rather than appearing beside it.
-
-        Once a code is on its way there is exactly one thing to do with it,
-        and leaving the password field on screen invites somebody to fill in
-        the wrong one. The address is still shown — in the help line — so
-        nobody has to remember which mailbox to open.
-      */}
-      {!isSignUp && method === "code" && codeSent ? (
-        <form onSubmit={handleVerifyCode} className="space-y-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="otp">{t.codeLabel}</Label>
-            <div className="relative">
-              <Input
-                id="otp"
-                value={code}
-                onChange={(event) =>
-                  /*
-                    Digits only, and never more than six. People paste the
-                    code with a trailing space, or with the surrounding
-                    sentence, and a field that silently keeps the rest fails
-                    with "that code is not right" for something the form
-                    could have fixed itself.
-                  */
-                  setCode(event.target.value.replace(/\D/g, "").slice(0, 6))
-                }
-                placeholder={t.codePlaceholder}
-                /*
-                  one-time-code lets iOS and Android offer the code straight
-                  from the notification, which is the whole ergonomic win of
-                  a number over a link.
-                */
-                autoComplete="one-time-code"
-                inputMode="numeric"
-                autoFocus
-                required
-                className="h-12 pl-10 font-mono text-lg tracking-[0.3em]"
-              />
-              <KeyRound
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              {t.codeHelp.replace("{email}", email.trim())}
-            </p>
-          </div>
-
-          <Button
-            type="submit"
-            className="h-12 w-full text-base font-semibold"
-            disabled={pending || code.length < 6}
-          >
-            {pending ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                {t.verifying}
-              </>
-            ) : (
-              <>
-                {t.verifyCode}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </>
-            )}
-          </Button>
-
-          {/*
-            Both ways out. A code that never arrives is the common failure,
-            and without "send another" the only recovery is reloading the
-            page — which loses the address they just typed.
-          */}
-          <div className="flex items-center justify-between gap-3 text-sm">
-            <button
-              type="button"
-              onClick={handleRequestCode}
-              disabled={pending}
-              className="text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-50"
-            >
-              {t.resendCode}
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCodeSent(false);
-                setCode("");
-              }}
-              disabled={pending}
-              className="inline-flex items-center gap-1 text-muted-foreground underline underline-offset-4 hover:text-foreground disabled:opacity-50"
-            >
-              <ArrowLeft className="size-3" aria-hidden="true" />
-              {t.useDifferentEmail}
-            </button>
-          </div>
-        </form>
-      ) : (
       <form onSubmit={handleSubmit} className="space-y-4">
-        {isSignUp ? (
-          <div className="space-y-1.5">
-            <Label htmlFor="name">{t.fullName}</Label>
-            <div className="relative">
-              <Input
-                id="name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder={t.namePlaceholder}
-                autoComplete="name"
-                className="h-12 pl-10"
-                required
-              />
-              <UserRound
-                className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="name">{t.fullName}</Label>
+          <div className="relative">
+            <Input
+              id="name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t.namePlaceholder}
+              autoComplete="name"
+              className="h-12 pl-10"
+              required
+            />
+            <UserRound
+              className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground"
+              aria-hidden="true"
+            />
           </div>
-        ) : null}
+        </div>
 
         <div className="space-y-1.5">
           <Label htmlFor="email">{t.email}</Label>
@@ -470,12 +585,6 @@ export function AuthForm({
           </div>
         </div>
 
-        {/*
-          Hidden when the customer chose a code. Not merely disabled: a
-          greyed-out password field beside a "send me a code" button reads as
-          something broken rather than something not needed.
-        */}
-        {isSignUp || method === "password" ? (
         <div className="space-y-1.5">
           <Label htmlFor="password">{t.password}</Label>
           <div className="relative">
@@ -484,15 +593,15 @@ export function AuthForm({
               type={showPassword ? "text" : "password"}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder={isSignUp ? t.passwordPlaceholder : undefined}
-              autoComplete={isSignUp ? "new-password" : "current-password"}
+              placeholder={t.passwordPlaceholder}
+              autoComplete="new-password"
               /*
-                New passwords only (lib/auth/password-policy.ts): signing in
-                never checks length. No maxLength: the browser would silently
-                cut a long pasted password, and the full one would then never
-                sign in. handleSubmit says it is too long instead.
+                New passwords only (lib/auth/password-policy.ts). No
+                maxLength: the browser would silently cut a long pasted
+                password, and the full one would then never sign in.
+                handleSubmit says it is too long instead.
               */
-              minLength={isSignUp ? MIN_PASSWORD_LENGTH : undefined}
+              minLength={MIN_PASSWORD_LENGTH}
               className="h-12 pr-11 pl-10"
               required
             />
@@ -506,104 +615,46 @@ export function AuthForm({
               aria-label={showPassword ? t.hidePassword : t.showPassword}
               className="absolute top-1/2 right-3 -translate-y-1/2 rounded-md p-1 text-muted-foreground transition-colors hover:text-foreground"
             >
-              {showPassword ? (
-                <EyeOff className="size-4" aria-hidden="true" />
-              ) : (
-                <Eye className="size-4" aria-hidden="true" />
-              )}
+              {showPassword ? <EyeOff className="size-4" aria-hidden="true" /> : <Eye className="size-4" aria-hidden="true" />}
             </button>
           </div>
-          {isSignUp ? (
-            // Stated before they choose one, not after the form rejects it.
-            <p className="text-xs text-muted-foreground">
-              {t.passwordHint}
-            </p>
-          ) : null}
+          {/* Stated before they choose one, not after the form rejects it. */}
+          <p className="text-xs text-muted-foreground">{t.passwordHint}</p>
         </div>
-        ) : null}
 
-        {/*
-          One button, two jobs: it submits the password form, or asks for a
-          code. Kept as a single control so the primary action never moves.
-        */}
-        <Button
-          type={isSignUp || method === "password" ? "submit" : "button"}
-          onClick={
-            !isSignUp && method === "code" ? handleRequestCode : undefined
-          }
-          className="h-12 w-full text-base font-semibold"
-          disabled={pending || googlePending}
-        >
+        <Button type="submit" className="h-12 w-full text-base font-semibold" disabled={pending || googlePending}>
           {pending ? (
             <>
               <Loader2 className="size-4 animate-spin" />
-              {isSignUp ? t.creatingAccount : method === "code" ? t.sendingCode : t.signingIn}
+              {t.creatingAccount}
             </>
           ) : (
             <>
-              {isSignUp ? t.createAccount : method === "code" ? t.sendCode : t.signIn}
+              {networkCopy?.button ?? t.createAccount}
               <ArrowRight className="size-4" aria-hidden="true" />
             </>
           )}
         </Button>
 
-        {/*
-          Switching between the two. Sign-up is excluded: an account has to
-          have a password before it can be offered as an alternative to one.
-        */}
-        {!isSignUp ? (
-          <button
-            type="button"
-            onClick={() =>
-              setMethod((current) =>
-                current === "password" ? "code" : "password",
-              )
-            }
-            className="w-full text-center text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
-          >
-            {method === "password" ? t.emailMeACode : t.usePasswordInstead}
-          </button>
+        {/* The Network's promise under its button, as its design has it. */}
+        {networkCopy ? (
+          <p className="flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+            <CircleCheck className="size-3.5 text-emerald-700 dark:text-emerald-400" aria-hidden="true" />
+            {networkCopy.freeNote}
+          </p>
         ) : null}
       </form>
-      )}
 
       {/*
         The legal line the reference carries. It belongs on the screen where
         someone actually agrees, not only in the footer.
       */}
-      <p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">
-        {t.legal.split(/(\{terms\}|\{privacy\})/).map((part, index) =>
-          part === "{terms}" || part === "{privacy}" ? (
-            // The documents themselves are in English (/terms, /privacy).
-            <Link key={index} href={part === "{terms}" ? "/terms" : "/privacy"} className="underline underline-offset-2">
-              {part === "{terms}" ? t.terms : t.privacy}
-            </Link>
-          ) : (
-            part
-          ),
-        )}
-      </p>
+      <p className="mt-6 text-center text-xs leading-relaxed text-muted-foreground">{legal}</p>
 
-      {/*
-        The switch keeps ?next= and the address. It was a bare link, so an
-        invitee sent to sign-up who already had an account and pressed
-        "Sign in" - or sent to sign-in by "Sign in as someone else" with no
-        account yet and pressed "Sign up" - arrived on a form that had
-        forgotten both, finished there, and never saw the invitation again.
-        `email` is whatever is in the field now, which starts as the invited
-        address. See authSwitchHref.
-      */}
       <p className="mt-6 text-sm text-muted-foreground">
-        {isSignUp ? t.haveAccount : t.noAccount}{" "}
-        <Link
-          href={authSwitchHref(
-            isSignUp ? "/sign-in" : "/sign-up",
-            searchParams.get("next"),
-            email,
-          )}
-          className="font-medium text-primary hover:underline"
-        >
-          {isSignUp ? t.signIn : t.signUp}
+        {t.haveAccount}{" "}
+        <Link href={switchHref} className="font-medium text-primary hover:underline">
+          {t.signIn}
         </Link>
       </p>
     </div>

@@ -1,0 +1,80 @@
+/*
+ * Explore's invite banner and its dialog, ported 1:1 from Daniel's mockup
+ * repget-explore-invite-banner.html (2026-12-08): same rules, values and
+ * breakpoints, scoped under .rgn. The mockup's custom properties are
+ * renamed --rg-* (the Network already uses --muted, --line and --accent
+ * with other values) and its dark mode follows the site's theme
+ * (:root.dark) instead of prefers-color-scheme.
+ */
+.rgn .rg-invite-banner,.rgn .rg-dialog{--rg-text:#17171d;--rg-muted:#697181;--rg-line:#e4e3e8;--rg-orange:#b94406;--rg-accent:#ff793e;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+.rgn .rg-invite-banner *,.rgn .rg-dialog *{box-sizing:border-box}
+.rgn .rg-invite-banner button,.rgn .rg-invite-banner input,.rgn .rg-invite-banner a,.rgn .rg-dialog button,.rgn .rg-dialog input,.rgn .rg-dialog a{font:inherit}
+.rgn .rg-invite-banner button,.rgn .rg-invite-banner a,.rgn .rg-dialog button,.rgn .rg-dialog a{-webkit-tap-highlight-color:transparent}
+.rgn .rg-invite-banner button,.rgn .rg-dialog button{cursor:pointer}
+.rgn .rg-invite-banner a:focus-visible,.rgn .rg-dialog button:focus-visible,.rgn .rg-dialog a:focus-visible,.rgn .rg-dialog input:focus-visible{outline:3px solid #fb954d;outline-offset:3px}
+
+/* The banner (replaces the old Explore top banner; the page's rhythm adds the space under it). */
+.rgn .rg-invite-banner{display:flex;align-items:center;gap:14px;min-height:108px;padding:22px 24px;border-radius:13px;background:linear-gradient(112deg,#28222f 0%,#392a30 43%,#654036 100%);color:#fff;margin-bottom:18px}
+.rgn .rg-banner-icon{display:grid;place-items:center;flex:0 0 54px;width:54px;height:54px;border-radius:15px;background:#ffffff14;border:1px solid #ffffff08}
+.rgn .rg-icon{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+.rgn .rg-banner-icon .rg-icon{width:25px;height:25px}
+.rgn .rg-banner-copy{flex:1;min-width:0}
+.rgn .rg-kicker{display:block;color:#ffddcb;font-size:10px;font-weight:800;letter-spacing:1.25px;line-height:1.4;margin-bottom:4px}
+.rgn .rg-banner-copy h2{font-size:21px;letter-spacing:-.7px;font-weight:750;line-height:1.2;margin:0 0 7px;color:#fff}
+.rgn .rg-banner-copy p{font-size:12.5px;line-height:1.5;margin:0;color:#f0e9e9;max-width:none}
+.rgn .rg-invite-cta{flex-shrink:0;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:36px;padding:10px 15px;border:0;border-radius:7px;background:#fff;color:var(--rg-orange);font-size:12.5px;font-weight:700;white-space:nowrap;text-decoration:none;transition:background .18s,transform .18s}
+.rgn .rg-invite-cta:hover{background:#fff0e6;transform:translateY(-1px)}
+.rgn .rg-invite-cta .rg-icon{width:16px;height:16px}
+
+/* The dialog. */
+.rgn .rg-dialog{border:1px solid var(--rg-line);padding:0;border-radius:18px;width:min(460px,calc(100% - 28px));max-height:calc(100% - 32px);overflow:auto;background:white;color:var(--rg-text);box-shadow:0 24px 80px #19152233}
+.rgn .rg-dialog::backdrop{background:#17131e80;backdrop-filter:blur(4px)}
+.rgn .rg-dialog-inner{padding:24px}
+.rgn .rg-dialog-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.rgn .rg-dialog-head h2{font-size:17px;margin:0;letter-spacing:-.35px;color:inherit}
+.rgn .rg-close{display:grid;place-items:center;border:0;border-radius:50%;background:#f1f1f4;color:#646675;width:32px;height:32px;padding:0}
+.rgn .rg-hero{position:relative;overflow:hidden;background:linear-gradient(120deg,#211f29,#392b32 66%,#654036);border-radius:12px;padding:21px;color:white}
+.rgn .rg-hero:after{content:"";position:absolute;border:1px solid #fa955335;border-radius:50%;width:180px;height:180px;right:-84px;top:-50px;box-shadow:0 0 0 26px #f4a16d0a,0 0 0 50px #f4a16d08;pointer-events:none}
+.rgn .rg-hero .rg-icon{color:#ffa36d;width:24px;height:24px;margin-bottom:9px}
+.rgn .rg-hero h3{margin:0 0 8px;line-height:1.1;font-size:25px;letter-spacing:-1px;color:#fff}
+.rgn .rg-hero h3 span{color:#ff985b}
+.rgn .rg-hero p{margin:0;font-size:13px;line-height:1.6;color:#e3dce2;max-width:310px}
+.rgn .rg-link-label{display:block;font-weight:700;font-size:12px;margin:20px 0 7px}
+.rgn .rg-link-row{display:flex;gap:7px}
+.rgn .rg-link-row input{min-width:0;flex:1;border:1px solid var(--rg-line);background:#f7f7f9;border-radius:8px;padding:11px 10px;color:#434854;font-size:13px}
+.rgn .rg-copy{display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:8px;background:var(--rg-accent);color:#20160f;font-weight:750;padding:0 13px;font-size:12px;min-height:43px}
+.rgn .rg-copy .rg-icon{width:15px;height:15px}
+.rgn .rg-share-label{font-size:12px;font-weight:700;margin:19px 0 10px}
+.rgn .rg-shares{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px}
+.rgn .rg-share{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;text-decoration:none;color:#4f5260;font-weight:600;font-size:11px;min-width:0}
+.rgn .rg-social-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:11px;color:white;font-size:20px;font-weight:750;transition:transform .15s}
+.rgn .rg-share:hover .rg-social-icon{transform:translateY(-2px)}
+.rgn .rg-social-icon .rg-icon{width:21px;height:21px}
+.rgn .rg-share.linkedin .rg-social-icon{background:#0a66c2}
+.rgn .rg-share.facebook .rg-social-icon{background:#1877f2}
+.rgn .rg-share.whatsapp .rg-social-icon{background:#168e4b}
+.rgn .rg-share.x .rg-social-icon{background:#15161a}
+.rgn .rg-share.email .rg-social-icon{background:#535c70}
+.rgn .rg-footnote{font-size:11px;color:var(--rg-muted);line-height:1.5;margin:18px 0 0;padding-top:13px;border-top:1px solid var(--rg-line)}
+.rgn .rg-status{min-height:15px;font-size:12px;margin:7px 0 0;color:#137644;line-height:1.4}
+.rgn .rg-status:empty{margin:0;min-height:0}
+
+@media(max-width:670px){
+  .rgn .rg-invite-banner{flex-wrap:wrap;gap:12px;padding:18px;min-height:0}
+  .rgn .rg-banner-icon{width:43px;height:43px;flex-basis:43px;border-radius:11px}
+  .rgn .rg-banner-icon .rg-icon{width:21px;height:21px}
+  .rgn .rg-banner-copy h2{font-size:19px}
+  .rgn .rg-banner-copy p{font-size:12px}
+  .rgn .rg-invite-cta{width:100%;min-height:42px;font-size:13px}
+  .rgn .rg-link-row input{font-size:16px}
+  .rgn .rg-dialog-inner{padding:18px}
+  .rgn .rg-hero{padding:17px}
+  .rgn .rg-hero h3{font-size:23px}
+}
+@media(prefers-reduced-motion:reduce){.rgn .rg-invite-banner *,.rgn .rg-invite-banner,.rgn .rg-dialog *{transition:none!important}}
+
+/* The mockup's dark mode, on the site's dark theme. */
+:root.dark .rgn .rg-dialog{background:#222228;color:#f6f6f8;--rg-line:#3a3b43;--rg-muted:#b0b0bb}
+:root.dark .rgn .rg-close,:root.dark .rgn .rg-link-row input{background:#303139;color:#e4e4ea}
+:root.dark .rgn .rg-share{color:#dedee5}
+:root.dark .rgn .rg-status{color:#7bdfa9}

@@ -23,15 +23,30 @@ export function entityIds(site: string) {
 }
 
 /**
+ * The square R mark, 512x512. Google asks for a logo at least 112px that reads
+ * on a white background; the wide wordmark is a worse fit for the square slot
+ * search results use.
+ */
+export const REPGET_LOGO = { path: "/icon-512.png", width: 512, height: 512 } as const;
+
+/** RepGet's logo as an ImageObject on the canonical host. */
+export function repgetLogo(site: string): Record<string, string | number> {
+  const base = site.replace(/\/+$/, "");
+  return { "@type": "ImageObject", url: `${base}${REPGET_LOGO.path}`, width: REPGET_LOGO.width, height: REPGET_LOGO.height };
+}
+
+/**
  * RepGet as a page's author or publisher: the homepage's node by its @id,
  * with its name and address too. A bare {"@id"} is only resolved on the
  * homepage, where that node is defined; on any other page a validator sees
  * an author with no name - a Google rich results validation error on the
- * success stories' Article (Ahrefs site audit, 2026-11-24).
+ * success stories' Article (Ahrefs site audit, 2026-11-24). And its logo: an
+ * Organization without one was flagged there too (Ahrefs, 2026-12-08, on
+ * /success-stories/image-studio).
  */
-export function organizationRef(site: string): Record<string, string> {
+export function organizationRef(site: string): Record<string, unknown> {
   const base = site.replace(/\/+$/, "");
-  return { "@type": "Organization", "@id": entityIds(base).organization, name: COMPANY_NAME, url: `${base}/` };
+  return { "@type": "Organization", "@id": entityIds(base).organization, name: COMPANY_NAME, url: `${base}/`, logo: repgetLogo(base) };
 }
 
 export type Crumb = { name: string; path: string };

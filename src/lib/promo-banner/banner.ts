@@ -17,7 +17,12 @@ import { DEFAULT_LOCALE, LOCALE_NAMES, LOCALES, type Locale } from "@/lib/i18n/c
  *  - The countdown is optional. When it reaches zero the bar hides itself; a
  *    save that would show an already finished countdown is refused, as is one
  *    more than a year away (the countdown shows days, hours, minutes, seconds).
- *  - The link always goes to the pricing page, in the visitor's language.
+ *  - The link goes to the pricing page, in the visitor's language - on the
+ *    homepage, to its pricing section without leaving the page (client,
+ *    2026-12-08, repget-step-34-graphite-backlink.html).
+ *  - A visitor can close the bar (×), and it stays closed in that browser
+ *    until the administrator saves a different offer (bannerSignature,
+ *    lib/promo-banner/closed.ts).
  */
 
 /** One language's words. `label` is the bold lead ("BLACK FRIDAY"); `linkText` defaults to BANNER_WORDS' link. */
@@ -28,12 +33,16 @@ export type BannerCopyByLocale = Partial<Record<Locale, BannerCopy>>;
 /** A page's words, and the language they are in: English where the page's language has none of its own. */
 export type ResolvedBannerCopy = BannerCopy & { lang: Locale };
 
-/** The bar's colours, each with white text at 4.5:1 or better (promo-banner.module.css). */
-export const BANNER_TONES = ["orange", "dark", "red", "green", "purple", "blue"] as const;
+/**
+ * The bar's colours, each with white text at 4.5:1 or better (promo-banner.module.css).
+ * "graphite" is the 2026-12-08 homepage design's (#211f2b, the label in light orange).
+ */
+export const BANNER_TONES = ["graphite", "orange", "dark", "red", "green", "purple", "blue"] as const;
 
 export type BannerTone = (typeof BANNER_TONES)[number];
 
 export const BANNER_TONE_NAMES: Record<BannerTone, string> = {
+  graphite: "Graphite (homepage design)",
   orange: "RepGet orange",
   dark: "Black",
   red: "Red",
@@ -61,26 +70,28 @@ export const EMPTY_BANNER: SiteBanner = {
   enabled: false,
   copy: {},
   endsAt: null,
-  tone: "orange",
+  tone: "graphite",
   updatedBy: null,
   updatedAt: null,
 };
 
 /** What a visitor's page is given: every language already resolved, the end as an ISO string. */
 export type LiveBanner = {
+  /** Which offer this is (bannerSignature): what a visitor's × remembers. */
+  id: string;
   tone: BannerTone;
   endsAt: string | null;
   copy: Record<Locale, ResolvedBannerCopy>;
 };
 
-/** The bar's own words in each language: the default link, and the countdown's unit letters. */
-export const BANNER_WORDS: Record<Locale, { link: string; units: [string, string, string, string] }> = {
-  en: { link: "See pricing", units: ["D", "H", "M", "S"] },
-  es: { link: "Ver precios", units: ["D", "H", "M", "S"] },
-  fr: { link: "Voir les tarifs", units: ["J", "H", "M", "S"] },
-  it: { link: "Vedi i prezzi", units: ["G", "H", "M", "S"] },
-  de: { link: "Preise ansehen", units: ["T", "Std", "Min", "Sek"] },
-  ro: { link: "Vedeți prețurile", units: ["Z", "O", "M", "S"] },
+/** The bar's own words in each language: the default link, the countdown's unit letters, and the ×'s name. */
+export const BANNER_WORDS: Record<Locale, { link: string; units: [string, string, string, string]; close: string }> = {
+  en: { link: "See pricing", units: ["D", "H", "M", "S"], close: "Dismiss promotion" },
+  es: { link: "Ver precios", units: ["D", "H", "M", "S"], close: "Cerrar la promoción" },
+  fr: { link: "Voir les tarifs", units: ["J", "H", "M", "S"], close: "Fermer la promotion" },
+  it: { link: "Vedi i prezzi", units: ["G", "H", "M", "S"], close: "Chiudi la promozione" },
+  de: { link: "Preise ansehen", units: ["T", "Std", "Min", "Sek"], close: "Angebot schließen" },
+  ro: { link: "Vedeți prețurile", units: ["Z", "O", "M", "S"], close: "Închideți promoția" },
 };
 
 export function isBannerTone(value: unknown): value is BannerTone {
@@ -161,11 +172,29 @@ export function liveBanner(banner: SiteBanner, now: Date = new Date()): LiveBann
   const english = banner.copy[DEFAULT_LOCALE];
   if (!banner.enabled || !english?.message) return null;
   if (banner.endsAt && banner.endsAt <= now) return null;
+  const endsAt = banner.endsAt?.toISOString() ?? null;
   return {
+    id: bannerSignature(english, endsAt),
     tone: banner.tone,
-    endsAt: banner.endsAt?.toISOString() ?? null,
+    endsAt,
     copy: resolveBannerCopy(banner.copy),
   };
+}
+
+/**
+ * A short fingerprint of the offer: the English words and the countdown's
+ * end. A visitor who closed the bar does not see it again until one of them
+ * changes - a new offer - while a colour change or a translation fix keeps
+ * it closed. Not a security measure, only a name (FNV-1a, 32 bits, base 36).
+ */
+export function bannerSignature(english: BannerCopy, endsAt: string | null): string {
+  const text = [english.label, english.message, english.linkText, endsAt ?? ""].join(" ");
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(36);
 }
 
 /** Every language's words: its own when it has a message, otherwise the English ones - link and countdown units included. */

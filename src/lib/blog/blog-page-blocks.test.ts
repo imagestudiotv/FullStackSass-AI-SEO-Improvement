@@ -26,8 +26,8 @@ describe("the tool banner's version", () => {
     ["Comment être cité par les assistants IA", "assistants-ia"],
     ["KI-Suche: So wird Ihr Unternehmen genannt", "ki-suche"],
     ["Perplexity für lokale Unternehmen", "perplexity-lokal"],
-  ])("AI search: %s -> the AI Crawler Checker", (title, slug) => {
-    expect(toolBannerVariant({ title, slug })).toBe("crawlers");
+  ])("AI search: %s -> the RepGet Network", (title, slug) => {
+    expect(toolBannerVariant({ title, slug })).toBe("network");
   });
 
   it.each([
@@ -43,18 +43,22 @@ describe("the tool banner's version", () => {
 
   it("reads the keywords too, and is the same every time", () => {
     const post = { title: "Get Your Business Recommended", primaryKeyword: "AI search visibility", secondaryKeywords: [] };
-    expect(toolBannerVariant(post)).toBe("crawlers");
+    expect(toolBannerVariant(post)).toBe("network");
     expect(toolBannerVariant(post)).toBe(toolBannerVariant(post));
   });
 
   it("has its words in every language, with the checked claims", () => {
     for (const locale of LOCALES) {
-      for (const variant of ["crawlers", "audit"] as const) {
+      for (const variant of ["network", "audit"] as const) {
         const copy = TOOL_BANNER_COPY[locale][variant];
         for (const text of Object.values(copy)) expect(text.trim(), `${locale} ${variant}`).not.toBe("");
       }
     }
-    expect(TOOL_BANNER_COPY.en.crawlers.description).toContain("OpenAI, Anthropic, and Perplexity");
+    // The Network: free to join, and nothing about the crawler tool any more.
+    expect(TOOL_BANNER_COPY.en.network.note).toBe("Free · No subscription");
+    for (const locale of LOCALES) {
+      expect(JSON.stringify(TOOL_BANNER_COPY[locale].network)).not.toMatch(/robots\.txt|crawler|rastreador/i);
+    }
     expect(TOOL_BANNER_COPY.en.audit.note).toBe("Free · No signup");
   });
 });

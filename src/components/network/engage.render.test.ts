@@ -26,6 +26,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/club/actions", () => ({}));
 vi.mock("@/lib/club/engage-actions", () => ({}));
+vi.mock("@/lib/club/thread-actions", () => ({}));
 // The feed gap build's server actions (lib/club/feed-actions.ts; components/network/feed-load.ts).
 vi.mock("@/lib/club/feed-actions", () => ({}));
 vi.mock("./feed-load", () => ({}));
@@ -104,7 +105,7 @@ describe("the reputation page", () => {
     expect(out).toContain("1/3 complete");
     expect(out).toContain("Claim reward");
     expect(out).toContain("6 to go");
-    expect(out).toContain("7 days of Network Pro");
+    expect(out).toContain("7 days of Business Pro");
     // One-time tasks done, the rest with their actions.
     expect(out.match(/class="rp-done"/g)).toHaveLength(2);
     expect(out).toContain('href="/network/verify"');
@@ -285,6 +286,21 @@ describe("a post card in the engagement wave", () => {
     expect(out).toContain("SEO for us");
     expect(out).toContain('title="Remove from saved" aria-label="Remove from saved" aria-pressed="true"');
     expect(out).toContain("Add a useful comment…");
+    // The discussion page's form is the one its Comments button scrolls to.
+    expect(out).toContain('id="commentForm"');
+    expect(out).toContain('id="commentsSection"');
+  });
+
+  it("opens a feed card's comments in place: the Comments link keeps the discussion's address but toggles the thread (Daniel, 2026-12-08)", () => {
+    const p = post();
+    const extras = { comments: new Map([[p.id, [{ id: "c1", postId: p.id, parentId: null, body: "SEO for us", createdAt: NOW, upvotes: 0, upvoted: false, own: false, author: { id: "a2", handle: "biz-2", businessName: "Business 2", logoUrl: null } }]]]), polls: new Map(), rp: new Map(), saved: new Set<string>() };
+    const out = html(
+      createElement(PostCard, { post: p, locale: "en", copy: NETWORK_COPY.en.feed, when: "1h ago", upvoted: false, following: false, own: false, signIn: null, engage: postEngageProps(p, extras, "en", NOW, postEngageCopy("en")) }),
+    );
+    expect(out).toMatch(new RegExp(`<a class="post-action" href="[^"]*/post/${p.id}#commentsSection" aria-expanded="false" aria-controls="comments-${p.id}"`));
+    // Closed until clicked; no second "commentForm" id on a feed of many posts.
+    expect(out).not.toContain("SEO for us");
+    expect(out).not.toContain('id="commentForm"');
   });
 
   it("lets a visitor see the choices, which lead to sign-in", () => {
@@ -305,6 +321,32 @@ describe("a post card in the engagement wave", () => {
     );
     expect(out).toContain('class="poll-choice"');
     expect(out).toContain(ENGAGE_COPY.es.polls.choose);
+  });
+
+  it("lets the author vote in their own poll, then shows the results (Daniel, 2026-12-08)", () => {
+    const p = post();
+    const render = (poll: { mine: number | null; counts: number[]; total: number }) =>
+      html(
+        createElement(PostCard, {
+          post: p,
+          locale: "en",
+          copy: NETWORK_COPY.en.feed,
+          when: "1 h",
+          upvoted: false,
+          following: false,
+          own: true,
+          signIn: null,
+          engage: postEngageProps(p, { comments: new Map(), polls: new Map([[p.id, { options: ["SEO", "Ads"], author: true, voters: [], ...poll }]]), rp: new Map(), saved: new Set<string>() }, "en", NOW, postEngageCopy("en")),
+        }),
+      );
+    const before = render({ mine: null, counts: [2, 1], total: 3 });
+    expect(before).toContain('class="poll-choice"');
+    expect(before).not.toContain("poll-result");
+    expect(before).toContain(ENGAGE_COPY.en.polls.choose);
+    const after = render({ mine: 1, counts: [2, 2], total: 4 });
+    expect(after).not.toContain('class="poll-choice"');
+    expect(after).toContain("poll-result my-vote");
+    expect(after).toContain(ENGAGE_COPY.en.polls.recorded);
   });
 });
 

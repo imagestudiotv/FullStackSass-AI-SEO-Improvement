@@ -50,6 +50,8 @@ describe("the site banner", () => {
     expect(result).toMatchObject({ ok: true, data: { enabled: true, tone: "red", updatedBy: "ops@repget.test" } });
 
     expect(await readLiveBanner()).toEqual({
+      // The live banner carries an id per saved offer: a visitor's × hides only that offer.
+      id: expect.any(String),
       tone: "red",
       endsAt: new Date(endsAt).toISOString(),
       copy: expect.objectContaining({

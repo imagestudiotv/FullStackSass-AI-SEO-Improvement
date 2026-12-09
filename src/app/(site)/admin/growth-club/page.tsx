@@ -8,7 +8,7 @@ import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
 import { CommentRemoveButton } from "./comment-controls";
-import { BackfillButton, NofollowSwitch, PostRemoveButton } from "./controls";
+import { BackfillButton, NofollowSwitch, PostRemoveButton, ProfileRestoreButton } from "./controls";
 import { ReportedFeedbackSection } from "./feedback-section";
 // The paid side (docs/network.md "Monetisation").
 import { PaySections } from "./pay-sections";
@@ -46,6 +46,30 @@ export default async function GrowthClubAdminPage() {
             Open the directory
           </Link>
         </div>
+      </AdminSection>
+      <AdminSection
+        title="Removed profiles"
+        description={`${data.counts.removed} removed. An administrator removes a spam profile with the X on its card in Explore (/network/explore); a removed profile is gone from every list, the feed, search, the sitemap and its /@handle page, and its owner cannot show it again. Restore puts it back.`}
+      >
+        {data.removedProfiles.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No removed profiles.</p>
+        ) : (
+          <ul className="divide-y">
+            {data.removedProfiles.map((profile) => (
+              <li key={profile.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+                <div className="min-w-0 flex-1 space-y-0.5">
+                  <p className="text-sm font-medium">
+                    {profile.businessName} <span className="text-muted-foreground">@{profile.handle}</span>
+                  </p>
+                  <p className="text-xs break-all text-muted-foreground">
+                    {profile.websiteUrl ?? "No website"} · removed {when(profile.removedAt)} UTC by {profile.removedBy ?? "an administrator"}
+                  </p>
+                </div>
+                <ProfileRestoreButton profileId={profile.id} />
+              </li>
+            ))}
+          </ul>
+        )}
       </AdminSection>
       <PaySections />
       <AwardSection />

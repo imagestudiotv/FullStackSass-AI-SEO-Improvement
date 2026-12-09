@@ -24,6 +24,7 @@ import { lookUpGoogle, profileFromPages, readSitePages, storeSiteRead } from "@/
 import { isQualityV2 } from "@/lib/quality/switch";
 import { discoverSitePages } from "@/lib/articles/site-pages";
 import { ensureClubProfileForWebsite } from "@/lib/club/profiles";
+import { fillProfileImagesFromSite } from "@/lib/club/funnel";
 
 /**
  * Website onboarding analysis: fetch the homepage, extract a profile, save it.
@@ -488,6 +489,11 @@ export const analyzeWebsite = inngest.createFunction(
       customer who stopped at the plan step, or for a workspace's second
       website. Never over a plan, a trial or a checkout under way. In the same
       step, so the analysis keeps its steps.
+
+      Not before sign-up is finished (owner, 2026-12-08): with no confirmed
+      email and no plan chosen it is deferred ("sign_up_unfinished"), and the
+      every-10-minutes sweep (first-content-plan.ts) starts it once the email
+      is confirmed. Never for a platform's domain (shopify.com...).
     */
     /*
       The site's pages, discovered and verified BEFORE the first plan starts
@@ -528,7 +534,14 @@ export const analyzeWebsite = inngest.createFunction(
     */
     await step.run("network-profile", async () => {
       try {
-        return await ensureClubProfileForWebsite(websiteId, "onboarding");
+        const profile = await ensureClubProfileForWebsite(websiteId, "onboarding");
+        /*
+          Its picture and cover from the website (client, 2026-12-08): the
+          favicon and og:image the homepage read found, where the profile
+          has none. The owner checks them on "Review your profile".
+        */
+        if (profile) await fillProfileImagesFromSite(profile.id, { faviconUrl: snapshot.faviconUrl, coverUrl: snapshot.ogImageUrl });
+        return profile;
       } catch (error) {
         logger.warn({ step: "network-profile", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Network profile not created - the daily job retries");
         return null;
@@ -543,6 +556,8 @@ export const analyzeWebsite = inngest.createFunction(
             return "failed" as const;
           });
           if (free === "started") logger.info({ step: id, websiteId }, "Free plan started automatically");
+          else if (free === "sign_up_unfinished") logger.info({ step: id, websiteId }, "Free not started yet: sign-up not finished (the sweep starts it once the email is confirmed)");
+          else if (free === "platform_domain") logger.info({ step: id, websiteId }, "Free not started: a platform's domain");
           return await planFirstIfDue(websiteId);
         } catch (error) {
           logger.warn({ step: id, websiteId, error: String(error) }, "First content plan not started - the sweep retries");

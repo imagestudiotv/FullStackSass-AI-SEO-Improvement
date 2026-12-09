@@ -58,45 +58,54 @@
 /* ---------- The hero ---------- */
 
 /*
-  The hero's scroll track (client, 2026-12-02, repget-icon-motion (10).html):
-  the hero stays pinned (sticky) for one more screen of scrolling while its
-  channel icons fly into the field (_home/hero-motion.tsx), then leaves with
-  the track. Pinned, it fills the window, so nothing shows below it while the
-  icons move; its words and field keep their sizes and places. Without motion
-  there is no extra scroll and the hero is as before.
+  The scene (step-34 design, `hero-scroll-scene`): the hero and the ribbon
+  under it pin together (sticky) once the field has risen to about the
+  middle of the window, while the channel tiles fly in and dock
+  (_home/hero-motion.tsx sets --pin-top, --hold-distance, [data-pinnable]
+  and [data-holding]); ::after gives that scroll its length. Without motion
+  (or before the script runs) there is no extra scroll.
 */
 .rgx-hero-track {
+  --pin-top: 0px;
+  --hold-distance: 0px;
   position: relative;
-  /* The design pulls its <main> (`.rgx`) up under the floating header; the hero is its first child. */
-  margin-top: -20px;
+  display: flow-root;
 }
-@media (prefers-reduced-motion: no-preference) {
+.rgx-hero-track::after {
+  content: "";
+  display: block;
+  height: var(--hold-distance);
+  pointer-events: none;
+}
+.rgx-hero-pinned {
+  position: relative;
+}
+.rgx-hero-track[data-pinnable] > .rgx-hero-pinned {
+  position: sticky;
+  top: var(--pin-top);
+}
+@media (prefers-reduced-motion: reduce) {
   .rgx-hero-track::after {
-    content: "";
-    display: block;
-    height: 105vh;
-    height: 105svh;
+    height: 0 !important;
   }
-  .rgx-hero-track > .rgx-hero {
-    position: sticky;
-    /* Below 0 when the hero is taller than the window (hero-motion.tsx). */
-    top: var(--hero-pin, 0px);
-    min-height: 100vh;
-    min-height: 100svh;
-    /* Pinned and as tall as the window, the words and field sit in its middle, as in the design. */
-    align-items: center;
+  .rgx-hero-track[data-pinnable] > .rgx-hero-pinned {
+    position: relative;
+    top: auto;
   }
 }
 
+/* The hero (`centered-hero`): the design's height, light and grid. */
 .rgx-hero {
-  min-height: 600px;
-  padding: 96px 20px 32px;
   position: relative;
   isolation: isolate;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  min-height: clamp(650px, calc(100svh - 104px), 880px);
+  padding: 112px 18px 78px;
   text-align: center;
-  display: flex;
-  justify-content: center;
-  background: radial-gradient(ellipse 58% 69% at 50% 39%, #fff 0%, #fffdfa 64%, transparent 100%);
+  color: #1d2520;
+  background: radial-gradient(ellipse at 50% 40%, #fffdfa 0%, #faf8f5 54%, #f7f5f1 100%);
 }
 /*
   While the field is in use its suggestion list (.rgx-suggest) hangs below the
@@ -106,96 +115,114 @@
   z-index: 5;
 }
 :global(.dark) .rgx-hero {
-  color: #f3f0ea;
-  background: radial-gradient(ellipse 56% 64% at 50% 40%, #252923 0%, #1b201b 65%, transparent 100%);
+  color: #f8f6f2;
+  background: radial-gradient(ellipse at 50% 40%, #202427 0%, #181b1e 54%, #121518 100%);
 }
 .rgx-hero-grid {
   position: absolute;
   inset: 0;
+  z-index: -3;
   pointer-events: none;
-  z-index: -1;
-  background-image: linear-gradient(#b8ac9c15 1px, transparent 1px), linear-gradient(90deg, #b8ac9c15 1px, transparent 1px);
-  background-size: 85px 85px;
-  mask-image: linear-gradient(to bottom, transparent 0%, black 24%, black 70%, transparent 100%);
-  opacity: 0.5;
+  background-image: linear-gradient(to right, #c0b8a80b 1px, transparent 1px), linear-gradient(to bottom, #c0b8a80b 1px, transparent 1px);
+  background-size: 76px 76px;
+  mask-image: radial-gradient(ellipse at center, #000 20%, transparent 90%);
 }
-.rgx-hero-haze {
+:global(.dark) .rgx-hero-grid {
+  background-image: linear-gradient(to right, #ffffff07 1px, transparent 1px), linear-gradient(to bottom, #ffffff07 1px, transparent 1px);
+}
+/* The spotlight behind the field while the docked hero holds (or the field is in use). */
+.rgx-hero::after {
+  content: "";
   position: absolute;
   inset: 0;
   z-index: -1;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse 27% 30% at 16% 43%, #f9ece24d, transparent 95%),
-    radial-gradient(ellipse 29% 31% at 87% 50%, #fcf0e444, transparent 95%);
+  background: radial-gradient(ellipse 42% 24% at 50% var(--attention-y, 65%), #f77b2421 0%, #ff7b2109 55%, transparent 100%);
+  opacity: 0;
+  transition: opacity 0.32s ease;
 }
-/*
-  Above the channel icons (hero-motion.module.css): they pass behind the words
-  and the buttons, so a phone, where they start close to the words, never
-  hides any of them.
-*/
+.rgx-hero-track[data-holding] .rgx-hero::after,
+.rgx-hero:focus-within::after {
+  opacity: 1;
+}
+:global(.dark) .rgx-hero::after {
+  background: radial-gradient(ellipse 44% 26% at 50% var(--attention-y, 65%), #ff7b2129 0%, #ff7b210a 55%, transparent 100%);
+}
+/* Above the tiles (hero-motion.module.css): they pass behind the words and the buttons. */
+/* The design centres a flex column; a centred block here, so the field keeps its own width rules (min(780px, 100%)). */
 .rgx-hero-content {
   position: relative;
-  width: 100%;
-  max-width: 1050px;
-  margin: 0 auto;
   z-index: 2;
-}
-
-/*
-  Above the field (client, 2026-11-24, repget_homepage_animated_signals.html
-  `rg-headline`, `rg-description`): a quiet opening line and the promise - one
-  heading - and the description in two lines. The design's sizes, made smaller
-  where a language's line is longer than the English one (--line-chars, set by
-  hero.tsx), so each line stays one line on a desktop. On a phone both wrap.
-*/
-.rgx-title {
-  --line-room: min(100vw - 48px, 1050px);
+  width: min(100%, 1000px);
+  min-width: 0;
   margin: 0 auto;
-  color: #1e2420;
 }
-:global(.dark) .rgx-title {
-  color: #f6f4f1;
+.rgx-hero-content > :not(.rgx-start-spotlight) {
+  transition: opacity 0.35s ease;
 }
-.rgx-opening,
-.rgx-promise {
-  display: block;
+.rgx-hero-track[data-holding] .rgx-positioning,
+.rgx-hero-track[data-holding] .rgx-title {
+  opacity: 0.63;
 }
-.rgx-opening > span {
-  display: inline-block;
+.rgx-hero-track[data-holding] .rgx-description {
+  opacity: 0.76;
 }
-.rgx-opening {
-  color: #525a53;
-  font-size: min(clamp(29px, 3.45vw, 50px), calc(var(--line-room) / (var(--line-chars, 38) * 0.5)));
-  font-weight: 650;
-  letter-spacing: -0.05em;
-  line-height: 1.13;
-}
-:global(.dark) .rgx-opening {
-  color: #c8c6c1;
-}
-.rgx-promise {
-  margin-top: 7px;
-  text-wrap: balance;
-  font-size: min(clamp(52px, 6.35vw, 90px), calc(var(--line-room) / (var(--line-chars, 23) * 0.48)));
-  font-weight: 850;
-  letter-spacing: -0.071em;
-  line-height: 1.09;
+.rgx-hero-track[data-holding] .rgx-scroll-hint {
+  opacity: 0.7;
 }
 
-.rgx-description {
-  max-width: 850px;
-  margin: 19px auto 23px;
-  color: #525a53;
-  font-size: clamp(15px, 1.36vw, 18px);
-  line-height: 1.5;
-  letter-spacing: -0.021em;
+/* Above the field (step-34 design, 2026-12-08): the positioning line, the two-line title and the summary. */
+.rgx-positioning {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: #ba451c;
 }
-.rgx-description > span {
+.rgx-positioning::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ef682e;
+  box-shadow: 0 0 0 4px #f36b2e14;
+}
+:global(.dark) .rgx-positioning {
+  color: #ff9b65;
+}
+.rgx-title {
+  width: 100%;
+  max-width: 1000px;
+  margin: 0 auto;
+  color: inherit;
+  font-size: clamp(49px, 4.85vw, 81px);
+  font-weight: 820;
+  letter-spacing: -0.071em;
+  line-height: 1.05;
+  overflow-wrap: normal;
+}
+.rgx-line {
   display: block;
+}
+.rgx-title em {
+  font-style: normal;
+  color: #ef682e;
+}
+.rgx-description {
+  max-width: 690px;
+  margin: 23px auto 23px;
+  color: #535d54;
+  font-size: clamp(16px, 1.25vw, 19px);
+  font-weight: 450;
+  line-height: 1.52;
 }
 .rgx-description strong {
-  font-weight: 800;
-  color: #202621;
+  font-weight: 700;
+  color: #202820;
 }
 :global(.dark) .rgx-description {
   color: #c8c6c1;
@@ -204,41 +231,60 @@
   color: #f6f4f1;
 }
 
-@media (max-width: 1250px) {
-  .rgx-promise {
-    font-size: min(clamp(52px, 6.6vw, 80px), calc(var(--line-room) / (var(--line-chars, 23) * 0.48)));
+@media (max-width: 1020px) {
+  .rgx-title {
+    font-size: clamp(43px, 6.3vw, 65px);
+  }
+  .rgx-hero-content {
+    max-width: 740px;
   }
 }
-@media (max-width: 700px) {
-  .rgx-opening {
-    font-size: clamp(26px, 6.2vw, 38px);
-    letter-spacing: -0.055em;
-    line-height: 1.15;
+@media (max-width: 690px) {
+  .rgx-hero {
+    min-height: calc(100svh - 90px);
+    padding: 65px 18px 38px;
+    align-items: center;
   }
-  .rgx-promise {
-    margin-top: 12px;
-    font-size: clamp(45px, 9vw, 64px);
-    letter-spacing: -0.07em;
-    line-height: 1.02;
+  .rgx-positioning {
+    font-size: 9px;
+    letter-spacing: 0.1em;
+    margin-bottom: 16px;
+    gap: 6px;
+  }
+  .rgx-title {
+    font-size: clamp(31px, 8.5vw, 49px);
+    line-height: 1.08;
+    letter-spacing: -0.058em;
+  }
+  .rgx-line {
+    white-space: normal;
   }
   .rgx-description {
+    width: 100%;
+    max-width: 450px;
     font-size: 15px;
-    line-height: 1.49;
-    margin: 19px auto 24px;
+    line-height: 1.55;
+    margin-top: 17px;
   }
-  .rgx-description > span {
-    display: inline;
+  .rgx-hero::after {
+    background: radial-gradient(ellipse 75% 23% at 50% var(--attention-y, 65%), #f77b2420, transparent 95%);
   }
 }
-@media (max-width: 410px) {
-  .rgx-opening {
-    font-size: 25px;
+@media (max-width: 360px) {
+  .rgx-hero {
+    padding-left: 12px;
+    padding-right: 12px;
   }
-  .rgx-promise {
-    font-size: 44px;
+  .rgx-title {
+    font-size: 33px;
   }
   .rgx-description {
     font-size: 14px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rgx-hero-content > * {
+    transition: none !important;
   }
 }
 
@@ -270,29 +316,89 @@
 .rgx-form:hover {
   border-color: #e69b79;
 }
-/* The channel icons have arrived (hero-motion.tsx): an orange ring, and one pulse when they land by scrolling. */
-.rgx-form[data-landed] {
-  border-color: #f27748;
+/*
+  The tiles have docked (hero-motion.tsx, [data-docked]): a thin orange ring.
+  Then, while the docked hero holds ([data-holding]), the step-34 design's
+  attention state: a strong orange ring with a glow, a ring that pulses out
+  three times, and the button turns orange (also while the field is in use).
+*/
+.rgx-form {
+  position: relative;
+  z-index: 3;
+}
+.rgx-form::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border: 1px solid #f47b3d;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+}
+:global([data-docked]) .rgx-form {
+  border-color: #f58d5d;
   box-shadow:
-    0 0 0 3px #ff843224,
-    0 8px 28px #b45c2520;
+    0 8px 28px #77533d0c,
+    0 0 0 3px #f57b2110;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .rgx-form[data-pulse] {
-    animation: rgx-land 700ms ease-out;
-  }
+.rgx-hero-track[data-holding] .rgx-form,
+.rgx-hero-track .rgx-form:focus-within {
+  border-color: #f36b2b;
+  box-shadow:
+    0 0 0 2px #f36b2b,
+    0 0 0 8px #f36b2b1f,
+    0 12px 50px #e8682c45,
+    0 0 90px #f77b242c;
 }
-@keyframes rgx-land {
+.rgx-hero-track[data-holding] .rgx-form::after {
+  animation: rgx-attention-ring 1.65s ease-out 3;
+}
+@keyframes rgx-attention-ring {
   0% {
-    box-shadow: 0 0 0 0 #ff7d4277;
-  }
-  70% {
-    box-shadow: 0 0 0 12px #ff7d4219;
+    opacity: 0.83;
+    transform: scale(1);
   }
   100% {
+    opacity: 0;
+    transform: scale(1.065, 1.34);
+  }
+}
+.rgx-hero-track[data-holding] .rgx-primary,
+.rgx-hero-track .rgx-form:focus-within .rgx-primary {
+  background: #ff7b21;
+  color: #15181a;
+  box-shadow: 0 3px 14px #f36b2b32;
+}
+.rgx-hero-track[data-holding] .rgx-primary-arr,
+.rgx-hero-track .rgx-form:focus-within .rgx-primary-arr {
+  background: #272522;
+  color: #fff;
+}
+:global(.dark) :global([data-docked]) .rgx-form {
+  border-color: #bb6d49;
+  box-shadow: 0 0 0 3px #f57b211a;
+}
+:global(.dark) .rgx-hero-track[data-holding] .rgx-form,
+:global(.dark) .rgx-hero-track .rgx-form:focus-within {
+  border-color: #ff9254;
+  box-shadow:
+    0 0 0 2px #ff7b21,
+    0 0 0 8px #ff7b212b,
+    0 14px 48px #0008,
+    0 0 80px #ff7b213d;
+}
+@media (max-width: 690px) {
+  .rgx-hero-track[data-holding] .rgx-form,
+  .rgx-hero-track .rgx-form:focus-within {
     box-shadow:
-      0 0 0 3px #ff843224,
-      0 8px 28px #b45c2520;
+      0 0 0 1.5px #f36b2b,
+      0 0 0 5px #f36b2b24,
+      0 0 34px #f36b2b40;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rgx-hero-track[data-holding] .rgx-form::after {
+    animation: none;
   }
 }
 .rgx-form:focus-within {
@@ -305,9 +411,6 @@
   background: #272b25;
   border-color: #765b4b;
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.13);
-}
-:global(.dark) .rgx-form[data-landed] {
-  border-color: #ee8959;
 }
 :global(.dark) .rgx-form:hover {
   border-color: #bd805e;
@@ -1173,20 +1276,26 @@
   }
 }
 
-/* The design's scroll hint (repget-icon-motion (10).html: .hint). */
+/* The design's "scroll" button (step-34 `.scroll-hero`): a link to Meet RepGet that hero-motion.tsx turns into "finish the flight first". */
 .rgx-scroll-hint {
-  margin: 24px auto 0;
-  color: #736e67;
-  font-size: 13px;
-  text-align: center;
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  margin: 21px auto 0;
+  padding: 5px;
+  background: none;
+  color: #777b72;
+  font-size: 12px;
 }
-@media (max-width: 700px) {
-  .rgx-scroll-hint {
-    font-size: 12px;
-  }
+.rgx-scroll-hint:hover {
+  color: #e45c28;
 }
-@media (prefers-reduced-motion: reduce) {
+:global(.dark) .rgx-scroll-hint {
+  color: #e6e2d8;
+}
+@media (max-width: 690px) {
   .rgx-scroll-hint {
-    display: none;
+    margin-top: 16px;
   }
 }

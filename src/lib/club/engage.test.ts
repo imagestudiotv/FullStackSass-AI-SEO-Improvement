@@ -314,18 +314,21 @@ describe("comments", () => {
 });
 
 describe("polls, saves and challenges", () => {
-  it("take one vote per profile, never the author's", async () => {
+  it("take one vote per profile, the author's own included (Daniel, 2026-12-08)", async () => {
     const author = await member_();
     const voter = await member_();
     expect(await createPollPost({ userId: author.ownerId, profileId: author.profileId, question: "Best day?", options: ["Monday"] })).toEqual({ ok: false, error: "options" });
     const poll = await createPollPost({ userId: author.ownerId, profileId: author.profileId, question: "Best day?", options: ["Monday", "Friday", "friday"] });
     if (!poll.ok) throw new Error("poll");
-    expect(await votePoll({ userId: author.ownerId, profileId: author.profileId, postId: poll.id, option: 0 })).toEqual({ ok: false, error: "own" });
     const vote = await votePoll({ userId: voter.ownerId, profileId: voter.profileId, postId: poll.id, option: 1 });
     expect(vote).toMatchObject({ ok: true, poll: { options: ["Monday", "Friday"], counts: [0, 1], total: 1, mine: 1 } });
     expect(await votePoll({ userId: voter.ownerId, profileId: voter.profileId, postId: poll.id, option: 0 })).toMatchObject({ ok: false, error: "already" });
     expect(await votePoll({ userId: voter.ownerId, profileId: voter.profileId, postId: poll.id, option: 7 })).toMatchObject({ ok: false, error: "option" });
     expect((await pollsFor([poll.id], [author.profileId])).get(poll.id)).toMatchObject({ author: true, mine: null, total: 1 });
+    // The author votes in their own poll, once, and still sees who voted for what.
+    expect(await votePoll({ userId: author.ownerId, profileId: author.profileId, postId: poll.id, option: 0 })).toMatchObject({ ok: true, poll: { counts: [1, 1], total: 2, mine: 0, author: true } });
+    expect(await votePoll({ userId: author.ownerId, profileId: author.profileId, postId: poll.id, option: 1 })).toMatchObject({ ok: false, error: "already" });
+    expect((await pollsFor([poll.id], [author.profileId])).get(poll.id)?.voters).toHaveLength(2);
   });
 
   it("save posts privately and track challenges per profile", async () => {

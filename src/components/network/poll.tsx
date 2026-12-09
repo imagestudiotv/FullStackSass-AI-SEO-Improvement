@@ -16,8 +16,8 @@ import { askToJoin } from "./shell-events";
 
 /**
  * A poll in a post (design pollCard): the choices until one votes (one vote
- * per profile), then the results as bars with one's own choice ticked; the
- * author always sees the results and cannot vote, and sees who voted for
+ * per profile, the author too - Daniel, 2026-12-08), then the results as
+ * bars with one's own choice ticked; the author also sees who voted for
  * what (design poll-author-details).
  */
 
@@ -28,7 +28,7 @@ export function PollCard({ postId, initial, signIn, locale, copy }: { postId: st
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   if (poll.options.length < 2) return null;
-  const showResults = poll.mine !== null || poll.author;
+  const showResults = poll.mine !== null;
   const percentages = pollPercentages(poll.counts);
   return (
     <div className="feed-poll" aria-label={copy.poll}>
@@ -73,7 +73,7 @@ export function PollCard({ postId, initial, signIn, locale, copy }: { postId: st
       </div>
       <div className="poll-footer">
         <span>{format(poll.total === 1 ? copy.votesOne : copy.votesMany, { count: formatNumber(poll.total, locale) })}</span>
-        <span>{poll.mine !== null ? copy.recorded : poll.author ? copy.author : copy.choose}</span>
+        <span>{poll.mine !== null ? copy.recorded : copy.choose}</span>
       </div>
       {poll.author && poll.voters && poll.voters.length > 0 ? (
         <details className="poll-author-details">

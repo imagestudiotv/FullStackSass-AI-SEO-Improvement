@@ -64,3 +64,37 @@ describe("HTML security boundaries", () => {
     expect($("a").last().attr("rel")).toBe("noopener nofollow");
   });
 });
+
+describe("RepGet's own blog: every link followed (client, 2026-12-08)", () => {
+  const hosts = new Set(["www.repget.com", "repget.com"]);
+  const rels = (html: string) => cheerio.load(html)("a").toArray().map((a) => [a.attribs.href, a.attribs.target, a.attribs.rel, a.attribs["data-link-rel"]]);
+
+  it("follows internal and external links, keeps noopener (and noreferrer) for a new tab", () => {
+    const clean = sanitizeHtml(
+      '<a href="/pricing">in</a><a href="https://www.repget.com/a" rel="nofollow">own</a><a href="https://other.test/" rel="noopener nofollow">out</a><a href="https://ref.test/" rel="noopener noreferrer nofollow" target="_self">ref</a>',
+      { siteHosts: hosts, followAllLinks: true },
+    );
+    expect(rels(clean)).toEqual([
+      ["/pricing", undefined, undefined, undefined],
+      ["https://www.repget.com/a", undefined, undefined, undefined],
+      ["https://other.test/", "_blank", "noopener", undefined],
+      ["https://ref.test/", "_blank", "noopener noreferrer", undefined],
+    ]);
+    expect(sanitizeHtml(clean, { siteHosts: hosts, followAllLinks: true })).toBe(clean);
+  });
+
+  it("keeps the administrator's per-link nofollow or sponsored, through save and render", () => {
+    const saved = sanitizeHtml('<a href="https://paid.test/" data-link-rel="Sponsored">ad</a><a href="https://x.test/" data-link-rel="nofollow">x</a><a href="https://y.test/" data-link-rel="ugc">y</a>', { siteHosts: hosts, followAllLinks: true });
+    expect(rels(saved)).toEqual([
+      ["https://paid.test/", "_blank", "noopener sponsored", "sponsored"],
+      ["https://x.test/", "_blank", "noopener nofollow", "nofollow"],
+      ["https://y.test/", "_blank", "noopener", undefined],
+    ]);
+    expect(sanitizeHtml(saved, { siteHosts: hosts, followAllLinks: true })).toBe(saved);
+  });
+
+  it("changes nothing for everything else: customers' articles and user content stay nofollow", () => {
+    const clean = sanitizeHtml('<a href="https://other.test/" data-link-rel="sponsored" rel="noopener">out</a>', { siteHosts: hosts });
+    expect(rels(clean)).toEqual([["https://other.test/", "_blank", "noopener nofollow", undefined]]);
+  });
+});

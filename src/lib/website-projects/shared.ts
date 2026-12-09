@@ -12,11 +12,17 @@ import { z } from "zod";
  * on Billing, plan credits and earned credits all pay for it alike.
  */
 
-export const WEBSITE_PROJECT_KINDS = ["new", "redesign"] as const;
+/**
+ * "new": a website built from scratch (website creation). "redesign": a new
+ * design for a site the customer has - design only, no technical repairs.
+ * "improvements": fixes and improvements to an existing site (Dec 8 ticket);
+ * it replaced the "We fix the errors for you" add-on (audit_fix).
+ */
+export const WEBSITE_PROJECT_KINDS = ["new", "redesign", "improvements"] as const;
 export type WebsiteProjectKind = (typeof WEBSITE_PROJECT_KINDS)[number];
 
 export function isWebsiteProjectKind(value: unknown): value is WebsiteProjectKind {
-  return value === "new" || value === "redesign";
+  return value === "new" || value === "redesign" || value === "improvements";
 }
 
 export type WebsiteProjectStatus = "quote_requested" | "quoted" | "paid" | "fulfilled" | "declined";
@@ -25,9 +31,14 @@ export type WebsiteProjectStatus = "quote_requested" | "quoted" | "paid" | "fulf
 export const WEBSITE_ADDON_SLUG: Record<WebsiteProjectKind, string> = {
   new: "website_new",
   redesign: "website_redesign",
+  improvements: "website_improvements",
 };
 
-const SLUG_KIND: Record<string, WebsiteProjectKind> = { website_new: "new", website_redesign: "redesign" };
+const SLUG_KIND: Record<string, WebsiteProjectKind> = {
+  website_new: "new",
+  website_redesign: "redesign",
+  website_improvements: "improvements",
+};
 
 /** Which kind an add-on is, or null when it is not one of these two. */
 export function websiteProjectKindOf(slug: string): WebsiteProjectKind | null {
@@ -36,6 +47,15 @@ export function websiteProjectKindOf(slug: string): WebsiteProjectKind | null {
 
 /** The screen where the customer asks for one and follows it. */
 export const WEBSITE_PROJECTS_PATH = "/website-projects";
+
+/**
+ * One project's conversation, for links in emails and notices. A query on the
+ * projects screen, so it opens wherever that screen lists the project
+ * (docs/website-projects.md).
+ */
+export function projectWorkspaceHref(projectId: string): string {
+  return `${WEBSITE_PROJECTS_PATH}?project=${encodeURIComponent(projectId)}`;
+}
 
 export function websiteProjectsHref(kind: WebsiteProjectKind): string {
   return `${WEBSITE_PROJECTS_PATH}?type=${kind}#request`;

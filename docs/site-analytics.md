@@ -21,6 +21,18 @@ This document is about the second one. It is not the customers' own Google conne
 
 Expect lower figures than Vercel's: only visitors who accept are counted, and only on public pages.
 
+### The cookie notice: compact bar, and the EU-only option
+
+Since 2026-12-08 the notice is a compact bar along the bottom of the screen: one sentence on who sets cookies and why, a link to the privacy policy, Decline and Accept (equal weight). The client asked for the big box to go; the question itself cannot go, because Google Analytics, Google Ads, the Meta Pixel and AdSense need consent first in the EU/EEA and the UK. The answer, the cookie and the tags work exactly as before.
+
+**`NEXT_PUBLIC_CONSENT_NOTICE_REGION`** (off by default). Set it to `eu` (Vercel > Settings > Environment Variables, Production, then redeploy: it is read at build time) to show the bar only to visitors in the EU 27, Iceland, Liechtenstein, Norway, the United Kingdom and Switzerland (`lib/consent-region.ts`).
+
+- The country comes from Vercel's `x-vercel-ip-country` header. The public pages are prebuilt, so the bar asks `/api/consent-region` once per visit; the answer is only yes/no, never the country, and is kept in `sessionStorage` for the visit.
+- Outside those countries the bar is **not shown, and nothing is granted**: the visitor stays "no answer yet". In `basic` consent mode that means no Google or Meta tag runs for them at all (they are not counted in GA, and Google Ads/Meta conversions from them are not measured in the browser); in `advanced` mode Google's tags run cookieless, as for any visitor who has not answered. Turn the option on with that in mind: it removes the bar for those visitors, not the need for consent.
+- An unknown country (no header, a failed request, a VPN Vercel cannot place) shows the bar.
+- "Cookie settings" in the footer and on the privacy page still opens the bar for anyone, anywhere.
+- Geolocation by IP is approximate: an EU resident on a non-EU VPN is not asked. The safest setting legally is to leave the option off.
+
 ## Owner setup
 
 ### 1. Create the property

@@ -112,3 +112,18 @@ describe("siteSchema", () => {
     });
   });
 });
+
+describe("the Organization's sameAs (2026-12-08)", () => {
+  it("is left out while RepGet has no official profiles listed, never filled with guesses", async () => {
+    expect((await build())["@graph"][1]).not.toHaveProperty("sameAs");
+  });
+
+  it("lists the official profiles from lib/config/site.ts once there are some", async () => {
+    vi.doMock("@/lib/config/site", async (original) => ({
+      ...(await original<typeof import("@/lib/config/site")>()),
+      REPGET_SAME_AS: ["https://profiles.example.test/repget"],
+    }));
+    expect((await build())["@graph"][1]).toMatchObject({ sameAs: ["https://profiles.example.test/repget"] });
+    vi.doUnmock("@/lib/config/site");
+  });
+});

@@ -1,8 +1,8 @@
 import type { PlanRow } from "@/lib/billing-shared";
-import { COMPANY_NAME, SUPPORT_EMAIL, hasRealSupportEmail } from "@/lib/config/site";
+import { COMPANY_NAME, REPGET_SAME_AS, SUPPORT_EMAIL, hasRealSupportEmail } from "@/lib/config/site";
 import { DEFAULT_LOCALE, localePath, type Locale } from "@/lib/i18n/config";
 import { HOME_META } from "@/lib/seo/home-metadata";
-import { entityIds, softwareApplication } from "@/lib/structured-data";
+import { entityIds, repgetLogo, softwareApplication } from "@/lib/structured-data";
 
 /**
  * Who RepGet is, as structured data: one WebSite, one Organization and one
@@ -35,7 +35,8 @@ import { entityIds, softwareApplication } from "@/lib/structured-data";
  * only once it is a real one: `hasRealSupportEmail()` is false while the
  * placeholder is in place, and publishing "support@example.com" as structured
  * contact data would be worse than publishing nothing. Social profiles
- * (`sameAs`) are left out until the brand has some.
+ * (`sameAs`) are the brand's official ones in lib/config/site.ts
+ * (REPGET_SAME_AS), left out while that list is empty.
  */
 
 /**
@@ -46,13 +47,6 @@ import { entityIds, softwareApplication } from "@/lib/structured-data";
  * a fallback it can pick some other name: results showed "Vercel" (2026-10-09).
  */
 const ALTERNATE_NAMES = ["RepGet.com", "repget.com"];
-
-/**
- * The square R mark, 512x512. Google asks for a logo at least 112px that reads
- * on a white background; the wide wordmark is a worse fit for the square slot
- * search results use.
- */
-const LOGO = { path: "/icon-512.png", width: 512, height: 512 };
 
 export function siteSchema(
   siteUrl: string,
@@ -72,13 +66,10 @@ export function siteSchema(
     "@id": organizationId,
     name: COMPANY_NAME,
     url: `${site}/`,
-    logo: {
-      "@type": "ImageObject",
-      url: `${site}${LOGO.path}`,
-      width: LOGO.width,
-      height: LOGO.height,
-    },
+    // The square R mark (lib/structured-data.ts REPGET_LOGO).
+    logo: repgetLogo(site),
   };
+  if (REPGET_SAME_AS.length > 0) organization.sameAs = [...REPGET_SAME_AS];
 
   if (hasRealSupportEmail()) {
     organization.contactPoint = {

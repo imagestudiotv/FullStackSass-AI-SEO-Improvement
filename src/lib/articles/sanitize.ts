@@ -1,10 +1,27 @@
 import sanitize from "sanitize-html";
 
+import { LINK_REL_ATTRIBUTE, linkRelChoice } from "./link-rel";
 import { HTML_BLOCK_ATTRIBUTE, HTML_BLOCK_ATTRIBUTES, HTML_BLOCK_KIND, HTML_BLOCK_TAGS, filterBlockStyle, splitDeclarations } from "./html-block";
 
 /** Shared by server saves, previews and delivery. Browsers repair malformed
  * quotes and tags, so all HTML parsing belongs to the sanitizer library. */
-export type SanitizeOptions = { siteHosts?: ReadonlySet<string> };
+export type SanitizeOptions = {
+  siteHosts?: ReadonlySet<string>;
+  /**
+   * RepGet's own blog (lib/blog/post-fields.ts on save, components/
+   * blog-article.tsx when drawn): every link is followed (client, 2026-12-08:
+   * "all links dofollow", old posts included - the drawing-time sanitise
+   * covers those). A link to another site still opens in a new tab with
+   * rel="noopener" (and "noreferrer" when it had it). The one exception is
+   * the administrator's, per link: data-link-rel="nofollow" or "sponsored"
+   * (the blog editor's link menu) is kept and written into rel.
+   * Never for customers' articles, Network posts or anything a user wrote:
+   * those keep "noopener nofollow".
+   */
+  followAllLinks?: boolean;
+};
+
+export { LINK_REL_ATTRIBUTE, LINK_REL_CHOICES, linkRelChoice, type LinkRelChoice } from "./link-rel";
 
 const SAFE_ID = /^[A-Za-z][A-Za-z0-9_-]{0,80}$/;
 const IMAGE_SIZE = /^(?:[1-9]\d{0,3}|10000)$/;
@@ -108,6 +125,8 @@ const ALL_ATTRIBUTES = Object.fromEntries(
         ...(HTML_BLOCK_ATTRIBUTES[tag] ?? []),
         ...HTML_BLOCK_ATTRIBUTES["*"],
         ...(ROOT_TAGS.has(tag) ? [HTML_BLOCK_ATTRIBUTE, "id", "aria-label"] : []),
+        // Set only by the link rule below, in the blog's mode.
+        ...(tag === "a" ? [LINK_REL_ATTRIBUTE] : []),
       ]),
     ],
   ]),
@@ -263,11 +282,23 @@ export function sanitizeHtml(html: string, options: SanitizeOptions = {}): strin
         if (tagName === "a") {
           // Generated, never trusted from input. Delivery separately applies
           // the existing policy to recorded partner placements.
+          const choice = options.followAllLinks ? linkRelChoice(attrs[LINK_REL_ATTRIBUTE]) : null;
+          const noreferrer = /(?:^|\s)noreferrer(?:\s|$)/i.test(attrs.rel ?? "");
           delete attribs.target;
           delete attribs.rel;
-          if (/^(?:https?:)?\/\//i.test(attribs.href ?? "") && !isSiteLink(attribs.href, options.siteHosts)) {
-            attribs.target = "_blank";
-            attribs.rel = "noopener nofollow";
+          delete attribs[LINK_REL_ATTRIBUTE];
+          const outside = /^(?:https?:)?\/\//i.test(attribs.href ?? "") && !isSiteLink(attribs.href, options.siteHosts);
+          if (!options.followAllLinks) {
+            if (outside) {
+              attribs.target = "_blank";
+              attribs.rel = "noopener nofollow";
+            }
+          } else {
+            // RepGet's blog: followed, unless the administrator marked this one link.
+            const rel = [outside ? "noopener" : null, outside && noreferrer ? "noreferrer" : null, choice].filter(Boolean).join(" ");
+            if (outside) attribs.target = "_blank";
+            if (rel) attribs.rel = rel;
+            if (choice) attribs[LINK_REL_ATTRIBUTE] = choice;
           }
         }
         return { tagName, attribs };

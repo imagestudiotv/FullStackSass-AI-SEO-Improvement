@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { blogProfiles, clubProfiles, member } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import { defaultActing } from "./acting";
+
 /**
  * Who may edit a profile and act as it (post, message, follow): the members
  * of its workspace (club_profiles.organization_id - the workspace that owns
@@ -13,7 +15,12 @@ import type { Executor } from "@/lib/db/types";
  * profile (blog_profiles.owner_user_id, the agency account). Someone invited
  * to work on one website is not a member of its workspace and does not speak
  * for the business.
+ *
+ * A profile an administrator removed (spam, lib/club/profiles.ts
+ * removeClubProfile) is nobody's to act as until it is restored.
  */
+
+const notRemoved = sql`${clubProfiles.visibility} <> 'removed'`;
 
 export type OwnedProfile = {
   id: string;
@@ -39,9 +46,12 @@ export async function ownedProfiles(userId: string, executor: Executor = db): Pr
     })
     .from(clubProfiles)
     .where(
-      or(
-        inArray(clubProfiles.organizationId, executor.select({ id: member.organizationId }).from(member).where(eq(member.userId, userId))),
-        inArray(clubProfiles.blogProfileId, executor.select({ id: blogProfiles.id }).from(blogProfiles).where(eq(blogProfiles.ownerUserId, userId))),
+      and(
+        notRemoved,
+        or(
+          inArray(clubProfiles.organizationId, executor.select({ id: member.organizationId }).from(member).where(eq(member.userId, userId))),
+          inArray(clubProfiles.blogProfileId, executor.select({ id: blogProfiles.id }).from(blogProfiles).where(eq(blogProfiles.ownerUserId, userId))),
+        ),
       ),
     )
     .orderBy(sql`case when ${clubProfiles.visibility} = 'visible' then 0 else 1 end`, asc(clubProfiles.createdAt), asc(clubProfiles.id));
@@ -56,6 +66,7 @@ export async function canActAs(userId: string, profileId: string, executor: Exec
     .where(
       and(
         eq(clubProfiles.id, profileId),
+        notRemoved,
         or(
           inArray(clubProfiles.organizationId, executor.select({ id: member.organizationId }).from(member).where(eq(member.userId, userId))),
           inArray(clubProfiles.blogProfileId, executor.select({ id: blogProfiles.id }).from(blogProfiles).where(eq(blogProfiles.ownerUserId, userId))),
@@ -67,11 +78,14 @@ export async function canActAs(userId: string, profileId: string, executor: Exec
 }
 
 /**
- * The profile this account acts as: the one asked for when it may, else its
- * first visible one; null when it owns none.
+ * The profile this account acts as: the one asked for when it may, else the
+ * one this request acts as (lib/club/acting-choice.ts: the Network
+ * switcher's pick, the dashboard's selected website, the first visible);
+ * null when it owns none.
  */
 export async function actingProfile(userId: string, wanted: string | null | undefined, executor: Executor = db): Promise<OwnedProfile | null> {
   const owned = await ownedProfiles(userId, executor);
   if (owned.length === 0) return null;
-  return (wanted ? owned.find((profile) => profile.id === wanted) : undefined) ?? owned[0];
+  const asked = wanted ? owned.find((profile) => profile.id === wanted) : undefined;
+  return asked ?? (await defaultActing(owned)) ?? owned[0];
 }

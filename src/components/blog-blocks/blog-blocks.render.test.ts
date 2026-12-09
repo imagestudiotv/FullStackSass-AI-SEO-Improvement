@@ -86,10 +86,23 @@ describe("the blocks of a blog post", () => {
     }
   });
 
-  it("shows the AI Crawler Checker on an AI-search post", () => {
+  it("shows the RepGet Network, not the AI Crawler Checker, on an AI-search post (2026-12-08)", () => {
     const html = render(post({ title: "AI Citations vs Backlinks", slug: "ai-citations-vs-backlinks" }));
-    expect(html).toContain(TOOL_BANNER_COPY.en.crawlers.title);
-    expect(html).toContain('href="/tools/ai-crawler-checker"');
+    expect(html).toContain(TOOL_BANNER_COPY.en.network.title);
+    expect(html).toContain(TOOL_BANNER_COPY.en.network.action);
+    expect(html).toContain('href="/network"');
+    expect(html).toContain('data-variant="network"');
+    expect(html).not.toContain("ai-crawler-checker");
+    expect(html).not.toContain("Can AI crawlers read your site?");
+    // The same graphic as the audit's.
+    expect(html).toContain('src="/images/repget-mark.png"');
+    expect(html).toContain(">repget.com<");
+  });
+
+  it.each(LOCALES.filter((locale) => locale !== "en"))("%s: the Network banner in the post's language, to its Network page", (locale) => {
+    const html = render(post({ locale, title: "AI Citations vs Backlinks", slug: "ai-citations-vs-backlinks" }));
+    expect(html).toContain(TOOL_BANNER_COPY[locale].network.action);
+    expect(html).toContain(`href="/${locale}/network"`);
   });
 
   it.each(LOCALES.filter((locale) => locale !== "en"))("%s: in the post's language, leading to its pages", (locale) => {
@@ -99,5 +112,21 @@ describe("the blocks of a blog post", () => {
     expect(html).toContain(TLDR_LABELS[locale]);
     expect(html).toContain(BLOG_CONTACT.replyTime[locale]);
     expect(html).toContain(`href="/${locale}/contact"`);
+  });
+});
+
+describe("a YouTube video in a post (2026-12-08)", () => {
+  const ID = "dQw4w9WgXcQ";
+  it("is a click-to-load player: thumbnail and a named play button, no iframe until pressed", () => {
+    const html = render(post({ body: `<h2>One</h2><p>a</p><p><a href="https://www.youtube.com/watch?v=${ID}">Our tour</a></p><p>b</p>`, locale: "it" }));
+    expect(html).toContain(`src="https://i.ytimg.com/vi/${ID}/hqdefault.jpg"`);
+    expect(html).toContain('aria-label="Riproduci il video: Our tour"');
+    expect(html).toMatch(/<button[^>]*type="button"/);
+    expect(html).toContain("aspect-video");
+    expect(html).not.toContain("<iframe");
+    expect(html).not.toContain(`href="https://www.youtube.com/watch?v=${ID}"`);
+    // The text around it stays.
+    expect(at(html, ">a</p>")).toBeLessThan(at(html, "i.ytimg.com"));
+    expect(at(html, "i.ytimg.com")).toBeLessThan(at(html, ">b</p>"));
   });
 });

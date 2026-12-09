@@ -23,6 +23,7 @@ import { feedBatch, countImpressions } from "./feed-items";
 import { FeedStream } from "./feed-stream";
 import { Icon } from "./icon";
 import { PostCard } from "./post-card";
+import { PublishedBanner } from "./published-banner";
 import { postEngageCopy, postEngageProps } from "./post-engage";
 import { NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
 import { SortSelect } from "./sort-select";
@@ -41,7 +42,7 @@ export function feedMetadata(locale: Locale): Metadata {
   return { title: { absolute: copy.metaTitle }, description: copy.metaDescription, ...publicPageMetadata("/network", { locale }) };
 }
 
-export type FeedSearch = { sort?: string; topic?: string; limit?: string; compose?: string };
+export type FeedSearch = { sort?: string; topic?: string; limit?: string; compose?: string; published?: string };
 
 /** The rails' data, shared by every Network page; empty before migration 0110. */
 export async function railData(): Promise<{ ranking: ClubCard[]; topics: { topic: string; posts: number }[] }> {
@@ -112,12 +113,14 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
     <NetworkShell locale={locale} viewer={viewer} active="feed" here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       <div className="content-grid">
         <section className="feed-main">
+          {/* Back from the funnel's "Approve & publish" (?published=1). */}
+          {acting && search.published === "1" ? <PublishedBanner locale={locale} profile={acting} /> : null}
           <Composer
             locale={locale}
             author={acting ? { id: acting.id, name: acting.businessName, handle: acting.handle, logoUrl: acting.logoUrl } : null}
             visitor={!viewer.signedIn}
             autoOpen={search.compose === "1"}
-            join={{ signUp: `${SIGN_UP_HREF}?next=${encodeURIComponent(back)}`, signIn: signInHref(back) }}
+            join={{ signUp: `${SIGN_UP_HREF}&next=${encodeURIComponent(back)}`, signIn: signInHref(back) }}
           />
           {sponsored}
           {topic ? (

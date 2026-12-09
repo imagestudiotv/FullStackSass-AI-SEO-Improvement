@@ -50,7 +50,8 @@ export type FirstArticleStatus = {
   waiting: boolean;
 };
 
-const FREE_BLOCKED: Record<Exclude<AutoFreeBlocker, "off" | "has_subscription">, string> = {
+const FREE_BLOCKED: Record<Exclude<AutoFreeBlocker, "off" | "has_subscription" | "sign_up_unfinished">, string> = {
+  platform_domain: "its address is a platform's own (shopify.com, facebook.com, a hosted <name>.myshopify.com...), which RepGet never starts on Free by itself.",
   other_website: "its workspace already has Free on another website (Free covers one website per workspace).",
   domain_taken: "this domain is already on another workspace's Free account.",
   full: "the Free plan's launch cap is reached (Admin -> Free plan launch).",
@@ -105,6 +106,13 @@ export async function firstArticleStatus(websiteId: string, now: Date = new Date
     }
     if (blocker === null) {
       return said("free_starting", "No plan yet: RepGet starts Free for it by itself within ten minutes, then its content plan and first article follow.", true);
+    }
+    /*
+      Sign-up not finished (owner, 2026-12-08): no confirmed email and no
+      plan chosen. Free starts by itself within ten minutes of either.
+    */
+    if (blocker === "sign_up_unfinished") {
+      return said("email_unconfirmed", "The owner has not confirmed the email address or chosen a plan yet. Free starts by itself within ten minutes of either; until then nothing is written.", false);
     }
     if (blocker !== "off" && blocker !== "has_subscription") {
       return said("free_blocked", `No plan, and Free cannot start for it by itself: ${FREE_BLOCKED[blocker]} Nothing is written until a plan is started for this website.`, false);

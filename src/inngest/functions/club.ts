@@ -22,6 +22,8 @@ import { clubProfiles, websites } from "@/lib/db/schema";
  * - club-daily: team profiles, any recent website the event missed, the
  *   link states, the team's upvotes (one a day per new profile), the day's
  *   upvote emails and the day-2 dofollow offers.
+ * - club-first-upvote: hourly, a new profile's first team upvote once it
+ *   is an hour old (Daniel, 2026-12-08: the first came too quickly).
  * - club-badge-weekly: the RepGet-link check that keeps a Free profile
  *   dofollow.
  *
@@ -106,6 +108,21 @@ export const clubDaily = inngest.createFunction(
     const referrals = await step.run("validate-referrals", () => guarded("referrals", () => validateClubReferrals(), { checked: 0, validated: 0, rejected: 0 }));
     logger.info({ recent, synced, upvoted, upvoteEmails, offers, referrals }, "Network daily");
     return { recent, synced, upvoted, upvoteEmails, offers, referrals };
+  },
+);
+
+/**
+ * A new profile's first automatic upvote, about an hour after it is
+ * created (not at the next 08:20 run, and never in its first hour): every
+ * hour, member profiles at least FIRST_UPVOTE_MIN_AGE_MS old with no team
+ * upvote yet get one. The day's upvote email still goes from club-daily.
+ */
+export const clubFirstUpvote = inngest.createFunction(
+  { id: "club-first-upvote", retries: 1, concurrency: { limit: 1 }, triggers: [{ cron: "5 * * * *" }] },
+  async ({ step, logger }) => {
+    const upvoted = await step.run("first-team-upvotes", () => guarded("first upvotes", async () => (await teamUpvoteRound(new Date(), undefined, { firstOnly: true })).length, 0));
+    if (upvoted > 0) logger.info({ upvoted }, "Network first upvotes");
+    return { upvoted };
   },
 );
 

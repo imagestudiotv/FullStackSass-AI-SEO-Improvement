@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { BlogContact } from "@/components/blog-blocks/blog-contact";
 import { BlogTldr } from "@/components/blog-blocks/blog-tldr";
 import { BlogToolBanner } from "@/components/blog-blocks/blog-tool-banner";
+import { BlogYouTube } from "@/components/blog-blocks/blog-youtube";
 import { BlogCover } from "@/components/blog-cover";
 import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
@@ -12,6 +13,7 @@ import { BLOG_CHROME, blogDate, fill } from "@/lib/blog/locale";
 import { blogSiteHosts } from "@/lib/blog/site-hosts";
 import { authorPagePath } from "@/lib/blog/authors";
 import { isTeamAuthor, tableOfContents, withHeadingIds, type BlogPost } from "@/lib/blog/shared";
+import { splitYouTube, YOUTUBE_WORDS } from "@/lib/blog/youtube";
 
 /**
  * One blog post: title, byline, cover, short answer, the tool banner, the
@@ -44,7 +46,7 @@ export function BlogArticle({
   ads?: { top: ReactNode; end: ReactNode } | null;
 }) {
   const siteHosts = blogSiteHosts();
-  const cleanBody = sanitizeHtml(post.body, { siteHosts });
+  const cleanBody = sanitizeHtml(post.body, { siteHosts, followAllLinks: true });
   const toc = tableOfContents(cleanBody);
   const body = withHeadingIds(cleanBody);
   /*
@@ -58,6 +60,7 @@ export function BlogArticle({
   const parts = split > 0 ? [body.slice(0, split), body.slice(split)] : [body];
   const locale = post.locale ?? "en";
   const t = BLOG_CHROME[locale];
+  const video = YOUTUBE_WORDS[locale] ?? YOUTUBE_WORDS.en;
   const authorHref = authorPagePath(post.author, locale);
 
   return (
@@ -172,12 +175,29 @@ export function BlogArticle({
         nav, which would otherwise cover the thing you just jumped to.
       */}
       {parts.map((html, index) => (
-        <div key={index}>
+        <div key={index} className={index === 0 ? "mt-10" : undefined}>
           {index === 1 ? ads?.top : null}
-          <div
-            className={`${ARTICLE_TABLE_CLASSES} ${index === 0 ? "mt-10" : ""} [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_em]:italic [&_h2]:mt-10 [&_h2]:scroll-mt-24 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h3]:mt-8 [&_h3]:text-xl [&_h3]:font-semibold [&_li]:my-1.5 [&_p]:my-4 [&_p]:leading-7 [&_strong]:font-semibold [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_img]:my-6 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg`}
-            dangerouslySetInnerHTML={{ __html: html }}
-          />
+          {/*
+            A paragraph that is only a YouTube address or a link to one is a
+            player, loaded on a press (lib/blog/youtube.ts, 2026-12-08).
+          */}
+          {splitYouTube(html).map((piece, at) =>
+            piece.kind === "video" ? (
+              <BlogYouTube
+                key={at}
+                video={piece.video}
+                playLabel={piece.title ? fill(video.playNamed, { title: piece.title }) : video.play}
+                frameTitle={piece.title ?? video.frame}
+                lang={locale}
+              />
+            ) : (
+              <div
+                key={at}
+                className={`${ARTICLE_TABLE_CLASSES} [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_em]:italic [&_h2]:mt-10 [&_h2]:scroll-mt-24 [&_h2]:text-2xl [&_h2]:font-semibold [&_h2]:tracking-tight [&_h3]:mt-8 [&_h3]:text-xl [&_h3]:font-semibold [&_li]:my-1.5 [&_p]:my-4 [&_p]:leading-7 [&_strong]:font-semibold [&_ul]:my-4 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:my-4 [&_ol]:list-decimal [&_ol]:pl-6 [&_blockquote]:my-4 [&_blockquote]:border-l-2 [&_blockquote]:pl-4 [&_blockquote]:text-muted-foreground [&_img]:my-6 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg`}
+                dangerouslySetInnerHTML={{ __html: piece.html }}
+              />
+            ),
+          )}
         </div>
       ))}
 
@@ -215,7 +235,7 @@ export function BlogArticle({
                   */}
                   <div
                     className="mt-3 space-y-3 leading-7 text-muted-foreground [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-4 [&_em]:italic [&_li]:my-1 [&_ol]:list-decimal [&_ol]:pl-6 [&_strong]:font-semibold [&_ul]:list-disc [&_ul]:pl-6"
-                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(faq.answer, { siteHosts }) }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeHtml(faq.answer, { siteHosts, followAllLinks: true }) }}
                   />
                 </details>
               </li>

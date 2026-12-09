@@ -10,6 +10,7 @@ import { CLUB_BACKFILL_EVENT, FORCE_NOFOLLOW_CONTROL_KEY } from "@/lib/club/conf
 import { listRecentPostsAdmin, listReportedPosts, setPostRemoved } from "@/lib/club/feed";
 import { onPostRemoved } from "@/lib/club/engage-hooks";
 import { listReportedMessages } from "@/lib/club/messages";
+import { listRemovedProfiles, removeClubProfile, restoreClubProfile } from "@/lib/club/profiles";
 import { db } from "@/lib/db";
 import { clubProfiles, platformControls } from "@/lib/db/schema";
 import type { ActionResult } from "@/lib/websites/actions";
@@ -32,13 +33,14 @@ export async function getGrowthClubAdmin() {
       dofollow: sql<number>`count(*) filter (where ${clubProfiles.dofollowSource} <> 'none')::int`,
       paid: sql<number>`count(*) filter (where ${clubProfiles.dofollowSource} = 'plan')::int`,
       badge: sql<number>`count(*) filter (where ${clubProfiles.dofollowSource} = 'badge')::int`,
+      removed: sql<number>`count(*) filter (where ${clubProfiles.visibility} = 'removed')::int`,
     })
     .from(clubProfiles);
   const [emailed] = await db
     .select({ n: sql<number>`count(*)::int` })
     .from(clubProfiles)
     .where(and(isNotNull(clubProfiles.organizationId), isNull(clubProfiles.hideEmailSentAt)));
-  const [reportedPosts, reportedMessages, recentPosts] = await Promise.all([listReportedPosts(), listReportedMessages(), listRecentPostsAdmin()]);
+  const [reportedPosts, reportedMessages, recentPosts, removedProfiles] = await Promise.all([listReportedPosts(), listReportedMessages(), listRecentPostsAdmin(), listRemovedProfiles()]);
   return {
     forceNofollow: control?.enabled ?? false,
     updatedBy: control?.updatedBy ?? null,
@@ -49,12 +51,47 @@ export async function getGrowthClubAdmin() {
       dofollow: Number(counts?.dofollow ?? 0),
       paid: Number(counts?.paid ?? 0),
       badge: Number(counts?.badge ?? 0),
+      removed: Number(counts?.removed ?? 0),
       notEmailed: Number(emailed?.n ?? 0),
     },
     reportedPosts,
     reportedMessages,
     recentPosts,
+    removedProfiles,
   };
+}
+
+/**
+ * Takes a spam profile out of the Network, or puts it back (Daniel,
+ * 2026-12-08: an X on the directory "if we find some spammy insertions").
+ * Removed = gone from every list, the feed, search, the sitemap and
+ * /@handle; Restore makes it visible again. Audited.
+ */
+export async function setClubProfileRemoved(profileId: string, removed: boolean): Promise<ActionResult<{ removed: boolean }>> {
+  const admin = await requireAdmin();
+  if (!/^[0-9a-f-]{36}$/i.test(String(profileId))) return { ok: false, error: "Unknown profile" };
+  const done = await db.transaction(async (tx) => {
+    const changed = removed === true ? await removeClubProfile(profileId, admin.email, tx) : await restoreClubProfile(profileId, tx);
+    if (!changed) return false;
+    const [row] = await tx.select({ handle: clubProfiles.handle }).from(clubProfiles).where(eq(clubProfiles.id, profileId)).limit(1);
+    await recordAdminAction(
+      {
+        actorEmail: admin.email,
+        action: removed ? "club.profile_removed" : "club.profile_restored",
+        targetType: "club_profile",
+        targetId: profileId,
+        summary: removed ? `Removed the Network profile @${row?.handle ?? profileId}` : `Restored the Network profile @${row?.handle ?? profileId}`,
+        detail: { profileId, handle: row?.handle ?? null },
+      },
+      tx,
+    );
+    return true;
+  });
+  if (!done) return { ok: false, error: removed ? "This profile is already removed." : "This profile is not removed." };
+  revalidatePath("/admin/growth-club");
+  revalidatePath("/network", "layout");
+  revalidatePath("/network-in-app", "layout");
+  return { ok: true, data: { removed: removed === true } };
 }
 
 /** The one switch: every Network link nofollow (on), or each profile's own state (off). */

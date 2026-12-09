@@ -6,6 +6,8 @@ import type { PlanRow } from "@/lib/billing-shared";
 import { LOCALES, localePath, type Locale } from "@/lib/i18n/config";
 import { guestCopilotCopy } from "@/lib/i18n/guest-copilot";
 import { heroCopy } from "@/lib/i18n/home/hero";
+import { copilotStoriesCopy } from "@/lib/i18n/home/copilot-stories";
+import type { ImageStudioCardData } from "@/lib/success-stories/image-studio-read";
 import { copilotFounderReviewsCopy } from "@/lib/i18n/home/copilot-founder-reviews";
 import { faqCopy } from "@/lib/i18n/home/faq";
 import { pricingCopy } from "@/lib/i18n/home/pricing";
@@ -16,7 +18,7 @@ import { FREE_PLAN, freePlanDisplay } from "@/lib/plans/free-plan";
 import { TIERS } from "../../../scripts/plan-catalog.mjs";
 
 /**
- * The homepage (client's approved design, 2026-11-04) as each language first
+ * The homepage (client's step-34 design, 2026-12-08) as each language first
  * renders it: the design's section order, one h1, nothing from YouTube on the
  * first paint, no reviews while none is published, and no counter without a
  * real count.
@@ -68,6 +70,13 @@ const ON_SALE = TIERS.flatMap((tier) => [
 ]);
 // A fixture, never shipped: the homepage passes the cards published in Admin -> Testimonials.
 const REVIEW: Testimonial = { name: "Fixture Studio", role: "Fixture role", quote: "Fixture quote.", avatar: null };
+// The Image Studio card as Admin -> Success stories -> Image Studio gives it (getImageStudioCard), a fixture.
+const IMAGE_STUDIO: ImageStudioCardData = {
+  figures: [{ value: "777", label: "Fixture figure" }],
+  note: "Fixture note.",
+  href: "/success-stories/image-studio",
+  updatedOn: "2026-12-01",
+};
 
 function renderHome(
   locale: Locale,
@@ -76,10 +85,11 @@ function renderHome(
     contentCount = null,
     plans = ON_SALE,
     offer = false,
-  }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean } = {},
+    imageStudio = IMAGE_STUDIO,
+  }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean; imageStudio?: ImageStudioCardData | null } = {},
 ) {
   const href = (path: string) => (locale === "en" ? path : localePath(locale, path));
-  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer }));
+  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer, imageStudio }));
 }
 
 /** Where each marker first appears, so the order can be compared. */
@@ -108,10 +118,16 @@ describe("homepage sections", () => {
       esc(heroCopy(locale).ribbon.counterLabel),
       'id="home-meet-title"',
       'id="features"',
+      'id="ai-visibility-showcase"',
+      'id="why-choose-repget"',
       'id="growth-engines"',
+      'id="network-and-backlinks"',
       'id="repget-demo-video"',
       'id="how-it-works"',
       'id="repget-copilot-connect"',
+      'id="cost-comparison"',
+      'id="connected-platforms"',
+      'id="repget-customer-stories"',
       'id="repget-founder"',
       'id="repget-reviews"',
       'id="pricing"',
@@ -127,7 +143,24 @@ describe("homepage sections", () => {
 
   it("gives every language the same sections", () => {
     const english = sectionIds(renderHome("en"));
-    expect(english).toEqual(["features", "growth-engines", "repget-demo-video", "how-it-works", "repget-copilot-connect", "repget-founder", "pricing", "repget-faq", "repget-final-cta"]);
+    expect(english).toEqual([
+      "preview-workspace",
+      "features",
+      "ai-visibility-showcase",
+      "why-choose-repget",
+      "growth-engines",
+      "network-and-backlinks",
+      "repget-demo-video",
+      "how-it-works",
+      "repget-copilot-connect",
+      "cost-comparison",
+      "connected-platforms",
+      "repget-customer-stories",
+      "repget-founder",
+      "pricing",
+      "repget-faq",
+      "repget-final-cta",
+    ]);
     for (const locale of LOCALES) expect(sectionIds(renderHome(locale))).toEqual(english);
   });
 
@@ -153,16 +186,21 @@ describe("homepage sections", () => {
   it("keeps the anchors the header and the hero link to", () => {
     const html = renderHome("en", { testimonials: [REVIEW] });
     // Header "How it works" (/#how-it-works), the hero's watch link, the Social tool (/#features), the reviews.
-    for (const id of ["how-it-works", "repget-demo-video", "repget-reviews", "features"]) expect(html).toContain(`id="${id}"`);
+    for (const id of ["how-it-works", "repget-demo-video", "repget-reviews", "features", "preview-workspace", "pricing"]) expect(html).toContain(`id="${id}"`);
     expect(html).toContain('href="#repget-demo-video"');
+    // The hero's "scroll" link goes on to Meet RepGet; "Explore pricing" to the pricing on this page.
+    expect(html).toContain('href="#preview-workspace"');
+    expect(html).toContain('href="#pricing"');
   });
 
-  it.each(LOCALES)("%s: the hero's one heading says the opening and the promise", (locale) => {
+  it.each(LOCALES)("%s: the hero's one heading says the step-34 title's two lines, under its positioning line", (locale) => {
     const t = heroCopy(locale).hero;
     const html = renderHome(locale);
     const h1 = html.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
-    expect(words(h1)).toBe(esc(`${t.opening} ${plain(t.promise)}`));
-    // The promise's last word is the accented one.
+    expect(words(h1)).toBe(esc(`${t.lineOne} ${plain(t.lineTwo)}`));
+    expect(html.indexOf(esc(t.positioning))).toBeLessThan(html.indexOf("<h1"));
+    expect(words(html.slice(html.indexOf("</h1>"), html.indexOf("<form")))).toContain(esc(plain(t.summary)));
+    // The second line's last word is the accented one.
     expect(h1).toMatch(/<em[^>]*>[^<]+<\/em><\/span><\/h1>$/);
     // The pill and "Meet RepGet." are no longer in the hero.
     expect(h1).not.toContain("RepGet");
@@ -181,16 +219,24 @@ describe("homepage sections", () => {
     expect(html).toContain(`>${esc(eyebrow)}</p>`);
   });
 
-  it.each(LOCALES)("%s: the channel icons are empty decoration until the browser adds them", (locale) => {
+  it.each(LOCALES)("%s: the six channel tiles are hidden decoration, drawn in their first pose, pinned with the ribbon", (locale) => {
     const html = renderHome(locale);
-    // One empty, hidden layer: no tile, icon or wire in the first HTML, so the headline and the field paint first.
-    expect(html.match(/<div class="[^"]*motion[^"]*" aria-hidden="true"><\/div>/g)).toHaveLength(1);
-    expect(html).not.toMatch(/class="[^"]*\b(tile|seed|wires)\b/);
+    // One hidden layer with the six tiles (13 slices each) and the 14 wires with a trail and a dot each.
+    const layer = html.slice(html.indexOf('aria-hidden="true"><svg'), html.indexOf("<h1"));
+    expect(html.slice(0, html.indexOf("<h1")).match(/<div class="[^"]*motion[^"]*" aria-hidden="true">/g)).toHaveLength(1);
+    // CSS-module names: "_tile_<hash> _instagram_<hash>" in vitest.
+    expect(layer.match(/class="_?tile[_\s"]/g)).toHaveLength(6);
+    expect(layer.match(/class="_?depth[_"]/g)).toHaveLength(6 * 13);
+    expect(layer.match(/data-wire="/g)).toHaveLength(14 * 3);
+    // Their first pose is the script's first frame, so nothing jumps when it starts.
+    expect(layer).toContain("transform:perspective(1050px) rotateZ(-19.00deg) rotateY(18.00deg) rotateX(-24.00deg)");
     // Behind the words and the field: before them in the page, and out of the form.
     expect(html.indexOf("motion")).toBeLessThan(html.indexOf("<h1"));
-    // The hero sits in its scroll track, and the field marks the globe the icons land in.
-    expect(html).toMatch(/<div class="[^"]*rgx-hero-track[^"]*"><section[^>]*aria-labelledby="home-hero-title"/);
-    expect(html.match(/data-hero-globe=""/g)).toHaveLength(1);
+    // The scene pins the hero and the ribbon together; nothing pins before the script measures.
+    expect(html).toMatch(/<div class="[^"]*rgx-hero-track[^"]*" data-hero-scene=""><div class="[^"]*rgx-hero-pinned[^"]*"><section[^>]*aria-labelledby="home-hero-title"/);
+    const pinned = html.slice(html.indexOf("rgx-hero-pinned"), html.indexOf('id="preview-workspace"'));
+    expect(pinned).toContain(esc(heroCopy(locale).ribbon.label));
+    expect(html).not.toContain("data-pinnable");
   });
 
   it("loads nothing from YouTube on the first paint, and still links to the video", () => {
@@ -274,13 +320,15 @@ describe("homepage sections", () => {
     expect(html).toContain("sample-04.webp");
   });
 
-  it.each(LOCALES)("%s: the guest copilot leads to its free tool and to sign-up, with the chat on the page", (locale) => {
+  it.each(LOCALES)("%s: the Growth Copilot band leads to its free tool and to sign-up, with the real chat on the page", (locale) => {
     const html = renderHome(locale);
     const t = guestCopilotCopy(locale);
-    const section = html.slice(html.indexOf('id="repget-copilot-connect"'), html.indexOf('id="repget-founder"'));
-    expect(section).toContain(esc(t.section.titleAccent));
-    expect(section).toMatch(new RegExp(`<a[^>]*href="${localePath(locale, "/tools/growth-copilot")}"[^>]*><span>${esc(t.section.tryFree).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")}`));
-    expect(section).toMatch(new RegExp(`<a[^>]*href="/sign-up"[^>]*>${esc(t.section.unlock)}`));
+    const band = copilotStoriesCopy(locale).band;
+    const section = html.slice(html.indexOf('id="repget-copilot-connect"'), html.indexOf('id="cost-comparison"'));
+    expect(section).toContain(esc(band.titleLead));
+    expect(section).toContain(esc(band.titleRest));
+    expect(section).toMatch(new RegExp(`<a[^>]*href="${localePath(locale, "/tools/growth-copilot")}"[^>]*>${esc(band.tryLive)}`));
+    expect(section).toMatch(new RegExp(`<a[^>]*href="/sign-up"[^>]*>${esc(band.unlock)}`));
     expect(section).toContain(`aria-label="${esc(t.chat.label)}"`);
     expect(section).toContain(`aria-label="${esc(t.chat.inputLabel)}"`);
     for (const chip of t.chat.chips) expect(section).toContain(esc(chip));
@@ -289,7 +337,7 @@ describe("homepage sections", () => {
   });
 
   it("shows the founder's chosen photograph", () => {
-    expect(renderHome("en")).toContain("/images/home/founder-dumitru-culiuc.webp");
+    expect(renderHome("en")).toContain("/images/home/founder-dumitru-culiuc-2026-12.webp");
   });
 
   /** One package's card, as text. */

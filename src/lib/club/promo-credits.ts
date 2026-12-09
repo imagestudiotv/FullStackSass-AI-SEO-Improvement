@@ -167,7 +167,7 @@ export async function grantProAllowance(profileId: string, executor: Executor = 
   const state = await proState(profileId, executor, now);
   if (!state.pro || state.source === "team") return false;
   const result = await grantPromoCredits(
-    { profileId, amount: PRO_MONTHLY_CREDITS, kind: "pro_allowance", reason: `Network Pro credits, ${allowanceMonth(now)}`, idempotencyKey: allowanceKey(profileId, now) },
+    { profileId, amount: PRO_MONTHLY_CREDITS, kind: "pro_allowance", reason: `Business Pro credits, ${allowanceMonth(now)}`, idempotencyKey: allowanceKey(profileId, now) },
     executor,
   );
   return result.ok && result.granted;

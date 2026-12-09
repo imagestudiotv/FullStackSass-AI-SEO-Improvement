@@ -35,6 +35,8 @@ export type AdminAction =
   | "website.deleted"
   /* Articles per day for one website (lib/admin/daily-limits.ts). */
   | "website.articles_per_day_changed"
+  /* "Index with SpeedyIndex" for a Free website (lib/admin/indexing-override.ts). */
+  | "website.speedyindex_override_changed"
   /* A failed site analysis (lib/admin/failed-analysis-actions.ts). */
   | "website.analysis_retried"
   | "website.analysis_failure_dismissed"
@@ -65,6 +67,9 @@ export type AdminAction =
   /* The Network (lib/club, Admin -> Growth Club). */
   | "club.post_removed"
   | "club.post_restored"
+  /* A spam profile taken out of the Network (Explore X) and put back (Admin -> Growth Club). */
+  | "club.profile_removed"
+  | "club.profile_restored"
   | "club.backfill_requested"
   /* The Network's paid side (lib/admin/growth-club-pay.ts). */
   | "club.request_updated"
@@ -102,6 +107,11 @@ export type AdminAction =
   | "success_story.published"
   | "success_story.unpublished"
   | "success_story.deleted"
+  /* Image Studio's case study: figures, dates and monthly updates (lib/admin/image-studio-story.ts). */
+  | "success_story.image_studio_saved"
+  | "success_story.update_created"
+  | "success_story.update_saved"
+  | "success_story.update_deleted"
   /* Operations (lib/admin/operations.ts). */
   | "platform.control_changed"
   | "publication.dispatch_resolved"
@@ -127,6 +137,8 @@ export type AdminAction =
   | "website_project.quoted"
   | "website_project.declined"
   | "website_project.fulfilled"
+  | "website_project.stage"
+  | "website_project.assigned"
   /* Service orders delivered by hand (lib/admin/service-orders.ts). */
   | "service_order.delivered"
   /* Email broadcasts (lib/admin/broadcasts.ts, lib/broadcasts). */

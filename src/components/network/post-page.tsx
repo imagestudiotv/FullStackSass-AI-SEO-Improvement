@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cache } from "react";
 
+import { DISCUSSION_COMMENTS } from "@/lib/club/engage-config";
 import { loadEngageSummary, postExtras } from "@/lib/club/engage-data";
 import { getPost, type FeedPost } from "@/lib/club/feed";
 import { feedPath } from "@/lib/club/links";
@@ -22,6 +23,7 @@ import { countImpressions } from "./feed-items";
 import { Icon } from "./icon";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
+import { networkAdFor } from "./pay/sponsored";
 import { NetworkShell, signInHref } from "./shell";
 
 /**
@@ -32,9 +34,6 @@ import { NetworkShell, signInHref } from "./shell";
  */
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** All of a discussion's comments, not a feed card's count. */
-const DISCUSSION_COMMENTS = 500;
 
 /** Read once per request (the metadata and the page both ask). */
 const findPost = cache(async (id: string): Promise<FeedPost | null> => {
@@ -78,9 +77,11 @@ export async function PostPage({ locale, id }: { locale: Locale; id: string }) {
       </div>
     );
   } else {
-    const [marks, extras] = await Promise.all([
+    const [marks, extras, ad] = await Promise.all([
       viewerMarks(viewer, { postIds: [post.id], profileIds: [post.author.id] }),
       postExtras([post], viewer, { commentsPerPost: DISCUSSION_COMMENTS }),
+      // The feed's AdSense unit under the discussion (Daniel, 2026-12-08); none for Pro, as in the feed.
+      networkAdFor(locale, viewer),
     ]);
     await countImpressions([post], viewer);
     const now = new Date();
@@ -101,6 +102,7 @@ export async function PostPage({ locale, id }: { locale: Locale; id: string }) {
             signIn={viewer.signedIn ? null : signInHref(here)}
             engage={postEngageProps(post, extras, locale, now, postEngageCopy(locale), true)}
           />
+          {ad ? <div className="rgn-ad">{ad}</div> : null}
         </section>
       </div>
     );

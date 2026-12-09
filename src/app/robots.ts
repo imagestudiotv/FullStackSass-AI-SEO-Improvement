@@ -37,6 +37,16 @@ export default function robots(): MetadataRoute.Robots {
         // with arbitrary domains would turn our crawler into someone else's
         // traffic. The form itself stays indexable.
         "/audit?",
+        /*
+          The sign-in and sign-up pages with a query (?next=..., from every
+          "sign in to ..." link): noindexed already (app/(site)/(auth)/
+          layout.tsx), but crawled by the hundred - Ahrefs, 2026-12-08: 859
+          noindex warnings. The pages themselves (/sign-in, /sign-up, no
+          query) stay crawlable: robots rules are prefixes, and these two
+          only match an address that goes on past the "?".
+        */
+        "/sign-in?",
+        "/sign-up?",
       ],
     },
     // The main sitemap, and the blog's last two days for Google News (app/news-sitemap.xml, 2026-12-02).

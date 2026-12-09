@@ -20,6 +20,8 @@
  * redesigns.
  */
 export const WEBSITE_CREATION_PATH = "/website-creation";
+/** Fixes and improvements to an existing website (Dec 8 ticket); replaced the "We fix the errors for you" add-on. */
+export const WEBSITE_IMPROVEMENTS_PATH = "/website-improvements";
 
 /**
  * The old way there, /contact?about=website_build. Links to it are out in the
@@ -47,6 +49,14 @@ export const SUPPORT_EMAIL =
 /** Trading name used in legal copy. */
 export const COMPANY_NAME =
   process.env.NEXT_PUBLIC_COMPANY_NAME ?? "RepGet";
+
+/**
+ * RepGet's official social profiles, for the homepage Organization's sameAs
+ * (app/(marketing)/organization-schema.tsx). Only real, official profiles of
+ * the brand - never the founder's own (lib/marketing/founder.ts), never a
+ * guessed address. Empty until the owner gives them: sameAs is then left out.
+ */
+export const REPGET_SAME_AS: readonly string[] = [];
 
 /** False only while the address is a placeholder (an @example.com one set by hand). */
 export function hasRealSupportEmail(): boolean {

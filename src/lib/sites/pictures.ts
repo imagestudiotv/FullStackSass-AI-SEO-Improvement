@@ -1,6 +1,6 @@
 import "server-only";
 
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
@@ -26,12 +26,73 @@ import { topicWords } from "./covered-match";
  * Never the same photograph twice, never a logo or a graphic, and a new alt
  * text in the article's language from what the photograph shows.
  *
+ * NOT ONE THE WEBSITE ALREADY USED (client, 2026-12-08: imagestudio.com had
+ * the same cover on 4 and 5 December). Pictures any earlier article of the
+ * website shows - its cover or in its text - are left out while unused ones
+ * remain. Once every usable picture has been used, the least recently used
+ * half is offered again, so a small library still gets a cover and the
+ * last articles' pictures are the last to come back.
+ *
  * The pictures stay where they are on the site: the article points at them,
  * and the WordPress plugin sets the cover from the same attachment.
  */
 
 export type LibraryPicture = { url: string; alt: string; width: number | null; height: number | null; remoteId: number };
 export type LibraryPictures = { cover: LibraryPicture | null; sections: ({ h2: number } & LibraryPicture)[] };
+
+/**
+ * One spelling per picture: no scheme, query or "www.", and without
+ * WordPress's size suffix ("-1024x683", "-scaled"), so a resized copy in an
+ * article's text counts as the library picture it is.
+ */
+export function pictureKey(url: string): string {
+  return String(url ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/^[a-z]+:\/\//, "")
+    .replace(/^www\./, "")
+    .split(/[?#]/)[0]!
+    .replace(/-(?:\d+x\d+|scaled)(\.[a-z0-9]+)$/, "$1");
+}
+
+/**
+ * The pictures the website's articles show (cover and text), by pictureKey,
+ * with when each was last used. `exceptArticleId`: the article being written,
+ * whose own earlier pictures do not count against it.
+ */
+export async function picturesUsedBefore(websiteId: string, exceptArticleId?: string | null): Promise<Map<string, number>> {
+  const result = await db.execute<{ url: string; used: number | string }>(sql`
+    with mine as (
+      select image_url, body_html, created_at from articles
+      where website_id = ${websiteId}::uuid
+        and (${exceptArticleId ?? null}::uuid is null or id <> ${exceptArticleId ?? null}::uuid)
+    )
+    select url, (extract(epoch from max(created_at)) * 1000)::float8 as used from (
+      select image_url as url, created_at from mine where image_url is not null
+      union all
+      select (regexp_matches(body_html, '<img[^>]*?[[:space:]]src="([^"]+)"', 'gi'))[1] as url, created_at from mine where body_html is not null
+    ) pictures
+    group by url`);
+  const rows = (Array.isArray(result) ? result : (result as { rows: { url: string; used: number | string }[] }).rows) as { url: string; used: number | string }[];
+  const used = new Map<string, number>();
+  for (const row of rows) {
+    const key = pictureKey(row.url);
+    const at = Number(row.used);
+    if (key && (!used.has(key) || used.get(key)! < at)) used.set(key, at);
+  }
+  return used;
+}
+
+/**
+ * The pictures to offer: the ones never used, or - every usable one used -
+ * the least recently used half (at least one).
+ */
+export function freshFirst<T extends { url: string }>(library: T[], used: Map<string, number>): T[] {
+  const fresh = library.filter((picture) => !used.has(pictureKey(picture.url)));
+  if (fresh.length > 0) return fresh;
+  const oldest = [...library].sort((a, b) => used.get(pictureKey(a.url))! - used.get(pictureKey(b.url))!);
+  return oldest.slice(0, Math.max(1, Math.ceil(oldest.length / 2)));
+}
 
 type Candidate = { remoteId: number; url: string; alt: string | null; title: string | null; caption: string | null; width: number | null; height: number | null };
 
@@ -113,7 +174,15 @@ Rules:
  * none: an article never waits on this.
  */
 export async function chooseLibraryPictures(
-  input: { websiteId: string; title: string; keyword: string | null; language: string; sections: { h2: number; heading: string; text: string }[] },
+  input: {
+    websiteId: string;
+    title: string;
+    keyword: string | null;
+    language: string;
+    sections: { h2: number; heading: string; text: string }[];
+    /** The article being written: its own earlier pictures are not "used before". */
+    articleId?: string | null;
+  },
   measure?: MeasureAi,
 ): Promise<LibraryPictures | null> {
   const rows = await db
@@ -122,8 +191,11 @@ export async function chooseLibraryPictures(
     .where(eq(siteImages.websiteId, input.websiteId))
     .orderBy(desc(siteImages.uploadedAt))
     .limit(3000);
-  const library = rows.filter(usable);
-  if (library.length === 0) return null;
+  const usableRows = rows.filter(usable);
+  if (usableRows.length === 0) return null;
+  // Never a picture an earlier article already shows, while unused ones remain.
+  const used = await picturesUsedBefore(input.websiteId, input.articleId).catch(() => new Map<string, number>());
+  const library = freshFirst(usableRows, used);
 
   const about = [input.title, input.keyword ?? "", ...input.sections.map((section) => section.heading)].join(" ");
   const shown = rankCandidates(library, about).slice(0, CANDIDATES_SHOWN);
