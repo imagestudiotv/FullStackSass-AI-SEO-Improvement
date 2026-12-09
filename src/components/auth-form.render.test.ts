@@ -95,3 +95,37 @@ describe("the form in the visitor's language", () => {
     for (const text of [t.signUpTitle, t.createAccount, t.terms, t.privacy, t.haveAccount, t.signIn]) expect(html).toContain(text.replace(/'/g, "&#x27;"));
   });
 });
+
+/* The compact sign-in (client's design, 2026-12-08, repget-sign-in-compact.html). */
+describe("the compact sign-in", () => {
+  it("has the design's header and its two ways in", () => {
+    const html = render("sign-in");
+    for (const text of ["Your workspace awaits", "Welcome back.", "Sign in to your RepGet account.", "Continue with Google", "Or continue with email", "Email me a sign-in code", "Don’t have an account?"]) {
+      expect(html).toContain(text);
+    }
+    expect(html.toLowerCase()).toContain('autocomplete="current-password"');
+  });
+});
+
+/* The Network's sign-up (client, 2026-12-08, repget-network-step1-signup.html). */
+describe("the Network's sign-up", () => {
+  const network = { title: "Create your free Network account", sub: "Get discovered. Connect. Grow together.", button: "Join the Network", freeNote: "Free profile. No credit card required." };
+  const renderNetwork = () =>
+    renderToStaticMarkup(createElement(AuthForm, { mode: "sign-up", initialEmail: "", t: getMessages("en").app.auth, network }));
+
+  it("says the Network's words", () => {
+    const html = renderNetwork();
+    for (const text of Object.values(network)) expect(html).toContain(text);
+    expect(html).not.toContain("Start growing today");
+  });
+
+  it("keeps the marker on the way to sign-in", () => {
+    state.search = "source=network&next=%2Fnetwork";
+    expect(switchHref(renderNetwork())).toBe("/sign-in?next=%2Fnetwork&source=network");
+  });
+
+  it("and from sign-in back to sign-up", () => {
+    state.search = "source=network";
+    expect(switchHref(render("sign-in"))).toBe("/sign-up?source=network");
+  });
+});

@@ -1,6 +1,7 @@
 import Image from "next/image";
 
 import type { Locale } from "@/lib/i18n/config";
+import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
 import { signupShowcaseCopy } from "@/lib/i18n/signup-showcase";
 
 import styles from "./signup-showcase.module.css";
@@ -21,12 +22,18 @@ const NODES = [
  *
  * From lg it fills the column beside the form. Below that it is not shown,
  * as in the design: on a phone the form is the page.
+ *
+ * `variant="network"`: the same scene with the Network's words
+ * (repget-network-step1-signup.html, 2026-12-08: "change the text of right
+ * side to match the network promises"), for sign-up and sign-in from the
+ * Network. That one IS shown on a phone, under the form, as its design does.
  */
-export function SignUpShowcase({ locale }: { locale: Locale }) {
-  const t = signupShowcaseCopy(locale);
+export function SignUpShowcase({ locale, variant = "default" }: { locale: Locale; variant?: "default" | "network" }) {
+  const network = variant === "network";
+  const t = network ? networkFunnelCopy(locale).showcase : signupShowcaseCopy(locale);
 
   return (
-    <section className={styles.cell} aria-labelledby="signup-showcase-title">
+    <section className={network ? `${styles.cell} ${styles.network}` : styles.cell} aria-labelledby="signup-showcase-title">
       <div className={styles.promo}>
         <header className={styles.top}>
           <p className={styles.kicker}>{t.kicker}</p>

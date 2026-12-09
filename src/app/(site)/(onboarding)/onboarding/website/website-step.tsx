@@ -28,8 +28,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { WIZARD_STEPS, wizardStepIndex } from "@/lib/onboarding/wizard";
-import { addWebsite } from "@/lib/websites/actions";
+import { addWebsite, deleteWebsite } from "@/lib/websites/actions";
 import { previewWebsite, type WebsitePreview } from "@/lib/websites/preview";
+import { sameHost } from "@/lib/websites/same-host";
 
 /**
  * Step one: the website, and what we can tell about it immediately.
@@ -55,7 +56,22 @@ export function WebsiteStep({
   t = getMessages("en").app.onboarding,
   initialUrl = "",
   plan,
+  networkNote = null,
+  replaceSiteId = null,
 }: {
+  /**
+   * Back from the Network funnel's plan step: the website already added.
+   * Continuing with the same address goes back to the plans; another address
+   * is added and this one removed (only if nothing is billed for it:
+   * deleteWebsite refuses otherwise, and it simply stays).
+   */
+  replaceSiteId?: string | null;
+  /**
+   * From the Network: where the website goes and why, above the field
+   * (client, 2026-12-08: "not clear where to insert the website"). The plan
+   * step that follows is then the Network's.
+   */
+  networkNote?: string | null;
   /** This step's copy, defaulting to English. */
   t?: Messages["app"]["onboarding"];
   /**
@@ -100,6 +116,12 @@ export function WebsiteStep({
   async function handleContinue() {
     const url = preview?.url ?? value.trim();
     if (!url) return;
+    const network = networkNote ? "&source=network" : "";
+
+    if (replaceSiteId && sameHost(url, initialUrl)) {
+      router.replace(`/onboarding/plan?site=${replaceSiteId}${network}`);
+      return;
+    }
 
     setPending(true);
     const result = await addWebsite(url);
@@ -126,7 +148,9 @@ export function WebsiteStep({
       screen would offer to add another one from inside the first one's
       setup. A finished step is not somewhere to return to.
     */
-    router.replace(`/onboarding/plan?site=${result.data.id}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}`);
+    // The address it replaces, gone (best effort: a billed website is never deleted).
+    if (replaceSiteId) await deleteWebsite(replaceSiteId).catch(() => null);
+    router.replace(`/onboarding/plan?site=${result.data.id}${plan ? `&plan=${encodeURIComponent(plan)}` : ""}${network}`);
   }
 
   const hasLooked = preview !== null;
@@ -145,7 +169,14 @@ export function WebsiteStep({
           {t.websiteIntro}
           </p>
 
-        <form onSubmit={handleLook} className="mt-8">
+        {networkNote ? (
+          <p className="mt-6 flex items-start gap-2.5 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3 text-sm leading-relaxed text-foreground">
+            <Globe className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+            {networkNote}
+          </p>
+        ) : null}
+
+        <form onSubmit={handleLook} className={networkNote ? "mt-5" : "mt-8"}>
           <Label htmlFor="site-url" className="sr-only">
             {t.websiteAddress}
           </Label>

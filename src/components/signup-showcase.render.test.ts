@@ -6,38 +6,87 @@ import { LOCALES } from "@/lib/i18n/config";
 import { signupShowcaseCopy } from "@/lib/i18n/signup-showcase";
 
 /**
- * Sign-up's right-hand panel (client's design, 2026-11-15). Only sign-up's:
- * sign-in keeps the panel it had, and the two share one layout.
+ * Sign-up's right-hand panel (client's design, 2026-11-15), sign-in's poster
+ * (2026-12-08) and the Network's version of the panel, chosen by the frame
+ * (components/auth/auth-frame.tsx).
  */
 
-const segment = vi.hoisted(() => ({ value: "sign-up" as string | null }));
+const segment = vi.hoisted(() => ({ value: "sign-up" as string | null, search: "" }));
 
-vi.mock("next/navigation", () => ({ useSelectedLayoutSegment: () => segment.value }));
+vi.mock("next/navigation", () => ({
+  useSelectedLayoutSegment: () => segment.value,
+  useSearchParams: () => new URLSearchParams(segment.search),
+}));
 vi.mock("next/image", () => ({
   default: ({ src, alt }: { src: string; alt: string }) => createElement("img", { src, alt }),
 }));
 
-import { AuthAside } from "./auth-aside";
+import { AuthFrame } from "./auth/auth-frame";
 import { SignUpShowcase } from "./signup-showcase";
+import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
 
 const panel = (locale: (typeof LOCALES)[number]) => renderToStaticMarkup(createElement(SignUpShowcase, { locale }));
 
 describe("which panel the layout shows", () => {
-  const signIn = createElement("p", null, "sign-in panel");
-  const signUp = createElement("p", null, "sign-up panel");
-  const shown = () => renderToStaticMarkup(createElement(AuthAside, { signIn, signUp }));
+  const p = (text: string) => createElement("p", null, text);
+  const shown = () =>
+    renderToStaticMarkup(
+      // eslint-disable-next-line react/no-children-prop -- AuthFrame's props type requires children; passing it in the props object keeps the test type-checked.
+      createElement(AuthFrame, {
+        lang: "en",
+        consent: null,
+        logo: null,
+        compactLogo: null,
+        brandHome: "RepGet home",
+        back: "Back to RepGet",
+        signInLabel: "Sign in",
+        poster: p("poster"),
+        strip: p("strip"),
+        signUpPanel: p("sign-up panel"),
+        networkPanel: p("network panel"),
+        children: p("form"),
+      }),
+    );
 
   beforeEach(() => {
     segment.value = "sign-up";
+    segment.search = "";
   });
 
-  it("is the new one on sign-up", () => {
-    expect(shown()).toBe("<p>sign-up panel</p>");
+  it("is the gecko and the owl on sign-up", () => {
+    expect(shown()).toContain("<p>sign-up panel</p>");
+    expect(shown()).not.toContain("poster");
   });
 
-  it.each(["sign-in", null])("is the old one everywhere else (%s)", (value) => {
+  it("is the compact poster on sign-in, with the strip under the form and the way back", () => {
+    segment.value = "sign-in";
+    const html = shown();
+    expect(html).toContain("<p>poster</p>");
+    expect(html).toContain("<p>strip</p>");
+    expect(html).toContain("Back to RepGet");
+    expect(html.indexOf("<p>form</p>")).toBeLessThan(html.indexOf("<p>strip</p>"));
+    expect(html).not.toContain("sign-up panel");
+  });
+
+  it.each(["sign-up", "sign-in"])("is the Network's on %s from the Network", (value) => {
     segment.value = value;
-    expect(shown()).toBe("<p>sign-in panel</p>");
+    segment.search = "source=network";
+    const html = shown();
+    expect(html).toContain("<p>network panel</p>");
+    expect(html).not.toContain("<p>poster</p>");
+    expect(html).not.toContain("sign-up panel");
+  });
+});
+
+describe("the Network's panel", () => {
+  it.each(LOCALES)("in %s says the Network's promises, and shows on a phone", (locale) => {
+    const html = renderToStaticMarkup(createElement(SignUpShowcase, { locale, variant: "network" }));
+    const t = networkFunnelCopy(locale).showcase;
+    for (const text of [t.kicker, t.titleLead, t.titleAccent, t.lead, ...t.nodes, t.footLead, t.footAccent, t.footNote, t.tag]) {
+      expect(html).toContain(text.replace(/&/g, "&amp;").replace(/'/g, "&#x27;"));
+    }
+    expect(html).not.toContain(signupShowcaseCopy(locale).titleLead);
+    expect(html).toMatch(/class="[^"]*network/);
   });
 });
 

@@ -81,7 +81,7 @@ describe("the Network menu", () => {
     expect(out).toContain("Network menu");
     expect(out).not.toContain("Edit my profile");
     expect(out).toContain("guest-nav-lock");
-    expect(out).toContain('href="/sign-in?next=%2Fnetwork%2Freputation"');
+    expect(out).toContain('href="/sign-in?source=network&amp;next=%2Fnetwork%2Freputation"');
     expect(out).toContain("Join for free to unlock your personal tools.");
     expect(out).not.toContain("member-pro-panel");
   });
