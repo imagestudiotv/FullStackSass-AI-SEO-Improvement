@@ -52,8 +52,17 @@ export function websiteHost(value: string): string {
  * is left once the chat comes into view, and every answer says it again.
  * Answers are rendered by ChatMarkdown - React elements, never HTML.
  */
-export const GuestCopilotChat = forwardRef<GuestCopilotChatHandle, { copy: GuestCopilotCopy["chat"]; locale: Locale; signUpHref: string }>(
-  function GuestCopilotChat({ copy, locale, signUpHref }, ref) {
+export const GuestCopilotChat = forwardRef<
+  GuestCopilotChatHandle,
+  {
+    copy: GuestCopilotCopy["chat"];
+    locale: Locale;
+    signUpHref: string;
+    /** The homepage's Growth Copilot band (step-34 design, 2026-12-08): a shorter window with the band's card look. */
+    band?: boolean;
+  }
+>(
+  function GuestCopilotChat({ copy, locale, signUpHref, band = false }, ref) {
     const [messages, setMessages] = useState<Message[]>([]);
     const [history, setHistory] = useState<GuestTurn[]>([]);
     const [remaining, setRemaining] = useState<number | null>(null);
@@ -219,7 +228,7 @@ export const GuestCopilotChat = forwardRef<GuestCopilotChatHandle, { copy: Guest
     const websiteId = "guest-copilot-website";
 
     return (
-      <div ref={windowRef} className={styles.window} role="region" aria-label={copy.label}>
+      <div ref={windowRef} className={band ? `${styles.window} ${styles["window-band"]}` : styles.window} role="region" aria-label={copy.label}>
         <div className={styles.top}>
           <div className={styles["top-left"]}>
             <div className={styles.logo} aria-hidden="true">

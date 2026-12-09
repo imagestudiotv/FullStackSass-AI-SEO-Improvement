@@ -1,291 +1,236 @@
 /**
- * Where the hero's channel icons travel (client, 2026-12-02,
- * repget-icon-motion (10).html, after mega.io): six large tiles and fifteen
- * small icons that fly on Bezier curves into the website field's globe as the
- * page scrolls, over fine wires with travelling dots that run from both edges
- * into the field. Scrolling back up brings them back.
+ * The hero's channel tiles, step-34 design (client 2026-12-08,
+ * repget-step-34-graphite-backlink.html, `updateHeroMotion`): six
+ * depth-layered 3D tiles start large around the headline, fly in through
+ * depth while the page scrolls, and DOCK three on the left and three on the
+ * right of the website field (above it when there is no room beside it, on
+ * a phone). Then the hero holds still for a while with an orange ring on the
+ * field, the wires lit and dots travelling along them.
  *
- * Pure - the design's own numbers and curves, measured in the hero's pixels -
- * so the motion can be tested without a browser. hero-motion.tsx measures the
- * real hero, field and globe, then applies `heroMotionFrame` for the scroll
- * position: transforms and opacities only.
+ * Pure geometry, so it can be tested without a browser: hero-motion.tsx
+ * measures the page, calls these and writes the results as CSS variables.
+ * The numbers are the design's own.
  */
 
-export type Box = { left: number; top: number; right: number; bottom: number };
-type Point = { x: number; y: number };
-
-/** The six large tiles, in the design's order. */
-export const TILES = ["google", "instagram", "linkedin", "ai", "youtube", "x"] as const;
+/** In the design's DOM order (its CSS positions each one). */
+export const TILES = ["instagram", "youtube", "google", "chatgpt", "linkedin", "x"] as const;
 export type TileName = (typeof TILES)[number];
 
-/** The fifteen small icons at the edges: their mark and tint, as the design lists them. */
-export const AMBIENT = [
-  ["G", "blue"],
-  ["sparkle", "green"],
-  ["in", "blue"],
-  ["play", "orange"],
-  ["x", ""],
-  ["target", "orange"],
-  ["P", ""],
-  ["ring", "green"],
-  ["f", "blue"],
-  ["diamond", "orange"],
-  ["dot", ""],
-  ["@", "green"],
-  ["Q", "blue"],
-  ["play", "orange"],
-  ["asterisk", ""],
-] as const;
-
-/** Below this width the tiles start from the phone's places. */
-export const MOBILE_WIDTH = 800;
-/** From here on the icons have arrived: the field is "landed" and the wires stand still. */
-export const LANDED_AT = 0.89;
-/** Lanes of wire on each side of the field (-3 to 3). */
-export const LANES_PER_SIDE = 7;
-
-/** Where each tile starts, as fractions of the hero's width and height. */
-const DESKTOP_STARTS: readonly (readonly [number, number])[] = [
-  [0.17, 0.17],
-  [0.065, 0.49],
-  [0.24, 0.77],
-  [0.85, 0.22],
-  [0.93, 0.54],
-  [0.75, 0.81],
+/** Which tiles dock on each side of the field; the first is the closest to it. */
+export const DOCK_GROUPS: readonly [readonly TileName[], readonly TileName[]] = [
+  ["google", "instagram", "linkedin"],
+  ["chatgpt", "youtube", "x"],
 ];
-const MOBILE_STARTS: readonly (readonly [number, number])[] = [
-  [0.18, 0.14],
-  [0.11, 0.28],
-  [0.23, 0.8],
-  [0.82, 0.19],
-  [0.88, 0.73],
-  [0.72, 0.87],
-];
-/** Each tile's tilt before it flies in. */
-const ANGLES = [-14, 9, -8, 12, -10, 7];
 
-export type Wire = {
-  d: string;
-  accent: boolean;
-  /** The two travelling dots: radius, seconds per run, and how far into the run they start. */
-  dots: { r: number; seconds: number; begin: number }[];
+type Angles = readonly [number, number, number];
+type Flight = { start: Angles; edge: Angles; mid: Angles; x: number; y: number; arc: number; zoom: number };
+
+/** Each tile's turn through depth (rx, ry, rz in degrees) and the point of the composition it passes. */
+export const FLIGHTS: Record<TileName, Flight> = {
+  instagram: { start: [-24, 18, -19], edge: [31, 102, -24], mid: [-9, 128, 19], x: 0.4, y: -0.31, arc: -0.15, zoom: 0.78 },
+  youtube: { start: [-17, -20, 22], edge: [-20, -98, 32], mid: [20, -122, -12], x: 0.71, y: -0.24, arc: -0.1, zoom: 0.8 },
+  google: { start: [9, 17, -23], edge: [-22, 83, -31], mid: [-14, 109, 14], x: 0.34, y: -0.1, arc: -0.13, zoom: 0.76 },
+  chatgpt: { start: [17, -24, 24], edge: [28, -96, 24], mid: [18, -131, -17], x: 0.59, y: 0.13, arc: 0.16, zoom: 0.77 },
+  linkedin: { start: [-16, 16, 15], edge: [24, -71, -22], mid: [-14, -103, 8], x: 0.38, y: 0.25, arc: 0.1, zoom: 0.7 },
+  x: { start: [28, -22, -35], edge: [-31, 78, 32], mid: [12, 117, 11], x: 0.64, y: 0.29, arc: 0.13, zoom: 0.72 },
 };
 
-export type TilePath = {
-  /** Its size at the start, as a share of its full size (1: the design's). */
-  fit: number;
-  x: number;
-  y: number;
-  rail: number;
-  angle: number;
-  size: number;
-};
-export type AmbientPath = {
-  /** Always true: every small icon is shown, as in the design. */
-  shown: boolean;
-  side: -1 | 1;
-  lane: number;
-  phase: number;
-  x: number;
-  y: number;
-  size: number;
+/** The wires' fan: seven rows a side, 48 viewBox units apart; the third and fifth are the accent ones. */
+export const WIRE_VIEW = { width: 1600, height: 800 } as const;
+export const WIRE_ROWS = 7;
+export const ACCENT_ROWS: readonly number[] = [2, 4];
+
+export type ScrollPlan = {
+  /** Scroll before the hero pins (the field rises to about the middle of the window). */
+  travel: number;
+  /** Scroll over which the tiles fly in and dock (progress 0 -> 1). */
+  motionTravel: number;
+  /** Scroll the docked hero then holds still with the field highlighted. */
+  hold: number;
+  /** The pinned block's sticky top (px, often below 0). */
+  pinTop: number;
+  /** The extra scroll length the scene adds under the pinned block. */
+  holdDistance: number;
 };
 
-export type MotionLayout = {
+/**
+ * The design's scroll plan. `sceneTop` is the scene's top in the document,
+ * `formMiddle` the field's middle from the hero's top.
+ */
+export function heroScrollPlan({
+  sceneTop,
+  formMiddle,
+  formHeight,
+  headerHeight,
+  viewport,
+  reduced,
+}: {
+  sceneTop: number;
+  formMiddle: number;
+  formHeight: number;
+  headerHeight: number;
+  viewport: number;
+  reduced: boolean;
+}): ScrollPlan {
+  const targetY = Math.max(headerHeight + formHeight / 2 + 30, viewport * 0.49);
+  const formStartY = sceneTop + formMiddle;
+  const travel = Math.max(35, Math.min(420, Math.max(95, formStartY - targetY), formStartY - headerHeight - formHeight / 2 - 24));
+  const motionTravel = travel + Math.round(Math.max(340, Math.min(620, viewport * 0.6)));
+  const hold = reduced ? 0 : Math.round(Math.max(433, Math.min(700, viewport * ((0.98 * 2) / 3))));
+  return { travel, motionTravel, hold, pinTop: sceneTop - travel, holdDistance: reduced ? 0 : hold + motionTravel - travel };
+}
+
+/** Where the scroll is in the plan: the flight's progress, and whether the docked hero is holding. */
+export function heroScrollState(scrollY: number, plan: ScrollPlan, reduced: boolean): { progress: number; holding: boolean; docked: boolean } {
+  if (reduced) return { progress: 0, holding: false, docked: false };
+  const progress = Math.min(1, Math.max(0, scrollY / plan.motionTravel));
+  return {
+    progress,
+    holding: scrollY >= plan.motionTravel && scrollY < plan.motionTravel + plan.hold,
+    docked: progress === 1,
+  };
+}
+
+/** The hero's measurements, in px from the hero's top left. */
+export type HeroGeometry = {
   width: number;
-  /** The globe's centre, where everything lands. */
-  target: Point;
-  wires: Wire[];
-  tiles: TilePath[];
-  ambient: AmbientPath[];
+  height: number;
+  form: { left: number; right: number; top: number; height: number };
+  /** Each tile's centre in the layout (offsetLeft/Top + half its size) and its size; size 0 = hidden on this screen. */
+  tiles: Partial<Record<TileName, { x: number; y: number; size: number }>>;
 };
 
-const clamp = (n: number) => Math.max(0, Math.min(1, n));
-const round = (n: number) => Math.round(n * 100) / 100;
-const smooth = (t: number) => t * t * (3 - 2 * t);
+export type TilePose = { dx: number; dy: number; scale: number; rx: number; ry: number; rz: number; bob: number };
 
-/** The wires: seven lanes a side, from just past the hero's edges to the field's ends. */
-function wires(width: number, field: Box): Wire[] {
-  const mid = (field.top + field.bottom) / 2;
-  const spread = Math.min(width * 0.11, 152);
-  const out: Wire[] = [];
-  for (const side of [-1, 1] as const) {
-    const outer = side < 0 ? -4 : width + 4;
-    const end = side < 0 ? field.left - 3 : field.right + 3;
-    const span = end - outer;
-    for (let lane = -3; lane <= 3; lane++) {
-      const y = mid + (lane * spread) / 3;
-      const accent = Math.abs(lane) === 1;
-      const seconds = round(4.6 + Math.abs(lane) * 0.5);
-      out.push({
-        d: `M ${round(outer)} ${round(y)} C ${round(outer + span * 0.33)} ${round(y)} ${round(end - span * 0.24)} ${round(mid + lane * 3)} ${round(end)} ${round(mid + lane)}`,
-        accent,
-        dots: [0, 1].map((j) => {
-          const phase = ((lane + 3) * 0.133 + j * 0.47 + (side + 1) * 0.061) % 1;
-          return {
-            r: accent ? 2.5 : 1.6,
-            seconds,
-            begin: -round(phase * seconds),
-          };
-        }),
-      });
+/** The tile's first pose: where CSS puts it, turned as the design starts it. Also the pose without motion. */
+export function startPose(name: TileName): TilePose {
+  const [rx, ry, rz] = FLIGHTS[name].start;
+  return { dx: 0, dy: 0, scale: 1, rx, ry, rz, bob: 5 };
+}
+
+export function tileTransform(pose: Pick<TilePose, "rx" | "ry" | "rz">): string {
+  return `perspective(1050px) rotateZ(${pose.rz.toFixed(2)}deg) rotateY(${pose.ry.toFixed(2)}deg) rotateX(${pose.rx.toFixed(2)}deg)`;
+}
+
+const smooth = (t: number) => t * t * (3 - 2 * t);
+const mix = (a: number, b: number, t: number) => a + (b - a) * t;
+const curve = (a: number, b: number, c: number, d: number, t: number) => {
+  const u = 1 - t;
+  return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
+};
+
+export type DockSide = { size: number; above: boolean; slots: { name: TileName; x: number; y: number }[] };
+
+/** Where each visible tile docks, and at what size: beside the field, or above it when the side is too narrow. */
+export function dockSlots(geom: HeroGeometry): [DockSide, DockSide] {
+  const { form } = geom;
+  const middle = form.top + form.height / 2;
+  const sides = [form.left, geom.width - form.right];
+  return DOCK_GROUPS.map((names, side) => {
+    const group = names.filter((n) => (geom.tiles[n]?.size ?? 0) > 0);
+    const space = sides[side];
+    const gap = 7;
+    const edge = 10;
+    const width = group.length ? Math.min(46, (space - edge - 10 - gap * (group.length - 1)) / group.length) : 46;
+    const above = width < 26;
+    const size = above ? Math.min(24, Math.max(18, form.height * 0.38)) : Math.max(26, width);
+    const slots = group.map((name, i) => {
+      const distance = edge + size / 2 + i * (size + gap);
+      const x = above ? (side === 0 ? form.left + distance : form.right - distance) : side === 0 ? form.left - distance : form.right + distance;
+      const y = above ? form.top - 3 - size / 2 : middle;
+      return { name, x, y };
+    });
+    return { size, above, slots };
+  }) as [DockSide, DockSide];
+}
+
+/**
+ * Every visible tile's pose at `progress` (0..1). Up to 76% of the scroll the
+ * tiles fly inward through the composition turning through depth; then they
+ * converge on their dock, shrinking to the dock's size and turning flat.
+ */
+export function tilePoses(geom: HeroGeometry, progress: number, reduced: boolean): Partial<Record<TileName, TilePose>> {
+  const out: Partial<Record<TileName, TilePose>> = {};
+  const middle = geom.form.top + geom.form.height / 2;
+  const narrow = geom.width <= 700;
+  const split = 0.76;
+  dockSlots(geom).forEach((dock, side) => {
+    for (const slot of dock.slots) {
+      const name = slot.name;
+      const tile = geom.tiles[name]!;
+      if (reduced) {
+        out[name] = { ...startPose(name), bob: 0 };
+        continue;
+      }
+      const f = FLIGHTS[name];
+      const { x, y, size: tileSize } = tile;
+      const endScale = Math.min(1, dock.size / tileSize);
+      const mx = geom.width * (narrow ? (side === 0 ? 0.37 : 0.64) : f.x);
+      const my = Math.max(
+        tileSize * 0.24,
+        Math.min(geom.height - tileSize * 0.24, middle + geom.height * (narrow ? (side === 0 ? -0.22 : 0.17) : f.y)),
+      );
+      const direction = side === 0 ? 1 : -1;
+      // A shared tangent makes the hand-over from the fly-through to the docking continuous.
+      const vx = direction * Math.min(geom.width * 0.08, 95);
+      const vy = geom.height * (f.arc > 0 ? -0.045 : 0.045);
+      let px: number;
+      let py: number;
+      let scale: number;
+      let angles: number[];
+      if (progress <= split) {
+        const t = progress / split;
+        const u = t * (2 - t) * 0.12 + t * 0.88;
+        px = curve(x, x + (mx - x) * 0.5, mx - vx, mx, u);
+        py = curve(y, y + (my - y) * 0.34 + geom.height * f.arc, my - vy, my, u);
+        scale = mix(1, f.zoom, smooth(t));
+        angles =
+          t < 0.57
+            ? f.start.map((v, k) => mix(v, f.edge[k], smooth(t / 0.57)))
+            : f.edge.map((v, k) => mix(v, f.mid[k], smooth((t - 0.57) / 0.43)));
+      } else {
+        const t = (progress - split) / (1 - split);
+        px = curve(mx, mx + vx * 0.31, slot.x + direction * geom.width * 0.022, slot.x, t);
+        py = curve(my, my + vy * 0.31, slot.y, slot.y, t);
+        scale = mix(f.zoom, endScale, smooth(t));
+        angles = f.mid.map((v) => mix(v, 0, smooth(t)));
+      }
+      out[name] = { dx: px - x, dy: py - y, scale, rx: angles[0], ry: angles[1], rz: angles[2], bob: 5 * (1 - progress) };
     }
-  }
+  });
   return out;
 }
 
 /**
- * The layout for a hero of this size, with the field and its globe where they
- * are in it (hero pixels) and the tiles' and small icons' rendered sizes.
- *
- * Exactly the design (repget-icon-motion (10).html, measure()): every tile
- * starts at its fixed share of the hero (DESKTOP_STARTS, or MOBILE_STARTS
- * under 800px), full size, and every small icon at the edge of its lane. No
- * icon is ever moved or left out: on 2 Dec a "keep clear of the words" rule
- * found no free place in a 1600x770 window and hid them all.
+ * The fan of wires, in the SVG's 1600x800 viewBox (stretched over the hero):
+ * seven rows from each edge curving into the field's middle, ending exactly
+ * at its left and right edges.
  */
-export function heroMotionLayout({
-  width,
-  height,
-  field,
-  globe,
-  tileSizes,
-  ambientSize,
-}: {
-  width: number;
-  height: number;
-  field: Box;
-  globe: Point;
-  tileSizes: readonly number[];
-  ambientSize: number;
-}): MotionLayout {
-  const starts = width < MOBILE_WIDTH ? MOBILE_STARTS : DESKTOP_STARTS;
-  const spacing = Math.min(54, width * 0.04);
+export function heroWires(geom: Pick<HeroGeometry, "width" | "height" | "form"> | null): string[] {
+  const { width: W, height: H } = WIRE_VIEW;
+  // Before measuring, the design's own first drawing.
+  const ly = geom ? ((geom.form.top + geom.form.height / 2) / geom.height) * H : 529;
+  const lx = geom ? (geom.form.left / geom.width) * W : 470;
+  const rx = geom ? (geom.form.right / geom.width) * W : 1130;
+  const out: string[] = [];
+  for (let i = 0; i < WIRE_ROWS * 2; i++) {
+    const isLeft = i < WIRE_ROWS;
+    const row = i % WIRE_ROWS;
+    const startX = isLeft ? 0 : W;
+    const endX = isLeft ? lx : rx;
+    const startY = ly + (row - 3) * 48;
+    const c1 = startX + (endX - startX) * 0.32;
+    const c2 = startX + (endX - startX) * 0.66;
+    const n = (v: number) => Number(v.toFixed(1));
+    out.push(`M${n(startX)} ${n(startY)} C ${n(c1)} ${n(startY)}, ${n(c2)} ${n(ly)}, ${n(endX)} ${n(ly)}`);
+  }
+  return out;
+}
+
+/** The travelling signal on wire `i`: its loop time and its (negative) start offset, in seconds. */
+export function signalTiming(i: number, kind: "trail" | "dot"): { duration: number; delay: number } {
   return {
-    width,
-    target: globe,
-    wires: wires(width, field),
-    tiles: TILES.map((_, i) => ({
-      x: starts[i][0] * width,
-      y: starts[i][1] * height,
-      fit: 1,
-      rail: (i < 3 ? 0.055 : 0.945) * width,
-      angle: ANGLES[i],
-      size: tileSizes[i] ?? 0,
-    })),
-    ambient: AMBIENT.map((_, i) => {
-      const side = i % 2 === 0 ? -1 : 1;
-      const lane = (i % 7) - 3;
-      return {
-        side,
-        lane,
-        phase: (i % 5) * 0.035,
-        x: side < 0 ? width * 0.02 : width * 0.98,
-        y: globe.y + lane * spacing,
-        shown: true,
-        size: ambientSize,
-      };
-    }),
+    duration: Number((3.0 + (i % 5) * 0.49).toFixed(2)),
+    delay: Number((-((i * 1.17 + 0.42) % 4.8) - (kind === "trail" ? 0.12 : 0)).toFixed(2)),
   };
-}
-
-export type Placement = {
-  x: number;
-  y: number;
-  rotate: number;
-  scale: number;
-  opacity: number;
-};
-
-export type MotionFrame = {
-  tiles: Placement[];
-  ambient: Placement[];
-  /** The orange globe that appears on the field's globe as the tiles merge. */
-  seed: number;
-  wires: number;
-  landed: boolean;
-};
-
-/** Where everything is at `progress` (0 at the top of the scroll track, 1 at its end). The same answer both ways. */
-export function heroMotionFrame(layout: MotionLayout, progress: number): MotionFrame {
-  const p = clamp(progress);
-  const { target, width } = layout;
-
-  const tiles = layout.tiles.map(({ x, y, rail, angle, size, fit }, i): Placement => {
-    // Opposite tiles make three matched pairs, each arriving slightly later.
-    const t = clamp((p - (i % 3) * 0.035) / 0.55);
-    const u = smooth(t);
-    const v = 1 - u;
-    const px = v * v * v * x + 3 * v * v * u * rail + 3 * v * u * u * rail + u * u * u * target.x;
-    const py = v * v * v * y + 3 * v * v * u * y + 3 * v * u * u * target.y + u * u * u * target.y;
-    return {
-      x: px - size / 2,
-      y: py - size / 2,
-      rotate: angle * v,
-      // From its starting size down to the design's 0.14 at the globe.
-      scale: fit + (0.14 - fit) * u,
-      opacity: fit > 0 ? clamp((1 - t) * 9) : 0,
-    };
-  });
-
-  const ambient = layout.ambient.map(({ side, lane, phase, x, y, size, shown }, i): Placement => {
-    const t = clamp((p - phase) / 0.64);
-    const u = smooth(t);
-    const v = 1 - u;
-    const targetX = target.x + ((i % 3) - 1) * Math.min(18, width * 0.025);
-    // The design's JavaScript remainder: negative lanes give -2, -1 or 0.
-    const targetY = target.y + (lane % 3) * Math.min(12, width * 0.018);
-    const rail = side < 0 ? width * 0.04 : width * 0.96;
-    const px = v * v * v * x + 3 * v * v * u * rail + 3 * v * u * u * (targetX + (rail - targetX) * 0.18) + u * u * u * targetX;
-    const py = v * v * v * y + 3 * v * v * u * y + 3 * v * u * u * targetY + u * u * u * targetY;
-    return {
-      x: px - size / 2,
-      y: py - size / 2,
-      rotate: 0,
-      scale: 1 - 0.18 * u,
-      opacity: shown ? clamp((1 - t) * 4) * 0.9 : 0,
-    };
-  });
-
-  const landed = p >= LANDED_AT;
-  const open = clamp((p - 0.62) / 0.27);
-  const amount = landed ? 1 : smooth(open);
-  const merge = landed ? 0 : clamp((p - 0.46) / 0.14);
-  return {
-    tiles: landed ? tiles.map((tile) => ({ ...tile, opacity: 0 })) : tiles,
-    ambient,
-    seed: merge * (1 - clamp(amount * 2.5)),
-    wires: clamp(0.45 + 0.55 * amount),
-    landed,
-  };
-}
-
-/** How far through the scroll track the page is: 0 until its top reaches the window's, 1 once the hero is about to leave. */
-export function trackProgress(scrollY: number, trackTop: number, distance: number): number {
-  return clamp((scrollY - trackTop) / Math.max(1, distance));
-}
-
-/**
- * The progress to draw now. Under reduced motion (owner, 3 Dec 2026): always
- * 0 - every tile and small icon standing still at its start, whatever the
- * scroll and whether the field is in use - and, since nothing has arrived,
- * the field is never landed. Otherwise the field in use (focused or filled
- * in) holds everything landed, and the scroll drives the rest.
- */
-export function heroMotionProgress({
-  still,
-  inUse,
-  scrollY,
-  trackTop,
-  distance,
-}: {
-  still: boolean;
-  inUse: boolean;
-  scrollY: number;
-  trackTop: number;
-  distance: number;
-}): number {
-  if (still) return 0;
-  if (inUse) return 1;
-  return trackProgress(scrollY, trackTop, distance);
 }

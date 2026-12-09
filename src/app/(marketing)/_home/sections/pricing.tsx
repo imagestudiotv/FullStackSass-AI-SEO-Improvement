@@ -6,7 +6,7 @@ import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { featuresPageCopy } from "@/lib/i18n/features-page";
 import { pricingCopy, type HomePackageId } from "@/lib/i18n/home/pricing";
 import { PRODUCT_TOOLS } from "@/lib/marketing/product-tools";
-import { signUpForPlan } from "@/lib/plans/features";
+import { GROW_VISIBILITY_TIER, signUpForPlan } from "@/lib/plans/features";
 import { freePlanDisplay, isRetiredFromSale, type FreePlanCounter } from "@/lib/plans/free-plan";
 import type { SectionProps } from "../types";
 import styles from "./pricing.module.css";
@@ -39,6 +39,14 @@ const c = (names: string) =>
  * is built ahead and refreshed in the background, so the counter can trail
  * by up to the page's refresh time.
  *
+ * GROW + VISIBILITY (client, 2026-12-08, step-34 design: "under the packages
+ * the grow+visibility plan too"): the design's dark "Featured offer" band,
+ * its price and its articles, social posts and search terms read from the
+ * grow_visibility row (lib/plans/features.ts GROW_VISIBILITY_TIER), so it
+ * says what checkout sells; no row on sale, no band. A direct purchase:
+ * "Explore offer" starts it as /pricing's bundle button does (sign-up to
+ * that plan, no trial).
+ *
  * THE PRICE IS planDisplayPrice's (lib/billing/display-prices.ts), the one
  * /pricing, Billing and checkout read: with the REPGET launch price on, the
  * regular price struck beside the one charged, in /pricing's own words. It
@@ -56,6 +64,8 @@ export function Pricing({
   const { tools } = featuresPageCopy(locale);
   const packages = plans.filter((plan) => plan.interval === "month" && plan.tier in t.packages && !isRetiredFromSale(plan.tier));
   const free = freePlanDisplay(locale, freeCounter);
+  const bundle = plans.find((plan) => plan.interval === "month" && plan.tier === GROW_VISIBILITY_TIER) ?? null;
+  const number = (n: number) => n.toLocaleString(locale === "en" ? "en-IE" : locale);
   const plain = (text: string) => text.replaceAll("**", "");
 
   return (
@@ -175,6 +185,7 @@ export function Pricing({
           })}
         </div>
         ) : null}
+        {bundle ? <VisibilityOffer locale={locale} plan={bundle} number={number} /> : null}
         <div className={c("rgp-bottom")}>
           <div className={c("rgp-bottom-left")}>
             <strong>{t.moreTitle}</strong>
@@ -184,5 +195,39 @@ export function Pricing({
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * The "Featured offer" band (step-34 design, `.rg27-offer`): Grow +
+ * Visibility with the row's own figures and price.
+ */
+function VisibilityOffer({ locale, plan, number }: { locale: SectionProps["locale"]; plan: PlanRow; number: (n: number) => string }) {
+  const t = pricingCopy(locale).offer;
+  const price = formatPrice(plan.priceCents, plan.currency);
+  const body = t.body
+    .replace("{articles}", number(plan.articleLimit))
+    .replace("{posts}", number(plan.socialPostLimit))
+    .replace("{terms}", number(plan.keywordLimit));
+  return (
+    <div className={c("rg27-offer")} data-offer={plan.tier}>
+      <div>
+        <div className={c("rg27-kicker")}>{t.kicker}</div>
+        <h3>{t.title}</h3>
+        <p>{body}</p>
+      </div>
+      <div className={c("rg27-offer-right")}>
+        <strong>
+          {price}
+          <small>{t.perMonth}</small>
+        </strong>
+        <Link prefetch={false} href={signUpForPlan(GROW_VISIBILITY_TIER)} aria-label={t.ctaLabel.replace("{price}", price)}>
+          {t.cta}
+          <svg className={c("rg27-ico")} viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M5 12h14m-6-6 6 6-6 6" />
+          </svg>
+        </Link>
+      </div>
+    </div>
   );
 }

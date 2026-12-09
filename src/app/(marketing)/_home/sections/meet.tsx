@@ -22,7 +22,7 @@ export function Meet({ locale }: SectionProps) {
   const titleChars = { "--title-chars": t.meet.length + BRAND.length } as CSSProperties;
 
   return (
-    <section className={styles.meet} aria-labelledby={TITLE_ID}>
+    <section id="preview-workspace" className={styles.meet} aria-labelledby={TITLE_ID}>
       <p className={styles.eyebrow}>{t.eyebrow}</p>
       {/* The spaces keep the heading's words apart for a screen reader; the line's layout ignores them. */}
       <h2 id={TITLE_ID} className={styles.title} style={titleChars}>

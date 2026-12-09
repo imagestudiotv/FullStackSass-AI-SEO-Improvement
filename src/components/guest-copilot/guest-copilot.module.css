@@ -197,6 +197,26 @@
   background: #fff;
   box-shadow: 0 30px 90px #0008;
 }
+/*
+ * In the homepage's Growth Copilot band (step-34 design, 2026-12-08): the
+ * design's `.chat` card - 16px corners, a warm hairline, a softer shadow -
+ * and a shorter window, so the band keeps the design's proportions. The
+ * card's focus ring (.card a:focus-visible) is repeated, the band has no .card.
+ */
+.window-band {
+  max-width: none;
+  height: 500px;
+  border-color: #ede5de;
+  border-radius: 16px;
+  box-shadow: 0 15px 45px #0e0d1140;
+}
+.window-band a:focus-visible,
+.window-band button:focus-visible,
+.window-band input:focus-visible,
+.window-band textarea:focus-visible {
+  outline: 3px solid #e98969;
+  outline-offset: 2px;
+}
 .top {
   display: flex;
   flex-shrink: 0;
@@ -766,6 +786,9 @@
   .window {
     height: 575px;
     border-radius: 15px;
+  }
+  .window-band {
+    height: 540px;
   }
   .top {
     padding: 0 11px;

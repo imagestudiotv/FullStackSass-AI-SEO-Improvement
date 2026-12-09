@@ -1,0 +1,249 @@
+/*
+ * "Connect to the tools you already use." (client's step-34 design,
+ * 2026-12-08, repget-step-34-graphite-backlink.html: `.rg-motion-*`), ported
+ * as drawn. Dark mode is the site's `.dark` on <html> (the design's
+ * `.hero-dark`).
+ */
+
+.rg-integration-motion {
+  --wall-bg: #fff;
+  --wall-ink: #202520;
+  --wall-muted: #6a706d;
+  position: relative;
+  background: var(--wall-bg);
+  color: var(--wall-ink);
+  padding: clamp(70px, 6.6vw, 112px) 0 clamp(54px, 5.5vw, 88px);
+  overflow: hidden;
+}
+:global(.dark) .rg-integration-motion {
+  --wall-bg: #15171c;
+  --wall-ink: #f7f5f2;
+  --wall-muted: #b8bbc0;
+}
+.rg-integration-motion *,
+.rg-integration-motion *::before,
+.rg-integration-motion *::after {
+  box-sizing: border-box;
+}
+.rg-motion-head {
+  max-width: 1060px;
+  margin: 0 auto;
+  text-align: center;
+  padding: 0 24px;
+}
+.rg-motion-head h2 {
+  color: var(--wall-ink);
+  font-size: clamp(30px, 3.3vw, 49px);
+  line-height: 1.12;
+  letter-spacing: -0.055em;
+  font-weight: 800;
+  margin: 0 auto 24px;
+  max-width: 1010px;
+}
+.rg-motion-head p {
+  font-size: clamp(15px, 1.3vw, 18px);
+  line-height: 1.55;
+  color: var(--wall-muted);
+  margin: 0 auto 28px;
+  max-width: 580px;
+}
+.ico {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: middle;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.btn.rg-motion-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  background: #222622;
+  color: #fff;
+  border: 1px solid #222622;
+  padding: 13px 22px;
+  min-height: 48px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  text-decoration: none;
+  transition:
+    transform 0.18s,
+    background 0.18s,
+    box-shadow 0.18s;
+}
+.btn.rg-motion-cta:hover {
+  background: #b7461b;
+  border-color: #b7461b;
+  color: #fff;
+  transform: translateY(-2px);
+  box-shadow: 0 7px 20px #22202a20;
+}
+:global(.dark) .btn.rg-motion-cta {
+  background: #f9f7f2;
+  border-color: #f9f7f2;
+  color: #15171c;
+}
+.rg-motion-wall {
+  margin: clamp(55px, 7vw, 100px) auto 0;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 93%, transparent 100%);
+}
+.rg-motion-rows {
+  display: grid;
+  gap: clamp(24px, 3.3vw, 46px);
+  padding: 6px 0;
+}
+.rg-motion-row {
+  overflow: hidden;
+  display: flex;
+  width: 100%;
+}
+.rg-motion-track {
+  display: flex;
+  width: max-content;
+  flex: 0 0 auto;
+  will-change: transform;
+  animation: rgMotionSlide 110s linear infinite;
+}
+.rg-motion-group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  width: max(112vw, 740px);
+}
+.rg-motion-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 0;
+  min-width: 0;
+  height: clamp(42px, 4.4vw, 62px);
+}
+.rg-motion-logo img {
+  display: block;
+  width: clamp(35px, 3.1vw, 48px);
+  height: clamp(35px, 3.1vw, 48px);
+  object-fit: contain;
+  transition: transform 0.25s ease;
+  filter: none;
+  border-radius: 8px;
+}
+.rg-motion-logo:hover img {
+  transform: scale(1.13);
+}
+.rg-motion-row.row-1 .rg-motion-track {
+  animation-delay: -9s;
+}
+.rg-motion-row.row-2 .rg-motion-track {
+  animation-delay: -29s;
+}
+.rg-motion-row.row-3 .rg-motion-track {
+  animation-delay: -63s;
+}
+.rg-integration-motion.is-paused .rg-motion-track,
+.rg-motion-wall:hover .rg-motion-track,
+.rg-motion-wall:focus-within .rg-motion-track {
+  animation-play-state: paused;
+}
+.rg-motion-pause {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin: 24px auto 0;
+  background: none;
+  color: var(--wall-muted);
+  border: 0;
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+  padding: 7px 10px;
+  border-radius: 5px;
+}
+.rg-motion-pause svg {
+  width: 12px;
+  height: 12px;
+}
+.rg-motion-pause:hover {
+  color: var(--wall-ink);
+}
+.rg-motion-pause:focus-visible,
+.rg-motion-cta:focus-visible {
+  outline: 2px solid #ed652f;
+  outline-offset: 3px;
+}
+@keyframes rgMotionSlide {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@media (max-width: 700px) {
+  .rg-integration-motion {
+    padding: 62px 0 52px;
+  }
+  .rg-motion-head h2 {
+    max-width: 390px;
+  }
+  .rg-motion-break {
+    display: none;
+  }
+  .rg-motion-wall {
+    margin-top: 42px;
+  }
+  .rg-motion-rows {
+    gap: 25px;
+  }
+  .rg-motion-group {
+    width: max(116vw, 650px);
+  }
+  .rg-motion-pause {
+    margin-top: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rg-motion-track {
+    animation: none !important;
+    transform: none !important;
+    will-change: auto;
+    width: 100%;
+  }
+  .rg-motion-group {
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .rg-motion-group[aria-hidden="true"] {
+    display: none;
+  }
+  .rg-motion-logo {
+    flex: 0 0 clamp(48px, 12vw, 150px);
+  }
+  .rg-motion-wall {
+    mask-image: none;
+    -webkit-mask-image: none;
+  }
+  .rg-motion-pause {
+    display: none;
+  }
+  .btn.rg-motion-cta,
+  .rg-motion-logo img {
+    transition: none;
+  }
+  .btn.rg-motion-cta:hover {
+    transform: none;
+  }
+}

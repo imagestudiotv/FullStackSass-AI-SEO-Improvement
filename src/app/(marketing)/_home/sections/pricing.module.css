@@ -124,3 +124,22 @@
 .rgp-offer-caption{margin:-6px 0 0;font-size:12px;font-weight:710;color:#75736d}
 .rgp-featured .rgp-offer-row,.rgp-featured .rgp-offer-caption{color:#c1c4bb}
 :global(.dark) .rgp-offer-row,:global(.dark) .rgp-offer-caption{color:#a8a69f}
+
+/*
+ * The "Featured offer" Grow + Visibility band under the packages (client,
+ * 2026-12-08, step-34 design: .rg27-offer, .rg27-kicker). The design's values;
+ * the band is dark in both themes, as drawn.
+ */
+.rg27-offer{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:30px 34px;margin-top:20px;border-radius:22px;background:#101112;color:#fff}
+.rg27-kicker{display:inline-flex;align-items:center;gap:7px;text-transform:uppercase;letter-spacing:1.75px;font-size:10px;font-weight:850;color:#ffac6e;margin-bottom:8px}
+.rg27-kicker:before{content:'';width:7px;height:7px;border-radius:50%;background:#f36b2b;box-shadow:0 0 0 4px #ff7b2120}
+.rg27-offer h3{font-size:31px;letter-spacing:-.045em;line-height:1.1;margin:0 0 8px;color:#fff}
+.rg27-offer p{font-size:14px;max-width:650px;line-height:1.6;margin:0;color:#f3eef7}
+.rg27-offer-right{display:flex;align-items:center;gap:20px;flex:none}
+.rg27-offer-right strong{font-size:38px;letter-spacing:-.065em;white-space:nowrap}
+.rg27-offer-right small{font-size:12px;letter-spacing:0;color:#e2d9d2}
+.rg27-offer-right a{display:inline-flex;align-items:center;gap:8px;background:#ff7b21;color:#10100f;border-radius:11px;padding:15px 20px;font-size:13px;font-weight:850;white-space:nowrap;text-decoration:none}
+.rg27-offer-right a:focus-visible{outline:3px solid #ff7b21;outline-offset:3px}
+.rg27-ico{display:inline-block;width:15px;height:15px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:900px){.rg27-offer{padding:25px}.rg27-offer-right{gap:12px}}
+@media(max-width:680px){.rg27-offer{display:block;padding:25px 20px}.rg27-offer-right{margin-top:18px;justify-content:space-between;gap:12px}.rg27-offer-right strong{font-size:32px}}

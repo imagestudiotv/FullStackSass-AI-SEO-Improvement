@@ -5,22 +5,22 @@ import type { Locale } from "@/lib/i18n/config";
  * 2026-11-03: `rgx-hero` and `rgx-channel-ribbon`), in every language.
  *
  * English is the design's own wording (the owner asked for the design's
- * texts on 2026-11-04); above the field it is the headline of 2026-11-24
- * (repget_homepage_animated_signals.html), with "Meet RepGet." now after the
- * ribbon. The ribbon's counter shows the real number of things RepGet has
+ * texts on 2026-11-04); above the field it is the step-34 headline of
+ * 2026-12-08 (repget-step-34-graphite-backlink.html, ticket point 5), with
+ * "Meet RepGet." after the ribbon. The ribbon's counter shows the real number of things RepGet has
  * made (lib/marketing/content-count.ts), so only its caption is here.
  *
  * Marks: `**words**` bold, `*words*` the accent colour (see _home/text.tsx).
  */
 export type HeroCopy = {
   hero: {
-    /** The title's quiet first line (client, 2026-11-24). */
-    opening: string;
-    /** The title's promise, its last word in the accent colour (`*word*`) - short: one line on a desktop. */
-    promise: string;
-    /** The description's two lines (`**bold**` allowed). */
-    descriptionLead: string;
-    descriptionRest: string;
+    /** The small line above the title (step-34 design, 2026-12-08), shown in capitals by CSS. */
+    positioning: string;
+    /** The title's two lines (one heading); the second's last word in the accent colour (`*word*`). */
+    lineOne: string;
+    lineTwo: string;
+    /** Under the title (`**bold**` allowed). */
+    summary: string;
     websiteLabel: string;
     emailLabel: string;
     /** The examples the field's placeholder types out. */
@@ -61,10 +61,10 @@ export type HeroCopy = {
 
 const en: HeroCopy = {
   hero: {
-    opening: "They search. They scroll. They ask AI.",
-    promise: "Be the brand they *find.*",
-    descriptionLead: "Your **AI growth platform** for **SEO, content, backlinks and social.**",
-    descriptionRest: "One place to grow your visibility and reach more customers.",
+    positioning: "The all-in-one AI growth platform",
+    lineOne: "Grow your online visibility.",
+    lineTwo: "Attract more *customers.*",
+    summary: "Get discovered on **Google, social media and AI search** with powerful SEO, automated content and quality backlinks.",
     websiteLabel: "Your website address",
     emailLabel: "Your email address",
     websitePlaceholder: "yourwebsite.com",
@@ -94,10 +94,10 @@ const en: HeroCopy = {
 
 const es: HeroCopy = {
   hero: {
-    opening: "Buscan. Navegan. Preguntan a la IA.",
-    promise: "Sea la marca que *encuentran.*",
-    descriptionLead: "Su **plataforma de crecimiento con IA** para **SEO, contenido, backlinks y redes sociales.**",
-    descriptionRest: "Un solo lugar para ganar visibilidad y llegar a más clientes.",
+    positioning: "La plataforma de crecimiento con IA todo en uno",
+    lineOne: "Aumente su visibilidad online.",
+    lineTwo: "Atraiga más *clientes.*",
+    summary: "Hágase visible en **Google, las redes sociales y la búsqueda con IA** con un SEO potente, contenido automatizado y backlinks de calidad.",
     websiteLabel: "La dirección de su sitio web",
     emailLabel: "Su correo electrónico",
     websitePlaceholder: "susitioweb.com",
@@ -127,10 +127,10 @@ const es: HeroCopy = {
 
 const fr: HeroCopy = {
   hero: {
-    opening: "Ils cherchent. Ils scrollent. Ils interrogent l’IA.",
-    promise: "Soyez la marque qu’ils *trouvent.*",
-    descriptionLead: "Votre **plateforme de croissance IA** pour **le SEO, le contenu, les backlinks et les réseaux sociaux.**",
-    descriptionRest: "Un seul endroit pour gagner en visibilité et toucher plus de clients.",
+    positioning: "La plateforme de croissance IA tout-en-un",
+    lineOne: "Développez votre visibilité en ligne.",
+    lineTwo: "Attirez plus de *clients.*",
+    summary: "Soyez trouvé sur **Google, les réseaux sociaux et la recherche IA** grâce à un SEO puissant, du contenu automatisé et des backlinks de qualité.",
     websiteLabel: "L’adresse de votre site",
     emailLabel: "Votre adresse e-mail",
     websitePlaceholder: "votresite.com",
@@ -160,10 +160,10 @@ const fr: HeroCopy = {
 
 const it: HeroCopy = {
   hero: {
-    opening: "Cercano. Scorrono. Chiedono all’IA.",
-    promise: "Sia il brand che *trovano.*",
-    descriptionLead: "La Sua **piattaforma di crescita con IA** per **SEO, contenuti, backlink e social.**",
-    descriptionRest: "Un unico posto per aumentare la visibilità e raggiungere più clienti.",
+    positioning: "La piattaforma di crescita con IA tutto in uno",
+    lineOne: "Aumenti la Sua visibilità online.",
+    lineTwo: "Attiri più *clienti.*",
+    summary: "Si faccia trovare su **Google, sui social e nella ricerca con IA** con una SEO efficace, contenuti automatizzati e backlink di qualità.",
     websiteLabel: "L’indirizzo del Suo sito",
     emailLabel: "Il Suo indirizzo email",
     websitePlaceholder: "ilsuosito.com",
@@ -193,10 +193,10 @@ const it: HeroCopy = {
 
 const de: HeroCopy = {
   hero: {
-    opening: "Kunden suchen. Scrollen. Fragen die KI.",
-    promise: "Und finden Ihre *Marke.*",
-    descriptionLead: "Ihre **KI-Wachstumsplattform** für **SEO, Inhalte, Backlinks und Social Media.**",
-    descriptionRest: "Ein Ort, um sichtbarer zu werden und mehr Kunden zu erreichen.",
+    positioning: "Die All-in-one-KI-Wachstumsplattform",
+    lineOne: "Steigern Sie Ihre Online-Sichtbarkeit.",
+    lineTwo: "Gewinnen Sie mehr *Kunden.*",
+    summary: "Werden Sie auf **Google, in sozialen Medien und in der KI-Suche** gefunden – mit starkem SEO, automatisierten Inhalten und hochwertigen Backlinks.",
     websiteLabel: "Ihre Website-Adresse",
     emailLabel: "Ihre E-Mail-Adresse",
     websitePlaceholder: "ihrewebsite.de",
@@ -226,12 +226,12 @@ const de: HeroCopy = {
 
 const ro: HeroCopy = {
   hero: {
-    // Daniel's Romanian hero (repget-romania-hero-preview.html, 2026-12-03):
-    // his words, speaking to the reader as "tu"; the design stays the site's.
-    opening: "Crește-ți vizibilitatea online.",
-    promise: "Atrage mai mulți *clienți.*",
-    descriptionLead: "**SEO, conținut, backlinkuri și social media.** Toate într-o singură platformă bazată pe AI.",
-    descriptionRest: "Fii prezent pe Google, pe rețelele sociale și în răspunsurile AI.",
+    // Daniel's Romanian title (repget-romania-hero-preview.html, 2026-12-03) is the step-34 title already;
+    // his words, speaking to the reader as "tu". The line above it and the summary are the step-34 texts.
+    positioning: "Platforma all-in-one de creștere cu AI",
+    lineOne: "Crește-ți vizibilitatea online.",
+    lineTwo: "Atrage mai mulți *clienți.*",
+    summary: "Fii descoperit pe **Google, rețelele sociale și în căutarea AI** cu SEO puternic, conținut automatizat și backlinkuri de calitate.",
     websiteLabel: "Adresa site-ului tău",
     emailLabel: "Adresa ta de e-mail",
     websitePlaceholder: "siteultau.ro",
