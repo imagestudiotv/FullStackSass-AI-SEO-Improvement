@@ -6,6 +6,8 @@ import { LOCALES } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
 import { CASE_STUDY_COPY, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
+import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
+import type { ImageStudioStory, MonthlyUpdate } from "@/lib/success-stories/image-studio-fields";
 
 import LocalisedImageStudioCaseStudyPage from "@/app/(localized)/[locale]/(pages)/success-stories/image-studio/page";
 import { SuccessStoriesContent } from "../../success-stories-content";
@@ -208,5 +210,119 @@ describe("the Success Stories page", () => {
     // Its buttons stay in the language.
     expect(html).toContain('href="/it/audit"');
     expect(html).toContain('href="/it/pricing"');
+  });
+});
+
+/*
+  What the owner edits in Admin -> Success stories -> Image Studio (client,
+  2026-12-08): the figures, the dates and the monthly updates, each written in
+  every language by him; an empty language shows English, marked as English.
+*/
+describe("the case study, as edited in the admin", () => {
+  const month = (over: Partial<MonthlyUpdate>): MonthlyUpdate => ({
+    id: `id-${over.month}`,
+    month: "2026-11",
+    title: { en: "November: the first full month", it: "Novembre: il primo mese completo" },
+    body: { en: "Clicks went up.\nA second line.\n\nPositions held.", it: "I clic sono saliti." },
+    figures: [{ value: "412", label: { en: "clicks from Google in November" } }],
+    published: true,
+    updatedAt: new Date("2026-12-01T00:00:00Z"),
+    ...over,
+  });
+  const story = (over: Partial<ImageStudioStory> = {}): ImageStudioStory => ({
+    settings: imageStudioDefaults(),
+    updates: [month({ month: "2026-12", title: { en: "December" }, body: { en: "The second month." }, figures: [] }), month({ month: "2026-11" })],
+    ...over,
+  });
+  const html = (locale: (typeof LOCALES)[number], data: ImageStudioStory, preview = false) =>
+    renderToStaticMarkup(createElement(CaseStudyPage, { locale, story: data, preview }));
+
+  it("draws exactly the October page from the seeded figures and no updates", () => {
+    for (const locale of LOCALES) expect(html(locale, { settings: imageStudioDefaults(), updates: [] }), locale).toBe(render(locale));
+    expect(render("en")).not.toContain("Monthly updates");
+  });
+
+  it("shows the monthly updates under the figures, in the order given (newest first), with their paragraphs and figures", () => {
+    const en = html("en", story());
+    expect(en.indexOf("Monthly updates")).toBeGreaterThan(en.indexOf(">≈ 71<"));
+    expect(en.indexOf("Monthly updates")).toBeLessThan(en.indexOf(esc(CASE_STUDY_COPY.en.clientTitle)));
+    expect([...en.matchAll(/data-month="([\d-]+)"/g)].map((match) => match[1])).toEqual(["2026-12", "2026-11"]);
+    expect(en).toContain(">December 2026<");
+    expect(en).toContain(">November 2026<");
+    expect(en).toContain('>Clicks went up.\nA second line.</p><p class="whitespace-pre-line text-pretty">Positions held.</p>');
+    expect(en).toContain('aria-label="Figures for November 2026"');
+    expect(en).toContain(">412<");
+  });
+
+  it("writes each update in the visitor's language, and marks English shown in its place", () => {
+    const it = html("it", story());
+    expect(it).toContain("Aggiornamenti mensili");
+    expect(it).toContain(">novembre 2026<");
+    expect(it).toContain('<h3 class="font-semibold">Novembre: il primo mese completo</h3>');
+    expect(it).toContain("I clic sono saliti.");
+    expect(it).not.toContain("Clicks went up.");
+    // December was written in English only.
+    expect(it).toContain('<h3 lang="en" class="font-semibold">December</h3>');
+    expect(it).toContain('<dt lang="en" class="text-sm text-muted-foreground">clicks from Google in November</dt>');
+  });
+
+  it("drops the October \"What comes next\" once a month has been published, not for a draft", () => {
+    const next = `id="next"`;
+    expect(render("en")).toContain(next);
+    expect(html("en", story())).not.toContain(next);
+    expect(html("it", story())).not.toContain(esc(CASE_STUDY_COPY.it.nextTitle));
+    const drafts = story({ updates: [month({ published: false })] });
+    expect(html("en", drafts)).toContain(next);
+    expect(html("en", drafts, true)).toContain(next);
+    // The results text and the FAQ stay.
+    expect(html("en", story())).toContain(`id="results"`);
+    expect(html("en", story())).toContain(`id="faq"`);
+  });
+
+  it("keeps drafts off the public page; the admin preview shows them, marked", () => {
+    const data = story({ updates: [month({ month: "2026-12", title: { en: "A draft" }, published: false }), month({ month: "2026-11" })] });
+    expect(html("en", data)).not.toContain("A draft");
+    const preview = html("en", data, true);
+    expect(preview).toContain("A draft");
+    expect(preview).toContain("Draft - not on the public page");
+    expect(html("en", story({ updates: [month({ published: false })] }))).not.toContain("Monthly updates");
+  });
+
+  it("shows the saved figures and dates, with no next-update date when none is set", () => {
+    const settings = {
+      ...imageStudioDefaults(),
+      figures: [{ value: "≈ 120", label: { en: "clicks a week", de: "Klicks pro Woche" }, cardLabel: {}, onCard: true }],
+      updatedOn: "2026-12-01",
+      nextUpdate: null,
+    };
+    const de = html("de", { settings, updates: [] });
+    expect(de).toContain(">≈ 120<");
+    expect(de).toContain(">Klicks pro Woche<");
+    expect(de).toContain(">Aktualisiert am 1. Dezember 2026<");
+    expect(de).not.toContain("nächstes Update");
+    expect(jsonLd(de)[0].dateModified).toBe("2026-12-01");
+    const fr = html("fr", { settings, updates: [] });
+    expect(fr).toContain('<dt lang="en" class="text-sm text-muted-foreground">clicks a week</dt>');
+    expect(fr).toContain(">Mis à jour le 1er décembre 2026<");
+  });
+
+  it("puts the same figures on the /success-stories card, with the page's labels", () => {
+    const settings = {
+      ...imageStudioDefaults(),
+      figures: [
+        { value: "412", label: { en: "clicks in November" }, cardLabel: { en: "Clicks" }, onCard: true },
+        { value: "9", label: { en: "hidden" }, cardLabel: {}, onCard: false },
+      ],
+      updatedOn: "2026-12-01",
+    };
+    const page = renderToStaticMarkup(createElement(SuccessStoriesContent, { t: getMessages("en"), locale: "en", imageStudio: settings }));
+    expect(page).toContain(">412<");
+    expect(page).toContain(">clicks in November<");
+    expect(page).not.toContain(">hidden<");
+    expect(page).toContain("updated 1 December 2026");
+    // The October card, unchanged, without it.
+    const october = renderToStaticMarkup(createElement(SuccessStoriesContent, { t: getMessages("en"), locale: "en" }));
+    expect(october).toContain(">articles written in two weeks (2 live, 14 scheduled)<");
+    expect(october).toContain(">≈ 71<");
   });
 });

@@ -3,7 +3,9 @@ import Link from "next/link";
 
 import { DEFAULT_LOCALE, localePath, type Locale } from "@/lib/i18n/config";
 import { ABOUT_COPY } from "@/lib/marketing/about/copy";
-import { CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
+import { CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
+import { cardFiguresWithOwnLabels, imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
+import type { CaseStudySettings } from "@/lib/success-stories/image-studio-fields";
 
 import styles from "./about.module.css";
 
@@ -80,11 +82,18 @@ const FEATURE_ICONS: (keyof typeof ICONS)[] = ["doc", "link", "spark", "social",
  * layout supplies the real header, footer, offer bar and theme, so the
  * design's mock menu, promo bar, footer and script are not here.
  *
- * Every figure is the case study's own (IMAGE_STUDIO); everything else is the
+ * Every figure is the case study's own (the first two homepage-card figures of Admin -> Success stories -> Image Studio); everything else is the
  * design's words, translated (lib/marketing/about/copy.ts). Static: no
  * client code.
  */
-export function AboutPageContent({ locale = DEFAULT_LOCALE }: { locale?: Locale }) {
+export function AboutPageContent({
+  locale = DEFAULT_LOCALE,
+  imageStudio,
+}: {
+  locale?: Locale;
+  /** Image Studio's figures as edited in Admin -> Success stories -> Image Studio (lib/success-stories/image-studio-read.ts); none: the October ones. */
+  imageStudio?: CaseStudySettings;
+}) {
   const t = ABOUT_COPY[locale];
   const path = (to: string) => localePath(locale, to);
   const nodes = [
@@ -281,14 +290,12 @@ export function AboutPageContent({ locale = DEFAULT_LOCALE }: { locale?: Locale 
             </Link>
           </div>
           <div className={styles.proofData}>
-            <div className={styles.metric}>
-              <strong>{IMAGE_STUDIO.dayOne.keywords}</strong>
-              <span>{t.proof.keywords}</span>
-            </div>
-            <div className={styles.metric}>
-              <strong>{IMAGE_STUDIO.writtenArticles}</strong>
-              <span>{t.proof.articles}</span>
-            </div>
+            {cardFiguresWithOwnLabels(imageStudio ?? imageStudioDefaults(), locale, [t.proof.keywords, t.proof.articles]).map((figure, index) => (
+              <div key={index} className={styles.metric}>
+                <strong>{figure.value}</strong>
+                <span>{figure.label}</span>
+              </div>
+            ))}
             <div className={`${styles.metric} ${styles.metricNote}`}>
               <Icon name="info" size={17} />
               <span>{t.proof.note}</span>

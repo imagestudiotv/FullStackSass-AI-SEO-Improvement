@@ -33,6 +33,7 @@ import {
 
 import type { ComparisonBrief } from "../blog/autopilot/comparison-brief";
 import type { BannerCopyByLocale } from "../promo-banner/banner";
+import type { LocalizedText, StoryFigure, UpdateFigure } from "../success-stories/image-studio-fields";
 
 // Every table gets Row Level Security - see ./table.ts.
 import { pgTable } from "./table";
@@ -3627,6 +3628,53 @@ export const successStories = pgTable(
     uniqueIndex("success_stories_slug_uidx").on(table.slug),
     index("success_stories_published_order_idx").on(table.published, table.sortOrder),
   ],
+);
+
+/**
+ * The editable parts of a hand-built case study (client, 2026-12-08: "I need
+ * to be able to edit also image studio success story"), one row per case
+ * study - today only key "image-studio" (lib/success-stories/
+ * image-studio-fields.ts): its headline figures in every language (the story
+ * page, the /success-stories card and the homepage card), the homepage card's
+ * note and the page's dates. Seeded by 0113 with what the page showed in
+ * code. Written in Admin -> Success stories -> Image Studio
+ * (lib/admin/image-studio-story.ts).
+ */
+export const caseStudies = pgTable("case_studies", {
+  key: text("key").primaryKey(),
+  figures: jsonb("figures").$type<StoryFigure[]>().default([]).notNull(),
+  cardNote: jsonb("card_note").$type<LocalizedText>().default({}).notNull(),
+  updatedOn: date("updated_on", { mode: "string" }).notNull(),
+  nextUpdate: date("next_update", { mode: "string" }),
+  updatedBy: text("updated_by"),
+  ...timestamps,
+});
+
+/**
+ * A case study's monthly updates (client, 2026-12-08: "I want to upload the
+ * info after 1 month of using repget"), written by the owner in every
+ * language himself; newest first on the page, drafts only on the admin
+ * preview. One per month.
+ */
+export const caseStudyUpdates = pgTable(
+  "case_study_updates",
+  {
+    id: pk(),
+    caseStudy: text("case_study")
+      .notNull()
+      .references(() => caseStudies.key, { onDelete: "cascade" }),
+    /** YYYY-MM: the month the update reports on. */
+    month: text("month").notNull(),
+    title: jsonb("title").$type<LocalizedText>().default({}).notNull(),
+    /** Plain text per language; a blank line starts a paragraph. */
+    body: jsonb("body").$type<LocalizedText>().default({}).notNull(),
+    figures: jsonb("figures").$type<UpdateFigure[]>().default([]).notNull(),
+    published: boolean("published").default(false).notNull(),
+    createdBy: text("created_by"),
+    updatedBy: text("updated_by"),
+    ...timestamps,
+  },
+  (table) => [uniqueIndex("case_study_updates_month_uidx").on(table.caseStudy, table.month)],
 );
 
 /**

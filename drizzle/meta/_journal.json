@@ -799,6 +799,13 @@
       "when": 1796726910795,
       "tag": "0113_club_profile_removed",
       "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1796726970795,
+      "tag": "0114_success_story_updates",
+      "breakpoints": true
     }
   ]
 }

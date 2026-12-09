@@ -107,6 +107,11 @@ export type AdminAction =
   | "success_story.published"
   | "success_story.unpublished"
   | "success_story.deleted"
+  /* Image Studio's case study: figures, dates and monthly updates (lib/admin/image-studio-story.ts). */
+  | "success_story.image_studio_saved"
+  | "success_story.update_created"
+  | "success_story.update_saved"
+  | "success_story.update_deleted"
   /* Operations (lib/admin/operations.ts). */
   | "platform.control_changed"
   | "publication.dispatch_resolved"
