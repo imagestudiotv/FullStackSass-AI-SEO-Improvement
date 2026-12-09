@@ -239,3 +239,17 @@
     max-height: 140px !important;
   }
 }
+
+/*
+ * The public pages' RepGet Support button (components/support-panel.tsx,
+ * 2026-12-08) stands in for Crisp's bubble: while it is on the page
+ * (data-support-panel on <html>) Crisp stays out of sight - its launcher and
+ * any message preview - until "Contact our team" opens the chat
+ * (data-support-chat), and again once it is closed. live-chat.tsx also asks
+ * Crisp itself to hide (chat:hide); this covers the moment before it has.
+ * Plain attributes of ours, not Crisp's hashed classes: nothing here breaks
+ * when Crisp rebuilds.
+ */
+html[data-support-panel]:not([data-support-chat]) .crisp-client {
+  display: none !important;
+}

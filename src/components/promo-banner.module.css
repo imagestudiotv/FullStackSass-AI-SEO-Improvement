@@ -1,28 +1,35 @@
 /*
-  The bar above the public site's header (promo-banner.tsx), after the
-  client's reference (nxgntools.com): a full-width coloured strip, one line on
-  a computer, wrapping to two short lines on a phone. It scrolls away with the
-  page; the floating header below stays sticky.
+  The bar above the public site's header (promo-banner.tsx): a full-width
+  coloured strip, one line on a computer, wrapping on a phone. It scrolls
+  away with the page; the header below stays sticky.
+
+  Sizes, weights and the × from the 2026-12-08 homepage design
+  (repget-step-34-graphite-backlink.html, `.promo`): 12px words at 650, the
+  label spaced out, 7px above and below, the × at the right edge; on a phone
+  (690px and below) 9.5px words. Its colour is the "graphite" tone, #211f2b
+  with the label in #ffad70; the other tones stay for the administrator.
 
   Every tone carries white text at 4.5:1 or better, the countdown boxes
   included (lib/promo-banner/banner.test.ts checks the figures).
-
-  Smaller since 2026-12-02 (client, repget-menu-preview (1).html): 33px tall
-  instead of 42, 12.3px words, the label spaced out; on a phone 30px and
-  11.4px.
 */
 .bar {
   --tone: #cc4a15;
   --box: rgba(0, 0, 0, 0.22);
+  --label: #fff;
+  position: relative;
   display: block;
   background: var(--tone);
   color: #fff;
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
-  font-size: 12.3px;
-  font-weight: 600;
-  line-height: 1.3;
-  text-decoration: none;
+  font-size: 12px;
+  font-weight: 650;
+  line-height: 1.4;
   -webkit-font-smoothing: antialiased;
+}
+.bar[data-tone="graphite"] {
+  --tone: #211f2b;
+  --box: rgba(255, 255, 255, 0.14);
+  --label: #ffad70;
 }
 .bar[data-tone="dark"] {
   --tone: #1c1b19;
@@ -40,38 +47,39 @@
 .bar[data-tone="blue"] {
   --tone: #1d4ed8;
 }
-a.bar:focus-visible {
-  outline: 2px solid #fff;
-  outline-offset: -4px;
-}
 
 .inner {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 10px;
+  gap: 4px 11px;
   max-width: 1240px;
-  min-height: 33px;
   margin: 0 auto;
-  padding: 5px 16px;
+  padding: 7px 32px;
+  color: inherit;
   text-align: center;
+  text-decoration: none;
+}
+a.inner:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -4px;
 }
 .group {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 10px;
+  gap: 4px 11px;
 }
 /* The countdown and the link stay together on one line. */
 .action {
   flex-wrap: nowrap;
 }
 .label {
-  font-size: 0.9em;
-  font-weight: 800;
-  letter-spacing: 0.085em;
+  color: var(--label);
+  font-weight: 750;
+  letter-spacing: 0.045em;
 }
 .dot {
   opacity: 0.75;
@@ -95,23 +103,38 @@ a.bar:focus-visible {
 }
 .link {
   text-decoration: underline;
-  text-underline-offset: 3px;
-  font-weight: 700;
+  text-underline-offset: 2px;
   white-space: nowrap;
 }
-a.bar:hover .link {
+a.inner:hover .link {
   text-decoration-thickness: 2px;
 }
 
-/*
-  The header floats 8px below the top of the page (site-header.module.css,
-  sticky at top: 8px). Under the bar it would sit flush against it, so it
-  keeps the same 8px here, and gives it back below so the page under it
-  starts where it did.
-*/
-.bar + header {
-  margin-top: 8px;
-  margin-bottom: -8px;
+/* The design's ×: at the right edge, on the bar's colour. */
+.close {
+  position: absolute;
+  top: 3px;
+  right: 13px;
+  display: grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.close:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.close:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 0;
 }
 
 /* Below this the two groups usually take a line each: the dot between them would hang at a line's end. */
@@ -121,29 +144,23 @@ a.bar:hover .link {
   }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 690px) {
   .bar {
-    font-size: 11.4px;
+    font-size: 10px;
   }
-  .label {
-    letter-spacing: 0.045em;
+  .inner {
+    padding: 7px 25px 7px 9px;
+    font-size: 9.5px;
   }
   .inner,
   .group {
-    gap: 3px 8px;
+    gap: 3px 4px;
   }
-  .inner {
-    min-height: 30px;
-    padding: 5px 12px;
+  .label {
+    letter-spacing: 0;
   }
-  /* A phone wraps every group: the bold label and the boxes separate the parts. */
-  .dot {
-    display: none;
-  }
-  /* The header's own offset on a phone (top: 6px). */
-  .bar + header {
-    margin-top: 6px;
-    margin-bottom: -6px;
+  .close {
+    right: 7px;
   }
 }
 

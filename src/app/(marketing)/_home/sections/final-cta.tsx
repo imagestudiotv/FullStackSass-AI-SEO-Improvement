@@ -1,75 +1,42 @@
-import { finalCtaCopy } from "@/lib/i18n/home/final-cta";
+import Link from "next/link";
+
+import { siteFrameWords } from "@/lib/i18n/frame/site-frame";
 import type { SectionProps } from "../types";
-import { FinalCtaForm } from "./final-cta-form";
 import styles from "./final-cta.module.css";
 
-/** The design's class names, through the module. */
-const c = (names: string) =>
-  names
-    .split(" ")
-    .map((name) => styles[name] ?? name)
-    .join(" ");
-
 /**
- * The closing banner (client's design cta.html, 2026-11-11), ported as
- * drawn: the dark box with the two ways to start and one field on the left,
- * what RepGet covers on the right.
+ * The closing band (client, 2026-12-08, point 21: "We change the footer
+ * banner to a simpler one"; repget-step-34-graphite-backlink.html
+ * rg27FinalCTA), ported as drawn: a warm gradient box with the kicker, the
+ * headline, one line and "Start free", which opens sign-up.
  *
- * It replaces the 2026-11-03 banner, whose field and buttons looked the same
- * as the hero's. The visitor picks "Check my website" (the free check, /audit)
- * or "Start free trial" (sign-up) first; FinalCtaForm sends the field there.
+ * It replaces the dark cta.html banner (2026-11-11) with its two ways to start
+ * and one field; the hero keeps the free website check.
  *
  * The blog's pages end with it too (blog/post-view.tsx and the lists).
+ * Sign-up is /sign-up for every language: it reads the language from the
+ * page the visitor came from (lib/i18n/app-locale.ts authLocale).
  */
-export function FinalCta({ locale, href }: SectionProps) {
-  const t = finalCtaCopy(locale);
+export function FinalCta({ locale }: SectionProps) {
+  const t = siteFrameWords(locale).finalCta;
 
   return (
-    <section className={c("rcta-wrap")} id="repget-final-cta" aria-labelledby="rcta-heading">
-      <div className={c("rcta-box")}>
-        <div className={c("rcta-main")}>
-          <p className={c("rcta-kicker")}>{t.kicker}</p>
-          <h2 id="rcta-heading">
-            {t.titleLead} <em>{t.titleAccent}</em>
-          </h2>
-          <p className={c("rcta-desc")}>{t.desc}</p>
-          <FinalCtaForm
-            strings={t.form}
-            paths={{ auditPath: href("/audit"), signUpPath: href("/sign-up"), onboardingPath: href("/onboarding/website") }}
-          />
-          <ul className={c("rcta-trust")}>
-            {t.points.map((point) => (
-              <li key={point}>
-                <span aria-hidden="true">✓</span>
-                {point}
-              </li>
-            ))}
-          </ul>
-        </div>
-        <div className={c("rcta-side")}>
-          <ul className={c("rcta-pills")}>
-            {t.pills.map((pill) => (
-              <li key={pill}>{pill}</li>
-            ))}
-          </ul>
-          <div className={c("rcta-card")}>
-            <h3>{t.panelTitle}</h3>
-            <p className={c("rcta-card-intro")}>{t.panelBody}</p>
-            <ul className={c("rcta-benefits")}>
-              {t.items.map((item) => (
-                <li key={item.title}>
-                  <span className={c("rcta-check")} aria-hidden="true">
-                    ✓
-                  </span>
-                  <div>
-                    <strong>{item.title}</strong>
-                    <span>{item.body}</span>
-                  </div>
-                </li>
-              ))}
-            </ul>
+    <section className={styles.final} id="repget-final-cta" aria-labelledby="repget-final-title">
+      <div className={styles.wrap}>
+        <div className={styles.inner}>
+          <div>
+            <p className={styles.kicker}>{t.kicker}</p>
+            <h2 id="repget-final-title">{t.title}</h2>
+            <p className={styles.body}>{t.body}</p>
           </div>
-          <p className={c("rcta-side-note")}>{t.sideNote}</p>
+          <div className={styles.actions}>
+            <Link prefetch={false} className={styles.button} href="/sign-up">
+              {t.button}
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M5 12h14m-6-6 6 6-6 6" />
+              </svg>
+            </Link>
+          </div>
         </div>
       </div>
     </section>

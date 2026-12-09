@@ -5,8 +5,9 @@ import type { Locale } from "@/lib/i18n/config";
  * (review-reports/2026-12-02/dec2-ticket):
  *
  * - the tool banner after the short answer (repget-blog-banner.html), in two
- *   versions: the AI Crawler Checker for posts about AI search, the free
- *   website audit for the rest (lib/blog/tool-banner.ts chooses);
+ *   versions: the RepGet Network for posts about AI search (the AI Crawler
+ *   Checker until Daniel's 2026-12-08 ticket), the free website audit for
+ *   the rest (lib/blog/tool-banner.ts chooses);
  * - the contact box after the FAQ (repget-blog-footer (1).html);
  * - the label on comments written by RepGet's own profiles
  *   (lib/blog/team-engagement.ts).
@@ -15,15 +16,15 @@ import type { Locale } from "@/lib/i18n/config";
  * register, as the rest of the marketing site. In a file of their own so the
  * blog's other words (lib/blog/locale.ts) are untouched.
  *
- * Every claim was checked against the code (2026-12-02): the AI Crawler
- * Checker reads robots.txt for GPTBot (OpenAI), ClaudeBot (Anthropic) and
- * PerplexityBot (Perplexity), free and without an account; the audit is free
+ * Every claim was checked against the code (2026-12-02): the audit is free
  * without an account (lib/audit/public-audit.ts), lists SEO issues by
  * severity with how to fix each (lib/audit/fixes.ts) and which AI crawlers
- * robots.txt allows (lib/audit/ai-crawlers.ts).
+ * robots.txt allows (lib/audit/ai-crawlers.ts). The Network's (2026-12-08,
+ * docs/network.md): every website gets a free public profile, no plan
+ * needed; members post updates, upvote profiles and message each other.
  */
 
-export type ToolBannerVariant = "crawlers" | "audit";
+export type ToolBannerVariant = "network" | "audit";
 
 export type ToolBannerCopy = {
   /** The small label above the title (and the aside's accessible name after "RepGet"). */
@@ -37,18 +38,18 @@ export type ToolBannerCopy = {
 
 /** Where each version's button leads (localised by the caller with localePath). */
 export const TOOL_BANNER_PATHS: Record<ToolBannerVariant, string> = {
-  crawlers: "/tools/ai-crawler-checker",
+  network: "/network",
   audit: "/audit",
 };
 
 export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBannerCopy>> = {
   en: {
-    crawlers: {
-      label: "AI Crawler Checker",
-      title: "Can AI crawlers read your site?",
-      description: "See whether your robots.txt allows crawlers from OpenAI, Anthropic, and Perplexity to access your pages.",
-      action: "Check AI access",
-      note: "Free · No signup",
+    network: {
+      label: "RepGet Network",
+      title: "Get discovered by other businesses.",
+      description: "Join the RepGet Network: a free public profile for your website, where businesses share updates, upvote each other and connect.",
+      action: "Join the Network",
+      note: "Free · No subscription",
     },
     audit: {
       label: "Website audit",
@@ -59,12 +60,12 @@ export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBann
     },
   },
   es: {
-    crawlers: {
-      label: "Comprobador de rastreadores de IA",
-      title: "¿Pueden los rastreadores de IA leer su web?",
-      description: "Compruebe si su robots.txt permite que los rastreadores de OpenAI, Anthropic y Perplexity accedan a sus páginas.",
-      action: "Comprobar el acceso de la IA",
-      note: "Gratis · Sin registro",
+    network: {
+      label: "Red RepGet",
+      title: "Haga que otras empresas le descubran.",
+      description: "Únase a la Red RepGet: un perfil público gratuito para su web, donde las empresas comparten novedades, se votan entre sí y conectan.",
+      action: "Unirse a la Red",
+      note: "Gratis · Sin suscripción",
     },
     audit: {
       label: "Auditoría web",
@@ -75,12 +76,12 @@ export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBann
     },
   },
   fr: {
-    crawlers: {
-      label: "Vérificateur de robots d’IA",
-      title: "Les robots d’IA peuvent-ils lire votre site ?",
-      description: "Vérifiez si votre robots.txt autorise les robots d’OpenAI, d’Anthropic et de Perplexity à accéder à vos pages.",
-      action: "Vérifier l’accès de l’IA",
-      note: "Gratuit · Sans inscription",
+    network: {
+      label: "Réseau RepGet",
+      title: "Faites-vous découvrir par d’autres entreprises.",
+      description: "Rejoignez le Réseau RepGet : un profil public gratuit pour votre site, où les entreprises partagent leurs actualités, se votent entre elles et se connectent.",
+      action: "Rejoindre le Réseau",
+      note: "Gratuit · Sans abonnement",
     },
     audit: {
       label: "Audit de site",
@@ -91,12 +92,12 @@ export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBann
     },
   },
   it: {
-    crawlers: {
-      label: "Verifica dei crawler AI",
-      title: "I crawler AI possono leggere il suo sito?",
-      description: "Verifichi se il suo robots.txt consente ai crawler di OpenAI, Anthropic e Perplexity di accedere alle sue pagine.",
-      action: "Verifica l’accesso dell’AI",
-      note: "Gratis · Senza registrazione",
+    network: {
+      label: "Rete RepGet",
+      title: "Si faccia scoprire da altre aziende.",
+      description: "Entri nella Rete RepGet: un profilo pubblico gratuito per il suo sito, dove le aziende condividono novità, si votano a vicenda e si mettono in contatto.",
+      action: "Entra nella Rete",
+      note: "Gratis · Senza abbonamento",
     },
     audit: {
       label: "Audit del sito",
@@ -107,12 +108,12 @@ export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBann
     },
   },
   de: {
-    crawlers: {
-      label: "KI-Crawler-Checker",
-      title: "Können KI-Crawler Ihre Website lesen?",
-      description: "Prüfen Sie, ob Ihre robots.txt den Crawlern von OpenAI, Anthropic und Perplexity den Zugriff auf Ihre Seiten erlaubt.",
-      action: "KI-Zugriff prüfen",
-      note: "Kostenlos · Ohne Anmeldung",
+    network: {
+      label: "RepGet Netzwerk",
+      title: "Lassen Sie sich von anderen Unternehmen entdecken.",
+      description: "Treten Sie dem RepGet Netzwerk bei: ein kostenloses öffentliches Profil für Ihre Website, auf dem Unternehmen Neuigkeiten teilen, sich gegenseitig upvoten und vernetzen.",
+      action: "Dem Netzwerk beitreten",
+      note: "Kostenlos · Ohne Abo",
     },
     audit: {
       label: "Website-Audit",
@@ -123,12 +124,12 @@ export const TOOL_BANNER_COPY: Record<Locale, Record<ToolBannerVariant, ToolBann
     },
   },
   ro: {
-    crawlers: {
-      label: "Verificator de crawleri AI",
-      title: "Pot crawlerii AI să vă citească site-ul?",
-      description: "Verificați dacă fișierul robots.txt permite crawlerilor OpenAI, Anthropic și Perplexity să vă acceseze paginile.",
-      action: "Verificați accesul AI",
-      note: "Gratuit · Fără cont",
+    network: {
+      label: "Rețeaua RepGet",
+      title: "Fiți descoperit de alte afaceri.",
+      description: "Alăturați-vă Rețelei RepGet: un profil public gratuit pentru site-ul dumneavoastră, unde afacerile publică noutăți, se votează reciproc și se conectează.",
+      action: "Alăturați-vă Rețelei",
+      note: "Gratuit · Fără abonament",
     },
     audit: {
       label: "Auditul site-ului",

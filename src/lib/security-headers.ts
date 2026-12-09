@@ -217,6 +217,14 @@ export const ALL_INTEGRATIONS = (sentryDsn?: string): CspIntegrations => ({ sent
  */
 export const THEME_SCRIPT_HASH = "'sha256-nj7s1qe9iqUW2pzhF6thy8NIIuqyBMAOo+kkJ6bWvmQ='";
 
+/**
+ * The offer bar's "stay closed" script (lib/promo-banner/closed.ts
+ * PROMO_CLOSED_SCRIPT), next to the night mode one in <head> and allowed the
+ * same way: by its hash, on the nonce pages only. security-headers.test.ts
+ * recomputes it from the script.
+ */
+export const PROMO_CLOSED_SCRIPT_HASH = "'sha256-UTrR4rNjR6cdfra+8+4QJVPnD8czhrIL9+GxiNmkYx0='";
+
 export function contentSecurityPolicy(integrations: CspIntegrations, nonce?: string): string {
   if (nonce !== undefined && !/^[A-Za-z0-9+/=_-]{22,128}$/.test(nonce)) {
     throw new Error("Invalid CSP nonce");
@@ -317,7 +325,7 @@ export function contentSecurityPolicy(integrations: CspIntegrations, nonce?: str
     [
       "script-src",
       nonce
-        ? unique(["'self'", `'nonce-${nonce}'`, THEME_SCRIPT_HASH, "'strict-dynamic'", ...crispScript, ...gaScript, ...adsScript, ...metaScript, ...gptScript, ...adsenseScript])
+        ? unique(["'self'", `'nonce-${nonce}'`, THEME_SCRIPT_HASH, PROMO_CLOSED_SCRIPT_HASH, "'strict-dynamic'", ...crispScript, ...gaScript, ...adsScript, ...metaScript, ...gptScript, ...adsenseScript])
         : unique(["'self'", "'unsafe-inline'", ...crispScript, ...gaScript, ...adsScript, ...metaScript, ...gptScript, ...adsenseScript]),
     ],
     ["script-src-attr", ["'none'"]],

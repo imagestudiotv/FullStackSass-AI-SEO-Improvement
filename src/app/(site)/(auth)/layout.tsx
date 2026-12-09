@@ -4,6 +4,7 @@ import { BrandLogo } from "@/components/brand-logo";
 import { AuthFrame } from "@/components/auth/auth-frame";
 import { SignInMobileStrip, SignInPoster } from "@/components/auth/sign-in-poster";
 import { ConsentBanner } from "@/components/consent-banner";
+import { siteFrameWords } from "@/lib/i18n/frame/site-frame";
 import { SignUpShowcase } from "@/components/signup-showcase";
 import { getAuthMessages } from "@/lib/i18n/app-locale";
 import { signInCompactCopy } from "@/lib/i18n/sign-in-compact";
@@ -37,7 +38,7 @@ export default async function AuthLayout({ children }: LayoutProps<"/">) {
   return (
     <AuthFrame
       lang={locale}
-      consent={<ConsentBanner copy={{ [locale]: t.consent }} locale={locale} clearOfForm />}
+      consent={<ConsentBanner copy={{ [locale]: { ...t.consent, ...siteFrameWords(locale).cookies } }} locale={locale} clearOfForm />}
       logo={<BrandLogo height={30} priority />}
       compactLogo={<BrandLogo height={32} priority />}
       brandHome={t.app.common.brandHome}

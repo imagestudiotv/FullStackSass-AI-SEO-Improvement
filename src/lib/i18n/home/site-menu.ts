@@ -560,10 +560,7 @@ const ro: SiteMenuCopy = {
 };
 
 /** The part every page needs; the rest is loaded when a menu is about to open. */
-export type SiteFrameCopy = Pick<
-  SiteMenuCopy,
-  "primaryNav" | "closeMenu" | "illustrations" | "workflowSteps" | "modes" | "backToTop" | "backToTopLabel"
->;
+export type SiteFrameCopy = Pick<SiteMenuCopy, "primaryNav" | "closeMenu" | "modes" | "backToTop" | "backToTopLabel">;
 
 const COPY: Record<Locale, SiteMenuCopy> = { en, es, fr, it, de, ro };
 

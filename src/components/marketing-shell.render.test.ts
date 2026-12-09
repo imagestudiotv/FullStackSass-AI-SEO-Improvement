@@ -56,6 +56,7 @@ describe("the marketing frame", () => {
 
 describe("the offer bar above the header (Admin -> Site banner)", () => {
   const banner: LiveBanner = {
+    id: "abc123",
     tone: "red",
     endsAt: "2026-11-28T23:59:00.000Z",
     copy: resolveBannerCopy({
@@ -85,9 +86,9 @@ describe("the offer bar above the header (Admin -> Site banner)", () => {
 
   it("where a language has no words of its own, is the English bar, marked as English", () => {
     const html = withBanner("/de/blog");
-    const bar = html.match(/<a [^>]*data-tone="red"[^>]*>/)?.[0] ?? "";
-    expect(bar).toContain('href="/de/pricing"');
+    const bar = html.match(/<div [^>]*data-tone="red"[^>]*>/)?.[0] ?? "";
     expect(bar).toContain('lang="en"');
+    expect(html).toContain('href="/de/pricing"');
     expect(html).toContain("See pricing");
     expect(html).toMatch(/--<small>S<\/small>/);
     expect(html).not.toContain("Sek");

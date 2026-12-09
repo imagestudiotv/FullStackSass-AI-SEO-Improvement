@@ -3,24 +3,19 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useId, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 
 import { BrandHomeLink } from "@/components/brand-home-link";
 import { CookieSettingsButton } from "@/components/consent-banner";
 import { LanguageSwitcher } from "@/components/language-switcher";
-import {
-  FeaturesShowcase,
-  IntegrationsShowcase,
-  c,
-  type Channel,
-} from "@/components/marketing-mega-menu";
-import { ArrowUpRightIcon, BarsIcon, ChevronIcon, CloseIcon, MoonIcon, SunIcon } from "@/components/site-icons";
+import { CLOSED, escapeTarget, headerReducer, type MenuId } from "@/components/marketing-header-state";
+import { FEATURE_TOOLS, IntegrationsShowcase, c, type Channel } from "@/components/marketing-mega-menu";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { featuresMenuToggleLabel } from "@/lib/i18n/features-menu-toggle";
 import { localePath, SITE_LANGUAGE_COOKIE, splitLocale } from "@/lib/i18n/config";
 import type { siteMenuCopy } from "@/lib/i18n/home/site-menu";
 import type { SiteChrome } from "@/lib/i18n/site-chrome";
 
+import h from "./marketing-header.module.css";
 import footer from "./site-footer.module.css";
 
 /**
@@ -60,14 +55,8 @@ export function MarketingFrame({ className, children }: { className?: string; ch
   );
 }
 
-type MenuId = "features" | "integrations";
-
-/** The design's hover intent: leaving a trigger or a menu closes it after this long. */
-const CLOSE_DELAY = 260;
-/** The design's breakpoint for the phone drawer. */
-const DRAWER_QUERY = "(max-width:1190px)";
-/** The bar shrinks once the page has scrolled this far. */
-const SCROLLED_AT = 28;
+/** The design's breakpoint for the phone menu (marketing-header.module.css). */
+const DRAWER_QUERY = "(max-width:1100px)";
 
 function subscribeDrawerQuery(onChange: () => void) {
   const query = window.matchMedia(DRAWER_QUERY);
@@ -75,7 +64,7 @@ function subscribeDrawerQuery(onChange: () => void) {
   return () => query.removeEventListener("change", onChange);
 }
 
-/** Whether the drawer replaces the bar's menus. False on the server, which renders the desktop placement. */
+/** Whether the phone menu replaces the bar's menus. False on the server, which renders the desktop placement. */
 function useDrawerLayout() {
   return useSyncExternalStore(
     subscribeDrawerQuery,
@@ -84,36 +73,83 @@ function useDrawerLayout() {
   );
 }
 
-const themeIcons = {
-  light: <MoonIcon fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" />,
-  dark: <SunIcon fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.85" />,
+/** The design's line icons (its `svgPaths`). */
+const ICON_PATHS = {
+  arrow: <path d="M5 12h14m-6-6 6 6-6 6" />,
+  up: <path d="M7 17 17 7M7 7h10v10" />,
+  chevron: <path d="m9 18 6-6-6-6" />,
+  down: <path d="m6 9 6 6 6-6" />,
+  menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+  x: <path d="m6 6 12 12M18 6 6 18" />,
+  file: <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8m-8 4h6" />,
+  link: <path d="M10 13a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-2 2m3 5a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l2-2" />,
+  spark: <path d="M12 2v5m0 10v5M2 12h5m10 0h5M5 5l3 3m8 8 3 3M5 19l3-3m8-8 3-3" />,
+  social: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <circle cx="5" cy="5" r="2" />
+      <circle cx="19" cy="5" r="2" />
+      <circle cx="5" cy="19" r="2" />
+      <circle cx="19" cy="19" r="2" />
+      <path d="m7 7 3 3m4 0 3-3m-7 7-3 3m7-3 3 3" />
+    </>
+  ),
+  shield: (
+    <>
+      <path d="M12 22S4 18 4 10V5l8-3 8 3v5c0 8-8 12-8 12z" />
+      <path d="m9 12 2 2 4-4" />
+    </>
+  ),
+  moon: <path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4 8.6 8.6 0 1 0 20.6 14.4Z" />,
+  sun: (
+    <>
+      <circle cx="12" cy="12" r="4" />
+      <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42" />
+    </>
+  ),
 };
 
+function Ico({ name }: { name: keyof typeof ICON_PATHS }) {
+  return (
+    <svg className={h.ico} viewBox="0 0 24 24" aria-hidden="true">
+      {ICON_PATHS[name]}
+    </svg>
+  );
+}
+
+/** Each tool's icon in the Features menu, in FEATURE_TOOLS order (the design's `features` list). */
+const TOOL_ICONS: (keyof typeof ICON_PATHS)[] = ["file", "link", "spark", "social", "shield"];
+
+const themeIcons = { light: <Ico name="moon" />, dark: <Ico name="sun" /> };
+
+const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
+
 /**
- * The floating bar: logo, the nav pill (Features and Integrations menus,
- * then the pages), and night mode, Sign in and Get Started. At 1190px and
- * below the pill gives way to a menu button and a drawer under the bar.
+ * The header of the 2026-12-08 homepage design (repget-step-34-graphite-backlink.html):
+ * a flat white bar - the logo; Features and Integrations, which open their
+ * menus on a click, then the pages; night mode, Sign in and "Start free ↗".
+ * At 1100px and below the middle gives way to a menu button and a phone menu
+ * with Features and Integrations as <details> sections.
  *
- * Behaviour as in the design: a trigger opens its menu on hover, focus or
- * click; leaving the trigger or the menu closes it after 260ms; hovering a
- * plain link, a click outside, Escape and crossing the breakpoint close
- * everything. Added for keyboards: each menu sits right after its trigger,
- * so Tab walks into it; focus leaving the header closes it; Escape hands
- * focus back to the trigger or the menu button.
+ * Features is the design's simpler menu: the five tools, each a link to the
+ * page that tells about it (FEATURE_TOOLS), and the "One connected
+ * workspace" card leading to /features. Integrations is today's menu,
+ * unchanged (marketing-mega-menu.tsx IntegrationsShowcase).
+ *
+ * What opens and closes is marketing-header-state.ts. Added for keyboards:
+ * each menu sits right after its button, so Tab walks into it; focus
+ * leaving the header closes it; Escape hands focus back to the button.
  */
 export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
   const pathname = usePathname();
-  const { locale } = splitLocale(pathname);
+  const { locale, path } = splitLocale(pathname);
   const t = chrome[locale];
-  const href = (path: string) => localePath(locale, path);
-  const homeLabels = Object.fromEntries(Object.entries(chrome).map(([key, words]) => [key, words.a11y.brandHome]));
+  const words = t.frame;
+  const href = (target: string) => localePath(locale, target);
+  const homeLabels = Object.fromEntries(Object.entries(chrome).map(([key, value]) => [key, value.a11y.brandHome]));
 
-  const [open, setOpen] = useState<MenuId | null>(null);
-  const [drawer, setDrawer] = useState(false);
-  const [accordion, setAccordion] = useState<Record<MenuId, boolean>>({ features: false, integrations: false });
-  const [scrolled, setScrolled] = useState(false);
-  // The two showcases' state, kept here so it survives moving between the bar and the drawer.
-  const [feature, setFeature] = useState(0);
+  const [state, dispatch] = useReducer(headerReducer, CLOSED);
+  // The Integrations menu's selected channel, kept here so it survives moving between the bar and the phone menu.
   const [channel, setChannel] = useState<Channel["key"] | null>(null);
   const inDrawer = useDrawerLayout();
 
@@ -121,10 +157,11 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
   useEffect(() => {
     document.cookie = `${SITE_LANGUAGE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax${window.location.protocol === "https:" ? "; secure" : ""}`;
   }, [locale]);
+
   /*
-    A visitor is about to open a menu: draw its icons and load the words of its
-    drawings (marketing-mega-menu.tsx). A failed download only leaves the
-    drawings out; the links and the words of the menu are already there.
+    A visitor is about to open a menu: draw the Integrations icons and load
+    the words of each channel's line (marketing-mega-menu.tsx). A failed
+    download only leaves those lines out.
   */
   const [awake, setAwake] = useState(false);
   const [drawingWords, setDrawingWords] = useState<{ of: typeof siteMenuCopy } | null>(null);
@@ -134,7 +171,7 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
     woken.current = true;
     setAwake(true);
     import("@/lib/i18n/home/site-menu").then(
-      (words) => setDrawingWords({ of: words.siteMenuCopy }),
+      (loaded) => setDrawingWords({ of: loaded.siteMenuCopy }),
       () => {},
     );
   };
@@ -143,90 +180,32 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
   const zone = useRef<HTMLDivElement>(null);
   const triggers = useRef<Record<MenuId, HTMLButtonElement | null>>({ features: null, integrations: null });
   const menuButton = useRef<HTMLButtonElement>(null);
-  const timer = useRef<number | undefined>(undefined);
-  // Focus handed back to a trigger by Escape must not reopen its menu.
-  const quietFocus = useRef(false);
   const id = useId();
 
-  // A route change closes everything: links inside close on click, but
-  // back/forward and links elsewhere on the page do not pass through them.
-  const [seenPath, setSeenPath] = useState(pathname);
-  if (pathname !== seenPath) {
-    setSeenPath(pathname);
-    setOpen(null);
-    setDrawer(false);
-  }
-  // So does crossing the drawer breakpoint.
-  const [seenLayout, setSeenLayout] = useState(inDrawer);
-  if (inDrawer !== seenLayout) {
-    setSeenLayout(inDrawer);
-    setOpen(null);
-    setDrawer(false);
+  // A new page closes everything, and so does crossing the phone breakpoint.
+  const [seen, setSeen] = useState({ pathname, inDrawer });
+  if (pathname !== seen.pathname || inDrawer !== seen.inDrawer) {
+    setSeen({ pathname, inDrawer });
+    dispatch({ type: "close" });
   }
 
-  // How the open menu was opened: the Features arrow closes a menu it or the keyboard opened, not one the pointer's hover did.
-  const openedBy = useRef<"hover" | "press">("hover");
-  const show = (menu: MenuId | null, by: "hover" | "press" = "hover") => {
-    if (menu) wake();
-    window.clearTimeout(timer.current);
-    openedBy.current = by;
-    setOpen(menu);
-  };
-  /** The Features arrow: opens the menu, or closes it when a press opened it. */
-  const toggle = (menu: MenuId) => {
-    if (open === menu && openedBy.current === "press") show(null);
-    else show(menu, "press");
-  };
-  const scheduleClose = () => {
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(() => setOpen(null), CLOSE_DELAY);
-  };
-  const closeAll = () => {
-    show(null);
-    setDrawer(false);
-  };
-
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-
+  const open = state.open !== null || state.drawer;
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > SCROLLED_AT);
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  useEffect(() => {
-    if (!open && !drawer) return;
+    if (!open) return;
     const inside = (node: EventTarget | null) => node instanceof Node && Boolean(zone.current?.contains(node));
     function onPointerDown(event: PointerEvent) {
-      if (!inside(event.target)) {
-        window.clearTimeout(timer.current);
-        setOpen(null);
-        setDrawer(false);
-      }
+      if (!inside(event.target)) dispatch({ type: "close" });
     }
     function onKeyDown(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
+      const back = escapeTarget(state);
       const hadFocus = inside(document.activeElement);
-      window.clearTimeout(timer.current);
-      if (open) {
-        setOpen(null);
-        if (hadFocus) {
-          quietFocus.current = true;
-          triggers.current[open]?.focus();
-          quietFocus.current = false;
-        }
-      }
-      if (drawer) {
-        setDrawer(false);
-        if (hadFocus) menuButton.current?.focus();
-      }
+      dispatch({ type: "close" });
+      if (!hadFocus || !back) return;
+      (back === "drawer" ? menuButton.current : triggers.current[back])?.focus();
     }
     function onFocusIn(event: FocusEvent) {
-      if (!inside(event.target)) {
-        setOpen(null);
-        setDrawer(false);
-      }
+      if (!inside(event.target)) dispatch({ type: "close" });
     }
     document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
@@ -236,21 +215,45 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
       document.removeEventListener("keydown", onKeyDown);
       document.removeEventListener("focusin", onFocusIn);
     };
-  }, [open, drawer]);
+  }, [open, state]);
 
-  const features = (
-    <FeaturesShowcase
-      menu={t.menu}
-      site={t.site}
-      href={href}
-      active={feature}
-      awake={awake}
-      drawings={drawings}
-      onSelect={setFeature}
-      onNavigate={closeAll}
-    />
+  const closeAll = () => dispatch({ type: "close" });
+  const tools = FEATURE_TOOLS.map((tool, index) => ({
+    href: href(tool.href),
+    icon: TOOL_ICONS[index] ?? "spark",
+    name: words.featuresMenu.tools[index]?.name ?? "",
+    short: words.featuresMenu.tools[index]?.short ?? "",
+  }));
+
+  const featuresPanel = (
+    <>
+      <div className={h.menulinks}>
+        {tools.map((tool) => (
+          <Link prefetch={false} key={tool.href} href={tool.href} className={h.menulink} onClick={closeAll}>
+            <span className={h["feature-icon"]}>
+              <Ico name={tool.icon} />
+            </span>
+            <span>
+              <strong>{tool.name}</strong>
+              <small>{tool.short}</small>
+            </span>
+          </Link>
+        ))}
+      </div>
+      <div className={h["menu-promo"]}>
+        <div>
+          <p className={h.eyebrow}>{words.featuresMenu.kicker}</p>
+          <p className={h["menu-promo-title"]}>{words.featuresMenu.title}</p>
+          <p>{words.featuresMenu.body}</p>
+        </div>
+        <Link prefetch={false} href={href("/features")} className={h["menu-promo-link"]} onClick={closeAll}>
+          {words.featuresMenu.all}
+          <Ico name="arrow" />
+        </Link>
+      </div>
+    </>
   );
-  const integrations = (
+  const integrationsPanel = (
     <IntegrationsShowcase
       menu={t.menu}
       site={t.site}
@@ -263,230 +266,157 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
     />
   );
 
-  const menus: { id: MenuId; label: string; panel: ReactNode; className: string }[] = [
-    { id: "features", label: t.menu.features, panel: features, className: "menu features-menu" },
-    { id: "integrations", label: t.menu.integrations, panel: integrations, className: "menu integrations-menu" },
+  const menus: { id: MenuId; label: string }[] = [
+    { id: "features", label: t.menu.features },
+    { id: "integrations", label: t.menu.integrations },
   ];
   const links = [
-    { href: href("/success-stories"), label: t.nav.successStories },
-    { href: href("/pricing"), label: t.nav.pricing },
+    { href: href("/success-stories"), label: t.nav.successStories, current: path === "/success-stories" },
+    { href: href("/pricing"), label: t.nav.pricing, current: path === "/pricing" },
     // The Network (Daniel, 2026-12-04: "between pricing and blog"; docs/network.md).
-    { href: href("/network"), label: t.nav.network },
-    { href: href("/blog"), label: t.nav.blog },
-    { href: href("/contact"), label: t.nav.contact },
+    { href: href("/network"), label: t.nav.network, current: path === "/network" || path.startsWith("/network/") },
+    { href: href("/blog"), label: t.nav.blog, current: path === "/blog" },
+    { href: href("/contact"), label: t.nav.contact, current: path === "/contact" },
   ];
-  const drawerId = `${id}-drawer`;
+  const onFeatures = path === "/features";
+  const drawerId = `${id}-mobile-menu`;
 
   return (
-    <header className={c(`header${scrolled ? " scrolled" : ""}`)}>
-      {/* Reaching the header is the first sign of a menu about to open: the drawings are ready by then. */}
-      <div ref={zone} className={c("header-shell")} onPointerEnter={wake}>
-        <div className={c("bar")}>
-          <BrandHomeLink className={c("brand")} labels={homeLabels}>
-            {/* The page's primary logo, so it is not lazy-loaded. */}
-            <Image
-              src="/images/repget-logo.png"
-              alt="RepGet"
-              width={167}
-              height={42}
-              priority
-              className={c("brand-logo brand-logo-light")}
-            />
-            {/* The dark theme's copy: lazy, so a light page never fetches it. */}
-            <Image
-              src="/images/repget-logo-light.png"
-              alt=""
-              aria-hidden="true"
-              width={167}
-              height={42}
-              className={c("brand-logo brand-logo-dark")}
-            />
-          </BrandHomeLink>
+    <header className={h.header}>
+      {/* Reaching the header is the first sign of a menu about to open: the Integrations icons are drawn by then. */}
+      <div ref={zone} className={h.nav} onPointerEnter={wake}>
+        <BrandHomeLink className={h.brand} labels={homeLabels}>
+          {/* The page's primary logo, so it is not lazy-loaded. */}
+          <Image src="/images/repget-logo.png" alt="RepGet" width={167} height={42} priority className={cx(h.logo, h["logo-light"])} />
+          {/* The dark theme's copy: lazy, so a light page never fetches it. */}
+          <Image
+            src="/images/repget-logo-light.png"
+            alt=""
+            aria-hidden="true"
+            width={167}
+            height={42}
+            className={cx(h.logo, h["logo-dark"])}
+          />
+        </BrandHomeLink>
 
-          <nav aria-label={t.site.primaryNav} className={c("nav-pill")}>
-            {menus.map((menu) => {
-              const isOpen = open === menu.id;
-              const triggerId = `${id}-${menu.id}-trigger`;
-              const panelId = `${id}-${menu.id}-menu`;
-              const pageId = `${id}-${menu.id}-page`;
-              /*
-                "Features" is a link to /features, and the arrow beside it
-                opens and closes the menu (client, 2026-12-02,
-                repget-menu-preview (1).html). Hovering either opens the menu,
-                as before; the keyboard opens it from the arrow (Enter, Space
-                or Down, which also moves into it).
-              */
-              const page = menu.id === "features";
-              const trigger = (
+        <nav aria-label={t.site.primaryNav} className={h.navlinks}>
+          {menus.map((menu) => {
+            const isOpen = state.open === menu.id;
+            const panelId = `${id}-${menu.id}-menu`;
+            return (
+              // Button and menu side by side, so Tab goes from the button into its open menu.
+              <div key={menu.id} style={{ display: "contents" }}>
                 <button
                   ref={(node) => {
                     triggers.current[menu.id] = node;
                   }}
-                  id={triggerId}
                   type="button"
                   aria-expanded={isOpen}
                   aria-controls={panelId}
-                  aria-label={page ? featuresMenuToggleLabel(locale) : undefined}
                   data-menu-trigger={menu.id}
-                  className={c(`nav-link${page ? " feature-toggle" : ""}${isOpen ? " active" : ""}`)}
-                  onMouseEnter={() => show(menu.id)}
-                  onMouseLeave={scheduleClose}
-                  onClick={() => (page ? toggle(menu.id) : show(menu.id))}
-                  onKeyDown={(event) => {
-                    if (!page || event.key !== "ArrowDown") return;
-                    event.preventDefault();
-                    show(menu.id, "press");
-                    /*
-                      Into the menu's first shown control (the tools' hidden
-                      panels hold links too), once its fade-in has made it
-                      focusable: a few frames at most.
-                    */
-                    let frames = 0;
-                    const enter = () => {
-                      const controls = document.getElementById(panelId)?.querySelectorAll<HTMLElement>("a[href], button") ?? [];
-                      const first = [...controls].find((control) => control.getClientRects().length > 0);
-                      first?.focus();
-                      if (first && document.activeElement !== first && ++frames < 12) requestAnimationFrame(enter);
-                    };
-                    requestAnimationFrame(enter);
-                  }}
-                  onFocus={() => {
-                    // The arrow waits for a press: a click focuses it first, and must not open and close the menu at once.
-                    if (!quietFocus.current && !page) show(menu.id);
+                  className={cx(h.navlink, menu.id === "features" && onFeatures && h.active)}
+                  onClick={() => {
+                    wake();
+                    dispatch({ type: "toggle", menu: menu.id });
                   }}
                 >
-                  {page ? null : menu.label}
-                  <ChevronIcon className={c("chev")} fill="none" stroke="currentColor" strokeWidth="2" />
+                  {menu.label}
+                  <Ico name="down" />
                 </button>
-              );
-              return (
-                // Trigger and menu side by side, so Tab goes from the trigger
-                // into its open menu and then on to the next item.
-                <div key={menu.id} style={{ display: "contents" }}>
-                  {page ? (
-                    <div className={c(`feature-controls${isOpen ? " active" : ""}`)}>
-                      <Link
-                        prefetch={false}
-                        id={pageId}
-                        href={href("/features")}
-                        className={c("nav-link feature-page")}
-                        onMouseEnter={() => show(menu.id)}
-                        onMouseLeave={scheduleClose}
-                        onClick={closeAll}
-                      >
-                        {menu.label}
-                      </Link>
-                      {trigger}
-                    </div>
-                  ) : (
-                    trigger
-                  )}
-                  <div
-                    id={panelId}
-                    role="region"
-                    aria-labelledby={page ? pageId : triggerId}
-                    data-menu={menu.id}
-                    className={c(`${menu.className}${isOpen ? " open" : ""}`)}
-                    onMouseEnter={() => window.clearTimeout(timer.current)}
-                    onMouseLeave={scheduleClose}
-                  >
-                    {inDrawer ? null : menu.panel}
-                  </div>
-                </div>
-              );
-            })}
-            {links.map((link) => (
-              <Link prefetch={false} key={link.href} href={link.href} className={c("nav-link")} onMouseEnter={() => show(null)}>
-                {link.label}
-              </Link>
-            ))}
-          </nav>
-
-          <div className={c("actions")}>
-            <ThemeToggle label={t.a11y.darkMode} className={c("theme")} icons={themeIcons} />
-            <Link prefetch={false} href="/sign-in" className={c("signin")}>
-              {t.nav.signIn}
-            </Link>
-            <Link prefetch={false} href="/sign-up" className={c("cta")}>
-              {t.nav.getStartedCta}{" "}
-              <span className={c("cta-arrow")}>
-                <ArrowUpRightIcon fill="none" stroke="white" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" />
-              </span>
-            </Link>
-            <button
-              ref={menuButton}
-              type="button"
-              aria-controls={drawerId}
-              aria-expanded={drawer}
-              aria-label={drawer ? t.site.closeMenu : t.a11y.openMenu}
-              className={c("mob-button")}
-              onClick={() => {
-                wake();
-                show(null);
-                setDrawer((value) => !value);
-              }}
-            >
-              {drawer ? (
-                <CloseIcon fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              ) : (
-                <BarsIcon fill="none" stroke="currentColor" strokeLinecap="round" strokeWidth="2" />
-              )}
-            </button>
-          </div>
-        </div>
-
-        <nav id={drawerId} aria-label={t.site.primaryNav} className={c(`drawer${drawer ? " open" : ""}`)}>
-          {menus.map((menu) => {
-            const panelId = `${id}-${menu.id}-drawer`;
-            const expanded = accordion[menu.id];
-            const flip = () => setAccordion((state) => ({ ...state, [menu.id]: !state[menu.id] }));
-            return (
-              <div key={menu.id} className={c("drawer-row")}>
-                {/* As on the bar: "Features" opens its page, the arrow opens the section. */}
-                {menu.id === "features" ? (
-                  <div className={c("drawer-split")}>
-                    <Link prefetch={false} href={href("/features")} className={c("drawer-page")} onClick={() => setDrawer(false)}>
-                      {menu.label}
-                    </Link>
-                    <button
-                      type="button"
-                      aria-expanded={expanded}
-                      aria-controls={panelId}
-                      aria-label={featuresMenuToggleLabel(locale)}
-                      className={c("drawer-toggle drawer-arrow")}
-                      onClick={flip}
-                    >
-                      <ChevronIcon fill="none" stroke="currentColor" strokeWidth="2" />
-                    </button>
-                  </div>
-                ) : (
-                  <button type="button" aria-expanded={expanded} aria-controls={panelId} className={c("drawer-toggle")} onClick={flip}>
-                    {menu.label}
-                    <ChevronIcon fill="none" stroke="currentColor" strokeWidth="2" />
-                  </button>
-                )}
                 <div
                   id={panelId}
-                  className={c(`drawer-panel mobile-${menu.id}${expanded ? " open" : ""}`)}
+                  role="region"
+                  aria-label={menu.label}
+                  data-menu={menu.id}
+                  className={cx(h.mega, menu.id === "features" ? h["features-mega"] : h["integrations-mega"], isOpen && h.open)}
                 >
-                  {inDrawer ? menu.panel : null}
+                  {inDrawer ? null : menu.id === "features" ? featuresPanel : integrationsPanel}
                 </div>
               </div>
             );
           })}
           {links.map((link) => (
-            <Link prefetch={false} key={link.href} href={link.href} className={c("drawer-link")} onClick={() => setDrawer(false)}>
+            <Link
+              prefetch={false}
+              key={link.href}
+              href={link.href}
+              aria-current={link.current ? "page" : undefined}
+              className={cx(h.navlink, link.current && h.active)}
+            >
               {link.label}
             </Link>
           ))}
-          <div className={c("drawer-footer")}>
-            <Link prefetch={false} href="/sign-in" onClick={() => setDrawer(false)}>
-              {t.nav.signIn}
+        </nav>
+
+        <div className={h.navright}>
+          <ThemeToggle label={t.a11y.darkMode} className={h.theme} icons={themeIcons} />
+          <Link prefetch={false} href="/sign-in" className={h.signin}>
+            {t.nav.signIn}
+          </Link>
+          <Link prefetch={false} href="/sign-up" className={h.cta}>
+            {words.startFree}
+            <Ico name="up" />
+          </Link>
+          <button
+            ref={menuButton}
+            type="button"
+            aria-controls={drawerId}
+            aria-expanded={state.drawer}
+            aria-label={state.drawer ? t.site.closeMenu : t.a11y.openMenu}
+            className={h.toggle}
+            onClick={() => {
+              wake();
+              dispatch({ type: "drawer" });
+            }}
+          >
+            <Ico name={state.drawer ? "x" : "menu"} />
+          </button>
+        </div>
+
+        <nav id={drawerId} aria-label={t.site.primaryNav} className={cx(h["mobile-menu"], state.drawer && h.open)}>
+          <details className={h.details}>
+            <summary className={h.summary}>
+              {t.menu.features} <Ico name="down" />
+            </summary>
+            {inDrawer ? (
+              <div className={h["mobile-features"]}>
+                {tools.map((tool) => (
+                  <Link prefetch={false} key={tool.href} href={tool.href} className={h["mobile-feature"]} onClick={closeAll}>
+                    <Ico name={tool.icon} />
+                    <span>
+                      <strong>{tool.name}</strong>
+                      <small>{tool.short}</small>
+                    </span>
+                    <Ico name="chevron" />
+                  </Link>
+                ))}
+                <Link prefetch={false} href={href("/features")} className={h["mobile-link"]} onClick={closeAll}>
+                  {words.featuresMenu.all} <Ico name="arrow" />
+                </Link>
+              </div>
+            ) : null}
+          </details>
+          <details className={h.details}>
+            <summary className={h.summary}>
+              {t.menu.integrations} <Ico name="down" />
+            </summary>
+            <div className={cx(h["mobile-integrations"], c("mobile-integrations"))}>{inDrawer ? integrationsPanel : null}</div>
+          </details>
+          {links.map((link) => (
+            <Link
+              prefetch={false}
+              key={link.href}
+              href={link.href}
+              aria-current={link.current ? "page" : undefined}
+              className={h["mobile-link"]}
+              onClick={closeAll}
+            >
+              {link.label} <Ico name="chevron" />
             </Link>
-            <Link prefetch={false} href="/sign-up" onClick={() => setDrawer(false)}>
-              {t.nav.getStartedCta} ↗
-            </Link>
-          </div>
+          ))}
+          <Link prefetch={false} href="/sign-in" className={h["mobile-link"]} onClick={closeAll}>
+            {t.nav.signIn} <Ico name="chevron" />
+          </Link>
         </nav>
       </div>
     </header>
@@ -539,6 +469,8 @@ export function MarketingFooterLinks({ chrome }: { chrome: SiteChrome }) {
       title: t.footer.company,
       items: [
         { href: href("/about"), label: t.footer.about },
+        // The Network, right after About (client, 2026-12-08: "we just add Network after About").
+        { href: href("/network"), label: t.nav.network },
         // Also in the header; listed here so the footer stays a full index.
         { href: href("/success-stories"), label: t.nav.successStories },
         // The customer directory, beside the stories it belongs with (client, 2026-11-12).
