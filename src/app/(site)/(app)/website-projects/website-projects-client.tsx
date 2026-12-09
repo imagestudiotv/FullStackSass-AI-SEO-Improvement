@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Globe, Loader2, RefreshCw } from "lucide-react";
+import { Check, Globe, Loader2, RefreshCw, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent } from "react";
@@ -26,7 +26,7 @@ import type { WebsiteProjectField, WebsiteProjectKind, WebsiteProjectRow, Websit
 
 type CreditsWord = Messages["app"]["credits"]["creditsCount"];
 
-const KIND_ICON = { new: Globe, redesign: RefreshCw } as const;
+const KIND_ICON = { new: Globe, redesign: RefreshCw, improvements: Wrench } as const;
 
 /** Back from paying for a quote's credits (lib/credits/quote-topup.ts): that top-up, as the server read it. */
 export type TopUpReturn = { projectId: string | null; status: TopUpStatus; credits: number };
@@ -73,8 +73,8 @@ export function WebsiteProjectsClient({
 
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-2" role="group" aria-label={copy.title}>
-        {(["new", "redesign"] as const).map((option) => {
+      <div className="grid gap-4 md:grid-cols-3" role="group" aria-label={copy.title}>
+        {(["new", "redesign", "improvements"] as const).map((option) => {
           const Icon = KIND_ICON[option];
           const on = kind === option;
           return (
@@ -155,7 +155,7 @@ function RequestForm({
           kind,
           requestKey,
           brief: text("brief"),
-          existingUrl: kind === "redesign" ? text("existingUrl") : "",
+          existingUrl: kind !== "new" ? text("existingUrl") : "",
           requirements: text("requirements"),
           contactName: text("contactName"),
           contactEmail: text("contactEmail"),
@@ -201,7 +201,7 @@ function RequestForm({
       {/* method="post": a submit before the page has hydrated must not put a brief and contact details in the address. */}
       <form method="post" onSubmit={submit} noValidate className="grid gap-4">
         {field("brief", (props) => <Textarea {...props} rows={5} maxLength={4000} />)}
-        {kind === "redesign" ? field("existingUrl", (props) => <Input {...props} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="example.com" />, true) : null}
+        {kind !== "new" ? field("existingUrl", (props) => <Input {...props} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="example.com" />, true) : null}
         {field("requirements", (props) => <Textarea {...props} rows={3} maxLength={4000} />, true)}
         <div className="grid items-start gap-4 md:grid-cols-3">
           {field("contactName", (props) => <Input {...props} autoComplete="name" defaultValue={defaultName} maxLength={120} />)}

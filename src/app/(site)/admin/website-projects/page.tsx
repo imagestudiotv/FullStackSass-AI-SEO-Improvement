@@ -1,113 +1,33 @@
-import { ExternalLink, PanelsTopLeft } from "lucide-react";
+import { requireAdmin } from "@/lib/admin/guard";
+import { getAdminProject, listInbox, markRead } from "@/lib/website-projects/service";
 
-import { listWebsiteProjectQueue, type WebsiteProjectQueueRow } from "@/lib/website-projects/admin";
-
-import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
-import { AdminEmpty } from "../_ui/states";
-import { AdminStatus } from "../_ui/status";
-import { WebsiteProjectActions } from "./project-actions";
+import { ProjectsApp, type AppView } from "./projects-app";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Website projects" };
 
-const KIND_LABEL: Record<string, string> = { new: "New website", redesign: "Website redesign" };
-
-const STATUS: Record<string, { tone: "pending" | "success" | "neutral" | "info"; label: string }> = {
-  quote_requested: { tone: "pending", label: "Quote requested" },
-  quoted: { tone: "info", label: "Quoted - waiting for the customer" },
-  paid: { tone: "pending", label: "Paid in credits - to deliver" },
-  fulfilled: { tone: "success", label: "Delivered" },
-  declined: { tone: "neutral", label: "Declined" },
-};
-
 /**
- * Admin -> Website projects (lib/website-projects): review a brief, agree the
- * scope and set the price in credits, then deliver what was paid for. The
- * customer pays from their own screen; nothing here moves credits.
+ * Admin -> Website projects (Dec 8 ticket): the project inbox and chat for
+ * website creation, redesign and improvement requests (projects-app.tsx).
+ * ?project= opens one, ?kind=improvements shows the improvement requests only.
+ * Opening a project marks what the client wrote as read for the team, which
+ * clears it from the inbox's and the sidebar's counts.
  */
-export default async function AdminWebsiteProjectsPage() {
-  const rows = await listWebsiteProjectQueue();
-  const groups: { id: string; title: string; description: string; rows: WebsiteProjectQueueRow[] }[] = [
-    { id: "requested", title: "Quote requested", description: "Oldest first. Agree the scope with the customer, then set it and the price.", rows: rows.filter((row) => row.status === "quote_requested") },
-    { id: "paid", title: "Paid - to deliver", description: "Credits taken. Mark delivered when the work is done.", rows: rows.filter((row) => row.status === "paid") },
-    { id: "quoted", title: "Quoted", description: "Waiting for the customer to accept and pay. A changed price replaces the old one.", rows: rows.filter((row) => row.status === "quoted") },
-    { id: "closed", title: "Delivered and declined", description: "The latest.", rows: rows.filter((row) => row.status === "fulfilled" || row.status === "declined") },
-  ];
+export default async function AdminWebsiteProjectsPage({ searchParams }: PageProps<"/admin/website-projects">) {
+  const admin = await requireAdmin();
+  const params = await searchParams;
+  const view: AppView = params.kind === "improvements" ? "improvements" : "all";
+  const kind = view === "improvements" ? "improvements" : null;
+  const requested = typeof params.project === "string" ? params.project : null;
 
-  return (
-    <AdminPage width="default">
-      <AdminPageHeader
-        title="Website projects"
-        description="Website builds and redesigns customers asked for. There is no tariff: each is priced here, in credits, after the scope is agreed. An unpriced project cannot be paid."
-      />
-      {rows.length === 0 ? (
-        <AdminSection id="empty" title="Website projects" bodyClassName="p-0">
-          <AdminEmpty filtering={false} icon={PanelsTopLeft} noun="projects" title="No requests yet." description="New requests from customers' Website projects screen appear here." />
-        </AdminSection>
-      ) : null}
-      {groups
-        .filter((group) => group.rows.length > 0)
-        .map((group) => (
-          <AdminSection key={group.id} id={group.id} title={`${group.title} (${group.rows.length})`} description={group.description} bodyClassName="p-0">
-            <ul className="divide-y">
-              {group.rows.map((row) => (
-                <Project key={row.id} row={row} />
-              ))}
-            </ul>
-          </AdminSection>
-        ))}
-    </AdminPage>
-  );
-}
+  let inbox = await listInbox({ kind });
+  const selectedId = requested && /^[0-9a-f-]{36}$/i.test(requested) ? requested : (inbox.projects[0]?.id ?? null);
+  let project = selectedId ? await getAdminProject(selectedId) : null;
+  if (project && project.unread > 0) {
+    await markRead({ side: "team", userId: admin.userId, email: admin.email, name: null }, project.id);
+    // Read again, so the inbox and the counts no longer show it as new.
+    [inbox, project] = await Promise.all([listInbox({ kind }), getAdminProject(project.id)]);
+  }
 
-function Project({ row }: { row: WebsiteProjectQueueRow }) {
-  const when = (at: Date) => at.toISOString().slice(0, 16).replace("T", " ");
-  const status = STATUS[row.status] ?? { tone: "neutral" as const, label: row.status };
-  return (
-    <li className="grid gap-3 px-5 py-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-      <div className="min-w-0 space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-medium">{KIND_LABEL[row.kind] ?? row.kind}</span>
-          {row.creditCost ? <span className="text-sm font-semibold text-primary tabular-nums">{row.creditCost} credits</span> : null}
-          <AdminStatus tone={status.tone} label={status.label} />
-        </div>
-        <p className="text-xs text-muted-foreground">
-          {row.organizationName} · {[row.contactName, row.contactEmail, row.contactPhone].filter(Boolean).join(" · ")} · sent {when(row.createdAt)} UTC
-          {row.userEmail && row.userEmail !== row.contactEmail ? ` · account ${row.userEmail}` : ""}
-        </p>
-        {row.existingUrl ? (
-          <a
-            href={row.existingUrl}
-            target="_blank"
-            rel="noopener noreferrer nofollow"
-            className="inline-flex max-w-full items-center gap-1 text-sm text-primary underline underline-offset-2 [overflow-wrap:anywhere]"
-          >
-            {row.existingUrl}
-            <ExternalLink className="size-3.5 shrink-0" aria-hidden="true" />
-            <span className="sr-only">(opens in a new tab)</span>
-          </a>
-        ) : null}
-        <p className="max-w-3xl text-sm whitespace-pre-line [overflow-wrap:anywhere]">{row.brief}</p>
-        {row.requirements ? (
-          <p className="max-w-3xl text-sm whitespace-pre-line text-muted-foreground [overflow-wrap:anywhere]">
-            <span className="font-medium">Requirements: </span>
-            {row.requirements}
-          </p>
-        ) : null}
-        {row.scope ? (
-          <p className="max-w-3xl text-sm whitespace-pre-line [overflow-wrap:anywhere]">
-            <span className="font-medium">Agreed scope: </span>
-            {row.scope}
-          </p>
-        ) : null}
-        <p className="text-xs text-muted-foreground">
-          {row.quotedAt ? `Quoted by ${row.quotedBy ?? "-"} on ${when(row.quotedAt)} UTC` : null}
-          {row.paidAt ? ` · paid ${row.creditsPaid} credits on ${when(row.paidAt)} UTC` : null}
-          {row.fulfilledAt ? ` · delivered by ${row.fulfilledBy ?? "-"} on ${when(row.fulfilledAt)} UTC: ${row.deliveryNote ?? ""}` : null}
-          {row.declineReason ? `Declined by ${row.declinedBy ?? "-"}: ${row.declineReason}` : null}
-        </p>
-      </div>
-      <WebsiteProjectActions id={row.id} status={row.status} scope={row.scope} credits={row.creditCost} />
-    </li>
-  );
+  return <ProjectsApp view={view} inbox={inbox.projects} newCount={inbox.newCount} unreadCount={inbox.unreadCount} project={project} />;
 }

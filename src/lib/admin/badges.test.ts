@@ -72,21 +72,21 @@ async function loose(work: () => Promise<unknown>) {
 }
 
 describe("what waits for somebody", () => {
-  it("website projects: to quote and to deliver, not quoted, delivered or declined", async () => {
+  it("website projects: new requests and projects with unread client messages, not quoted, paid, delivered or declined ones", async () => {
     const { orgId } = await seedWebsite(test);
     const base = { organizationId: orgId, kind: "new", brief: "x", contactName: "x", contactEmail: "x@x.example" };
     const priced = { scope: "s", creditCost: 10 };
     const result = await change("/admin/website-projects", () =>
       test.db.insert(schema.websiteProjects).values([
         { ...base, requestKey: "1", status: "quote_requested" },
-        { ...base, requestKey: "2", status: "quote_requested" },
-        { ...base, requestKey: "3", status: "quoted", ...priced },
-        { ...base, requestKey: "4", status: "paid", ...priced, creditsPaid: 10, paidAt: NOW },
-        { ...base, requestKey: "5", status: "fulfilled", ...priced, creditsPaid: 10, paidAt: NOW },
+        { ...base, requestKey: "2", status: "quote_requested", lastClientMessageAt: ago(2), teamReadAt: ago(1) },
+        { ...base, requestKey: "3", status: "quoted", stage: 1, ...priced, lastClientMessageAt: ago(1), teamReadAt: ago(2) },
+        { ...base, requestKey: "4", status: "paid", stage: 3, ...priced, creditsPaid: 10, paidAt: NOW },
+        { ...base, requestKey: "5", status: "fulfilled", stage: 5, ...priced, creditsPaid: 10, paidAt: NOW },
         { ...base, requestKey: "6", status: "declined" },
       ]),
     );
-    expect(result).toEqual({ waiting: 3, fresh: 0, detail: "2 to quote, 1 to deliver" });
+    expect(result).toEqual({ waiting: 3, fresh: 0, detail: "2 new requests, 1 project with unread client messages" });
   });
 
   it("feedback: unread only", async () => {

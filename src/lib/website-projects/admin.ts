@@ -1,240 +1,157 @@
 "use server";
 
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { recordAdminAction } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/guard";
-import { db } from "@/lib/db";
-import { organization, user } from "@/lib/db/auth-tables";
-import { addonPurchases, websiteProjects } from "@/lib/db/schema";
-import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
-import { format } from "@/lib/i18n/format";
-import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
-import { notify } from "@/lib/notifications/create";
+import { getSession } from "@/lib/auth-guard";
 
-import { MAX_WEBSITE_PROJECT_CREDITS, WEBSITE_PROJECTS_PATH } from "./shared";
+import {
+  assignProject,
+  completeHandover,
+  declineProject,
+  finishUpload,
+  getAdminProject,
+  listInbox,
+  markRead,
+  postMessage,
+  prepareUpload,
+  requestApproval,
+  setQuote,
+  updateBrief,
+  updateStage,
+  type InboxFilter,
+  type InboxProject,
+  type TeamActor,
+} from "./service";
+import { WEBSITE_PROJECTS_PATH } from "./shared";
+import type { AdminProjectDetail } from "./workspace-shared";
 
 /**
- * The RepGet team's side of a website project: review the brief, agree the scope
- * and set the price, decline it, or mark a paid one delivered.
- *
- * EVERY CHANGE IS CONDITIONAL ON THE STATUS IT EXPECTS, so two administrators, or
- * an administrator and a customer paying at that moment, cannot both win: the
- * customer's payment holds the row while it charges, and a price set after it
- * finds the row no longer open. The audit log records who did what.
+ * The RepGet team's side of website projects (Dec 8 ticket: the admin inbox
+ * and project chat, repget-website-creation-v7.html / -improvements-v3.html).
+ * Every action checks requireAdmin() itself - the admin layout's guard is not
+ * an authorization boundary - then calls lib/website-projects/service.ts,
+ * where the rules are. The audit log records who did what.
  */
 
-export type WebsiteProjectQueueRow = {
-  id: string;
-  kind: string;
-  status: string;
-  brief: string;
-  existingUrl: string | null;
-  requirements: string | null;
-  contactName: string;
-  contactEmail: string;
-  contactPhone: string | null;
-  scope: string | null;
-  creditCost: number | null;
-  creditsPaid: number | null;
-  deliveryNote: string | null;
-  declineReason: string | null;
-  createdAt: Date;
-  quotedAt: Date | null;
-  quotedBy: string | null;
-  paidAt: Date | null;
-  fulfilledAt: Date | null;
-  fulfilledBy: string | null;
-  declinedBy: string | null;
-  organizationId: string;
-  organizationName: string;
-  userEmail: string | null;
-};
+type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 
-/** What needs someone first: oldest first within waiting and paid, then the rest, newest first. */
-export async function listWebsiteProjectQueue(): Promise<WebsiteProjectQueueRow[]> {
+async function team(): Promise<TeamActor> {
+  const admin = await requireAdmin();
+  const session = await getSession();
+  return { side: "team", userId: admin.userId, email: admin.email, name: session?.user?.name?.trim() || null };
+}
+
+function strip<T extends { ok: boolean }>(result: T): T extends { ok: true } ? T : { ok: false; error: string } {
+  if (result.ok) return result as never;
+  const { error } = result as unknown as { error: string };
+  return { ok: false, error } as never;
+}
+
+function refresh() {
+  revalidatePath("/admin/website-projects");
+  revalidatePath(WEBSITE_PROJECTS_PATH);
+  revalidatePath("/admin", "layout");
+}
+
+export async function adminListInbox(options: { query?: string; filter?: InboxFilter; kind?: "creation" | "improvements" | null } = {}): Promise<{
+  projects: InboxProject[];
+  newCount: number;
+  unreadCount: number;
+}> {
   await requireAdmin();
-  return db
-    .select({
-      id: websiteProjects.id,
-      kind: websiteProjects.kind,
-      status: websiteProjects.status,
-      brief: websiteProjects.brief,
-      existingUrl: websiteProjects.existingUrl,
-      requirements: websiteProjects.requirements,
-      contactName: websiteProjects.contactName,
-      contactEmail: websiteProjects.contactEmail,
-      contactPhone: websiteProjects.contactPhone,
-      scope: websiteProjects.scope,
-      creditCost: websiteProjects.creditCost,
-      creditsPaid: websiteProjects.creditsPaid,
-      deliveryNote: websiteProjects.deliveryNote,
-      declineReason: websiteProjects.declineReason,
-      createdAt: websiteProjects.createdAt,
-      quotedAt: websiteProjects.quotedAt,
-      quotedBy: websiteProjects.quotedBy,
-      paidAt: websiteProjects.paidAt,
-      fulfilledAt: websiteProjects.fulfilledAt,
-      fulfilledBy: websiteProjects.fulfilledBy,
-      declinedBy: websiteProjects.declinedBy,
-      organizationId: websiteProjects.organizationId,
-      organizationName: organization.name,
-      userEmail: user.email,
-    })
-    .from(websiteProjects)
-    .innerJoin(organization, eq(organization.id, websiteProjects.organizationId))
-    .leftJoin(user, eq(user.id, websiteProjects.userId))
-    .orderBy(
-      sql`case when ${websiteProjects.status} in ('quote_requested', 'paid') then 0 else 1 end`,
-      sql`case when ${websiteProjects.status} in ('quote_requested', 'paid') then ${websiteProjects.createdAt} end asc`,
-      desc(websiteProjects.updatedAt),
-    )
-    .limit(200);
+  return listInbox(options);
 }
 
-type Decision = { ok: true } | { ok: false; error: string };
-
-const STALE = "This project has changed. Reload the page.";
-
-/** The customer's words for the customer, from the language of whoever asked. */
-async function copyFor(projectUser: string | null) {
-  if (!projectUser) return WEBSITE_PROJECT_COPY[DEFAULT_LOCALE];
-  const [row] = await db.select({ locale: user.locale }).from(user).where(eq(user.id, projectUser)).limit(1);
-  return WEBSITE_PROJECT_COPY[row?.locale && isLocale(row.locale) ? row.locale : DEFAULT_LOCALE];
+export async function adminGetProject(projectId: string): Promise<AdminProjectDetail | null> {
+  await requireAdmin();
+  return getAdminProject(projectId);
 }
 
-/** Sets or changes the agreed scope and price. A later change replaces the old price: paying re-reads it. */
-export async function quoteWebsiteProject(id: string, input: { scope: string; credits: number }): Promise<Decision> {
-  const admin = await requireAdmin();
-  const scope = input.scope.trim().slice(0, 4000);
-  if (scope.length < 10) return { ok: false, error: "Describe the agreed scope - the customer sees it with the price." };
-  if (!Number.isInteger(input.credits) || input.credits <= 0 || input.credits > MAX_WEBSITE_PROJECT_CREDITS) {
-    return { ok: false, error: `The price is a whole number of credits, from 1 to ${MAX_WEBSITE_PROJECT_CREDITS.toLocaleString("en")}.` };
+/** A message to the customer, or with `internal` a note only the team sees. */
+export async function adminSendMessage(projectId: string, body: string, internal: boolean): Promise<Result> {
+  const result = strip(await postMessage(await team(), projectId, { body, internal }));
+  if (result.ok) refresh();
+  return result.ok ? { ok: true } : result;
+}
+
+export async function adminPrepareUpload(projectId: string, file: { name: string; type: string; size: number; internal: boolean }): Promise<Result<{ fileId: string; uploadUrl: string; contentType: string }>> {
+  return strip(await prepareUpload(await team(), projectId, file));
+}
+
+export async function adminFinishUpload(fileId: string): Promise<Result> {
+  const result = strip(await finishUpload(await team(), fileId));
+  if (result.ok) refresh();
+  return result.ok ? { ok: true } : result;
+}
+
+/** Creates the project's proposal, or replaces it while it is unpaid. */
+export async function adminSetQuote(projectId: string, input: { title: string; scope: string; credits: number }): Promise<Result> {
+  const result = strip(await setQuote(await team(), projectId, input));
+  if (result.ok) refresh();
+  return result;
+}
+
+export async function adminRequestApproval(projectId: string, input: { title: string; details?: string | null }): Promise<Result> {
+  const result = strip(await requestApproval(await team(), projectId, input));
+  if (result.ok) refresh();
+  return result;
+}
+
+/** Shares progress, moving the stage when it is a different one. */
+export async function adminUpdateStage(projectId: string, input: { stage: number; details?: string | null }): Promise<Result> {
+  const result = strip(await updateStage(await team(), projectId, input));
+  if (result.ok) refresh();
+  return result.ok ? { ok: true } : result;
+}
+
+export async function adminCompleteHandover(projectId: string, input: { finalUrl?: string | null; notes: string }): Promise<Result> {
+  const result = strip(await completeHandover(await team(), projectId, input));
+  if (result.ok) {
+    refresh();
+    revalidatePath("/billing");
   }
-
-  const done = await db.transaction(async (tx) => {
-    const [project] = await tx
-      .update(websiteProjects)
-      .set({ status: "quoted", scope, creditCost: input.credits, quotedAt: new Date(), quotedBy: admin.email, updatedAt: new Date() })
-      .where(and(eq(websiteProjects.id, id), inArray(websiteProjects.status, ["quote_requested", "quoted"])))
-      .returning({ organizationId: websiteProjects.organizationId, userId: websiteProjects.userId, kind: websiteProjects.kind });
-    if (!project) return null;
-    await recordAdminAction(
-      {
-        actorEmail: admin.email,
-        action: "website_project.quoted",
-        targetType: "website_project",
-        targetId: id,
-        organizationId: project.organizationId,
-        summary: `Quoted a website project (${project.kind}): ${input.credits} credits`,
-        detail: { kind: project.kind, credits: input.credits },
-      },
-      tx,
-    );
-    return project;
-  });
-  if (!done) return { ok: false, error: STALE };
-
-  const copy = await copyFor(done.userId);
-  await notify({
-    organizationId: done.organizationId,
-    type: "website.quote_ready",
-    title: copy.notify.quotedTitle,
-    body: format(copy.notify.quotedBody, { credits: input.credits }),
-    href: WEBSITE_PROJECTS_PATH,
-  });
-  revalidatePath("/admin/website-projects");
-  revalidatePath(WEBSITE_PROJECTS_PATH);
-  return { ok: true };
+  return result;
 }
 
-/** Declines before anything was paid, with a reason the customer reads. */
-export async function declineWebsiteProject(id: string, reason: string): Promise<Decision> {
-  const admin = await requireAdmin();
-  const note = reason.trim().slice(0, 1000);
-  if (note.length < 3) return { ok: false, error: "Give a short reason - the customer sees it." };
-
-  const done = await db.transaction(async (tx) => {
-    const [project] = await tx
-      .update(websiteProjects)
-      .set({ status: "declined", declineReason: note, declinedAt: new Date(), declinedBy: admin.email, updatedAt: new Date() })
-      .where(and(eq(websiteProjects.id, id), inArray(websiteProjects.status, ["quote_requested", "quoted"])))
-      .returning({ organizationId: websiteProjects.organizationId, userId: websiteProjects.userId, kind: websiteProjects.kind });
-    if (!project) return null;
-    await recordAdminAction(
-      {
-        actorEmail: admin.email,
-        action: "website_project.declined",
-        targetType: "website_project",
-        targetId: id,
-        organizationId: project.organizationId,
-        summary: `Declined a website project (${project.kind}): ${note}`,
-        detail: { kind: project.kind, reason: note },
-      },
-      tx,
-    );
-    return project;
-  });
-  if (!done) return { ok: false, error: STALE };
-
-  const copy = await copyFor(done.userId);
-  await notify({
-    organizationId: done.organizationId,
-    type: "website.declined",
-    title: copy.notify.declinedTitle,
-    body: note,
-    href: WEBSITE_PROJECTS_PATH,
-  });
-  revalidatePath("/admin/website-projects");
-  revalidatePath(WEBSITE_PROJECTS_PATH);
-  return { ok: true };
+export async function adminAssign(projectId: string, name: string): Promise<Result> {
+  const result = strip(await assignProject(await team(), projectId, name));
+  if (result.ok) refresh();
+  return result;
 }
 
-/**
- * Marks a PAID project delivered, and its order with it, so Billing's "Your
- * purchases" reads Delivered from the same row. An unpaid one cannot be.
- */
-export async function fulfilWebsiteProject(id: string, deliveryNote: string): Promise<Decision> {
-  const admin = await requireAdmin();
-  const note = deliveryNote.trim().slice(0, 2000);
-  if (note.length < 3) return { ok: false, error: "Say what was delivered - the customer sees it." };
+export async function adminDecline(projectId: string, reason: string): Promise<Result> {
+  const result = strip(await declineProject(await team(), projectId, reason));
+  if (result.ok) refresh();
+  return result;
+}
 
-  const done = await db.transaction(async (tx) => {
-    const now = new Date();
-    const [project] = await tx
-      .update(websiteProjects)
-      .set({ status: "fulfilled", deliveryNote: note, fulfilledAt: now, fulfilledBy: admin.email, updatedAt: now })
-      .where(and(eq(websiteProjects.id, id), eq(websiteProjects.status, "paid")))
-      .returning({ organizationId: websiteProjects.organizationId, userId: websiteProjects.userId, kind: websiteProjects.kind });
-    if (!project) return null;
-    await tx.update(addonPurchases).set({ status: "fulfilled", fulfilledAt: now, updatedAt: now }).where(eq(addonPurchases.id, id));
-    await recordAdminAction(
-      {
-        actorEmail: admin.email,
-        action: "website_project.fulfilled",
-        targetType: "website_project",
-        targetId: id,
-        organizationId: project.organizationId,
-        summary: `Delivered a website project (${project.kind})`,
-        detail: { kind: project.kind },
-      },
-      tx,
-    );
-    return project;
-  });
-  if (!done) return { ok: false, error: STALE };
+export async function adminUpdateBrief(projectId: string, input: { name: string; brief: string; domain?: string | null }): Promise<Result> {
+  const result = strip(await updateBrief(await team(), projectId, input));
+  if (result.ok) refresh();
+  return result;
+}
 
-  const copy = await copyFor(done.userId);
-  await notify({
-    organizationId: done.organizationId,
-    type: "website.fulfilled",
-    title: copy.notify.fulfilledTitle,
-    body: note,
-    href: WEBSITE_PROJECTS_PATH,
-  });
-  revalidatePath("/admin/website-projects");
-  revalidatePath(WEBSITE_PROJECTS_PATH);
-  revalidatePath("/billing");
-  return { ok: true };
+/** The team opened the conversation: its messages are no longer new (the inbox and the sidebar's count). */
+export async function adminMarkRead(projectId: string): Promise<Result> {
+  const result = strip(await markRead(await team(), projectId));
+  if (result.ok) revalidatePath("/admin", "layout");
+  return result;
+}
+
+/* --------------------------------------------------- earlier entry points */
+
+/** Sets or changes the price (before Dec 8): now the project's proposal, titled after its scope's first line. */
+export async function quoteWebsiteProject(id: string, input: { scope: string; credits: number }): Promise<Result> {
+  const title = input.scope.trim().split("\n")[0].slice(0, 80) || "Proposal";
+  return adminSetQuote(id, { title, scope: input.scope, credits: input.credits });
+}
+
+export async function declineWebsiteProject(id: string, reason: string): Promise<Result> {
+  return adminDecline(id, reason);
+}
+
+/** Marks a paid project delivered (before Dec 8): now the handover, without a final address. */
+export async function fulfilWebsiteProject(id: string, deliveryNote: string): Promise<Result> {
+  return adminCompleteHandover(id, { notes: deliveryNote });
 }

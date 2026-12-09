@@ -48,6 +48,10 @@ export type NotificationType =
   | "website.paid"
   | "website.fulfilled"
   | "website.declined"
+  /** The website team wrote in the project's conversation, or shared a file. */
+  | "website.message"
+  /** The website team sent a quote, asked for a review, shared progress, moved the stage or completed the project. */
+  | "website.update"
   /** A WordPress site this workspace published to was connected to another RepGet website. */
   | "plugin.moved"
   /** A network backlink was found marked nofollow/sponsored/ugc on its live page. */
