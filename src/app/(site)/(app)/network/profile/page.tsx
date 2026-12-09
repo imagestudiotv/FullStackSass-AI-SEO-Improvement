@@ -92,7 +92,9 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
             ))}
           </div>
         ) : null}
-        <div className="profile-grid member-profile-grid">
+        {/* Keyed by profile: switching ?id= between owned profiles is a client navigation, and
+            without the key the form would keep the previous profile's values (profile-form.tsx). */}
+        <div key={profile.id} className="profile-grid member-profile-grid">
           <section className="stack">
             <div className="panel pad">
               <div className="row" style={{ marginBottom: 14 }}>

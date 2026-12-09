@@ -526,6 +526,91 @@ export const AI_HOOK_LIBRARY: readonly AiHookClip[] = [
     prompt:
       "Minimal flat 2D animation on a plain black background showing a close cross-section of the ground: a thin white ground line runs across the frame about a third of the way down, and below it dark earth drawn as black with a few faint grey dots. Two big, bold white stick figures, each about a quarter of the frame tall, stand side by side on the ground line and each digs its own straight tunnel down with a white shovel. Near the bottom of the frame, at the same depth under each tunnel, a gold nugget glows. The left figure digs down to just above its nugget, with a clear thick band of dark earth still between the bottom of its tunnel and the gold; at about 4 seconds it shrugs, climbs out and walks away out of the left side of the frame. The right figure keeps digging; at about 6 seconds its tunnel reaches its gold nugget, which flashes with a warm golden glow, and the figure throws both arms up. Clean vector style, smooth motion, vertical 9:16 framing, one continuous shot, no cuts. Simple digging sound effects only, no music, no dialogue, no text, no letters, no labels, no captions, no logos.",
   },
+  // Batch 7, 2026-12-08 (client, 2026-12-08: "Generating new 10 AI videos: This is my suggestion - [2 reels], the rest are yours"): his giant-food leap challenge and his stick-figure discipline vs regret, plus styles he chose before (reveal, near miss, one clear moment, stick-figure lesson); 8 hook takes made, 7 kept (see AI_REJECTED_TAKES).
+  // a woman leaps onto a giant floating marshmallow over a canyon; it squishes and turns golden
+  {
+    id: "2026-12-08-marshmallow-leap",
+    type: "impossible",
+    tags: ["take the leap", "challenge", "step by step", "next level", "trust the process", "bold move", "satisfying"],
+    climaxMs: 4000,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-08",
+    prompt:
+      "Photorealistic fantasy shot at golden hour above a huge rocky canyon, soft mist far below and warm sunlight from the horizon. A young woman with long blonde hair, a cream knit sweater and loose striped trousers, barefoot, seen only from behind, stands on top of a giant soft white marshmallow as big as a small room that floats in the air. A second giant marshmallow floats a short jump ahead of her, slightly lower, clearly visible in the middle of the frame. The camera stays just behind her at shoulder height. At about 2 seconds she bends her knees and jumps forward; at about 4 seconds she lands on top of the second marshmallow, which squishes deep down under her feet with a soft, satisfying squish sound and slowly springs back up, its top turning golden brown where she stands. She stays standing on it, arms out for balance, to the end. Her face is never visible. Vertical 9:16 framing, one smooth continuous shot following her, no cuts. Natural sound only: wind, her landing and the squish. No music, no dialogue, no text, no captions, no logos.",
+  },
+  // a woman leaps onto a giant corn kernel above the clouds; it pops into popcorn under her feet
+  {
+    id: "2026-12-08-popcorn-kernel-leap",
+    type: "impossible",
+    tags: ["take the leap", "challenge", "transformation", "it pops", "breakthrough", "big results", "satisfying"],
+    climaxMs: 4000,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-08",
+    prompt:
+      "Photorealistic fantasy shot at golden hour above a deep rocky canyon, a sea of soft white clouds far below and warm sunlight from the horizon. A young woman with long blonde hair, a cream knit sweater and loose striped trousers, barefoot, seen only from behind, stands on a giant shiny yellow corn kernel as big as a small room that floats in the air. A second giant yellow corn kernel floats a short jump ahead of her, slightly lower, in the middle of the frame. The camera stays just behind her at shoulder height. At about 2 seconds she jumps forward; at about 4 seconds she lands on the second kernel and it instantly bursts with one loud POP into a giant fluffy white popcorn puff under her feet, a few small white popcorn pieces flying out around it. She stays standing on top of the big popcorn puff, arms out for balance, to the end. Her face is never visible. Vertical 9:16 framing, one smooth continuous shot following her, no cuts. Natural sound only: wind, her landing and the loud pop. No music, no dialogue, no text, no captions, no logos.",
+  },
+  // a stick figure waters bare soil, nothing grows, then bamboo shoots up all at once
+  {
+    id: "2026-12-08-bamboo-shoots-up",
+    type: "impossible",
+    tags: ["seo takes time", "patience pays off", "slow then sudden", "growth", "keep going", "results", "overnight success"],
+    climaxMs: 5250,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-08",
+    prompt:
+      "Minimal flat 2D animation on a plain dark charcoal background: a thin white ground line runs across the lower third of the frame, with a small mound of brown soil on it in the middle. A big, bold yellow stick figure, about a quarter of the frame tall, stands to the left of the mound holding a small white watering can and pours drops of water on the soil. Nothing grows. At about 2 seconds the figure shrugs, then keeps watering. At about 5 seconds a tall green bamboo stalk shoots straight up out of the soil in one fast motion all the way to the top of the frame with a loud whoosh, a few green leaves popping open along it; the figure jumps back and throws both arms up in joy and holds that pose to the end. Clean vector style, smooth motion, vertical 9:16 framing, one continuous shot, no cuts. Simple cartoon sound effects only: water drips, the whoosh and a happy chime. No music, no dialogue, no text, no letters, no labels, no captions, no logos.",
+  },
+  // steel lift doors ding and slide open onto a blank, warmly lit panel
+  {
+    id: "2026-12-08-lift-doors-reveal",
+    type: "anticipation",
+    tags: ["grand opening", "next level", "new chapter", "reveal", "big news", "coming soon", "we are ready"],
+    climaxMs: 2500,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-08",
+    prompt:
+      "Front view of a pair of closed brushed-steel lift doors in a clean, bright, modern lobby with pale stone walls. The camera stays still at chest height, the doors filling the middle of the frame. At about 2 seconds a soft bell ding sounds and the two doors slide smoothly apart to the sides, revealing inside the lift a back wall that is one large blank cream-coloured panel lit warmly from above, completely empty with no writing. At about 4 seconds the doors are fully open and stop, the glowing blank panel centred in the frame, and nothing moves to the end. No people, no floor display, no buttons with numbers. Photorealistic, filmed like a real phone video, vertical 9:16 framing, static camera, one continuous shot, no cuts. Natural sound only: the ding and the doors sliding. No music, no dialogue, no text, no letters, no numbers, no signs, no captions, no logos anywhere.",
+  },
+  // a boulder rolls down a hillside at a tent and stops just touching it
+  {
+    id: "2026-12-08-boulder-stops-at-tent",
+    type: "danger",
+    tags: ["close call", "that was close", "near miss", "risk", "just in time", "lucky", "dodged it"],
+    climaxMs: 4500,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-08",
+    prompt:
+      "Wide side view of a steep green grassy hillside under a clear blue sky. At the bottom of the slope stands one small bright orange camping tent, and near the top of the slope rests one big round grey boulder. The camera stays still the whole time. At about 1 second the boulder starts rolling down the slope straight toward the tent, bouncing slightly with deep rumbling thuds, getting faster. At about 4 seconds it slows sharply on the flat ground and comes to a stop just touching the front of the tent, pushing the orange fabric in a little, and it stays there without moving to the end. No people anywhere. Photorealistic, filmed like a real phone video, vertical 9:16 framing, static camera, one continuous shot, no cuts. Natural sound only: the rumble, the thuds and the wind. No music, no dialogue, no text, no captions, no logos.",
+  },
+  // a basketball lands on the rim, circles it, pauses and drops in
+  {
+    id: "2026-12-08-ball-circles-rim-b",
+    type: "anticipation",
+    tags: ["almost", "will it go in", "so close", "finally", "keep going", "result", "nail it"],
+    climaxMs: 5250,
+    durationMs: 8000,
+    costUsd: 0.56,
+    madeOn: "2026-12-08",
+    prompt:
+      "Close view of an outdoor basketball hoop with an orange metal rim and a white net against a clear blue sky, the camera still at rim height with the rim filling the middle of the frame. At about 1 second an orange basketball flies in from the top left of the frame in a high arc and drops onto the top of the rim with a loud metal clang, never passing through the net from below, then rolls slowly around the rim one full circle with a soft rolling sound. At about 4 seconds it pauses on the front of the rim, balanced as if it will fall out, then at about 5 seconds it drops down into the hoop and through the white net with a loud, clean swish, and the net settles to the end. No people. Photorealistic, filmed like a real phone video, vertical 9:16 framing, static camera, one continuous shot, no cuts. Natural sound only: the clang, the roll and the swish. No music, no dialogue, no text, no captions, no logos.",
+  },
+  // stick figures: discipline (spikes first, then the easy slide) vs regret (slide first, then stuck in the spikes)
+  {
+    id: "2026-12-08-discipline-vs-regret",
+    type: "anticipation",
+    tags: ["discipline", "regret", "pay now or pay later", "hard work first", "short term pain", "consistency", "no shortcuts"],
+    climaxMs: 7000,
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-08",
+    prompt:
+      "Minimal flat 2D animation on a plain dark charcoal background, the frame split into an upper half and a lower half. Upper half: a thin white line drawn as a row of small sharp zig-zag spikes on the left, which then becomes one big smooth U-shaped valley curve on the right; a small yellow stick figure stands at the start of the spikes. Lower half: the same picture mirrored, the big smooth U-shaped valley curve on the left and the row of sharp spikes on the right; a second small yellow stick figure stands at the top left of the valley. From the start to about 5 seconds only the upper figure moves: it walks carefully over the spikes, a tiny red spark flashing at each spike tip it steps on, then at the end of the spikes it slides smoothly down and across the valley with arms wide open and stands happily at the far end; the lower figure stays still. From about 5 seconds to the end only the lower figure moves: it slides happily down the smooth valley with arms wide open, then reaches the spikes and has to climb them, a red spark flashing at every step, and at the end it slumps down among the spikes, tired. Clean vector style, smooth motion, vertical 9:16 framing, one continuous shot, no cuts. Simple cartoon sound effects only: soft footsteps, a sharp tink at each red spark and a smooth whoosh on each slide. No music, no dialogue, no text, no letters, no labels, no captions, no logos.",
+  },
 ];
 
 /** The checked POV clips, newest batch last (ids "<day>-pov-<subject>"). */
@@ -834,6 +919,37 @@ export const AI_POV_LIBRARY: readonly AiPovClip[] = [
     prompt:
       "Funny meme video in a cut-out collage style: a photo cut-out of a red fox, with a slightly rough hand-cut white edge like a sticker, sits in the lower two thirds of the frame, its head turned a little to the side, calm and still. Behind it, a still photo of a plain warm orange wall. At about 4 seconds it slowly turns its head to look straight at the camera, narrows its eyes into a long, smug, knowing squint, and the corners of its mouth curl up into a sly grin; it holds the smug look and gives one slow little nod. It stays the same fox, the same size, in the same spot the whole time. Static camera. Vertical 9:16, the top fifth of the frame plain wall for a caption added later. One continuous shot, no cuts. Quiet natural sound only, no music, no dialogue, no speech. No text, no captions, no logos, no watermark.",
   },
+  // Batch 5, 2026-12-08: 3 new cut-out reaction characters, each with a loud call of its own (no quiet clips).
+  {
+    id: "2026-12-08-pov-cutout-goose-honk",
+    shows: "A cut-out white goose stands calmly, then stretches its neck at the camera and honks loudly three times, wings half up.",
+    tags: ["back off", "do not touch my work", "angry", "client asks for a discount", "protective", "not today", "how dare you"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-08",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a white farm goose with an orange beak, with a slightly rough hand-cut white edge like a sticker, stands in the lower two thirds of the frame facing the camera, on a still photo of a pale green park lawn. For the first 3 seconds it stands calm and still. At about 3 seconds it stretches its long neck straight toward the camera, opens its beak wide and honks loudly three times, its wings half raised, glaring, then holds the angry stare to the end. It always faces the camera. Vertical 9:16, the top fifth of the frame plain soft sky for a caption added later. One continuous shot, no cuts. Natural sound: three loud goose honks. No music, no dialogue, no speech. No text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-08-pov-cutout-sheep-baa",
+    shows: "A cut-out sheep chews calmly, stops, and lets out one long, loud, fed-up baa straight at the camera.",
+    tags: ["fed up", "monday", "not again", "another meeting", "same question again", "deadpan", "over it"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-08",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a fluffy white sheep with a white face, head and shoulders, with a slightly rough hand-cut white edge like a sticker, sits in the lower two thirds of the frame facing the camera, on a still photo of a plain soft yellow wall. For the first 3 seconds it slowly chews with a blank, bored face. At about 3 seconds it stops chewing, opens its mouth wide and lets out one long, loud, fed-up baaa straight at the camera, then closes its mouth and stares flatly to the end. It always faces the camera. Vertical 9:16, the top fifth of the frame plain wall for a caption added later. One continuous shot, no cuts. Natural sound: chewing, then one long loud sheep baa. No music, no dialogue, no speech. No text, no captions, no logos, no watermark.",
+  },
+  {
+    id: "2026-12-08-pov-cutout-donkey-laugh",
+    shows: "A cut-out donkey listens calmly, then throws its head up and brays loudly like it is laughing hysterically, teeth showing.",
+    tags: ["that is hilarious", "you thought", "nice try", "laughing", "cannot stop laughing", "joke", "lol"],
+    durationMs: 10000,
+    costUsd: 0.7,
+    madeOn: "2026-12-08",
+    prompt:
+      "Funny meme video in a cut-out collage style: a photo cut-out of a grey donkey, head and shoulders, with a slightly rough hand-cut white edge like a sticker, in the lower two thirds of the frame facing the camera, on a still photo of a plain soft blue wall. For the first 3 seconds it looks at the camera calmly, big ears up. At about 3 seconds it throws its head up, curls its lips to show its big teeth and brays loudly over and over like it is laughing hysterically, then drops its head back facing the camera, still grinning, to the end. It always faces the camera. Vertical 9:16, the top fifth of the frame plain wall for a caption added later. One continuous shot, no cuts. Natural sound: loud donkey braying. No music, no dialogue, no speech. No text, no captions, no logos, no watermark.",
+  },
 ];
 
 export function povClipById(id: string): AiPovClip | null {
@@ -867,4 +983,5 @@ export const AI_REJECTED_TAKES: readonly AiRejectedTake[] = [
   { id: "2026-12-04-digging-almost-gold", madeOn: "2026-12-04", costUsd: 0.56, why: "the quitter's tunnel touched its gold (the story broke) and the figures were tiny; remade as 2026-12-04-digging-almost-gold-b" },
   { id: "2026-12-04-pov-cutout-bunny-slow-turn", madeOn: "2026-12-04", costUsd: 0.7, why: "the turn took a third of a second and the upright ears became lop ears (another rabbit); remade as 2026-12-04-pov-cutout-bunny-slow-turn-b" },
   { id: "2026-12-04-pov-cutout-fox-sunglasses", madeOn: "2026-12-04", costUsd: 0.7, why: "the sunglasses never slid down, nothing happened; replaced by 2026-12-04-pov-cutout-fox-smug-squint" },
+  { id: "2026-12-08-ball-circles-rim", madeOn: "2026-12-08", costUsd: 0.56, why: "the ball rose up through the bottom of the net at 0.6-1.5 s (the prompt said it came in from below); remade as 2026-12-08-ball-circles-rim-b" },
 ];
