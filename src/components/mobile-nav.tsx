@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { WebsiteSwitcher, type SwitcherWebsite } from "@/components/dashboard/website-switcher";
+import type { LockedTools } from "@/components/locked-tools";
 import { SidebarNav, type PlannedBadge, type SidebarAddon } from "@/components/sidebar-nav";
 import type { Messages } from "@/lib/i18n/messages";
 import { Button } from "@/components/ui/button";
@@ -25,6 +26,7 @@ export function MobileNav({
   hideAddons = false,
   hideCredits = false,
   plannedBadge = null,
+  locked = null,
   websites = [],
   currentWebsite,
   switcherText,
@@ -49,6 +51,8 @@ export function MobileNav({
   hideCredits?: boolean;
   /** Forwarded to SidebarNav: the phone menu shows the same count beside Planned Articles. */
   plannedBadge?: PlannedBadge | null;
+  /** Forwarded to SidebarNav: website-project mode's locked tools on the phone too. */
+  locked?: LockedTools | null;
   /** Forwarded to SidebarNav: the phone menu shows the same labels. */
   t: Messages["app"]["nav"];
   /** Forwarded to SidebarNav, so the phone menu shows the same progress. */
@@ -100,6 +104,7 @@ export function MobileNav({
           hideAddons={hideAddons}
           hideCredits={hideCredits}
           plannedBadge={plannedBadge}
+          locked={locked}
           t={t}
         />
         {footer ? <div className="mt-4">{footer}</div> : null}

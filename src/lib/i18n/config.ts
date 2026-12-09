@@ -154,6 +154,8 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/audit",
   // Website builds and redesigns (lib/marketing/website-creation/copy.ts).
   "/website-creation",
+  // Fixes and improvements to an existing website (lib/marketing/website-improvements/copy.ts, Dec 8 ticket).
+  "/website-improvements",
 ]);
 
 /**

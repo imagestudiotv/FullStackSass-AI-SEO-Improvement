@@ -61,3 +61,17 @@ Conversation entries (`ProjectMessageView`):
 | `progress` | `stage` and `details`. Written by `system` with `credits`, it is "payment received". With `title === "brief"`, it is "brief updated". |
 | `concept` | `title` is the template id. |
 | `handover` | `title` is the final URL, and `details` are the notes. |
+
+## Public pages, funnel and customer workspace (stream G2)
+
+| Where | What |
+| --- | --- |
+| `src/app/(marketing)/website-creation/`, `website-improvements/` | The public pages, ported 1:1 from the mockups inside the site's header and footer. Each page's CSS module is the mockup's own CSS, generated and scoped under `.root`; the markup keeps the mockup's class names through `cx()` (`components/website-funnel/classes.ts`). Other languages: `(localized)/[locale]/(pages)/…`. |
+| `src/components/website-funnel/` | What both funnels share: the pinned hero scene, the build screen (four steps, pause/resume), the register panel, the mockups' icons and artwork. |
+| `src/lib/website-projects/draft.ts`, `draft-actions.ts` | The funnel's draft. Saved before sign-up in the httpOnly cookie `rg_website_draft` (a week), claimed by `/website-projects` on the first visit with a session, into the caller's own workspace. The draft's `requestKey` makes the claim idempotent. |
+| `src/lib/website-projects/concept-templates.ts` | The fixed concept designs, one per website type (no AI), and the improvements review plan. The template id stored on the project is `<type>-v1`. |
+| `src/lib/website-projects/project-mode.ts`, `components/locked-tools.tsx` | Website-project mode: a workspace with projects, no website of its own and no entitled plan sees the growth tools locked in the sidebar, each opening an upgrade popup to /pricing. |
+| `src/app/(site)/(app)/website-projects/` | The customer workspace (the mockups' client view) inside the app shell. It reuses the admin port's CSS module for the conversation, cards, rail and modals. |
+| `src/lib/marketing/website-*/copy.ts`, `src/lib/i18n/website-workspace-ui.ts` | Their words in six languages. |
+
+Sign-up in the funnel is Google, or name and email with the app's one-time code (Better Auth email OTP creates the account); there is no password step. `/contact?about=audit_fix` (the old "We fix the errors for you" quote link) redirects to `/website-improvements`. `/website-projects?type=new|improvements` goes to the public page when the workspace has no projects, and opens "New project" otherwise; `?type=redesign` opens the redesign request.

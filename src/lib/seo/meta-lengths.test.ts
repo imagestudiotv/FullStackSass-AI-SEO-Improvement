@@ -14,6 +14,7 @@ import { LIMITS } from "@/lib/audit/rules";
 import { socialPostGeneratorCopy } from "@/lib/i18n/social-post-generator";
 import { blogWriterCopy } from "@/lib/i18n/blog-writer";
 import { WEBSITE_CREATION_COPY } from "@/lib/marketing/website-creation/copy";
+import { WEBSITE_IMPROVEMENTS_COPY } from "@/lib/marketing/website-improvements/copy";
 import { DUMITRU_AUTHOR, DUMITRU_COPY } from "@/lib/blog/authors";
 import { BLOG_CHROME } from "@/lib/blog/locale";
 import { pageSuffix } from "@/lib/blog/pagination";
@@ -88,6 +89,7 @@ function pagesIn(locale: Locale): Meta[] {
   add(AI_BLOG_WRITER_PATH, aiBlogWriterCopy(locale).metaTitle, aiBlogWriterCopy(locale).metaDescription);
   add("/audit", AUDIT_COPY[locale].metaTitle, AUDIT_COPY[locale].metaDescription);
   add("/website-creation", WEBSITE_CREATION_COPY[locale].metaTitle, WEBSITE_CREATION_COPY[locale].metaDescription);
+  add("/website-improvements", WEBSITE_IMPROVEMENTS_COPY[locale].metaTitle, WEBSITE_IMPROVEMENTS_COPY[locale].metaDescription);
   add(CASE_STUDY_PATH, CASE_STUDY_COPY[locale].metaTitle, CASE_STUDY_COPY[locale].metaDescription);
   return pages;
 }
