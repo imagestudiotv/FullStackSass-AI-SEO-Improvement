@@ -22,6 +22,7 @@ import { requireWebsitePage, WebsiteNotFoundError } from "@/lib/tenant";
 import { ArticleEditor } from "./article-editor";
 import { ArticlePreparing } from "./article-preparing";
 import { ArticleIndexingStatus } from "@/components/articles/indexing-status";
+import { ArticleLiveLink } from "@/components/articles/live-link";
 import { ResearchPanel } from "@/components/articles/research-panel";
 import { formatWhen, HISTORY_LIMIT, loadPublishing, partnerLinksInText, pickDestination } from "./article-data";
 import { generationFailureKind } from "./failure-copy";
@@ -169,6 +170,8 @@ export default async function ArticlePage({
     <>
     <ResearchPanel websiteId={websiteId} articleId={articleId} locale={locale} />
     <ArticleIndexingStatus websiteId={gate.site.id} articleId={article.id} locale={locale} />
+    {/* Published by hand? Paste the link (lib/indexing/live-link-actions.ts). */}
+    <ArticleLiveLink websiteId={gate.site.id} articleId={article.id} domain={gate.site.domain} canEdit={gate.access !== "viewer"} locale={locale} />
     <ArticleEditor
       websiteId={websiteId}
       // The stored error is written for logs (internal names, raw provider

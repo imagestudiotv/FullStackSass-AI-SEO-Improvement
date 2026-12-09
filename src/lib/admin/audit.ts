@@ -35,6 +35,8 @@ export type AdminAction =
   | "website.deleted"
   /* Articles per day for one website (lib/admin/daily-limits.ts). */
   | "website.articles_per_day_changed"
+  /* "Index with SpeedyIndex" for a Free website (lib/admin/indexing-override.ts). */
+  | "website.speedyindex_override_changed"
   /* A failed site analysis (lib/admin/failed-analysis-actions.ts). */
   | "website.analysis_retried"
   | "website.analysis_failure_dismissed"

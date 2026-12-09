@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { customerTitleSql } from "@/lib/articles/review";
 import { articleIndexing, articles, websites } from "@/lib/db/schema";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
+import { hasIndexOverride, indexOverrides } from "@/lib/indexing/free-override";
 import { notify } from "@/lib/notifications/create";
 import { PRICING, track } from "@/lib/usage";
 
@@ -26,11 +27,14 @@ import {
  * Driven by the index-articles job (inngest/functions/index-articles.ts) in
  * three steps, each safe to repeat:
  *   1. queueNewlyLive - articles first live in the last NEWLY_LIVE_HOURS,
- *      whatever published them (the plugin, a direct connection), get a row,
+ *      whatever published them (the plugin, a direct connection, the owner
+ *      by hand - found by the daily check or a pasted link, live-check.ts),
+ *      get a row,
  *      once per address. Older articles are not sent: no backlog bill.
  *   2. submitQueued   - queued rows go out as one task, within the platform's
  *      daily limit, for websites with a plan (free articles included: being
- *      told "Google indexed it" is part of what those should show off).
+ *      told "Google indexed it" is part of what those should show off), and
+ *      Free websites an administrator switched on (free-override.ts).
  *   3. checkSubmitted - reads the open tasks' results; an indexed URL is
  *      recorded once, which is when the customer is told and the cost
  *      recorded (SpeedyIndex charges only for indexed URLs).
@@ -97,7 +101,9 @@ export async function queueNewlyLive(now: Date = new Date()): Promise<number> {
         .from(articles)
         .where(
           and(
-            eq(articles.status, "published"),
+            // Published, or found live by the daily check or a pasted link (live-check.ts): its status stays
+            // what WordPress last reported (a draft published by hand there), its first_live_at says it is live.
+            inArray(articles.status, ["published", "draft", "scheduled"]),
             sql`${articles.publishedUrl} ~* '^https?://'`,
             gte(articles.firstLiveAt, ago(now, NEWLY_LIVE_HOURS * HOUR)),
           ),
@@ -106,6 +112,12 @@ export async function queueNewlyLive(now: Date = new Date()): Promise<number> {
     .onConflictDoNothing()
     .returning({ id: articleIndexing.id });
   return rows.length;
+}
+
+/** Are this website's live articles sent to Google? A plan, or the administrators' switch. */
+export async function sendsToGoogle(websiteId: string): Promise<boolean> {
+  if (await hasIndexOverride(websiteId)) return true;
+  return (await isEntitledToSpend(websiteId, { freeArticles: true, free: false })).ok;
 }
 
 export type SubmitOutcome = {
@@ -142,11 +154,14 @@ export async function submitQueued(now: Date = new Date()): Promise<SubmitOutcom
     .limit(Math.max(room, 1) + 200);
   if (queued.length === 0) return outcome;
 
-  // Only websites with a plan; decided once per website per run.
+  // Only websites with a plan, or switched on by an administrator; decided once per website per run.
   const entitled = new Map<string, boolean>();
-  for (const websiteId of new Set(queued.map((row) => row.websiteId))) {
-    // Not on the Free plan: automatic indexing is paid automation (lib/plans/free-plan.ts).
-    entitled.set(websiteId, (await isEntitledToSpend(websiteId, { freeArticles: true, free: false })).ok);
+  const websiteIds = [...new Set(queued.map((row) => row.websiteId))];
+  const switchedOn = await indexOverrides(websiteIds);
+  for (const websiteId of websiteIds) {
+    // Not on the Free plan: automatic indexing is paid automation (lib/plans/free-plan.ts) -
+    // unless an administrator chose this website ("Index with SpeedyIndex", free-override.ts).
+    entitled.set(websiteId, switchedOn.has(websiteId) || (await isEntitledToSpend(websiteId, { freeArticles: true, free: false })).ok);
   }
   const skip = queued.filter((row) => !entitled.get(row.websiteId)).map((row) => row.id);
   if (skip.length > 0) {

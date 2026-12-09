@@ -1,4 +1,4 @@
-import { AlertTriangle, CalendarClock, Globe } from "lucide-react";
+import { AlertTriangle, CalendarClock, Globe, Search } from "lucide-react";
 
 import {
   Table,
@@ -17,6 +17,7 @@ import { firstArticleStatus } from "@/lib/articles/first-article-status";
 import { cmsBadge } from "@/lib/admin/website-cms";
 import { readFirstArticleSettings } from "@/lib/onboarding/first-article-settings";
 import { listDailyLimits } from "@/lib/publishing/daily-cap";
+import { listIndexOverrides } from "@/lib/indexing/free-override";
 
 import { BadgeNotice } from "../_ui/badge-notice";
 import { ExpandableText } from "../_ui/expandable-text";
@@ -145,6 +146,9 @@ export default async function AdminWebsitesPage({
   // Articles per day (lib/publishing/daily-cap.ts): every limit in force, shown above the table and in each row's menu.
   const limits = await listDailyLimits();
   const perDayOf = new Map(limits.map((limit) => [limit.websiteId, limit.perDay]));
+  // "Index with SpeedyIndex" (lib/indexing/free-override.ts): Free websites an administrator chose to index.
+  const indexed = await listIndexOverrides();
+  const indexedIds = new Set(indexed.map((site) => site.websiteId));
   const whyOf = await noArticleReasons(rows);
   // What the sidebar's number counts (owner, 2026-11-27): read with the cookie as it was before this visit cleared "new".
   const notice = await getBadgeNotice(BASE).catch(() => []);
@@ -248,6 +252,43 @@ export default async function AdminWebsitesPage({
         )}
       </section>
 
+      {/*
+        Free websites sent to Google through SpeedyIndex anyway (client,
+        2026-12-08), switched from a website's menu, "Index with SpeedyIndex".
+      */}
+      <section aria-labelledby="speedyindex-free" className="rounded-xl border bg-card p-4 text-sm">
+        <h2 id="speedyindex-free" className="flex items-center gap-2 font-semibold">
+          <Search className="size-4 text-muted-foreground" aria-hidden="true" />
+          Index with SpeedyIndex
+        </h2>
+        {indexed.length === 0 ? (
+          <p className="mt-1 text-muted-foreground">
+            No website is switched on: live articles are sent to Google for websites with a paid plan only. Switch a Free
+            website on from its menu, &quot;Index with SpeedyIndex&quot;.
+          </p>
+        ) : (
+          <>
+            <ul className="mt-2 flex flex-wrap gap-2">
+              {indexed.map((site) => (
+                <li key={site.websiteId}>
+                  <RelatedLink
+                    href={`${BASE}?q=${encodeURIComponent(site.domain)}`}
+                    label={`${site.domain}: indexed whatever its plan${site.updatedBy ? `, switched on by ${site.updatedBy}` : ""} - show its row`}
+                    className="inline-flex rounded-md border px-2 py-1"
+                  >
+                    {site.domain}
+                  </RelatedLink>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-muted-foreground">
+              Their live articles are sent to Google like a paying website&apos;s, within the daily SpeedyIndex limit
+              (about $0.10 per indexed article). Switch one off from its menu.
+            </p>
+          </>
+        )}
+      </section>
+
       {/* "First article in minutes" (2026-12-02): automatic Free start and release (lib/onboarding/first-article-settings.ts). */}
       <FirstArticleSettings state={firstArticle} />
 
@@ -308,6 +349,7 @@ export default async function AdminWebsitesPage({
                           {row.organizationName ? (
                             <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground md:hidden">{row.organizationName}</p>
                           ) : null}
+                          {indexedIds.has(row.id) ? <p className="mt-0.5 text-xs text-muted-foreground">Indexed with SpeedyIndex (admin switch)</p> : null}
                           {whyOf.get(row.id) ? <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">No article yet: {whyOf.get(row.id)}</p> : null}
                           {row.sameDomainElsewhere > 0 ? (
                             /* One WordPress site can publish for only one of them; the link lists them all. */
@@ -380,6 +422,7 @@ export default async function AdminWebsitesPage({
                           organizationId={row.organizationId}
                           organizationName={row.organizationName}
                           perDay={perDayOf.get(row.id) ?? null}
+                          speedyIndex={indexedIds.has(row.id)}
                           status={row.status}
                           dismissed={dismissed.has(row.id)}
                         />
