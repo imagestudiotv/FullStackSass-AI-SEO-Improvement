@@ -936,6 +936,10 @@
   .rg30-art {
     height: clamp(290px, 84vw, 420px);
   }
+  /* Under the drawing, in the gap before the copy: the lower tiles open over the bottom edge on a phone and covered "Business discovery · Connections" (live check 2026-12-09). */
+  .rg30-art-label {
+    bottom: -17px;
+  }
   .rg30-copy h2 {
     font-size: clamp(36px, 8.7vw, 50px);
     margin-bottom: 20px;
