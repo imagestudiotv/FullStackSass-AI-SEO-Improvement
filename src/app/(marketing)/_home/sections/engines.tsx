@@ -96,7 +96,7 @@ export function Engines({ locale }: SectionProps) {
           <Card icon={<CalendarIcon />} title={e.social.title} body={e.social.body} foot={e.social.foot}>
             <div className={c("rgx-social-floater")}>
               <span className={c("mini-dot")} />
-              {e.social.ready} ✓
+              {e.social.ready} ↗
             </div>
             <div className={c("rgx-growth-visual-panel rgx-social-panel")}>
               <div className={c("rgx-social-panel-top")}>
