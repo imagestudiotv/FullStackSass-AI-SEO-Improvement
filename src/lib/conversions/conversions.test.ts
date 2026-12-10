@@ -126,6 +126,16 @@ describe("the payer's GA identity", () => {
     expect(checkoutVisitor(jar({ repget_consent: "2.granted" }), NOW)).toBeNull();
   });
 
+  it("with the EU-only notice on, is also read outside the countries asked when there is no answer - never over a Decline", () => {
+    const ga = { _ga: "GA1.1.111.222", _ga_ABC123XYZ: "GS2.1.s1700000000$o1" };
+    expect(checkoutVisitor(jar(ga), NOW, "US")).toBeNull();
+    vi.stubEnv("NEXT_PUBLIC_CONSENT_NOTICE_REGION", "eu");
+    expect(checkoutVisitor(jar(ga), NOW, "US")).toMatchObject({ clientId: "111.222" });
+    expect(checkoutVisitor(jar({ ...ga, repget_consent: "2.denied" }), NOW, "US")).toBeNull();
+    expect(checkoutVisitor(jar(ga), NOW, "FR")).toBeNull();
+    expect(checkoutVisitor(jar(ga), NOW, null)).toBeNull();
+  });
+
   it("is kept on the checkout without touching its date", async () => {
     const row = await checkout({ status: "open" });
     await rememberCheckoutVisitor(test.db, row.id, { clientId: "111.222", sessionId: null, capturedAt: NOW.toISOString() });

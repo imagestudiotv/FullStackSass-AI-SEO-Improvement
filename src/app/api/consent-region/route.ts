@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 
-import { asksInCountry } from "@/lib/consent-region";
+import { asksInCountry, COUNTRY_HEADER } from "@/lib/consent-region";
 
 /**
  * Whether this visitor is asked the cookie question (lib/consent-region.ts),
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 export function GET(request: NextRequest) {
   return NextResponse.json(
-    { ask: asksInCountry(request.headers.get("x-vercel-ip-country")) },
+    { ask: asksInCountry(request.headers.get(COUNTRY_HEADER)) },
     { headers: { "Cache-Control": "private, no-store" } },
   );
 }

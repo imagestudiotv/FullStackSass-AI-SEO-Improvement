@@ -19,7 +19,7 @@ This document is about the second one. It is not the customers' own Google conne
 | CSP | `lib/security-headers.ts` | `*.googletagmanager.com` (script), plus `*.google-analytics.com`, `*.analytics.google.com` and `analytics.google.com` (connect). Google Ads' hosts only when `NEXT_PUBLIC_GTM_ID` is set. |
 | Conversions | `lib/conversions/conversions.ts`, `components/conversion-events.tsx` | Sign-up, start of the free trial, first real payment. See "Google Ads" below. |
 
-Expect lower figures than Vercel's: only visitors who accept are counted, and only on public pages.
+Expect lower figures than Vercel's: only visitors who accept are counted (plus, with the EU-only option on, visitors outside the countries asked who have not declined), and only on public pages.
 
 ### The cookie notice: compact bar, and the EU-only option
 
@@ -28,9 +28,11 @@ Since 2026-12-08 the notice is a compact bar along the bottom of the screen: one
 **`NEXT_PUBLIC_CONSENT_NOTICE_REGION`** (off by default). Set it to `eu` (Vercel > Settings > Environment Variables, Production, then redeploy: it is read at build time) to show the bar only to visitors in the EU 27, Iceland, Liechtenstein, Norway, the United Kingdom and Switzerland (`lib/consent-region.ts`).
 
 - The country comes from Vercel's `x-vercel-ip-country` header. The public pages are prebuilt, so the bar asks `/api/consent-region` once per visit; the answer is only yes/no, never the country, and is kept in `sessionStorage` for the visit.
-- Outside those countries the bar is **not shown, and nothing is granted**: the visitor stays "no answer yet". In `basic` consent mode that means no Google or Meta tag runs for them at all (they are not counted in GA, and Google Ads/Meta conversions from them are not measured in the browser); in `advanced` mode Google's tags run cookieless, as for any visitor who has not answered. Turn the option on with that in mind: it removes the bar for those visitors, not the need for consent.
-- An unknown country (no header, a failed request, a VPN Vercel cannot place) shows the bar.
-- "Cookie settings" in the footer and on the privacy page still opens the bar for anyone, anywhere.
+- Outside those countries the bar is **not shown, and consent is granted by default** (owner's decision "option B", 2026-12-09): Google Analytics and Google Ads run with Consent Mode updated to `granted` (all four signals), the Meta Pixel loads, AdSense serves personalised ads, and the server-side conversions (GA purchase, Meta Conversions API) treat the visitor as consenting - in either consent mode.
+- That default is **never stored as an answer**: no `repget_consent` cookie is written for it, so it is never mistaken for a click on Accept. It lives in the page's memory and the visit's `sessionStorage` (`lib/consent.ts`: `readAnswer()` is the visitor's own answer, `readConsent()` the answer or else the default); the server works it out again from `x-vercel-ip-country` (`lib/consent-region.ts` `requestConsent`).
+- The visitor's own answer always wins: "Cookie settings" in the footer and on the privacy page still opens the bar for anyone, anywhere, and a Decline there is stored as always (six months), turns the tags off, deletes their cookies and runs the first-party withdrawal, exactly as after an earlier Accept.
+- An unknown country (no header, a failed request, a VPN Vercel cannot place) shows the bar, and nothing is granted until the visitor answers.
+- With the option off, nothing of this applies: the bar shows to everyone and nothing is granted before Accept.
 - Geolocation by IP is approximate: an EU resident on a non-EU VPN is not asked. The safest setting legally is to leave the option off.
 
 ## Owner setup
@@ -175,7 +177,7 @@ The following live-property verification requires an approved environment and te
 - **Not as the guide says, on purpose.**
   - The onboarding plan page carries the website id in its address, so the pixel sends nothing there; `InitiateCheckout` reaches Meta from the server alone.
   - Identity is kept on the checkout, not on the user record. Whoever starts paying is the one the payment belongs to, and the `fbp`/`fbc` saved there are the freshest ones.
-- **Consent.** Everything, browser and server, only after **Accept**, in either consent mode. The banner then names Meta, and the consent cookie's version becomes `3`. Decline revokes the pixel, deletes `_fbp` / `_fbc`, and the first-party withdrawal (`/api/analytics/consent`) erases the identity saved on any checkout and suppresses a queued `Purchase`.
+- **Consent.** Everything, browser and server, only after **Accept**, in either consent mode - or, with `NEXT_PUBLIC_CONSENT_NOTICE_REGION=eu`, for a visitor outside the countries asked who has not answered (granted by default, see "The cookie notice" above). The banner then names Meta, and the consent cookie's version becomes `3`. Decline revokes the pixel, deletes `_fbp` / `_fbc`, and the first-party withdrawal (`/api/analytics/consent`) erases the identity saved on any checkout and suppresses a queued `Purchase`.
 - **What the server sends.** `_fbp`, `_fbc`, the IP address and the browser as they are; the email address and the user id SHA-256 hashed (trimmed, lowercased); never a name or anything about websites or articles. The token never leaves the server and is never logged (failures log only `http_<status>`).
 - **Purchase delivery.** Queued in `meta_purchases` (migration 0095), delivered at once and retried by the five-minute `paid-acquisition-deliver` job, for 72 hours; the queued identity is erased once the event is decided. Migration 0095 marks every workspace that had already paid as `legacy`, so no old sale is sent.
 - **Addresses.** The pixel reports `location.href` and `document.referrer` itself and cannot be told to clean them. So on a page whose address, or same-site referrer, carries anything `lib/site-analytics.ts` would remove (a query parameter other than the campaign tags and `fbclid`, a fragment, an invitation token, a record id, `/admin`), the pixel sends nothing. Server events always carry a clean address.
