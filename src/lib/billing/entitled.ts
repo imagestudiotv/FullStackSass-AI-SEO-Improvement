@@ -92,6 +92,9 @@ export async function isEntitledToSpend(
 }
 
 
+/** The refusals that are Free's own, not a lapsed subscription. */
+const FREE_PLAN_REFUSALS = new Set([FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY, FREE_PLAN_LOCKED]);
+
 /**
  * The same question for a background job, asked INSIDE the step that spends.
  *
@@ -107,8 +110,14 @@ export async function requireEntitledForSpend(
 ): Promise<void> {
   const entitled = await isEntitledToSpend(websiteId, options);
   if (!entitled.ok) {
+    /*
+      A Free refusal keeps its own words (Daniel, 10 Dec 2026): a Free
+      website past its monthly AI budget was told "subscription is not
+      active", which it never had. The Free lines are translated where they
+      are shown (localiseFreePlanMessage); anything else is a lapsed plan.
+    */
     throw new NonRetriableError(
-      "This website's subscription is not active, so nothing further was spent.",
+      FREE_PLAN_REFUSALS.has(entitled.error) ? entitled.error : "This website's subscription is not active, so nothing further was spent.",
     );
   }
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { getMessages } from "@/lib/i18n/messages";
+import { FREE_PLAN_LOCKED, FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY, freePlanMessage } from "@/lib/plans/free-plan";
 
 import {
   actionErrorText,
@@ -144,6 +145,16 @@ describe("failure copy", () => {
     expect(generationFailureKind(null)).toBe("generic");
     expect(generationFailureText("unavailable", t)).toBe(t.genUnavailable);
     expect(generationFailureText("unavailable", t)).not.toContain("ANTHROPIC");
+  });
+
+  // 10 Dec: a Free website past its monthly AI budget read "Try again" (stored: "subscription is not active").
+  it("shows Free's own limits in the reader's language, not 'Try again'", () => {
+    expect(generationFailureKind(FREE_PLAN_PAUSED)).toBe("freeMonth");
+    expect(generationFailureKind(FREE_PLAN_PAUSED_TODAY)).toBe("freeToday");
+    expect(generationFailureKind(FREE_PLAN_LOCKED)).toBe("freeLocked");
+    expect(generationFailureText("freeMonth", t, "de")).toBe(freePlanMessage("paused", "de"));
+    expect(generationFailureText("freeMonth", t, "de")).not.toBe(t.genGeneric);
+    expect(generationFailureText("freeToday", t, "de")).toBe(freePlanMessage("pausedToday", "de"));
   });
 
   it("reads a publish failure's kind from its stored prefix, provider-neutral", () => {

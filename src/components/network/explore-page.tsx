@@ -168,7 +168,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
               const href = profilePath(locale, entry.handle);
               const own = marks.own.has(entry.id);
               const linkState = { source: entry.dofollowSource, until: entry.dofollowUntil };
-              const rel = profileLinkRel(isDofollow(linkState, forced, now));
+              const rel = profileLinkRel(isDofollow(linkState, forced, now), entry.websiteUrl);
               const type = pcopy.type[profileType(entry)];
               const comments = feedback.get(entry.id) ?? 0;
               return (

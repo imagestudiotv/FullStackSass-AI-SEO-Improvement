@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 
 import { isNetworkPath } from "@/lib/ads/adsense-config";
 import { PREFIXED_LOCALES } from "@/lib/i18n/config";
+import { siteUrl } from "@/lib/site-url";
 import { NETWORK_ROUTE_LOCALES, networkRedirects, networkRewrites } from "@/lib/seo/network-routes";
 
 import { badgeLinksToRepget } from "./badge-rules";
@@ -118,6 +119,16 @@ describe("dofollow", () => {
   it("means no rel at all; nofollow otherwise", () => {
     expect(profileLinkRel(true)).toBeUndefined();
     expect(profileLinkRel(false)).toBe("nofollow ugc noopener");
+  });
+
+  // 10 Dec: RepGet's own profile linked repget.com with nofollow ugc.
+  it("always follows a link to RepGet itself, with or without www", () => {
+    const host = new URL(siteUrl()).hostname.replace(/^www\./, "");
+    expect(profileLinkRel(false, `https://www.${host}/`)).toBeUndefined();
+    expect(profileLinkRel(false, `https://${host}/pricing`)).toBeUndefined();
+    expect(profileLinkRel(false, `https://${host}.example.com/`)).toBe("nofollow ugc noopener");
+    expect(profileLinkRel(false, "not a url")).toBe("nofollow ugc noopener");
+    expect(profileLinkRel(false, null)).toBe("nofollow ugc noopener");
   });
 });
 

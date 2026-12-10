@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
+import { adminFailureReason } from "@/lib/admin/article-failure";
 import { requireAdmin } from "@/lib/admin/guard";
 import { cmsConnectedFilterSql, cmsConnectionSql, pluginSeenSql } from "@/lib/admin/website-cms";
 import { ADMIN_PAGE_SIZE, containsPattern, sinceFrom, type Page } from "@/lib/admin/shared";
@@ -264,6 +265,9 @@ export type AdminArticle = {
   organizationName: string;
 };
 
+/** A row of Admin -> Articles: why a failed article failed, in one line (lib/admin/article-failure.ts). */
+export type AdminArticleListRow = AdminArticle & { failedBecause: string | null };
+
 /**
  * Every article on the platform, for manual review.
  *
@@ -277,7 +281,7 @@ export async function listAllArticles(options: {
   page?: number;
   /** A DATE_RANGES value, filtering on when the article was created. */
   created?: string;
-}): Promise<Page<AdminArticle>> {
+}): Promise<Page<AdminArticleListRow>> {
   await requireAdmin();
 
   const conditions = [];
@@ -327,6 +331,7 @@ export async function listAllArticles(options: {
       domain: websites.domain,
       organizationId: websites.organizationId,
       organizationName: organization.name,
+      error: articles.error,
     })
     .from(articles)
     .innerJoin(websites, eq(articles.websiteId, websites.id))
@@ -336,7 +341,12 @@ export async function listAllArticles(options: {
     .limit(ADMIN_PAGE_SIZE)
     .offset((page - 1) * ADMIN_PAGE_SIZE);
 
-  return { rows, total: counted?.n ?? 0, page, pageSize: ADMIN_PAGE_SIZE };
+  return {
+    rows: rows.map(({ error, ...row }) => ({ ...row, failedBecause: row.status === "failed" ? adminFailureReason(error) : null })),
+    total: counted?.n ?? 0,
+    page,
+    pageSize: ADMIN_PAGE_SIZE,
+  };
 }
 
 export type AdminArticleDetail = AdminArticle & {

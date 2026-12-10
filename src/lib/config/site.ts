@@ -54,9 +54,19 @@ export const COMPANY_NAME =
  * RepGet's official social profiles, for the homepage Organization's sameAs
  * (app/(marketing)/organization-schema.tsx). Only real, official profiles of
  * the brand - never the founder's own (lib/marketing/founder.ts), never a
- * guessed address. Empty until the owner gives them: sameAs is then left out.
+ * guessed address. Left out of the schema while empty. The list Daniel sent on
+ * 10 Dec 2026 (TikTok corrected to the profile, not TikTok Studio).
  */
-export const REPGET_SAME_AS: readonly string[] = [];
+export const REPGET_SAME_AS: readonly string[] = [
+  "https://www.facebook.com/repgetcom",
+  "https://www.instagram.com/repgetcom",
+  "https://www.tiktok.com/@repget",
+  "https://www.pinterest.com/repgetcom",
+  "https://www.youtube.com/@repget",
+  "https://x.com/repgetcom",
+  "https://bsky.app/profile/repget.bsky.social",
+  "https://www.linkedin.com/company/repget",
+];
 
 /** False only while the address is a placeholder (an @example.com one set by hand). */
 export function hasRealSupportEmail(): boolean {

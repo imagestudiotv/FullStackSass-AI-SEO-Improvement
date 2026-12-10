@@ -2,6 +2,7 @@ import type { ArticleDeliveryCopy } from "@/lib/i18n/article-delivery";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
+import { FREE_PLAN_LOCKED, FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY, freePlanMessage } from "@/lib/plans/free-plan";
 import type { ProviderErrorKind } from "@/lib/publishing/provider";
 
 /**
@@ -19,7 +20,18 @@ import type { ProviderErrorKind } from "@/lib/publishing/provider";
 
 type EditorCopy = Messages["app"]["editor"];
 
-export type GenerationFailureKind = "unavailable" | "busy" | "timeout" | "unusable" | "quota" | "generic";
+export type GenerationFailureKind = "unavailable" | "busy" | "timeout" | "unusable" | "quota" | "freeMonth" | "freeToday" | "freeLocked" | "generic";
+
+/**
+ * Free's own refusals (lib/billing/entitled.ts), stored in English exactly as
+ * written: shown in the reader's language, never as "Try again" - trying
+ * again cannot help until the month (or the day) turns (Daniel, 10 Dec 2026).
+ */
+const FREE_REFUSALS: Record<string, GenerationFailureKind> = {
+  [FREE_PLAN_PAUSED]: "freeMonth",
+  [FREE_PLAN_PAUSED_TODAY]: "freeToday",
+  [FREE_PLAN_LOCKED]: "freeLocked",
+};
 
 /** Ordered: the first match wins (lib/articles/explain.ts). */
 const GENERATION_PATTERNS: { match: RegExp; kind: GenerationFailureKind }[] = [
@@ -32,11 +44,19 @@ const GENERATION_PATTERNS: { match: RegExp; kind: GenerationFailureKind }[] = [
 
 export function generationFailureKind(stored: string | null | undefined): GenerationFailureKind {
   if (!stored) return "generic";
+  const free = FREE_REFUSALS[stored.trim()];
+  if (free) return free;
   return GENERATION_PATTERNS.find(({ match }) => match.test(stored))?.kind ?? "generic";
 }
 
-export function generationFailureText(kind: GenerationFailureKind, t: EditorCopy): string {
+export function generationFailureText(kind: GenerationFailureKind, t: EditorCopy, locale: Locale = "en"): string {
   switch (kind) {
+    case "freeMonth":
+      return freePlanMessage("paused", locale);
+    case "freeToday":
+      return freePlanMessage("pausedToday", locale);
+    case "freeLocked":
+      return freePlanMessage("upgradeTitle", locale);
     case "unavailable":
       return t.genUnavailable;
     case "busy":

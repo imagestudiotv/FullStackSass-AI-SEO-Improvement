@@ -570,7 +570,7 @@ export function ArticleEditor({
 
         {article.status === "failed" ? (
           <Notice tone="danger" title={t.couldNotWrite}>
-            <p>{generationFailureText(failureKind ?? "generic", t)}</p>
+            <p>{generationFailureText(failureKind ?? "generic", t, locale)}</p>
             {canEdit ? (
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {hasBody ? (

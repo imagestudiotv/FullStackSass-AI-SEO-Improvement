@@ -201,7 +201,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   const signIn = viewer.signedIn ? null : signInHref(here);
   const linkState = { source: profile.dofollowSource, until: profile.dofollowUntil };
   const dofollow = isDofollow(linkState, forced, now);
-  const rel = profileLinkRel(dofollow);
+  const rel = profileLinkRel(dofollow, profile.websiteUrl);
   const spotlight = linkSpotlight(linkState, forced, now);
   const spotlightCopy = { paidTitle: pcopy.header.spotlightPaid, badgeTitle: pcopy.header.spotlightBadge, sponsored: pcopy.showcase.sponsored };
   const website = profile.websiteUrl;

@@ -84,7 +84,8 @@ export function cleanSuccessStory(input: SuccessStoryInput): CleanSuccessStory {
     throw new SuccessStoryError("That picture is not one uploaded here - upload it again");
   }
 
-  const bodyHtml = sanitizeHtml(String(value.bodyHtml ?? ""), { siteHosts: blogSiteHosts() }).trim();
+  // Followed like the blog (story-page.tsx), keeping an administrator's per-link choice.
+  const bodyHtml = sanitizeHtml(String(value.bodyHtml ?? ""), { siteHosts: blogSiteHosts(), followAllLinks: true }).trim();
   if (bodyHtml.length > STORY_LIMITS.body) throw new SuccessStoryError("The story is too long - split it or shorten it");
 
   const rawMetrics = Array.isArray(value.metrics) ? value.metrics : [];

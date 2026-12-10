@@ -1,3 +1,4 @@
+import { blogSiteHosts } from "@/lib/blog/site-hosts";
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
 /**
@@ -62,9 +63,22 @@ export function isDofollow(state: { source: DofollowSource; until: Date | string
  * The rel of a profile's website link: none at all when dofollow (Daniel:
  * "dofollow"), else "nofollow ugc noopener" like the design's member links.
  * Links in posts are always nofollow (linkRelUgc).
+ *
+ * A link to RepGet itself (its own profile) is an internal link and always
+ * followed (Daniel, 10 Dec 2026: "all internal linking dofollow").
  */
-export function profileLinkRel(dofollow: boolean): string | undefined {
-  return dofollow ? undefined : "nofollow ugc noopener";
+export function profileLinkRel(dofollow: boolean, websiteUrl?: string | null): string | undefined {
+  return dofollow || isRepGetUrl(websiteUrl) ? undefined : "nofollow ugc noopener";
+}
+
+/** True for an absolute address on RepGet's own host (with or without www). */
+export function isRepGetUrl(url: string | null | undefined): boolean {
+  if (!url) return false;
+  try {
+    return blogSiteHosts().has(new URL(url).hostname.toLowerCase());
+  } catch {
+    return false;
+  }
 }
 
 export const UGC_REL = "nofollow ugc noopener";
