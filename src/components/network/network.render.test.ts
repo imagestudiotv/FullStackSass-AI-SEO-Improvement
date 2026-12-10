@@ -297,7 +297,7 @@ describe("Explore's invite banner (Daniel's mockup, 2026-12-08)", () => {
 
   it("sends a visitor to sign-up and a member without a visible profile to their profile", async () => {
     const visitor = await render(ExplorePage({ locale: "it", search: {} }));
-    expect(visitor).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/sign-up">');
+    expect(visitor).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/sign-up?source=network">');
     expect(visitor).not.toContain("rg-invite-dialog");
     data.viewer = { ...MEMBER, profiles: [{ ...OWNED, visibility: "hidden" as const }], acting: { ...OWNED, visibility: "hidden" as const } };
     const hidden = await render(ExplorePage({ locale: "en", search: {} }));
