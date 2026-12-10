@@ -199,6 +199,19 @@
     display: none;
   }
 }
+/*
+ * The Network's pages on a phone have their own bottom bar (components/network
+ * MobileNav, shown up to 740px), and this button sat on its Profile tab
+ * (design check, 2026-12-09). Lifted above the bar it would sit on each
+ * card's Follow button instead, so on those pages it is not shown on a
+ * phone: the Network's own Messages and the footer's Contact are there.
+ */
+@media (max-width: 740px) {
+  :global(body:has(.rgn .mobile-nav)) .launcher,
+  :global(body:has(.rgn .mobile-nav)) .panel {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .launcher {
     transition: none;

@@ -782,6 +782,8 @@
 .rgn .explore-welcome .grow{flex:1 1 calc(100% - 60px)}
 .rgn .explore-welcome h2{font-size:20px}
 .rgn .explore-list-links .post-message span{display:inline}
+/* With its word back, the button takes the word's width: the 34px icon-only width of max-width:1050px let "Message" spill over Visit website and the save icon (design check, 2026-12-09). */
+.rgn .explore-list-links .post-message{width:auto;padding:6px 9px}
 }
 .rgn .network-left{top:calc(var(--fixed-head-height,110px) + 10px)}
 .rgn .main{scroll-margin-top:calc(var(--fixed-head-height,110px) + 12px)}
