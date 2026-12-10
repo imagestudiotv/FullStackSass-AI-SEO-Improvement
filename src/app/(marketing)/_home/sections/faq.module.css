@@ -29,14 +29,15 @@
 .rpf-section{display:flex;align-items:center;gap:10px;padding:24px 2px 9px;font-size:10px;letter-spacing:.15em;font-weight:850;color:#b75836;text-transform:uppercase}
 .rpf-section:after{content:"";height:1px;background:#eee9e4;flex:1}
 .rpf-section:first-child{padding-top:14px}
-:global(.dark) .rpf-faq{background:#181b18;border-color:#333832;color:#f3f1ec}
+/* Night mode in the step-34 blue-black (home.module.css: page #121518, cards #1e2226, raised #292e32, lines #33393d), not the olive #181b18 of the 11-03 design (2026-12-10). */
+:global(.dark) .rpf-faq{background:#121518;border-color:#33393d;color:#f3f1ec}
 :global(.dark) .rpf-intro h2,:global(.dark) .rpf-item summary,:global(.dark) .rpf-contact a{color:#f3f1ec}
-:global(.dark) .rpf-intro p,:global(.dark) .rpf-contact,:global(.dark) .rpf-answer{color:#b5b9af}
-:global(.dark) .rpf-list{background:#222621;border-color:#41463e;box-shadow:none}
-:global(.dark) .rpf-item{border-color:#3b4039}
-:global(.dark) .rpf-plus{border-color:#55594f;color:#b7beb0}
+:global(.dark) .rpf-intro p,:global(.dark) .rpf-contact,:global(.dark) .rpf-answer{color:#b3b8bb}
+:global(.dark) .rpf-list{background:#1e2226;border-color:#33393d;box-shadow:none}
+:global(.dark) .rpf-item{border-color:#33393d}
+:global(.dark) .rpf-plus{border-color:#474f54;color:#b3b8bb}
 :global(.dark) .rpf-item[open] .rpf-plus{background:#493226;border-color:#6f4731;color:#f5b18b}
-:global(.dark) .rpf-section:after{background:#40443c}
+:global(.dark) .rpf-section:after{background:#33393d}
 @media(max-width:960px){.rpf-faq-inner{gap:40px;grid-template-columns:minmax(215px,.68fr) minmax(0,1.32fr)}}
 @media(max-width:760px){.rpf-faq{padding:62px 17px 74px}.rpf-faq-inner{grid-template-columns:1fr;gap:30px}.rpf-intro{position:static;padding-top:0}.rpf-intro h2{font-size:36px;margin:11px 0 10px}.rpf-intro p{font-size:14px;margin-bottom:12px}.rpf-list{border-radius:18px;padding:5px 16px}.rpf-item summary{font-size:14px;min-height:61px;padding:12px 0}.rpf-answer{padding:0 5px 18px 0;font-size:13px}}
 @media(prefers-reduced-motion:reduce){.rpf-plus,.rpf-item summary{transition:none}}

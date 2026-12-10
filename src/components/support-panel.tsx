@@ -15,6 +15,26 @@ export const SUPPORT_PANEL_ATTRIBUTE = "data-support-panel";
 /** On <html> while Crisp's chatbox, opened from the panel, is in use. */
 export const SUPPORT_CHAT_ATTRIBUTE = "data-support-chat";
 
+/**
+ * On a phone the button waits below the first screen (client check,
+ * 2026-12-10: at 390px it cut off "No credit card required" and the "Improve
+ * my website" arrow in the /website-creation and /website-improvements
+ * heroes). Up to 740px, the width the Network's own phone bar uses below.
+ */
+export const SUPPORT_PHONE_MAX_WIDTH = 740;
+
+/**
+ * Whether the visitor has scrolled past the first screen, so the button can
+ * show on a phone without covering anything in a hero. A page too short to
+ * scroll a whole screen counts once it is scrolled to its end (and one that
+ * does not scroll at all, at once), so the button is never out of reach.
+ */
+export function pastFirstScreen({ scrollY, viewportHeight, pageHeight }: { scrollY: number; viewportHeight: number; pageHeight: number }): boolean {
+  const maxScroll = Math.max(0, pageHeight - viewportHeight);
+  // One pixel of slack: a browser can stop a fraction short of the end.
+  return scrollY + 1 >= Math.min(viewportHeight, maxScroll);
+}
+
 /** Where the panel's two ways lead: the Growth Copilot tool, and the contact page when there is no live chat. */
 export function supportLinks(locale: Locale) {
   return { contact: localePath(locale, "/contact"), copilot: localePath(locale, "/tools/growth-copilot") };
@@ -34,6 +54,12 @@ export function supportLinks(locale: Locale) {
  * The panel closes on its ×, Escape, a click outside and a new page; focus
  * goes to the × on opening and back to the button on closing (not after a
  * click outside, which has put the pointer elsewhere).
+ *
+ * On a phone (support-panel.module.css, up to SUPPORT_PHONE_MAX_WIDTH) the
+ * button is out of sight until the visitor has scrolled past the first
+ * screen (pastFirstScreen), and again back at the top. It stays on the page
+ * for keyboards and screen readers: a keyboard's focus shows it, and it is
+ * never hidden from the accessibility tree. Open, it stays in sight.
  */
 export function SupportPanel({ words }: { words: Record<Locale, SiteFrameWords["support"]> }) {
   const pathname = usePathname();
@@ -46,6 +72,8 @@ export function SupportPanel({ words }: { words: Record<Locale, SiteFrameWords["
   const panel = useRef<HTMLElement>(null);
   const id = useId();
   const panelId = `${id}-panel`;
+  // Until the browser has measured: the server's render, and a phone's first screen.
+  const [scrolledPast, setScrolledPast] = useState(false);
   const titleId = `${id}-title`;
 
   // A new page closes it.
@@ -81,6 +109,26 @@ export function SupportPanel({ words }: { words: Record<Locale, SiteFrameWords["
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [open]);
+
+  // Measured once a frame at most while scrolling, on resizing, and on each new page.
+  useEffect(() => {
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      setScrolledPast(pastFirstScreen({ scrollY: window.scrollY, viewportHeight: window.innerHeight, pageHeight: document.documentElement.scrollHeight }));
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(measure);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      if (frame) cancelAnimationFrame(frame);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     document.documentElement.setAttribute(SUPPORT_PANEL_ATTRIBUTE, "");
@@ -146,6 +194,7 @@ export function SupportPanel({ words }: { words: Record<Locale, SiteFrameWords["
         aria-label={open ? t.close : t.open}
         aria-controls={panelId}
         aria-expanded={open}
+        data-first-screen={!scrolledPast && !open ? "" : undefined}
         onClick={() => show(!open)}
       >
         <Image src="/images/repget-mark.png" alt="" width={34} height={34} />

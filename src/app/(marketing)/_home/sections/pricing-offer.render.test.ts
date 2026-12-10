@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -98,5 +100,27 @@ describe("Grow + Visibility on the homepage", () => {
     const withBundle = render("en", CATALOG);
     const without = render("en", CATALOG.filter((row) => row.tier !== "grow_visibility"));
     expect(withBundle.match(/<article/g)?.length).toBe(without.match(/<article/g)?.length);
+  });
+});
+
+/**
+ * The plans in the order the step-34 design draws them, on a phone too
+ * (client check, 2026-12-10): Free, Grow, Scale. Grow used to jump to the
+ * top on a phone (order:-1 on the featured card).
+ */
+describe("the homepage plans on a phone", () => {
+  it.each(LOCALES)("%s: Free, then Grow (featured), then Scale, in the page", (locale) => {
+    const html = render(locale, CATALOG);
+    const articles = [...html.matchAll(/<article [^>]*>/g)].map((m) => m[0]);
+    expect(articles).toHaveLength(3);
+    expect(articles[0]).toContain("rgp-free");
+    expect(articles[1]).toContain("rgp-featured");
+    const plans = [...html.matchAll(/plan%3D(grow|scale)\b/g)].map((m) => m[1]);
+    expect(plans).toEqual(["grow", "scale"]);
+  });
+
+  it("no rule moves a card out of that order", () => {
+    const css = readFileSync(join(__dirname, "pricing.module.css"), "utf8");
+    expect(css).not.toMatch(/[{;]\s*order\s*:/);
   });
 });

@@ -47,6 +47,12 @@ export type CopilotFounderReviewsCopy = {
     originalReview: string;
     /** The small line above each quote, by reviewer (lowercase name); a reviewer not listed has none. */
     tags: Record<string, string>;
+    /**
+     * The two buttons under the cards sit side by side on a 390px phone
+     * (step-34 design), so no language's pair is longer than the English
+     * (client check, 2026-12-10: Spanish, Italian, Romanian and German
+     * wrapped to two lines). copilot-founder-reviews.test.ts.
+     */
     showMore: string;
     showLess: string;
     allFeedback: string;
@@ -181,7 +187,7 @@ const es: CopilotFounderReviewsCopy = {
     },
     showMore: "Ver más opiniones",
     showLess: "Ver menos opiniones",
-    allFeedback: "Todas las opiniones de clientes",
+    allFeedback: "Todas las opiniones",
     videoTag: "Vídeo de la plataforma",
     uiLines: ["Más visible", "Mejor planificación", "Todos los canales conectados"],
     playLabel: "Reproducir el recorrido oficial por RepGet",
@@ -311,9 +317,9 @@ const it: CopilotFounderReviewsCopy = {
       "groweco": "SEO ORGANIZZATA",
       "lauren t.": "SLANCIO COSTANTE",
     },
-    showMore: "Mostra altre recensioni",
-    showLess: "Mostra meno recensioni",
-    allFeedback: "Tutte le opinioni dei clienti",
+    showMore: "Altre recensioni",
+    showLess: "Meno recensioni",
+    allFeedback: "Tutte le recensioni",
     videoTag: "Video della piattaforma",
     uiLines: ["Più visibile", "Pianificazione migliore", "Tutti i canali collegati"],
     playLabel: "Riproduca la presentazione ufficiale di RepGet",
@@ -377,9 +383,9 @@ const de: CopilotFounderReviewsCopy = {
       "groweco": "STRUKTURIERTES SEO",
       "lauren t.": "STETIGER SCHWUNG",
     },
-    showMore: "Mehr Bewertungen anzeigen",
-    showLess: "Weniger Bewertungen anzeigen",
-    allFeedback: "Alle Kundenstimmen",
+    showMore: "Mehr Bewertungen",
+    showLess: "Weniger Bewertungen",
+    allFeedback: "Alle Bewertungen",
     videoTag: "Plattform-Video",
     uiLines: ["Besser auffindbar", "Bessere Planung", "Alle Kanäle verbunden"],
     playLabel: "Offiziellen RepGet-Produktrundgang abspielen",
@@ -443,9 +449,9 @@ const ro: CopilotFounderReviewsCopy = {
       "groweco": "SEO ORGANIZAT",
       "lauren t.": "RITM CONSTANT",
     },
-    showMore: "Afișați mai multe recenzii",
-    showLess: "Afișați mai puține recenzii",
-    allFeedback: "Toate recenziile clienților",
+    showMore: "Mai multe recenzii",
+    showLess: "Mai puține recenzii",
+    allFeedback: "Toate recenziile",
     videoTag: "Videoclip despre platformă",
     uiLines: ["Mai ușor de găsit", "Planificare mai bună", "Toate canalele conectate"],
     playLabel: "Redați prezentarea oficială a produsului RepGet",

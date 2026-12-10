@@ -2,6 +2,7 @@ import { LegalPage } from "../legal-page";
 import { CookieSettingsButton } from "@/components/consent-banner";
 import { adsenseConfig } from "@/lib/ads/adsense-config";
 import { SUPPORT_EMAIL } from "@/lib/config/site";
+import { consentNoticeRegionOnly } from "@/lib/consent-region";
 import { consentMode } from "@/lib/google-analytics";
 import { metaPixelId } from "@/lib/meta-pixel";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
@@ -12,6 +13,13 @@ export const metadata = {
     "What data RepGet collects, why, how it is stored and protected, who we share it with, how long we keep it and your rights.",
   ...publicPageMetadata("/privacy"),
 };
+
+/**
+ * The cookie section's sentence for the EU-only cookie notice (owner-approved,
+ * 2026-12-10): said only while NEXT_PUBLIC_CONSENT_NOTICE_REGION=eu, the
+ * deployment where it is true (lib/consent-region.ts, "option B").
+ */
+const OUTSIDE_EU_COOKIES = "Outside the EU/EEA, the UK and Switzerland, cookies are on by default; you can turn them off any time in Cookie settings.";
 
 /**
  * Privacy policy.
@@ -32,8 +40,10 @@ export default function PrivacyPage() {
   const meta = metaPixelId() !== null;
   // The blog's AdSense units (components/ads/article-ads.tsx) are described only while AdSense is on.
   const ads = adsenseConfig(process.env).client !== null;
+  // The cookie notice only in the EU/EEA, the UK and Switzerland, consent granted by default elsewhere (lib/consent-region.ts).
+  const regionOnly = consentNoticeRegionOnly(process.env.NEXT_PUBLIC_CONSENT_NOTICE_REGION);
   return (
-    <LegalPage title="Privacy Policy" updated={ads ? "20 November 2026" : meta ? "18 November 2026" : "19 October 2026"}>
+    <LegalPage title="Privacy Policy" updated={regionOnly ? "10 December 2026" : ads ? "20 November 2026" : meta ? "18 November 2026" : "19 October 2026"}>
       <p>
         This policy explains what information RepGet (&quot;we&quot;,
         &quot;the service&quot;) collects, why we collect it, and what we do
@@ -362,6 +372,7 @@ export default function PrivacyPage() {
         link was opened and a one-way, keyed fingerprint of your network - never
         your address - and delete unused clicks after the link&apos;s window.
       </p>
+      {regionOnly ? <p>{OUTSIDE_EU_COOKIES}</p> : null}
       <p>
         You can change your answer at any time with &quot;Cookie
         settings&quot; at the bottom of every public page. Declining after

@@ -20,7 +20,7 @@
   background: #fff;
   box-shadow: 0 6px 22px #25170918;
   cursor: pointer;
-  transition: box-shadow 0.22s ease, transform 0.22s ease;
+  transition: box-shadow 0.22s ease, transform 0.22s ease, opacity 0.22s ease;
 }
 .launcher img {
   display: block;
@@ -210,6 +210,21 @@
   :global(body:has(.rgn .mobile-nav)) .launcher,
   :global(body:has(.rgn .mobile-nav)) .panel {
     display: none;
+  }
+}
+/*
+ * On a phone the button waits below the first screen (support-panel.tsx
+ * pastFirstScreen, SUPPORT_PHONE_MAX_WIDTH): at 390px it covered the
+ * /website-creation and /website-improvements heroes (client check,
+ * 2026-12-10). Out of sight, not out of reach: no display:none or
+ * visibility, so a keyboard can still focus it (and focus shows it) and a
+ * screen reader still finds it; only a finger cannot tap what it cannot see.
+ */
+@media (max-width: 740px) {
+  .launcher[data-first-screen]:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(16px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
