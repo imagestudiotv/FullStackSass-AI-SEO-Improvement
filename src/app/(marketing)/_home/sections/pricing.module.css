@@ -80,7 +80,7 @@
  .rgp-unified-row span{padding:7px 10px;font-size:10px}
  .rgp-grid{grid-template-columns:1fr;max-width:530px;gap:16px;margin:0 auto}
  .rgp-card{padding:28px 25px}
- .rgp-card.rgp-featured{transform:none;order:-1}
+ .rgp-card.rgp-featured{transform:none}
  .rgp-intro{min-height:0}
  .rgp-capacity{margin:14px 0 19px}
  .rgp-card ul{gap:11px;margin-bottom:25px}
