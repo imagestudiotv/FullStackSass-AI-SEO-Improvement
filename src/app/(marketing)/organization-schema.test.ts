@@ -56,6 +56,16 @@ describe("siteSchema", () => {
         height: 512,
       },
       contactPoint: { "@type": "ContactPoint", contactType: "customer support", email: "support@repget.com" },
+      sameAs: [
+        "https://www.facebook.com/repgetcom",
+        "https://www.instagram.com/repgetcom",
+        "https://www.tiktok.com/@repget",
+        "https://www.pinterest.com/repgetcom",
+        "https://www.youtube.com/@repget",
+        "https://x.com/repgetcom",
+        "https://bsky.app/profile/repget.bsky.social",
+        "https://www.linkedin.com/company/repget",
+      ],
     });
   });
 
@@ -115,7 +125,12 @@ describe("siteSchema", () => {
 
 describe("the Organization's sameAs (2026-12-08)", () => {
   it("is left out while RepGet has no official profiles listed, never filled with guesses", async () => {
+    vi.doMock("@/lib/config/site", async (original) => ({
+      ...(await original<typeof import("@/lib/config/site")>()),
+      REPGET_SAME_AS: [],
+    }));
     expect((await build())["@graph"][1]).not.toHaveProperty("sameAs");
+    vi.doUnmock("@/lib/config/site");
   });
 
   it("lists the official profiles from lib/config/site.ts once there are some", async () => {

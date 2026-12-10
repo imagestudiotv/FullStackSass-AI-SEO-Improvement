@@ -214,6 +214,7 @@ export default async function AdminArticlesPage({
                     </TableCell>
                     <TableCell>
                       <ArticleStatus status={row.status} />
+                      {row.failedBecause ? <p className="mt-1 max-w-48 text-xs text-muted-foreground">{row.failedBecause}</p> : null}
                     </TableCell>
                     <TableCell data-numeric className="hidden lg:table-cell">
                       {row.wordCount === null ? (

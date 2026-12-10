@@ -79,7 +79,8 @@ export function SuccessStoryView({ story, locale, preview = false }: { story: Su
     breadcrumbList(site, trail),
   ];
   // Sanitised on save; again here, as every blog page's body is, so a row written another way cannot carry a script.
-  const body = sanitizeHtml(story.bodyHtml, { siteHosts: blogSiteHosts() });
+  // RepGet's own writing, like the blog: every link followed (Daniel, 10 Dec 2026: "all links dofollow").
+  const body = sanitizeHtml(story.bodyHtml, { siteHosts: blogSiteHosts(), followAllLinks: true });
   const host = story.websiteUrl ? new URL(story.websiteUrl).hostname.replace(/^www\./, "") : null;
 
   return (
