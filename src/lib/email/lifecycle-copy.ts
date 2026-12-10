@@ -28,6 +28,7 @@ import { TRIAL_DAYS } from "@/lib/plans/features";
 export const LIFECYCLE_KINDS = [
   "welcome",
   "setup_reminder",
+  "confirm_reminder",
   "trial_started",
   "trial_progress",
   "trial_ending",
@@ -60,6 +61,8 @@ export type LifecycleKind = (typeof LIFECYCLE_KINDS)[number];
 export const ESSENTIAL: Record<LifecycleKind, boolean> = {
   welcome: true,
   setup_reminder: false,
+  // The account itself: nothing is written for their website until it is confirmed.
+  confirm_reminder: true,
   trial_started: true,
   trial_progress: false,
   trial_ending: true,
@@ -84,6 +87,8 @@ export const ESSENTIAL: Record<LifecycleKind, boolean> = {
 export type LifecycleEmail =
   | { kind: "welcome"; invited: boolean }
   | { kind: "setup_reminder" }
+  /** 1 hour, then 24 hours, after sign-up (lifecycle-confirm-reminder); `last` is the 24-hour one. */
+  | { kind: "confirm_reminder"; domain: string; last: boolean }
   | { kind: "trial_started"; websiteId: string; domain: string; plan: string; endsOn: Date; provider: "stripe" | "paypal" }
   | {
       kind: "trial_progress";
@@ -176,6 +181,7 @@ type BaseCopy = {
   unsubscribe: string;
   welcome: { subject: string; heading: string; preheader: string; intro: string; next: string; nextInvited: string; button: string };
   setup_reminder: { subject: string; heading: string; preheader: string; body: string; button: string };
+  confirm_reminder: { subject: string; heading: string; preheader: string; body: string; code: string; last: string; button: string };
   trial_started: {
     subject: string;
     heading: string;
@@ -299,6 +305,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       preheader: "It takes a few minutes.",
       body: "You created your RepGet account a little while ago, but no website has been added yet. Add it now: RepGet checks it and plans your first articles.",
       button: "Add your website",
+    },
+    confirm_reminder: {
+      subject: "Confirm your email so RepGet can start writing for {domain}",
+      heading: "One step left: confirm your email",
+      preheader: "Your first article follows within about 10 minutes.",
+      body: "You added {domain} to RepGet, but your email address is not confirmed yet, so nothing has been written for it. Sign in and confirm your address: RepGet then plans your content and writes your first article, usually within about 10 minutes.",
+      code: "After you sign in, press the button to receive a 6-digit code by email and type it on the page. No email? Check your spam folder, or ask for a new code on the same page.",
+      last: "This is the last reminder about this.",
+      button: "Confirm my email",
     },
     trial_started: {
       subject: "Your free trial has started",
@@ -458,6 +473,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       body: "Creó su cuenta de RepGet hace un rato, pero todavía no ha añadido ningún sitio web. Añádalo ahora: RepGet lo revisa y planifica sus primeros artículos.",
       button: "Añadir su sitio web",
     },
+    confirm_reminder: {
+      subject: "Confirma tu email para que RepGet empiece a escribir para {domain}",
+      heading: "Te queda un paso: confirma tu email",
+      preheader: "Tu primer artículo llega en unos 10 minutos.",
+      body: "Has añadido {domain} a RepGet, pero tu dirección de email aún no está confirmada, así que todavía no se ha escrito nada para ella. Inicia sesión y confirma tu dirección: RepGet planifica tu contenido y escribe tu primer artículo, normalmente en unos 10 minutos.",
+      code: "Después de iniciar sesión, pulsa el botón para recibir un código de 6 cifras por email y escríbelo en la página. ¿No te llega? Revisa la carpeta de spam o pide un código nuevo en la misma página.",
+      last: "Este es el último recordatorio sobre esto.",
+      button: "Confirmar mi email",
+    },
     trial_started: {
       subject: "Su prueba gratuita ha empezado",
       heading: "Su prueba gratuita ha empezado",
@@ -615,6 +639,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       preheader: "Cela prend quelques minutes.",
       body: "Vous avez créé votre compte RepGet il y a peu, mais aucun site n’a encore été ajouté. Ajoutez-le maintenant : RepGet l’analyse et planifie vos premiers articles.",
       button: "Ajouter votre site",
+    },
+    confirm_reminder: {
+      subject: "Confirmez votre e-mail pour que RepGet commence à écrire pour {domain}",
+      heading: "Plus qu'une étape : confirmez votre e-mail",
+      preheader: "Votre premier article suit en 10 minutes environ.",
+      body: "Vous avez ajouté {domain} à RepGet, mais votre adresse e-mail n'est pas encore confirmée : rien n'a donc encore été écrit pour ce site. Connectez-vous et confirmez votre adresse : RepGet planifie alors votre contenu et écrit votre premier article, généralement en 10 minutes environ.",
+      code: "Une fois connecté, appuyez sur le bouton pour recevoir un code à 6 chiffres par e-mail, puis saisissez-le sur la page. Pas d'e-mail ? Vérifiez vos spams, ou demandez un nouveau code sur la même page.",
+      last: "C'est le dernier rappel à ce sujet.",
+      button: "Confirmer mon e-mail",
     },
     trial_started: {
       subject: "Votre essai gratuit a commencé",
@@ -774,6 +807,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       body: "Ha creato il Suo account RepGet poco fa, ma non ha ancora aggiunto nessun sito. Lo aggiunga ora: RepGet lo analizza e pianifica i Suoi primi articoli.",
       button: "Aggiungi il Suo sito",
     },
+    confirm_reminder: {
+      subject: "Conferma la tua email perché RepGet inizi a scrivere per {domain}",
+      heading: "Manca un passo: conferma la tua email",
+      preheader: "Il tuo primo articolo arriva in circa 10 minuti.",
+      body: "Hai aggiunto {domain} a RepGet, ma il tuo indirizzo email non è ancora confermato, quindi non è stato scritto ancora nulla. Accedi e conferma il tuo indirizzo: RepGet pianifica i tuoi contenuti e scrive il tuo primo articolo, di solito in circa 10 minuti.",
+      code: "Dopo l'accesso, premi il pulsante per ricevere un codice di 6 cifre via email e inseriscilo nella pagina. Nessuna email? Controlla la cartella spam, oppure chiedi un nuovo codice nella stessa pagina.",
+      last: "Questo è l'ultimo promemoria.",
+      button: "Conferma la mia email",
+    },
     trial_started: {
       subject: "La Sua prova gratuita è iniziata",
       heading: "La Sua prova gratuita è iniziata",
@@ -932,6 +974,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       body: "Sie haben Ihr RepGet-Konto vor Kurzem erstellt, aber noch keine Website hinzugefügt. Fügen Sie sie jetzt hinzu: RepGet prüft sie und plant Ihre ersten Artikel.",
       button: "Website hinzufügen",
     },
+    confirm_reminder: {
+      subject: "Bestätigen Sie Ihre E-Mail, damit RepGet für {domain} schreiben kann",
+      heading: "Nur noch ein Schritt: Bestätigen Sie Ihre E-Mail",
+      preheader: "Ihr erster Artikel folgt in etwa 10 Minuten.",
+      body: "Sie haben {domain} zu RepGet hinzugefügt, aber Ihre E-Mail-Adresse ist noch nicht bestätigt. Deshalb wurde noch nichts dafür geschrieben. Melden Sie sich an und bestätigen Sie Ihre Adresse: RepGet plant dann Ihre Inhalte und schreibt Ihren ersten Artikel, meist innerhalb von etwa 10 Minuten.",
+      code: "Nach der Anmeldung drücken Sie die Schaltfläche, um einen 6-stelligen Code per E-Mail zu erhalten, und geben ihn auf der Seite ein. Keine E-Mail? Sehen Sie im Spam-Ordner nach oder fordern Sie auf derselben Seite einen neuen Code an.",
+      last: "Dies ist die letzte Erinnerung dazu.",
+      button: "E-Mail bestätigen",
+    },
     trial_started: {
       subject: "Ihre kostenlose Testphase hat begonnen",
       heading: "Ihre kostenlose Testphase hat begonnen",
@@ -1089,6 +1140,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       preheader: "Durează doar câteva minute.",
       body: "Ați creat contul RepGet de puțin timp, dar încă nu ați adăugat niciun site. Adăugați-l acum: RepGet îl analizează și vă planifică primele articole.",
       button: "Adăugați site-ul",
+    },
+    confirm_reminder: {
+      subject: "Confirmă emailul ca RepGet să înceapă să scrie pentru {domain}",
+      heading: "Mai e un pas: confirmă-ți emailul",
+      preheader: "Primul tău articol urmează în aproximativ 10 minute.",
+      body: "Ai adăugat {domain} în RepGet, dar adresa ta de email nu este încă confirmată, așa că încă nu s-a scris nimic pentru site. Autentifică-te și confirmă adresa: RepGet îți planifică apoi conținutul și scrie primul articol, de obicei în aproximativ 10 minute.",
+      code: "După autentificare, apasă butonul ca să primești pe email un cod de 6 cifre și introdu-l pe pagină. Nu ai primit emailul? Verifică folderul spam sau cere un cod nou pe aceeași pagină.",
+      last: "Acesta este ultimul memento despre acest lucru.",
+      button: "Confirmă emailul",
     },
     trial_started: {
       subject: "Perioada de probă gratuită a început",
@@ -1291,6 +1351,22 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
         preheader: c.preheader,
         paragraphs: [c.body],
         button: { label: c.button, path: "/onboarding" },
+      };
+    }
+    case "confirm_reminder": {
+      const c = copy.confirm_reminder;
+      const values = { domain: email.domain };
+      return {
+        subject: format(c.subject, values),
+        heading: c.heading,
+        preheader: c.preheader,
+        paragraphs: [format(c.body, values), c.code, ...(email.last ? [c.last] : [])],
+        /*
+          No code and no sign-in link in it (lib/email/otp.ts: codes only, typed
+          into the page). Sign-in leads on to the plan step, which sends a fresh
+          code - one sent now would have expired long before it is read.
+        */
+        button: { label: c.button, path: `/sign-in?next=${encodeURIComponent("/onboarding/plan")}` },
       };
     }
     case "trial_started": {

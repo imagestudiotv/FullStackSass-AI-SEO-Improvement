@@ -23,8 +23,14 @@ const inngestMock = vi.hoisted(() => ({
 vi.mock("@/inngest/client", () => ({ inngest: inngestMock }));
 vi.mock("@/lib/notifications/create", () => ({ notify: vi.fn() }));
 vi.mock("@/lib/email/send", () => ({ sendEmail: vi.fn(async () => ({ ok: true })) }));
+vi.mock("@/lib/admin/guard", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/admin/guard")>()),
+  requireAdmin: vi.fn(async () => ({ userId: "admin", email: "ops@repget.test" })),
+}));
+vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 import { firstContentPlan } from "@/inngest/functions/first-content-plan";
+import { adminStartFree } from "@/lib/admin/start-free";
 import { firstArticleStatus } from "@/lib/articles/first-article-status";
 import { sendEmail } from "@/lib/email/send";
 import { GAVE_UP_ACTION } from "@/lib/keywords/first-plan-alert";
@@ -214,5 +220,34 @@ describe("the every-10-minutes sweep", () => {
     expect(mine[0][0].to).toBe("team@repget.test");
     const audit = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, site.websiteId));
     expect(audit.map((row) => row.action)).toEqual([GAVE_UP_ACTION]);
+  });
+});
+
+describe("Admin -> Websites: Start Free now (owner + Daniel, 2026-12-10)", () => {
+  it("starts Free for an unconfirmed owner's website, asks for its first content plan, and logs it", async () => {
+    const site = await unpaid(false);
+    expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "email_unconfirmed" });
+    expect(await adminStartFree(site.websiteId)).toEqual({ ok: true, data: { planning: true } });
+    expect(await isFreePlanWebsite(site.websiteId)).toBe(true);
+    expect(await researchJobs(site.websiteId)).toBe(1);
+    // The plan step still offers the paid plans next to it.
+    expect(await autoStartedFree(site.websiteId)).toBe(true);
+    const audit = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, site.websiteId));
+    expect(audit.map((row) => [row.action, row.actorEmail])).toEqual([["website.free_started_by_admin", "ops@repget.test"]]);
+    // A second press changes nothing.
+    expect(await adminStartFree(site.websiteId)).toEqual({ ok: false, error: "Free was not started: It is on Free already." });
+  });
+
+  it("keeps every Free rule: not a second Free website in a workspace", async () => {
+    const site = await unpaid(false);
+    const [other] = await test.db
+      .insert(websites)
+      .values({ organizationId: site.orgId, url: `https://second-${site.orgId}.example`, domain: `second-${site.orgId}.example`, status: "ready" })
+      .returning({ websiteId: websites.id });
+    expect(await adminStartFree(site.websiteId)).toMatchObject({ ok: true });
+    expect(await adminStartFree(other.websiteId)).toEqual({
+      ok: false,
+      error: "Free was not started: Its workspace already has another website on Free (one Free website per workspace).",
+    });
   });
 });

@@ -48,6 +48,12 @@ import { isPlatformDomain } from "@/lib/websites/platform-domains";
  * A plan bought later wins as always (lib/usage.ts resolvePlan), and the plan
  * step keeps offering the paid plans to a website whose Free started this way
  * (autoStartedFree).
+ *
+ * BY AN ADMINISTRATOR (owner + Daniel, 2026-12-10). A real business that
+ * could not finish the email step waited with nothing written. Admin ->
+ * Websites "Start Free now" (lib/admin/start-free.ts) calls this with
+ * byAdmin: only the finished-sign-up check and the auto_free switch are
+ * skipped. Every other rule above stays, and so do the Free rules.
  */
 
 /** A checkout opened this recently means the customer is paying: wait. */
@@ -71,8 +77,12 @@ export type AutoFreeOutcome =
   | "platform_domain"
   | StartFreePlanRefusal;
 
-export async function startFreeAutomatically(websiteId: string, now: Date = new Date()): Promise<AutoFreeOutcome> {
-  if (!(await firstArticleSettingOn("auto_free"))) return "off";
+export async function startFreeAutomatically(
+  websiteId: string,
+  now: Date = new Date(),
+  options: { byAdmin?: boolean } = {},
+): Promise<AutoFreeOutcome> {
+  if (!options.byAdmin && !(await firstArticleSettingOn("auto_free"))) return "off";
 
   const [site] = await db
     .select({ id: websites.id, organizationId: websites.organizationId, status: websites.status, domain: websites.domain })
@@ -108,7 +118,7 @@ export async function startFreeAutomatically(websiteId: string, now: Date = new 
     )
     .limit(1);
   if (paying) return "paying";
-  if (!(await signUpFinished(site.organizationId, site.id))) return "sign_up_unfinished";
+  if (!options.byAdmin && !(await signUpFinished(site.organizationId, site.id))) return "sign_up_unfinished";
 
   // Recorded as the workspace's owner's start, as if they had pressed it.
   const [owner] = await db
