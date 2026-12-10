@@ -932,13 +932,20 @@
   .rt-card {
     padding: 17px;
   }
-  /* Side by side in English; a longer translation still wraps rather than overflow. */
+  /*
+   * Side by side on a 390px phone in every language (client check,
+   * 2026-12-10): 13px sides and 8px between, with labels no longer than the
+   * English (lib/i18n/home/copilot-founder-reviews.ts). Measured at 390px:
+   * the widest pair, English with "Show fewer reviews", 330px of 354px. A
+   * wider system font still wraps rather than overflow.
+   */
   .rt-actions {
-    gap: 10px;
+    gap: 8px;
   }
   .rt-showmore,
   .rt-all-reviews {
-    padding: 10px 16px;
+    padding: 10px 13px;
+    gap: 6px;
   }
 }
 /* The design's grid (.rg27-wrap / .rg27-reviews-grid): 1210px, three equal columns 18px apart, cards 15px apart. */
