@@ -108,6 +108,10 @@ async function write(websiteId: string) {
   await test.client.query("update articles set status = 'draft', body_html = '<p>x</p>' where website_id = $1 and status = 'queued'", [websiteId]);
   await test.client.query("update calendar_items ci set status = 'generated' from articles a where a.calendar_item_id = ci.id and a.website_id = $1 and a.status = 'draft'", [websiteId]);
 }
+/** The customer published everything written: found live on their website (lib/plans/free-publish-hold.ts). */
+async function publish(websiteId: string) {
+  await test.client.query("update articles set published_url = 'https://example.test/' || id, first_live_at = now() where website_id = $1 and body_html is not null", [websiteId]);
+}
 async function fail(websiteId: string, spent = true) {
   await test.client.query("update articles set status = 'failed', updated_at = $2 where website_id = $1 and status = 'queued'", [websiteId, new Date().toISOString()]);
   await test.client.query(`update spend_reservations set state = '${spent ? "consumed" : "released"}' where website_id = $1 and state = 'reserved'`, [websiteId]);
@@ -160,6 +164,8 @@ describe("Free: the first article at once, then one a week", () => {
       for (const hour of ["06:00", "14:00"]) {
         await runAt(`${day}T${hour}:00Z`, websiteId);
         await write(websiteId);
+        // Published as they come: what this test is about is the pace, not the publish-first hold.
+        await publish(websiteId);
       }
     }
     expect(await startedOn(websiteId)).toEqual({ "2026-11-21": 1, "2026-11-28": 1, "2026-12-05": 1, "2026-12-12": 1 });
@@ -227,6 +233,7 @@ describe("Free: the first article at once, then one a week", () => {
     for (const day of ["2026-11-01", "2026-11-08", "2026-11-15", "2026-11-22"]) {
       await runAt(`${day}T06:00:00Z`, websiteId);
       await write(websiteId);
+      await publish(websiteId);
     }
     expect(await written(websiteId)).toBe(4);
     for (const at of ["2026-11-29T06:00:00Z", "2026-11-29T14:00:00Z", "2026-11-30T06:00:00Z"]) await runAt(at, websiteId);
@@ -236,6 +243,56 @@ describe("Free: the first article at once, then one a week", () => {
     // The new month: one again.
     await runAt("2026-12-01T06:00:00Z", websiteId);
     expect(await written(websiteId)).toBe(5);
+  });
+});
+
+describe("Free: nothing new while 2 written articles wait to be published (Daniel, 10 Dec 2026)", () => {
+  it("stops after 2 unpublished articles, failed ones included in the stop, and goes on once one is live", async () => {
+    const { websiteId } = await free();
+    await plan(websiteId, "2026-11-21", 4);
+    await runAt("2026-11-21T06:00:00Z", websiteId);
+    await write(websiteId);
+    await runAt("2026-11-28T06:00:00Z", websiteId);
+    await write(websiteId);
+    expect(await written(websiteId)).toBe(2);
+
+    // A week later and the week after: the pace has room, the hold does not.
+    for (const at of ["2026-12-05T06:00:00Z", "2026-12-05T14:00:00Z", "2026-12-12T06:00:00Z"]) await runAt(at, websiteId);
+    expect(await written(websiteId)).toBe(2);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ websiteId, waiting: 2 }),
+      "Free website's written articles are waiting to be published - nothing new started",
+    );
+
+    // The customer publishes one, and the daily check finds it.
+    await test.client.query("update articles set published_url = 'https://example.test/one', first_live_at = now() where id = (select id from articles where website_id = $1 order by created_at limit 1)", [websiteId]);
+    await runAt("2026-12-13T06:00:00Z", websiteId);
+    expect(await written(websiteId)).toBe(3);
+  });
+
+  it("does not try a failed article again while held", async () => {
+    const { websiteId } = await free();
+    await plan(websiteId, "2026-11-21", 4);
+    await runAt("2026-11-21T06:00:00Z", websiteId);
+    await write(websiteId);
+    await runAt("2026-11-28T06:00:00Z", websiteId);
+    await write(websiteId);
+    // A third written by hand, which failed.
+    const [item] = await test.db.select().from(calendarItems).where(and(eq(calendarItems.websiteId, websiteId), eq(calendarItems.status, "planned"))).limit(1);
+    await test.db.insert(articles).values({ websiteId, calendarItemId: item!.id, title: "Failed", status: "failed" });
+    await test.client.query("update articles set updated_at = '2026-11-29T00:00:00Z' where website_id = $1 and status = 'failed'", [websiteId]);
+    await runAt("2026-12-05T06:00:00Z", websiteId);
+    expect((await rows(websiteId)).map((row) => row.status).sort()).toEqual(["draft", "draft", "failed"]);
+  });
+
+  it("never holds a paying website", async () => {
+    const { websiteId } = await paid(30);
+    await plan(websiteId, "2026-11-21", 4);
+    for (const day of ["2026-11-21", "2026-11-22", "2026-11-23"]) {
+      await runAt(`${day}T06:00:00Z`, websiteId);
+      await write(websiteId);
+    }
+    expect(await written(websiteId)).toBe(3);
   });
 });
 

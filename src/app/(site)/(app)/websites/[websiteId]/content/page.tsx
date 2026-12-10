@@ -1,4 +1,6 @@
+import { FreePlanNotice } from "@/components/free-plan/free-plan-notice";
 import { PageHeader } from "@/components/ui/page-header";
+import { freePublishHold } from "@/lib/plans/free-publish-hold";
 import { requireWebsitePage } from "@/lib/tenant";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { listArticles } from "@/lib/articles/actions";
@@ -56,13 +58,15 @@ export default async function WebsiteContentPage({
   // judged on this website alone and, if its owner's plan has lapsed, is
   // sent to the dashboard to be told so - never into the owner's checkout.
   await requireWebsitePlan(ctx);
-  const [keywords, calendar, articles, allowance, queue] = await Promise.all([
+  const [keywords, calendar, articles, allowance, queue, hold] = await Promise.all([
     listKeywords(site.id),
     listCalendar(site.id),
     listArticles(site.id),
     articlesToPlan(site.id),
     // Authorised above (requireWebsitePage): the queue takes the id as given.
     queueOrEmpty(site.id),
+    // Free with its written articles waiting to be published: why nothing new is written (lib/plans/free-publish-hold.ts).
+    freePublishHold(site.id),
   ]);
 
   return (
@@ -70,6 +74,7 @@ export default async function WebsiteContentPage({
       {/* The page's heading first, then the research notice (outside review, 2026-11-27: it opened on the banner, with no heading). */}
       <PageHeader title={t.app.nav.plannedArticles} />
       <ResearchStatus mode={researchMode(site.id)} locale={locale} />
+      {hold.held ? <FreePlanNotice locale={locale} reason="publishFirst" websiteId={site.id} source="content:publish-first" className="mb-4" /> : null}
       <ResearchTabs
         // A new ?tab / ?filter (a link from the dashboard while already here) opens on it.
         key={`${initialTab ?? ""}:${initialFilter ?? ""}`}

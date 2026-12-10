@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import type { ArticleRow } from "@/lib/articles/actions";
 import { generateFromCalendarItem } from "@/lib/articles/actions";
+import { localiseFreePlanMessage } from "@/lib/plans/free-plan";
 import { CALENDAR_FILTERS, matchesCalendarFilter, sortByQueue, type CalendarFilter } from "@/lib/articles/publishing-filters";
 import type { QueueState } from "@/lib/articles/publishing-queue-state";
 import { plural } from "@/lib/i18n/format";
@@ -267,7 +268,8 @@ export function ContentCalendar({
       const result = await generateFromCalendarItem(websiteId, id);
       setBusyId(null);
       if (!result.ok) {
-        toast.error(result.error);
+        // A Free refusal in the reader's language (lib/plans/free-plan.ts).
+        toast.error(localiseFreePlanMessage(result.error, locale));
         return;
       }
       toast.success(t.writingStarted);

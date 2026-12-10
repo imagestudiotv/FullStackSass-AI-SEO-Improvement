@@ -150,6 +150,8 @@ export const FREE_PLAN_LOCKED = freePlanMessage("upgradeTitle");
 export const FREE_PLAN_PAUSED = freePlanMessage("paused");
 /** The same, for the day's budget of every Free website together (or the kill switch). */
 export const FREE_PLAN_PAUSED_TODAY = freePlanMessage("pausedToday");
+/** Free's written articles are waiting to be published: no new one until one is live (lib/plans/free-publish-hold.ts). */
+export const FREE_PLAN_PUBLISH_FIRST = freePlanMessage("publishFirst");
 
 /** A server's English Free line in the reader's language; any other text unchanged. */
 export function localiseFreePlanMessage(message: string, locale: Locale): string {

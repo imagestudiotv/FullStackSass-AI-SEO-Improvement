@@ -39,6 +39,7 @@ export const LIFECYCLE_KINDS = [
   "first_article_ready",
   "article_published",
   "article_failed",
+  "free_publish_hold",
   "video_views",
   "referral_reward",
   "weekly_summary",
@@ -73,6 +74,8 @@ export const ESSENTIAL: Record<LifecycleKind, boolean> = {
   first_article_ready: false,
   article_published: false,
   article_failed: true,
+  // Writing stopped for their website: the service changed, and how to restart it.
+  free_publish_hold: true,
   video_views: false,
   referral_reward: true,
   weekly_summary: false,
@@ -137,6 +140,8 @@ export type LifecycleEmail =
     }
   | { kind: "article_published"; websiteId: string; articleId: string; domain: string; title: string; url: string }
   | { kind: "article_failed"; websiteId: string; articleId: string; domain: string; title: string; error: string | null }
+  /** Free's written articles all wait to be published, so no new one is written (lib/plans/free-publish-hold.ts). */
+  | { kind: "free_publish_hold"; websiteId: string; domain: string; waiting: number }
   | { kind: "video_views"; websiteId: string; domain: string; title: string; views: number }
   | { kind: "referral_reward"; credits: number }
   | {
@@ -251,6 +256,7 @@ type BaseCopy = {
   };
   article_published: { subject: string; heading: string; preheader: string; body: string; live: string; button: string };
   article_failed: { subject: string; heading: string; preheader: string; body: string; details: string; next: string; button: string };
+  free_publish_hold: { subject: string; heading: string; preheader: string; body: string; how: string; upgrade: string; button: string };
   video_views: { subject: string; heading: string; preheader: string; body: string; button: string };
   referral_reward: { subject: string; heading: string; preheader: string; body: string; button: string };
   weekly_summary: {
@@ -409,6 +415,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       details: "What the website answered: {error}",
       next: "Open the article to see what happened and publish it again.",
       button: "See what happened",
+    },
+    free_publish_hold: {
+      subject: "Publish an article to keep getting new ones for {domain}",
+      heading: "Your articles are waiting to be published",
+      preheader: "New articles start again as soon as one is live.",
+      body: "RepGet has written {count} articles for {domain} that are not on your website yet. On the Free plan, new articles are written once one of them is published, so nothing new is being written for now.",
+      how: "Publish one of them on your website. RepGet checks your website every day and starts writing again as soon as it finds the article. Already published it? Open the article in RepGet and paste its link.",
+      upgrade: "Paid plans write without this limit and start with a {days}-day free trial.",
+      button: "See my articles",
     },
     video_views: {
       subject: "Your video passed {views} views",
@@ -577,6 +592,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       next: "Abra el artículo para ver qué ha pasado y vuelva a publicarlo.",
       button: "Ver qué ha pasado",
     },
+    free_publish_hold: {
+      subject: "Publique un artículo para seguir recibiendo nuevos para {domain}",
+      heading: "Sus artículos esperan a ser publicados",
+      preheader: "Los artículos nuevos vuelven en cuanto uno esté publicado.",
+      body: "RepGet ha escrito {count} artículos para {domain} que aún no están en su web. En el plan Free, los artículos nuevos se escriben cuando uno de ellos está publicado, así que por ahora no se escribe nada nuevo.",
+      how: "Publique uno de ellos en su web. RepGet revisa su web cada día y vuelve a escribir en cuanto encuentra el artículo. ¿Ya lo ha publicado? Abra el artículo en RepGet y pegue su enlace.",
+      upgrade: "Los planes de pago escriben sin este límite y empiezan con una prueba gratuita de {days} días.",
+      button: "Ver mis artículos",
+    },
     video_views: {
       subject: "Su vídeo ha superado las {views} visualizaciones",
       heading: "{views} visualizaciones",
@@ -743,6 +767,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       details: "Réponse du site : {error}",
       next: "Ouvrez l’article pour voir ce qui s’est passé et publiez-le à nouveau.",
       button: "Voir ce qui s’est passé",
+    },
+    free_publish_hold: {
+      subject: "Publiez un article pour continuer à en recevoir pour {domain}",
+      heading: "Vos articles attendent d'être publiés",
+      preheader: "Les nouveaux articles reprennent dès que l'un d'eux est en ligne.",
+      body: "RepGet a écrit {count} articles pour {domain} qui ne sont pas encore sur votre site. Avec le plan Free, de nouveaux articles sont écrits dès que l'un d'eux est publié : rien de nouveau n'est donc écrit pour l'instant.",
+      how: "Publiez l'un d'eux sur votre site. RepGet vérifie votre site chaque jour et reprend l'écriture dès qu'il trouve l'article. Déjà publié ? Ouvrez l'article dans RepGet et collez son lien.",
+      upgrade: "Les plans payants écrivent sans cette limite et commencent par un essai gratuit de {days} jours.",
+      button: "Voir mes articles",
     },
     video_views: {
       subject: "Votre vidéo a dépassé {views} vues",
@@ -911,6 +944,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       next: "Apra l’articolo per vedere cosa è successo e lo pubblichi di nuovo.",
       button: "Vedi cosa è successo",
     },
+    free_publish_hold: {
+      subject: "Pubblichi un articolo per continuare a riceverne di nuovi per {domain}",
+      heading: "I suoi articoli aspettano di essere pubblicati",
+      preheader: "I nuovi articoli ripartono appena uno è online.",
+      body: "RepGet ha scritto {count} articoli per {domain} che non sono ancora sul suo sito. Con il piano Free, i nuovi articoli vengono scritti quando uno di questi è pubblicato, quindi per ora non viene scritto nulla di nuovo.",
+      how: "Pubblichi uno di questi sul suo sito. RepGet controlla il suo sito ogni giorno e riprende a scrivere appena trova l'articolo. L'ha già pubblicato? Apra l'articolo in RepGet e incolli il link.",
+      upgrade: "I piani a pagamento scrivono senza questo limite e iniziano con una prova gratuita di {days} giorni.",
+      button: "Vedi i miei articoli",
+    },
     video_views: {
       subject: "Il Suo video ha superato {views} visualizzazioni",
       heading: "{views} visualizzazioni",
@@ -1078,6 +1120,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       next: "Öffnen Sie den Artikel, um zu sehen, was passiert ist, und veröffentlichen Sie ihn erneut.",
       button: "Details ansehen",
     },
+    free_publish_hold: {
+      subject: "Veröffentlichen Sie einen Artikel, um weiter neue für {domain} zu erhalten",
+      heading: "Ihre Artikel warten auf die Veröffentlichung",
+      preheader: "Neue Artikel kommen wieder, sobald einer live ist.",
+      body: "RepGet hat {count} Artikel für {domain} geschrieben, die noch nicht auf Ihrer Website sind. Im Free-Plan werden neue Artikel geschrieben, sobald einer davon veröffentlicht ist. Deshalb wird gerade nichts Neues geschrieben.",
+      how: "Veröffentlichen Sie einen davon auf Ihrer Website. RepGet prüft Ihre Website jeden Tag und schreibt weiter, sobald es den Artikel findet. Schon veröffentlicht? Öffnen Sie den Artikel in RepGet und fügen Sie den Link ein.",
+      upgrade: "Bezahlte Pläne schreiben ohne diese Grenze und beginnen mit einer {days}-tägigen kostenlosen Testphase.",
+      button: "Meine Artikel ansehen",
+    },
     video_views: {
       subject: "Ihr Video hat {views} Aufrufe überschritten",
       heading: "{views} Aufrufe",
@@ -1244,6 +1295,15 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
       details: "Răspunsul site-ului: {error}",
       next: "Deschideți articolul pentru a vedea ce s-a întâmplat și publicați-l din nou.",
       button: "Vedeți ce s-a întâmplat",
+    },
+    free_publish_hold: {
+      subject: "Publicați un articol ca să primiți în continuare articole noi pentru {domain}",
+      heading: "Articolele dumneavoastră așteaptă să fie publicate",
+      preheader: "Articolele noi revin imediat ce unul este live.",
+      body: "RepGet a scris {count} articole pentru {domain} care nu sunt încă pe site-ul dumneavoastră. În planul Free, articolele noi se scriu după ce unul dintre ele este publicat, așa că deocamdată nu se scrie nimic nou.",
+      how: "Publicați unul dintre ele pe site. RepGet verifică site-ul în fiecare zi și reîncepe să scrie imediat ce găsește articolul. L-ați publicat deja? Deschideți articolul în RepGet și lipiți linkul lui.",
+      upgrade: "Planurile plătite scriu fără această limită și încep cu o perioadă de probă gratuită de {days} zile.",
+      button: "Vezi articolele mele",
     },
     video_views: {
       subject: "Videoclipul dumneavoastră a depășit {views} de vizualizări",
@@ -1496,6 +1556,18 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
         preheader: format(c.preheader, values),
         paragraphs: [format(c.body, values), ...(email.error ? [format(c.details, values)] : []), c.next],
         button: { label: c.button, path: `/websites/${email.websiteId}/articles/${email.articleId}` },
+      };
+    }
+    case "free_publish_hold": {
+      const c = copy.free_publish_hold;
+      const values = { domain: email.domain, count: formatNumber(email.waiting, locale), days: TRIAL_DAYS };
+      return {
+        subject: format(c.subject, values),
+        heading: c.heading,
+        preheader: c.preheader,
+        paragraphs: [format(c.body, values), c.how, format(c.upgrade, values)],
+        // The Articles tab, on the ones ready to publish.
+        button: { label: c.button, path: `/websites/${email.websiteId}/content?tab=articles&filter=ready` },
       };
     }
     case "video_views": {

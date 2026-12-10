@@ -7,7 +7,7 @@ import { freePlanValues } from "@/lib/plans/free-plan";
 
 import { UpgradeLink } from "./upgrade-link";
 
-type NoticeKey = "onFree" | "lockedVideos" | "lockedAutomation" | "articlesUsed" | "postsUsed" | "auditUsed" | "snapshotUsed" | "copilotUsed" | "termsUsed" | "paused";
+type NoticeKey = "onFree" | "lockedVideos" | "lockedAutomation" | "articlesUsed" | "postsUsed" | "auditUsed" | "snapshotUsed" | "copilotUsed" | "termsUsed" | "paused" | "publishFirst";
 
 /**
  * The Free plan's upgrade prompt, inline where the locked feature or the
