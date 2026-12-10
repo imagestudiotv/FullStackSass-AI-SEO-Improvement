@@ -670,11 +670,11 @@
   background: #faf5f0;
 }
 
-/* Dark mode */
+/* Night mode in the step-34 blue-black (home.module.css: page #121518, cards #1e2226, raised #292e32, lines #33393d), not the olive #181b18 of the 11-03 design (2026-12-10). */
 :global(.dark) .rt-testimonials {
   background:
     radial-gradient(ellipse at 50% 35%, rgba(231, 113, 58, 0.09), transparent 59%),
-    #181b18;
+    #121518;
   color: #f2f1eb;
 }
 :global(.dark) .rt-testimonials h2,
@@ -684,48 +684,48 @@
 }
 :global(.dark) .rt-section-lead,
 :global(.dark) .rt-social-proof {
-  color: #b9b9ad;
+  color: #b3b8bb;
 }
 :global(.dark) .rt-social-proof strong {
   color: #f4f1ec;
 }
 :global(.dark) .rt-social-line {
-  background: #454a42;
+  background: #33393d;
 }
 :global(.dark) .rt-card,
 :global(.dark) .rt-video-card,
 :global(.dark) .rt-pill {
-  background: #252924;
-  border-color: #3b4139;
+  background: #1e2226;
+  border-color: #33393d;
   box-shadow: none;
 }
 :global(.dark) .rt-card .rt-copy {
-  color: #d5d8cf;
+  color: #d6dadc;
 }
 :global(.dark) .rt-card .rt-reviewer small {
-  color: #a5aca1;
+  color: #a6abae;
 }
 :global(.dark) .rt-card .rt-quote-symbol {
   color: #5d4336;
 }
 :global(.dark) .rt-card .rt-card-bottom {
-  border-top-color: #3b4139;
+  border-top-color: #33393d;
 }
 :global(.dark) .rt-avatar {
-  border-color: #454c40;
+  border-color: #474f54;
   color: #f4f1ec;
-  background: #393e37;
+  background: #292e32;
 }
 :global(.dark) .rt-avatar-row .rt-avatar {
-  box-shadow: 0 0 0 3px #181b18;
+  box-shadow: 0 0 0 3px #121518;
 }
 :global(.dark) .rt-original,
 :global(.dark) .rt-video-footer p {
-  color: #b9bdb3;
+  color: #b3b8bb;
 }
 :global(.dark) .rt-all-reviews {
-  background: #252924;
-  border-color: #3c423a;
+  background: #1e2226;
+  border-color: #33393d;
   color: #f4f1ec;
 }
 :global(.dark) .rt-showmore {
@@ -734,8 +734,8 @@
   border-color: #f4f0ea;
 }
 :global(.dark) .rt-section-kicker {
-  background: #2c2924;
-  border-color: #553d2f;
+  background: #362820;
+  border-color: #574033;
 }
 
 /* Tablet: the video goes first, full width, beside its words; the reviews in two columns. */
