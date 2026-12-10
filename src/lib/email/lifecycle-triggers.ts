@@ -10,8 +10,10 @@ import { db } from "@/lib/db";
 import {
   articles,
   articleVersions,
+  billingCheckouts,
   calendarItems,
   creditLedger,
+  freePlanAccounts,
   integrationKeys,
   integrations,
   member,
@@ -102,6 +104,47 @@ export async function emailSetupReminder(userId: string, executor: Executor = db
   if (await wasInvited(executor, userId)) return { status: "skipped", reason: "invited" };
   return sendLifecycleEmail(
     { kind: "setup_reminder", userId, dedupeKey: "signup", build: () => ({ kind: "setup_reminder" }) },
+    executor,
+  );
+}
+
+/**
+ * 1 hour, then 24 hours, after sign-up (owner + Daniel, 2026-12-10): someone
+ * who added a website but never confirmed their email has nothing written -
+ * Free starts only once sign-up is finished (lib/plans/auto-free.ts). Checked
+ * here, at send time: a confirmed address, a plan or Free started (by them or
+ * by an administrator), or a plan chosen at the plan step cancels it. Never
+ * for someone invited to another person's website.
+ */
+export async function emailConfirmReminder(userId: string, last: boolean, executor: Executor = db): Promise<LifecycleOutcome> {
+  const [person] = await executor.select({ verified: user.emailVerified }).from(user).where(eq(user.id, userId)).limit(1);
+  if (!person) return { status: "skipped", reason: "no_user" };
+  if (person.verified) return { status: "skipped", reason: "confirmed" };
+  if (await wasInvited(executor, userId)) return { status: "skipped", reason: "invited" };
+  const [site] = await executor
+    .select({ domain: websites.domain })
+    .from(websites)
+    .innerJoin(member, eq(member.organizationId, websites.organizationId))
+    .where(
+      and(
+        eq(member.userId, userId),
+        inArray(websites.status, ["pending", "crawling", "ready", "researching"]),
+        sql`not exists (select 1 from ${freePlanAccounts} f where f.organization_id = ${websites.organizationId})`,
+        sql`not exists (select 1 from ${subscriptions} s where s.website_id = ${websites.id})`,
+        sql`not exists (select 1 from ${billingCheckouts} c where c.website_id = ${websites.id})`,
+      ),
+    )
+    .orderBy(asc(websites.createdAt))
+    .limit(1);
+  if (!site) return { status: "skipped", reason: "nothing_waiting" };
+  const domain = site.domain.replace(/^www\./i, "");
+  return sendLifecycleEmail(
+    {
+      kind: "confirm_reminder",
+      userId,
+      dedupeKey: last ? "signup-24h" : "signup-1h",
+      build: () => ({ kind: "confirm_reminder", domain, last }),
+    },
     executor,
   );
 }

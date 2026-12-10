@@ -1,6 +1,7 @@
 import { inngest } from "@/inngest/client";
 import { lifecycleEmailsEnabled, rememberSignupLocale } from "@/lib/email/lifecycle";
 import {
+  emailConfirmReminder,
   emailSetupReminder,
   emailTrialsEnding,
   emailTrialsProgress,
@@ -107,5 +108,36 @@ export const lifecycleWinback = inngest.createFunction(
     const winback = await step.run("winback", () => emailWinback(subscriptionId));
     logger.info({ subscriptionId, winback: winback.status }, "Win-back email done");
     return { winback };
+  },
+);
+
+/**
+ * "Confirm your email" (owner + Daniel, 2026-12-10): 1 hour after sign-up,
+ * then again at 24 hours, to someone who added a website but has not
+ * confirmed their address - nothing is written until they do
+ * (lib/plans/auto-free.ts). emailConfirmReminder checks again at each moment,
+ * so confirming, choosing a plan, or an administrator's "Start Free now"
+ * cancels what is left. Its own function on the sign-up event, so the
+ * welcome and setup reminder runs keep their steps.
+ */
+export const CONFIRM_FIRST_WAIT = "1h";
+export const CONFIRM_LAST_WAIT = "23h";
+
+export const lifecycleConfirmReminder = inngest.createFunction(
+  { id: "lifecycle-confirm-reminder", retries: 3, triggers: [{ event: "email/user.signed-up" }] },
+  async ({ event, step, logger }) => {
+    const userId = String(event.data.userId ?? "");
+    if (!userId) return { skipped: "no_user" };
+    await step.sleep("first-wait", CONFIRM_FIRST_WAIT);
+    const first = await step.run("confirm-1h", () => emailConfirmReminder(userId, false));
+    // Confirmed already (or invited, or gone): the second would only be skipped.
+    if (first.status === "skipped" && ["confirmed", "invited", "no_user"].includes(first.reason)) {
+      logger.info({ userId, first: first.status }, "Confirm reminders done");
+      return { first };
+    }
+    await step.sleep("last-wait", CONFIRM_LAST_WAIT);
+    const last = await step.run("confirm-24h", () => emailConfirmReminder(userId, true));
+    logger.info({ userId, first: first.status, last: last.status }, "Confirm reminders done");
+    return { first, last };
   },
 );

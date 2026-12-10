@@ -37,6 +37,7 @@ export type AdminAction =
   | "website.articles_per_day_changed"
   /* "Index with SpeedyIndex" for a Free website (lib/admin/indexing-override.ts). */
   | "website.speedyindex_override_changed"
+  | "website.free_started_by_admin"
   /* A failed site analysis (lib/admin/failed-analysis-actions.ts). */
   | "website.analysis_retried"
   | "website.analysis_failure_dismissed"

@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Emails" };
 const KIND_ADMIN: Record<LifecycleKind, { label: string; when: string }> = {
   welcome: { label: "Welcome", when: "Right after sign-up." },
   setup_reminder: { label: "Setup reminder", when: "3 hours after sign-up, if the person still has no website." },
+  confirm_reminder: { label: "Confirm your email (1 h, then 24 h)", when: "1 hour and 24 hours after sign-up, if the email is still not confirmed and the website they added has no plan yet." },
   trial_started: { label: "Free trial started", when: "When a website starts its free trial (card or PayPal)." },
   trial_progress: { label: "Fingers crossed (free trial, day 2)", when: "About 24 hours into a free trial, with the website's first figures; unless paid or cancelled." },
   trial_ending: { label: "Free trial ends tomorrow (continue growing)", when: "About 24 hours before the free trial ends, unless paid or cancelled." },

@@ -38,6 +38,7 @@ import {
 import { pageHref, Pagination } from "../pagination";
 import { FailedAnalyses } from "./failed-analyses";
 import { FirstArticleSettings } from "./first-article-settings";
+import { StartFreeButton } from "./start-free-button";
 import { WebsiteActions } from "./website-actions";
 
 /**
@@ -118,11 +119,11 @@ function oncePerWebsite(rows: AdminWebsite[]): AdminWebsite[] {
  * Why a recent website has no article yet (lib/articles/first-article-status.ts),
  * so nobody has to guess. A reason that cannot be read is left out.
  */
-async function noArticleReasons(rows: AdminWebsite[]): Promise<Map<string, string>> {
+async function noArticleReasons(rows: AdminWebsite[]): Promise<Map<string, { message: string; code: string }>> {
   const recent = Date.now() - NO_ARTICLE_DAYS * 24 * 60 * 60 * 1000;
   const waiting = rows.filter((row) => row.articleCount === 0 && row.createdAt.getTime() >= recent);
   const reasons = await Promise.all(waiting.map((row) => firstArticleStatus(row.id).catch(() => null)));
-  return new Map(waiting.flatMap((row, i) => (reasons[i] ? [[row.id, reasons[i].message] as const] : [])));
+  return new Map(waiting.flatMap((row, i) => (reasons[i] ? [[row.id, { message: reasons[i].message, code: reasons[i].code }] as const] : [])));
 }
 
 export default async function AdminWebsitesPage({
@@ -350,7 +351,9 @@ export default async function AdminWebsitesPage({
                             <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground md:hidden">{row.organizationName}</p>
                           ) : null}
                           {indexedIds.has(row.id) ? <p className="mt-0.5 text-xs text-muted-foreground">Indexed with SpeedyIndex (admin switch)</p> : null}
-                          {whyOf.get(row.id) ? <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">No article yet: {whyOf.get(row.id)}</p> : null}
+                          {whyOf.get(row.id) ? <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">No article yet: {whyOf.get(row.id)!.message}</p> : null}
+                          {/* Owner's email not confirmed: start Free for them (owner + Daniel, 2026-12-10). */}
+                          {whyOf.get(row.id)?.code === "email_unconfirmed" ? <StartFreeButton websiteId={row.id} domain={row.domain} /> : null}
                           {row.sameDomainElsewhere > 0 ? (
                             /* One WordPress site can publish for only one of them; the link lists them all. */
                             <p className="mt-0.5 flex items-start gap-1 whitespace-normal text-xs text-warning">

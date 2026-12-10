@@ -29,6 +29,7 @@ const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((mat
 const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
   welcome: { kind: "welcome", invited: false },
   setup_reminder: { kind: "setup_reminder" },
+  confirm_reminder: { kind: "confirm_reminder", domain: "example.com", last: true },
   trial_started: { kind: "trial_started", websiteId: "w1", domain: "example.com", plan: "Growth", endsOn: new Date("2026-12-01T00:00:00Z"), provider: "stripe" },
   trial_progress: { kind: "trial_progress", websiteId: "w1", domain: "example.com", articlesWritten: 2, articlesLive: 1, topicsPlanned: 8 },
   trial_ending: { kind: "trial_ending", websiteId: "w1", domain: "example.com", plan: "Growth", endsOn: new Date("2026-12-01T00:00:00Z"), visibilityPerks: true },

@@ -43,7 +43,7 @@ import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstU
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
 import { crispDigestDaily } from "./support-crisp";
-import { lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
+import { lifecycleConfirmReminder, lifecycleHourly, lifecycleSignup, lifecycleWeeklySummary, lifecycleWeeklySummaryOne, lifecycleWinback } from "./lifecycle-emails";
 
 export const functions = [
   activateExchange,
@@ -107,6 +107,7 @@ export const functions = [
   crispDigestDaily,
   // Lifecycle emails (docs/emails.md): nothing is sent until Admin -> Emails is switched on.
   lifecycleSignup,
+  lifecycleConfirmReminder,
   lifecycleHourly,
   lifecycleWeeklySummary,
   lifecycleWeeklySummaryOne,
