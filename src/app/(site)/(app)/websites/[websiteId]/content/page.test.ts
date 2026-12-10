@@ -25,6 +25,7 @@ vi.mock("@/lib/keywords/actions", () => ({ listKeywords: async () => [], listCal
 vi.mock("@/lib/keywords/replan", () => ({ articlesToPlan: async () => ({ usedUp: false }) }));
 vi.mock("@/lib/keywords/research-state", () => ({ researchInFlight: () => false }));
 vi.mock("@/lib/articles/research-types", () => ({ researchMode: () => "on" }));
+vi.mock("@/lib/plans/free-publish-hold", () => ({ freePublishHold: async () => ({ held: false }) }));
 vi.mock("../research-tabs", () => ({ ResearchTabs: () => null }));
 
 /* The publishing queue (lib/articles/publishing-queue.ts): its counts feed the banner, the tabs and the calendar. */

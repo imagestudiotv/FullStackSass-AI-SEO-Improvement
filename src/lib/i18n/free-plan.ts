@@ -66,6 +66,8 @@ export type FreePlanCopy = {
     /** This website's monthly AI cost cap reached (paused), or the day's budget of every Free website (pausedToday). */
     paused: string;
     pausedToday: string;
+    /** Free's waiting articles (lib/plans/free-publish-hold.ts): no new one until one of them is live. */
+    publishFirst: string;
     /** Rewriting an article that was written: Free may only try again one whose writing failed. */
     rewriteLocked: string;
     verifyEmail: string;
@@ -133,6 +135,7 @@ const en: FreePlanCopy = {
     termsUsed: "Free includes {terms} search terms. Upgrade to research more.",
     paused: "Free AI generation is paused for now - this month's free AI budget is used. Upgrade to keep going, or wait for next month.",
     pausedToday: "Free AI generation is paused for now - today's AI budget for Free accounts is used. Upgrade to keep going, or try again later.",
+    publishFirst: "Publish one of your waiting articles to get the next ones. On Free, new articles are written once one of them is live on your website. Already published? Paste its link on the article page.",
     rewriteLocked: "Rewriting a written article is available on paid plans. On Free, an article whose writing failed can be tried again. Upgrade to rewrite articles.",
     verifyEmail: "Confirm your email address first - Free starts once it is confirmed.",
     domainTaken: "This website is already on a Free account. Each website can be on Free once.",
@@ -196,6 +199,7 @@ const es: FreePlanCopy = {
     termsUsed: "Free incluye {terms} términos de búsqueda. Mejore su plan para investigar más.",
     paused: "La generación con IA de Free está en pausa: el presupuesto de IA gratuito de este mes se ha agotado. Mejore su plan para continuar, o espere al mes que viene.",
     pausedToday: "La generación con IA de Free está en pausa: el presupuesto de IA de hoy para las cuentas Free se ha agotado. Mejore su plan para continuar, o vuelva a intentarlo más tarde.",
+    publishFirst: "Publique uno de sus artículos en espera para recibir los siguientes. Con Free, se escriben artículos nuevos en cuanto uno de ellos está publicado en su web. ¿Ya lo ha publicado? Pegue su enlace en la página del artículo.",
     rewriteLocked: "Reescribir un artículo ya escrito está disponible en los planes de pago. En Free puede volver a intentar un artículo cuya redacción falló. Mejore su plan para reescribir artículos.",
     verifyEmail: "Confirme primero su dirección de correo: Free empieza en cuanto esté confirmada.",
     domainTaken: "Este sitio web ya está en una cuenta Free. Cada sitio web puede estar en Free una sola vez.",
@@ -259,6 +263,7 @@ const fr: FreePlanCopy = {
     termsUsed: "Free comprend {terms} termes de recherche. Passez à un plan supérieur pour en rechercher davantage.",
     paused: "La génération par l'IA de Free est en pause : le budget IA gratuit de ce mois est épuisé. Passez à un plan supérieur pour continuer, ou attendez le mois prochain.",
     pausedToday: "La génération par l'IA de Free est en pause : le budget IA du jour pour les comptes Free est épuisé. Passez à un plan supérieur pour continuer, ou réessayez plus tard.",
+    publishFirst: "Publiez l'un de vos articles en attente pour recevoir les suivants. Avec Free, de nouveaux articles sont écrits dès que l'un d'eux est en ligne sur votre site. Déjà publié ? Collez son lien sur la page de l'article.",
     rewriteLocked: "Réécrire un article déjà rédigé est disponible avec les plans payants. Avec Free, un article dont la rédaction a échoué peut être relancé. Passez à un plan supérieur pour réécrire des articles.",
     verifyEmail: "Confirmez d'abord votre adresse e-mail : Free commence dès qu'elle est confirmée.",
     domainTaken: "Ce site web est déjà sur un compte Free. Chaque site web ne peut être sur Free qu'une seule fois.",
@@ -322,6 +327,7 @@ const it: FreePlanCopy = {
     termsUsed: "Free include {terms} termini di ricerca. Passi a un piano superiore per ricercarne altri.",
     paused: "La generazione con IA di Free è in pausa: il budget IA gratuito di questo mese è esaurito. Passi a un piano superiore per continuare, o attenda il mese prossimo.",
     pausedToday: "La generazione con IA di Free è in pausa: il budget IA di oggi per gli account Free è esaurito. Passi a un piano superiore per continuare, o riprovi più tardi.",
+    publishFirst: "Pubblichi uno degli articoli in attesa per ricevere i prossimi. Con il piano Free, i nuovi articoli vengono scritti quando uno di questi è online sul suo sito. L'ha già pubblicato? Incolli il link nella pagina dell'articolo.",
     rewriteLocked: "Riscrivere un articolo già scritto è disponibile con i piani a pagamento. Con Free può riprovare un articolo la cui stesura non è riuscita. Passi a un piano superiore per riscrivere gli articoli.",
     verifyEmail: "Confermi prima il suo indirizzo email: Free inizia appena è confermato.",
     domainTaken: "Questo sito web è già su un account Free. Ogni sito web può essere su Free una sola volta.",
@@ -385,6 +391,7 @@ const de: FreePlanCopy = {
     termsUsed: "Free umfasst {terms} Suchbegriffe. Upgraden Sie, um mehr zu recherchieren.",
     paused: "Die KI-Erstellung im Free-Plan ist pausiert: Das kostenlose KI-Budget dieses Monats ist aufgebraucht. Upgraden Sie, um weiterzumachen, oder warten Sie auf den nächsten Monat.",
     pausedToday: "Die KI-Erstellung im Free-Plan ist pausiert: Das heutige KI-Budget für Free-Konten ist aufgebraucht. Upgraden Sie, um weiterzumachen, oder versuchen Sie es später erneut.",
+    publishFirst: "Veröffentlichen Sie einen Ihrer wartenden Artikel, um die nächsten zu erhalten. Im Free-Plan werden neue Artikel geschrieben, sobald einer davon auf Ihrer Website live ist. Schon veröffentlicht? Fügen Sie den Link auf der Seite des Artikels ein.",
     rewriteLocked: "Einen fertigen Artikel neu schreiben zu lassen, ist in den bezahlten Plänen verfügbar. Im Free-Plan kann ein Artikel, dessen Erstellung fehlgeschlagen ist, erneut versucht werden. Upgraden Sie, um Artikel neu schreiben zu lassen.",
     verifyEmail: "Bestätigen Sie zuerst Ihre E-Mail-Adresse - Free startet, sobald sie bestätigt ist.",
     domainTaken: "Diese Website ist bereits in einem Free-Konto. Jede Website kann nur einmal Free nutzen.",
@@ -448,6 +455,7 @@ const ro: FreePlanCopy = {
     termsUsed: "Planul Free include {terms} termeni de căutare. Treceți la un plan superior pentru a cerceta mai mulți.",
     paused: "Generarea AI gratuită este oprită deocamdată: bugetul AI gratuit din această lună a fost folosit. Treceți la un plan superior pentru a continua sau așteptați luna viitoare.",
     pausedToday: "Generarea AI gratuită este oprită deocamdată: bugetul AI de azi pentru conturile Free a fost folosit. Treceți la un plan superior pentru a continua sau încercați din nou mai târziu.",
+    publishFirst: "Publicați unul dintre articolele care așteaptă pentru a le primi pe următoarele. În planul Free, articolele noi se scriu după ce unul dintre ele este live pe site-ul dumneavoastră. L-ați publicat deja? Lipiți linkul lui pe pagina articolului.",
     rewriteLocked: "Rescrierea unui articol deja scris este disponibilă în planurile plătite. În planul Free, un articol a cărui scriere a eșuat poate fi încercat din nou. Treceți la un plan superior pentru a rescrie articole.",
     verifyEmail: "Confirmați mai întâi adresa de e-mail: planul Free pornește după confirmare.",
     domainTaken: "Acest site este deja într-un cont Free. Fiecare site poate fi în planul Free o singură dată.",

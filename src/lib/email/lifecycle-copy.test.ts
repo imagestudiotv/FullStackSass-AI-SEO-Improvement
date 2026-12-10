@@ -47,6 +47,7 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
   first_article_ready: { kind: "first_article_ready", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", publishing: false, connected: false },
   article_published: { kind: "article_published", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", url: "https://example.com/hello" },
   article_failed: { kind: "article_failed", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", error: "401 Unauthorized" },
+  free_publish_hold: { kind: "free_publish_hold", websiteId: "w1", domain: "example.com", waiting: 2 },
   video_views: { kind: "video_views", websiteId: "w1", domain: "example.com", title: "Clip", views: 500 },
   referral_reward: { kind: "referral_reward", credits: 50 },
   weekly_summary: { kind: "weekly_summary", articlesPublished: 3, liveArticles: 12, socialPosts: 4, videosPosted: 2, credits: 120 },

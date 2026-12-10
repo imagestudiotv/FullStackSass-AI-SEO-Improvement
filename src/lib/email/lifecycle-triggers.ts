@@ -29,6 +29,7 @@ import {
 } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 import { planHasVisibilityPerks } from "@/lib/plans/benefits";
+import { freePublishHold } from "@/lib/plans/free-publish-hold";
 import { PUBLISHING_KINDS } from "@/lib/publishing/kinds";
 import { isSubscriptionEnded } from "@/lib/websites/deletion";
 
@@ -726,6 +727,35 @@ export async function emailArticleFailed(
               title: article.title,
               error: input.error,
             }
+          : null;
+      },
+    },
+    executor,
+  );
+}
+
+/**
+ * A Free website's written articles all wait to be published, so the daily
+ * run started nothing (lib/plans/free-publish-hold.ts). Once per hold: keyed
+ * on the newest waiting article, and a new one is only written after a
+ * publish. Checked again here, at send time, so a publish in the meantime
+ * cancels it.
+ */
+export async function emailFreePublishHold(
+  input: { websiteId: string; organizationId: string; articleId: string },
+  executor: Executor = db,
+): Promise<LifecycleOutcome> {
+  const hold = await freePublishHold(input.websiteId, executor);
+  if (!hold.held) return { status: "skipped", reason: "not_held" };
+  return sendLifecycleEmail(
+    {
+      organizationId: input.organizationId,
+      kind: "free_publish_hold",
+      dedupeKey: `${input.websiteId}:${input.articleId}`,
+      build: async () => {
+        const [site] = await executor.select({ domain: websites.domain }).from(websites).where(eq(websites.id, input.websiteId)).limit(1);
+        return site
+          ? { kind: "free_publish_hold", websiteId: input.websiteId, domain: site.domain.replace(/^www\./i, ""), waiting: hold.waiting }
           : null;
       },
     },

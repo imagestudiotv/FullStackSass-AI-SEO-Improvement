@@ -24,6 +24,7 @@ const KIND_ADMIN: Record<LifecycleKind, { label: string; when: string }> = {
   first_article_ready: { label: "First article ready", when: "Once per website, when the customer can read their first article (after the team's approval when it is held)." },
   article_published: { label: "Article live", when: "When an article goes live on the customer's site, once per article." },
   article_failed: { label: "Article not published", when: "When publishing fails for good; at most one a day per website." },
+  free_publish_hold: { label: "Free: publish an article to get new ones", when: "When a Free website has 2 written articles not live yet, so the daily run writes nothing new; once per hold." },
   video_views: { label: "Video passed 500 views", when: "Once per video (the 1,000-views email is separate and always on)." },
   referral_reward: { label: "Referral reward", when: "When referral credits are added to the referrer's balance." },
   weekly_summary: { label: "Weekly summary", when: "Monday 08:00 UTC, to workspaces on a plan that published something that week." },

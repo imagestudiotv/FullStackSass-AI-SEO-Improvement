@@ -17,6 +17,8 @@ import {
 import { deletedArticleSql, nextStartDay, startsLeft } from "@/lib/articles/pace";
 import { lastDeliveryRefusedSql, releasableSql } from "@/lib/articles/review";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
+import { freePublishHold } from "@/lib/plans/free-publish-hold";
+import { emailFreePublishHold } from "@/lib/email/lifecycle-triggers";
 import { isControlEnabled } from "@/lib/publishing/controls";
 import { bringTopicsToDailyPace, moveMissedTopicsForward, spaceTopics } from "@/lib/publishing/missed-days";
 import { checkLimit } from "@/lib/usage";
@@ -359,6 +361,7 @@ export const scheduledArticles = inngest.createFunction(
 
     let queued = 0;
     const limitReached: string[] = [];
+    const publishHolds: { websiteId: string; organizationId: string; articleId: string }[] = [];
 
     for (const site of due) {
       if (site.hasArticle && !isPublishingDay(site.publishingDays, today)) {
@@ -407,6 +410,22 @@ export const scheduledArticles = inngest.createFunction(
               "Missed days skipped - planned topics moved forward to restart from today",
             );
           }
+        }
+
+        /*
+          Free with its written articles all waiting to be published (Daniel,
+          10 Dec 2026, lib/plans/free-publish-hold.ts): nothing new is
+          started, not even a second try of a failed one, until one of them is
+          live. The topics above are still spaced, so writing picks up from the
+          next free day once one is published.
+        */
+        const hold = await freePublishHold(site.websiteId);
+        if (hold.held) {
+          logger.info(
+            { step: `queue-${site.websiteId}`, websiteId: site.websiteId, organizationId: site.organizationId, waiting: hold.waiting },
+            "Free website's written articles are waiting to be published - nothing new started",
+          );
+          return { queued: 0, limited: false, held: hold.newestArticleId };
         }
 
         /*
@@ -610,6 +629,7 @@ export const scheduledArticles = inngest.createFunction(
 
       queued += result.queued;
       if (result.limited) limitReached.push(site.organizationId);
+      if ("held" in result && result.held) publishHolds.push({ websiteId: site.websiteId, organizationId: site.organizationId, articleId: result.held });
     }
 
     /**
@@ -648,6 +668,26 @@ export const scheduledArticles = inngest.createFunction(
         "Limit-reached notifications sent",
       );
     });
+
+    /*
+      Tell a Free website's owner why writing stopped, once per hold: the
+      email is deduplicated on the newest waiting article, so the next one is
+      sent only after a publish let another article be written.
+    */
+    if (publishHolds.length > 0) {
+      await step.run("notify-publish-holds", async () => {
+        let sent = 0;
+        for (const hold of publishHolds) {
+          const outcome = await emailFreePublishHold(hold).catch((error: unknown) => {
+            logger.warn({ step: "notify-publish-holds", websiteId: hold.websiteId, error: String(error) }, "Publish-first email failed");
+            return null;
+          });
+          if (outcome?.status === "sent") sent += 1;
+        }
+        logger.info({ step: "notify-publish-holds", held: publishHolds.length, sent }, "Free publish-first emails");
+        return { held: publishHolds.length, sent };
+      });
+    }
 
     /**
      * Publish the drafts whose day has now arrived.

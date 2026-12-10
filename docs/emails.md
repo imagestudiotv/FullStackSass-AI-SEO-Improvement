@@ -34,6 +34,7 @@ administrators' own emails and the existing 1,000-views video email.
 | First article ready | Once per website, when the customer can open and read its first article: as the writing ends, or with the team's approval when it was held (`emailFirstArticleReady`). Never for a website that already has another article, nor a rewrite. The button goes through sign-in to that article | Tips and reports |
 | Article live | An article goes live (publish job or WordPress plugin report), once per article, with its URL | Tips and reports |
 | Article not published | Publishing fails for good (publish job's last retry, or the plugin reports a failure); at most one a day per website | Essential |
+| Free: publish an article to get new ones | A Free website has 2 written articles that are not live yet, so the daily run starts nothing new (lib/plans/free-publish-hold.ts); once per hold, re-checked at send time. Explains how to restart: publish one, or paste its link on the article page | Essential |
 | Video passed 500 views | The daily video follow-up sees 500+ (and under 1,000) views; once per video | Tips and reports |
 | Referral reward | Referral credits are added to the referrer (`convertReferral`) | Essential |
 | Weekly summary | Monday 08:00 UTC, workspaces on a plan or a trial that published something that week; only non-zero real figures | Tips and reports |

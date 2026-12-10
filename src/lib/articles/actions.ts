@@ -27,6 +27,8 @@ import {
   twoStepOffSql,
 } from "@/lib/articles/review";
 import { ArticleInFlightError, editArticle } from "@/lib/publishing/dispatch";
+import { FREE_PLAN_PUBLISH_FIRST } from "@/lib/plans/free-plan";
+import { freePublishHold } from "@/lib/plans/free-publish-hold";
 
 /**
  * Article reads and actions.
@@ -257,6 +259,9 @@ export async function generateFromCalendarItem(
   if (!guard.ok) return { ok: false, error: guard.error };
   const { site } = guard.context;
 
+  // Free with its written articles all waiting to be published: the next one waits too (lib/plans/free-publish-hold.ts).
+  if ((await freePublishHold(site.id)).held) return { ok: false, error: FREE_PLAN_PUBLISH_FIRST };
+
   // Billed to the website's owner, whoever pressed the button.
   const result = await queueArticleForCalendarItem(site.id, calendarItemId);
   if (!result.ok) return { ok: false, error: result.error };
@@ -283,6 +288,9 @@ export async function regenerateArticle(
   if (!article.calendarItemId) {
     return { ok: false, error: "This article has no plan entry to rebuild from" };
   }
+
+  // Another try writes another article: on Free, not while its written ones wait to be published.
+  if ((await freePublishHold(site.id)).held) return { ok: false, error: FREE_PLAN_PUBLISH_FIRST };
 
   // This exact article, not whichever one a calendar lookup finds first.
   const result = await requeueArticle({
