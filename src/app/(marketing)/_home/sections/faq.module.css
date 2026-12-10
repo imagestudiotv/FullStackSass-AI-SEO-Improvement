@@ -47,3 +47,18 @@
 /* Dark mode: the text colours darkened for light mode above would not read here. */
 :global(.dark) .rpf-eyebrow { color: #e76c3e; }
 :global(.dark) .rpf-section { color: #d77451; }
+
+/*
+ * The step-34 design's FAQ frame (repget-step-34-graphite-backlink.html,
+ * .rg27-faq-*, live check 2026-12-09): a 1140px grid of .75fr / 1.25fr with a
+ * 70px gap (the card is 669px at 1440; it was 710px in a 1200px grid), the
+ * card's 18px 24px padding and its 65px, 14px questions.
+ */
+@media(min-width:761px){.rpf-faq{padding-top:75px;padding-bottom:90px}}
+.rpf-faq-inner{max-width:1140px;grid-template-columns:.75fr 1.25fr;gap:70px}
+.rpf-list{padding:18px 24px;border-radius:22px}
+.rpf-item summary{min-height:65px;padding:12px 0;font-size:14px;line-height:1.4;font-weight:760;gap:13px}
+.rpf-answer{font-size:13px;line-height:1.7;padding:0 30px 17px 0}
+.rpf-section{padding:14px 0 4px}
+@media(max-width:960px){.rpf-faq-inner{gap:30px;grid-template-columns:.85fr 1.15fr}}
+@media(max-width:760px){.rpf-faq-inner{grid-template-columns:1fr}.rpf-list{padding:13px 17px}.rpf-item summary{min-height:60px;font-size:13px}}
