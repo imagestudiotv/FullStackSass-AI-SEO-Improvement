@@ -4,9 +4,9 @@
  * functions so they can be tested without a browser. steps-motion.tsx reads
  * the page and applies them.
  *
- * Desktop (wider than 800px) with room for the whole section under the
- * header: the section pins for `travel` pixels of scroll while a progress
- * rail fills and the active step moves 1 -> 2 -> 3 (the client's zoho.com/mail
+ * Desktop (wider than 800px) with room for the steps row under the header:
+ * the section pins for `travel` pixels of scroll while a progress rail
+ * fills and the active step moves 1 -> 2 -> 3 (the client's zoho.com/mail
  * effect). One deliberate wheel gesture moves one step. Narrower, or a window
  * too short, or reduced motion: nothing pins, the rail just follows the
  * scroll.
@@ -33,28 +33,48 @@ export function setupTravel(viewportHeight: number): number {
   return Math.round(Math.max(360, Math.min(520, viewportHeight * 0.56)));
 }
 
-/** Whether the section pins: a desktop width, motion allowed, and the whole stage fits under the header. */
+/**
+ * Whether the section pins: a desktop width, motion allowed, and the steps
+ * row with its button (the stage less its heading, `headHeight`) fits under
+ * the header. The design only pinned when the WHOLE stage fitted, which at
+ * 1440x900 with the offer bar above the header, at 1536x730, 1366x660 or
+ * 1920x960 it does not, so it never pinned there (live check, 2026-12-09).
+ * A stage taller than the room tucks its heading under the header while
+ * pinned (stickyTop); the heading has been read on the way in.
+ */
 export function canPin({
   width,
   viewportHeight,
   pinTop,
   stageHeight,
+  headHeight,
   reduced,
 }: {
   width: number;
   viewportHeight: number;
   pinTop: number;
   stageHeight: number;
+  headHeight: number;
   reduced: boolean;
 }): boolean {
-  return width > PIN_MIN_WIDTH && !reduced && stageHeight <= viewportHeight - pinTop - 4;
+  return width > PIN_MIN_WIDTH && !reduced && stageHeight - headHeight <= viewportHeight - pinTop - 4;
+}
+
+/**
+ * Where the pinned stage sticks: just under the header when it fits (the
+ * design), else with its bottom on the bottom of the window, so the steps
+ * and the button stay in view and only the top of the heading goes under
+ * the header.
+ */
+export function stickyTop({ viewportHeight, pinTop, stageHeight }: { viewportHeight: number; pinTop: number; stageHeight: number }): number {
+  return Math.round(Math.min(pinTop, viewportHeight - stageHeight));
 }
 
 export type StepState = { progress: number; active: number };
 
-/** Pinned: `sceneTop` is the section's top in the window. Holds step 1, advances, then dwells on 3. */
-export function pinnedState(sceneTop: number, pinTop: number, travel: number): StepState {
-  const t = Math.max(0, Math.min(1, (pinTop - sceneTop) / travel));
+/** Pinned: `sceneTop` is the section's top in the window, `top` where it sticks (stickyTop). Holds step 1, advances, then dwells on 3. */
+export function pinnedState(sceneTop: number, top: number, travel: number): StepState {
+  const t = Math.max(0, Math.min(1, (top - sceneTop) / travel));
   const progress = Math.max(0, Math.min(1, (t - 0.12) / 0.68));
   return { progress, active: t < 0.3 ? 0 : t < 0.64 ? 1 : 2 };
 }
