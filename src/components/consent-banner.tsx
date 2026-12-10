@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import { Button } from "@/components/ui/button";
 import { adsenseConfig } from "@/lib/ads/adsense-config";
-import { onConsentChange, onConsentSettingsOpen, openConsentSettings, readConsent, saveConsent, type Consent } from "@/lib/consent";
+import { onConsentChange, onConsentSettingsOpen, openConsentSettings, readAnswer, readConsent, saveConsent, setConsentRegion, type Consent } from "@/lib/consent";
 import { CONSENT_REGION_STORAGE_KEY, consentNoticeRegionOnly, noticeVisible, type NoticeRegion } from "@/lib/consent-region";
 import {
   cleanReferrer,
@@ -43,7 +43,7 @@ const REGION_ONLY = consentNoticeRegionOnly(process.env.NEXT_PUBLIC_CONSENT_NOTI
 type Copy = Messages["consent"] & Partial<SiteFrameWords["cookies"]>;
 
 /** Whether this visitor is asked, once per visit: from the session, else /api/consent-region. Any failure asks. */
-async function lookUpRegion(): Promise<NoticeRegion> {
+async function lookUpRegion(): Promise<"ask" | "skip"> {
   try {
     const saved = window.sessionStorage.getItem(CONSENT_REGION_STORAGE_KEY);
     if (saved === "ask" || saved === "skip") return saved;
@@ -53,7 +53,7 @@ async function lookUpRegion(): Promise<NoticeRegion> {
   try {
     const response = await fetch("/api/consent-region", { cache: "no-store" });
     const body: unknown = response.ok ? await response.json() : null;
-    const region: NoticeRegion = body && typeof body === "object" && (body as { ask?: unknown }).ask === false ? "skip" : "ask";
+    const region: "ask" | "skip" = body && typeof body === "object" && (body as { ask?: unknown }).ask === false ? "skip" : "ask";
     try {
       window.sessionStorage.setItem(CONSENT_REGION_STORAGE_KEY, region);
     } catch {
@@ -96,7 +96,11 @@ const serverSnapshot = () => UNKNOWN;
  * Analytics, Google Ads, the Meta Pixel and AdSense need the question first in
  * the EU. With NEXT_PUBLIC_CONSENT_NOTICE_REGION=eu it shows only to visitors
  * in the EU/EEA, the UK and Switzerland (lib/consent-region.ts); elsewhere it
- * is not shown, which leaves the visitor with no answer - nothing is granted.
+ * is not shown and consent is granted by default (owner's "option B",
+ * 2026-12-09): the tags, the pixel and the ads run as after Accept, Consent
+ * Mode is told "granted", and no answer is stored. "Cookie settings" still
+ * opens it there, and a Decline then is stored and wins. An unknown country
+ * is asked, as everywhere with the flag off.
  *
  * The words come from the server as props (`copy`) - never import
  * messages.ts here (lib/i18n/site-chrome.ts explains why). The public pages
@@ -115,17 +119,21 @@ export function ConsentBanner({
 }) {
   const pathname = usePathname();
   const t = copy[locale ?? splitLocale(pathname).locale] ?? copy.en;
+  // The visitor's own answer decides whether to ask; what the tags follow may also be the region default (lib/consent.ts).
+  const answer = useSyncExternalStore(onConsentChange, readAnswer, serverSnapshot);
   const consent = useSyncExternalStore(onConsentChange, readConsent, serverSnapshot);
   const [reopened, setReopened] = useState(false);
   const [region, setRegion] = useState<NoticeRegion>(REGION_ONLY ? "pending" : "ask");
-  const visible = noticeVisible({ hasWords: Boolean(t), reopened, asks: ASKS, consent, region });
+  const visible = noticeVisible({ hasWords: Boolean(t), reopened, asks: ASKS, consent: answer, region });
 
   // Where the visitor is, only while it matters: the region rule is on and there is no answer yet.
-  const needsRegion = REGION_ONLY && ASKS && consent === null && region === "pending";
+  const needsRegion = REGION_ONLY && ASKS && answer === null && region === "pending";
   useEffect(() => {
     if (!needsRegion) return;
     let cancelled = false;
     void lookUpRegion().then((found) => {
+      // Outside the countries asked this grants the default, for every listener on the page (not stored as an answer).
+      setConsentRegion(found);
       if (!cancelled) setRegion(found);
     });
     return () => {

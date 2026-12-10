@@ -25,14 +25,15 @@
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+/* Night mode: the step-34 design's blue-black page (body.hero-dark: --paper #121518, --white #1e2226, --soft #292e32, --line #33393d), not the olive #171917 of the older port. */
 :global(.dark) .page {
   --ink: #f3f0ea;
   --muted: #b1b4ab;
   --soft: #969b92;
-  --line: #3b3f38;
-  --bg: #171917;
-  --card: #232722;
-  --tint: #2a2e28;
+  --line: #33393d;
+  --bg: #121518;
+  --card: #1e2226;
+  --tint: #292e32;
   --orange-soft: #3a2a22;
   --dark: #f3f0ea;
 }

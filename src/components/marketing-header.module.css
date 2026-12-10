@@ -301,7 +301,9 @@
   letter-spacing: -0.045em;
   line-height: 1.08;
 }
-.menu-promo p {
+/* Only the body line: a bare `.menu-promo p` (0,1,1) also beat the eyebrow
+   and the title (both <p>, 0,1,0), which shrank the title to 13px. */
+.menu-promo-body {
   margin: 12px 0;
   color: #e2dee7;
   font-size: 13px;

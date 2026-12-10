@@ -9,15 +9,16 @@ import {
   railState,
   setupTravel,
   shortDesktopState,
+  stickyTop,
   wheelStep,
   type StepState,
 } from "./steps-scroll";
 
 /**
  * Drives "Be ready before your next coffee." (sections/steps.tsx) with the
- * rules of steps-scroll.ts: pins the section on a desktop that has the room,
- * fills the rail, marks the active and completed steps, and moves one step
- * per wheel gesture while pinned.
+ * rules of steps-scroll.ts: pins the section on a desktop that has the room
+ * for the steps row, fills the rail, marks the active and completed steps,
+ * and moves one step per wheel gesture while pinned.
  *
  * It reads the markup through data attributes, so the section stays a server
  * component: `[data-setup-scene]` (gets `data-pinned`, `--setup-*`),
@@ -44,15 +45,34 @@ export function StepsMotion() {
 
     // The site header is the page's first <header> (marketing-nav.tsx); the section pins just under it.
     const header = () => document.querySelector<HTMLElement>("header");
+    /**
+     * Where the sticky header ends once the page has scrolled: its own height
+     * plus its sticky `top`. Not its bottom right now: at the top of the page
+     * the offer bar (promo-banner.tsx) sits above it, which used to make the
+     * section too tall to pin there and then grow by its travel on the first
+     * scroll (the design measures the header the same way).
+     */
+    const headerEnd = () => {
+      const h = header();
+      if (!h) return 72;
+      const style = getComputedStyle(h);
+      const sticks = style.position === "sticky" || style.position === "fixed";
+      return Math.max(0, Math.ceil(sticks ? h.offsetHeight + (parseFloat(style.top) || 0) : h.getBoundingClientRect().bottom));
+    };
 
     const draw = () => {
       frame = 0;
       const reduced = motion.matches;
-      pinTop = Math.max(0, Math.ceil(header()?.getBoundingClientRect().bottom ?? 72));
-      const stageHeight = Math.ceil(stage.getBoundingClientRect().height);
+      const stageRect = stage.getBoundingClientRect();
+      const stageHeight = Math.ceil(stageRect.height);
+      // The heading above the steps: the part a short window may tuck under the header.
+      const headHeight = Math.max(0, Math.floor(flow.getBoundingClientRect().top - stageRect.top));
       const desktop = window.innerWidth > 800;
       travel = setupTravel(window.innerHeight);
-      pinned = canPin({ width: window.innerWidth, viewportHeight: window.innerHeight, pinTop, stageHeight, reduced });
+      const under = headerEnd();
+      pinned = canPin({ width: window.innerWidth, viewportHeight: window.innerHeight, pinTop: under, stageHeight, headHeight, reduced });
+      // Where the stage sticks; the wheel below and the rail measure from here.
+      pinTop = stickyTop({ viewportHeight: window.innerHeight, pinTop: under, stageHeight });
       scene.style.setProperty("--setup-pin-top", `${pinTop}px`);
       scene.style.setProperty("--setup-stage-h", `${stageHeight}px`);
       scene.style.setProperty("--setup-travel", `${travel}px`);

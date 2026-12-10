@@ -32,7 +32,14 @@
 .rgn .back-to-top .icon{width:17px;height:17px;transform:rotate(180deg)}
 .rgn .back-to-top:hover{border-color:var(--accent);color:var(--accent)}
 @media(max-width:1050px){.rgn .back-to-top{bottom:24px}}
-@media(max-width:740px){.rgn .back-to-top{bottom:77px;right:13px;padding:9px 11px}}
+/* Wider screens: above the RepGet Support button (components/support-panel.tsx marks <html> while it is on the page), which it covered at the bottom right (design check, 2026-12-09). */
+@media(min-width:741px){html[data-support-panel] .rgn .back-to-top{bottom:86px}}
+/*
+ * Phones: a round icon button at the LEFT, just above the bottom bar. At the right it sat on each card's Follow button
+ * as the page scrolled past (design check, 2026-12-09); the left edge under the avatars is empty. Named by its aria-label.
+ */
+@media(max-width:740px){.rgn .back-to-top{bottom:calc(68px + env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left));right:auto;width:42px;height:42px;min-height:0;padding:0;border-radius:50%}
+.rgn .back-to-top span{display:none}}
 
 /* Phone bottom bar: links as well as buttons (design .mobile-nav button). */
 @media(max-width:740px){

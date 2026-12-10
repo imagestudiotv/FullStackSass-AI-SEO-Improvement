@@ -244,7 +244,7 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
         <div>
           <p className={h.eyebrow}>{words.featuresMenu.kicker}</p>
           <p className={h["menu-promo-title"]}>{words.featuresMenu.title}</p>
-          <p>{words.featuresMenu.body}</p>
+          <p className={h["menu-promo-body"]}>{words.featuresMenu.body}</p>
         </div>
         <Link prefetch={false} href={href("/features")} className={h["menu-promo-link"]} onClick={closeAll}>
           {words.featuresMenu.all}

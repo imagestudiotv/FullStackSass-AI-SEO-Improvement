@@ -60,11 +60,11 @@ describe("Try the AI copilot free", () => {
 });
 
 describe("the home hero's address field on a phone", () => {
-  it("gives the field the width: the globe goes below 450px, the button's words are clipped (still its name) below 400px", () => {
+  it("keeps the button's words on a phone, as the design (live check 2026-12-09): only the arrow goes, below 360px", () => {
     const root = path.join(process.cwd(), "src/app/(marketing)/_home");
     const css = readFileSync(path.join(root, "sections/hero.module.css"), "utf8");
-    expect(css).toMatch(/@media \(max-width: 450px\) \{\s*\.rgx-input-icon \{\s*display: none;/);
-    expect(css).toMatch(/@media \(max-width: 400px\) \{[\s\S]*?\.rgx-primary-label \{[\s\S]*?clip: rect\(0, 0, 0, 0\);/);
+    expect(css).not.toMatch(/\.rgx-primary-label \{[^}]*clip:/);
+    expect(css).toMatch(/@media \(max-width: 360px\) \{[\s\S]*?\.rgx-primary-arr \{\s*display: none;/);
     expect(readFileSync(path.join(root, "hero-form.tsx"), "utf8")).toContain('<span className={styles["rgx-primary-label"]}>{strings.startTrial}</span>');
   });
 });

@@ -15,6 +15,17 @@
   max-width: 1210px;
   margin: 0 auto;
 }
+/* The step-34 design's .meet-wrap on a desktop: min(1264px, 79%), 1138px at 1440 (was 1210px). */
+@media (min-width: 1051px) {
+  .section {
+    padding-right: 0;
+    padding-left: 0;
+  }
+  .inner {
+    width: min(1264px, 79%);
+    max-width: none;
+  }
+}
 
 .head {
   max-width: 700px;

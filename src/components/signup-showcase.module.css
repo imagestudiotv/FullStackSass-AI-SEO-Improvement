@@ -341,24 +341,242 @@
   }
 }
 
+/* The Network's art box: lays nothing out on sign-up's own panel, where the scene places everything. */
+.art {
+  display: contents;
+}
+
 /*
- * The Network's panel (repget-network-step1-signup.html): the same scene,
- * shown under the form below lg instead of hidden - the design stacks it
- * under the form at 700px and below - and scaled to the width it has there.
+ * The Network's panel (repget-network-step1-signup.html `.hero`): the same
+ * mascots, with the design's type, colours and proportions. The art is one
+ * 820:435 box (the design's `.art`) holding the mascots and the three
+ * signals at the design's places (`.art-label.one/two/three`). From lg the
+ * panel is the window's height and the art takes what is left, so nothing
+ * is cut off (design check, 2026-12-09: 1600x770 lost the footer). Below lg
+ * it is shown under the form, as the design stacks it on a phone.
  */
+.network .promo {
+  min-height: 0;
+  padding: clamp(28px, 3vw, 58px);
+  border-radius: 28px;
+  background: radial-gradient(ellipse at 68% 89%, #3b2117 0%, #1e1b1b 37%, #161719 70%);
+}
+.network .promo::before {
+  content: none;
+}
+.network .kicker {
+  color: #ffa15b;
+  font-size: 10px;
+  letter-spacing: 1.55px;
+}
+.network .kicker::before {
+  height: 2px;
+  border-radius: 2px;
+  background: #ff953f;
+}
+.network .heading {
+  max-width: 760px;
+  margin-top: 24px;
+  /* The design's 4.15vw, held to the window's height as well so the art keeps room on a short laptop. */
+  font-size: clamp(40px, min(4.15vw, 8.6vh), 72px);
+  font-weight: 830;
+  line-height: 1.03;
+  letter-spacing: -0.05em;
+}
+.network .heading em {
+  margin-top: 2px;
+  color: #ff913e;
+}
+.network .lead {
+  max-width: 510px;
+  margin-top: 22px;
+  color: #bfbdbf;
+  font-size: clamp(14px, 1.05vw, 17px);
+  line-height: 1.65;
+}
+.network .scene {
+  width: 100%;
+  max-width: 900px;
+  min-height: 0;
+  max-height: none;
+  margin: 26px auto 16px;
+}
+.network .scene::before,
+.network .scene::after {
+  content: none;
+}
+.network .art {
+  position: relative;
+  isolation: isolate;
+  display: block;
+  width: 100%;
+  aspect-ratio: 820 / 435;
+}
+.network .art::before {
+  content: "";
+  position: absolute;
+  top: -4%;
+  left: 14%;
+  width: 56%;
+  aspect-ratio: 1;
+  border: 1px solid rgba(255, 136, 56, 0.16);
+  border-radius: 50%;
+  background: radial-gradient(circle at 55% 53%, rgba(255, 110, 35, 0.1), rgba(255, 110, 35, 0.035) 54%, transparent 70%);
+}
+.network .art::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 2%;
+  left: 18%;
+  width: 50%;
+  aspect-ratio: 1;
+  border: 1px dashed rgba(255, 139, 56, 0.21);
+  border-radius: 50%;
+}
+.network .gecko {
+  top: 26%;
+  left: 9%;
+  width: 31%;
+}
+.network .owl {
+  top: 2%;
+  right: 7%;
+  width: 34%;
+}
+.network .node {
+  gap: 6px;
+  height: 9.6%;
+  padding: 0 10px;
+  border-color: #47413f;
+  border-radius: 10px;
+  color: #f1eeec;
+  font-size: clamp(8px, 0.72vw, 12px);
+  font-weight: 740;
+  letter-spacing: 0;
+  background: #252326;
+  box-shadow: 0 4px 10px #0002;
+}
+.network .node b {
+  display: flex;
+  color: #ff994e;
+}
+.network .node svg {
+  width: 13px;
+  height: 13px;
+}
+.network .nodeSearch {
+  top: 10%;
+  left: 1.2%;
+  min-width: 17.3%;
+}
+.network .nodeAi {
+  top: 48.2%;
+  right: 0;
+  min-width: 16.5%;
+}
+.network .nodeSocial {
+  top: 88%;
+  bottom: auto;
+  left: 13.9%;
+  min-width: 14.8%;
+}
+.network .bottom {
+  margin-top: 0;
+  padding-top: 22px;
+  border-top-color: #ffffff25;
+}
+.network .footLabel {
+  font-size: clamp(13px, 1.05vw, 17px);
+  font-weight: 750;
+  letter-spacing: -0.3px;
+}
+.network .footLabel em {
+  color: #ff913e;
+}
+.network .footNote {
+  margin-top: 8px;
+  color: #a8a4a4;
+}
+.network .footTag {
+  padding: 11px 15px;
+  border-color: #ffffff25;
+  color: #e3ddda;
+  font-size: 9px;
+  font-weight: 750;
+  letter-spacing: 0.7px;
+}
+
+/* From lg: the window's height, the art in what is left (as tall as it fits, never wider than the panel). */
+@media (min-width: 1024px) {
+  .cell.network {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100svh;
+  }
+  .network .promo {
+    height: 100%;
+  }
+  /* Still the scene's centring flex row: a grid's auto track would size the art's percentage width to nothing. */
+  .network .scene {
+    flex: 1 1 0;
+    container-type: size;
+  }
+  .network .art {
+    width: min(100%, calc(100cqh * 820 / 435));
+  }
+}
+@media (min-width: 1450px) {
+  .cell.network {
+    padding: 17px;
+  }
+  .network .promo {
+    padding: 55px 58px 34px;
+  }
+  .network .heading {
+    margin-top: 27px;
+  }
+  .network .lead {
+    margin-top: 24px;
+  }
+  .network .scene {
+    margin-top: 28px;
+    margin-bottom: 18px;
+  }
+}
+@media (max-width: 1000px) {
+  .network .promo {
+    padding: 32px 26px 25px;
+    border-radius: 23px;
+  }
+  .network .node {
+    gap: 4px;
+    padding: 0 5px;
+    border-radius: 6px;
+    font-size: 8px;
+  }
+  .network .node svg {
+    width: 10px;
+    height: 10px;
+  }
+  .network .footTag {
+    display: none;
+  }
+}
+/* Below lg: under the form, at the width it has (the design's phone layout from 700px). */
 @media (max-width: 1023.98px) {
   .cell.network {
     display: flex;
     padding: 0 14px 14px;
   }
   .network .promo {
-    min-height: 0;
     padding: 25px 22px 22px;
     border-radius: 20px;
   }
   .network .kicker {
     font-size: 9px;
-    letter-spacing: 0.11em;
+    letter-spacing: 1.1px;
   }
   .network .heading {
     margin-top: 14px;
@@ -370,62 +588,32 @@
     line-height: 1.6;
   }
   .network .scene {
-    flex: none;
-    width: 100%;
-    min-height: 0;
-    max-height: none;
     margin: 18px 0 13px;
-    aspect-ratio: 820 / 435;
-  }
-  .network .scene::before {
-    top: -4%;
-    left: 14%;
-    width: 56%;
-  }
-  .network .scene::after {
-    top: 2%;
-    left: 18%;
-    width: 50%;
-  }
-  .network .gecko {
-    top: 26%;
-    left: 9%;
-    width: 31%;
-  }
-  .network .owl {
-    top: 2%;
-    right: 7%;
-    width: 34%;
-  }
-  .network .node {
-    gap: 4px;
-    padding: 5px 7px;
-    border-radius: 7px;
-    font-size: 8px;
-  }
-  .network .node b {
-    font-size: 11px;
-  }
-  .network .nodeSearch {
-    top: 8%;
-    left: 1%;
-  }
-  .network .nodeAi {
-    top: 48%;
-    right: 0;
-  }
-  .network .nodeSocial {
-    bottom: 0;
-    left: 14%;
   }
   .network .bottom {
-    margin-top: 0;
     padding-top: 15px;
   }
   .network .footLabel {
     font-size: 14px;
   }
-  .network .footTag {
-    display: none;
+  .network .footNote {
+    margin-top: 5px;
+  }
+}
+@media (max-width: 350px) {
+  .network .promo {
+    padding: 20px 15px;
+  }
+  .network .heading {
+    font-size: 31px;
+  }
+  .network .node {
+    gap: 3px;
+    padding: 0 4px;
+    font-size: 7px;
+  }
+  .network .node svg {
+    width: 9px;
+    height: 9px;
   }
 }

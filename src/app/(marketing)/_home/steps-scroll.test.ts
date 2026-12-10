@@ -9,6 +9,7 @@ import {
   pinnedState,
   railState,
   setupTravel,
+  stickyTop,
   wheelStep,
   type WheelMemory,
 } from "./steps-scroll";
@@ -38,12 +39,38 @@ function wheel(events: { at: number; dy: number }[], y0: number) {
 }
 
 describe("when the steps pin", () => {
-  it("pins only on a desktop wider than 800px, with motion, when the whole section fits", () => {
-    const fits = { width: 1440, viewportHeight: 900, pinTop: 72, stageHeight: 800, reduced: false };
+  it("pins only on a desktop wider than 800px, with motion, when the steps row fits under the header", () => {
+    const fits = { width: 1440, viewportHeight: 900, pinTop: 73, stageHeight: 813, headHeight: 303, reduced: false };
     expect(canPin(fits)).toBe(true);
     expect(canPin({ ...fits, width: 800 })).toBe(false);
     expect(canPin({ ...fits, reduced: true })).toBe(false);
-    expect(canPin({ ...fits, stageHeight: 830 })).toBe(false);
+    // Steps row and button (stage less heading) taller than the room under the header: no pin.
+    expect(canPin({ ...fits, viewportHeight: 580 })).toBe(false);
+  });
+
+  it("pins at the common laptop sizes the whole-stage rule missed (stage heights measured 2026-12-10)", () => {
+    // [width, window height, stage height, heading height]
+    for (const [width, viewportHeight, stageHeight, headHeight] of [
+      [1440, 900, 813, 303],
+      [1600, 770, 691, 255],
+      [1536, 730, 689, 255],
+      [1366, 660, 643, 218],
+      [1920, 960, 900, 354],
+    ]) {
+      expect(canPin({ width, viewportHeight, pinTop: 73, stageHeight, headHeight, reduced: false }), `${width}x${viewportHeight}`).toBe(true);
+    }
+  });
+
+  it("sticks just under the header when the stage fits, else with its bottom on the window's bottom", () => {
+    expect(stickyTop({ viewportHeight: 900, pinTop: 73, stageHeight: 813 })).toBe(73);
+    expect(stickyTop({ viewportHeight: 770, pinTop: 73, stageHeight: 691 })).toBe(73);
+    // 1536x730: 32px of the heading's top padding goes under the header; the steps and the button stay in view.
+    expect(stickyTop({ viewportHeight: 730, pinTop: 73, stageHeight: 689 })).toBe(41);
+  });
+
+  it("measures progress from where the stage sticks", () => {
+    expect(pinnedState(41, 41, TRAVEL)).toEqual({ progress: 0, active: 0 });
+    expect(pinnedState(41 - TRAVEL, 41, TRAVEL)).toEqual({ progress: 1, active: 2 });
   });
 
   it("travels 56% of the window, between 360 and 520px", () => {

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { isIP } from "node:net";
 
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
+import { COUNTRY_HEADER, requestConsent } from "@/lib/consent-region";
 import { metaPixelId } from "@/lib/meta-pixel";
 import { siteUrl } from "@/lib/site-url";
 
@@ -100,7 +101,9 @@ export function requestUserAgent(read: (name: string) => string | null): string 
 
 /**
  * The visitor of this request in Meta's terms, or null unless the
- * deployment sends server events and they accepted the cookie banner.
+ * deployment sends server events and they accepted the cookie banner - or,
+ * with the region rule on, have not answered and are outside the countries
+ * asked, where consent is granted by default (lib/consent-region.ts).
  * `person` adds the signed-in account (hashed).
  */
 export function metaRequestUser(
@@ -109,7 +112,8 @@ export function metaRequestUser(
   person?: { id: string; email?: string | null } | null,
 ): MetaUser | null {
   if (!metaServerConfigured()) return null;
-  if (parseConsent(`${CONSENT_COOKIE}=${cookie(CONSENT_COOKIE) ?? ""}`) !== "granted") return null;
+  const answer = parseConsent(`${CONSENT_COOKIE}=${cookie(CONSENT_COOKIE) ?? ""}`);
+  if (requestConsent(answer, header(COUNTRY_HEADER)) !== "granted") return null;
   const user: MetaUser = {
     fbp: validFbp(cookie("_fbp")),
     fbc: validFbc(cookie("_fbc")),

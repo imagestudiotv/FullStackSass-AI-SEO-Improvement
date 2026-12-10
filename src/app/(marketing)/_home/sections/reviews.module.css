@@ -859,3 +859,103 @@
 :global(.dark) .rt-read { color: #e27344; }
 :global(.dark) .rt-video-caption-small { color: #d07e5a; }
 :global(.dark) .rt-video-footer > a { color: #e07446; }
+
+/*
+ * The step-34 design's review cards and buttons (repget-step-34-graphite-backlink.html,
+ * .rg27-review / .rg27-actions, live check 2026-12-09): 13px quotes and
+ * names, 10px meta, 18px corners; the two buttons 12px and 42px tall, so
+ * on a phone "Show more reviews" and "All customer feedback" sit side by
+ * side as drawn.
+ */
+.rt-card {
+  padding: 17px 18px 14px;
+  border-radius: 18px;
+}
+.rt-card-header {
+  gap: 9px;
+}
+.rt-reviewer strong {
+  font-size: 13px;
+  font-weight: 800;
+}
+.rt-reviewer small {
+  font-size: 10px;
+}
+.rt-quote-symbol {
+  font-size: 29px;
+  color: #eab99f;
+  margin-top: 0;
+  align-self: start;
+}
+.rt-review-tag {
+  font-size: 9px;
+  letter-spacing: 1.25px;
+  margin: 15px 0 8px;
+}
+.rt-card-header + .rt-copy {
+  margin-top: 15px;
+}
+.rt-copy {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.rt-card-bottom {
+  margin-top: 14px;
+  padding-top: 10px;
+}
+.rt-read {
+  font-size: 10px;
+  font-weight: 800;
+}
+.rt-read span {
+  font-size: 13px;
+}
+.rt-original {
+  font-size: 10px;
+  font-weight: 650;
+}
+.rt-actions {
+  gap: 10px;
+  margin-top: 29px;
+}
+.rt-showmore,
+.rt-all-reviews {
+  font-size: 12px;
+  min-height: 42px;
+  padding: 10px 18px;
+  gap: 8px;
+}
+.rt-showmore span {
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .rt-card {
+    padding: 17px;
+  }
+  /* Side by side in English; a longer translation still wraps rather than overflow. */
+  .rt-actions {
+    gap: 10px;
+  }
+  .rt-showmore,
+  .rt-all-reviews {
+    padding: 10px 16px;
+  }
+}
+/* The design's grid (.rg27-wrap / .rg27-reviews-grid): 1210px, three equal columns 18px apart, cards 15px apart. */
+@media (min-width: 1061px) {
+  .rt-cards-wrap {
+    width: min(1210px, calc(100% - 64px));
+    max-width: none;
+    padding: 0;
+  }
+  .rt-masonry {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+  }
+  .rt-masonry.rt-masonry-two {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .rt-col {
+    gap: 15px;
+  }
+}

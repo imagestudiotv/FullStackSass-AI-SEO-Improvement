@@ -5,6 +5,7 @@ import { cookies, headers } from "next/headers";
 import { after } from "next/server";
 
 import { CONSENT_COOKIE, CONSENT_MAX_AGE, parseConsent } from "@/lib/consent";
+import { COUNTRY_HEADER, requestConsent } from "@/lib/consent-region";
 import { account, billingCheckouts, plans, user } from "@/lib/db/schema";
 import type { Database } from "@/lib/db/types";
 import { measurementId, tagManagerId, type BrowserConversion } from "@/lib/google-analytics";
@@ -113,13 +114,14 @@ export type CheckoutAnalytics = Omit<CheckoutVisitor, "clientId" | "sessionId"> 
 
 /**
  * The payer's GA identity, from the cookies of the request that starts a
- * checkout, or null unless they accepted the cookie banner and GA has
- * identified their browser.
+ * checkout, or null unless they accepted the cookie banner (or, with the
+ * region rule on, have not answered and are outside the countries asked:
+ * `country`, lib/consent-region.ts) and GA has identified their browser.
  */
-export function checkoutVisitor(read: (name: string) => string | undefined, now: Date = new Date()): CheckoutVisitor | null {
+export function checkoutVisitor(read: (name: string) => string | undefined, now: Date = new Date(), country: string | null = null): CheckoutVisitor | null {
   const id = measurementId();
   if (!id) return null;
-  if (parseConsent(`${CONSENT_COOKIE}=${read(CONSENT_COOKIE) ?? ""}`) !== "granted") return null;
+  if (requestConsent(parseConsent(`${CONSENT_COOKIE}=${read(CONSENT_COOKIE) ?? ""}`), country) !== "granted") return null;
   const clientId = gaClientId(read("_ga"));
   if (!clientId) return null;
   return { clientId, sessionId: gaSessionId(read(gaSessionCookie(id))), capturedAt: now.toISOString() };
@@ -166,7 +168,13 @@ export async function rememberPayer(
     return;
   }
   const read = (name: string) => jar.get(name)?.value;
-  const visitor = ga ? checkoutVisitor(read) : null;
+  let country: string | null = null;
+  try {
+    country = (await headers()).get(COUNTRY_HEADER);
+  } catch {
+    country = null;
+  }
+  const visitor = ga ? checkoutVisitor(read, new Date(), country) : null;
   let metaUser: MetaUser | null = null;
   if (meta) {
     try {

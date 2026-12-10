@@ -148,3 +148,36 @@
 /* <style id="rgx-video-link-fix">: the link sits on the right, alone. */
 .rgx-growth-four-bottom{justify-content:flex-end}
 @media(max-width:640px){.rgx-growth-four-bottom a{margin-top:0}}
+
+/*
+ * The step-34 design's frame for this band (repget-step-34-graphite-backlink.html,
+ * .rg-growth-*, live check 2026-12-09): a container min(1264px, 79.7%) wide
+ * (1148px at 1440; it was 1260px), its padding and heading spacing, cards in
+ * the design's .633 proportion (429px tall at 1440; they were 462-482px) and,
+ * on a phone, the four cards stacked as the design draws them instead of a
+ * sideways swipe. The cards' contents keep the port above.
+ */
+@media(min-width:1141px){
+ .rgx-growth-four{padding:clamp(54px,5.9vw,100px) 0 clamp(44px,4.55vw,78px)}
+ .rgx-growth-four-inner{width:min(1264px,79.7%);max-width:none;container-type:inline-size}
+ .rgx-growth-four-heading{margin:0 0 5.3cqw}
+ .rgx-growth-four-heading h2{font-size:clamp(32px,4.5cqw,63px);font-weight:850;letter-spacing:-.07em;line-height:1.06}
+ .rgx-growth-cards{gap:1.8cqw;padding:0}
+ .rgx-growth-card{min-height:0;aspect-ratio:.633;border-radius:2.25cqw}
+ .rgx-growth-card-head{padding-top:23px}
+ .rgx-growth-art{min-height:0;margin-top:12px}
+ .rgx-growth-card-foot{padding-bottom:14px}
+ .rgx-growth-four-bottom{margin:4.55cqw 0 0}
+}
+@media(max-width:640px){
+ .rgx-growth-four{padding:48px 0}
+ .rgx-growth-four-heading{padding:0 21px}
+ .rgx-growth-cards{display:grid;grid-template-columns:minmax(0,1fr);gap:22px;overflow:visible;scroll-snap-type:none;padding:0 25px}
+ .rgx-growth-card,.rgx-growth-card:nth-child(n){flex:none;width:100%;max-width:400px;margin:auto;min-height:0;transform:rotate(calc(var(--tilt)*.36))}
+ .rgx-growth-card:nth-child(1){--tilt:-2.4deg}
+ .rgx-growth-card:nth-child(2){--tilt:1.6deg}
+ .rgx-growth-card:nth-child(3){--tilt:-1.4deg}
+ .rgx-growth-card:nth-child(4){--tilt:2.2deg}
+ .rgx-growth-card:hover{transform:rotate(calc(var(--tilt)*.36))}
+ .rgx-growth-four-bottom{display:flex;justify-content:center;margin:30px 0 0}
+}

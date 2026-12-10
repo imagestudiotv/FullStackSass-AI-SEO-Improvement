@@ -225,10 +225,10 @@
   color: #202820;
 }
 :global(.dark) .rgx-description {
-  color: #c8c6c1;
+  color: #aeb3ae;
 }
 :global(.dark) .rgx-description strong {
-  color: #f6f4f1;
+  color: #f3f1ec;
 }
 
 @media (max-width: 1020px) {
@@ -297,16 +297,17 @@
   position: relative;
   display: block;
 }
+/* The step-34 design's field (.centered-hero .domain-form): 710 x 71, 1px #f3b99f (2026-12-10). */
 .rgx-form {
-  width: min(780px, 100%);
+  width: min(710px, 100%);
   margin: 0 auto;
-  height: 79px;
-  border: 1.5px solid #e9baa3;
+  height: 71px;
+  border: 1px solid #f3b99f;
   border-radius: 100px;
-  padding: 7px 7px 7px 25px;
+  padding: 6px 6px 6px 23px;
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 14px;
   background: #fff;
   box-shadow: 0 6px 22px rgba(48, 35, 26, 0.075);
   transition:
@@ -408,9 +409,9 @@
     0 6px 22px rgba(48, 35, 26, 0.08);
 }
 :global(.dark) .rgx-form {
-  background: #272b25;
-  border-color: #765b4b;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.13);
+  background: #24292c;
+  border-color: #76513d;
+  box-shadow: 0 9px 26px #0003;
 }
 :global(.dark) .rgx-form:hover {
   border-color: #bd805e;
@@ -451,21 +452,21 @@
   opacity: 1;
 }
 :global(.dark) .rgx-form input {
-  color: white;
+  color: #f3f0ed;
 }
 .rgx-primary {
-  height: 63px;
+  height: 56px;
   border: 0;
   border-radius: 100px;
-  background: #222521;
+  background: #20251f;
   color: #fff;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 770;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 9px 0 25px;
-  gap: 22px;
+  padding: 0 9px 0 23px;
+  gap: 20px;
   white-space: nowrap;
   flex: none;
   box-shadow: 0 5px 13px #171c1614;
@@ -474,23 +475,35 @@
     background 0.2s;
 }
 .rgx-primary:hover {
-  background: #111512;
+  background: #343e32;
   transform: translateY(-1px);
 }
 .rgx-primary:disabled {
   cursor: progress;
 }
 .rgx-primary-arr {
-  width: 43px;
-  height: 43px;
+  width: 39px;
+  height: 39px;
   border-radius: 50%;
-  background: #414740;
+  background: #40483e;
   display: grid;
   place-items: center;
 }
 .rgx-primary-arr svg {
-  width: 19px;
-  height: 19px;
+  width: 16px;
+  height: 16px;
+}
+/* Night mode: the design's cream pill (body.hero-dark .centered-hero .domain-form .btn). */
+:global(.dark) .rgx-primary {
+  background: #f6f2ec;
+  color: #161b1f;
+}
+:global(.dark) .rgx-primary:hover {
+  background: #fff;
+}
+:global(.dark) .rgx-primary-arr {
+  background: #dedbd5;
+  color: #161b1f;
 }
 /* Ours, not the design's (it showed a toast): the reason a value was refused. */
 .rgx-form-error {
@@ -510,10 +523,10 @@
   justify-content: center;
   align-items: center;
   flex-wrap: wrap;
-  gap: 14px;
-  width: min(780px, 100%);
-  min-height: 26px;
-  margin: 10px auto 0;
+  gap: 12px;
+  width: min(710px, 100%);
+  min-height: 24px;
+  margin: 8px auto 0;
   padding: 0 8px;
 }
 .rgx-mode-switch {
@@ -527,7 +540,7 @@
   min-height: 24px;
   border: 0;
   background: transparent;
-  font-size: 11.7px;
+  font-size: 11px;
   font-weight: 760;
   line-height: 1.3;
   color: #e0683b;
@@ -543,11 +556,9 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-:global(.dark) .rgx-mode-switch {
-  color: #ffad83;
-}
+:global(.dark) .rgx-mode-switch,
 :global(.dark) .rgx-mode-switch b {
-  color: #ff9f6b;
+  color: #ff9361;
 }
 .rgx-build-prompt {
   display: inline-flex;
@@ -557,7 +568,7 @@
   white-space: nowrap;
   gap: 4px;
   margin: 0;
-  font-size: 11.7px;
+  font-size: 11px;
   font-weight: 480;
   line-height: 1.45;
   color: #96958f;
@@ -571,8 +582,11 @@
   background: #e1dbd3;
   flex: none;
 }
+:global(.dark) .rgx-build-prompt {
+  color: #aeb3ae;
+}
 :global(.dark) .rgx-build-prompt::before {
-  background: #50564d;
+  background: #3e4447;
 }
 .rgx-website-creation-link {
   display: inline-flex;
@@ -583,7 +597,7 @@
   padding: 2px 0;
   border-radius: 3px;
   background: transparent;
-  font-size: 11.7px;
+  font-size: 11px;
   font-weight: 760;
   line-height: 1.4;
   color: #222622;
@@ -602,17 +616,17 @@
   text-underline-offset: 3px;
 }
 :global(.dark) .rgx-website-creation-link {
-  color: #f4f1eb;
+  color: #f3f1ec;
 }
 
 .rgx-benefits {
   display: flex;
   justify-content: center;
   flex-wrap: wrap;
-  gap: 24px;
-  margin: 14px auto 14px;
-  color: #858982;
-  font-size: 11.7px;
+  gap: 20px;
+  margin: 13px auto 13px;
+  color: #697269;
+  font-size: 11px;
   font-weight: 525;
   padding: 0;
   list-style: none;
@@ -630,27 +644,27 @@
   font-size: 12px;
 }
 :global(.dark) .rgx-benefits {
-  color: #999f95;
+  color: #aeb3ae;
 }
 
 .rgx-hero-actions {
   display: flex;
-  gap: 19px;
+  gap: 25px;
   align-items: center;
   justify-content: center;
 }
 .rgx-google {
-  border: 1px solid #e8e3dc;
+  border: 1px solid #e4ddd5;
   background: #fff;
   border-radius: 11px;
-  min-height: 50px;
+  min-height: 44px;
   padding: 0 20px;
   display: flex;
   align-items: center;
-  gap: 11px;
-  font-size: 12.5px;
-  color: #363b36;
-  font-weight: 730;
+  gap: 10px;
+  font-size: 12px;
+  color: #20251f;
+  font-weight: 750;
   transition:
     border-color 0.2s,
     transform 0.2s;
@@ -660,26 +674,26 @@
   transform: translateY(-1px);
 }
 .rgx-google svg {
-  width: 21px;
-  height: 21px;
+  width: 18px;
+  height: 18px;
 }
 .rgx-watch {
   border: 0;
   background: transparent;
-  color: #3f453f;
-  font-size: 12.5px;
-  font-weight: 720;
+  color: #20251f;
+  font-size: 12px;
+  font-weight: 700;
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 0 8px;
+  gap: 9px;
+  padding: 0;
 }
 .rgx-watch:hover {
   color: #eb6634;
 }
 .rgx-play-icon {
-  width: 40px;
-  height: 40px;
+  width: 37px;
+  height: 37px;
   border: 1px solid #e9dcd0;
   background: #fff;
   color: #eb6634;
@@ -691,17 +705,19 @@
   width: 19px;
   height: 19px;
 }
+/* Night mode: the design's blue-black (body.hero-dark .hero-google, .play). */
 :global(.dark) .rgx-google {
-  background: #272b25;
-  border-color: #42433a;
-  color: #ece9e2;
+  background: #252a2d;
+  border-color: #414649;
+  color: #f5f2ed;
 }
 :global(.dark) .rgx-watch {
-  color: #ece9e2;
+  color: #f3f1ec;
 }
 :global(.dark) .rgx-play-icon {
-  background: #272b25;
-  border-color: #42433a;
+  background: #252a2d;
+  border-color: #414649;
+  color: #ff9b65;
 }
 
 /* ---------- The platform ribbon and the content counter ---------- */
@@ -723,9 +739,11 @@
   background: radial-gradient(ellipse 48% 80% at 47% 18%, rgba(252, 238, 227, 0.23), transparent 77%);
   z-index: -1;
 }
+/* Night mode: the design's channel strip (body.hero-dark .channel-strip). */
 :global(.dark) .rgx-channel-ribbon {
-  background: #171917;
+  background: #121518;
   color: #f3f0ea;
+  border-bottom: 1px solid #2f3437;
 }
 .rgx-channel-ribbon-inner {
   width: min(1400px, 100%);
@@ -797,7 +815,7 @@
   color: #3d443e;
 }
 :global(.dark) .rgx-channel-brand {
-  color: #a4a8a0;
+  color: #b1b8b6;
 }
 :global(.dark) .rgx-channel-brand:hover {
   color: #e4e8e2;
@@ -884,10 +902,10 @@
   text-transform: none;
 }
 :global(.dark) .rgx-channel-count {
-  color: #f5f3ee;
+  color: #f3f1ec;
 }
 :global(.dark) .rgx-channel-count-text {
-  color: #afb5ac;
+  color: #a4aaa8;
 }
 
 @keyframes rgx-channel-marquee {
@@ -936,38 +954,46 @@
     padding: 96px 19px 22px;
     min-height: unset;
   }
+  /* The design's phone field (max-width 690px): 59px tall, the words and a 28px arrow. */
   .rgx-form {
-    width: min(727px, 100%);
-    height: 67px;
-    padding-left: 17px;
-    gap: 10px;
+    height: 59px;
+    padding: 5px 5px 5px 13px;
+    gap: 7px;
+  }
+  .rgx-input-icon svg {
+    width: 16px;
+    height: 16px;
   }
   .rgx-form input {
-    font-size: 15px;
+    font-size: 14px;
   }
   .rgx-primary {
-    height: 53px;
-    font-size: 12px;
-    padding-left: 18px;
-    gap: 10px;
+    height: 46px;
+    font-size: 11px;
+    padding: 0 6px 0 11px;
+    gap: 8px;
   }
   .rgx-primary-arr {
-    height: 38px;
-    width: 38px;
+    height: 28px;
+    width: 28px;
+  }
+  .rgx-primary-arr svg {
+    width: 13px;
+    height: 13px;
   }
   .rgx-no-website-options {
     flex-direction: column;
     gap: 0;
     min-height: 0;
-    margin-top: 9px;
+    margin-top: 6px;
     padding: 0 6px;
   }
   .rgx-mode-switch {
-    font-size: 11.4px;
+    font-size: 10px;
     align-self: center;
   }
   .rgx-build-prompt {
-    font-size: 11px;
+    font-size: 10px;
     align-self: center;
     flex-wrap: wrap;
     white-space: normal;
@@ -977,26 +1003,30 @@
     display: none;
   }
   .rgx-website-creation-link {
-    font-size: 11px;
-  }
-  .rgx-benefits {
-    gap: 8px 13px;
     font-size: 10px;
-    margin: 14px auto 20px;
+  }
+  /* The design's phone rows (max-width 690px): benefits on one line, smaller buttons. */
+  .rgx-benefits {
+    gap: 5px 9px;
+    font-size: 10px;
+    margin: 8px auto 17px;
   }
   .rgx-hero-actions {
-    margin-top: 17px;
+    margin-top: 0;
+    gap: 12px;
+    flex-wrap: wrap;
   }
   .rgx-google {
-    min-height: 46px;
-    font-size: 12px;
+    min-height: 41px;
+    padding: 0 14px;
+    font-size: 11px;
   }
   .rgx-watch {
-    font-size: 12px;
+    font-size: 11px;
   }
   .rgx-play-icon {
-    width: 38px;
-    height: 38px;
+    width: 32px;
+    height: 32px;
   }
 
   .rgx-channel-ribbon {
@@ -1045,81 +1075,19 @@
   .rgx-hero {
     padding: 87px 17px 22px;
   }
-  .rgx-form {
-    height: 64px;
-    padding: 6px 6px 6px 12px;
-    gap: 8px;
-  }
-  .rgx-input-icon svg {
-    width: 18px;
-    height: 18px;
-  }
-  .rgx-form input {
-    font-size: 12px;
-  }
-  .rgx-primary {
-    height: 50px;
-    font-size: 11px;
-    padding: 0 6px 0 12px;
-    gap: 6px;
-  }
-  .rgx-primary-arr {
-    width: 35px;
-    height: 35px;
-  }
-  .rgx-primary-arr svg {
-    width: 17px;
-    height: 17px;
-  }
-  .rgx-benefits {
-    font-size: 9.7px;
-    line-height: 1.5;
-    max-width: 345px;
-  }
-  .rgx-google {
-    padding: 0 12px;
-    font-size: 11px;
-  }
-  .rgx-watch {
-    gap: 6px;
-    padding: 0;
-    font-size: 11px;
-  }
-  .rgx-play-icon {
-    width: 34px;
-    height: 34px;
-  }
-  .rgx-hero-actions {
-    gap: 9px;
-  }
 }
 
 /*
- * Room for the address on a phone (outside review, 2026-11-27: the
- * placeholder read "yourwebsit"). Below 450px the decorative globe goes; below
- * 400px the button keeps only its arrow, its words still its accessible name
- * (clipped, not removed), so the field gets the width back in every language.
+ * The smallest phones (the design's max-width 360px): the arrow goes, the
+ * words stay ("Start free trial" was an arrow alone below 400px; live check
+ * 2026-12-09 against the design).
  */
-@media (max-width: 450px) {
-  .rgx-input-icon {
-    display: none;
-  }
-  .rgx-form {
-    padding-left: 16px;
-  }
-}
-
-@media (max-width: 400px) {
+@media (max-width: 360px) {
   .rgx-primary {
-    padding: 0 6px;
+    padding: 0 10px;
   }
-  .rgx-primary-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
+  .rgx-primary-arr {
+    display: none;
   }
 }
 
@@ -1292,7 +1260,7 @@
   color: #e45c28;
 }
 :global(.dark) .rgx-scroll-hint {
-  color: #e6e2d8;
+  color: #aeb3ae;
 }
 @media (max-width: 690px) {
   .rgx-scroll-hint {
