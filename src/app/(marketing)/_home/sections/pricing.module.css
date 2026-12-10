@@ -133,7 +133,8 @@
 .rg27-offer{display:flex;align-items:center;justify-content:space-between;gap:25px;padding:30px 34px;margin-top:20px;border-radius:22px;background:#101112;color:#fff}
 .rg27-kicker{display:inline-flex;align-items:center;gap:7px;text-transform:uppercase;letter-spacing:1.75px;font-size:10px;font-weight:850;color:#ffac6e;margin-bottom:8px}
 .rg27-kicker:before{content:'';width:7px;height:7px;border-radius:50%;background:#f36b2b;box-shadow:0 0 0 4px #ff7b2120}
-.rg27-offer h3{font-size:31px;letter-spacing:-.045em;line-height:1.1;margin:0 0 8px;color:#fff}
+/* site: the design gets its weight from its global h3 (650, drawn bold); the site resets h3 to 400. */
+.rg27-offer h3{font-size:31px;font-weight:700;letter-spacing:-.045em;line-height:1.1;margin:0 0 8px;color:#fff}
 .rg27-offer p{font-size:14px;max-width:650px;line-height:1.6;margin:0;color:#f3eef7}
 .rg27-offer-right{display:flex;align-items:center;gap:20px;flex:none}
 .rg27-offer-right strong{font-size:38px;letter-spacing:-.065em;white-space:nowrap}
