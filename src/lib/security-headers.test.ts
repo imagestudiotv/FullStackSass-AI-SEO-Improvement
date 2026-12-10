@@ -13,6 +13,7 @@ import {
   cspIntegrations,
   cspMode,
   cspReportUri,
+  GOOGLE_COUNTRY_HOSTS,
   hasTagManager,
   securityHeaders,
   PROMO_CLOSED_SCRIPT_HASH,
@@ -204,6 +205,33 @@ describe("contentSecurityPolicy", () => {
       expect(policy["connect-src"]).not.toContain("https://*.doubleclick.net");
       expect(policy["frame-src"]).toEqual(expect.arrayContaining(["https://td.doubleclick.net", "https://www.googletagmanager.com"]));
     }
+  });
+
+  /*
+    10 Dec: Sentry's CSP reports showed the Ads tags' hits to Google's country
+    hosts blocked (www.google.it, .ro, .co.in ...). Google's guide lists
+    https://www.google.<TLD> for them, each written out.
+  */
+  it("lets the Ads tags reach Google's country hosts, connect-src only and only with Ads", () => {
+    const reported = ["it", "ro", "be", "rs", "com.tr", "co.in", "com.ua", "com.ng", "com.au", "com.pk", "com.eg"].map((tld) => `https://www.google.${tld}`);
+    for (const policy of [csp, directives(contentSecurityPolicy(ALL, NONCE))]) {
+      expect(policy["connect-src"]).toEqual(expect.arrayContaining(reported));
+      expect(policy["script-src"].some((v) => /^https:\/\/www\.google\.(?!com$)/.test(v))).toBe(false);
+      expect(policy["frame-src"].some((v) => /^https:\/\/www\.google\.(?!com$)/.test(v))).toBe(false);
+    }
+    expect(GOOGLE_COUNTRY_HOSTS.every((h) => /^https:\/\/www\.google\.[a-z]{2,3}(\.[a-z]{2})?$/.test(h))).toBe(true);
+    expect(new Set(GOOGLE_COUNTRY_HOSTS).size).toBe(GOOGLE_COUNTRY_HOSTS.length);
+    expect(contentSecurityPolicy({ ...ALL, ads: false })).not.toMatch(/www\.google\.(?!com[ ;])/);
+  });
+
+  /*
+    A header value over 4,096 characters is reported to fail on Vercel, so the
+    cached pages' policy (next.config.ts), with every integration on, stays
+    under it with room to spare.
+  */
+  it("keeps the cached pages' policy under 4,000 characters with every integration on", () => {
+    const storage = "https://abcdefghijklmnopqrst.supabase.co";
+    expect(contentSecurityPolicy({ ...ALL, storage, adsense: true }).length).toBeLessThan(4000);
   });
 
   /*

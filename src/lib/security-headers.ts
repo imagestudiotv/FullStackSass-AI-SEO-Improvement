@@ -188,7 +188,8 @@ export const ALL_INTEGRATIONS = (sentryDsn?: string): CspIntegrations => ({ sent
  *    (NEXT_PUBLIC_GTM_ID; client, 2026-10-09), from Google's CSP guide: the
  *    container's Ads tags load from www.googleadservices.com,
  *    googleads.g.doubleclick.net and www.google.com, send conversions to
- *    www.google.com, *.g.doubleclick.net, ad.doubleclick.net and
+ *    www.google.com (and its country hosts, GOOGLE_COUNTRY_HOSTS),
+ *    *.g.doubleclick.net, ad.doubleclick.net and
  *    pagead2.googlesyndication.com, and frame td.doubleclick.net and
  *    www.googletagmanager.com; GTM's preview (Tag Assistant) needs
  *    tagassistant.google.com. Without a container none of these is allowed.
@@ -225,6 +226,26 @@ export const THEME_SCRIPT_HASH = "'sha256-nj7s1qe9iqUW2pzhF6thy8NIIuqyBMAOo+kkJ6
  */
 export const PROMO_CLOSED_SCRIPT_HASH = "'sha256-UTrR4rNjR6cdfra+8+4QJVPnD8czhrIL9+GxiNmkYx0='";
 
+/**
+ * Google's country hosts for the Ads tags (connect-src only; img-src already
+ * allows https:). Google's CSP guide lists "https://www.google.<TLD>" for
+ * Conversion and Remarketing tags, each country written out (CSP has no
+ * wildcard for the end of a host name), from www.google.com/supported_domains.
+ * Sentry's CSP reports (10 Dec) showed hits to www.google.it, .ro, .be, .rs,
+ * .com.tr, .co.in, .com.ua, .com.ng, .com.au, .com.pk and .com.eg blocked.
+ *
+ * NOT all 187 of Google's domains: that would take the policy past 4,096
+ * characters, a limit Vercel is reported to apply to a configured header
+ * value (security-headers.test.ts keeps the cached pages' policy under it).
+ * These are the reported ones, Europe and RepGet's other larger markets;
+ * a hit from any other country is still blocked and still reported.
+ */
+const GOOGLE_COUNTRY_TLDS =
+  "it ro be rs com.tr co.in com.ua com.ng com.au com.pk com.eg " +
+  "de fr es nl at ch pl pt ie gr se dk fi no cz sk hu bg hr si lt lv ee lu co.uk md com.cy com.mt ba al mk me is " +
+  "ca co.nz co.za com.br com.mx ae com.sa co.il com.sg com.ph com.my co.id com.bd com.vn co.ke com.gh com.ar com.co co.jp co.kr com.hk ru";
+export const GOOGLE_COUNTRY_HOSTS: readonly string[] = GOOGLE_COUNTRY_TLDS.split(" ").map((tld) => `https://www.google.${tld}`);
+
 export function contentSecurityPolicy(integrations: CspIntegrations, nonce?: string): string {
   if (nonce !== undefined && !/^[A-Za-z0-9+/=_-]{22,128}$/.test(nonce)) {
     throw new Error("Invalid CSP nonce");
@@ -242,7 +263,7 @@ export function contentSecurityPolicy(integrations: CspIntegrations, nonce?: str
   const assistant = "https://tagassistant.google.com";
   const adsScript = ads ? ["https://www.googleadservices.com", "https://googleads.g.doubleclick.net", "https://www.google.com", assistant] : [];
   const adsConnect = ads
-    ? ["https://www.google.com", "https://*.g.doubleclick.net", "https://ad.doubleclick.net", "https://pagead2.googlesyndication.com", "https://www.googleadservices.com", assistant]
+    ? ["https://www.google.com", ...GOOGLE_COUNTRY_HOSTS, "https://*.g.doubleclick.net", "https://ad.doubleclick.net", "https://pagead2.googlesyndication.com", "https://www.googleadservices.com", assistant]
     : [];
   const adsFrame = ads ? ["https://td.doubleclick.net", tagHost, assistant] : [];
   /*
