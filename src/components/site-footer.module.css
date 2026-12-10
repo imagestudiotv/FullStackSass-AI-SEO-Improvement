@@ -319,3 +319,51 @@
     padding-inline: 18px;
   }
 }
+
+/*
+ * The step-34 design's footer frame (repget-step-34-graphite-backlink.html,
+ * .rg27-footer, live check 2026-12-09): min(1210px, 100% - 64px) wide (it was
+ * 1120px), columns 1.3fr 1fr 1fr .8fr 35px apart, 12px links 10px apart,
+ * 13px tagline and a 12px bottom line.
+ */
+.rft-footer {
+  padding-top: 52px;
+}
+.rft-grid {
+  padding-bottom: 30px;
+}
+.rft-brand p {
+  font-size: 13px;
+  line-height: 1.6;
+  max-width: 230px;
+  margin: 11px 0 14px;
+}
+.rft-column-title {
+  font-weight: 800;
+  margin-bottom: 14px;
+}
+.rft-column ul {
+  gap: 10px;
+}
+.rft-column a,
+.rft-footer-link {
+  font-size: 12px;
+  line-height: 1.5;
+}
+.rft-bottom {
+  padding: 23px 0 24px;
+  font-size: 12px;
+}
+@media (min-width: 1051px) {
+  .rft-footer {
+    padding-inline: 0;
+  }
+  .rft-inner {
+    width: min(1210px, calc(100% - 64px));
+    max-width: none;
+  }
+  .rft-grid {
+    grid-template-columns: 1.3fr 1fr 1fr 0.8fr;
+    gap: 35px;
+  }
+}
