@@ -68,6 +68,16 @@ describe("who an event is about", () => {
     expect(metaRequestUser(cookie(granted), header({}))).toBeNull();
   });
 
+  it("with the EU-only notice on, also for a visitor outside the countries asked who has not answered - never over their Decline", () => {
+    const outside = header({ "x-vercel-ip-country": "US" });
+    expect(metaRequestUser(cookie({ _fbp: FBP }), outside)).toBeNull();
+    vi.stubEnv("NEXT_PUBLIC_CONSENT_NOTICE_REGION", "eu");
+    expect(metaRequestUser(cookie({ _fbp: FBP }), outside)).toEqual({ fbp: FBP });
+    expect(metaRequestUser(cookie({ _fbp: FBP, repget_consent: "2.denied" }), outside)).toBeNull();
+    expect(metaRequestUser(cookie({ _fbp: FBP }), header({ "x-vercel-ip-country": "DE" }))).toBeNull();
+    expect(metaRequestUser(cookie({ _fbp: FBP }), header({}))).toBeNull();
+  });
+
   it("hashes the email address and account id, trimmed and lowercased; sends the rest as it is", () => {
     const person = metaRequestUser(cookie(request.cookies), header(request.headers), { id: "user_1", email: "  Buyer@Example.COM " });
     expect(person).toEqual({ fbp: FBP, fbc: FBC, ip: "203.0.113.7", userAgent: UA, em: metaHash("buyer@example.com"), externalId: metaHash("user_1") });

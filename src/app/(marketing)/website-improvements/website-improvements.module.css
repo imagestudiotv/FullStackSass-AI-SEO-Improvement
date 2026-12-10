@@ -349,6 +349,8 @@
   font-size: 11px;
 }
 .root .hero-trust .ico {
+  /* Inline beside its words, as in the mockup (an <svg> is inline there; Tailwind's base makes it a block, which stacked the tick above each label: design check, 2026-12-09). */
+  display: inline-block;
   width: 14px;
   height: 14px;
   color: var(--green);

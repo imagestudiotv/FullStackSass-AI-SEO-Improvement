@@ -88,6 +88,14 @@ describe("the Network's panel", () => {
     expect(html).not.toContain(signupShowcaseCopy(locale).titleLead);
     expect(html).toMatch(/class="[^"]*network/);
   });
+
+  it("marks its three signals with the design's icons, inside one art box with the mascots", () => {
+    const html = renderToStaticMarkup(createElement(SignUpShowcase, { locale: "en", variant: "network" }));
+    expect(html.match(/<b aria-hidden="true"><svg/g)).toHaveLength(3);
+    for (const glyph of ["⌕", "✦", "↗"]) expect(html).not.toContain(glyph);
+    const scene = html.slice(html.indexOf('role="img"'));
+    for (const part of ["gecko-photo.webp", "owl.webp", "Get discovered", "New connections"]) expect(scene).toContain(part);
+  });
 });
 
 describe("the sign-up panel", () => {
@@ -104,6 +112,11 @@ describe("the sign-up panel", () => {
     const html = panel("en");
     expect(html).toContain('role="img" aria-label="RepGet&#x27;s gecko and owl mascots, surrounded by search, AI and social signals"');
     for (const picture of ["gecko-photo.webp", "gecko-hand.webp", "owl.webp"]) expect(html).toContain(`/images/signup/${picture}`);
+  });
+
+  it("keeps its own marks (the Network's icons are the Network's only)", () => {
+    expect(panel("en")).toContain("⌕");
+    expect(panel("en")).not.toContain('<b aria-hidden="true"><svg');
   });
 
   it("carries no control that could take focus from the form", () => {

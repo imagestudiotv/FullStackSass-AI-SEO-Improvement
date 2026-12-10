@@ -495,7 +495,16 @@ export function AuthForm({
         page's E2E, 2026-11-17).
       */}
       <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">{t.signUpEyebrow}</p>
-      <h1 className="mt-3 text-3xl font-semibold tracking-tight sm:text-4xl">{networkCopy?.title ?? t.signUpTitle}</h1>
+      <h1
+        className={
+          networkCopy
+            ? // The Network's heading as its design sets it (repget-network-step1-signup.html .heading): 760, 29-36px, 32px on a phone.
+              "mt-3 text-[clamp(29px,2.4vw,36px)] leading-[1.13] font-[760] tracking-[-1.25px] max-[700px]:text-[32px]"
+            : "mt-3 text-3xl font-semibold tracking-tight sm:text-4xl"
+        }
+      >
+        {networkCopy?.title ?? t.signUpTitle}
+      </h1>
       <p className="mt-2 text-muted-foreground">{networkCopy?.sub ?? t.signUpSub}</p>
 
       {/*

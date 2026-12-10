@@ -1,14 +1,28 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import type { ReactNode } from "react";
 
 import { adsenseConfig } from "@/lib/ads/adsense-config";
 import { BLOG_CHROME } from "@/lib/blog/locale";
 import { CONSENT_COOKIE, parseConsent } from "@/lib/consent";
+import { COUNTRY_HEADER, requestConsent } from "@/lib/consent-region";
 import type { Locale } from "@/lib/i18n/config";
 
 import { AdsenseLoader, AdsenseSlot } from "./adsense-slot";
 
 export type ArticleAds = { top: ReactNode; end: ReactNode };
+
+/**
+ * The visitor's answer from the banner's cookie, else - with the region rule
+ * on - the default for their country (lib/consent-region.ts): granted
+ * outside the countries asked, as the browser will find too.
+ */
+async function requestConsented(): Promise<boolean> {
+  const store = await cookies();
+  const cookie = store.get(CONSENT_COOKIE)?.value;
+  const answer = cookie ? parseConsent(`${CONSENT_COOKIE}=${cookie}`) : null;
+  const country = (await headers()).get(COUNTRY_HEADER);
+  return requestConsent(answer, country) === "granted";
+}
 
 /**
  * The AdSense units for one blog article (lib/ads/adsense-config.ts), for the
@@ -28,9 +42,7 @@ export async function articleAds(locale: Locale): Promise<ArticleAds | null> {
     NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_END: process.env.NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_END,
   });
   if (!config.client) return null;
-  const store = await cookies();
-  const cookie = store.get(CONSENT_COOKIE)?.value;
-  const consented = cookie ? parseConsent(`${CONSENT_COOKIE}=${cookie}`) === "granted" : false;
+  const consented = await requestConsented();
   const label = BLOG_CHROME[locale].advertisement;
   const { top, end } = config.slots;
   return {
@@ -58,8 +70,6 @@ export async function networkFeedAd(locale: Locale): Promise<ReactNode | null> {
     NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_END: process.env.NEXT_PUBLIC_ADSENSE_SLOT_ARTICLE_END,
   });
   if (!config.client || !config.slots.end) return null;
-  const store = await cookies();
-  const cookie = store.get(CONSENT_COOKIE)?.value;
-  const consented = cookie ? parseConsent(`${CONSENT_COOKIE}=${cookie}`) === "granted" : false;
+  const consented = await requestConsented();
   return <AdsenseSlot client={config.client} slot={config.slots.end} format="display" label={BLOG_CHROME[locale].advertisement} consented={consented} />;
 }

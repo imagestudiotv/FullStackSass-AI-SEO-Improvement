@@ -3,7 +3,7 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 
 import { adsenseScriptUrl } from "@/lib/ads/adsense-config";
-import { onConsentChange, readConsent } from "@/lib/consent";
+import { onConsentChange, readConsent, regionPending } from "@/lib/consent";
 
 /**
  * One AdSense unit on a blog article, and the loader it needs (ticket
@@ -49,11 +49,20 @@ export function loadAdsense(client: string): void {
   document.head.appendChild(script);
 }
 
-/** Whether the visitor accepted cookies, following the banner live; the server's answer until hydrated. */
+/**
+ * Whether the visitor accepted cookies - or has them granted by default
+ * outside the countries asked (lib/consent-region.ts) - following the banner
+ * live; the server's answer until hydrated, and while the browser is still
+ * finding out where the visitor is (the server already knew: no ad box drawn
+ * and then taken away).
+ */
 function useConsented(initial: boolean): boolean {
   return useSyncExternalStore(
     (onChange) => onConsentChange(() => onChange()),
-    () => readConsent() === "granted",
+    () => {
+      const consent = readConsent();
+      return consent === null && regionPending() ? initial : consent === "granted";
+    },
     () => initial,
   );
 }

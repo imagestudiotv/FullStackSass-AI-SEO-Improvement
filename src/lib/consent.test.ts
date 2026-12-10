@@ -112,3 +112,99 @@ describe("with the Meta Pixel configured", () => {
     expect(withMeta.consentCookie("denied", true)).toMatch(/^repget_consent=3\.denied;/);
   });
 });
+
+/**
+ * NEXT_PUBLIC_CONSENT_NOTICE_REGION=eu, owner's "option B" (2026-12-09):
+ * outside the EU/EEA, the UK and Switzerland consent is granted by default,
+ * never stored as an answer; the visitor's own answer always wins.
+ */
+describe("the region default", () => {
+  let jar: string[];
+  let session: Map<string, string>;
+
+  async function load(flag: string | undefined) {
+    vi.stubEnv("NEXT_PUBLIC_CONSENT_NOTICE_REGION", flag ?? "");
+    vi.resetModules();
+    return import("@/lib/consent");
+  }
+
+  beforeEach(() => {
+    jar = [];
+    session = new Map();
+    const win = Object.assign(new EventTarget(), {
+      location: { protocol: "https:" },
+      sessionStorage: { getItem: (key: string) => session.get(key) ?? null, setItem: (key: string, value: string) => void session.set(key, value) },
+    });
+    vi.stubGlobal("window", win);
+    vi.stubGlobal("document", {
+      get cookie() {
+        return jar.map((entry) => entry.split(";")[0]).join("; ");
+      },
+      set cookie(value: string) {
+        jar = [...jar.filter((entry) => !entry.startsWith(value.split("=")[0] + "=")), value];
+      },
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("grants a visitor outside the countries asked, tells the listeners, and stores no answer", async () => {
+    const consent = await load("eu");
+    const heard: string[] = [];
+    consent.onConsentChange((value) => heard.push(value));
+    expect(consent.readConsent()).toBeNull();
+    expect(consent.regionPending()).toBe(true);
+    consent.setConsentRegion("skip");
+    expect(consent.readConsent()).toBe("granted");
+    expect(consent.readAnswer()).toBeNull();
+    expect(consent.regionPending()).toBe(false);
+    expect(heard).toEqual(["granted"]);
+    // Not written as if Accept had been pressed.
+    expect(jar).toEqual([]);
+  });
+
+  it("is granted on the visit's next page from sessionStorage, before the banner looks again", async () => {
+    session.set("repget-consent-region", "skip");
+    const consent = await load("eu");
+    expect(consent.readConsent()).toBe("granted");
+    expect(consent.readAnswer()).toBeNull();
+  });
+
+  it("gives way to the visitor's own Decline, which is stored as always", async () => {
+    const consent = await load("eu");
+    consent.setConsentRegion("skip");
+    consent.saveConsent("denied");
+    expect(consent.readConsent()).toBe("denied");
+    expect(consent.readAnswer()).toBe("denied");
+    expect(jar).toEqual([consent.consentCookie("denied", true)]);
+    // A later visit outside the EU still has the Decline.
+    session.set("repget-consent-region", "skip");
+    expect(consent.readConsent()).toBe("denied");
+  });
+
+  it("grants nothing in the countries asked, or while the country is unknown", async () => {
+    const consent = await load("eu");
+    expect(consent.readConsent()).toBeNull();
+    const heard = vi.fn();
+    consent.onConsentChange(heard);
+    consent.setConsentRegion("ask");
+    expect(consent.readConsent()).toBeNull();
+    expect(consent.regionPending()).toBe(false);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("does nothing with the flag off, even with a region in the session", async () => {
+    session.set("repget-consent-region", "skip");
+    const consent = await load(undefined);
+    expect(consent.readConsent()).toBeNull();
+    expect(consent.regionPending()).toBe(false);
+    const heard = vi.fn();
+    consent.onConsentChange(heard);
+    consent.setConsentRegion("skip");
+    expect(consent.readConsent()).toBeNull();
+    expect(heard).not.toHaveBeenCalled();
+  });
+});

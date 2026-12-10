@@ -13,9 +13,19 @@
  * (lib/meta-pixel.ts), and is used only while the pixel is configured: an
  * Accept given before the banner named Meta is not consent to Meta.
  *
- * NO IMPORTS: this runs in every visitor's browser, and is tested as plain
- * functions. (The pixel test below mirrors metaPixelId in lib/meta-pixel.ts.)
+ * With NEXT_PUBLIC_CONSENT_NOTICE_REGION=eu, a visitor known to be outside
+ * the countries that are asked has consent GRANTED by default
+ * (lib/consent-region.ts). That default lives in this page's memory and the
+ * visit's sessionStorage only, never in the consent cookie: readAnswer() is
+ * the visitor's own Accept or Decline, readConsent() what the tags follow
+ * (that answer, else the default).
+ *
+ * NO IMPORTS but lib/consent-region.ts, itself import-free: this runs in
+ * every visitor's browser, and is tested as plain functions. (The pixel test
+ * below mirrors metaPixelId in lib/meta-pixel.ts.)
  */
+
+import { CONSENT_REGION_STORAGE_KEY, consentNoticeRegionOnly, effectiveConsent, regionDefault, type NoticeRegion } from "./consent-region";
 
 export const CONSENT_COOKIE = "repget_consent";
 /** Inlined at build time, the same in the browser and on the server. */
@@ -49,8 +59,27 @@ export function consentCookie(consent: Consent, secure: boolean): string {
  */
 let answered: Consent | null = null;
 
-/** Browser only. */
-export function readConsent(): Consent | null {
+const CHANGE = "repget:consent-change";
+const OPEN = "repget:consent-open";
+
+/** Inlined at build time: whether the region rule (and so its default) is on. */
+const REGION_ONLY = consentNoticeRegionOnly(process.env.NEXT_PUBLIC_CONSENT_NOTICE_REGION);
+
+/** Where this visitor is, once looked up on this page (components/consent-banner.tsx); else from the visit's sessionStorage. */
+let region: NoticeRegion = "pending";
+
+function knownRegion(): NoticeRegion {
+  if (region !== "pending") return region;
+  try {
+    const saved = window.sessionStorage.getItem(CONSENT_REGION_STORAGE_KEY);
+    return saved === "ask" || saved === "skip" ? saved : "pending";
+  } catch {
+    return "pending";
+  }
+}
+
+/** Browser only. The visitor's own answer - Accept or Decline - and never the region default. */
+export function readAnswer(): Consent | null {
   try {
     return parseConsent(document.cookie) ?? answered;
   } catch {
@@ -58,8 +87,34 @@ export function readConsent(): Consent | null {
   }
 }
 
-const CHANGE = "repget:consent-change";
-const OPEN = "repget:consent-open";
+/**
+ * Browser only. The consent the tags follow: the visitor's answer, else,
+ * with the region rule on, "granted" for a visitor known to be outside the
+ * countries asked. Null: no answer and no default (wait).
+ */
+export function readConsent(): Consent | null {
+  return effectiveConsent(readAnswer(), REGION_ONLY ? regionDefault(REGION_ONLY, knownRegion()) : null);
+}
+
+/**
+ * Whether the region rule is on, the visitor has not answered, and where
+ * they are is not known yet: the consent may still become the default.
+ */
+export function regionPending(): boolean {
+  return REGION_ONLY && readAnswer() === null && knownRegion() === "pending";
+}
+
+/**
+ * Where the visitor is, from /api/consent-region (the banner looks it up).
+ * Tells every listener when that changes the consent the tags follow. Stores
+ * no answer: the default is not an Accept.
+ */
+export function setConsentRegion(found: "ask" | "skip"): void {
+  region = found;
+  // Told even when the visit's sessionStorage already had it: listeners that read before this page knew it (the ads) catch up.
+  const fallback = regionDefault(REGION_ONLY, found);
+  if (fallback && readAnswer() === null) window.dispatchEvent(new CustomEvent<Consent>(CHANGE, { detail: fallback }));
+}
 
 /** Stores the answer and tells every listener on the page (the banner, the tracker). */
 export function saveConsent(consent: Consent): void {

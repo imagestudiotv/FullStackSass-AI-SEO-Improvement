@@ -12,13 +12,17 @@
  * /api/consent-region, because the public pages are prebuilt and cannot read
  * it themselves.
  *
- * OUTSIDE those countries nothing is granted: the visitor is simply not
- * asked, so the tags behave exactly as for a visitor who has not answered yet
- * (lib/google-analytics.ts tagsAllowed: nothing in "basic" consent mode,
- * cookieless measurement in "advanced"). "Cookie settings" in the footer
- * still opens the notice for anyone who wants to accept or decline.
+ * OUTSIDE those countries consent is GRANTED by default and the notice is
+ * not shown (owner's decision "option B", 2026-12-09): Google Analytics,
+ * Google Ads (Consent Mode "granted"), the Meta Pixel and personalised
+ * AdSense run as after Accept. That default is never stored as an answer -
+ * no consent cookie is written for it - and it is told apart from Accept
+ * everywhere (lib/consent.ts readAnswer vs readConsent): "Cookie settings"
+ * in the footer still opens the notice, and the visitor's own Decline (or
+ * Accept) is stored as always and wins over the default from then on.
  * When the country is unknown (no header, a failed request) the notice
- * shows: asking when not needed is safe, not asking when needed is not.
+ * shows and nothing is granted: asking when not needed is safe, not asking
+ * when needed is not. With the flag off nothing here changes anything.
  *
  * NO IMPORTS: read by the browser bundle (components/consent-banner.tsx).
  */
@@ -48,8 +52,9 @@ export function asksInCountry(country: string | null | undefined): boolean {
 export type NoticeRegion = "ask" | "skip" | "pending";
 
 /**
- * Whether the notice is on screen. `consent` is the stored answer: null for
- * none yet, "unknown" before the browser has read it (the server's render).
+ * Whether the notice is on screen. `consent` is the visitor's own stored
+ * answer (never the region default): null for none yet, "unknown" before
+ * the browser has read it (the server's render).
  */
 export function noticeVisible({
   hasWords,
@@ -73,3 +78,40 @@ export function noticeVisible({
 
 /** The answer of /api/consent-region, kept for the visit so it is asked once (sessionStorage). */
 export const CONSENT_REGION_STORAGE_KEY = "repget-consent-region";
+
+/** Vercel's geolocation header: the visitor's country (ISO 3166-1 alpha-2), absent outside Vercel. */
+export const COUNTRY_HEADER = "x-vercel-ip-country";
+
+type Answer = "granted" | "denied";
+
+/**
+ * The default for a visitor who has not answered: "granted" when the region
+ * rule is on and they are known to be outside the countries asked; null
+ * (no default - wait for an answer) otherwise: the flag off, a country that
+ * is asked, a country not known or not looked up yet.
+ */
+export function regionDefault(regionOnly: boolean, region: NoticeRegion): "granted" | null {
+  return regionOnly && region === "skip" ? "granted" : null;
+}
+
+/** The same default from a request's country (the server's side: lib/conversions, components/ads/article-ads.tsx). */
+export function regionDefaultForCountry(regionOnly: boolean, country: string | null | undefined): "granted" | null {
+  return regionDefault(regionOnly, asksInCountry(country) ? "ask" : "skip");
+}
+
+/** The consent the tags follow: the visitor's own answer always; without one, the region default. */
+export function effectiveConsent(answer: Answer | null, fallback: "granted" | null): Answer | null {
+  return answer ?? fallback;
+}
+
+/**
+ * effectiveConsent on the server, for a request: its stored answer, else the
+ * default for its country. The flag is read at build time, as in the browser.
+ */
+export function requestConsent(
+  answer: Answer | null,
+  country: string | null | undefined,
+  regionOnly: boolean = consentNoticeRegionOnly(process.env.NEXT_PUBLIC_CONSENT_NOTICE_REGION),
+): Answer | null {
+  return effectiveConsent(answer, regionDefaultForCountry(regionOnly, country));
+}

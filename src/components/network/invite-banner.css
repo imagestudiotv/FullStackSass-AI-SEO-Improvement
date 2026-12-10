@@ -7,10 +7,17 @@
  * (:root.dark) instead of prefers-color-scheme.
  */
 .rgn .rg-invite-banner,.rgn .rg-dialog{--rg-text:#17171d;--rg-muted:#697181;--rg-line:#e4e3e8;--rg-orange:#b94406;--rg-accent:#ff793e;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
-.rgn .rg-invite-banner *,.rgn .rg-dialog *{box-sizing:border-box}
-.rgn .rg-invite-banner button,.rgn .rg-invite-banner input,.rgn .rg-invite-banner a,.rgn .rg-dialog button,.rgn .rg-dialog input,.rgn .rg-dialog a{font:inherit}
-.rgn .rg-invite-banner button,.rgn .rg-invite-banner a,.rgn .rg-dialog button,.rgn .rg-dialog a{-webkit-tap-highlight-color:transparent}
-.rgn .rg-invite-banner button,.rgn .rg-dialog button{cursor:pointer}
+/*
+ * The mockup's element resets (button, input, a) at its own weight: under
+ * :where() they count as one class (.rgn), as its bare tag rules counted for
+ * nothing, so its own classes still win. Written as .rgn .rg-invite-banner a
+ * they outweighed .rgn .rg-invite-cta, and font:inherit took the CTA's bold
+ * and size (design check, 2026-12-09); the same for the dialog's Copy link.
+ */
+.rgn :where(.rg-invite-banner,.rg-dialog) *{box-sizing:border-box}
+.rgn :where(.rg-invite-banner,.rg-dialog) :where(button,input,a){font:inherit}
+.rgn :where(.rg-invite-banner,.rg-dialog) :where(button,a){-webkit-tap-highlight-color:transparent}
+.rgn :where(.rg-invite-banner,.rg-dialog) :where(button){cursor:pointer}
 .rgn .rg-invite-banner a:focus-visible,.rgn .rg-dialog button:focus-visible,.rgn .rg-dialog a:focus-visible,.rgn .rg-dialog input:focus-visible{outline:3px solid #fb954d;outline-offset:3px}
 
 /* The banner (replaces the old Explore top banner; the page's rhythm adds the space under it). */
