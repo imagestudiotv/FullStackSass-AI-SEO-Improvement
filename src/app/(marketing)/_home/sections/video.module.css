@@ -80,3 +80,46 @@
 
 /* Read by screen readers only. */
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/*
+ * The step-34 design's walkthrough band (repget-step-34-graphite-backlink.html,
+ * .rg-walkthrough / .rg-walk-*, live check 2026-12-09): a flat beige band
+ * (#f9f7f2; blue-black #121518 at night), a frame min(1120px, 72.5%) wide
+ * (it was 1110px at every width, ~66px wider at 1440) and the design's
+ * heading sizes. Later in the file, so these win over the older port above.
+ */
+.rgx-video-section{padding:clamp(42px,4.3vw,74px) 0 clamp(58px,5.4vw,92px);background:#f9f7f2}
+.rgx-video-section:before{content:none}
+.rgx-video-inner{width:min(1120px,72.5%);max-width:none;margin:0 auto}
+.rgx-video-heading{max-width:760px;margin:0 auto clamp(28px,2.4vw,42px)}
+.rgx-video-eyebrow{gap:8px;color:#b64915;font-weight:800;letter-spacing:.13em;line-height:1.6}
+.rgx-video-eyebrow i{background:#ff7436;box-shadow:0 0 0 4px #ff74361f}
+.rgx-video-heading h2{font-size:clamp(32px,3.55vw,56px);font-weight:780;letter-spacing:-.06em;line-height:1.12;margin:16px 0 0;color:#0a0e13}
+.rgx-video-heading p{font-size:clamp(14px,1.08vw,17px);max-width:660px;margin:14px auto 0;color:#6b6967;line-height:1.65}
+.rgx-video-frame{background:#fff;border:1px solid #e6e1db;border-radius:clamp(17px,2vw,29px);padding:clamp(5px,.65vw,10px);box-shadow:0 26px 65px #2c21151a;overflow:hidden}
+.rgx-video-slot{border-radius:clamp(12px,1.35vw,20px);background:#f9eee9}
+.rgx-video-play{width:clamp(54px,5.5vw,86px);height:auto;aspect-ratio:1;background:rgba(255,255,255,.94);box-shadow:0 8px 36px #352a2426}
+.rgx-video-play svg{width:26%;height:26%}
+.rgx-video-caption{padding:17px 7px 0;gap:12px;font-size:12px;color:#6b6967}
+.rgx-video-caption strong{color:#0a0e13;font-weight:750}
+.rgx-video-caption a{color:#c34915;font-weight:750}
+:global(.dark) .rgx-video-section{background:#121518}
+:global(.dark) .rgx-video-eyebrow,:global(.dark) .rgx-video-caption a{color:#ff9a61}
+:global(.dark) .rgx-video-heading h2,:global(.dark) .rgx-video-caption strong{color:#f4f2ee}
+:global(.dark) .rgx-video-heading p,:global(.dark) .rgx-video-caption{color:#a9aca9}
+:global(.dark) .rgx-video-frame{background:#1e2226;border-color:#33393d;box-shadow:0 26px 65px #0005}
+@media(max-width:820px){
+ .rgx-video-inner{width:calc(100% - 44px)}
+ .rgx-video-section{padding:45px 0 60px}
+ .rgx-video-heading p{font-size:14px}
+ .rgx-video-heading h2{font-size:clamp(31px,5vw,44px)}
+}
+@media(max-width:460px){
+ .rgx-video-inner{width:calc(100% - 32px)}
+ .rgx-video-caption{font-size:10px;gap:7px;padding:12px 3px 0}
+ .rgx-video-heading{margin-bottom:24px}
+ .rgx-video-heading h2{font-size:32px}
+ .rgx-video-eyebrow{font-size:9px}
+ .rgx-video-play{width:48px}
+ .rgx-video-frame{padding:5px}
+}
