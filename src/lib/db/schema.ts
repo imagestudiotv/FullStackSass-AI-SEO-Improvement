@@ -34,6 +34,7 @@ import {
 import type { ComparisonBrief } from "../blog/autopilot/comparison-brief";
 import type { BannerCopyByLocale } from "../promo-banner/banner";
 import type { LocalizedText, StoryFigure, UpdateFigure } from "../success-stories/image-studio-fields";
+import type { CaseStudyCopyChanges } from "../success-stories/image-studio-copy";
 
 // Every table gets Row Level Security - see ./table.ts.
 import { pgTable } from "./table";
@@ -3777,6 +3778,8 @@ export const caseStudies = pgTable("case_studies", {
   cardNote: jsonb("card_note").$type<LocalizedText>().default({}).notNull(),
   updatedOn: date("updated_on", { mode: "string" }).notNull(),
   nextUpdate: date("next_update", { mode: "string" }),
+  /** The page text the owner changed, per language and field (lib/success-stories/image-studio-copy.ts; Daniel, 2026-12-11, 0116). */
+  copy: jsonb("copy").$type<CaseStudyCopyChanges>().default({}).notNull(),
   updatedBy: text("updated_by"),
   ...timestamps,
 });

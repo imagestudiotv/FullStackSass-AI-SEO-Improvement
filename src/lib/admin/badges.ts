@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 
 import { requireAdmin } from "@/lib/admin/guard";
 import { waitingForReviewSql } from "@/lib/admin/review-queue-sql";
-import { openFailedAnalysisSql } from "@/lib/admin/failed-analysis";
+import { FAILED_ANALYSIS_WHAT, openFailedAnalysisSql } from "@/lib/admin/failed-analysis";
 import { failedPostSql, failedVideoSql } from "@/lib/admin/social-posting";
 import { missingPlacements } from "@/lib/backlinks/placements";
 import { db } from "@/lib/db";
@@ -170,7 +170,7 @@ export const WAITING_SOURCES: WaitingSource[] = [
   {
     // Explained on the page itself (owner, 2026-11-27: "1" on Websites he could not explain).
     href: "/admin/websites",
-    what: "websites with a failed analysis",
+    what: FAILED_ANALYSIS_WHAT,
     handled: {
       one: "website with a failed analysis",
       href: "/admin/websites?status=failed",

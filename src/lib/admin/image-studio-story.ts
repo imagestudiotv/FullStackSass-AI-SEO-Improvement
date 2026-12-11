@@ -9,7 +9,8 @@ import { isUniqueViolation } from "@/lib/blog/post-fields";
 import { db } from "@/lib/db";
 import { caseStudies, caseStudyUpdates } from "@/lib/db/schema";
 import { LOCALES, localePath } from "@/lib/i18n/config";
-import { CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
+import { CASE_STUDY_COPY, CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
+import { cleanCopy, type CaseStudyCopyChanges } from "@/lib/success-stories/image-studio-copy";
 import {
   CaseStudyError,
   cleanMonthlyUpdate,
@@ -19,7 +20,7 @@ import {
   type MonthlyUpdate,
   type MonthlyUpdateInput,
 } from "@/lib/success-stories/image-studio-fields";
-import { readImageStudioSettings, readImageStudioUpdates } from "@/lib/success-stories/image-studio-read";
+import { readImageStudioCopy, readImageStudioSettings, readImageStudioUpdates } from "@/lib/success-stories/image-studio-read";
 import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
 import type { ActionResult } from "@/lib/websites/actions";
 
@@ -52,13 +53,13 @@ function refresh() {
   revalidatePath("/admin/success-stories/image-studio");
 }
 
-export type ImageStudioStoryAdmin = { settings: CaseStudySettings; updates: MonthlyUpdate[] };
+export type ImageStudioStoryAdmin = { settings: CaseStudySettings; updates: MonthlyUpdate[]; copy: CaseStudyCopyChanges };
 
 /** The editor's data: the settings (or the October defaults) and every update, drafts included, newest first. */
 export async function getImageStudioStoryAdmin(): Promise<ImageStudioStoryAdmin> {
   await requireAdmin();
-  const [settings, updates] = await Promise.all([readImageStudioSettings(), readImageStudioUpdates({ drafts: true })]);
-  return { settings, updates };
+  const [settings, updates, copy] = await Promise.all([readImageStudioSettings(), readImageStudioUpdates({ drafts: true }), readImageStudioCopy()]);
+  return { settings, updates, copy };
 }
 
 /** Saves the headline figures, the homepage card's note and the page's dates. */
@@ -92,6 +93,42 @@ export async function saveImageStudioSettings(input: CaseStudySettings): Promise
   });
   refresh();
   return { ok: true, data: settings };
+}
+
+/**
+ * Saves the page text (Daniel, 2026-12-11: "the full edit, replacing text and
+ * everything is present on that page"), every language at once: only what
+ * differs from the text written in code is kept (image-studio-copy.ts).
+ */
+export async function saveImageStudioCopy(input: CaseStudyCopyChanges): Promise<ActionResult<CaseStudyCopyChanges>> {
+  const admin = await requireAdmin();
+  let copy: CaseStudyCopyChanges;
+  try {
+    copy = cleanCopy(input, CASE_STUDY_COPY);
+  } catch (error) {
+    if (error instanceof CaseStudyError) return { ok: false, error: error.message };
+    throw error;
+  }
+  const before = await readImageStudioCopy();
+  const changed = Object.values(copy).reduce((sum, entry) => sum + Object.keys(entry ?? {}).length, 0);
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await ensureCaseStudy(tx, admin.email);
+    await tx.update(caseStudies).set({ copy, updatedBy: admin.email, updatedAt: now }).where(eq(caseStudies.key, IMAGE_STUDIO_KEY));
+    await recordAdminAction(
+      {
+        actorEmail: admin.email,
+        action: "success_story.image_studio_text_saved",
+        targetType: "case_study",
+        targetId: IMAGE_STUDIO_KEY,
+        summary: `Saved Image Studio's page text: ${changed} field${changed === 1 ? "" : "s"} changed from the original`,
+        detail: { before, after: copy },
+      },
+      tx,
+    );
+  });
+  refresh();
+  return { ok: true, data: copy };
 }
 
 /**

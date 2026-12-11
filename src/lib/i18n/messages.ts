@@ -74,6 +74,7 @@ export type Messages = {
     company: string;
     legal: string;
     websiteCreation: string;
+    websiteImprovements: string;
     freeCheck: string;
     freeTools: string;
     pricing: string;
@@ -3548,6 +3549,7 @@ const en: Messages = {
     company: "Company",
     legal: "Legal",
     websiteCreation: "Website creation",
+    websiteImprovements: "Website improvements",
     freeCheck: "Free website check",
     freeTools: "Free tools",
     pricing: "Pricing",
@@ -6854,6 +6856,7 @@ const es: Messages = {
     company: "Empresa",
     legal: "Legal",
     websiteCreation: "Creación de sitios web",
+    websiteImprovements: "Mejoras de sitios web",
     freeCheck: "Análisis gratuito de su web",
     freeTools: "Herramientas gratuitas",
     pricing: "Precios",
@@ -10175,6 +10178,7 @@ const fr: Messages = {
     company: "Entreprise",
     legal: "Mentions légales",
     websiteCreation: "Création de sites web",
+    websiteImprovements: "Amélioration de site web",
     freeCheck: "Analyse gratuite de votre site",
     freeTools: "Outils gratuits",
     pricing: "Tarifs",
@@ -13491,6 +13495,7 @@ const it: Messages = {
     company: "Azienda",
     legal: "Note legali",
     websiteCreation: "Creazione di siti web",
+    websiteImprovements: "Miglioramenti del sito",
     freeCheck: "Analisi gratuita del suo sito",
     freeTools: "Strumenti gratuiti",
     pricing: "Prezzi",
@@ -16811,6 +16816,7 @@ const de: Messages = {
     company: "Unternehmen",
     legal: "Rechtliches",
     websiteCreation: "Website-Erstellung",
+    websiteImprovements: "Website-Verbesserungen",
     freeCheck: "Kostenlose Website-Analyse",
     freeTools: "Kostenlose Werkzeuge",
     pricing: "Preise",
@@ -20126,6 +20132,7 @@ const ro: Messages = {
     company: "Companie",
     legal: "Legal",
     websiteCreation: "Creare de site-uri",
+    websiteImprovements: "Îmbunătățiri de site",
     freeCheck: "Analiză gratuită a site-ului",
     freeTools: "Instrumente gratuite",
     pricing: "Prețuri",

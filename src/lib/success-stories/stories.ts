@@ -9,6 +9,8 @@ import { localePath, type Locale } from "@/lib/i18n/config";
 import { CASE_STUDY_COPY, CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 
 import { isStorySlug, successStoryPath, type StoryMetric } from "./fields";
+import { withCopy, type LocaleCopy } from "./image-studio-copy";
+import { readImageStudioCopy } from "./image-studio-read";
 import { isImageStudioCard, orderStoryCards, type StoryCard } from "./order";
 
 /**
@@ -113,8 +115,8 @@ export async function getPublishedSuccessStory(slug: string): Promise<SuccessSto
 }
 
 /** Image Studio's card when no post is about it: the case study, in the reader's language. */
-export function imageStudioCard(locale: Locale): StoryCard {
-  const copy = CASE_STUDY_COPY[locale];
+export function imageStudioCard(locale: Locale, changes?: LocaleCopy): StoryCard {
+  const copy = withCopy(CASE_STUDY_COPY[locale], changes);
   return {
     id: "image-studio",
     source: "image-studio",
@@ -231,10 +233,10 @@ const BLOG_STORIES_READ = 100;
  * stories'. The homepage takes the first three.
  */
 export async function listStoryCards(locale: Locale): Promise<StoryCard[]> {
-  const [posts, stories] = await Promise.all([listCustomerStories(locale, BLOG_STORIES_READ), listPublishedSuccessStories()]);
+  const [posts, stories, changes] = await Promise.all([listCustomerStories(locale, BLOG_STORIES_READ), listPublishedSuccessStories(), readImageStudioCopy()]);
   const businesses = await discussionBusinesses(posts.map((post) => post.postId));
   return orderStoryCards([
-    imageStudioCard(locale),
+    imageStudioCard(locale, changes[locale]),
     ...posts.map((post) => blogStoryCard(withBusiness(post, businesses.get(post.postId)))),
     ...stories.map((story, index) => successStoryCard(story, locale, index + 1)),
   ]);

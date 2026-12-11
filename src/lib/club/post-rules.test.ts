@@ -118,33 +118,54 @@ describe("sharing", () => {
 });
 
 describe("feed ads", () => {
-  it("goes after every 5th post but never after the last one", () => {
+  it("goes after every 5th post but never after the last one (first = every)", () => {
     expect(adAfter(4, 6, false, 5)).toBe(true);
-    expect(adAfter(4, 5, false, 5)).toBe(false);
     expect(adAfter(4, 5, true, 5)).toBe(true);
     expect(adAfter(3, 10, false, 5)).toBe(false);
+    expect(adAfter(9, 10, false, 5)).toBe(false);
+  });
+
+  it("starts after the 3rd post, then every 5 (Daniel, 2026-12-11)", () => {
+    const at = (total: number, more: boolean) => Array.from({ length: total }, (_, index) => index).filter((index) => adAfter(index, total, more, 5, 3)).map((index) => index + 1);
+    expect(at(20, true)).toEqual([3, 8, 13, 18]);
+    expect(at(9, false)).toEqual([3, 8]);
+    expect(at(8, false)).toEqual([3]);
+  });
+
+  it("closes a short feed that ends before its first ad place", () => {
+    expect(adAfter(2, 3, false, 5, 3)).toBe(true);
+    expect(adAfter(1, 2, false, 5, 3)).toBe(true);
+    expect(adAfter(0, 1, false, 5, 3)).toBe(true);
+    // More to load: the place is simply further down.
+    expect(adAfter(1, 2, true, 5, 3)).toBe(false);
+    expect(adAfter(0, 0, false, 5, 3)).toBe(false);
   });
 });
 
-describe("the feed's slots between posts (Daniel, 2026-12-08)", () => {
-  const places = (total: number, more: boolean, businesses: boolean) =>
-    Array.from({ length: total }, (_, index) => ({ index, ...feedSlots(index, total, more, 5, businesses) }))
+describe("the feed's slots between posts (Daniel, 2026-12-08, first ad after 3 since 2026-12-11)", () => {
+  const places = (total: number, more: boolean, businesses: boolean, first = 3) =>
+    Array.from({ length: total }, (_, index) => ({ index, ...feedSlots(index, total, more, 5, businesses, first) }))
       .filter((slot) => slot.ad || slot.businesses)
       .map((slot) => `${slot.index + 1}:${slot.businesses ? "B" : ""}${slot.ad ? "A" : ""}`);
 
-  it("puts the businesses after the 5th post and the ad that was there one post down, never both at one place", () => {
-    expect(places(12, false, true)).toEqual(["5:B", "6:A", "10:A"]);
-    expect(places(20, true, true)).toEqual(["5:B", "6:A", "10:A", "15:A", "20:A"]);
+  it("shows an ad in the live 6-post feed, which had none", () => {
+    expect(places(6, false, true)).toEqual(["3:A", "5:B"]);
   });
 
-  it("keeps the ads where they were without businesses to show", () => {
-    expect(places(12, false, false)).toEqual(["5:A", "10:A"]);
+  it("puts the ads at 3, 8, 13... and the businesses after the 5th post", () => {
+    expect(places(12, false, true)).toEqual(["3:A", "5:B", "8:A"]);
+    expect(places(20, true, true)).toEqual(["3:A", "5:B", "8:A", "13:A", "18:A"]);
+    expect(places(12, false, false)).toEqual(["3:A", "8:A"]);
   });
 
-  it("never puts the moved ad after the very last post", () => {
-    expect(places(6, false, true)).toEqual(["5:B"]);
-    expect(places(5, false, true)).toEqual(["5:B"]);
-    expect(places(6, true, true)).toEqual(["5:B", "6:A"]);
-    expect(places(4, false, true)).toEqual([]);
+  it("never both at one place: an ad due with the carousel moves one post down", () => {
+    expect(places(12, false, true, 5)).toEqual(["5:B", "6:A", "10:A"]);
+    expect(places(6, true, true, 5)).toEqual(["5:B", "6:A"]);
+  });
+
+  it("ends a short feed with the ad", () => {
+    expect(places(3, false, true)).toEqual(["3:A"]);
+    expect(places(2, false, false)).toEqual(["2:A"]);
+    expect(places(2, true, false)).toEqual([]);
   });
 });

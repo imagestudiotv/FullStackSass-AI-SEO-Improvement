@@ -34,6 +34,7 @@ import { getIndexingSummary } from "@/lib/admin/indexing";
 import { formatDate, formatNumber } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 
+import { DismissFailedAnalyses } from "./_ui/dismiss-failed-analyses";
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "./_ui/page";
 import { AdminUnavailable } from "./_ui/states";
 
@@ -88,7 +89,16 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
     { label: "Failed articles", count: attention.failedArticles, href: "/admin/articles?status=failed", icon: FileWarning, tone: "danger", detail: "Generation failed" },
     { label: "Failed payments", count: attention.failedPayments, href: `/admin/payments?status=failed&paid=${FAILED_PAYMENTS_RANGE}`, icon: CreditCard, tone: "danger", detail: "Charges that failed in the last 30 days" },
     { label: "Past-due subscriptions", count: attention.pastDue, href: "/admin/organizations?status=past_due", icon: CreditCard, tone: "warning", detail: "Payment overdue" },
-    { label: "Websites with failed analysis", count: attention.failedWebsites, href: "/admin/websites?status=failed", icon: Globe, tone: "warning", detail: "Site analysis did not finish" },
+    {
+      label: "Websites with failed analysis",
+      count: attention.failedWebsites,
+      href: "/admin/websites?status=failed",
+      icon: Globe,
+      tone: "warning",
+      detail: "Site analysis did not finish",
+      // Cleared from here in one click (Daniel, 2026-12-11).
+      action: attention.failedWebsites ? <DismissFailedAnalyses count={attention.failedWebsites} /> : undefined,
+    },
     { label: "Social accounts paused", count: attention.pausedSocial, href: "/admin/social-posting", icon: Share2, tone: "warning", detail: "Automatic posting stopped by the provider; customers are not shown it" },
     { label: "New feedback", count: attention.newFeedback, href: "/admin/feedback", icon: MessageSquare, tone: "warning", detail: "Ideas and problems from customers and visitors, not read yet" },
     { label: "Articles held for Google indexing", count: indexing ? indexing.heldForBalance : null, href: "/admin#indexing", icon: SearchX, tone: "warning", detail: "The SpeedyIndex balance is empty - top it up and they go out" },
@@ -292,14 +302,29 @@ type AttentionItem = {
   detail: string;
   /** The query stops at this many; shown as "100+". */
   cap?: number;
+  /** A button beside the row (outside its link). */
+  action?: React.ReactNode;
 };
 
 function AttentionRow({ item }: { item: AttentionItem }) {
+  if (!item.action) return <AttentionLink item={item} />;
+  return (
+    <div className="flex items-center gap-2 pr-5">
+      <AttentionLink item={item} className="min-w-0 flex-1" />
+      {item.action}
+    </div>
+  );
+}
+
+function AttentionLink({ item, className }: { item: AttentionItem; className?: string }) {
   const unavailable = item.count === null;
   return (
     <Link
       href={item.href}
-      className="group flex items-center gap-3 px-5 py-3.5 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      className={cn(
+        "group flex items-center gap-3 px-5 py-3.5 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        className,
+      )}
     >
       <span
         className={cn(

@@ -37,6 +37,8 @@ export const RECENT_WEBSITE_DAYS = 3;
 export const FEED_PAGE_SIZE = 20;
 export const FEED_MAX = 200;
 export const AD_EVERY = 5;
+/** The feed's first ad comes after this many posts (Daniel, 2026-12-11), then every AD_EVERY. */
+export const AD_FIRST = 3;
 
 /** Directory page size ("Load more profiles" adds as many again; the design shows 9). */
 export const DIRECTORY_PAGE_SIZE = 9;

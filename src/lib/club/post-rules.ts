@@ -223,9 +223,19 @@ export function shareEmbedCode(input: { url: string; name: string; text: string;
 /** The infinite scroll loads this many posts at a time (design loadFeedBatch). */
 export const FEED_BATCH = 5;
 
-/** A feed position gets the ad after it (design renderFeedStream): every 5th post, never after the very last one. */
-export function adAfter(index: number, total: number, more: boolean, every: number): boolean {
-  return (index + 1) % every === 0 && (more || index < total - 1);
+/**
+ * A feed position gets the ad after it: the first after the `first`-th post
+ * (Daniel, 2026-12-11: AD_FIRST = 3, so a short feed shows one), then one
+ * every `every` posts (design renderFeedStream) - never after the very last
+ * post, except in a short feed that ends before its first ad place: the
+ * unit closes it, so every feed with posts carries one (the feed had 6
+ * posts and none, because the 5th was the carousel's place).
+ */
+export function adAfter(index: number, total: number, more: boolean, every: number, first: number = every): boolean {
+  const position = index + 1;
+  const due = position >= first && (position - first) % every === 0;
+  if (due && (more || index < total - 1)) return true;
+  return !more && total > 0 && total <= first && index === total - 1;
 }
 
 /** "Businesses you might like" comes after this many posts (Daniel, 2026-12-08: "After 5 posts"). */
@@ -238,8 +248,8 @@ export const BUSINESSES_AFTER = 5;
  * one place: the unit that would sit with the carousel moves one post down
  * (still never after the very last post).
  */
-export function feedSlots(index: number, total: number, more: boolean, every: number, businesses: boolean): { businesses: boolean; ad: boolean } {
+export function feedSlots(index: number, total: number, more: boolean, every: number, businesses: boolean, first: number = every): { businesses: boolean; ad: boolean } {
   const carousel = businesses && index === BUSINESSES_AFTER - 1;
-  const moved = businesses && index === BUSINESSES_AFTER && adAfter(BUSINESSES_AFTER - 1, total, more, every) && (more || index < total - 1);
-  return { businesses: carousel, ad: (adAfter(index, total, more, every) && !carousel) || moved };
+  const moved = businesses && index === BUSINESSES_AFTER && adAfter(BUSINESSES_AFTER - 1, total, more, every, first) && (more || index < total - 1);
+  return { businesses: carousel, ad: (adAfter(index, total, more, every, first) && !carousel) || moved };
 }

@@ -1,10 +1,10 @@
 "use server";
 
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { recordAdminAction } from "@/lib/admin/audit";
-import { dismissedKey } from "@/lib/admin/failed-analysis";
+import { dismissedKey, openFailedAnalyses } from "@/lib/admin/failed-analysis";
 import { requireAdmin } from "@/lib/admin/guard";
 import { isUuid } from "@/lib/blog/engagement";
 import { db } from "@/lib/db";
@@ -88,4 +88,43 @@ export async function dismissFailedAnalysis(websiteId: string): Promise<Answer> 
   });
   refresh();
   return { ok: true };
+}
+
+/**
+ * Every open failed analysis dismissed at once (Daniel, 2026-12-11: "Delete
+ * this error from the dashboard so the notification disappears") - the
+ * Dismiss button in the Websites notice and on the overview. The same as
+ * Dismiss on each one: the websites are not touched, and a later failure
+ * counts again.
+ */
+export async function dismissAllFailedAnalyses(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+  const admin = await requireAdmin();
+  const open = await openFailedAnalyses(500);
+  if (open.length === 0) return { ok: true, count: 0 };
+  const sites = await db
+    .select({ id: websites.id, domain: websites.domain, organizationId: websites.organizationId })
+    .from(websites)
+    .where(inArray(websites.id, open.map((site) => site.id)));
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    for (const site of sites) {
+      await tx
+        .insert(creditSettings)
+        .values({ key: dismissedKey(site.id), value: 1, updatedBy: admin.email, updatedAt: now })
+        .onConflictDoUpdate({ target: creditSettings.key, set: { value: 1, updatedBy: admin.email, updatedAt: now } });
+      await recordAdminAction(
+        {
+          actorEmail: admin.email,
+          action: "website.analysis_failure_dismissed",
+          targetType: "website",
+          targetId: site.id,
+          organizationId: site.organizationId,
+          summary: `Dismissed the failed analysis of ${site.domain}`,
+        },
+        tx,
+      );
+    }
+  });
+  refresh();
+  return { ok: true, count: sites.length };
 }

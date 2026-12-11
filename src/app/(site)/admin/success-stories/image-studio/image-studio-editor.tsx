@@ -34,6 +34,7 @@ import { ConfirmDialog } from "../../blog/confirm-dialog";
 import { AdminPage, AdminPageHeader, AdminSection } from "../../_ui/page";
 import { AdminStatus } from "../../_ui/status";
 import { useUnsavedChanges } from "../../_ui/use-unsaved-changes";
+import { PageTextEditor } from "./page-text-editor";
 
 /**
  * Admin -> Success stories -> Image Studio (lib/admin/image-studio-story.ts):
@@ -251,7 +252,7 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
       <AdminPageHeader
         back={{ href: "/admin/success-stories", label: "All success stories" }}
         title="Image Studio"
-        description="The case study at /success-stories/image-studio, pinned first on every page. You write every language yourself: a field left empty in a language shows the English text there."
+        description="The case study at /success-stories/image-studio, pinned first on every page: its figures, dates, monthly updates and, under Page text, every other word on it. You write every language yourself."
         meta={<AdminStatus tone="success" label="Pinned" />}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -496,6 +497,8 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
           </ul>
         </div>
       </AdminSection>
+
+      <PageTextEditor locale={locale} changes={data.copy} />
 
       {deleting ? (
         <ConfirmDialog

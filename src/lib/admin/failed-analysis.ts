@@ -21,6 +21,9 @@ export const DISMISSED_PREFIX = "failed_analysis_dismissed:";
 
 export const dismissedKey = (websiteId: string) => `${DISMISSED_PREFIX}${websiteId}`;
 
+/** The badge notice line these are counted in (lib/admin/badges.ts), where its Dismiss button sits. */
+export const FAILED_ANALYSIS_WHAT = "websites with a failed analysis";
+
 /** True for a website whose current failure an administrator dismissed. */
 function dismissedSql(): SQL<boolean> {
   return sql<boolean>`exists (

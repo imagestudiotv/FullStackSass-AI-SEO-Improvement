@@ -8,6 +8,7 @@ import { caseStudies, caseStudyUpdates } from "@/lib/db/schema";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import { CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
 
+import { readCopy, type CaseStudyCopyChanges } from "./image-studio-copy";
 import { imageStudioDefaults } from "./image-studio-defaults";
 import { IMAGE_STUDIO_KEY, inLocale, type CaseStudySettings, type ImageStudioStory, type MonthlyUpdate } from "./image-studio-fields";
 
@@ -44,7 +45,12 @@ function toUpdate(row: typeof caseStudyUpdates.$inferSelect): MonthlyUpdate {
 export async function readImageStudioSettings(): Promise<CaseStudySettings> {
   if (!isDatabaseConfigured()) return imageStudioDefaults();
   try {
-    const [row] = await db.select().from(caseStudies).where(eq(caseStudies.key, IMAGE_STUDIO_KEY)).limit(1);
+    // Named columns: a build that reads the page text (0116) still shows the figures before that column exists.
+    const [row] = await db
+      .select({ figures: caseStudies.figures, cardNote: caseStudies.cardNote, updatedOn: caseStudies.updatedOn, nextUpdate: caseStudies.nextUpdate })
+      .from(caseStudies)
+      .where(eq(caseStudies.key, IMAGE_STUDIO_KEY))
+      .limit(1);
     if (!row || row.figures.length === 0) return imageStudioDefaults();
     return { figures: row.figures, cardNote: row.cardNote ?? {}, updatedOn: row.updatedOn, nextUpdate: row.nextUpdate };
   } catch (error) {
@@ -53,6 +59,23 @@ export async function readImageStudioSettings(): Promise<CaseStudySettings> {
     return imageStudioDefaults();
   }
 }
+
+/**
+ * The page text changed in Admin -> Image Studio -> Page text (Daniel,
+ * 2026-12-11; image-studio-copy.ts), per language: none before migration
+ * 0116 or without a database - the page shows the text written in code.
+ */
+export const readImageStudioCopy = cache(async (): Promise<CaseStudyCopyChanges> => {
+  if (!isDatabaseConfigured()) return {};
+  try {
+    const [row] = await db.select({ copy: caseStudies.copy }).from(caseStudies).where(eq(caseStudies.key, IMAGE_STUDIO_KEY)).limit(1);
+    return readCopy(row?.copy);
+  } catch (error) {
+    if (!isMissingSchema(error)) throw error;
+    console.warn("[case-study] case_studies.copy does not exist yet (migration 0116): showing the page text written in code");
+    return {};
+  }
+});
 
 /** The monthly updates, newest month first; drafts only when asked (the admin editor and preview). */
 export async function readImageStudioUpdates({ drafts = false }: { drafts?: boolean } = {}): Promise<MonthlyUpdate[]> {
@@ -72,8 +95,8 @@ export async function readImageStudioUpdates({ drafts = false }: { drafts?: bool
 
 /** The public page's data: published updates only. Once per request. */
 export const readImageStudioStory = cache(async (): Promise<ImageStudioStory> => {
-  const [settings, updates] = await Promise.all([readImageStudioSettings(), readImageStudioUpdates()]);
-  return { settings, updates };
+  const [settings, updates, copy] = await Promise.all([readImageStudioSettings(), readImageStudioUpdates(), readImageStudioCopy()]);
+  return { settings, updates, copy };
 });
 
 /** The homepage's Image Studio card, in one language (getImageStudioCard). */
