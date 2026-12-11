@@ -22,8 +22,9 @@ const out = path.join(theme, "assets", "images", "favicon");
 mkdirSync(out, { recursive: true });
 
 const ACCENT = "#f45b07";
-// The face in the 640px resting portrait: forehead to chin, a little hair.
-const FACE = { left: 166, top: 78, width: 308, height: 308 };
+// The face in the 640px resting portrait: chin to the top of the hair (box for
+// the 2026-12-08 photo as framed in 1.4.7; it was 166, 78, 308 before).
+const FACE = { left: 150, top: 46, width: 356, height: 356 };
 
 const face = await sharp(path.join(theme, "assets", "images", "portrait", "expressions", "face-rest.webp"))
   .extract(FACE).png().toBuffer();

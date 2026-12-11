@@ -86,8 +86,9 @@ Every field starts empty, and **a section with nothing in it is hidden** on the 
 | "+30 other projects" | *Projects* → *More projects button*. Leave the address empty to go to the Projects page |
 | "See all my posts" | *Latest posts* → *Button text*. It goes to the Blog page |
 | Newsletter band above the footer (every page) | *Newsletter* section on the Home page: on/off, texts, form shortcode |
-| Footer email and social icons | *Contact and social* (choose the network per link; the icon follows) |
-| Favicon | Automatic from the portrait. *Appearance → Customize → Site Identity → Site Icon* replaces it |
+| Footer email and social icons | *Contact and social* (choose the network per link; the icon follows. A link left on "Other" whose address is a known network, e.g. www.linkedin.com/in/…, is shown as that network since 1.4.8) |
+| Favicon | Automatic from the portrait (`tools/make-favicon.mjs`, rebuilt from the 2026-12-08 photo in 1.4.8). *Appearance → Customize → Site Identity → Site Icon* replaces it |
+| Author photo (post byline, his comments) | Automatic: the user whose display name is the site name gets the header portrait instead of the Gravatar of his email (1.4.8) |
 | Projects page intro | *Pages → Projects* (the page's own text) |
 | Italian / Romanian texts | The same sections on the Italian and Romanian Home pages (*Pages*, filter by language, or the flags in the page list). Menu words and buttons come from the theme |
 

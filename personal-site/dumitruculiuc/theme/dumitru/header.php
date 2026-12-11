@@ -25,7 +25,7 @@ $dumitru_handle = dumitru_site_value( 'handle' );
 	<div class="rack">
 		<div class="masthead">
 			<a class="masthead__brand" href="<?php echo esc_url( home_url( '/' ) ); ?>" rel="home">
-				<img class="masthead__avatar" src="<?php echo esc_url( dumitru_image( 'portrait/portrait-320.webp' ) ); ?>" width="32" height="32" alt="">
+				<img class="masthead__avatar" src="<?php echo esc_url( dumitru_image_versioned( 'portrait/portrait-320.webp' ) ); ?>" width="32" height="32" alt="">
 				<span class="masthead__handle"><?php echo esc_html( '' !== $dumitru_handle ? $dumitru_handle : dumitru_name() ); ?></span>
 			</a>
 			<nav class="masthead__nav" aria-label="<?php esc_attr_e( 'Main', 'dumitru' ); ?>">

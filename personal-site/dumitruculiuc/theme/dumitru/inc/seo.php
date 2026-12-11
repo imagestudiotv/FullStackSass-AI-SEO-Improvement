@@ -62,7 +62,7 @@ function dumitru_seo_tags() {
 		// The blog list (and its page 2, 3…) or an archive: its own address.
 		$url = strtok( get_pagenum_link( max( 1, (int) get_query_var( 'paged' ) ), false ), '?' );
 	}
-	$image       = dumitru_image( 'portrait/og-1200x630.jpg' );
+	$image       = dumitru_image_versioned( 'portrait/og-1200x630.jpg' );
 	$image_w     = 1200;
 	$image_h     = 630;
 	if ( is_singular() && has_post_thumbnail() ) {
@@ -118,7 +118,7 @@ function dumitru_seo_tags() {
 			'@type'    => 'Person',
 			'name'     => dumitru_name(),
 			'url'      => home_url( '/' ),
-			'image'    => dumitru_image( 'portrait/portrait-640.jpg' ),
+			'image'    => dumitru_image_versioned( 'portrait/portrait-640.jpg' ),
 		);
 		if ( $same_as ) {
 			$person['sameAs'] = array_values( $same_as );

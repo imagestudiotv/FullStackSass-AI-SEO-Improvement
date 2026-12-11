@@ -365,6 +365,11 @@ function dumitru_elementor_social_links( $s ) {
 			continue;
 		}
 		$label = dumitru_el_text( $row, 'label' );
+		if ( ! isset( $networks[ $network ] ) ) {
+			// "Other" with a known network's address (a LinkedIn profile showed
+			// as "www.linkedin.com" with a plain link icon): treat it as that network.
+			$network = dumitru_social_network_from_url( $url );
+		}
 		if ( isset( $networks[ $network ] ) ) {
 			$label = '' !== $label ? $label : $networks[ $network ][0];
 			$finish = $networks[ $network ][1];

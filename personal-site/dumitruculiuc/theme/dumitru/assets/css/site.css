@@ -575,8 +575,9 @@ a:hover > .seat, a:hover .product__go { background: var(--dc-accent); color: var
 .footer-email { display: grid; gap: 0.3rem; text-decoration: none; }
 .footer-email__address { font: 800 clamp(1.1rem, 2.4vw, 1.5rem)/1.1 var(--dc-display); color: var(--dc-ink); letter-spacing: -0.02em; }
 .footer-email:hover .footer-email__address { text-decoration: underline; text-decoration-color: var(--dc-accent); }
-.knobs { display: flex; gap: 1.25rem; margin: 0; padding: 0; list-style: none; }
-.knobs li { display: grid; justify-items: center; gap: 0.35rem; }
+.knobs { display: flex; flex-wrap: wrap; gap: 1rem 1.25rem; margin: 0; padding: 0; list-style: none; }
+.knobs li { display: grid; justify-items: center; gap: 0.35rem; min-width: 0; text-align: center; }
+.knobs .silk { overflow-wrap: anywhere; }
 .knob {
   display: block; width: 2.4rem; height: 2.4rem; border-radius: 50%;
   background: radial-gradient(circle at 50% 35%, rgb(255 255 255 / 0.35), transparent 60%), var(--knob, var(--dc-graphite));
@@ -665,7 +666,8 @@ a:hover > .seat, a:hover .product__go { background: var(--dc-accent); color: var
   .masthead__handle { display: none; }
   .tabs a { padding: 0 0.75rem; }
   .strip__note { display: none; }
-  .knobs { gap: 0.9rem; }
+  /* Six buttons did not fit one row on a phone (Daniel, 2026-12-11): rows of three. */
+  .knobs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem 0.75rem; width: 100%; }
 }
 
 /* ---------- 1.4.0 ------------------------------------------------------------------------------------ */

@@ -66,6 +66,39 @@ function dumitru_social_networks() {
 }
 
 /**
+ * The network a profile address belongs to (www.linkedin.com/in/… → linkedin).
+ *
+ * @param string $url Profile address.
+ * @return string Key of dumitru_social_networks(), or "other".
+ */
+function dumitru_social_network_from_url( $url ) {
+	$host  = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	$hosts = array(
+		'x.com'           => 'x',
+		'twitter.com'     => 'x',
+		'linkedin.com'    => 'linkedin',
+		'instagram.com'   => 'instagram',
+		'github.com'      => 'github',
+		'youtube.com'     => 'youtube',
+		'youtu.be'        => 'youtube',
+		'facebook.com'    => 'facebook',
+		'fb.com'          => 'facebook',
+		'tiktok.com'      => 'tiktok',
+		'threads.net'     => 'threads',
+		'threads.com'     => 'threads',
+		'bsky.app'        => 'bluesky',
+		'medium.com'      => 'medium',
+	);
+	foreach ( $hosts as $domain => $key ) {
+		// The domain itself or any subdomain of it (www., m., uk., …).
+		if ( $host === $domain || substr( $host, -strlen( '.' . $domain ) ) === '.' . $domain ) {
+			return $key;
+		}
+	}
+	return 'other';
+}
+
+/**
  * Social profiles that have a URL, in display order: the home page's
  * Elementor "Contact and social" widget when there is one, else the
  * Customizer.

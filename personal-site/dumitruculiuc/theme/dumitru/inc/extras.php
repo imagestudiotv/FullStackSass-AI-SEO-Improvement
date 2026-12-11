@@ -1,7 +1,8 @@
 <?php
 /**
  * Site-wide extras (theme 1.4.0):
- * - the favicon (Daniel's face) while no Site Icon is set;
+ * - the favicon (Daniel's face) while no Site Icon is set, and his portrait
+ *   as his avatar (1.4.8);
  * - languages through Polylang when it is active (switcher, translated
  *   pages, the blog and projects pages in the visitor's language);
  * - Google Analytics 4 (Google's standard tag, in the page head);
@@ -26,12 +27,12 @@ function dumitru_favicon_links() {
 	if ( has_site_icon() ) {
 		return;
 	}
-	$base = get_template_directory_uri() . '/assets/images/favicon/';
-	$v    = '?v=' . DUMITRU_VERSION;
-	printf( '<link rel="icon" href="%s" sizes="48x48">' . "\n", esc_url( $base . 'favicon.ico' . $v ) );
-	printf( '<link rel="icon" href="%s" type="image/png" sizes="32x32">' . "\n", esc_url( $base . 'favicon-32.png' . $v ) );
-	printf( '<link rel="icon" href="%s" type="image/png" sizes="192x192">' . "\n", esc_url( $base . 'icon-192.png' . $v ) );
-	printf( '<link rel="apple-touch-icon" href="%s">' . "\n", esc_url( $base . 'apple-touch-icon.png' . $v ) );
+	// Stamped with each file's own hash (1.4.8): a new face gets a new address,
+	// so neither the host's week-long image cache nor the browser keeps the old one.
+	printf( '<link rel="icon" href="%s" sizes="48x48">' . "\n", esc_url( dumitru_image_versioned( 'favicon/favicon.ico' ) ) );
+	printf( '<link rel="icon" href="%s" type="image/png" sizes="32x32">' . "\n", esc_url( dumitru_image_versioned( 'favicon/favicon-32.png' ) ) );
+	printf( '<link rel="icon" href="%s" type="image/png" sizes="192x192">' . "\n", esc_url( dumitru_image_versioned( 'favicon/icon-192.png' ) ) );
+	printf( '<link rel="apple-touch-icon" href="%s">' . "\n", esc_url( dumitru_image_versioned( 'favicon/apple-touch-icon.png' ) ) );
 }
 add_action( 'wp_head', 'dumitru_favicon_links', 2 );
 
@@ -43,10 +44,82 @@ function dumitru_do_favicon() {
 	if ( has_site_icon() ) {
 		return;
 	}
-	wp_safe_redirect( get_template_directory_uri() . '/assets/images/favicon/favicon.ico', 302 );
+	wp_safe_redirect( dumitru_image_versioned( 'favicon/favicon.ico' ), 302 );
 	exit;
 }
 add_action( 'do_favicon', 'dumitru_do_favicon', 1 );
+
+/*
+ * Author photo (1.4.8).
+ */
+
+/**
+ * The site owner's user: the one whose display name is the site's name
+ * ("Dumitru Culiuc"), the name the byline shows.
+ *
+ * @return int User ID or 0.
+ */
+function dumitru_owner_user_id() {
+	static $id = null;
+	if ( null === $id ) {
+		$name = dumitru_name();
+		$ids  = '' === $name ? array() : get_users(
+			array(
+				'search'         => $name, // no "*": an exact match.
+				'search_columns' => array( 'display_name' ),
+				'number'         => 1,
+				'fields'         => 'ID',
+			)
+		);
+		$id = $ids ? (int) $ids[0] : 0;
+	}
+	return $id;
+}
+
+/**
+ * The user behind get_avatar()'s argument.
+ *
+ * @param mixed $who User ID, email, WP_User, WP_Post or WP_Comment.
+ * @return int User ID or 0.
+ */
+function dumitru_avatar_user_id( $who ) {
+	if ( is_numeric( $who ) ) {
+		return (int) $who;
+	}
+	if ( $who instanceof WP_User ) {
+		return (int) $who->ID;
+	}
+	if ( $who instanceof WP_Post ) {
+		return (int) $who->post_author;
+	}
+	if ( $who instanceof WP_Comment ) {
+		return (int) $who->user_id;
+	}
+	if ( is_string( $who ) && is_email( $who ) ) {
+		$user = get_user_by( 'email', $who );
+		return $user ? (int) $user->ID : 0;
+	}
+	return 0;
+}
+
+/**
+ * Dumitru's avatar (post byline, his comments) is the site's own portrait,
+ * the one in the header, not the Gravatar of his account's email, which
+ * still showed an old photo (Daniel, 2026-12-11). Other users keep theirs.
+ *
+ * @param array $args Avatar data.
+ * @param mixed $who  User ID, email, WP_User, WP_Post or WP_Comment.
+ * @return array
+ */
+function dumitru_owner_avatar( $args, $who ) {
+	$owner = dumitru_owner_user_id();
+	if ( $owner && dumitru_avatar_user_id( $who ) === $owner ) {
+		$args['url']          = dumitru_image_versioned( 'portrait/portrait-320.webp' );
+		$args['found_avatar'] = true;
+	}
+	return $args;
+}
+add_filter( 'pre_get_avatar_data', 'dumitru_owner_avatar', 10, 2 );
 
 /*
  * Languages (Polylang).
