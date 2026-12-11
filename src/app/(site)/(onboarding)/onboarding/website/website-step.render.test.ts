@@ -19,7 +19,8 @@ import { getMessages } from "@/lib/i18n/messages";
 
 import { WebsiteStep } from "./website-step";
 
-const render = (props: Parameters<typeof WebsiteStep>[0] = {}) => renderToStaticMarkup(createElement(WebsiteStep, props));
+type Props = NonNullable<Parameters<typeof WebsiteStep>[0]>;
+const render = (props: Props = {}) => renderToStaticMarkup(createElement<Props>(WebsiteStep, props));
 
 describe("WebsiteStep", () => {
   it("shows the design's screen: marker, headline, intro, field, Continue, card and caption", () => {
