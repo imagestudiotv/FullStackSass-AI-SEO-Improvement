@@ -132,6 +132,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "success_story.unpublished": { label: "Success story unpublished", icon: Award },
   "success_story.deleted": { label: "Success story deleted", icon: Trash2, removal: true },
   "success_story.image_studio_saved": { label: "Image Studio figures saved", icon: Award },
+  "success_story.image_studio_text_saved": { label: "Image Studio page text saved", icon: Award },
   "success_story.update_created": { label: "Image Studio update added", icon: Award },
   "success_story.update_saved": { label: "Image Studio update saved", icon: Award },
   "success_story.update_deleted": { label: "Image Studio update deleted", icon: Trash2, removal: true },
