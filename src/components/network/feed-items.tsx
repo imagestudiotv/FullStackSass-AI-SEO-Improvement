@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { Fragment, type ReactNode } from "react";
 
-import { AD_EVERY, FEED_MAX } from "@/lib/club/config";
+import { AD_EVERY, AD_FIRST, FEED_MAX } from "@/lib/club/config";
 import { postExtras } from "@/lib/club/engage-data";
 import { listFeed, type FeedPost, type FeedSort } from "@/lib/club/feed";
 import { businessesYouMightLike, type BusinessCard } from "@/lib/club/businesses";
@@ -117,7 +117,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
       />
     ) : null;
   const nodes = posts.map((post, index) => {
-    const slots = feedSlots(offset + index, total, more, AD_EVERY, carousel !== null);
+    const slots = feedSlots(offset + index, total, more, AD_EVERY, carousel !== null, AD_FIRST);
     return (
     <Fragment key={post.id}>
       <PostCard

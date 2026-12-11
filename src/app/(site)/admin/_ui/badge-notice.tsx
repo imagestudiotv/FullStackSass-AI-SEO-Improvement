@@ -9,7 +9,18 @@ import { badgeNumber, noticeCount, type BadgeNoticeItem } from "@/lib/admin/badg
  * dashboard 2 notifications, but I don't see anything there as new, all
  * articles are published"). Nothing when there is nothing to count.
  */
-export function BadgeNotice({ page, items, note }: { page: string; items: BadgeNoticeItem[]; note?: string }) {
+export function BadgeNotice({
+  page,
+  items,
+  note,
+  actions,
+}: {
+  page: string;
+  items: BadgeNoticeItem[];
+  note?: string;
+  /** A button at the end of a line, by the line's `what` (Daniel, 2026-12-11: clear it from here). */
+  actions?: Record<string, (count: number) => React.ReactNode>;
+}) {
   const shown = items.filter((item) => item.count > 0);
   if (shown.length === 0) return null;
   const total = shown.reduce((sum, item) => sum + item.count, 0);
@@ -29,6 +40,7 @@ export function BadgeNotice({ page, items, note }: { page: string; items: BadgeN
             <Link href={item.href} className="rounded-sm font-medium underline underline-offset-4 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
               {item.label}
             </Link>
+            {actions?.[item.what]?.(item.count)}
           </li>
         ))}
       </ul>

@@ -19,6 +19,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { SUCCESS_STORY_COPY } from "@/lib/i18n/success-stories";
 import { CASE_STUDY_COPY, CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 import { TRIAL_DAYS } from "@/lib/plans/features";
+import { withCopy, type LocaleCopy } from "@/lib/success-stories/image-studio-copy";
 import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
 import { fallbackLang, inLocale, type CaseStudySettings } from "@/lib/success-stories/image-studio-fields";
 import type { StoryCard } from "@/lib/success-stories/order";
@@ -59,18 +60,21 @@ export function SuccessStoriesContent({
   locale,
   stories = [],
   imageStudio,
+  imageStudioCopy,
 }: {
   t: Messages;
   locale: Locale;
   /** Image Studio's figures and dates from Admin -> Success stories -> Image Studio (lib/success-stories/image-studio-read.ts); none: the October ones. The card shows the figures ticked for the homepage card, with the page's labels. */
   imageStudio?: CaseStudySettings;
+  /** Image Studio's page text changed in the admin, in this language (its card's words; image-studio-copy.ts). */
+  imageStudioCopy?: LocaleCopy;
   /** The stories after Image Studio's, in order (lib/success-stories/stories.ts otherStoryCards). */
   stories?: StoryCard[];
 }) {
   const copy = t.successStories;
   const more = SUCCESS_STORY_COPY[locale];
   const byline = CUSTOMER_STORIES_COPY[locale];
-  const study = CASE_STUDY_COPY[locale];
+  const study = withCopy(CASE_STUDY_COPY[locale], imageStudioCopy);
   const caseStudy = imageStudio ?? imageStudioDefaults();
   const cardFigures = caseStudy.figures
     .filter((figure) => figure.onCard)

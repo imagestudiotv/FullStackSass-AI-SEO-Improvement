@@ -1,5 +1,7 @@
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
 
+import type { CaseStudyCopyChanges } from "./image-studio-copy";
+
 /**
  * The parts of the Image Studio case study the owner edits himself in
  * Admin -> Success stories -> Image Studio (client, 2026-12-08: "I need to be
@@ -213,7 +215,12 @@ export function cleanMonthlyUpdate(input: unknown, now = new Date()): MonthlyUpd
 }
 
 /** Everything the story page draws from the database: the settings and the monthly updates (newest first). */
-export type ImageStudioStory = { settings: CaseStudySettings; updates: MonthlyUpdate[] };
+export type ImageStudioStory = {
+  settings: CaseStudySettings;
+  updates: MonthlyUpdate[];
+  /** The page text changed in the admin (image-studio-copy.ts); none: the text written in code. */
+  copy?: CaseStudyCopyChanges;
+};
 
 /** `lang="en"` for a text shown in English on a page in another language (its own language was left empty). */
 export function fallbackLang(text: LocalizedText | null | undefined, locale: Locale): "en" | undefined {

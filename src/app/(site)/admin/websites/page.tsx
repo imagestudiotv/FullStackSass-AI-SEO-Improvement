@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/table";
 import { listWebsites, type AdminWebsite } from "@/lib/admin/actions";
 import { getBadgeNotice } from "@/lib/admin/badges";
-import { dismissedFailures, openFailedAnalyses } from "@/lib/admin/failed-analysis";
+import { dismissedFailures, FAILED_ANALYSIS_WHAT, openFailedAnalyses } from "@/lib/admin/failed-analysis";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
 import { articleStateLines } from "@/lib/admin/article-state";
 import { firstArticleStatus } from "@/lib/articles/first-article-status";
@@ -20,6 +20,7 @@ import { listDailyLimits } from "@/lib/publishing/daily-cap";
 import { listIndexOverrides } from "@/lib/indexing/free-override";
 
 import { BadgeNotice } from "../_ui/badge-notice";
+import { DismissFailedAnalyses } from "../_ui/dismiss-failed-analyses";
 import { ExpandableText } from "../_ui/expandable-text";
 import { AdminPage, AdminPageHeader } from "../_ui/page";
 import { AdminStatus, type StatusTone } from "../_ui/status";
@@ -175,7 +176,8 @@ export default async function AdminWebsitesPage({
       <BadgeNotice
         page="Websites"
         items={notice}
-        note="Failed analyses count until they are analysed again, dismissed (below) or deleted; new websites count until you open this page again."
+        note="Failed analyses count until they are analysed again, dismissed or deleted; new websites count until you open this page again."
+        actions={{ [FAILED_ANALYSIS_WHAT]: (count) => <DismissFailedAnalyses count={count} /> }}
       />
 
       <FailedAnalyses

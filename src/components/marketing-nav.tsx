@@ -440,6 +440,8 @@ export function MarketingFooterLinks({ chrome }: { chrome: SiteChrome }) {
         // Every tool, with the dashboard recordings (client, 2026-11-27).
         { href: href("/features"), label: t.footer.features },
         { href: href("/website-creation"), label: t.footer.websiteCreation },
+        // Beside it (Daniel, 2026-12-11).
+        { href: href("/website-improvements"), label: t.footer.websiteImprovements },
         { href: href("/audit"), label: t.footer.freeCheck },
         { href: href("/tools"), label: t.footer.freeTools },
         { href: href("/pricing"), label: t.footer.pricing },

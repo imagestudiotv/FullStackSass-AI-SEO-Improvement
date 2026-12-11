@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminAuditLog, caseStudies, caseStudyUpdates } from "@/lib/db/schema";
+import { CASE_STUDY_COPY } from "@/lib/marketing/case-study-image-studio";
 import { createTestDb, type TestDb } from "@/test/db";
 
 import { imageStudioDefaults } from "./image-studio-defaults";
@@ -29,12 +30,13 @@ vi.mock("next/cache", () => cache);
 import {
   deleteImageStudioUpdate,
   getImageStudioStoryAdmin,
+  saveImageStudioCopy,
   saveImageStudioSettings,
   saveImageStudioUpdate,
 } from "@/lib/admin/image-studio-story";
 import ImageStudioCaseStudyPage from "@/app/(marketing)/success-stories/image-studio/page";
 
-import { getImageStudioCard, readImageStudioSettings, readImageStudioStory, readImageStudioUpdates } from "./image-studio-read";
+import { getImageStudioCard, readImageStudioCopy, readImageStudioSettings, readImageStudioStory, readImageStudioUpdates } from "./image-studio-read";
 
 let test: TestDb;
 const ADMIN = "admin@repget.test";
@@ -90,6 +92,16 @@ describe("the migration's seed", () => {
     try {
       expect(await readImageStudioSettings()).toEqual(imageStudioDefaults());
       expect(await readImageStudioUpdates()).toEqual([]);
+      expect(await readImageStudioCopy()).toEqual({});
+    } finally {
+      state.db = test.db;
+    }
+    // Before 0116 (the page text): the figures still come from the row.
+    const before0116 = await createTestDb({ through: "0115_website_project_workspace" });
+    state.db = before0116.db;
+    try {
+      expect((await readImageStudioSettings()).updatedOn).toBe("2026-10-15");
+      expect(await readImageStudioCopy()).toEqual({});
     } finally {
       state.db = test.db;
     }
@@ -152,6 +164,8 @@ describe("the guard", () => {
     await expect(saveImageStudioSettings({ ...imageStudioDefaults(), updatedOn: "2026-12-01", nextUpdate: null })).rejects.toThrow(refused);
     await expect(saveImageStudioUpdate({ id: null, update: update() })).rejects.toThrow(refused);
     await expect(deleteImageStudioUpdate("00000000-0000-4000-8000-000000000001")).rejects.toThrow(refused);
+    await expect(saveImageStudioCopy({ en: { title: "Hacked" } })).rejects.toThrow(refused);
+    expect((await test.db.select().from(caseStudies))[0].copy).toEqual({});
     expect(await test.db.select().from(caseStudyUpdates)).toEqual([]);
     expect((await test.db.select().from(caseStudies))[0].updatedOn).toBe("2026-10-15");
     expect(cache.revalidatePath).not.toHaveBeenCalled();
@@ -287,5 +301,37 @@ describe("the public page, from the database", () => {
     // The same data, read once for the localised pages.
     const story = await readImageStudioStory();
     expect(story.updates.map((row) => row.month)).toEqual(["2026-11"]);
+  });
+});
+
+describe("the page text (Daniel, 2026-12-11: the full edit)", () => {
+  it("keeps only the changes, audits them, and the page and its card show them", async () => {
+    const result = await saveImageStudioCopy({
+      en: { title: "Image Studio, two months in", lede: "", faq: [{ q: "Is it real?", a: "Yes, every number." }] },
+      it: { ctaTitle: "Provalo anche tu" },
+    });
+    expect(result).toEqual({
+      ok: true,
+      data: { en: { title: "Image Studio, two months in", faq: [{ q: "Is it real?", a: "Yes, every number." }] }, it: { ctaTitle: "Provalo anche tu" } },
+    });
+    expect((await test.db.select().from(caseStudies))[0].copy).toEqual(result.ok ? result.data : null);
+    const [audit] = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.action, "success_story.image_studio_text_saved"));
+    expect(audit).toMatchObject({ actorEmail: ADMIN, targetId: "image-studio" });
+    expect(cache.revalidatePath).toHaveBeenCalledWith("/it/success-stories/image-studio");
+
+    const html = renderToStaticMarkup(await ImageStudioCaseStudyPage());
+    expect(html).toContain("Image Studio, two months in");
+    expect(html).toContain("Is it real?");
+    expect(html).not.toContain("Provalo anche tu");
+
+    // Saving the original text again clears it.
+    expect(await saveImageStudioCopy({ en: { title: CASE_STUDY_COPY.en.title }, it: {} })).toEqual({ ok: true, data: {} });
+    expect(renderToStaticMarkup(await ImageStudioCaseStudyPage())).not.toContain("two months in");
+  });
+
+  it("refuses a marker the field cannot fill, and saves nothing", async () => {
+    const result = await saveImageStudioCopy({ en: { title: "Since {date}" } });
+    expect(result.ok).toBe(false);
+    expect((await test.db.select().from(caseStudies))[0].copy).toEqual({});
   });
 });

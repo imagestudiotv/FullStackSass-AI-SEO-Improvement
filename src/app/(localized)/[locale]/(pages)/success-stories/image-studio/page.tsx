@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 
 import { isLocale, LOCALES } from "@/lib/i18n/config";
-import { readImageStudioStory } from "@/lib/success-stories/image-studio-read";
+import { readImageStudioCopy, readImageStudioStory } from "@/lib/success-stories/image-studio-read";
 import { CaseStudyPage, caseStudyMetadata } from "@/app/(marketing)/success-stories/image-studio/case-study";
 
 type Props = { params: Promise<{ locale: string }> };
@@ -17,7 +17,7 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: Props) {
   const { locale } = await params;
   if (!isLocale(locale)) return {};
-  return caseStudyMetadata(locale);
+  return caseStudyMetadata(locale, (await readImageStudioCopy())[locale]);
 }
 
 export default async function LocalisedImageStudioCaseStudyPage({ params }: Props) {

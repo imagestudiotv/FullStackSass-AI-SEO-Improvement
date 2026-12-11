@@ -13,6 +13,7 @@ import { getMessages } from "@/lib/i18n/messages";
 import { CASE_STUDY_COPY, CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { siteUrl } from "@/lib/site-url";
+import { withCopy, type LocaleCopy } from "@/lib/success-stories/image-studio-copy";
 import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
 import { fallbackLang, inLocale, paragraphs, type ImageStudioStory } from "@/lib/success-stories/image-studio-fields";
 import { breadcrumbList, organizationRef } from "@/lib/structured-data";
@@ -90,8 +91,9 @@ export function clicksChart() {
   };
 }
 
-export function caseStudyMetadata(locale: Locale): Metadata {
-  const c = CASE_STUDY_COPY[locale];
+/** `changes`: the page text changed in the admin for this language (image-studio-copy.ts). */
+export function caseStudyMetadata(locale: Locale, changes?: LocaleCopy): Metadata {
+  const c = withCopy(CASE_STUDY_COPY[locale], changes);
   return {
     title: c.metaTitle,
     description: c.metaDescription,
@@ -110,7 +112,8 @@ export function CaseStudyPage({
   /** The admin preview: draft updates are shown, marked as drafts. */
   preview?: boolean;
 }) {
-  const c = CASE_STUDY_COPY[locale];
+  // The text written in code, with what the owner changed in the admin on top (Daniel, 2026-12-11).
+  const c = withCopy(CASE_STUDY_COPY[locale], story?.copy?.[locale]);
   const u = CASE_STUDY_UPDATES_COPY[locale];
   const settings = story?.settings ?? imageStudioDefaults();
   const updates = (story?.updates ?? []).filter((update) => preview || update.published);

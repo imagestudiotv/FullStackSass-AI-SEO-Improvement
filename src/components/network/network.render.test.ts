@@ -185,7 +185,7 @@ describe("the feed", () => {
     expect(html).toContain("/sign-in?source=network&amp;next=%2Fnetwork");
   });
 
-  it("puts \"Businesses you might like\" after the 5th post and moves that ad one post down (Daniel, 2026-12-08)", async () => {
+  it("puts \"Businesses you might like\" after the 5th post, with the ads after the 3rd and then every 5 (Daniel, 2026-12-08 and 12-11)", async () => {
     data.posts = Array.from({ length: 11 }, (_, n) => post(n + 1));
     data.ad = createElement("ins", { className: "adsbygoogle" });
     data.businesses = [
@@ -200,13 +200,13 @@ describe("the feed", () => {
     expect(at("Businesses you might like")).toBeLessThan(at("Business 6"));
     // The card: cover, name, category, chips, Follow and View profile; the fallbacks for a bare profile.
     for (const text of ["Atlas Studio", "Creative Agency", "United States", 'src="https://img.example/atlas.webp"', 'href="/@atlas-studio"', "View profile", "Explore all", "New member of the Network.", "Worldwide"]) expect(html).toContain(text);
-    // Never both at one place: the ads after the 6th and the 10th post.
+    // The first ad after the 3rd post, then every 5 (the 8th); never at the carousel.
     const ads = [...html.matchAll(/class="adsbygoogle"/g)].map((match) => match.index ?? 0);
     expect(ads).toHaveLength(2);
-    expect(ads[0]).toBeGreaterThan(at("Business 6<"));
-    expect(ads[0]).toBeLessThan(at("Business 7<"));
-    expect(ads[1]).toBeGreaterThan(at("Business 10<"));
-    expect(ads[1]).toBeLessThan(at("Business 11<"));
+    expect(ads[0]).toBeGreaterThan(at("Business 3<"));
+    expect(ads[0]).toBeLessThan(at("Business 4<"));
+    expect(ads[1]).toBeGreaterThan(at("Business 8<"));
+    expect(ads[1]).toBeLessThan(at("Business 9<"));
   });
 
   it("shows a member their card and an empty feed's invitation", async () => {

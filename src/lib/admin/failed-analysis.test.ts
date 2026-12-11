@@ -25,7 +25,7 @@ vi.mock("@/inngest/client", () => ({ inngest: inngestMock }));
 import { getAdminBadges } from "@/lib/admin/badges";
 import { getAttention } from "@/lib/admin/dashboard";
 import { dismissedFailures, openFailedAnalyses } from "@/lib/admin/failed-analysis";
-import { dismissFailedAnalysis, retryWebsiteAnalysis } from "@/lib/admin/failed-analysis-actions";
+import { dismissAllFailedAnalyses, dismissFailedAnalysis, retryWebsiteAnalysis } from "@/lib/admin/failed-analysis-actions";
 import { NotAdminError } from "@/lib/admin/guard";
 
 let test: TestDb;
@@ -89,6 +89,31 @@ describe("dismissing a failed analysis", () => {
     expect(await dismissFailedAnalysis(websiteId)).toMatchObject({ ok: false });
     expect(await dismissFailedAnalysis("00000000-0000-4000-8000-000000000000")).toMatchObject({ ok: false });
     expect(await dismissFailedAnalysis("not-a-uuid")).toMatchObject({ ok: false });
+  });
+});
+
+describe("dismissing every failed analysis at once (Daniel, 2026-12-11: from the notice)", () => {
+  it("clears the badge and the overview in one click, websites untouched, each audited", async () => {
+    const one = await failedSite();
+    const two = await failedSite(10);
+    const dismissedBefore = await failedSite(20);
+    await dismissFailedAnalysis(dismissedBefore);
+    expect(await waiting()).toBe(2);
+
+    expect(await dismissAllFailedAnalyses()).toEqual({ ok: true, count: 2 });
+    expect(await waiting()).toBe(0);
+    expect((await getAttention()).failedWebsites).toBe(0);
+    expect(await statusOf(one)).toBe("failed");
+    expect(await audit(one)).toEqual(["website.analysis_failure_dismissed"]);
+    expect(await audit(two)).toEqual(["website.analysis_failure_dismissed"]);
+    expect(await dismissAllFailedAnalyses()).toEqual({ ok: true, count: 0 });
+  });
+
+  it("is for administrators only", async () => {
+    const id = await failedSite();
+    state.session = { user: { id: "u", email: "customer@example.test", emailVerified: true }, session: { id: "s" } };
+    await expect(dismissAllFailedAnalyses()).rejects.toBeInstanceOf(NotAdminError);
+    expect(await audit(id)).toEqual([]);
   });
 });
 
