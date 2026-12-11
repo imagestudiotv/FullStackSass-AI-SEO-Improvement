@@ -36,15 +36,15 @@
 .root *::after {
   box-sizing: border-box;
 }
-.root button,
-.root input {
+/* Weight 0, like the mockup's plain element resets, so its class rules (.continue, .intro) win. */
+:where(.root) :where(button, input) {
   font: inherit;
   color: inherit;
 }
-.root button {
+:where(.root) :where(button) {
   cursor: pointer;
 }
-.root button:disabled {
+:where(.root) :where(button:disabled) {
   cursor: not-allowed;
 }
 .root button:focus-visible,
@@ -53,12 +53,10 @@
   outline: 2px solid #e66b25;
   outline-offset: 3px;
 }
-.root h1,
-.root h2,
-.root p {
+:where(.root) :where(h1, h2, p) {
   margin: 0;
 }
-.root svg {
+:where(.root) :where(svg) {
   width: 20px;
   height: 20px;
   vertical-align: middle;
@@ -96,10 +94,8 @@
 .stepLabel {
   color: var(--orange);
   font-weight: 750;
-  letter-spacing: 0.07em;
-}
-.stepName {
-  margin-left: 3px;
+  /* The white onboarding screen resets the base 0.07em. */
+  letter-spacing: 0;
 }
 .title {
   font-size: clamp(35px, 3.35vw, 48px);
@@ -407,7 +403,7 @@
 .siteStatus {
   font-size: 14px;
   color: var(--muted);
-  margin-bottom: 10px !important;
+  margin-bottom: 10px;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -428,11 +424,13 @@
   font-size: 15px;
   color: var(--muted);
   overflow-wrap: anywhere;
-  margin-top: 4px !important;
+  margin-top: 4px;
 }
 .previewCaption {
-  margin-top: 26px !important;
+  margin-top: 26px;
   align-self: flex-end;
+  /* The mockup breaks the line after "deserve" (<br>); a measure does it in every language. */
+  max-width: 18em;
   font-size: 15px;
   line-height: 1.5;
   color: var(--muted);
@@ -523,7 +521,7 @@
   }
   .siteStatus {
     font-size: 11px;
-    margin-bottom: 6px !important;
+    margin-bottom: 6px;
   }
   .siteUrl,
   .siteCategory {
@@ -531,7 +529,7 @@
   }
   .previewCaption {
     font-size: 12px;
-    margin-top: 12px !important;
+    margin-top: 12px;
   }
 }
 @media (max-width: 360px) {

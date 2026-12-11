@@ -161,7 +161,7 @@ export function WebsiteStep({
         <section className={styles.left}>
           <div className={styles.steps}>
             <span className={styles.stepLabel}>STEP {stepNumber}</span>
-            <span className={styles.stepName}> / {stepCount}</span>
+            <span> / {stepCount}</span>
           </div>
           <h1 className={styles.title}>{t.whatsYourWebsite}</h1>
           <p className={styles.intro}>{t.websiteIntro}</p>
