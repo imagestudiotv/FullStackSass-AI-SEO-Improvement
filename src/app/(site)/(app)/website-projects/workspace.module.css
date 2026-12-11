@@ -38,17 +38,19 @@
 .root *::after {
   box-sizing: border-box;
 }
-.root button,
-.root input,
-.root textarea,
-.root select {
+/*
+  The mockup's element resets (button{font:inherit}, p{color}, ...) are plain element
+  selectors, so its class rules beat them. Scoped as :where(.root) :where(...) they
+  keep that weight (0) instead of outranking the classes (.channelTabs button at 11px).
+*/
+:where(.root) :where(button, input, textarea, select) {
   font: inherit;
 }
-.root button {
+:where(.root) :where(button) {
   cursor: pointer;
   color: inherit;
 }
-.root a {
+:where(.root) :where(a) {
   color: inherit;
   text-decoration: none;
 }
@@ -64,23 +66,24 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
-.root h1,
-.root h2,
-.root h3,
-.root h4,
-.root p {
+:where(.root) :where(h1, h2, h3, h4, p) {
   margin: 0;
 }
-.root h1,
-.root h2,
-.root h3 {
+/*
+  The browser's bold headings, which the mockup relies on. Tailwind's reset
+  (font-weight: inherit) is in @layer base, so this unlayered rule wins at weight 0.
+*/
+:where(.root) :where(h1, h2, h3, h4) {
+  font-weight: bold;
+}
+:where(.root) :where(h1, h2, h3) {
   letter-spacing: -0.05em;
   line-height: 1.07;
 }
-.root p {
+:where(.root) :where(p) {
   color: var(--muted);
 }
-.root small {
+:where(.root) :where(small) {
   font-size: 11px;
   color: var(--muted);
 }

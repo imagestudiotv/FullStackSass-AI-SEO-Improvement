@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { ClientText } from "@/components/client-text";
 import { useRouter } from "next/navigation";
 import {
   useEffect,
@@ -71,7 +72,8 @@ type Props = {
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
 
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Words only: a dash or symbol between words is not an initial ("TEST – please ignore" came out "T–").
+  const parts = name.trim().split(/\s+/).filter((part) => /^[\p{L}\p{N}]/u.test(part));
   return ((parts[0]?.[0] ?? "R") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase();
 }
 
@@ -444,7 +446,7 @@ export function ProjectsApp({ view, inbox, newCount, unreadCount, project }: Pro
                   {tab === "conversation" ? (
                     <div className={s.chatLog}>
                       <div className={s.chatDate}>
-                        Project conversation &middot; {project.createdAt.toLocaleDateString("en", { month: "short", day: "numeric" })}
+                        Project conversation &middot; <ClientText>{() => project.createdAt.toLocaleDateString("en", { month: "short", day: "numeric" })}</ClientText>
                       </div>
                       {project.messages.map((m) => (
                         <MessageRow key={m.id} m={m} project={project} track={track} onPreview={() => setModal("preview")} />
@@ -748,7 +750,9 @@ function MessageRow({ m, project, track, onPreview }: { m: ProjectMessageView; p
       <div className={s.messageBody}>
         <div className={s.messageHeader}>
           <b>{name}</b>
-          <small suppressHydrationWarning>{m.createdAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</small>
+          <small>
+            <ClientText>{() => m.createdAt.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</ClientText>
+          </small>
           {m.internal ? <span className={cx(s.pill, s.orange)}>Internal note</span> : null}
         </div>
         {m.body && m.kind !== "progress" ? <div className={s.messageText}>{m.body}</div> : null}

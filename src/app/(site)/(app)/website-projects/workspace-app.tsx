@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useRef, useState, useTransition, type FormEvent, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { ClientText } from "@/components/client-text";
 import { Ico } from "@/components/website-funnel/icons";
 import { quoteShortfall, quoteTopUpHref } from "@/lib/credits/quote-topup-shared";
 import type { Locale } from "@/lib/i18n/config";
@@ -85,7 +86,8 @@ type Props = {
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
 
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Words only: a dash or symbol between words is not an initial ("TEST – please ignore" came out "T–").
+  const parts = name.trim().split(/\s+/).filter((part) => /^[\p{L}\p{N}]/u.test(part));
   return ((parts[0]?.[0] ?? "P") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase();
 }
 
@@ -351,8 +353,8 @@ export function WorkspaceApp({ locale, ui, names, account, concept, projects, pr
             <div className={a.channelContent} ref={log}>
               {tab === "conversation" ? (
                 <div className={a.chatLog}>
-                  <div className={a.chatDate} suppressHydrationWarning>
-                    {format(ui.chatDate, { date: project.createdAt.toLocaleDateString(locale, { month: "short", day: "numeric" }) })}
+                  <div className={a.chatDate}>
+                    <ClientText>{() => format(ui.chatDate, { date: project.createdAt.toLocaleDateString(locale, { month: "short", day: "numeric" }) })}</ClientText>
                   </div>
                   {project.messages.map((m) => (
                     <Fragment key={m.id}>{messageRow(m)}</Fragment>
@@ -608,7 +610,9 @@ export function WorkspaceApp({ locale, ui, names, account, concept, projects, pr
         <div className={a.messageBody}>
           <div className={a.messageHeader}>
             <b>{name}</b>
-            <small suppressHydrationWarning>{m.createdAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</small>
+            <small>
+              <ClientText>{() => m.createdAt.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" })}</ClientText>
+            </small>
           </div>
           {m.body && m.kind !== "progress" ? <div className={a.messageText}>{m.body}</div> : null}
           {messageCard(m)}
