@@ -120,41 +120,36 @@ export default async function OnboardingWebsitePage({
     redirect("/dashboard");
   }
 
+  /*
+    The step is required for anyone with a site to set up, but not everyone
+    has one, so the form carries a way out (not when adding another site).
+    The Network: only websites and businesses join, so "no website" leads to
+    having one built.
+  */
+  const noSitePrompt = addingAnother ? null : funnel ? (
+    <>
+      {funnel.website.noSitePrompt}{" "}
+      <Link href="/website-creation">{funnel.website.noSiteCta}</Link>
+    </>
+  ) : (
+    <>
+      {noSite.onboardingPrompt}{" "}
+      <Link href={websiteProjectsHref("new")}>{noSite.onboardingCta}</Link>
+    </>
+  );
+
+  /*
+    No WizardProgress bar and no page heading here: the step owns its own
+    "STEP 01 / 02" marker, headline and page layout, as the design shows.
+  */
   return (
-    /*
-      No WizardProgress bar and no page heading here: the step component owns
-      its own "STEP 01 / 05" marker and headline, which is what the design
-      shows. Two progress indicators on one screen is one too many.
-    */
-    <div className="mx-auto max-w-6xl px-4 py-10 sm:py-14">
-      <WebsiteStep
-        t={t.app.onboarding}
-        initialUrl={changing?.domain ?? initialUrl}
-        plan={plan}
-        networkNote={funnel?.website.note ?? null}
-        replaceSiteId={changing?.id ?? null}
-      />
-      {/*
-        The step is required for anyone with a site to set up, but not everyone
-        has one. Below the form at every width, so nobody is held in a form they
-        cannot answer.
-      */}
-      {addingAnother ? null : funnel ? (
-        /* The Network: only websites and businesses join, so "no website" leads to having one built. */
-        <p className="mt-8 text-center text-sm text-muted-foreground">
-          {funnel.website.noSitePrompt}{" "}
-          <Link href="/website-creation" className="font-medium text-primary underline underline-offset-2">
-            {funnel.website.noSiteCta}
-          </Link>
-        </p>
-      ) : (
-        <p className="mt-8 text-center text-sm text-muted-foreground">
-          {noSite.onboardingPrompt}{" "}
-          <Link href={websiteProjectsHref("new")} className="font-medium text-primary underline underline-offset-2">
-            {noSite.onboardingCta}
-          </Link>
-        </p>
-      )}
-    </div>
+    <WebsiteStep
+      t={t.app.onboarding}
+      initialUrl={changing?.domain ?? initialUrl}
+      plan={plan}
+      networkNote={funnel?.website.note ?? null}
+      replaceSiteId={changing?.id ?? null}
+      noSite={noSitePrompt}
+    />
   );
 }

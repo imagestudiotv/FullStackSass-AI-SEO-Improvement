@@ -6730,7 +6730,7 @@ const en: Messages = {
     },
     onboarding: {
       whatsYourWebsite: "What\u2019s your website?",
-      websiteIntro: "Enter your website and we will work out what your business does, who it is for, and what it should rank for.",
+      websiteIntro: "Enter your website and we’ll work out what your business does, who it is for, and how to help it grow.",
       websiteAddress: "Your website address",
       websitePlaceholder: "yourbusiness.com",
       lookUpWebsite: "Look up this website",
@@ -10050,7 +10050,7 @@ const es: Messages = {
     },
     onboarding: {
       whatsYourWebsite: "¿Cuál es su sitio web?",
-      websiteIntro: "Introduzca su sitio web y averiguaremos a qué se dedica su negocio, para quién es y por qué debería posicionarse.",
+      websiteIntro: "Introduzca su sitio web y averiguaremos a qué se dedica su negocio, para quién es y cómo ayudarle a crecer.",
       websiteAddress: "La dirección de su sitio web",
       websitePlaceholder: "sunegocio.com",
       lookUpWebsite: "Analizar este sitio web",
@@ -13366,7 +13366,7 @@ const fr: Messages = {
     },
     onboarding: {
       whatsYourWebsite: "Quel est votre site web ?",
-      websiteIntro: "Saisissez votre site et nous déterminerons ce que fait votre entreprise, pour qui, et sur quoi elle doit se positionner.",
+      websiteIntro: "Saisissez votre site et nous déterminerons ce que fait votre entreprise, pour qui, et comment l’aider à se développer.",
       websiteAddress: "L\u2019adresse de votre site",
       websitePlaceholder: "votreentreprise.com",
       lookUpWebsite: "Analyser ce site",
@@ -16685,7 +16685,7 @@ const it: Messages = {
     },
     onboarding: {
       whatsYourWebsite: "Qual è il suo sito web?",
-      websiteIntro: "Inserisca il suo sito e capiremo di cosa si occupa la sua attività, a chi si rivolge e per cosa dovrebbe posizionarsi.",
+      websiteIntro: "Inserisca il suo sito e capiremo di cosa si occupa la sua attività, a chi si rivolge e come aiutarla a crescere.",
       websiteAddress: "L\u2019indirizzo del suo sito",
       websitePlaceholder: "lasuaattivita.com",
       lookUpWebsite: "Analizza questo sito",
@@ -20004,7 +20004,7 @@ const de: Messages = {
     },
     onboarding: {
       whatsYourWebsite: "Wie lautet Ihre Website?",
-      websiteIntro: "Geben Sie Ihre Website ein, und wir ermitteln, was Ihr Unternehmen tut, für wen, und wofür es ranken sollte.",
+      websiteIntro: "Geben Sie Ihre Website ein, und wir ermitteln, was Ihr Unternehmen tut, für wen, und wie es wachsen kann.",
       websiteAddress: "Ihre Website-Adresse",
       websitePlaceholder: "ihrunternehmen.de",
       lookUpWebsite: "Diese Website prüfen",
@@ -23308,7 +23308,7 @@ const ro: Messages = {
     },
     onboarding: {
       whatsYourWebsite: "Care este site-ul dumneavoastră?",
-      websiteIntro: "Introduceți site-ul și vom afla ce face afacerea dumneavoastră, cui se adresează și pentru ce ar trebui să apară în Google.",
+      websiteIntro: "Introduceți site-ul și vom afla ce face afacerea dumneavoastră, cui se adresează și cum o putem ajuta să crească.",
       websiteAddress: "Adresa site-ului dumneavoastră",
       websitePlaceholder: "afacereadumneavoastra.ro",
       lookUpWebsite: "Căutați acest site",

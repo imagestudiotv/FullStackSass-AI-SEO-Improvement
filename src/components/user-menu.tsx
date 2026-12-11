@@ -57,6 +57,8 @@ type UserMenuProps = {
    * Network profile.
    */
   network?: NetworkAccount;
+  /** "funnel": the onboarding header's account mark from the funnel design (name shown on phones too). */
+  variant?: "default" | "funnel";
 };
 
 export type NetworkAccount = {
@@ -92,10 +94,12 @@ export function UserMenu({
   adminLabel = "Admin",
   partnerPortalLabel,
   network,
+  variant = "default",
 }: UserMenuProps) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
   const dark = useDarkTheme();
+  const funnel = variant === "funnel";
   const onNetwork = Boolean(network) && pathname.startsWith("/network");
   const [pending, setPending] = useState(false);
 
@@ -124,11 +128,24 @@ export function UserMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className="h-auto gap-2 px-2 py-1.5">
-          <Avatar className="size-7">
-            {image ? <AvatarImage src={image} alt={name} /> : null}
-            <AvatarFallback className="text-xs">{initials}</AvatarFallback>
-          </Avatar>
-          <span className="hidden text-sm sm:inline">{name}</span>
+          {funnel ? (
+            /* The onboarding funnel's account mark (repget-funnel-business-pro-preview.html .account): name at every width. */
+            <>
+              <Avatar className="size-[31px] border min-[761px]:size-[34px]">
+                {image ? <AvatarImage src={image} alt={name} /> : null}
+                <AvatarFallback className="bg-background text-[11px] font-bold text-[#c44b00] dark:text-[#ff934d]">{initials}</AvatarFallback>
+              </Avatar>
+              <span className="max-w-[40vw] truncate text-xs font-semibold min-[761px]:text-[13px]">{name}</span>
+            </>
+          ) : (
+            <>
+              <Avatar className="size-7">
+                {image ? <AvatarImage src={image} alt={name} /> : null}
+                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+              </Avatar>
+              <span className="hidden text-sm sm:inline">{name}</span>
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

@@ -86,7 +86,8 @@ export default async function OnboardingLayout({ children }: LayoutProps<"/">) {
 
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <header className="flex h-16 items-center gap-3 px-5 sm:px-8">
+      {/* Sized as the funnel design's header (repget-funnel-business-pro-preview.html .top): 86px, 70px on phones. */}
+      <header className="mx-auto flex h-[70px] w-full max-w-[1800px] items-center gap-3 px-5 min-[761px]:h-[86px] min-[761px]:px-7 min-[1051px]:px-10">
         {/*
           The logo is not a link.
 
@@ -121,9 +122,9 @@ export default async function OnboardingLayout({ children }: LayoutProps<"/">) {
           with the tagline baked in and kerned by a designer — not two rows of
           live text fighting for the same width.
         */}
-        <BrandLogo height={22} priority />
+        <BrandLogo height={31} priority className="max-[760px]:!h-[28.5px]" />
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1.5 min-[761px]:gap-3.5">
           {/*
             The checkout reassurance on the plan step. Elsewhere "Skip for
             now" back to the dashboard, but only once the workspace has a
@@ -139,6 +140,7 @@ export default async function OnboardingLayout({ children }: LayoutProps<"/">) {
             image={session.user.image}
             isAdmin={admin}
             adminLabel={t.app.common.admin}
+            variant="funnel"
           />
         </div>
       </header>
