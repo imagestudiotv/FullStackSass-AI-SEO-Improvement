@@ -71,7 +71,8 @@ type Props = {
 const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boolean).join(" ");
 
 function initials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  // Words only: a dash or symbol between words is not an initial ("TEST – please ignore" came out "T–").
+  const parts = name.trim().split(/\s+/).filter((part) => /^[\p{L}\p{N}]/u.test(part));
   return ((parts[0]?.[0] ?? "R") + (parts[1]?.[0] ?? parts[0]?.[1] ?? "")).toUpperCase();
 }
 
