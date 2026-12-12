@@ -20,8 +20,9 @@ import { visitorKey } from "@/lib/visitor-key";
  * answers 404 and /audit is the classic check.
  */
 export const dynamic = "force-dynamic";
-// A five-page crawl with its politeness gaps, robots.txt, llms.txt and a speed test.
-export const maxDuration = 120;
+// A five-page crawl with its politeness gaps, robots.txt and llms.txt, alongside a PageSpeed test
+// that can take up to 90 s (capped at 95 s, lib/audit/interactive/speed-source.ts).
+export const maxDuration = 180;
 
 export async function POST(request: NextRequest) {
   if (!(await interactiveAuditEnabled())) {

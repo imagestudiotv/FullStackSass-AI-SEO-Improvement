@@ -8,11 +8,14 @@
  * `{ available: false }` and the report shows "Speed test not available yet"
  * instead of inventing a number.
  *
- * TODO(dec12-S4): wire to lib/site-intel/pagespeed.ts - call it with the
- * homepage URL and the "mobile" strategy, map its result onto SpeedResult
- * below (performance score 0-100, LCP ms, CLS, TBT ms, INP ms when field
- * data exists), and keep returning { available: false } on any error or
- * when it reports "unavailable". Nothing else in the audit needs to change.
+ * TODO(dec12-S4): wire to lib/site-intel/pagespeed.ts - one line, below:
+ *   export const measureSpeed: SpeedSource = async (url) => fromPageSpeed(await runPageSpeed(url).catch(() => ({ status: "unavailable" }) as const));
+ * (import { runPageSpeed } from "@/lib/site-intel/pagespeed"), then delete
+ * the local PageSpeedResult copy in favour of its type. The scan starts the
+ * test alongside the crawl (run.ts) and waits at most SPEED_WAIT_MS, because
+ * PSI can take up to 90 s. Any error, timeout or "unavailable" stays
+ * { available: false }, so the report says "not available yet" and the
+ * overall score leaves Speed out. Nothing else in the audit needs to change.
  */
 
 export type SpeedMeasurement = {
@@ -42,5 +45,57 @@ export const SPEED_GOOD = { lcpMs: 2500, cls: 0.1, tbtMs: 200, inpMs: 200 } as c
 /** And for "poor". */
 export const SPEED_POOR = { lcpMs: 4000, cls: 0.25, tbtMs: 600, inpMs: 500 } as const;
 
+/*
+  The shape lib/site-intel/pagespeed.ts returns (Dec 12 stream S4, PR #251),
+  copied here so the mapper is tested without that module. Keep in step with
+  it: runPageSpeed(url) -> PageSpeedResult (mobile strategy, 7-day cache,
+  up to 90 s, no INP).
+*/
+export type PageSpeedMetrics = {
+  fcpMs: number | null;
+  lcpMs: number | null;
+  cls: number | null;
+  tbtMs: number | null;
+  speedIndexMs: number | null;
+  /** 0-100. */
+  performance: number | null;
+};
+export type PageSpeedResult =
+  | { status: "ok"; url: string; metrics: PageSpeedMetrics; fetchedAt: string; cached: boolean }
+  | { status: "unavailable" }
+  | { status: "failed"; error: string };
+
+/** A PageSpeed answer as the audit's Speed category reads it. No performance score: not available. */
+export function fromPageSpeed(result: PageSpeedResult): SpeedResult {
+  if (result.status !== "ok" || result.metrics.performance === null || !Number.isFinite(result.metrics.performance)) return { available: false };
+  const { metrics } = result;
+  return {
+    available: true,
+    performance: Math.max(0, Math.min(100, metrics.performance as number)),
+    lcpMs: metrics.lcpMs,
+    cls: metrics.cls,
+    tbtMs: metrics.tbtMs,
+    inpMs: null,
+    strategy: "mobile",
+    fetchedAt: result.fetchedAt,
+  };
+}
+
+/** Longest the scan waits for a speed test; it runs alongside the crawl, so this is rarely reached. */
+export const SPEED_WAIT_MS = 95_000;
+
 /** The source in use. Never throws. */
 export const measureSpeed: SpeedSource = async () => ({ available: false });
+
+/** A speed test that gives up after `ms`: a slow PSI answer must not hold the whole scan. Never throws. */
+export async function measureSpeedWithin(url: string, ms: number = SPEED_WAIT_MS, source: SpeedSource = measureSpeed): Promise<SpeedResult> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<SpeedResult>((resolve) => {
+    timer = setTimeout(() => resolve({ available: false }), ms);
+  });
+  try {
+    return await Promise.race([source(url).catch((): SpeedResult => ({ available: false })), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
+}

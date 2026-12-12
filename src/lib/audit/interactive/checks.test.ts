@@ -154,3 +154,32 @@ describe("llms.txt", () => {
     expect(looksLikeLlmsTxt("text/plain", "")).toBe(false);
   });
 });
+
+describe("the speed adapter", () => {
+  it("maps a PageSpeed answer, and anything else to not available", async () => {
+    const { fromPageSpeed, measureSpeed } = await import("./speed-source");
+    const metrics = { fcpMs: 1200, lcpMs: 3100, cls: 0.04, tbtMs: 180, speedIndexMs: 2500, performance: 72 };
+    expect(fromPageSpeed({ status: "ok", url: "https://example.com/", metrics, fetchedAt: "2026-12-12T00:00:00Z", cached: false })).toEqual({
+      available: true,
+      performance: 72,
+      lcpMs: 3100,
+      cls: 0.04,
+      tbtMs: 180,
+      inpMs: null,
+      strategy: "mobile",
+      fetchedAt: "2026-12-12T00:00:00Z",
+    });
+    expect(fromPageSpeed({ status: "ok", url: "https://example.com/", metrics: { ...metrics, performance: null }, fetchedAt: "x", cached: true })).toEqual({ available: false });
+    expect(fromPageSpeed({ status: "unavailable" })).toEqual({ available: false });
+    expect(fromPageSpeed({ status: "failed", error: "quota" })).toEqual({ available: false });
+    // Until S4's pagespeed.ts is wired: not available.
+    expect(await measureSpeed("https://example.com/")).toEqual({ available: false });
+  });
+
+  it("gives up on a slow or failing test instead of holding the scan", async () => {
+    const { measureSpeedWithin } = await import("./speed-source");
+    const never = () => new Promise<never>(() => {});
+    expect(await measureSpeedWithin("https://example.com/", 10, never)).toEqual({ available: false });
+    expect(await measureSpeedWithin("https://example.com/", 1000, async () => Promise.reject(new Error("x")))).toEqual({ available: false });
+  });
+});

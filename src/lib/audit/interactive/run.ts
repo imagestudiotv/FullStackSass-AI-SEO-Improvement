@@ -9,7 +9,7 @@ import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
 import { buildReport } from "./build";
 import { hasLlmsTxt } from "./llms";
 import { newReportId, recentReportId, saveReport } from "./report-store";
-import { measureSpeed } from "./speed-source";
+import { measureSpeedWithin } from "./speed-source";
 import { SCAN_STEPS, type ScanEvent, type ScanStep } from "./types";
 
 /**
@@ -97,6 +97,12 @@ async function waitForReport(reuse: () => Promise<Outcome | null>, tries = 45, g
 async function scan(normalized: { url: string; domain: string }, emit: (event: ScanEvent) => void): Promise<Outcome> {
   const step = (name: ScanStep, status: "running" | "done") => emit({ type: "step", step: name, status });
 
+  /*
+    The speed test starts now, alongside the crawl, and is awaited at its own
+    step: a lab test can take far longer than reading five pages
+    (speed-source.ts SPEED_WAIT_MS caps the wait).
+  */
+  const speedTest = measureSpeedWithin(normalized.url);
   step("homepage", "running");
   let crawl;
   let first = true;
@@ -129,7 +135,8 @@ async function scan(normalized: { url: string; domain: string }, emit: (event: S
     step("onpage", "done");
 
     step("speed", "running");
-    const speed = await measureSpeed(home.finalUrl).catch(() => ({ available: false }) as const);
+    // Started with the crawl (above): PageSpeed can take up to 90 s, so it runs alongside rather than after.
+    const speed = await speedTest;
     step("speed", "done");
 
     step("ai", "running");
