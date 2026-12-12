@@ -57,6 +57,7 @@ import { hookPick, hookPickKey, movesOffMadeClips, pickPovClip, POV_LENGTH, povC
 import { AI_POV_LIBRARY, type AiPovClip } from "./footage/ai-library";
 import type { ClipUse, SiteClips } from "./footage/hooks";
 import { hasFilesSql, todaysIdeasWhere } from "./lists";
+import { cleanAltText } from "@/lib/social/capabilities";
 import { ideaSchema, maxTokensFor, systemPrompt, userContent, type IdeaInput, type SlotBrief, type WrittenIdea } from "./strategy/prompt";
 
 /**
@@ -582,6 +583,8 @@ function composeRows(composed: Composed[], context: RowContext): (typeof videoId
       title: item.title,
       script,
       caption,
+      // A Pin's alt text, written with the caption (2026-12-12): sent only with the Admin switch pinterest_alt_text.
+      altText: typeof written.altText === "string" ? cleanAltText(plainText(written.altText)) || null : null,
       articleId: article?.id ?? null,
       media: ideaMedia,
       // The legacy columns follow the production choice: no narration, no voice.
@@ -893,6 +896,7 @@ export async function rewriteIdea(websiteId: string, ideaId: string, now: Date =
       title: next.title,
       script: next.script,
       caption: next.caption,
+      altText: next.altText ?? null,
       articleId: next.articleId,
       plan: next.plan,
       claims: next.claims,

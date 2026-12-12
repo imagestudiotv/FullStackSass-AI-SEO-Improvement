@@ -9,6 +9,8 @@ import { isFreePlanWebsite, takeFreePlanPost } from "@/lib/plans/free-plan-serve
 
 import { autoPostAllowed, socialAccess } from "./accounts";
 import { BundleError, createPost, getPost, isBundleConfigured, uploadFromUrl, type BundlePost } from "./bundle";
+import { pinAltText } from "./capabilities";
+import { readSocialFormatSwitches } from "./format-switches";
 import { PLATFORMS, type SocialPlatform } from "./platforms";
 import { freshenArticleLinks } from "@/lib/publishing/live-address";
 
@@ -173,7 +175,8 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
               boardName: account.target,
               text: row.title ?? undefined,
               description: row.body,
-              altText: row.title ?? undefined,
+              // The AI-written alt text with the Admin switch pinterest_alt_text (2026-12-12); the Pin's title before.
+              altText: (await readSocialFormatSwitches()).pinterestAlt ? pinAltText(row.altText, row.title) ?? undefined : (row.title ?? undefined),
               uploadIds: row.imageUrl ? [await uploadFromUrl(teamId, row.imageUrl)] : [],
               ...(row.link ? { link: row.link } : {}),
             }
