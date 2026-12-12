@@ -425,7 +425,7 @@ function ActionBar(props: PaneProps & { mode: Mode; active: VideoPlatform; text:
         <>
           <CopyButton variant="outline" className={wide} p={p} label={p.copyText} value={() => (text.title ? `${text.title}\n\n${text.caption}` : text.caption)} />
           <Button asChild variant="outline" className={wide}>
-            <a href={openPlatformUrl(active, idea, text)} target="_blank" rel="noopener noreferrer">
+            <a href={openPlatformUrl(active, idea, text, Boolean(props.publishing.formats?.pinterestAlt))} target="_blank" rel="noopener noreferrer">
               <ExternalLink aria-hidden="true" />
               {format(p.open, { platform: platformName(active) })}
             </a>
@@ -617,14 +617,16 @@ function FormatExtras(props: PaneProps & { platform: VideoPlatform; pin: PinStat
   const carousel = idea.format === "carousel";
   const note = formats.formatsV2 && carousel ? slidesNote(platform, idea.slideUrls.length, copy) : null;
   const pinterest = platform === "pinterest" && formats.pinterestAlt;
+  // The same alt text goes with a Bluesky video (its videoAlt): shown there too, so what is sent can be read and edited.
+  const altShown = pinterest || (platform === "bluesky" && !carousel && formats.pinterestAlt);
   const pinterestConnected = props.accounts.some((account) => account.platform === "pinterest" && account.connected);
-  if (!note && !pinterest && !(formats.formatsV2 && carousel && platform === "youtube")) return null;
+  if (!note && !altShown && !(formats.formatsV2 && carousel && platform === "youtube")) return null;
   return (
     <div className="space-y-3">
-      {pinterest ? (
+      {altShown ? (
         <>
-          <PinAltField value={props.pin.alt} onChange={props.pin.onAlt} onDone={props.pin.onAltDone} suggested={props.pin.suggested} canEdit={props.canEdit} copy={copy} />
-          {pinterestConnected && props.bundle ? <PinBoardPicker websiteId={props.websiteId} canEdit={props.canEdit} copy={copy} /> : null}
+          <PinAltField value={props.pin.alt} onChange={props.pin.onAlt} onDone={props.pin.onAltDone} suggested={props.pin.suggested} canEdit={props.canEdit} copy={copy} bluesky={!pinterest} />
+          {pinterest && pinterestConnected && props.bundle ? <PinBoardPicker websiteId={props.websiteId} canEdit={props.canEdit} copy={copy} /> : null}
         </>
       ) : null}
       {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
@@ -798,10 +800,10 @@ function AutoPane(props: PaneProps & { pin: PinState }) {
           </Notice>
         ) : null}
         {/* A Pin needs its board: said here, and refused by the server too (errors.no_board). */}
-        {formats.pinterestAlt && send.includes("pinterest") ? (
+        {formats.pinterestAlt && (send.includes("pinterest") || (!carousel && send.includes("bluesky"))) ? (
           <div className="space-y-3 rounded-xl border p-3">
-            <p className="text-xs font-medium">{platformName("pinterest")}</p>
-            <PinBoardPicker websiteId={websiteId} canEdit={props.canEdit} copy={copy} onBoard={() => setBoardChosen(true)} />
+            <p className="text-xs font-medium">{send.filter((platform) => platform === "pinterest" || platform === "bluesky").map(platformName).join(" · ")}</p>
+            {send.includes("pinterest") ? <PinBoardPicker websiteId={websiteId} canEdit={props.canEdit} copy={copy} onBoard={() => setBoardChosen(true)} /> : null}
             <PinAltField value={props.pin.alt} onChange={props.pin.onAlt} onDone={props.pin.onAltDone} suggested={props.pin.suggested} canEdit={props.canEdit} copy={copy} />
           </div>
         ) : null}

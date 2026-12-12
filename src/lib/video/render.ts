@@ -140,10 +140,15 @@ export async function startReelRender(props: RenderProps): Promise<RenderHandle>
   return startRender(props, "Reel");
 }
 
-async function startRender(props: RenderProps | SlidesShortProps, compositionId: "Reel" | "SlidesShort"): Promise<RenderHandle> {
+/**
+ * A render started detached on a new sandbox. `lifetimeMs`: how long the
+ * sandbox may live at all (Vercel stops it then, whoever forgot it); without
+ * it a reel's 20 minutes, followed over several job steps.
+ */
+async function startRender(props: RenderProps | SlidesShortProps, compositionId: "Reel" | "SlidesShort", lifetimeMs: number | null = null): Promise<RenderHandle> {
   const { createSandbox } = await import("@remotion/vercel");
   const startedAt = Date.now();
-  const sandbox = await createSandbox({ resources: { vcpus: RENDER_VCPUS } });
+  const sandbox = await createSandbox({ resources: { vcpus: RENDER_VCPUS }, ...(lifetimeMs ? { timeoutInMilliseconds: lifetimeMs } : {}) });
   try {
     await addBundle(sandbox);
     const command = await sandbox.runCommand({
@@ -151,7 +156,7 @@ async function startRender(props: RenderProps | SlidesShortProps, compositionId:
       args: ["render-video.mjs", JSON.stringify(renderConfig(props, compositionId))],
       detached: true,
     });
-    await sandbox.extendTimeout(20 * 60 * 1000);
+    if (!lifetimeMs) await sandbox.extendTimeout(20 * 60 * 1000);
     return { sandboxId: sandbox.sandboxId, cmdId: command.cmdId, startedAt, vcpus: RENDER_VCPUS };
   } catch (error) {
     await sandbox.stop().catch(() => undefined);
@@ -403,8 +408,16 @@ export async function remuxNoMusic(videoUrl: string, source: NoMusicSource): Pro
 
 /* ------------------------------------------------- the slideshow Short */
 
-/** How long the slideshow Short may take on the render machine before it is given up (a few slides: about a minute). */
-export const SLIDES_SHORT_TIMEOUT_MS = 6 * 60 * 1000;
+/**
+ * The slideshow Short's time on the render machine, from its creation (a few
+ * slides take about a minute): followed for at most SLIDES_SHORT_BUDGET_MS -
+ * safely inside the videos page's maxDuration (300 s; its server action
+ * makeVideoSlideshow) and the publishing job's (800 s) - and the sandbox
+ * itself lives SLIDES_SHORT_LIFETIME_MS, so a function stopped by Vercel
+ * before it could stop the sandbox leaves nothing billing past that.
+ */
+export const SLIDES_SHORT_BUDGET_MS = 4 * 60 * 1000;
+export const SLIDES_SHORT_LIFETIME_MS = 5 * 60 * 1000;
 const SLIDES_SHORT_POLL_MS = 3000;
 
 /**
@@ -425,14 +438,14 @@ export async function renderSlidesShort(
     if (!file) throw new Error("The local render returned no file");
     return { file, runtimeMs: null, vcpus: 0 };
   }
-  const handle = await startRender(props, "SlidesShort");
+  const handle = await startRender(props, "SlidesShort", SLIDES_SHORT_LIFETIME_MS);
   const startedAt = handle.startedAt ?? Date.now();
   try {
     for (;;) {
       const state = await reelRenderProgress(handle);
       if (state.stage === "done") break;
       if (state.stage === "error") throw new Error(state.message);
-      if (Date.now() - startedAt > SLIDES_SHORT_TIMEOUT_MS) throw new Error("The slideshow took too long to render");
+      if (Date.now() - startedAt > SLIDES_SHORT_BUDGET_MS) throw new Error("The slideshow took too long to render");
       await wait(SLIDES_SHORT_POLL_MS);
     }
   } catch (error) {

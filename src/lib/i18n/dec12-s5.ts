@@ -10,6 +10,8 @@ export type SocialFormatsCopy = {
   alt: {
     label: string;
     help: string;
+    /** On a Bluesky video's tab: the same text goes with it (videoAlt). */
+    blueskyHelp: string;
     suggested: string;
     saved: string;
     count: string;
@@ -39,7 +41,7 @@ export type SocialFormatsCopy = {
    * PublishError): the videos page's copy check (videos/shared.tsx) counts
    * them, with alt.problems, as worded.
    */
-  errors: { not_available: string; slideshow_failed: string };
+  errors: { not_available: string; slideshow_failed: string; slideshow_busy: string };
 };
 
 export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
@@ -47,6 +49,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     alt: {
       label: "Alt text",
       help: "Describes the Pin's picture for people who use screen readers. It is sent with the Pin.",
+      blueskyHelp: "Sent with the Bluesky video for people who use screen readers - the same text as the Pin's.",
       suggested: "Written from the title: describe what the picture shows.",
       saved: "Alt text saved",
       count: "{count} / {max} characters",
@@ -83,12 +86,14 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     errors: {
       not_available: "This is not switched on yet.",
       slideshow_failed: "The slideshow video could not be made. Try again in a few minutes.",
+      slideshow_busy: "The slideshow video is being made. Try again in a minute.",
     },
   },
   es: {
     alt: {
       label: "Texto alternativo",
       help: "Describe la imagen del Pin para quienes usan lectores de pantalla. Se envía con el Pin.",
+      blueskyHelp: "Se envía con el vídeo de Bluesky para quienes usan lectores de pantalla: el mismo texto que el del Pin.",
       suggested: "Escrito a partir del título: describe lo que muestra la imagen.",
       saved: "Texto alternativo guardado",
       count: "{count} / {max} caracteres",
@@ -125,12 +130,14 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     errors: {
       not_available: "Esta función aún no está activada.",
       slideshow_failed: "No se pudo crear el vídeo de diapositivas. Inténtalo de nuevo en unos minutos.",
+      slideshow_busy: "El vídeo de diapositivas se está creando. Inténtalo de nuevo en un minuto.",
     },
   },
   fr: {
     alt: {
       label: "Texte alternatif",
       help: "Décrit l'image de l'Épingle pour les personnes qui utilisent un lecteur d'écran. Il est envoyé avec l'Épingle.",
+      blueskyHelp: "Envoyé avec la vidéo Bluesky pour les personnes qui utilisent un lecteur d'écran : le même texte que celui de l'Épingle.",
       suggested: "Rédigé à partir du titre : décrivez ce que montre l'image.",
       saved: "Texte alternatif enregistré",
       count: "{count} / {max} caractères",
@@ -167,12 +174,14 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     errors: {
       not_available: "Cette fonction n'est pas encore activée.",
       slideshow_failed: "La vidéo diaporama n'a pas pu être créée. Réessayez dans quelques minutes.",
+      slideshow_busy: "La vidéo diaporama est en cours de création. Réessayez dans une minute.",
     },
   },
   it: {
     alt: {
       label: "Testo alternativo",
       help: "Descrive l'immagine del Pin per chi usa uno screen reader. Viene inviato con il Pin.",
+      blueskyHelp: "Inviato con il video su Bluesky per chi usa uno screen reader: lo stesso testo del Pin.",
       suggested: "Scritto a partire dal titolo: descrivi cosa mostra l'immagine.",
       saved: "Testo alternativo salvato",
       count: "{count} / {max} caratteri",
@@ -209,12 +218,14 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     errors: {
       not_available: "Questa funzione non è ancora attiva.",
       slideshow_failed: "Non è stato possibile creare il video slideshow. Riprova tra qualche minuto.",
+      slideshow_busy: "Il video slideshow è in preparazione. Riprova tra un minuto.",
     },
   },
   de: {
     alt: {
       label: "Alternativtext",
       help: "Beschreibt das Bild des Pins für Menschen, die einen Screenreader nutzen. Er wird mit dem Pin gesendet.",
+      blueskyHelp: "Wird mit dem Bluesky-Video für Menschen gesendet, die einen Screenreader nutzen - derselbe Text wie beim Pin.",
       suggested: "Aus dem Titel geschrieben: Beschreibe, was das Bild zeigt.",
       saved: "Alternativtext gespeichert",
       count: "{count} / {max} Zeichen",
@@ -251,12 +262,14 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     errors: {
       not_available: "Diese Funktion ist noch nicht eingeschaltet.",
       slideshow_failed: "Das Diashow-Video konnte nicht erstellt werden. Versuche es in ein paar Minuten noch einmal.",
+      slideshow_busy: "Das Diashow-Video wird gerade erstellt. Versuche es in einer Minute noch einmal.",
     },
   },
   ro: {
     alt: {
       label: "Text alternativ",
       help: "Descrie imaginea Pinului pentru persoanele care folosesc cititoare de ecran. Se trimite împreună cu Pinul.",
+      blueskyHelp: "Se trimite cu videoclipul de pe Bluesky pentru persoanele care folosesc cititoare de ecran - același text ca la Pin.",
       suggested: "Scris pornind de la titlu: descrie ce arată imaginea.",
       saved: "Textul alternativ a fost salvat",
       count: "{count} / {max} caractere",
@@ -293,6 +306,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     errors: {
       not_available: "Această funcție nu este încă activată.",
       slideshow_failed: "Videoul de prezentare nu a putut fi creat. Încearcă din nou peste câteva minute.",
+      slideshow_busy: "Videoul de prezentare se creează acum. Încearcă din nou peste un minut.",
     },
   },
 };

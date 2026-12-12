@@ -56,7 +56,9 @@ export type PublishError =
   /** 2026-12-12: the alt text as typed is empty, too long or a link. */
   | AltTextProblem
   /** 2026-12-12: the slideshow video could not be made. */
-  | "slideshow_failed";
+  | "slideshow_failed"
+  /** 2026-12-12: the slideshow video is being made by another request (lib/video/slideshow.ts claim). */
+  | "slideshow_busy";
 
 export type PublishResult<T = null> =
   | { ok: true; data: T }
@@ -467,8 +469,11 @@ export async function chooseVideoPinterestBoard(websiteId: string, board: string
 
 /**
  * A carousel's slideshow Short for the manual YouTube tab: made now when it is
- * missing (a minute on the render machine), its address returned for the
- * download. Only while the Admin switch social_formats_v2 is on.
+ * missing (a minute on the render machine, at most render.ts
+ * SLIDES_SHORT_BUDGET_MS - inside the videos page's maxDuration), its address
+ * returned for the download. One render per idea: while another is under way
+ * the answer is slideshow_busy. Only while the Admin switch social_formats_v2
+ * is on.
  */
 export async function makeVideoSlideshow(websiteId: string, id: string): Promise<PublishResult<{ url: string }>> {
   const checked = await guard(websiteId);
@@ -479,10 +484,15 @@ export async function makeVideoSlideshow(websiteId: string, id: string): Promise
   if (row.format !== "carousel" || !row.slideUrls?.length) return fail("not_ready");
   if (row.slideshowUrl) return { ok: true, data: { url: row.slideshowUrl } };
   try {
-    const { makeSlideshowVersion } = await import("./slideshow");
-    const url = await makeSlideshowVersion(id);
-    revalidatePath(pagePath(websiteId));
-    return { ok: true, data: { url } };
+    const { makeSlideshowVersion, SlideshowBusyError } = await import("./slideshow");
+    try {
+      const url = await makeSlideshowVersion(id);
+      revalidatePath(pagePath(websiteId));
+      return { ok: true, data: { url } };
+    } catch (error) {
+      if (error instanceof SlideshowBusyError) return fail("slideshow_busy");
+      throw error;
+    }
   } catch (error) {
     console.error("[video] the slideshow could not be made", { websiteId, id, error });
     return fail("slideshow_failed");

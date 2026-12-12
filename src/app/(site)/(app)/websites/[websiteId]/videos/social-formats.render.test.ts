@@ -33,6 +33,9 @@ describe("the Pin's alt text field", () => {
     expect(markup).toContain(html(format(copy.alt.count, { count: "16", max: "500" })));
     expect(markup).not.toMatch(/\{[a-z]+\}|undefined/i);
     expect(alt(locale, "A bright kitchen", true)).toContain(html(copy.alt.suggested));
+    // On a Bluesky video's tab the same text goes with that video, and the help says so.
+    const bluesky = renderToStaticMarkup(createElement(PinAltField, { value: "A bright kitchen", onChange: vi.fn(), onDone: vi.fn(), suggested: false, canEdit: true, copy, bluesky: true }));
+    expect(bluesky).toContain(html(copy.alt.blueskyHelp));
   });
 
   it.each(LOCALES)("says what is wrong as it is typed, in %s", (locale) => {

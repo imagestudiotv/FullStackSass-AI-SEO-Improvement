@@ -62,6 +62,12 @@ import { POSTED_STATUSES } from "./logic";
 import { VideosPanel, type IdeaView, type VideoAccountView } from "./videos-panel";
 
 export const dynamic = "force-dynamic";
+/**
+ * The page's server actions included: making a carousel's slideshow Short
+ * (publish-actions.ts makeVideoSlideshow) follows its render for up to
+ * render.ts SLIDES_SHORT_BUDGET_MS (4 minutes), set here explicitly above it.
+ */
+export const maxDuration = 300;
 
 export async function generateMetadata({ params }: PageProps<"/websites/[websiteId]/videos">): Promise<Metadata> {
   const { websiteId } = await params;

@@ -4615,6 +4615,8 @@ export const videoIdeas = pgTable(
     altText: text("alt_text"),
     /** A carousel's slides as a slideshow Short (YouTube; lib/video/slideshow.ts), made when first needed. */
     slideshowUrl: text("slideshow_url"),
+    /** When a slideshow render was claimed (lib/video/slideshow.ts): one render per idea; a claim older than SLIDESHOW_CLAIM_MS has expired. */
+    slideshowRenderingAt: timestamp("slideshow_rendering_at"),
     /** Per destination: DestinationState. */
     destinations: jsonb("destinations").$type<Record<string, unknown>>().default({}).notNull(),
     ...timestamps,

@@ -180,8 +180,10 @@ export function openPlatformUrl(
   platform: VideoPlatform,
   idea: { coverUrl: string | null; slideUrls: string[]; pinLink?: string | null },
   text: { title: string | null; caption: string },
+  /** The Admin switch pinterest_alt_text: off, Pinterest's own page opens, as before. */
+  prefillPin = false,
 ): string {
-  if (platform !== "pinterest") return PLATFORM_POST_URLS[platform];
+  if (platform !== "pinterest" || !prefillPin) return PLATFORM_POST_URLS[platform];
   const description = [text.title, text.caption].filter(Boolean).join(" - ");
   return pinBuilderUrl({ media: idea.coverUrl ?? idea.slideUrls[0] ?? null, link: idea.pinLink ?? null, description });
 }

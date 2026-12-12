@@ -48,6 +48,8 @@ export function PinAltField(props: {
   suggested: boolean;
   canEdit: boolean;
   copy: SocialFormatsCopy;
+  /** Shown on a Bluesky video's tab: its help says the text goes with that video too. */
+  bluesky?: boolean;
 }) {
   const { copy, value } = props;
   const id = useId();
@@ -71,7 +73,7 @@ export function PinAltField(props: {
         onBlur={props.onDone}
       />
       <div id={`${id}-hint`} className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
-        <p className={shown ? "text-destructive" : undefined}>{shown ?? (props.suggested ? copy.alt.suggested : copy.alt.help)}</p>
+        <p className={shown ? "text-destructive" : undefined}>{shown ?? (props.suggested ? copy.alt.suggested : props.bluesky ? copy.alt.blueskyHelp : copy.alt.help)}</p>
         <p className={`shrink-0 tabular-nums ${length > ALT_TEXT_MAX ? "text-destructive" : ""}`}>
           {format(copy.alt.count, { count: String(length), max: String(ALT_TEXT_MAX) })}
         </p>

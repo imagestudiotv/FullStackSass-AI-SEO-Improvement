@@ -121,6 +121,8 @@ export const DESTINATION_CODES = [
   "x_limit_reached",
   "native_audio_login",
   "native_audio_file",
+  /** 2026-12-12: a platform only the Admin switch social_formats_v2 offers (Threads, Bluesky), chosen while it was on. */
+  "not_available",
 ] as const;
 export type DestinationCode = (typeof DESTINATION_CODES)[number];
 

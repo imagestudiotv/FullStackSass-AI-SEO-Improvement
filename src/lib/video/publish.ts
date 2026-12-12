@@ -26,7 +26,7 @@ import { plainText } from "./editorial-images";
 import { makeNoMusicVersion } from "./make";
 import { isAudioRefusal, musicSoundInfo, nativeAudioApplies, readNativeAudio } from "./native-audio";
 import { nextPublishTime, releaseScheduleSlot, reviewBlocksAutoPublish } from "./schedule";
-import { makeSlideshowVersion } from "./slideshow";
+import { makeSlideshowVersion, SLIDESHOW_CLAIM_MS } from "./slideshow";
 import { chargeXSpend, releaseXSpend, reserveXSpend, trackXPost, xPostCostUsd, xSpendKey, xVideoStatus } from "./x-spend";
 
 /**
@@ -105,7 +105,8 @@ export async function publishTargets(
   switches: SocialFormatSwitches = SWITCHES_OFF,
 ): Promise<{ targets: PublishTarget[]; noBoard: VideoPlatform[]; skipped: Partial<Record<VideoPlatform, DestinationCode>> }> {
   const accounts = await db.select().from(socialAccounts).where(eq(socialAccounts.websiteId, websiteId));
-  const chosen = [...new Set(wanted)].filter(isVideoPlatform).filter((platform) => videoPlatformOffered(platform, switches.formatsV2));
+  const valid = [...new Set(wanted)].filter(isVideoPlatform);
+  const chosen = valid.filter((platform) => videoPlatformOffered(platform, switches.formatsV2));
   // X with its limit used up is still a destination: its reservation says so (x_limit_reached), not "not configured".
   const x = chosen.includes("x") ? await xVideoStatus(now) : null;
   const xAvailable = Boolean(x && (x.available || x.reason === "limit_reached"));
@@ -113,6 +114,8 @@ export async function publishTargets(
   const targets: PublishTarget[] = [];
   const noBoard: VideoPlatform[] = [];
   const skipped: Partial<Record<VideoPlatform, DestinationCode>> = {};
+  // Chosen while social_formats_v2 was on (Threads, Bluesky), and it is off now: left out with the reason, not silently.
+  for (const platform of valid.filter((item) => !chosen.includes(item))) skipped[platform] = "not_available";
   for (const platform of chosen) {
     const account = accounts.find((row) => row.platform === platform);
     const spec = VIDEO_PLATFORM_SPECS[platform];
@@ -274,6 +277,9 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
   }
 }
 
+/** The warning on X when its first post is live and a reply of its thread of slides was refused. */
+export const X_THREAD_PARTLY = "Posted, but part of the thread was not";
+
 /** A reply in an X thread of slides: its place, "2/3" (X wants some text with the pictures). */
 export const xThreadText = (position: number, total: number) => `${position}/${total}`;
 
@@ -380,7 +386,9 @@ function summary(destinations: Destinations, extraNotes: string[] = []): string[
   const failures = (Object.keys(destinations) as VideoPlatform[])
     .filter((platform) => destinations[platform]?.status === "failed")
     .map((platform) => `${VIDEO_PLATFORM_SPECS[platform].name}: ${destinations[platform]?.error ?? "not published"}`);
-  return [...notes, ...failures];
+  // X posted with part of its thread refused (settle): said, though the post is live.
+  const warnings = destinations.x?.status === "posted" && destinations.x.error ? [`X: ${destinations.x.error}`] : [];
+  return [...notes, ...failures, ...warnings];
 }
 
 /**
@@ -489,7 +497,8 @@ export async function publishVideo(
   if (format === "carousel" && open.some((target) => target.platform === "youtube")) {
     slideshowFile =
       row.slideshowUrl ??
-      (await makeSlideshowVersion(row.id).catch((error) => {
+      // A render already under way (the manual button) is waited for, not repeated (slideshow.ts claim).
+      (await makeSlideshowVersion(row.id, { waitMs: SLIDESHOW_CLAIM_MS }).catch((error) => {
         console.error("[video] the slideshow could not be made", { id, error });
         return null;
       }));
@@ -499,9 +508,9 @@ export async function publishVideo(
     (target) => !(target.platform === "instagram" && useNative && !instagramFile) && !(target.platform === "youtube" && format === "carousel" && !slideshowFile),
   );
   const together = sendable.filter((target) => target.platform !== "x");
-  // A Pin's alt text (switch pinterest_alt_text): the one written or edited, else from its title; a Bluesky video's, the one written.
+  // A Pin's alt text and a Bluesky video's, only with the switch pinterest_alt_text (where the window shows it to edit): the one written or edited, else (Pinterest) from its title.
   const pinAlt = switches.pinterestAlt ? pinAltText(row.altText, title) : null;
-  const altFor = (platform: VideoPlatform) => (platform === "pinterest" ? pinAlt : platform === "bluesky" ? row.altText : null);
+  const altFor = (platform: VideoPlatform) => (!switches.pinterestAlt ? null : platform === "pinterest" ? pinAlt : platform === "bluesky" ? row.altText : null);
   const x = sendable.find((target) => target.platform === "x");
 
   let mainPostId: string | null = null;
@@ -638,15 +647,23 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>): Pr
       const external = post.externalData?.[type];
       const refusal = post.errors?.[type] ?? null;
       const state = destinations[platform]!;
+      /*
+        X with its first post live (2026-12-12): a thread of slides whose reply
+        was refused is still posted - bundle.social reports the post's own id in
+        externalData.TWITTER and the refusal in errors.TWITTER, nothing per
+        reply - so it is kept as posted with a warning, charged, and never sent
+        again (a retry would post the first tweet twice).
+      */
+      const partial = platform === "x" && post.status !== "POSTED" && Boolean(external?.id) && Boolean(refusal);
       // On a POSTED post with the platform's id, its error is a warning (bundle.social: Instagram's dropped tags).
-      const failed = post.status === "POSTED" ? !external?.id && Boolean(refusal) : Boolean(refusal) || !external?.id;
+      const failed = partial ? false : post.status === "POSTED" ? !external?.id && Boolean(refusal) : Boolean(refusal) || !external?.id;
       if (failed) {
         const reason = refusal ?? post.error ?? "The platform did not publish this video";
         const audio = platform === "instagram" && nativeAudio && isAudioRefusal(reason);
         if (!audio) await pause(row.websiteId, platform, reason, now);
         destinations[platform] = { ...state, status: "failed", error: short(reason) };
       } else {
-        destinations[platform] = { ...state, status: "posted", url: external?.permalink ?? null, error: null };
+        destinations[platform] = { ...state, status: "posted", url: external?.permalink ?? null, error: partial ? short(`${X_THREAD_PARTLY}: ${refusal}`) : null };
       }
       if (platform === "x") await settleXSpend(row, destinations[platform]!, failed);
     }

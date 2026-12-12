@@ -107,15 +107,16 @@ describe("the publishing window", () => {
     expect(manualPlatforms("carousel", true)).toEqual(["instagram", "facebook", "linkedin", "threads", "x", "bluesky", "youtube"]);
   });
 
-  it("opens Pinterest's pin builder with the Pin filled in, the others on their posting page", () => {
-    const pin = new URL(
-      openPlatformUrl("pinterest", { coverUrl: "https://files.example/cover.jpg", slideUrls: [], pinLink: "https://example.com/blog/light" }, { title: "Light", caption: "Soft light sells" }),
-    );
+  it("opens Pinterest's pin builder with the Pin filled in (switch pinterest_alt_text), the others on their posting page", () => {
+    const idea = { coverUrl: "https://files.example/cover.jpg", slideUrls: [], pinLink: "https://example.com/blog/light" };
+    // Switch off: Pinterest's own page, as before.
+    expect(openPlatformUrl("pinterest", idea, { title: "Light", caption: "Soft light sells" })).toBe(PLATFORM_POST_URLS.pinterest);
+    const pin = new URL(openPlatformUrl("pinterest", idea, { title: "Light", caption: "Soft light sells" }, true));
     expect(pin.pathname).toBe("/pin/create/button/");
     expect(Object.fromEntries(pin.searchParams)).toEqual({ url: "https://example.com/blog/light", media: "https://files.example/cover.jpg", description: "Light - Soft light sells" });
     // A carousel without a cover starts from its first slide.
-    expect(new URL(openPlatformUrl("pinterest", { coverUrl: null, slideUrls: ["https://files.example/s1.png"] }, { title: null, caption: "x" })).searchParams.get("media")).toBe("https://files.example/s1.png");
-    expect(openPlatformUrl("instagram", { coverUrl: "https://files.example/cover.jpg", slideUrls: [] }, { title: null, caption: "x" })).toBe(PLATFORM_POST_URLS.instagram);
+    expect(new URL(openPlatformUrl("pinterest", { coverUrl: null, slideUrls: ["https://files.example/s1.png"] }, { title: null, caption: "x" }, true)).searchParams.get("media")).toBe("https://files.example/s1.png");
+    expect(openPlatformUrl("instagram", { coverUrl: "https://files.example/cover.jpg", slideUrls: [] }, { title: null, caption: "x" }, true)).toBe(PLATFORM_POST_URLS.instagram);
   });
 
   it("gives each platform its own text: a title where it has one, X in 280 characters without links", () => {
