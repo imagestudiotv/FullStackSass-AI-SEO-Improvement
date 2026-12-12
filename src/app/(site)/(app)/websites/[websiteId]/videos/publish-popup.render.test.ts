@@ -22,7 +22,15 @@ vi.mock("@/components/ui/dialog", () => {
   return { Dialog: plain, DialogContent: plain, DialogDescription: plain, DialogTitle: plain };
 });
 vi.mock("@/lib/video/library-actions", () => ({ saveYoutubeTags: vi.fn() }));
-vi.mock("@/lib/video/publish-actions", () => ({ markVideoPosted: vi.fn(), publishVideoIdea: vi.fn(), unscheduleVideoIdea: vi.fn() }));
+vi.mock("@/lib/video/publish-actions", () => ({
+  markVideoPosted: vi.fn(),
+  publishVideoIdea: vi.fn(),
+  unscheduleVideoIdea: vi.fn(),
+  saveVideoAltText: vi.fn(),
+  videoPinterestBoards: vi.fn(),
+  chooseVideoPinterestBoard: vi.fn(),
+  makeVideoSlideshow: vi.fn(),
+}));
 vi.mock("./preview", () => ({ reelFrames: () => 300 }));
 
 import { PublishPopup } from "./publish-popup";
@@ -53,7 +61,7 @@ const idea = {
   production: { duration: "short" },
 } as unknown as IdeaView;
 
-const render = (locale: (typeof LOCALES)[number], view: IdeaView = idea) =>
+const render = (locale: (typeof LOCALES)[number], view: IdeaView = idea, formats?: { formatsV2: boolean; pinterestAlt: boolean }) =>
   renderToStaticMarkup(
     createElement(PublishPopup, {
       idea: view,
@@ -62,7 +70,7 @@ const render = (locale: (typeof LOCALES)[number], view: IdeaView = idea) =>
       accounts: [],
       bundle: false,
       settings: { platforms: [], priorityTopics: null },
-      publishing: { x: { available: false, reason: "disabled" }, instagramAudio: { available: false, reason: "not_configured" }, linkedin: { connected: false, target: null } },
+      publishing: { x: { available: false, reason: "disabled" }, instagramAudio: { available: false, reason: "not_configured" }, linkedin: { connected: false, target: null }, ...(formats ? { formats } : {}) },
       priceLabel: "1 credit",
       run: vi.fn(),
       pending: false,
@@ -122,5 +130,35 @@ describe("the publishing window's words for a carousel", () => {
     expect(html).toContain("Download slides");
     expect(html).not.toContain("Making your video");
     expect(html).not.toContain("Download video");
+  });
+});
+
+/**
+ * Slides with the Admin switch social_formats_v2 (Daniel, 2026-12-12: TikTok
+ * crossed out on the carousel window): the manual tabs are Instagram,
+ * Facebook, LinkedIn, Threads, X, Bluesky and YouTube; off, as before.
+ */
+describe("the publishing window's platforms for slides", () => {
+  const carousel = {
+    ...idea,
+    format: "carousel",
+    videoUrl: null,
+    slideUrls: Array.from({ length: 6 }, (_, index) => `https://x.example/storage/v1/object/public/video-files/s${index + 1}.png`),
+  } as unknown as IdeaView;
+  const tabs = (html: string) => [...html.matchAll(/role="tab"[^>]*>(?:<[^>]+>)*([^<]+)</g)].map((match) => match[1]);
+
+  it("are the old three with the switch off", () => {
+    expect(tabs(render("en", carousel))).toEqual(["Instagram", "TikTok", "Facebook"]);
+  });
+
+  it.each(LOCALES)("have no TikTok and the new platforms with the switch on, in %s", (locale) => {
+    const html = render(locale, carousel, { formatsV2: true, pinterestAlt: true });
+    expect(tabs(html)).toEqual(["Instagram", "Facebook", "LinkedIn", "Threads", "X", "Bluesky", "YouTube Shorts"]);
+    expect(html).not.toMatch(/\{[a-z]+\}|undefined/i);
+  });
+
+  it("offers Threads and Bluesky for a video only with the switch on", () => {
+    expect(tabs(render("en", idea))).not.toContain("Bluesky");
+    expect(tabs(render("en", idea, { formatsV2: true, pinterestAlt: false }))).toEqual(["Instagram", "TikTok", "YouTube Shorts", "Facebook", "Pinterest", "LinkedIn", "X", "Threads", "Bluesky"]);
   });
 });

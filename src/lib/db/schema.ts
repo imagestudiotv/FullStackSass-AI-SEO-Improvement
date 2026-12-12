@@ -4383,6 +4383,9 @@ export const socialSuggestions = pgTable(
     postedUrl: text("posted_url"),
     error: text("error"),
     postedAt: timestamp("posted_at"),
+    /* --- Dec 12 social formats (0120) --- */
+    /** A Pin's alt text, written by the AI with the post and editable on review; null = the title (as before). */
+    altText: text("alt_text"),
     ...timestamps,
   },
   (table) => [
@@ -4607,6 +4610,13 @@ export const videoIdeas = pgTable(
     /** NativeAudioSelection for Instagram; the video sent there then has no RepGet music (altVideoUrl). */
     nativeAudio: jsonb("native_audio"),
     altVideoUrl: text("alt_video_url"),
+    /* --- Dec 12 social formats (0120; lib/social/capabilities.ts) --- */
+    /** A Pin's alt text, written by the AI with the caption and editable in Review & publish; null = from the title. */
+    altText: text("alt_text"),
+    /** A carousel's slides as a slideshow Short (YouTube; lib/video/slideshow.ts), made when first needed. */
+    slideshowUrl: text("slideshow_url"),
+    /** When a slideshow render was claimed (lib/video/slideshow.ts): one render per idea; a claim older than SLIDESHOW_CLAIM_MS has expired. */
+    slideshowRenderingAt: timestamp("slideshow_rendering_at"),
     /** Per destination: DestinationState. */
     destinations: jsonb("destinations").$type<Record<string, unknown>>().default({}).notNull(),
     ...timestamps,

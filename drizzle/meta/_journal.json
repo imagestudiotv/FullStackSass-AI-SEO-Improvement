@@ -820,6 +820,13 @@
       "when": 1796964083111,
       "tag": "0116_case_study_copy",
       "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1796964143111,
+      "tag": "0120_social_formats",
+      "breakpoints": true
     }
   ]
 }

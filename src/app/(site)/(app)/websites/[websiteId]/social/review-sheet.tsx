@@ -3,6 +3,7 @@
 import { Clock, ExternalLink, Save, Send, SkipForward } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,18 +11,23 @@ import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetT
 import { Textarea } from "@/components/ui/textarea";
 import { Notice } from "@/components/workspace/notice";
 import type { Locale } from "@/lib/i18n/config";
+import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
 import { format, formatDate } from "@/lib/i18n/format";
 import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import {
   editScheduledPost,
   postScheduledNow,
+  saveSocialAltText,
   saveSocialDraft,
+  setPinterestBoard,
   skipSocialSuggestion,
 } from "@/lib/social/actions";
+import { altTextProblem, cleanAltText, pinAltText, type SocialFormatSwitches } from "@/lib/social/capabilities";
 import { communityOf } from "@/lib/social/mention";
 import { isSocialPlatform, PLATFORMS } from "@/lib/social/platforms";
 
 import { discussionUrl, latest, pasteText, platformName, postedLink, stageOf, whereOf, type AccountView, type SuggestionView } from "./opportunities";
+import { PinAltField, PinBoardPicker } from "../videos/social-formats";
 import { Ago, atTime, CopyTextButton, PlatformTile, postLabel, useOneClickPost, useSocialAction, type T } from "./social-shared";
 
 /** A row's headline: the discussion it answers, or the own post's title. */
@@ -52,6 +58,10 @@ export function ReviewSheet({
   canEdit: boolean;
   account: AccountView | null;
   priceLabel: string;
+  /** The Admin switches of 2026-12-12 (lib/social/format-switches.ts): a Pin's alt text and board here while pinterest_alt_text is on. */
+  formats?: SocialFormatSwitches;
+  /** The connected Pinterest account's boards, as the page read them. */
+  boards?: string[];
   locale: Locale;
   t: T;
 }) {
@@ -77,6 +87,8 @@ function Review({
   canEdit,
   account,
   priceLabel,
+  formats,
+  boards = [],
   locale,
   t,
 }: {
@@ -87,6 +99,8 @@ function Review({
   canEdit: boolean;
   account: AccountView | null;
   priceLabel: string;
+  formats?: SocialFormatSwitches;
+  boards?: string[];
   locale: Locale;
   t: T;
 }) {
@@ -118,6 +132,22 @@ function Review({
   const edit = { body, title: hasTitle ? title : undefined };
 
   const postNow = () => oneClickPost.post(suggestion, text, edit, onDone);
+
+  // A Pin's alt text and board (switch pinterest_alt_text): the AI's text or the saved edit, else one from the title; saved on leaving the field.
+  const formatsCopy = SOCIAL_FORMATS_COPY[locale];
+  const pinExtras = Boolean(formats?.pinterestAlt) && suggestion.platform === "pinterest" && suggestion.kind === "post" && stage !== "published";
+  const fallbackAlt = pinAltText(null, suggestion.title) ?? "";
+  const [alt, setAlt] = useState(suggestion.altText ?? fallbackAlt);
+  const [savedAlt, setSavedAlt] = useState<string | null>(suggestion.altText ?? null);
+  async function saveAlt() {
+    if (!pinExtras || !writable || altTextProblem(alt)) return;
+    const clean = cleanAltText(alt);
+    if (clean === savedAlt || (savedAlt === null && clean === fallbackAlt)) return;
+    setSavedAlt(clean);
+    const result = await saveSocialAltText(websiteId, suggestion.id, clean).catch(() => null);
+    if (result?.ok) toast.success(formatsCopy.alt.saved);
+    else toast.error(formatsCopy.failed);
+  }
 
   // A scheduled own post moves to Drafts rather than going away (client, 2026-11-03).
   const skip = () =>
@@ -262,6 +292,27 @@ function Review({
             </>
           )}
         </div>
+
+        {pinExtras ? (
+          <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
+            {writable && account?.connected ? (
+              <PinBoardPicker
+                websiteId={websiteId}
+                canEdit={writable}
+                copy={formatsCopy}
+                source={{ boards, current: account.target, save: (board) => setPinterestBoard(websiteId, board) }}
+              />
+            ) : null}
+            <PinAltField
+              value={alt}
+              onChange={setAlt}
+              onDone={() => void saveAlt()}
+              suggested={savedAlt === null && alt === fallbackAlt}
+              canEdit={writable}
+              copy={formatsCopy}
+            />
+          </div>
+        ) : null}
 
         {stage === "scheduled" && suggestion.scheduledFor ? (
           <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
