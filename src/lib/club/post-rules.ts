@@ -1,5 +1,9 @@
 import { DEFAULT_LOCALE, type Locale } from "@/lib/i18n/config";
 
+import { findLinks, HASHTAG, textPieces } from "./linkify";
+
+export { HASHTAG };
+
 /**
  * The feed's post rules, pure and browser-safe (the composer, the server
  * and the tests all read them): the background palette, the text limits per
@@ -15,10 +19,78 @@ export const POST_TEXT_MAX = 3000;
 export const BACKGROUND_TEXT_MAX = 500;
 export const POLL_TEXT_MAX = 300;
 
-/** A post's photo: images only, at most 2 MB (design selectComposerMedia). */
-export const POST_IMAGE_MAX_BYTES = 2 * 1024 * 1024;
-/** Stored as WebP, at most this wide (sharp), so a 2 MB photo becomes a few hundred KB. */
+/**
+ * A post's photos (Daniel, 12 Dec 2026: "more than one photo"): up to 10,
+ * photos OR one video, never both.
+ */
+export const NETWORK_POST_MAX_IMAGES = 10;
+/**
+ * The photo a member may choose: images only, up to 20 MB (a phone's
+ * original). The browser shrinks it first (POST_IMAGE_COMPRESS: WebP, the
+ * longest side 2048 px) so the upload stays far under Vercel's 4.5 MB
+ * request limit; the server accepts at most POST_IMAGE_UPLOAD_MAX_BYTES.
+ */
+export const POST_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+export const POST_IMAGE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
+export const POST_IMAGE_COMPRESS = { edge: 2048, quality: 0.85 } as const;
+/** Stored as WebP (sharp): the photo at most 1600 px on its longest side (q80), and a 640 px thumbnail (q75) for the feed. */
 export const POST_IMAGE_MAX_WIDTH = 1600;
+export const POST_IMAGE_THUMB_EDGE = 640;
+export const POST_IMAGE_ALT_MAX = 300;
+
+/** One stored photo of a post (club_post_images). */
+export type PostImage = { url: string; thumbUrl: string | null; width: number | null; height: number | null; alt: string | null };
+
+/** The longest side of a photo after shrinking to `edge` (never enlarged): the browser's and the server's resize. */
+export function fitWithin(width: number, height: number, edge: number): { width: number; height: number } {
+  if (!(width > 0) || !(height > 0)) return { width: 0, height: 0 };
+  const scale = Math.min(1, edge / Math.max(width, height));
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
+}
+
+/**
+ * The photos of a post, cleaned: addresses kept as given (the caller checks
+ * they are ours), at most `max` (NETWORK_POST_MAX_IMAGES), sizes positive
+ * whole numbers or null, alt text one line of up to 300 characters.
+ */
+export function cleanPostImages(value: unknown, max: number = NETWORK_POST_MAX_IMAGES): PostImage[] | null {
+  if (value === null || value === undefined) return [];
+  if (!Array.isArray(value)) return null;
+  if (value.length > max) return null;
+  const out: PostImage[] = [];
+  for (const raw of value) {
+    const item = (raw ?? {}) as Record<string, unknown>;
+    const url = String(item.url ?? "").trim();
+    if (!/^https?:\/\//i.test(url)) return null;
+    const thumb = String(item.thumbUrl ?? "").trim();
+    const size = (n: unknown) => (Number.isFinite(Number(n)) && Number(n) > 0 && Number(n) < 100000 ? Math.round(Number(n)) : null);
+    const alt = String(item.alt ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, POST_IMAGE_ALT_MAX);
+    out.push({ url, thumbUrl: /^https?:\/\//i.test(thumb) ? thumb : null, width: size(item.width), height: size(item.height), alt: alt || null });
+  }
+  return out;
+}
+
+/**
+ * How the feed lays a post's photos out (Daniel, 12 Dec 2026, natural
+ * layout): one photo at its own shape, its ratio (width / height) kept
+ * between 4:5 and 1.91:1 - nothing is cropped inside that range; two side by
+ * side; three as one large and two small; four or more as a 2 x 2 grid with
+ * "+N" on the last tile.
+ */
+export const SINGLE_RATIO = { min: 4 / 5, max: 1.91 } as const;
+
+export function singleRatio(width: number | null | undefined, height: number | null | undefined): number {
+  if (!width || !height || width <= 0 || height <= 0) return 4 / 3;
+  return Math.min(SINGLE_RATIO.max, Math.max(SINGLE_RATIO.min, width / height));
+}
+
+export function galleryLayout(count: number): { kind: "none" | "single" | "pair" | "trio" | "grid"; shown: number; more: number } {
+  if (count <= 0) return { kind: "none", shown: 0, more: 0 };
+  if (count === 1) return { kind: "single", shown: 1, more: 0 };
+  if (count === 2) return { kind: "pair", shown: 2, more: 0 };
+  if (count === 3) return { kind: "trio", shown: 3, more: 0 };
+  return { kind: "grid", shown: 4, more: count - 4 };
+}
 /**
  * A post's video: at most 50 MB, MP4 / MOV / WebM - the same limit and types
  * as the customers' clips in the Videos tool (lib/video/storage.ts
@@ -80,11 +152,13 @@ export type PostContentInput = {
   body: string;
   background?: string | null;
   imageUrl?: string | null;
+  /** The post's photos in order (12 Dec 2026); when given, imageUrl becomes the first one's address. */
+  images?: PostImage[] | null;
   videoUrl?: string | null;
   videoName?: string | null;
 };
 
-export type PostContent = { body: string; background: BackgroundKey | null; imageUrl: string | null; videoUrl: string | null; videoName: string | null };
+export type PostContent = { body: string; background: BackgroundKey | null; imageUrl: string | null; videoUrl: string | null; videoName: string | null; images: PostImage[] };
 
 export type ContentError = "empty" | "too_long" | "background" | "media";
 
@@ -92,14 +166,20 @@ export type ContentError = "empty" | "too_long" | "background" | "media";
  * A post's content, checked and normalised: text up to 3,000 characters, or
  * empty when a photo or video carries the post; a background post is text
  * only (up to 500) - choosing a background clears any media, as in the
- * design; one photo OR one video.
+ * design; photos (up to NETWORK_POST_MAX_IMAGES) OR one video.
  */
 export function checkPostContent(input: PostContentInput): { ok: true; content: PostContent } | { ok: false; error: ContentError } {
   const body = String(input.body ?? "").replace(/\r\n/g, "\n").trim();
   const rawBackground = String(input.background ?? "").trim();
   if (rawBackground && !isBackgroundKey(rawBackground)) return { ok: false, error: "background" };
   const background = rawBackground ? (rawBackground as BackgroundKey) : null;
-  const imageUrl = String(input.imageUrl ?? "").trim() || null;
+  const listed = Array.isArray(input.images) ? input.images.filter((image) => image && String(image.url ?? "").trim()) : [];
+  if (listed.length > NETWORK_POST_MAX_IMAGES) return { ok: false, error: "media" };
+  const given = cleanPostImages(listed, NETWORK_POST_MAX_IMAGES);
+  if (!given) return { ok: false, error: "media" };
+  const imageUrl = given.length ? String(given[0].url).trim() : String(input.imageUrl ?? "").trim() || null;
+  // A post from before the photo list (one imageUrl) reads as one photo of unknown size.
+  const images: PostImage[] = given.length ? given : imageUrl ? [{ url: imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
   const videoUrl = String(input.videoUrl ?? "").trim() || null;
   if (imageUrl && videoUrl) return { ok: false, error: "media" };
   if (background && (imageUrl || videoUrl)) return { ok: false, error: "media" };
@@ -110,7 +190,7 @@ export function checkPostContent(input: PostContentInput): { ok: true; content: 
   if (!body && !imageUrl && !videoUrl) return { ok: false, error: "empty" };
   if (body.length > POST_TEXT_MAX) return { ok: false, error: "too_long" };
   const videoName = videoUrl ? String(input.videoName ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, VIDEO_NAME_MAX) || null : null;
-  return { ok: true, content: { body, background, imageUrl, videoUrl, videoName } };
+  return { ok: true, content: { body, background, imageUrl, videoUrl, videoName, images } };
 }
 
 /** The poll editor's check (design pollDraftValid): a question, 2-6 filled, distinct (any case) options of up to 100 characters. */
@@ -126,7 +206,7 @@ export function pollDraftValid(question: string, options: readonly string[]): bo
   );
 }
 
-/** Media checks in the browser before an upload (design selectComposerMedia). */
+/** Media checks in the browser before an upload (design selectComposerMedia); a photo up to 20 MB, shrunk before it is sent. */
 export function mediaProblem(kind: "photo" | "video", file: { type: string; size: number }): "photo" | "video" | "video_size" | null {
   if (kind === "photo") return /^image\//.test(file.type) && file.size <= POST_IMAGE_MAX_BYTES ? null : "photo";
   if (!/^video\//.test(file.type) || !(POST_VIDEO_TYPES as readonly string[]).includes(file.type)) return "video";
@@ -136,7 +216,9 @@ export function mediaProblem(kind: "photo" | "video", file: { type: string; size
 /**
  * Where "See more" cuts a post (design postCopy): at 245 characters, or at
  * the 4th line break when there are more than 4, on a word boundary when
- * one is near; null when the whole text shows.
+ * one is near; null when the whole text shows. Never inside a link
+ * (12 Dec 2026): a cut that would fall in one moves to before it, or after
+ * it when the link starts the text.
  */
 export function previewCut(text: string): number | null {
   let end = Math.min(text.length, 245);
@@ -145,18 +227,20 @@ export function previewCut(text: string): number | null {
   if (end >= text.length) return null;
   const space = text.lastIndexOf(" ", end);
   if (space > Math.max(30, end - 35)) end = space;
+  const inside = findLinks(text).find((link) => link.start < end && end < link.end);
+  if (inside) end = inside.start > 30 ? inside.start : inside.end;
+  if (end >= text.length) return null;
   while (end > 0 && /[\uD800-\uDBFF]/.test(text[end - 1])) end--;
   return end;
 }
 
-export const HASHTAG = /(^|[^\p{L}\p{N}_])#([\p{L}\p{N}_-]{1,30})/gu;
-
-/** A post's topics (design postTopics): its #hashtags, de-duplicated ignoring case, in order. */
+/** A post's topics (design postTopics): its #hashtags (not a "#part" inside a link), de-duplicated ignoring case, in order. */
 export function postTopics(text: string): string[] {
   const seen = new Set<string>();
   const out: string[] = [];
-  for (const match of String(text ?? "").matchAll(HASHTAG)) {
-    const topic = match[2];
+  for (const piece of textPieces(String(text ?? ""))) {
+    if (piece.kind !== "tag") continue;
+    const topic = piece.topic;
     const key = topic.toLocaleLowerCase();
     if (seen.has(key)) continue;
     seen.add(key);

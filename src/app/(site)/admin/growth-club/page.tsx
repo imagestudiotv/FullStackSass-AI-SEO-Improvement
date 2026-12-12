@@ -8,7 +8,7 @@ import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
 import { CommentRemoveButton } from "./comment-controls";
-import { BackfillButton, NofollowSwitch, PostRemoveButton, ProfileRestoreButton } from "./controls";
+import { BackfillButton, MultiPhotoSwitch, NofollowSwitch, PostRemoveButton, ProfileRestoreButton } from "./controls";
 import { ReportedFeedbackSection } from "./feedback-section";
 // The paid side (docs/network.md "Monetisation").
 import { PaySections } from "./pay-sections";
@@ -39,6 +39,10 @@ export default async function GrowthClubAdminPage() {
         description="The public Network at /network: one profile per website at /@handle, posts, upvotes and messages. Profiles are business information only."
       />
       <NofollowSwitch enabled={data.forceNofollow} changed={changed} />
+      <MultiPhotoSwitch
+        enabled={data.multiPhoto.enabled}
+        changed={data.multiPhoto.updatedAt ? `Last changed by ${data.multiPhoto.updatedBy ?? "an administrator"} on ${when(data.multiPhoto.updatedAt)} UTC.` : "Never switched on."}
+      />
       <AdminSection title="Profiles" description={`${data.counts.total} profiles, ${data.counts.visible} visible; ${data.counts.dofollow} dofollow (${data.counts.paid} by plan, ${data.counts.badge} by badge). ${data.counts.notEmailed} workspace profiles not yet told by email.`}>
         <div className="flex flex-wrap items-center gap-3">
           <BackfillButton />

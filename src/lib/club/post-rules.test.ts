@@ -21,7 +21,7 @@ import {
 
 describe("post content", () => {
   it("takes text up to 3,000, or media without text", () => {
-    expect(checkPostContent({ body: "  Hello\r\nworld  " })).toEqual({ ok: true, content: { body: "Hello\nworld", background: null, imageUrl: null, videoUrl: null, videoName: null } });
+    expect(checkPostContent({ body: "  Hello\r\nworld  " })).toEqual({ ok: true, content: { body: "Hello\nworld", background: null, imageUrl: null, images: [], videoUrl: null, videoName: null } });
     expect(checkPostContent({ body: "" })).toEqual({ ok: false, error: "empty" });
     expect(checkPostContent({ body: "x".repeat(3001) })).toEqual({ ok: false, error: "too_long" });
     expect(checkPostContent({ body: "", imageUrl: "https://s/x.webp" })).toMatchObject({ ok: true, content: { body: "", imageUrl: "https://s/x.webp" } });
@@ -57,9 +57,9 @@ describe("the composer's checks", () => {
     expect(pollDraftValid("Which?", ["x".repeat(101), "b"])).toBe(false);
   });
 
-  it("takes images up to 2 MB and MP4 / MOV / WebM videos up to 50 MB", () => {
-    expect(mediaProblem("photo", { type: "image/png", size: 2 * 1024 * 1024 })).toBeNull();
-    expect(mediaProblem("photo", { type: "image/png", size: 2 * 1024 * 1024 + 1 })).toBe("photo");
+  it("takes images up to 20 MB (compressed in the browser before upload) and MP4 / MOV / WebM videos up to 50 MB", () => {
+    expect(mediaProblem("photo", { type: "image/png", size: 20 * 1024 * 1024 })).toBeNull();
+    expect(mediaProblem("photo", { type: "image/png", size: 20 * 1024 * 1024 + 1 })).toBe("photo");
     expect(mediaProblem("photo", { type: "application/pdf", size: 10 })).toBe("photo");
     expect(mediaProblem("video", { type: "video/mp4", size: 50 * 1024 * 1024 })).toBeNull();
     expect(mediaProblem("video", { type: "video/mp4", size: 50 * 1024 * 1024 + 1 })).toBe("video_size");

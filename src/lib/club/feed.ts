@@ -3,13 +3,13 @@ import "server-only";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubHiddenPosts, clubPolls, clubPollVotes, clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
+import { clubHiddenPosts, clubPolls, clubPollVotes, clubPostImages, clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { POSTS_PER_DAY } from "./config";
 import { profileWebsiteUrl } from "./handles";
 import { canActAs } from "./ownership";
-import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput } from "./post-rules";
+import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
 import { utcDay } from "./upvotes";
 
 /**
@@ -23,6 +23,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt));
 const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
+/** A post's photos in order (club_post_images, 0118), as JSON: [] for none or a post from before the list. */
+const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
 
 export type FeedSort = "recommended" | "latest";
 
@@ -39,6 +41,8 @@ export type FeedPost = {
   videoName?: string | null;
   background?: string | null;
   editedAt?: Date | null;
+  /** Its photos in order (12 Dec 2026); a post from before has only imageUrl. */
+  images?: PostImage[];
 };
 
 /** The columns a FeedPost is read from (feed, saved posts, sponsored posts), with toFeedPost. */
@@ -51,6 +55,7 @@ export const feedPostColumns = {
   videoName: clubPosts.videoName,
   background: clubPosts.background,
   editedAt: clubPosts.editedAt,
+  images: imagesJson,
   createdAt: clubPosts.createdAt,
   upvotes: upvoteCount,
   authorId: clubProfiles.id,
@@ -69,6 +74,7 @@ type FeedPostRow = {
   videoName: string | null;
   background: string | null;
   editedAt: Date | null;
+  images?: unknown;
   createdAt: Date;
   upvotes: number;
   authorId: string;
@@ -88,10 +94,41 @@ export function toFeedPost(row: FeedPostRow): FeedPost {
     videoName: row.videoName,
     background: row.background,
     editedAt: row.editedAt,
+    images: postImagesOf(row.images, row.imageUrl),
     createdAt: row.createdAt,
     upvotes: Number(row.upvotes),
     author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },
   };
+}
+
+/** The photos read with a post; a post from before the list (or a failed read) shows its one imageUrl. */
+export function postImagesOf(value: unknown, imageUrl: string | null): PostImage[] {
+  const list = typeof value === "string" ? safeJson(value) : value;
+  const images = Array.isArray(list)
+    ? list
+        .map((item) => item as Partial<PostImage>)
+        .filter((item) => typeof item?.url === "string" && item.url)
+        .map((item) => ({ url: String(item.url), thumbUrl: item.thumbUrl ? String(item.thumbUrl) : null, width: Number(item.width) || null, height: Number(item.height) || null, alt: item.alt ? String(item.alt) : null }))
+    : [];
+  if (images.length) return images;
+  return imageUrl ? [{ url: imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+/** Writes a post's photo list (positions 0..n-1), replacing any before. */
+async function savePostImages(postId: string, images: PostImage[], executor: Executor): Promise<void> {
+  await executor.delete(clubPostImages).where(eq(clubPostImages.postId, postId));
+  if (images.length === 0) return;
+  await executor.insert(clubPostImages).values(
+    images.map((image, position) => ({ postId, position, url: image.url, thumbUrl: image.thumbUrl, width: image.width, height: image.height, alt: image.alt })),
+  );
 }
 
 /** Hashtags in a text ("#SEO" -> "SEO"), as the design reads them. */
@@ -185,7 +222,7 @@ export async function createPost(
   if (profile.visibility !== "visible") return { ok: false, error: "hidden" };
   const checked = checkPostContent(input);
   if (!checked.ok) return checked;
-  const { body, background, imageUrl, videoUrl, videoName } = checked.content;
+  const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
   const rawLink = String(input.linkUrl ?? "").trim();
   const linkUrl = rawLink ? profileWebsiteUrl(rawLink) : null;
   if (rawLink && !linkUrl) return { ok: false, error: "link" };
@@ -199,6 +236,7 @@ export async function createPost(
     .insert(clubPosts)
     .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, background, createdAt: now })
     .returning({ id: clubPosts.id });
+  if (input.images) await savePostImages(row.id, images, executor);
   return { ok: true, id: row.id };
 }
 
@@ -233,8 +271,11 @@ export async function updatePost(
   }
   const checked = checkPostContent(input);
   if (!checked.ok) return checked;
-  const { body, background, imageUrl, videoUrl, videoName } = checked.content;
+  const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
   await executor.update(clubPosts).set({ body, background, imageUrl, videoUrl, videoName, editedAt: now }).where(eq(clubPosts.id, post.id));
+  // The photo list follows the edit; an edit from an older screen (no list) keeps it only while the first photo is unchanged.
+  if (input.images) await savePostImages(post.id, images, executor);
+  else if (!imageUrl) await savePostImages(post.id, [], executor);
   return { ok: true };
 }
 

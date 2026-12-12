@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { preparePostVideoAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
+import { postImageLimitAction, preparePostVideoAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
 import {
   BACKGROUND_SWATCHES,
   backgroundCss,
@@ -14,12 +14,15 @@ import {
   pollDraftValid,
   textLimit,
   type ComposeMode,
+  type PostImage,
 } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { Avatar } from "./avatar";
+import { droppedPhotos, PhotoTray, usePhotoDraft, type PhotoProblem } from "./compose-photos";
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
@@ -29,7 +32,9 @@ import { Modal } from "./modal";
  * four tools in the footer - Photo, Video, Post with background, Poll - that
  * switch the mode inside the modal and keep the draft (makeDraft /
  * saveComposerFields). Limits 3,000 / 500 with a background / 300 for a
- * poll; one photo (2 MB) or one video (50 MB), uploaded as soon as chosen.
+ * poll; photos (up to 10 since 12 Dec 2026 with Admin's switch on, each up
+ * to 20 MB, shrunk in the browser - compose-photos.tsx) or one video
+ * (50 MB), uploaded as soon as chosen; photos can also be dropped on it.
  * A visitor writes too: "Join to post" keeps the draft in this browser and
  * opens the join prompt; back from sign-up or sign-in with ?compose=1 the
  * draft is restored. The same modal edits a post ("Edit post" / "Save").
@@ -45,12 +50,14 @@ export type ComposeDraft = {
   /** A palette key, "" for plain. */
   background: string;
   imageUrl: string | null;
+  /** The photos in order (12 Dec 2026); a post from before has only imageUrl. */
+  images?: PostImage[];
   videoUrl: string | null;
   videoName: string | null;
   pollOptions: string[];
 };
 
-export const EMPTY_DRAFT: ComposeDraft = { mode: "normal", text: "", background: "", imageUrl: null, videoUrl: null, videoName: null, pollOptions: ["", ""] };
+export const EMPTY_DRAFT: ComposeDraft = { mode: "normal", text: "", background: "", imageUrl: null, images: [], videoUrl: null, videoName: null, pollOptions: ["", ""] };
 
 /** A visitor's draft waits here while they join or sign in (text, mode, background, poll; not media). */
 export const DRAFT_KEY = "rgn-compose-draft";
@@ -89,7 +96,8 @@ export function clearSavedDraft() {
   }
 }
 
-type Media = { kind: "photo" | "video"; file: File };
+/** Files chosen from the starter bar's Photo (one or more) or Video before the modal opened. */
+export type Media = { kind: "photo" | "video"; files: File[] };
 
 export function ComposeModal({
   locale,
@@ -115,8 +123,37 @@ export function ComposeModal({
   onDone: (result: { published: boolean }) => void;
 }) {
   const copy = FEED_COPY[locale].composer;
+  const photoCopy = DEC12_NETWORK_COPY[locale].photos;
   const [draft, setDraft] = useState<ComposeDraft>(initial);
-  const [preview, setPreview] = useState<string | null>(initial.imageUrl ?? initial.videoUrl);
+  // The video's preview (photos keep theirs in the photo tray).
+  const [preview, setPreview] = useState<string | null>(initial.videoUrl);
+  const [maxImages, setMaxImages] = useState(Math.max(1, initial.images?.length ?? (initial.imageUrl ? 1 : 0)));
+  const [dropping, setDropping] = useState(false);
+  const maxImagesRef = useRef(maxImages);
+  useEffect(() => {
+    maxImagesRef.current = maxImages;
+  }, [maxImages]);
+  const problem = useCallback(
+    (kind: PhotoProblem) =>
+      toast.error(
+        kind === "tooMany"
+          ? format(photoCopy.tooMany, { max: maxImagesRef.current })
+          : kind === "invalid"
+            ? photoCopy.invalid
+            : kind === "unreadable"
+              ? photoCopy.unreadable
+              : kind === "not_configured"
+                ? copy.uploadUnavailable
+                : copy.uploadFailed,
+      ),
+    [photoCopy, copy],
+  );
+  const photos = usePhotoDraft({
+    initial: initial.images?.length ? initial.images : initial.imageUrl ? [{ url: initial.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [],
+    max: maxImages,
+    uploadAs: visitor || !author ? null : author.id,
+    onProblem: problem,
+  });
   const [uploading, setUploading] = useState(false);
   const [joining, setJoining] = useState(false);
   const [pending, start] = useTransition();
@@ -146,72 +183,78 @@ export function ComposeModal({
 
   const update = (change: Partial<ComposeDraft>) => setDraft((current) => ({ ...current, ...change }));
 
-  const chooseMedia = async (kind: "photo" | "video", file: File | null | undefined) => {
+  /** Photos chosen or dropped: they leave the background and poll modes and replace a video (photos OR one video). */
+  const choosePhotos = (files: File[], limit: number = maxImages) => {
+    if (files.length === 0) return;
+    if (draft.videoUrl || draft.videoName || preview) {
+      upload.current++;
+      setUploading(false);
+      setPreview(null);
+    }
+    setDraft((current) => ({ ...current, mode: "normal", background: "", videoUrl: null, videoName: null }));
+    photos.add(files, limit);
+  };
+
+  const chooseVideo = async (file: File | null | undefined) => {
     if (!file) return;
-    const problem = mediaProblem(kind, file);
+    const problem = mediaProblem("video", file);
     if (problem) {
-      toast.error(problem === "photo" ? copy.photoInvalid : problem === "video_size" ? copy.videoSize : copy.videoInvalid);
+      toast.error(problem === "video_size" ? copy.videoSize : copy.videoInvalid);
       return;
     }
     const ticket = ++upload.current;
-    // Choosing a photo or video leaves the background and poll modes and replaces any other media.
-    setDraft((current) => ({ ...current, mode: "normal", background: "", imageUrl: null, videoUrl: null, videoName: kind === "video" ? file.name : null }));
-    if (kind === "photo") {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (upload.current === ticket) setPreview(String(reader.result));
-      };
-      reader.onerror = () => toast.error(copy.photoRead);
-      reader.readAsDataURL(file);
-    } else setPreview(URL.createObjectURL(file));
+    // Choosing a video leaves the background and poll modes and replaces the photos.
+    photos.clear();
+    setDraft((current) => ({ ...current, mode: "normal", background: "", imageUrl: null, images: [], videoUrl: null, videoName: file.name }));
+    setPreview(URL.createObjectURL(file));
     // A visitor's media stays a preview: there is no account to store it under yet.
     if (visitor || !author) return;
     setUploading(true);
     try {
-      let url: string | null = null;
-      if (kind === "photo") {
-        const form = new FormData();
-        form.set("file", file);
-        form.set("as", author.id);
-        const response = await fetch("/api/network/post-image", { method: "POST", body: form });
-        const result = (await response.json().catch(() => ({}))) as { url?: string; error?: string };
-        if (!response.ok || !result.url) throw new Error(result.error ?? "generic");
-        url = result.url;
-      } else {
-        const prepared = await preparePostVideoAction({ type: file.type, size: file.size }, author.id);
-        if (!prepared.ok) throw new Error(prepared.error);
-        const sent = await fetch(prepared.signedUrl, { method: "PUT", headers: { "content-type": file.type }, body: file });
-        if (!sent.ok) throw new Error("generic");
-        url = prepared.publicUrl;
-      }
+      const prepared = await preparePostVideoAction({ type: file.type, size: file.size }, author.id);
+      if (!prepared.ok) throw new Error(prepared.error);
+      const sent = await fetch(prepared.signedUrl, { method: "PUT", headers: { "content-type": file.type }, body: file });
+      if (!sent.ok) throw new Error("generic");
       if (upload.current !== ticket) return;
-      setDraft((current) => (kind === "photo" ? { ...current, imageUrl: url } : { ...current, videoUrl: url }));
+      setDraft((current) => ({ ...current, videoUrl: prepared.publicUrl }));
     } catch (error) {
       if (upload.current !== ticket) return;
       const code = error instanceof Error ? error.message : "generic";
-      toast.error(code === "not_configured" ? copy.uploadUnavailable : code === "photo" ? copy.photoInvalid : code === "video_size" ? copy.videoSize : code === "video" ? copy.videoInvalid : copy.uploadFailed);
+      toast.error(code === "not_configured" ? copy.uploadUnavailable : code === "video_size" ? copy.videoSize : code === "video" ? copy.videoInvalid : copy.uploadFailed);
       setPreview(null);
-      setDraft((current) => ({ ...current, imageUrl: null, videoUrl: null, videoName: null }));
+      setDraft((current) => ({ ...current, videoUrl: null, videoName: null }));
     } finally {
       if (upload.current === ticket) setUploading(false);
     }
   };
 
-  // A file picked from the starter bar before the modal opened.
+  // How many photos a post may have now (Admin's switch), then the files picked from the starter bar before the modal opened.
   const first = useRef(initialMedia);
   useEffect(() => {
-    const media = first.current;
-    first.current = null;
-    if (media) void chooseMedia(media.kind, media.file);
+    let live = true;
+    void postImageLimitAction()
+      .catch(() => 1)
+      .then((limit) => {
+        if (!live) return;
+        const max = Math.max(limit, photos.tiles.length, 1);
+        setMaxImages(max);
+        const media = first.current;
+        first.current = null;
+        if (media?.kind === "photo") choosePhotos(media.files, max);
+        else if (media?.kind === "video") void chooseVideo(media.files[0]);
+      });
+    return () => {
+      live = false;
+    };
     // Once, on open.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const removeMedia = () => {
+  const removeVideo = () => {
     upload.current++;
     setUploading(false);
     setPreview(null);
-    update({ imageUrl: null, videoUrl: null, videoName: null });
+    update({ videoUrl: null, videoName: null });
   };
 
   // design compose-toggle-background / compose-toggle-poll: either clears the media and trims the text to its limit.
@@ -221,18 +264,20 @@ export function ComposeModal({
       upload.current++;
       setUploading(false);
       setPreview(null);
+      photos.clear();
     }
     update({
       mode: next,
       background: "",
       text: next === "poll" ? draft.text.slice(0, POLL_TEXT_MAX) : next === "background" ? draft.text.slice(0, BACKGROUND_TEXT_MAX) : draft.text,
-      ...(next !== "normal" ? { imageUrl: null, videoUrl: null, videoName: null } : {}),
+      ...(next !== "normal" ? { imageUrl: null, images: [], videoUrl: null, videoName: null } : {}),
     });
   };
 
-  const hasMedia = Boolean(preview || draft.imageUrl || draft.videoUrl);
   const isVideo = Boolean(draft.videoName || draft.videoUrl);
-  const ready = poll ? pollDraftValid(draft.text, draft.pollOptions) : draft.text.trim().length > 0 || hasMedia;
+  const hasMedia = Boolean((isVideo && (preview || draft.videoUrl)) || photos.tiles.length > 0);
+  const busy = uploading || photos.busy;
+  const ready = (poll ? pollDraftValid(draft.text, draft.pollOptions) : draft.text.trim().length > 0 || hasMedia) && !photos.failed;
 
   const submit = () => {
     if (visitor) {
@@ -245,7 +290,8 @@ export function ComposeModal({
         mode: draft.mode,
         body: draft.text,
         background: bg ? draft.background || null : null,
-        imageUrl: draft.imageUrl,
+        imageUrl: photos.images[0]?.url ?? null,
+        images: draft.mode === "normal" && !isVideo ? photos.images : [],
         videoUrl: draft.videoUrl,
         videoName: draft.videoName,
         pollOptions: draft.pollOptions,
@@ -314,11 +360,34 @@ export function ComposeModal({
           </div>
         ) : null}
         <form
+          className={dropping ? "rgn-dropping" : undefined}
           onSubmit={(event) => {
             event.preventDefault();
-            if (ready && !uploading && !pending) submit();
+            if (ready && !busy && !pending) submit();
+          }}
+          onDragOver={(event) => {
+            if (poll || !event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+            setDropping(true);
+          }}
+          onDragLeave={(event) => {
+            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+            setDropping(false);
+          }}
+          onDrop={(event) => {
+            const files = droppedPhotos(event);
+            setDropping(false);
+            if (files.length === 0) return;
+            event.preventDefault();
+            choosePhotos(files);
           }}
         >
+          {dropping ? (
+            <div className="rgn-drop-hint" aria-hidden="true">
+              <ComposerIcon name="photo" /> {photoCopy.drop}
+            </div>
+          ) : null}
           <div className="social-editor-scroll">
             <div className="social-author-row">
               {identity}
@@ -397,16 +466,7 @@ export function ComposeModal({
                     onChange={(event) => update({ text: event.target.value })}
                   />
                 </div>
-                {preview && !isVideo ? (
-                  <div className="social-attachment">
-                    {/* The member's own photo, a data: preview or our stored WebP. */}
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={preview} alt={copy.selectedPhoto} />
-                    <button className="attachment-remove" type="button" aria-label={copy.removePhoto} onClick={removeMedia}>
-                      <ComposerIcon name="close" />
-                    </button>
-                  </div>
-                ) : null}
+                {!isVideo ? <PhotoTray draft={photos} max={maxImages} copy={photoCopy} /> : null}
                 {isVideo ? (
                   <div className="social-attachment">
                     {preview ? (
@@ -416,7 +476,7 @@ export function ComposeModal({
                         <ComposerIcon name="video" /> {draft.videoName}
                       </div>
                     )}
-                    <button className="attachment-remove" type="button" aria-label={copy.removeVideo} onClick={removeMedia}>
+                    <button className="attachment-remove" type="button" aria-label={copy.removeVideo} onClick={removeVideo}>
                       <ComposerIcon name="close" />
                     </button>
                     {draft.videoName ? <div className="attachment-name">{draft.videoName}</div> : null}
@@ -424,12 +484,29 @@ export function ComposeModal({
                 ) : null}
               </>
             )}
-            <input ref={photoInput} type="file" accept="image/*" hidden onChange={(event) => void chooseMedia("photo", event.target.files?.[0]).finally(() => (event.target.value = ""))} />
-            <input ref={videoInput} type="file" accept="video/*" hidden onChange={(event) => void chooseMedia("video", event.target.files?.[0]).finally(() => (event.target.value = ""))} />
+            <input
+              ref={photoInput}
+              type="file"
+              accept="image/*"
+              multiple={maxImages > 1}
+              hidden
+              onChange={(event) => {
+                const files = Array.from(event.target.files ?? []);
+                event.target.value = "";
+                choosePhotos(files);
+              }}
+            />
+            <input ref={videoInput} type="file" accept="video/*" hidden onChange={(event) => void chooseVideo(event.target.files?.[0]).finally(() => (event.target.value = ""))} />
           </div>
           <div className="social-modal-footer">
             <div className="social-modal-tools">
-              <button type="button" className="social-tool" title={copy.addPhoto} aria-label={copy.addPhoto} onClick={() => photoInput.current?.click()}>
+              <button
+                type="button"
+                className="social-tool"
+                title={maxImages > 1 ? photoCopy.add : copy.addPhoto}
+                aria-label={maxImages > 1 ? photoCopy.add : copy.addPhoto}
+                onClick={() => (photos.tiles.length >= maxImages && !isVideo ? problem("tooMany") : photoInput.current?.click())}
+              >
                 <ComposerIcon name="photo" />
               </button>
               <button type="button" className="social-tool" title={copy.addVideo} aria-label={copy.addVideo} onClick={() => videoInput.current?.click()}>
@@ -447,8 +524,8 @@ export function ComposeModal({
                 {draft.text.length}/{limit}
               </span>
               {visitor ? <span className="social-guest-note">{copy.guestNote}</span> : null}
-              <button type="submit" className="social-submit" disabled={!ready || uploading || pending}>
-                {uploading ? copy.uploading : visitor ? copy.joinToPost : editing ? copy.save : copy.post}
+              <button type="submit" className="social-submit" disabled={!ready || busy || pending}>
+                {busy ? copy.uploading : visitor ? copy.joinToPost : editing ? copy.save : copy.post}
               </button>
             </div>
           </div>
