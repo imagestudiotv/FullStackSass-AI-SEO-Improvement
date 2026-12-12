@@ -27,6 +27,7 @@ import { readCheckoutReturn } from "@/lib/billing/return-to";
 import { justStarted, waitsForPayment } from "@/lib/dashboard/checkout-wait";
 import { loadPublishingQueue } from "@/lib/articles/publishing-queue";
 import type { PublishingQueue } from "@/lib/articles/publishing-queue-state";
+import { publishingNudgeHidden } from "@/lib/dashboard/publishing-nudge-state";
 import { resolveDashboard } from "@/lib/dashboard/gate";
 import { getDashboardOverview } from "@/lib/dashboard/overview";
 import { format } from "@/lib/i18n/format";
@@ -338,6 +339,10 @@ export default async function DashboardPage({
   }
   const pc = PUBLISHING_CENTER[locale];
   const canAct = ctx.access !== "viewer";
+  // Whether this person hid the publishing reminder on any device (client, 2026-12-12). A failure shows it.
+  const nudgeHidden = queue && canAct && queue.ready > 0
+    ? await publishingNudgeHidden(ctx.site.id, ctx.userId, queue.next.map((a) => a.id)).catch(() => false)
+    : false;
 
   return (
     <PageShell width="wide">
@@ -426,7 +431,7 @@ export default async function DashboardPage({
 
       <SearchPanels overview={overview} t={r} locale={locale} />
 
-      {queue ? <PublishingReminder websiteId={ctx.site.id} queue={queue} copy={pc} canAct={canAct} /> : null}
+      {queue ? <PublishingReminder websiteId={ctx.site.id} queue={queue} copy={pc} canAct={canAct} serverHidden={nudgeHidden} /> : null}
     </PageShell>
   );
 }

@@ -35,6 +35,7 @@ import { formatDate, formatNumber } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 
 import { DismissFailedAnalyses } from "./_ui/dismiss-failed-analyses";
+import { DismissFailedArticles } from "./_ui/dismiss-failed-articles";
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "./_ui/page";
 import { AdminUnavailable } from "./_ui/states";
 
@@ -83,10 +84,28 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
   const managed = attention.controls?.find((control) => control.key === "managed_review");
 
   const items: AttentionItem[] = [
-    { label: "Articles awaiting review", count: attention.awaitingReview, href: "/admin/network", icon: ClipboardCheck, tone: "warning", detail: "Partner Network drafts waiting for the team" },
+    {
+      label: "Articles waiting for review",
+      count: attention.awaitingReview,
+      href: "/admin/network#review",
+      icon: ClipboardCheck,
+      // Red while one is due within 6 hours or overdue (client, 2026-12-12: every article is reviewed by hand).
+      tone: attention.reviewDueSoon ? "danger" : "warning",
+      detail: reviewDetail(attention.reviewDueSoon),
+    },
     { label: "Unresolved deliveries", count: attention.unresolvedDeliveries, href: "/admin/network/operations", icon: Send, tone: "danger", detail: "Sends whose outcome is not known" },
     { label: "Missing partner links", count: attention.missingLinks, href: "/admin/network#missing-links", icon: Link2Off, tone: "warning", detail: "Not found on recent checks - not yet removed", cap: 100 },
-    { label: "Failed articles", count: attention.failedArticles, href: "/admin/articles?status=failed", icon: FileWarning, tone: "danger", detail: "Generation failed" },
+    {
+      label: "Failed articles",
+      count: attention.failedArticles,
+      href: "/admin/articles?status=failed",
+      icon: FileWarning,
+      tone: "danger",
+      // Every open failure, not only the menu badge's last 30 days: Dismiss all here clears exactly these.
+      detail: "Generation failed - all open failures, any date",
+      // Cleared from here in one click (client, 2026-12-12; lib/admin/failed-articles.ts).
+      action: attention.failedArticles ? <DismissFailedArticles count={attention.failedArticles} scope="all" /> : undefined,
+    },
     { label: "Failed payments", count: attention.failedPayments, href: `/admin/payments?status=failed&paid=${FAILED_PAYMENTS_RANGE}`, icon: CreditCard, tone: "danger", detail: "Charges that failed in the last 30 days" },
     { label: "Past-due subscriptions", count: attention.pastDue, href: "/admin/organizations?status=past_due", icon: CreditCard, tone: "warning", detail: "Payment overdue" },
     {
@@ -291,6 +310,13 @@ function IndexingSection({ indexing }: { indexing: Awaited<ReturnType<typeof get
       )}
     </AdminSection>
   );
+}
+
+/** "3 due within 6 h - soonest first": what the review row says beside its count. */
+function reviewDetail(dueSoon: number | null): string {
+  if (dueSoon === null) return "Soonest delivery first";
+  if (dueSoon === 0) return "None due within 6 h - soonest delivery first";
+  return `${dueSoon} due within 6 h - soonest delivery first`;
 }
 
 type AttentionItem = {

@@ -41,6 +41,8 @@ export type AdminAction =
   /* A failed site analysis (lib/admin/failed-analysis-actions.ts). */
   | "website.analysis_retried"
   | "website.analysis_failure_dismissed"
+  /* A failed article cleared from the admin badge and overview (lib/admin/failed-articles-actions.ts). */
+  | "article.failure_dismissed"
   /* The managed Partner Network (lib/backlinks/managed.ts). */
   | "network.placement_added"
   | "network.placement_removed"

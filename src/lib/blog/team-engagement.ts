@@ -41,14 +41,20 @@ import { queueJob } from "@/inngest/send";
  *   job's event id and idempotency key stop a second run.
  * - The comments are written by Claude (Opus 5.5, MODELS.BLOG, low effort),
  *   one call for all of them so each takes a different angle: specific to
- *   the article, in its language, no links, no hype, no invented facts or
- *   stories. Each is checked (length, no addresses) before it is posted; one
+ *   the article, ALWAYS IN ENGLISH (client, 2026-12-12: the team's comments
+ *   came out in Romanian and German when a translation was published first;
+ *   the discussion is shared by every language, and the team writes in
+ *   English), read from the English version when there is one, no links, no
+ *   hype, no invented facts or stories. Each is checked (length, no addresses) before it is posted; one
  *   that fails is left out. Without ANTHROPIC_API_KEY only the upvotes run.
  * - The team's comments bypass the members' rate limit (COMMENT_RATE), which
  *   is there to stop people flooding; they still obey COMMENT_MAX.
  */
 
 export const TEAM_ENGAGEMENT_EVENT = "blog/post.first-published";
+
+/** The team's comments are written in English, whichever language's version was published first. */
+export const TEAM_COMMENT_LOCALE: Locale = "en";
 
 /**
  * Queues the job for a post that was just published for the first time.
@@ -68,6 +74,7 @@ export async function scheduleTeamEngagement(postId: string): Promise<boolean> {
 export type TeamEngagementPlan = {
   postId: string;
   discussionId: string;
+  /** The comments' language: always TEAM_COMMENT_LOCALE. */
   locale: Locale;
   title: string;
   /** The article as plain text for the comment writer, cut to MATERIAL_MAX characters. */
@@ -98,6 +105,25 @@ export async function loadTeamEngagement(postId: string): Promise<TeamEngagement
     .where(and(eq(blogPosts.id, postId), eq(blogPosts.status, "published")))
     .limit(1);
   if (!post) return null;
+  // The article as the team reads it: its English version when one is published (the discussion is shared), else this one.
+  const [english] =
+    blogLocale(post.locale) === TEAM_COMMENT_LOCALE
+      ? [post]
+      : await db
+          .select({
+            id: blogPosts.id,
+            discussionId: blogPosts.discussionId,
+            locale: blogPosts.locale,
+            title: blogPosts.title,
+            description: blogPosts.description,
+            shortAnswer: blogPosts.shortAnswer,
+            tldr: blogPosts.tldr,
+            bodyHtml: blogPosts.bodyHtml,
+          })
+          .from(blogPosts)
+          .where(and(eq(blogPosts.discussionId, post.discussionId), eq(blogPosts.locale, TEAM_COMMENT_LOCALE), eq(blogPosts.status, "published")))
+          .limit(1);
+  const source = english ?? post;
   const existing = await db
     .selectDistinct({ profileId: blogComments.profileId })
     .from(blogComments)
@@ -105,9 +131,9 @@ export async function loadTeamEngagement(postId: string): Promise<TeamEngagement
   return {
     postId: post.id,
     discussionId: post.discussionId,
-    locale: blogLocale(post.locale),
-    title: post.title,
-    material: articleMaterial(post),
+    locale: TEAM_COMMENT_LOCALE,
+    title: source.title,
+    material: articleMaterial(source),
     profiles,
     commented: existing.flatMap((row) => (row.profileId ? [row.profileId] : [])),
   };
@@ -140,13 +166,14 @@ const ROLE_VOICE: Record<TeamProfile["role"], string> = {
   partner: "is a partner of RepGet who builds and runs websites for small businesses: speaks from that practice as an opinion, never from invented client stories",
 };
 
-function writerInstructions(locale: Locale): string {
-  const language = LANGUAGE_NAMES_EN[locale];
+/** Always English (TEAM_COMMENT_LOCALE), whatever the plan says: a run planned before this change still writes English. */
+export function writerInstructions(): string {
+  const language = LANGUAGE_NAMES_EN[TEAM_COMMENT_LOCALE];
   return [
     "You write short comments that RepGet's own team members post under a new article on RepGet's blog. RepGet is an AI SEO platform for small businesses; the blog's readers run a business and are not marketers.",
     "",
     "Rules for every comment:",
-    `- Written in ${language}, natural and fluent, in the first person, as the named person or account would write it.`,
+    `- Written in ${language}, natural and fluent, in the first person, as the named person or account would write it. Always ${language}, even when the article is in another language.`,
     "- One to three sentences, 120 to 380 characters.",
     "- About a specific point of this article (name it), so it could not be posted under any other article.",
     "- Each comment takes the angle given for it and sounds like a different person: different openings, sentence lengths and words. Never start two comments the same way.",
@@ -167,7 +194,7 @@ export async function writeTeamComments(plan: TeamEngagementPlan): Promise<{ com
   if (writers.length === 0) return { comments: [], costUsd: 0 };
   const material = plan.material.replace(/<\/?\s*article/gi, (match) => match.replace("<", "&lt;"));
   const { value, usage } = await askClaude({
-    system: writerInstructions(plan.locale),
+    system: writerInstructions(),
     request: [
       `<article>\n${material}\n</article>`,
       "",
