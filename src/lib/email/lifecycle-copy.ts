@@ -188,7 +188,7 @@ export type LifecycleEmail =
   /** A Free article waits to be published (the flow's reminder on day 0, 1, 3 or 7, lib/plans/free-flow.ts). */
   | { kind: "free_flow_ready"; websiteId: string; articleId: string; domain: string; title: string; step: 0 | 1 | 3 | 7 }
   /** The free articles are written: the next planned topic, and how many more wait locked. */
-  | { kind: "free_flow_unlock"; websiteId: string; domain: string; title: string; more: number };
+  | { kind: "free_flow_unlock"; websiteId: string; domain: string; title: string; more: number }
   | {
       kind: "website_opportunity";
       websiteId: string;
