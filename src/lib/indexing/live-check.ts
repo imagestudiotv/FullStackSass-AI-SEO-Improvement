@@ -8,6 +8,18 @@ import { extractLocs, isSitemapIndex, isUsefulPath } from "@/lib/backlinks/sitem
 import { db } from "@/lib/db";
 import { articles, sitePosts, websites } from "@/lib/db/schema";
 
+import {
+  blogIndexLinks,
+  FEED_PATHS,
+  feedLinks,
+  fingerprint,
+  fingerprintMatches,
+  internalLinks,
+  normText,
+  pageText,
+  parseFeed,
+} from "./live-discovery";
+
 /**
  * "Is it live yet?" - finding the articles that went live without RepGet
  * being told (client, 2026-12-08: "SpeedyIndex shows nothing / no indexed
@@ -42,7 +54,11 @@ import { articles, sitePosts, websites } from "@/lib/db/schema";
  * draft address, not noindex, whose H1 or title is the article's title, or
  * which carries most of the article's section headings. The address is then
  * stored with first_live_at, and the indexing job queues it like any other
- * live article. The customer can also paste the address themselves
+ * live article. With `discover` (the Free waiting-article check), the
+ * site's feed, blog index and home page links are read as well
+ * (live-discovery.ts), and a page also confirms by the article's opening
+ * paragraphs (its text fingerprint), so an edited title is still found.
+ * The customer can also paste the address themselves
  * (live-link-actions.ts), checked the same way.
  *
  * Polite and cheap: every request goes through the SSRF-safe layer
@@ -83,23 +99,16 @@ const SITEMAP_BYTES = 5_000_000;
 
 export type LiveArticle = { id: string; title: string; slug: string | null; publishedUrl: string | null; /** ISO time: a recent page in a sitemap may be it. */ createdAt: string };
 export type LiveSite = { websiteId: string; url: string; domain: string; sitemapUrl: string | null; articles: LiveArticle[] };
-export type FoundVia = "published_url" | "site_posts" | "sitemap" | "customer";
+/** feed / blog_index / homepage: found by the discovery pass (checkSite with discover, lib/indexing/live-discovery.ts). */
+export type FoundVia = "published_url" | "site_posts" | "sitemap" | "customer" | "feed" | "blog_index" | "homepage";
 export type Found = { articleId: string; url: string; via: FoundVia };
 
 /* ------------------------------------------------------------------------ */
 /* Words, slugs and titles                                                  */
 /* ------------------------------------------------------------------------ */
 
-/** Lower case, accents dropped, anything but letters and digits a single space. */
-export function normText(input: string): string {
-  return input
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/&[a-z]+;|&#\d+;/g, " ")
-    .replace(/[^\p{L}\p{N}]+/gu, " ")
-    .trim();
-}
+/** Lower case, accents dropped, anything but letters and digits a single space (lib/indexing/live-discovery.ts). */
+export { normText };
 
 const words = (text: string) => normText(text).split(" ").filter(Boolean);
 
@@ -185,6 +194,8 @@ export type PageFacts = {
   headings: string[];
   noindex: boolean;
   canonical: string | null;
+  /** The page's paragraph text, for the article's text fingerprint (live-discovery.ts). */
+  text?: string;
 };
 
 /** What a page says about itself: its titles, headings, robots and canonical address. */
@@ -203,7 +214,7 @@ export function readPage(html: string, robotsTag?: string | null): PageFacts {
     .join(",");
   const noindex = /\bnoindex\b|\bnone\b/i.test(metaRobots) || /\bnoindex\b|\bnone\b/i.test(robotsTag ?? "");
   const canonical = $('link[rel="canonical"]').attr("href")?.trim() || null;
-  return { titles, headings, noindex, canonical };
+  return { titles, headings, noindex, canonical, text: pageText(html) };
 }
 
 /** The article's own section headings, from its HTML. */
@@ -213,18 +224,25 @@ export function articleHeadings(html: string | null): string[] {
   return $("h2").toArray().map((el) => $(el).text().replace(/\s+/g, " ").trim()).filter(Boolean);
 }
 
+/** What a page is compared with: the article's title, its section headings and, when known, its text fingerprint. */
+export type ArticleFacts = { title: string; headings: string[]; /** live-discovery.ts fingerprint(): its opening paragraphs. */ fingerprint?: string[] };
+
 /**
  * Is this page the article? Its H1, og:title or title is the article's title;
  * or, for a title edited by hand, at least two section headings and most of
- * them (60 %) are on the page word for word.
+ * them (60 %) are on the page word for word; or its opening paragraphs are
+ * (the text fingerprint, live-discovery.ts), for a title and headings both
+ * edited.
  */
-export function pageIsArticle(article: { title: string; headings: string[] }, page: PageFacts): boolean {
+export function pageIsArticle(article: ArticleFacts, page: PageFacts): boolean {
   if (page.titles.some((title) => titleMatches(article.title, title))) return true;
   const wanted = [...new Set(article.headings.map(normText).filter((text) => text.split(" ").length >= 2))];
-  if (wanted.length < 2) return false;
-  const present = new Set(page.headings.map(normText));
-  const found = wanted.filter((heading) => present.has(heading)).length;
-  return found >= 2 && found / wanted.length >= 0.6;
+  if (wanted.length >= 2) {
+    const present = new Set(page.headings.map(normText));
+    const found = wanted.filter((heading) => present.has(heading)).length;
+    if (found >= 2 && found / wanted.length >= 0.6) return true;
+  }
+  return fingerprintMatches(article.fingerprint, page.text);
 }
 
 /* ------------------------------------------------------------------------ */
@@ -300,7 +318,7 @@ export type LiveCheckDeps = VerifyDeps & {
 export async function confirmLive(
   url: string,
   scope: SiteScope,
-  article: { title: string; headings: string[] },
+  article: ArticleFacts,
   deps: LiveCheckDeps = {},
 ): Promise<LiveVerdict> {
   const verdict = await confirmAny(url, scope, [{ id: "", ...article }], deps);
@@ -311,7 +329,7 @@ export async function confirmLive(
 export async function confirmAny(
   url: string,
   scope: SiteScope,
-  candidates: { id: string; title: string; headings: string[] }[],
+  candidates: (ArticleFacts & { id: string })[],
   deps: LiveCheckDeps = {},
 ): Promise<Exclude<LiveVerdict, { status: "live" }> | { status: "live"; url: string; articleId: string }> {
   let parsed: URL;
@@ -383,8 +401,29 @@ export function orderChildren(children: { loc: string; lastmod: string | null }[
 
 export type SiteOutcome = { websiteId: string; found: Found[]; requests: number };
 
-/** The article's section headings, read from the database only when a page needs confirming. */
-async function headingsOf(articleIds: string[]): Promise<Map<string, string[]>> {
+/**
+ * The discovery pass's limits (checkSite with `discover`), per website and
+ * run, on top of what the steps before it used: the home page, the feed
+ * attempts, a blog index and the candidate pages together never pass
+ * `requests`. Each request is cut at 8 s by fetchWithinScope.
+ */
+export const LIVE_DISCOVERY_LIMITS = {
+  /** Every discovery request for one website: home page, feeds, blog index, candidate pages. */
+  requests: 20,
+  /** Feed addresses tried (announced ones, then FEED_PATHS); the first that parses is used. */
+  feedAttempts: 4,
+  /** Blog index pages tried; the first that answers is used. */
+  blogIndexes: 2,
+  /** Candidate pages fetched per article from what discovery found. */
+  candidatesPerArticle: 2,
+  /** Newest unmatched links (feed first, then blog index, then home page) checked against every article still missing. */
+  freshPages: 4,
+  /** A feed larger than this is cut; its complete items are still read. */
+  feedBytes: 1_000_000,
+};
+
+/** What a page is compared with, read from the database only when a page needs confirming. */
+async function factsOf(articleIds: string[]): Promise<Map<string, { headings: string[]; fingerprint: string[] }>> {
   if (articleIds.length === 0) return new Map();
   const rows = await db
     .select({
@@ -393,11 +432,21 @@ async function headingsOf(articleIds: string[]): Promise<Map<string, string[]>> 
     })
     .from(articles)
     .where(inArray(articles.id, articleIds));
-  return new Map(rows.map((row) => [row.id, articleHeadings(row.body)]));
+  return new Map(rows.map((row) => [row.id, { headings: articleHeadings(row.body), fingerprint: fingerprint(row.body) }]));
 }
 
+export type CheckSiteOptions = {
+  /**
+   * Also look where a new post shows first - the RSS / Atom feed, the blog
+   * index and the home page's newest links (live-discovery.ts) - once the
+   * daily steps found nothing more. For the Free waiting-article check;
+   * the daily run leaves it off and makes exactly the requests it always did.
+   */
+  discover?: boolean;
+};
+
 /** Looks for the website's articles on the website. Never throws for the site's answers. */
-export async function checkSite(site: LiveSite, deps: LiveCheckDeps = {}, limits = LIVE_CHECK_LIMITS): Promise<SiteOutcome> {
+export async function checkSite(site: LiveSite, deps: LiveCheckDeps = {}, limits = LIVE_CHECK_LIMITS, options: CheckSiteOptions = {}): Promise<SiteOutcome> {
   const outcome: SiteOutcome = { websiteId: site.websiteId, found: [], requests: 0 };
   let scope: SiteScope;
   try {
@@ -407,36 +456,25 @@ export async function checkSite(site: LiveSite, deps: LiveCheckDeps = {}, limits
   }
   const fetchPage = deps.fetch ?? fetchWithinScope;
   const remaining = new Map(site.articles.slice(0, limits.articlesPerSite).map((article) => [article.id, article]));
-  const headings = await headingsOf([...remaining.keys()]);
+  const facts = await factsOf([...remaining.keys()]);
+  const factsFor = (article: { id: string; title: string }): ArticleFacts & { id: string } => ({
+    id: article.id,
+    title: article.title,
+    headings: facts.get(article.id)?.headings ?? [],
+    fingerprint: facts.get(article.id)?.fingerprint ?? [],
+  });
   const fetched = new Set<string>();
   const confirm = async (article: LiveArticle, url: string, via: FoundVia) => {
     fetched.add(url);
     outcome.requests += 1;
-    const verdict = await confirmLive(url, scope, { title: article.title, headings: headings.get(article.id) ?? [] }, deps);
+    const verdict = await confirmLive(url, scope, factsFor(article), deps);
     if (verdict.status !== "live") return false;
     outcome.found.push({ articleId: article.id, url: verdict.url, via });
     remaining.delete(article.id);
     return true;
   };
 
-  // 1. The address we already know. A WordPress draft's preview address is tried without its preview parameters.
-  let known = 0;
-  for (const article of [...remaining.values()]) {
-    if (known >= limits.knownUrls) break;
-    if (!article.publishedUrl || !/^https?:\/\//i.test(article.publishedUrl)) continue;
-    let url: string;
-    try {
-      url = cleanUrl(article.publishedUrl);
-    } catch {
-      continue;
-    }
-    if (!inScope(url, scope) || isHome(url)) continue;
-    known += 1;
-    await confirm(article, url, "published_url");
-  }
-  if (remaining.size === 0) return outcome;
-
-  // Candidates per article, best first, from the site's own post list and then its sitemaps.
+  // Candidates per article, best first, from the site's own post list and then its sitemaps (and discovery's sources).
   const candidates = new Map<string, { url: string; via: FoundVia; rank: number }[]>();
   const offer = (url: string, title: string | null, via: FoundVia) => {
     if (!inScope(url, scope) || isPreviewUrl(url)) return;
@@ -451,103 +489,224 @@ export async function checkSite(site: LiveSite, deps: LiveCheckDeps = {}, limits
       candidates.set(article.id, list);
     }
   };
-
-  // 2. site_posts: read daily from a WordPress site's public API, no request needed.
-  const listed = await db.select({ url: sitePosts.url, title: sitePosts.title }).from(sitePosts).where(eq(sitePosts.websiteId, site.websiteId));
-  for (const post of listed) offer(post.url, post.title, "site_posts");
-
-  // 3. Sitemaps, only while some article still has no candidate.
-  const oldest = Math.min(...[...remaining.values()].map((article) => Date.parse(article.createdAt) || Date.now()));
-  const fresh: { url: string; at: number }[] = [];
   const uncovered = () => [...remaining.keys()].some((id) => !(candidates.get(id) ?? []).some((entry) => entry.rank === 0));
-  if (uncovered()) {
-    const queue: string[] = [];
-    const seen = new Set<string>();
-    const push = (url: string | null) => {
-      if (!url) return;
-      try {
-        const absolute = new URL(url, scope.origin).toString();
-        if (inScope(absolute, scope) && !seen.has(absolute) && !/\.gz$/i.test(new URL(absolute).pathname)) {
-          seen.add(absolute);
-          queue.push(absolute);
-        }
-      } catch {
-        // Not an address.
-      }
-    };
-    outcome.requests += 1;
-    const robots = await fetchPage(`${scope.origin}/robots.txt`, scope, { maxBytes: 64 * 1024, readBody: () => true }, deps);
-    if (robots.ok && robots.body && !/<html/i.test(robots.body.slice(0, 500))) robotsSitemaps(robots.body).forEach(push);
-    push(site.sitemapUrl);
-    for (const path of ["/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml"]) push(`${scope.origin}${path}`);
 
-    let files = 0;
-    let urls = 0;
-    while (queue.length > 0 && files < limits.sitemapFiles && urls < limits.sitemapUrls && uncovered()) {
-      const next = queue.shift()!;
-      files += 1;
-      outcome.requests += 1;
-      const doc = await fetchPage(next, scope, { maxBytes: SITEMAP_BYTES, readBody: () => true }, deps);
-      if (!doc.ok || !doc.body || !/<(urlset|sitemapindex)\b/i.test(doc.body)) continue;
-      const entries = extractLocs(doc.body);
-      if (isSitemapIndex(doc.body)) {
-        // Children go first: the post sitemaps are where articles are.
-        const children = orderChildren(entries);
-        for (const child of children.reverse()) {
-          try {
-            const absolute = new URL(child, scope.origin).toString();
-            if (inScope(absolute, scope) && !seen.has(absolute) && !/\.gz$/i.test(new URL(absolute).pathname)) {
-              seen.add(absolute);
-              queue.unshift(absolute);
-            }
-          } catch {
-            // Skipped.
-          }
-        }
+  /* The daily steps, exactly as they have always run. */
+  const daily = async () => {
+    // 1. The address we already know. A WordPress draft's preview address is tried without its preview parameters.
+    let known = 0;
+    for (const article of [...remaining.values()]) {
+      if (known >= limits.knownUrls) break;
+      if (!article.publishedUrl || !/^https?:\/\//i.test(article.publishedUrl)) continue;
+      let url: string;
+      try {
+        url = cleanUrl(article.publishedUrl);
+      } catch {
         continue;
       }
-      for (const entry of entries) {
-        if (urls >= limits.sitemapUrls) break;
-        urls += 1;
-        offer(entry.loc, null, "sitemap");
-        const at = entry.lastmod ? Date.parse(entry.lastmod) : Number.NaN;
-        if (at >= oldest - 24 * 3_600_000 && inScope(entry.loc, scope) && !isPreviewUrl(entry.loc) && !isHome(entry.loc)) {
-          try {
-            if (isUsefulPath(new URL(entry.loc).pathname)) fresh.push({ url: entry.loc, at });
-          } catch {
-            // Not an address.
+      if (!inScope(url, scope) || isHome(url)) continue;
+      known += 1;
+      await confirm(article, url, "published_url");
+    }
+    if (remaining.size === 0) return;
+
+    // 2. site_posts: read daily from a WordPress site's public API, no request needed.
+    const listed = await db.select({ url: sitePosts.url, title: sitePosts.title }).from(sitePosts).where(eq(sitePosts.websiteId, site.websiteId));
+    for (const post of listed) offer(post.url, post.title, "site_posts");
+
+    // 3. Sitemaps, only while some article still has no candidate.
+    const oldest = Math.min(...[...remaining.values()].map((article) => Date.parse(article.createdAt) || Date.now()));
+    const fresh: { url: string; at: number }[] = [];
+    if (uncovered()) {
+      const queue: string[] = [];
+      const seen = new Set<string>();
+      const push = (url: string | null) => {
+        if (!url) return;
+        try {
+          const absolute = new URL(url, scope.origin).toString();
+          if (inScope(absolute, scope) && !seen.has(absolute) && !/\.gz$/i.test(new URL(absolute).pathname)) {
+            seen.add(absolute);
+            queue.push(absolute);
+          }
+        } catch {
+          // Not an address.
+        }
+      };
+      outcome.requests += 1;
+      const robots = await fetchPage(`${scope.origin}/robots.txt`, scope, { maxBytes: 64 * 1024, readBody: () => true }, deps);
+      if (robots.ok && robots.body && !/<html/i.test(robots.body.slice(0, 500))) robotsSitemaps(robots.body).forEach(push);
+      push(site.sitemapUrl);
+      for (const path of ["/sitemap.xml", "/sitemap_index.xml", "/wp-sitemap.xml"]) push(`${scope.origin}${path}`);
+
+      let files = 0;
+      let urls = 0;
+      while (queue.length > 0 && files < limits.sitemapFiles && urls < limits.sitemapUrls && uncovered()) {
+        const next = queue.shift()!;
+        files += 1;
+        outcome.requests += 1;
+        const doc = await fetchPage(next, scope, { maxBytes: SITEMAP_BYTES, readBody: () => true }, deps);
+        if (!doc.ok || !doc.body || !/<(urlset|sitemapindex)\b/i.test(doc.body)) continue;
+        const entries = extractLocs(doc.body);
+        if (isSitemapIndex(doc.body)) {
+          // Children go first: the post sitemaps are where articles are.
+          const children = orderChildren(entries);
+          for (const child of children.reverse()) {
+            try {
+              const absolute = new URL(child, scope.origin).toString();
+              if (inScope(absolute, scope) && !seen.has(absolute) && !/\.gz$/i.test(new URL(absolute).pathname)) {
+                seen.add(absolute);
+                queue.unshift(absolute);
+              }
+            } catch {
+              // Skipped.
+            }
+          }
+          continue;
+        }
+        for (const entry of entries) {
+          if (urls >= limits.sitemapUrls) break;
+          urls += 1;
+          offer(entry.loc, null, "sitemap");
+          const at = entry.lastmod ? Date.parse(entry.lastmod) : Number.NaN;
+          if (at >= oldest - 24 * 3_600_000 && inScope(entry.loc, scope) && !isPreviewUrl(entry.loc) && !isHome(entry.loc)) {
+            try {
+              if (isUsefulPath(new URL(entry.loc).pathname)) fresh.push({ url: entry.loc, at });
+            } catch {
+              // Not an address.
+            }
           }
         }
       }
     }
-  }
 
-  // 4. Each candidate confirmed by the page itself.
-  let pages = 0;
-  for (const article of [...remaining.values()]) {
-    const list = (candidates.get(article.id) ?? []).sort((a, b) => a.rank - b.rank).slice(0, limits.candidatesPerArticle);
-    for (const candidate of list) {
-      if (pages >= limits.pagesPerSite) return outcome;
-      pages += 1;
-      if (await confirm(article, candidate.url, candidate.via)) break;
+    // 4. Each candidate confirmed by the page itself.
+    let pages = 0;
+    for (const article of [...remaining.values()]) {
+      const list = (candidates.get(article.id) ?? []).sort((a, b) => a.rank - b.rank).slice(0, limits.candidatesPerArticle);
+      for (const candidate of list) {
+        if (pages >= limits.pagesPerSite) return;
+        pages += 1;
+        if (await confirm(article, candidate.url, candidate.via)) break;
+      }
     }
-  }
 
-  // 5. Still missing: the newest pages the sitemap lists since the article was written (a new title, a new slug),
-  //    each checked against every article still looked for.
-  let freshFetched = 0;
-  for (const entry of fresh.sort((a, b) => b.at - a.at)) {
-    if (remaining.size === 0 || freshFetched >= limits.freshPages) break;
-    if (fetched.has(entry.url)) continue;
-    fetched.add(entry.url);
-    freshFetched += 1;
-    outcome.requests += 1;
-    const looked = [...remaining.values()].map((article) => ({ id: article.id, title: article.title, headings: headings.get(article.id) ?? [] }));
-    const verdict = await confirmAny(entry.url, scope, looked, deps);
-    if (verdict.status !== "live") continue;
-    outcome.found.push({ articleId: verdict.articleId, url: verdict.url, via: "sitemap" });
-    remaining.delete(verdict.articleId);
-  }
+    // 5. Still missing: the newest pages the sitemap lists since the article was written (a new title, a new slug),
+    //    each checked against every article still looked for.
+    let freshFetched = 0;
+    for (const entry of fresh.sort((a, b) => b.at - a.at)) {
+      if (remaining.size === 0 || freshFetched >= limits.freshPages) break;
+      if (fetched.has(entry.url)) continue;
+      fetched.add(entry.url);
+      freshFetched += 1;
+      outcome.requests += 1;
+      const verdict = await confirmAny(entry.url, scope, [...remaining.values()].map(factsFor), deps);
+      if (verdict.status !== "live") continue;
+      outcome.found.push({ articleId: verdict.articleId, url: verdict.url, via: "sitemap" });
+      remaining.delete(verdict.articleId);
+    }
+  };
+
+  /*
+    Discovery (Free waiting articles, live-discovery.ts): where a new post
+    shows first. One budget for every request it makes, one at a time.
+  */
+  const discover = async () => {
+    const budget = LIVE_DISCOVERY_LIMITS;
+    let spent = 0;
+    const get = async (url: string, maxBytes: number, readBody: (type: string) => boolean) => {
+      if (spent >= budget.requests) return null;
+      spent += 1;
+      outcome.requests += 1;
+      fetched.add(url);
+      return fetchPage(url, scope, { maxBytes, readBody }, deps);
+    };
+    /** Newest-first addresses no article matched by slug or title: each checked against every article still missing. */
+    const pool: { url: string; via: FoundVia }[] = [];
+    const remember = (url: string, via: FoundVia) => {
+      if (!pool.some((entry) => entry.url === url)) pool.push({ url, via });
+    };
+
+    const home = await get(`${scope.origin}/`, PAGE_BYTES, (type) => /html/i.test(type));
+    const homeHtml = home?.ok && home.body ? home.body : null;
+    const homeUrl = home?.ok ? home.finalUrl : `${scope.origin}/`;
+    if (homeHtml && !inScope(homeUrl, scope)) return;
+
+    // (a) The feed: announced on the home page, else the usual addresses. The first that parses is read.
+    const feeds = [...(homeHtml ? feedLinks(homeHtml, homeUrl) : []), ...FEED_PATHS.map((path) => `${scope.origin}${path}`)]
+      .filter((url, index, all) => inScope(url, scope) && all.indexOf(url) === index)
+      .slice(0, budget.feedAttempts);
+    for (const url of feeds) {
+      const doc = await get(url, budget.feedBytes, () => true);
+      if (!doc) break;
+      if (!doc.ok || !doc.body) continue;
+      const items = parseFeed(doc.body, doc.finalUrl);
+      if (!items) continue;
+      for (const item of items) {
+        if (!inScope(item.url, scope) || isPreviewUrl(item.url) || isHome(item.url)) continue;
+        offer(item.url, item.title, "feed");
+        remember(item.url, "feed");
+      }
+      break;
+    }
+
+    // (b) The blog index: the home page's link to it, else /blog.
+    if (uncovered()) {
+      const indexes = [...(homeHtml ? blogIndexLinks(homeHtml, homeUrl, scope) : []), `${scope.origin}/blog`]
+        .filter((url, index, all) => all.indexOf(url) === index && !fetched.has(url))
+        .slice(0, budget.blogIndexes);
+      for (const url of indexes) {
+        const page = await get(url, PAGE_BYTES, (type) => /html/i.test(type));
+        if (!page) break;
+        if (!page.ok || !page.body) continue;
+        const links = internalLinks(page.body, page.finalUrl, scope);
+        if (links.length === 0) continue;
+        for (const link of links) {
+          offer(link.url, link.text || null, "blog_index");
+          remember(link.url, "blog_index");
+        }
+        break;
+      }
+    }
+
+    // (c) The home page's own newest links.
+    if (homeHtml) {
+      for (const link of internalLinks(homeHtml, homeUrl, scope)) {
+        offer(link.url, link.text || null, "homepage");
+        remember(link.url, "homepage");
+      }
+    }
+
+    // Candidates matched by slug or title, confirmed by the page.
+    for (const article of [...remaining.values()]) {
+      const list = (candidates.get(article.id) ?? [])
+        .filter((candidate) => !fetched.has(candidate.url))
+        .sort((a, b) => a.rank - b.rank)
+        .slice(0, budget.candidatesPerArticle);
+      for (const candidate of list) {
+        if (spent >= budget.requests) return;
+        spent += 1;
+        if (await confirm(article, candidate.url, candidate.via)) break;
+      }
+    }
+
+    // Still missing: the newest links, each checked against every article (a new title, a new slug: the fingerprint).
+    let freshFetched = 0;
+    for (const entry of pool) {
+      if (remaining.size === 0 || freshFetched >= budget.freshPages || spent >= budget.requests) break;
+      if (fetched.has(entry.url)) continue;
+      fetched.add(entry.url);
+      freshFetched += 1;
+      spent += 1;
+      outcome.requests += 1;
+      const verdict = await confirmAny(entry.url, scope, [...remaining.values()].map(factsFor), deps);
+      if (verdict.status !== "live") continue;
+      outcome.found.push({ articleId: verdict.articleId, url: verdict.url, via: entry.via });
+      remaining.delete(verdict.articleId);
+    }
+  };
+
+  await daily();
+  if (options.discover && remaining.size > 0) await discover();
   return outcome;
 }
 
@@ -624,10 +783,15 @@ export async function markLive(found: { articleId: string; websiteId: string; ur
 }
 
 /** Checks a batch of websites side by side (different hosts), and records what was found. */
-export async function checkSites(sites: LiveSite[], deps: LiveCheckDeps = {}, now: Date = new Date()): Promise<{ sites: number; found: number; requests: number }> {
+export async function checkSites(
+  sites: LiveSite[],
+  deps: LiveCheckDeps = {},
+  now: Date = new Date(),
+  options: CheckSiteOptions = {},
+): Promise<{ sites: number; found: number; requests: number }> {
   const outcomes = await Promise.all(
     sites.map((site) =>
-      checkSite(site, deps).catch((error) => {
+      checkSite(site, deps, LIVE_CHECK_LIMITS, options).catch((error) => {
         console.error("[live-check] website check failed", site.websiteId, error);
         return { websiteId: site.websiteId, found: [], requests: 0 } as SiteOutcome;
       }),
