@@ -28,6 +28,7 @@ import {
   ScrollText,
   Send,
   Share2,
+  Sparkles,
   ShieldAlert,
   TicketPercent,
   UserCheck,
@@ -150,6 +151,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: PanelsTopLeft,
         keywords: ["website", "redesign", "build", "quote", "service", "order", "fulfil"],
         description: "Website builds and redesigns: quote, price and deliver",
+      },
+      {
+        href: "/admin/opportunities",
+        label: "Website opportunities",
+        icon: Sparkles,
+        keywords: ["website improvements", "screenshots", "upsell", "findings", "before after", "funnel"],
+        description: "Website improvements RepGet found for customers: previews, switches, prices and the funnel",
       },
       {
         href: "/admin/service-orders",
