@@ -4,7 +4,7 @@ import { eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { recordAdminAction } from "@/lib/admin/audit";
-import { failedArticleDismissedKey, openFailedArticles } from "@/lib/admin/failed-articles";
+import { failedArticleDismissedKey, openFailedArticles, type FailedArticleScope } from "@/lib/admin/failed-articles";
 import { requireAdmin } from "@/lib/admin/guard";
 import { isUuid } from "@/lib/blog/engagement";
 import { db } from "@/lib/db";
@@ -70,10 +70,15 @@ export async function dismissFailedArticle(articleId: string): Promise<Answer> {
   return { ok: true };
 }
 
-/** Every open failed article at once: the notice on Articles and the overview's row. */
-export async function dismissAllFailedArticles(): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
+/**
+ * Every open failed article in a scope at once, so the button clears exactly
+ * what its line counts: "recent" for the Articles notice (the menu badge's 30
+ * days), "all" for the overview's row (every open failure).
+ */
+export async function dismissAllFailedArticles(scope: FailedArticleScope = "all"): Promise<{ ok: true; count: number } | { ok: false; error: string }> {
   const admin = await requireAdmin();
-  const open = await openFailedArticles(500);
+  if (scope !== "recent" && scope !== "all") return { ok: false, error: "Unknown set of failures." };
+  const open = await openFailedArticles(500, scope);
   if (open.length === 0) return { ok: true, count: 0 };
   const rows = (await articlesByIds(open.map((article) => article.id))).filter((row) => row.status === "failed");
   await dismiss(rows, admin.email);

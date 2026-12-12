@@ -101,9 +101,10 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
       href: "/admin/articles?status=failed",
       icon: FileWarning,
       tone: "danger",
-      detail: "Generation failed",
+      // Every open failure, not only the menu badge's last 30 days: Dismiss all here clears exactly these.
+      detail: "Generation failed - all open failures, any date",
       // Cleared from here in one click (client, 2026-12-12; lib/admin/failed-articles.ts).
-      action: attention.failedArticles ? <DismissFailedArticles count={attention.failedArticles} /> : undefined,
+      action: attention.failedArticles ? <DismissFailedArticles count={attention.failedArticles} scope="all" /> : undefined,
     },
     { label: "Failed payments", count: attention.failedPayments, href: `/admin/payments?status=failed&paid=${FAILED_PAYMENTS_RANGE}`, icon: CreditCard, tone: "danger", detail: "Charges that failed in the last 30 days" },
     { label: "Past-due subscriptions", count: attention.pastDue, href: "/admin/organizations?status=past_due", icon: CreditCard, tone: "warning", detail: "Payment overdue" },

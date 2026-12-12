@@ -106,6 +106,20 @@ describe("dismissing every failed article at once", () => {
     expect(await dismissAllFailedArticles()).toEqual({ ok: true, count: 0 });
   });
 
+  it("from the Articles notice clears exactly the badge's 30 days, leaving older failures to the overview", async () => {
+    const recent = await failedArticle();
+    const old = await failedArticle(60 * 24 * 40);
+    expect(await waiting()).toBe(1);
+    expect(await dismissAllFailedArticles("recent")).toEqual({ ok: true, count: 1 });
+    expect(await waiting()).toBe(0);
+    expect(await audit(recent)).toEqual(["article.failure_dismissed"]);
+    expect(await audit(old)).toEqual([]);
+    expect((await getAttention()).failedArticles).toBe(1);
+    // The overview's button covers what the overview counts: every open failure.
+    expect(await dismissAllFailedArticles("all")).toEqual({ ok: true, count: 1 });
+    expect((await getAttention()).failedArticles).toBe(0);
+  });
+
   it("is for administrators only", async () => {
     const id = await failedArticle();
     state.session = { user: { id: "u", email: "customer@example.test", emailVerified: true }, session: { id: "s" } };

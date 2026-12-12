@@ -6,6 +6,7 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import type { FailedArticleScope } from "@/lib/admin/failed-articles";
 import { dismissAllFailedArticles, dismissFailedArticle } from "@/lib/admin/failed-articles-actions";
 
 /**
@@ -17,15 +18,18 @@ import { dismissAllFailedArticles, dismissFailedArticle } from "@/lib/admin/fail
 
 const BUTTON = "h-7 bg-background px-2.5 text-xs";
 
-/** Every open failure at once: in the Articles notice and on the overview's row. */
-export function DismissFailedArticles({ count }: { count: number }) {
+/**
+ * Every open failure its line counts, at once: "recent" in the Articles
+ * notice (the menu badge's 30 days), "all" on the overview's row.
+ */
+export function DismissFailedArticles({ count, scope }: { count: number; scope: FailedArticleScope }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   if (count <= 0) return null;
 
   function dismiss() {
     start(async () => {
-      const result = await dismissAllFailedArticles().catch(() => null);
+      const result = await dismissAllFailedArticles(scope).catch(() => null);
       if (!result) {
         toast.error("The server did not finish this. Try again.");
         return;

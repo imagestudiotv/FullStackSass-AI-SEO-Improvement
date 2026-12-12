@@ -173,6 +173,34 @@ async function connectionOf(websiteIds: string[]): Promise<Map<string, "cms" | "
   return out;
 }
 
+// Nothing of this website's published or approved yet: a new customer waiting for their first article.
+const firstArticleSql = sql<boolean>`${articles.publishedUrl} is null and not exists (
+      select 1 from ${articles} other
+      where other.website_id = ${articles.websiteId} and other.id <> ${articles.id}
+        and (other.published_url is not null or other.status = 'published' or other.review_status = 'approved')
+    )`;
+
+/**
+ * The review queue's order, shared by the queue and "Approve & next" so the
+ * next article opened is the one listed first. For selects of `articles`
+ * left-joined to `calendar_items`.
+ *
+ * Soonest delivery first, IN THE QUERY, so nothing due is cut off a page
+ * (ticket 2026-11-19, item 4: a new client's first article was). With every
+ * article reviewed by hand (client, 2026-12-12: 30-70 a day), the one due
+ * next is the one to review next. An article with no planned moment is due
+ * from when it was written, so a first article (written to go out at once)
+ * is at the top; a first article breaks a tie.
+ */
+function reviewQueueOrder() {
+  return [
+    asc(sql`coalesce(${calendarItems.scheduledFor}, ${articles.createdAt})`),
+    desc(firstArticleSql),
+    asc(articles.createdAt),
+    asc(articles.id),
+  ];
+}
+
 /** Waiting articles on one page of the queue. */
 const QUEUE_PAGE_SIZE = 100;
 /** Approved articles listed; the count is always the true one. */
@@ -210,13 +238,6 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
     .where(eq(networkSites.acceptingLinks, true))
     .orderBy(asc(websites.domain));
 
-  // Nothing of this website's published or approved yet: a new customer waiting for their first article.
-  const firstArticleSql = sql<boolean>`${articles.publishedUrl} is null and not exists (
-        select 1 from ${articles} other
-        where other.website_id = ${articles.websiteId} and other.id <> ${articles.id}
-          and (other.published_url is not null or other.status = 'published' or other.review_status = 'approved')
-      )`;
-  const dueOrderSql = sql`coalesce(${calendarItems.scheduledFor}, ${articles.createdAt})`;
   const columns = {
     id: articles.id,
     title: articles.title,
@@ -247,20 +268,7 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
       .innerJoin(organization, eq(organization.id, websites.organizationId))
       .leftJoin(calendarItems, eq(calendarItems.id, articles.calendarItemId))
       .where(where)
-      /*
-        Soonest delivery first, IN THE QUERY, so nothing due is cut off a page
-        (ticket 2026-11-19, item 4: a new client's first article was). With
-        every article reviewed by hand (client, 2026-12-12: 30-70 a day), the
-        one due next is the one to review next. An article with no planned
-        moment is due from when it was written, so a first article (written
-        to go out at once) is at the top; a first article breaks a tie.
-      */
-      .orderBy(
-        asc(dueOrderSql),
-        desc(firstArticleSql),
-        asc(articles.createdAt),
-        asc(articles.id),
-      );
+      .orderBy(...reviewQueueOrder());
 
   // What waits, per website: the filter, its total and the true count, in one read.
   const waitingBySite = await db
@@ -709,7 +717,7 @@ export async function nextArticleToReview(currentId: string): Promise<string | n
     .from(articles)
     .leftJoin(calendarItems, eq(calendarItems.id, articles.calendarItemId))
     .where(and(waitingForReviewSql, /^[0-9a-f-]{36}$/i.test(currentId) ? ne(articles.id, currentId) : undefined))
-    .orderBy(asc(sql`coalesce(${calendarItems.scheduledFor}, ${articles.createdAt})`), asc(articles.createdAt), asc(articles.id))
+    .orderBy(...reviewQueueOrder())
     .limit(1);
   return row?.id ?? null;
 }

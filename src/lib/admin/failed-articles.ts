@@ -26,6 +26,18 @@ export const FAILED_ARTICLES_WHAT = "failed in the last 30 days";
 /** How far back the menu badge counts failures (the overview counts them all). */
 export const FAILED_ARTICLE_DAYS = 30;
 
+/**
+ * Which failures a "Dismiss all" covers, so it clears exactly what its line
+ * counts: "recent" the menu badge's (and the Articles notice's) last 30
+ * days, "all" the overview's every open failure.
+ */
+export type FailedArticleScope = "recent" | "all";
+
+/** The start of the badge's window: failures updated since then count in the menu. */
+export function recentFailureSince(now: Date = new Date()): Date {
+  return new Date(now.getTime() - FAILED_ARTICLE_DAYS * 86_400_000);
+}
+
 /** True for an article whose current failure an administrator dismissed. */
 function dismissedSql(): SQL<boolean> {
   return sql<boolean>`exists (
@@ -54,12 +66,16 @@ export async function dismissedFailedArticles(articleIds: string[]): Promise<Set
   return new Set(rows.map((row) => row.id));
 }
 
-/** The open failed articles, newest failure first (Dismiss all). */
-export async function openFailedArticles(limit = 500): Promise<{ id: string; title: string; websiteId: string }[]> {
+/** The open failed articles in a scope, newest failure first (Dismiss all). */
+export async function openFailedArticles(
+  limit = 500,
+  scope: FailedArticleScope = "all",
+  now: Date = new Date(),
+): Promise<{ id: string; title: string; websiteId: string }[]> {
   return db
     .select({ id: articles.id, title: articles.title, websiteId: articles.websiteId })
     .from(articles)
-    .where(openFailedArticleSql())
+    .where(openFailedArticleSql(scope === "recent" ? recentFailureSince(now) : undefined))
     .orderBy(sql`${articles.updatedAt} desc`)
     .limit(limit);
 }

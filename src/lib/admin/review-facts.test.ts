@@ -122,6 +122,21 @@ describe("the review queue, soonest delivery first", () => {
     expect((await getReviewQueue()).articles.map((row) => row.id)).toEqual([unplanned.id, planned.id]);
   });
 
+  it("opens next exactly the article the queue lists first, the first-article tie-break included", async () => {
+    const established = await seedWebsite(test);
+    await test.db.insert(articles).values({ websiteId: established.websiteId, title: "Live", status: "published", createdAt: new Date(Date.now() - 86400_000) });
+    const newcomer = await seedWebsite(test);
+    const due = new Date(Date.now() + 2 * HOUR);
+    const [item1] = await test.db.insert(calendarItems).values({ websiteId: established.websiteId, title: `T ${randomUUID()}`, scheduledFor: due, status: "generated" }).returning();
+    const [item2] = await test.db.insert(calendarItems).values({ websiteId: newcomer.websiteId, title: `T ${randomUUID()}`, scheduledFor: due, status: "generated" }).returning();
+    // Same due moment; the established site's article was written first, the newcomer's is its first article.
+    await test.db.insert(articles).values({ websiteId: established.websiteId, title: "Regular", bodyHtml: "<p>x</p>", status: "draft", reviewStatus: "pending", calendarItemId: item1.id, createdAt: new Date(Date.now() - 3 * HOUR) });
+    const [first] = await test.db.insert(articles).values({ websiteId: newcomer.websiteId, title: "First", bodyHtml: "<p>x</p>", status: "draft", reviewStatus: "pending", calendarItemId: item2.id, createdAt: new Date(Date.now() - HOUR) }).returning();
+    const listed = (await getReviewQueue()).articles.filter((row) => !row.approvedCurrent);
+    expect(listed[0].id).toBe(first.id);
+    expect(await nextArticleToReview(randomUUID())).toBe(listed[0].id);
+  });
+
   it("answers null when nothing else is waiting", async () => {
     const { websiteId } = await seedWebsite(test);
     const only = await waiting(websiteId, 5);

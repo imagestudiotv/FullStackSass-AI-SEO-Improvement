@@ -6,7 +6,7 @@ import { cookies } from "next/headers";
 import { requireAdmin } from "@/lib/admin/guard";
 import { waitingForReviewSql } from "@/lib/admin/review-queue-sql";
 import { FAILED_ANALYSIS_WHAT, openFailedAnalysisSql } from "@/lib/admin/failed-analysis";
-import { FAILED_ARTICLES_WHAT, openFailedArticleSql } from "@/lib/admin/failed-articles";
+import { FAILED_ARTICLES_WHAT, openFailedArticleSql, recentFailureSince } from "@/lib/admin/failed-articles";
 import { failedPostSql, failedVideoSql } from "@/lib/admin/social-posting";
 import { missingPlacements } from "@/lib/backlinks/placements";
 import { db } from "@/lib/db";
@@ -60,8 +60,6 @@ import { assembleBadges, type AdminBadges, type BadgeNoticeItem, type BadgePart,
 type Seen = Partial<Record<SeenPath, Date>>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Failures older than this are history: without an end, one could never clear. */
-const FAILED_DAYS = 30;
 /** Never opened on this browser: what arrived in the last day is new. */
 const FIRST_LOOK_MS = DAY_MS;
 
@@ -162,7 +160,7 @@ export const WAITING_SOURCES: WaitingSource[] = [
     what: FAILED_ARTICLES_WHAT,
     // Not the ones an administrator dismissed (client, 2026-12-12; lib/admin/failed-articles.ts).
     count: (now) =>
-      one(db.select({ n: count() }).from(articles).where(openFailedArticleSql(new Date(now.getTime() - FAILED_DAYS * DAY_MS)))),
+      one(db.select({ n: count() }).from(articles).where(openFailedArticleSql(recentFailureSince(now)))),
   },
   {
     // Explained on the page itself (owner, 2026-11-27: "1" on Websites he could not explain).

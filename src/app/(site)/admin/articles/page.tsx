@@ -96,7 +96,7 @@ export default async function AdminArticlesPage({
         page="Articles"
         items={notice}
         note="Dismissing hides a failure from the menu and the overview only: the article is not changed, and a new failure counts again."
-        actions={{ [FAILED_ARTICLES_WHAT]: (count) => <DismissFailedArticles count={count} /> }}
+        actions={{ [FAILED_ARTICLES_WHAT]: (count) => <DismissFailedArticles count={count} scope="recent" /> }}
       />
 
       {/*
