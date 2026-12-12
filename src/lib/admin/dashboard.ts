@@ -3,6 +3,7 @@ import "server-only";
 import { and, count, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 
 import { openFailedAnalysisSql } from "@/lib/admin/failed-analysis";
+import { openFailedArticleSql } from "@/lib/admin/failed-articles";
 import { requireAdmin } from "@/lib/admin/guard";
 import { waitingForReviewSql } from "@/lib/admin/review-queue-sql";
 import { sinceFrom } from "@/lib/admin/shared";
@@ -74,7 +75,8 @@ export async function getAttention(): Promise<Attention> {
             .where(waitingForReviewSql),
         ),
       ),
-      settle(() => one(db.select({ n: count() }).from(articles).where(eq(articles.status, "failed")))),
+      // Not the ones an administrator dismissed (client, 2026-12-12; lib/admin/failed-articles.ts).
+      settle(() => one(db.select({ n: count() }).from(articles).where(openFailedArticleSql()))),
       // The same predicate Network Operations uses for "not drained", minus live in-flight sends (normal).
       settle(() =>
         one(
