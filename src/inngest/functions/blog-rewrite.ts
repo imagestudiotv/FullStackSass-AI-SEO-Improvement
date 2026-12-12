@@ -81,7 +81,7 @@ export const blogRewriteBatch = inngest.createFunction(
           await step.run("cost-cap", () =>
             endBatch(batchId, {
               status: "done",
-              error: `Stopped at the cost cap: $${(gate.spentUsd ?? 0).toFixed(2)} of $${costCapUsd.toFixed(2)} spent`,
+              error: `Stopped at the cost cap: $${("spentUsd" in gate ? gate.spentUsd : 0).toFixed(2)} of $${costCapUsd.toFixed(2)} spent`,
               skipReason: "Not started: the cost cap was reached",
             }),
           );

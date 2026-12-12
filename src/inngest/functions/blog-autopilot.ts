@@ -27,7 +27,7 @@ import {
 import { readAutopilotSettings } from "@/lib/blog/autopilot/settings";
 import { queuedTopicCount, suggestTopics } from "@/lib/blog/autopilot/suggest";
 import { bodySlices, swapPictures, translateBodyPart, translateFields, type TranslationSource } from "@/lib/blog/autopilot/translate";
-import { bodyParts, finishDraft, loadWriterContext, planArticle, writePart, type WrittenPart } from "@/lib/blog/autopilot/write";
+import { bodyParts, finishDraft, loadWriterContext, planArticle, writePart, type TopicClaim, type WrittenPart } from "@/lib/blog/autopilot/write";
 import { finishDraftV2, fixDraftV2, planArticleV2, qualityWarnings, withFirstPass, writeBodyV2, type ArticlePlanV2 } from "@/lib/blog/writer-v2/write";
 import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import { blogSiteHosts, BlogPostError } from "@/lib/blog/post-fields";
@@ -199,10 +199,11 @@ export const blogAutopilotRun = inngest.createFunction(
       saved whatever the second check says (it is a draft: a person reads it),
       with the check's findings among the run's warnings.
     */
-    async function writeV2() {
+    // The claim is passed in: a function declaration is hoisted, so the null check above does not reach inside it.
+    async function writeV2(topic: TopicClaim) {
       const plan = planned.plan as ArticlePlanV2;
       const body = await step.run("write-body-v2", async () => {
-        const result = await counted("write-body-v2", async () => writeBodyV2(claim, await loadWriterContext(asOf), plan)).catch((error: unknown) => {
+        const result = await counted("write-body-v2", async () => writeBodyV2(topic, await loadWriterContext(asOf), plan)).catch((error: unknown) => {
           if (error instanceof SpentError && error.final) throw new NonRetriableError(error.message);
           throw error;
         });
@@ -218,7 +219,7 @@ export const blogAutopilotRun = inngest.createFunction(
         const fixed = await step.run("fix-article-v2", () =>
           settle("fix-article-v2", async () => {
             const context = await loadWriterContext(asOf);
-            const result = await counted("fix-article-v2", () => fixDraftV2(claim, context, plan, first.draft, first.report.quality));
+            const result = await counted("fix-article-v2", () => fixDraftV2(topic, context, plan, first.draft, first.report.quality));
             await noteCost(runId, "fix-article-v2", result.usage.costUsd);
             const again = finishDraftV2(context, plan, result, planned.warnings, { author, shortAnswer: result.shortAnswer, now: new Date() });
             return { ...again, report: { ...again.report, quality: withFirstPass(again.report.quality, first.report.quality) }, usage: result.usage };
@@ -242,7 +243,7 @@ export const blogAutopilotRun = inngest.createFunction(
       return { draft: final.draft, report };
     }
 
-    const finished = v2 ? await writeV2() : await step.run("check-article", async () => {
+    const finished = v2 ? await writeV2(claim) : await step.run("check-article", async () => {
       // Written as the author the settings name (Admin -> Blog -> Autopilot; Dumitru Culiuc by default).
       const { author } = await readAutopilotSettings();
       const result = await finishDraft(await loadWriterContext(asOf), planned.plan, parts, planned.warnings, author);

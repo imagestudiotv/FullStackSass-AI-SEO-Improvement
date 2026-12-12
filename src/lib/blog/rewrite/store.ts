@@ -543,12 +543,12 @@ export async function discardRewrite(rewriteId: string, actor: string, now: Date
 export async function restoreRewrite(rewriteId: string, actor: string, options: { force?: boolean; now?: Date } = {}): Promise<{ restored: true } | { editedSince: true }> {
   if (!isUuid(rewriteId)) throw new BlogPostError("That rewrite no longer exists - reload the page");
   const now = options.now ?? new Date();
-  const result = await db.transaction(async (tx) => {
+  const result = await db.transaction(async (tx): Promise<{ editedSince: true } | { changed: Changed }> => {
     const found = await lockedRewrite(tx, rewriteId);
     if (found.state !== "applied") throw new BlogPostError(found.state === "restored" ? "That post's old text is already back" : "Only a rewrite that was put on the post can be undone");
     const [post] = await tx.select().from(blogPosts).where(eq(blogPosts.id, found.postId)).for("update");
     if (!post) throw new BlogPostError("The post was deleted");
-    if (post.version !== found.detail.appliedVersion && !options.force) return { editedSince: true as const };
+    if (post.version !== found.detail.appliedVersion && !options.force) return { editedSince: true };
     const revisedAt = typeof found.detail.backup?.revisedAt === "string" ? new Date(found.detail.backup.revisedAt) : null;
     await tx
       .update(blogPosts)
@@ -571,7 +571,7 @@ export async function restoreRewrite(rewriteId: string, actor: string, options: 
     );
     return { changed: { postId: post.id, locale: post.locale, slug: post.slug, live: post.status === "published" } };
   });
-  if ("editedSince" in result) return result;
+  if (!("changed" in result)) return { editedSince: true };
   afterChange(result.changed);
   return { restored: true };
 }
