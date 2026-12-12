@@ -8,10 +8,7 @@
  * `{ available: false }` and the report shows "Speed test not available yet"
  * instead of inventing a number.
  *
- * TODO(dec12-S4): wire to lib/site-intel/pagespeed.ts - one line, below:
- *   export const measureSpeed: SpeedSource = async (url) => fromPageSpeed(await runPageSpeed(url).catch(() => ({ status: "unavailable" }) as const));
- * (import { runPageSpeed } from "@/lib/site-intel/pagespeed"), then delete
- * the local PageSpeedResult copy in favour of its type. The scan starts the
+ * Wired to lib/site-intel/pagespeed.ts in release/dec12. The scan starts the
  * test alongside the crawl (run.ts) and waits at most SPEED_WAIT_MS, because
  * PSI can take up to 90 s. Any error, timeout or "unavailable" stays
  * { available: false }, so the report says "not available yet" and the
@@ -84,8 +81,19 @@ export function fromPageSpeed(result: PageSpeedResult): SpeedResult {
 /** Longest the scan waits for a speed test; it runs alongside the crawl, so this is rarely reached. */
 export const SPEED_WAIT_MS = 95_000;
 
-/** The source in use. Never throws. */
-export const measureSpeed: SpeedSource = async () => ({ available: false });
+/**
+ * The source in use: Google PageSpeed Insights through lib/site-intel/pagespeed.ts
+ * (loaded lazily, server-only). No PAGESPEED_API_KEY, an error or a failed test
+ * all answer { available: false }. Never throws.
+ */
+export const measureSpeed: SpeedSource = async (url) => {
+  try {
+    const { runPageSpeed } = await import("@/lib/site-intel/pagespeed");
+    return fromPageSpeed(await runPageSpeed(url));
+  } catch {
+    return { available: false };
+  }
+};
 
 /** A speed test that gives up after `ms`: a slow PSI answer must not hold the whole scan. Never throws. */
 export async function measureSpeedWithin(url: string, ms: number = SPEED_WAIT_MS, source: SpeedSource = measureSpeed): Promise<SpeedResult> {

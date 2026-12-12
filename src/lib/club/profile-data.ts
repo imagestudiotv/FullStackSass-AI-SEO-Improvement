@@ -21,7 +21,7 @@ export type ProfileMedia = {
   coverUrl: string | null;
   socials: Socials;
   links: ProfileLink[];
-  /** The kept originals and crops for "Reposition" (0118); absent before it. */
+  /** The kept originals and crops for "Reposition" (0117); absent before it. */
   coverSourceUrl?: string | null;
   coverCrop?: CropRect | null;
   logoSourceUrl?: string | null;

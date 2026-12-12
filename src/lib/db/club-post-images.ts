@@ -1,5 +1,5 @@
 /**
- * A Network post's photos (12 Dec 2026, migration 0118): up to
+ * A Network post's photos (12 Dec 2026, migration 0117): up to
  * NETWORK_POST_MAX_IMAGES per post (lib/club/post-rules.ts), in `position`
  * order, each the stored 1600 px WebP, its 640 px thumbnail, its size (so the
  * feed reserves the space) and optional alt text. club_posts.image_url keeps

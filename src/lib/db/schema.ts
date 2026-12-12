@@ -1755,7 +1755,7 @@ export const placements = pgTable("placements", {
   liveAt: timestamp("live_at"),
   removedAt: timestamp("removed_at"),
   /*
-    Backlink matching v2 (migration 0121, lib/backlinks/v2): where and why a
+    Backlink matching v2 (migration 0120, lib/backlinks/v2): where and why a
     v2 link was placed, and what the monthly re-check found. Null on every
     placement made without it.
   */
@@ -4407,7 +4407,7 @@ export const socialSuggestions = pgTable(
     postedUrl: text("posted_url"),
     error: text("error"),
     postedAt: timestamp("posted_at"),
-    /* --- Dec 12 social formats (0120) --- */
+    /* --- Dec 12 social formats (0119) --- */
     /** A Pin's alt text, written by the AI with the post and editable on review; null = the title (as before). */
     altText: text("alt_text"),
     ...timestamps,
@@ -4634,7 +4634,7 @@ export const videoIdeas = pgTable(
     /** NativeAudioSelection for Instagram; the video sent there then has no RepGet music (altVideoUrl). */
     nativeAudio: jsonb("native_audio"),
     altVideoUrl: text("alt_video_url"),
-    /* --- Dec 12 social formats (0120; lib/social/capabilities.ts) --- */
+    /* --- Dec 12 social formats (0119; lib/social/capabilities.ts) --- */
     /** A Pin's alt text, written by the AI with the caption and editable in Review & publish; null = from the title. */
     altText: text("alt_text"),
     /** A carousel's slides as a slideshow Short (YouTube; lib/video/slideshow.ts), made when first needed. */
@@ -5179,7 +5179,7 @@ export const clubProfiles = pgTable(
     socials: jsonb("socials").$type<Record<string, string>>(),
     /** "Other website links" (Label | https://...): 4 on Free, 8 on Pro (lib/club/socials.ts). */
     links: jsonb("links").$type<{ label: string; url: string }[]>(),
-    /** 12 Dec 2026 (0118): the uploaded cover's original (WebP, at most 2880 px wide) and the chosen crop, for "Reposition". */
+    /** 12 Dec 2026 (0117): the uploaded cover's original (WebP, at most 2880 px wide) and the chosen crop, for "Reposition". */
     coverSourceUrl: text("cover_source_url"),
     coverCrop: jsonb("cover_crop").$type<{ x: number; y: number; width: number; height: number }>(),
     /** The same for the logo (a square crop of the original). */
@@ -5387,13 +5387,13 @@ export * from "./club-growth-tables";
 export * from "./club-profile-tables";
 
 /* ------------------------------------------------------------------------- */
-/* Network, 12 Dec 2026 ticket (0118): a post's photos, up to 10, in order.   */
+/* Network, 12 Dec 2026 ticket (0117): a post's photos, up to 10, in order.   */
 /* club_posts.image_url keeps the first one for older readers.                */
 /* ------------------------------------------------------------------------- */
 export * from "./club-post-images";
 
 /* ------------------------------------------------------------------------- */
-/* Website improvement opportunities (12 Dec ticket, migration 0119;         */
+/* Website improvement opportunities (12 Dec ticket, migration 0118;         */
 /* lib/opportunities)                                                        */
 /* ------------------------------------------------------------------------- */
 

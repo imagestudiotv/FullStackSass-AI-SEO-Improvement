@@ -65,7 +65,7 @@ export function MultiPhotoSwitch({ enabled, changed }: { enabled: boolean; chang
           </h2>
           <p className="text-sm text-muted-foreground">
             On: members pick or drop up to 10 photos per post (compressed in the browser, stored as WebP with a thumbnail) and the feed shows them as a gallery with a
-            lightbox. Off: one photo per post, as before. Posts already made keep their photos either way. Needs migration 0118.
+            lightbox. Off: one photo per post, as before. Posts already made keep their photos either way. Needs migration 0117.
           </p>
           <p className="text-xs text-muted-foreground">{changed}</p>
         </div>

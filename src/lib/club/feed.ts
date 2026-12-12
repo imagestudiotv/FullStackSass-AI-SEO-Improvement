@@ -25,7 +25,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt));
 const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
-/** A post's photos in order (club_post_images, 0118), as JSON: [] for none or a post from before the list. */
+/** A post's photos in order (club_post_images, 0117), as JSON: [] for none or a post from before the list. */
 const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
 
 export type FeedSort = "recommended" | "latest";

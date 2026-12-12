@@ -6,7 +6,7 @@ import { createTestDb, type TestDb } from "@/test/db";
 import { connectWebsite, seedWebsite } from "@/test/fixtures";
 
 /**
- * Backlink matching v2 against the real migrations (PGlite, migration 0121
+ * Backlink matching v2 against the real migrations (PGlite, migration 0120
  * included): profiles are computed and stored, the switch defaults OFF, the
  * monthly re-check marks a link missing a week apart removed and queues a
  * replacement (refunding nothing), and the customer timeline follows it to
