@@ -5,7 +5,8 @@ import { createHmac } from "node:crypto";
  * opportunities and, later, the SEO audit). One small interface, one provider
  * today: ScreenshotOne (https://screenshotone.com/docs/options/), called with
  * a SIGNED GET request so the access key alone cannot be replayed with other
- * options (https://screenshotone.com/docs/signed-requests/).
+ * options (https://screenshotone.com/docs/signed-requests/); a request too
+ * long for an address (an "after" section) goes as POST (MAX_GET_URL_LENGTH).
  *
  * NO KEYS, NO CALLS. Without SCREENSHOTONE_ACCESS_KEY and
  * SCREENSHOTONE_SECRET_KEY every capture answers { ok: false, reason:
@@ -73,11 +74,12 @@ export function screenshotKeys(env: Env = process.env): { accessKey: string; sec
  * exact query string sent, with the secret key, appended as `signature`.
  * Parameter order is kept as built: the string signed is the string sent.
  */
-export function buildScreenshotOneUrl(request: ScreenshotRequest, keys: { accessKey: string; secretKey: string }): string {
+/** The options as query parameters, in the order they are signed. */
+function screenshotOneParams(request: ScreenshotRequest, accessKey: string): URLSearchParams {
   const viewport = VIEWPORTS[request.device];
   const timeout = Math.min(90, Math.max(10, Math.round(request.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS)));
   const params = new URLSearchParams();
-  params.set("access_key", keys.accessKey);
+  params.set("access_key", accessKey);
   params.set("url", request.url);
   params.set("viewport_width", String(viewport.width));
   params.set("viewport_height", String(viewport.height));
@@ -102,9 +104,33 @@ export function buildScreenshotOneUrl(request: ScreenshotRequest, keys: { access
     params.set("scripts", request.scripts);
     params.set("scripts_wait_until", "networkidle2");
   }
-  const query = params.toString();
+  return params;
+}
+
+export function buildScreenshotOneUrl(request: ScreenshotRequest, keys: { accessKey: string; secretKey: string }): string {
+  const query = screenshotOneParams(request, keys.accessKey).toString();
   const signature = createHmac("sha256", keys.secretKey).update(query, "utf8").digest("hex");
   return `${SCREENSHOTONE_ENDPOINT}?${query}&signature=${signature}`;
+}
+
+/**
+ * Past this length a GET address is at risk with proxies and servers, and an
+ * "after" capture carries the whole section (markup and CSS) in its script.
+ * Longer requests go as POST with a JSON body: ScreenshotOne accepts that but
+ * signs only GET, so a POST carries the access key in the X-Access-Key header,
+ * unsigned (the key's "enforce signing" setting must stay off).
+ * https://screenshotone.com/docs/getting-started/
+ */
+export const MAX_GET_URL_LENGTH = 8000;
+
+/** The JSON body for a POST: the same options, with real booleans and numbers. */
+export function screenshotOneBody(request: ScreenshotRequest): Record<string, string | number | boolean> {
+  const body: Record<string, string | number | boolean> = {};
+  for (const [key, value] of screenshotOneParams(request, "").entries()) {
+    if (key === "access_key") continue;
+    body[key] = value === "true" ? true : value === "false" ? false : key !== "url" && /^\d+$/.test(value) ? Number(value) : value;
+  }
+  return body;
 }
 
 /** The biggest picture accepted from the provider. */
@@ -121,7 +147,17 @@ export function screenshotOneProvider(env: Env = process.env, fetchImpl: typeof 
       if (!keys) return { ok: false, reason: "unavailable" };
       try {
         const timeout = (request.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) + 15;
-        const response = await fetchImpl(buildScreenshotOneUrl(request, keys), { signal: AbortSignal.timeout(timeout * 1000) });
+        const signal = AbortSignal.timeout(timeout * 1000);
+        const signed = buildScreenshotOneUrl(request, keys);
+        const response =
+          signed.length <= MAX_GET_URL_LENGTH
+            ? await fetchImpl(signed, { signal })
+            : await fetchImpl(SCREENSHOTONE_ENDPOINT, {
+                method: "POST",
+                headers: { "content-type": "application/json", "x-access-key": keys.accessKey },
+                body: JSON.stringify(screenshotOneBody(request)),
+                signal,
+              });
         if (!response.ok) {
           const detail = (await response.text().catch(() => "")).slice(0, 300);
           return { ok: false, reason: "failed", error: `ScreenshotOne ${response.status}${detail ? `: ${detail}` : ""}` };

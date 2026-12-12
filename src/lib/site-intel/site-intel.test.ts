@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 
 import { buildPageSpeedUrl, parsePageSpeed, runPageSpeed, type PageSpeedCache } from "./pagespeed";
-import { buildScreenshotOneUrl, screenshotKeys, screenshotOneProvider, SCREENSHOTONE_ENDPOINT } from "./screenshot";
+import { buildScreenshotOneUrl, MAX_GET_URL_LENGTH, screenshotKeys, screenshotOneBody, screenshotOneProvider, SCREENSHOTONE_ENDPOINT } from "./screenshot";
 
 /** Screenshots (ScreenshotOne) and page speed (PageSpeed Insights v5), with the network mocked: no real call. */
 
@@ -47,6 +47,26 @@ describe("ScreenshotOne", () => {
     expect(provider.available()).toBe(false);
     expect(await provider.capture({ url: "https://example.test/", device: "desktop" })).toEqual({ ok: false, reason: "unavailable" });
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("sends a request too long for an address as POST with a JSON body and the key in a header", async () => {
+    const env = { SCREENSHOTONE_ACCESS_KEY: "a", SCREENSHOTONE_SECRET_KEY: "s" } as unknown as NodeJS.ProcessEnv;
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(new Uint8Array([1]), { headers: { "content-type": "image/jpeg" } }));
+    const provider = screenshotOneProvider(env, fetchImpl);
+    await provider.capture({ url: "https://example.test/", device: "desktop", scripts: "x" });
+    expect(fetchImpl.mock.calls[0][0]).toContain("signature=");
+    expect(fetchImpl.mock.calls[0][1]?.method).toBeUndefined();
+
+    const long = "/*" + "x".repeat(MAX_GET_URL_LENGTH) + "*/";
+    await provider.capture({ url: "https://example.test/", device: "mobile", scripts: long });
+    const [endpoint, init] = fetchImpl.mock.calls[1];
+    expect(endpoint).toBe(SCREENSHOTONE_ENDPOINT);
+    expect(init.method).toBe("POST");
+    expect(init.headers["x-access-key"]).toBe("a");
+    const body = JSON.parse(init.body);
+    expect(body).toMatchObject({ url: "https://example.test/", scripts: long, viewport_width: 390, viewport_mobile: true, full_page: false });
+    expect(body.access_key).toBeUndefined();
+    expect(screenshotOneBody({ url: "https://example.test/123", device: "desktop" }).url).toBe("https://example.test/123");
   });
 
   it("returns the image, or the provider's error", async () => {

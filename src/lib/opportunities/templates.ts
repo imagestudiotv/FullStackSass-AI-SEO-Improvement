@@ -221,12 +221,16 @@ function rgpSpot(placement){
 /**
  * Inserts the section into the live page and scrolls to it: the "after"
  * picture. An overlay (a phone menu, a speed card) is shown fixed over the
- * page instead. The markup is passed as a JSON string, never concatenated.
+ * page instead. The markup and its CSS are passed as JSON strings, never
+ * concatenated.
  */
 export function injectionScript(spec: PreviewSpec, brand: Brand, ribbon: string): string {
   const placement = spec.placement ?? DEFAULT_PLACEMENT[spec.template];
   const html = JSON.stringify(sectionHtml(spec, brand, ribbon));
+  // The section's own CSS (scoped under .rgp) goes in with it: without it the live page shows bare text.
+  const css = JSON.stringify(sectionCss(spec, brand));
   return `(function(){try{${FIND_SPOT}
+var css=document.createElement('style');css.setAttribute('data-repget-preview','');css.textContent=${css};(document.head||document.documentElement).appendChild(css);
 var wrap=document.createElement('div');wrap.innerHTML=${html};var el=wrap.firstElementChild;
 if(${JSON.stringify(placement)}==='overlay'){var veil=document.createElement('div');veil.setAttribute('style','position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto');el.style.maxWidth='980px';el.style.width='100%';el.style.borderRadius='18px';veil.appendChild(el);document.body.appendChild(veil);return;}
 var spot=rgpSpot(${JSON.stringify(placement)});spot.parent.insertBefore(el,spot.before);

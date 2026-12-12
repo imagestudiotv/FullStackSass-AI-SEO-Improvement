@@ -180,6 +180,13 @@ describe("templates", () => {
     expect(script).not.toContain("<script>alert(1)</script>");
     expect(() => new Function(script)).not.toThrow();
   });
+
+  it("brings the section's own CSS into the live page, so the after picture is styled", () => {
+    const script = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    expect(script).toContain("createElement('style')");
+    expect(script).toContain(".rgp{all:initial");
+    expect(script).toContain(".rgp .rgp-faq");
+  });
 });
 
 describe("the AI pitch", () => {
