@@ -74,7 +74,13 @@ export function dayIndex(since: Date, now: Date): number {
  * An administrator's "Articles per day" (lib/publishing/daily-cap.ts) also
  * applies: the lower of the two wins (lib/articles/pace.ts).
  */
-export function articlePace(plan: { free: boolean; perMonth: number }, day: number): ArticlePace {
+export function articlePace(plan: { free: boolean; perMonth: number; /** The Free 3-article flow is on (lib/plans/free-flow.ts). */ freeFlow?: boolean }, day: number): ArticlePace {
+  /*
+    The Free 3-article flow (Admin switch, lib/plans/free-flow.ts) decides
+    WHEN Free's next article comes - the day after the last one went live -
+    so the pace only keeps it to one a day, not one a week.
+  */
+  if (plan.free && plan.freeFlow) return { articles: 1, days: 1 };
   if (plan.free) return { articles: 1, days: FREE_DAYS_PER_ARTICLE };
   return { articles: articlesOnDay(plan.perMonth, day), days: 1 };
 }

@@ -57,7 +57,11 @@ export type NotificationType =
   /** A network backlink was found marked nofollow/sponsored/ugc on its live page. */
   | "backlink.nofollow"
   /** Backlink requests that waited too long for an automatic host: closed, their held credits free again (lib/backlinks/stalled.ts). */
-  | "backlink.released";
+  | "backlink.released"
+  /** The Free 3-article flow: a written Free article waits to be published (lib/plans/free-flow.ts). */
+  | "free_flow.article_waiting"
+  /** The Free 3-article flow: the free articles are written; tomorrow's locked article, unlock to publish. */
+  | "free_flow.unlock_next";
 
 export type NewNotification = {
   organizationId: string;

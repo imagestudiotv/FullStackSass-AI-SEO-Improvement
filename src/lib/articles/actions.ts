@@ -27,7 +27,7 @@ import {
   twoStepOffSql,
 } from "@/lib/articles/review";
 import { ArticleInFlightError, editArticle } from "@/lib/publishing/dispatch";
-import { FREE_PLAN_PUBLISH_FIRST } from "@/lib/plans/free-plan";
+import { freeHoldMessage } from "@/lib/plans/free-plan";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 
 /**
@@ -260,7 +260,9 @@ export async function generateFromCalendarItem(
   const { site } = guard.context;
 
   // Free with its written articles all waiting to be published: the next one waits too (lib/plans/free-publish-hold.ts).
-  if ((await freePublishHold(site.id)).held) return { ok: false, error: FREE_PLAN_PUBLISH_FIRST };
+  // With the Free 3-article flow on, its own rules and reason (lib/plans/free-flow.ts).
+  const hold = await freePublishHold(site.id);
+  if (hold.held) return { ok: false, error: freeHoldMessage(hold) };
 
   // Billed to the website's owner, whoever pressed the button.
   const result = await queueArticleForCalendarItem(site.id, calendarItemId);
@@ -290,7 +292,8 @@ export async function regenerateArticle(
   }
 
   // Another try writes another article: on Free, not while its written ones wait to be published.
-  if ((await freePublishHold(site.id)).held) return { ok: false, error: FREE_PLAN_PUBLISH_FIRST };
+  const hold = await freePublishHold(site.id);
+  if (hold.held) return { ok: false, error: freeHoldMessage(hold) };
 
   // This exact article, not whichever one a calendar lookup finds first.
   const result = await requeueArticle({

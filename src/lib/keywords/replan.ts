@@ -6,6 +6,8 @@ import type { PlannedArticle } from "@/lib/keywords/calendar";
 import { nextStartDay, paceFor } from "@/lib/articles/pace";
 import { dailyCapFor } from "@/lib/publishing/daily-cap";
 import { dayIndex, DAYS_PER_MONTH } from "@/lib/keywords/cadence";
+import { FREE_FLOW_PLANNED_TOPICS } from "@/lib/plans/free-flow";
+import { inFreeFlow } from "@/lib/plans/free-flow-server";
 import { articleAllowanceRule, checkLimit, UNLIMITED } from "@/lib/usage";
 
 /**
@@ -63,6 +65,27 @@ export async function articlesToPlan(
   used: number;
 }> {
   const allowance = await checkLimit(websiteId, "articles", executor);
+  /*
+    The Free 3-article flow (Admin switch, lib/plans/free-flow.ts): about
+    thirty titles, of which the first three are the free articles and the
+    rest show locked - one planning call, and no article is written for a
+    locked one. Topics already started are kept by the re-plan and counted
+    here, so the plan stays at thirty.
+  */
+  if (allowance.free && (await inFreeFlow(websiteId, executor))) {
+    const [row] = await executor
+      .select({ n: sql<number>`count(*)::int` })
+      .from(calendarItems)
+      .where(and(eq(calendarItems.websiteId, websiteId), sql`not ${unstarted}`));
+    return {
+      count: Math.max(FREE_FLOW_PLANNED_TOPICS - Number(row?.n ?? 0), 0),
+      // One a day, as the flow writes them.
+      perMonth: DAYS_PER_MONTH,
+      usedUp: false,
+      limit: allowance.limit === UNLIMITED ? "unlimited" : allowance.limit,
+      used: allowance.used,
+    };
+  }
   if (allowance.limit === UNLIMITED) {
     return {
       count: UNLIMITED_PLAN_SIZE,
@@ -95,7 +118,7 @@ export async function articlesToPlan(
 export async function planSchedule(
   websiteId: string,
   now: Date = new Date(),
-): Promise<{ everyDays: number; notBefore: Date; firstDay: number; perDay: number | null }> {
+): Promise<{ everyDays: number; notBefore: Date; firstDay: number; perDay: number | null; repeatKeywords?: boolean }> {
   const pace = await paceFor(websiteId, now);
   const allowance = await articleAllowanceRule(websiteId);
   const window = allowance.ok ? allowance.rule.window : null;
@@ -105,6 +128,11 @@ export async function planSchedule(
     firstDay: window && "since" in window ? dayIndex(window.since, now) : 0,
     // The admin's articles-per-day limit: no day planned fuller than it is written.
     perDay: await dailyCapFor(websiteId),
+    /*
+      The Free 3-article flow plans about thirty titles from Free's ten search
+      terms: a keyword may come back with a different angle (calendar.ts).
+    */
+    ...(pace?.free && (await inFreeFlow(websiteId)) ? { repeatKeywords: true } : {}),
   };
 }
 

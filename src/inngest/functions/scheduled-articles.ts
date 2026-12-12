@@ -425,6 +425,15 @@ export const scheduledArticles = inngest.createFunction(
             { step: `queue-${site.websiteId}`, websiteId: site.websiteId, organizationId: site.organizationId, waiting: hold.waiting },
             "Free website's written articles are waiting to be published - nothing new started",
           );
+          /*
+            The Free 3-article flow (lib/plans/free-flow.ts) holds for its own
+            reasons and sends its own reminders (inngest/functions/free-flow.ts):
+            not the publish-first email.
+          */
+          if (hold.flow) {
+            logger.info({ step: `queue-${site.websiteId}`, websiteId: site.websiteId, flow: hold.flow }, "Free 3-article flow - nothing new started");
+            return { queued: 0, limited: false };
+          }
           return { queued: 0, limited: false, held: hold.newestArticleId };
         }
 
