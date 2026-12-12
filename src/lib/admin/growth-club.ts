@@ -6,7 +6,7 @@ import { revalidatePath } from "next/cache";
 import { queueJob } from "@/inngest/send";
 import { recordAdminAction } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/guard";
-import { CLUB_BACKFILL_EVENT, FORCE_NOFOLLOW_CONTROL_KEY } from "@/lib/club/config";
+import { CLUB_BACKFILL_EVENT, FORCE_NOFOLLOW_CONTROL_KEY, MULTI_PHOTO_CONTROL_KEY } from "@/lib/club/config";
 import { listRecentPostsAdmin, listReportedPosts, setPostRemoved } from "@/lib/club/feed";
 import { onPostRemoved } from "@/lib/club/engage-hooks";
 import { listReportedMessages } from "@/lib/club/messages";
@@ -26,6 +26,7 @@ import type { ActionResult } from "@/lib/websites/actions";
 export async function getGrowthClubAdmin() {
   await requireAdmin();
   const [control] = await db.select().from(platformControls).where(eq(platformControls.key, FORCE_NOFOLLOW_CONTROL_KEY)).limit(1);
+  const [multiPhoto] = await db.select().from(platformControls).where(eq(platformControls.key, MULTI_PHOTO_CONTROL_KEY)).limit(1);
   const [counts] = await db
     .select({
       total: sql<number>`count(*)::int`,
@@ -45,6 +46,7 @@ export async function getGrowthClubAdmin() {
     forceNofollow: control?.enabled ?? false,
     updatedBy: control?.updatedBy ?? null,
     updatedAt: control?.updatedAt ?? null,
+    multiPhoto: { enabled: multiPhoto?.enabled ?? false, updatedBy: multiPhoto?.updatedBy ?? null, updatedAt: multiPhoto?.updatedAt ?? null },
     counts: {
       total: Number(counts?.total ?? 0),
       visible: Number(counts?.visible ?? 0),
@@ -112,6 +114,32 @@ export async function setForceNofollow(enabled: boolean): Promise<ActionResult<{
         targetId: FORCE_NOFOLLOW_CONTROL_KEY,
         summary: on ? "Forced every Network link to nofollow" : "Network links follow each profile's plan, purchase or badge again",
         detail: { key: FORCE_NOFOLLOW_CONTROL_KEY, enabled: on },
+      },
+      tx,
+    );
+  });
+  revalidatePath("/admin/growth-club");
+  return { ok: true, data: { enabled: on } };
+}
+
+/** Several photos per post (up to 10, Daniel 12 Dec 2026) on, or one photo (off, the default). */
+export async function setMultiPhoto(enabled: boolean): Promise<ActionResult<{ enabled: boolean }>> {
+  const admin = await requireAdmin();
+  const on = enabled === true;
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(platformControls)
+      .values({ key: MULTI_PHOTO_CONTROL_KEY, enabled: on, updatedBy: admin.email, updatedAt: now })
+      .onConflictDoUpdate({ target: platformControls.key, set: { enabled: on, updatedBy: admin.email, updatedAt: now } });
+    await recordAdminAction(
+      {
+        actorEmail: admin.email,
+        action: "platform.control_changed",
+        targetType: "platform_control",
+        targetId: MULTI_PHOTO_CONTROL_KEY,
+        summary: on ? "Network posts can carry up to 10 photos" : "Network posts carry one photo again",
+        detail: { key: MULTI_PHOTO_CONTROL_KEY, enabled: on },
       },
       tx,
     );

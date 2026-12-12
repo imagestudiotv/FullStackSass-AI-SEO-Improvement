@@ -15,7 +15,8 @@ import { SHOWCASE_ITEMS } from "./pay-config";
 import { planLabel, type PlanLabel } from "./plan-label";
 import { proState } from "./pro";
 import { listConnections, type Connection, type ConnectionKind } from "./profile-data";
-import { dropProfileImage, storeProfileImage, type ImageError } from "./profile-images";
+import type { CropRect } from "./profile-crop";
+import { dropProfileImage, reframeProfileImage, storeProfileImage, type ImageError } from "./profile-images";
 import { getProfileByHandle, updateClubProfile, type EditError, type ProfileEdit } from "./profiles";
 import { getContacts, listShowcase, saveContacts, saveShowcaseItem, showcaseActive, type ContactsError, type ShowcaseError } from "./showcase";
 import { cleanSocials, type SocialKey } from "./socials";
@@ -55,7 +56,7 @@ async function milestones(profileId: string): Promise<void> {
 }
 
 /** The edit form (the design's "Edit your profile"): Pro decides how many links. */
-export async function saveProfileEditAction(profileId: string, input: ProfileEdit): Promise<{ ok: true; handle: string } | (Fail<EditError> & { limit?: number })> {
+export async function saveProfileEditAction(profileId: string, input: ProfileEdit): Promise<{ ok: true; handle: string } | (Fail<EditError> & { limit?: number; index?: number; key?: string })> {
   const owner = await ownerOf(profileId);
   if ("ok" in owner) return owner;
   const pro = (await proState(profileId)).pro;
@@ -92,25 +93,70 @@ export async function uploadProfileImageAction(form: FormData): Promise<{ ok: tr
   if (!current) return { ok: false, error: "not_found" };
   const stored = await storeProfileImage(profileId, kind, form.get("file"));
   if (!stored.ok) return stored;
+  // A picture cut in the browser has no kept original: "Reposition" then works on it as it is.
   await db
     .update(clubProfiles)
-    .set(kind === "cover" ? { coverUrl: stored.url, updatedAt: new Date() } : { logoUrl: stored.url, updatedAt: new Date() })
+    .set(kind === "cover" ? { coverUrl: stored.url, coverSourceUrl: null, coverCrop: null, updatedAt: new Date() } : { logoUrl: stored.url, logoSourceUrl: null, logoCrop: null, updatedAt: new Date() })
     .where(eq(clubProfiles.id, profileId));
   await dropProfileImage(profileId, kind === "cover" ? current.coverUrl : current.logoUrl);
   return { ok: true, url: stored.url };
+}
+
+/**
+ * "Reposition" (12 Dec 2026): the logo or cover cut again from its kept
+ * original with a new crop (lib/club/profile-crop.ts), no new upload; a
+ * picture from before originals were kept is reframed within itself.
+ */
+export async function repositionProfileImageAction(profileId: string, kind: "logo" | "cover", crop: CropRect): Promise<{ ok: true; url: string } | Fail<ImageError | "not_found">> {
+  const owner = await ownerOf(profileId);
+  if ("ok" in owner) return owner;
+  const which = kind === "cover" ? "cover" : "logo";
+  const [current] = await db
+    .select({ logoUrl: clubProfiles.logoUrl, coverUrl: clubProfiles.coverUrl, logoSourceUrl: clubProfiles.logoSourceUrl, coverSourceUrl: clubProfiles.coverSourceUrl })
+    .from(clubProfiles)
+    .where(eq(clubProfiles.id, profileId))
+    .limit(1);
+  if (!current) return { ok: false, error: "not_found" };
+  const shown = which === "cover" ? current.coverUrl : current.logoUrl;
+  const source = (which === "cover" ? current.coverSourceUrl : current.logoSourceUrl) ?? shown;
+  if (!source) return { ok: false, error: "not_found" };
+  try {
+    const result = await reframeProfileImage(profileId, which, source, crop);
+    if (!result.ok) return result;
+    // Without a kept original the old picture becomes the original (it is cut from).
+    const keep = which === "cover" ? current.coverSourceUrl : current.logoSourceUrl;
+    await db
+      .update(clubProfiles)
+      .set(
+        which === "cover"
+          ? { coverUrl: result.url, coverSourceUrl: keep ?? shown, coverCrop: result.crop, updatedAt: new Date() }
+          : { logoUrl: result.url, logoSourceUrl: keep ?? shown, logoCrop: result.crop, updatedAt: new Date() },
+      )
+      .where(eq(clubProfiles.id, profileId));
+    if (keep && shown && shown !== keep) await dropProfileImage(profileId, shown);
+    return { ok: true, url: result.url };
+  } catch (error) {
+    console.error("[club] a profile picture was not reframed", error);
+    return { ok: false, error: "generic" };
+  }
 }
 
 /** "Reset to default": no uploaded logo (initials) or cover (the profile's colour). */
 export async function resetProfileImageAction(profileId: string, kind: "logo" | "cover"): Promise<{ ok: true } | Fail<"not_found">> {
   const owner = await ownerOf(profileId);
   if ("ok" in owner) return owner;
-  const [current] = await db.select({ logoUrl: clubProfiles.logoUrl, coverUrl: clubProfiles.coverUrl }).from(clubProfiles).where(eq(clubProfiles.id, profileId)).limit(1);
+  const [current] = await db
+    .select({ logoUrl: clubProfiles.logoUrl, coverUrl: clubProfiles.coverUrl, logoSourceUrl: clubProfiles.logoSourceUrl, coverSourceUrl: clubProfiles.coverSourceUrl })
+    .from(clubProfiles)
+    .where(eq(clubProfiles.id, profileId))
+    .limit(1);
   if (!current) return { ok: false, error: "not_found" };
   await db
     .update(clubProfiles)
-    .set(kind === "cover" ? { coverUrl: null, updatedAt: new Date() } : { logoUrl: null, updatedAt: new Date() })
+    .set(kind === "cover" ? { coverUrl: null, coverSourceUrl: null, coverCrop: null, updatedAt: new Date() } : { logoUrl: null, logoSourceUrl: null, logoCrop: null, updatedAt: new Date() })
     .where(eq(clubProfiles.id, profileId));
   await dropProfileImage(profileId, kind === "cover" ? current.coverUrl : current.logoUrl);
+  await dropProfileImage(profileId, kind === "cover" ? current.coverSourceUrl : current.logoSourceUrl);
   return { ok: true };
 }
 

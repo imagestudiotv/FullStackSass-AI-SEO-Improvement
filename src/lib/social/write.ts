@@ -57,12 +57,13 @@ export type PostSlot = {
 export type Drafts = {
   /** `disclosure`: the one sentence that may name the business, added at the end (lib/social/rules.ts replyText). */
   replies: { thread: number; body: string; disclosure?: string | null }[];
-  posts: { slot: number; title: string | null; body: string }[];
+  /** `altText` (2026-12-12): a Pin's alt text, written with its description; null for the other platforms. */
+  posts: { slot: number; title: string | null; body: string; altText?: string | null }[];
 };
 
 const draftsSchema = z.object({
   replies: z.array(z.object({ thread: z.number().int(), body: z.string(), disclosure: z.string().nullable() })),
-  posts: z.array(z.object({ slot: z.number().int(), title: z.string().nullable(), body: z.string() })),
+  posts: z.array(z.object({ slot: z.number().int(), title: z.string().nullable(), body: z.string(), altText: z.string().nullable().optional() })),
 });
 
 /** Per platform, how a good contribution reads there. */
@@ -115,6 +116,7 @@ Rules that apply to everything:
 ${platforms.map((platform) => `  - ${STYLE[platform]} (Never more than ${PLATFORMS[platform].maxLength} characters.)`).join("\n")}
 
 Return "thread" and "slot" as the numbers given. A reply's title is not used. An own post's title is required for Reddit and Pinterest and null for the others.
+A Pinterest post also has "altText": one plain sentence of at most 400 characters, in the same language as its description, describing what its picture shows (the slot's pictureShows when given, else its link title) for people who use screen readers - no hashtags, no links, no "image of". Every other post's altText is null.
 ${dataRule("business_profile")}
 ${dataRule("social_thread")}`;
 }

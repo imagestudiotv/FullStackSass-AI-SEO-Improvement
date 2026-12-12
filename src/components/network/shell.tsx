@@ -1,4 +1,3 @@
-import Image from "next/image";
 import { Suspense, type ReactNode } from "react";
 
 import type { ClubCard } from "@/lib/club/profiles";
@@ -6,10 +5,9 @@ import type { EngageSummary } from "@/lib/club/engage-data";
 import { explorePeopleRanking, safeMemberRail, type MemberRail } from "@/lib/club/rail-data";
 import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
-import { NETWORK_COPY, type NetworkCopy } from "@/lib/i18n/network";
+import { DEC12_NETWORK_COPY, type Dec12NetworkCopy } from "@/lib/i18n/dec12-s3";
+import { NETWORK_COPY } from "@/lib/i18n/network";
 
-import { EngageIcon } from "./engage-icon";
-import { Icon } from "./icon";
 import { memberView } from "./member-view-state";
 import { MenuRow, NetworkRightColumn, RightExtras, ShellFixtures, SIGN_UP_HREF, signInHref, type RailMode } from "./network-frame";
 // The paid side (docs/network.md "Monetisation"): the website-click counter.
@@ -17,13 +15,14 @@ import { ClickBeacon } from "./pay/click-beacon";
 
 import "./engage.css";
 import "./network.css";
+import "./network-dec12.css";
 
 export { SIGN_UP_HREF, signInHref };
 
 /**
  * The Network's frame on its public pages (repget-network-rewards-edition.html,
  * its visitor and member views) inside the site's own header and footer:
- * for a visitor the join panel on the left; the page in the middle; the
+ * for a visitor the join card on the left (12 Dec 2026: .rg-join); the page in the middle; the
  * Network menu and the rail's cards on the right (network-frame.tsx), in
  * the design's order (arrangeNetworkRails). A member has no left column
  * (the design's member layout) - their account is the menu's head.
@@ -36,63 +35,53 @@ export { SIGN_UP_HREF, signInHref };
 
 export type ActiveItem = "feed" | "explore" | "trending" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
 
-function RegistrationPanel({ copy, next }: { copy: NetworkCopy["join"]; next: string }) {
-  const icons = ["globe", "handshake", "award"] as const;
+/**
+ * The visitor's join card in the left column (Daniel, 12 Dec 2026:
+ * repget-network-sidebar-redesign-v3.html's .rg-join, 1:1; light and dark,
+ * sticky on desktop, hidden on phones where the bottom bar has "Join free").
+ */
+export function JoinCard({ copy, next }: { copy: Dec12NetworkCopy["join"]; next: string }) {
   return (
-    <section className="registration-panel" aria-labelledby="join-network-heading">
-      <div className="registration-copy">
-        <div className="join-kicker">
-          <span className="join-dot" /> {copy.kicker}
-        </div>
-        <h2 id="join-network-heading">
-          <span className="join-line">{copy.titleLine}</span> <em>{copy.titleEm}</em>
-        </h2>
-        <p>{copy.body}</p>
-        <div className="join-actions">
-          <a className="join-primary" href={SIGN_UP_HREF}>
-            {copy.cta} <Icon name="arrow" className="sm" />
-          </a>
-          <div className="join-free-note">
-            <Icon name="checkcircle" className="sm" /> {copy.free}
-          </div>
-          <a className="join-secondary" href={signInHref(next)}>
-            {copy.member} <b>{copy.signIn}</b>
-          </a>
-        </div>
+    <section className="rg-join" aria-labelledby="rg-join-title">
+      <div className="rg-join__top">
+        <span className="rg-join__icon">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="4" />
+            <path d="M19 8v6m-3-3h6" />
+          </svg>
+        </span>
+        <span className="rg-join__eyebrow">{copy.eyebrow}</span>
       </div>
-      <div className="join-benefits">
-        {copy.benefits.map((benefit, index) => (
-          <div key={benefit.title}>
-            <span className="join-benefit-icon">
-              <EngageIcon name={icons[index] ?? "award"} className="sm" />
-            </span>
-            <span>
-              <b>{benefit.title}</b>
-              <small>{benefit.text}</small>
-            </span>
-          </div>
-        ))}
+      <h2 id="rg-join-title">{copy.title}</h2>
+      <p>{copy.body}</p>
+      <div className="rg-join__url">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18" />
+        </svg>
+        <span>
+          {copy.urlDomain}
+          <strong>{copy.urlHandle}</strong>
+        </span>
       </div>
-      <div className="join-art refined-join-art">
-        <div className="join-profile-preview">
-          <span className="join-profile-avatar">
-            <Icon name="user" className="sm" />
-          </span>
-          <span>
-            <b>{copy.previewTitle}</b>
-            <small>
-              <span className="join-domain">repget.com/</span>
-              {copy.previewHandle}
-            </small>
-          </span>
-          <span className="join-profile-star">
-            <EngageIcon name="sparkle" className="sm" />
-          </span>
-        </div>
-        <div className="join-mascots" aria-label={copy.mascots}>
-          <Image src="/images/network/gecko.webp" alt={copy.gecko} width={142} height={142} />
-          <Image src="/images/network/owl.webp" alt={copy.owl} width={112} height={112} />
-        </div>
+      <a className="rg-join__cta" href={SIGN_UP_HREF}>
+        {copy.cta}{" "}
+        <span>
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 12h15m-6-6 6 6-6 6" />
+          </svg>
+        </span>
+      </a>
+      <div className="rg-join__assurance">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" />
+          <path d="m8 12 2.5 2.5L16 9" />
+        </svg>
+        <span>{copy.free}</span>
+      </div>
+      <div className="rg-join__signin">
+        {copy.member} <a href={signInHref(next)}>{copy.signIn}</a>
       </div>
     </section>
   );
@@ -165,7 +154,7 @@ export function NetworkShell({
     <div className={`layout ${visitor ? "visitor-layout" : "member-layout member-only"}`}>
       {visitor ? (
         <aside className="network-left" aria-label={copy.join.kicker}>
-          <RegistrationPanel copy={copy.join} next={here} />
+          <JoinCard copy={DEC12_NETWORK_COPY[locale].join} next={here} />
         </aside>
       ) : null}
       <main className="main" id="main" tabIndex={-1}>

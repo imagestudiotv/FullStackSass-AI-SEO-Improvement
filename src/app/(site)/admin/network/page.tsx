@@ -2,6 +2,7 @@ import { CalendarCheck, ClipboardCheck, Coins, Gauge, Globe, Link2Off } from "lu
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getReviewQueue, listMissingLinks, type QueueArticle } from "@/lib/admin/network";
@@ -18,6 +19,7 @@ import { ExpandableText } from "../_ui/expandable-text";
 import { BulkCheckbox, BulkDeleteBar, BulkRow, BulkSelectAll, BulkSelectionProvider } from "../bulk-delete";
 import { Pagination } from "../pagination";
 import { MissingLinkActions } from "./missing-links";
+import { ReplacementQueue } from "./replacement-queue";
 import { RowLinksMenu, type RowLink } from "./row-menu";
 
 export const dynamic = "force-dynamic";
@@ -33,6 +35,18 @@ const MISSING_LIMIT = 100;
 const n = (value: number) => formatNumber(value, "en");
 const day = (value: Date | null) =>
   value ? formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "No date";
+
+/** A planned day, or its day and hour in the administrator's own zone when it has one (a plain day is stored as midnight UTC). */
+function PlannedCell({ value }: { value: Date | null }) {
+  if (!value || value.toISOString().slice(11, 16) === "00:00") return <>{day(value)}</>;
+  return (
+    <LocalTime
+      value={value.toISOString()}
+      options={{ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }}
+      utcTitle
+    />
+  );
+}
 
 const CONNECTION: Record<QueueArticle["connected"], { label: string; tone: StatusTone }> = {
   cms: { label: "CMS connected", tone: "success" },
@@ -104,7 +118,7 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
       <AdminSection
         id="review"
         title={`Waiting for review (${n(waiting)})`}
-        description="Held from every publishing path until approved. New customers' first articles first, then oldest planned date."
+        description="Held from every publishing path until approved. Soonest delivery first; red when it is due within 6 hours or overdue."
         bodyClassName="p-0"
         className="scroll-mt-20"
       >
@@ -165,10 +179,17 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                           {article.organizationName}
                           {article.language ? ` · ${article.language}` : ""}
                         </span>
+                        {/* Which of its website's articles, and the website's plan (client, 2026-12-12). */}
+                        <span className="block text-xs text-muted-foreground">
+                          {article.sequenceLabel} · {article.planLabel}
+                        </span>
                       </TableCell>
-                      <TableCell className="tabular-nums">{day(article.plannedFor)}</TableCell>
+                      <TableCell className="tabular-nums">
+                        <PlannedCell value={article.plannedFor} />
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
+                          {article.dueMarker ? <AdminStatus tone="danger" label={article.dueMarker} title="Delivery is within 6 hours, or past: review this one first" /> : null}
                           {article.reviewStatus === "approved" ? (
                             <AdminStatus tone="warning" label="Changed since approval" title="Approved earlier, then changed - held until it is approved again" />
                           ) : (
@@ -286,6 +307,9 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
         )}
       </AdminSection>
 
+      {/* Backlink matching v2: removed links waiting for a replacement (nothing while its switch is off). */}
+      <ReplacementQueue />
+
       {/* Approved, waiting for their day */}
       <AdminSection
         id="approved"
@@ -327,7 +351,9 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                       <span className="block [overflow-wrap:anywhere]">{article.domain}</span>
                       <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground">{article.organizationName}</span>
                     </TableCell>
-                    <TableCell className="tabular-nums">{day(article.plannedFor)}</TableCell>
+                    <TableCell className="tabular-nums">
+                      <PlannedCell value={article.plannedFor} />
+                    </TableCell>
                     <TableCell className="tabular-nums">
                       {article.placements === 0
                         ? <span className="text-muted-foreground">No network link</span>

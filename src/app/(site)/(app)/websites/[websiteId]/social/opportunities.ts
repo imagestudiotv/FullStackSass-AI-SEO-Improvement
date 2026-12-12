@@ -36,6 +36,8 @@ export type SuggestionView = {
   /** A Pin's link: what the page opened for it needs (lib/social/post-target.ts). */
   link: string | null;
   imageUrl: string | null;
+  /** A Pin's alt text (2026-12-12), shown in the review drawer while the Admin switch pinterest_alt_text is on. */
+  altText?: string | null;
   scheduledFor: string | null;
   postedAt: string | null;
   postedUrl: string | null;

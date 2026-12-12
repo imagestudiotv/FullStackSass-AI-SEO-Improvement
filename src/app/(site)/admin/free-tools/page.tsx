@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getFreeToolsAdmin, type FreeToolPeriod } from "@/lib/admin/free-tools";
+import { getInteractiveAuditControl } from "@/lib/admin/interactive-audit";
+import { PUBLIC_ISSUE_LIMIT } from "@/lib/audit/public-audit";
 import { AI_FREE_TOOLS, type FreeToolSlug } from "@/lib/tools/free-tools";
 import { TOOLS_COMMON } from "@/lib/tools/i18n/common";
 import { DEFAULT_DAILY_CAP_CENTS } from "@/lib/tools/tool-tracking";
 
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { AdminToolbar, type ToolbarFilter } from "../_ui/toolbar";
+import { InteractiveAuditSwitch } from "./interactive-audit-switch";
 import { ToolCapForm, ToolSwitch } from "./tool-controls";
 
 export const dynamic = "force-dynamic";
@@ -59,7 +62,7 @@ function periodOf(value: string | string[] | undefined): FreeToolPeriod {
  */
 export default async function FreeToolsPage({ searchParams }: PageProps<"/admin/free-tools">) {
   const days = periodOf((await searchParams).days);
-  const data = await getFreeToolsAdmin(days);
+  const [data, interactive] = await Promise.all([getFreeToolsAdmin(days), getInteractiveAuditControl()]);
   const totals = data.rows.reduce(
     (sum, row) => ({ uses: sum.uses + row.totalUses, cost: sum.cost + row.costUsd, signups: sum.signups + row.signups, today: sum.today + row.todayUsd }),
     { uses: 0, cost: 0, signups: 0, today: 0 },
@@ -73,6 +76,16 @@ export default async function FreeToolsPage({ searchParams }: PageProps<"/admin/
       />
 
       <AdminToolbar filters={FILTERS} />
+
+      <InteractiveAuditSwitch
+        enabled={interactive.enabled}
+        freeFindings={PUBLIC_ISSUE_LIMIT}
+        changed={
+          interactive.updatedAt
+            ? `Last changed ${interactive.updatedAt.toISOString().slice(0, 16).replace("T", " ")} UTC${interactive.updatedBy ? ` by ${interactive.updatedBy}` : ""}`
+            : "Never changed: off by default"
+        }
+      />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <AdminStat label={`Uses, last ${days} days`} value={count(totals.uses)} hint="All tracked tools together" />

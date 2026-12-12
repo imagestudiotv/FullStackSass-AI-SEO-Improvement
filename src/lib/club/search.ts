@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { clubPosts, clubProfiles, clubRpEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import { listedProfileSql } from "./listing";
 import { postTitle, SEARCH_POSTS_MAX, SEARCH_PROFILES_MAX, searchWords } from "./shell-rules";
 
 /**
@@ -31,7 +32,8 @@ export async function searchNetwork(query: string, executor: Executor = db): Pro
   const profileText = sql`concat_ws(' ', ${clubProfiles.businessName}, ${clubProfiles.handle}, ${clubProfiles.websiteUrl}, ${clubProfiles.category}, ${clubProfiles.description})`;
   const postText = sql`concat_ws(' ', ${clubPosts.body}, ${clubProfiles.businessName}, ${clubProfiles.handle})`;
   const every = (text: SQL): SQL[] => words.map((word) => ilike(text, `%${escapeLike(word)}%`));
-  const visible = eq(clubProfiles.visibility, "visible");
+  // Listed profiles only (lib/club/listing.ts): no workspace left empty, no social-network page.
+  const visible = and(eq(clubProfiles.visibility, "visible"), listedProfileSql);
   const [profiles, posts] = await Promise.all([
     executor
       .select({ handle: clubProfiles.handle, businessName: clubProfiles.businessName, logoUrl: clubProfiles.logoUrl, category: clubProfiles.category })

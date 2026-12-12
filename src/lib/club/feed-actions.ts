@@ -8,10 +8,11 @@ import { storedImagePath } from "@/lib/images/storage";
 import { isVideoStorageConfigured, signedUpload, videoFilePath } from "@/lib/video/storage";
 
 import { onPostPublished } from "./engage-hooks";
-import { createPost, hidePost, reportPost, updatePost, type EditError, type PostError } from "./feed";
+import { createPost, hidePost, postImageUrls, reportPost, updatePost, type EditError, type PostError } from "./feed";
 import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, type PollError } from "./polls";
-import { mediaProblem, pollDraftValid, REPORT_REASONS, type ComposeMode } from "./post-rules";
+import { postImageLimit } from "./post-images";
+import { cleanPostImages, editedImagesAllowed, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
 
 /**
  * The feed's calls from the browser (the composer modal, the post "..."
@@ -38,12 +39,13 @@ function videoFolder(profileId: string): string {
   return `network-${profileId}`;
 }
 
-/** A photo or video address is one of ours, uploaded for one of the member's profiles. */
-async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null): Promise<boolean> {
-  if (!imageUrl && !videoUrl) return true;
+/** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail). */
+async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null, images: PostImage[] = []): Promise<boolean> {
+  const photos = [imageUrl, ...images.flatMap((image) => [image.url, image.thumbUrl])].filter((url): url is string => Boolean(url));
+  if (photos.length === 0 && !videoUrl) return true;
   const ids = (await ownedProfiles(user)).map((profile) => profile.id);
-  if (imageUrl) {
-    const path = storedImagePath(imageUrl);
+  for (const url of photos) {
+    const path = storedImagePath(url);
     // app/api/network/post-image stores them under network/posts/<profile id>/.
     if (!path || path.includes("..") || !ids.some((id) => path.startsWith(`network/posts/${id}/`))) return false;
   }
@@ -51,11 +53,38 @@ async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: st
   return true;
 }
 
+/**
+ * The composer's photo list, checked: at most the current limit (10 with
+ * Admin -> Growth Club's switch on, else 1). null when it is not a valid
+ * list; undefined when none was sent (an older screen: imageUrl alone).
+ */
+async function postImagesOf(input: ComposeInput, editing: string | null = null): Promise<PostImage[] | null | undefined> {
+  if (input.mode !== "normal" || input.images === undefined) return input.mode === "normal" ? undefined : [];
+  const limit = await postImageLimit();
+  if (!editing) return cleanPostImages(input.images, limit);
+  // An edit may keep the post's own photos past the limit (a post made while Admin's switch was on).
+  const images = cleanPostImages(input.images, NETWORK_POST_MAX_IMAGES);
+  if (!images) return null;
+  if (images.length <= limit) return images;
+  return editedImagesAllowed(images, limit, await postImageUrls(editing)) ? images : null;
+}
+
+/** How many photos a post may carry now (the composer asks when it opens). */
+export async function postImageLimitAction(): Promise<number> {
+  try {
+    return await postImageLimit();
+  } catch {
+    return 1;
+  }
+}
+
 export type ComposeInput = {
   mode: ComposeMode;
   body: string;
   background?: string | null;
   imageUrl?: string | null;
+  /** The photos in order (12 Dec 2026); the first is also imageUrl. */
+  images?: PostImage[] | null;
   videoUrl?: string | null;
   videoName?: string | null;
   pollOptions?: string[];
@@ -77,10 +106,12 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
     result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options });
   } else {
     const background = input.mode === "background" ? (input.background ?? null) : null;
-    const imageUrl = input.mode === "normal" ? (input.imageUrl ?? null) : null;
+    const images = await postImagesOf(input);
+    if (images === null) return { ok: false, error: "media" };
+    const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
     const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
-    if (!(await mediaIsTheirs(id, imageUrl, videoUrl))) return { ok: false, error: "media" };
-    result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), background, imageUrl, videoUrl, videoName: input.videoName ?? null });
+    if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? []))) return { ok: false, error: "media" };
+    result = await createPost({ userId: id, profileId: acting.id, body: String(input.body ?? ""), background, imageUrl, images, videoUrl, videoName: input.videoName ?? null });
   }
   if (!result.ok) return result;
   try {
@@ -98,16 +129,19 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
   const background = input.mode === "background" ? (input.background ?? null) : null;
-  const imageUrl = input.mode === "normal" ? (input.imageUrl ?? null) : null;
+  const images = await postImagesOf(input, String(postId));
+  if (images === null) return { ok: false, error: "media" };
+  const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
   const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;
   if (input.mode === "poll" && !pollDraftValid(String(input.body ?? ""), Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [])) return { ok: false, error: "options" };
-  if (!(await mediaIsTheirs(id, imageUrl, videoUrl))) return { ok: false, error: "media" };
+  if (!(await mediaIsTheirs(id, imageUrl, videoUrl, images ?? []))) return { ok: false, error: "media" };
   const result = await updatePost({
     userId: id,
     postId,
     body: String(input.body ?? ""),
     background,
     imageUrl,
+    images,
     videoUrl,
     videoName: input.videoName ?? null,
     poll: input.mode === "poll" ? { options: Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [] } : null,

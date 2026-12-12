@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { articles, socialAccounts, socialSuggestions, videoIdeas, websites } from "@/lib/db/schema";
 import { getLaunchState, type LaunchStepId } from "@/lib/onboarding/launch";
 import { socialAccess } from "@/lib/social/accounts";
+import { NEW_VIDEO_PLATFORMS } from "@/lib/social/capabilities";
 import { VIDEO_PLATFORMS } from "@/lib/video/formats";
 import { xVideoConfig } from "@/lib/video/x-spend";
 import { videoAccess } from "@/lib/video/settings";
@@ -174,7 +175,8 @@ export async function getTasks(
   ).size;
   // X takes videos only when RepGet has it configured with a spending limit (lib/video/x-spend.ts);
   // until then the social X account does not count as a video channel.
-  const videoPlatforms: readonly string[] = VIDEO_PLATFORMS.filter((platform) => platform !== "x" || xVideoConfig().enabled);
+  // Bluesky and Threads (2026-12-12) are video channels only behind an Admin switch: not counted here.
+  const videoPlatforms: readonly string[] = VIDEO_PLATFORMS.filter((platform) => (platform !== "x" || xVideoConfig().enabled) && !(NEW_VIDEO_PLATFORMS as readonly string[]).includes(platform));
   const videoConnected = new Set(
     accounts.filter((a) => a.bundleAccountId && videoPlatforms.includes(a.platform)).map((a) => a.platform),
   ).size;

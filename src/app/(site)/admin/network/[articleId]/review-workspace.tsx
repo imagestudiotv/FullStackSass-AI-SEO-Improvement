@@ -2,6 +2,7 @@
 
 import { NativeLikeSelect } from "@/components/ui/native-like-select";
 import {
+  ArrowRight,
   CheckCircle2,
   CircleAlert,
   FileText,
@@ -21,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { LocalTime } from "@/components/local-time";
 import { PARTNER_LINK_SCOPE, PartnerLinkStyles } from "@/components/partner-link-styles";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,7 @@ import { Label } from "@/components/ui/label";
 import {
   approveForRelease,
   changePlacementCredits,
+  nextArticleToReview,
   checkAnchorWords,
   checkTarget,
   placeLink,
@@ -47,6 +50,7 @@ import {
 import type { getReviewArticle } from "@/lib/admin/network";
 import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
+import { placeSuggestedLink } from "@/lib/backlinks/v2/admin-actions";
 import { formatDate, formatNumber } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 
@@ -55,6 +59,7 @@ import { AdminFacts, AdminPage, AdminPageHeader, AdminSection } from "../../_ui/
 import { AdminStatus, type StatusTone } from "../../_ui/status";
 import { useReturnFocus } from "../../_ui/use-return-focus";
 import { useUnsavedChanges } from "../../_ui/use-unsaved-changes";
+import { RankedCandidates, type Replacing } from "./ranked-candidates";
 
 /** A website's host with and without www., for the preview's internal links. */
 function hostsOf(domain: string | null | undefined): Set<string> {
@@ -100,9 +105,16 @@ const META_SHOWN = 158;
 const n = (value: number) => formatNumber(value, "en");
 const day = (value: Date | string) =>
   formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const dayTime = (value: Date | string) =>
-  `${formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZone: "UTC" })} UTC`;
 const plural = (count: number, word: string) => `${n(count)} ${word}${count === 1 ? "" : "s"}`;
+/** A moment with its hour, in the administrator's own time zone (client, 2026-12-12); UTC in the tooltip. */
+const LOCAL_DAY_TIME: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+/** A planned moment has a time when it is not the start of its UTC day (a plain planned day is stored as midnight). */
+const hasTime = (value: Date | string) => new Date(value).toISOString().slice(11, 16) !== "00:00";
+/** The planned delivery: the day, or the day and the hour in the administrator's zone when one is set. */
+function PlannedText({ value }: { value: Date | string | null }) {
+  if (!value) return <>with no date</>;
+  return hasTime(value) ? <LocalTime value={new Date(value).toISOString()} options={LOCAL_DAY_TIME} utcTitle /> : <>{day(value)}</>;
+}
 
 /** A refusal that only a fresh copy of the article can get past (a version or text conflict). */
 const needsReload = (error: string) => /reload/i.test(error);
@@ -121,7 +133,7 @@ const needsReload = (error: string) => /reload/i.test(error);
  * them changes or approves the saved article, which the open edit would
  * then no longer match.
  */
-export function ReviewWorkspace({ review }: { review: Review }) {
+export function ReviewWorkspace({ review, replacing = null }: { review: Review; replacing?: Replacing | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   /** Which action is running, so only its own button shows the spinner. */
@@ -160,6 +172,8 @@ export function ReviewWorkspace({ review }: { review: Review }) {
   const [anchorCheck, setAnchorCheck] = useState<{ anchor: string; html: string | null; found: boolean } | null>(null);
   const [note, setNote] = useState("");
   const [approveOpen, setApproveOpen] = useState(false);
+  // "Approve & next" (client, 2026-12-12): after approving, open the next article waiting for review.
+  const [approveNext, setApproveNext] = useState(false);
   // The approve dialog opens from state, not a Trigger: return focus to the button that opened it.
   const approveFocus = useReturnFocus();
 
@@ -283,10 +297,14 @@ export function ReviewWorkspace({ review }: { review: Review }) {
    * edit that changed nothing is just closed.
    */
   function place() {
-    const edit = edited ? draft : null;
     const input = { articleId: article.id, beneficiaryWebsiteId: beneficiaryId, targetUrl, anchor, credits: Number(credits), reason };
+    placeWith("place", (expectedVersion) => placeLink({ ...input, expectedVersion }));
+  }
+  /** Saves an open edit first, then places with `send` - shared by the form and the ranked list (Backlink matching v2). */
+  function placeWith(name: string, send: (expectedVersion: number) => Promise<Result<{ reviewVersion: number }>>) {
+    const edit = edited ? draft : null;
     run(
-      "place",
+      name,
       async (): Promise<Result<{ reviewVersion: number }>> => {
         let expectedVersion = version;
         if (edit) {
@@ -301,7 +319,7 @@ export function ReviewWorkspace({ review }: { review: Review }) {
         } else if (editing) {
           setDraft(null);
         }
-        const placed = await placeLink({ ...input, expectedVersion });
+        const placed = await send(expectedVersion);
         if (!placed.ok && edit) return { ok: false, error: `Your edit is saved, but the link was not placed: ${placed.error}` };
         return placed;
       },
@@ -325,16 +343,30 @@ export function ReviewWorkspace({ review }: { review: Review }) {
       <AdminPageHeader
         back={{ href: "/admin/network", label: "Review queue" }}
         title={article.title}
-        description={`${article.domain} · ${article.organizationName} · ${article.language ?? "language unknown"} · planned ${planned ?? "with no date"}`}
+        description={
+          <>
+            {`${article.domain} · ${article.organizationName} · ${article.language ?? "language unknown"} · planned `}
+            <PlannedText value={article.plannedFor} />
+          </>
+        }
         meta={
           <>
             <AdminStatus tone={status.tone} label={status.label} />
+            {article.dueMarker ? <AdminStatus tone="danger" label={article.dueMarker} title="Delivery is within 6 hours, or past: review this one first" /> : null}
+            {/* Which of its website's articles this is, and the website's plan (client, 2026-12-12). */}
+            <AdminStatus tone="neutral" label={article.sequenceLabel} title="Its place among this website's articles, oldest first, and how many of them are published" />
+            <AdminStatus tone="info" label={article.planLabel} title="The website's plan" />
             <span>Publishing mode: {mode}</span>
             <span className="tabular-nums">Version {version}</span>
-            {article.approvedCurrent && article.reviewApprovedBy ? (
+            {article.approvedCurrent && article.approvedByLabel ? (
               <span className="min-w-0 wrap-anywhere">
-                Approved by {article.reviewApprovedBy}
-                {article.reviewApprovedAt ? ` on ${dayTime(article.reviewApprovedAt)}` : ""}
+                Approved by {article.approvedByLabel}
+                {article.reviewApprovedAt ? (
+                  <>
+                    {" on "}
+                    <LocalTime value={new Date(article.reviewApprovedAt).toISOString()} options={LOCAL_DAY_TIME} utcTitle />
+                  </>
+                ) : null}
               </span>
             ) : null}
           </>
@@ -522,8 +554,14 @@ export function ReviewWorkspace({ review }: { review: Review }) {
                 <>
                   <Callout tone="success" icon={CheckCircle2}>
                     Approved
-                    {article.reviewApprovedBy ? ` by ${article.reviewApprovedBy}` : ""}
-                    {article.reviewApprovedAt ? ` on ${dayTime(article.reviewApprovedAt)}` : ""}. Delivery follows the publishing
+                    {article.approvedByLabel ? ` by ${article.approvedByLabel}` : ""}
+                    {article.reviewApprovedAt ? (
+                      <>
+                        {" on "}
+                        <LocalTime value={new Date(article.reviewApprovedAt).toISOString()} options={LOCAL_DAY_TIME} utcTitle />
+                      </>
+                    ) : null}
+                    . Delivery follows the publishing
                     mode ({mode}).
                   </Callout>
                   <Button
@@ -584,10 +622,33 @@ export function ReviewWorkspace({ review }: { review: Review }) {
                     </CheckItem>
                   </ul>
                   <div className="space-y-2">
-                    <Button type="button" className="w-full sm:w-auto" disabled={busy} onClick={() => setApproveOpen(true)}>
-                      <ShieldCheck className="size-4" aria-hidden="true" />
-                      {live.length === 0 ? "Approve without network links" : "Approve and release"}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        className="w-full sm:w-auto"
+                        disabled={busy}
+                        onClick={() => {
+                          setApproveNext(false);
+                          setApproveOpen(true);
+                        }}
+                      >
+                        <ShieldCheck className="size-4" aria-hidden="true" />
+                        {live.length === 0 ? "Approve without network links" : "Approve and release"}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="w-full sm:w-auto"
+                        disabled={busy}
+                        onClick={() => {
+                          setApproveNext(true);
+                          setApproveOpen(true);
+                        }}
+                      >
+                        <ArrowRight className="size-4" aria-hidden="true" />
+                        Approve &amp; next
+                      </Button>
+                    </div>
                     {editing ? <p className="text-xs text-muted-foreground">Save or cancel the text edit first.</p> : null}
                   </div>
                 </>
@@ -648,6 +709,27 @@ export function ReviewWorkspace({ review }: { review: Review }) {
               </ul>
             )}
           </AdminSection>
+
+          {editable && review.matching ? (
+            <RankedCandidates
+              matching={review.matching}
+              hostWebsiteId={article.websiteId}
+              disabled={pending || live.length >= limits.maxPerArticle}
+              placingId={pending && running?.startsWith("suggest:") ? running.slice("suggest:".length) : null}
+              edited={edited}
+              replacing={replacing}
+              onPlace={(websiteId) =>
+                placeWith(`suggest:${websiteId}`, (expectedVersion) =>
+                  placeSuggestedLink({
+                    articleId: article.id,
+                    expectedVersion,
+                    beneficiaryWebsiteId: websiteId,
+                    replacementPlacementId: replacing?.beneficiaryWebsiteId === websiteId ? replacing.placementId : null,
+                  }),
+                )
+              }
+            />
+          ) : null}
 
           {editable ? (
             <AdminSection
@@ -931,6 +1013,7 @@ export function ReviewWorkspace({ review }: { review: Review }) {
             </Button>
             <Button
               type="button"
+              variant={approveNext ? "outline" : "default"}
               disabled={busy}
               onClick={() =>
                 run(
@@ -948,6 +1031,33 @@ export function ReviewWorkspace({ review }: { review: Review }) {
             >
               {isRunning("approve") ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ShieldCheck className="size-4" aria-hidden="true" />}
               {live.length === 0 ? "Approve without network links" : "Approve and release"}
+            </Button>
+            {/* Approve, then straight on to the next article waiting, soonest delivery first (client, 2026-12-12). */}
+            <Button
+              type="button"
+              variant={approveNext ? "default" : "outline"}
+              disabled={busy}
+              onClick={() =>
+                run(
+                  "approve-next",
+                  async () => {
+                    const approved = await approveForRelease({ articleId: article.id, expectedVersion: version, expectedHash: article.contentHash, note });
+                    if (!approved.ok) return approved;
+                    const next = await nextArticleToReview(article.id).catch(() => null);
+                    return { ok: true as const, data: { release: approved.data.release, next } };
+                  },
+                  (data) => {
+                    toast.success(`${RELEASE_TEXT[data.release] ?? "Approved"}${data.next ? " Opening the next article." : " Nothing else is waiting for review."}`);
+                    setApproveOpen(false);
+                    setNote("");
+                    router.push(data.next ? `/admin/network/${data.next}` : "/admin/network");
+                  },
+                  { refresh: false, failed: () => setApproveOpen(false) },
+                )
+              }
+            >
+              {isRunning("approve-next") ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <ArrowRight className="size-4" aria-hidden="true" />}
+              Approve &amp; next
             </Button>
           </DialogFooter>
         </DialogContent>

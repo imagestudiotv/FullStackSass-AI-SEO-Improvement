@@ -41,6 +41,8 @@ export type AdminAction =
   /* A failed site analysis (lib/admin/failed-analysis-actions.ts). */
   | "website.analysis_retried"
   | "website.analysis_failure_dismissed"
+  /* A failed article cleared from the admin badge and overview (lib/admin/failed-articles-actions.ts). */
+  | "article.failure_dismissed"
   /* The managed Partner Network (lib/backlinks/managed.ts). */
   | "network.placement_added"
   | "network.placement_removed"
@@ -92,6 +94,12 @@ export type AdminAction =
   | "blog.autopilot_topic_saved"
   | "blog.autopilot_topic_deleted"
   | "blog.autopilot_run_started"
+  /* The new blog writer's rewrites of existing posts (lib/blog/rewrite/store.ts). */
+  | "blog.rewrite_started"
+  | "blog.rewrite_stopped"
+  | "blog.rewrite_applied"
+  | "blog.rewrite_discarded"
+  | "blog.rewrite_restored"
   /* Feedback from customers and visitors (lib/admin/feedback.ts). */
   | "feedback.status_changed"
   | "feedback.marked_all_read"
@@ -151,8 +159,20 @@ export type AdminAction =
   | "broadcast.sent"
   | "broadcast.returned"
   | "broadcast.cancelled"
+  /* Website improvement opportunities (lib/opportunities/admin-actions.ts). */
+  | "opportunity.regenerated"
+  | "opportunity.suppressed"
+  | "opportunity.unsuppressed"
+  | "opportunity.marked_fixed"
+  | "opportunity.settings_saved"
+  /* Backlink matching v2 (lib/backlinks/v2, Dec 12 ticket). */
+  | "network.matching_settings_changed"
+  | "network.profiles_recomputed"
+  | "network.replacement_dismissed"
   /* The cash partner program (lib/partners). */
-  | PartnerAuditAction;
+  | PartnerAuditAction
+  /* The Free 3-article flow's Admin switch (lib/admin/free-plan.ts, 12 Dec 2026). */
+  | "free_plan.flow_changed";
 
 export type AuditEntry = {
   actorEmail: string;

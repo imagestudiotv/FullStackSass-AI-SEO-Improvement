@@ -51,6 +51,8 @@ export type SidebarAddon = {
   name: string;
   /** Its own screen; without one, the panel on Billing. */
   href?: string;
+  /** "1 new" beside it (Website improvements, lib/opportunities/nav.ts), with what a screen reader hears. */
+  badge?: { text: string; label: string };
 };
 
 const STORAGE_KEY = "repget.sidebar.groups";
@@ -404,6 +406,9 @@ export function SidebarNav({
               >
                 <Icon className="size-4 shrink-0" aria-hidden="true" />
                 <span className={labelClass}>{t[entry.title]}</span>
+                {!isOpen && entry.children === "addons" && (children as SidebarAddon[]).some((addon) => addon.badge) ? (
+                  <span data-addons-dot className="size-2 shrink-0 rounded-full bg-primary" aria-hidden="true" />
+                ) : null}
                 <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", !isOpen && "-rotate-90")} aria-hidden="true" />
               </button>
             )}
@@ -424,6 +429,12 @@ export function SidebarNav({
                       >
                         <Package className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                         <span className="min-w-0">{addon.name}</span>
+                        {addon.badge ? (
+                          <span data-addon-badge className="ml-auto shrink-0 rounded-full bg-primary px-1.5 py-0.5 text-[10px] leading-none font-bold whitespace-nowrap text-primary-foreground">
+                            <span aria-hidden="true">{addon.badge.text}</span>
+                            <span className="sr-only">{addon.badge.label}</span>
+                          </span>
+                        ) : null}
                       </Link>
                     ))
                   : (children as NavLink[]).map((child) => renderLink(child, true))}

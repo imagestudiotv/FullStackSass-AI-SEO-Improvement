@@ -5,6 +5,8 @@ import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
+import type { FlowHold } from "@/lib/plans/free-flow";
+import { readFreeFlow } from "@/lib/plans/free-flow-server";
 import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 
 /**
@@ -54,9 +56,29 @@ export type FreePublishHold =
       waiting: number;
       /** The newest of them: one hold, one email (a new hold needs a new article, so a publish in between). */
       newestArticleId: string;
+      /**
+       * Set when the Free 3-article flow decided it (lib/plans/free-flow.ts):
+       * why nothing new is written. Its reminders are the flow's own
+       * (inngest/functions/free-flow.ts), not the publish-first email.
+       */
+      flow?: FlowHold;
     };
 
-export async function freePublishHold(websiteId: string, executor: Pick<Executor, "select"> = db): Promise<FreePublishHold> {
+export async function freePublishHold(websiteId: string, executor: Executor = db): Promise<FreePublishHold> {
+  /*
+    The Free 3-article flow, when its Admin switch is on: one waiting article
+    holds, the next comes the day after the last went live, three in all.
+    It replaces the 2-waiting rule below while the switch is on.
+  */
+  const flow = await readFreeFlow(websiteId, new Date(), executor);
+  if (flow) {
+    const { state } = flow;
+    if (state.kind === "first" || state.kind === "open") return { held: false };
+    const waitingCount = flow.articles.filter((article) => !article.live).length;
+    const subject = state.kind === "used_up" ? (state.waiting ?? state.last) : state.article;
+    return { held: true, waiting: waitingCount, newestArticleId: subject?.id ?? flow.articles.at(-1)?.id ?? "", flow: state.kind };
+  }
+
   if (!(await isFreePlanWebsite(websiteId, executor))) return { held: false };
   const rows = await executor
     .select({ id: articles.id })

@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { clubFollows, clubProfiles, clubProfileStats } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import type { CropRect } from "./profile-crop";
 import { rpTotals } from "./reputation";
 import { readLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
@@ -16,15 +17,40 @@ import { readLinks, readSocials, type ProfileLink, type Socials } from "./social
  * (the design's connections modal).
  */
 
-export type ProfileMedia = { coverUrl: string | null; socials: Socials; links: ProfileLink[] };
+export type ProfileMedia = {
+  coverUrl: string | null;
+  socials: Socials;
+  links: ProfileLink[];
+  /** The kept originals and crops for "Reposition" (0117); absent before it. */
+  coverSourceUrl?: string | null;
+  coverCrop?: CropRect | null;
+  logoSourceUrl?: string | null;
+  logoCrop?: CropRect | null;
+};
 
 export async function profileMedia(profileId: string, executor: Executor = db): Promise<ProfileMedia> {
   const [row] = await executor
-    .select({ coverUrl: clubProfiles.coverUrl, socials: clubProfiles.socials, links: clubProfiles.links })
+    .select({
+      coverUrl: clubProfiles.coverUrl,
+      socials: clubProfiles.socials,
+      links: clubProfiles.links,
+      coverSourceUrl: clubProfiles.coverSourceUrl,
+      coverCrop: clubProfiles.coverCrop,
+      logoSourceUrl: clubProfiles.logoSourceUrl,
+      logoCrop: clubProfiles.logoCrop,
+    })
     .from(clubProfiles)
     .where(eq(clubProfiles.id, profileId))
     .limit(1);
-  return { coverUrl: row?.coverUrl ?? null, socials: readSocials(row?.socials), links: readLinks(row?.links) };
+  return {
+    coverUrl: row?.coverUrl ?? null,
+    socials: readSocials(row?.socials),
+    links: readLinks(row?.links),
+    coverSourceUrl: row?.coverSourceUrl ?? null,
+    coverCrop: row?.coverCrop ?? null,
+    logoSourceUrl: row?.logoSourceUrl ?? null,
+    logoCrop: row?.logoCrop ?? null,
+  };
 }
 
 /** All-time profile views and website clicks per profile (club_profile_stats); missing ones are 0. */

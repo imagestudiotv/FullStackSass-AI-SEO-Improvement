@@ -6,7 +6,9 @@ import { revalidatePath } from "next/cache";
 import { queueJob } from "@/inngest/send";
 import { db } from "@/lib/db";
 import { socialAccounts, socialTeams, videoIdeas } from "@/lib/db/schema";
-import { ensureTeam, removeAccount } from "@/lib/social/accounts";
+import { ensureTeam, pinterestBoards, removeAccount } from "@/lib/social/accounts";
+import { altTextProblem, cleanAltText, takesSlides, videoPlatformOffered, type AltTextProblem, type SocialFormatSwitches } from "@/lib/social/capabilities";
+import { readSocialFormatSwitches } from "@/lib/social/format-switches";
 import { disconnectAccount, isBundleConfigured, portalLink, type InstagramAudio } from "@/lib/social/bundle";
 import { siteUrl } from "@/lib/site-url";
 import { requireWebsite } from "@/lib/tenant";
@@ -48,7 +50,15 @@ export type PublishError =
   | NativeAudioUnavailable
   | "search_failed"
   /** Marked as posted before the video exists (it is still being made). */
-  | "not_ready";
+  | "not_ready"
+  /** 2026-12-12: a feature whose Admin switch is off (alt text, board picker, slideshow). */
+  | "not_available"
+  /** 2026-12-12: the alt text as typed is empty, too long or a link. */
+  | AltTextProblem
+  /** 2026-12-12: the slideshow video could not be made. */
+  | "slideshow_failed"
+  /** 2026-12-12: the slideshow video is being made by another request (lib/video/slideshow.ts claim). */
+  | "slideshow_busy";
 
 export type PublishResult<T = null> =
   | { ok: true; data: T }
@@ -113,6 +123,7 @@ export async function publishVideoIdea(
   const carousel = format === "carousel";
   const destinations = readDestinations(row.destinations);
   const already = postedPlatforms(destinations);
+  const switches = await readSocialFormatSwitches();
   const connected = await db
     .select({ platform: socialAccounts.platform, bundle: socialAccounts.bundleAccountId, target: socialAccounts.target })
     .from(socialAccounts)
@@ -120,14 +131,19 @@ export async function publishVideoIdea(
   const platforms = [...new Set(options.platforms)]
     .filter(isVideoPlatform)
     .filter((platform) => !already.includes(platform))
-    .filter((platform) => (!carousel || VIDEO_PLATFORM_SPECS[platform].carousel) && connected.some((item) => item.platform === platform && item.bundle));
+    .filter((platform) => videoPlatformOffered(platform, switches.formatsV2))
+    .filter(
+      (platform) =>
+        (!carousel || (switches.formatsV2 ? takesSlides(platform, true) : VIDEO_PLATFORM_SPECS[platform].carousel)) &&
+        connected.some((item) => item.platform === platform && item.bundle),
+    );
   if (platforms.length === 0 || !isBundleConfigured()) return fail(row.status === "posted" && already.length > 0 ? "already_handled" : "no_accounts");
   const targetOf = (platform: VideoPlatform) => connected.find((item) => item.platform === platform)?.target?.trim() || null;
   if (platforms.some((platform) => VIDEO_PLATFORM_SPECS[platform].board && !targetOf(platform))) return fail("no_board");
   if (platforms.includes("linkedin") && !targetOf("linkedin")) return fail("linkedin_no_target");
 
   const x = platforms.includes("x") ? await xVideoStatus() : null;
-  const { problems } = compatibility({ format, duration: lengthOf(row), platforms, xAvailable: Boolean(x?.available) });
+  const { problems } = compatibility({ format, duration: lengthOf(row), platforms, xAvailable: Boolean(x?.available), formatsV2: switches.formatsV2 });
   if (Object.keys(problems).length > 0) return { ok: false, error: "incompatible", problems };
 
   const now = new Date();
@@ -364,6 +380,8 @@ export type VideoPublishingStatus = {
   instagramAudio: { available: true } | { available: false; reason: NativeAudioUnavailable };
   /** LinkedIn's destination: the profile, a company page, or none chosen yet (null: not connected). */
   linkedin: { connected: boolean; target: string | null };
+  /** The Admin switches of 2026-12-12 (lib/social/capabilities.ts); absent = both off. */
+  formats?: SocialFormatSwitches;
 };
 
 /** What the Videos page needs to show which destinations are open (readable by viewers too). */
@@ -371,6 +389,7 @@ export async function videoPublishingStatus(websiteId: string): Promise<PublishR
   await requireWebsite(websiteId);
   const x = await xVideoStatus();
   const instagramAudio = await instagramAudioEligibility(websiteId);
+  const formats = await readSocialFormatSwitches();
   const [linkedin] = await db
     .select({ bundle: socialAccounts.bundleAccountId, target: socialAccounts.target })
     .from(socialAccounts)
@@ -381,6 +400,101 @@ export async function videoPublishingStatus(websiteId: string): Promise<PublishR
       x: { available: x.available, reason: x.reason },
       instagramAudio,
       linkedin: { connected: Boolean(linkedin?.bundle), target: linkedin?.bundle ? (linkedin.target ?? null) : null },
+      formats,
     },
   };
+}
+
+// ------------------------------------------------ Pinterest and slides (2026-12-12)
+
+/**
+ * Saves a video's Pin alt text as edited in Review & publish (Daniel,
+ * 2026-12-12: Pinterest's "Alt Text" field). Checked here as in the window:
+ * not empty, at most 500 characters (Pinterest), no link. Only while the
+ * Admin switch pinterest_alt_text is on.
+ */
+export async function saveVideoAltText(websiteId: string, id: string, altText: string): Promise<PublishResult<{ altText: string }>> {
+  const checked = await guard(websiteId);
+  if (!checked.ok) return fail(checked.error);
+  if (!(await readSocialFormatSwitches()).pinterestAlt) return fail("not_available");
+  const problem = altTextProblem(String(altText ?? ""));
+  if (problem) return fail(problem);
+  const row = await ideaFor(websiteId, id);
+  if (!row || row.status === "deleted") return fail("not_found");
+  const clean = cleanAltText(altText);
+  await db.update(videoIdeas).set({ altText: clean, updatedAt: new Date() }).where(and(eq(videoIdeas.id, id), eq(videoIdeas.websiteId, websiteId)));
+  return { ok: true, data: { altText: clean } };
+}
+
+/**
+ * The connected Pinterest account's boards and the one its Pins go to now, for
+ * the board picker in Review & publish (as the social accounts dialog lists
+ * them). Readable by viewers; empty when bundle.social cannot be asked.
+ */
+export async function videoPinterestBoards(websiteId: string): Promise<PublishResult<{ boards: string[]; current: string | null }>> {
+  await requireWebsite(websiteId);
+  if (!(await readSocialFormatSwitches()).pinterestAlt) return fail("not_available");
+  const [account] = await db
+    .select({ bundle: socialAccounts.bundleAccountId, target: socialAccounts.target })
+    .from(socialAccounts)
+    .where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "pinterest")));
+  if (!account?.bundle) return fail("no_accounts");
+  const boards = isBundleConfigured() ? await pinterestBoards(websiteId).catch(() => []) : [];
+  return { ok: true, data: { boards, current: account.target?.trim() || null } };
+}
+
+/**
+ * The board this website's Pins go to, chosen in Review & publish: kept on the
+ * Pinterest account (social_accounts.target), so the window remembers it for
+ * the next Pin - the same board the social Pins use (lib/social/actions.ts
+ * setPinterestBoard). Only a board the account has, when the list can be read.
+ */
+export async function chooseVideoPinterestBoard(websiteId: string, board: string): Promise<PublishResult<{ board: string }>> {
+  const checked = await guard(websiteId);
+  if (!checked.ok) return fail(checked.error);
+  if (!(await readSocialFormatSwitches()).pinterestAlt) return fail("not_available");
+  const name = String(board ?? "").trim().slice(0, 200);
+  if (!name) return fail("no_board");
+  const boards = isBundleConfigured() ? await pinterestBoards(websiteId).catch(() => []) : [];
+  if (boards.length > 0 && !boards.includes(name)) return fail("no_board");
+  const saved = await db
+    .update(socialAccounts)
+    .set({ target: name, updatedAt: new Date() })
+    .where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "pinterest")))
+    .returning({ id: socialAccounts.id });
+  if (saved.length === 0) return fail("no_accounts");
+  revalidatePath(pagePath(websiteId));
+  return { ok: true, data: { board: name } };
+}
+
+/**
+ * A carousel's slideshow Short for the manual YouTube tab: made now when it is
+ * missing (a minute on the render machine, at most render.ts
+ * SLIDES_SHORT_BUDGET_MS - inside the videos page's maxDuration), its address
+ * returned for the download. One render per idea: while another is under way
+ * the answer is slideshow_busy. Only while the Admin switch social_formats_v2
+ * is on.
+ */
+export async function makeVideoSlideshow(websiteId: string, id: string): Promise<PublishResult<{ url: string }>> {
+  const checked = await guard(websiteId);
+  if (!checked.ok) return fail(checked.error);
+  if (!(await readSocialFormatSwitches()).formatsV2) return fail("not_available");
+  const row = await ideaFor(websiteId, id);
+  if (!row) return fail("not_found");
+  if (row.format !== "carousel" || !row.slideUrls?.length) return fail("not_ready");
+  if (row.slideshowUrl) return { ok: true, data: { url: row.slideshowUrl } };
+  try {
+    const { makeSlideshowVersion, SlideshowBusyError } = await import("./slideshow");
+    try {
+      const url = await makeSlideshowVersion(id);
+      revalidatePath(pagePath(websiteId));
+      return { ok: true, data: { url } };
+    } catch (error) {
+      if (error instanceof SlideshowBusyError) return fail("slideshow_busy");
+      throw error;
+    }
+  } catch (error) {
+    console.error("[video] the slideshow could not be made", { websiteId, id, error });
+    return fail("slideshow_failed");
+  }
 }

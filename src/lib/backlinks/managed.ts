@@ -15,6 +15,8 @@ import { ensureMonthlyCredits } from "@/lib/backlinks/credits";
 import { comparableLinkUrl } from "@/lib/backlinks/follow";
 import { isRelevantPair } from "@/lib/backlinks/matching";
 import { withdrawPlacement } from "@/lib/backlinks/placements";
+import { v2PlacementBlocks } from "@/lib/backlinks/v2/guard";
+import { BLOCK_TEXT } from "@/lib/backlinks/v2/rules";
 import { db } from "@/lib/db";
 import { websiteConnectedSql } from "@/lib/publishing/website-connection";
 import {
@@ -414,6 +416,10 @@ export async function placeManagedLink(input: PlaceInput): Promise<{ placementId
       .where(and(eq(placements.hostWebsiteId, beneficiary.id), eq(backlinkRequests.websiteId, host.id)))
       .limit(1);
     if (reciprocal) throw new PlacementError("These two websites already link the other way - no reciprocal links");
+
+    // Backlink matching v2's link-graph rules and host cap, while its switch is on (lib/backlinks/v2/guard.ts).
+    const v2Blocks = await v2PlacementBlocks(tx, { hostWebsiteId: host.id, beneficiaryWebsiteId: beneficiary.id });
+    if (v2Blocks.length > 0) throw new PlacementError(`${BLOCK_TEXT[v2Blocks[0]]} (Backlink matching v2)`);
 
     // No per-host cap: see "NO LIMIT ON HOW MANY LINKS A WEBSITE HOSTS" above.
     const inArticle = await tx

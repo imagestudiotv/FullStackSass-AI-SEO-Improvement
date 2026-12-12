@@ -35,19 +35,45 @@ const desktop: HeroGeometry = {
   },
 };
 
-/** A 390px phone: only Instagram and YouTube are shown, the field nearly fills the width. */
+/**
+ * A 390px phone: all six tiles, 45px, in an arc above the headline as the
+ * phone CSS places them (client, 2026-12-12: only two showed), the field
+ * nearly filling the width.
+ */
 const phone: HeroGeometry = {
   width: 390,
   height: 760,
-  form: { left: 18, right: 372, top: 420, height: 64 },
+  form: { left: 19, right: 371, top: 420, height: 59 },
   tiles: {
-    instagram: { x: 33, y: 11, size: 93 },
-    youtube: { x: 357, y: 18, size: 96 },
-    google: { x: 0, y: 0, size: 0 },
-    chatgpt: { x: 0, y: 0, size: 0 },
-    linkedin: { x: 0, y: 0, size: 0 },
-    x: { x: 0, y: 0, size: 0 },
+    google: { x: 30, y: 52, size: 45 },
+    instagram: { x: 91, y: 35, size: 45 },
+    linkedin: { x: 151, y: 24, size: 45 },
+    chatgpt: { x: 360, y: 52, size: 45 },
+    youtube: { x: 299, y: 35, size: 45 },
+    x: { x: 239, y: 24, size: 45 },
   },
+};
+
+/** The same at 360px and 430px, the narrowest and widest phones the arc is drawn for. */
+const phoneAt = (width: number): HeroGeometry => {
+  const size = Math.min(50, Math.max(40, width * 0.115));
+  const at = (fraction: number, top: number, right: boolean) => {
+    const left = right ? width - width * fraction - size : width * fraction;
+    return { x: left + size / 2, y: top + size / 2, size };
+  };
+  return {
+    width,
+    height: 760,
+    form: { left: 19, right: width - 19, top: 420, height: 59 },
+    tiles: {
+      google: at(0.02, 30, false),
+      instagram: at(0.175, 13, false),
+      linkedin: at(0.33, 2, false),
+      chatgpt: at(0.02, 30, true),
+      youtube: at(0.175, 13, true),
+      x: at(0.33, 2, true),
+    },
+  };
 };
 
 describe("the hero's scroll plan", () => {
@@ -135,16 +161,68 @@ describe("the six tiles", () => {
     }
   });
 
-  it("docks above the field on a phone, where there is no room beside it, and leaves the hidden tiles alone", () => {
+  it("docks all six above the field on a phone, three a side, inside its width and apart", () => {
     const [left, right] = dockSlots(phone);
     expect(left.above).toBe(true);
     expect(right.above).toBe(true);
     expect(left.size).toBeLessThanOrEqual(24);
-    expect(left.slots[0].x).toBeGreaterThan(phone.form.left);
-    expect(right.slots[0].x).toBeLessThan(phone.form.right);
-    expect(left.slots[0].y).toBeLessThan(phone.form.top);
+    expect(left.slots.map((s) => s.name)).toEqual([...DOCK_GROUPS[0]]);
+    expect(right.slots.map((s) => s.name)).toEqual([...DOCK_GROUPS[1]]);
+    for (const side of [left, right]) {
+      for (const slot of side.slots) {
+        expect(slot.x - side.size / 2).toBeGreaterThan(phone.form.left);
+        expect(slot.x + side.size / 2).toBeLessThan(phone.form.right);
+        // Above the field, not on it.
+        expect(slot.y + side.size / 2).toBeLessThan(phone.form.top);
+      }
+    }
+    // The two sides never meet in the middle.
+    expect(Math.max(...left.slots.map((s) => s.x)) + left.size / 2).toBeLessThan(Math.min(...right.slots.map((s) => s.x)) - right.size / 2);
     const poses = tilePoses(phone, 1, false);
-    expect(Object.keys(poses).sort()).toEqual(["instagram", "youtube"]);
+    expect(Object.keys(poses).sort()).toEqual([...TILES].sort());
+    for (const side of [left, right]) {
+      for (const slot of side.slots) {
+        const tile = phone.tiles[slot.name]!;
+        expect(tile.x + poses[slot.name]!.dx).toBeCloseTo(slot.x);
+        expect(tile.y + poses[slot.name]!.dy).toBeCloseTo(slot.y);
+        expect(tile.size * poses[slot.name]!.scale).toBeCloseTo(side.size);
+      }
+    }
+  });
+
+  it.each([360, 390, 430])("at %ipx starts the six apart, symmetric and clear of the headline below", (width) => {
+    const geom = phoneAt(width);
+    const tiles = TILES.map((name) => ({ name, ...geom.tiles[name]! }));
+    // Turned as they start, a tile's box is at most about 1.28x its size (a 20-30 degree turn).
+    for (const a of tiles) {
+      for (const b of tiles) {
+        if (a.name >= b.name) continue;
+        expect(Math.hypot(a.x - b.x, a.y - b.y)).toBeGreaterThan(Math.max(a.size, b.size) * 1.2);
+      }
+      // Within the hero's 96px top padding (the positioning line starts there), with the hover's 5px.
+      expect(a.y + (a.size * 1.28) / 2 + 5).toBeLessThan(96);
+      expect(a.x - a.size / 2).toBeGreaterThanOrEqual(0);
+      expect(a.x + a.size / 2).toBeLessThanOrEqual(width);
+    }
+    // Mirror images: left and right at the same heights, the same distance from the edges.
+    for (const [l, r] of [["google", "chatgpt"], ["instagram", "youtube"], ["linkedin", "x"]] as const) {
+      expect(geom.tiles[l]!.y).toBe(geom.tiles[r]!.y);
+      expect(geom.tiles[l]!.x).toBeCloseTo(width - geom.tiles[r]!.x);
+    }
+  });
+
+  it("flies a side's three tiles on a phone through different points, so they never pass through each other", () => {
+    for (const progress of [0.3, 0.5, 0.76, 0.9]) {
+      const poses = tilePoses(phone, progress, false);
+      for (const group of DOCK_GROUPS) {
+        const centres = group.map((name) => ({ x: phone.tiles[name]!.x + poses[name]!.dx, y: phone.tiles[name]!.y + poses[name]!.dy }));
+        for (let i = 0; i < centres.length; i++) {
+          for (let j = i + 1; j < centres.length; j++) {
+            expect(Math.hypot(centres[i].x - centres[j].x, centres[i].y - centres[j].y)).toBeGreaterThan(20);
+          }
+        }
+      }
+    }
   });
 
   it("keeps every tile still in its first pose under reduced motion", () => {

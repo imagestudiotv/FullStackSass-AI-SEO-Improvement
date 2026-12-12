@@ -56,6 +56,11 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "website_project.fulfilled": { label: "Website project delivered", icon: Globe },
   "website_project.stage": { label: "Website project stage changed", icon: Globe },
   "website_project.assigned": { label: "Website project assigned", icon: Globe },
+  "opportunity.regenerated": { label: "Website improvement regenerated", icon: Globe },
+  "opportunity.suppressed": { label: "Website improvement hidden", icon: Globe },
+  "opportunity.unsuppressed": { label: "Website improvement shown again", icon: Globe },
+  "opportunity.marked_fixed": { label: "Website improvement marked fixed", icon: Globe },
+  "opportunity.settings_saved": { label: "Website improvement settings changed", icon: Gauge },
 
   "organization.limits_changed": { label: "Workspace limits changed", icon: Building2 },
   "organization.deactivated": { label: "Workspace deactivated", icon: Building2 },
@@ -71,6 +76,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
 
   "article.updated": { label: "Article edited", icon: FileText },
   "article.deleted": { label: "Article deleted", icon: Trash2, removal: true },
+  "article.failure_dismissed": { label: "Failed article dismissed", icon: FileText },
 
   "network.placement_added": { label: "Partner link placed", icon: Network },
   "network.placement_removed": { label: "Partner link removed", icon: Trash2, removal: true },
@@ -114,6 +120,11 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.autopilot_topic_saved": { label: "Blog autopilot topic changed", icon: Newspaper },
   "blog.autopilot_topic_deleted": { label: "Blog autopilot topic removed", icon: Trash2, removal: true },
   "blog.autopilot_run_started": { label: "Blog autopilot article started", icon: Newspaper },
+  "blog.rewrite_started": { label: "Blog rewrites started", icon: Newspaper },
+  "blog.rewrite_stopped": { label: "Blog rewrites stopped", icon: Newspaper },
+  "blog.rewrite_applied": { label: "Blog post rewrite applied", icon: Newspaper },
+  "blog.rewrite_discarded": { label: "Blog post rewrite discarded", icon: Trash2, removal: true },
+  "blog.rewrite_restored": { label: "Blog post old text restored", icon: Newspaper },
   "feedback.status_changed": { label: "Feedback status changed", icon: MessageSquare },
   "feedback.marked_all_read": { label: "Feedback marked read", icon: MessageSquare },
   "feedback.replied": { label: "Feedback replied to", icon: MessageSquare },
@@ -147,6 +158,10 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "broadcast.returned": { label: "Scheduled email broadcast not sent", icon: Mail },
   "broadcast.cancelled": { label: "Email broadcast cancelled", icon: Mail },
 
+  "network.matching_settings_changed": { label: "Backlink matching v2 settings changed", icon: Network },
+  "network.profiles_recomputed": { label: "Backlink site profiles recomputed", icon: Network },
+  "network.replacement_dismissed": { label: "Partner link replacement dismissed", icon: Network },
+
   "platform.control_changed": { label: "Platform control changed", icon: Gauge },
   "publication.dispatch_resolved": { label: "Delivery resolved", icon: Gauge },
   "authority.collection_requested": { label: "Domain Authority refresh requested", icon: Gauge },
@@ -179,6 +194,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "partner.reconciliation_run": { label: "Partner reconciliation run", icon: Handshake },
   "partner.provider_events_retried": { label: "Partner Stripe work retried", icon: Handshake },
   "partner.referral_code_changed": { label: "Partner link name changed", icon: Handshake },
+  "free_plan.flow_changed": { label: "Free 3-article flow switched", icon: Gauge },
 };
 
 /** Every code, labelled, for the Action filter. */
@@ -223,6 +239,7 @@ const TARGET_LABELS: Record<string, string> = {
   partner_review_case: "Partner review case",
   partner_settlement: "Partner payout",
   partner_program: "Affiliate program",
+  blog_rewrite: "Blog rewrites",
 };
 
 /** What kind of thing the entry acted on, in words. */
@@ -251,6 +268,8 @@ export function targetLink(row: Pick<AuditRow, "action" | "targetType" | "target
       return id && row.action !== "blog.post_deleted" ? { href: `/admin/blog/${id}`, destination: "the blog post" } : null;
     case "blog_category":
       return { href: "/admin/blog", destination: "the blog" };
+    case "blog_rewrite":
+      return { href: "/admin/blog/rewrite", destination: "blog rewrites" };
     case "payment":
       return row.organizationId
         ? { href: `/admin/payments?org=${encodeURIComponent(row.organizationId)}`, destination: "this workspace's payments" }
@@ -263,6 +282,8 @@ export function targetLink(row: Pick<AuditRow, "action" | "targetType" | "target
       return { href: "/admin/email-broadcasts", destination: "email broadcasts" };
     case "service_order":
       return { href: "/admin/service-orders", destination: "service orders" };
+    case "website_opportunity":
+      return { href: id ? `/admin/opportunities?id=${id}` : "/admin/opportunities", destination: "website improvement opportunities" };
     case "platform_control":
     case "publication_dispatch":
     case "authority":

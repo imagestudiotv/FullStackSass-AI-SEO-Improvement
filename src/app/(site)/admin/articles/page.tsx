@@ -1,6 +1,7 @@
 import { Building2, FileText } from "lucide-react";
 import Link from "next/link";
 
+import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -11,9 +12,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listAllArticles } from "@/lib/admin/actions";
+import { getBadgeNotice } from "@/lib/admin/badges";
+import { dismissedFailedArticles, FAILED_ARTICLES_WHAT } from "@/lib/admin/failed-articles";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
-import { formatDate, formatNumber } from "@/lib/i18n/format";
+import { formatNumber } from "@/lib/i18n/format";
 
+import { BadgeNotice } from "../_ui/badge-notice";
+import { DismissFailedArticle, DismissFailedArticles } from "../_ui/dismiss-failed-articles";
 import { ExpandableText } from "../_ui/expandable-text";
 import { AdminPage, AdminPageHeader } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
@@ -27,10 +32,8 @@ export const metadata = { title: "Articles" };
 
 const BASE = "/admin/articles";
 const n = (value: number) => formatNumber(value, "en");
-const day = (value: Date) =>
-  formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
-const dayAndTime = (value: Date) =>
-  `${formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZone: "UTC" })} UTC`;
+/** The exact moment, in the administrator's own time zone (client, 2026-12-12: "show the exact time"); UTC in the tooltip. */
+const UPDATED_FORMAT: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" };
 
 export default async function AdminArticlesPage({
   searchParams,
@@ -44,13 +47,18 @@ export default async function AdminArticlesPage({
   const created = typeof params.created === "string" ? params.created : "all";
 
   const page = pageFrom(params.page);
-  const { rows, total, pageSize } = await listAllArticles({
-    search,
-    status,
-    organizationId,
-    created,
-    page,
-  });
+  const [{ rows, total, pageSize }, notice] = await Promise.all([
+    listAllArticles({
+      search,
+      status,
+      organizationId,
+      created,
+      page,
+    }),
+    getBadgeNotice(BASE).catch(() => []),
+  ]);
+  // Failed rows an administrator already dismissed: marked, with no Dismiss button (lib/admin/failed-articles.ts).
+  const dismissed = await dismissedFailedArticles(rows.filter((row) => row.status === "failed").map((row) => row.id)).catch(() => new Set<string>());
 
   /**
    * The workspace being filtered to, taken from the rows rather than a second
@@ -81,6 +89,14 @@ export default async function AdminArticlesPage({
       <AdminPageHeader
         title="Articles"
         description="Every customer article on the platform, most recently updated first. Open one to read it or edit it."
+      />
+
+      {/* Why Articles has a number in the menu, with Dismiss for the failures (client, 2026-12-12). */}
+      <BadgeNotice
+        page="Articles"
+        items={notice}
+        note="Dismissing hides a failure from the menu and the overview only: the article is not changed, and a new failure counts again."
+        actions={{ [FAILED_ARTICLES_WHAT]: (count) => <DismissFailedArticles count={count} scope="recent" /> }}
       />
 
       {/*
@@ -172,7 +188,7 @@ export default async function AdminArticlesPage({
                 <TableHead data-numeric className="hidden w-24 lg:table-cell">
                   Words
                 </TableHead>
-                <TableHead className="hidden w-36 sm:table-cell">Updated</TableHead>
+                <TableHead className="hidden w-44 sm:table-cell">Updated</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -193,7 +209,9 @@ export default async function AdminArticlesPage({
                         <span className="md:hidden" aria-hidden="true">·</span>
                         <span className="wrap-anywhere md:hidden">{row.domain}</span>
                         <span className="sm:hidden" aria-hidden="true">·</span>
-                        <span className="sm:hidden">Updated {day(row.updatedAt)}</span>
+                        <span className="sm:hidden">
+                          <LocalTime value={row.updatedAt.toISOString()} options={UPDATED_FORMAT} template="Updated {date}" />
+                        </span>
                       </p>
                     </TableCell>
                     {/*
@@ -215,6 +233,13 @@ export default async function AdminArticlesPage({
                     <TableCell>
                       <ArticleStatus status={row.status} />
                       {row.failedBecause ? <p className="mt-1 max-w-48 text-xs text-muted-foreground">{row.failedBecause}</p> : null}
+                      {row.status === "failed" ? (
+                        dismissed.has(row.id) ? (
+                          <p className="mt-1 text-xs text-muted-foreground">Dismissed - not counted in the menu</p>
+                        ) : (
+                          <DismissFailedArticle articleId={row.id} title={row.title || "Untitled article"} />
+                        )
+                      ) : null}
                     </TableCell>
                     <TableCell data-numeric className="hidden lg:table-cell">
                       {row.wordCount === null ? (
@@ -224,9 +249,7 @@ export default async function AdminArticlesPage({
                       )}
                     </TableCell>
                     <TableCell className="hidden tabular-nums text-muted-foreground sm:table-cell">
-                      <time dateTime={row.updatedAt.toISOString()} title={dayAndTime(row.updatedAt)}>
-                        {day(row.updatedAt)}
-                      </time>
+                      <LocalTime value={row.updatedAt.toISOString()} options={UPDATED_FORMAT} utcTitle />
                     </TableCell>
                   </TableRow>
                 );

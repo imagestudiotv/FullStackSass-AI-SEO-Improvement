@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { Avatar } from "./avatar";
-import { ComposeModal, EMPTY_DRAFT, readSavedDraft, type ComposeAuthor, type ComposeDraft } from "./compose-modal";
+import { ComposeModal, EMPTY_DRAFT, readSavedDraft, type ComposeAuthor, type ComposeDraft, type Media } from "./compose-modal";
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 
@@ -37,11 +37,11 @@ export function Composer({
 }) {
   const copy = FEED_COPY[locale].composer;
   const router = useRouter();
-  const [open, setOpen] = useState<{ draft: ComposeDraft; media: { kind: "photo" | "video"; file: File } | null; key: number } | null>(null);
+  const [open, setOpen] = useState<{ draft: ComposeDraft; media: Media | null; key: number } | null>(null);
   const photo = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLInputElement>(null);
 
-  const begin = useCallback((draft: Partial<ComposeDraft> = {}, media: { kind: "photo" | "video"; file: File } | null = null) => {
+  const begin = useCallback((draft: Partial<ComposeDraft> = {}, media: Media | null = null) => {
     setOpen({ draft: { ...EMPTY_DRAFT, ...draft }, media, key: Date.now() });
   }, []);
 
@@ -93,11 +93,13 @@ export function Composer({
           ref={photo}
           type="file"
           accept="image/*"
+          multiple
           hidden
           onChange={(event) => {
-            const file = event.target.files?.[0];
+            // Several at once (12 Dec 2026); the modal keeps as many as a post may have.
+            const files = Array.from(event.target.files ?? []);
             event.target.value = "";
-            if (file) begin({}, { kind: "photo", file });
+            if (files.length) begin({}, { kind: "photo", files });
           }}
         />
         <input
@@ -108,7 +110,7 @@ export function Composer({
           onChange={(event) => {
             const file = event.target.files?.[0];
             event.target.value = "";
-            if (file) begin({}, { kind: "video", file });
+            if (file) begin({}, { kind: "video", files: [file] });
           }}
         />
       </div>

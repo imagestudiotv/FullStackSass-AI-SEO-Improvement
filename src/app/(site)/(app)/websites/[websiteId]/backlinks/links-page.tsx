@@ -2,6 +2,7 @@ import { AuthorityBadge } from "@/components/reports/authority-badge";
 import { IssueBanner } from "@/components/reports/issue-banner";
 import { LinksView } from "@/components/reports/links-view";
 import { readOneAuthority } from "@/lib/authority/metric";
+import { linkTimelines } from "@/lib/backlinks/v2/customer-timeline";
 import { requireWebsitePlan } from "@/lib/billing/require-plan";
 import { format, plural } from "@/lib/i18n/format";
 import { getAppMessages } from "@/lib/i18n/app-locale";
@@ -36,6 +37,8 @@ export async function LinksPage({
     readOneAuthority(ctx.site.domain),
     getAppMessages(ctx.userId),
   ]);
+  // Backlink matching v2: each link's status with dates (null while its switch is off).
+  const timelines = await linkTimelines(page.rows.map((row) => row.id));
   const r = t.app.reports;
   const base = `/websites/${ctx.site.id}/backlinks`;
   const received = direction === "received";
@@ -99,6 +102,7 @@ export async function LinksPage({
         creditsHref={ctx.access === "owner" ? "/credits" : null}
         t={r}
         locale={locale}
+        timelines={timelines}
       />
       {page.policy && received ? (
         <p className="text-xs text-muted-foreground">

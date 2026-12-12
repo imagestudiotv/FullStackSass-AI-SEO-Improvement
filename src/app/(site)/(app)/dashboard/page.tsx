@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { HomeCopilot } from "@/components/dashboard/home-copilot";
 import { NextActions } from "@/components/dashboard/next-actions";
 import { NetworkProfileCard } from "@/components/dashboard/network-profile-card";
+import { OpportunityHeroCard } from "@/components/opportunities/hero-card";
 import { CheckoutPending } from "@/app/(site)/(onboarding)/onboarding/plan/checkout-pending";
 import { PayPalReturn } from "@/components/paypal-return";
 
@@ -15,6 +16,7 @@ import {
   WinsCard,
 } from "@/components/dashboard/overview-cards";
 import { PublishingCard, PublishingProgressCard, PublishingReminder } from "@/components/dashboard/publishing-center";
+import { FreeFlowNotice } from "@/components/free-plan/free-flow-notice";
 import { PendingInvitations } from "@/components/dashboard/pending-invitations";
 import { BusinessQuestions } from "@/components/dashboard/business-questions";
 import { RememberWebsite } from "@/components/dashboard/remember-website";
@@ -27,6 +29,7 @@ import { readCheckoutReturn } from "@/lib/billing/return-to";
 import { justStarted, waitsForPayment } from "@/lib/dashboard/checkout-wait";
 import { loadPublishingQueue } from "@/lib/articles/publishing-queue";
 import type { PublishingQueue } from "@/lib/articles/publishing-queue-state";
+import { publishingNudgeHidden } from "@/lib/dashboard/publishing-nudge-state";
 import { resolveDashboard } from "@/lib/dashboard/gate";
 import { getDashboardOverview } from "@/lib/dashboard/overview";
 import { format } from "@/lib/i18n/format";
@@ -338,6 +341,10 @@ export default async function DashboardPage({
   }
   const pc = PUBLISHING_CENTER[locale];
   const canAct = ctx.access !== "viewer";
+  // Whether this person hid the publishing reminder on any device (client, 2026-12-12). A failure shows it.
+  const nudgeHidden = queue && canAct && queue.ready > 0
+    ? await publishingNudgeHidden(ctx.site.id, ctx.userId, queue.next.map((a) => a.id)).catch(() => false)
+    : false;
 
   return (
     <PageShell width="wide">
@@ -376,10 +383,12 @@ export default async function DashboardPage({
 
       {/* The Network profile the funnel filled in, to review and publish (after a paid checkout from the Network). */}
       {ctx.access === "owner" ? <NetworkProfileCard websiteId={ctx.site.id} locale={locale} /> : null}
+      {ctx.access === "owner" ? <OpportunityHeroCard websiteId={ctx.site.id} locale={locale} /> : null}
 
       {/* Quality v2: two short questions when the analysis could not tell what the business sells or where (lib/quality/questions.ts). */}
       {questions ? <BusinessQuestions websiteId={ctx.site.id} open={questions} t={t.app.quality} /> : null}
 
+      {ctx.access === "owner" ? <FreeFlowNotice websiteId={ctx.site.id} locale={locale} /> /* Free 3-article flow (12 Dec 2026) */ : null}
       {/* The next article to publish, first thing on the page (design repget-publishing-experience-v2.html). */}
       {queue ? (
         <PublishingCard websiteId={ctx.site.id} queue={queue} copy={pc} locale={locale} canAct={canAct} />
@@ -426,7 +435,7 @@ export default async function DashboardPage({
 
       <SearchPanels overview={overview} t={r} locale={locale} />
 
-      {queue ? <PublishingReminder websiteId={ctx.site.id} queue={queue} copy={pc} canAct={canAct} /> : null}
+      {queue ? <PublishingReminder websiteId={ctx.site.id} queue={queue} copy={pc} canAct={canAct} serverHidden={nudgeHidden} /> : null}
     </PageShell>
   );
 }

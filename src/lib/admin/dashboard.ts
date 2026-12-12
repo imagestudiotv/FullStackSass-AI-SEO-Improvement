@@ -3,12 +3,14 @@ import "server-only";
 import { and, count, desc, eq, gte, inArray, isNotNull, lte, or, sql } from "drizzle-orm";
 
 import { openFailedAnalysisSql } from "@/lib/admin/failed-analysis";
+import { openFailedArticleSql } from "@/lib/admin/failed-articles";
+import { DUE_SOON_HOURS } from "@/lib/admin/review-facts";
 import { requireAdmin } from "@/lib/admin/guard";
 import { waitingForReviewSql } from "@/lib/admin/review-queue-sql";
 import { sinceFrom } from "@/lib/admin/shared";
 import { missingPlacements } from "@/lib/backlinks/placements";
 import { db } from "@/lib/db";
-import { adminAuditLog, articles, feedback, payments, publicationDispatches, socialAccounts, subscriptions, websites } from "@/lib/db/schema";
+import { adminAuditLog, articles, calendarItems, feedback, payments, publicationDispatches, socialAccounts, subscriptions, websites } from "@/lib/db/schema";
 import { readControls, type ControlState } from "@/lib/publishing/controls";
 import { IN_FLIGHT_TIMEOUT_MS, UNACKNOWLEDGED } from "@/lib/publishing/dispatch";
 
@@ -39,6 +41,8 @@ async function settle<T>(work: () => Promise<T>): Promise<T | null> {
 export type Attention = {
   /** Network articles waiting for the RepGet team's review (not yet published). */
   awaitingReview: number | null;
+  /** Of those, the ones due for delivery within 6 hours or overdue (client, 2026-12-12; lib/admin/review-facts.ts). */
+  reviewDueSoon: number | null;
   /** Articles whose generation failed. */
   failedArticles: number | null;
   /** Deliveries whose outcome is unknown: uncertain, unacknowledged, or a lease that ran out. */
@@ -64,7 +68,7 @@ export async function getAttention(): Promise<Attention> {
   const staleBefore = new Date(Date.now() - IN_FLIGHT_TIMEOUT_MS);
   const one = async (query: Promise<{ n: number }[]>) => Number((await query)[0]?.n ?? 0);
 
-  const [awaitingReview, failedArticles, unresolvedDeliveries, missingLinks, failedPayments, pastDue, failedWebsites, controls, newFeedback, pausedSocial] =
+  const [awaitingReview, failedArticles, unresolvedDeliveries, missingLinks, failedPayments, pastDue, failedWebsites, controls, newFeedback, pausedSocial, reviewDueSoon] =
     await Promise.all([
       settle(() =>
         one(
@@ -74,7 +78,8 @@ export async function getAttention(): Promise<Attention> {
             .where(waitingForReviewSql),
         ),
       ),
-      settle(() => one(db.select({ n: count() }).from(articles).where(eq(articles.status, "failed")))),
+      // Not the ones an administrator dismissed (client, 2026-12-12; lib/admin/failed-articles.ts).
+      settle(() => one(db.select({ n: count() }).from(articles).where(openFailedArticleSql()))),
       // The same predicate Network Operations uses for "not drained", minus live in-flight sends (normal).
       settle(() =>
         one(
@@ -111,9 +116,24 @@ export async function getAttention(): Promise<Attention> {
       settle(() => readControls()),
       settle(() => one(db.select({ n: count() }).from(feedback).where(eq(feedback.status, "new")))),
       settle(() => one(db.select({ n: count() }).from(socialAccounts).where(isNotNull(socialAccounts.pausedAt)))),
+      // Waiting and due within 6 hours, or overdue: the planned moment, or since it was written when it has none (the queue's order).
+      settle(() =>
+        one(
+          db
+            .select({ n: count() })
+            .from(articles)
+            .leftJoin(calendarItems, eq(calendarItems.id, articles.calendarItemId))
+            .where(
+              and(
+                waitingForReviewSql,
+                sql`coalesce(${calendarItems.scheduledFor}, ${articles.createdAt}) <= ${iso(new Date(Date.now() + DUE_SOON_HOURS * 3600_000))}::timestamp`,
+              ),
+            ),
+        ),
+      ),
     ]);
 
-  return { awaitingReview, failedArticles, unresolvedDeliveries, missingLinks, failedPayments, pastDue, failedWebsites, controls, newFeedback, pausedSocial };
+  return { awaitingReview, reviewDueSoon, failedArticles, unresolvedDeliveries, missingLinks, failedPayments, pastDue, failedWebsites, controls, newFeedback, pausedSocial };
 }
 
 /** The Payments page date filter value the "Failed payments" attention item counts and links to. */

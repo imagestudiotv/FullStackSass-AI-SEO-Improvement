@@ -13,6 +13,7 @@ import { activateExchange } from "./activate-exchange";
 import { analyzeWebsite } from "./analyze-website";
 import { auditWebsite } from "./audit-website";
 import { blogAutopilotRun, blogAutopilotSchedule } from "./blog-autopilot";
+import { blogRewriteBatch } from "./blog-rewrite";
 import { blogTeamEngagement } from "./blog-team-engagement";
 import { checkGeo } from "./check-geo";
 import { collectAuthority } from "./collect-authority";
@@ -20,6 +21,7 @@ import { generateArticle } from "./generate-article";
 import { importAnalytics, importAnalyticsDaily } from "./import-analytics";
 import { indexArticles } from "./index-articles";
 import { findLiveArticles } from "./find-live-articles";
+import { freeFlow } from "./free-flow";
 import { partnerCommissionsSweep, partnerProviderEvent, partnerTiersDaily } from "./partner-commissions";
 import { partnerApplicationNotice, partnerWelcome } from "./partner-onboarding";
 import { partnerPayoutsMonthly, partnerPayoutsSweep, partnerSettlementExecute } from "./partner-payouts";
@@ -35,10 +37,12 @@ import { scheduledArticles } from "./scheduled-articles";
 import { refreshSiteInventories } from "./site-inventory";
 import { translateLiveArticles } from "./article-translations";
 import { verifyBacklinks } from "./verify-backlinks";
+import { backlinkProfilesWeekly, backlinkRecheckMonthly } from "./backlink-matching-v2";
 import { publishSocialPost, socialSuggestionsDaily, suggestSocial } from "./social-media";
 import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, videoIdeasDaily } from "./videos";
 import { chatCleanupDaily } from "./chat";
 import { websiteProjectFilesCleanup } from "./website-project-files";
+import { opportunitiesDaily, opportunitiesScan } from "./opportunities";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstUpvote } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
@@ -78,8 +82,10 @@ export const functions = [
   collectAuthority,
   indexArticles,
   findLiveArticles,
+  freeFlow,
   blogAutopilotRun,
   blogAutopilotSchedule,
+  blogRewriteBatch,
   blogTeamEngagement,
   refreshSiteInventories,
   translateLiveArticles,
@@ -115,4 +121,10 @@ export const functions = [
   // Email broadcasts (Admin -> Email broadcasts): nothing is sent until an administrator sends or schedules one.
   sendEmailBroadcast,
   emailBroadcastsDue,
+  // Website improvement opportunities (lib/opportunities): nothing runs until Admin -> Opportunities is switched on.
+  opportunitiesDaily,
+  opportunitiesScan,
+  // Backlink matching v2 (lib/backlinks/v2): weekly site profiles, monthly re-check; idle while its switch is off.
+  backlinkProfilesWeekly,
+  backlinkRecheckMonthly,
 ];

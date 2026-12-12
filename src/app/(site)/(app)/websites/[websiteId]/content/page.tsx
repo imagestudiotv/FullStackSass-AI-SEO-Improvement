@@ -17,6 +17,9 @@ import { loadPublishingQueue } from "@/lib/articles/publishing-queue";
 import { emptyCounts, type PublishingQueue } from "@/lib/articles/publishing-queue-state";
 import { parseArticleFilter, parseResearchTab } from "@/lib/articles/publishing-filters";
 import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
+import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
+import { FREE_FLOW_MAX_ARTICLES, isFlowHold } from "@/lib/plans/free-flow";
+import { freeFlowEnabled, readFreeFlow } from "@/lib/plans/free-flow-server";
 
 export const metadata = { title: "Planned articles" };
 
@@ -34,6 +37,25 @@ async function queueOrEmpty(websiteId: string): Promise<Pick<PublishingQueue, "c
   } catch (error) {
     console.error("[publishing-queue] Planned Articles read failed", { websiteId, error });
     return { counts: emptyCounts(), byArticle: {} };
+  }
+}
+
+/**
+ * The Planned Articles page of 12 Dec 2026 while the "Free 3-article flow"
+ * switch is on (Admin -> Free plan), for every plan; free: a Free website's
+ * slots and why nothing new is written now. Null, the page as before, while
+ * the switch is off or cannot be read.
+ */
+async function plannedArticlesV3(websiteId: string) {
+  try {
+    if (!(await freeFlowEnabled())) return null;
+    const flow = await readFreeFlow(websiteId);
+    if (!flow) return { free: null };
+    const kind = flow.state.kind;
+    return { free: { written: flow.state.written, hold: isFlowHold(kind) ? kind : null, slots: FREE_FLOW_MAX_ARTICLES } };
+  } catch (error) {
+    console.error("[free-flow] Planned Articles read failed", { websiteId, error });
+    return null;
   }
 }
 
@@ -58,7 +80,7 @@ export default async function WebsiteContentPage({
   // judged on this website alone and, if its owner's plan has lapsed, is
   // sent to the dashboard to be told so - never into the owner's checkout.
   await requireWebsitePlan(ctx);
-  const [keywords, calendar, articles, allowance, queue, hold] = await Promise.all([
+  const [keywords, calendar, articles, allowance, queue, hold, v3] = await Promise.all([
     listKeywords(site.id),
     listCalendar(site.id),
     listArticles(site.id),
@@ -67,14 +89,17 @@ export default async function WebsiteContentPage({
     queueOrEmpty(site.id),
     // Free with its written articles waiting to be published: why nothing new is written (lib/plans/free-publish-hold.ts).
     freePublishHold(site.id),
+    plannedArticlesV3(site.id),
   ]);
+  const research = researchMode(site.id);
 
   return (
     <>
       {/* The page's heading first, then the research notice (outside review, 2026-11-27: it opened on the banner, with no heading). */}
-      <PageHeader title={t.app.nav.plannedArticles} />
-      <ResearchStatus mode={researchMode(site.id)} locale={locale} />
-      {hold.held ? <FreePlanNotice locale={locale} reason="publishFirst" websiteId={site.id} source="content:publish-first" className="mb-4" /> : null}
+      {/* The 12 Dec design carries its own heading, research marker and Free hold (content/planned-articles.tsx). */}
+      {v3 ? null : <PageHeader title={t.app.nav.plannedArticles} />}
+      {v3 ? null : <ResearchStatus mode={research} locale={locale} />}
+      {!v3 && hold.held ? <FreePlanNotice locale={locale} reason="publishFirst" websiteId={site.id} source="content:publish-first" className="mb-4" /> : null}
       <ResearchTabs
         // A new ?tab / ?filter (a link from the dashboard while already here) opens on it.
         key={`${initialTab ?? ""}:${initialFilter ?? ""}`}
@@ -94,6 +119,7 @@ export default async function WebsiteContentPage({
         tCommon={t.app.common}
         tStatus={t.app.status}
         locale={locale}
+        v3={v3 ? { free: v3.free, copy: DEC12_S2_COPY[locale], research: research !== "off" } : null}
       />
     </>
   );

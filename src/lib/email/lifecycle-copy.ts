@@ -1,5 +1,7 @@
 import { emailButton, emailFallback, emailLayout, emailNote, emailText, escapeHtml } from "@/lib/email/layout";
 import { NETWORK_EMAIL_COPY, type NetworkEmailCopy } from "@/lib/club/email-copy";
+import { FREE_FLOW_EMAIL_COPY, type FreeFlowEmailCopy } from "@/lib/i18n/dec12-s2";
+import { OPPORTUNITY_EMAIL_COPY, type OpportunityEmailCopy } from "@/lib/i18n/dec12-s4";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { TRIAL_DAYS } from "@/lib/plans/features";
@@ -48,6 +50,11 @@ export const LIFECYCLE_KINDS = [
   "network_profile_live",
   "network_upvote",
   "network_dofollow_offer",
+  // The Free 3-article flow (lib/plans/free-flow.ts; copy in lib/i18n/dec12-s2.ts).
+  "free_flow_ready",
+  "free_flow_unlock",
+  // A website improvement RepGet found (lib/opportunities; copy in lib/i18n/dec12-s4.ts).
+  "website_opportunity",
 ] as const;
 
 export type LifecycleKind = (typeof LIFECYCLE_KINDS)[number];
@@ -84,6 +91,11 @@ export const ESSENTIAL: Record<LifecycleKind, boolean> = {
   network_profile_live: true,
   network_upvote: false,
   network_dofollow_offer: false,
+  // Nothing more is written for their website until this article is live: the service waits on them.
+  free_flow_ready: true,
+  // An upgrade reminder: tips, so it can be turned off.
+  free_flow_unlock: false,
+  website_opportunity: false,
 };
 
 /** What each email says about itself, by kind. */
@@ -172,7 +184,23 @@ export type LifecycleEmail =
       hideUrl: string;
     }
   | { kind: "network_upvote"; name: string; profilePath: string; count: number; total: number }
-  | { kind: "network_dofollow_offer"; name: string; domain: string };
+  | { kind: "network_dofollow_offer"; name: string; domain: string }
+  /** A Free article waits to be published (the flow's reminder on day 0, 1, 3 or 7, lib/plans/free-flow.ts). */
+  | { kind: "free_flow_ready"; websiteId: string; articleId: string; domain: string; title: string; step: 0 | 1 | 3 | 7 }
+  /** The free articles are written: the next planned topic, and how many more wait locked. */
+  | { kind: "free_flow_unlock"; websiteId: string; domain: string; title: string; more: number }
+  | {
+      kind: "website_opportunity";
+      websiteId: string;
+      opportunityId: string;
+      domain: string;
+      headline: string;
+      problem: string;
+      solution: string;
+      /** An absolute picture address (signed, long-lived) of the before/after; null for none. */
+      imageUrl: string | null;
+      imageAlt: string;
+    };
 
 type BaseCopy = {
   greeting: string;
@@ -285,7 +313,7 @@ type BaseCopy = {
   };
 };
 
-type Copy = BaseCopy & NetworkEmailCopy;
+type Copy = BaseCopy & NetworkEmailCopy & FreeFlowEmailCopy & OpportunityEmailCopy;
 
 const BASE_COPY: Record<Locale, BaseCopy> = {
   en: {
@@ -1347,7 +1375,7 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
 };
 
 export const LIFECYCLE_COPY: Record<Locale, Copy> = Object.fromEntries(
-  LOCALES.map((locale) => [locale, { ...BASE_COPY[locale], ...NETWORK_EMAIL_COPY[locale] }]),
+  LOCALES.map((locale) => [locale, { ...BASE_COPY[locale], ...NETWORK_EMAIL_COPY[locale], ...FREE_FLOW_EMAIL_COPY[locale], ...OPPORTUNITY_EMAIL_COPY[locale] }]),
 ) as Record<Locale, Copy>;
 
 export type LifecycleContext = {
@@ -1374,6 +1402,8 @@ type Parts = {
   closing?: string[];
   /** A link written out in the body (an article's live address). */
   link?: { label: string; href: string };
+  /** A picture after the paragraphs (the website improvement's before/after), with its caption. */
+  image?: { src: string; alt: string; caption: string };
   button: { label: string; path: string };
 };
 
@@ -1648,6 +1678,31 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
         button: { label: c.button, path: email.profilePath },
       };
     }
+    case "free_flow_ready": {
+      const c = copy.free_flow_ready;
+      const values = { domain: email.domain, title: email.title };
+      const subject = { 0: c.subject0, 1: c.subject1, 3: c.subject3, 7: c.subject7 }[email.step];
+      return {
+        subject: format(subject, values),
+        heading: c.heading,
+        preheader: format(c.preheader, values),
+        paragraphs: [format(c.body, values), c.how, c.paste],
+        closing: [c.next],
+        // Through sign-in, back to the article, where it is copied, published or its link pasted.
+        button: { label: c.button, path: `/sign-in?next=${encodeURIComponent(`/websites/${email.websiteId}/articles/${email.articleId}`)}` },
+      };
+    }
+    case "free_flow_unlock": {
+      const c = copy.free_flow_unlock;
+      const values = { domain: email.domain, title: email.title, count: formatNumber(email.more, locale) };
+      return {
+        subject: format(c.subject, values),
+        heading: c.heading,
+        preheader: format(c.preheader, values),
+        paragraphs: [format(c.body, values), ...(email.more > 0 ? [format(c.more, values)] : []), c.plan],
+        button: { label: c.button, path: `${billing(email.websiteId)}#plan` },
+      };
+    }
     case "network_dofollow_offer": {
       const c = copy.network_dofollow_offer;
       const values = { name: email.name, domain: email.domain };
@@ -1658,6 +1713,19 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
         paragraphs: [format(c.body, values), c.waysIntro],
         facts: [c.plan, c.badge],
         button: { label: c.button, path: "/network/profile" },
+      };
+    }
+    case "website_opportunity": {
+      const c = copy.website_opportunity;
+      const values = { domain: email.domain, headline: email.headline, solution: email.solution };
+      return {
+        subject: format(c.subject, values),
+        heading: format(c.heading, values),
+        preheader: format(c.preheader, values),
+        paragraphs: [format(c.intro, values), email.headline, email.problem],
+        closing: [format(c.solution, values)],
+        image: email.imageUrl ? { src: email.imageUrl, alt: email.imageAlt, caption: c.picture } : undefined,
+        button: { label: c.button, path: `/websites/${encodeURIComponent(email.websiteId)}/improvements?o=${encodeURIComponent(email.opportunityId)}` },
       };
     }
   }
@@ -1685,6 +1753,11 @@ export function renderLifecycleEmail(email: LifecycleEmail, context: LifecycleCo
       ...part.paragraphs.map((paragraph) => emailText(escapeHtml(paragraph))),
       part.facts?.length ? emailText(part.facts.map((fact) => `&bull; ${escapeHtml(fact)}`).join("<br>")) : "",
       ...(part.closing ?? []).map((paragraph) => emailText(escapeHtml(paragraph))),
+      part.image
+        ? emailText(
+            `${escapeHtml(part.image.caption)}<br><a href="${escapeHtml(href)}"><img src="${escapeHtml(part.image.src)}" alt="${escapeHtml(part.image.alt)}" width="520" style="display:block;width:100%;max-width:520px;height:auto;margin-top:8px;border:1px solid #e4e4e7;border-radius:8px;"></a>`,
+          )
+        : "",
       part.link
         ? emailText(
             `${escapeHtml(part.link.label)}<br><a href="${escapeHtml(part.link.href)}" style="color:#3f3f46;word-break:break-all;">${escapeHtml(part.link.href)}</a>`,
