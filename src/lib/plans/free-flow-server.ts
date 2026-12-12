@@ -66,7 +66,14 @@ export async function flowArticles(websiteId: string, executor: Reader = db): Pr
       createdAt: articles.createdAt,
       calendarItemId: articles.calendarItemId,
       live: sql<boolean>`(${articles.status} = 'published' or (${articles.publishedUrl} is not null and ${articles.firstLiveAt} is not null))`,
-      liveAt: sql<string | null>`to_char(coalesce(${articles.firstLiveAt}, case when ${articles.status} = 'published' then ${articles.updatedAt} end), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
+      /*
+        When it was first seen live, else when RepGet delivered it (its
+        publish log). Never updated_at: a later edit would move it to today
+        and hold the next article a day. Neither known: null, which the flow
+        reads as live before today.
+      */
+      // articles.id written out: drizzle drops the table name in a one-table select, and a bare "id" here would be pl.id.
+      liveAt: sql<string | null>`to_char(coalesce(${articles.firstLiveAt}, case when ${articles.status} = 'published' then (select min(pl.created_at) from publish_logs pl where pl.article_id = articles.id and pl.status = 'published') end), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
       held: nothingToShowSql,
     })
     .from(articles)
