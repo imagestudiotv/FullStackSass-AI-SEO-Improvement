@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, user } from "@/lib/db/auth-tables";
-import { articles, calendarItems, clusters, creditSettings, freePlanAccounts, keywords, notifications, platformControls } from "@/lib/db/schema";
+import { articles, calendarItems, clusters, creditSettings, freePlanAccounts, keywords, notifications, platformControls, publishLogs } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -142,6 +142,22 @@ describe("the hold, switch on", () => {
     const yesterday = await freeSite();
     await article(yesterday.websiteId, new Date(Date.now() - 3 * DAY), new Date(Date.now() - 2 * DAY));
     expect(await freePublishHold(yesterday.websiteId)).toEqual({ held: false });
+  });
+
+  it("dates an article RepGet published by its publish log, not by a later edit", async () => {
+    const site = await freeSite();
+    const id = await article(site.websiteId, new Date(Date.now() - 3 * DAY));
+    await test.db.insert(publishLogs).values({ articleId: id, status: "published", createdAt: new Date(Date.now() - 2 * DAY) });
+    // Published by RepGet (no first_live_at), then edited today.
+    await test.db.update(articles).set({ status: "published", updatedAt: new Date() }).where(eq(articles.id, id));
+    expect(await freePublishHold(site.websiteId)).toEqual({ held: false });
+    expect((await readFreeFlow(site.websiteId))?.articles[0].liveAt?.getTime()).toBeLessThan(Date.now() - DAY);
+
+    // No publish log either: live before today, not held.
+    const bare = await freeSite();
+    const other = await article(bare.websiteId, new Date(Date.now() - 3 * DAY));
+    await test.db.update(articles).set({ status: "published", updatedAt: new Date() }).where(eq(articles.id, other));
+    expect(await freePublishHold(bare.websiteId)).toEqual({ held: false });
   });
 
   it("stops at three, even with every one live", async () => {
