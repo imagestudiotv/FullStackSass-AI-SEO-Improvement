@@ -41,16 +41,16 @@ describe("ScreenshotOne", () => {
   });
 
   it("is unavailable without both keys, and never calls out then", async () => {
-    expect(screenshotKeys({ SCREENSHOTONE_ACCESS_KEY: "a" } as NodeJS.ProcessEnv)).toBeNull();
+    expect(screenshotKeys({ SCREENSHOTONE_ACCESS_KEY: "a" } as unknown as NodeJS.ProcessEnv)).toBeNull();
     const fetchImpl = vi.fn();
-    const provider = screenshotOneProvider({} as NodeJS.ProcessEnv, fetchImpl);
+    const provider = screenshotOneProvider({} as unknown as NodeJS.ProcessEnv, fetchImpl);
     expect(provider.available()).toBe(false);
     expect(await provider.capture({ url: "https://example.test/", device: "desktop" })).toEqual({ ok: false, reason: "unavailable" });
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
   it("returns the image, or the provider's error", async () => {
-    const env = { SCREENSHOTONE_ACCESS_KEY: "a", SCREENSHOTONE_SECRET_KEY: "s", SCREENSHOT_CENTS_PER_CAPTURE: "2" } as unknown as NodeJS.ProcessEnv;
+    const env = { SCREENSHOTONE_ACCESS_KEY: "a", SCREENSHOTONE_SECRET_KEY: "s", SCREENSHOT_CENTS_PER_CAPTURE: "2" } as unknown as unknown as NodeJS.ProcessEnv;
     const image = new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/jpeg" } });
     const provider = screenshotOneProvider(env, vi.fn().mockResolvedValueOnce(image).mockResolvedValueOnce(new Response("quota exceeded", { status: 429 })));
     expect(provider.centsPerCapture).toBe(2);
@@ -91,7 +91,7 @@ describe("PageSpeed Insights", () => {
 
   it("is unavailable without a key, cached for a week, and safe on a failure", async () => {
     const fetchImpl = vi.fn();
-    expect(await runPageSpeed("https://example.test/", { env: {} as NodeJS.ProcessEnv, fetchImpl, cache: null })).toEqual({ status: "unavailable" });
+    expect(await runPageSpeed("https://example.test/", { env: {} as unknown as NodeJS.ProcessEnv, fetchImpl, cache: null })).toEqual({ status: "unavailable" });
     expect(fetchImpl).not.toHaveBeenCalled();
 
     const store = new Map<string, unknown>();
@@ -101,7 +101,7 @@ describe("PageSpeed Insights", () => {
         store.set(url, value);
       },
     };
-    const env = { PAGESPEED_API_KEY: "k" } as unknown as NodeJS.ProcessEnv;
+    const env = { PAGESPEED_API_KEY: "k" } as unknown as unknown as NodeJS.ProcessEnv;
     fetchImpl.mockResolvedValueOnce(new Response(JSON.stringify(LAB), { headers: { "content-type": "application/json" } }));
     const first = await runPageSpeed("https://example.test/", { env, fetchImpl, cache });
     expect(first).toMatchObject({ status: "ok", cached: false });

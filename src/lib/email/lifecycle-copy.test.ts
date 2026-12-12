@@ -209,7 +209,7 @@ describe("the Email Autopilot additions (2026-11-11)", () => {
 describe("the website improvement email (12 Dec ticket)", () => {
   it("shows the picture, opens the improvement in the app, and escapes the AI's words", () => {
     const email = renderLifecycleEmail(
-      { ...SAMPLES.website_opportunity, kind: "website_opportunity", headline: "<b>New</b> blog", problem: "Visitors <i>leave</i>." },
+      { ...(SAMPLES.website_opportunity as Extract<LifecycleEmail, { kind: "website_opportunity" }>), headline: "<b>New</b> blog", problem: "Visitors <i>leave</i>." },
       { locale: "en", name: "Ada", appUrl: "https://app.test", unsubscribeUrl: "https://app.test/unsubscribe/t" },
     );
     expect(email.subject).toContain("New");
