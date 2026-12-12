@@ -91,5 +91,8 @@ describe("adminCrumbs", () => {
     expect(trail("/admin/blog/new")).toEqual(["Admin", "Blog", "New post*"]);
     expect(trail("/admin/blog/9")).toEqual(["Admin", "Blog", "Edit post*"]);
     expect(trail("/admin/blog/sponsorships")).toEqual(["Admin", "Blog", "Featured placements*"]);
+    // The new blog writer's rewrite tool and a rewrite's preview (2026-12-12), not "Edit post".
+    expect(trail("/admin/blog/rewrite")).toEqual(["Admin", "Blog", "Rewrite posts*"]);
+    expect(trail("/admin/blog/rewrite/9")).toEqual(["Admin", "Blog", "Rewrite preview*"]);
   });
 });

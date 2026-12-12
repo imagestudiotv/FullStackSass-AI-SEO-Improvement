@@ -92,6 +92,12 @@ export type AdminAction =
   | "blog.autopilot_topic_saved"
   | "blog.autopilot_topic_deleted"
   | "blog.autopilot_run_started"
+  /* The new blog writer's rewrites of existing posts (lib/blog/rewrite/store.ts). */
+  | "blog.rewrite_started"
+  | "blog.rewrite_stopped"
+  | "blog.rewrite_applied"
+  | "blog.rewrite_discarded"
+  | "blog.rewrite_restored"
   /* Feedback from customers and visitors (lib/admin/feedback.ts). */
   | "feedback.status_changed"
   | "feedback.marked_all_read"
