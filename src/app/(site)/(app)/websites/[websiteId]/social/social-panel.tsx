@@ -14,6 +14,7 @@ import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import { SOCIAL_CONNECTIONS_COPY } from "@/lib/i18n/social-connections";
 import { findSocialSuggestions, postScheduledNow, skipSocialSuggestion } from "@/lib/social/actions";
 import { CONNECTIONS_ANCHOR, type ConnectNotice } from "@/lib/social/connect-return";
+import type { SocialFormatSwitches } from "@/lib/social/capabilities";
 import { availablePlatforms, PLATFORMS } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
 
@@ -78,6 +79,8 @@ export function SocialPanel(props: {
   freeMonth?: { posts: number; postsMax: number; draftsLeft: number } | null;
   priceLabel: string;
   boards: string[];
+  /** The Admin switches of 2026-12-12 (lib/social/format-switches.ts); off when not given. */
+  formats?: SocialFormatSwitches;
   notice: { kind: ConnectNotice; platform: string | null } | null;
   locale: Locale;
   t: T;
@@ -314,6 +317,8 @@ export function SocialPanel(props: {
         canEdit={canEdit}
         account={current ? accountFor(current.platform) : null}
         priceLabel={props.priceLabel}
+        formats={props.formats}
+        boards={props.boards}
         locale={locale}
         t={t}
       />

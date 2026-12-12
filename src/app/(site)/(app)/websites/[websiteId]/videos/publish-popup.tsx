@@ -17,16 +17,19 @@ import { Notice } from "@/components/workspace/notice";
 import { copyTextNow } from "@/lib/copy-text";
 import type { Locale } from "@/lib/i18n/config";
 import { popupCopy } from "@/lib/i18n/videos-flow";
+import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
+import { altTextProblem, cleanAltText, pinAltText, SWITCHES_OFF, takesSlides, videoPlatformOffered } from "@/lib/social/capabilities";
 import { format, formatDate } from "@/lib/i18n/format";
 import { compatibility } from "@/lib/video/destinations";
 import { isVideoFormat, isVideoPlatform, REEL, VIDEO_PLATFORM_SPECS, type VideoPlatform } from "@/lib/video/formats";
 import { saveYoutubeTags } from "@/lib/video/library-actions";
-import { markVideoPosted, publishVideoIdea, unscheduleVideoIdea, type VideoPublishingStatus } from "@/lib/video/publish-actions";
+import { markVideoPosted, publishVideoIdea, saveVideoAltText, unscheduleVideoIdea, type VideoPublishingStatus } from "@/lib/video/publish-actions";
 import type { VideoSettings } from "@/lib/video/settings";
 import { cleanTags, parseTags, suggestedTags, tagsLength, YOUTUBE_TAGS_MAX } from "@/lib/video/youtube-tags";
 
-import { downloadUrl, manualPlatforms, PLATFORM_POST_URLS, platformText, postedOn } from "./logic";
+import { downloadUrl, manualPlatforms, openPlatformUrl, platformText, postedOn } from "./logic";
 import { reelFrames } from "./preview";
+import { PinAltField, PinBoardPicker, SlideshowDownload, slidesNote } from "./social-formats";
 import { errorText, noteText, opportunitiesHref, platformName, startWith, type IdeaView, type Run, type T, type VideoAccountView, xWords } from "./shared";
 
 type Mode = "manual" | "auto" | "save";
@@ -92,7 +95,9 @@ export function PublishPopup(props: {
   const p = popupCopy(t.flow.popup, idea.format);
   const back = t.flow.library.returned;
   const [mode, setMode] = useState<Mode>("manual");
-  const platforms = manualPlatforms(idea.format);
+  // The Admin switches of 2026-12-12 (lib/social/capabilities.ts): off, the window is as before.
+  const formats = props.publishing.formats ?? SWITCHES_OFF;
+  const platforms = manualPlatforms(idea.format, formats.formatsV2);
   const [active, setActive] = useState<VideoPlatform>(platforms[0] ?? "instagram");
   // The window only opens on a click, in the browser: its saved edits are read once (it is keyed by the video).
   const [texts, setTexts] = useState<Texts>(() => readTexts(idea.id));
@@ -122,8 +127,23 @@ export function PublishPopup(props: {
     if (result?.ok) toast.success(t.flow.library.tags.saved, IN_WINDOW);
     else toast.error(t.errors.generic, IN_WINDOW);
   }
+  // A Pin's alt text (switch pinterest_alt_text): the AI's or the saved edit, else one from the title; saved on leaving the field and on closing.
+  const fallbackAlt = pinAltText(null, idea.title) ?? "";
+  const [alt, setAlt] = useState(idea.altText ?? fallbackAlt);
+  const [savedAlt, setSavedAlt] = useState<string | null>(idea.altText ?? null);
+  async function saveAlt() {
+    if (!formats.pinterestAlt || !canEdit || altTextProblem(alt)) return;
+    const clean = cleanAltText(alt);
+    if (clean === savedAlt || (savedAlt === null && clean === fallbackAlt)) return;
+    setSavedAlt(clean);
+    const result = await saveVideoAltText(websiteId, idea.id, clean).catch(() => null);
+    if (result?.ok) toast.success(SOCIAL_FORMATS_COPY[props.locale].alt.saved, IN_WINDOW);
+    else toast.error(SOCIAL_FORMATS_COPY[props.locale].failed, IN_WINDOW);
+  }
+  const pin: PinState = { alt, onAlt: setAlt, onAltDone: () => void saveAlt(), suggested: savedAlt === null && alt === fallbackAlt };
   function close(reason: CloseReason) {
     void saveTags();
+    void saveAlt();
     props.onClose(reason);
   }
 
@@ -235,9 +255,10 @@ export function PublishPopup(props: {
                 onTagsDone={() => void saveTags()}
                 making={making}
                 files={files}
+                pin={pin}
               />
             ) : mode === "auto" ? (
-              <AutoPane {...props} making={making} files={files} />
+              <AutoPane {...props} making={making} files={files} pin={pin} />
             ) : (
               <div className="space-y-4">
                 <Notice title={p.modes.save.title}>{p.saveBody}</Notice>
@@ -257,6 +278,9 @@ export function PublishPopup(props: {
 }
 
 type PaneProps = Omit<Parameters<typeof PublishPopup>[0], "onIdeas"> & { making: boolean; files: boolean };
+
+/** The Pin's alt text as edited in the window, shared by the Manual and Auto panes. */
+type PinState = { alt: string; onAlt: (value: string) => void; onAltDone: () => void; suggested: boolean };
 
 /**
  * A toast this window still needs (a failure, the tags saved) comes at the
@@ -401,7 +425,7 @@ function ActionBar(props: PaneProps & { mode: Mode; active: VideoPlatform; text:
         <>
           <CopyButton variant="outline" className={wide} p={p} label={p.copyText} value={() => (text.title ? `${text.title}\n\n${text.caption}` : text.caption)} />
           <Button asChild variant="outline" className={wide}>
-            <a href={PLATFORM_POST_URLS[active]} target="_blank" rel="noopener noreferrer">
+            <a href={openPlatformUrl(active, idea, text)} target="_blank" rel="noopener noreferrer">
               <ExternalLink aria-hidden="true" />
               {format(p.open, { platform: platformName(active) })}
             </a>
@@ -489,6 +513,7 @@ function ManualPane(
     tags: string;
     onTags: (value: string) => void;
     onTagsDone: () => void;
+    pin: PinState;
   },
 ) {
   const { idea, t, active } = props;
@@ -573,8 +598,39 @@ function ManualPane(
           </p>
         </div>
         {active === "youtube" ? <TagsField {...props} /> : null}
+        <FormatExtras {...props} platform={active} />
         {props.making ? <p className="text-xs text-muted-foreground">{p.waitVideo}</p> : null}
       </div>
+    </div>
+  );
+}
+
+/**
+ * What Daniel's ticket of 2026-12-12 adds under a platform's text, each only
+ * with its Admin switch: on Pinterest the alt text and the board; for slides,
+ * how they go there, and on YouTube the slideshow Short to download.
+ */
+function FormatExtras(props: PaneProps & { platform: VideoPlatform; pin: PinState }) {
+  const { idea, platform } = props;
+  const formats = props.publishing.formats ?? SWITCHES_OFF;
+  const copy = SOCIAL_FORMATS_COPY[props.locale];
+  const carousel = idea.format === "carousel";
+  const note = formats.formatsV2 && carousel ? slidesNote(platform, idea.slideUrls.length, copy) : null;
+  const pinterest = platform === "pinterest" && formats.pinterestAlt;
+  const pinterestConnected = props.accounts.some((account) => account.platform === "pinterest" && account.connected);
+  if (!note && !pinterest && !(formats.formatsV2 && carousel && platform === "youtube")) return null;
+  return (
+    <div className="space-y-3">
+      {pinterest ? (
+        <>
+          <PinAltField value={props.pin.alt} onChange={props.pin.onAlt} onDone={props.pin.onAltDone} suggested={props.pin.suggested} canEdit={props.canEdit} copy={copy} />
+          {pinterestConnected && props.bundle ? <PinBoardPicker websiteId={props.websiteId} canEdit={props.canEdit} copy={copy} /> : null}
+        </>
+      ) : null}
+      {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
+      {formats.formatsV2 && carousel && platform === "youtube" && !props.making && props.files ? (
+        <SlideshowDownload websiteId={props.websiteId} ideaId={idea.id} title={idea.title} url={idea.slideshowUrl ?? null} canEdit={props.canEdit} copy={copy} />
+      ) : null}
     </div>
   );
 }
@@ -629,18 +685,26 @@ function problemText(t: T, platform: string, code: string, duration: IdeaView["p
  * at the best time, or at a chosen time. Only once the video is made; without
  * an account, a link to connect them (manual publishing still works).
  */
-function AutoPane(props: PaneProps) {
+function AutoPane(props: PaneProps & { pin: PinState }) {
   const { idea, t, websiteId } = props;
   const p = popupCopy(t.flow.popup, idea.format);
   const v = t.viral;
   const carousel = idea.format === "carousel";
-  const takes = props.accounts.filter((account) => account.connected && isVideoPlatform(account.platform) && (!carousel || VIDEO_PLATFORM_SPECS[account.platform].carousel));
+  const formats = props.publishing.formats ?? SWITCHES_OFF;
+  const copy = SOCIAL_FORMATS_COPY[props.locale];
+  const takes = props.accounts.filter(
+    (account) =>
+      account.connected &&
+      isVideoPlatform(account.platform) &&
+      videoPlatformOffered(account.platform, formats.formatsV2) &&
+      (!carousel || (formats.formatsV2 ? takesSlides(account.platform, true) : VIDEO_PLATFORM_SPECS[account.platform].carousel)),
+  );
   // An account resting, and X while RepGet's monthly budget for it is used up, are left out without a word: the video can be posted there by hand.
   const connected = takes.filter((account) => !account.paused && !(account.platform === "x" && props.publishing.x.reason === "limit_reached"));
   const note = noteText(t, idea.error);
   const platforms = connected.map((account) => account.platform).filter(isVideoPlatform);
   const length = carousel ? null : idea.videoUrl ? Math.round(reelFrames(idea.props) / REEL.fps) : idea.production.duration;
-  const check = compatibility({ format: isVideoFormat(idea.format) ? idea.format : "reel", duration: length, platforms, xAvailable: props.publishing.x.available });
+  const check = compatibility({ format: isVideoFormat(idea.format) ? idea.format : "reel", duration: length, platforms, xAvailable: props.publishing.x.available, formatsV2: formats.formatsV2 });
   // The server has the last word: an "incompatible" answer names its platforms, and they are blocked here too.
   const [refused, setRefused] = useState<Partial<Record<VideoPlatform, string>>>({});
   const blocked = new Map<VideoPlatform, string>();
@@ -656,6 +720,8 @@ function AutoPane(props: PaneProps) {
     return picked.length > 0 ? picked : usable.filter((platform) => !already.includes(platform));
   });
   const [at, setAt] = useState("");
+  // A board chosen here (switch pinterest_alt_text) counts at once, before the page reloads.
+  const [boardChosen, setBoardChosen] = useState(false);
   const send = chosen.filter((platform) => usable.includes(platform as VideoPlatform) && !already.includes(platform));
   const publish = (when: string) => async () => {
     const result = await publishVideoIdea(websiteId, idea.id, { platforms: send, when });
@@ -732,7 +798,20 @@ function AutoPane(props: PaneProps) {
           </Notice>
         ) : null}
         {/* A Pin needs its board: said here, and refused by the server too (errors.no_board). */}
-        {connected.some((account) => isVideoPlatform(account.platform) && VIDEO_PLATFORM_SPECS[account.platform].board && !account.board) ? (
+        {formats.pinterestAlt && send.includes("pinterest") ? (
+          <div className="space-y-3 rounded-xl border p-3">
+            <p className="text-xs font-medium">{platformName("pinterest")}</p>
+            <PinBoardPicker websiteId={websiteId} canEdit={props.canEdit} copy={copy} onBoard={() => setBoardChosen(true)} />
+            <PinAltField value={props.pin.alt} onChange={props.pin.onAlt} onDone={props.pin.onAltDone} suggested={props.pin.suggested} canEdit={props.canEdit} copy={copy} />
+          </div>
+        ) : null}
+        {formats.formatsV2 && carousel
+          ? send.flatMap((platform) => {
+              const note = slidesNote(platform, idea.slideUrls.length, copy);
+              return note ? [<p key={platform} className="text-xs text-muted-foreground">{note}</p>] : [];
+            })
+          : null}
+        {!(formats.pinterestAlt && boardChosen) && connected.some((account) => isVideoPlatform(account.platform) && VIDEO_PLATFORM_SPECS[account.platform].board && !account.board) ? (
           <Notice tone="warning">
             {t.pinterest.noBoard}{" "}
             <Link href={opportunitiesHref(websiteId)} className="font-medium underline underline-offset-2">

@@ -75,6 +75,13 @@ export type IdeaView = {
   reviewBlocks: boolean;
   destinations: Record<string, DestinationState>;
   nativeAudio: NativeAudioSelection | null;
+  /* Social formats (2026-12-12; lib/social/capabilities.ts). */
+  /** A Pin's alt text as written by the AI or edited; null = none yet (the title is used). */
+  altText?: string | null;
+  /** Where a Pin leads: the article's stored address, else the website (the pin builder's "url"). */
+  pinLink?: string | null;
+  /** A carousel's slideshow Short (YouTube), once made. */
+  slideshowUrl?: string | null;
 };
 
 export type VideoAccountView = {

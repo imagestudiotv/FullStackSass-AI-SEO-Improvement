@@ -32,6 +32,7 @@ import {
   type VideoFormat,
   type VideoPlatform,
 } from "@/lib/video/formats";
+import { pinBuilderUrl, slidePlatforms, videoPlatformOffered } from "@/lib/social/capabilities";
 import { fitCaption } from "@/lib/video/destinations";
 import type { VideoSettings } from "@/lib/video/settings";
 
@@ -164,7 +165,26 @@ export const PLATFORM_POST_URLS: Record<VideoPlatform, string> = {
   pinterest: "https://www.pinterest.com/pin-creation-tool/",
   linkedin: "https://www.linkedin.com/feed/?shareActive=true",
   x: "https://x.com/compose/post",
+  threads: "https://www.threads.com/",
+  bluesky: "https://bsky.app/",
 };
+
+/**
+ * Where "Open <platform>" goes for this video: the platform's posting page,
+ * and for Pinterest its pin builder with the Pin filled in - the cover (or
+ * the first slide), where it leads and its description (2026-12-12; Daniel:
+ * the builder opened empty). A video Pin's own file cannot be passed in a link:
+ * the builder starts from its cover, the video is uploaded there.
+ */
+export function openPlatformUrl(
+  platform: VideoPlatform,
+  idea: { coverUrl: string | null; slideUrls: string[]; pinLink?: string | null },
+  text: { title: string | null; caption: string },
+): string {
+  if (platform !== "pinterest") return PLATFORM_POST_URLS[platform];
+  const description = [text.title, text.caption].filter(Boolean).join(" - ");
+  return pinBuilderUrl({ media: idea.coverUrl ?? idea.slideUrls[0] ?? null, link: idea.pinLink ?? null, description });
+}
 
 /**
  * The address that saves a file instead of playing it: our storage adds the
@@ -185,9 +205,15 @@ export function downloadUrl(url: string, title: string, index?: number): string 
   return `${url.split("?")[0]}?download=${name}${index === undefined ? "" : `-${index + 1}`}.${extension}`;
 }
 
-/** The platforms a video can be posted to by hand: all of them, a carousel only where carousels go. */
-export function manualPlatforms(format: string): VideoPlatform[] {
-  return VIDEO_PLATFORMS.filter((platform) => format !== "carousel" || VIDEO_PLATFORM_SPECS[platform].carousel);
+/**
+ * The platforms a video can be posted to by hand: all of them, a carousel only
+ * where carousels go. With the Admin switch social_formats_v2 (2026-12-12):
+ * Bluesky and Threads too, and slides go where capabilities.ts sends them -
+ * Instagram, Facebook, LinkedIn, Threads, X, Bluesky and YouTube, no TikTok.
+ */
+export function manualPlatforms(format: string, formatsV2 = false): VideoPlatform[] {
+  if (format === "carousel" && formatsV2) return slidePlatforms(true).filter(isVideoPlatform);
+  return VIDEO_PLATFORMS.filter((platform) => videoPlatformOffered(platform, formatsV2) && (format !== "carousel" || VIDEO_PLATFORM_SPECS[platform].carousel));
 }
 
 /** Links taken out (X counts each as 23 characters and charges more for a post with one; the automatic post does the same). */

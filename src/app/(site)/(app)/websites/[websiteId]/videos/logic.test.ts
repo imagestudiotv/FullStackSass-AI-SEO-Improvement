@@ -9,6 +9,7 @@ import {
   deckKey,
   downloadUrl,
   manualPlatforms,
+  openPlatformUrl,
   PLATFORM_POST_URLS,
   platformText,
   postedOn,
@@ -99,6 +100,22 @@ describe("the publishing window", () => {
     expect(manualPlatforms("reel")).toEqual(["instagram", "tiktok", "youtube", "facebook", "pinterest", "linkedin", "x"]);
     expect(manualPlatforms("carousel")).toEqual(["instagram", "tiktok", "facebook"]);
     for (const url of Object.values(PLATFORM_POST_URLS)) expect(url).toMatch(/^https:\/\//);
+  });
+
+  it("with the Admin switch social_formats_v2 (2026-12-12): Threads and Bluesky, and slides without TikTok", () => {
+    expect(manualPlatforms("reel", true)).toEqual(["instagram", "tiktok", "youtube", "facebook", "pinterest", "linkedin", "x", "threads", "bluesky"]);
+    expect(manualPlatforms("carousel", true)).toEqual(["instagram", "facebook", "linkedin", "threads", "x", "bluesky", "youtube"]);
+  });
+
+  it("opens Pinterest's pin builder with the Pin filled in, the others on their posting page", () => {
+    const pin = new URL(
+      openPlatformUrl("pinterest", { coverUrl: "https://files.example/cover.jpg", slideUrls: [], pinLink: "https://example.com/blog/light" }, { title: "Light", caption: "Soft light sells" }),
+    );
+    expect(pin.pathname).toBe("/pin/create/button/");
+    expect(Object.fromEntries(pin.searchParams)).toEqual({ url: "https://example.com/blog/light", media: "https://files.example/cover.jpg", description: "Light - Soft light sells" });
+    // A carousel without a cover starts from its first slide.
+    expect(new URL(openPlatformUrl("pinterest", { coverUrl: null, slideUrls: ["https://files.example/s1.png"] }, { title: null, caption: "x" })).searchParams.get("media")).toBe("https://files.example/s1.png");
+    expect(openPlatformUrl("instagram", { coverUrl: "https://files.example/cover.jpg", slideUrls: [] }, { title: null, caption: "x" })).toBe(PLATFORM_POST_URLS.instagram);
   });
 
   it("gives each platform its own text: a title where it has one, X in 280 characters without links", () => {

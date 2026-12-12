@@ -8,11 +8,12 @@ import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { creditOverviewForRequest } from "@/lib/credits/overview-request";
 import { readCreditSettings } from "@/lib/credits/prices";
 import { db } from "@/lib/db";
-import { socialAccounts, videoIdeaBatches, videoIdeas, videoMedia } from "@/lib/db/schema";
+import { articles, socialAccounts, videoIdeaBatches, videoIdeas, videoMedia } from "@/lib/db/schema";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { format, plural } from "@/lib/i18n/format";
 import { VIDEOS_COPY } from "@/lib/i18n/videos";
 import { isBundleConfigured } from "@/lib/social/bundle";
+import { SWITCHES_OFF } from "@/lib/social/capabilities";
 import { pauseKind } from "@/lib/social/pause";
 import { requireWebsitePage } from "@/lib/tenant";
 import {
@@ -154,7 +155,24 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
   // Without the status, nothing optional is offered (X, Instagram's own audio).
   const publishing = publishingStatus.ok
     ? publishingStatus.data
-    : { x: { available: false, reason: "disabled" as const }, instagramAudio: { available: false as const, reason: "not_configured" as const }, linkedin: { connected: false, target: null } };
+    : {
+        x: { available: false, reason: "disabled" as const },
+        instagramAudio: { available: false as const, reason: "not_configured" as const },
+        linkedin: { connected: false, target: null },
+        formats: SWITCHES_OFF,
+      };
+  // Where each made video's Pin leads, for the pin builder (2026-12-12): its article's stored address, else the website.
+  const pinArticleIds = [...new Set([...made, ...posted].flatMap((row) => (row.articleId ? [row.articleId] : [])))];
+  const pinLinks = new Map(
+    pinArticleIds.length > 0
+      ? (
+          await db
+            .select({ id: articles.id, url: articles.publishedUrl })
+            .from(articles)
+            .where(and(eq(articles.websiteId, site.id), inArray(articles.id, pinArticleIds)))
+        ).flatMap((row) => (row.url ? [[row.id, row.url] as const] : []))
+      : [],
+  );
   // The audience fields as the form edits them (the business profile and Brand Voice, shared).
   const profileForm = {
     targetAudience: profile?.targetAudience ?? "",
@@ -250,6 +268,9 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
       reviewBlocks: reviewBlocksAutoPublish(row),
       destinations: customerDestinations(row.destinations) as Record<string, DestinationState>,
       nativeAudio: readNativeAudio(row.nativeAudio),
+      altText: row.altText ?? null,
+      pinLink: (row.articleId ? pinLinks.get(row.articleId) : null) ?? site.url ?? null,
+      slideshowUrl: row.filesDeletedAt ? null : (row.slideshowUrl ?? null),
     };
   };
 
