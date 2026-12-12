@@ -8,11 +8,11 @@ import { storedImagePath } from "@/lib/images/storage";
 import { isVideoStorageConfigured, signedUpload, videoFilePath } from "@/lib/video/storage";
 
 import { onPostPublished } from "./engage-hooks";
-import { createPost, hidePost, reportPost, updatePost, type EditError, type PostError } from "./feed";
+import { createPost, hidePost, postImageUrls, reportPost, updatePost, type EditError, type PostError } from "./feed";
 import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, type PollError } from "./polls";
 import { postImageLimit } from "./post-images";
-import { cleanPostImages, mediaProblem, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
+import { cleanPostImages, editedImagesAllowed, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
 
 /**
  * The feed's calls from the browser (the composer modal, the post "..."
@@ -58,9 +58,15 @@ async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: st
  * Admin -> Growth Club's switch on, else 1). null when it is not a valid
  * list; undefined when none was sent (an older screen: imageUrl alone).
  */
-async function postImagesOf(input: ComposeInput): Promise<PostImage[] | null | undefined> {
+async function postImagesOf(input: ComposeInput, editing: string | null = null): Promise<PostImage[] | null | undefined> {
   if (input.mode !== "normal" || input.images === undefined) return input.mode === "normal" ? undefined : [];
-  return cleanPostImages(input.images, await postImageLimit());
+  const limit = await postImageLimit();
+  if (!editing) return cleanPostImages(input.images, limit);
+  // An edit may keep the post's own photos past the limit (a post made while Admin's switch was on).
+  const images = cleanPostImages(input.images, NETWORK_POST_MAX_IMAGES);
+  if (!images) return null;
+  if (images.length <= limit) return images;
+  return editedImagesAllowed(images, limit, await postImageUrls(editing)) ? images : null;
 }
 
 /** How many photos a post may carry now (the composer asks when it opens). */
@@ -123,7 +129,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
   const background = input.mode === "background" ? (input.background ?? null) : null;
-  const images = await postImagesOf(input);
+  const images = await postImagesOf(input, String(postId));
   if (images === null) return { ok: false, error: "media" };
   const imageUrl = input.mode === "normal" ? (images?.[0]?.url ?? input.imageUrl ?? null) : null;
   const videoUrl = input.mode === "normal" ? (input.videoUrl ?? null) : null;

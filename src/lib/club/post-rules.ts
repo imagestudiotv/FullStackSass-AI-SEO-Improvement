@@ -79,6 +79,21 @@ export function cleanPostImages(value: unknown, max: number = NETWORK_POST_MAX_I
  */
 export const SINGLE_RATIO = { min: 4 / 5, max: 1.91 } as const;
 
+/**
+ * Whether an edited photo list may be saved with the current limit (1 with
+ * Admin's multi-photo switch off, 10 on). Within the limit always; past it
+ * only a post's own photos (`existing`, its stored addresses), so a post
+ * made while the switch was on can still be edited (text, order, removing a
+ * photo, alt text) after it is turned off - but nothing new is added while
+ * it is over the limit.
+ */
+export function editedImagesAllowed(images: readonly PostImage[], limit: number, existing: readonly string[] = []): boolean {
+  if (images.length <= limit) return true;
+  if (images.length > NETWORK_POST_MAX_IMAGES || images.length > existing.length) return false;
+  const kept = new Set(existing);
+  return images.every((image) => kept.has(image.url));
+}
+
 export function singleRatio(width: number | null | undefined, height: number | null | undefined): number {
   if (!width || !height || width <= 0 || height <= 0) return 4 / 3;
   return Math.min(SINGLE_RATIO.max, Math.max(SINGLE_RATIO.min, width / height));

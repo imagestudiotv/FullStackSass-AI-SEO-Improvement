@@ -50,6 +50,7 @@ export function PostGallery({ images, copy, fallbackAlt }: { images: PostImage[]
     setOpen(index);
   };
 
+  // The button's name carries the photo's alt text (the image inside a named button is not read out).
   const tiles = images.slice(0, layout.shown).map((image, index) => {
     const more = layout.more > 0 && index === layout.shown - 1;
     const single = layout.kind === "single";
@@ -60,7 +61,7 @@ export function PostGallery({ images, copy, fallbackAlt }: { images: PostImage[]
         key={`${image.url}-${index}`}
         type="button"
         className="rgn-gallery-tile"
-        aria-label={more ? `${format(copy.open, { n: index + 1, total })} · ${format(copy.more, { n: layout.more })}` : format(copy.open, { n: index + 1, total })}
+        aria-label={[format(copy.open, { n: index + 1, total }) + (image.alt ? `: ${image.alt}` : ""), more ? format(copy.more, { n: layout.more }) : ""].filter(Boolean).join(" · ")}
         onClick={show(index)}
       >
         {/* Our stored WebP photos (thumbnail with the full size in srcset). */}

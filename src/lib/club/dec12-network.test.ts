@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import { findLinks, linkHref, POST_TEXT_LINK_REL, textPieces } from "./linkify";
 import { linkFollowed, profileLinkRel } from "./links";
 import { isListedProfile, PLATFORM_HOST_PATTERN } from "./listing";
-import { checkPostContent, cleanPostImages, fitWithin, galleryLayout, NETWORK_POST_MAX_IMAGES, postTopics, previewCut, singleRatio } from "./post-rules";
-import { clampCrop, CROP_ASPECT, cleanCrop, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, phoneBand, zoomCrop } from "./profile-crop";
+import { checkPostContent, cleanPostImages, editedImagesAllowed, fitWithin, galleryLayout, NETWORK_POST_MAX_IMAGES, postTopics, previewCut, singleRatio } from "./post-rules";
+import { clampCrop, CROP_ASPECT, cleanCrop, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, phoneBand, reframeSource, zoomCrop } from "./profile-crop";
 import { LIVE_MEMBERSHIP_STATUSES, membershipLive, PRO_PAID_STATUSES } from "./pro-rules";
 import { cleanProfileLinks, onWebsite, pageNameFromUrl, parseOtherLinks, shortLinkPath, socialKeyFor, SOCIAL_PLATFORMS, splitPastedUrls } from "./socials";
 
@@ -78,6 +78,21 @@ describe("post photos", () => {
     expect(cleanPostImages([{ url: "javascript:alert(1)" }])).toBeNull();
     expect(cleanPostImages([{ url: "https://s/a.webp", width: -3, height: "x" }])).toEqual([{ url: "https://s/a.webp", thumbUrl: null, width: null, height: null, alt: null }]);
     expect(cleanPostImages([{ url: "https://s/a.webp" }, { url: "https://s/b.webp" }], 1)).toBeNull();
+  });
+
+  it("lets an edit keep a post's own photos past the limit (switch turned off later), but add none while over it", () => {
+    const photo = (n: number) => ({ url: `https://s/p${n}.webp`, thumbUrl: null, width: null, height: null, alt: null });
+    const stored = [0, 1, 2].map((n) => `https://s/p${n}.webp`);
+    // Switch off (limit 1): the 3-photo post can be saved as it is, reordered or with one removed...
+    expect(editedImagesAllowed([photo(0), photo(1), photo(2)], 1, stored)).toBe(true);
+    expect(editedImagesAllowed([photo(2), photo(0)], 1, stored)).toBe(true);
+    // ...but not with a new photo past the limit, nor with more than it had.
+    expect(editedImagesAllowed([photo(0), photo(9)], 1, stored)).toBe(false);
+    expect(editedImagesAllowed([photo(0), photo(1), photo(2), photo(2)], 1, stored)).toBe(false);
+    // Within the limit anything goes (a new single photo), and a new post has no stored photos.
+    expect(editedImagesAllowed([photo(9)], 1, stored)).toBe(true);
+    expect(editedImagesAllowed([photo(0), photo(1)], 1, [])).toBe(false);
+    expect(editedImagesAllowed([photo(0), photo(1)], 10, [])).toBe(true);
   });
 
   it("lays out 1, 2, 3 and 4+ photos", () => {
@@ -175,6 +190,14 @@ describe("dofollow for RepGet's own profiles", () => {
     expect(profileLinkRel(false, "https://imagestudio.com", true)).toBeUndefined();
     expect(profileLinkRel(false, "https://imagestudio.com", false)).toBe("nofollow ugc noopener");
   });
+
+  it("lets Admin's Force-nofollow switch win over the profile's state and the team exception, never over RepGet itself", () => {
+    expect(linkFollowed(true, "https://imagestudio.com", false, true)).toBe(false);
+    expect(linkFollowed(false, "https://author.example", true, true)).toBe(false);
+    expect(profileLinkRel(false, "https://author.example", true, true)).toBe("nofollow ugc noopener");
+    expect(linkFollowed(false, "https://www.repget.com/blog", true, true)).toBe(true);
+    expect(linkFollowed(true, "https://imagestudio.com", false, false)).toBe(true);
+  });
 });
 
 describe("business badge / Pro: paid only", () => {
@@ -244,6 +267,21 @@ describe("logo and cover crop", () => {
     expect(cleanCrop(null, W, H, aspect)).toBeNull();
     expect(cleanCrop({ x: "a", y: 0, width: 100, height: 10 }, W, H, aspect)).toBeNull();
     expect(cleanCrop({ x: 10.4, y: 20.6, width: 1440, height: 999 }, W, H, aspect)).toEqual({ x: 10, y: 21, width: 1440, height: 320 });
+  });
+
+  it("offers Reposition only for a picture in the profile's own folder", () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const pathOf = (url: string) => (url.includes("/article-images/") ? url.split("/article-images/")[1] : null);
+    const store = (path: string) => `https://x.supabase.co/storage/v1/object/public/article-images/${path}`;
+    const crop = { x: 0, y: 0, width: 100, height: 100 };
+    expect(reframeSource(id, { shown: store(`network/${id}/logo-a.webp`), kept: store(`network/${id}/logo-original-a.webp`), crop }, pathOf)).toEqual({ url: store(`network/${id}/logo-original-a.webp`), crop });
+    // Uploaded before originals were kept: the shown picture, no crop.
+    expect(reframeSource(id, { shown: store(`network/${id}/logo-a.webp`), kept: null, crop }, pathOf)).toEqual({ url: store(`network/${id}/logo-a.webp`), crop: null });
+    // A team logo or one set from an address, another profile's folder, no picture: none.
+    expect(reframeSource(id, { shown: "https://www.repget.com/logo.png" }, pathOf)).toBeNull();
+    expect(reframeSource(id, { shown: store("network/22222222-2222-4222-8222-222222222222/logo.webp") }, pathOf)).toBeNull();
+    expect(reframeSource(id, { shown: store(`network/${id}/../x/logo.webp`) }, pathOf)).toBeNull();
+    expect(reframeSource(id, { shown: null }, pathOf)).toBeNull();
   });
 
   it("marks the middle band a phone shows", () => {

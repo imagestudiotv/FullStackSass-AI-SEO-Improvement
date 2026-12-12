@@ -41,17 +41,27 @@ export type EncodedPostImage = { photo: Buffer; thumb: Buffer; width: number; he
 
 /** The stored photo and its thumbnail, from the (browser-shrunk) upload. Throws when the file is not a readable image. */
 export async function encodePostImage(data: Buffer): Promise<EncodedPostImage> {
-  const upright = await sharp(data, { animated: false, failOn: "error" }).rotate().toBuffer();
-  const { data: photo, info } = await sharp(upright)
-    .resize({ width: POST_IMAGE_MAX_WIDTH, height: POST_IMAGE_MAX_WIDTH, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 80 })
-    .toBuffer({ resolveWithObject: true });
-  const thumb = await sharp(upright)
-    .resize({ width: POST_IMAGE_THUMB_EDGE, height: POST_IMAGE_THUMB_EDGE, fit: "inside", withoutEnlargement: true })
-    .webp({ quality: 75 })
-    .toBuffer();
+  // One decode, two outputs (clone): each turned upright and shrunk straight from the upload, never re-encoded at full size.
+  const source = sharp(data, { animated: false, failOn: "error", limitInputPixels: POST_IMAGE_MAX_INPUT_PIXELS });
+  const [{ data: photo, info }, thumb] = await Promise.all([
+    source
+      .clone()
+      .rotate()
+      .resize({ width: POST_IMAGE_MAX_WIDTH, height: POST_IMAGE_MAX_WIDTH, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 80 })
+      .toBuffer({ resolveWithObject: true }),
+    source
+      .clone()
+      .rotate()
+      .resize({ width: POST_IMAGE_THUMB_EDGE, height: POST_IMAGE_THUMB_EDGE, fit: "inside", withoutEnlargement: true })
+      .webp({ quality: 75 })
+      .toBuffer(),
+  ]);
   return { photo, thumb, width: info.width, height: info.height };
 }
+
+/** Uploads larger than this many pixels are refused before decoding (a 4 MB file can still claim a huge canvas). */
+export const POST_IMAGE_MAX_INPUT_PIXELS = 50_000_000;
 
 /** Browsers and the CDN keep a stored photo for a year: every upload gets a new file name, so it never changes. */
 export const IMMUTABLE_CACHE_SECONDS = String(365 * 24 * 60 * 60);

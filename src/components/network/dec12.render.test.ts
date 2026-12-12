@@ -86,6 +86,8 @@ describe("the photo gallery", () => {
     expect(five).toContain('<span class="rgn-gallery-more" aria-hidden="true">+1</span>');
     expect(five).toContain('aria-label="Photos (5)"');
     expect(five).toContain('aria-label="Open photo 2 of 5"');
+    // The alt text is part of the button's name (the image inside it is not read out).
+    expect(five).toContain('aria-label="Open photo 1 of 5: Our studio"');
   });
 });
 

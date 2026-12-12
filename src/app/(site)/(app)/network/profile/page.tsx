@@ -9,11 +9,13 @@ import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { EDIT_PROFILE_PATH, isDofollow, linkFollowed, profilePath } from "@/lib/club/links";
 import { ownedProfiles } from "@/lib/club/ownership";
 import { LINK_BOOST_PATH } from "@/lib/club/pay-config";
+import { reframeSource } from "@/lib/club/profile-crop";
 import { profileMedia } from "@/lib/club/profile-data";
 import { proState } from "@/lib/club/pro";
 import { getProfileByHandle } from "@/lib/club/profiles";
 import { getContacts } from "@/lib/club/showcase";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
+import { storedImagePath } from "@/lib/images/storage";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
@@ -72,7 +74,7 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
   ]);
   const own = isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced);
   // RepGet's own host and team profiles are always followed (lib/club/links.ts profileLinkRel): the chip says what the link is.
-  const internal = !own && linkFollowed(own, profile.websiteUrl, profile.team);
+  const internal = !own && linkFollowed(own, profile.websiteUrl, profile.team, forced);
   const dofollow = own || internal;
   const linkState = internal
     ? DEC12_NETWORK_COPY[locale].dofollow.team
@@ -139,7 +141,12 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
                 links={media.links}
                 socials={media.socials}
                 pro={pro}
-                images={{ logoUrl: profile.logoUrl ?? null, coverUrl: media.coverUrl, logoSourceUrl: media.logoSourceUrl ?? null, coverSourceUrl: media.coverSourceUrl ?? null, logoCrop: media.logoCrop ?? null, coverCrop: media.coverCrop ?? null }}
+                images={{
+                  logoUrl: profile.logoUrl ?? null,
+                  coverUrl: media.coverUrl,
+                  logoSource: reframeSource(profile.id, { shown: profile.logoUrl, kept: media.logoSourceUrl, crop: media.logoCrop }, storedImagePath),
+                  coverSource: reframeSource(profile.id, { shown: media.coverUrl, kept: media.coverSourceUrl, crop: media.coverCrop }, storedImagePath),
+                }}
                 extra={DEC12_NETWORK_COPY[locale]}
                 copy={{
                   ...PROFILE_COPY[locale].edit,

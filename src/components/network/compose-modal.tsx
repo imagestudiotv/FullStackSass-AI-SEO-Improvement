@@ -128,11 +128,13 @@ export function ComposeModal({
   // The video's preview (photos keep theirs in the photo tray).
   const [preview, setPreview] = useState<string | null>(initial.videoUrl);
   const [maxImages, setMaxImages] = useState(Math.max(1, initial.images?.length ?? (initial.imageUrl ? 1 : 0)));
+  // How many photos may be added (the switch's limit): an edited post can hold more (made while the switch was on) but gains none past it.
+  const [addLimit, setAddLimit] = useState(maxImages);
   const [dropping, setDropping] = useState(false);
-  const maxImagesRef = useRef(maxImages);
+  const maxImagesRef = useRef(addLimit);
   useEffect(() => {
-    maxImagesRef.current = maxImages;
-  }, [maxImages]);
+    maxImagesRef.current = addLimit;
+  }, [addLimit]);
   const problem = useCallback(
     (kind: PhotoProblem) =>
       toast.error(
@@ -184,7 +186,7 @@ export function ComposeModal({
   const update = (change: Partial<ComposeDraft>) => setDraft((current) => ({ ...current, ...change }));
 
   /** Photos chosen or dropped: they leave the background and poll modes and replace a video (photos OR one video). */
-  const choosePhotos = (files: File[], limit: number = maxImages) => {
+  const choosePhotos = (files: File[], limit: number = addLimit) => {
     if (files.length === 0) return;
     if (draft.videoUrl || draft.videoName || preview) {
       upload.current++;
@@ -238,9 +240,10 @@ export function ComposeModal({
         if (!live) return;
         const max = Math.max(limit, photos.tiles.length, 1);
         setMaxImages(max);
+        setAddLimit(Math.max(1, limit));
         const media = first.current;
         first.current = null;
-        if (media?.kind === "photo") choosePhotos(media.files, max);
+        if (media?.kind === "photo") choosePhotos(media.files, Math.max(1, limit));
         else if (media?.kind === "video") void chooseVideo(media.files[0]);
       });
     return () => {
@@ -488,7 +491,7 @@ export function ComposeModal({
               ref={photoInput}
               type="file"
               accept="image/*"
-              multiple={maxImages > 1}
+              multiple={addLimit > 1}
               hidden
               onChange={(event) => {
                 const files = Array.from(event.target.files ?? []);
@@ -505,7 +508,7 @@ export function ComposeModal({
                 className="social-tool"
                 title={maxImages > 1 ? photoCopy.add : copy.addPhoto}
                 aria-label={maxImages > 1 ? photoCopy.add : copy.addPhoto}
-                onClick={() => (photos.tiles.length >= maxImages && !isVideo ? problem("tooMany") : photoInput.current?.click())}
+                onClick={() => (photos.tiles.length >= addLimit && !isVideo ? problem("tooMany") : photoInput.current?.click())}
               >
                 <ComposerIcon name="photo" />
               </button>

@@ -89,3 +89,27 @@ export function phoneBand(aspect: number = CROP_ASPECT.cover): { left: number; w
   const width = Math.min(1, COVER_PHONE_RATIO / aspect);
   return { left: (1 - width) / 2, width };
 }
+
+export type ReframeSource = { url: string; crop: CropRect | null };
+
+/**
+ * What "Reposition" frames again, or null when it can't be offered: the
+ * kept original (with its crop), else the shown picture itself when it was
+ * uploaded before originals were kept - but only a file in the profile's own
+ * folder (network/<profile id>/, what reframeProfileImage accepts). A team
+ * logo or a logo set from an address can't be reframed. `pathOf` reads a
+ * stored file's key from its address (lib/images/storage.ts storedImagePath).
+ */
+export function reframeSource(
+  profileId: string,
+  picture: { shown: string | null | undefined; kept?: string | null; crop?: CropRect | null },
+  pathOf: (url: string) => string | null,
+): ReframeSource | null {
+  if (!picture.shown) return null;
+  const ours = (url: string | null | undefined) => {
+    const path = url ? pathOf(url) : null;
+    return Boolean(path && !path.includes("..") && path.startsWith(`network/${profileId}/`));
+  };
+  if (picture.kept && ours(picture.kept)) return { url: picture.kept, crop: picture.crop ?? null };
+  return ours(picture.shown) ? { url: picture.shown, crop: null } : null;
+}

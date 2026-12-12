@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { repositionProfileImageAction, resetProfileImageAction } from "@/lib/club/profile-actions";
-import { clampCrop, CROP_ASPECT, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, phoneBand, PROFILE_SOURCE_MAX_WIDTH, roundCrop, zoomCrop, type CropKind, type CropRect } from "@/lib/club/profile-crop";
+import { clampCrop, CROP_ASPECT, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, phoneBand, PROFILE_SOURCE_MAX_WIDTH, roundCrop, zoomCrop, type CropKind, type CropRect, type ReframeSource } from "@/lib/club/profile-crop";
 import type { Dec12NetworkCopy } from "@/lib/i18n/dec12-s3";
 
 import { Icon } from "./icon";
@@ -26,10 +26,9 @@ export type ImagesCopy = Dec12NetworkCopy["images"];
 export type ProfileImagesState = {
   logoUrl: string | null;
   coverUrl: string | null;
-  logoSourceUrl: string | null;
-  coverSourceUrl: string | null;
-  logoCrop: CropRect | null;
-  coverCrop: CropRect | null;
+  /** What "Reposition" frames (lib/club/profile-crop.ts reframeSource); null: not offered. */
+  logoSource: ReframeSource | null;
+  coverSource: ReframeSource | null;
 };
 
 /** What the member may choose (the browser shrinks it before sending). */
@@ -271,8 +270,7 @@ export function ProfileImagesEditor({ profileId, state, copy }: { profileId: str
 
   const slot = (kind: CropKind) => {
     const url = kind === "logo" ? state.logoUrl : state.coverUrl;
-    const source = (kind === "logo" ? state.logoSourceUrl : state.coverSourceUrl) ?? url;
-    const crop = kind === "logo" ? (state.logoSourceUrl ? state.logoCrop : null) : state.coverSourceUrl ? state.coverCrop : null;
+    const source = kind === "logo" ? state.logoSource : state.coverSource;
     return (
       <div className={`rgn-image-slot rgn-image-slot-${kind}`}>
         <span className="rgn-image-label">{kind === "logo" ? copy.logo : copy.cover}</span>
@@ -285,7 +283,7 @@ export function ProfileImagesEditor({ profileId, state, copy }: { profileId: str
             <ProfileIcon name="image" /> {url ? copy.change : copy.choose}
           </button>
           {url && source ? (
-            <button type="button" className="btn ghost sm" disabled={pending} onClick={() => setEditing({ kind, reposition: source, crop })}>
+            <button type="button" className="btn ghost sm" disabled={pending} onClick={() => setEditing({ kind, reposition: source.url, crop: source.crop })}>
               {copy.reposition}
             </button>
           ) : null}

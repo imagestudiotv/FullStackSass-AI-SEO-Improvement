@@ -8,6 +8,8 @@ import type { Executor } from "@/lib/db/types";
 
 import { POSTS_PER_DAY } from "./config";
 import { profileWebsiteUrl } from "./handles";
+import { textPieces } from "./linkify";
+import { listedProfileSql } from "./listing";
 import { canActAs } from "./ownership";
 import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
 import { utcDay } from "./upvotes";
@@ -122,6 +124,12 @@ function safeJson(text: string): unknown {
   }
 }
 
+/** A post's stored photo addresses (the edit check: photos kept past the current limit must be these). */
+export async function postImageUrls(postId: string, executor: Executor = db): Promise<string[]> {
+  const rows = await executor.select({ url: clubPostImages.url }).from(clubPostImages).where(eq(clubPostImages.postId, postId)).orderBy(clubPostImages.position);
+  return rows.map((row) => row.url);
+}
+
 /** Writes a post's photo list (positions 0..n-1), replacing any before. */
 async function savePostImages(postId: string, images: PostImage[], executor: Executor): Promise<void> {
   await executor.delete(clubPostImages).where(eq(clubPostImages.postId, postId));
@@ -131,9 +139,9 @@ async function savePostImages(postId: string, images: PostImage[], executor: Exe
   );
 }
 
-/** Hashtags in a text ("#SEO" -> "SEO"), as the design reads them. */
+/** Hashtags in a text ("#SEO" -> "SEO"), as the design reads them; never a "#part" of a link (lib/club/linkify.ts). */
 export function hashtagsOf(text: string): string[] {
-  return Array.from(String(text ?? "").matchAll(/(^|[^\p{L}\p{N}_])#([\p{L}\p{N}_-]{1,30})/gu), (match) => match[2]);
+  return textPieces(String(text ?? "")).flatMap((piece) => (piece.kind === "tag" ? [piece.topic] : []));
 }
 
 /**
@@ -148,7 +156,9 @@ export async function listFeed(
   executor: Executor = db,
 ): Promise<FeedPost[]> {
   const conditions: (SQL | undefined)[] = [live, eq(clubProfiles.visibility, "visible")];
+  // One author's posts (their profile page, which itself is a 404 for an unlisted profile) are not filtered; the feeds leave ghost profiles out (lib/club/listing.ts).
   if (options.profileId) conditions.push(eq(clubPosts.profileId, options.profileId));
+  else conditions.push(listedProfileSql);
   if (options.hiddenFor) {
     conditions.push(sql`not exists (select 1 from ${clubHiddenPosts} h where h.post_id = "club_posts"."id" and h.user_id = ${options.hiddenFor})`);
   }
@@ -189,7 +199,7 @@ export async function trendingTopics(limit = 5, executor: Executor = db, now: Da
     .select({ body: clubPosts.body })
     .from(clubPosts)
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
-    .where(and(live, eq(clubProfiles.visibility, "visible"), gte(clubPosts.createdAt, new Date(now.getTime() - 30 * DAY_MS))))
+    .where(and(live, eq(clubProfiles.visibility, "visible"), listedProfileSql, gte(clubPosts.createdAt, new Date(now.getTime() - 30 * DAY_MS))))
     .orderBy(desc(clubPosts.createdAt))
     .limit(500);
   const counts = new Map<string, { topic: string; posts: number }>();
@@ -251,7 +261,7 @@ export async function updatePost(
   input: { userId: string; postId: string; poll?: { options: string[] } | null; now?: Date } & PostContentInput,
   executor: Executor = db,
 ): Promise<{ ok: true } | { ok: false; error: EditError }> {
-  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
   if (!post || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
   const now = input.now ?? new Date();
   const [poll] = await executor.select({ postId: clubPolls.postId }).from(clubPolls).where(eq(clubPolls.postId, post.id)).limit(1);
@@ -273,9 +283,10 @@ export async function updatePost(
   if (!checked.ok) return checked;
   const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
   await executor.update(clubPosts).set({ body, background, imageUrl, videoUrl, videoName, editedAt: now }).where(eq(clubPosts.id, post.id));
-  // The photo list follows the edit; an edit from an older screen (no list) keeps it only while the first photo is unchanged.
+  // The photo list follows the edit. An edit from an older screen (imageUrl only, no list) keeps the list while the
+  // first photo is unchanged; a removed or replaced photo makes the list that one photo (or none).
   if (input.images) await savePostImages(post.id, images, executor);
-  else if (!imageUrl) await savePostImages(post.id, [], executor);
+  else if (imageUrl !== post.imageUrl) await savePostImages(post.id, imageUrl ? images : [], executor);
   return { ok: true };
 }
 

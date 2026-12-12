@@ -20,19 +20,21 @@ import { feedPath, isDofollow, linkFollowed, profileLinkRel, profilePath } from 
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { payMethodsFor, type PayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
+import { reframeSource } from "@/lib/club/profile-crop";
 import { profileMedia, profileTotals, type ProfileMedia } from "@/lib/club/profile-data";
 import { linkSpotlight, profileColor, profileType } from "@/lib/club/profile-look";
 import { getProfileByHandle, isMissingClubSchema, type ClubProfilePage } from "@/lib/club/profiles";
 import { earnedKeys } from "@/lib/club/reputation";
 import { onWebsite, shortLinkPath } from "@/lib/club/socials";
-import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { getContacts, listShowcase, showcaseActive, type Contacts, type ShowcaseItem } from "@/lib/club/showcase";
 import { timeAgo } from "@/lib/club/time";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
+import { storedImagePath } from "@/lib/images/storage";
 import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
 import { SHARE_IMAGE } from "@/lib/share-image";
 
@@ -203,7 +205,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   const signIn = viewer.signedIn ? null : signInHref(here);
   const linkState = { source: profile.dofollowSource, until: profile.dofollowUntil };
   const dofollow = isDofollow(linkState, forced, now);
-  const rel = profileLinkRel(dofollow, profile.websiteUrl, profile.team);
+  const rel = profileLinkRel(dofollow, profile.websiteUrl, profile.team, forced);
   const spotlight = linkSpotlight(linkState, forced, now);
   const spotlightCopy = { paidTitle: pcopy.header.spotlightPaid, badgeTitle: pcopy.header.spotlightBadge, sponsored: pcopy.showcase.sponsored };
   const website = profile.websiteUrl;
@@ -235,8 +237,9 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   };
   const showcaseCopy: ShowcaseCopy = { ...pcopy.showcase, close: pcopy.common.close, generic: pcopy.common.generic, imageErrors: pcopy.image.errors, bad: pcopy.image.bad };
   const imageCopy = { ...pcopy.image, close: pcopy.common.close, generic: pcopy.common.generic, crop: DEC12_NETWORK_COPY[locale].images };
-  const coverSource = media.coverUrl ? { url: media.coverSourceUrl ?? media.coverUrl, crop: media.coverSourceUrl ? (media.coverCrop ?? null) : null } : null;
-  const logoSource = profile.logoUrl ? { url: media.logoSourceUrl ?? profile.logoUrl, crop: media.logoSourceUrl ? (media.logoCrop ?? null) : null } : null;
+  // "Reposition" only for pictures in the profile's own folder (not a team logo or one set from an address).
+  const coverSource = reframeSource(profile.id, { shown: media.coverUrl, kept: media.coverSourceUrl, crop: media.coverCrop }, storedImagePath);
+  const logoSource = reframeSource(profile.id, { shown: profile.logoUrl, kept: media.logoSourceUrl, crop: media.logoCrop }, storedImagePath);
   const feedbackCopy = { ...pcopy.feedback, generic: pcopy.common.generic, signin: pcopy.common.signin, close: pcopy.common.close };
   const me = viewer.acting ? { name: viewer.acting.businessName, handle: viewer.acting.handle, logoUrl: viewer.acting.logoUrl } : null;
   const showcaseMember = { id: profile.id, ...member, rp: mine.rp, href: here };
@@ -559,7 +562,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                   </>
                 ) : null}
               </div>
-              <ProfileExtras profileId={profile.id} businessName={profile.businessName} locale={locale} owner={owner} dofollow={linkFollowed(dofollow, profile.websiteUrl, profile.team)} forced={forced} />
+              <ProfileExtras profileId={profile.id} businessName={profile.businessName} locale={locale} owner={owner} dofollow={linkFollowed(dofollow, profile.websiteUrl, profile.team, forced)} forced={forced} />
               {showServices ? showcasePanel(true) : null}
               <ContactCard profileId={profile.id} member={member} details={contactDetails} website={websiteRow} owner={owner} locale={locale} copy={contactCopy} />
               {feedbackPanel(true)}

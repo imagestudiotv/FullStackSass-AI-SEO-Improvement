@@ -68,8 +68,8 @@ export function isDofollow(state: { source: DofollowSource; until: Date | string
  * followed (Daniel, 10 Dec 2026: "all internal linking dofollow"), and so is
  * the website of one of RepGet's own (team) profiles (12 Dec 2026).
  */
-export function profileLinkRel(dofollow: boolean, websiteUrl?: string | null, team = false): string | undefined {
-  return linkFollowed(dofollow, websiteUrl, team) ? undefined : "nofollow ugc noopener";
+export function profileLinkRel(dofollow: boolean, websiteUrl?: string | null, team = false, forced = false): string | undefined {
+  return linkFollowed(dofollow, websiteUrl, team, forced) ? undefined : "nofollow ugc noopener";
 }
 
 /**
@@ -77,9 +77,12 @@ export function profileLinkRel(dofollow: boolean, websiteUrl?: string | null, te
  * dofollow state, or RepGet's own host, or a team profile (the "dofollow" /
  * "nofollow" chip and the owner's notes say what the link really is; 12 Dec
  * 2026: RepGet's profile said "nofollow" while its link was followed).
+ * Admin's Force-nofollow switch (`forced`) wins over the profile's state
+ * and over the team exception - a team profile may point at an author's
+ * own site; only a link to RepGet itself stays followed.
  */
-export function linkFollowed(dofollow: boolean, websiteUrl?: string | null, team = false): boolean {
-  return dofollow || team || isRepGetUrl(websiteUrl);
+export function linkFollowed(dofollow: boolean, websiteUrl?: string | null, team = false, forced = false): boolean {
+  return (!forced && (dofollow || team)) || isRepGetUrl(websiteUrl);
 }
 
 /** True for an absolute address on RepGet's own host (with or without www). */

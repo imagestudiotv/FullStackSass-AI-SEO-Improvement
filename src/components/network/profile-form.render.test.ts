@@ -111,7 +111,7 @@ describe("Edit profile's links and pictures (12 Dec 2026)", () => {
     const html = renderToStaticMarkup(
       createElement(ProfileForm, {
         ...props,
-        images: { logoUrl: "https://cdn.example/logo.webp", coverUrl: null, logoSourceUrl: null, coverSourceUrl: null, logoCrop: null, coverCrop: null },
+        images: { logoUrl: "https://cdn.example/logo.webp", coverUrl: null, logoSource: { url: "https://cdn.example/logo-original.webp", crop: null }, coverSource: null },
       }),
     );
     expect(html).toContain('<fieldset class="rgn-profile-images">');
@@ -119,5 +119,11 @@ describe("Edit profile's links and pictures (12 Dec 2026)", () => {
     expect(html).toContain('src="https://cdn.example/logo.webp"');
     expect(html).toContain("Reposition");
     expect(html).toContain("No image yet");
+  });
+
+  it("offers Reposition only for a picture that can be reframed (one in the profile's own folder)", () => {
+    const html = renderToStaticMarkup(createElement(ProfileForm, { ...props, images: { logoUrl: "https://cdn.example/team-logo.png", coverUrl: null, logoSource: null, coverSource: null } }));
+    expect(html).toContain('src="https://cdn.example/team-logo.png"');
+    expect(html).not.toContain("Reposition");
   });
 });
