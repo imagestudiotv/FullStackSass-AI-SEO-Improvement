@@ -15,7 +15,11 @@ import type { ClipTextStyle } from "../../remotion/clip-text";
  * templates use these too.
  */
 
-export const VIDEO_PLATFORMS = ["instagram", "tiktok", "youtube", "facebook", "pinterest", "linkedin", "x"] as const;
+/**
+ * Bluesky and Threads were added 2026-12-12 (Daniel), offered only with the
+ * Admin switch social_formats_v2 (lib/social/capabilities.ts videoPlatformOffered).
+ */
+export const VIDEO_PLATFORMS = ["instagram", "tiktok", "youtube", "facebook", "pinterest", "linkedin", "x", "threads", "bluesky"] as const;
 export type VideoPlatform = (typeof VIDEO_PLATFORMS)[number];
 
 export function isVideoPlatform(value: string): value is VideoPlatform {
@@ -29,7 +33,7 @@ export function isVideoPlatform(value: string): value is VideoPlatform {
  */
 export const ORIGINAL_VIDEO_PLATFORMS: readonly VideoPlatform[] = ["instagram", "tiktok", "youtube", "facebook", "pinterest"];
 
-export type VideoBundleType = "INSTAGRAM" | "TIKTOK" | "YOUTUBE" | "FACEBOOK" | "PINTEREST" | "LINKEDIN" | "TWITTER";
+export type VideoBundleType = "INSTAGRAM" | "TIKTOK" | "YOUTUBE" | "FACEBOOK" | "PINTEREST" | "LINKEDIN" | "TWITTER" | "THREADS" | "BLUESKY";
 
 export type VideoPlatformSpec = {
   name: string;
@@ -78,6 +82,15 @@ export const VIDEO_PLATFORM_SPECS: Record<VideoPlatform, VideoPlatformSpec> = {
     only when configured with a spending limit (Worker D).
   */
   x: { name: "X", bundleType: "TWITTER", carousel: false, captionMax: 280, titleMax: null, board: false, story: false, maxVideoSeconds: 140, storyMaxSeconds: null },
+  /*
+    Threads and Bluesky (Daniel, 2026-12-12): the same accounts as the social
+    posts, one video a post (bundle.social: Threads 0-10 files, Bluesky 0-4).
+    Lengths from the platforms' own limits, bundle.social giving none: Threads
+    5 minutes, Bluesky 3 minutes (lib/social/capabilities.ts SOURCES).
+    `carousel` is the flag from before the switch; slides follow capabilities.ts.
+  */
+  threads: { name: "Threads", bundleType: "THREADS", carousel: false, captionMax: 500, titleMax: null, board: false, story: false, maxVideoSeconds: 300, storyMaxSeconds: null },
+  bluesky: { name: "Bluesky", bundleType: "BLUESKY", carousel: false, captionMax: 300, titleMax: null, board: false, story: false, maxVideoSeconds: 180, storyMaxSeconds: null },
 };
 
 /** Ideas a website gets a day to swipe through (client: 20, like the reference site). */

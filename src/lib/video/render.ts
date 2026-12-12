@@ -396,6 +396,39 @@ export async function remuxNoMusic(videoUrl: string, source: NoMusicSource): Pro
   }
 }
 
+/**
+ * Any other ffmpeg job on the render machine (2026-12-12: the slideshow
+ * Short, lib/video/slideshow.ts): the same script and Remotion ffmpeg as the
+ * remux above - inputs fetched by URL or written from bytes, then ffmpeg with
+ * the given arguments, the output being the last one. On Vercel a small
+ * sandbox (2 vCPUs); locally this machine, "/tmp/" becoming a folder of its own.
+ */
+export type FfJob = { inputs: { path: string; url?: string; base64?: string }[]; args: string[] };
+
+export async function runFfJob(job: FfJob): Promise<{ file: Buffer; runtimeMs: number | null; vcpus: number }> {
+  const output = job.args[job.args.length - 1];
+  if (!output) throw new Error("The ffmpeg job has no output");
+  if (!onVercel()) {
+    const local = JSON.parse(JSON.stringify(job).replaceAll("/tmp/", "{OUT}/")) as FfJob;
+    const [file] = await renderHere("remux", local);
+    if (!file) throw new Error("The local ffmpeg job returned no file");
+    return { file, runtimeMs: null, vcpus: 0 };
+  }
+  const { createSandbox } = await import("@remotion/vercel");
+  const startedAt = Date.now();
+  const sandbox = await createSandbox({ resources: { vcpus: 2 } });
+  try {
+    await sandbox.writeFiles([{ path: "remux.mjs", content: REMUX_SCRIPT }]);
+    const result = await sandbox.runCommand({ cmd: "node", args: ["remux.mjs", JSON.stringify(job)] });
+    if (result.exitCode !== 0) throw new Error(`The ffmpeg job failed: ${(await result.stderr()).slice(0, 300)}`);
+    const file = await sandbox.readFileToBuffer({ path: output });
+    if (!file) throw new Error("The ffmpeg job's file was not found on the render machine");
+    return { file: Buffer.from(file), runtimeMs: Date.now() - startedAt, vcpus: 2 };
+  } finally {
+    await sandbox.stop().catch(() => undefined);
+  }
+}
+
 export async function stopRender(handle: RenderHandle): Promise<void> {
   const { Sandbox } = await import("@vercel/sandbox");
   await Sandbox.get({ sandboxId: handle.sandboxId })
