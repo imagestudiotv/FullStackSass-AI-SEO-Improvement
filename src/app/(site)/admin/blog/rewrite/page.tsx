@@ -138,6 +138,11 @@ export default async function BlogRewritePage() {
                           : "The post was edited after this was applied: restoring also undoes those edits."}
                       </p>
                     ) : null}
+                    {rewrite.missingPictures.length > 0 && rewrite.state === "pending" ? (
+                      <p className="text-xs text-warning">
+                        {rewrite.missingPictures.length} of the post&apos;s pictures could not be carried over: applying it would lose them. Add them by hand first.
+                      </p>
+                    ) : null}
                     {rewrite.quality ? <QualityBadge quality={rewrite.quality} /> : null}
                   </div>
                   <div className="flex flex-wrap items-center gap-2">

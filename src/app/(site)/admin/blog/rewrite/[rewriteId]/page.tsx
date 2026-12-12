@@ -113,6 +113,19 @@ export default async function BlogRewritePreviewPage({ params }: PageProps<"/adm
             : "The post was edited after this rewrite was applied: restoring also undoes those edits."}
         </p>
       ) : null}
+      {rewrite.missingPictures.length > 0 ? (
+        <div className="rounded-lg border border-warning/25 bg-warning-soft px-4 py-3 text-sm text-warning">
+          <p>
+            {rewrite.missingPictures.length} of the post&apos;s pictures could not be carried into the rewrite, so it was not applied by itself. Applying it
+            would lose them: add them to the post by hand afterwards, or discard it.
+          </p>
+          <ul className="mt-1 list-disc pl-5 break-all">
+            {rewrite.missingPictures.map((picture) => (
+              <li key={picture}>{picture}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {rewrite.warnings.length > 0 ? (
         <details className="text-sm text-muted-foreground">
           <summary className="cursor-pointer select-none">

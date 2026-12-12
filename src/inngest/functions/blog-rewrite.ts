@@ -164,13 +164,12 @@ export const blogRewriteBatch = inngest.createFunction(
       const saved = await step.run(`save-${n}`, async () => {
         try {
           const passed = final.report.quality.passed;
-          // Put on the post at once only when asked, passed, and in English; anything else waits for the administrator.
+          // Put on the post at once only when asked, passed, and in English (and, store.ts checks, no picture lost); anything else waits for the administrator.
           const apply = publishWhenPasses && passed && source.locale === "en";
           const costUsd = await postCost(batchId, n);
           const warnings = [...final.report.warnings, ...qualityWarnings(final.report.quality)];
-          const result = await saveRewrite({ batchId, source, draft: final.draft, quality: final.report.quality, costUsd, warnings, apply, actor: requestedBy || "Blog rewrite" });
-          await markBatchItem(batchId, item.postId, { status: "done", rewriteId: result.rewriteId, passed, applied: result.applied, costUsd });
-          return result;
+          // Marks the batch's line in the same transaction, and finds its own earlier save on a retry (never a second rewrite).
+          return await saveRewrite({ batchId, source, draft: final.draft, quality: final.report.quality, costUsd, warnings, apply, actor: requestedBy || "Blog rewrite" });
         } catch (error) {
           return failed(error);
         }

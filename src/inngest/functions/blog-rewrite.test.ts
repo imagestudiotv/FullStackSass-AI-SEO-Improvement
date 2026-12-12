@@ -1,10 +1,11 @@
 import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { adminAuditLog, blogAutopilotRuns, blogPosts, jobOutbox } from "@/lib/db/schema";
+import { adminAuditLog, blogAutopilotRuns, blogPosts, gscPageMetrics, jobOutbox, websites } from "@/lib/db/schema";
 import { message, planReply } from "@/test/blog-autopilot";
 import { ANSWER, articleBody, sentence } from "@/test/blog-writer-v2";
 import { createTestDb, type TestDb } from "@/test/db";
+import { seedWebsite } from "@/test/fixtures";
 
 /**
  * Admin -> Blog -> Rewrite posts (Daniel, 2026-12-12), from the batch an
@@ -34,7 +35,9 @@ vi.mock("@/lib/ai/client", () => ({
 const indexNow = vi.hoisted(() => ({ notify: vi.fn() }));
 vi.mock("@/lib/indexnow", () => ({ notifyIndexNow: indexNow.notify }));
 
-import { applyRewrite, discardRewrite, listRewrites, qualityByPost, restoreRewrite, startRewriteBatch, stopRewriteBatch } from "@/lib/blog/rewrite/store";
+import { applyRewrite, discardRewrite, listRewrites, qualityByPost, restoreRewrite, rewriteSource, saveRewrite, searchConsoleRows, startRewriteBatch, stopRewriteBatch } from "@/lib/blog/rewrite/store";
+import type { BlogPostInput } from "@/lib/blog/post-fields";
+import { checkBlogQuality } from "@/lib/blog/writer-v2/quality-check";
 
 import { blogRewriteBatch } from "./blog-rewrite";
 
@@ -330,5 +333,84 @@ describe("the rewrite job", () => {
     const batch = await batchRow(batchId);
     expect(batch).toMatchObject({ status: "failed", error: "boom" });
     expect(await test.db.select().from(blogAutopilotRuns).where(and(eq(blogAutopilotRuns.trigger, "rewrite-batch"), eq(blogAutopilotRuns.status, "running")))).toEqual([]);
+  });
+});
+
+describe("saving a rewrite", () => {
+  const draftOf = (bodyHtml: string): BlogPostInput => ({
+    title: "x",
+    slug: "x",
+    description: "A new description for the post, written by the new writer for search results and cards.",
+    seoTitle: "",
+    primaryKeyword: "",
+    secondaryKeywords: [],
+    breadcrumbLabel: "",
+    category: "Playbooks",
+    author: "Dumitru Culiuc",
+    shortAnswer: "New short answer.",
+    tldr: [],
+    bodyHtml,
+    faqs: [],
+    sources: [],
+    locale: "en",
+  });
+  const passing = () => checkBlogQuality({ bodyHtml: articleBody(), shortAnswer: "x", faqs: [], primaryKeyword: "", length: { words: 1_300, range: { min: 0, max: 100_000 } } });
+
+  it("is idempotent for a batch and post: a retry after the commit returns the rewrite already kept, applied once", async () => {
+    const { en } = await seedPosts();
+    const { batchId } = await startRewriteBatch({ postIds: [en.id], publishWhenPasses: true, costCapUsd: 25, source: "csv", requestedBy: ADMIN });
+    const source = (await rewriteSource(en.id))!;
+    const save = () => saveRewrite({ batchId, source, draft: draftOf(articleBody()), quality: passing(), costUsd: 0.3, warnings: [], apply: true, actor: ADMIN });
+    const first = await save();
+    expect(first).toMatchObject({ applied: true, missingPictures: [] });
+    // The retry still carries the post's version from before the first save: it must not apply again, or fail.
+    const again = await save();
+    expect(again).toEqual({ rewriteId: first.rewriteId, applied: true, missingPictures: [] });
+    expect(await test.db.select().from(blogAutopilotRuns).where(eq(blogAutopilotRuns.trigger, "rewrite"))).toHaveLength(1);
+    expect((await postRow(en.id)).version).toBe(4);
+    // The batch's line was marked in the same transaction.
+    expect(((await batchRow(batchId)).detail as { items: unknown[] }).items[0]).toMatchObject({ status: "done", rewriteId: first.rewriteId, applied: true, passed: true });
+  });
+
+  it("never applies by itself a rewrite that would lose a picture, and says which", async () => {
+    const { en } = await seedPosts();
+    await test.db
+      .update(blogPosts)
+      .set({ bodyHtml: `${OLD_BODY}<img src="data:image/png;base64,xx" alt="An inline chart">`, version: 3 })
+      .where(eq(blogPosts.id, en.id));
+    const { batchId } = await startRewriteBatch({ postIds: [en.id], publishWhenPasses: true, costCapUsd: 25, source: "csv", requestedBy: ADMIN });
+    const source = (await rewriteSource(en.id))!;
+    const saved = await saveRewrite({ batchId, source, draft: draftOf(articleBody()), quality: passing(), costUsd: 0.3, warnings: [], apply: true, actor: ADMIN });
+    expect(saved).toMatchObject({ applied: false, missingPictures: ["An inline chart"] });
+    expect((await postRow(en.id)).bodyHtml).toContain("Old words here");
+    const [row] = await listRewrites();
+    expect(row).toMatchObject({ state: "pending", missingPictures: ["An inline chart"] });
+    expect(row.warnings.at(-1)).toContain("1 of the post's pictures could not be carried into the rewrite (An inline chart)");
+    expect(((await batchRow(batchId)).detail as { items: { error?: string; applied: boolean }[] }).items[0]).toMatchObject({ applied: false, error: "1 picture could not be carried over: waiting for you" });
+    // The carried picture is in the rewrite.
+    const [stored] = await test.db.select().from(blogAutopilotRuns).where(eq(blogAutopilotRuns.id, row.id));
+    expect((stored.detail as { rewrite: { bodyHtml: string } }).rewrite.bodyHtml).toContain('src="https://storage.example/blog/diagram.webp"');
+  });
+});
+
+describe("Search Console's rows for RepGet's own site", () => {
+  it("reads one copy of repget.com when it is connected more than once, not the sum", async () => {
+    await test.db.delete(gscPageMetrics);
+    const older = await seedWebsite(test, { status: null });
+    const newer = await seedWebsite(test, { status: null });
+    await test.db.update(websites).set({ domain: "repget.com" }).where(eq(websites.id, older.websiteId));
+    await test.db.update(websites).set({ domain: "www.repget.com" }).where(eq(websites.id, newer.websiteId));
+    const now = new Date("2026-12-12T10:00:00Z");
+    const row = (websiteId: string, date: string, impressions: number) => ({ websiteId, date, pageUrl: "https://www.repget.com/blog/local-seo-for-plumbers", clicks: 1, impressions });
+    await test.db.insert(gscPageMetrics).values([
+      row(older.websiteId, "2026-12-01", 100),
+      row(older.websiteId, "2026-12-02", 100),
+      row(newer.websiteId, "2026-12-01", 100),
+      row(newer.websiteId, "2026-12-02", 100),
+      row(newer.websiteId, "2026-12-10", 50),
+    ]);
+    const found = await searchConsoleRows(now);
+    expect(found).toMatchObject({ domain: "www.repget.com", through: "2026-12-10" });
+    expect(found?.rows).toEqual([{ url: "https://www.repget.com/blog/local-seo-for-plumbers", clicks: 3, impressions: 250 }]);
   });
 });

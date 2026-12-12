@@ -14,7 +14,7 @@ import type { Executor } from "@/lib/db/types";
 import { notifyIndexNow } from "@/lib/indexnow";
 import { deliverNow, enqueueJob } from "@/lib/jobs/outbox";
 
-import { keepPictures, readText, REWRITE_BATCH_MAX, textOf, type RewrittenText } from "./fields";
+import { keepPictures, picturesLost, readText, REWRITE_BATCH_MAX, textOf, type RewrittenText } from "./fields";
 import { impressionsByPost, type PageRow, type PostImpressions } from "./impressions";
 
 /**
@@ -87,6 +87,8 @@ export type RewriteDetail = {
   quality: QualityCheck;
   costUsd: number;
   warnings: string[];
+  /** The post's pictures the rewrite could not carry (lib/blog/rewrite/fields.ts keepPictures): it is never applied by itself then. */
+  missingPictures?: string[];
 };
 
 export type ImpressionSource = "search-console" | "csv";
@@ -119,6 +121,19 @@ export async function searchConsoleRows(now: Date = new Date()): Promise<{ domai
     .where(inArray(sql<string>`regexp_replace(lower(${websites.domain}), '^www\\.', '')`, bare));
   if (sites.length === 0) return null;
   const since = utcDay(new Date(now.getTime() - IMPRESSION_DAYS * 86_400_000));
+  /*
+    repget.com may be connected more than once (two workspaces, or added
+    again): each copy imports the same Search Console property, so adding
+    them up would count every impression twice. One copy is read: the one
+    with the most recent data, then the most rows.
+  */
+  const copies = await db
+    .select({ websiteId: gscPageMetrics.websiteId, through: sql<string>`max(${gscPageMetrics.date})::text`, rows: sql<number>`count(*)::int` })
+    .from(gscPageMetrics)
+    .where(and(inArray(gscPageMetrics.websiteId, sites.map((site) => site.id)), gte(gscPageMetrics.date, since)))
+    .groupBy(gscPageMetrics.websiteId);
+  const chosen = [...copies].sort((a, b) => b.through.localeCompare(a.through) || Number(b.rows) - Number(a.rows))[0];
+  if (!chosen) return null;
   const rows = await db
     .select({
       url: gscPageMetrics.pageUrl,
@@ -127,11 +142,11 @@ export async function searchConsoleRows(now: Date = new Date()): Promise<{ domai
       through: sql<string>`max(${gscPageMetrics.date})::text`,
     })
     .from(gscPageMetrics)
-    .where(and(inArray(gscPageMetrics.websiteId, sites.map((site) => site.id)), gte(gscPageMetrics.date, since)))
+    .where(and(eq(gscPageMetrics.websiteId, chosen.websiteId), gte(gscPageMetrics.date, since)))
     .groupBy(gscPageMetrics.pageUrl);
   if (rows.length === 0) return null;
   return {
-    domain: sites[0].domain,
+    domain: sites.find((site) => site.id === chosen.websiteId)?.domain ?? sites[0].domain,
     through: rows.reduce((latest, row) => (row.through > latest ? row.through : latest), ""),
     rows: rows.map((row) => ({ url: row.url, clicks: Number(row.clicks) || 0, impressions: Number(row.impressions) || 0 })),
   };
@@ -289,16 +304,19 @@ export async function latestBatch(): Promise<BatchState | null> {
 
 /** Changes one post's line of the batch (its status, what it cost, its rewrite), with the batch locked. */
 export async function markBatchItem(batchId: string, postId: string, patch: Partial<Omit<BatchItem, "postId">>): Promise<void> {
-  await db.transaction(async (tx) => {
-    const [row] = await tx.select({ detail: blogAutopilotRuns.detail }).from(blogAutopilotRuns).where(eq(blogAutopilotRuns.id, batchId)).for("update");
-    if (!row) return;
-    const detail = readBatchDetail(row.detail);
-    const items = detail.items.map((item) => (item.postId === postId ? { ...item, ...patch } : item));
-    await tx
-      .update(blogAutopilotRuns)
-      .set({ detail: sql`${blogAutopilotRuns.detail} || ${JSON.stringify({ items })}::jsonb` })
-      .where(eq(blogAutopilotRuns.id, batchId));
-  });
+  await db.transaction((tx) => markItemIn(tx, batchId, postId, patch));
+}
+
+/** markBatchItem inside a transaction the caller holds. */
+async function markItemIn(tx: Executor, batchId: string, postId: string, patch: Partial<Omit<BatchItem, "postId">>): Promise<void> {
+  const [row] = await tx.select({ detail: blogAutopilotRuns.detail }).from(blogAutopilotRuns).where(eq(blogAutopilotRuns.id, batchId)).for("update");
+  if (!row) return;
+  const detail = readBatchDetail(row.detail);
+  const items = detail.items.map((item) => (item.postId === postId ? { ...item, ...patch } : item));
+  await tx
+    .update(blogAutopilotRuns)
+    .set({ detail: sql`${blogAutopilotRuns.detail} || ${JSON.stringify({ items })}::jsonb` })
+    .where(eq(blogAutopilotRuns.id, batchId));
 }
 
 /** Ends a batch: done, or failed with the reason; posts still waiting are skipped with it. Ending twice changes nothing. */
@@ -373,10 +391,16 @@ export async function rewriteSource(postId: string): Promise<RewriteSource | nul
 }
 
 /**
- * Keeps one rewrite: its new text (cleaned like any save, with the post's
+ * Keeps one rewrite: its new text (cleaned like any save, with ALL the post's
  * pictures carried over), the text it would replace, and the check. With
  * `apply` (the batch's "publish when the check passes", and the check
- * passed), the post is changed in the same transaction.
+ * passed), the post is changed in the same transaction - unless a picture of
+ * the post could not be carried: then it waits for the administrator.
+ *
+ * Idempotent per batch and post: the rewrite, the post's change and the
+ * batch's line for it commit together, and a retry after that commit (the
+ * job's step ran but its answer was not recorded) finds the rewrite already
+ * kept and returns it, instead of keeping a second one.
  */
 export async function saveRewrite(input: {
   batchId: string | null;
@@ -388,8 +412,9 @@ export async function saveRewrite(input: {
   apply: boolean;
   actor: string;
   now?: Date;
-}): Promise<{ rewriteId: string; applied: boolean }> {
+}): Promise<{ rewriteId: string; applied: boolean; missingPictures: string[] }> {
   const now = input.now ?? new Date();
+  const pictures = keepPictures(input.source.text.bodyHtml, input.draft.bodyHtml);
   // The same rules as a post an administrator saves (BlogPostError says what is wrong); the post's own fields stay.
   const cleaned = cleanBlogPost(
     {
@@ -400,12 +425,34 @@ export async function saveRewrite(input: {
       primaryKeyword: input.source.primaryKeyword ?? "",
       category: input.source.category,
       author: input.source.author,
-      bodyHtml: keepPictures(input.source.text.bodyHtml, input.draft.bodyHtml),
+      bodyHtml: pictures.html,
     },
     input.source.status === "published",
   );
+  const missingPictures = [...pictures.missing, ...picturesLost(cleaned.bodyHtml, pictures.carried)];
+  const warnings = missingPictures.length
+    ? [
+        ...input.warnings,
+        `${missingPictures.length} of the post's pictures could not be carried into the rewrite (${missingPictures.slice(0, 3).join(", ")}${missingPictures.length > 3 ? " and more" : ""}). Add them by hand before applying it.`,
+      ]
+    : input.warnings;
+  // Never put on the post by itself while a picture would be lost.
+  const apply = input.apply && missingPictures.length === 0;
   const rewrite: RewrittenText = { description: cleaned.description, shortAnswer: cleaned.shortAnswer, tldr: cleaned.tldr ?? [], bodyHtml: cleaned.bodyHtml, faqs: cleaned.faqs };
   const result = await db.transaction(async (tx) => {
+    if (input.batchId) {
+      // The batch row, locked: one save per post at a time, and the lookup below sees an earlier one.
+      await tx.select({ id: blogAutopilotRuns.id }).from(blogAutopilotRuns).where(eq(blogAutopilotRuns.id, input.batchId)).for("update");
+      const [kept] = await tx
+        .select({ id: blogAutopilotRuns.id, detail: blogAutopilotRuns.detail })
+        .from(blogAutopilotRuns)
+        .where(and(eq(blogAutopilotRuns.trigger, REWRITE_TRIGGER), eq(blogAutopilotRuns.postId, input.source.id), sql`${blogAutopilotRuns.detail}->>'batchId' = ${input.batchId}`))
+        .limit(1);
+      if (kept) {
+        const missing = Array.isArray(kept.detail.missingPictures) ? kept.detail.missingPictures.filter((src): src is string => typeof src === "string") : [];
+        return { rewriteId: kept.id, applied: null, already: rewriteState(kept.detail.state) === "applied", missing };
+      }
+    }
     const detail: RewriteDetail = {
       kind: "rewrite",
       batchId: input.batchId,
@@ -418,18 +465,28 @@ export async function saveRewrite(input: {
       rewrite,
       quality: input.quality,
       costUsd: Math.round(input.costUsd * 10_000) / 10_000,
-      warnings: input.warnings,
+      warnings,
+      missingPictures,
     };
     const [row] = await tx
       .insert(blogAutopilotRuns)
       .values({ runDate: utcDay(now), trigger: REWRITE_TRIGGER, slot: 1, status: "done", postId: input.source.id, detail, startedAt: now, finishedAt: now })
       .returning({ id: blogAutopilotRuns.id });
-    if (!input.apply) return { rewriteId: row.id, applied: null };
-    const applied = await applyInTransaction(tx, row.id, input.actor, now);
-    return { rewriteId: row.id, applied };
+    const applied = apply ? await applyInTransaction(tx, row.id, input.actor, now) : null;
+    if (input.batchId) {
+      await markItemIn(tx, input.batchId, input.source.id, {
+        status: "done",
+        rewriteId: row.id,
+        passed: input.quality.passed,
+        applied: Boolean(applied),
+        costUsd: detail.costUsd,
+        ...(missingPictures.length ? { error: `${missingPictures.length} picture${missingPictures.length === 1 ? "" : "s"} could not be carried over: waiting for you` } : {}),
+      });
+    }
+    return { rewriteId: row.id, applied, already: false, missing: missingPictures };
   });
   if (result.applied) afterChange(result.applied);
-  return { rewriteId: result.rewriteId, applied: Boolean(result.applied) };
+  return { rewriteId: result.rewriteId, applied: Boolean(result.applied) || result.already, missingPictures: result.missing };
 }
 
 type Changed = { postId: string; locale: string; slug: string; live: boolean };
@@ -595,6 +652,8 @@ export type RewriteRow = {
   appliedAt: string | null;
   /** The post was edited after the rewrite was written (pending) or applied: applying, or restoring without confirmation, is refused. */
   editedSince: boolean;
+  /** The post's pictures the rewrite could not carry: applying it would lose them. */
+  missingPictures: string[];
 };
 
 function rewriteRow(row: typeof blogAutopilotRuns.$inferSelect, post: { title: string; status: string; version: number } | null): RewriteRow {
@@ -615,6 +674,7 @@ function rewriteRow(row: typeof blogAutopilotRuns.$inferSelect, post: { title: s
     warnings: Array.isArray(detail.warnings) ? detail.warnings.filter((warning): warning is string => typeof warning === "string") : [],
     appliedAt: typeof detail.appliedAt === "string" ? detail.appliedAt : null,
     editedSince: Boolean(post) && (state === "pending" || state === "applied") && post?.version !== version,
+    missingPictures: Array.isArray(detail.missingPictures) ? detail.missingPictures.filter((src): src is string => typeof src === "string") : [],
   };
 }
 

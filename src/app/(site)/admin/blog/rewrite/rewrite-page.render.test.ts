@@ -58,6 +58,7 @@ const rewriteRow = (id: string, state: string, extra: Record<string, unknown> = 
   warnings: [],
   appliedAt: null,
   editedSince: false,
+  missingPictures: [],
   ...extra,
 });
 const LIMITS = { maxPosts: 40, estimateUsd: 0.6, defaultCapUsd: 25, maxCapUsd: 200 };
@@ -191,6 +192,15 @@ describe("a rewrite's preview", () => {
     expect(html).toContain("1 thing to check");
     expect(html).toContain("The title, search title, keyword, category, author, address, language, publish date, cover picture and translations stay as they are.");
     expect(html).toContain(">Apply</button>");
+  });
+
+  it("warns, naming them, when the post's pictures could not all be carried over", async () => {
+    data.rewrite = { ...preview("pending"), missingPictures: ["An inline chart"] };
+    const html = renderToStaticMarkup(await BlogRewritePreviewPage({ params: Promise.resolve({ rewriteId: "1" }) } as never));
+    expect(html).toContain("1 of the post&#x27;s pictures could not be carried into the rewrite, so it was not applied by itself.");
+    expect(html).toContain("<li>An inline chart</li>");
+    data.admin = { ...(data.admin as object), rewrites: [rewriteRow("1", "pending", { missingPictures: ["An inline chart"] })] };
+    expect(await renderPage()).toContain("1 of the post&#x27;s pictures could not be carried over: applying it would lose them.");
   });
 
   it("calls the old text the one Restore puts back once the rewrite is on the post", async () => {
