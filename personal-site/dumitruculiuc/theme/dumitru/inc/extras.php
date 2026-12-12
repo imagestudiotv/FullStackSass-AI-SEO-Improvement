@@ -2,7 +2,7 @@
 /**
  * Site-wide extras (theme 1.4.0):
  * - the favicon (Daniel's face) while no Site Icon is set, and his portrait
- *   as his avatar (1.4.8);
+ *   as his avatar (1.4.8), and the site root's /favicon.ico kept in step (1.4.9);
  * - languages through Polylang when it is active (switcher, translated
  *   pages, the blog and projects pages in the visitor's language);
  * - Google Analytics 4 (Google's standard tag, in the page head);
@@ -48,6 +48,65 @@ function dumitru_do_favicon() {
 	exit;
 }
 add_action( 'do_favicon', 'dumitru_do_favicon', 1 );
+
+/**
+ * SHA-256 of every favicon.ico the theme shipped before the current one. A
+ * file in the site's main folder with one of these is ours to replace.
+ *
+ * @return string[]
+ */
+function dumitru_root_favicon_known() {
+	return array(
+		'44faa434ef045cc48991521dadeb61b9b7ebfa42f16e9eef8bffe2fe632574cc', // 1.4.0 – 1.4.7 (old photo).
+	);
+}
+
+/**
+ * Keeps the site root's own /favicon.ico in step with the theme's (1.4.9).
+ *
+ * The web server answers /favicon.ico from a file in the site's main folder
+ * before WordPress sees the request, so dumitru_do_favicon() never runs while
+ * that file exists. A copy of the 1.4.0 icon was put there on 2026-11-18 (Google
+ * showed the host's icon) and kept the old face after 1.4.8.
+ *
+ * Runs once per theme version, on an administrator's first wp-admin visit.
+ * It writes the file only when it is missing or is one of the theme's own
+ * earlier icons, never an icon someone else put there, and only where
+ * WordPress may write files directly. Otherwise nothing changes.
+ */
+function dumitru_sync_root_favicon() {
+	if ( get_option( 'dumitru_root_favicon' ) === DUMITRU_VERSION || wp_doing_ajax() || ! current_user_can( 'manage_options' ) ) {
+		return;
+	}
+	update_option( 'dumitru_root_favicon', DUMITRU_VERSION, false );
+	if ( has_site_icon() ) {
+		return;
+	}
+	if ( ! function_exists( 'get_home_path' ) ) {
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+	}
+	$src  = get_template_directory() . '/assets/images/favicon/favicon.ico';
+	$dest = trailingslashit( get_home_path() ) . 'favicon.ico';
+	if ( ! is_readable( $src ) || 'direct' !== get_filesystem_method( array(), dirname( $dest ) ) ) {
+		return;
+	}
+	$new = hash_file( 'sha256', $src );
+	if ( file_exists( $dest ) ) {
+		$old = hash_file( 'sha256', $dest );
+		if ( $old === $new || ! in_array( $old, dumitru_root_favicon_known(), true ) ) {
+			return;
+		}
+	}
+	// Copy beside it, check, then swap in one step: a visitor never gets half a file.
+	$tmp = $dest . '.dumitru-new';
+	if ( @copy( $src, $tmp ) && hash_file( 'sha256', $tmp ) === $new && @rename( $tmp, $dest ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+		return;
+	}
+	if ( file_exists( $tmp ) ) {
+		@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+	}
+}
+add_action( 'admin_init', 'dumitru_sync_root_favicon' );
 
 /*
  * Author photo (1.4.8).
