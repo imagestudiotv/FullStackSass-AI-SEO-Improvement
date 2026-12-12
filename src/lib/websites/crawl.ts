@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 
+import { extractAuditSignals, type AuditSignals } from "@/lib/audit/interactive/page-signals";
 import { fetchPage } from "@/lib/websites/fetch-page";
 
 /**
@@ -110,6 +111,12 @@ export type PageSnapshot = {
    * Absent for the page itself.
    */
   readFrom?: "wordpress-api" | "feed";
+  /**
+   * Structured data, phone, address, map and viewport facts for the
+   * interactive audit (lib/audit/interactive/page-signals.ts), read before
+   * scripts are stripped. Optional so older snapshots still read.
+   */
+  auditSignals?: AuditSignals;
 };
 
 /**
@@ -357,6 +364,9 @@ export async function fetchHomepage(
     if (attr) platformSignals.push(attr);
   }
 
+  // JSON-LD lives in <script>: read before the strip below (never throws).
+  const auditSignals = extractAuditSignals($);
+
   // Script, style and template content is markup noise, never page copy.
   $("script, style, noscript, template, svg").remove();
 
@@ -483,5 +493,6 @@ export async function fetchHomepage(
     h1Count: $("h1").length,
     noindex: robots.includes("noindex"),
     htmlBytes: html.length,
+    auditSignals,
   };
 }

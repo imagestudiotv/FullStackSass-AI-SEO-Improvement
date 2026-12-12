@@ -66,6 +66,8 @@ const nextConfig: NextConfig = {
   serverExternalPackages: ["@remotion/renderer", "@remotion/bundler", "@remotion/vercel", "@vercel/sandbox"],
   outputFileTracingIncludes: {
     "/api/inngest": ["./.remotion-bundle/**/*"],
+    // Share picture of an interactive audit report: dynamic, reads these at run time (lib/audit/interactive/og-assets.ts).
+    "/api/audit/report/[id]/og": ["./brand/fonts/Inter-ExtraBold-ascii.ttf", "./public/images/repget-logo-light.png"],
   },
   outputFileTracingExcludes: {
     "/api/inngest": ["node_modules/@remotion/bundler/**", "node_modules/@remotion/compositor-*/**", "node_modules/@remotion/studio/**", "node_modules/@remotion/studio-*/**"],
