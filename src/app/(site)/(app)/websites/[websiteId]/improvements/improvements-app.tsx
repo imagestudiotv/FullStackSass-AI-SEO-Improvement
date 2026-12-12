@@ -211,14 +211,20 @@ function Detail({
                 hint={p.sliderHint}
                 aspect={device === "mobile" ? "390 / 844" : "1440 / 900"}
               />
-            ) : after || before ? (
-              <figure className="overflow-hidden rounded-xl border bg-muted shadow-sm">
-                {/* eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived picture */}
-                <img src={(after ?? before) as string} alt={after ? p.previewOnly : p.beforeLabel} className="w-full object-cover object-top" />
-              </figure>
-            ) : previewHtml ? (
-              <iframe title={p.previewOnly} sandbox="" srcDoc={previewHtml} className="h-[420px] w-full rounded-xl border bg-white shadow-sm" data-preview-frame />
-            ) : null}
+            ) : (
+              <div className="space-y-3">
+                {after || before ? (
+                  <figure className="overflow-hidden rounded-xl border bg-muted shadow-sm">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived picture */}
+                    <img src={(after ?? before) as string} alt={after ? p.previewOnly : p.beforeLabel} className="w-full object-cover object-top" />
+                  </figure>
+                ) : null}
+                {/* No "after" picture: the new section on its own page, sandboxed (no scripts). */}
+                {!after && previewHtml ? (
+                  <iframe title={p.previewOnly} sandbox="" srcDoc={previewHtml} className="h-[420px] w-full rounded-xl border bg-white shadow-sm" data-preview-frame />
+                ) : null}
+              </div>
+            )}
           </div>
           {before && after ? <p className="text-xs text-muted-foreground">{p.sliderHint}</p> : null}
         </div>
@@ -251,85 +257,91 @@ function Detail({
             </section>
           ) : null}
 
-          <div className="mt-auto space-y-3 rounded-xl border bg-muted/40 p-4">
-            {price ? (
-              <p className="flex items-center gap-2 text-sm font-semibold text-foreground" data-opportunity-price>
-                <CalendarClock className="size-4 text-primary" aria-hidden="true" />
-                {price}
-              </p>
-            ) : null}
-            {requested ? (
-              <>
-                <p className="text-sm text-muted-foreground">{p.requested}</p>
-                {opportunity.projectId ? (
-                  <Button asChild size="lg" className="w-full">
-                    <Link href={`/website-projects?project=${encodeURIComponent(opportunity.projectId)}`}>
+          {price || requested || canAct || error ? (
+            <div className="mt-auto space-y-3 rounded-xl border bg-muted/40 p-4">
+              {price ? (
+                <p className="flex items-center gap-2 text-sm font-semibold text-foreground" data-opportunity-price>
+                  <CalendarClock className="size-4 text-primary" aria-hidden="true" />
+                  {price}
+                </p>
+              ) : null}
+              {requested ? (
+                <>
+                  <p className="text-sm text-muted-foreground">{p.requested}</p>
+                  {opportunity.projectId ? (
+                    <Button asChild size="lg" className="w-full">
+                      <Link href={`/website-projects?project=${encodeURIComponent(opportunity.projectId)}`}>
+                        <MessageCircle data-icon="inline-start" aria-hidden="true" />
+                        {p.openConversation}
+                      </Link>
+                    </Button>
+                  ) : null}
+                </>
+              ) : canAct ? (
+                <>
+                  <Button type="button" size="lg" className="h-11 w-full text-base font-semibold" disabled={pending} onClick={() => run(() => wantOpportunity(opportunity.id))}>
+                    {pending ? p.opening : opportunity.cta?.trim() || p.primary}
+                    <ArrowRight data-icon="inline-end" aria-hidden="true" />
+                  </Button>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="button" variant="outline" size="lg" className="flex-1" disabled={pending} aria-expanded={asking} onClick={() => setAsking((open) => !open)}>
                       <MessageCircle data-icon="inline-start" aria-hidden="true" />
-                      {p.openConversation}
-                    </Link>
-                  </Button>
-                ) : null}
-              </>
-            ) : canAct ? (
-              <>
-                <Button type="button" size="lg" className="h-11 w-full text-base font-semibold" disabled={pending} onClick={() => run(() => wantOpportunity(opportunity.id))}>
-                  {pending ? p.opening : opportunity.cta?.trim() || p.primary}
-                  <ArrowRight data-icon="inline-end" aria-hidden="true" />
-                </Button>
-                <div className="flex flex-wrap gap-2">
-                  <Button type="button" variant="outline" size="lg" className="flex-1" disabled={pending} aria-expanded={asking} onClick={() => setAsking((open) => !open)}>
-                    <MessageCircle data-icon="inline-start" aria-hidden="true" />
-                    {p.ask}
-                  </Button>
-                  <Button type="button" variant="ghost" size="lg" className="flex-1" disabled={pending} onClick={() => run(() => remindOpportunityLater(opportunity.id), copy.card.remindedToast)}>
-                    {p.remind}
-                  </Button>
-                </div>
-                {asking ? (
-                  <form
-                    className="space-y-2"
-                    onSubmit={(event: FormEvent) => {
-                      event.preventDefault();
-                      run(() => askAboutOpportunity(opportunity.id, question));
-                    }}
-                  >
-                    <p className="text-sm font-medium text-foreground">{p.askTitle}</p>
-                    <p className="text-xs text-muted-foreground">{p.askBody}</p>
-                    <label htmlFor="opportunity-question" className="sr-only">
-                      {p.askTitle}
-                    </label>
-                    <Textarea id="opportunity-question" required minLength={2} maxLength={4000} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={p.askPlaceholder} />
-                    <div className="flex justify-end gap-2">
-                      <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
-                        {p.cancel}
-                      </Button>
-                      <Button type="submit" disabled={pending || question.trim().length < 2}>
-                        {p.askSend}
-                      </Button>
-                    </div>
-                  </form>
-                ) : null}
-                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-                  <button type="button" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" disabled={pending} onClick={() => run(() => dismissOpportunity(opportunity.id), copy.card.dismissedToast)}>
-                    {p.dismiss}
-                  </button>
-                  <button
-                    type="button"
-                    className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-                    disabled={pending}
-                    onClick={() => run(() => dismissOpportunity(opportunity.id, { all: true }), format(p.stopAllConfirm, { domain }))}
-                  >
-                    {p.stopAll}
-                  </button>
-                </div>
-              </>
-            ) : null}
-            {error ? (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            ) : null}
-          </div>
+                      {p.ask}
+                    </Button>
+                    <Button type="button" variant="ghost" size="lg" className="flex-1" disabled={pending} onClick={() => run(() => remindOpportunityLater(opportunity.id), copy.card.remindedToast)}>
+                      {p.remind}
+                    </Button>
+                  </div>
+                  {asking ? (
+                    <form
+                      className="space-y-2"
+                      onSubmit={(event: FormEvent) => {
+                        event.preventDefault();
+                        run(() => askAboutOpportunity(opportunity.id, question));
+                      }}
+                    >
+                      <p className="text-sm font-medium text-foreground">{p.askTitle}</p>
+                      <p className="text-xs text-muted-foreground">{p.askBody}</p>
+                      <label htmlFor="opportunity-question" className="sr-only">
+                        {p.askTitle}
+                      </label>
+                      <Textarea id="opportunity-question" required minLength={2} maxLength={4000} value={question} onChange={(event) => setQuestion(event.target.value)} placeholder={p.askPlaceholder} />
+                      <div className="flex justify-end gap-2">
+                        <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
+                          {p.cancel}
+                        </Button>
+                        <Button type="submit" disabled={pending || question.trim().length < 2}>
+                          {p.askSend}
+                        </Button>
+                      </div>
+                    </form>
+                  ) : null}
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                    <button type="button" className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline" disabled={pending} onClick={() => run(() => dismissOpportunity(opportunity.id), copy.card.dismissedToast)}>
+                      {p.dismiss}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                      disabled={pending}
+                      onClick={() => {
+                        // Not undone from here: ask first.
+                        if (!window.confirm(format(p.stopAllConfirm, { domain }))) return;
+                        run(() => dismissOpportunity(opportunity.id, { all: true }), copy.card.dismissedToast);
+                      }}
+                    >
+                      {p.stopAll}
+                    </button>
+                  </div>
+                </>
+              ) : null}
+              {error ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {error}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </div>
     </article>
