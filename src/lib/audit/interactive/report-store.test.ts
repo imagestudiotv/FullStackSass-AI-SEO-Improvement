@@ -21,7 +21,7 @@ vi.mock("@/lib/auth-guard", () => ({ getSession: async () => state.session }));
 
 import { platformControls } from "@/lib/db/schema";
 
-import { isReportId, loadReport, newReportId, recentReportId, saveReport } from "./report-store";
+import { isReportId, loadReport, markScanFailed, newReportId, recentReportId, recentScanFailure, saveReport } from "./report-store";
 import { interactiveAuditEnabled, INTERACTIVE_AUDIT_CONTROL_KEY } from "./switch";
 
 let test: TestDb;
@@ -87,5 +87,17 @@ describe("the Interactive audit switch", () => {
     expect(await interactiveAuditEnabled()).toBe(false);
     await test.db.insert(platformControls).values({ key: INTERACTIVE_AUDIT_CONTROL_KEY, enabled: true });
     expect(await interactiveAuditEnabled()).toBe(true);
+  });
+});
+
+describe("a failed scan's marker", () => {
+  it("is seen by requests that began waiting before it, for two minutes", async () => {
+    const waitingSince = new Date(Date.now() - 5000);
+    await markScanFailed("down.example.com", "unreachable");
+    expect(await recentScanFailure("down.example.com", waitingSince)).toBe("unreachable");
+    // A request that began waiting after it is waiting on a newer scan.
+    expect(await recentScanFailure("down.example.com", new Date(Date.now() + 60_000))).toBeNull();
+    expect(await recentScanFailure("down.example.com", waitingSince, new Date(Date.now() + 3 * 60_000))).toBeNull();
+    expect(await recentScanFailure("up.example.com", waitingSince)).toBeNull();
   });
 });

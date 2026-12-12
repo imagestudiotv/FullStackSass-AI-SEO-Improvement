@@ -85,3 +85,30 @@ export async function recentReportId(domain: string, now: Date = new Date()): Pr
   const id = (row?.response as { id?: unknown } | undefined)?.id;
   return isReportId(id) ? id : null;
 }
+
+/** How long a failed scan tells requests waiting on the same site to stop. */
+export const FAILED_MARKER_SECONDS = 120;
+const failedKey = (domain: string) => `audit-report:failed:v1:${domain.toLowerCase()}`;
+
+/** Records that the scan of a domain just failed, so requests waiting behind it stop at once. */
+export async function markScanFailed(domain: string, kind: "unreachable" | "failed", now: Date = new Date()): Promise<void> {
+  const expiresAt = new Date(now.getTime() + FAILED_MARKER_SECONDS * 1000);
+  await db
+    .insert(providerCache)
+    .values({ provider: "interactive-audit", endpoint: "failed", paramsHash: failedKey(domain), response: { kind, at: now.toISOString() }, expiresAt })
+    .onConflictDoUpdate({ target: providerCache.paramsHash, set: { response: { kind, at: now.toISOString() }, expiresAt, createdAt: now } });
+}
+
+/** A failure recorded since `since` (when the caller began waiting) and in the last FAILED_MARKER_SECONDS, if any. */
+export async function recentScanFailure(domain: string, since: Date, now: Date = new Date()): Promise<"unreachable" | "failed" | null> {
+  const [row] = await db
+    .select({ response: providerCache.response })
+    .from(providerCache)
+    .where(and(eq(providerCache.paramsHash, failedKey(domain)), gte(providerCache.expiresAt, now)))
+    .limit(1);
+  const marker = row?.response as { kind?: unknown; at?: unknown } | undefined;
+  // An older failure (a scan before the one being waited on) is not this one.
+  if (!marker || typeof marker.at !== "string" || new Date(marker.at) < since) return null;
+  const kind = marker.kind;
+  return kind === "unreachable" || kind === "failed" ? kind : null;
+}

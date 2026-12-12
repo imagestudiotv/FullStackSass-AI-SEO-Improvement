@@ -58,7 +58,7 @@ export async function POST(request: NextRequest) {
         if (event.type === "done" && lead) afterResponse(() => sendMetaEvents([lead]));
       };
       try {
-        await runInteractiveAudit(domain, visitor, emit);
+        await runInteractiveAudit(domain, visitor, emit, request.signal);
       } catch (error) {
         console.error("[audit] interactive scan crashed", error);
         emit({ type: "error", kind: "failed", message: "failed" });
