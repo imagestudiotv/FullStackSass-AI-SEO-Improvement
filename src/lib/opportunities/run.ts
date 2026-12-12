@@ -1,0 +1,482 @@
+import "server-only";
+
+import { and, asc, eq, gte, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
+
+import { db } from "@/lib/db";
+import { emailPreferences, lifecycleEmails, member, user, websiteOpportunities, websiteOpportunityRuns, websites } from "@/lib/db/schema";
+import { sendLifecycleEmail } from "@/lib/email/lifecycle";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/config";
+import { format } from "@/lib/i18n/format";
+import { improvementsCopy } from "@/lib/i18n/dec12-s4";
+import { isAiConfigured } from "@/lib/ai/client";
+import { notify } from "@/lib/notifications/create";
+import { getScreenshotProvider, type Device, type ScreenshotProvider } from "@/lib/site-intel/screenshot";
+import { extensionFor, siteIntelPath, siteIntelStorageAvailable, storeSiteIntelImage } from "@/lib/site-intel/storage";
+import { siteUrl } from "@/lib/site-url";
+import { track } from "@/lib/usage";
+
+import { writePitch, type PitchOutcome } from "./ai";
+import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
+import { detectFindings, type Finding } from "./detect/rules";
+import { mayEmail, pickToday, type Candidate } from "./eligibility";
+import { planSql, readOpportunitySettings, websiteOptedOut } from "./service";
+import { opportunitySignature } from "./signature";
+import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
+import { imageToken, RENDER_TTL_SECONDS, renderToken } from "./tokens";
+import { improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, RECHECK_STATUSES, type OpportunityKind } from "./shared";
+import { optOutKey } from "./settings";
+
+/**
+ * The pipeline for one website:
+ *
+ *   rules (cheap) -> desktop + phone screenshots -> ONE AI call that picks the
+ *   best opportunity and writes the pitch -> the marked-up "before" and the
+ *   "after" (the section injected into the live homepage, else rendered on
+ *   its own page) -> stored -> bell notice, dashboard card, sidebar badge and
+ *   (paced) email.
+ *
+ * Every run is recorded (website_opportunity_runs) with its cost, so the
+ * pacing and the cost per website can be read back. The run's cost cap is
+ * checked before each paid step; a run that would exceed it stops.
+ */
+
+const CENT = 1;
+/** What the AI step is assumed to cost before it runs, for the cap: two pictures and a short answer at low effort. */
+export const AI_ESTIMATE_CENTS = 12;
+
+export type RunOutcome =
+  | "found"
+  | "nothing"
+  | "duplicate"
+  | "disabled"
+  | "opted_out"
+  | "no_keys"
+  | "no_screenshot"
+  | "cost_cap"
+  | "ai_unusable"
+  | "not_found";
+
+type Cost = { cents: number };
+
+/** The workspace owner's dashboard language: chosen in Settings, else the browser's at sign-up. */
+export async function ownerLocale(organizationId: string): Promise<Locale> {
+  const [row] = await db
+    .select({ locale: user.locale, signup: emailPreferences.signupLocale })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .leftJoin(emailPreferences, eq(emailPreferences.userId, user.id))
+    .where(eq(member.organizationId, organizationId))
+    .orderBy(sql`case when ${member.role} = 'owner' then 0 else 1 end`, asc(member.createdAt))
+    .limit(1);
+  if (row?.locale && isLocale(row.locale)) return row.locale;
+  if (row?.signup && isLocale(row.signup)) return row.signup;
+  return DEFAULT_LOCALE;
+}
+
+async function capture(provider: ScreenshotProvider, cost: Cost, request: Parameters<ScreenshotProvider["capture"]>[0]) {
+  cost.cents += provider.centsPerCapture * CENT;
+  return provider.capture(request);
+}
+
+async function store(websiteId: string, recordId: string, name: string, image: { image: Buffer; contentType: string }): Promise<string | null> {
+  return storeSiteIntelImage(siteIntelPath(websiteId, recordId, name, extensionFor(image.contentType)), image.image, image.contentType);
+}
+
+/** The blog preview shows the articles RepGet already wrote for this website, when there are any. */
+export function withArticleTitles(spec: PreviewSpec, titles: string[]): PreviewSpec {
+  if (spec.template !== "blog_section" || titles.length === 0) return spec;
+  const items = titles.slice(0, 3).map((title, index) => ({ title: title.slice(0, 90), text: spec.items[index]?.text ?? "" }));
+  return { ...spec, items };
+}
+
+async function finishRun(runId: string, values: { status: "done" | "failed" | "skipped"; outcome: RunOutcome; findings?: number; opportunityId?: string | null; costCents: number; error?: string | null }) {
+  await db
+    .update(websiteOpportunityRuns)
+    .set({
+      status: values.status,
+      outcome: values.outcome,
+      findings: values.findings ?? 0,
+      opportunityId: values.opportunityId ?? null,
+      costCents: Math.max(0, Math.ceil(values.costCents)),
+      error: values.error?.slice(0, 500) ?? null,
+      finishedAt: new Date(),
+    })
+    .where(eq(websiteOpportunityRuns.id, runId));
+}
+
+export type ScanOptions = { trigger: "cron" | "event" | "admin"; provider?: ScreenshotProvider; now?: Date; pitch?: typeof writePitch };
+
+/** One website, start to finish. Never throws for a website's own problems; records them on the run. */
+export async function scanWebsite(websiteId: string, options: ScanOptions): Promise<{ outcome: RunOutcome; opportunityId?: string; costCents: number }> {
+  const now = options.now ?? new Date();
+  const [site] = await db.select({ id: websites.id, organizationId: websites.organizationId }).from(websites).where(eq(websites.id, websiteId)).limit(1);
+  if (!site) return { outcome: "not_found", costCents: 0 };
+
+  const settings = await readOpportunitySettings();
+  const provider = options.provider ?? getScreenshotProvider();
+  const [run] = await db
+    .insert(websiteOpportunityRuns)
+    .values({ websiteId, organizationId: site.organizationId, trigger: options.trigger, startedAt: now })
+    .returning({ id: websiteOpportunityRuns.id });
+  const cost: Cost = { cents: 0 };
+
+  if (!settings.enabled) {
+    await finishRun(run.id, { status: "skipped", outcome: "disabled", costCents: 0 });
+    return { outcome: "disabled", costCents: 0 };
+  }
+  if (await websiteOptedOut(websiteId)) {
+    await finishRun(run.id, { status: "skipped", outcome: "opted_out", costCents: 0 });
+    return { outcome: "opted_out", costCents: 0 };
+  }
+  if (!provider.available() || !isAiConfigured() || !siteIntelStorageAvailable()) {
+    await finishRun(run.id, { status: "skipped", outcome: "no_keys", costCents: 0 });
+    return { outcome: "no_keys", costCents: 0 };
+  }
+
+  try {
+    const { loadSite } = await import("./snapshot");
+    const loaded = await loadSite(websiteId, { now });
+    if (!loaded) {
+      await finishRun(run.id, { status: "skipped", outcome: "not_found", costCents: 0 });
+      return { outcome: "not_found", costCents: 0 };
+    }
+    const { website, snapshot, articleTitles } = loaded;
+
+    // Rules, minus kinds switched off and findings already offered (any status).
+    const existing = new Set(
+      (await db.select({ signature: websiteOpportunities.signature }).from(websiteOpportunities).where(eq(websiteOpportunities.websiteId, websiteId))).map((row) => row.signature),
+    );
+    const findings = detectFindings(snapshot).filter((finding) => settings.kinds[finding.kind] && !existing.has(opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey)));
+    const noCtaSignature = opportunitySignature("no_cta", website.url, "no_cta");
+    const allowedKinds: OpportunityKind[] = [...new Set(findings.map((finding) => finding.kind))];
+    if (settings.kinds.no_cta && !existing.has(noCtaSignature)) allowedKinds.push("no_cta");
+    if (allowedKinds.length === 0) {
+      await finishRun(run.id, { status: "done", outcome: "nothing", findings: 0, costCents: 0 });
+      return { outcome: "nothing", costCents: 0 };
+    }
+
+    // The two plain pictures the AI looks at.
+    const [desktop, mobile] = await Promise.all([
+      capture(provider, cost, { url: website.url, device: "desktop" }),
+      capture(provider, cost, { url: website.url, device: "mobile" }),
+    ]);
+    if (!desktop.ok) {
+      await finishRun(run.id, { status: "failed", outcome: "no_screenshot", findings: findings.length, costCents: cost.cents, error: desktop.error ?? desktop.reason });
+      return { outcome: "no_screenshot", costCents: cost.cents };
+    }
+    if (cost.cents + AI_ESTIMATE_CENTS > settings.runCapCents) {
+      await finishRun(run.id, { status: "skipped", outcome: "cost_cap", findings: findings.length, costCents: cost.cents });
+      return { outcome: "cost_cap", costCents: cost.cents };
+    }
+
+    const brand: Brand = snapshot.homepageHtml ? extractBrand(snapshot.homepageHtml, website.url, website.brandName) : { ...DEFAULT_BRAND, name: website.brandName };
+    const locale = await ownerLocale(site.organizationId);
+    const pitched: PitchOutcome = await (options.pitch ?? writePitch)({
+      locale,
+      website: { url: website.url, name: website.brandName, industry: website.industry, language: website.language, country: website.country, description: website.description },
+      brand,
+      findings,
+      allowedKinds,
+      screenshots: {
+        desktop: { data: desktop.image, contentType: desktop.contentType },
+        mobile: mobile.ok ? { data: mobile.image, contentType: mobile.contentType } : null,
+      },
+    });
+    cost.cents += pitched.costCents;
+    if (pitched.ok) {
+      await track(site.organizationId, {
+        kind: "llm",
+        provider: "anthropic",
+        model: pitched.model,
+        quantity: pitched.usage.inputTokens + pitched.usage.outputTokens,
+        costUsd: pitched.costCents / 100,
+        websiteId,
+        metadata: { purpose: "website_opportunity", inputTokens: pitched.usage.inputTokens, outputTokens: pitched.usage.outputTokens },
+      }).catch(() => undefined);
+    }
+    if (!pitched.ok) {
+      const outcome: RunOutcome = pitched.reason === "none" ? "nothing" : "ai_unusable";
+      await finishRun(run.id, { status: pitched.reason === "none" ? "done" : "failed", outcome, findings: findings.length, costCents: cost.cents, error: pitched.error ?? null });
+      return { outcome, costCents: cost.cents };
+    }
+
+    const pitch = pitched.pitch;
+    const finding: Finding =
+      findings.find((item) => item.kind === pitch.kind) ?? { kind: "no_cta", pageUrl: website.url, weight: 60, evidenceKey: "no_cta", evidence: { decidedFrom: "screenshot" } };
+    const spec = withArticleTitles(pitch.preview, articleTitles);
+    const [inserted] = await db
+      .insert(websiteOpportunities)
+      .values({
+        websiteId,
+        organizationId: site.organizationId,
+        kind: finding.kind,
+        pageUrl: finding.pageUrl,
+        signature: opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey),
+        evidence: { ...finding.evidence, weight: finding.weight },
+        locale,
+        headline: pitch.headline,
+        problem: pitch.problem,
+        solution: pitch.solution,
+        benefits: pitch.benefits,
+        cta: pitch.cta,
+        previewSpec: { ...spec, brand },
+        aiCostCents: Math.ceil(pitched.costCents),
+        detectedAt: now,
+      })
+      .onConflictDoNothing()
+      .returning({ id: websiteOpportunities.id });
+    if (!inserted) {
+      await finishRun(run.id, { status: "done", outcome: "duplicate", findings: findings.length, costCents: cost.cents });
+      return { outcome: "duplicate", costCents: cost.cents };
+    }
+
+    // The pictures. Plain ones first, so even a failed injection leaves something to show.
+    const copy = improvementsCopy(locale);
+    const device: Device = MOBILE_KINDS.includes(finding.kind) ? "mobile" : "desktop";
+    const plainDesktop = await store(websiteId, inserted.id, "desktop", desktop);
+    const plainMobile = mobile.ok ? await store(websiteId, inserted.id, "mobile", mobile) : null;
+    let before = device === "mobile" ? plainMobile : plainDesktop;
+    let after: string | null = null;
+    if (cost.cents + 2 * provider.centsPerCapture <= settings.runCapCents) {
+      const marker = format(copy.page.marker, { thing: copy.kinds[finding.kind] });
+      const [marked, injected] = await Promise.all([
+        capture(provider, cost, { url: website.url, device, scripts: markerScript(spec, marker, brand.primary) }),
+        capture(provider, cost, { url: website.url, device, scripts: injectionScript(spec, brand, copy.page.ribbon) }),
+      ]);
+      if (marked.ok) before = (await store(websiteId, inserted.id, "before", marked)) ?? before;
+      if (injected.ok) after = await store(websiteId, inserted.id, "after", injected);
+    }
+    if (!after && cost.cents + provider.centsPerCapture <= settings.runCapCents) {
+      // The fallback: the section on its own page, served by a short-lived signed link.
+      const expires = Math.floor(now.getTime() / 1000) + RENDER_TTL_SECONDS;
+      const token = renderToken(inserted.id, expires);
+      if (token) {
+        const url = `${siteUrl()}/api/opportunities/render?id=${encodeURIComponent(inserted.id)}&exp=${expires}&sig=${encodeURIComponent(token)}`;
+        const standalone = await capture(provider, cost, { url, device });
+        if (standalone.ok) after = await store(websiteId, inserted.id, "after", standalone);
+      }
+    }
+
+    await db
+      .update(websiteOpportunities)
+      .set({
+        beforeDesktopPath: device === "mobile" ? plainDesktop : before,
+        beforeMobilePath: device === "mobile" ? before : plainMobile,
+        afterPath: after,
+        status: "ready",
+        readyAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(websiteOpportunities.id, inserted.id));
+    await finishRun(run.id, { status: "done", outcome: "found", findings: findings.length, opportunityId: inserted.id, costCents: cost.cents });
+    await deliver(inserted.id).catch((error) => console.error("[opportunities] delivery failed", error));
+    return { outcome: "found", opportunityId: inserted.id, costCents: cost.cents };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Run failed";
+    await finishRun(run.id, { status: "failed", outcome: "ai_unusable", costCents: cost.cents, error: message }).catch(() => undefined);
+    throw error;
+  }
+}
+
+/** Whether a website project email of this kind went for this website in the last 7 days. */
+async function lastEmailFor(websiteId: string): Promise<Date | null> {
+  const [row] = await db
+    .select({ at: sql<Date | null>`max(${lifecycleEmails.createdAt})` })
+    .from(lifecycleEmails)
+    .where(and(eq(lifecycleEmails.kind, "website_opportunity"), sql`${lifecycleEmails.dedupeKey} like ${`website:${websiteId}:%`}`, eq(lifecycleEmails.status, "sent")));
+  return row?.at ? new Date(row.at) : null;
+}
+
+/**
+ * Tells the owner: the bell (always), the email (a tip: their preference and
+ * the lifecycle kill switch decide; one per opportunity, one per website
+ * every 7 days). The dashboard card and the sidebar badge read the row.
+ */
+export async function deliver(opportunityId: string, now = new Date()): Promise<void> {
+  const [row] = await db
+    .select({ row: websiteOpportunities, domain: websites.domain })
+    .from(websiteOpportunities)
+    .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
+    .where(and(eq(websiteOpportunities.id, opportunityId), eq(websiteOpportunities.status, "ready"), eq(websiteOpportunities.suppressed, false)))
+    .limit(1);
+  if (!row) return;
+  const opp = row.row;
+  const locale = isLocale(opp.locale) ? opp.locale : DEFAULT_LOCALE;
+  const copy = improvementsCopy(locale);
+  const href = improvementsHref(opp.websiteId, opp.id);
+
+  await notify({
+    organizationId: opp.organizationId,
+    type: "website.opportunity",
+    title: format(copy.notice.title, { domain: row.domain }),
+    body: opp.headline,
+    href,
+  });
+  await db
+    .update(websiteOpportunities)
+    .set({ status: "notified", notifiedAt: now, updatedAt: now })
+    .where(and(eq(websiteOpportunities.id, opp.id), eq(websiteOpportunities.status, "ready")));
+
+  if (!mayEmail(await lastEmailFor(opp.websiteId), now)) return;
+  const role = opp.afterPath ? "after" : opp.beforeDesktopPath ? "before" : null;
+  const token = role ? imageToken(opp.id, role) : null;
+  await sendLifecycleEmail({
+    kind: "website_opportunity",
+    organizationId: opp.organizationId,
+    dedupeKey: `website:${opp.websiteId}:opportunity:${opp.id}`,
+    build: () => ({
+      kind: "website_opportunity",
+      websiteId: opp.websiteId,
+      opportunityId: opp.id,
+      domain: row.domain,
+      headline: opp.headline ?? "",
+      problem: opp.problem ?? "",
+      solution: opp.solution ?? "",
+      imageUrl: role && token ? `${siteUrl()}/api/opportunities/image?id=${encodeURIComponent(opp.id)}&role=${role}&token=${encodeURIComponent(token)}` : null,
+      imageAlt: copy.page.previewOnly,
+    }),
+  });
+}
+
+/* ------------------------------------------------------------- the daily job */
+
+/** Websites that could be looked at, with the facts eligibility() needs. */
+export async function candidates(now = new Date()): Promise<Candidate[]> {
+  const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000);
+  const rows = await db
+    .select({
+      websiteId: websites.id,
+      organizationId: websites.organizationId,
+      createdAt: websites.createdAt,
+      plan: planSql(websites.id),
+      crawlCompleted: sql<boolean>`exists (select 1 from crawls c where c.website_id = ${websites.id} and c.status = 'completed')`,
+      lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websites.id} and r.status in ('done', 'failed'))`,
+      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websites.id})`,
+      optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websites.id}::text and cs.value > 0)`,
+    })
+    .from(websites)
+    .where(lte(websites.createdAt, twoDaysAgo))
+    .orderBy(asc(websites.createdAt))
+    .limit(2000);
+  return rows.map((row) => ({
+    ...row,
+    lastRunAt: row.lastRunAt ? new Date(row.lastRunAt) : null,
+    lastOpportunityAt: row.lastOpportunityAt ? new Date(row.lastOpportunityAt) : null,
+  }));
+}
+
+/** Runs counted against today's limit (UTC day). */
+export async function runsToday(now = new Date()): Promise<number> {
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const [row] = await db
+    .select({ n: sql<number>`count(*)::int` })
+    .from(websiteOpportunityRuns)
+    .where(and(gte(websiteOpportunityRuns.startedAt, start), inArray(websiteOpportunityRuns.status, ["running", "done", "failed"])));
+  return Number(row?.n ?? 0);
+}
+
+/** Today's websites, or none while switched off or without keys. */
+export async function websitesToScan(now = new Date()): Promise<string[]> {
+  const settings = await readOpportunitySettings();
+  if (!settings.enabled || !getScreenshotProvider().available() || !isAiConfigured() || !siteIntelStorageAvailable()) return [];
+  const remaining = settings.dailyLimit - (await runsToday(now));
+  return pickToday(await candidates(now), now, remaining).map((candidate) => candidate.websiteId);
+}
+
+/**
+ * The daily housekeeping: "remind me later" over -> new again; an offer
+ * nobody answered for 90 days -> expired; and the monthly re-check (rules
+ * only, no screenshots, no AI): a problem that is gone -> fixed, with a
+ * friendly note.
+ */
+export async function housekeeping(now = new Date()): Promise<{ woken: number; expired: number; fixed: number; checked: number }> {
+  const woken = await db
+    .update(websiteOpportunities)
+    .set({ status: "notified", snoozedUntil: null, updatedAt: now })
+    .where(and(eq(websiteOpportunities.status, "snoozed"), lte(websiteOpportunities.snoozedUntil, now)))
+    .returning({ id: websiteOpportunities.id });
+  const ninetyDaysAgo = new Date(now.getTime() - 90 * 86_400_000);
+  const expired = await db
+    .update(websiteOpportunities)
+    .set({ status: "expired", expiredAt: now, updatedAt: now })
+    .where(and(inArray(websiteOpportunities.status, ["ready", "notified", "viewed"]), lt(websiteOpportunities.detectedAt, ninetyDaysAgo)))
+    .returning({ id: websiteOpportunities.id });
+
+  const monthAgo = new Date(now.getTime() - 30 * 86_400_000);
+  const due = await db
+    .select({ row: websiteOpportunities, domain: websites.domain })
+    .from(websiteOpportunities)
+    .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
+    .where(
+      and(
+        inArray(websiteOpportunities.status, [...RECHECK_STATUSES]),
+        or(lt(websiteOpportunities.lastCheckedAt, monthAgo), and(sql`${websiteOpportunities.lastCheckedAt} is null`, lt(websiteOpportunities.detectedAt, monthAgo))),
+      ),
+    )
+    .limit(25);
+  let fixed = 0;
+  const { loadSite } = await import("./snapshot");
+  for (const { row, domain } of due) {
+    if (row.kind === "no_cta") {
+      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
+      continue;
+    }
+    const loaded = await loadSite(row.websiteId, { now, pageSpeed: row.kind === "slow_mobile" }).catch(() => null);
+    // Without the homepage nothing can be said; try again next month.
+    if (!loaded?.snapshot.homepageHtml) {
+      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
+      continue;
+    }
+    if (row.kind === "slow_mobile" && !loaded.snapshot.pageSpeed) {
+      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
+      continue;
+    }
+    const stillThere = detectFindings(loaded.snapshot).some((finding) => finding.kind === row.kind || (row.kind === "stale_blog" && finding.kind === "no_blog"));
+    if (stillThere) {
+      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
+      continue;
+    }
+    const [done] = await db
+      .update(websiteOpportunities)
+      .set({ status: "fixed", fixedAt: now, lastCheckedAt: now, updatedAt: now })
+      .where(and(eq(websiteOpportunities.id, row.id), inArray(websiteOpportunities.status, [...RECHECK_STATUSES])))
+      .returning({ id: websiteOpportunities.id });
+    if (!done) continue;
+    fixed += 1;
+    const locale = isLocale(row.locale) ? row.locale : DEFAULT_LOCALE;
+    const copy = improvementsCopy(locale);
+    const kind = (OPPORTUNITY_KINDS as readonly string[]).includes(row.kind) ? (row.kind as OpportunityKind) : "no_cta";
+    await notify({
+      organizationId: row.organizationId,
+      type: "website.opportunity_fixed",
+      title: format(copy.notice.fixedTitle, { thing: copy.kinds[kind], domain }),
+      body: format(copy.notice.fixedBody, { domain }),
+      href: improvementsHref(row.websiteId),
+    });
+  }
+  return { woken: woken.length, expired: expired.length, fixed, checked: due.length };
+}
+
+/** The opportunity's "after" page for the render route: its spec and brand, checked again. */
+export function renderableSpec(previewSpec: unknown): { spec: PreviewSpec; brand: Brand } | null {
+  if (!previewSpec || typeof previewSpec !== "object") return null;
+  const { brand, ...rest } = previewSpec as { brand?: Partial<Brand> } & Record<string, unknown>;
+  const parsed = previewSpecSchema.safeParse(rest);
+  if (!parsed.success) return null;
+  return { spec: parsed.data, brand: { ...DEFAULT_BRAND, ...(brand ?? {}) } };
+}
+
+export function renderStandalone(previewSpec: unknown, locale: Locale): string | null {
+  const ready = renderableSpec(previewSpec);
+  if (!ready) return null;
+  return standalonePage(ready.spec, ready.brand, improvementsCopy(locale).page.ribbon, locale);
+}
+
+/** Admin "regenerate": the opportunity is removed (its signature freed) and the website looked at again. */
+export async function removeForRegenerate(opportunityId: string): Promise<{ websiteId: string } | null> {
+  const [row] = await db
+    .delete(websiteOpportunities)
+    .where(and(eq(websiteOpportunities.id, opportunityId), isNotNull(websiteOpportunities.id)))
+    .returning({ websiteId: websiteOpportunities.websiteId });
+  return row ?? null;
+}

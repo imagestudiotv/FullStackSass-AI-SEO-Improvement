@@ -1,0 +1,250 @@
+import { z } from "zod";
+
+import { DEFAULT_BRAND, normalizeHex, readableOn, type Brand } from "./detect/brand";
+import { TEMPLATE_IDS, type TemplateId } from "./shared";
+
+/**
+ * The "after" previews (12 Dec ticket: "a visual preview of the
+ * improvement"): one small, self-contained section per kind of improvement,
+ * drawn in the website's own colours, fonts and logo (detect/brand.ts), with
+ * the words the AI wrote for it (ai.ts) - or, for a blog, the titles of the
+ * articles RepGet already wrote for this website.
+ *
+ * Three ways to show one:
+ *  - injected into the real homepage at the right spot by the screenshot
+ *    provider (injectionScript), the "after" picture;
+ *  - the same spot marked with a highlight box, the "before" picture
+ *    (markerScript);
+ *  - on its own page (standalonePage), the fallback picture and the in-app
+ *    preview when there is no picture.
+ *
+ * EVERYTHING IS ESCAPED. The words come from a model that read a stranger's
+ * website; colours pass normalizeHex and fonts cleanFontName before they
+ * reach CSS. A "Preview" ribbon marks every section as a suggestion, never as
+ * the customer's real content.
+ */
+
+export const PLACEMENTS = ["after_hero", "before_footer", "hero", "overlay"] as const;
+export type Placement = (typeof PLACEMENTS)[number];
+
+const shortText = (max: number) => z.string().trim().min(1).max(max);
+
+export const previewSpecSchema = z.object({
+  template: z.enum(TEMPLATE_IDS),
+  title: shortText(90),
+  subtitle: z.string().trim().max(180).optional().default(""),
+  items: z
+    .array(z.object({ title: shortText(90), text: z.string().trim().max(220).optional().default("") }))
+    .max(6)
+    .default([]),
+  button: z.string().trim().max(40).optional().default(""),
+  placement: z.enum(PLACEMENTS).optional(),
+  colors: z
+    .object({ primary: z.string().optional(), accent: z.string().optional() })
+    .optional()
+    .default({}),
+});
+export type PreviewSpec = z.infer<typeof previewSpecSchema>;
+
+export const DEFAULT_PLACEMENT: Record<TemplateId, Placement> = {
+  blog_section: "before_footer",
+  contact_form: "before_footer",
+  booking_block: "after_hero",
+  testimonials_strip: "after_hero",
+  faq: "before_footer",
+  language_switcher: "hero",
+  mobile_menu: "overlay",
+  speed_card: "overlay",
+  fix_card: "overlay",
+  service_pages: "after_hero",
+  lead_capture: "before_footer",
+  hero_cta: "hero",
+};
+
+export function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
+}
+
+/** The colours the section uses: the spec's (if valid), else the website's. */
+function palette(spec: PreviewSpec, brand: Brand) {
+  const primary = normalizeHex(spec.colors?.primary) ?? normalizeHex(brand.primary) ?? DEFAULT_BRAND.primary;
+  const accent = normalizeHex(spec.colors?.accent) ?? normalizeHex(brand.accent) ?? DEFAULT_BRAND.accent;
+  return { primary, accent, onPrimary: readableOn(primary), onAccent: readableOn(accent) };
+}
+
+/** A font stack safe in CSS: brand.ts already cleaned the family name. */
+function fontStack(value: string): string {
+  return /^[a-z0-9 ,'-]+$/i.test(value) ? value : DEFAULT_BRAND.font;
+}
+
+/** The section's CSS, scoped under .rgp so it cannot touch the page around it. */
+export function sectionCss(spec: PreviewSpec, brand: Brand): string {
+  const c = palette(spec, brand);
+  const body = fontStack(brand.font);
+  const heading = fontStack(brand.headingFont);
+  return `
+.rgp{all:initial;display:block;box-sizing:border-box;position:relative;font-family:${body};color:#1f2937;background:#fff;padding:56px 24px;border-top:4px solid ${c.primary};}
+.rgp *{box-sizing:border-box;font-family:inherit;margin:0;padding:0;}
+.rgp .rgp-in{max-width:1120px;margin:0 auto;}
+.rgp .rgp-ribbon{position:absolute;top:12px;right:12px;background:${c.primary};color:${c.onPrimary};font:600 11px/1 ${body};letter-spacing:.08em;text-transform:uppercase;padding:6px 10px;border-radius:999px;}
+.rgp h2{font-family:${heading};font-size:32px;line-height:1.2;font-weight:700;color:${c.accent};margin-bottom:10px;}
+.rgp .rgp-sub{font-size:17px;line-height:1.55;color:#4b5563;max-width:680px;margin-bottom:28px;}
+.rgp .rgp-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;}
+.rgp .rgp-card{border:1px solid #e5e7eb;border-radius:14px;padding:20px;background:#fff;box-shadow:0 6px 20px rgba(15,23,42,.06);}
+.rgp .rgp-card h3{font-family:${heading};font-size:18px;line-height:1.3;color:#111827;margin-bottom:8px;font-weight:700;}
+.rgp .rgp-card p{font-size:15px;line-height:1.55;color:#4b5563;}
+.rgp .rgp-thumb{height:120px;border-radius:10px;margin:-4px -4px 16px;background:linear-gradient(135deg,${c.primary},${c.accent});opacity:.9;}
+.rgp .rgp-btn{display:inline-block;margin-top:24px;background:${c.primary};color:${c.onPrimary};font-weight:700;font-size:16px;padding:14px 26px;border-radius:10px;text-decoration:none;}
+.rgp .rgp-quote{font-size:16px;line-height:1.6;color:#374151;margin-bottom:12px;}
+.rgp .rgp-stars{color:#f59e0b;font-size:18px;letter-spacing:2px;margin-bottom:10px;}
+.rgp .rgp-field{display:block;width:100%;border:1px solid #d1d5db;border-radius:10px;padding:13px 14px;font-size:15px;color:#9ca3af;background:#f9fafb;margin-bottom:12px;}
+.rgp .rgp-split{display:grid;grid-template-columns:1fr 1fr;gap:32px;align-items:start;}
+.rgp .rgp-faq{border-bottom:1px solid #e5e7eb;padding:16px 0;}
+.rgp .rgp-faq h3{font-size:17px;color:#111827;margin-bottom:6px;font-family:${heading};}
+.rgp .rgp-faq p{font-size:15px;color:#4b5563;line-height:1.55;}
+.rgp .rgp-slots{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:8px;}
+.rgp .rgp-slot{border:1px solid ${c.primary};color:${c.primary};border-radius:8px;text-align:center;padding:10px 4px;font-weight:600;font-size:14px;}
+.rgp .rgp-slot.on{background:${c.primary};color:${c.onPrimary};}
+.rgp .rgp-langs{display:flex;gap:8px;flex-wrap:wrap;}
+.rgp .rgp-lang{border:1px solid #d1d5db;border-radius:999px;padding:8px 16px;font-weight:600;font-size:14px;color:#111827;}
+.rgp .rgp-lang.on{background:${c.primary};border-color:${c.primary};color:${c.onPrimary};}
+.rgp .rgp-big{font-family:${heading};font-size:56px;font-weight:800;color:${c.primary};line-height:1;}
+.rgp .rgp-hero{background:linear-gradient(120deg,${c.accent},${c.primary});color:${c.onAccent};border-radius:18px;padding:48px 40px;}
+.rgp .rgp-hero h2{color:inherit;font-size:40px;}
+.rgp .rgp-hero .rgp-sub{color:inherit;opacity:.92;}
+.rgp .rgp-hero .rgp-btn{background:#fff;color:${c.accent};}
+.rgp .rgp-menu{max-width:390px;margin:0 auto;border-radius:22px;overflow:hidden;border:1px solid #e5e7eb;box-shadow:0 20px 50px rgba(15,23,42,.18);}
+.rgp .rgp-menu-top{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;background:${c.accent};color:${c.onAccent};font-weight:700;}
+.rgp .rgp-menu a{display:block;padding:16px 20px;border-bottom:1px solid #f1f5f9;color:#111827;font-size:17px;text-decoration:none;font-weight:600;}
+.rgp .rgp-menu .rgp-btn{display:block;margin:16px 18px 20px;text-align:center;}
+.rgp .rgp-logo{height:34px;max-width:180px;object-fit:contain;}
+@media (max-width:640px){.rgp{padding:40px 18px;}.rgp h2{font-size:26px;}.rgp .rgp-split{grid-template-columns:1fr;}.rgp .rgp-slots{grid-template-columns:repeat(2,1fr);}.rgp .rgp-hero{padding:32px 22px;}.rgp .rgp-hero h2{font-size:30px;}}
+`.trim();
+}
+
+function items(spec: PreviewSpec, fallback: { title: string; text?: string }[]): { title: string; text: string }[] {
+  const list = spec.items.length > 0 ? spec.items : fallback.map((item) => ({ title: item.title, text: item.text ?? "" }));
+  return list.map((item) => ({ title: escapeHtml(item.title), text: escapeHtml(item.text ?? "") }));
+}
+
+/** The section's markup. `ribbon` is the word "Preview" in the customer's language. */
+export function sectionHtml(spec: PreviewSpec, brand: Brand, ribbon: string): string {
+  const title = escapeHtml(spec.title);
+  const sub = spec.subtitle ? `<p class="rgp-sub">${escapeHtml(spec.subtitle)}</p>` : "";
+  const button = spec.button ? `<span class="rgp-btn">${escapeHtml(spec.button)}</span>` : "";
+  const head = `<h2>${title}</h2>${sub}`;
+  const tag = `<span class="rgp-ribbon">${escapeHtml(ribbon)}</span>`;
+  const cards = (list: { title: string; text: string }[], thumb = false) =>
+    `<div class="rgp-grid">${list.map((item) => `<div class="rgp-card">${thumb ? '<div class="rgp-thumb"></div>' : ""}<h3>${item.title}</h3>${item.text ? `<p>${item.text}</p>` : ""}</div>`).join("")}</div>`;
+
+  let inner: string;
+  switch (spec.template) {
+    case "blog_section":
+      inner = `${head}${cards(items(spec, []).slice(0, 3), true)}${button}`;
+      break;
+    case "testimonials_strip":
+      inner = `${head}<div class="rgp-grid">${items(spec, [])
+        .slice(0, 3)
+        .map((item) => `<div class="rgp-card"><div class="rgp-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p class="rgp-quote">${item.text || item.title}</p><h3>${item.text ? item.title : ""}</h3></div>`)
+        .join("")}</div>`;
+      break;
+    case "booking_block": {
+      const slots = ["09:00", "10:30", "12:00", "14:30", "15:00", "16:30", "17:00", "18:30"];
+      inner = `<div class="rgp-split"><div>${head}${cards(items(spec, []).slice(0, 2))}</div><div class="rgp-card"><h3>${escapeHtml(spec.items[2]?.title ?? spec.title)}</h3><div class="rgp-slots">${slots.map((slot, index) => `<span class="rgp-slot${index === 2 ? " on" : ""}">${slot}</span>`).join("")}</div>${button || ""}</div></div>`;
+      break;
+    }
+    case "contact_form":
+    case "lead_capture": {
+      const fields = items(spec, []).slice(0, 4);
+      inner = `<div class="rgp-split"><div>${head}</div><div class="rgp-card">${fields.map((field) => `<span class="rgp-field">${field.title}</span>`).join("")}${button}</div></div>`;
+      break;
+    }
+    case "faq":
+      inner = `${head}${items(spec, [])
+        .slice(0, 5)
+        .map((item) => `<div class="rgp-faq"><h3>${item.title}</h3>${item.text ? `<p>${item.text}</p>` : ""}</div>`)
+        .join("")}`;
+      break;
+    case "language_switcher":
+      inner = `${head}<div class="rgp-langs">${items(spec, [])
+        .slice(0, 6)
+        .map((item, index) => `<span class="rgp-lang${index === 0 ? " on" : ""}">${item.title}</span>`)
+        .join("")}</div>`;
+      break;
+    case "mobile_menu": {
+      const logo = brand.logoUrl ? `<img class="rgp-logo" src="${escapeHtml(brand.logoUrl)}" alt="">` : escapeHtml(brand.name ?? "");
+      inner = `<div class="rgp-menu"><div class="rgp-menu-top"><span>${logo}</span><span aria-hidden="true">&#10005;</span></div>${items(spec, [])
+        .slice(0, 5)
+        .map((item) => `<a>${item.title}</a>`)
+        .join("")}${button}</div>`;
+      break;
+    }
+    case "speed_card": {
+      const [after, before] = items(spec, []);
+      inner = `${head}<div class="rgp-grid"><div class="rgp-card"><p>${before?.text ?? ""}</p><div class="rgp-big" style="color:#9ca3af">${before?.title ?? ""}</div></div><div class="rgp-card"><p>${after?.text ?? ""}</p><div class="rgp-big">${after?.title ?? ""}</div></div></div>`;
+      break;
+    }
+    case "hero_cta":
+      inner = `<div class="rgp-hero">${head}${button}</div>`;
+      break;
+    case "fix_card":
+    case "service_pages":
+    default:
+      inner = `${head}${cards(items(spec, []).slice(0, 6))}${button}`;
+      break;
+  }
+  return `<section class="rgp" data-repget-preview>${tag}<div class="rgp-in">${inner}</div></section>`;
+}
+
+/** A whole page around the section: the site's bar (logo or name), the section, a footer stub. */
+export function standalonePage(spec: PreviewSpec, brand: Brand, ribbon: string, lang = "en"): string {
+  const c = palette(spec, brand);
+  const logo = brand.logoUrl ? `<img src="${escapeHtml(brand.logoUrl)}" alt="" style="height:34px;max-width:200px;object-fit:contain">` : "";
+  const name = brand.name ? `<strong style="font:700 18px ${fontStack(brand.headingFont)};color:${c.accent}">${escapeHtml(brand.name)}</strong>` : "";
+  return `<!DOCTYPE html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(spec.title)}</title><style>body{margin:0;background:#f8fafc;font-family:${fontStack(brand.font)}}${sectionCss(spec, brand)}</style></head><body><header style="display:flex;align-items:center;gap:12px;padding:18px 28px;background:#fff;border-bottom:1px solid #e5e7eb">${logo}${name}</header><main style="padding:28px 0">${sectionHtml(spec, brand, ribbon)}</main><footer style="height:80px;background:${c.accent};opacity:.95"></footer></body></html>`;
+}
+
+/** Where on the live page a section goes, as a browser script (no customer data inside). */
+const FIND_SPOT = `
+function rgpSpot(placement){
+  var header=document.querySelector('header,[role=banner],.site-header,#masthead');
+  var footer=document.querySelector('footer,[role=contentinfo],.site-footer,#colophon');
+  var main=document.querySelector('main,[role=main],#main,#content,.site-content')||document.body;
+  if(placement==='before_footer'){return footer&&footer.parentNode?{parent:footer.parentNode,before:footer}:{parent:main,before:null};}
+  if(placement==='hero'){var first=header&&header.nextElementSibling;return first?{parent:first.parentNode,before:first}:{parent:main,before:main.firstElementChild};}
+  var blocks=main.querySelectorAll(':scope>section,:scope>div,:scope>article,.elementor-section,.wp-block-cover,.wp-block-group');
+  var hero=blocks.length?blocks[0]:null;
+  if(hero&&hero.parentNode){return {parent:hero.parentNode,before:hero.nextSibling};}
+  return {parent:main,before:main.firstElementChild?main.firstElementChild.nextSibling:null};
+}`;
+
+/**
+ * Inserts the section into the live page and scrolls to it: the "after"
+ * picture. An overlay (a phone menu, a speed card) is shown fixed over the
+ * page instead. The markup is passed as a JSON string, never concatenated.
+ */
+export function injectionScript(spec: PreviewSpec, brand: Brand, ribbon: string): string {
+  const placement = spec.placement ?? DEFAULT_PLACEMENT[spec.template];
+  const html = JSON.stringify(sectionHtml(spec, brand, ribbon));
+  return `(function(){try{${FIND_SPOT}
+var wrap=document.createElement('div');wrap.innerHTML=${html};var el=wrap.firstElementChild;
+if(${JSON.stringify(placement)}==='overlay'){var veil=document.createElement('div');veil.setAttribute('style','position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.55);display:flex;align-items:center;justify-content:center;padding:24px;overflow:auto');el.style.maxWidth='980px';el.style.width='100%';el.style.borderRadius='18px';veil.appendChild(el);document.body.appendChild(veil);return;}
+var spot=rgpSpot(${JSON.stringify(placement)});spot.parent.insertBefore(el,spot.before);
+el.scrollIntoView({block:'center'});}catch(e){}})();`;
+}
+
+/**
+ * The "before" picture's highlight: a dashed box with a label where the new
+ * section would go, scrolled to the same spot as the "after".
+ */
+export function markerScript(spec: PreviewSpec, label: string, colour: string): string {
+  const placement = spec.placement ?? DEFAULT_PLACEMENT[spec.template];
+  const hex = normalizeHex(colour) ?? DEFAULT_BRAND.primary;
+  const text = JSON.stringify(label);
+  return `(function(){try{${FIND_SPOT}
+var p=${JSON.stringify(placement)};var box=document.createElement('div');
+box.setAttribute('style','all:initial;display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:16px auto;max-width:1120px;min-height:${placement === "hero" ? 120 : 220}px;border:4px dashed ${hex};border-radius:16px;background:rgba(255,255,255,.65);font:700 22px system-ui,sans-serif;color:${hex};text-align:center;padding:20px');
+box.textContent=${text};
+if(p==='overlay'){box.style.position='fixed';box.style.left='24px';box.style.right='24px';box.style.top='30%';box.style.zIndex='2147483646';document.body.appendChild(box);return;}
+var spot=rgpSpot(p);spot.parent.insertBefore(box,spot.before);box.scrollIntoView({block:'center'});}catch(e){}})();`;
+}
