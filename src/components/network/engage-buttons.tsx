@@ -108,30 +108,44 @@ export function MarkAllReadButton({ label }: { label: string }) {
   );
 }
 
-/** One notification row: marks it read, then opens what it is about. */
+/** Tells the server a notification was opened; sent with the page leaving, so it uses sendBeacon (keepalive fetch where there is none). */
+export function markNotificationOpened(id: string): void {
+  const body = JSON.stringify({ id });
+  try {
+    if (typeof navigator.sendBeacon === "function" && navigator.sendBeacon(NOTIFICATION_READ_URL, new Blob([body], { type: "application/json" }))) return;
+  } catch {
+    // Fall through to fetch.
+  }
+  void fetch(NOTIFICATION_READ_URL, { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true, credentials: "same-origin" }).catch(() => null);
+}
+
+const NOTIFICATION_READ_URL = "/api/network/notifications/read";
+
+/**
+ * One notification row (Daniel, 12 Dec 2026: rows did not open): a real
+ * link to what it is about, so a click, Enter, a middle-click or "open in
+ * new tab" all work; opening an unread one marks it read on the way
+ * (markNotificationOpened). A plain <a>: the target is often outside the
+ * app's layout (/post/<id>, /@handle), where the browser loads the page.
+ */
 export function NotificationLink({ id, href, unread, children }: { id: string; href: string; unread: boolean; children: ReactNode }) {
-  const router = useRouter();
-  const [, start] = useTransition();
-  const open = () =>
-    start(async () => {
-      if (unread) await markNotificationsReadAction(id).catch(() => null);
-      router.push(href);
-    });
+  const [read, setRead] = useState(!unread);
+  const opened = () => {
+    if (read) return;
+    setRead(true);
+    markNotificationOpened(id);
+  };
   return (
-    <div
-      className={`notification-row ${unread ? "unread" : ""}`.trim()}
-      role="button"
-      tabIndex={0}
-      onClick={open}
-      onKeyDown={(event) => {
-        if (event.key === "Enter" || event.key === " ") {
-          event.preventDefault();
-          open();
-        }
+    <a
+      className={`notification-row ${read ? "" : "unread"}`.trim()}
+      href={href}
+      onClick={opened}
+      onAuxClick={(event) => {
+        if (event.button === 1) opened();
       }}
     >
       {children}
-    </div>
+    </a>
   );
 }
 
