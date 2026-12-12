@@ -2,6 +2,7 @@ import { createElement, isValidElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 
@@ -17,7 +18,7 @@ import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
 vi.mock("@/lib/db", () => ({ db: {}, isDatabaseConfigured: () => false }));
 vi.mock("@/lib/club/actions", () => ({ setProfileVisibilityAction: vi.fn() }));
-vi.mock("@/lib/club/profile-actions", () => ({ saveProfileEditAction: vi.fn() }));
+vi.mock("@/lib/club/profile-actions", () => ({ saveProfileEditAction: vi.fn(), repositionProfileImageAction: vi.fn(), resetProfileImageAction: vi.fn() }));
 
 import { ProfileForm, type ProfileFormCopy } from "./profile-form";
 
@@ -33,11 +34,13 @@ const copy: ProfileFormCopy = {
 
 const FIRST = {
   profileId: "11111111-1111-4111-8111-111111111111",
-  initial: { businessName: "First Shop", handle: "first-shop", description: "First tagline", about: "First about", websiteUrl: "https://first.example", category: "Bakery", country: "Italy", email: "hello@first.example", links: "https://first.example/blog" },
+  initial: { businessName: "First Shop", handle: "first-shop", description: "First tagline", about: "First about", websiteUrl: "https://first.example", category: "Bakery", country: "Italy", email: "hello@first.example" },
+  links: [{ label: "Blog", url: "https://first.example/blog" }],
 };
 const SECOND = {
   profileId: "22222222-2222-4222-8222-222222222222",
-  initial: { businessName: "Second Studio", handle: "second-studio", description: "Second tagline", about: "Second about", websiteUrl: "https://second.example", category: "Photography", country: "Spain", email: "", links: "" },
+  initial: { businessName: "Second Studio", handle: "second-studio", description: "Second tagline", about: "Second about", websiteUrl: "https://second.example", category: "Photography", country: "Spain", email: "" },
+  links: [],
 };
 
 function form(profile: typeof FIRST) {
@@ -65,5 +68,56 @@ describe("ProfileForm with several profiles", () => {
     expect(html).not.toContain("First Shop");
     expect(html).not.toContain("first-shop");
     expect(html).not.toContain("hello@first.example");
+  });
+});
+
+describe("Edit profile's links and pictures (12 Dec 2026)", () => {
+  const props = {
+    ...FIRST,
+    links: [
+      { label: "Film production", url: "https://first.example/film-production" },
+      { label: "Blog", url: "https://first.example/blog" },
+    ],
+    socials: { instagram: "https://instagram.com/first" },
+    visible: true,
+    copy,
+    extra: DEC12_NETWORK_COPY.en,
+  };
+
+  it("splits website pages (name + address rows) from the social network links", () => {
+    const html = renderToStaticMarkup(createElement(ProfileForm, props));
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain("Additional website pages");
+    expect(html).toContain("Social network links");
+    expect(html).toContain('value="Film production"');
+    expect(html).toContain('value="https://first.example/film-production"');
+    expect(html).toContain('value="https://instagram.com/first"');
+    for (const label of ["Bluesky", "Threads", "Instagram"]) expect(html).toContain(label);
+    // Free: 4 links with the website - 1 for the website, 2 pages, 1 left.
+    expect(html).toContain("1 left");
+    // No old "Label | URL" text box.
+    expect(html).not.toContain('id="f-links"');
+  });
+
+  it("allows 8 on Pro and says when the limit is reached", () => {
+    expect(renderToStaticMarkup(createElement(ProfileForm, { ...props, pro: true }))).toContain("5 left");
+    const full = renderToStaticMarkup(createElement(ProfileForm, { ...props, links: [1, 2, 3].map((n) => ({ label: `P${n}`, url: `https://first.example/p${n}` })) }));
+    expect(full).toContain("rgn-limit-full");
+  });
+
+  it("has the logo and cover with the reframe editor when the page gives them", () => {
+    const none = renderToStaticMarkup(createElement(ProfileForm, props));
+    expect(none).not.toContain("rgn-profile-images");
+    const html = renderToStaticMarkup(
+      createElement(ProfileForm, {
+        ...props,
+        images: { logoUrl: "https://cdn.example/logo.webp", coverUrl: null, logoSourceUrl: null, coverSourceUrl: null, logoCrop: null, coverCrop: null },
+      }),
+    );
+    expect(html).toContain('<fieldset class="rgn-profile-images">');
+    expect(html).toContain("Logo and cover");
+    expect(html).toContain('src="https://cdn.example/logo.webp"');
+    expect(html).toContain("Reposition");
+    expect(html).toContain("No image yet");
   });
 });

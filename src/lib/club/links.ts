@@ -65,10 +65,21 @@ export function isDofollow(state: { source: DofollowSource; until: Date | string
  * Links in posts are always nofollow (linkRelUgc).
  *
  * A link to RepGet itself (its own profile) is an internal link and always
- * followed (Daniel, 10 Dec 2026: "all internal linking dofollow").
+ * followed (Daniel, 10 Dec 2026: "all internal linking dofollow"), and so is
+ * the website of one of RepGet's own (team) profiles (12 Dec 2026).
  */
-export function profileLinkRel(dofollow: boolean, websiteUrl?: string | null): string | undefined {
-  return dofollow || isRepGetUrl(websiteUrl) ? undefined : "nofollow ugc noopener";
+export function profileLinkRel(dofollow: boolean, websiteUrl?: string | null, team = false): string | undefined {
+  return linkFollowed(dofollow, websiteUrl, team) ? undefined : "nofollow ugc noopener";
+}
+
+/**
+ * Whether a profile's website link is followed as it is drawn: its own
+ * dofollow state, or RepGet's own host, or a team profile (the "dofollow" /
+ * "nofollow" chip and the owner's notes say what the link really is; 12 Dec
+ * 2026: RepGet's profile said "nofollow" while its link was followed).
+ */
+export function linkFollowed(dofollow: boolean, websiteUrl?: string | null, team = false): boolean {
+  return dofollow || team || isRepGetUrl(websiteUrl);
 }
 
 /** True for an absolute address on RepGet's own host (with or without www). */
