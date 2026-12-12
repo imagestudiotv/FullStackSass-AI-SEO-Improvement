@@ -38,6 +38,9 @@ export type AdminAction =
   /* "Index with SpeedyIndex" for a Free website (lib/admin/indexing-override.ts). */
   | "website.speedyindex_override_changed"
   | "website.free_started_by_admin"
+  /* "Write anyway": extra AI budget for today past a Free website's limit (lib/admin/write-anyway.ts). */
+  | "article.write_anyway"
+  | "website.free_budget_granted"
   /* A failed site analysis (lib/admin/failed-analysis-actions.ts). */
   | "website.analysis_retried"
   | "website.analysis_failure_dismissed"

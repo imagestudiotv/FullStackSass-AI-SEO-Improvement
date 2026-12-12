@@ -227,6 +227,26 @@ export async function startFreePlan(input: StartFreePlanInput, executor: Executo
   });
 }
 
+/** Which of these websites are on Free now (isFreePlanWebsite, for a list of them at once). */
+export async function freePlanWebsiteIds(websiteIds: string[], executor: Pick<Executor, "select"> = db): Promise<Set<string>> {
+  if (websiteIds.length === 0) return new Set();
+  const rows = await executor
+    .select({ websiteId: freePlanAccounts.websiteId })
+    .from(freePlanAccounts)
+    .where(
+      and(
+        inArray(freePlanAccounts.websiteId, websiteIds),
+        sql`not exists (
+          select 1 from ${subscriptions} s
+          where s.website_id = ${freePlanAccounts.websiteId}
+            and s.status in ('active', 'trialing', 'past_due')
+            and s.plan_id is not null
+        )`,
+      ),
+    );
+  return new Set(rows.map((row) => row.websiteId).filter((id): id is string => Boolean(id)));
+}
+
 /**
  * Whether this website is on Free now: started Free and not paying. The one
  * question every Free gate asks (lib/usage.ts asks it inside resolvePlan).
@@ -405,6 +425,69 @@ export async function freePlanDaySpendCents(now: Date = new Date(), executor: Pi
 export type FreePlanPause = { paused: false } | { paused: true; reason: "monthly_cap" | "daily_budget" };
 
 /**
+ * "WRITE ANYWAY" (Daniel, 12 Dec 2026: "an option to force writing articles
+ * if we want ... for this particular user I want to write today's article").
+ *
+ * An administrator gives ONE Free website extra AI budget for the rest of
+ * the UTC day (Admin -> Articles, Admin -> Websites; lib/admin/write-anyway.ts).
+ * Stored in credit_settings as `free-cap-override:<website>:<YYYY-MM-DD>`,
+ * the value being a ceiling in US cents on the website's month's spend
+ * (freePlanMonthSpendCents): its spend when the button was pressed plus
+ * FREE_CAP_OVERRIDE_EXTRA_CENTS. Below that ceiling freePlanPause lets the
+ * website spend past its monthly cap and the day's budget for all Free
+ * websites; at it, or on the next UTC day (another key), the normal limits
+ * hold again. Bounded, like the cap itself: the guard reads what was
+ * recorded, so at most the call in flight passes the ceiling.
+ *
+ * Nothing else changes: no other website, no allowance (the month's Free
+ * articles count as before), and FREE_PLAN_DAILY_AI_BUDGET_CENTS=0 still
+ * stops everything.
+ */
+export const FREE_CAP_OVERRIDE_EXTRA_CENTS = 200;
+
+const utcDay = (now: Date) => now.toISOString().slice(0, 10);
+
+export const freeCapOverrideKey = (websiteId: string, now: Date = new Date()) => `free-cap-override:${websiteId}:${utcDay(now)}`;
+
+/** Today's "Write anyway" ceiling for this website in US cents, or null when there is none. */
+export async function freeCapOverrideUntilCents(
+  websiteId: string,
+  now: Date = new Date(),
+  executor: Pick<Executor, "select"> = db,
+): Promise<number | null> {
+  const [row] = await executor
+    .select({ value: creditSettings.value })
+    .from(creditSettings)
+    .where(eq(creditSettings.key, freeCapOverrideKey(websiteId, now)))
+    .limit(1);
+  return row ? row.value : null;
+}
+
+/**
+ * Sets today's ceiling to this month's spend plus FREE_CAP_OVERRIDE_EXTRA_CENTS
+ * - never lowering one already set today. Returns the spend and the ceiling,
+ * in cents. Callers are administrators (lib/admin/write-anyway.ts).
+ */
+export async function grantFreeCapOverride(
+  websiteId: string,
+  adminEmail: string,
+  now: Date = new Date(),
+  executor: Pick<Executor, "select" | "insert"> = db,
+): Promise<{ monthCents: number; untilCents: number }> {
+  const monthCents = await freePlanMonthSpendCents(websiteId, now, executor);
+  const wanted = monthCents + FREE_CAP_OVERRIDE_EXTRA_CENTS;
+  const [row] = await executor
+    .insert(creditSettings)
+    .values({ key: freeCapOverrideKey(websiteId, now), value: wanted, updatedBy: adminEmail, updatedAt: now })
+    .onConflictDoUpdate({
+      target: creditSettings.key,
+      set: { value: sql`greatest(${creditSettings.value}, excluded.value)`, updatedBy: adminEmail, updatedAt: now },
+    })
+    .returning({ value: creditSettings.value });
+  return { monthCents, untilCents: row?.value ?? wanted };
+}
+
+/**
  * Whether Free AI generation is paused for this website: its own month's
  * AI cost has reached FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS, or all Free
  * websites together have reached FREE_PLAN_DAILY_AI_BUDGET_CENTS today.
@@ -414,11 +497,15 @@ export type FreePlanPause = { paused: false } | { paused: true; reason: "monthly
  */
 export async function freePlanPause(websiteId: string, now: Date = new Date(), executor: Pick<Executor, "select"> = db): Promise<FreePlanPause> {
   const limits = freePlanCostLimits();
+  // 0 is the emergency stop for all Free generation: not even "Write anyway" passes it.
   if (limits.dailyBudgetCents === 0) return { paused: true, reason: "daily_budget" };
-  const [month, day] = await Promise.all([
+  const [month, day, forcedUntil] = await Promise.all([
     freePlanMonthSpendCents(websiteId, now, executor),
     freePlanDaySpendCents(now, executor),
+    freeCapOverrideUntilCents(websiteId, now, executor),
   ]);
+  // An administrator's "Write anyway" for today: past both limits, up to its own ceiling.
+  if (forcedUntil !== null && month < forcedUntil) return { paused: false };
   if (month >= limits.monthlyCapCents) return { paused: true, reason: "monthly_cap" };
   if (day >= limits.dailyBudgetCents) return { paused: true, reason: "daily_budget" };
   return { paused: false };

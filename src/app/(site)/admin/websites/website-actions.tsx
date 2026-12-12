@@ -1,6 +1,6 @@
 "use client";
 
-import { Building2, CalendarClock, CreditCard, ExternalLink, EyeOff, FileText, MoreHorizontal, RotateCw, Search, Trash2 } from "lucide-react";
+import { Building2, CalendarClock, CreditCard, ExternalLink, EyeOff, FileText, MoreHorizontal, RotateCw, Search, Trash2, Zap } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { setIndexWithSpeedyIndex } from "@/lib/admin/indexing-override";
 
+import { WriteAnywayDialog } from "../articles/write-anyway";
 import { DailyLimitDialog } from "./daily-limit-dialog";
 import { DeleteWebsiteDialog } from "./delete-website";
 import { useFailedAnalysisActions } from "./failed-analyses";
@@ -36,6 +37,7 @@ export function WebsiteActions({
   status,
   dismissed,
   speedyIndex,
+  free,
 }: {
   websiteId: string;
   domain: string;
@@ -51,6 +53,8 @@ export function WebsiteActions({
   dismissed: boolean;
   /** "Index with SpeedyIndex" is on: sent to Google whatever its plan (lib/indexing/free-override.ts). */
   speedyIndex: boolean;
+  /** On the Free plan: "Write anyway (today)" is offered (lib/admin/write-anyway.ts). */
+  free: boolean;
 }) {
   const router = useRouter();
   const [indexing, startIndexing] = useTransition();
@@ -68,6 +72,7 @@ export function WebsiteActions({
   const failure = useFailedAnalysisActions();
   const [deleting, setDeleting] = useState(false);
   const [limiting, setLimiting] = useState(false);
+  const [forcing, setForcing] = useState(false);
   // Only a web address opens: the value is customer-entered.
   const external = /^https?:\/\//i.test(url) ? url : null;
 
@@ -143,6 +148,15 @@ export function WebsiteActions({
             Index with SpeedyIndex
             <span className="ml-auto pl-3 text-xs text-muted-foreground">{speedyIndex ? "On" : "Off"}</span>
           </DropdownMenuItem>
+          {free ? (
+            <DropdownMenuItem
+              onSelect={() => setForcing(true)}
+              title="Extra AI budget for this Free website until midnight UTC, and its article that failed on the Free limit written again"
+            >
+              <Zap aria-hidden="true" />
+              Write anyway (today)…
+            </DropdownMenuItem>
+          ) : null}
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onSelect={() => setDeleting(true)}>
             <Trash2 aria-hidden="true" />
@@ -160,6 +174,8 @@ export function WebsiteActions({
         open={limiting}
         onClose={() => setLimiting(false)}
       />
+
+      {free ? <WriteAnywayDialog websiteId={websiteId} open={forcing} onClose={() => setForcing(false)} /> : null}
 
       <DeleteWebsiteDialog
         websiteId={websiteId}

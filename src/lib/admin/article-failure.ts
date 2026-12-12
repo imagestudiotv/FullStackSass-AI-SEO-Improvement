@@ -7,6 +7,12 @@ import { FREE_PLAN_LOCKED, FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY } from "@/li
  * monthly AI budget). Admins only, so an unknown stored error is shown
  * shortened rather than hidden.
  */
+/** Failed on a Free AI limit - the website's month or the day's budget for all Free websites - which "Write anyway" lifts for today. */
+export function isFreeLimitFailure(error: string | null | undefined): boolean {
+  const stored = error?.trim();
+  return stored === FREE_PLAN_PAUSED || stored === FREE_PLAN_PAUSED_TODAY;
+}
+
 export function adminFailureReason(error: string | null | undefined): string | null {
   const stored = error?.trim();
   if (!stored) return null;
