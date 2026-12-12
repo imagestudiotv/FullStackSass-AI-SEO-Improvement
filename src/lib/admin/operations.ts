@@ -823,12 +823,20 @@ export async function deleteOrganization(
  * destroy data belonging to colleagues who share it. A workspace that only
  * this person belonged to is deleted separately, and the check below says so
  * rather than leaving an orphan behind quietly.
+ *
+ * `deleteOwnWorkspaces` (the dialog's "also delete workspaces this user owns
+ * alone", off by default; Daniel, 12 Dec 2026: a deleted account's Network
+ * profile stayed listed): first deletes each workspace this person is the
+ * ONLY member of, through deleteOrganization and all its safety checks (a
+ * live subscription refuses). If one refuses, nothing more is deleted and
+ * the account stays, with the reason.
  */
 export async function deleteUser(
   userId: string,
   reason: string,
   confirmation: string,
-): Promise<ActionResult<{ orphanedOrganizations: string[] }>> {
+  options: { deleteOwnWorkspaces?: boolean } = {},
+): Promise<ActionResult<{ orphanedOrganizations: string[]; deletedOrganizations?: string[] }>> {
   const admin = await requireAdmin();
 
   if (confirmation !== DELETE_CONFIRMATION) {
@@ -854,9 +862,9 @@ export async function deleteUser(
     return { ok: false, error: "You cannot delete your own account." };
   }
 
-  /** Workspaces this person is the only member of; named, not deleted. */
-  const orphans = await db
-    .select({ name: organization.name })
+  /** Workspaces this person is the only member of; named, not deleted (unless asked). */
+  let orphans = await db
+    .select({ id: organization.id, name: organization.name })
     .from(member)
     .innerJoin(organization, eq(organization.id, member.organizationId))
     .where(
@@ -866,6 +874,19 @@ export async function deleteUser(
       ),
     );
 
+  const deletedOrganizations: string[] = [];
+  if (options.deleteOwnWorkspaces === true) {
+    for (const org of orphans) {
+      const result = await deleteOrganization(org.id, note, confirmation);
+      if (!result.ok) {
+        const done = deletedOrganizations.length ? ` Already deleted: ${deletedOrganizations.join(", ")}.` : "";
+        return { ok: false, error: `The workspace ${org.name} could not be deleted: ${result.error} The account was not deleted.${done}` };
+      }
+      deletedOrganizations.push(org.name);
+    }
+    orphans = [];
+  }
+
   await recordAdminAction({
     actorEmail: admin.email,
     action: "user.deleted",
@@ -874,12 +895,15 @@ export async function deleteUser(
     summary: `Deleted ${person.email}${
       orphans.length > 0
         ? ` — left ${orphans.length} workspace(s) with no members`
-        : ""
+        : deletedOrganizations.length > 0
+          ? ` and ${deletedOrganizations.length} workspace(s) they owned alone`
+          : ""
     } - ${note}`,
     detail: {
       email: person.email,
       name: person.name,
       orphanedOrganizations: orphans.map((row) => row.name),
+      deletedOrganizations,
       reason: note,
     },
   });
@@ -890,7 +914,7 @@ export async function deleteUser(
   revalidatePath("/admin/organizations");
   return {
     ok: true,
-    data: { orphanedOrganizations: orphans.map((row) => row.name) },
+    data: { orphanedOrganizations: orphans.map((row) => row.name), deletedOrganizations },
   };
 }
 

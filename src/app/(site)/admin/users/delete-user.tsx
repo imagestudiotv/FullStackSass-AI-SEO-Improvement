@@ -54,6 +54,7 @@ export function DeleteUserDialog({
   const router = useRouter();
   const [reason, setReason] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [withWorkspaces, setWithWorkspaces] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
@@ -61,6 +62,7 @@ export function DeleteUserDialog({
   function close() {
     setReason("");
     setConfirm("");
+    setWithWorkspaces(false);
     setError(null);
     onClose();
   }
@@ -68,7 +70,7 @@ export function DeleteUserDialog({
   function submit() {
     setError(null);
     startTransition(async () => {
-      const result = await deleteUser(userId, reason, confirm);
+      const result = await deleteUser(userId, reason, confirm, { deleteOwnWorkspaces: withWorkspaces });
       if (!result.ok) {
         setError(result.error);
         toast.error(result.error);
@@ -81,8 +83,13 @@ export function DeleteUserDialog({
        * thing to remove.
        */
       const orphans = result.data.orphanedOrganizations;
+      const removed = result.data.deletedOrganizations ?? [];
       toast.success(
-        orphans.length > 0 ? `${email} deleted. ${orphans.join(", ")} now has no members.` : `${email} deleted`,
+        orphans.length > 0
+          ? `${email} deleted. ${orphans.join(", ")} now has no members.`
+          : removed.length > 0
+            ? `${email} deleted, with ${removed.join(", ")}.`
+            : `${email} deleted`,
       );
       close();
       router.refresh();
@@ -102,8 +109,9 @@ export function DeleteUserDialog({
         <div className="space-y-4">
           <DialogNotes>
             <li>
-              Their workspaces are NOT deleted - colleagues may still be using them. Delete a workspace separately
-              from this row&apos;s menu or the Organizations page.
+              Their workspaces are NOT deleted - colleagues may still be using them - unless you tick &quot;Also delete
+              workspaces this user owns alone&quot; below. Otherwise delete a workspace separately from this row&apos;s menu
+              or the Organizations page.
             </li>
             <li>This deletion is recorded in the admin log.</li>
           </DialogNotes>
@@ -115,6 +123,23 @@ export function DeleteUserDialog({
             placeholder="Customer requested erasure under GDPR"
             disabled={pending}
           />
+          {/* Off by default (Daniel, 12 Dec 2026): a workspace only this person belonged to - its websites, Network profile and payments - goes too, through the workspace deletion and its checks. */}
+          <label className="flex items-start gap-2 text-sm" htmlFor="delete-user-workspaces">
+            <input
+              id="delete-user-workspaces"
+              type="checkbox"
+              className="mt-0.5 size-4"
+              checked={withWorkspaces}
+              onChange={(event) => setWithWorkspaces(event.target.checked)}
+              disabled={pending}
+            />
+            <span>
+              Also delete workspaces this user owns alone
+              <span className="block text-xs text-muted-foreground">
+                Workspaces with no other member, with their websites, Network profile and history. Refused while a workspace has a live subscription.
+              </span>
+            </span>
+          </label>
           <ConfirmField id="delete-user-confirm" value={confirm} onChange={setConfirm} disabled={pending} />
           <DialogError message={error} />
         </div>
