@@ -324,22 +324,54 @@
     --size: 185px;
   }
 }
+/*
+ * Phones (client, 2026-12-12: only Instagram and YouTube showed, cut off at
+ * the top). All six, small, in a balanced arc in the band above the
+ * positioning line (the hero's 96px top padding): three on the left, three
+ * on the right, the outer ones lowest. Sized and spaced so that, turned as
+ * they start, they never touch each other, the words or the field at
+ * 360-430px; each side docks above its half of the field (dockSlots).
+ */
 @media (max-width: 700px) {
-  .instagram {
-    left: -13px;
-    top: -35px;
-    --size: 93px;
-  }
-  .youtube {
-    right: -15px;
-    top: -30px;
-    --size: 96px;
-  }
+  .instagram,
+  .youtube,
   .google,
   .chatgpt,
   .linkedin,
   .x {
-    display: none;
+    --size: clamp(40px, 11.5vw, 50px);
+    bottom: auto;
+  }
+  /* In each side's docking order from the outside in (DOCK_GROUPS), so no flight crosses another. */
+  .google {
+    left: 2%;
+    right: auto;
+    top: 30px;
+  }
+  .instagram {
+    left: 17.5%;
+    right: auto;
+    top: 13px;
+  }
+  .linkedin {
+    left: 33%;
+    right: auto;
+    top: 2px;
+  }
+  .chatgpt {
+    right: 2%;
+    left: auto;
+    top: 30px;
+  }
+  .youtube {
+    right: 17.5%;
+    left: auto;
+    top: 13px;
+  }
+  .x {
+    right: 33%;
+    left: auto;
+    top: 2px;
   }
 }
 
