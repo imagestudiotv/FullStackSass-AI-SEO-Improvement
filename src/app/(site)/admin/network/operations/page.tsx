@@ -24,6 +24,7 @@ import { AdminFacts, AdminPage, AdminPageHeader, AdminSection, AdminStat } from 
 import { AdminStatus, UnknownIcon, type StatusTone } from "../../_ui/status";
 import { AdminEmpty } from "../../_ui/states";
 import { AdminTableCard } from "../../_ui/table";
+import { MatchingV2Panel } from "./matching-v2-panel";
 import { CollectAuthorityButton, ControlToggle, PolicyForm, ResolveDispatchForm } from "./operations-forms";
 
 export const dynamic = "force-dynamic";
@@ -451,6 +452,9 @@ export default async function NetworkOperationsPage() {
           </div>
         </div>
       </AdminSection>
+
+      {/* Backlink matching v2 (Dec 12 ticket): its switch, cap and site profiles. */}
+      <MatchingV2Panel />
 
       <div className="grid gap-6 xl:grid-cols-2">
         <AdminSection

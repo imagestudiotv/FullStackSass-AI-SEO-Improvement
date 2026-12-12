@@ -1754,8 +1754,32 @@ export const placements = pgTable("placements", {
   publishedAt: timestamp("published_at"),
   liveAt: timestamp("live_at"),
   removedAt: timestamp("removed_at"),
+  /*
+    Backlink matching v2 (migration 0121, lib/backlinks/v2): where and why a
+    v2 link was placed, and what the monthly re-check found. Null on every
+    placement made without it.
+  */
+  /** Which paragraph (0-based, among the article's p and li elements) carries the link. */
+  paragraphIndex: integer("paragraph_index"),
+  /** branded | partial | exact | natural - see lib/backlinks/v2/anchors.ts. */
+  anchorKind: text("anchor_kind"),
+  /** The v2 match score (0-1) when it was placed. */
+  matchScore: real("match_score"),
+  /** The six component scores and the reasons shown to the administrator. */
+  matchBreakdown: jsonb("match_breakdown"),
+  /** The monthly re-check found the link gone from a page that answered (lib/backlinks/v2/recheck.ts). Nothing refunded by this. */
+  removedDetectedAt: timestamp("removed_detected_at"),
+  /** A replacement link was queued for an administrator. */
+  replacementQueuedAt: timestamp("replacement_queued_at"),
+  /** The placement that replaced this one. */
+  replacedByPlacementId: uuid("replaced_by_placement_id").references((): AnyPgColumn => placements.id, { onDelete: "set null" }),
   ...timestamps,
-});
+}, (table) => [
+  index("placements_replacement_queue_idx")
+    .on(table.replacementQueuedAt)
+    .where(sql`${table.replacementQueuedAt} is not null and ${table.replacedByPlacementId} is null`),
+  check("placements_anchor_kind_check", sql`${table.anchorKind} is null or ${table.anchorKind} in ('branded', 'partial', 'exact', 'natural')`),
+]);
 
 /**
  * Pages on a website its owner wants backlinks to, in priority order.
@@ -5345,3 +5369,34 @@ export * from "./club-feed-tables";
 export * from "./club-growth-tables";
 // The profile's feedback threads (the design's profile Feedback tab).
 export * from "./club-profile-tables";
+
+/* ------------------------------------------------------------------------- */
+/* Backlink matching v2 (Dec 12 ticket, stream S8; migration 0121)            */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * What backlink matching v2 knows about one website (lib/backlinks/v2/profiles.ts):
+ * its fine-grained topics, a topic embedding, quality signals and whether it
+ * may take part in v2 matching, with the reasons. Recomputed weekly and on an
+ * administrator's request; read only while the "Backlink matching v2" switch
+ * is on.
+ *
+ *   topics          - [{ term, weight }], weights summing to 1, from page
+ *                     titles, H1s and headings (no AI call).
+ *   topic_embedding - the average of the website's top pages' embeddings, the
+ *                     same type and size as pages.embedding; null when none
+ *                     of its pages has one.
+ *   quality         - SiteQuality (lib/backlinks/v2/quality.ts).
+ *   reasons         - EligibilityReason codes; empty when eligible.
+ */
+export const backlinkSiteProfiles = pgTable("backlink_site_profiles", {
+  websiteId: uuid("website_id")
+    .primaryKey()
+    .references(() => websites.id, { onDelete: "cascade" }),
+  topics: jsonb("topics").$type<{ term: string; weight: number }[]>().default([]).notNull(),
+  topicEmbedding: vector("topic_embedding", { dimensions: 1536 }),
+  quality: jsonb("quality").$type<Record<string, unknown>>().default({}).notNull(),
+  eligible: boolean("eligible").default(false).notNull(),
+  reasons: jsonb("reasons").$type<string[]>().default([]).notNull(),
+  computedAt: timestamp("computed_at").defaultNow().notNull(),
+});

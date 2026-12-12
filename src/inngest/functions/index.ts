@@ -35,6 +35,7 @@ import { scheduledArticles } from "./scheduled-articles";
 import { refreshSiteInventories } from "./site-inventory";
 import { translateLiveArticles } from "./article-translations";
 import { verifyBacklinks } from "./verify-backlinks";
+import { backlinkProfilesWeekly, backlinkRecheckMonthly } from "./backlink-matching-v2";
 import { publishSocialPost, socialSuggestionsDaily, suggestSocial } from "./social-media";
 import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, videoIdeasDaily } from "./videos";
 import { chatCleanupDaily } from "./chat";
@@ -115,4 +116,7 @@ export const functions = [
   // Email broadcasts (Admin -> Email broadcasts): nothing is sent until an administrator sends or schedules one.
   sendEmailBroadcast,
   emailBroadcastsDue,
+  // Backlink matching v2 (lib/backlinks/v2): weekly site profiles, monthly re-check; idle while its switch is off.
+  backlinkProfilesWeekly,
+  backlinkRecheckMonthly,
 ];

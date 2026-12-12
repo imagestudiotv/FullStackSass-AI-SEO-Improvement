@@ -147,6 +147,10 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "broadcast.returned": { label: "Scheduled email broadcast not sent", icon: Mail },
   "broadcast.cancelled": { label: "Email broadcast cancelled", icon: Mail },
 
+  "network.matching_settings_changed": { label: "Backlink matching v2 settings changed", icon: Network },
+  "network.profiles_recomputed": { label: "Backlink site profiles recomputed", icon: Network },
+  "network.replacement_dismissed": { label: "Partner link replacement dismissed", icon: Network },
+
   "platform.control_changed": { label: "Platform control changed", icon: Gauge },
   "publication.dispatch_resolved": { label: "Delivery resolved", icon: Gauge },
   "authority.collection_requested": { label: "Domain Authority refresh requested", icon: Gauge },
