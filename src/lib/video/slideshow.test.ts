@@ -1,55 +1,91 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({ db: {} }));
 vi.mock("./make", () => ({ appUrl: () => "https://app.example" }));
-vi.mock("./render", () => ({ runFfJob: vi.fn() }));
 vi.mock("./storage", () => ({ storeVideoFile: vi.fn() }));
 vi.mock("./cost", () => ({ recordCost: vi.fn() }));
 
-import { SLIDESHOW } from "@/lib/social/capabilities";
+// The render machine, as @remotion/vercel and @vercel/sandbox answer: started detached, followed, read back, stopped.
+const machine = vi.hoisted(() => ({
+  progress: [] as { stage: string; message?: string; overallProgress?: number }[],
+  configs: [] as Record<string, unknown>[],
+  stopped: 0,
+}));
+vi.mock("@remotion/vercel", () => ({
+  createSandbox: vi.fn(async () => ({
+    sandboxId: "sbx_1",
+    mkDir: vi.fn(async () => undefined),
+    runCommand: vi.fn(async ({ args }: { args: string[] }) => {
+      machine.configs.push(JSON.parse(args[1]));
+      return { cmdId: "cmd_1" };
+    }),
+    extendTimeout: vi.fn(async () => undefined),
+    stop: vi.fn(async () => undefined),
+  })),
+  addBundleToSandbox: vi.fn(async () => undefined),
+  getRenderProgress: vi.fn(async () => machine.progress.shift() ?? { stage: "done" }),
+}));
+vi.mock("@vercel/sandbox", () => ({
+  Sandbox: {
+    get: vi.fn(async () => ({
+      readFileToBuffer: vi.fn(async () => Buffer.from("mp4")),
+      stop: vi.fn(async () => {
+        machine.stopped += 1;
+      }),
+    })),
+  },
+}));
 
-import { slideshowJob } from "./slideshow";
+import { renderSlidesShort } from "./render";
+import { slideshowProps } from "./slideshow";
 
 /**
- * A carousel's slideshow Short for YouTube (Daniel, 2026-12-12): the ffmpeg
- * job it is made with - 3 seconds a slide on a 1080x1920 frame, half-second
- * cross-fades at the right times, and the post's music or no sound.
+ * A carousel's slideshow Short for YouTube (Daniel, 2026-12-12): rendered as
+ * the "SlidesShort" Remotion composition on the render machine, the way the
+ * reels are (Remotion's own ffmpeg has no cross-fade or padding filters).
  */
 
 const slides = ["https://files.example/1.png", "https://files.example/2.png", "https://files.example/3.png"];
-const arg = (args: string[], flag: string) => args[args.indexOf(flag) + 1];
 
-describe("the slideshow job", () => {
-  it("loops each slide for its seconds and cross-fades them in order", () => {
-    const job = slideshowJob(slides, null);
-    expect(job.inputs).toEqual(slides.map((url, index) => ({ path: `/tmp/slide-${index}.png`, url })));
-    expect(job.args.filter((value) => value === "-loop")).toHaveLength(3);
-    expect(job.args.filter((value) => value === "-t")).toHaveLength(4);
-    const graph = arg(job.args, "-filter_complex");
-    expect(graph).toContain(`scale=${SLIDESHOW.width}:-2,pad=${SLIDESHOW.width}:${SLIDESHOW.height}`);
-    expect(graph).toContain("[v0][v1]xfade=transition=fade:duration=0.5:offset=2.5[x1]");
-    expect(graph).toContain("[x1][v2]xfade=transition=fade:duration=0.5:offset=5[x2]");
-    expect(arg(job.args, "-map")).toBe("[x2]");
-    // 3 slides: 9 seconds less two half-second overlaps.
-    expect(job.args[job.args.lastIndexOf("-t") + 1]).toBe("8");
-    expect(job.args).toContain("-an");
-    expect(job.args.at(-1)).toBe("/tmp/slideshow.mp4");
+afterEach(() => {
+  vi.unstubAllEnvs();
+  machine.progress = [];
+  machine.configs = [];
+  machine.stopped = 0;
+});
+
+describe("the slideshow's props", () => {
+  it("are the slides in order and the post's music", () => {
+    expect(slideshowProps(slides, { url: "https://app.example/music/calm.mp3", volume: 0.3 })).toEqual({ slides, music: { url: "https://app.example/music/calm.mp3", volume: 0.3 } });
+    expect(slideshowProps(slides, null).music).toBeNull();
   });
 
-  it("adds the post's music, trimmed to the length and faded", () => {
-    const job = slideshowJob(slides, { url: "https://app.example/music/calm.mp3", volume: 0.3 });
-    expect(job.inputs.at(-1)).toEqual({ path: "/tmp/slideshow-music.mp3", url: "https://app.example/music/calm.mp3" });
-    const graph = arg(job.args, "-filter_complex");
-    expect(graph).toContain("[3:a]atrim=0:8,asetpts=PTS-STARTPTS,volume=0.3,afade=t=in:d=0.5,afade=t=out:st=7:d=1[a]");
-    expect(job.args).toContain("[a]");
-    expect(job.args).not.toContain("-an");
+  it("keep at most the 20 slides a slideshow takes, and refuse none", () => {
+    const many = Array.from({ length: 25 }, (_, index) => `https://files.example/${index}.png`);
+    expect(slideshowProps(many, null).slides).toEqual(many.slice(0, 20));
+    expect(() => slideshowProps([], null)).toThrow();
+  });
+});
+
+describe("rendering the slideshow on the render machine", () => {
+  const wait = vi.fn(async () => undefined);
+
+  it("renders the SlidesShort composition, follows it to the end and reads the file back", async () => {
+    vi.stubEnv("VERCEL", "1");
+    machine.progress = [{ stage: "rendering", overallProgress: 0.4 }, { stage: "done" }];
+    const result = await renderSlidesShort({ slides, music: null }, wait);
+    expect(result.file.toString()).toBe("mp4");
+    expect(result.vcpus).toBe(4);
+    expect(result.runtimeMs).toEqual(expect.any(Number));
+    expect(machine.configs[0]).toMatchObject({ compositionId: "SlidesShort", inputProps: { slides, music: null }, codec: "h264" });
+    expect(wait).toHaveBeenCalledTimes(1);
+    expect(machine.stopped).toBe(1);
   });
 
-  it("makes one slide a plain 3-second video, and refuses none", () => {
-    const job = slideshowJob(slides.slice(0, 1), null);
-    expect(arg(job.args, "-filter_complex")).not.toContain("xfade");
-    expect(arg(job.args, "-map")).toBe("[v0]");
-    expect(job.args[job.args.lastIndexOf("-t") + 1]).toBe("3");
-    expect(() => slideshowJob([], null)).toThrow();
+  it("stops the machine and says why when the render fails", async () => {
+    vi.stubEnv("VERCEL", "1");
+    machine.progress = [{ stage: "error", message: "Img failed to load" }];
+    await expect(renderSlidesShort({ slides, music: null }, wait)).rejects.toThrow("Img failed to load");
+    expect(machine.stopped).toBe(1);
   });
 });

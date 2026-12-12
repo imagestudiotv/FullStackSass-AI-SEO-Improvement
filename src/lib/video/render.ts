@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Sandbox } from "@vercel/sandbox";
 
 import type { ProductionReelProps } from "@/remotion/props";
+import type { SlidesShortProps } from "@/remotion/slides-short";
 
 import type { ReelProps } from "./formats";
 
@@ -69,10 +70,10 @@ const RENDER_VCPUS = 4;
  * detached when the result goes to Vercel Blob, and RepGet keeps its files in
  * Supabase - so the same command is started here and the file read back.
  */
-function renderConfig(props: RenderProps) {
+function renderConfig(props: RenderProps | SlidesShortProps, compositionId: "Reel" | "SlidesShort" = "Reel") {
   return {
     serveUrl: "/vercel/sandbox/remotion-bundle",
-    compositionId: "Reel",
+    compositionId,
     inputProps: props,
     outputLocation: OUTPUT_FILE,
     codec: "h264",
@@ -136,6 +137,10 @@ export async function addBundle(sandbox: Pick<Sandbox, "mkDir" | "writeFiles">):
 
 /** Starts a reel's render on a new sandbox. */
 export async function startReelRender(props: RenderProps): Promise<RenderHandle> {
+  return startRender(props, "Reel");
+}
+
+async function startRender(props: RenderProps | SlidesShortProps, compositionId: "Reel" | "SlidesShort"): Promise<RenderHandle> {
   const { createSandbox } = await import("@remotion/vercel");
   const startedAt = Date.now();
   const sandbox = await createSandbox({ resources: { vcpus: RENDER_VCPUS } });
@@ -143,7 +148,7 @@ export async function startReelRender(props: RenderProps): Promise<RenderHandle>
     await addBundle(sandbox);
     const command = await sandbox.runCommand({
       cmd: "node",
-      args: ["render-video.mjs", JSON.stringify(renderConfig(props))],
+      args: ["render-video.mjs", JSON.stringify(renderConfig(props, compositionId))],
       detached: true,
     });
     await sandbox.extendTimeout(20 * 60 * 1000);
@@ -396,37 +401,46 @@ export async function remuxNoMusic(videoUrl: string, source: NoMusicSource): Pro
   }
 }
 
-/**
- * Any other ffmpeg job on the render machine (2026-12-12: the slideshow
- * Short, lib/video/slideshow.ts): the same script and Remotion ffmpeg as the
- * remux above - inputs fetched by URL or written from bytes, then ffmpeg with
- * the given arguments, the output being the last one. On Vercel a small
- * sandbox (2 vCPUs); locally this machine, "/tmp/" becoming a folder of its own.
- */
-export type FfJob = { inputs: { path: string; url?: string; base64?: string }[]; args: string[] };
+/* ------------------------------------------------- the slideshow Short */
 
-export async function runFfJob(job: FfJob): Promise<{ file: Buffer; runtimeMs: number | null; vcpus: number }> {
-  const output = job.args[job.args.length - 1];
-  if (!output) throw new Error("The ffmpeg job has no output");
+/** How long the slideshow Short may take on the render machine before it is given up (a few slides: about a minute). */
+export const SLIDES_SHORT_TIMEOUT_MS = 6 * 60 * 1000;
+const SLIDES_SHORT_POLL_MS = 3000;
+
+/**
+ * A carousel's slideshow Short (2026-12-12, lib/video/slideshow.ts): the
+ * "SlidesShort" composition (src/remotion/SlidesShort.tsx) rendered the way
+ * the reels are - on Vercel a sandbox started detached and followed here
+ * until done (it is a short video: no job steps needed), locally this
+ * machine. Returns the MP4 and the sandbox's runtime for the cost ledger.
+ * Remotion's own ffmpeg has no cross-fade or padding filters, so the
+ * slideshow is drawn by the browser like every other video.
+ */
+export async function renderSlidesShort(
+  props: SlidesShortProps,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<{ file: Buffer; runtimeMs: number | null; vcpus: number }> {
   if (!onVercel()) {
-    const local = JSON.parse(JSON.stringify(job).replaceAll("/tmp/", "{OUT}/")) as FfJob;
-    const [file] = await renderHere("remux", local);
-    if (!file) throw new Error("The local ffmpeg job returned no file");
+    const [file] = await renderHere("short", props);
+    if (!file) throw new Error("The local render returned no file");
     return { file, runtimeMs: null, vcpus: 0 };
   }
-  const { createSandbox } = await import("@remotion/vercel");
-  const startedAt = Date.now();
-  const sandbox = await createSandbox({ resources: { vcpus: 2 } });
+  const handle = await startRender(props, "SlidesShort");
+  const startedAt = handle.startedAt ?? Date.now();
   try {
-    await sandbox.writeFiles([{ path: "remux.mjs", content: REMUX_SCRIPT }]);
-    const result = await sandbox.runCommand({ cmd: "node", args: ["remux.mjs", JSON.stringify(job)] });
-    if (result.exitCode !== 0) throw new Error(`The ffmpeg job failed: ${(await result.stderr()).slice(0, 300)}`);
-    const file = await sandbox.readFileToBuffer({ path: output });
-    if (!file) throw new Error("The ffmpeg job's file was not found on the render machine");
-    return { file: Buffer.from(file), runtimeMs: Date.now() - startedAt, vcpus: 2 };
-  } finally {
-    await sandbox.stop().catch(() => undefined);
+    for (;;) {
+      const state = await reelRenderProgress(handle);
+      if (state.stage === "done") break;
+      if (state.stage === "error") throw new Error(state.message);
+      if (Date.now() - startedAt > SLIDES_SHORT_TIMEOUT_MS) throw new Error("The slideshow took too long to render");
+      await wait(SLIDES_SHORT_POLL_MS);
+    }
+  } catch (error) {
+    await stopRender(handle);
+    throw error;
   }
+  const file = await collectReel(handle);
+  return { file, runtimeMs: Date.now() - startedAt, vcpus: handle.vcpus ?? RENDER_VCPUS };
 }
 
 export async function stopRender(handle: RenderHandle): Promise<void> {
@@ -470,7 +484,7 @@ async function slidesOnVercel(props: RenderProps, count: number): Promise<Buffer
  * (scripts/remotion-render-local.mjs): Remotion's renderer cannot load inside
  * Next's server. Returns the files written, in order.
  */
-async function renderHere(kind: "reel" | "slides" | "remux", props: RenderProps | Record<string, unknown>, count = 0): Promise<Buffer[]> {
+async function renderHere(kind: "reel" | "slides" | "remux" | "short", props: RenderProps | SlidesShortProps | Record<string, unknown>, count = 0): Promise<Buffer[]> {
   const { spawn } = await import("node:child_process");
   const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");

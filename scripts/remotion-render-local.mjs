@@ -3,13 +3,16 @@
 // renderer cannot load inside Next's server, and a render should not hold
 // the dev server's memory.
 //
-//   node scripts/remotion-render-local.mjs reel|slides|remux <props.json> <out-dir> [slide-count | cover-frame]
+//   node scripts/remotion-render-local.mjs reel|slides|remux|short <props.json> <out-dir> [slide-count | cover-frame]
 //
 // reel: a cover frame of 0 or more also writes the reel's cover still
 // (2026-11-18), without captions, after the MP4; -1 or none = no cover.
 //
 // remux (2026-11-12): the reel without RepGet's music - the props file is the job
 // from lib/video/render.ts remuxJob ({OUT} = out-dir); Remotion's own ffmpeg, -c:v copy.
+//
+// short (2026-12-12): a carousel's slideshow Short for YouTube, the "SlidesShort"
+// composition (src/remotion/SlidesShort.tsx) - props { slides, music }.
 //
 // Prints the files written, one per line, as JSON at the end.
 import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -92,6 +95,24 @@ if (kind === "reel") {
       console.error(`The cover was not made: ${error?.message ?? error}`);
     }
   }
+} else if (kind === "short") {
+  const composition = await selectComposition({ serveUrl, id: "SlidesShort", inputProps: props, ...browser });
+  const output = path.join(outDir, "slideshow.mp4");
+  await renderMedia({
+    serveUrl,
+    composition,
+    inputProps: props,
+    codec: "h264",
+    crf: 20,
+    audioCodec: "aac",
+    enforceAudioTrack: true,
+    outputLocation: output,
+    licenseKey,
+    logLevel: "warn",
+    timeoutInMilliseconds: 180_000,
+    ...browser,
+  });
+  files.push(output);
 } else {
   const count = Number(countArg);
   for (let index = 0; index < count; index += 1) {
