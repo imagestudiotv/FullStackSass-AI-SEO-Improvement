@@ -28,6 +28,13 @@ vi.mock("@/lib/articles/research-types", () => ({ researchMode: () => "on" }));
 vi.mock("@/lib/plans/free-publish-hold", () => ({ freePublishHold: async () => ({ held: false }) }));
 vi.mock("../research-tabs", () => ({ ResearchTabs: () => null }));
 
+/* The "Free 3-article flow" switch (lib/plans/free-flow-server.ts): off unless a test turns it on. */
+const flow = vi.hoisted(() => ({
+  enabled: vi.fn(async () => false),
+  read: vi.fn(async (): Promise<unknown> => null),
+}));
+vi.mock("@/lib/plans/free-flow-server", () => ({ freeFlowEnabled: flow.enabled, readFreeFlow: flow.read }));
+
 /* The publishing queue (lib/articles/publishing-queue.ts): its counts feed the banner, the tabs and the calendar. */
 const queue = vi.hoisted(() => ({
   load: vi.fn(async (_id: string) => ({
@@ -100,5 +107,37 @@ describe("Planned Articles - the publishing centre (client design, 2026-12-04)",
       counts: { approved: 0, review: 0, warning: 0, scheduled: 0, published: 0, planned: 0, writing: 0 },
       byArticle: {},
     });
+  });
+});
+
+describe("Planned Articles - the 12 Dec design (Free 3-article flow switch)", () => {
+  it("keeps the page as it was while the switch is off", async () => {
+    const props = await tabsProps();
+    expect(props.v3).toBeNull();
+  });
+
+  it("hands a paid website the new page, without the old heading and notice", async () => {
+    flow.enabled.mockResolvedValueOnce(true);
+    flow.read.mockResolvedValueOnce(null);
+    const page = (await WebsiteContentPage({ params: Promise.resolve({ websiteId: "w1" }) } as never)) as ReactElement<{ children: ReactNode }>;
+    const children = (Array.isArray(page.props.children) ? page.props.children : [page.props.children]).filter(isValidElement) as ReactElement<Record<string, unknown>>[];
+    expect(children.map((child) => child.type)).toEqual([ResearchTabs]);
+    const v3 = children[0].props.v3 as { free: unknown; research: boolean; copy: { page: { eyebrow: string } } };
+    expect(v3.free).toBeNull();
+    expect(v3.research).toBe(true);
+    expect(v3.copy.page.eyebrow).toBeTruthy();
+  });
+
+  it("hands a Free website its slots and why nothing new is written", async () => {
+    flow.enabled.mockResolvedValueOnce(true);
+    flow.read.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: {} }, articles: [] });
+    const props = await tabsProps();
+    expect((props.v3 as { free: unknown }).free).toEqual({ written: 1, hold: "waiting", slots: 3 });
+  });
+
+  it("falls back to the old page when the switch cannot be read", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    flow.enabled.mockRejectedValueOnce(new Error("database down"));
+    expect((await tabsProps()).v3).toBeNull();
   });
 });

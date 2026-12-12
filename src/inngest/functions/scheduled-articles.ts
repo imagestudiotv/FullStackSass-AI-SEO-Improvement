@@ -18,6 +18,7 @@ import { deletedArticleSql, nextStartDay, startsLeft } from "@/lib/articles/pace
 import { lastDeliveryRefusedSql, releasableSql } from "@/lib/articles/review";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
+import { inFreeFlow } from "@/lib/plans/free-flow-server";
 import { emailFreePublishHold } from "@/lib/email/lifecycle-triggers";
 import { isControlEnabled } from "@/lib/publishing/controls";
 import { bringTopicsToDailyPace, moveMissedTopicsForward, spaceTopics } from "@/lib/publishing/missed-days";
@@ -425,8 +426,24 @@ export const scheduledArticles = inngest.createFunction(
             { step: `queue-${site.websiteId}`, websiteId: site.websiteId, organizationId: site.organizationId, waiting: hold.waiting },
             "Free website's written articles are waiting to be published - nothing new started",
           );
+          /*
+            The Free 3-article flow (lib/plans/free-flow.ts) holds for its own
+            reasons and sends its own reminders (inngest/functions/free-flow.ts):
+            not the publish-first email.
+          */
+          if (hold.flow) {
+            logger.info({ step: `queue-${site.websiteId}`, websiteId: site.websiteId, flow: hold.flow }, "Free 3-article flow - nothing new started");
+            return { queued: 0, limited: false };
+          }
           return { queued: 0, limited: false, held: hold.newestArticleId };
         }
+        /*
+          In the Free 3-article flow and not held: the next article is due
+          now, whatever date its topic carries - a website planned before the
+          switch has its topics a week apart, and the flow, not the calendar,
+          decides when the next one comes (lib/plans/free-flow.ts).
+        */
+        const flowOpen = await inFreeFlow(site.websiteId);
 
         /*
           Articles whose writing failed come first: their allowance is spent,
@@ -568,10 +585,12 @@ export const scheduledArticles = inngest.createFunction(
                * an article was generating on the morning it was due and the
                * customer had nothing ready to read.
                */
-              or(
-                isNull(calendarItems.scheduledFor),
-                lte(calendarItems.scheduledFor, horizon),
-              ),
+              flowOpen
+                ? undefined
+                : or(
+                    isNull(calendarItems.scheduledFor),
+                    lte(calendarItems.scheduledFor, horizon),
+                  ),
             ),
           )
           // Oldest first: a topic scheduled for last week is more overdue
