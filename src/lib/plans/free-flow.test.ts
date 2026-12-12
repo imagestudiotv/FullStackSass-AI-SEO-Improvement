@@ -35,7 +35,7 @@ describe("freeFlowState: the sequence", () => {
   it("holds the next one while a written article is not live: one waiting article holds the sequence", () => {
     const state = freeFlowState([article("a", "2026-12-10T08:00:00Z")], 0, now);
     expect(state.kind).toBe("waiting");
-    expect(state.kind === "waiting" && state.article.id).toBe("a");
+    expect(state.kind === "waiting" && state.article?.id).toBe("a");
   });
 
   it("writes the next one only the day after the last went live (UTC)", () => {
