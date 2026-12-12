@@ -15,7 +15,8 @@ import { signedSiteIntelUrl } from "@/lib/site-intel/storage";
  * (desktop), the phone "before", or the "after". From the private
  * "site-intel" bucket through a signed link that lives five minutes, for:
  *  - a member of the website's workspace, or an administrator (signed in);
- *  - the email's picture, with its token (lib/opportunities/tokens.ts).
+ *  - the email's picture, with its token (lib/opportunities/tokens.ts),
+ *    while the opportunity is not hidden.
  * Anyone else gets a 404, as if there were no such picture.
  */
 
@@ -32,7 +33,8 @@ export async function GET(request: NextRequest) {
   if (!row) return new NextResponse("Not found", { status: 404 });
 
   const token = params.get("token");
-  let allowed = Boolean(token && checkImageToken(row.id, role, token));
+  // The email's token stops working once an administrator hides the opportunity.
+  let allowed = Boolean(token && !row.suppressed && checkImageToken(row.id, role, token));
   if (!allowed) {
     const session = await getSession();
     if (session?.user) {

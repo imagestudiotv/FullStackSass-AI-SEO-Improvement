@@ -51,7 +51,7 @@ import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { websiteMarket } from "@/lib/addons/market-server";
 import { ENGAGE_COPY } from "@/lib/i18n/network";
 import { safeSection } from "@/lib/safe-section";
-import { improvementsNavEntry } from "@/lib/opportunities/nav";
+import { IMPROVEMENTS_NAV_OFF, improvementsNavEntry } from "@/lib/opportunities/nav";
 
 /**
  * Every authenticated route is per-request by definition: it reads the
@@ -268,8 +268,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     safeSection("planned articles count", () => plannedArticlesCount(fallbackWebsiteId), null),
     // An add-on for one country only (USA Local Citations): for a website in that market, or with none set (lib/addons/market.ts).
     selectedOwned ? safeSection("website market", () => websiteMarket(fallbackWebsiteId), null) : null,
-    // "1 new" beside Website improvements (lib/opportunities): the selected owned website's, 0 while switched off.
-    selectedOwned && fallbackWebsiteId ? safeSection("website improvements count", () => improvementsNavEntry.count(fallbackWebsiteId, orgId), 0) : 0,
+    // Website improvements (lib/opportunities): in-app while switched on, with the selected owned website's "1 new".
+    safeSection("website improvements", () => improvementsNavEntry.state(selectedOwned ? fallbackWebsiteId : null, orgId), IMPROVEMENTS_NAV_OFF),
   ]);
   const ownedLaunch = selectedOwned ? launch : null;
 
@@ -332,8 +332,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       .map((row) => {
         // "New website" and "Website redesign" have their own screen, and their names in the reader's language.
         const kind = websiteProjectKindOf(row.slug);
-        // "Website improvements" opens its in-app page, with the new ones counted (12 Dec ticket).
-        if (kind === "improvements") return improvementsNavEntry.addon(row.id, WEBSITE_PROJECT_COPY[locale].addons[kind].name, newImprovements, locale);
+        // "Website improvements" opens its in-app page while switched on, with the new ones counted (12 Dec ticket).
+        if (kind === "improvements") return improvementsNavEntry.addon(row.id, WEBSITE_PROJECT_COPY[locale].addons[kind].name, newImprovements, locale, websiteProjectsHref(kind));
         return kind
           ? { id: row.id, name: WEBSITE_PROJECT_COPY[locale].addons[kind].name, href: websiteProjectsHref(kind) }
           : { id: row.id, name: row.name };

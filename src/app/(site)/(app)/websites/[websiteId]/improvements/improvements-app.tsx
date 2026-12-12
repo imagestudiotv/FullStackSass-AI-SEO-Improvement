@@ -56,7 +56,11 @@ export function ImprovementsApp({ websiteId, domain, locale, copy, selected, pre
         <p className="text-sm text-muted-foreground">{format(p.description, { domain })}</p>
       </header>
 
-      {selected ? (
+      {!canAct && !selected ? (
+        <p className="rounded-xl border bg-card px-6 py-8 text-center text-sm text-muted-foreground" data-improvements-shared>
+          {p.sharedSite}
+        </p>
+      ) : selected ? (
         <Detail key={selected.id} opportunity={selected} previewHtml={previewHtml} domain={domain} locale={locale} copy={copy} canAct={canAct} />
       ) : (
         <section className="flex flex-col items-center rounded-xl border border-dashed bg-card px-6 py-12 text-center" data-improvements-empty>
@@ -97,7 +101,7 @@ export function ImprovementsApp({ websiteId, domain, locale, copy, selected, pre
         </section>
       ) : null}
 
-      {canAct ? <CustomRequest websiteId={websiteId} domain={domain} copy={copy} /> : <p className="text-sm text-muted-foreground">{p.sharedSite}</p>}
+      {canAct ? <CustomRequest websiteId={websiteId} domain={domain} copy={copy} /> : selected ? <p className="text-sm text-muted-foreground">{p.sharedSite}</p> : null}
     </div>
   );
 }

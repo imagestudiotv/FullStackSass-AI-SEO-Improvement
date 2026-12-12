@@ -153,14 +153,24 @@ export async function countNewForWebsite(websiteId: string, organizationId: stri
   return Number(row?.n ?? 0);
 }
 
-async function ownedRow(organizationId: string, id: string): Promise<Row | null> {
+/**
+ * One of the workspace's own, not hidden. With `live`, also only while the
+ * feature and the opportunity's kind are switched on (a request opens a
+ * project; "remind me later" and "not interested" stay allowed).
+ */
+async function ownedRow(organizationId: string, id: string, options: { live?: boolean } = {}): Promise<Row | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [row] = await db
     .select()
     .from(websiteOpportunities)
     .where(and(eq(websiteOpportunities.id, id), eq(websiteOpportunities.organizationId, organizationId), eq(websiteOpportunities.suppressed, false)))
     .limit(1);
-  return row ?? null;
+  if (!row) return null;
+  if (options.live) {
+    const settings = await readOpportunitySettings();
+    if (!settings.enabled || (isOpportunityKind(row.kind) && !settings.kinds[row.kind])) return null;
+  }
+  return row;
 }
 
 /** The page was opened: new -> viewed. Nothing else changes. */
@@ -246,7 +256,7 @@ export async function requestOpportunity(
   intent: { kind: "want" } | { kind: "ask"; question: string },
 ): Promise<RequestOutcome> {
   const copy = improvementsCopy(actor.locale);
-  const row = await ownedRow(actor.organizationId, id);
+  const row = await ownedRow(actor.organizationId, id, { live: true });
   if (!row || ["dismissed", "fixed", "expired"].includes(row.status)) return { ok: false, error: copy.page.errors.notFound, code: "notFound" };
   const [site] = await db.select({ domain: websites.domain, url: websites.url }).from(websites).where(eq(websites.id, row.websiteId)).limit(1);
   const domain = site?.domain ?? row.pageUrl;

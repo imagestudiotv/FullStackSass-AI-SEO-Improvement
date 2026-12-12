@@ -141,6 +141,13 @@ describe("the Website improvements page", () => {
     expect(html).toContain(copy.page.sharedSite.replace("'", "&#x27;"));
     expect(html).not.toContain(copy.page.remind);
   });
+
+  it("shows an invited member a note, never the owner's list or an empty state", () => {
+    const html = app({ canAct: false, selected: null });
+    expect(html).toContain("data-improvements-shared");
+    expect(html).not.toContain("data-improvements-empty");
+    expect(html).not.toContain("data-custom-improvement");
+  });
 });
 
 describe("the before/after slider", () => {

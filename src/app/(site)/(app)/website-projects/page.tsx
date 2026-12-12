@@ -18,6 +18,7 @@ import { WORKSPACE_UI_COPY } from "@/lib/i18n/website-workspace-ui";
 import { WEBSITE_CREATION_COPY } from "@/lib/marketing/website-creation/copy";
 import { WEBSITE_IMPROVEMENTS_COPY } from "@/lib/marketing/website-improvements/copy";
 import { requireOrg } from "@/lib/tenant";
+import { improvementsInApp } from "@/lib/opportunities/nav";
 import { IMPROVEMENTS_PATH } from "@/lib/opportunities/shared";
 import { hasOnlySharedWork } from "@/lib/websites/accessible";
 import { hasWebsiteDraft } from "@/lib/website-projects/draft-actions";
@@ -64,12 +65,18 @@ export default async function WebsiteProjectsPage({ searchParams }: PageProps<"/
   }
 
   const { project: wanted, type, topup } = await searchParams;
-  const [projects, wallet, draftPending] = await Promise.all([listClientProjects(orgId), walletOf(db, orgId), hasWebsiteDraft()]);
+  const [projects, wallet, draftPending, inApp] = await Promise.all([
+    listClientProjects(orgId),
+    walletOf(db, orgId),
+    hasWebsiteDraft(),
+    improvementsInApp().catch(() => false),
+  ]);
+  // Improvements stay in the app while Admin -> Website opportunities is on (Daniel, 12 Dec: signed-in customers never leave the dashboard).
+  const improvementsHref = inApp ? IMPROVEMENTS_PATH : "/website-improvements#website-type";
   // Nothing here yet: a new website or an improvement starts on its public page (the funnel works signed in too).
   if (projects.length === 0 && !draftPending) {
     if (type === "new") redirect("/website-creation#website-type");
-    // Improvements stay in the app (Daniel, 12 Dec: signed-in customers never leave the dashboard).
-    if (type === "improvements") redirect(IMPROVEMENTS_PATH);
+    if (type === "improvements") redirect(improvementsHref);
   }
   // Back from buying a quote's missing credits: that top-up, in this workspace only.
   const returned = typeof topup === "string" ? await topUpForReturn(orgId, topup) : null;
@@ -118,7 +125,7 @@ export default async function WebsiteProjectsPage({ searchParams }: PageProps<"/
       draftPending={draftPending}
       openNew={type === "redesign" ? "redesign" : type === "new" || type === "improvements" ? "choose" : null}
       notice={notice}
-      links={{ creation: "/website-creation#website-type", improvements: IMPROVEMENTS_PATH, pricing: "/pricing" }}
+      links={{ creation: "/website-creation#website-type", improvements: improvementsHref, pricing: "/pricing" }}
     />
   );
 }

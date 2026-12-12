@@ -24,14 +24,16 @@ export async function generateMetadata({ params }: PageProps<"/websites/[website
  * ?o=<id> opens one improvement; otherwise the newest. DELIBERATELY FREE OF
  * requirePlan, like the website projects: a Free website sees its one
  * improvement too. The offer is the owner's: an invited editor or viewer
- * only reads.
+ * sees a note, not the list.
  */
 export default async function WebsiteImprovementsPage({ params, searchParams }: PageProps<"/websites/[websiteId]/improvements">) {
   const { websiteId } = await params;
   const ctx = await requireWebsitePage(websiteId);
   const [{ locale }, query] = await Promise.all([getAppMessages(ctx.userId), searchParams]);
   const copy = improvementsCopy(locale);
-  const { open, requested } = await listForWebsite(ctx.site.id, ctx.ownerOrgId);
+  // The offer is the owner's (lib/opportunities/service.ts): an invited editor or viewer sees none, only a note.
+  const owner = ctx.access === "owner";
+  const { open, requested } = owner ? await listForWebsite(ctx.site.id, ctx.ownerOrgId) : { open: [], requested: [] };
   const all = [...open, ...requested];
   const wanted = typeof query.o === "string" ? query.o : null;
   const selected = all.find((item) => item.id === wanted) ?? open[0] ?? requested[0] ?? null;
@@ -53,7 +55,7 @@ export default async function WebsiteImprovementsPage({ params, searchParams }: 
       selected={selected}
       previewHtml={previewHtml}
       others={others}
-      canAct={ctx.access === "owner"}
+      canAct={owner}
     />
   );
 }
