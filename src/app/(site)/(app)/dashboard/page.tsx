@@ -15,6 +15,7 @@ import {
   WinsCard,
 } from "@/components/dashboard/overview-cards";
 import { PublishingCard, PublishingProgressCard, PublishingReminder } from "@/components/dashboard/publishing-center";
+import { FreeFlowNotice } from "@/components/free-plan/free-flow-notice";
 import { PendingInvitations } from "@/components/dashboard/pending-invitations";
 import { BusinessQuestions } from "@/components/dashboard/business-questions";
 import { RememberWebsite } from "@/components/dashboard/remember-website";
@@ -380,6 +381,7 @@ export default async function DashboardPage({
       {/* Quality v2: two short questions when the analysis could not tell what the business sells or where (lib/quality/questions.ts). */}
       {questions ? <BusinessQuestions websiteId={ctx.site.id} open={questions} t={t.app.quality} /> : null}
 
+      {ctx.access === "owner" ? <FreeFlowNotice websiteId={ctx.site.id} locale={locale} /> /* Free 3-article flow (12 Dec 2026) */ : null}
       {/* The next article to publish, first thing on the page (design repget-publishing-experience-v2.html). */}
       {queue ? (
         <PublishingCard websiteId={ctx.site.id} queue={queue} copy={pc} locale={locale} canAct={canAct} />

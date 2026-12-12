@@ -31,6 +31,7 @@ import { readReferralCookie } from "@/lib/referrals/cookie";
 import { getLaunchState } from "@/lib/onboarding/launch";
 import { localizeLaunchSteps } from "@/lib/onboarding/launch-copy";
 import { FreePlanIndicator } from "@/components/free-plan/free-plan-indicator";
+import { FreeUnlockHeader } from "@/components/free-plan/free-unlock-header";
 import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { websiteProjectKindOf, websiteProjectsHref } from "@/lib/website-projects/shared";
 import { isWebsiteProjectMode, latestProjectKind, lockedToolsFor } from "@/lib/website-projects/project-mode";
@@ -482,6 +483,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           ) : null}
 
           <div className="ml-auto flex items-center gap-1">
+            {selectedOwned && fallbackWebsiteId ? <FreeUnlockHeader websiteId={fallbackWebsiteId} locale={locale} /> /* Free 3-article flow (12 Dec 2026) */ : null}
             {/* Ideas and problems, straight to RepGet's team (lib/feedback). Only this language's words go to the browser. */}
             <FeedbackButton copy={FEEDBACK_COPY[locale]} locale={locale} accountEmail={session.user.email} />
             <ThemeToggle label={t.app.common.darkMode} />
