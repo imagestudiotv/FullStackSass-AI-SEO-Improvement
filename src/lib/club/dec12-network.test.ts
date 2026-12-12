@@ -68,7 +68,7 @@ describe("post photos", () => {
     const result = checkPostContent({ body: "", images });
     expect(result).toMatchObject({ ok: true, content: { imageUrl: "https://s/p0.webp" } });
     if (result.ok) expect(result.content.images[0]).toEqual({ url: "https://s/p0.webp", thumbUrl: "https://s/t0.webp", width: 1600, height: 900, alt: "A photo" });
-    const eleven = Array.from({ length: 11 }, (_, i) => ({ url: `https://s/p${i}.webp` }));
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ url: `https://s/p${i}.webp`, thumbUrl: null, width: null, height: null, alt: null }));
     expect(checkPostContent({ body: "x", images: eleven })).toEqual({ ok: false, error: "media" });
   });
 
