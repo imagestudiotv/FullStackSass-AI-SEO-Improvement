@@ -137,7 +137,13 @@ export type TodaysArticle = {
 };
 
 export type Win =
-  | { kind: "published"; title: string; at: Date; href: string }
+  /**
+   * First live this week. byRepget: a RepGet delivery reported it live (a
+   * publish log with the CMS's "publish" status). Otherwise it was found live
+   * (the live check, or a link the customer pasted - both recorded the same
+   * way, so they cannot be told apart) and only the date is shown.
+   */
+  | { kind: "published"; title: string; at: Date; href: string; byRepget: boolean }
   /** Google indexed one of the website's articles (lib/indexing). */
   | { kind: "indexed"; title: string; at: Date; href: string }
   | { kind: "links_received"; count: number; at: Date; href: string }
@@ -376,7 +382,11 @@ async function loadWins(subject: { websiteId: string; orgId: string; domain: str
   const base = `/websites/${subject.websiteId}`;
   const [published, indexed, metrics, given, audit, clicks] = await Promise.all([
     db.execute(sql`
-      select a.id, ${customerTitleOf(sql`a.id`)} as title, to_char(a.first_live_at, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at
+      select a.id, ${customerTitleOf(sql`a.id`)} as title, to_char(a.first_live_at, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') as at,
+        exists (
+          select 1 from publish_logs pl
+          where pl.article_id = a.id and pl.status = 'published' and pl.remote_status = 'publish'
+        ) as by_repget
       from articles a
       where a.website_id = ${subject.websiteId} and ${hasCustomerRevision(sql`a.id`)}
         and a.first_live_at >= ${utc(week.from)} and a.first_live_at < ${utc(week.to)}
@@ -414,7 +424,7 @@ async function loadWins(subject: { websiteId: string; orgId: string; domain: str
 
   const items: Win[] = [];
   for (const row of rowsOf(published)) {
-    items.push({ kind: "published", title: row.title as string, at: new Date(row.at as string), href: `${base}/articles/${row.id}` });
+    items.push({ kind: "published", title: row.title as string, at: new Date(row.at as string), href: `${base}/articles/${row.id}`, byRepget: row.by_repget === true });
   }
   for (const row of rowsOf(indexed)) {
     items.push({ kind: "indexed", title: row.title as string, at: new Date(row.at as string), href: `${base}/articles/${row.id}` });
