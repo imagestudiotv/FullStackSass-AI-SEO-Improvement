@@ -151,6 +151,10 @@ export type AdminAction =
   | "broadcast.sent"
   | "broadcast.returned"
   | "broadcast.cancelled"
+  /* Backlink matching v2 (lib/backlinks/v2, Dec 12 ticket). */
+  | "network.matching_settings_changed"
+  | "network.profiles_recomputed"
+  | "network.replacement_dismissed"
   /* The cash partner program (lib/partners). */
   | PartnerAuditAction;
 
