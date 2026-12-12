@@ -51,16 +51,22 @@ describe("the dashboard notice", () => {
     server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "open", written: 1 }, articles: [] });
     expect(await freeFlowNoticeState("w1")).toBeNull();
 
-    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: article("a1", "One") }, articles: [] });
+    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: article("a1", "One"), inProgress: 0 }, articles: [] });
     expect(await freeFlowNoticeState("w1")).toEqual({ kind: "waiting", title: "One", articleId: "a1" });
 
     server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "tomorrow", written: 2, article: article("a2", "Two") }, articles: [] });
     expect(await freeFlowNoticeState("w1")).toEqual({ kind: "tomorrow", title: "Two" });
 
-    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a3", "Three"), waiting: article("a3", "Three") }, articles: [] });
+    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a3", "Three"), waiting: article("a3", "Three"), inProgress: 0 }, articles: [] });
     expect(await freeFlowNoticeState("w1")).toEqual({ kind: "waiting", title: "Three", articleId: "a3" });
 
-    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a3", "Three"), waiting: null }, articles: [] });
+    // While one is being written there is nothing to say yet: no early "Tomorrow's article".
+    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: null, inProgress: 1 }, articles: [] });
+    expect(await freeFlowNoticeState("w1")).toBeNull();
+    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a2", "Two"), waiting: null, inProgress: 1 }, articles: [] });
+    expect(await freeFlowNoticeState("w1")).toBeNull();
+
+    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a3", "Three"), waiting: null, inProgress: 0 }, articles: [] });
     server.nextLockedTopic.mockResolvedValueOnce({ id: "c9", title: "Locked topic", scheduledFor: null });
     expect(await freeFlowNoticeState("w1")).toEqual({ kind: "locked", title: "Locked topic" });
     expect(server.nextLockedTopic).toHaveBeenCalledWith("w1", 3);

@@ -67,12 +67,16 @@ export type FreeFlowState =
   | { kind: "first"; written: 0 }
   /** The next article may be written now. */
   | { kind: "open"; written: number }
-  /** A written article is not live yet: nothing new until it is. */
-  | { kind: "waiting"; written: number; article: FlowArticle }
+  /**
+   * A written article is not live yet, or one is being written now: nothing
+   * new until it is live. `article` is null while the only one waiting is
+   * still being written (it has no text to publish yet).
+   */
+  | { kind: "waiting"; written: number; article: FlowArticle | null; inProgress: number }
   /** The last article went live today: the next one is written tomorrow. */
   | { kind: "tomorrow"; written: number; article: FlowArticle }
   /** The free articles are all written: a plan unlocks more. */
-  | { kind: "used_up"; written: number; last: FlowArticle | null; waiting: FlowArticle | null };
+  | { kind: "used_up"; written: number; last: FlowArticle | null; waiting: FlowArticle | null; /** Being written now: the free articles are not over until it is done (lockedSince). */ inProgress: number };
 
 /** The kinds that stop a new article from being written. */
 export const FLOW_HOLDS = ["waiting", "tomorrow", "used_up"] as const;
@@ -98,13 +102,15 @@ export function freeFlowState(
   inProgress = 0,
 ): FreeFlowState {
   const sorted = [...articles].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
-  const written = sorted.length + Math.max(0, deleted) + Math.max(0, inProgress);
+  const writing = Math.max(0, inProgress);
+  const written = sorted.length + Math.max(0, deleted) + writing;
   const waiting = sorted.find((article) => !article.live) ?? null;
   const last = sorted.at(-1) ?? null;
 
-  if (written >= FREE_FLOW_MAX_ARTICLES) return { kind: "used_up", written, last, waiting };
+  if (written >= FREE_FLOW_MAX_ARTICLES) return { kind: "used_up", written, last, waiting, inProgress: writing };
   if (written === 0) return { kind: "first", written: 0 };
-  if (waiting) return { kind: "waiting", written, article: waiting };
+  // One being written waits like a written one: a second must not start beside it (across UTC midnight too).
+  if (waiting || writing > 0) return { kind: "waiting", written, article: waiting, inProgress: writing };
   // Every written article is live: the newest decides when the next may come.
   const newest = sorted.reduce<FlowArticle | null>(
     (latest, article) => (!latest || (article.liveAt?.getTime() ?? 0) > (latest.liveAt?.getTime() ?? 0) ? article : latest),
@@ -183,6 +189,8 @@ export function lockedEmailDue(since: Date, now: Date = new Date()): number | nu
  */
 export function lockedSince(state: FreeFlowState): Date | null {
   if (state.kind !== "used_up" || !state.last) return null;
+  // The third is still being written: the free articles are not over yet (no early unlock bell or email).
+  if (state.inProgress > 0) return null;
   if (state.waiting) return new Date(state.waiting.createdAt.getTime() + 7 * DAY_MS);
   return state.last.liveAt ?? state.last.createdAt;
 }

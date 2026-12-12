@@ -52,10 +52,12 @@ export async function freeFlowNoticeState(websiteId: string): Promise<FreeFlowNo
   const flow = await readFreeFlow(websiteId);
   if (!flow) return null;
   const { state } = flow;
-  if (state.kind === "waiting") return { kind: "waiting", title: state.article.title, articleId: state.article.id };
+  // Still being written: nothing to publish yet, so nothing to say.
+  if (state.kind === "waiting") return state.article ? { kind: "waiting", title: state.article.title, articleId: state.article.id } : null;
   if (state.kind === "tomorrow") return { kind: "tomorrow", title: state.article.title };
   if (state.kind !== "used_up") return null;
   if (state.waiting) return { kind: "waiting", title: state.waiting.title, articleId: state.waiting.id };
+  if (state.inProgress > 0) return null;
   const topic = await nextLockedTopic(websiteId, state.written);
   return topic ? { kind: "locked", title: topic.title } : null;
 }

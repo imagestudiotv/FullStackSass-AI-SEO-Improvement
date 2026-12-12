@@ -63,6 +63,23 @@ describe("freeFlowState: the sequence", () => {
     expect(FREE_FLOW_MAX_ARTICLES).toBe(3);
   });
 
+  it("treats an article being written as waiting: no second one beside it, even after UTC midnight", () => {
+    const first = freeFlowState([], 0, now, 1);
+    expect(first).toEqual({ kind: "waiting", written: 1, article: null, inProgress: 1 });
+    // The first went live two days ago and the second is being written: still waiting, not open.
+    const second = freeFlowState([article("a", "2026-12-08T08:00:00Z", "2026-12-10T08:00:00Z")], 0, now, 1);
+    expect(second).toMatchObject({ kind: "waiting", written: 2, article: null, inProgress: 1 });
+  });
+
+  it("does not start the unlock reminders while the third is still being written", () => {
+    const two = [article("a", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z"), article("b", "2026-12-03T08:00:00Z", "2026-12-04T08:00:00Z")];
+    const writing = freeFlowState(two, 0, now, 1);
+    expect(writing).toMatchObject({ kind: "used_up", written: 3, waiting: null, inProgress: 1 });
+    expect(lockedSince(writing)).toBeNull();
+    const done = freeFlowState([...two, article("c", "2026-12-05T08:00:00Z", "2026-12-06T08:00:00Z")], 0, now);
+    expect(lockedSince(done)).toEqual(at("2026-12-06T08:00:00Z"));
+  });
+
   it("names the last article and any still waiting once used up", () => {
     const state = freeFlowState(
       [article("c", "2026-12-05T08:00:00Z"), article("a", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z"), article("b", "2026-12-03T08:00:00Z", "2026-12-04T08:00:00Z")],
