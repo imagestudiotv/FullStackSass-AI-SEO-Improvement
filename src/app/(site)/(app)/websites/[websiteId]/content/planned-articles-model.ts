@@ -111,7 +111,9 @@ export function overviewCounts(entries: readonly Entry<unknown>[]) {
  */
 export function quotaSegments(entries: readonly Entry<unknown>[], slots = FREE_FLOW_MAX_ARTICLES): ("done" | "ready" | "planned" | "empty")[] {
   const open = entries.filter((entry) => entry.look !== "locked").slice(0, slots);
-  const out = open.map((entry) => (entry.look === "published" ? "done" : entry.look === "ready" ? "ready" : "planned") as "done" | "ready" | "planned");
+  const out: ("done" | "ready" | "planned" | "empty")[] = open.map((entry) =>
+    entry.look === "published" ? "done" : entry.look === "ready" ? "ready" : "planned",
+  );
   while (out.length < slots) out.push("empty");
   return out;
 }
