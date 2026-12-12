@@ -21,6 +21,18 @@ import { downloadUrl } from "./logic";
  * Each is shown only while its Admin switch is on (the window decides).
  */
 
+/**
+ * The words for what one of these parts' actions answered: the alt text's
+ * problems and the codes only they answer (lib/i18n/dec12-s5.ts), else the
+ * part's own failure.
+ */
+export function formatsErrorText(copy: SocialFormatsCopy, result: { ok: boolean; error?: string } | null, fallback: string): string {
+  const code = result && !result.ok ? result.error : undefined;
+  if (code && code in copy.alt.problems) return copy.alt.problems[code as keyof SocialFormatsCopy["alt"]["problems"]];
+  if (code && code in copy.errors) return copy.errors[code as keyof SocialFormatsCopy["errors"]];
+  return fallback;
+}
+
 /** A toast this window needs comes at the top: the window's foot is at the bottom (publish-popup.tsx). */
 const IN_WINDOW = { position: "top-center" } as const;
 
@@ -113,7 +125,7 @@ export function PinBoardPicker(props: { websiteId: string; canEdit: boolean; cop
         props.onBoard?.(board);
       } else {
         setState((old) => ({ ...old, board: before }));
-        toast.error(copy.board.failed, IN_WINDOW);
+        toast.error(formatsErrorText(copy, result, copy.board.failed), IN_WINDOW);
       }
     });
   }
@@ -160,7 +172,7 @@ export function SlideshowDownload(props: { websiteId: string; ideaId: string; ti
     start(async () => {
       const result = await makeVideoSlideshow(props.websiteId, props.ideaId).catch(() => null);
       if (result?.ok) setUrl(result.data.url);
-      else toast.error(copy.slideshow.failed, IN_WINDOW);
+      else toast.error(formatsErrorText(copy, result, copy.slideshow.failed), IN_WINDOW);
     });
   }
   return (

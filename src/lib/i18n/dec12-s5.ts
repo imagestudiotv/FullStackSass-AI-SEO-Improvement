@@ -34,6 +34,12 @@ export type SocialFormatsCopy = {
   /** How slides go to a platform, shown in its tab and under Auto publish. */
   slides: { x: string; bluesky: string; threads: string; linkedin: string; youtube: string };
   failed: string;
+  /**
+   * The codes only these parts answer (lib/video/publish-actions.ts
+   * PublishError): the videos page's copy check (videos/shared.tsx) counts
+   * them, with alt.problems, as worded.
+   */
+  errors: { not_available: string; slideshow_failed: string };
 };
 
 export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
@@ -74,6 +80,10 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       youtube: "YouTube gets the slides as a slideshow Short.",
     },
     failed: "This did not work. Try again.",
+    errors: {
+      not_available: "This is not switched on yet.",
+      slideshow_failed: "The slideshow video could not be made. Try again in a few minutes.",
+    },
   },
   es: {
     alt: {
@@ -112,6 +122,10 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       youtube: "YouTube recibe las diapositivas como un Short de presentación.",
     },
     failed: "No ha funcionado. Inténtalo de nuevo.",
+    errors: {
+      not_available: "Esta función aún no está activada.",
+      slideshow_failed: "No se pudo crear el vídeo de diapositivas. Inténtalo de nuevo en unos minutos.",
+    },
   },
   fr: {
     alt: {
@@ -150,6 +164,10 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       youtube: "YouTube reçoit les diapositives sous forme de Short diaporama.",
     },
     failed: "Cela n'a pas fonctionné. Réessayez.",
+    errors: {
+      not_available: "Cette fonction n'est pas encore activée.",
+      slideshow_failed: "La vidéo diaporama n'a pas pu être créée. Réessayez dans quelques minutes.",
+    },
   },
   it: {
     alt: {
@@ -188,6 +206,10 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       youtube: "YouTube riceve le slide come uno Short slideshow.",
     },
     failed: "Non ha funzionato. Riprova.",
+    errors: {
+      not_available: "Questa funzione non è ancora attiva.",
+      slideshow_failed: "Non è stato possibile creare il video slideshow. Riprova tra qualche minuto.",
+    },
   },
   de: {
     alt: {
@@ -226,6 +248,10 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       youtube: "YouTube erhält die Folien als Diashow-Short.",
     },
     failed: "Das hat nicht funktioniert. Versuche es noch einmal.",
+    errors: {
+      not_available: "Diese Funktion ist noch nicht eingeschaltet.",
+      slideshow_failed: "Das Diashow-Video konnte nicht erstellt werden. Versuche es in ein paar Minuten noch einmal.",
+    },
   },
   ro: {
     alt: {
@@ -264,5 +290,9 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       youtube: "YouTube primește slide-urile ca un Short de prezentare.",
     },
     failed: "Nu a funcționat. Încearcă din nou.",
+    errors: {
+      not_available: "Această funcție nu este încă activată.",
+      slideshow_failed: "Videoul de prezentare nu a putut fi creat. Încearcă din nou peste câteva minute.",
+    },
   },
 };

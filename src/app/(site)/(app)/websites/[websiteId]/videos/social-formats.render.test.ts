@@ -16,7 +16,7 @@ import { format } from "@/lib/i18n/format";
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
 vi.mock("@/lib/video/publish-actions", () => ({ chooseVideoPinterestBoard: vi.fn(), makeVideoSlideshow: vi.fn(), videoPinterestBoards: vi.fn() }));
 
-import { PinAltField, PinBoardPicker, SlideshowDownload, slidesNote } from "./social-formats";
+import { formatsErrorText, PinAltField, PinBoardPicker, SlideshowDownload, slidesNote } from "./social-formats";
 
 /** Text as React writes it into the markup. */
 const html = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
@@ -92,5 +92,16 @@ describe("how slides go to each platform", () => {
     expect(slidesNote("linkedin", 7, copy)).toBe(copy.slides.linkedin);
     expect(slidesNote("youtube", 7, copy)).toBe(copy.slides.youtube);
     expect(slidesNote("pinterest", 7, copy)).toBeNull();
+  });
+});
+
+describe("what an action answered, in words", () => {
+  it.each(LOCALES)("names the alt text's problem or the switch, else the part's failure, in %s", (locale) => {
+    const copy = SOCIAL_FORMATS_COPY[locale];
+    expect(formatsErrorText(copy, { ok: false, error: "has_link" }, copy.failed)).toBe(copy.alt.problems.has_link);
+    expect(formatsErrorText(copy, { ok: false, error: "not_available" }, copy.failed)).toBe(copy.errors.not_available);
+    expect(formatsErrorText(copy, { ok: false, error: "slideshow_failed" }, copy.failed)).toBe(copy.errors.slideshow_failed);
+    expect(formatsErrorText(copy, { ok: false, error: "view_only" }, copy.board.failed)).toBe(copy.board.failed);
+    expect(formatsErrorText(copy, null, copy.slideshow.failed)).toBe(copy.slideshow.failed);
   });
 });

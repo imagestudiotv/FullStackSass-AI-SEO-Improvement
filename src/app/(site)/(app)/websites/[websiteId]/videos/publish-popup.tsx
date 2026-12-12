@@ -29,7 +29,7 @@ import { cleanTags, parseTags, suggestedTags, tagsLength, YOUTUBE_TAGS_MAX } fro
 
 import { downloadUrl, manualPlatforms, openPlatformUrl, platformText, postedOn } from "./logic";
 import { reelFrames } from "./preview";
-import { PinAltField, PinBoardPicker, SlideshowDownload, slidesNote } from "./social-formats";
+import { formatsErrorText, PinAltField, PinBoardPicker, SlideshowDownload, slidesNote } from "./social-formats";
 import { errorText, noteText, opportunitiesHref, platformName, startWith, type IdeaView, type Run, type T, type VideoAccountView, xWords } from "./shared";
 
 type Mode = "manual" | "auto" | "save";
@@ -138,7 +138,7 @@ export function PublishPopup(props: {
     setSavedAlt(clean);
     const result = await saveVideoAltText(websiteId, idea.id, clean).catch(() => null);
     if (result?.ok) toast.success(SOCIAL_FORMATS_COPY[props.locale].alt.saved, IN_WINDOW);
-    else toast.error(SOCIAL_FORMATS_COPY[props.locale].failed, IN_WINDOW);
+    else toast.error(formatsErrorText(SOCIAL_FORMATS_COPY[props.locale], result, SOCIAL_FORMATS_COPY[props.locale].failed), IN_WINDOW);
   }
   const pin: PinState = { alt, onAlt: setAlt, onAltDone: () => void saveAlt(), suggested: savedAlt === null && alt === fallbackAlt };
   function close(reason: CloseReason) {
