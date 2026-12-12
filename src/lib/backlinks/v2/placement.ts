@@ -77,7 +77,7 @@ export function articleParagraphs(html: string): Paragraph[] {
 /** The paragraph (index) a link to `url` sits in, or null. */
 export function paragraphOfLink(html: string, url: string): number | null {
   const $ = cheerio.load(html, null, false);
-  const blocks = $("p, li").toArray();
+  const blocks: AnyNode[] = $("p, li").toArray();
   const link = $("a")
     .toArray()
     .find((a) => $(a).attr("href") === url);

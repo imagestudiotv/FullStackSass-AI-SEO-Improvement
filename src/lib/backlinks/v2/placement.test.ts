@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { linkPhrase } from "@/lib/articles/link-guard";
 
+import type { AnchorUse } from "./anchors";
 import { articleParagraphs, paragraphOfLink, paragraphRelevance, suggestPlacement, targetKeywords, type TargetPage } from "./placement";
 
 /** Backlink matching v2: the link goes only into the most relevant paragraph. */
@@ -25,7 +26,7 @@ const whitening: TargetPage = {
   headings: ["Is whitening safe for enamel?"],
 };
 
-const input = (targets: TargetPage[] = [whitening], history = () => []) => ({
+const input = (targets: TargetPage[] = [whitening], history: () => AnchorUse[] = () => []) => ({
   brandName: "Bright Smile",
   domain: "bright-smile.test",
   topics: [{ term: "dental", weight: 0.5 }, { term: "dentist", weight: 0.5 }],
