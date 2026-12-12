@@ -17,6 +17,7 @@ import { Notice } from "@/components/workspace/notice";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { addVideoMedia, removeVideoMedia, resetVideoSettingsAction, saveVideoProfileAction, saveVideoSettingsAction } from "@/lib/video/actions";
+import { videoPlatformOffered } from "@/lib/social/capabilities";
 import {
   AUDIO_MODES,
   CAPTION_STYLES,
@@ -606,6 +607,8 @@ function PublishingPane(props: {
   // The month's X budget is RepGet's own: not the customer's to read about, and it comes back by itself.
   const xMessage = props.publishing.x.available || props.publishing.x.reason === "limit_reached" ? null : xWords(t, props.publishing);
   const linkedinNoTarget = props.publishing.linkedin.connected && !props.publishing.linkedin.target;
+  // Bluesky and Threads only with the Admin switch social_formats_v2 (2026-12-12; lib/social/capabilities.ts).
+  const offered = VIDEO_PLATFORMS.filter((platform) => videoPlatformOffered(platform, Boolean(props.publishing.formats?.formatsV2)));
   // Frequency: a customer on automatic posting from before 2026-11-12 keeps "as videos are made" until they choose.
   const legacy = props.settings.frequency === null;
 
@@ -615,7 +618,7 @@ function PublishingPane(props: {
       <Block title={t.accounts} body={t.accountsBody}>
         {!props.bundle ? <Notice tone="warning">{t.notConfigured}</Notice> : null}
         <ul className="divide-y">
-          {VIDEO_PLATFORMS.map((platform) => {
+          {offered.map((platform) => {
             const account = props.accounts.find((row) => row.platform === platform);
             const board = VIDEO_PLATFORM_SPECS[platform].board;
             const x = platform === "x";
@@ -696,7 +699,7 @@ function PublishingPane(props: {
       <Block title={t.platforms} body={s.platformsBody}>
         <Checks<VideoPlatform>
           legend={t.platforms}
-          options={VIDEO_PLATFORMS}
+          options={offered}
           checked={form.platforms}
           label={(platform) => VIDEO_PLATFORM_SPECS[platform].name}
           onChange={(platform, on) => set("platforms", props.toggle(form.platforms, platform, on))}

@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { articles, socialAccounts, socialTeams, videoIdeas, websites } from "@/lib/db/schema";
 import { liveArticleUrl } from "@/lib/publishing/live-address";
 import { inWarmup } from "@/lib/social/accounts";
+import { CAPABILITIES, pinAltText, splitSlides, SWITCHES_OFF, videoPlatformOffered, type SocialFormatSwitches } from "@/lib/social/capabilities";
+import { readSocialFormatSwitches } from "@/lib/social/format-switches";
 import { BundleError, createMultiPost, getPost, isBundleConfigured, tiktokPostSettings, uploadFromUrl, uploadMediaFromUrl, type BundlePost } from "@/lib/social/bundle";
 
 import { compatibility, emptyDestination, fitCaption, postedPlatforms, readDestinations, type DestinationCode } from "./destinations";
@@ -24,6 +26,7 @@ import { plainText } from "./editorial-images";
 import { makeNoMusicVersion } from "./make";
 import { isAudioRefusal, musicSoundInfo, nativeAudioApplies, readNativeAudio } from "./native-audio";
 import { nextPublishTime, releaseScheduleSlot, reviewBlocksAutoPublish } from "./schedule";
+import { makeSlideshowVersion, SLIDESHOW_CLAIM_MS } from "./slideshow";
 import { chargeXSpend, releaseXSpend, reserveXSpend, trackXPost, xPostCostUsd, xSpendKey, xVideoStatus } from "./x-spend";
 
 /**
@@ -98,16 +101,21 @@ export async function publishTargets(
   wanted: string[],
   video: { format: VideoFormat; durationSeconds: number | null },
   now: Date = new Date(),
+  /** The Admin switches (lib/social/capabilities.ts): off, Bluesky and Threads are no destinations and slides go where they went before. */
+  switches: SocialFormatSwitches = SWITCHES_OFF,
 ): Promise<{ targets: PublishTarget[]; noBoard: VideoPlatform[]; skipped: Partial<Record<VideoPlatform, DestinationCode>> }> {
   const accounts = await db.select().from(socialAccounts).where(eq(socialAccounts.websiteId, websiteId));
-  const chosen = [...new Set(wanted)].filter(isVideoPlatform);
+  const valid = [...new Set(wanted)].filter(isVideoPlatform);
+  const chosen = valid.filter((platform) => videoPlatformOffered(platform, switches.formatsV2));
   // X with its limit used up is still a destination: its reservation says so (x_limit_reached), not "not configured".
   const x = chosen.includes("x") ? await xVideoStatus(now) : null;
   const xAvailable = Boolean(x && (x.available || x.reason === "limit_reached"));
-  const { problems } = compatibility({ format: video.format, duration: video.durationSeconds, platforms: chosen, xAvailable });
+  const { problems } = compatibility({ format: video.format, duration: video.durationSeconds, platforms: chosen, xAvailable, formatsV2: switches.formatsV2 });
   const targets: PublishTarget[] = [];
   const noBoard: VideoPlatform[] = [];
   const skipped: Partial<Record<VideoPlatform, DestinationCode>> = {};
+  // Chosen while social_formats_v2 was on (Threads, Bluesky), and it is off now: left out with the reason, not silently.
+  for (const platform of valid.filter((item) => !chosen.includes(item))) skipped[platform] = "not_available";
   for (const platform of chosen) {
     const account = accounts.find((row) => row.platform === platform);
     const spec = VIDEO_PLATFORM_SPECS[platform];
@@ -158,6 +166,11 @@ export type PlatformDataInput = {
    * (TikTok takes only that). Null for a carousel, a Story, or no cover.
    */
   cover?: VideoCover | null;
+  /**
+   * The Pin's alt text (Pinterest, any Pin) and a Bluesky video's (videoAlt):
+   * only while the Admin switch allows it; null or absent sends none, as before.
+   */
+  altText?: string | null;
 };
 
 export type VideoCover = { url: string; hosted: string | null };
@@ -180,6 +193,7 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
         description: caption.slice(0, VIDEO_PLATFORM_SPECS.pinterest.captionMax),
         uploadIds,
         ...(input.link ? { link: input.link } : {}),
+        ...(input.altText ? { altText: [...input.altText].slice(0, CAPABILITIES.pinterest.altText.max).join("") } : {}),
         ...(cover ? { thumbnail: cover.url } : {}),
       };
     case "instagram":
@@ -229,6 +243,8 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
       };
     }
     case "linkedin":
+      // Slides (2026-12-12): a multi-image post of up to 10 pictures (bundle.social's documented way; no document post).
+      if (carousel) return { text: fitCaption(caption, VIDEO_PLATFORM_SPECS.linkedin.captionMax), uploadIds: splitSlides("linkedin", uploadIds).first, privacy: "PUBLIC" };
       // One video (LinkedIn: 3 s to 30 min, 2 GB), text up to 3,000; no link with media; public.
       return {
         text: fitCaption(caption, VIDEO_PLATFORM_SPECS.linkedin.captionMax),
@@ -237,10 +253,41 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
         privacy: "PUBLIC",
         ...(cover ? { thumbnail: cover.url } : {}),
       };
-    case "x":
+    case "x": {
       // One video, 280 characters with the hashtags, and never a link: X bills a post with a URL about 13 times more.
-      return { text: fitCaption(stripLinks(caption), VIDEO_PLATFORM_SPECS.x.captionMax), uploadIds: uploadIds.slice(0, 1) };
+      const text = fitCaption(stripLinks(caption), VIDEO_PLATFORM_SPECS.x.captionMax);
+      if (!carousel) return { text, uploadIds: uploadIds.slice(0, 1) };
+      // Slides (2026-12-12): 4 pictures a post, the rest as a thread of replies, numbered (bundle.social data.TWITTER.thread).
+      const { first, replies } = splitSlides("x", uploadIds);
+      const total = replies.length + 1;
+      return replies.length > 0 ? { text, uploadIds: first, thread: replies.map((ids, index) => ({ text: xThreadText(index + 2, total), uploadIds: ids })) } : { text, uploadIds: first };
+    }
+    case "threads":
+      // Threads (2026-12-12): one video, or up to 10 pictures (bundle.social); 500 characters.
+      return { text: fitCaption(caption, VIDEO_PLATFORM_SPECS.threads.captionMax), uploadIds: carousel ? splitSlides("threads", uploadIds).first : uploadIds.slice(0, 1) };
+    case "bluesky":
+      // Bluesky (2026-12-12): one video with its alt text, or the first 4 pictures (no thread through bundle.social); 300 characters.
+      return carousel
+        ? { text: fitCaption(caption, VIDEO_PLATFORM_SPECS.bluesky.captionMax), uploadIds: splitSlides("bluesky", uploadIds).first }
+        : {
+            text: fitCaption(caption, VIDEO_PLATFORM_SPECS.bluesky.captionMax),
+            uploadIds: uploadIds.slice(0, 1),
+            ...(input.altText ? { videoAlt: input.altText } : {}),
+          };
   }
+}
+
+/** The warning on X when its first post is live and a reply of its thread of slides was refused. */
+export const X_THREAD_PARTLY = "Posted, but part of the thread was not";
+
+/** A reply in an X thread of slides: its place, "2/3" (X wants some text with the pictures). */
+export const xThreadText = (position: number, total: number) => `${position}/${total}`;
+
+/** What an X post costs to reserve: one post, or the post and each reply of a thread of slides. */
+export function xPostsCostUsd(text: string, format: VideoFormat, slides: number): number {
+  if (format !== "carousel") return xPostCostUsd(text);
+  const { replies } = splitSlides("x", Array.from({ length: slides }, (_, index) => index));
+  return xPostCostUsd(text) + replies.reduce((sum, _, index) => sum + xPostCostUsd(xThreadText(index + 2, replies.length + 1)), 0);
 }
 
 /**
@@ -339,7 +386,9 @@ function summary(destinations: Destinations, extraNotes: string[] = []): string[
   const failures = (Object.keys(destinations) as VideoPlatform[])
     .filter((platform) => destinations[platform]?.status === "failed")
     .map((platform) => `${VIDEO_PLATFORM_SPECS[platform].name}: ${destinations[platform]?.error ?? "not published"}`);
-  return [...notes, ...failures];
+  // X posted with part of its thread refused (settle): said, though the post is live.
+  const warnings = destinations.x?.status === "posted" && destinations.x.error ? [`X: ${destinations.x.error}`] : [];
+  return [...notes, ...failures, ...warnings];
 }
 
 /**
@@ -391,7 +440,8 @@ export async function publishVideo(
   }
 
   const durationSeconds = row.durationMs ? row.durationMs / 1000 : null;
-  const { targets, noBoard, skipped } = await publishTargets(row.websiteId, wanted, { format, durationSeconds }, now);
+  const switches = await readSocialFormatSwitches();
+  const { targets, noBoard, skipped } = await publishTargets(row.websiteId, wanted, { format, durationSeconds }, now, switches);
   for (const [platform, code] of Object.entries(skipped) as [VideoPlatform, DestinationCode][]) {
     destinations[platform] = { ...(destinations[platform] ?? emptyDestination()), status: "skipped", error: code };
   }
@@ -442,8 +492,25 @@ export async function publishVideo(
       if (!instagramFile) mark("instagram", { status: "failed", error: "native_audio_file", attempts: attempt("instagram") });
     }
   }
-  const sendable = open.filter((target) => !(target.platform === "instagram" && useNative && !instagramFile));
+  // Slides to YouTube (2026-12-12): the slideshow Short, made now when missing; without it YouTube alone fails.
+  let slideshowFile: string | null = null;
+  if (format === "carousel" && open.some((target) => target.platform === "youtube")) {
+    slideshowFile =
+      row.slideshowUrl ??
+      // A render already under way (the manual button) is waited for, not repeated (slideshow.ts claim).
+      (await makeSlideshowVersion(row.id, { waitMs: SLIDESHOW_CLAIM_MS }).catch((error) => {
+        console.error("[video] the slideshow could not be made", { id, error });
+        return null;
+      }));
+    if (!slideshowFile) mark("youtube", { status: "failed", error: "The slideshow video could not be made", attempts: attempt("youtube") });
+  }
+  const sendable = open.filter(
+    (target) => !(target.platform === "instagram" && useNative && !instagramFile) && !(target.platform === "youtube" && format === "carousel" && !slideshowFile),
+  );
   const together = sendable.filter((target) => target.platform !== "x");
+  // A Pin's alt text and a Bluesky video's, only with the switch pinterest_alt_text (where the window shows it to edit): the one written or edited, else (Pinterest) from its title.
+  const pinAlt = switches.pinterestAlt ? pinAltText(row.altText, title) : null;
+  const altFor = (platform: VideoPlatform) => (!switches.pinterestAlt ? null : platform === "pinterest" ? pinAlt : platform === "bluesky" ? row.altText : null);
   const x = sendable.find((target) => target.platform === "x");
 
   let mainPostId: string | null = null;
@@ -453,6 +520,7 @@ export async function publishVideo(
       const uploadIds: string[] = [];
       for (const file of files) uploadIds.push(await uploadFromUrl(teamId, file));
       const instagramUploads = instagramFile ? [await uploadFromUrl(teamId, instagramFile)] : null;
+      const slideshowUploads = slideshowFile && together.some((target) => target.platform === "youtube") ? [await uploadFromUrl(teamId, slideshowFile)] : null;
       const pinLink = together.some((target) => target.platform === "pinterest" && !target.warmup) ? await pinTarget(row) : null;
       const cover = await videoCover(teamId, row, format, together);
       const dataFor = async (withCover: boolean) => {
@@ -460,7 +528,7 @@ export async function publishVideo(
         for (const { platform, board, warmup } of together) {
           data[VIDEO_PLATFORM_SPECS[platform].bundleType] = await platformData(platform, {
             teamId,
-            uploadIds: platform === "instagram" && instagramUploads ? instagramUploads : uploadIds,
+            uploadIds: platform === "instagram" && instagramUploads ? instagramUploads : platform === "youtube" && slideshowUploads ? slideshowUploads : uploadIds,
             caption: row.caption,
             title,
             format,
@@ -470,6 +538,7 @@ export async function publishVideo(
             nativeAudio: platform === "instagram" && instagramUploads ? nativeAudio : null,
             // A platform trying again goes without the cover, in case the cover was what it refused.
             cover: withCover && attempt(platform) === 1 ? cover : null,
+            altText: altFor(platform),
           });
         }
         return data;
@@ -502,13 +571,16 @@ export async function publishVideo(
     const tries = attempt("x");
     const key = xSpendKey(id, tries);
     const xText = fitCaption(stripLinks(row.caption), VIDEO_PLATFORM_SPECS.x.captionMax);
-    const reservation = await reserveXSpend({ key, websiteId: row.websiteId, ideaId: id, amountUsd: xPostCostUsd(xText), now });
+    // A thread of slides is a post and its replies: each one is billed (2026-12-12).
+    const reservation = await reserveXSpend({ key, websiteId: row.websiteId, ideaId: id, amountUsd: xPostsCostUsd(xText, format, files.length), now });
     if (!reservation.ok) {
       mark("x", { status: "skipped", error: reservation.reason === "limit_reached" ? "x_limit_reached" : "x_not_configured" });
     } else {
       try {
         if (files.length === 0) throw new Error("The video file is missing");
-        const uploadIds = [await uploadFromUrl(teamId, files[0])];
+        const xFiles = format === "carousel" ? (({ first, replies }) => [...first, ...replies.flat()])(splitSlides("x", files)) : files.slice(0, 1);
+        const uploadIds: string[] = [];
+        for (const file of xFiles) uploadIds.push(await uploadFromUrl(teamId, file));
         const data = { TWITTER: await platformData("x", { teamId, uploadIds, caption: row.caption, title, format, language: row.language, board: null, link: null, nativeAudio: null }) };
         const post = await createMultiPost({ teamId, data, title: row.title, referenceKey: `video:${id}:x:${tries}`, now });
         posts.set(post.id, post);
@@ -575,15 +647,23 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>): Pr
       const external = post.externalData?.[type];
       const refusal = post.errors?.[type] ?? null;
       const state = destinations[platform]!;
+      /*
+        X with its first post live (2026-12-12): a thread of slides whose reply
+        was refused is still posted - bundle.social reports the post's own id in
+        externalData.TWITTER and the refusal in errors.TWITTER, nothing per
+        reply - so it is kept as posted with a warning, charged, and never sent
+        again (a retry would post the first tweet twice).
+      */
+      const partial = platform === "x" && post.status !== "POSTED" && Boolean(external?.id) && Boolean(refusal);
       // On a POSTED post with the platform's id, its error is a warning (bundle.social: Instagram's dropped tags).
-      const failed = post.status === "POSTED" ? !external?.id && Boolean(refusal) : Boolean(refusal) || !external?.id;
+      const failed = partial ? false : post.status === "POSTED" ? !external?.id && Boolean(refusal) : Boolean(refusal) || !external?.id;
       if (failed) {
         const reason = refusal ?? post.error ?? "The platform did not publish this video";
         const audio = platform === "instagram" && nativeAudio && isAudioRefusal(reason);
         if (!audio) await pause(row.websiteId, platform, reason, now);
         destinations[platform] = { ...state, status: "failed", error: short(reason) };
       } else {
-        destinations[platform] = { ...state, status: "posted", url: external?.permalink ?? null, error: null };
+        destinations[platform] = { ...state, status: "posted", url: external?.permalink ?? null, error: partial ? short(`${X_THREAD_PARTLY}: ${refusal}`) : null };
       }
       if (platform === "x") await settleXSpend(row, destinations[platform]!, failed);
     }

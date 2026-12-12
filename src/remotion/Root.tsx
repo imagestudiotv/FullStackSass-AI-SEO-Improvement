@@ -3,12 +3,16 @@ import { Composition, Still, type CalculateMetadataFunction } from "remotion";
 import { REEL, SLIDE, silentTiming, type ReelProps, type VideoScript } from "../lib/video/formats";
 import { Reel } from "./Reel";
 import { Slide, type SlideProps } from "./Slide";
+import { SlidesShort } from "./SlidesShort";
+import { SLIDES_SHORT, slidesShortTimeline, type SlidesShortProps } from "./slides-short";
 import { reelTiming } from "./timing";
 
 /**
  * The compositions the renderer and Remotion Studio see: "Reel" (9:16 video)
  * and "Slide" (one 4:5 carousel image, chosen by `index`). The sample props
  * are a fictional SEO agency, so Studio and test renders have something to show.
+ * "SlidesShort" (2026-12-12): a carousel's slides as a 9:16 slideshow video
+ * for YouTube (lib/video/slideshow.ts).
  */
 
 const SAMPLE_SCRIPT: VideoScript = {
@@ -55,6 +59,12 @@ export const SAMPLE_REEL: ReelProps = {
   captions: true,
 };
 
+const SAMPLE_SLIDES_SHORT: SlidesShortProps = { slides: [], music: null };
+
+const slidesShortMetadata: CalculateMetadataFunction<SlidesShortProps> = ({ props }) => ({
+  durationInFrames: slidesShortTimeline(props.slides.length, SLIDES_SHORT.fps).durationInFrames,
+});
+
 const reelMetadata: CalculateMetadataFunction<ReelProps> = ({ props }) => ({
   durationInFrames: reelTiming(props, REEL.fps).durationInFrames,
 });
@@ -70,6 +80,16 @@ export const RemotionRoot = () => (
       durationInFrames={reelTiming(SAMPLE_REEL, REEL.fps).durationInFrames}
       defaultProps={SAMPLE_REEL}
       calculateMetadata={reelMetadata}
+    />
+    <Composition
+      id="SlidesShort"
+      component={SlidesShort}
+      width={SLIDES_SHORT.width}
+      height={SLIDES_SHORT.height}
+      fps={SLIDES_SHORT.fps}
+      durationInFrames={slidesShortTimeline(1, SLIDES_SHORT.fps).durationInFrames}
+      defaultProps={SAMPLE_SLIDES_SHORT}
+      calculateMetadata={slidesShortMetadata}
     />
     <Still id="Slide" component={Slide} width={SLIDE.width} height={SLIDE.height} defaultProps={{ ...SAMPLE_REEL, index: 0 } satisfies SlideProps} />
   </>
