@@ -1,5 +1,6 @@
 import { emailButton, emailFallback, emailLayout, emailNote, emailText, escapeHtml } from "@/lib/email/layout";
 import { NETWORK_EMAIL_COPY, type NetworkEmailCopy } from "@/lib/club/email-copy";
+import { OPPORTUNITY_EMAIL_COPY, type OpportunityEmailCopy } from "@/lib/i18n/dec12-s4";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { TRIAL_DAYS } from "@/lib/plans/features";
@@ -48,6 +49,8 @@ export const LIFECYCLE_KINDS = [
   "network_profile_live",
   "network_upvote",
   "network_dofollow_offer",
+  // A website improvement RepGet found (lib/opportunities; copy in lib/i18n/dec12-s4.ts).
+  "website_opportunity",
 ] as const;
 
 export type LifecycleKind = (typeof LIFECYCLE_KINDS)[number];
@@ -84,6 +87,7 @@ export const ESSENTIAL: Record<LifecycleKind, boolean> = {
   network_profile_live: true,
   network_upvote: false,
   network_dofollow_offer: false,
+  website_opportunity: false,
 };
 
 /** What each email says about itself, by kind. */
@@ -172,7 +176,19 @@ export type LifecycleEmail =
       hideUrl: string;
     }
   | { kind: "network_upvote"; name: string; profilePath: string; count: number; total: number }
-  | { kind: "network_dofollow_offer"; name: string; domain: string };
+  | { kind: "network_dofollow_offer"; name: string; domain: string }
+  | {
+      kind: "website_opportunity";
+      websiteId: string;
+      opportunityId: string;
+      domain: string;
+      headline: string;
+      problem: string;
+      solution: string;
+      /** An absolute picture address (signed, long-lived) of the before/after; null for none. */
+      imageUrl: string | null;
+      imageAlt: string;
+    };
 
 type BaseCopy = {
   greeting: string;
@@ -285,7 +301,7 @@ type BaseCopy = {
   };
 };
 
-type Copy = BaseCopy & NetworkEmailCopy;
+type Copy = BaseCopy & NetworkEmailCopy & OpportunityEmailCopy;
 
 const BASE_COPY: Record<Locale, BaseCopy> = {
   en: {
@@ -1347,7 +1363,7 @@ const BASE_COPY: Record<Locale, BaseCopy> = {
 };
 
 export const LIFECYCLE_COPY: Record<Locale, Copy> = Object.fromEntries(
-  LOCALES.map((locale) => [locale, { ...BASE_COPY[locale], ...NETWORK_EMAIL_COPY[locale] }]),
+  LOCALES.map((locale) => [locale, { ...BASE_COPY[locale], ...NETWORK_EMAIL_COPY[locale], ...OPPORTUNITY_EMAIL_COPY[locale] }]),
 ) as Record<Locale, Copy>;
 
 export type LifecycleContext = {
@@ -1374,6 +1390,8 @@ type Parts = {
   closing?: string[];
   /** A link written out in the body (an article's live address). */
   link?: { label: string; href: string };
+  /** A picture after the paragraphs (the website improvement's before/after), with its caption. */
+  image?: { src: string; alt: string; caption: string };
   button: { label: string; path: string };
 };
 
@@ -1660,6 +1678,19 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
         button: { label: c.button, path: "/network/profile" },
       };
     }
+    case "website_opportunity": {
+      const c = copy.website_opportunity;
+      const values = { domain: email.domain, headline: email.headline, solution: email.solution };
+      return {
+        subject: format(c.subject, values),
+        heading: format(c.heading, values),
+        preheader: format(c.preheader, values),
+        paragraphs: [format(c.intro, values), email.headline, email.problem],
+        closing: [format(c.solution, values)],
+        image: email.imageUrl ? { src: email.imageUrl, alt: email.imageAlt, caption: c.picture } : undefined,
+        button: { label: c.button, path: `/websites/${encodeURIComponent(email.websiteId)}/improvements?o=${encodeURIComponent(email.opportunityId)}` },
+      };
+    }
   }
 }
 
@@ -1685,6 +1716,11 @@ export function renderLifecycleEmail(email: LifecycleEmail, context: LifecycleCo
       ...part.paragraphs.map((paragraph) => emailText(escapeHtml(paragraph))),
       part.facts?.length ? emailText(part.facts.map((fact) => `&bull; ${escapeHtml(fact)}`).join("<br>")) : "",
       ...(part.closing ?? []).map((paragraph) => emailText(escapeHtml(paragraph))),
+      part.image
+        ? emailText(
+            `${escapeHtml(part.image.caption)}<br><a href="${escapeHtml(href)}"><img src="${escapeHtml(part.image.src)}" alt="${escapeHtml(part.image.alt)}" width="520" style="display:block;width:100%;max-width:520px;height:auto;margin-top:8px;border:1px solid #e4e4e7;border-radius:8px;"></a>`,
+          )
+        : "",
       part.link
         ? emailText(
             `${escapeHtml(part.link.label)}<br><a href="${escapeHtml(part.link.href)}" style="color:#3f3f46;word-break:break-all;">${escapeHtml(part.link.href)}</a>`,

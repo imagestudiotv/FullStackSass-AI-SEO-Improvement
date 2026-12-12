@@ -55,6 +55,17 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
   network_profile_live: { kind: "network_profile_live", name: "Acme", profilePath: "/@acme", hideUrl: "https://app.test/network/hide/token" },
   network_upvote: { kind: "network_upvote", name: "Acme", profilePath: "/@acme", count: 2, total: 5 },
   network_dofollow_offer: { kind: "network_dofollow_offer", name: "Acme", domain: "acme.com" },
+  website_opportunity: {
+    kind: "website_opportunity",
+    websiteId: "w1",
+    opportunityId: "o1",
+    domain: "acme.com",
+    headline: "Your visitors have nowhere to read about you",
+    problem: "acme.com has no blog.",
+    solution: "A blog section on the homepage.",
+    imageUrl: "https://app.test/api/opportunities/image?id=o1&role=after&token=t",
+    imageAlt: "Before and after",
+  },
 };
 
 describe("lifecycle email copy", () => {

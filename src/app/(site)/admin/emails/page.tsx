@@ -32,6 +32,7 @@ const KIND_ADMIN: Record<LifecycleKind, { label: string; when: string }> = {
   network_profile_live: { label: "Network profile is live (hide link)", when: "Once per workspace, when the Network backfill creates its first profile; carries the one-click hide link." },
   network_upvote: { label: "Network: new upvotes", when: "At most once a day per Network profile, after it received upvotes (the team's included)." },
   network_dofollow_offer: { label: "Network: get a dofollow link (day 2)", when: "Once per Network profile without a paid plan, from its website's second day (existing ones: once)." },
+  website_opportunity: { label: "Website improvement found", when: "Once per opportunity RepGet found (Admin -> Opportunities), at most one per website every 7 days." },
 };
 
 /**
