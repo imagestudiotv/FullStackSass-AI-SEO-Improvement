@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { ARTICLE_BODY_CLASSES } from "@/app/(site)/(app)/websites/[websiteId]/articles/[articleId]/article-preview";
+import { ARTICLE_BODY_CLASSES } from "@/app/(site)/(app)/websites/[websiteId]/articles/[articleId]/article-body-classes";
 import { getBlogRewrite } from "@/lib/admin/blog-rewrite";
 import { blogLocale, blogPath } from "@/lib/blog/locale";
 import type { RewrittenText } from "@/lib/blog/rewrite/fields";
