@@ -51,6 +51,7 @@ import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { websiteMarket } from "@/lib/addons/market-server";
 import { ENGAGE_COPY } from "@/lib/i18n/network";
 import { safeSection } from "@/lib/safe-section";
+import { IMPROVEMENTS_NAV_OFF, improvementsNavEntry } from "@/lib/opportunities/nav";
 
 /**
  * Every authenticated route is per-request by definition: it reads the
@@ -239,7 +240,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   const selectedOwned = selected?.access === "owner";
   const selectedShared = selected !== null && !selectedOwned;
 
-  const [launch, plannedCount, market] = await Promise.all([
+  const [launch, plannedCount, market, newImprovements] = await Promise.all([
     /**
      * Whether to keep "Set up" in the sidebar, and what the floating tracker
      * should list.
@@ -267,6 +268,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     safeSection("planned articles count", () => plannedArticlesCount(fallbackWebsiteId), null),
     // An add-on for one country only (USA Local Citations): for a website in that market, or with none set (lib/addons/market.ts).
     selectedOwned ? safeSection("website market", () => websiteMarket(fallbackWebsiteId), null) : null,
+    // Website improvements (lib/opportunities): in-app while switched on, with the selected owned website's "1 new".
+    safeSection("website improvements", () => improvementsNavEntry.state(selectedOwned ? fallbackWebsiteId : null, orgId), IMPROVEMENTS_NAV_OFF),
   ]);
   const ownedLaunch = selectedOwned ? launch : null;
 
@@ -329,6 +332,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       .map((row) => {
         // "New website" and "Website redesign" have their own screen, and their names in the reader's language.
         const kind = websiteProjectKindOf(row.slug);
+        // "Website improvements" opens its in-app page while switched on, with the new ones counted (12 Dec ticket).
+        if (kind === "improvements") return improvementsNavEntry.addon(row.id, WEBSITE_PROJECT_COPY[locale].addons[kind].name, newImprovements, locale, websiteProjectsHref(kind));
         return kind
           ? { id: row.id, name: WEBSITE_PROJECT_COPY[locale].addons[kind].name, href: websiteProjectsHref(kind) }
           : { id: row.id, name: row.name };

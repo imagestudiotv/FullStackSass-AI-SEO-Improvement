@@ -57,7 +57,10 @@ export type NotificationType =
   /** A network backlink was found marked nofollow/sponsored/ugc on its live page. */
   | "backlink.nofollow"
   /** Backlink requests that waited too long for an automatic host: closed, their held credits free again (lib/backlinks/stalled.ts). */
-  | "backlink.released";
+  | "backlink.released"
+  /** RepGet found a website improvement to offer, or saw one already done (lib/opportunities). */
+  | "website.opportunity"
+  | "website.opportunity_fixed";
 
 export type NewNotification = {
   organizationId: string;

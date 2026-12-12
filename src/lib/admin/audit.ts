@@ -151,6 +151,12 @@ export type AdminAction =
   | "broadcast.sent"
   | "broadcast.returned"
   | "broadcast.cancelled"
+  /* Website improvement opportunities (lib/opportunities/admin-actions.ts). */
+  | "opportunity.regenerated"
+  | "opportunity.suppressed"
+  | "opportunity.unsuppressed"
+  | "opportunity.marked_fixed"
+  | "opportunity.settings_saved"
   /* The cash partner program (lib/partners). */
   | PartnerAuditAction;
 
