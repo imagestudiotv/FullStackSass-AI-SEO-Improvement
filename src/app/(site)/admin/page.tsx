@@ -84,7 +84,15 @@ export default async function AdminOverviewPage({ searchParams }: PageProps<"/ad
   const managed = attention.controls?.find((control) => control.key === "managed_review");
 
   const items: AttentionItem[] = [
-    { label: "Articles awaiting review", count: attention.awaitingReview, href: "/admin/network", icon: ClipboardCheck, tone: "warning", detail: "Partner Network drafts waiting for the team" },
+    {
+      label: "Articles waiting for review",
+      count: attention.awaitingReview,
+      href: "/admin/network#review",
+      icon: ClipboardCheck,
+      // Red while one is due within 6 hours or overdue (client, 2026-12-12: every article is reviewed by hand).
+      tone: attention.reviewDueSoon ? "danger" : "warning",
+      detail: reviewDetail(attention.reviewDueSoon),
+    },
     { label: "Unresolved deliveries", count: attention.unresolvedDeliveries, href: "/admin/network/operations", icon: Send, tone: "danger", detail: "Sends whose outcome is not known" },
     { label: "Missing partner links", count: attention.missingLinks, href: "/admin/network#missing-links", icon: Link2Off, tone: "warning", detail: "Not found on recent checks - not yet removed", cap: 100 },
     {
@@ -301,6 +309,13 @@ function IndexingSection({ indexing }: { indexing: Awaited<ReturnType<typeof get
       )}
     </AdminSection>
   );
+}
+
+/** "3 due within 6 h - soonest first": what the review row says beside its count. */
+function reviewDetail(dueSoon: number | null): string {
+  if (dueSoon === null) return "Soonest delivery first";
+  if (dueSoon === 0) return "None due within 6 h - soonest delivery first";
+  return `${dueSoon} due within 6 h - soonest delivery first`;
 }
 
 type AttentionItem = {

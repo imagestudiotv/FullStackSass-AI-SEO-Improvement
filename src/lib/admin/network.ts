@@ -5,6 +5,9 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/admin/guard";
 import { approvedCurrentSql, approvedWaitingSql, waitingForReviewSql } from "@/lib/admin/review-queue-sql";
+import { approverLabel, dueMarker, sequenceLabel, websitePlanLabel } from "@/lib/admin/review-facts";
+import { reviewFactColumns } from "@/lib/admin/review-facts-sql";
+import { AUTO_RELEASE_ACTOR } from "@/lib/articles/first-article-release";
 import { hasLinkablePhrase, linksTo, siteScope, type LinkVerdict } from "@/lib/articles/link-guard";
 import { verifyUrl } from "@/lib/articles/link-verify";
 import { notifyReady, releaseAfterApproval, type ReleaseOutcome } from "@/lib/articles/release";
@@ -42,6 +45,7 @@ import {
   networkSites,
   organization,
   placements,
+  user,
   websites,
 } from "@/lib/db/schema";
 import { isPublishingConnection } from "@/lib/publishing/kinds";
@@ -137,6 +141,12 @@ export type QueueArticle = {
   firstArticle: boolean;
   /** Its sources are flagged for a check (the team's approval covers them under the two-step flow). */
   researchHeld: boolean;
+  /** "3rd article · 2 published" (lib/admin/review-facts.ts). */
+  sequenceLabel: string;
+  /** The website's plan: Free, Trial · Grow, Grow, Grow + Visibility... */
+  planLabel: string;
+  /** Waiting and delivered within 6 hours, or overdue: "due in 3h", "due now", "overdue 2h". */
+  dueMarker: string | null;
 };
 
 export type OrgCredits = {
@@ -206,6 +216,7 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
         where other.website_id = ${articles.websiteId} and other.id <> ${articles.id}
           and (other.published_url is not null or other.status = 'published' or other.review_status = 'approved')
       )`;
+  const dueOrderSql = sql`coalesce(${calendarItems.scheduledFor}, ${articles.createdAt})`;
   const columns = {
     id: articles.id,
     title: articles.title,
@@ -224,6 +235,9 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
     )`,
     firstArticle: firstArticleSql,
     researchHeld: sql<boolean>`${articles.researchReviewRequired} and ${articles.researchApprovedHash} is distinct from ${reviewHashSql}`,
+    // Which of its website's articles it is, how many are published, and the website's plan (client, 2026-12-12).
+    ...reviewFactColumns(),
+    createdAt: articles.createdAt,
   };
   const listed = (where: SQL | undefined) =>
     db
@@ -234,12 +248,19 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
       .leftJoin(calendarItems, eq(calendarItems.id, articles.calendarItemId))
       .where(where)
       /*
-        First articles first, IN THE QUERY: they were sorted to the top only
-        after the limit, so with more than 200 articles waiting a new client's
-        first one (planned for today, behind older dates) could be cut off the
-        page altogether (ticket 2026-11-19, item 4).
+        Soonest delivery first, IN THE QUERY, so nothing due is cut off a page
+        (ticket 2026-11-19, item 4: a new client's first article was). With
+        every article reviewed by hand (client, 2026-12-12: 30-70 a day), the
+        one due next is the one to review next. An article with no planned
+        moment is due from when it was written, so a first article (written
+        to go out at once) is at the top; a first article breaks a tie.
       */
-      .orderBy(desc(firstArticleSql), asc(calendarItems.scheduledFor), asc(articles.createdAt), asc(articles.id));
+      .orderBy(
+        asc(dueOrderSql),
+        desc(firstArticleSql),
+        asc(articles.createdAt),
+        asc(articles.id),
+      );
 
   // What waits, per website: the filter, its total and the true count, in one read.
   const waitingBySite = await db
@@ -294,9 +315,9 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
       hosted: hosted.get(site.websiteId) ?? { today: 0, thisMonth: 0 },
     })),
     /*
-      A new customer's first article leads the queue (a stable sort keeps the
-      planned-day order within each part): the client's rule is that a new
-      customer receives their first article quickly.
+      In the query's order: soonest delivery first (a first article, due from
+      when it was written, is among the first). Each waiting one carries a red
+      "due in Xh" marker within 6 hours of its delivery (client, 2026-12-12).
     */
     articles: articleRows
       .map((row) => ({
@@ -313,8 +334,10 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
         connected: connection.get(row.websiteId) ?? "none",
         firstArticle: Boolean(row.firstArticle) && row.reviewStatus !== "approved",
         researchHeld: Boolean(row.researchHeld),
-      }))
-      .sort((a, b) => Number(b.firstArticle) - Number(a.firstArticle)),
+        sequenceLabel: sequenceLabel(Number(row.sequence), Number(row.sitePublished)),
+        planLabel: websitePlanLabel({ subscriptionStatus: row.subscriptionStatus, planName: row.planName, onFree: Boolean(row.onFree) }),
+        dueMarker: row.reviewStatus === "approved" && row.approvedCurrent ? null : dueMarker(row.dueAt ?? row.createdAt),
+      })),
     pending: {
       total: sum(waitingBySite),
       matching,
@@ -383,6 +406,9 @@ export async function getReviewArticle(articleId: string) {
       language: websites.language,
       autoPublish: websites.autoPublish,
       publishAs: websites.publishAs,
+      createdAt: articles.createdAt,
+      // Which of its website's articles it is, how many are published, and the website's plan (client, 2026-12-12).
+      ...reviewFactColumns(),
     })
     .from(articles)
     .innerJoin(websites, eq(websites.id, articles.websiteId))
@@ -391,6 +417,12 @@ export async function getReviewArticle(articleId: string) {
     .where(eq(articles.id, articleId))
     .limit(1);
   if (!article) return null;
+
+  // An administrator's approval by name (client, 2026-12-12); the first-article rule's stay "RepGet (automatic checks)".
+  const approver = article.reviewApprovedBy
+    ? await db.select({ email: user.email, name: user.name }).from(user).where(sql`lower(${user.email}) = lower(${article.reviewApprovedBy})`).limit(1)
+    : [];
+  const approvedByLabel = approverLabel(article.reviewApprovedBy, new Map(approver.map((row) => [row.email.toLowerCase(), row.name])), AUTO_RELEASE_ACTOR);
 
   const placed = await managedPlacementsFor(article.id);
 
@@ -491,9 +523,14 @@ export async function getReviewArticle(articleId: string) {
   }
 
   const contentHash = reviewHash(article);
+  const { sequence, sitePublished, subscriptionStatus, planName, onFree, dueAt, ...fields } = article;
   return {
     article: {
-      ...article,
+      ...fields,
+      approvedByLabel,
+      sequenceLabel: sequenceLabel(Number(sequence), Number(sitePublished)),
+      planLabel: websitePlanLabel({ subscriptionStatus, planName, onFree: Boolean(onFree) }),
+      dueMarker: article.reviewStatus === "approved" && article.reviewApprovedHash === contentHash ? null : dueMarker(dueAt ?? article.createdAt),
       approvedCurrent: article.reviewStatus === "approved" && article.reviewApprovedHash === contentHash,
       /** What this screen shows; an edit is refused if the article no longer matches it. */
       contentHash,
@@ -657,6 +694,24 @@ export async function approveForRelease(input: {
   await notifyReady(input.articleId, release);
   refresh(input.articleId);
   return { ok: true, data: { placements: approved.placements, release } };
+}
+
+/**
+ * The article to review after this one (client, 2026-12-12: "Approve &
+ * next", for 30-70 articles a day): the first still waiting, in the queue's
+ * order - soonest delivery first - other than `currentId`. Null when the
+ * queue is empty.
+ */
+export async function nextArticleToReview(currentId: string): Promise<string | null> {
+  await requireAdmin();
+  const [row] = await db
+    .select({ id: articles.id })
+    .from(articles)
+    .leftJoin(calendarItems, eq(calendarItems.id, articles.calendarItemId))
+    .where(and(waitingForReviewSql, /^[0-9a-f-]{36}$/i.test(currentId) ? ne(articles.id, currentId) : undefined))
+    .orderBy(asc(sql`coalesce(${calendarItems.scheduledFor}, ${articles.createdAt})`), asc(articles.createdAt), asc(articles.id))
+    .limit(1);
+  return row?.id ?? null;
 }
 
 export async function reopenForReview(input: { articleId: string; expectedVersion: number }): Promise<ActionResult<null>> {
