@@ -120,6 +120,11 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.autopilot_topic_saved": { label: "Blog autopilot topic changed", icon: Newspaper },
   "blog.autopilot_topic_deleted": { label: "Blog autopilot topic removed", icon: Trash2, removal: true },
   "blog.autopilot_run_started": { label: "Blog autopilot article started", icon: Newspaper },
+  "blog.rewrite_started": { label: "Blog rewrites started", icon: Newspaper },
+  "blog.rewrite_stopped": { label: "Blog rewrites stopped", icon: Newspaper },
+  "blog.rewrite_applied": { label: "Blog post rewrite applied", icon: Newspaper },
+  "blog.rewrite_discarded": { label: "Blog post rewrite discarded", icon: Trash2, removal: true },
+  "blog.rewrite_restored": { label: "Blog post old text restored", icon: Newspaper },
   "feedback.status_changed": { label: "Feedback status changed", icon: MessageSquare },
   "feedback.marked_all_read": { label: "Feedback marked read", icon: MessageSquare },
   "feedback.replied": { label: "Feedback replied to", icon: MessageSquare },
@@ -230,6 +235,7 @@ const TARGET_LABELS: Record<string, string> = {
   partner_review_case: "Partner review case",
   partner_settlement: "Partner payout",
   partner_program: "Affiliate program",
+  blog_rewrite: "Blog rewrites",
 };
 
 /** What kind of thing the entry acted on, in words. */
@@ -258,6 +264,8 @@ export function targetLink(row: Pick<AuditRow, "action" | "targetType" | "target
       return id && row.action !== "blog.post_deleted" ? { href: `/admin/blog/${id}`, destination: "the blog post" } : null;
     case "blog_category":
       return { href: "/admin/blog", destination: "the blog" };
+    case "blog_rewrite":
+      return { href: "/admin/blog/rewrite", destination: "blog rewrites" };
     case "payment":
       return row.organizationId
         ? { href: `/admin/payments?org=${encodeURIComponent(row.organizationId)}`, destination: "this workspace's payments" }
