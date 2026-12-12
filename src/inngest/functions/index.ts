@@ -13,6 +13,7 @@ import { activateExchange } from "./activate-exchange";
 import { analyzeWebsite } from "./analyze-website";
 import { auditWebsite } from "./audit-website";
 import { blogAutopilotRun, blogAutopilotSchedule } from "./blog-autopilot";
+import { blogRewriteBatch } from "./blog-rewrite";
 import { blogTeamEngagement } from "./blog-team-engagement";
 import { checkGeo } from "./check-geo";
 import { collectAuthority } from "./collect-authority";
@@ -80,6 +81,7 @@ export const functions = [
   findLiveArticles,
   blogAutopilotRun,
   blogAutopilotSchedule,
+  blogRewriteBatch,
   blogTeamEngagement,
   refreshSiteInventories,
   translateLiveArticles,

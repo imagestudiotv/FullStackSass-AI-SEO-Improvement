@@ -368,4 +368,11 @@ async function giveUpOn(tx: Executor, row: typeof jobOutbox.$inferSelect): Promi
         .where(and(eq(blogAutopilotTopics.id, run.topicId), eq(blogAutopilotTopics.status, "writing")));
     }
   }
+  // A batch of blog rewrites that never started (lib/blog/rewrite/store.ts) ends, so the next one can be started.
+  if (row.name === "blog/rewrite.batch" && typeof data.batchId === "string") {
+    await tx
+      .update(blogAutopilotRuns)
+      .set({ status: "failed", error: "The rewrites could not be started. Start them again.", finishedAt: now })
+      .where(and(eq(blogAutopilotRuns.id, data.batchId), eq(blogAutopilotRuns.status, "running")));
+  }
 }
