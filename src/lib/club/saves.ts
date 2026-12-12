@@ -7,6 +7,7 @@ import { clubPosts, clubProfiles, clubProfileUpvotes, clubSaves } from "@/lib/db
 import type { Executor } from "@/lib/db/types";
 
 import { feedPostColumns, toFeedPost, type FeedPost } from "./feed";
+import { listedProfileSql } from "./listing";
 
 /**
  * Saved posts and profiles (/network/saved; design savedPage): a member's
@@ -71,7 +72,7 @@ export async function listSavedProfiles(userId: string, limit = 50, executor: Ex
     })
     .from(clubSaves)
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubSaves.targetId))
-    .where(and(eq(clubSaves.userId, userId), eq(clubSaves.targetType, "profile"), eq(clubProfiles.visibility, "visible")))
+    .where(and(eq(clubSaves.userId, userId), eq(clubSaves.targetType, "profile"), eq(clubProfiles.visibility, "visible"), listedProfileSql))
     .orderBy(desc(clubSaves.createdAt))
     .limit(limit);
   return rows.map((row) => ({ ...row, upvotes: Number(row.upvotes) }));

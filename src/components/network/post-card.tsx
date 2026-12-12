@@ -6,6 +6,7 @@ import { displayHost } from "@/lib/club/handles";
 import { profilePath } from "@/lib/club/links";
 import { backgroundCss, postPath, postTopics, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format } from "@/lib/i18n/format";
 import { NETWORK_PAY_COPY, type NetworkCopy } from "@/lib/i18n/network";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -17,6 +18,7 @@ import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { MessageButton } from "./message-modal";
 import { PollCard } from "./poll";
+import { PostGallery } from "./post-gallery";
 import type { PostEngageProps } from "./post-engage";
 import { PostFrame, PostMenu, PostSaveButton, type PostEditData } from "./post-menu";
 import { PostText } from "./post-text";
@@ -73,6 +75,7 @@ export function PostCard({
   const rel = postLinkRel(paid);
   const background = backgroundCss(post.background);
   const topics = postTopics(post.body);
+  const images = post.images?.length ? post.images : post.imageUrl ? [{ url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
   const full = engage?.open ?? false;
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
@@ -82,6 +85,7 @@ export function PostCard({
         text: post.body,
         background: post.background ?? "",
         imageUrl: post.imageUrl ?? null,
+        images: post.images ?? [],
         videoUrl: post.videoUrl ?? null,
         videoName: post.videoName ?? null,
         pollOptions: engage?.poll ? [...engage.poll.options] : ["", ""],
@@ -154,12 +158,8 @@ export function PostCard({
               <div className="bg-copy">{post.body}</div>
             </div>
           </div>
-        ) : post.imageUrl ? (
-          <div className="post-visual">
-            {/* A member's photo from our storage (WebP, at most 1600 px wide). */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={post.imageUrl} alt={feed.card.attachedImage} loading="lazy" decoding="async" />
-          </div>
+        ) : images.length ? (
+          <PostGallery images={images} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={feed.card.attachedImage} />
         ) : post.videoUrl ? (
           <div className="post-visual">
             <video className="feed-video" src={post.videoUrl} controls playsInline preload="metadata" />

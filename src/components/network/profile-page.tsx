@@ -16,22 +16,25 @@ import { listFeed, type FeedPost } from "@/lib/club/feed";
 import { feedbackCounts, listFeedback } from "@/lib/club/feedback";
 import { countLive, feedbackThreads, type FeedbackNode } from "@/lib/club/feedback-rules";
 import { displayHost } from "@/lib/club/handles";
-import { feedPath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
+import { feedPath, isDofollow, linkFollowed, profileLinkRel, profilePath } from "@/lib/club/links";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { payMethodsFor, type PayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
+import { reframeSource } from "@/lib/club/profile-crop";
 import { profileMedia, profileTotals, type ProfileMedia } from "@/lib/club/profile-data";
 import { linkSpotlight, profileColor, profileType } from "@/lib/club/profile-look";
 import { getProfileByHandle, isMissingClubSchema, type ClubProfilePage } from "@/lib/club/profiles";
 import { earnedKeys } from "@/lib/club/reputation";
-import { formatLinks } from "@/lib/club/socials";
+import { onWebsite, shortLinkPath } from "@/lib/club/socials";
 import { getContacts, listShowcase, showcaseActive, type Contacts, type ShowcaseItem } from "@/lib/club/showcase";
 import { timeAgo } from "@/lib/club/time";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
+import { storedImagePath } from "@/lib/images/storage";
 import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
 import { SHARE_IMAGE } from "@/lib/share-image";
 
@@ -110,7 +113,7 @@ function alternates(handle: string): Record<string, string> {
 export async function profilePageMetadata(locale: Locale, handle: string): Promise<Metadata> {
   const copy = NETWORK_COPY[locale];
   const profile = await findProfile(handle);
-  if (!profile || profile.visibility !== "visible") {
+  if (!profile || profile.visibility !== "visible" || profile.listed === false) {
     const story = profile ? null : await loadProfile(locale, handle.toLowerCase());
     return story ? profileMetadata(story, locale) : { title: copy.profile.notFound, robots: { index: false } };
   }
@@ -156,7 +159,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   }
   const viewer = await loadViewer();
   const owner = viewer.profiles.some((own) => own.id === profile.id);
-  if (profile.visibility !== "visible" && !owner) {
+  // Hidden, or not listed (lib/club/listing.ts: no members left, a social-network page): only its owner sees it.
+  if ((profile.visibility !== "visible" || profile.listed === false) && !owner) {
     notFoundLocale().locale = locale;
     notFound();
   }
@@ -201,7 +205,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   const signIn = viewer.signedIn ? null : signInHref(here);
   const linkState = { source: profile.dofollowSource, until: profile.dofollowUntil };
   const dofollow = isDofollow(linkState, forced, now);
-  const rel = profileLinkRel(dofollow, profile.websiteUrl);
+  const rel = profileLinkRel(dofollow, profile.websiteUrl, profile.team, forced);
   const spotlight = linkSpotlight(linkState, forced, now);
   const spotlightCopy = { paidTitle: pcopy.header.spotlightPaid, badgeTitle: pcopy.header.spotlightBadge, sponsored: pcopy.showcase.sponsored };
   const website = profile.websiteUrl;
@@ -232,7 +236,10 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
     statFollowing: copy.profile.following,
   };
   const showcaseCopy: ShowcaseCopy = { ...pcopy.showcase, close: pcopy.common.close, generic: pcopy.common.generic, imageErrors: pcopy.image.errors, bad: pcopy.image.bad };
-  const imageCopy = { ...pcopy.image, close: pcopy.common.close, generic: pcopy.common.generic };
+  const imageCopy = { ...pcopy.image, close: pcopy.common.close, generic: pcopy.common.generic, crop: DEC12_NETWORK_COPY[locale].images };
+  // "Reposition" only for pictures in the profile's own folder (not a team logo or one set from an address).
+  const coverSource = reframeSource(profile.id, { shown: media.coverUrl, kept: media.coverSourceUrl, crop: media.coverCrop }, storedImagePath);
+  const logoSource = reframeSource(profile.id, { shown: profile.logoUrl, kept: media.logoSourceUrl, crop: media.logoCrop }, storedImagePath);
   const feedbackCopy = { ...pcopy.feedback, generic: pcopy.common.generic, signin: pcopy.common.signin, close: pcopy.common.close };
   const me = viewer.acting ? { name: viewer.acting.businessName, handle: viewer.acting.handle, logoUrl: viewer.acting.logoUrl } : null;
   const showcaseMember = { id: profile.id, ...member, rp: mine.rp, href: here };
@@ -335,8 +342,11 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
             category: profile.category ?? "",
             country: profile.country ?? "",
             email: contacts?.email ?? "",
-            links: formatLinks(media.links),
           }}
+          links={media.links}
+          socials={media.socials}
+          pro={pro}
+          extra={DEC12_NETWORK_COPY[locale]}
           copy={{
             ...pcopy.edit,
             handle: copy.edit.handle,
@@ -365,7 +375,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
               <span className="cover-brand">{profile.businessName}</span>
             </>
           )}
-          {owner ? <ImagePencil profileId={profile.id} kind="cover" hasImage={Boolean(media.coverUrl)} preview={coverView} copy={{ ...imageCopy, pencil: pcopy.header.editCover }} /> : null}
+          {owner ? <ImagePencil profileId={profile.id} kind="cover" hasImage={Boolean(media.coverUrl)} source={coverSource} preview={coverView} copy={{ ...imageCopy, pencil: pcopy.header.editCover }} /> : null}
         </div>
         <div className="profile-header-body">
           <div className="profile-topline">
@@ -376,6 +386,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                   profileId={profile.id}
                   kind="logo"
                   hasImage={Boolean(profile.logoUrl)}
+                  source={logoSource}
                   preview={<Avatar name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} size="xlarge" />}
                   copy={{ ...imageCopy, pencil: pcopy.header.editLogo }}
                 />
@@ -533,12 +544,13 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                     </div>
                   </>
                 ) : null}
+                {/* 12 Dec 2026: the page's name is the link, its short path beside it; a page on the profile's own website follows the website's dofollow state. */}
                 {media.links.map((link) => (
-                  <div className="row between flexwrap" key={`${link.label}-${link.url}`} style={{ marginTop: 8 }}>
-                    <span className="muted small">{link.label}</span>
-                    <a className="textlink" href={link.url} target="_blank" rel="nofollow ugc noopener">
-                      {displayHost(link.url)} <Icon name="external" className="sm" />
+                  <div className="row between flexwrap rgn-profile-page-link" key={`${link.label}-${link.url}`} style={{ marginTop: 8 }}>
+                    <a className="textlink" href={link.url} target="_blank" rel={onWebsite(link.url, website) ? (rel ?? "noopener") : "nofollow ugc noopener"}>
+                      {link.label || displayHost(link.url)} <Icon name="external" className="sm" />
                     </a>
+                    <span className="muted small">{shortLinkPath(link.url, website)}</span>
                   </div>
                 ))}
                 {story ? (
@@ -550,7 +562,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                   </>
                 ) : null}
               </div>
-              <ProfileExtras profileId={profile.id} businessName={profile.businessName} locale={locale} owner={owner} dofollow={dofollow} forced={forced} />
+              <ProfileExtras profileId={profile.id} businessName={profile.businessName} locale={locale} owner={owner} dofollow={linkFollowed(dofollow, profile.websiteUrl, profile.team, forced)} forced={forced} />
               {showServices ? showcasePanel(true) : null}
               <ContactCard profileId={profile.id} member={member} details={contactDetails} website={websiteRow} owner={owner} locale={locale} copy={contactCopy} />
               {feedbackPanel(true)}

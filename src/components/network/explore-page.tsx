@@ -9,9 +9,7 @@ import { isAdmin } from "@/lib/admin/guard";
 import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { loadEngageSummary } from "@/lib/club/engage-data";
 import { feedbackCounts } from "@/lib/club/feedback";
-import { REFERRAL_PROMO_CREDITS, RP_AWARDS } from "@/lib/club/engage-config";
-import { inviteAction } from "@/lib/club/invite-share";
-import { EDIT_PROFILE_PATH, explorePath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
+import { explorePath, isDofollow, profileLinkRel, profilePath } from "@/lib/club/links";
 import { profileTotals } from "@/lib/club/profile-data";
 import { linkSpotlight, profileType } from "@/lib/club/profile-look";
 import { isMissingClubSchema, listDirectory, type ClubCard } from "@/lib/club/profiles";
@@ -20,9 +18,7 @@ import { loadViewer, viewerMarks } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { NETWORK_COPY } from "@/lib/i18n/network";
-import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
-import { siteUrl } from "@/lib/site-url";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
 import { AdminRemoveProfileButton } from "./admin-remove-profile";
@@ -31,7 +27,6 @@ import { FollowButton, UpvoteProfileButton } from "./buttons";
 import { ConnectionsButton, type ConnectionsCopy } from "./connections";
 import { railData } from "./feed-page";
 import { Icon } from "./icon";
-import { InviteBanner } from "./invite-banner";
 import { MessageButton } from "./message-modal";
 import { postEngageCopy } from "./post-engage";
 import { RankButton } from "./rank-button";
@@ -70,7 +65,6 @@ async function tolerant<T>(work: () => Promise<T>, fallback: T): Promise<T> {
 
 export async function ExplorePage({ locale, search }: { locale: Locale; search: ExploreSearch }) {
   const copy = NETWORK_COPY[locale];
-  const dec8 = NETWORK_DEC8_COPY[locale];
   const pcopy = PROFILE_COPY[locale];
   const q = String(search.q ?? "").trim().slice(0, 80);
   const category = String(search.category ?? "").trim().slice(0, 60);
@@ -127,16 +121,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
           </a>
         )}
       </div>
-      {/* Daniel, 2026-12-08: "Invite a business" (his mockup) replaces the old banner; Search Network stays in the menu. */}
-      <InviteBanner
-        action={inviteAction(
-          { signedIn: viewer.signedIn, inviteHandle: (viewer.acting?.visibility === "visible" ? viewer.acting : viewer.profiles.find((profile) => profile.visibility === "visible"))?.handle ?? null },
-          { origin: siteUrl(), signUp: SIGN_UP_HREF, createProfile: EDIT_PROFILE_PATH },
-        )}
-        openHref={`${explorePath(locale)}?invite=1`}
-        copy={dec8.invite}
-        footnote={format(dec8.invite.footnote, { rp: formatNumber(RP_AWARDS.referral.amount, locale), credits: formatNumber(REFERRAL_PROMO_CREDITS, locale) })}
-      />
+      {/* Daniel, 2026-12-12: the "Invite a business" banner is gone from Explore (inviting stays in the menu's Credits & referrals and /network/join/<handle>). */}
       {q || category ? (
         <div className="directory-query row between">
           <span>
@@ -168,7 +153,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
               const href = profilePath(locale, entry.handle);
               const own = marks.own.has(entry.id);
               const linkState = { source: entry.dofollowSource, until: entry.dofollowUntil };
-              const rel = profileLinkRel(isDofollow(linkState, forced, now), entry.websiteUrl);
+              const rel = profileLinkRel(isDofollow(linkState, forced, now), entry.websiteUrl, entry.team, forced);
               const type = pcopy.type[profileType(entry)];
               const comments = feedback.get(entry.id) ?? 0;
               return (

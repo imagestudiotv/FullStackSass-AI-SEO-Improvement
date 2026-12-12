@@ -10,6 +10,7 @@ import type { MemberRail } from "@/lib/club/rail-data";
 import { proPrices } from "@/lib/club/shell-rules";
 import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
@@ -30,6 +31,8 @@ import "./network.css";
 import "./pay/network-pay.css";
 import "./profile.css";
 import "./shell.css";
+// After the others: the 12 Dec 2026 changes win on equal selectors.
+import "./network-dec12.css";
 
 /**
  * The Network's shell, shared by the public pages' frame (shell.tsx, inside
@@ -315,6 +318,7 @@ export function ShellFixtures({ locale, viewer, rail, here, overlays = true }: {
         }}
         ownHandle={acting?.handle ?? null}
         visitor={!viewer.signedIn}
+        guest={{ copy: DEC12_NETWORK_COPY[locale].mobile, join: SIGN_UP_HREF, signIn: signInHref(here) }}
       />
       <BackToTop label={shell.backToTop} />
       {overlays ? <NetworkOverlays {...overlayProps(locale, viewer, rail, here)} /> : null}
