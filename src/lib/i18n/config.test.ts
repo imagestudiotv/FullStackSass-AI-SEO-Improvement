@@ -122,6 +122,8 @@ describe("localePath", () => {
       "/post/[id]": [],
       // Stories added in Admin -> Success stories: database pages, canonical in English (story-page.tsx).
       "/success-stories/[slug]": [],
+      // Shared interactive audit reports (/audit/report/<id>): stored reports, noindex (lib/audit/interactive/report-store.ts).
+      "/audit/report/[id]": [],
     };
     const pages: string[] = [];
     const walk = (dir: string, at: string) => {
