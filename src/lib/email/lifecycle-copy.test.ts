@@ -205,3 +205,19 @@ describe("the Email Autopilot additions (2026-11-11)", () => {
     expect(ESSENTIAL.trial_progress).toBe(false);
   });
 });
+
+describe("the website improvement email (12 Dec ticket)", () => {
+  it("shows the picture, opens the improvement in the app, and escapes the AI's words", () => {
+    const email = renderLifecycleEmail(
+      { ...SAMPLES.website_opportunity, kind: "website_opportunity", headline: "<b>New</b> blog", problem: "Visitors <i>leave</i>." },
+      { locale: "en", name: "Ada", appUrl: "https://app.test", unsubscribeUrl: "https://app.test/unsubscribe/t" },
+    );
+    expect(email.subject).toContain("New");
+    expect(email.html).toContain('src="https://app.test/api/opportunities/image?id=o1&amp;role=after&amp;token=t"');
+    expect(email.html).toContain('alt="Before and after"');
+    expect(email.text).toContain("https://app.test/websites/w1/improvements?o=o1");
+    expect(email.html).not.toContain("<b>New</b>");
+    expect(email.html).not.toContain("<i>leave</i>");
+    expect(ESSENTIAL.website_opportunity).toBe(false);
+  });
+});

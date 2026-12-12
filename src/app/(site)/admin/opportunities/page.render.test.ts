@@ -1,0 +1,106 @@
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { settingsFromRows } from "@/lib/opportunities/settings";
+
+/** Admin -> Website opportunities (Daniel, 12 Dec ticket): switches, prices, funnel, the list and its actions. */
+
+const state = vi.hoisted(() => ({ load: vi.fn() }));
+vi.mock("@/lib/opportunities/admin-actions", () => ({
+  getOpportunitiesAdmin: state.load,
+  markOpportunityFixed: vi.fn(),
+  regenerateOpportunity: vi.fn(),
+  saveOpportunitySetting: vi.fn(),
+  scanWebsiteNow: vi.fn(),
+  setOpportunitySuppressed: vi.fn(),
+}));
+vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/admin/opportunities",
+  useSearchParams: () => new URLSearchParams(),
+}));
+
+import OpportunitiesAdminPage from "./page";
+
+const FUNNEL = { detected: 40, notified: 30, viewed: 15, requested: 6, quoted: 3, paid: 2, costCents: 480, runs: 44 };
+
+function row(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "11111111-1111-4111-8111-111111111111",
+    websiteId: "22222222-2222-4222-8222-222222222222",
+    organizationId: "33333333-3333-4333-8333-333333333333",
+    kind: "no_faq",
+    pageUrl: "https://www.example.test/",
+    signature: "x",
+    evidence: {},
+    locale: "en",
+    headline: "Answer your visitors' questions before they call",
+    problem: "Visitors cannot find answers.",
+    solution: "We add a FAQ section.",
+    benefits: [],
+    cta: null,
+    previewSpec: null,
+    beforeDesktopPath: "w/o/before.jpg",
+    beforeMobilePath: null,
+    afterPath: "w/o/after.jpg",
+    status: "notified",
+    snoozedUntil: null,
+    projectId: null,
+    aiCostCents: 11,
+    suppressed: false,
+    detectedAt: new Date("2026-12-12T06:25:00Z"),
+    domain: "example.test",
+    projectStatus: null,
+    plan: "paid",
+    ...overrides,
+  };
+}
+
+afterEach(() => vi.clearAllMocks());
+
+const render = async (params: Record<string, string> = {}) => renderToStaticMarkup(await OpportunitiesAdminPage({ searchParams: Promise.resolve(params) } as never));
+
+describe("Admin -> Website opportunities", () => {
+  it("shows the switch OFF by default, the missing keys, every kind with its price, and the funnel", async () => {
+    state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, settings: settingsFromRows([]), keys: { screenshot: false, pagespeed: false, ai: true } });
+    const html = await render();
+    expect(state.load).toHaveBeenCalledWith({ status: undefined, kind: undefined, plan: "all", page: 1 });
+    expect(html).toContain('aria-label="Website opportunities: off"');
+    expect(html).toContain("SCREENSHOTONE_ACCESS_KEY");
+    expect(html).toContain("Not set (nothing runs)");
+    expect(html).toContain("A questions and answers section");
+    expect(html).toContain('placeholder="hidden"');
+    expect(html).toContain("Found, last 90 days");
+    expect(html).toContain("3 / 2");
+    expect(html).toContain("$4.80");
+    expect(html).toContain("Switch website opportunities on above");
+  });
+
+  it("lists what was found with its pictures, status, cost and actions, and passes the filters", async () => {
+    state.load.mockResolvedValue({
+      rows: [row(), row({ id: "44444444-4444-4444-8444-444444444444", status: "requested", projectId: "55555555-5555-4555-8555-555555555555", projectStatus: "quote_requested", suppressed: true })],
+      total: 2,
+      funnel: FUNNEL,
+      settings: settingsFromRows([{ key: "opportunities:enabled", value: 1 }, { key: "opportunities:price:no_faq", value: 190 }]),
+      keys: { screenshot: true, pagespeed: true, ai: true },
+    });
+    const html = await render({ status: "notified", kind: "no_faq", plan: "paid", page: "1" });
+    expect(state.load).toHaveBeenCalledWith({ status: "notified", kind: "no_faq", plan: "paid", page: 1 });
+    expect(html).toContain('aria-label="Website opportunities: on"');
+    expect(html).toContain('value="190"');
+    expect(html).toContain("example.test");
+    expect(html).toContain("/api/opportunities/image?id=11111111-1111-4111-8111-111111111111&amp;role=after");
+    expect(html).toContain("Regenerate");
+    expect(html).toContain("Mark fixed");
+    expect(html).toContain("Show again");
+    expect(html).toContain("/admin/website-projects?project=55555555-5555-4555-8555-555555555555");
+    expect(html).toContain("$0.11");
+  });
+
+  it("ignores a filter value it does not know", async () => {
+    state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, settings: settingsFromRows([]), keys: { screenshot: true, pagespeed: true, ai: true } });
+    await render({ status: "drop table", kind: "nope", plan: "gold" });
+    expect(state.load).toHaveBeenCalledWith({ status: undefined, kind: undefined, plan: "all", page: 1 });
+  });
+});
