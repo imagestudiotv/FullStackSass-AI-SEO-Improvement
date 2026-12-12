@@ -55,6 +55,8 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
   network_profile_live: { kind: "network_profile_live", name: "Acme", profilePath: "/@acme", hideUrl: "https://app.test/network/hide/token" },
   network_upvote: { kind: "network_upvote", name: "Acme", profilePath: "/@acme", count: 2, total: 5 },
   network_dofollow_offer: { kind: "network_dofollow_offer", name: "Acme", domain: "acme.com" },
+  free_flow_ready: { kind: "free_flow_ready", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", step: 3 },
+  free_flow_unlock: { kind: "free_flow_unlock", websiteId: "w1", domain: "example.com", title: "Hello", more: 26 },
 };
 
 describe("lifecycle email copy", () => {

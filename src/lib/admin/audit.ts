@@ -152,7 +152,9 @@ export type AdminAction =
   | "broadcast.returned"
   | "broadcast.cancelled"
   /* The cash partner program (lib/partners). */
-  | PartnerAuditAction;
+  | PartnerAuditAction
+  /* The Free 3-article flow's Admin switch (lib/admin/free-plan.ts, 12 Dec 2026). */
+  | "free_plan.flow_changed";
 
 export type AuditEntry = {
   actorEmail: string;
