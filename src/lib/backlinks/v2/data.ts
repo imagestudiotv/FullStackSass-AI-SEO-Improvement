@@ -5,6 +5,7 @@ import { and, asc, eq, gte, inArray, isNotNull, ne, sql } from "drizzle-orm";
 import { comparableLinkUrl } from "@/lib/backlinks/follow";
 import { db } from "@/lib/db";
 import { backlinkRequests, backlinkTargets, pages, placements, websites } from "@/lib/db/schema";
+import type { Executor } from "@/lib/db/types";
 
 import { ANCHOR_WINDOW_DAYS, type AnchorKind, type AnchorUse } from "./anchors";
 import type { TargetPage } from "./placement";
@@ -19,8 +20,8 @@ import type { LinkEdge } from "./rules";
 const DAY_MS = 86_400_000;
 
 /** Every link in the network, withdrawn ones excepted: host -> receiving website, when placed. */
-export async function linkEdges(): Promise<LinkEdge[]> {
-  const rows = await db
+export async function linkEdges(executor: Pick<Executor, "select"> = db): Promise<LinkEdge[]> {
+  const rows = await executor
     .select({ host: placements.hostWebsiteId, target: backlinkRequests.websiteId, at: placements.createdAt })
     .from(placements)
     .innerJoin(backlinkRequests, eq(backlinkRequests.id, placements.requestId))
@@ -31,10 +32,10 @@ export async function linkEdges(): Promise<LinkEdge[]> {
 /** What a host's monthly cap counts: links on their way or placed, this calendar month (database clock, UTC in production). */
 const COUNTED = ["pending", "drafted", "published", "live", "unverified"];
 
-export async function hostedThisMonth(websiteIds: string[]): Promise<Map<string, number>> {
+export async function hostedThisMonth(websiteIds: string[], executor: Pick<Executor, "select"> = db): Promise<Map<string, number>> {
   const out = new Map<string, number>(websiteIds.map((id) => [id, 0]));
   if (websiteIds.length === 0) return out;
-  const rows = await db
+  const rows = await executor
     .select({ host: placements.hostWebsiteId, n: sql<number>`count(*)::int` })
     .from(placements)
     .where(

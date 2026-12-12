@@ -27,12 +27,17 @@ describe("parseRecheck", () => {
     expect(parseRecheck({ alive: false, httpStatus: 200, error: "too large" })).toBe("unreachable");
   });
 
-  it("marks removed only on a second missing verdict in a row", () => {
-    expect(shouldMarkRemoved("missing", "missing")).toBe(true);
-    expect(shouldMarkRemoved("missing", "alive")).toBe(false);
-    expect(shouldMarkRemoved("missing", null)).toBe(false);
-    expect(shouldMarkRemoved("unreachable", "missing")).toBe(false);
-    expect(shouldMarkRemoved("present", "missing")).toBe(false);
+  it("marks removed only when missing since a check at least a week earlier", () => {
+    const now = new Date("2027-01-01T04:00:00Z");
+    const monthAgo = new Date("2026-12-01T04:00:00Z");
+    expect(shouldMarkRemoved("missing", monthAgo, now)).toBe(true);
+    expect(shouldMarkRemoved("missing", new Date("2026-12-25T04:00:00Z"), now)).toBe(true);
+    // A retried job step seconds later, or a check yesterday, is not a second verdict.
+    expect(shouldMarkRemoved("missing", new Date("2027-01-01T03:59:50Z"), now)).toBe(false);
+    expect(shouldMarkRemoved("missing", new Date("2026-12-31T04:00:00Z"), now)).toBe(false);
+    expect(shouldMarkRemoved("missing", null, now)).toBe(false);
+    expect(shouldMarkRemoved("unreachable", monthAgo, now)).toBe(false);
+    expect(shouldMarkRemoved("present", monthAgo, now)).toBe(false);
   });
 });
 

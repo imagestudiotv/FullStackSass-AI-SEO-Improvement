@@ -8,7 +8,7 @@ import { connectWebsite, seedWebsite } from "@/test/fixtures";
 /**
  * Backlink matching v2 against the real migrations (PGlite, migration 0121
  * included): profiles are computed and stored, the switch defaults OFF, the
- * monthly re-check marks a twice-missing link removed and queues a
+ * monthly re-check marks a link missing a week apart removed and queues a
  * replacement (refunding nothing), and the customer timeline follows it to
  * "replaced".
  */
@@ -18,8 +18,9 @@ vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(sta
 
 import { linkTimelines } from "./customer-timeline";
 import { refreshProfile, readProfiles } from "./profiles";
+import { v2PlacementBlocks } from "./guard";
 import { recordRecheck } from "./recheck";
-import { markReplaced, openReplacements } from "./replacements";
+import { markReplaced, openReplacement, openReplacements } from "./replacements";
 import { DEFAULT_HOST_MONTHLY_CAP, hostMonthlyCap, matchingV2Enabled, writeMatchingV2Settings } from "./settings";
 
 let test: TestDb;
@@ -124,14 +125,17 @@ describe("monthly re-check", () => {
   }
 
   const missing = { alive: false, httpStatus: 200, error: null };
+  const dec = new Date("2026-12-01T04:00:00Z");
+  const decRetry = new Date("2026-12-01T04:00:05Z");
+  const jan = new Date("2027-01-01T04:00:00Z");
 
-  it("marks a link removed only on the second missing check, and queues a replacement; nothing refunded", async () => {
+  it("marks a link removed only when missing on checks a week or more apart, and queues a replacement; nothing refunded", async () => {
     await writeMatchingV2Settings({ enabled: true, cap: 4, reason: "test", actor: "admin@test" });
     const { placement, beneficiary, request } = await liveLink();
     const row = { id: placement.id, liveUrl: placement.liveUrl!, targetUrl: request.targetUrl, removedDetectedAt: null };
 
-    expect(await recordRecheck(row, missing)).toBe("missing_once");
-    expect(await recordRecheck(row, missing)).toBe("marked_removed");
+    expect(await recordRecheck(row, missing, dec)).toBe("missing_once");
+    expect(await recordRecheck(row, missing, jan)).toBe("marked_removed");
     const [after] = await test.db.select().from(placements).where(eq(placements.id, placement.id));
     expect(after.status).toBe("live");
     expect(after.removedDetectedAt).not.toBeNull();
@@ -144,20 +148,39 @@ describe("monthly re-check", () => {
     const queue = await openReplacements();
     expect(queue.map((item) => item.placementId)).toEqual([placement.id]);
 
-    // The team places a replacement: the old link becomes "replaced".
+    expect(await openReplacement(placement.id)).toMatchObject({ beneficiaryWebsiteId: beneficiary.websiteId, targetUrl: request.targetUrl });
+
+    // The team places a replacement from the queue: that old link (and only for its own website) becomes "replaced".
     const [newRequest] = await test.db.insert(backlinkRequests).values({ websiteId: beneficiary.websiteId, targetUrl: request.targetUrl, status: "matched" }).returning();
     const [replacement] = await test.db.insert(placements).values({ requestId: newRequest.id, status: "drafted", managed: true }).returning();
-    expect(await markReplaced({ newPlacementId: replacement.id, beneficiaryWebsiteId: beneficiary.websiteId, targetUrl: request.targetUrl })).toBe(placement.id);
+    const other = await seedWebsite(test);
+    expect(await markReplaced({ newPlacementId: replacement.id, replacementPlacementId: placement.id, beneficiaryWebsiteId: other.websiteId })).toBeNull();
+    expect(await markReplaced({ newPlacementId: replacement.id, replacementPlacementId: placement.id, beneficiaryWebsiteId: beneficiary.websiteId })).toBe(placement.id);
+    expect(await openReplacement(placement.id)).toBeNull();
     expect((await linkTimelines([placement.id]))?.[placement.id]?.status).toBe("replaced");
     expect(await openReplacements()).toEqual([]);
+  });
+
+  it("a retried step seconds after a partial failure does not count as a second check", async () => {
+    const { placement, request } = await liveLink();
+    const row = { id: placement.id, liveUrl: placement.liveUrl!, targetUrl: request.targetUrl, removedDetectedAt: null };
+    expect(await recordRecheck(row, missing, dec)).toBe("missing_once");
+    expect(await recordRecheck(row, missing, decRetry)).toBe("missing_once");
+    const [after] = await test.db.select().from(placements).where(eq(placements.id, placement.id));
+    expect(after.removedDetectedAt).toBeNull();
+    // Found in between: the run of misses starts again.
+    expect(await recordRecheck(row, { alive: true, rel: "", httpStatus: 200, error: null }, new Date("2026-12-15T04:00:00Z"))).toBe("kept");
+    expect(await recordRecheck(row, missing, new Date("2026-12-20T04:00:00Z"))).toBe("missing_once");
+    expect(await recordRecheck(row, missing, jan)).toBe("marked_removed");
   });
 
   it("un-marks a link that comes back", async () => {
     const { placement, request } = await liveLink();
     const row = { id: placement.id, liveUrl: placement.liveUrl!, targetUrl: request.targetUrl, removedDetectedAt: null };
-    await recordRecheck(row, missing);
-    await recordRecheck(row, missing);
+    await recordRecheck(row, missing, dec);
+    await recordRecheck(row, missing, jan);
     const [marked] = await test.db.select().from(placements).where(eq(placements.id, placement.id));
+    expect(marked.removedDetectedAt).not.toBeNull();
     expect(await recordRecheck({ ...row, removedDetectedAt: marked.removedDetectedAt }, { alive: true, rel: "", httpStatus: 200, error: null })).toBe("came_back");
     const [after] = await test.db.select().from(placements).where(eq(placements.id, placement.id));
     expect(after.removedDetectedAt).toBeNull();
@@ -193,6 +216,29 @@ describe("automatic exchange", () => {
     expect(await v2HostOrder(input)).toEqual([good.websiteId]);
   });
 
+  it("v2HostOrder computes missing profiles, and keeps unprofiled hosts after the scored ones", async () => {
+    const { v2HostOrder } = await import("./exchange");
+    await writeMatchingV2Settings({ enabled: true, cap: 4, reason: "test", actor: "admin@test" });
+    const requester = await siteWithPages(12);
+    const a = await siteWithPages(12);
+    const b = await siteWithPages(12);
+    for (const site of [a, b]) await test.db.insert(articles).values({ websiteId: site.websiteId, title: "Live", status: "published", firstLiveAt: new Date() });
+    const input = {
+      requesterWebsiteId: requester.websiteId,
+      language: "en",
+      niche: null,
+      hosts: [
+        { websiteId: b.websiteId, domain: "b.test", niche: null, linksGivenThisMonth: 0 },
+        { websiteId: a.websiteId, domain: "a.test", niche: null, linksGivenThisMonth: 0 },
+      ],
+    };
+    // No profile computed now: nobody is shut out, findHost's order is kept.
+    expect(await v2HostOrder(input, { computeLimit: 0 })).toEqual([b.websiteId, a.websiteId]);
+    expect(await test.db.select().from(backlinkSiteProfiles)).toHaveLength(0);
+    // Computed on demand (bounded) and stored.
+    expect(new Set(await v2HostOrder(input))).toEqual(new Set([a.websiteId, b.websiteId]));
+    expect(await test.db.select().from(backlinkSiteProfiles)).toHaveLength(3);
+  });
   it("placeAutomaticLinkV2 links the most relevant paragraph, on and only on", async () => {
     const { placeAutomaticLinkV2 } = await import("./exchange");
     const host = await siteWithPages(1);
@@ -211,5 +257,25 @@ describe("automatic exchange", () => {
     const [after] = await test.db.select().from(placements).where(eq(placements.id, placement.id));
     expect(after.paragraphIndex).toBe(1);
     expect(after.anchorKind).not.toBeNull();
+  });
+});
+
+describe("placement guard", () => {
+  it("refuses a loop and an over-cap host inside the transaction while on, nothing while off", async () => {
+    const [h, x, y] = [await seedWebsite(test), await seedWebsite(test), await seedWebsite(test)];
+    const link = async (host: string, target: string) => {
+      const [request] = await test.db.insert(backlinkRequests).values({ websiteId: target, targetUrl: "https://t.test/", status: "matched" }).returning();
+      await test.db.insert(placements).values({ requestId: request.id, hostWebsiteId: host, status: "drafted", managed: true });
+    };
+    // y -> x -> h already: h -> y closes a loop.
+    await link(y.websiteId, x.websiteId);
+    await link(x.websiteId, h.websiteId);
+    const blocks = (host: string, target: string) => test.db.transaction((tx) => v2PlacementBlocks(tx, { hostWebsiteId: host, beneficiaryWebsiteId: target }));
+    expect(await blocks(h.websiteId, y.websiteId)).toEqual([]);
+
+    await writeMatchingV2Settings({ enabled: true, cap: 1, reason: "test", actor: "admin@test" });
+    expect(await blocks(h.websiteId, y.websiteId)).toEqual(["loop"]);
+    // x already gave its one link this month.
+    expect(await blocks(x.websiteId, y.websiteId)).toEqual(["swap", "cap"]);
   });
 });

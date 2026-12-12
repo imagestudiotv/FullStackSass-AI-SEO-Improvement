@@ -56,7 +56,7 @@ import { AdminFacts, AdminPage, AdminPageHeader, AdminSection } from "../../_ui/
 import { AdminStatus, type StatusTone } from "../../_ui/status";
 import { useReturnFocus } from "../../_ui/use-return-focus";
 import { useUnsavedChanges } from "../../_ui/use-unsaved-changes";
-import { RankedCandidates } from "./ranked-candidates";
+import { RankedCandidates, type Replacing } from "./ranked-candidates";
 
 /** A website's host with and without www., for the preview's internal links. */
 function hostsOf(domain: string | null | undefined): Set<string> {
@@ -123,7 +123,7 @@ const needsReload = (error: string) => /reload/i.test(error);
  * them changes or approves the saved article, which the open edit would
  * then no longer match.
  */
-export function ReviewWorkspace({ review }: { review: Review }) {
+export function ReviewWorkspace({ review, replacing = null }: { review: Review; replacing?: Replacing | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   /** Which action is running, so only its own button shows the spinner. */
@@ -662,9 +662,15 @@ export function ReviewWorkspace({ review }: { review: Review }) {
               disabled={pending || live.length >= limits.maxPerArticle}
               placingId={pending && running?.startsWith("suggest:") ? running.slice("suggest:".length) : null}
               edited={edited}
+              replacing={replacing}
               onPlace={(websiteId) =>
                 placeWith(`suggest:${websiteId}`, (expectedVersion) =>
-                  placeSuggestedLink({ articleId: article.id, expectedVersion, beneficiaryWebsiteId: websiteId }),
+                  placeSuggestedLink({
+                    articleId: article.id,
+                    expectedVersion,
+                    beneficiaryWebsiteId: websiteId,
+                    replacementPlacementId: replacing?.beneficiaryWebsiteId === websiteId ? replacing.placementId : null,
+                  }),
                 )
               }
             />

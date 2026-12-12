@@ -1,6 +1,11 @@
 /**
  * Backlink matching v2: the hard rules. A candidate that breaks one is shown
- * blocked, whatever it scores, and "Place link" refuses it on the server.
+ * blocked, whatever it scores. While the switch is on, swap, loop, cap and
+ * repeat_host are also enforced inside every placement transaction - the
+ * manual "Place link" form as much as the one-click - under a per-host lock
+ * (lib/backlinks/v2/guard.ts, called by lib/backlinks/managed.ts). The
+ * one-click also refuses article_full and the profile blocks; the manual
+ * form keeps its own per-article maximum.
  *
  *   swap        - no link A -> B when B -> A exists, at any time. Mutual links
  *                 are what search engines discount first.

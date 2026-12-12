@@ -16,8 +16,9 @@ const day = (value: Date) => formatDate(value, "en", { day: "numeric", month: "s
 /**
  * Backlink matching v2 on the review queue page: partner links the monthly
  * re-check found removed, each with the best hosts for a replacement (ranked
- * by the same score). Open a suggested host's waiting articles and place the
- * link from the ranked list there - that marks the old link replaced.
+ * by the same score). A suggested host opens its oldest article waiting for
+ * review with ?replaces=<the removed link>; placing the link for the same
+ * website from the ranked list there marks that old link replaced.
  * Nothing renders while the switch is off.
  */
 export async function ReplacementQueue() {
@@ -29,7 +30,7 @@ export async function ReplacementQueue() {
     <AdminSection
       id="replacements"
       title={`Replacement links needed (${n(open.length)}${open.length >= REPLACEMENTS_LISTED ? "+" : ""})`}
-      description="Backlink matching v2: verified links that the monthly re-check found gone twice in a row. Nothing has been refunded - use Missing on recent checks for that. Place a replacement from one of the suggested hosts' waiting articles."
+      description="Backlink matching v2: verified links the monthly re-check found gone on checks a week or more apart. Nothing has been refunded - use Missing on recent checks for that. Open a suggested host to place the replacement in its oldest waiting article."
       className="scroll-mt-20"
       bodyClassName="p-0"
     >
@@ -54,9 +55,9 @@ export async function ReplacementQueue() {
                     {item.hosts.map((host) => (
                       <li key={host.websiteId} className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 text-xs">
                         <span className="rounded border px-1.5 font-semibold tabular-nums">{host.score}</span>
-                        {host.waitingArticles > 0 ? (
+                        {host.articleId ? (
                           <Link
-                            href={`/admin/network?site=${host.websiteId}`}
+                            href={`/admin/network/${host.articleId}?replaces=${item.placementId}`}
                             className="rounded-sm font-medium text-primary underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring [overflow-wrap:anywhere]"
                           >
                             {host.domain}

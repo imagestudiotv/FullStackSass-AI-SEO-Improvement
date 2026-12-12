@@ -105,6 +105,14 @@ describe("RankedCandidates", () => {
     expect(render({ matching: matching({ host: { profiled: false, eligible: false, reasons: [], hostedThisMonth: 0, cap: 4 } }) })).toContain("no v2 profile yet");
   });
 
+  it("says which removed link it replaces when opened from the replacement queue", () => {
+    const html = render({
+      replacing: { placementId: "00000000-0000-4000-8000-000000000009", beneficiaryWebsiteId: "w", beneficiaryDomain: "partner.test", targetUrl: "https://partner.test/page/" },
+    });
+    expect(html).toContain("Replacing the removed link to partner.test (https://partner.test/page/)");
+    expect(render()).not.toContain("Replacing the removed link");
+  });
+
   it("says so when no candidate exists", () => {
     expect(render({ matching: matching({ ranked: [] }) })).toContain("No partner website can receive a link from this article.");
   });

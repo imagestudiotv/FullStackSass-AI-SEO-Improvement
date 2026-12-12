@@ -57,9 +57,17 @@ export async function MatchingV2Panel() {
           ]}
         />
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground marker:text-muted-foreground/60">
-          <li>Never a link swap, no loop within 90 days, the same website not linked from the same host twice in 180 days, at most 2 partner links per article.</li>
-          <li>Profiles are recomputed every Monday; the monthly re-check marks a link removed after two missing checks in a row and queues a replacement. Nothing is refunded automatically.</li>
+          <li>
+            Never a link swap, no loop within 90 days, the monthly cap per host, the same website not linked from the same host twice in 180 days - on every
+            Place link while on. One-click places at most 2 partner links per article.
+          </li>
+          <li>Profiles are recomputed every Monday; the monthly re-check marks a link removed when it is missing on checks a week or more apart and queues a replacement. Nothing is refunded automatically.</li>
         </ul>
+        {!settings.enabled && profiles.total === 0 ? (
+          <p role="status" className="rounded-md border border-warning/25 bg-warning-soft px-3 py-2 text-sm text-warning">
+            No site profiles yet. Click Recompute profiles and wait for it to finish before turning the switch on.
+          </p>
+        ) : null}
         <MatchingV2Form enabled={settings.enabled} cap={settings.cap} maxCap={MAX_HOST_MONTHLY_CAP} />
       </div>
     </AdminSection>

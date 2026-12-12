@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 
 import { waitingForReviewSql } from "@/lib/admin/review-queue-sql";
@@ -19,8 +19,9 @@ import { hostMonthlyCap } from "./settings";
  * (lib/backlinks/v2/recheck.ts), each with the best hosts for a replacement.
  * Shown on the review queue page while the switch is on. The team places the
  * replacement in one of the suggested hosts' waiting articles with the
- * ranked "Place link"; that marks the old link replaced
- * (lib/backlinks/v2/admin-actions.ts).
+ * ranked "Place link" - the queue opens that article with ?replaces=<the old
+ * placement>, and only a link placed for that same website from there marks
+ * that one old link replaced (lib/backlinks/v2/admin-actions.ts).
  */
 
 export const REPLACEMENTS_LISTED = 50;
@@ -34,7 +35,8 @@ export type Replacement = {
   oldHostDomain: string | null;
   liveUrl: string | null;
   detectedAt: Date;
-  hosts: RankedHost[];
+  /** Each with its oldest article waiting for review, where the replacement can go (null: none waiting). */
+  hosts: (RankedHost & { articleId: string | null })[];
 };
 
 export async function openReplacements(): Promise<Replacement[]> {
@@ -82,6 +84,15 @@ export async function openReplacements(): Promise<Replacement[]> {
         .groupBy(articles.websiteId)
     : [];
   const waitingBy = new Map(waiting.map((row) => [row.websiteId, Number(row.n)]));
+  const firstWaiting = new Map<string, string>();
+  if (waiting.length) {
+    const oldest = await db
+      .selectDistinctOn([articles.websiteId], { websiteId: articles.websiteId, id: articles.id })
+      .from(articles)
+      .where(and(inArray(articles.websiteId, waiting.map((row) => row.websiteId)), waitingForReviewSql))
+      .orderBy(articles.websiteId, asc(articles.createdAt), asc(articles.id));
+    for (const row of oldest) firstWaiting.set(row.websiteId, row.id);
+  }
   const beneficiaryIds = rows.map((row) => row.beneficiaryWebsiteId);
   const [profiles, edges, hosted, cap, networkRows] = await Promise.all([
     readProfiles([...hostIds, ...beneficiaryIds]),
@@ -127,7 +138,8 @@ export async function openReplacements(): Promise<Replacement[]> {
       now,
     )
       .filter((host) => host.blocks.length === 0)
-      .slice(0, HOSTS_SUGGESTED);
+      .slice(0, HOSTS_SUGGESTED)
+      .map((host) => ({ ...host, articleId: firstWaiting.get(host.websiteId) ?? null }));
     return {
       placementId: row.placementId,
       targetUrl: row.targetUrl,
@@ -141,32 +153,46 @@ export async function openReplacements(): Promise<Replacement[]> {
   });
 }
 
-/**
- * After a v2 placement for `beneficiaryWebsiteId`: the oldest open
- * replacement for that website (same target page first) is marked replaced
- * by it. Returns the replaced placement's id, or null.
- */
-export async function markReplaced(input: { newPlacementId: string; beneficiaryWebsiteId: string; targetUrl: string }): Promise<string | null> {
-  const [open] = await db
-    .select({ id: placements.id })
+/** One open replacement (removed, queued, not yet replaced), for the review page it was opened from. */
+export async function openReplacement(
+  placementId: string,
+): Promise<{ placementId: string; beneficiaryWebsiteId: string; beneficiaryDomain: string; targetUrl: string } | null> {
+  const [row] = await db
+    .select({
+      placementId: placements.id,
+      beneficiaryWebsiteId: backlinkRequests.websiteId,
+      beneficiaryDomain: websites.domain,
+      targetUrl: backlinkRequests.targetUrl,
+    })
     .from(placements)
     .innerJoin(backlinkRequests, eq(backlinkRequests.id, placements.requestId))
-    .where(
-      and(
-        eq(backlinkRequests.websiteId, input.beneficiaryWebsiteId),
-        isNotNull(placements.replacementQueuedAt),
-        isNull(placements.replacedByPlacementId),
-        ne(placements.id, input.newPlacementId),
-      ),
-    )
-    .orderBy(sql`(${backlinkRequests.targetUrl} = ${input.targetUrl}) desc`, asc(placements.replacementQueuedAt))
+    .innerJoin(websites, eq(websites.id, backlinkRequests.websiteId))
+    .where(and(eq(placements.id, placementId), isNotNull(placements.replacementQueuedAt), isNull(placements.replacedByPlacementId)))
     .limit(1);
-  if (!open) return null;
-  await db
+  return row ?? null;
+}
+
+/**
+ * After a v2 placement made FOR a queued replacement (the review page was
+ * opened from the replacement queue): that one old placement is marked
+ * replaced by the new one - only when it is still open and its receiving
+ * website is the new link's. Returns the replaced placement's id, or null.
+ */
+export async function markReplaced(input: { newPlacementId: string; replacementPlacementId: string; beneficiaryWebsiteId: string }): Promise<string | null> {
+  if (input.newPlacementId === input.replacementPlacementId) return null;
+  const updated = await db
     .update(placements)
     .set({ replacedByPlacementId: input.newPlacementId, updatedAt: new Date() })
-    .where(and(eq(placements.id, open.id), isNull(placements.replacedByPlacementId)));
-  return open.id;
+    .where(
+      and(
+        eq(placements.id, input.replacementPlacementId),
+        isNotNull(placements.replacementQueuedAt),
+        isNull(placements.replacedByPlacementId),
+        inArray(placements.requestId, db.select({ id: backlinkRequests.id }).from(backlinkRequests).where(eq(backlinkRequests.websiteId, input.beneficiaryWebsiteId))),
+      ),
+    )
+    .returning({ id: placements.id });
+  return updated[0]?.id ?? null;
 }
 
 /** Drops a queued replacement the team decided against (the link stays marked removed). */

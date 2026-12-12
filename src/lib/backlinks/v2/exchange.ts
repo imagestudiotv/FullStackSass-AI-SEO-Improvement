@@ -9,7 +9,7 @@ import { backlinkRequests, placements, websites } from "@/lib/db/schema";
 
 import { anchorHistory, linkEdges, receivingSites } from "./data";
 import { paragraphOfLink, suggestPlacement, type Suggestion } from "./placement";
-import { readProfiles } from "./profiles";
+import { readProfiles, refreshProfile, type SiteProfile } from "./profiles";
 import { rankHostsForTarget } from "./rank";
 import { hostMonthlyCap, matchingV2Enabled } from "./settings";
 
@@ -20,27 +20,58 @@ import { hostMonthlyCap, matchingV2Enabled } from "./settings";
  * no-ops while the switch is off.
  */
 
+/** Missing profiles computed on the spot per findHost call (each is a handful of reads). */
+export const ON_DEMAND_PROFILES = 5;
+
+/**
+ * Stored profiles for these websites, with up to `limit` missing ones
+ * computed and stored now (in the order given) - a website that joined
+ * between two weekly runs, or the switch turned on before "Recompute
+ * profiles". One that fails is left missing.
+ */
+async function profilesWithMissing(websiteIds: string[], limit: number): Promise<Map<string, SiteProfile>> {
+  const profiles = await readProfiles(websiteIds);
+  const missing = [...new Set(websiteIds)].filter((id) => !profiles.has(id)).slice(0, Math.max(0, limit));
+  for (const id of missing) {
+    try {
+      const profile = await refreshProfile(id);
+      if (profile) profiles.set(id, profile);
+    } catch (error) {
+      console.error("[backlinks v2] profile not computed on demand", id, error);
+    }
+  }
+  return profiles;
+}
+
 /**
  * findHost's candidates (already relevant, in language, under their own cap,
  * no reciprocal link), filtered by v2's hard rules - eligibility, swaps,
  * loops, the v2 monthly cap, the same host twice in 180 days - and ordered by
  * v2 score (with the spread across hosts). Null while the switch is off: the
  * caller keeps its own order.
+ *
+ * A host with no profile yet (still none after ON_DEMAND_PROFILES are
+ * computed now) is not shut out: the graph rules still apply to it, and it
+ * comes after the scored hosts in findHost's own order - so automatic
+ * matching never stops because profiles have not been computed.
  */
-export async function v2HostOrder(input: {
-  requesterWebsiteId: string;
-  language: string | null;
-  niche: string | null;
-  hosts: readonly { websiteId: string; domain: string; niche: string | null; linksGivenThisMonth: number }[];
-}): Promise<string[] | null> {
+export async function v2HostOrder(
+  input: {
+    requesterWebsiteId: string;
+    language: string | null;
+    niche: string | null;
+    hosts: readonly { websiteId: string; domain: string; niche: string | null; linksGivenThisMonth: number }[];
+  },
+  options: { computeLimit?: number } = {},
+): Promise<string[] | null> {
   if (!(await matchingV2Enabled())) return null;
   if (input.hosts.length === 0) return [];
   const [profiles, edges, cap] = await Promise.all([
-    readProfiles([input.requesterWebsiteId, ...input.hosts.map((h) => h.websiteId)]),
+    profilesWithMissing([input.requesterWebsiteId, ...input.hosts.map((h) => h.websiteId)], options.computeLimit ?? ON_DEMAND_PROFILES),
     linkEdges(),
     hostMonthlyCap(),
   ]);
-  return rankHostsForTarget({
+  const ranked = rankHostsForTarget({
     target: { websiteId: input.requesterWebsiteId, language: input.language, niche: input.niche, profile: profiles.get(input.requesterWebsiteId) ?? null },
     excludeHost: null,
     hosts: input.hosts.map((host) => ({
@@ -57,9 +88,11 @@ export async function v2HostOrder(input: {
     edges,
     cap,
     relevant: () => true,
-  })
-    .filter((host) => host.blocks.length === 0)
-    .map((host) => host.websiteId);
+  });
+  const scored = ranked.filter((host) => host.blocks.length === 0).map((host) => host.websiteId);
+  // Unprofiled hosts that break no other rule, in findHost's order (the input order).
+  const unprofiled = new Set(ranked.filter((host) => host.blocks.length > 0 && host.blocks.every((block) => block === "no_profile")).map((host) => host.websiteId));
+  return [...scored, ...input.hosts.map((host) => host.websiteId).filter((id) => unprofiled.has(id))];
 }
 
 /**

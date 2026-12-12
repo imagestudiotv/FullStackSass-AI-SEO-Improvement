@@ -14,14 +14,19 @@ import { checkLinks } from "@/lib/backlinks/verify";
  *    administrator's "Recompute profiles" runs it at once, switch on or off,
  *    so profiles can be looked at before the switch is turned on.
  *  - Re-check, monthly (the 1st, 04:00 UTC): every verified partner link,
- *    its host page fetched once per page; a link gone twice in a row is
- *    marked removed and a replacement queued (lib/backlinks/v2/recheck.ts).
+ *    its host page fetched once per page, PAGES_PER_STEP pages per step (a
+ *    run stays far under Inngest's step limit); a link gone on checks at
+ *    least a week apart is marked removed and a replacement queued
+ *    (lib/backlinks/v2/recheck.ts - which is also why a step retried after a
+ *    partial failure cannot mark anything removed).
  */
 
 /** Websites per step: each is a handful of reads. */
 const PROFILE_BATCH = 25;
 /** Links re-checked per run - all of them for a network of this size; the rest wait for the next run. */
 const RECHECK_LIMIT = 2000;
+/** Host pages fetched per step: 2000 links on 2000 pages is 134 steps (Inngest allows 1000 per run); at the 20 s fetch timeout a step stays near 5 minutes, under /api/inngest maxDuration 800. */
+const PAGES_PER_STEP = 15;
 
 export const backlinkProfilesWeekly = inngest.createFunction(
   {
@@ -84,14 +89,18 @@ export const backlinkRecheckMonthly = inngest.createFunction(
       const row = { ...placement, removedDetectedAt: placement.removedDetectedAt ? new Date(placement.removedDetectedAt) : null };
       byPage.set(row.liveUrl, [...(byPage.get(row.liveUrl) ?? []), row]);
     }
+    const groups = [...byPage.values()];
     const outcomes: RecheckOutcome[] = [];
-    for (const group of byPage.values()) {
-      const done = await step.run(`page-${group[0].id}`, async () => {
-        const results = await checkLinks(group[0].liveUrl, group.map((placement) => placement.targetUrl));
+    for (let start = 0; start < groups.length; start += PAGES_PER_STEP) {
+      const batch = groups.slice(start, start + PAGES_PER_STEP);
+      const done = await step.run(`pages-${start}`, async () => {
         const out: RecheckOutcome[] = [];
-        for (const [index, placement] of group.entries()) out.push(await recordRecheck(placement, results[index]));
-        // Spaced out: these are requests to customers' servers.
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        for (const group of batch) {
+          const results = await checkLinks(group[0].liveUrl, group.map((placement) => placement.targetUrl));
+          for (const [index, placement] of group.entries()) out.push(await recordRecheck(placement, results[index]));
+          // Spaced out: these are requests to customers' servers.
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
         return out;
       });
       outcomes.push(...done);

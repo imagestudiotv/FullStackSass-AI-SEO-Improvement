@@ -43,12 +43,16 @@ function scoreTone(score: number): string {
   return score >= 70 ? "bg-success-soft text-success border-success/20" : score >= 45 ? "bg-info-soft text-info border-info/20" : "bg-muted text-muted-foreground border-border";
 }
 
+/** The removed link this page was opened to replace (from the replacement queue). */
+export type Replacing = { placementId: string; beneficiaryWebsiteId: string; beneficiaryDomain: string; targetUrl: string };
+
 export function RankedCandidates({
   matching,
   hostWebsiteId,
   disabled,
   placingId,
   edited,
+  replacing = null,
   onPlace,
 }: {
   matching: ReviewMatching;
@@ -59,6 +63,7 @@ export function RankedCandidates({
   placingId: string | null;
   /** An edit with changes is open: the button saves it first. */
   edited: boolean;
+  replacing?: Replacing | null;
   onPlace: (websiteId: string) => void;
 }) {
   const [showAll, setShowAll] = useState(false);
@@ -73,6 +78,12 @@ export function RankedCandidates({
       actions={<AdminStatus tone={ready > 0 ? "info" : "neutral"} icon={Sparkles} label={`${ready} ready`} />}
       bodyClassName="p-0"
     >
+      {replacing ? (
+        <p role="status" className="m-4 mb-0 rounded-md border border-info/20 bg-info-soft px-3 py-2 text-xs text-info [overflow-wrap:anywhere]">
+          Replacing the removed link to {replacing.beneficiaryDomain} ({replacing.targetUrl}). A link placed for {replacing.beneficiaryDomain} from
+          this list marks that old link replaced.
+        </p>
+      ) : null}
       {!host.profiled || !host.eligible ? (
         <div className="m-4 mb-0 space-y-2 rounded-md border border-warning/25 bg-warning-soft px-3 py-2 text-xs text-warning">
           <p className="font-medium">{host.profiled ? "This website cannot host v2 links yet:" : "This website has no v2 profile yet."}</p>

@@ -17,7 +17,7 @@ import type { ActionResult } from "@/lib/websites/actions";
 
 import { PROFILES_EVENT } from "./events";
 import { paragraphOfLink } from "./placement";
-import { refreshProfile } from "./profiles";
+import { profileSummary, refreshProfile } from "./profiles";
 import { dismissReplacement, markReplaced } from "./replacements";
 import { BLOCK_TEXT } from "./rules";
 import { matchingV2Enabled, MAX_HOST_MONTHLY_CAP, readMatchingV2Settings, writeMatchingV2Settings } from "./settings";
@@ -36,14 +36,18 @@ const UUID = /^[0-9a-f-]{36}$/i;
  * One click on a ranked candidate: places the suggested link - the suggested
  * target page, anchor words and paragraph, recomputed now from the saved
  * article (an open edit is saved first by the page, "Save and place link").
+ * `replacementPlacementId`: the removed link this one replaces, when the page
+ * was opened from the replacement queue - only that one is marked replaced.
  */
 export async function placeSuggestedLink(input: {
   articleId: string;
   expectedVersion: number;
   beneficiaryWebsiteId: string;
+  replacementPlacementId?: string | null;
 }): Promise<ActionResult<{ reviewVersion: number }>> {
   const admin = await requireAdmin();
   if (!UUID.test(input.articleId) || !UUID.test(input.beneficiaryWebsiteId)) return { ok: false, error: "Not found" };
+  if (input.replacementPlacementId && !UUID.test(input.replacementPlacementId)) return { ok: false, error: "Not found" };
   if (!(await matchingV2Enabled())) return { ok: false, error: "Backlink matching v2 is switched off" };
 
   const review = await getReviewArticle(input.articleId);
@@ -92,7 +96,13 @@ export async function placeSuggestedLink(input: {
       matchBreakdown: { parts: pick.parts, why: pick.why, version: 1 },
     })
     .where(eq(placements.id, placed.placementId));
-  await markReplaced({ newPlacementId: placed.placementId, beneficiaryWebsiteId: input.beneficiaryWebsiteId, targetUrl });
+  if (input.replacementPlacementId) {
+    await markReplaced({
+      newPlacementId: placed.placementId,
+      replacementPlacementId: input.replacementPlacementId,
+      beneficiaryWebsiteId: input.beneficiaryWebsiteId,
+    });
+  }
 
   revalidatePath("/admin/network");
   revalidatePath(`/admin/network/${input.articleId}`);
@@ -107,6 +117,14 @@ export async function saveMatchingV2Settings(input: { enabled: boolean; cap: num
   const cap = Math.trunc(Number(input.cap));
   if (!Number.isFinite(cap) || cap < 1 || cap > MAX_HOST_MONTHLY_CAP) return { ok: false, error: `The cap must be between 1 and ${MAX_HOST_MONTHLY_CAP}` };
   const before = await readMatchingV2Settings();
+  /*
+    Not on before any profile exists: every ranked candidate would be blocked
+    "no profile" (automatic matching copes - lib/backlinks/v2/exchange.ts -
+    but the review page would offer nothing).
+  */
+  if (input.enabled && !before.enabled && (await profileSummary()).total === 0) {
+    return { ok: false, error: "No site profiles yet - click Recompute profiles, wait for it to finish, then turn the switch on" };
+  }
   await db.transaction(async (tx) => {
     await writeMatchingV2Settings({ enabled: Boolean(input.enabled), cap, reason, actor: admin.email }, tx);
     await recordAdminAction(
