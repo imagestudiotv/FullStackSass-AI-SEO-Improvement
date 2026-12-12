@@ -59,7 +59,6 @@ import { CompletionPanel, InsightsPanel, ProfileRpSummary } from "./profile-part
 import { EditProfileModal } from "./profile-form";
 import { RankTag } from "./rank";
 import { RankButton } from "./rank-button";
-import { SaveIconButton } from "./save-icon-button";
 import { ShareMenu } from "./share-menu";
 import { ShowcasePanel, type ShowcaseCopy } from "./showcase-panel";
 import { NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
@@ -412,12 +411,12 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
               )}
               <ContactButton profileId={profile.id} member={member} details={contactDetails} website={websiteRow} owner={owner} locale={locale} copy={contactCopy} label={pcopy.header.contact} />
               <CopyLinkButton path={here} label={copy.profile.copyLink} copiedLabel={copy.profile.linkCopied} className="btn profile-copy-btn" icon="link" />
-              <ShareMenu url={here} title={`${profile.businessName} | RepGet Network`} text={profile.description ?? ""} kind="profile" name={profile.businessName} handle={profile.handle} locale={locale} />
-              <SaveIconButton profileId={profile.id} initialOn={mine.saved} labels={{ save: pcopy.header.save, saved: pcopy.header.saved }} signInHref={signIn} />
+              {/* Share is a bordered button and there is no Save icon in the header (Daniel's v3 design, 12 Dec 2026); profiles are still saved from Explore. */}
+              <ShareMenu url={here} title={`${profile.businessName} | RepGet Network`} text={profile.description ?? ""} kind="profile" name={profile.businessName} handle={profile.handle} locale={locale} className="btn profile-share-btn" />
             </div>
           </div>
           <h1>
-            {profile.businessName} <RankButton name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} total={mine.rp} locale={locale} copy={rankCopy} />{" "}
+            {profile.businessName} <RankButton name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} total={mine.rp} locale={locale} copy={rankCopy} outline />{" "}
             {owner && pro ? <span className="chip purple">{pcopy.header.pro}</span> : null}
             {mine.verified ? (
               <span className="verified" title={engageCopy.verify.chipTitle}>
@@ -437,7 +436,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           </div>
           <p className="profile-bio">{profile.description || pcopy.fallback.bio}</p>
           <div className="rp-profile-level">
-            <RankTag total={mine.rp} copy={engageCopy} />
+            <RankTag total={mine.rp} copy={engageCopy} outline />
             {mine.verified ? (
               <span className="chip green" title={engageCopy.verify.chipTitle}>
                 <Icon name="shield" className="sm" /> {engageCopy.verify.chip}
