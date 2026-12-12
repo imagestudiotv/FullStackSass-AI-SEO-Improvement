@@ -20,6 +20,8 @@ import { toast } from "sonner";
 
 import { ArticleList } from "@/components/articles/article-list";
 import { ContentCalendar } from "./content-calendar";
+import { PlannedArticles, type FreeFlowView, type PlanSection } from "./content/planned-articles";
+import type { Dec12S2Copy } from "@/lib/i18n/dec12-s2";
 import { PlanBanner } from "./plan-banner";
 import type { ArticleFilter, ResearchTab } from "@/lib/articles/publishing-filters";
 import { readyCount, type QueueCounts, type QueueState } from "@/lib/articles/publishing-queue-state";
@@ -96,6 +98,12 @@ type ResearchTabsProps = {
   tCalendar: Messages["app"]["calendar"];
   /** The reader's language, forwarded to the calendar for month and weekday names. */
   locale?: Locale;
+  /**
+   * The Planned Articles page of 12 Dec 2026 (content/planned-articles.tsx),
+   * while the "Free 3-article flow" switch is on; the tabs below otherwise.
+   * free: the Free website's slots and hold, null on a paid one.
+   */
+  v3?: { free: FreeFlowView | null; copy: Dec12S2Copy; research: boolean } | null;
 };
 
 /** Rows per page on the Opportunities table; the first is the default. */
@@ -147,6 +155,7 @@ export function ResearchTabs({
   tCommon,
   tStatus,
   locale,
+  v3 = null,
 }: ResearchTabsProps) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
@@ -358,115 +367,8 @@ export function ResearchTabs({
 
 
 
-  const empty = keywords.length === 0 && calendar.length === 0;
-
-  if (empty) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <Sparkles className="size-4" />
-            {tCommon.noOpportunities}
-          </CardTitle>
-          <CardDescription>
-            {/* While it runs, say so - not "find opportunities" beside a spinning button. */}
-            {researching ? t.researching : tCommon.researchIntro}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Button onClick={handleResearch} disabled={pending || researching}>
-            {researching ? (
-              <>
-                <Loader2 className="size-4 animate-spin" />
-                {t.looking}
-              </>
-            ) : (
-              <>
-                <Search className="size-4" />
-                {tCommon.findOpportunities}
-              </>
-            )}
-          </Button>
-        </CardContent>
-      </Card>
-    );
-  }
-
-  return (
-    <>
-    {/* What waits on the customer, under the research notice (client design, 2026-12-04). */}
-    <PlanBanner
-      counts={queue.counts}
-      pc={pc}
-      onReview={openQueue}
-      showing={tab === "articles" && articleFilter === bannerFilter}
-    />
-    <Tabs value={tab} onValueChange={(value) => setTab(value as ResearchTab)}>
-      {/*
-        Wraps on a narrow screen. Three tabs and a button on one unwrapping
-        row measured 515px against a 390px phone, so the whole page scrolled
-        sideways — the tabs are the page's navigation and were the part pushed
-        off the edge.
-      */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        {/*
-          The tab row scrolls within itself rather than forcing the page to.
-          Three labels with counts do not fit a phone at any wrapping, and a
-          list that wraps to three lines costs more room than it saves.
-        */}
-        <TabsList className="max-w-full flex-wrap justify-start gap-1 group-data-horizontal/tabs:h-auto">
-          <TabsTrigger value="calendar" className="min-h-11 flex-none">
-            <CalendarDays className="size-4" />
-            {t.contentPlan} ({calendar.length})
-          </TabsTrigger>
-          <TabsTrigger value="articles" className="min-h-11 flex-none">
-            <FileText className="size-4" />
-            {t.articlesTab} ({articles.length})
-            {/* How many wait on the customer, as on the menu (client design, 2026-12-04). */}
-            {waiting > 0 ? (
-              <span className="min-w-[22px] rounded-full bg-orange-100 px-1.5 text-center text-[11px] font-bold text-primary tabular-nums dark:bg-primary/15">
-                {waiting}
-              </span>
-            ) : null}
-          </TabsTrigger>
-          <TabsTrigger value="keywords" className="min-h-11 flex-none">
-            <Search className="size-4" />
-            {t.opportunities} ({keywords.length})
-          </TabsTrigger>
-        </TabsList>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={handleResearch}
-          disabled={pending || researching}
-        >
-          {researching ? (
-            <Loader2 className="size-4 animate-spin" />
-          ) : (
-            <Search className="size-4" />
-          )}
-          {researching ? t.looking : t.refresh}
-        </Button>
-      </div>
-
-      <TabsContent value="calendar" className="mt-4">
-        {/*
-          A calendar with nothing in it needs to say so, and offer the way
-          out.
-
-          The full-page empty state above only appears when there are NO
-          keywords AND no calendar. A run that stored keywords and then
-          failed before planning - which is exactly what happened to the
-          client when clustering ran out of room - lands here instead: a
-          month grid reading "0 Planned", every day blank, and the only
-          control a small outline "Refresh" beside the tabs. He described it
-          precisely: "I'm on this step but users can't do nothing here. They
-          are not having options, and they can't go ahead."
-
-          So the state gets named and given the same button the empty state
-          has, in the place the customer is already looking.
-        */}
-        {calendar.length === 0 ? (
+  /* The panels, shared by the tabs below and by the Planned Articles page (planned-articles.tsx). */
+  const planEmptyCard = (
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
@@ -497,27 +399,8 @@ export function ResearchTabs({
               </Button>
             </CardContent>
           </Card>
-        ) : (
-        <Card>
-          <CardContent>
-            <ContentCalendar
-              websiteId={websiteId}
-              calendar={calendar}
-              articles={articles}
-              byArticle={queue.byArticle}
-              heading={{ title: t.plannedArticles, description: t.plannedHelp }}
-              pc={pc}
-              t={tCalendar}
-              tCommon={tCommon}
-              tStatus={tStatus}
-              locale={locale}
-            />
-          </CardContent>
-        </Card>
-        )}
-      </TabsContent>
-
-      <TabsContent value="articles" className="mt-4">
+  );
+  const articlesCard = (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t.articles}</CardTitle>
@@ -535,9 +418,8 @@ export function ResearchTabs({
             )}
           </CardContent>
         </Card>
-      </TabsContent>
-
-      <TabsContent value="keywords" className="mt-4">
+  );
+  const keywordsCard = (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t.keywords}</CardTitle>
@@ -728,6 +610,174 @@ export function ResearchTabs({
             </div>
           </CardContent>
         </Card>
+  );
+
+  /*
+    The Planned Articles page of 12 Dec 2026, behind the "Free 3-article flow"
+    switch: its own tab row carries the plan views, Articles, Opportunities and
+    Refresh, and the panels above stand in for the plan when it is chosen.
+  */
+  if (v3) {
+    const section: PlanSection = tab === "calendar" ? "plan" : tab;
+    return (
+      <PlannedArticles
+        websiteId={websiteId}
+        locale={locale ?? "en"}
+        calendar={calendar}
+        articles={articles}
+        byArticle={queue.byArticle}
+        free={v3.free}
+        copy={v3.copy}
+        pc={pc}
+        tCalendar={tCalendar}
+        tCommon={tCommon}
+        research={v3.research}
+        section={section}
+        onSection={(next) => setTab(next === "plan" ? "calendar" : next)}
+        tabs={{ articles: t.articlesTab, opportunities: t.opportunities, articlesCount: articles.length, keywordsCount: keywords.length, waiting }}
+        refresh={{ label: researching ? t.looking : t.refresh, busy: researching, disabled: pending || researching, onClick: handleResearch }}
+      >
+        {section === "articles" ? articlesCard : section === "keywords" ? keywordsCard : planEmptyCard}
+      </PlannedArticles>
+    );
+  }
+
+  const empty = keywords.length === 0 && calendar.length === 0;
+
+  if (empty) {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Sparkles className="size-4" />
+            {tCommon.noOpportunities}
+          </CardTitle>
+          <CardDescription>
+            {/* While it runs, say so - not "find opportunities" beside a spinning button. */}
+            {researching ? t.researching : tCommon.researchIntro}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <Button onClick={handleResearch} disabled={pending || researching}>
+            {researching ? (
+              <>
+                <Loader2 className="size-4 animate-spin" />
+                {t.looking}
+              </>
+            ) : (
+              <>
+                <Search className="size-4" />
+                {tCommon.findOpportunities}
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <>
+    {/* What waits on the customer, under the research notice (client design, 2026-12-04). */}
+    <PlanBanner
+      counts={queue.counts}
+      pc={pc}
+      onReview={openQueue}
+      showing={tab === "articles" && articleFilter === bannerFilter}
+    />
+    <Tabs value={tab} onValueChange={(value) => setTab(value as ResearchTab)}>
+      {/*
+        Wraps on a narrow screen. Three tabs and a button on one unwrapping
+        row measured 515px against a 390px phone, so the whole page scrolled
+        sideways — the tabs are the page's navigation and were the part pushed
+        off the edge.
+      */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {/*
+          The tab row scrolls within itself rather than forcing the page to.
+          Three labels with counts do not fit a phone at any wrapping, and a
+          list that wraps to three lines costs more room than it saves.
+        */}
+        <TabsList className="max-w-full flex-wrap justify-start gap-1 group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="calendar" className="min-h-11 flex-none">
+            <CalendarDays className="size-4" />
+            {t.contentPlan} ({calendar.length})
+          </TabsTrigger>
+          <TabsTrigger value="articles" className="min-h-11 flex-none">
+            <FileText className="size-4" />
+            {t.articlesTab} ({articles.length})
+            {/* How many wait on the customer, as on the menu (client design, 2026-12-04). */}
+            {waiting > 0 ? (
+              <span className="min-w-[22px] rounded-full bg-orange-100 px-1.5 text-center text-[11px] font-bold text-primary tabular-nums dark:bg-primary/15">
+                {waiting}
+              </span>
+            ) : null}
+          </TabsTrigger>
+          <TabsTrigger value="keywords" className="min-h-11 flex-none">
+            <Search className="size-4" />
+            {t.opportunities} ({keywords.length})
+          </TabsTrigger>
+        </TabsList>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleResearch}
+          disabled={pending || researching}
+        >
+          {researching ? (
+            <Loader2 className="size-4 animate-spin" />
+          ) : (
+            <Search className="size-4" />
+          )}
+          {researching ? t.looking : t.refresh}
+        </Button>
+      </div>
+
+      <TabsContent value="calendar" className="mt-4">
+        {/*
+          A calendar with nothing in it needs to say so, and offer the way
+          out.
+
+          The full-page empty state above only appears when there are NO
+          keywords AND no calendar. A run that stored keywords and then
+          failed before planning - which is exactly what happened to the
+          client when clustering ran out of room - lands here instead: a
+          month grid reading "0 Planned", every day blank, and the only
+          control a small outline "Refresh" beside the tabs. He described it
+          precisely: "I'm on this step but users can't do nothing here. They
+          are not having options, and they can't go ahead."
+
+          So the state gets named and given the same button the empty state
+          has, in the place the customer is already looking.
+        */}
+        {calendar.length === 0 ? (
+          planEmptyCard
+        ) : (
+        <Card>
+          <CardContent>
+            <ContentCalendar
+              websiteId={websiteId}
+              calendar={calendar}
+              articles={articles}
+              byArticle={queue.byArticle}
+              heading={{ title: t.plannedArticles, description: t.plannedHelp }}
+              pc={pc}
+              t={tCalendar}
+              tCommon={tCommon}
+              tStatus={tStatus}
+              locale={locale}
+            />
+          </CardContent>
+        </Card>
+        )}
+      </TabsContent>
+
+      <TabsContent value="articles" className="mt-4">
+        {articlesCard}
+      </TabsContent>
+
+      <TabsContent value="keywords" className="mt-4">
+        {keywordsCard}
       </TabsContent>
     </Tabs>
     </>
