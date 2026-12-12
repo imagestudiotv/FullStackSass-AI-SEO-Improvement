@@ -30,7 +30,7 @@ export const freeFlow = inngest.createFunction(
       return { enabled: false };
     }
     const sites = await step.run("list-websites", () => freeFlowSites());
-    const totals = { sites: sites.length, checked: 0, found: 0, requests: 0, emails: 0, bells: 0 };
+    const totals = { sites: sites.length, checked: 0, found: 0, requests: 0, emails: 0, bells: 0, planned: 0 };
     for (let i = 0; i < sites.length; i += FREE_FLOW_SITES_PER_STEP) {
       const batch = sites.slice(i, i + FREE_FLOW_SITES_PER_STEP);
       const results = await step.run(`sites-${i / FREE_FLOW_SITES_PER_STEP}`, () => Promise.all(batch.map((site) => runFreeFlowSite(site))));
@@ -40,6 +40,7 @@ export const freeFlow = inngest.createFunction(
         totals.requests += result.requests;
         totals.emails += result.emails;
         totals.bells += result.bells;
+        totals.planned += result.planned;
       }
     }
     logger.info({ step: "done", ...totals }, "Free 3-article flow run finished");

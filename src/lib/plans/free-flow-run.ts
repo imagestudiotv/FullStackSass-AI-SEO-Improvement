@@ -21,6 +21,7 @@ import {
   waitingStepDue,
   type WaitingStep,
 } from "@/lib/plans/free-flow";
+import { extendFlowPlan } from "@/lib/plans/free-flow-plan";
 import { lockedTopicCount, nextLockedTopic, readFreeFlow, type FreeFlowSnapshot } from "@/lib/plans/free-flow-server";
 
 /**
@@ -126,14 +127,22 @@ async function liveSiteFor(site: FreeFlowSite, articleIds: string[]): Promise<Li
   };
 }
 
-export type SiteRun = { websiteId: string; checked: number; found: number; requests: number; emails: number; bells: number };
+export type SiteRun = { websiteId: string; checked: number; found: number; requests: number; emails: number; bells: number; /** Topics added by the one-time plan extension (free-flow-plan.ts). */ planned: number };
 
 /** The flow's work for one Free website. Never throws for one website's trouble: logged and reported as nothing done. */
 export async function runFreeFlowSite(site: FreeFlowSite, now: Date = new Date()): Promise<SiteRun> {
-  const outcome: SiteRun = { websiteId: site.websiteId, checked: 0, found: 0, requests: 0, emails: 0, bells: 0 };
+  const outcome: SiteRun = { websiteId: site.websiteId, checked: 0, found: 0, requests: 0, emails: 0, bells: 0, planned: 0 };
   try {
     let snapshot = await readFreeFlow(site.websiteId, now);
     if (!snapshot) return outcome;
+
+    // 0. Planned before the switch (four topics a week apart): once, the flow's thirty, a day apart.
+    try {
+      const extended = await extendFlowPlan({ websiteId: site.websiteId, organizationId: site.organizationId }, now);
+      if (extended.status === "extended") outcome.planned = extended.added;
+    } catch (error) {
+      console.error("[free-flow] plan extension failed", site.websiteId, error);
+    }
 
     // 1. Live check, with discovery.
     const ids = articlesToCheck(snapshot, now);

@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, user } from "@/lib/db/auth-tables";
-import { articles, calendarItems, creditSettings, freePlanAccounts, notifications, platformControls } from "@/lib/db/schema";
+import { articles, calendarItems, clusters, creditSettings, freePlanAccounts, keywords, notifications, platformControls } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -38,11 +38,26 @@ vi.mock("@/inngest/client", () => ({
 // The live check's fetching is tested on fixtures (lib/indexing): here it finds nothing.
 const live = vi.hoisted(() => ({ checkSites: vi.fn(async () => ({ found: 0, requests: 0, checked: 0, sites: [] })) }));
 vi.mock("@/lib/indexing/live-check", async (importOriginal) => ({ ...(await importOriginal<object>()), checkSites: live.checkSites }));
+// The one planning call of the plan extension (free-flow-plan.ts): titles made up here, no model.
+const planner = vi.hoisted(() => ({
+  planCalendar: vi.fn(async (groups: { name: string; terms: string[] }[], limit: number, _intents: unknown, schedule: { occupied?: Date[] }) => {
+    const last = Math.max(...(schedule.occupied ?? [new Date()]).map((day) => day.getTime()));
+    return Array.from({ length: limit }, (_, i) => ({
+      title: `New angle ${i + 1}`,
+      targetKeyword: groups[0].terms[i % groups[0].terms.length],
+      intent: null,
+      clusterName: groups[0].name,
+      scheduledFor: new Date(last + (i + 1) * 86_400_000),
+    }));
+  }),
+}));
+vi.mock("@/lib/keywords/calendar", async (importOriginal) => ({ ...(await importOriginal<object>()), planCalendar: planner.planCalendar }));
 
 import { generateFromCalendarItem } from "@/lib/articles/actions";
 import { LIFECYCLE_CONTROL_KEY } from "@/lib/email/lifecycle";
 import { FREE_FLOW_SWITCH_KEY, utcDay } from "./free-flow";
 import { readFreeFlow } from "./free-flow-server";
+import { extendFlowPlan } from "./free-flow-plan";
 import { runFreeFlowSite } from "./free-flow-run";
 import { freeFlowMessage, FREE_PLAN_PUBLISH_FIRST } from "./free-plan";
 import { freePublishHold } from "./free-publish-hold";
@@ -69,6 +84,7 @@ beforeEach(async () => {
   sent.sendEmail.mockClear();
   queue.queueArticleForCalendarItem.mockClear();
   live.checkSites.mockClear();
+  planner.planCalendar.mockClear();
   await test.db
     .insert(platformControls)
     .values({ key: LIFECYCLE_CONTROL_KEY, enabled: true })
@@ -207,5 +223,53 @@ describe("runFreeFlowSite: the reminders", () => {
     await article(site.websiteId, new Date(Date.now() - DAY - 60_000));
     expect(await runFreeFlowSite(runSite(site))).toMatchObject({ emails: 0, bells: 0, checked: 0 });
     expect(live.checkSites).not.toHaveBeenCalled();
+  });
+});
+
+describe("extendFlowPlan: a website planned before the switch", () => {
+  async function plannedBefore() {
+    const site = await freeSite();
+    const [cluster] = await test.db.insert(clusters).values({ websiteId: site.websiteId, name: "Whitening", pillarKeyword: "teeth whitening" }).returning({ id: clusters.id });
+    await test.db.insert(keywords).values(["teeth whitening", "whitening cost", "home whitening"].map((term) => ({ websiteId: site.websiteId, term, clusterId: cluster.id })));
+    const now = noon();
+    // Free's four topics a week apart, from next week.
+    await test.db.insert(calendarItems).values([7, 14, 21, 28].map((d, i) => ({ websiteId: site.websiteId, title: `Topic ${i + 1}`, status: "planned", scheduledFor: new Date(now.getTime() + d * DAY) })));
+    return { site, now };
+  }
+
+  it("moves the topics to one a day and adds the rest of the thirty in one planning call, once", async () => {
+    const { site, now } = await plannedBefore();
+    expect(await extendFlowPlan({ websiteId: site.websiteId, organizationId: site.orgId }, now)).toEqual({ status: "extended", redated: 4, added: 26 });
+    expect(planner.planCalendar).toHaveBeenCalledTimes(1);
+    expect(planner.planCalendar.mock.calls[0][1]).toBe(26);
+    expect(planner.planCalendar.mock.calls[0][3]).toMatchObject({ repeatKeywords: true, everyDays: 1 });
+
+    const items = await test.db.select().from(calendarItems).where(eq(calendarItems.websiteId, site.websiteId));
+    expect(items).toHaveLength(30);
+    const old = items.filter((item) => item.title.startsWith("Topic ")).sort((a, b) => a.scheduledFor!.getTime() - b.scheduledFor!.getTime());
+    const days = old.map((item) => item.scheduledFor!.toISOString().slice(0, 10));
+    expect(old.map((item) => item.title)).toEqual(["Topic 1", "Topic 2", "Topic 3", "Topic 4"]);
+    expect(new Set(days).size).toBe(4);
+    expect(old[3].scheduledFor!.getTime() - old[0].scheduledFor!.getTime()).toBeLessThanOrEqual(3 * DAY);
+    expect(old[0].scheduledFor!.getTime()).toBeLessThan(now.getTime() + 2 * DAY);
+
+    // Once per website: never planned again, not every three hours.
+    expect(await extendFlowPlan({ websiteId: site.websiteId, organizationId: site.orgId }, now)).toEqual({ status: "skipped", reason: "planned" });
+    await test.db.delete(calendarItems).where(eq(calendarItems.websiteId, site.websiteId));
+    expect(await extendFlowPlan({ websiteId: site.websiteId, organizationId: site.orgId }, now)).toEqual({ status: "skipped", reason: "already_tried" });
+    expect(planner.planCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it("does nothing while the switch is off", async () => {
+    const { site, now } = await plannedBefore();
+    await setSwitch(false);
+    expect(await extendFlowPlan({ websiteId: site.websiteId, organizationId: site.orgId }, now)).toEqual({ status: "skipped", reason: "not_in_flow" });
+    expect(planner.planCalendar).not.toHaveBeenCalled();
+  });
+
+  it("runs from the flow's cron", async () => {
+    const { site, now } = await plannedBefore();
+    await article(site.websiteId, new Date(now.getTime() - 3 * DAY), new Date(now.getTime() - 2 * DAY));
+    expect(await runFreeFlowSite(runSite(site), now)).toMatchObject({ planned: 26 });
   });
 });
