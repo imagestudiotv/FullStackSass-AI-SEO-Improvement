@@ -117,6 +117,9 @@ export const config = {
     "/:locale/post/:path*",
     "/audit",
     "/:locale/audit",
+    // An interactive audit report (Dec 12 ticket): one stored report, per request.
+    "/audit/report/:path*",
+    "/:locale/audit/report/:path*",
     // The growth plan: one visitor's website, per request.
     "/growth-plan",
     "/:locale/growth-plan",

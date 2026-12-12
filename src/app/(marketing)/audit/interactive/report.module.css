@@ -1,0 +1,89 @@
+/*
+  The interactive audit report (report-view.tsx). Layout and colour come from
+  the site's Tailwind tokens, so night mode follows the rest of the site;
+  this file holds only what utilities cannot say: the locked rows' veil, the
+  one-open-panel rule and the print (PDF) view.
+*/
+
+/* A locked finding: placeholder bars (never real text) under a soft veil. */
+.locked {
+  position: relative;
+  overflow: hidden;
+}
+
+.lockedBars {
+  filter: blur(3px);
+  opacity: 0.7;
+  user-select: none;
+}
+
+.lockedBars span {
+  display: block;
+  height: 0.6rem;
+  border-radius: 999px;
+  background: var(--muted-foreground);
+  opacity: 0.25;
+}
+
+.lockedOverlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--card) 70%, transparent) 30%, var(--card) 70%);
+}
+
+/* The dial's arc animates in once, unless motion is reduced. */
+.dialArc {
+  transition: stroke-dasharray 900ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dialArc {
+    transition: none;
+  }
+}
+
+/* Only the chosen category's findings show on screen; print shows them all. */
+.panel:not([data-open="true"]) {
+  display: none;
+}
+
+.printOnly {
+  display: none;
+}
+
+@media print {
+  @page {
+    margin: 14mm;
+  }
+
+  /* The site's frame (header, footer, chat) is hidden by report-view.tsx's print style. */
+  .noPrint {
+    display: none !important;
+  }
+
+  .printOnly {
+    display: block;
+  }
+
+  .panel {
+    display: block !important;
+    break-inside: auto;
+  }
+
+  .card {
+    break-inside: avoid;
+    box-shadow: none !important;
+  }
+
+  .report {
+    color: #111;
+    background: #fff;
+  }
+
+  .report a {
+    text-decoration: none;
+  }
+}

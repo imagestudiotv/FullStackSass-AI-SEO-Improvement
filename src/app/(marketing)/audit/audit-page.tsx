@@ -1,6 +1,7 @@
 import { headers } from "next/headers";
 import { Suspense } from "react";
 
+import { interactiveAuditEnabled } from "@/lib/audit/interactive/switch";
 import { runPublicAudit } from "@/lib/audit/public-audit";
 import { startingOffer } from "@/lib/billing";
 import { afterResponse } from "@/lib/conversions/conversions";
@@ -8,6 +9,7 @@ import { sendMetaEvents } from "@/lib/conversions/meta-capi";
 import { metaLeadEvent } from "@/lib/conversions/meta-request";
 import { auditLandingCopy } from "@/lib/i18n/audit-landing";
 import { localePath, type Locale } from "@/lib/i18n/config";
+import { interactiveAuditCopy } from "@/lib/i18n/dec12-s7";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { TOOLS_COMMON } from "@/lib/tools/i18n/common";
 import { localizeToolMessage } from "@/lib/tools/i18n/messages";
@@ -20,6 +22,8 @@ import { AuditProgress } from "./audit-progress";
 import { AuditResult } from "./audit-result";
 import { AuditStartForm } from "./audit-start-form";
 import { AUDIT_COPY } from "./copy";
+import { reportBase } from "./interactive/report-model";
+import { InteractiveScan } from "./interactive/scan";
 import { SitePreviewFallback } from "./site-preview";
 
 export function auditMetadata(locale: Locale) {
@@ -38,11 +42,29 @@ export function auditMetadata(locale: Locale) {
  *
  * Before a website is entered, the landing page from the client's design.
  */
-export function AuditPageContent({ locale, searchParams }: { locale: Locale; searchParams: Record<string, string | string[] | undefined> }) {
+export async function AuditPageContent({ locale, searchParams }: { locale: Locale; searchParams: Record<string, string | string[] | undefined> }) {
   const domain = domainParam(searchParams);
   const t = AUDIT_COPY[locale];
 
   if (!domain) return <AuditLanding locale={locale} />;
+
+  // Admin -> Free tools -> "Interactive audit" (Dec 12 ticket): the live scan, then the report's own page. Off: as before.
+  if (await interactiveAuditEnabled()) {
+    const form = auditLandingCopy(locale).form;
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16 sm:py-20">
+        <InteractiveScan
+          key={domain}
+          domain={domain}
+          locale={locale}
+          copy={interactiveAuditCopy(locale).scan}
+          form={form}
+          formAction={localePath(locale, "/audit")}
+          reportBase={reportBase(locale)}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-16 sm:py-20">
