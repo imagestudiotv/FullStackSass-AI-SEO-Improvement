@@ -5145,6 +5145,12 @@ export const clubProfiles = pgTable(
     socials: jsonb("socials").$type<Record<string, string>>(),
     /** "Other website links" (Label | https://...): 4 on Free, 8 on Pro (lib/club/socials.ts). */
     links: jsonb("links").$type<{ label: string; url: string }[]>(),
+    /** 12 Dec 2026 (0118): the uploaded cover's original (WebP, at most 2880 px wide) and the chosen crop, for "Reposition". */
+    coverSourceUrl: text("cover_source_url"),
+    coverCrop: jsonb("cover_crop").$type<{ x: number; y: number; width: number; height: number }>(),
+    /** The same for the logo (a square crop of the original). */
+    logoSourceUrl: text("logo_source_url"),
+    logoCrop: jsonb("logo_crop").$type<{ x: number; y: number; width: number; height: number }>(),
     ...timestamps,
   },
   (table) => [
@@ -5345,3 +5351,9 @@ export * from "./club-feed-tables";
 export * from "./club-growth-tables";
 // The profile's feedback threads (the design's profile Feedback tab).
 export * from "./club-profile-tables";
+
+/* ------------------------------------------------------------------------- */
+/* Network, 12 Dec 2026 ticket (0118): a post's photos, up to 10, in order.   */
+/* club_posts.image_url keeps the first one for older readers.                */
+/* ------------------------------------------------------------------------- */
+export * from "./club-post-images";
