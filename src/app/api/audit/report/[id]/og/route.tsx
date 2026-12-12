@@ -3,6 +3,7 @@ import { join } from "node:path";
 
 import { ImageResponse } from "next/og";
 
+import { OG_FONT, OG_LOGO } from "@/lib/audit/interactive/og-assets";
 import { loadReport } from "@/lib/audit/interactive/report-store";
 import { AUDIT_CATEGORIES, type AuditCategory } from "@/lib/audit/interactive/types";
 
@@ -36,8 +37,8 @@ export async function GET(_request: Request, { params }: { params: Promise<{ id:
   if (!report) return new Response("Not found", { status: 404 });
 
   const [font, logo] = await Promise.all([
-    readFile(join(process.cwd(), "brand/fonts/Inter-ExtraBold-ascii.ttf")),
-    readFile(join(process.cwd(), "public/images/repget-logo-light.png")),
+    readFile(join(process.cwd(), OG_FONT)),
+    readFile(join(process.cwd(), OG_LOGO)),
   ]);
   const logoSrc = `data:image/png;base64,${logo.toString("base64")}`;
   const domain = report.domain.replace(/[^\x20-\x7e]/g, "").slice(0, 40);
