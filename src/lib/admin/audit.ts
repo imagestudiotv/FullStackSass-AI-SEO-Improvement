@@ -165,6 +165,10 @@ export type AdminAction =
   | "opportunity.unsuppressed"
   | "opportunity.marked_fixed"
   | "opportunity.settings_saved"
+  /* Backlink matching v2 (lib/backlinks/v2, Dec 12 ticket). */
+  | "network.matching_settings_changed"
+  | "network.profiles_recomputed"
+  | "network.replacement_dismissed"
   /* The cash partner program (lib/partners). */
   | PartnerAuditAction
   /* The Free 3-article flow's Admin switch (lib/admin/free-plan.ts, 12 Dec 2026). */

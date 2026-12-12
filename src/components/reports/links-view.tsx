@@ -7,6 +7,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Fragment, useState, useTransition, type FormEvent } from "react";
 
 import { RankPill } from "@/components/reports/authority-badge";
+import { LinkStatusSteps } from "@/components/reports/link-status-steps";
+import type { LinkTimeline } from "@/lib/backlinks/v2/customer-status";
 import { formatValue } from "@/lib/reporting/format";
 import { Button } from "@/components/ui/button";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
@@ -127,6 +129,8 @@ export type LinksViewProps = {
   creditsHref: string | null;
   t: Text;
   locale: Locale;
+  /** Backlink matching v2: each listed link's status with dates, by placement id; null/absent while its switch is off. */
+  timelines?: Record<string, LinkTimeline> | null;
 };
 
 export function LinksView(props: LinksViewProps) {
@@ -414,6 +418,7 @@ export function LinksView(props: LinksViewProps) {
                         {/* Live, but not counted by search engines - the nofollow issue. */}
                         {row.nofollow ? <StatusBadge status="missing" tone="warning" label={t.nofollowBadge} animate={false} /> : null}
                       </div>
+                      {props.timelines?.[row.id] ? <LinkStatusSteps timeline={props.timelines[row.id]} direction={direction} locale={locale} /> : null}
                     </td>
                     <td className="px-2 py-2 align-top">
                       <Button

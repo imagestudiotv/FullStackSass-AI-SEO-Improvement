@@ -19,6 +19,7 @@ import { ExpandableText } from "../_ui/expandable-text";
 import { BulkCheckbox, BulkDeleteBar, BulkRow, BulkSelectAll, BulkSelectionProvider } from "../bulk-delete";
 import { Pagination } from "../pagination";
 import { MissingLinkActions } from "./missing-links";
+import { ReplacementQueue } from "./replacement-queue";
 import { RowLinksMenu, type RowLink } from "./row-menu";
 
 export const dynamic = "force-dynamic";
@@ -305,6 +306,9 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
           </SectionTable>
         )}
       </AdminSection>
+
+      {/* Backlink matching v2: removed links waiting for a replacement (nothing while its switch is off). */}
+      <ReplacementQueue />
 
       {/* Approved, waiting for their day */}
       <AdminSection

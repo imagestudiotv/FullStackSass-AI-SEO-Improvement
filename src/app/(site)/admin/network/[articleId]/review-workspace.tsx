@@ -50,6 +50,7 @@ import {
 import type { getReviewArticle } from "@/lib/admin/network";
 import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
+import { placeSuggestedLink } from "@/lib/backlinks/v2/admin-actions";
 import { formatDate, formatNumber } from "@/lib/i18n/format";
 import { cn } from "@/lib/utils";
 
@@ -58,6 +59,7 @@ import { AdminFacts, AdminPage, AdminPageHeader, AdminSection } from "../../_ui/
 import { AdminStatus, type StatusTone } from "../../_ui/status";
 import { useReturnFocus } from "../../_ui/use-return-focus";
 import { useUnsavedChanges } from "../../_ui/use-unsaved-changes";
+import { RankedCandidates, type Replacing } from "./ranked-candidates";
 
 /** A website's host with and without www., for the preview's internal links. */
 function hostsOf(domain: string | null | undefined): Set<string> {
@@ -131,7 +133,7 @@ const needsReload = (error: string) => /reload/i.test(error);
  * them changes or approves the saved article, which the open edit would
  * then no longer match.
  */
-export function ReviewWorkspace({ review }: { review: Review }) {
+export function ReviewWorkspace({ review, replacing = null }: { review: Review; replacing?: Replacing | null }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   /** Which action is running, so only its own button shows the spinner. */
@@ -295,10 +297,14 @@ export function ReviewWorkspace({ review }: { review: Review }) {
    * edit that changed nothing is just closed.
    */
   function place() {
-    const edit = edited ? draft : null;
     const input = { articleId: article.id, beneficiaryWebsiteId: beneficiaryId, targetUrl, anchor, credits: Number(credits), reason };
+    placeWith("place", (expectedVersion) => placeLink({ ...input, expectedVersion }));
+  }
+  /** Saves an open edit first, then places with `send` - shared by the form and the ranked list (Backlink matching v2). */
+  function placeWith(name: string, send: (expectedVersion: number) => Promise<Result<{ reviewVersion: number }>>) {
+    const edit = edited ? draft : null;
     run(
-      "place",
+      name,
       async (): Promise<Result<{ reviewVersion: number }>> => {
         let expectedVersion = version;
         if (edit) {
@@ -313,7 +319,7 @@ export function ReviewWorkspace({ review }: { review: Review }) {
         } else if (editing) {
           setDraft(null);
         }
-        const placed = await placeLink({ ...input, expectedVersion });
+        const placed = await send(expectedVersion);
         if (!placed.ok && edit) return { ok: false, error: `Your edit is saved, but the link was not placed: ${placed.error}` };
         return placed;
       },
@@ -703,6 +709,27 @@ export function ReviewWorkspace({ review }: { review: Review }) {
               </ul>
             )}
           </AdminSection>
+
+          {editable && review.matching ? (
+            <RankedCandidates
+              matching={review.matching}
+              hostWebsiteId={article.websiteId}
+              disabled={pending || live.length >= limits.maxPerArticle}
+              placingId={pending && running?.startsWith("suggest:") ? running.slice("suggest:".length) : null}
+              edited={edited}
+              replacing={replacing}
+              onPlace={(websiteId) =>
+                placeWith(`suggest:${websiteId}`, (expectedVersion) =>
+                  placeSuggestedLink({
+                    articleId: article.id,
+                    expectedVersion,
+                    beneficiaryWebsiteId: websiteId,
+                    replacementPlacementId: replacing?.beneficiaryWebsiteId === websiteId ? replacing.placementId : null,
+                  }),
+                )
+              }
+            />
+          ) : null}
 
           {editable ? (
             <AdminSection

@@ -32,6 +32,7 @@ import { ensureMonthlyCredits } from "@/lib/backlinks/credits";
 import { missingPlacements, removeMissingPlacement, type MissingPlacement } from "@/lib/backlinks/placements";
 import { recordAdminAction } from "@/lib/admin/audit";
 import { isRelevantPair } from "@/lib/backlinks/matching";
+import { matchingV2ForReview } from "@/lib/backlinks/v2/review";
 import { readOneAuthority } from "@/lib/authority/metric";
 import { effectiveMinSourceRank, minRankCaps, STANDARD_MIN_RANK_CAP } from "@/lib/backlinks/authority-cap";
 import { db } from "@/lib/db";
@@ -530,6 +531,15 @@ export async function getReviewArticle(articleId: string) {
     });
   }
 
+  // Backlink matching v2 (switch in Operations): ranked candidates with their scores; null while it is off.
+  const v2 = await matchingV2ForReview({
+    article,
+    hostNiche: hostNetwork?.niche ?? null,
+    candidates,
+    niches: new Map(others.map((other) => [other.websiteId, other.niche])),
+    placements: placed,
+  });
+
   const contentHash = reviewHash(article);
   const { sequence, sitePublished, subscriptionStatus, planName, onFree, dueAt, ...fields } = article;
   return {
@@ -545,7 +555,8 @@ export async function getReviewArticle(articleId: string) {
     },
     // inText: the link is in the article (a customer's edit can remove one; approval then refuses).
     placements: placed.map((p) => ({ ...p, inText: article.bodyHtml ? linksTo(article.bodyHtml, p.targetUrl) : false })),
-    candidates,
+    candidates: v2?.ordered ?? candidates,
+    matching: v2?.matching ?? null,
     hostAuthority,
     hostUsage,
     limits: {
