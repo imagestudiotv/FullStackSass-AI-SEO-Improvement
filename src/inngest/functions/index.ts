@@ -40,6 +40,7 @@ import { publishSocialPost, socialSuggestionsDaily, suggestSocial } from "./soci
 import { makeVideo, publishVideoJob, suggestVideoIdeasJob, videoFollowupDaily, videoIdeasDaily } from "./videos";
 import { chatCleanupDaily } from "./chat";
 import { websiteProjectFilesCleanup } from "./website-project-files";
+import { opportunitiesDaily, opportunitiesScan } from "./opportunities";
 import { clubBackfill, clubBadgeWeekly, clubDaily, clubEnsureProfile, clubFirstUpvote } from "./club";
 import { clubPayDaily } from "./club-pay";
 import { clubWeeklyReport } from "./club-weekly";
@@ -117,4 +118,7 @@ export const functions = [
   // Email broadcasts (Admin -> Email broadcasts): nothing is sent until an administrator sends or schedules one.
   sendEmailBroadcast,
   emailBroadcastsDue,
+  // Website improvement opportunities (lib/opportunities): nothing runs until Admin -> Opportunities is switched on.
+  opportunitiesDaily,
+  opportunitiesScan,
 ];

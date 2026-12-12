@@ -56,6 +56,11 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "website_project.fulfilled": { label: "Website project delivered", icon: Globe },
   "website_project.stage": { label: "Website project stage changed", icon: Globe },
   "website_project.assigned": { label: "Website project assigned", icon: Globe },
+  "opportunity.regenerated": { label: "Website improvement regenerated", icon: Globe },
+  "opportunity.suppressed": { label: "Website improvement hidden", icon: Globe },
+  "opportunity.unsuppressed": { label: "Website improvement shown again", icon: Globe },
+  "opportunity.marked_fixed": { label: "Website improvement marked fixed", icon: Globe },
+  "opportunity.settings_saved": { label: "Website improvement settings changed", icon: Gauge },
 
   "organization.limits_changed": { label: "Workspace limits changed", icon: Building2 },
   "organization.deactivated": { label: "Workspace deactivated", icon: Building2 },
@@ -265,6 +270,8 @@ export function targetLink(row: Pick<AuditRow, "action" | "targetType" | "target
       return { href: "/admin/email-broadcasts", destination: "email broadcasts" };
     case "service_order":
       return { href: "/admin/service-orders", destination: "service orders" };
+    case "website_opportunity":
+      return { href: id ? `/admin/opportunities?id=${id}` : "/admin/opportunities", destination: "website improvement opportunities" };
     case "platform_control":
     case "publication_dispatch":
     case "authority":
