@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { emailPreferences, lifecycleEmails, member, user, websiteOpportunities, websiteOpportunityRuns, websites } from "@/lib/db/schema";
@@ -11,14 +11,14 @@ import { improvementsCopy } from "@/lib/i18n/dec12-s4";
 import { isAiConfigured } from "@/lib/ai/client";
 import { notify } from "@/lib/notifications/create";
 import { getScreenshotProvider, type Device, type ScreenshotProvider } from "@/lib/site-intel/screenshot";
-import { extensionFor, siteIntelPath, siteIntelStorageAvailable, storeSiteIntelImage } from "@/lib/site-intel/storage";
+import { deleteSiteIntelImages, extensionFor, siteIntelPath, siteIntelStorageAvailable, storeSiteIntelImage } from "@/lib/site-intel/storage";
 import { siteUrl } from "@/lib/site-url";
 import { track } from "@/lib/usage";
 
 import { writePitch, type PitchOutcome } from "./ai";
 import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
 import { detectFindings, type Finding } from "./detect/rules";
-import { mayEmail, pickToday, type Candidate } from "./eligibility";
+import { mayEmail, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate } from "./eligibility";
 import { planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
 import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
@@ -340,38 +340,69 @@ export async function deliver(opportunityId: string, now = new Date()): Promise<
 
 /* ------------------------------------------------------------- the daily job */
 
-/** Websites that could be looked at, with the facts eligibility() needs. */
-export async function candidates(now = new Date()): Promise<Candidate[]> {
-  const twoDaysAgo = new Date(now.getTime() - 2 * 86_400_000);
-  const rows = await db
+/**
+ * A run that counts as "looked at" (pacing) and against the daily limit:
+ * finished or still going, and a skipped run that had already paid for
+ * screenshots (the cost cap stopped it) - else it would be picked again
+ * every day, paying again each time.
+ */
+const COUNTED_RUN = sql.raw(`(r.status in ('running', 'done', 'failed') or (r.status = 'skipped' and r.cost_cents > 0))`);
+
+/** The most websites read per day for today's picks. */
+const CANDIDATE_LIMIT = 500;
+
+/**
+ * Today's possible websites, eligible ones only and the longest unseen first,
+ * decided in SQL (eligibility() checks each again): a plan, a finished
+ * crawl, at least MIN_WEBSITE_AGE_DAYS old, not opted out, never looked at
+ * (Free: only ever once) or not for RUN_EVERY_DAYS.
+ */
+export async function candidates(now = new Date(), limit = CANDIDATE_LIMIT): Promise<Candidate[]> {
+  const oldEnough = new Date(now.getTime() - MIN_WEBSITE_AGE_DAYS * 86_400_000);
+  const recent = new Date(now.getTime() - RUN_EVERY_DAYS * 86_400_000).toISOString();
+  const facts = db
     .select({
       websiteId: websites.id,
       organizationId: websites.organizationId,
       createdAt: websites.createdAt,
-      plan: planSql(websites.id),
-      crawlCompleted: sql<boolean>`exists (select 1 from crawls c where c.website_id = ${websites.id} and c.status = 'completed')`,
-      lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websites.id} and r.status in ('done', 'failed'))`,
-      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websites.id})`,
-      optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websites.id}::text and cs.value > 0)`,
+      plan: planSql(websites.id).as("plan"),
+      crawlCompleted: sql<boolean>`exists (select 1 from crawls c where c.website_id = ${websites.id} and c.status = 'completed')`.as("crawl_completed"),
+      lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websites.id} and ${COUNTED_RUN})`.as("last_run_at"),
+      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websites.id})`.as("last_opportunity_at"),
+      optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websites.id}::text and cs.value > 0)`.as("opted_out"),
     })
     .from(websites)
-    .where(lte(websites.createdAt, twoDaysAgo))
-    .orderBy(asc(websites.createdAt))
-    .limit(2000);
+    .where(lte(websites.createdAt, oldEnough))
+    .as("candidate");
+  const last = sql`greatest(${facts.lastRunAt}, ${facts.lastOpportunityAt})`;
+  const rows = await db
+    .select()
+    .from(facts)
+    .where(
+      and(
+        sql`${facts.plan} <> 'none'`,
+        sql`${facts.crawlCompleted}`,
+        sql`not ${facts.optedOut}`,
+        sql`(${last} is null or (${facts.plan} <> 'free' and ${last} < ${recent}::timestamp))`,
+      ),
+    )
+    .orderBy(sql`${last} asc nulls first`, asc(facts.createdAt))
+    .limit(limit);
   return rows.map((row) => ({
     ...row,
+    createdAt: new Date(row.createdAt),
     lastRunAt: row.lastRunAt ? new Date(row.lastRunAt) : null,
     lastOpportunityAt: row.lastOpportunityAt ? new Date(row.lastOpportunityAt) : null,
   }));
 }
 
-/** Runs counted against today's limit (UTC day). */
+/** Runs counted against today's limit (UTC day): the same runs as the pacing counts. */
 export async function runsToday(now = new Date()): Promise<number> {
-  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+  const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())).toISOString();
   const [row] = await db
     .select({ n: sql<number>`count(*)::int` })
-    .from(websiteOpportunityRuns)
-    .where(and(gte(websiteOpportunityRuns.startedAt, start), inArray(websiteOpportunityRuns.status, ["running", "done", "failed"])));
+    .from(sql`website_opportunity_runs r`)
+    .where(sql`r.started_at >= ${start}::timestamp and ${COUNTED_RUN}`);
   return Number(row?.n ?? 0);
 }
 
@@ -380,16 +411,20 @@ export async function websitesToScan(now = new Date()): Promise<string[]> {
   const settings = await readOpportunitySettings();
   if (!settings.enabled || !getScreenshotProvider().available() || !isAiConfigured() || !siteIntelStorageAvailable()) return [];
   const remaining = settings.dailyLimit - (await runsToday(now));
-  return pickToday(await candidates(now), now, remaining).map((candidate) => candidate.websiteId);
+  if (remaining <= 0) return [];
+  return pickToday(await candidates(now, Math.min(CANDIDATE_LIMIT, remaining)), now, remaining).map((candidate) => candidate.websiteId);
 }
 
+/** A run killed between saving the opportunity and its pictures leaves it "detected": after this long it is removed. */
+export const ABANDONED_AFTER_MS = 60 * 60_000;
+
 /**
- * The daily housekeeping: "remind me later" over -> new again; an offer
- * nobody answered for 90 days -> expired; and the monthly re-check (rules
- * only, no screenshots, no AI): a problem that is gone -> fixed, with a
- * friendly note.
+ * The daily housekeeping, quick and in one step: "remind me later" over ->
+ * new again; an offer nobody answered for 90 days -> expired; an opportunity
+ * left half-made by a killed run (still "detected" after an hour) -> removed
+ * with its pictures, so its signature is free for the next run.
  */
-export async function housekeeping(now = new Date()): Promise<{ woken: number; expired: number; fixed: number; checked: number }> {
+export async function housekeeping(now = new Date()): Promise<{ woken: number; expired: number; abandoned: number }> {
   const woken = await db
     .update(websiteOpportunities)
     .set({ status: "notified", snoozedUntil: null, updatedAt: now })
@@ -401,60 +436,80 @@ export async function housekeeping(now = new Date()): Promise<{ woken: number; e
     .set({ status: "expired", expiredAt: now, updatedAt: now })
     .where(and(inArray(websiteOpportunities.status, ["ready", "notified", "viewed"]), lt(websiteOpportunities.detectedAt, ninetyDaysAgo)))
     .returning({ id: websiteOpportunities.id });
+  const abandoned = await db
+    .delete(websiteOpportunities)
+    .where(and(eq(websiteOpportunities.status, "detected"), lt(websiteOpportunities.detectedAt, new Date(now.getTime() - ABANDONED_AFTER_MS))))
+    .returning({ desktop: websiteOpportunities.beforeDesktopPath, mobile: websiteOpportunities.beforeMobilePath, after: websiteOpportunities.afterPath });
+  const pictures = abandoned.flatMap((row) => [row.desktop, row.mobile, row.after]).filter((path): path is string => Boolean(path));
+  if (pictures.length) await deleteSiteIntelImages(pictures).catch(() => false);
+  return { woken: woken.length, expired: expired.length, abandoned: abandoned.length };
+}
 
+/** The monthly re-check's list: open problems not looked at for a month, oldest first. */
+export async function dueForRecheck(now = new Date(), limit = 25): Promise<string[]> {
   const monthAgo = new Date(now.getTime() - 30 * 86_400_000);
-  const due = await db
-    .select({ row: websiteOpportunities, domain: websites.domain })
+  const rows = await db
+    .select({ id: websiteOpportunities.id })
     .from(websiteOpportunities)
-    .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
     .where(
       and(
         inArray(websiteOpportunities.status, [...RECHECK_STATUSES]),
         or(lt(websiteOpportunities.lastCheckedAt, monthAgo), and(sql`${websiteOpportunities.lastCheckedAt} is null`, lt(websiteOpportunities.detectedAt, monthAgo))),
       ),
     )
-    .limit(25);
-  let fixed = 0;
-  const { loadSite } = await import("./snapshot");
-  for (const { row, domain } of due) {
-    if (row.kind === "no_cta") {
-      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
-      continue;
-    }
-    const loaded = await loadSite(row.websiteId, { now, pageSpeed: row.kind === "slow_mobile" }).catch(() => null);
-    // Without the homepage nothing can be said; try again next month.
-    if (!loaded?.snapshot.homepageHtml) {
-      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
-      continue;
-    }
-    if (row.kind === "slow_mobile" && !loaded.snapshot.pageSpeed) {
-      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
-      continue;
-    }
-    const stillThere = detectFindings(loaded.snapshot).some((finding) => finding.kind === row.kind || (row.kind === "stale_blog" && finding.kind === "no_blog"));
-    if (stillThere) {
-      await db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
-      continue;
-    }
-    const [done] = await db
-      .update(websiteOpportunities)
-      .set({ status: "fixed", fixedAt: now, lastCheckedAt: now, updatedAt: now })
-      .where(and(eq(websiteOpportunities.id, row.id), inArray(websiteOpportunities.status, [...RECHECK_STATUSES])))
-      .returning({ id: websiteOpportunities.id });
-    if (!done) continue;
-    fixed += 1;
-    const locale = isLocale(row.locale) ? row.locale : DEFAULT_LOCALE;
-    const copy = improvementsCopy(locale);
-    const kind = (OPPORTUNITY_KINDS as readonly string[]).includes(row.kind) ? (row.kind as OpportunityKind) : "no_cta";
-    await notify({
-      organizationId: row.organizationId,
-      type: "website.opportunity_fixed",
-      title: format(copy.notice.fixedTitle, { thing: copy.kinds[kind], domain }),
-      body: format(copy.notice.fixedBody, { domain }),
-      href: improvementsHref(row.websiteId),
-    });
+    .orderBy(sql`coalesce(${websiteOpportunities.lastCheckedAt}, ${websiteOpportunities.detectedAt}) asc`)
+    .limit(limit);
+  return rows.map((row) => row.id);
+}
+
+/**
+ * The monthly re-check of ONE opportunity (rules only, no screenshots, no
+ * AI): a problem that is gone -> fixed, with a friendly note. One Inngest
+ * step each, so a slow website cannot take the others past a step's limit.
+ */
+export async function recheckOne(opportunityId: string, now = new Date()): Promise<"fixed" | "still" | "unknown" | "gone"> {
+  const [found] = await db
+    .select({ row: websiteOpportunities, domain: websites.domain })
+    .from(websiteOpportunities)
+    .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
+    .where(and(eq(websiteOpportunities.id, opportunityId), inArray(websiteOpportunities.status, [...RECHECK_STATUSES])))
+    .limit(1);
+  if (!found) return "gone";
+  const { row, domain } = found;
+  const checked = () => db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
+  if (row.kind === "no_cta") {
+    await checked();
+    return "unknown";
   }
-  return { woken: woken.length, expired: expired.length, fixed, checked: due.length };
+  const { loadSite } = await import("./snapshot");
+  const loaded = await loadSite(row.websiteId, { now, pageSpeed: row.kind === "slow_mobile" }).catch(() => null);
+  // Without the homepage (or, for speed, PageSpeed) nothing can be said; try again next month.
+  if (!loaded?.snapshot.homepageHtml || (row.kind === "slow_mobile" && !loaded.snapshot.pageSpeed)) {
+    await checked();
+    return "unknown";
+  }
+  const stillThere = detectFindings(loaded.snapshot).some((finding) => finding.kind === row.kind || (row.kind === "stale_blog" && finding.kind === "no_blog"));
+  if (stillThere) {
+    await checked();
+    return "still";
+  }
+  const [done] = await db
+    .update(websiteOpportunities)
+    .set({ status: "fixed", fixedAt: now, lastCheckedAt: now, updatedAt: now })
+    .where(and(eq(websiteOpportunities.id, row.id), inArray(websiteOpportunities.status, [...RECHECK_STATUSES])))
+    .returning({ id: websiteOpportunities.id });
+  if (!done) return "gone";
+  const locale = isLocale(row.locale) ? row.locale : DEFAULT_LOCALE;
+  const copy = improvementsCopy(locale);
+  const kind = (OPPORTUNITY_KINDS as readonly string[]).includes(row.kind) ? (row.kind as OpportunityKind) : "no_cta";
+  await notify({
+    organizationId: row.organizationId,
+    type: "website.opportunity_fixed",
+    title: format(copy.notice.fixedTitle, { thing: copy.kinds[kind], domain }),
+    body: format(copy.notice.fixedBody, { domain }),
+    href: improvementsHref(row.websiteId),
+  });
+  return "fixed";
 }
 
 /** The opportunity's "after" page for the render route: its spec and brand, checked again. */
