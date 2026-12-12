@@ -1,0 +1,174 @@
+/*
+ * Network changes from Daniel's 12 Dec 2026 ticket (own file, loaded after
+ * network.css / shell.css): post spacing and links, the photo gallery and
+ * lightbox, the composer's photo tray, notification links, own-comment
+ * votes, Edit profile's pages / socials tabs and logo / cover editor with
+ * the crop frame, public profile pages, the visitor's join card
+ * (repget-network-sidebar-redesign-v3.html .rg-join, 1:1) and the
+ * visitor's phone bar.
+ */
+
+/* Post text spacing: about 20px at the sides on desktop, 16px on phones, a gap under the author row. */
+.rgn .post .post-body{padding:18px 20px 14px}
+.rgn .post .post-head+.post-copy,.rgn .post .post-head~.post-copy{margin-top:10px}
+@media(max-width:740px){.rgn .post .post-body{padding:15px 16px 12px}}
+
+/* Links in posts and comments. */
+.rgn .post-link{color:var(--accent);font-weight:600;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:2px;overflow-wrap:anywhere;word-break:break-word}
+.rgn .post-link:hover{text-decoration-thickness:2px}
+.rgn .post-link:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+
+/* Photo gallery: 1 photo at its own shape, 2 side by side, 3 one large and two small, 4+ a 2x2 grid with "+N". */
+.rgn .post-visual.rgn-gallery{display:grid;gap:3px;background:var(--line);padding:0}
+.rgn .rgn-gallery-tile{position:relative;display:block;width:100%;height:100%;min-height:0;padding:0;border:0;margin:0;background:var(--soft);cursor:zoom-in;overflow:hidden}
+.rgn .rgn-gallery-tile:focus-visible{outline:3px solid var(--accent);outline-offset:-3px}
+.rgn .post-visual.rgn-gallery img{width:100%;height:100%;max-height:none;object-fit:cover;display:block}
+.rgn .rgn-gallery-single{max-height:680px}
+.rgn .rgn-gallery-pair{grid-template-columns:1fr 1fr;aspect-ratio:2/1.25}
+.rgn .rgn-gallery-trio{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:3/2}
+.rgn .rgn-gallery-trio .rgn-gallery-tile:first-child{grid-row:1/3}
+.rgn .rgn-gallery-grid{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;aspect-ratio:1/1}
+.rgn .rgn-gallery-more{position:absolute;inset:0;display:grid;place-items:center;background:#0f1014a6;color:#fff;font-size:28px;font-weight:750;letter-spacing:-.5px}
+@media(max-width:740px){.rgn .rgn-gallery-single{max-height:520px}}
+
+/* Lightbox (rendered on <body>, outside .rgn). */
+.rgn-lightbox{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;background:#08090cf0;color:#fff;touch-action:pan-y;overscroll-behavior:contain}
+.rgn-lightbox-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;justify-content:space-between;padding:max(12px,env(safe-area-inset-top)) 14px 10px 18px;pointer-events:none}
+.rgn-lightbox-count{font:600 14px/1.2 system-ui,-apple-system,"Segoe UI",sans-serif;letter-spacing:.2px;opacity:.9}
+.rgn-lightbox-close,.rgn-lightbox-nav{pointer-events:auto;display:grid;place-items:center;border:0;border-radius:50%;background:#ffffff1f;color:#fff;cursor:pointer}
+.rgn-lightbox-close{width:44px;height:44px}
+.rgn-lightbox-close:hover,.rgn-lightbox-nav:hover{background:#ffffff38}
+.rgn-lightbox-close:focus-visible,.rgn-lightbox-nav:focus-visible{outline:2px solid #ffb88d;outline-offset:2px}
+.rgn-lightbox-stage{margin:0;max-width:min(96vw,1600px);max-height:100%;padding:64px 64px 24px;display:flex;flex-direction:column;align-items:center;gap:10px;user-select:none}
+.rgn-lightbox-stage img{display:block;max-width:100%;max-height:calc(100dvh - 130px);width:auto;height:auto;object-fit:contain;border-radius:4px}
+.rgn-lightbox-stage figcaption{max-width:720px;font:400 13px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;color:#e9e9ee;text-align:center}
+.rgn-lightbox-nav{position:absolute;top:50%;width:48px;height:48px;margin-top:-24px}
+.rgn-lightbox-nav.prev{left:14px}
+.rgn-lightbox-nav.next{right:14px}
+@media(max-width:740px){.rgn-lightbox-stage{padding:60px 8px 16px}.rgn-lightbox-nav{width:40px;height:40px;margin-top:-20px;background:#0000004d}.rgn-lightbox-nav.prev{left:6px}.rgn-lightbox-nav.next{right:6px}}
+
+/* Composer: photo tray and drop target. */
+.rgn .rgn-photo-tray{margin-top:12px}
+.rgn .rgn-photo-tray-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:12px;font-weight:650;margin-bottom:8px}
+.rgn .rgn-photo-tray-head .muted{font-weight:400}
+.rgn .rgn-photo-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:9px}
+.rgn .rgn-photo-tile{display:flex;flex-direction:column;gap:5px;min-width:0}
+.rgn .rgn-photo-tile[draggable="true"]{cursor:grab}
+.rgn .rgn-photo-tile.dragging{opacity:.45}
+.rgn .rgn-photo-thumb{position:relative;aspect-ratio:1/1;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:var(--soft)}
+.rgn .rgn-photo-thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.rgn .rgn-photo-thumb .attachment-remove{right:5px;top:5px;width:26px;height:26px}
+.rgn .rgn-photo-index{position:absolute;left:5px;top:5px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:#15171bd9;color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center}
+.rgn .rgn-photo-progress{position:absolute;left:0;right:0;bottom:0;padding:5px 6px 6px;background:linear-gradient(transparent,#000000a6);color:#fff;font-size:10px;font-weight:650}
+.rgn .rgn-photo-bar{display:block;height:4px;border-radius:2px;background:var(--accent);margin-bottom:3px;transition:width .2s ease}
+.rgn .rgn-photo-failed{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;background:#2a0d12d9;color:#fff;font-size:11px;text-align:center}
+.rgn .rgn-photo-failed button{border:1px solid #fff9;border-radius:6px;padding:3px 9px;color:#fff;font-size:11px;font-weight:650}
+.rgn .rgn-photo-tile.error .rgn-photo-thumb{border-color:var(--danger)}
+.rgn .rgn-photo-move{display:flex;justify-content:center;gap:6px}
+.rgn .rgn-photo-move button{width:30px;height:24px;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font-size:16px;line-height:1}
+.rgn .rgn-photo-move button:disabled{opacity:.35;cursor:default}
+.rgn .rgn-photo-alt{width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;background:var(--paper);color:var(--ink);font-size:11px;padding:5px 7px}
+.rgn .rgn-dropping{position:relative}
+.rgn .rgn-drop-hint{position:absolute;inset:8px;z-index:5;display:grid;place-items:center;border:2px dashed var(--accent);border-radius:12px;background:color-mix(in srgb,var(--paper) 88%,transparent);color:var(--accent);font-weight:750;pointer-events:none}
+@media(prefers-reduced-motion:reduce){.rgn .rgn-photo-bar{transition:none}}
+
+/* Notifications are real links now. */
+.rgn a.notification-row{color:inherit;text-decoration:none}
+.rgn a.notification-row:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+/* Upvoting one's own comment: explained, never a dead button; the count stays clear. */
+.rgn .comment-vote.own{cursor:not-allowed;opacity:.85}
+.rgn .comment-vote .comment-vote-count{font-weight:750;color:var(--ink)}
+
+/* Edit profile: pages / socials tabs. */
+.rgn .rgn-link-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:18px 0 12px}
+.rgn .rgn-link-tabs button{padding:9px 12px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--muted);font-size:13px;font-weight:650}
+.rgn .rgn-link-tabs button.active{color:var(--ink);border-bottom-color:var(--accent)}
+.rgn .rgn-link-tabs button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rgn .rgn-link-panel h4{margin:0 0 3px;font-size:14px}
+.rgn .rgn-link-panel .hint{margin:0 0 10px}
+.rgn .rgn-page-rows{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.rgn .rgn-page-row{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.4fr) auto;gap:8px;align-items:center}
+.rgn .rgn-page-row input{width:100%;min-width:0}
+.rgn .rgn-page-foot{margin-top:10px;gap:8px;align-items:center}
+.rgn .rgn-limit-full{color:var(--danger);font-weight:650}
+@media(max-width:600px){.rgn .rgn-page-row{grid-template-columns:minmax(0,1fr) auto}.rgn .rgn-page-row input:nth-child(2){grid-column:1;grid-row:2}.rgn .rgn-page-row .rgn-page-remove{grid-row:1/3;grid-column:2}}
+
+/* Edit profile: logo and cover. */
+.rgn .rgn-profile-images{border:1px solid var(--line);border-radius:12px;padding:13px 14px 6px;margin:0 0 16px;min-width:0}
+.rgn .rgn-profile-images legend{padding:0 5px;font-size:13px;font-weight:700}
+.rgn .rgn-profile-images>.hint{margin:0 0 10px}
+.rgn .rgn-image-slots{display:grid;grid-template-columns:minmax(0,1fr) 150px;gap:14px}
+.rgn .rgn-image-slot{display:flex;flex-direction:column;gap:7px;min-width:0}
+.rgn .rgn-image-label{font-size:12px;font-weight:650}
+.rgn .rgn-image-preview{display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--soft);overflow:hidden}
+.rgn .rgn-image-slot-cover .rgn-image-preview{aspect-ratio:1440/320}
+.rgn .rgn-image-slot-logo .rgn-image-preview{aspect-ratio:1/1;width:96px;border-radius:50%}
+.rgn .rgn-image-preview img{width:100%;height:100%;object-fit:cover;display:block}
+.rgn .rgn-image-actions{display:flex;flex-wrap:wrap;gap:6px}
+@media(max-width:600px){.rgn .rgn-image-slots{grid-template-columns:minmax(0,1fr)}}
+
+/* The crop editor. */
+.rgn .rgn-crop{display:flex;flex-direction:column;gap:12px}
+.rgn .rgn-crop>.hint{margin:0}
+.rgn .rgn-crop-frame{position:relative;width:100%;overflow:hidden;border-radius:10px;background:#111;cursor:grab;touch-action:none;user-select:none;outline:none;box-shadow:0 0 0 1px var(--line)}
+.rgn .rgn-crop-frame:active{cursor:grabbing}
+.rgn .rgn-crop-frame:focus-visible{box-shadow:0 0 0 3px var(--accent)}
+.rgn .rgn-crop-frame img{position:absolute;max-width:none;height:auto;pointer-events:none;-webkit-user-drag:none}
+.rgn .rgn-crop-logo .rgn-crop-frame{max-width:340px;margin:0 auto}
+.rgn .rgn-crop-logo .rgn-crop-frame::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px #0000006b;pointer-events:none}
+.rgn .rgn-crop-phone{position:absolute;top:0;bottom:0;border-left:2px dashed #ffffffd9;border-right:2px dashed #ffffffd9;box-shadow:0 0 0 999px #00000052;pointer-events:none}
+.rgn .rgn-crop-phone span{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:2px 8px;border-radius:9px;background:#000000a6;color:#fff;font-size:10px;font-weight:650;white-space:nowrap}
+.rgn .rgn-crop-zoom{display:flex;align-items:center;gap:8px}
+.rgn .rgn-crop-zoom input[type="range"]{flex:1;min-width:0;accent-color:var(--accent)}
+
+/* The public profile's pages: the name is the link, the short path beside it. */
+.rgn .rgn-profile-page-link{gap:8px}
+.rgn .rgn-profile-page-link .muted{overflow-wrap:anywhere}
+
+/* Bluesky's button (socials.tsx). */
+.rgn .social-bluesky{background:#1185fe}
+
+/* The visitor's join card (mockup repget-network-sidebar-redesign-v3.html .rg-join, 1:1). */
+.rgn .rg-join{box-sizing:border-box;width:100%;min-width:0;align-self:start;background:#fff;border:1px solid #e1e2e8;border-radius:14px;padding:16px 17px 13px;color:#191b25;font-family:inherit;box-shadow:0 2px 6px rgba(27,30,43,.025)}
+.rgn .rg-join *{box-sizing:border-box}
+.rgn .rg-join__top{display:flex;align-items:center;gap:9px;margin-bottom:11px}
+.rgn .rg-join__icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#fff1e9;color:#c54a11;flex:none}
+.rgn .rg-join__eyebrow{font-size:11px;font-weight:650;color:#555966;letter-spacing:0}
+.rgn .rg-join h2{margin:0 0 9px;color:inherit;font-size:23px;font-weight:740;letter-spacing:-1.05px;line-height:1.13}
+.rgn .rg-join p{margin:0 0 13px;color:#606573;font-size:13px;font-weight:400;line-height:1.55}
+.rgn .rg-join__url{display:flex;align-items:center;gap:7px;min-width:0;margin:0 0 12px;padding:9px 8px;border:1px solid #eeeef1;border-radius:8px;background:#f7f7f9;font-size:10.5px;line-height:1.4;color:#606573}
+.rgn .rg-join__url svg{color:#c54a11;flex:none}
+.rgn .rg-join__url span{min-width:0;overflow-wrap:anywhere}
+.rgn .rg-join__url strong{color:#191b25;font-weight:700}
+.rgn .rg-join__cta{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:8px 8px 8px 10px;background:#15171c;color:#fff;border:1px solid #15171c;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700;line-height:1.15;transition:background .16s ease,box-shadow .16s ease}
+.rgn .rg-join__cta span{width:25px;height:25px;display:grid;place-items:center;flex:none;background:#ff803c;color:#19130f;border-radius:6px}
+.rgn .rg-join__cta:hover{background:#353139;box-shadow:0 3px 8px #1112}
+.rgn .rg-join__cta:focus-visible,.rgn .rg-join__signin a:focus-visible{outline:2px solid #e16a20;outline-offset:3px}
+.rgn .rg-join__assurance{display:flex;justify-content:center;align-items:center;gap:5px;margin:10px 0 0;color:#6b707a;font-size:10px;line-height:1.4}
+.rgn .rg-join__assurance svg{flex:none}
+.rgn .rg-join__signin{margin-top:9px;padding-top:9px;border-top:1px solid #eeeef1;text-align:center;color:#6b707a;font-size:11px;line-height:1.5}
+.rgn .rg-join__signin a{color:#33343a;text-decoration:underline;text-underline-offset:2px;font-weight:650}
+@media(max-width:767px){.rgn .rg-join{padding:15px 16px}.rgn .rg-join__top{margin-bottom:10px}.rgn .rg-join h2{font-size:22px}.rgn .rg-join p{margin-bottom:12px}.rgn .rg-join__cta{min-height:44px}.rgn .rg-join__signin{margin-top:10px;padding-top:10px}.rgn .rg-join__url{font-size:12px}}
+@media(prefers-reduced-motion:reduce){.rgn .rg-join__cta{transition:none}}
+:root.dark .rgn .rg-join{background:#202127;border-color:#393b44;color:#f5f5f6;box-shadow:none}
+:root.dark .rgn .rg-join__eyebrow,:root.dark .rgn .rg-join p,:root.dark .rgn .rg-join__assurance,:root.dark .rgn .rg-join__signin{color:#b3b5c1}
+:root.dark .rgn .rg-join__icon{background:#3a2921;color:#ff995e}
+:root.dark .rgn .rg-join__cta{background:#f4f4f6;border-color:#f4f4f6;color:#17191e}
+:root.dark .rgn .rg-join__cta:hover{background:#e2e2e6}
+:root.dark .rgn .rg-join__signin{border-color:#393b44}
+:root.dark .rgn .rg-join__signin a{color:#f5f5f6}
+:root.dark .rgn .rg-join__url{background:#292b32;border-color:#393b44;color:#b3b5c1}
+:root.dark .rgn .rg-join__url strong{color:#f5f5f6}
+:root.dark .rgn .rg-join__url svg{color:#ff995e}
+/* Sticky on desktop (the left column already is; the card's own sticky as in the mockup). */
+@media(min-width:768px){.rgn .network-left .rg-join{position:sticky;top:calc(var(--header) + 12px)}}
+
+/* Phones: no join banner above the page for visitors; the bottom bar has "Join free". */
+@media(max-width:740px){
+.rgn .visitor-layout .network-left{display:none}
+.rgn .guest-mobile-nav a{flex:1 1 0;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rgn .guest-mobile-nav a.join{color:var(--brand-on-orange,#201710);background:var(--brand-orange,#ff783d);border-radius:12px;font-weight:750;margin:-3px 2px;padding:6px 4px}
+.rgn .guest-mobile-nav a.join:focus-visible,.rgn .guest-mobile-nav a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.rgn[data-view="visitor"] .layout{padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+}

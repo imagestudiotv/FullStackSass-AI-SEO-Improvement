@@ -53,7 +53,7 @@ export type MobileNavCopy = { label: string; feed: string; explore: string; crea
 
 /**
  * The phone's bottom bar (design nav.mobile-nav, shown at 740px and
- * narrower by network.css). Create opens the composer on the feed
+ * narrower by network.css); a visitor's is GuestMobileNav. Create opens the composer on the feed
  * (?compose=1, the feed's parameter); a visitor's Reputation and Profile
  * open the join prompt.
  */
@@ -62,14 +62,18 @@ export function MobileNav({
   hrefs,
   ownHandle,
   visitor,
+  guest,
 }: {
   copy: MobileNavCopy;
   hrefs: { feed: string; explore: string; compose: string; reputation: string; profile: string };
   ownHandle: string | null;
   visitor: boolean;
+  /** A visitor's bar (12 Dec 2026): Feed, Explore, Join free (highlighted), Search, Sign in. */
+  guest?: { copy: GuestNavCopy; join: string; signIn: string };
 }) {
   const pathname = usePathname() ?? "";
   const lit = mobileActive(pathname, ownHandle);
+  if (visitor && guest) return <GuestMobileNav copy={guest.copy} hrefs={{ feed: hrefs.feed, explore: hrefs.explore, join: guest.join, signIn: guest.signIn }} lit={lit} />;
   const items: { key: "feed" | "explore" | "create" | "reputation" | "profile"; icon: ShellIconName; href: string; locked: boolean }[] = [
     { key: "feed", icon: "home", href: hrefs.feed, locked: false },
     { key: "explore", icon: "compass", href: hrefs.explore, locked: false },
@@ -95,6 +99,47 @@ export function MobileNav({
           {copy[item.key]}
         </Link>
       ))}
+    </nav>
+  );
+}
+
+export type GuestNavCopy = { label: string; feed: string; explore: string; join: string; search: string; signIn: string };
+
+/**
+ * The visitor's phone bar (Daniel, 12 Dec 2026, with the big join banner
+ * gone on phones): Feed, Explore, "Join free" (the highlighted middle,
+ * to sign-up), Search (the search modal; the Explore page without script)
+ * and Sign in (back to this page after).
+ */
+function GuestMobileNav({ copy, hrefs, lit }: { copy: GuestNavCopy; hrefs: { feed: string; explore: string; join: string; signIn: string }; lit: string | null }) {
+  const current = (key: "feed" | "explore") => (lit === key ? { className: "active", "aria-current": "page" as const } : {});
+  return (
+    <nav className="mobile-nav guest-mobile-nav" aria-label={copy.label}>
+      <Link href={hrefs.feed} {...current("feed")}>
+        <ShellIcon name="home" />
+        {copy.feed}
+      </Link>
+      <Link href={hrefs.explore} {...current("explore")}>
+        <ShellIcon name="compass" />
+        {copy.explore}
+      </Link>
+      <a href={hrefs.join} className="join">
+        <ShellIcon name="plus" />
+        {copy.join}
+      </a>
+      <a
+        href={hrefs.explore}
+        onClick={(event) => {
+          if (openNetworkModal("search")) event.preventDefault();
+        }}
+      >
+        <ShellIcon name="search" />
+        {copy.search}
+      </a>
+      <a href={hrefs.signIn}>
+        <ShellIcon name="user" />
+        {copy.signIn}
+      </a>
     </nav>
   );
 }

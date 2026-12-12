@@ -92,6 +92,9 @@ function extensionFor(contentType: string): string {
  * Never stored over an existing file (upsert off): replacing an image at a
  * fixed path would leave the old picture on screen until browser and CDN
  * caches expired, which reads as the replace button not working.
+ *
+ * `cacheControl` (seconds, Supabase's max-age; default 3600): a caller whose
+ * files never change, like the Network's post photos, asks for a year.
  */
 export async function storeArticleImage(
   websiteId: string,
@@ -99,11 +102,12 @@ export async function storeArticleImage(
   data: Buffer,
   contentType: string,
   name?: string | null,
+  options: { cacheControl?: string } = {},
 ): Promise<string> {
   const bucket = client().storage.from(BUCKET);
   const folder = `${websiteId}/${articleId}`;
   const extension = extensionFor(contentType);
-  const upload = (file: string) => bucket.upload(`${folder}/${file}`, data, { contentType, upsert: false });
+  const upload = (file: string) => bucket.upload(`${folder}/${file}`, data, { contentType, upsert: false, ...(options.cacheControl ? { cacheControl: options.cacheControl } : {}) });
   const published = (file: string) => bucket.getPublicUrl(`${folder}/${file}`).data.publicUrl;
 
   const readable = name?.trim() ? imageFileName(name, null) : null;

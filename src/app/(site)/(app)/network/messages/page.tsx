@@ -17,6 +17,7 @@ import { NETWORK_COPY } from "@/lib/i18n/network";
 import { SHELL_COPY } from "@/lib/i18n/network-shell";
 
 import "@/components/network/network.css";
+import "@/components/network/network-dec12.css";
 
 /**
  * /network/messages - the member's Network inbox (the design's

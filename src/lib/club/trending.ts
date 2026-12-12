@@ -7,6 +7,7 @@ import { clubPosts, clubPostUpvotes, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { feedPostColumns, hashtagsOf, toFeedPost, type FeedPost } from "./feed";
+import { listedProfileSql } from "./listing";
 import { cleanTopic } from "./shell-rules";
 
 /**
@@ -15,7 +16,7 @@ import { cleanTopic } from "./shell-rules";
  * Live posts of visible profiles only.
  */
 
-const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt), eq(clubProfiles.visibility, "visible"));
+const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt), eq(clubProfiles.visibility, "visible"), listedProfileSql);
 const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
 
 /** Every hashtag in the newest 2,000 live posts, most used first (ties by name). */
