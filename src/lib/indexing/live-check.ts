@@ -196,7 +196,30 @@ export type PageFacts = {
   canonical: string | null;
   /** The page's paragraph text, for the article's text fingerprint (live-discovery.ts). */
   text?: string;
+  /**
+   * A list of posts (a blog index, an archive, a category), not one post: it
+   * may show an article's title and opening text, but it is never where the
+   * article lives (isListingPage).
+   */
+  listing?: boolean;
 };
+
+/** Body classes of a WordPress-style list of posts (a single post has "single"). */
+const LISTING_BODY_CLASS = /(^|\s)(blog|archive|category|tag|author|date|search|search-results|paged)(\s|$)/;
+
+/**
+ * A page listing several posts rather than being one: its body class says so
+ * (WordPress: "blog", "archive"... and not "single"), or three or more of its
+ * main headings link to other pages - the post titles of a list. A page that
+ * calls itself an article (og:type article) is never one: a related-posts box
+ * under a real post must not hide it.
+ */
+export function isListingPage($: cheerio.CheerioAPI): boolean {
+  if (($('meta[property="og:type"]').attr("content") ?? "").trim().toLowerCase() === "article") return false;
+  const bodyClass = $("body").attr("class") ?? "";
+  if (LISTING_BODY_CLASS.test(bodyClass) && !/(^|\s)single(-post)?(\s|$)/.test(bodyClass)) return true;
+  return $("h1 a[href], h2 a[href]").length >= 3;
+}
 
 /** What a page says about itself: its titles, headings, robots and canonical address. */
 export function readPage(html: string, robotsTag?: string | null): PageFacts {
@@ -214,7 +237,7 @@ export function readPage(html: string, robotsTag?: string | null): PageFacts {
     .join(",");
   const noindex = /\bnoindex\b|\bnone\b/i.test(metaRobots) || /\bnoindex\b|\bnone\b/i.test(robotsTag ?? "");
   const canonical = $('link[rel="canonical"]').attr("href")?.trim() || null;
-  return { titles, headings, noindex, canonical, text: pageText(html) };
+  return { titles, headings, noindex, canonical, text: pageText(html), listing: isListingPage($) };
 }
 
 /** The article's own section headings, from its HTML. */
@@ -325,6 +348,20 @@ export async function confirmLive(
   return verdict.status === "live" ? { status: "live", url: verdict.url } : verdict;
 }
 
+/** No canonical, or one naming this same page (www, query and trailing slash aside). */
+function canonicalIsPage(canonical: string | null, pageUrl: string): boolean {
+  if (!canonical) return true;
+  try {
+    const a = new URL(canonical, pageUrl);
+    const b = new URL(pageUrl);
+    const host = (url: URL) => url.hostname.replace(/^www\./i, "").toLowerCase();
+    const path = (url: URL) => url.pathname.replace(/\/+$/, "") || "/";
+    return host(a) === host(b) && path(a) === path(b);
+  } catch {
+    return true;
+  }
+}
+
 /** confirmLive for one page and several articles: which of them (if any) the page is. */
 export async function confirmAny(
   url: string,
@@ -354,7 +391,15 @@ export async function confirmAny(
 
   const page = readPage(result.body, result.robotsTag);
   if (page.noindex) return { status: "noindex" };
-  const match = candidates.find((article) => pageIsArticle(article, page));
+  // A blog index or archive showing the post is not where it lives: never stored as its address.
+  if (page.listing) return { status: "not_article" };
+  /*
+    The opening-text fingerprint only for a page that is its own canonical:
+    one pointing elsewhere (a list, a copy) may share the text without being
+    the article. Title and headings still match as before.
+  */
+  const own = canonicalIsPage(page.canonical, result.finalUrl);
+  const match = candidates.find((article) => pageIsArticle(own ? article : { ...article, fingerprint: undefined }, page));
   if (!match) return { status: "mismatch" };
 
   let address = result.finalUrl;
@@ -461,7 +506,8 @@ export async function checkSite(site: LiveSite, deps: LiveCheckDeps = {}, limits
     id: article.id,
     title: article.title,
     headings: facts.get(article.id)?.headings ?? [],
-    fingerprint: facts.get(article.id)?.fingerprint ?? [],
+    // The opening-text fingerprint only in the Free flow's discovery pass (its switch): the daily check matches as it always did.
+    fingerprint: options.discover ? (facts.get(article.id)?.fingerprint ?? []) : [],
   });
   const fetched = new Set<string>();
   const confirm = async (article: LiveArticle, url: string, via: FoundVia) => {

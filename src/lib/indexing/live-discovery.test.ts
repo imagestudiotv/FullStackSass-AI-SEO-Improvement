@@ -16,7 +16,7 @@ import { seedWebsite } from "@/test/fixtures";
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }) }));
 
-import { checkSite, LIVE_DISCOVERY_LIMITS, pageIsArticle, pendingLiveChecks, readPage, type LiveCheckDeps } from "./live-check";
+import { checkSite, confirmLive, LIVE_DISCOVERY_LIMITS, pageIsArticle, pendingLiveChecks, readPage, type LiveCheckDeps } from "./live-check";
 import { blogIndexLinks, feedLinks, fingerprint, fingerprintMatches, internalLinks, parseFeed } from "./live-discovery";
 
 let test: TestDb;
@@ -212,5 +212,57 @@ describe("checkSite with discovery", () => {
     expect(outcome.found).toEqual([]);
     expect(net.calls.length - daily.calls.length).toBeLessThanOrEqual(LIVE_DISCOVERY_LIMITS.requests);
     expect(net.calls).toContain(`${ORIGIN}/news/`);
+  });
+});
+
+describe("lists of posts and the fingerprint's limits (review, 12 Dec 2026)", () => {
+  const facts = { title: "Wedding photography prices in Rome", headings: [], fingerprint: fingerprint(BODY) };
+  const listing = (bodyClass: string, extra = "") =>
+    `<html><head><title>Blog | Studio</title>${extra}</head><body class="${bodyClass}"><main><h1>Blog</h1>
+      <h2><a href="/wedding-photography-prices-in-rome/">Wedding photography prices in Rome</a></h2>${INTRO.map((p) => `<p>${p}</p>`).join("")}
+      <h2><a href="/other-post/">Another post</a></h2><p>Its text.</p></main></body></html>`;
+
+  it("never takes a blog index or archive for the article, even with its title and full text", async () => {
+    const net = fakeWeb({ [`${ORIGIN}/blog/`]: { body: listing("blog") }, [`${ORIGIN}/category/weddings/`]: { body: listing("archive category") } });
+    expect(await confirmLive(`${ORIGIN}/blog/`, scope, facts, { fetch: net.fetch })).toEqual({ status: "not_article" });
+    expect(await confirmLive(`${ORIGIN}/category/weddings/`, scope, facts, { fetch: net.fetch })).toEqual({ status: "not_article" });
+    // No body class: three linked titles make it a list too.
+    const three = listing("").replace("</main>", `<h2><a href="/third/">Third</a></h2></main>`);
+    expect(readPage(three).listing).toBe(true);
+  });
+
+  it("still finds a real post with a related-posts box (og:type article, body class single)", () => {
+    const related = `<h2><a href="/a/">A</a></h2><h2><a href="/b/">B</a></h2><h2><a href="/c/">C</a></h2>`;
+    expect(readPage(page("Wedding photography prices in Rome", INTRO, `<meta property="og:type" content="article">`).replace("</main>", `${related}</main>`)).listing).toBe(false);
+    expect(readPage(page("Wedding photography prices in Rome", INTRO).replace("<body>", `<body class="post-template single single-post">`)).listing).toBe(false);
+    expect(readPage(page("Wedding photography prices in Rome", INTRO)).listing).toBe(false);
+  });
+
+  it("matches by opening text only on a page that is its own canonical", async () => {
+    const edited = (canonical: string) => page("Our prices for your big day", INTRO, `<link rel="canonical" href="${canonical}">`);
+    const net = fakeWeb({
+      [`${ORIGIN}/our-prices/`]: { body: edited(`https://www.studio.test/our-prices?x=1`) },
+      [`${ORIGIN}/copy-of-prices/`]: { body: edited(`${ORIGIN}/somewhere-else/`) },
+    });
+    expect(await confirmLive(`${ORIGIN}/our-prices/`, scope, facts, { fetch: net.fetch })).toMatchObject({ status: "live" });
+    expect(await confirmLive(`${ORIGIN}/copy-of-prices/`, scope, facts, { fetch: net.fetch })).toEqual({ status: "mismatch" });
+  });
+
+  it("leaves the fingerprint out of the daily check: only the Free flow's discovery uses it", async () => {
+    const seeded = await seedWebsite(test, { status: "active" });
+    await test.db.update(websites).set({ url: ORIGIN, domain: "studio.test", sitemapUrl: null }).where(eq(websites.id, seeded.websiteId));
+    const [row] = await test.db
+      .insert(articles)
+      .values({ websiteId: seeded.websiteId, title: "Wedding photography prices in Rome", slug: "wedding-photography-prices-in-rome", status: "draft", bodyHtml: BODY })
+      .returning();
+    const [listed] = await pendingLiveChecks();
+    // Published at its own slug, with the title rewritten: only the opening text says it is the article.
+    const pages = {
+      [`${ORIGIN}/sitemap.xml`]: { type: "application/xml", body: `<?xml version="1.0"?><urlset><url><loc>${ORIGIN}/wedding-photography-prices-in-rome/</loc></url></urlset>` },
+      [`${ORIGIN}/wedding-photography-prices-in-rome/`]: { body: page("Our prices for your big day", INTRO) },
+    };
+    expect((await checkSite(listed, { fetch: fakeWeb(pages).fetch })).found).toEqual([]);
+    const found = (await checkSite(listed, { fetch: fakeWeb(pages).fetch }, undefined, { discover: true })).found;
+    expect(found.map((entry) => entry.articleId)).toEqual([row.id]);
   });
 });
