@@ -33,7 +33,7 @@
 
   var N = 34; // grid nodes per side
   var CIRCLE = { x: 0.5, y: 0.6, r: 0.4 };
-  var HEAD = { x: 0.5, y: 0.37, rx: 0.2, ry: 0.27 }; // in picture space
+  var HEAD = { x: 0.5, y: 0.385, rx: 0.21, ry: 0.265 }; // in picture space (2026-12-08 photo, centred in 1.4.7)
   var MARGIN = 0.4; // canvas reaches this far past the picture on each side
   var MAX_PULL = 0.42; // how far (picture widths) skin can be dragged
   var HOVER = { pull: 0.11, hold: 0.75, radius: 0.1, slip: 0.13 }; // the resting mouse's half-hold
@@ -43,7 +43,7 @@
 
   // Expressions (assets/images/portrait/expressions, built by
   // tools/make-expressions.mjs). Points on his face, in picture space.
-  var FACE = { eyes: { x: 0.475, y: 0.362 }, nose: { x: 0.474, y: 0.428 }, mouth: { x: 0.53, y: 0.505 } };
+  var FACE = { eyes: { x: 0.513, y: 0.37 }, nose: { x: 0.51, y: 0.436 }, mouth: { x: 0.528, y: 0.515 } };
   var FADE = 0.12; // seconds to fade into a reaction (and back out of it)
   var GAZE_HOLD = 2000; // ms his eyes stay on a pointer that has stopped moving
   var GAZE_FADE = 0.06; // a glance: quick, like a real eye movement
@@ -145,7 +145,7 @@
     "    vec4 w = vec4(max(1.0 - fw, 0.0), uFaceW);",
     "    vec4 p = w / max(max(w.x, w.y), max(w.z, w.w));",
     "    p *= p; p *= p; p *= p; p *= p;",
-    "    float k = max(feature(vec2(0.475, 0.515), vec2(0.125, 0.09)), feature(vec2(0.475, 0.355), vec2(0.165, 0.075)));",
+    "    float k = max(feature(vec2(0.513, 0.515), vec2(0.125, 0.09)), feature(vec2(0.513, 0.355), vec2(0.165, 0.075)));",
     "    w = mix(w, p / dot(p, vec4(1.0)), k);",
     "    vec4 g = t * w.x;",
     "    if (uFaceW.x > 0.0) g += w.y * texture2D(uFace0, vUv);",
@@ -235,12 +235,41 @@
     };
   }
 
-  var FLY_SVG = '<svg viewBox="0 0 32 32" aria-hidden="true">' +
-    '<ellipse class="wing" cx="10.5" cy="13" rx="4.6" ry="8.5" transform="rotate(-24 10.5 13)"/>' +
-    '<ellipse class="wing" cx="21.5" cy="13" rx="4.6" ry="8.5" transform="rotate(24 21.5 13)"/>' +
-    '<ellipse class="body" cx="16" cy="19" rx="4.2" ry="6.8"/>' +
-    '<circle class="body" cx="16" cy="10.6" r="3.4"/>' +
-    '<circle class="eye" cx="14.4" cy="9.6" r="1.3"/><circle class="eye" cx="17.6" cy="9.6" r="1.3"/>' +
+  // A house fly seen from above, head up: red-brown compound eyes, a grey
+  // thorax with four dark stripes, a chequered abdomen, six jointed legs.
+  // Landed, its smoky wings lie folded in a V over the abdomen; flying, they
+  // are a blur out to the sides. The front legs are separate so it can rub
+  // them together.
+  var FLY_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true">' +
+    "<defs>" +
+    '<radialGradient id="dcf-eye" cx=".38" cy=".32" r=".8"><stop offset="0" stop-color="#9e3f30"/><stop offset=".5" stop-color="#5e1a11"/><stop offset="1" stop-color="#220705"/></radialGradient>' +
+    '<linearGradient id="dcf-tho" x1="0" x2="1"><stop offset="0" stop-color="#34302b"/><stop offset=".5" stop-color="#686358"/><stop offset="1" stop-color="#34302b"/></linearGradient>' +
+    '<linearGradient id="dcf-abd" x1="0" x2="1"><stop offset="0" stop-color="#211c17"/><stop offset=".3" stop-color="#554c3f"/><stop offset=".5" stop-color="#2f2922"/><stop offset=".7" stop-color="#554c3f"/><stop offset="1" stop-color="#211c17"/></linearGradient>' +
+    '<linearGradient id="dcf-wing" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a453e" stop-opacity=".55"/><stop offset=".35" stop-color="#8d8a84" stop-opacity=".28"/><stop offset="1" stop-color="#b4b2ad" stop-opacity=".16"/></linearGradient>' +
+    '<filter id="dcf-blur" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="1.8"/></filter>' +
+    "</defs>" +
+    '<g fill="none" stroke="#15110d" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path class="leg-fl" d="M28 23 L22.5 19.5 L20.5 13.5"/><path class="leg-fr" d="M36 23 L41.5 19.5 L43.5 13.5"/>' +
+    '<path d="M27 28 L19.5 28.5 L15 33.5"/><path d="M37 28 L44.5 28.5 L49 33.5"/>' +
+    '<path d="M28.5 32 L22.5 38.5 L20.5 46"/><path d="M35.5 32 L41.5 38.5 L43.5 46"/>' +
+    "</g>" +
+    '<g class="wings-fly" filter="url(#dcf-blur)"><ellipse cx="18.5" cy="28" rx="12" ry="5.5" fill="#9b9893" opacity=".4" transform="rotate(-14 18.5 28)"/><ellipse cx="45.5" cy="28" rx="12" ry="5.5" fill="#9b9893" opacity=".4" transform="rotate(14 45.5 28)"/></g>' +
+    '<path d="M32 31C38.5 31 40.5 36 40 41C39.5 46.5 36 51 32 51.5C28 51 24.5 46.5 24 41C23.5 36 25.5 31 32 31Z" fill="url(#dcf-abd)"/>' +
+    '<path d="M27 35h4v4h-4zM33 39h4v4h-4zM27 43h4v3.5h-4z" fill="#b3a07a" opacity=".24"/>' +
+    '<path d="M25 38.5Q32 40 39 38.5M24.8 43.5Q32 45 39.2 43.5M26.5 48Q32 49.3 37.5 48" fill="none" stroke="#15110d" stroke-opacity=".55" stroke-width=".5"/>' +
+    '<ellipse cx="32" cy="26" rx="7.4" ry="6.6" fill="url(#dcf-tho)"/>' +
+    '<path d="M28.4 21.3L28.7 30.5M30.9 20.2L31 32M33.1 20.2L33 32M35.6 21.3L35.3 30.5" stroke="#1b1814" stroke-width="1" stroke-linecap="round"/>' +
+    '<path d="M25 23.5l-1.7-1M39 23.5l1.7-1M24.8 28.5l-1.8.3M39.2 28.5l1.8.3M26 31.3l-1.4 1M38 31.3l1.4 1" stroke="#0f0c09" stroke-width=".5" stroke-linecap="round"/>' +
+    '<ellipse cx="32" cy="17" rx="7.2" ry="4.4" fill="#25201b"/>' +
+    '<ellipse cx="27.9" cy="16.4" rx="4.3" ry="4.7" fill="url(#dcf-eye)" transform="rotate(-14 27.9 16.4)"/>' +
+    '<ellipse cx="36.1" cy="16.4" rx="4.3" ry="4.7" fill="url(#dcf-eye)" transform="rotate(14 36.1 16.4)"/>' +
+    '<path d="M32 13L32 20.3" stroke="#d6cdb9" stroke-width="1.4" stroke-linecap="round"/>' +
+    '<g fill="#fff" opacity=".28"><ellipse cx="26.8" cy="14.8" rx="1" ry=".7"/><ellipse cx="35.2" cy="14.8" rx="1" ry=".7"/></g>' +
+    '<g class="wings-rest">' +
+    '<path d="M31.2 25.5C27.5 30 24.5 39 24.2 48C24.1 53.5 26.2 55.5 27.8 52.5C30 47 31.2 37 31.6 27Z" fill="url(#dcf-wing)" stroke="#4d4842" stroke-opacity=".55" stroke-width=".45"/>' +
+    '<path d="M32.8 25.5C36.5 30 39.5 39 39.8 48C39.9 53.5 37.8 55.5 36.2 52.5C34 47 32.8 37 32.4 27Z" fill="url(#dcf-wing)" stroke="#4d4842" stroke-opacity=".55" stroke-width=".45"/>' +
+    '<path d="M31 28C28.5 35 26.5 43 25.8 51M31.4 30C30 37 28.5 45 27.6 51.5M30.2 27.5C27 33 25.3 40 24.8 46M33 28C35.5 35 37.5 43 38.2 51M32.6 30C34 37 35.5 45 36.4 51.5M33.8 27.5C37 33 38.7 40 39.2 46" fill="none" stroke="#3f3a34" stroke-opacity=".45" stroke-width=".35"/>' +
+    "</g>" +
     "</svg>";
 
   /**
@@ -523,48 +552,68 @@
     };
 
     // A fly buzzes around him while his eyes follow it, lands on his nose,
-    // he squints at it, shakes his head and blows, and it leaves.
+    // he squints at it, shakes his head and blows, and it leaves. It flies
+    // like a house fly: short straight darts, a dead stop and a moment's
+    // hovering, then a sharp turn and off again; it hovers before it touches
+    // down, and on his nose it rubs its front legs and shuffles round.
     function flyAct(act) {
       var el = document.createElement("span");
       el.className = "dc-portrait__fly is-flying";
       el.innerHTML = FLY_SVG;
-      c.stage.appendChild(el);
-      var centre = { x: 0.48, y: 0.42 };
+      var centre = { x: 0.518, y: 0.42 };
       var a0 = rand(0, Math.PI * 2);
-      var f = { x: centre.x + Math.cos(a0) * 0.8, y: centre.y + Math.sin(a0) * 0.8, vx: 0, vy: 0, turn: 0, mode: "wander" };
-      var target = waypoint(), until = now() + rand(3500, 5500), lastT = 0, raf = 0;
+      var f = { x: centre.x + Math.cos(a0) * 0.8, y: centre.y + Math.sin(a0) * 0.8, vx: 0, vy: 0, turn: 0, mode: "wander", speed: 1.5, pauseUntil: 0, around: centre, reach: 0.42 };
+      f.turn = Math.atan2(centre.y - f.y, centre.x - f.x) * 180 / Math.PI + 90;
+      place(); // where it starts, before it is shown
+      c.stage.appendChild(el);
+      var target = hop(), until = now() + rand(4500, 6500), lastT = 0, raf = 0;
       var fx = { stop: function () { cancelAnimationFrame(raf); el.remove(); var k = effects.indexOf(fx); if (k >= 0) effects.splice(k, 1); } };
       effects.push(fx);
 
-      function waypoint() {
-        var a = rand(0, Math.PI * 2), r = rand(0.2, 0.42);
-        return { x: centre.x + Math.cos(a) * r, y: Math.max(-0.05, Math.min(0.85, centre.y + Math.sin(a) * r)) };
+      // The end of the next dart: a short straight line in a new direction,
+      // kept within `reach` of `around` (from outside, it darts its way in).
+      function hop() {
+        for (var i = 0; i < 8; i++) {
+          var a = rand(0, Math.PI * 2), r = rand(0.08, 0.28);
+          var p = { x: f.x + Math.cos(a) * r, y: f.y + Math.sin(a) * r };
+          if (Math.hypot(p.x - f.around.x, p.y - f.around.y) < f.reach && p.y > -0.05 && p.y < 0.85) return p;
+        }
+        var b = Math.atan2(f.around.y - f.y, f.around.x - f.x) + rand(-0.7, 0.7), rr = rand(0.12, 0.26);
+        return { x: f.x + Math.cos(b) * rr, y: f.y + Math.sin(b) * rr };
       }
+      function turnToward(a, b, k) { return a + ((((b - a) % 360) + 540) % 360 - 180) * k; }
+      function takeOff() { el.classList.remove("is-landed", "is-grooming"); el.classList.add("is-flying"); f.pauseUntil = 0; }
       function leave() {
         if (f.mode === "leave") return;
         f.mode = "leave";
         var a = Math.atan2(f.y - centre.y, f.x - centre.x) + rand(-0.6, 0.6);
         target = { x: centre.x + Math.cos(a) * 1.4, y: centre.y + Math.sin(a) * 1.4 };
-        el.classList.remove("is-landed");
-        el.classList.add("is-flying");
+        takeOff();
       }
       // Someone came back: it is gone at once.
       act.interrupt = fx.stop;
 
       function land() {
         f.mode = "landed";
+        f.vx = f.vy = 0;
         el.classList.remove("is-flying");
         el.classList.add("is-landed");
         act.eyes = c.hasEyes("fly-cross") ? "fly-cross" : act.eyes; // cross-eyed at it
         act.fade = 0.15;
         update();
+        later(act, 250, function () { if (f.mode === "landed") el.classList.add("is-grooming"); });
+        later(act, 750, function () { if (f.mode === "landed") f.turn += rand(-35, 35); }); // a little shuffle round
         later(act, 1300, function () {
           act.face = role("flyBother");
           act.faceFade = 0.1;
           [0, 150, 300, 450].forEach(function (t, k) {
             later(act, t, function () { if (!c.gentle()) c.nudge(k % 2 ? -0.35 : 0.35, 0); });
           });
-          later(act, 200, function () { f.mode = "hover"; target = { x: FACE.nose.x - 0.14, y: FACE.nose.y - 0.12 }; el.classList.remove("is-landed"); el.classList.add("is-flying"); });
+          // Shaken off, it darts about just in front of his face.
+          later(act, 200, function () {
+            f.mode = "hover"; f.around = { x: FACE.nose.x - 0.04, y: FACE.nose.y - 0.1 }; f.reach = 0.2; f.speed = 1.3;
+            target = hop(); takeOff();
+          });
           update();
         });
         later(act, 2100, function () { act.face = role("flyBlow") || role("flyBother"); act.faceFade = 0.15; update(); });
@@ -580,16 +629,38 @@
           var h = c.head();
           f.x = FACE.nose.x + h.x; f.y = FACE.nose.y + h.y;
         } else {
-          if (f.mode === "wander" && now() > until) { f.mode = "land"; target = FACE.nose; }
+          var tnow = now();
+          if (f.mode === "wander" && tnow > until && tnow >= f.pauseUntil) {
+            // Time to land: first to a point just off his nose, to hover there.
+            var la = rand(-2.4, -0.7);
+            f.mode = "approach";
+            target = { x: FACE.nose.x + Math.cos(la) * 0.07, y: FACE.nose.y + Math.sin(la) * 0.07 };
+          }
           var dx = target.x - f.x, dy = target.y - f.y, d = Math.sqrt(dx * dx + dy * dy) || 1e-6;
-          var sp = f.mode === "land" ? Math.min(0.55, d * 3 + 0.03) : f.mode === "leave" ? 1.4 : f.mode === "hover" ? 0.5 : 0.6;
-          var k = Math.min(1, dt * (f.mode === "land" ? 8 : 5));
-          var jitter = f.mode === "land" ? 0.6 : 7;
-          f.vx += (dx / d * sp - f.vx) * k + (random() - 0.5) * jitter * dt;
-          f.vy += (dy / d * sp - f.vy) * k + (random() - 0.5) * jitter * dt;
+          if (tnow < f.pauseUntil) {
+            // Stopped dead in the air: it hangs there, trembling.
+            var damp = Math.exp(-dt * 18);
+            f.vx = f.vx * damp + (random() - 0.5) * 2.5 * dt;
+            f.vy = f.vy * damp + (random() - 0.5) * 2.5 * dt;
+          } else {
+            var sp = f.mode === "leave" ? 2.2 : f.mode === "land" ? Math.min(0.5, d * 6 + 0.03) : f.speed;
+            var k = Math.min(1, dt * 14);
+            f.vx += (dx / d * sp - f.vx) * k;
+            f.vy += (dy / d * sp - f.vy) * k;
+            // The body swings onto the new line within a few frames.
+            f.turn = turnToward(f.turn, Math.atan2(dy, dx) * 180 / Math.PI + 90, Math.min(1, dt * 30));
+          }
           f.x += f.vx * dt; f.y += f.vy * dt;
-          if (Math.abs(f.vx) + Math.abs(f.vy) > 0.02) f.turn = Math.atan2(f.vy, f.vx) * 180 / Math.PI + 90;
-          if (f.mode === "wander" && d < 0.05) target = waypoint();
+          var arrived = tnow >= f.pauseUntil && d < Math.max(0.03, f.speed * dt * 1.5);
+          if (arrived && (f.mode === "wander" || f.mode === "hover")) {
+            f.pauseUntil = tnow + (f.mode === "hover" ? rand(80, 300) : rand(120, 650));
+            f.speed = f.mode === "hover" ? rand(1, 1.6) : rand(1.1, 1.9);
+            target = hop();
+          } else if (arrived && f.mode === "approach") {
+            f.mode = "land";
+            f.pauseUntil = tnow + rand(200, 450);
+            target = FACE.nose;
+          }
           if (f.mode === "land" && d < 0.006) land();
           if (f.mode === "leave" && Math.abs(f.x - centre.x) + Math.abs(f.y - centre.y) > 1.2) {
             fx.stop();
@@ -597,11 +668,15 @@
             return;
           }
         }
+        place();
+        if (st.act === act && f.mode !== "landed") { act.lookAt = { x: f.x, y: f.y }; update(); }
+        raf = requestAnimationFrame(tick);
+      }
+      function place() {
+        f.turn = ((f.turn % 360) + 360) % 360;
         el.style.left = f.x * 100 + "%";
         el.style.top = f.y * 100 + "%";
         el.style.transform = "translate(-50%, -50%) rotate(" + f.turn.toFixed(0) + "deg)";
-        if (st.act === act && f.mode !== "landed") { act.lookAt = { x: f.x, y: f.y }; update(); }
-        raf = requestAnimationFrame(tick);
       }
       raf = requestAnimationFrame(tick);
     }
@@ -722,11 +797,11 @@
     if (!gl) return Promise.reject(new Error("no WebGL"));
 
     return loadImage(texSrc).then(function (image) {
-      return start(root, stage, photo, canvas, gl, image);
+      return start(root, stage, photo, canvas, gl, image, new URL(texSrc, location.href).href);
     });
   }
 
-  function start(root, stage, photo, canvas, gl, image) {
+  function start(root, stage, photo, canvas, gl, image, baseUrl) {
     var prog = gl.createProgram();
     gl.attachShader(prog, compile(gl, gl.VERTEX_SHADER, VERT));
     gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG));
@@ -803,7 +878,7 @@
       gl.activeTexture(gl.TEXTURE0);
       return t;
     }
-    texture(0, image);
+    var baseTex = texture(0, image);
     var blank = texture(1, null);
     [2, 3, 4].forEach(function (unit) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, blank); });
     gl.activeTexture(gl.TEXTURE0);
@@ -876,13 +951,16 @@
     // Where he is in the picture, from the photo's own outline (64x64), so
     // all the hair showing above the circle can be grabbed too.
     var outline = null;
-    try {
-      var oc = document.createElement("canvas");
-      oc.width = oc.height = 64;
-      var o2 = oc.getContext("2d");
-      o2.drawImage(image, 0, 0, 64, 64);
-      outline = o2.getImageData(0, 0, 64, 64).data;
-    } catch (err) { /* another origin: fall back to the head's shape */ }
+    function readOutline(img) {
+      try {
+        var oc = document.createElement("canvas");
+        oc.width = oc.height = 64;
+        var o2 = oc.getContext("2d");
+        o2.drawImage(img, 0, 0, 64, 64);
+        outline = o2.getImageData(0, 0, 64, 64).data;
+      } catch (err) { /* another origin: fall back to the head's shape */ }
+    }
+    readOutline(image);
 
     // Is there face (or anything of him) under this picture point at rest?
     function onHim(p) {
@@ -1040,7 +1118,9 @@
       setHandled(true);
       stage.classList.add("is-grabbing");
       try { stage.setPointerCapture(e.pointerId); } catch (err) { /* already released */ }
-      if (navigator.vibrate && e.pointerType === "touch") navigator.vibrate(8);
+      // Browsers only allow vibration after the visitor has tapped the page (a long
+      // press alone is not enough, and Chrome logs a warning), so ask first.
+      if (navigator.vibrate && e.pointerType === "touch" && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(8);
       mood.grabbed(true);
       wake();
     }
@@ -1258,8 +1338,10 @@
 
     // Loads expressions.json, the eyes and the common faces, after the
     // portrait is up. Idle faces load when an idle act first wants them.
+    // The manifest is asked for fresh each time (a 304 when unchanged): it
+    // names the current picture of every face, the resting one included.
     function loadExpressions(url) {
-      fetch(url, { credentials: "same-origin" }).then(function (r) {
+      fetch(url, { credentials: "same-origin", cache: "no-cache" }).then(function (r) {
         if (!r.ok) throw new Error("no expressions");
         return r.json();
       }).then(function (m) {
@@ -1267,6 +1349,7 @@
         manifest = m;
         manifest.faces = m.faces || {};
         manifestUrl = new URL(url, location.href).href;
+        if (manifest.faces.rest) refreshBase(new URL(manifest.faces.rest, manifestUrl).href);
         if (m.eyes && m.eyes.sheet) {
           loadImage(new URL(m.eyes.sheet, manifestUrl).href).then(function (img) {
             if (destroyed) return;
@@ -1281,6 +1364,29 @@
         }
         want(DEV ? Object.keys(manifest.faces).filter(function (n) { return n !== "rest"; }) : COMMON);
       }).catch(function () { /* the plain portrait still works */ });
+    }
+
+    // The resting face the engine started from may be an old picture: a page
+    // kept by a page cache still names it without its stamp, and the browser
+    // hands back what it cached under that address. When the manifest's
+    // stamped rest face is another address, it replaces the resting texture
+    // (and the outline, the photo shown without the engine, and the address
+    // a recreated engine starts from), so nothing old comes back at rest.
+    function refreshBase(url) {
+      if (url === baseUrl) return;
+      loadImage(url).then(function (img) {
+        if (destroyed) return;
+        var t = texture(LOAD_UNIT, img);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.deleteTexture(baseTex);
+        baseTex = t;
+        baseUrl = url;
+        readOutline(img);
+        root.setAttribute("data-texture", url);
+        if (photo) { photo.removeAttribute("srcset"); photo.src = url; }
+        wake();
+      }, function () { /* the first picture stays */ });
     }
 
     // Gone from the page (Elementor redrew the widget, say): stop for good.

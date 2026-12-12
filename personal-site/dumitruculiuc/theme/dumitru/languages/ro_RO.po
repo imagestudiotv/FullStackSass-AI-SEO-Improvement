@@ -1,0 +1,166 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Dumitru theme\n"
+"Language: ro_RO\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n == 1 ? 0 : (n == 0 || (n % 100 > 0 && n % 100 < 20)) ? 1 : 2);\n"
+"X-Domain: dumitru\n"
+
+msgid "Skip to content"
+msgstr "Salt la conținut"
+
+msgid "Main"
+msgstr "Principal"
+
+msgid "Dark mode"
+msgstr "Mod întunecat"
+
+msgid "Newsletter"
+msgstr "Newsletter"
+
+msgid "Write to me"
+msgstr "Scrie-mi"
+
+msgid "Cookie settings"
+msgstr "Setări cookie"
+
+msgid "Blog"
+msgstr "Blog"
+
+msgid "Search: %s"
+msgstr "Căutare: %s"
+
+msgid "Categories"
+msgstr "Categorii"
+
+msgid "All"
+msgstr "Toate"
+
+msgid "Newer"
+msgstr "Mai noi"
+
+msgid "Older"
+msgstr "Mai vechi"
+
+msgid "More posts"
+msgstr "Mai multe articole"
+
+msgid "Nothing matched that search."
+msgstr "Niciun rezultat pentru această căutare."
+
+msgid "No posts here yet."
+msgstr "Încă nu există articole aici."
+
+msgid "Back home"
+msgstr "Înapoi acasă"
+
+msgid "All posts"
+msgstr "Toate articolele"
+
+msgid "Pages:"
+msgstr "Pagini:"
+
+msgid "Link copied"
+msgstr "Link copiat"
+
+msgid "Copy link"
+msgstr "Copiază linkul"
+
+msgid "Previous"
+msgstr "Anterior"
+
+msgid "Next"
+msgstr "Următorul"
+
+msgid "Error 404"
+msgstr "Eroare 404"
+
+msgid "This page does not exist"
+msgstr "Această pagină nu există"
+
+msgid "The link may be old, or the address mistyped."
+msgstr "Linkul poate fi vechi sau adresa este scrisă greșit."
+
+msgid "Home"
+msgstr "Acasă"
+
+msgid "Comments are closed."
+msgstr "Comentariile sunt închise."
+
+msgid "More projects"
+msgstr "Mai multe proiecte"
+
+msgid "Placeholder"
+msgstr "Provizoriu"
+
+msgid "No projects yet."
+msgstr "Încă nu există proiecte."
+
+msgid "Introduction"
+msgstr "Introducere"
+
+msgid "Grab my face"
+msgstr "Prinde-mi fața"
+
+msgid "As featured in"
+msgstr "Apariții în presă"
+
+msgid "Things I've built"
+msgstr "Lucruri pe care le-am construit"
+
+msgid "Previous projects"
+msgstr "Proiectele anterioare"
+
+msgid "Next projects"
+msgstr "Proiectele următoare"
+
+msgid "About"
+msgstr "Despre mine"
+
+msgid "Fig. 1"
+msgstr "Fig. 1"
+
+msgid "See all my posts"
+msgstr "Vezi toate articolele mele"
+
+msgid "Poke %s"
+msgstr "Înghiontește-l pe %s"
+
+msgid "Language"
+msgstr "Limbă"
+
+msgid "Cookies"
+msgstr "Cookie-uri"
+
+msgid "May I use analytics cookies (Google Analytics) to see how the site is used? Nothing is shared for advertising."
+msgstr "Pot folosi cookie-uri de analiză (Google Analytics) ca să văd cum este folosit site-ul? Nimic nu este partajat în scopuri publicitare."
+
+msgid "Privacy policy"
+msgstr "Politica de confidențialitate"
+
+msgid "No, thanks"
+msgstr "Nu, mulțumesc"
+
+msgid "Accept"
+msgstr "Accept"
+
+msgid "%d minute read"
+msgid_plural "%d minutes read"
+msgstr[0] "%d minut de citit"
+msgstr[1] "%d minute de citit"
+msgstr[2] "%d de minute de citit"
+
+msgid "%s comment"
+msgid_plural "%s comments"
+msgstr[0] "%s comentariu"
+msgstr[1] "%s comentarii"
+msgstr[2] "%s de comentarii"
+
+msgid "%d project"
+msgid_plural "%d projects"
+msgstr[0] "%d proiect"
+msgstr[1] "%d proiecte"
+msgstr[2] "%d de proiecte"
+

@@ -24,10 +24,12 @@ if ( is_home() ) {
 	$dumitru_heading = wp_strip_all_tags( get_the_archive_title() );
 	$dumitru_lede    = get_the_archive_description();
 }
-$dumitru_categories = get_categories(
-	array(
-		'hide_empty' => true,
-		'exclude'    => array( (int) get_option( 'default_category' ) ),
+$dumitru_categories = dumitru_updates_chip_order(
+	get_categories(
+		array(
+			'hide_empty' => true,
+			'exclude'    => array( (int) get_option( 'default_category' ) ),
+		)
 	)
 );
 ?>

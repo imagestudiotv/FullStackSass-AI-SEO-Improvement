@@ -54,9 +54,15 @@ function dumitru_intro_section( $args ) {
 			<div class="hero__grid">
 				<div class="hero__copy">
 					<h1 class="display-1">
-						<?php if ( '' !== $a['greeting'] ) : ?>
-							<?php echo esc_html( $a['greeting'] ); ?>
-							<span class="marker"><?php echo esc_html( '' !== $a['greeting_name'] ? $a['greeting_name'] : dumitru_first_name() ); ?></span>
+						<?php
+						if ( '' !== $a['greeting'] ) :
+							// Two lines: "Hello! My name" / "is Dumitru". The greeting's last
+							// word stays with the name.
+							$dumitru_words = preg_split( '/\s+/u', trim( $a['greeting'] ) );
+							$dumitru_last  = count( $dumitru_words ) > 1 ? array_pop( $dumitru_words ) : '';
+							?>
+							<?php echo esc_html( implode( ' ', $dumitru_words ) ); ?>
+							<span class="hello__last"><?php echo esc_html( $dumitru_last ); ?> <span class="marker"><?php echo esc_html( '' !== $a['greeting_name'] ? $a['greeting_name'] : dumitru_first_name() ); ?></span></span>
 						<?php else : ?>
 							<span class="marker"><?php echo esc_html( dumitru_name() ); ?></span>
 						<?php endif; ?>
@@ -109,7 +115,7 @@ function dumitru_press_section( $mentions ) {
 		$name = isset( $mention[0] ) ? trim( (string) $mention[0] ) : '';
 		$url  = isset( $mention[1] ) ? trim( (string) $mention[1] ) : '';
 		if ( '' !== $name && wp_http_validate_url( $url ) ) {
-			$press[] = array( $name, $url );
+			$press[] = array( $name, $url, isset( $mention[2] ) ? absint( $mention[2] ) : 0 );
 		}
 	}
 	if ( ! $press ) {
@@ -120,7 +126,17 @@ function dumitru_press_section( $mentions ) {
 			<h2 class="press__label silk"><?php esc_html_e( 'As featured in', 'dumitru' ); ?></h2>
 			<ul class="press__row">
 				<?php foreach ( $press as $mention ) : ?>
-					<li><a class="press__link" href="<?php echo esc_url( $mention[1] ); ?>" target="_blank" rel="noopener"><?php echo esc_html( $mention[0] ); ?></a></li>
+					<li>
+						<a class="press__link<?php echo $mention[2] ? ' press__link--logo' : ''; ?>" href="<?php echo esc_url( $mention[1] ); ?>" target="_blank" rel="noopener">
+							<?php
+							if ( $mention[2] ) {
+								echo wp_get_attachment_image( $mention[2], 'medium', false, array( 'alt' => $mention[0], 'loading' => 'lazy', 'class' => 'press__logo' ) );
+							} else {
+								echo esc_html( $mention[0] );
+							}
+							?>
+						</a>
+					</li>
 				<?php endforeach; ?>
 			</ul>
 		</div>
@@ -157,29 +173,7 @@ function dumitru_work_section( $args ) {
 				<?php if ( $cards ) : ?>
 					<div class="catalogue catalogue--<?php echo esc_attr( min( 3, count( $cards ) ) ); ?>">
 						<?php foreach ( $cards as $card ) : ?>
-							<?php $tag = '' !== $card['url'] ? 'a' : 'div'; ?>
-							<<?php echo $tag; // phpcs:ignore ?> class="product"<?php if ( 'a' === $tag ) { echo ' href="' . esc_url( $card['url'] ) . '"' . dumitru_link_attrs( $card['url'] ); } // phpcs:ignore ?>>
-								<span class="product__top">
-									<span class="silk figures"><?php echo esc_html( $card['code'] ); ?></span>
-									<span class="silk figures"><?php echo esc_html( $card['year'] ); ?></span>
-								</span>
-								<span class="product__mark">
-									<?php
-									if ( $card['logo'] ) {
-										echo wp_get_attachment_image( $card['logo'], 'medium', false, array( 'alt' => '', 'loading' => 'lazy' ) );
-									} else {
-										echo '<span class="product__initial" aria-hidden="true">' . esc_html( mb_substr( $card['name'], 0, 1 ) ) . '</span>';
-									}
-									?>
-								</span>
-								<span class="product__name"><?php echo esc_html( $card['name'] ); ?></span>
-								<?php if ( '' !== $card['does'] ) : ?>
-									<span class="product__does"><?php echo esc_html( $card['does'] ); ?></span>
-								<?php endif; ?>
-								<?php if ( 'a' === $tag ) : ?>
-									<span class="product__go seat" aria-hidden="true"><?php echo dumitru_arrow(); // phpcs:ignore ?></span>
-								<?php endif; ?>
-							</<?php echo $tag; // phpcs:ignore ?>>
+							<?php get_template_part( 'template-parts/project-card', null, array( 'card' => $card ) ); ?>
 						<?php endforeach; ?>
 					</div>
 				<?php endif; ?>
@@ -202,6 +196,9 @@ function dumitru_work_section( $args ) {
 												echo wp_get_attachment_image( $item['logo'], 'medium', false, array( 'alt' => $item['name'], 'loading' => 'lazy' ) );
 											} else {
 												echo '<span class="shelf__name">' . esc_html( $item['name'] ) . '</span>';
+											}
+											if ( ! empty( $item['temp'] ) ) {
+												echo ' <span class="tag-placeholder">' . esc_html__( 'Placeholder', 'dumitru' ) . '</span>';
 											}
 											?>
 											<?php echo '' !== $item['url'] ? '</a>' : '</span>'; ?>
@@ -334,9 +331,9 @@ function dumitru_posts_section( $args ) {
 					wp_reset_postdata();
 					?>
 				</div>
-				<?php if ( (int) get_option( 'page_for_posts' ) ) : ?>
+				<?php if ( false === strpos( dumitru_blog_url(), '#' ) ) : ?>
 					<div class="plate__foot">
-						<a class="key" href="<?php echo esc_url( dumitru_blog_url() ); ?>"><?php esc_html_e( 'See all posts', 'dumitru' ); ?> <?php echo dumitru_arrow(); // phpcs:ignore ?></a>
+						<a class="key key--dark" href="<?php echo esc_url( dumitru_blog_url() ); ?>"><?php echo esc_html( ! empty( $args['more'] ) ? $args['more'] : __( 'See all my posts', 'dumitru' ) ); ?> <?php echo dumitru_arrow(); // phpcs:ignore ?></a>
 					</div>
 				<?php endif; ?>
 			</section>

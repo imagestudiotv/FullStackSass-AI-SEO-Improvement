@@ -1,0 +1,148 @@
+{
+  "_about": "Texts set by deploy/setup-site.mjs on the home, blog and projects pages, per language. Daniel's intro is his own text (13 Nov 2026 ticket, screenshot personal-title); the About text is built only from the facts in it, for Daniel to confirm or replace. Italian and Romanian are translations of the English, for Daniel to review. Edit everything later in Elementor.",
+  "languages": [
+    {
+      "slug": "en",
+      "name": "English",
+      "locale": "en_US",
+      "flag": "gb"
+    },
+    {
+      "slug": "it",
+      "name": "Italiano",
+      "locale": "it_IT",
+      "flag": "it"
+    },
+    {
+      "slug": "ro",
+      "name": "Română",
+      "locale": "ro_RO",
+      "flag": "ro"
+    }
+  ],
+  "email": "info@dumitruculiuc.com",
+  "newsletter_shortcode": "[newsletter_form type=\"minimal\"]",
+  "text": {
+    "en": {
+      "tagline": "Photography, film and building things on the internet",
+      "seo_title": "Dumitru Culiuc: Image Studio founder, building RepGet",
+      "seo_description": "Dumitru Culiuc: photographer and filmmaker behind Image Studio, now also building RepGet, an AI-powered growth platform, and GrowEco.",
+      "greeting": "Hello! My name is",
+      "greeting_name": "Dumitru",
+      "intro": "<p>I love building things.</p><p>My journey started with photography and film more than 15 years ago. That creative obsession became <strong>Image Studio</strong>, where I turn ideas and stories into visual experiences.</p><p>But curiosity has never kept me in one place. Today, I'm also building <strong>RepGet</strong>, an AI-powered growth platform, and <strong>GrowEco</strong>. Different ventures, same drive to create, experiment, and keep moving forward.</p><p>This is where I share what I'm working on, what I'm learning, and whatever comes next.</p>",
+      "work_title": "Some things I've built",
+      "more_label": "+30 other projects",
+      "about_title": "Creator and builder",
+      "about_body": "<p>I picked up a camera more than 15 years ago, and photography and film are still at the heart of what I do at Image Studio.</p><p>Today I spend just as much time building software: RepGet, an AI-powered growth platform, and GrowEco.</p>",
+      "about_points": [
+        "Image Studio: film, video and photography production",
+        "RepGet: an AI-powered growth platform"
+      ],
+      "about_caption": "Placeholder photo: replace it with your own",
+      "posts_title": "Blog",
+      "posts_more": "See all my posts",
+      "news_kicker": "Newsletter",
+      "news_title": "Get an email when I write a new post",
+      "news_text": "Subscribe and I will let you know when something new is published.",
+      "news_note": "One click to unsubscribe, any time.",
+      "blog_title": "Blog",
+      "blog_slug": "blog",
+      "projects_title": "Projects",
+      "projects_slug": "projects",
+      "projects_intro": "<p>Everything I have built or helped build, big and small.</p>",
+      "dummy_card": {
+        "name": "Your next project",
+        "description": "Placeholder: replace with a real project"
+      },
+      "dummy_small": "Placeholder project",
+      "news_page": {
+        "title": "Newsletter",
+        "slug": "newsletter"
+      }
+    },
+    "it": {
+      "tagline": "Fotografia, cinema e progetti online",
+      "seo_title": "Dumitru Culiuc: fondatore di Image Studio, creatore di RepGet",
+      "seo_description": "Dumitru Culiuc: fotografo e filmmaker dietro Image Studio, che oggi costruisce anche RepGet, una piattaforma di crescita basata sull'IA, e GrowEco.",
+      "greeting": "Ciao! Mi chiamo",
+      "greeting_name": "Dumitru",
+      "intro": "<p>Amo creare cose.</p><p>Il mio percorso è iniziato con la fotografia e il cinema più di 15 anni fa. Quella passione creativa è diventata <strong>Image Studio</strong>, dove trasformo idee e storie in esperienze visive.</p><p>Ma la curiosità non mi ha mai tenuto fermo in un solo posto. Oggi sto costruendo anche <strong>RepGet</strong>, una piattaforma di crescita basata sull'intelligenza artificiale, e <strong>GrowEco</strong>. Progetti diversi, la stessa spinta a creare, sperimentare e andare avanti.</p><p>Qui condivido ciò su cui sto lavorando, ciò che sto imparando e tutto quello che verrà.</p>",
+      "work_title": "Alcune cose che ho creato",
+      "more_label": "+30 altri progetti",
+      "about_title": "Creativo e costruttore",
+      "about_body": "<p>Ho preso in mano una macchina fotografica più di 15 anni fa, e fotografia e cinema sono ancora il cuore di ciò che faccio con Image Studio.</p><p>Oggi dedico altrettanto tempo a costruire software: RepGet, una piattaforma di crescita basata sull'intelligenza artificiale, e GrowEco.</p>",
+      "about_points": [
+        "Image Studio: produzione di film, video e fotografia",
+        "RepGet: una piattaforma di crescita basata sull'intelligenza artificiale"
+      ],
+      "about_caption": "Foto provvisoria: sostituiscila con la tua",
+      "posts_title": "Blog",
+      "posts_more": "Vedi tutti i miei articoli",
+      "news_kicker": "Newsletter",
+      "news_title": "Ricevi un'email quando scrivo un nuovo articolo",
+      "news_text": "Iscriviti e ti avviserò quando pubblico qualcosa di nuovo.",
+      "news_note": "Un clic per annullare l'iscrizione, in qualsiasi momento.",
+      "blog_title": "Blog",
+      "blog_slug": "articoli",
+      "projects_title": "Progetti",
+      "projects_slug": "progetti",
+      "projects_intro": "<p>Tutto ciò che ho creato o aiutato a creare, grande o piccolo.</p>",
+      "dummy_card": {
+        "name": "Il tuo prossimo progetto",
+        "description": "Provvisorio: sostituiscilo con un progetto reale"
+      },
+      "dummy_small": "Progetto provvisorio",
+      "pitch": {
+        "kicker": "Psst.",
+        "hurt": "Ahi! Va bene,",
+        "line": "Prova RepGet"
+      },
+      "news_page": {
+        "title": "Newsletter",
+        "slug": "newsletter-it"
+      }
+    },
+    "ro": {
+      "tagline": "Fotografie, film și proiecte online",
+      "seo_title": "Dumitru Culiuc: fondatorul Image Studio, construiește RepGet",
+      "seo_description": "Dumitru Culiuc: fotograful și regizorul din spatele Image Studio, care construiește acum și RepGet, o platformă de creștere bazată pe AI, și GrowEco.",
+      "greeting": "Bună! Mă numesc",
+      "greeting_name": "Dumitru",
+      "intro": "<p>Îmi place să construiesc lucruri.</p><p>Drumul meu a început cu fotografia și filmul, acum mai bine de 15 ani. Pasiunea aceea creativă a devenit <strong>Image Studio</strong>, unde transform idei și povești în experiențe vizuale.</p><p>Dar curiozitatea nu m-a ținut niciodată într-un singur loc. Astăzi construiesc și <strong>RepGet</strong>, o platformă de creștere bazată pe inteligență artificială, și <strong>GrowEco</strong>. Proiecte diferite, aceeași dorință de a crea, de a experimenta și de a merge mai departe.</p><p>Aici împărtășesc la ce lucrez, ce învăț și tot ce urmează.</p>",
+      "work_title": "Câteva lucruri pe care le-am construit",
+      "more_label": "+30 de alte proiecte",
+      "about_title": "Creator și constructor",
+      "about_body": "<p>Am pus mâna pe un aparat foto acum mai bine de 15 ani, iar fotografia și filmul sunt încă în centrul a ceea ce fac la Image Studio.</p><p>Astăzi petrec la fel de mult timp construind software: RepGet, o platformă de creștere bazată pe inteligență artificială, și GrowEco.</p>",
+      "about_points": [
+        "Image Studio: producție de film, video și fotografie",
+        "RepGet: o platformă de creștere bazată pe inteligență artificială"
+      ],
+      "about_caption": "Fotografie provizorie: înlocuiește-o cu a ta",
+      "posts_title": "Blog",
+      "posts_more": "Vezi toate articolele mele",
+      "news_kicker": "Newsletter",
+      "news_title": "Primește un email când scriu un articol nou",
+      "news_text": "Abonează-te și te anunț când public ceva nou.",
+      "news_note": "Un clic pentru dezabonare, oricând.",
+      "blog_title": "Blog",
+      "blog_slug": "articole",
+      "projects_title": "Proiecte",
+      "projects_slug": "proiecte",
+      "projects_intro": "<p>Tot ce am construit sau am ajutat să construiesc, mare sau mic.</p>",
+      "dummy_card": {
+        "name": "Următorul tău proiect",
+        "description": "Provizoriu: înlocuiește-l cu un proiect real"
+      },
+      "dummy_small": "Proiect provizoriu",
+      "pitch": {
+        "kicker": "Psst.",
+        "hurt": "Au! Bine,",
+        "line": "Încearcă RepGet"
+      },
+      "news_page": {
+        "title": "Newsletter",
+        "slug": "newsletter-ro"
+      }
+    }
+  }
+}

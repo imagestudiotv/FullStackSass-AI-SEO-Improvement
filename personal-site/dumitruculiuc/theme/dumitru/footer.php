@@ -12,21 +12,27 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 $dumitru_email  = dumitru_site_value( 'email' );
 $dumitru_social = dumitru_social_links();
-$dumitru_band   = dumitru_newsletter_form( 'band' );
+$dumitru_news   = dumitru_newsletter_settings();
+$dumitru_band   = $dumitru_news ? dumitru_render_newsletter( $dumitru_news['shortcode'], 'band' ) : '';
 ?>
 
-<?php if ( '' !== $dumitru_band && '' !== dumitru_mod( 'newsletter_band_title' ) ) : ?>
+<?php if ( '' !== $dumitru_band && '' !== $dumitru_news['title'] ) : ?>
 	<div class="closer">
 		<div class="rack">
 			<section class="plate plate--contrast plate--screwed band" aria-labelledby="band-title">
 				<div class="band__copy">
-					<p class="silk"><?php esc_html_e( 'Newsletter', 'dumitru' ); ?></p>
-					<h2 id="band-title" class="band__title"><?php echo esc_html( dumitru_mod( 'newsletter_band_title' ) ); ?></h2>
-					<?php if ( '' !== dumitru_mod( 'newsletter_band_text' ) ) : ?>
-						<p class="band__text"><?php echo esc_html( dumitru_mod( 'newsletter_band_text' ) ); ?></p>
+					<p class="silk band__kicker"><?php echo esc_html( '' !== $dumitru_news['kicker'] ? $dumitru_news['kicker'] : __( 'Newsletter', 'dumitru' ) ); ?></p>
+					<h2 id="band-title" class="band__title"><?php echo esc_html( $dumitru_news['title'] ); ?></h2>
+					<?php if ( '' !== $dumitru_news['text'] ) : ?>
+						<p class="band__text"><?php echo esc_html( $dumitru_news['text'] ); ?></p>
 					<?php endif; ?>
 				</div>
-				<?php echo $dumitru_band; // phpcs:ignore WordPress.Security.EscapeOutput -- the newsletter plugin's own form. ?>
+				<div class="band__form">
+					<?php echo $dumitru_band; // phpcs:ignore WordPress.Security.EscapeOutput -- the newsletter plugin's own form. ?>
+					<?php if ( '' !== $dumitru_news['note'] ) : ?>
+						<p class="band__note"><?php echo esc_html( $dumitru_news['note'] ); ?></p>
+					<?php endif; ?>
+				</div>
 			</section>
 		</div>
 	</div>
@@ -48,6 +54,7 @@ $dumitru_band   = dumitru_newsletter_form( 'band' );
 						<li>
 							<span class="silk silk--sm" aria-hidden="true"><?php echo esc_html( $dumitru_link['label'] ); ?></span>
 							<a class="knob knob--<?php echo esc_attr( $dumitru_link['finish'] ); ?>" href="<?php echo esc_url( $dumitru_link['url'] ); ?>" target="_blank" rel="me noopener">
+								<?php echo dumitru_social_icon( $dumitru_link['key'] ); // phpcs:ignore WordPress.Security.EscapeOutput -- fixed SVG. ?>
 								<span class="screen-reader-text"><?php echo esc_html( $dumitru_link['label'] ); ?></span>
 							</a>
 						</li>

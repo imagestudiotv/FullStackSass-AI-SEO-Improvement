@@ -7,7 +7,8 @@
  * shows inside the circle only; the head may rise above it.
  */
 .dc-portrait {
-  --dc-portrait-accent: var(--dc-accent, #f2611d);
+  /* The circle contrasts with the page (Daniel, 2026-11-10): near-black in light mode, off-white in dark mode. */
+  --dc-portrait-accent: var(--dc-contrast, #19191a);
   position: relative;
   width: 100%;
   aspect-ratio: 1;
@@ -86,19 +87,27 @@
 /* The fly of the idle act. Placed and turned by the script. */
 .dc-portrait__fly {
   position: absolute;
-  width: 1.15rem;
-  height: 1.15rem;
+  width: 1.45rem;
+  height: 1.45rem;
   pointer-events: none;
   z-index: 3;
-  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.3));
+  filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.35));
 }
 .dc-portrait__fly svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.dc-portrait__fly .body { fill: #1b1b1b; }
-.dc-portrait__fly .eye { fill: #8a1c12; }
-.dc-portrait__fly .wing { fill: rgb(235 242 248 / 0.75); stroke: #333; stroke-width: 0.8; transform-box: fill-box; transform-origin: 50% 85%; }
-.dc-portrait__fly.is-flying .wing { animation: dc-fly-buzz 45ms linear infinite alternate; }
-.dc-portrait__fly.is-landed .wing { opacity: 0.9; }
-@keyframes dc-fly-buzz { to { transform: scaleY(0.35); } }
+/* Flying: the wings are a flickering blur out to the sides. Landed: folded. */
+.dc-portrait__fly .wings-fly { display: none; }
+.dc-portrait__fly.is-flying .wings-fly { display: inline; animation: dc-fly-beat 40ms linear infinite alternate; }
+.dc-portrait__fly.is-flying .wings-rest { display: none; }
+@keyframes dc-fly-beat { to { opacity: 0.5; } }
+/* Landed: it rubs its front legs together. */
+.dc-portrait__fly .leg-fl,
+.dc-portrait__fly .leg-fr { transform-box: view-box; }
+.dc-portrait__fly .leg-fl { transform-origin: 28px 23px; }
+.dc-portrait__fly .leg-fr { transform-origin: 36px 23px; }
+.dc-portrait__fly.is-grooming .leg-fl { animation: dc-fly-rub-l 170ms ease-in-out infinite alternate; }
+.dc-portrait__fly.is-grooming .leg-fr { animation: dc-fly-rub-r 170ms ease-in-out infinite alternate; }
+@keyframes dc-fly-rub-l { from { transform: rotate(12deg); } to { transform: rotate(32deg); } }
+@keyframes dc-fly-rub-r { from { transform: rotate(-32deg); } to { transform: rotate(-12deg); } }
 
 /* Notes while he whistles. */
 .dc-portrait__note {

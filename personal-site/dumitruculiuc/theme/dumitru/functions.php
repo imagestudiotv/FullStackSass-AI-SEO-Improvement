@@ -9,7 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'DUMITRU_VERSION', '1.3.1' );
+define( 'DUMITRU_VERSION', '1.4.9' );
 
 require get_template_directory() . '/inc/helpers.php';
 require get_template_directory() . '/inc/customizer.php';
@@ -18,6 +18,9 @@ require get_template_directory() . '/inc/sections.php';
 require get_template_directory() . '/inc/elementor.php';
 require get_template_directory() . '/inc/seo.php';
 require get_template_directory() . '/inc/shortcodes.php';
+require get_template_directory() . '/inc/extras.php';
+require get_template_directory() . '/inc/updates.php';
+require get_template_directory() . '/inc/setup-api.php';
 
 /**
  * Theme supports, menus and image sizes.

@@ -66,6 +66,39 @@ function dumitru_social_networks() {
 }
 
 /**
+ * The network a profile address belongs to (www.linkedin.com/in/… → linkedin).
+ *
+ * @param string $url Profile address.
+ * @return string Key of dumitru_social_networks(), or "other".
+ */
+function dumitru_social_network_from_url( $url ) {
+	$host  = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+	$hosts = array(
+		'x.com'           => 'x',
+		'twitter.com'     => 'x',
+		'linkedin.com'    => 'linkedin',
+		'instagram.com'   => 'instagram',
+		'github.com'      => 'github',
+		'youtube.com'     => 'youtube',
+		'youtu.be'        => 'youtube',
+		'facebook.com'    => 'facebook',
+		'fb.com'          => 'facebook',
+		'tiktok.com'      => 'tiktok',
+		'threads.net'     => 'threads',
+		'threads.com'     => 'threads',
+		'bsky.app'        => 'bluesky',
+		'medium.com'      => 'medium',
+	);
+	foreach ( $hosts as $domain => $key ) {
+		// The domain itself or any subdomain of it (www., m., uk., …).
+		if ( $host === $domain || substr( $host, -strlen( '.' . $domain ) ) === '.' . $domain ) {
+			return $key;
+		}
+	}
+	return 'other';
+}
+
+/**
  * Social profiles that have a URL, in display order: the home page's
  * Elementor "Contact and social" widget when there is one, else the
  * Customizer.
@@ -103,6 +136,29 @@ function dumitru_image( $path ) {
 }
 
 /**
+ * Theme image URL stamped with a hash of the file's content (`?v=…`).
+ *
+ * The host caches images for a week under their address, so a picture that
+ * changes must get a new address or visitors keep the old one. The stamp is
+ * the one tools/make-expressions.mjs writes into expressions.json (first 10
+ * hex digits of the SHA-256), so the resting face here and the manifest's
+ * `rest` entry are the same address and one cache entry.
+ *
+ * @param string $path Path below assets/images/.
+ * @return string
+ */
+function dumitru_image_versioned( $path ) {
+	static $stamps = array();
+	$path = ltrim( $path, '/' );
+	if ( ! isset( $stamps[ $path ] ) ) {
+		$file             = get_template_directory() . '/assets/images/' . $path;
+		$hash             = is_readable( $file ) ? hash_file( 'sha256', $file ) : false;
+		$stamps[ $path ] = $hash ? substr( $hash, 0, 10 ) : DUMITRU_VERSION;
+	}
+	return add_query_arg( 'v', $stamps[ $path ], dumitru_image( $path ) );
+}
+
+/**
  * The grabbable portrait. Without JavaScript or WebGL it is the photograph
  * in its circle.
  *
@@ -126,17 +182,19 @@ function dumitru_portrait_html( $args = array() ) {
 	// With the expression photos (tools/make-expressions.mjs) the portrait
 	// starts from their resting face, so the faces match it exactly.
 	$expressions = file_exists( get_template_directory() . '/assets/images/portrait/expressions/expressions.json' );
+	// Every address carries a content stamp: the host caches images for a
+	// week, and an unstamped resting face once kept old pictures on screen.
 	if ( $expressions ) {
-		$photo_480 = dumitru_image( 'portrait/expressions/face-rest-480.webp' );
-		$photo_640 = dumitru_image( 'portrait/expressions/face-rest.webp' );
+		$photo_480 = dumitru_image_versioned( 'portrait/expressions/face-rest-480.webp' );
+		$photo_640 = dumitru_image_versioned( 'portrait/expressions/face-rest.webp' );
 	} else {
-		$photo_480 = dumitru_image( 'portrait/cutout-480.webp' );
-		$photo_640 = dumitru_image( 'portrait/cutout-640.webp' );
+		$photo_480 = dumitru_image_versioned( 'portrait/cutout-480.webp' );
+		$photo_640 = dumitru_image_versioned( 'portrait/cutout-640.webp' );
 	}
 
 	ob_start();
 	?>
-	<div class="dc-portrait" data-dc-portrait data-texture="<?php echo esc_url( $photo_640 ); ?>"<?php if ( $expressions ) : ?> data-expressions="<?php echo esc_url( dumitru_image( 'portrait/expressions/expressions.json' ) . '?ver=' . DUMITRU_VERSION ); ?>"<?php endif; ?>>
+	<div class="dc-portrait" data-dc-portrait data-texture="<?php echo esc_url( $photo_640 ); ?>"<?php if ( $expressions ) : ?> data-expressions="<?php echo esc_url( dumitru_image_versioned( 'portrait/expressions/expressions.json' ) ); ?>"<?php endif; ?>>
 		<span class="dc-portrait__disc" aria-hidden="true"></span>
 		<div class="dc-portrait__stage">
 			<img class="dc-portrait__img"
@@ -226,6 +284,11 @@ function dumitru_link_attrs( $url ) {
  * @return string HTML or ''.
  */
 function dumitru_newsletter_form( $context ) {
+	if ( function_exists( 'dumitru_newsletter_settings' ) && null !== dumitru_home_widget( 'dumitru-newsletter' ) ) {
+		// The Newsletter widget puts one form in the band above the footer
+		// (footer.php); the older spots in the intro stay empty.
+		return '';
+	}
 	$shortcode = dumitru_mod( 'newsletter_shortcode' );
 	if ( '' === $shortcode || ! dumitru_newsletter_enabled() ) {
 		return '';
@@ -253,11 +316,15 @@ function dumitru_newsletter_enabled() {
  * @return string
  */
 function dumitru_blog_url() {
-	$page = (int) get_option( 'page_for_posts' );
+	$page = function_exists( 'dumitru_translated' ) ? dumitru_translated( (int) get_option( 'page_for_posts' ) ) : (int) get_option( 'page_for_posts' );
 	if ( $page && 'publish' === get_post_status( $page ) ) {
 		return get_permalink( $page );
 	}
-	return home_url( '/#writing' );
+	$blog = get_page_by_path( 'blog' );
+	if ( $blog && 'publish' === $blog->post_status ) {
+		return get_permalink( function_exists( 'dumitru_translated' ) ? dumitru_translated( $blog->ID ) : $blog->ID );
+	}
+	return home_url( '/' ) . '#writing';
 }
 
 /**
@@ -294,7 +361,7 @@ function dumitru_has_text( $html ) {
 function dumitru_default_tabs() {
 	$tabs = array();
 	if ( dumitru_has_about() ) {
-		$tabs[] = array( __( 'About', 'dumitru' ), home_url( '/#about' ), false );
+		$tabs[] = array( __( 'About', 'dumitru' ), home_url( '/' ) . '#about', false );
 	}
 	$tabs[] = array( __( 'Blog', 'dumitru' ), dumitru_blog_url(), is_home() || is_singular( 'post' ) || is_archive() );
 	echo '<ul class="tabs">';
