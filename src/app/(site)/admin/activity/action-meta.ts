@@ -65,11 +65,13 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "website.articles_per_day_changed": { label: "Articles per day changed", icon: Gauge },
   "website.speedyindex_override_changed": { label: "Index with SpeedyIndex changed", icon: Gauge },
   "website.free_started_by_admin": { label: "Free started by an administrator", icon: Globe },
+  "website.free_budget_granted": { label: "Extra Free AI budget for today", icon: Globe },
   "website.analysis_retried": { label: "Website analysis retried", icon: Globe },
   "website.analysis_failure_dismissed": { label: "Failed website analysis dismissed", icon: Globe },
   "user.deleted": { label: "User deleted", icon: Trash2, removal: true },
 
   "article.updated": { label: "Article edited", icon: FileText },
+  "article.write_anyway": { label: "Article written anyway (Free limit)", icon: FileText },
   "article.deleted": { label: "Article deleted", icon: Trash2, removal: true },
 
   "network.placement_added": { label: "Partner link placed", icon: Network },

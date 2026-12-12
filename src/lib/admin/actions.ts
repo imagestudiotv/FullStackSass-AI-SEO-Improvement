@@ -13,12 +13,13 @@ import {
 } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { adminFailureReason } from "@/lib/admin/article-failure";
+import { adminFailureReason, isFreeLimitFailure } from "@/lib/admin/article-failure";
 import { requireAdmin } from "@/lib/admin/guard";
 import { cmsConnectedFilterSql, cmsConnectionSql, pluginSeenSql } from "@/lib/admin/website-cms";
 import { ADMIN_PAGE_SIZE, containsPattern, sinceFrom, type Page } from "@/lib/admin/shared";
 import { db } from "@/lib/db";
 import {
+  adminAuditLog,
   articles,
   member,
   organization,
@@ -266,7 +267,13 @@ export type AdminArticle = {
 };
 
 /** A row of Admin -> Articles: why a failed article failed, in one line (lib/admin/article-failure.ts). */
-export type AdminArticleListRow = AdminArticle & { failedBecause: string | null };
+export type AdminArticleListRow = AdminArticle & {
+  failedBecause: string | null;
+  /** Failed on a Free limit (monthly AI cap or the day's budget): "Write anyway" is offered (lib/admin/write-anyway.ts). */
+  freeLimited: boolean;
+  /** An administrator pressed "Write anyway" for it. */
+  forcedByAdmin: boolean;
+};
 
 /**
  * Every article on the platform, for manual review.
@@ -341,8 +348,24 @@ export async function listAllArticles(options: {
     .limit(ADMIN_PAGE_SIZE)
     .offset((page - 1) * ADMIN_PAGE_SIZE);
 
+  const forced = new Set(
+    rows.length === 0
+      ? []
+      : (
+          await db
+            .select({ id: adminAuditLog.targetId })
+            .from(adminAuditLog)
+            .where(and(eq(adminAuditLog.action, "article.write_anyway"), inArray(adminAuditLog.targetId, rows.map((row) => row.id))))
+        ).map((row) => row.id),
+  );
+
   return {
-    rows: rows.map(({ error, ...row }) => ({ ...row, failedBecause: row.status === "failed" ? adminFailureReason(error) : null })),
+    rows: rows.map(({ error, ...row }) => ({
+      ...row,
+      failedBecause: row.status === "failed" ? adminFailureReason(error) : null,
+      freeLimited: row.status === "failed" && isFreeLimitFailure(error),
+      forcedByAdmin: forced.has(row.id),
+    })),
     total: counted?.n ?? 0,
     page,
     pageSize: ADMIN_PAGE_SIZE,
