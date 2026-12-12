@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { HomeCopilot } from "@/components/dashboard/home-copilot";
 import { NextActions } from "@/components/dashboard/next-actions";
 import { NetworkProfileCard } from "@/components/dashboard/network-profile-card";
+import { OpportunityHeroCard } from "@/components/opportunities/hero-card";
 import { CheckoutPending } from "@/app/(site)/(onboarding)/onboarding/plan/checkout-pending";
 import { PayPalReturn } from "@/components/paypal-return";
 
@@ -376,6 +377,7 @@ export default async function DashboardPage({
 
       {/* The Network profile the funnel filled in, to review and publish (after a paid checkout from the Network). */}
       {ctx.access === "owner" ? <NetworkProfileCard websiteId={ctx.site.id} locale={locale} /> : null}
+      {ctx.access === "owner" ? <OpportunityHeroCard websiteId={ctx.site.id} locale={locale} /> : null}
 
       {/* Quality v2: two short questions when the analysis could not tell what the business sells or where (lib/quality/questions.ts). */}
       {questions ? <BusinessQuestions websiteId={ctx.site.id} open={questions} t={t.app.quality} /> : null}
