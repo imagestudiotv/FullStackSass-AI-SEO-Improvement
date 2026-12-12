@@ -188,7 +188,7 @@
 /* Profile header */
 .rgn.rgn .member-profile-header .profile-cover{height:166px}
 .rgn.rgn .member-profile-header .member-cover-image{object-fit:cover;object-position:center center}
-.rgn.rgn .member-profile-header .profile-header-body{padding-left:22px;padding-right:22px}
+.rgn.rgn .member-profile-header .profile-header-body{padding:0 22px}
 .rgn.rgn .member-profile-header .profile-topline{min-height:66px;gap:12px}
 .rgn.rgn .member-profile-header .avatar.xlarge{width:96px;height:96px;border-radius:24px;margin-top:-40px;border:1px solid #efeff2;box-shadow:0 4px 14px #0000000c}
 .rgn.rgn .member-profile-header .profile-actions{gap:6px;margin-top:12px;flex-wrap:wrap;justify-content:flex-end}
@@ -205,7 +205,7 @@
 .rgn.rgn .member-profile-header .profile-statline{gap:16px;font-size:12px;margin:19px 0 14px}
 .rgn.rgn .member-profile-header .profile-statline .btn.primary{padding:7px 12px;border-radius:8px;font-size:11px;font-weight:750;min-height:0}
 .rgn.rgn .member-profile-header .profile-metrics-line{margin-top:0;padding:12px 0;gap:14px;font-size:12px}
-.rgn.rgn .member-profile-header .tabs{gap:23px;padding-top:12px;border-bottom:0}
+.rgn.rgn .member-profile-header .tabs{gap:23px;padding:12px 22px 0;border-bottom:0}
 .rgn.rgn .member-profile-header .tabs button,.rgn.rgn .member-profile-header .tabs a{font-size:12px;font-weight:650;padding:8px 0 13px}
 :root.dark .rgn.rgn .member-profile-header .profile-bio{color:var(--sub)}
 :root.dark .rgn.rgn .member-profile-header .avatar.xlarge{border-color:var(--line)}
@@ -219,7 +219,7 @@
 @media(max-width:767px){
   .rgn.rgn .member-profile-header .profile-cover{height:132px}
   .rgn.rgn .member-profile-header .member-cover-image{object-position:left center}
-  .rgn.rgn .member-profile-header .profile-header-body{padding-left:14px;padding-right:14px}
+  .rgn.rgn .member-profile-header .profile-header-body{padding:0 14px}
   .rgn.rgn .member-profile-header .profile-topline{min-height:60px;flex-wrap:nowrap}
   .rgn.rgn .member-profile-header .avatar.xlarge{width:75px;height:75px;border-radius:19px;margin-top:-25px;font-size:26px}
   .rgn.rgn .member-profile-header .profile-actions{flex-wrap:nowrap;width:auto;max-width:none;justify-content:flex-end;margin-top:9px;gap:4px}
@@ -229,7 +229,8 @@
   .rgn.rgn .member-profile-header h1{font-size:25px}
   .rgn.rgn .member-profile-header .profile-bio{font-size:13px}
   .rgn.rgn .member-profile-header .profile-statline{gap:11px;margin:15px 0 12px}
-  .rgn.rgn .member-profile-header .tabs{gap:20px}
+  .rgn.rgn .member-profile-header .tabs{gap:20px;padding:12px 14px 0}
+  .rgn.rgn{--site-gutter:12px}
 }
 @media(max-width:360px){
   .rgn.rgn .member-profile-header .profile-actions{gap:3px}
@@ -237,3 +238,7 @@
   .rgn.rgn .member-profile-header h1{font-size:23px}
   .rgn.rgn .member-profile-header .profile-statline{gap:8px}
 }
+
+/* The phone copy of the join card under the profile card (profile-page.tsx); the left column holds it elsewhere. */
+.rgn .rgn-profile-join-mobile{display:none}
+@media(max-width:740px){.rgn .rgn-profile-join-mobile{display:block;margin:12px 0}}

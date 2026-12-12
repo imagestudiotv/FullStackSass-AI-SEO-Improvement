@@ -61,7 +61,7 @@ import { RankTag } from "./rank";
 import { RankButton } from "./rank-button";
 import { ShareMenu } from "./share-menu";
 import { ShowcasePanel, type ShowcaseCopy } from "./showcase-panel";
-import { NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
+import { JoinCard, NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
 import { SocialCard } from "./socials";
 import { WebsiteLink } from "./website-link";
 
@@ -512,6 +512,12 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           ))}
         </div>
       </div>
+      {/* Phones, visitors: the join card right under the profile card (Daniel's v3 design; the left column is hidden there). */}
+      {viewer.signedIn ? null : (
+        <div className="rgn-profile-join-mobile">
+          <JoinCard copy={DEC12_NETWORK_COPY[locale].join} next={here} titleId="rg-join-title-mobile" />
+        </div>
+      )}
       {owner && tab === "overview" && completion ? <CompletionPanel completion={completion} rewardEarned={rewardEarned} editHref={editHref} copy={pcopy.completion} /> : null}
       <div className="profile-grid member-profile-grid">
         <section className="stack">

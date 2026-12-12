@@ -40,9 +40,9 @@ export type ActiveItem = "feed" | "explore" | "trending" | "profile" | "none" | 
  * repget-network-sidebar-redesign-v3.html's .rg-join, 1:1; light and dark,
  * sticky on desktop, hidden on phones where the bottom bar has "Join free").
  */
-export function JoinCard({ copy, next }: { copy: Dec12NetworkCopy["join"]; next: string }) {
+export function JoinCard({ copy, next, titleId = "rg-join-title" }: { copy: Dec12NetworkCopy["join"]; next: string; titleId?: string }) {
   return (
-    <section className="rg-join" aria-labelledby="rg-join-title">
+    <section className="rg-join" aria-labelledby={titleId}>
       <div className="rg-join__top">
         <span className="rg-join__icon">
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -53,7 +53,7 @@ export function JoinCard({ copy, next }: { copy: Dec12NetworkCopy["join"]; next:
         </span>
         <span className="rg-join__eyebrow">{copy.eyebrow}</span>
       </div>
-      <h2 id="rg-join-title">{copy.title}</h2>
+      <h2 id={titleId}>{copy.title}</h2>
       <p>{copy.body}</p>
       <div className="rg-join__url">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
