@@ -109,7 +109,7 @@ export type ArticlePlan = {
 };
 
 /** What a run writes about. `comparison` is set for a comparison article only. */
-type TopicClaim = Pick<AutopilotClaim, "topic" | "keyword" | "notes"> & Partial<Pick<AutopilotClaim, "comparison">>;
+export type TopicClaim = Pick<AutopilotClaim, "topic" | "keyword" | "notes"> & Partial<Pick<AutopilotClaim, "comparison">>;
 
 export type { CallUsage };
 
@@ -191,11 +191,75 @@ export function internalPaths(context: WriterContext): Set<string> {
   return new Set([...context.pages, ...context.posts].map((page) => pagePath(new URL(page.url).pathname)));
 }
 
-/** The instructions every call shares: who writes, the house style, what is true about RepGet, and the examples. */
-export function writerInstructions(context: WriterContext, comparison = false): string {
+/** Who the blog's readers are: the first paragraph of every writer's instructions (this house style's and the new writer's, lib/blog/writer-v2). */
+export const BLOG_READER =
+  "You write articles for RepGet's own blog. RepGet is an AI SEO platform for small businesses. The blog's readers run a small business or look after its website; they are not SEO specialists. They come to understand a problem and leave knowing what to do on their own site.";
+
+/** The HTML the blog's editor reads, shared by both writers. */
+export const BLOG_HTML_RULES: readonly string[] = [
+  "- Paragraphs <p>. Headings <h2> and <h3>. <strong> for a key phrase now and then; <em> rarely; <code> for a path or a file name.",
+  "- Lists: <ul><li><p>Item.</p></li></ul> (or <ol>). Every list item wraps its text in <p>.",
+  "- Tables: <table><tbody><tr><th><p>Column</p></th>...</tr><tr><td><p>Cell</p></td>...</tr></tbody></table>. Every cell wraps its text in <p>. No <thead> or caption. An illustrative table can be followed by <p><em>These figures are illustrative.</em></p>.",
+  '- Links: <a href="full address">words</a>, nothing else on the tag.',
+  "- Never <h1>, <img>, <figure>, <div>, <span>, <br>, class or style attributes, or scripts. Pictures are added afterwards.",
+];
+
+/** What may be said about how search engines work, and about results: shared by both writers. */
+export const BLOG_ACCURACY_BLOCK: readonly string[] = [
+  "<accuracy>",
+  "- Describe how Google, Bing and AI assistants work only as they document it themselves. Do not guess at what they have not said; when something changed recently, say what is documented and leave out the rest.",
+  "- No statistics, percentages, studies, quotes, case studies or customer stories unless they come from official documentation you name. Examples are illustrative and say so.",
+  "- No promises about rankings, traffic, AI-assistant mentions or results, from RepGet or anyone.",
+  "</accuracy>",
+];
+
+/** Which links the article may have (only RepGet's own pages): shared by both writers. */
+export const BLOG_LINKS_BLOCK: readonly string[] = [
+  "<links>",
+  "- Link to 3 to 6 of the pages in <repget_pages> and <blog_posts> where they genuinely help the reader, with the full address exactly as listed.",
+  "- Never link to another website: no links to official documentation, other blogs, SEO tools, agencies or competitors, and no web address of another site written out as text. Links to RepGet's own pages are the only links in the article.",
+  "- Where a claim rests on official documentation (Google Search Central, Search Console Help, Google Business Profile Help, Bing Webmaster Guidelines, schema.org, MDN, web.dev, W3C, llmstxt.org, OpenAI's crawler documentation), name it in words, without a link: \"Google's Search Central documentation says...\".",
+  "- Every other link is removed before the article is saved, and its words stay. Also, never name a competitor.",
+  "</links>",
+];
+
+/** Everything the article may say about RepGet, and nothing more: shared by both writers. */
+export function repgetFactsBlock(context: Pick<WriterContext, "origin">): string[] {
   const tools = TOOLS.filter((tool) => tool.href !== "/audit").map((tool) => tool.title).join(", ");
   return [
-    "You write articles for RepGet's own blog. RepGet is an AI SEO platform for small businesses. The blog's readers run a small business or look after its website; they are not SEO specialists. They come to understand a problem and leave knowing what to do on their own site.",
+    "<repget_facts>",
+    "Say nothing about RepGet beyond this:",
+    "- RepGet is an AI SEO platform for small businesses. It brings website auditing, keyword research, content planning, article writing, publishing to the business's website, and search performance reporting from Google Search Console into one workflow.",
+    `- Its free website audit (${context.origin}/audit) crawls the site, gives a 0-100 SEO score, and lists technical and content issues worth investigating. No account or credit card required.`,
+    `- Its free SEO tools (${context.origin}/tools) each run one real check: ${tools}.`,
+    "- Articles RepGet writes can stay as drafts for the business to review before they are published.",
+    "- RepGet does not replace a Google Business Profile, Search Console or a person's judgment, and it does not guarantee rankings, Google Maps positions, traffic or mentions in AI answers.",
+    "- Never invent RepGet features, prices, numbers, customers, integrations or results. Never name the data providers or AI models RepGet uses.",
+    "</repget_facts>",
+  ];
+}
+
+/** The blog's categories, RepGet's pages and the published posts, as both writers read them. */
+export function blogContextLists(context: Pick<WriterContext, "categories" | "pages" | "posts">): string[] {
+  return [
+    "<categories>",
+    ...context.categories.map((category) => `- ${category.name}${category.blurb ? `: ${category.blurb}` : ""}`),
+    "</categories>",
+    "",
+    "<repget_pages>",
+    ...context.pages.map((page) => `- ${page.url} - ${page.title}: ${page.about}`),
+    "</repget_pages>",
+    "",
+    "<blog_posts>",
+    ...context.posts.map((post) => `- ${post.url} - ${post.title}${post.keyword ? ` (targets "${post.keyword}")` : ""}`),
+    "</blog_posts>",
+  ];
+}
+
+/** The instructions every call shares: who writes, the house style, what is true about RepGet, and the examples. */
+export function writerInstructions(context: WriterContext, comparison = false): string {
+  return [
+    BLOG_READER,
     "",
     `Today is ${context.today}. Each article is saved as a draft that RepGet's team reads before publishing, but write it as if it will be published as it is.`,
     "",
@@ -220,47 +284,16 @@ export function writerInstructions(context: WriterContext, comparison = false): 
     `- About ${TARGET_WORDS.toLocaleString("en-US")} words in the body (3,200 to 3,700).`,
     "",
     "HTML (the blog's editor reads exactly this)",
-    "- Paragraphs <p>. Headings <h2> and <h3>. <strong> for a key phrase now and then; <em> rarely; <code> for a path or a file name.",
-    "- Lists: <ul><li><p>Item.</p></li></ul> (or <ol>). Every list item wraps its text in <p>.",
-    "- Tables: <table><tbody><tr><th><p>Column</p></th>...</tr><tr><td><p>Cell</p></td>...</tr></tbody></table>. Every cell wraps its text in <p>. No <thead> or caption. An illustrative table can be followed by <p><em>These figures are illustrative.</em></p>.",
-    '- Links: <a href="full address">words</a>, nothing else on the tag.',
-    "- Never <h1>, <img>, <figure>, <div>, <span>, <br>, class or style attributes, or scripts. Pictures are added afterwards.",
+    ...BLOG_HTML_RULES,
     "</house_style>",
     "",
-    "<accuracy>",
-    "- Describe how Google, Bing and AI assistants work only as they document it themselves. Do not guess at what they have not said; when something changed recently, say what is documented and leave out the rest.",
-    "- No statistics, percentages, studies, quotes, case studies or customer stories unless they come from official documentation you name. Examples are illustrative and say so.",
-    "- No promises about rankings, traffic, AI-assistant mentions or results, from RepGet or anyone.",
-    "</accuracy>",
+    ...BLOG_ACCURACY_BLOCK,
     "",
-    "<links>",
-    "- Link to 3 to 6 of the pages in <repget_pages> and <blog_posts> where they genuinely help the reader, with the full address exactly as listed.",
-    "- Never link to another website: no links to official documentation, other blogs, SEO tools, agencies or competitors, and no web address of another site written out as text. Links to RepGet's own pages are the only links in the article.",
-    "- Where a claim rests on official documentation (Google Search Central, Search Console Help, Google Business Profile Help, Bing Webmaster Guidelines, schema.org, MDN, web.dev, W3C, llmstxt.org, OpenAI's crawler documentation), name it in words, without a link: \"Google's Search Central documentation says...\".",
-    "- Every other link is removed before the article is saved, and its words stay. Also, never name a competitor.",
-    "</links>",
+    ...BLOG_LINKS_BLOCK,
     "",
-    "<repget_facts>",
-    "Say nothing about RepGet beyond this:",
-    "- RepGet is an AI SEO platform for small businesses. It brings website auditing, keyword research, content planning, article writing, publishing to the business's website, and search performance reporting from Google Search Console into one workflow.",
-    `- Its free website audit (${context.origin}/audit) crawls the site, gives a 0-100 SEO score, and lists technical and content issues worth investigating. No account or credit card required.`,
-    `- Its free SEO tools (${context.origin}/tools) each run one real check: ${tools}.`,
-    "- Articles RepGet writes can stay as drafts for the business to review before they are published.",
-    "- RepGet does not replace a Google Business Profile, Search Console or a person's judgment, and it does not guarantee rankings, Google Maps positions, traffic or mentions in AI answers.",
-    "- Never invent RepGet features, prices, numbers, customers, integrations or results. Never name the data providers or AI models RepGet uses.",
-    "</repget_facts>",
+    ...repgetFactsBlock(context),
     "",
-    "<categories>",
-    ...context.categories.map((category) => `- ${category.name}${category.blurb ? `: ${category.blurb}` : ""}`),
-    "</categories>",
-    "",
-    "<repget_pages>",
-    ...context.pages.map((page) => `- ${page.url} - ${page.title}: ${page.about}`),
-    "</repget_pages>",
-    "",
-    "<blog_posts>",
-    ...context.posts.map((post) => `- ${post.url} - ${post.title}${post.keyword ? ` (targets "${post.keyword}")` : ""}`),
-    "</blog_posts>",
+    ...blogContextLists(context),
     "",
     ...context.examples.flatMap((example, index) => [
       `<example_post number="${index + 1}">`,
@@ -276,7 +309,7 @@ export function writerInstructions(context: WriterContext, comparison = false): 
 }
 
 /** The topic, as the administrator wrote it. Tags in it are neutralised so it cannot end its own block. */
-function topicBlock(claim: TopicClaim): string {
+export function topicBlock(claim: TopicClaim): string {
   const lines = [`Topic: ${claim.topic}`];
   if (claim.keyword) lines.push(`Search phrase to target: ${claim.keyword}`);
   if (claim.notes) lines.push(`Notes from RepGet's team:\n${claim.notes}`);
@@ -547,7 +580,7 @@ function partRequest(plan: ArticlePlan, number: number, from: number): string {
 }
 
 /** Strips what the article must not contain (pictures come in step 3; the page prints the title). */
-function tidyPart(html: string): string {
+export function tidyPart(html: string): string {
   const $ = cheerio.load(html, null, false);
   $("h1, img, figure, picture, script, style").remove();
   return $.html().trim();

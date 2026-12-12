@@ -28,6 +28,7 @@ import { readAutopilotSettings } from "@/lib/blog/autopilot/settings";
 import { queuedTopicCount, suggestTopics } from "@/lib/blog/autopilot/suggest";
 import { bodySlices, swapPictures, translateBodyPart, translateFields, type TranslationSource } from "@/lib/blog/autopilot/translate";
 import { bodyParts, finishDraft, loadWriterContext, planArticle, writePart, type WrittenPart } from "@/lib/blog/autopilot/write";
+import { finishDraftV2, fixDraftV2, planArticleV2, qualityWarnings, withFirstPass, writeBodyV2, type ArticlePlanV2 } from "@/lib/blog/writer-v2/write";
 import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import { blogSiteHosts, BlogPostError } from "@/lib/blog/post-fields";
 import { blogLinkTargets, localizeLinks } from "@/lib/blog/translation-links";
@@ -128,19 +129,39 @@ export const blogAutopilotRun = inngest.createFunction(
         })
       : undefined;
 
-    const planned = await step.run("plan-article", async () => {
-      const result = await counted("plan-article", async () => planArticle(claim, await loadWriterContext(asOf), research)).catch((error: unknown) => {
-        // Counted above; a refusal no retry can change (sources that do not support the comparison, an answer cut off at the ceiling) ends the run now.
-        if (error instanceof SpentError && error.final) throw new NonRetriableError(error.message);
-        throw error;
-      });
-      await noteCost(runId, "plan-article", result.usage.costUsd);
-      logger.info(
-        { step: "plan-article", runId, sections: result.plan.sections.length, warnings: result.warnings.length, costUsd: result.usage.costUsd },
-        "Blog article planned",
-      );
-      return result;
-    });
+    /*
+      The new blog writer (lib/blog/writer-v2), when it was switched on as the
+      topic was taken: a plan, the body in one call, the quality check and at
+      most one targeted rewrite. A comparison keeps the house-style writer: the
+      new one has no research step. Switched off, nothing below changes.
+    */
+    const v2 = claim.writer === "v2" && !claim.comparison;
+    const planned = v2
+      ? await step.run("plan-article-v2", async () => {
+          const result = await counted("plan-article-v2", async () => planArticleV2(claim, await loadWriterContext(asOf))).catch((error: unknown) => {
+            if (error instanceof SpentError && error.final) throw new NonRetriableError(error.message);
+            throw error;
+          });
+          await noteCost(runId, "plan-article-v2", result.usage.costUsd);
+          logger.info(
+            { step: "plan-article-v2", runId, sections: result.plan.sections.length, words: result.plan.length.words, costUsd: result.usage.costUsd },
+            "Blog article planned (new writer)",
+          );
+          return result;
+        })
+      : await step.run("plan-article", async () => {
+          const result = await counted("plan-article", async () => planArticle(claim, await loadWriterContext(asOf), research)).catch((error: unknown) => {
+            // Counted above; a refusal no retry can change (sources that do not support the comparison, an answer cut off at the ceiling) ends the run now.
+            if (error instanceof SpentError && error.final) throw new NonRetriableError(error.message);
+            throw error;
+          });
+          await noteCost(runId, "plan-article", result.usage.costUsd);
+          logger.info(
+            { step: "plan-article", runId, sections: result.plan.sections.length, warnings: result.warnings.length, costUsd: result.usage.costUsd },
+            "Blog article planned",
+          );
+          return result;
+        });
 
     /*
       The body, part after part from the first section not written yet. A part
@@ -150,7 +171,8 @@ export const blogAutopilotRun = inngest.createFunction(
       early. With nothing short, the parts and their step ids are as before.
     */
     const parts: WrittenPart[] = [];
-    const total = planned.plan.sections.length;
+    // The new writer writes its body in one call (below): no parts.
+    const total = v2 ? 0 : planned.plan.sections.length;
     const maxParts = bodyParts(total).length + 4;
     for (let from = 0, number = 1; from < total; number += 1) {
       if (number > maxParts) throw new NonRetriableError(`The article stopped short in every part: ${from} of its ${total} sections were written. Try again.`);
@@ -171,7 +193,56 @@ export const blogAutopilotRun = inngest.createFunction(
       from += part.sections;
     }
 
-    const finished = await step.run("check-article", async () => {
+    /*
+      The new writer's body, its quality check, and - only when the check
+      failed - ONE targeted rewrite of what failed, checked again. The draft is
+      saved whatever the second check says (it is a draft: a person reads it),
+      with the check's findings among the run's warnings.
+    */
+    async function writeV2() {
+      const plan = planned.plan as ArticlePlanV2;
+      const body = await step.run("write-body-v2", async () => {
+        const result = await counted("write-body-v2", async () => writeBodyV2(claim, await loadWriterContext(asOf), plan)).catch((error: unknown) => {
+          if (error instanceof SpentError && error.final) throw new NonRetriableError(error.message);
+          throw error;
+        });
+        await noteCost(runId, "write-body-v2", result.usage.costUsd);
+        logger.info({ step: "write-body-v2", runId, htmlBytes: result.html.length, costUsd: result.usage.costUsd }, "Blog article written (new writer)");
+        return result;
+      });
+      const { author } = await step.run("author", async () => ({ author: (await readAutopilotSettings()).author }));
+      const first = await step.run("check-article-v2", async () => finishDraftV2(await loadWriterContext(asOf), plan, body, planned.warnings, { author, now: new Date() }));
+      let final = first;
+      const usages = [planned.usage, body.usage];
+      if (!first.report.quality.passed) {
+        const fixed = await step.run("fix-article-v2", () =>
+          settle("fix-article-v2", async () => {
+            const context = await loadWriterContext(asOf);
+            const result = await counted("fix-article-v2", () => fixDraftV2(claim, context, plan, first.draft, first.report.quality));
+            await noteCost(runId, "fix-article-v2", result.usage.costUsd);
+            const again = finishDraftV2(context, plan, result, planned.warnings, { author, shortAnswer: result.shortAnswer, now: new Date() });
+            return { ...again, report: { ...again.report, quality: withFirstPass(again.report.quality, first.report.quality) }, usage: result.usage };
+          }),
+        );
+        if ("value" in fixed) {
+          final = fixed.value;
+          usages.push(fixed.value.usage);
+        } else {
+          final = { ...first, report: { ...first.report, warnings: [...first.report.warnings, `The targeted rewrite could not run (${fixed.error}); the draft is as first written.`] } };
+        }
+      }
+      const report = { ...final.report, warnings: [...final.report.warnings, ...qualityWarnings(final.report.quality)] };
+      await step.run("check-article", async () => {
+        await noteRun(runId, { model: MODELS.BLOG, translationModel: MODELS.BLOG_TRANSLATION, usage: addUsage(usages), ...report });
+        logger.info(
+          { step: "check-article", runId, words: report.words, passed: report.quality.passed, rewritten: Boolean(report.quality.firstPass), warnings: report.warnings.length },
+          "Blog article checked (new writer)",
+        );
+      });
+      return { draft: final.draft, report };
+    }
+
+    const finished = v2 ? await writeV2() : await step.run("check-article", async () => {
       // Written as the author the settings name (Admin -> Blog -> Autopilot; Dumitru Culiuc by default).
       const { author } = await readAutopilotSettings();
       const result = await finishDraft(await loadWriterContext(asOf), planned.plan, parts, planned.warnings, author);
