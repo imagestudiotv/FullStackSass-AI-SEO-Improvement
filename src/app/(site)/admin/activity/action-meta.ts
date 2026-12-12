@@ -71,6 +71,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
 
   "article.updated": { label: "Article edited", icon: FileText },
   "article.deleted": { label: "Article deleted", icon: Trash2, removal: true },
+  "article.failure_dismissed": { label: "Failed article dismissed", icon: FileText },
 
   "network.placement_added": { label: "Partner link placed", icon: Network },
   "network.placement_removed": { label: "Partner link removed", icon: Trash2, removal: true },
