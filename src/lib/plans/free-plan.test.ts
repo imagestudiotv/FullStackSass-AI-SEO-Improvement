@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { articles, audits, creditLedger, creditSettings, freePlanAccounts, freePlanEvents, plans, subscriptions, usageEvents, websites } from "@/lib/db/schema";
+import { adminAuditLog, articles, audits, creditLedger, creditSettings, freePlanAccounts, freePlanEvents, plans, subscriptions, usageEvents, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -51,6 +51,7 @@ vi.mock("@/lib/ai/client", () => ({
 }));
 
 import { requeueArticle } from "@/inngest/functions/generate-article";
+import { writeArticleAnyway, writeAnywayPreview, writeWebsiteAnyway } from "@/lib/admin/write-anyway";
 import { ensureMonthlyCredits } from "@/lib/backlinks/credits";
 import { listPlans } from "@/lib/billing";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
@@ -72,9 +73,13 @@ import {
   localiseFreePlanMessage,
 } from "./free-plan";
 import {
+  FREE_CAP_OVERRIDE_EXTRA_CENTS,
   FREE_PLAN_CAP_KEY,
+  freeCapOverrideKey,
   freePlanDaySpendCents,
   freePlanPause,
+  freePlanWebsiteIds,
+  grantFreeCapOverride,
   isFreePlanWebsite,
   mayCheckoutTier,
   readFreePlanCap,
@@ -535,5 +540,108 @@ describe("the Partner Network", () => {
       .from(websites)
       .where(sql`${websites.id} in (${free.websiteId}, ${paid.websiteId})`);
     expect(Object.fromEntries(rows.map((row) => [row.id, row.free]))).toEqual({ [free.websiteId]: true, [paid.websiteId]: false });
+  });
+});
+
+describe("Write anyway (Admin, Daniel 12 Dec 2026)", () => {
+  async function spend(orgId: string, usd: number, websiteId: string, at = new Date()) {
+    await test.db.insert(usageEvents).values({ organizationId: orgId, websiteId, kind: "llm", costUsd: usd.toFixed(6), createdAt: at });
+  }
+  async function cappedFreeSite() {
+    vi.stubEnv("FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS", "300");
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "100000");
+    const site = await unpaidSite();
+    await startFree(site);
+    await spend(site.orgId, 3.2, site.websiteId);
+    return site;
+  }
+  async function failedArticle(websiteId: string, error = FREE_PLAN_PAUSED) {
+    const [row] = await test.db
+      .insert(articles)
+      .values({ websiteId, title: "AI receptionist", targetKeyword: "ai receptionist", status: "failed", error })
+      .returning();
+    return row;
+  }
+
+  it("lets one capped Free website spend today up to its extra budget, and no other website", async () => {
+    const site = await cappedFreeSite();
+    const other = await cappedFreeSite();
+    expect(await freePlanPause(site.websiteId)).toEqual({ paused: true, reason: "monthly_cap" });
+
+    expect(await grantFreeCapOverride(site.websiteId, "admin@repget.test")).toEqual({ monthCents: 320, untilCents: 320 + FREE_CAP_OVERRIDE_EXTRA_CENTS });
+    expect(await freePlanPause(site.websiteId)).toEqual({ paused: false });
+    expect(await isEntitledToSpend(site.websiteId, { freeArticles: true })).toEqual({ ok: true });
+    expect(await freePlanPause(other.websiteId)).toEqual({ paused: true, reason: "monthly_cap" });
+
+    // At the ceiling the limit holds again.
+    await spend(site.orgId, FREE_CAP_OVERRIDE_EXTRA_CENTS / 100, site.websiteId);
+    expect(await freePlanPause(site.websiteId)).toEqual({ paused: true, reason: "monthly_cap" });
+  });
+
+  it("ends at midnight UTC: the next day has no extra budget", async () => {
+    vi.stubEnv("FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS", "300");
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "100000");
+    const site = await unpaidSite();
+    await startFree(site);
+    const today = new Date(Date.UTC(2031, 2, 10, 22, 0));
+    const tomorrow = new Date(Date.UTC(2031, 2, 11, 1, 0));
+    await spend(site.orgId, 3.2, site.websiteId, today);
+    await grantFreeCapOverride(site.websiteId, "admin@repget.test", today);
+    expect(await freePlanPause(site.websiteId, today)).toEqual({ paused: false });
+    expect(await freePlanPause(site.websiteId, tomorrow)).toEqual({ paused: true, reason: "monthly_cap" });
+  });
+
+  it("also passes the day's budget for all Free websites, but never the 0 emergency stop", async () => {
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "300");
+    const site = await unpaidSite();
+    await startFree(site);
+    await spend(site.orgId, 3, site.websiteId);
+    expect(await freePlanPause(site.websiteId)).toEqual({ paused: true, reason: "monthly_cap" });
+    await grantFreeCapOverride(site.websiteId, "admin@repget.test");
+    expect(await freePlanPause(site.websiteId)).toEqual({ paused: false });
+
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "0");
+    expect(await freePlanPause(site.websiteId)).toEqual({ paused: true, reason: "daily_budget" });
+    expect(await writeAnywayPreview(site.websiteId)).toMatchObject({ ok: false });
+  });
+
+  it("never lowers a ceiling already set today", async () => {
+    const site = await cappedFreeSite();
+    const first = await grantFreeCapOverride(site.websiteId, "admin@repget.test");
+    const [row] = await test.db.select().from(creditSettings).where(eq(creditSettings.key, freeCapOverrideKey(site.websiteId)));
+    await test.db.update(creditSettings).set({ value: first.untilCents + 500 }).where(eq(creditSettings.key, row.key));
+    expect((await grantFreeCapOverride(site.websiteId, "admin@repget.test")).untilCents).toBe(first.untilCents + 500);
+  });
+
+  it("writes the failed article again, records it in the admin log, and shows the spend in the preview", async () => {
+    const site = await cappedFreeSite();
+    const failed = await failedArticle(site.websiteId);
+
+    expect(await writeAnywayPreview(site.websiteId)).toMatchObject({
+      ok: true,
+      data: { monthCents: 320, capCents: 300, extraCents: FREE_CAP_OVERRIDE_EXTRA_CENTS, forcedUntilCents: null },
+    });
+    expect(await writeArticleAnyway(failed.id)).toMatchObject({ ok: true, data: { queued: true, articleId: failed.id } });
+    const [after] = await test.db.select().from(articles).where(eq(articles.id, failed.id));
+    expect(after.status).toBe("queued");
+    const log = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, failed.id));
+    expect(log).toHaveLength(1);
+    expect(log[0]).toMatchObject({ action: "article.write_anyway", actorEmail: "admin@repget.test" });
+  });
+
+  it("from the website's menu writes its newest article that failed on the Free limit", async () => {
+    const site = await cappedFreeSite();
+    await failedArticle(site.websiteId, "Some other failure");
+    const capped = await failedArticle(site.websiteId);
+    expect(await writeWebsiteAnyway(site.websiteId)).toMatchObject({ ok: true, data: { queued: true, articleId: capped.id } });
+  });
+
+  it("refuses a website that is not on Free, and an article that has not failed", async () => {
+    const paid = await seedWebsite(test, { status: "active" });
+    expect(await writeWebsiteAnyway(paid.websiteId)).toMatchObject({ ok: false });
+    const site = await cappedFreeSite();
+    const [draft] = await test.db.insert(articles).values({ websiteId: site.websiteId, title: "Draft", targetKeyword: "draft", status: "draft" }).returning();
+    expect(await writeArticleAnyway(draft.id)).toMatchObject({ ok: false });
+    expect(await freePlanWebsiteIds([site.websiteId, paid.websiteId])).toEqual(new Set([site.websiteId]));
   });
 });

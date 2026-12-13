@@ -18,6 +18,7 @@ import { cmsBadge } from "@/lib/admin/website-cms";
 import { readFirstArticleSettings } from "@/lib/onboarding/first-article-settings";
 import { listDailyLimits } from "@/lib/publishing/daily-cap";
 import { listIndexOverrides } from "@/lib/indexing/free-override";
+import { freePlanWebsiteIds } from "@/lib/plans/free-plan-server";
 
 import { BadgeNotice } from "../_ui/badge-notice";
 import { DismissFailedAnalyses } from "../_ui/dismiss-failed-analyses";
@@ -152,6 +153,8 @@ export default async function AdminWebsitesPage({
   const indexed = await listIndexOverrides();
   const indexedIds = new Set(indexed.map((site) => site.websiteId));
   const whyOf = await noArticleReasons(rows);
+  // Free websites in this page: their menu offers "Write anyway (today)" (lib/admin/write-anyway.ts).
+  const freeIds = await freePlanWebsiteIds(rows.map((row) => row.id)).catch(() => new Set<string>());
   // What the sidebar's number counts (owner, 2026-11-27): read with the cookie as it was before this visit cleared "new".
   const notice = await getBadgeNotice(BASE).catch(() => []);
   const firstArticle = await readFirstArticleSettings();
@@ -430,6 +433,7 @@ export default async function AdminWebsitesPage({
                           speedyIndex={indexedIds.has(row.id)}
                           status={row.status}
                           dismissed={dismissed.has(row.id)}
+                          free={freeIds.has(row.id)}
                         />
                       </TableCell>
                     </BulkRow>

@@ -26,6 +26,7 @@ import { AdminTableCard } from "../_ui/table";
 import { AdminToolbar } from "../_ui/toolbar";
 import { Pagination, pageHref } from "../pagination";
 import { ARTICLE_STATUS_OPTIONS, ArticleStatus } from "./article-status";
+import { WriteAnywayButton } from "./write-anyway";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Articles" };
@@ -233,6 +234,8 @@ export default async function AdminArticlesPage({
                     <TableCell>
                       <ArticleStatus status={row.status} />
                       {row.failedBecause ? <p className="mt-1 max-w-48 text-xs text-muted-foreground">{row.failedBecause}</p> : null}
+                      {row.freeLimited ? <WriteAnywayButton websiteId={row.websiteId} articleId={row.id} /> : null}
+                      {row.forcedByAdmin ? <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Forced by admin</p> : null}
                       {row.status === "failed" ? (
                         dismissed.has(row.id) ? (
                           <p className="mt-1 text-xs text-muted-foreground">Dismissed - not counted in the menu</p>
