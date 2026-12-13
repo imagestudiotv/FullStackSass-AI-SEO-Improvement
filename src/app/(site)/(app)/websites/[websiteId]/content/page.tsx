@@ -66,7 +66,9 @@ export default async function WebsiteContentPage({
   const { websiteId } = await params;
   /*
     ?tab=articles&filter=ready opens the Articles tab on the ready ones (the
-    dashboard's publishing card links here). A filter alone opens Articles.
+    dashboard's publishing card and the lifecycle email link here). A filter
+    alone opens Articles. On the 12 Dec page (v3) the tabs are List view's
+    sections: ?tab=articles / ?tab=keywords open List view on that section.
   */
   const query = (await searchParams) ?? {};
   const initialFilter = parseArticleFilter(query.filter) ?? undefined;

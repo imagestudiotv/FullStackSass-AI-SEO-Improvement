@@ -3,7 +3,7 @@
 import { MoreHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { LineIcon, UnlockDialog, type UnlockTopic } from "@/components/free-plan/unlock-dialog";
@@ -14,7 +14,7 @@ import { CALENDAR_FILTERS, matchesCalendarFilter, type CalendarFilter } from "@/
 import type { QueueState } from "@/lib/articles/publishing-queue-state";
 import type { Locale } from "@/lib/i18n/config";
 import type { Dec12S2Copy } from "@/lib/i18n/dec12-s2";
-import { format, intlTag } from "@/lib/i18n/format";
+import { format, intlTag, plural } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
 import { deleteCalendarItem, updateCalendarItem, type CalendarRow } from "@/lib/keywords/actions";
@@ -49,14 +49,25 @@ import styles from "./planned-articles.module.css";
  * Every action is the app's own: Write now (generateFromCalendarItem),
  * Review & publish and View article (the article page), Publish now
  * (publishArticle), and in each planned topic's "More" menu: change the
- * topic, add instructions, remove it from the plan. The page's Articles and
- * Opportunities tabs and Refresh sit in the same tab row (`section`).
+ * topic, add instructions, remove it from the plan.
+ *
+ * The tab row is the design's alone (13 Dec 2026, owner: "no function may
+ * be left unimplemented"): what the page's old Articles and Opportunities
+ * tabs held lives in List view (and the phone's Upcoming), as two sections
+ * in the queue's card style after it - every article with its filter and
+ * actions, then the Opportunities with Refresh in their head. The state
+ * filter of the plan sits in the calendar's controls, and in the queue's
+ * head wherever the calendar is not shown.
  *
  * The design's prototype-only parts are left out: the "Preview as" switch,
  * the footnote and the simulated publish/write dialogs.
  */
 
-export type PlanSection = "plan" | "articles" | "keywords";
+/** List view's sections, by the ?tab= value that opens them (page.tsx). */
+export const LIST_SECTION_IDS = { articles: "planned-all-articles", keywords: "planned-topic-ideas" } as const;
+
+/** A section of List view after the queue: a heading in the design's card style and the app's own panel. */
+export type ListSection = { title: string; help: string; count: number; body: ReactNode };
 
 export type FreeFlowView = {
   /** Articles the website has used of its free ones (deleted and in-progress ones included). */
@@ -81,12 +92,17 @@ type Props = {
   tCommon: Messages["app"]["common"];
   /** "Research before writing" is on for this website. */
   research: boolean;
-  section: PlanSection;
-  onSection: (section: PlanSection) => void;
-  tabs: { articles: string; opportunities: string; articlesCount: number; keywordsCount: number; waiting: number };
+  /** The view it opens on: List view for ?tab=articles and ?tab=keywords, the calendar otherwise. */
+  initialView?: "calendar" | "list";
+  /** The List view section brought into view on opening (?tab=articles / ?tab=keywords), or none. */
+  focus?: keyof typeof LIST_SECTION_IDS | null;
+  /** In place of the calendar and the queue while there is no plan yet. */
+  planEmpty?: ReactNode;
+  /** Every article of the website, its filter and its actions (List view). waiting: articles ready for the customer. */
+  articlesSection?: ListSection & { waiting: number };
+  /** Research's keywords, to add to and remove from the plan (List view), with Refresh in its head. */
+  ideasSection?: ListSection;
   refresh: { label: string; busy: boolean; disabled: boolean; onClick: () => void };
-  /** What the Articles and Opportunities tabs show, and the plan's empty state. */
-  children?: ReactNode;
   /** Render tests: the day the page treats as today. */
   today?: Date;
 };
@@ -153,11 +169,12 @@ export function PlannedArticles({
   tCalendar,
   tCommon,
   research,
-  section,
-  onSection,
-  tabs,
+  initialView = "calendar",
+  focus = null,
+  planEmpty = null,
+  articlesSection,
+  ideasSection,
   refresh,
-  children,
   today: todayProp,
 }: Props) {
   const router = useRouter();
@@ -170,12 +187,18 @@ export function PlannedArticles({
   const [selected, setSelected] = useState<Date>(today);
   const [month, setMonth] = useState<Date>(new Date(today.getFullYear(), today.getMonth(), 1));
   const [expanded, setExpanded] = useState(false);
-  const [desktopAgenda, setDesktopAgenda] = useState(false);
+  const [desktopAgenda, setDesktopAgenda] = useState(initialView === "list");
   const [mobileMonth, setMobileMonth] = useState(false);
   const [filter, setFilter] = useState<CalendarFilter>("all");
   const [dialog, setDialog] = useState<{ open: boolean; topic: UnlockTopic | null }>({ open: false, topic: null });
   const [busyId, setBusyId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ id: string; kind: "title" | "notes"; value: string } | null>(null);
+
+  /* ?tab=articles / ?tab=keywords: List view, brought to that section once it is drawn. */
+  useEffect(() => {
+    if (!focus) return;
+    document.getElementById(LIST_SECTION_IDS[focus])?.scrollIntoView({ block: "start" });
+  }, [focus]);
 
   const mode = free ? "free" : "paid";
   const tag = intlTag(locale);
@@ -429,6 +452,7 @@ export function PlannedArticles({
             <div className={cx("cal-sub")}>{t.calSub}</div>
           </div>
           <div className={cx("cal-controls")}>
+            {filterSelect()}
             <button type="button" className={cx("btn", "icon-only")} aria-label={t.previousMonth} onClick={() => jump(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
               <Icon name="chevron-left" className={cx("ico", "sm")} />
             </button>
@@ -731,7 +755,11 @@ export function PlannedArticles({
             <h2>{t.queueTitle}</h2>
             <p>{free ? t.queueSubFree : t.queueSubPaid}</p>
           </div>
-          {inMonth.length > 0 ? <span className={cx("agenda-tag")}>{tagText}</span> : null}
+          <div className={cx("agenda-tools")}>
+            {/* The plan's filter where the calendar, which carries it, is not shown: List view and the phone's Upcoming. */}
+            {filterSelect("queue-filter")}
+            {inMonth.length > 0 ? <span className={cx("agenda-tag")}>{tagText}</span> : null}
+          </div>
         </div>
         <div className={cx("timeline")}>
           {inMonth.length === 0 && undated.length === 0 ? (
@@ -778,9 +806,66 @@ export function PlannedArticles({
     );
   }
 
+  /** The plan's state filter (all, ready to publish, planned, writing...), on the calendar and the queue alike. */
+  function filterSelect(extra?: string) {
+    return (
+      <select className={cx("filter", extra)} aria-label={pc.filterLabel} value={filter} onChange={(event) => setFilter(event.target.value as CalendarFilter)}>
+        {CALENDAR_FILTERS.map((value) => (
+          <option key={value} value={value}>
+            {value === "all" ? pc.all : pc.state[value]}
+          </option>
+        ))}
+      </select>
+    );
+  }
+
+  /* ---- List view: every article, then the Opportunities ---- */
+
+  function listSections() {
+    if (!articlesSection && !ideasSection) return null;
+    return (
+      <div className={cx("list-sections")}>
+        {articlesSection ? (
+          <section id={LIST_SECTION_IDS.articles} className={cx("card", "agenda", "list-section")} aria-labelledby={`${LIST_SECTION_IDS.articles}-title`}>
+            <div className={cx("agenda-head")}>
+              <div>
+                <h2 id={`${LIST_SECTION_IDS.articles}-title`}>
+                  {articlesSection.title} <span className={cx("count")}>({articlesSection.count})</span>
+                </h2>
+                <p>{articlesSection.help}</p>
+              </div>
+              {articlesSection.waiting > 0 ? (
+                <span className={cx("agenda-tag", "tag-ready")} title={plural(pc.bannerTitle, articlesSection.waiting)}>
+                  {`${articlesSection.waiting} ${pc.filterReady}`}
+                </span>
+              ) : null}
+            </div>
+            <div className={cx("panel-body")}>{articlesSection.body}</div>
+          </section>
+        ) : null}
+        {ideasSection ? (
+          <section id={LIST_SECTION_IDS.keywords} className={cx("card", "agenda", "list-section")} aria-labelledby={`${LIST_SECTION_IDS.keywords}-title`}>
+            <div className={cx("agenda-head")}>
+              <div>
+                <h2 id={`${LIST_SECTION_IDS.keywords}-title`}>
+                  {ideasSection.title} <span className={cx("count")}>({ideasSection.count})</span>
+                </h2>
+                <p>{ideasSection.help}</p>
+              </div>
+              <button type="button" className={cx("btn")} onClick={refresh.onClick} disabled={refresh.disabled} aria-busy={refresh.busy}>
+                <Icon name="search" className={cx("ico", "sm")} />
+                {refresh.label}
+              </button>
+            </div>
+            <div className={cx("panel-body")}>{ideasSection.body}</div>
+          </section>
+        ) : null}
+      </div>
+    );
+  }
+
   /* ---- The page ---- */
 
-  const planTab = (active: boolean) => section === "plan" && active;
   const tabButton = (key: string, label: ReactNode, active: boolean, onClick: () => void, extra?: string) => (
     <button key={key} type="button" className={cx("tab", active && "active", extra)} aria-pressed={active} onClick={onClick}>
       {label}
@@ -805,11 +890,8 @@ export function PlannedArticles({
               <Icon name="cal" className={cx("ico")} />
               {t.tabCalendar}
             </>,
-            planTab(!desktopAgenda),
-            () => {
-              onSection("plan");
-              setDesktopAgenda(false);
-            },
+            !desktopAgenda,
+            () => setDesktopAgenda(false),
             "desktop-only",
           )}
           {tabButton(
@@ -818,11 +900,8 @@ export function PlannedArticles({
               <Icon name="list" className={cx("ico")} />
               {t.tabList}
             </>,
-            planTab(desktopAgenda),
-            () => {
-              onSection("plan");
-              setDesktopAgenda(true);
-            },
+            desktopAgenda,
+            () => setDesktopAgenda(true),
             "desktop-only",
           )}
           {tabButton(
@@ -831,11 +910,8 @@ export function PlannedArticles({
               <Icon name="list" className={cx("ico")} />
               {t.tabUpcoming}
             </>,
-            planTab(!mobileMonth),
-            () => {
-              onSection("plan");
-              setMobileMonth(false);
-            },
+            !mobileMonth,
+            () => setMobileMonth(false),
             "mobile-only",
           )}
           {tabButton(
@@ -844,59 +920,20 @@ export function PlannedArticles({
               <Icon name="cal" className={cx("ico")} />
               {t.tabMonth}
             </>,
-            planTab(mobileMonth),
-            () => {
-              onSection("plan");
-              setMobileMonth(true);
-            },
+            mobileMonth,
+            () => setMobileMonth(true),
             "mobile-only",
           )}
-          {tabButton(
-            "articles",
-            <>
-              <Icon name="file" className={cx("ico")} />
-              {tabs.articles}
-              <span className={cx("count")}>({tabs.articlesCount})</span>
-              {tabs.waiting > 0 ? <span className={cx("tab-badge")}>{tabs.waiting}</span> : null}
-            </>,
-            section === "articles",
-            () => onSection("articles"),
-          )}
-          {tabButton(
-            "keywords",
-            <>
-              <Icon name="search" className={cx("ico")} />
-              {tabs.opportunities}
-              <span className={cx("count")}>({tabs.keywordsCount})</span>
-            </>,
-            section === "keywords",
-            () => onSection("keywords"),
-          )}
         </div>
-        <div className={cx("tools")}>
-          {research ? (
-            <div className={cx("research")} title={t.research}>
-              <Icon name="shield" className={cx("ico", "sm")} />
-              <span>{t.research}</span>
-            </div>
-          ) : null}
-          {section === "plan" && calendar.length > 0 ? (
-            <select className={cx("filter")} aria-label={pc.filterLabel} value={filter} onChange={(event) => setFilter(event.target.value as CalendarFilter)}>
-              {CALENDAR_FILTERS.map((value) => (
-                <option key={value} value={value}>
-                  {value === "all" ? pc.all : pc.state[value]}
-                </option>
-              ))}
-            </select>
-          ) : null}
-          <button type="button" className={cx("btn")} onClick={refresh.onClick} disabled={refresh.disabled} aria-busy={refresh.busy}>
-            <Icon name="search" className={cx("ico", "sm")} />
-            {refresh.label}
-          </button>
-        </div>
+        {research ? (
+          <div className={cx("research")} title={t.research}>
+            <Icon name="shield" className={cx("ico", "sm")} />
+            <span>{t.research}</span>
+          </div>
+        ) : null}
       </div>
 
-      {section === "plan" && calendar.length > 0 ? (
+      {calendar.length > 0 ? (
         <>
           {weekStrip()}
           <div className={cx("workspace")}>
@@ -905,8 +942,9 @@ export function PlannedArticles({
           </div>
         </>
       ) : (
-        children
+        planEmpty
       )}
+      {listSections()}
 
       {free ? (
         <UnlockDialog

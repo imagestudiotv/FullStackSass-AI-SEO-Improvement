@@ -92,6 +92,20 @@ describe("Planned Articles - the publishing centre (client design, 2026-12-04)",
     expect(props.initialFilter).toBe("ready");
   });
 
+  it("opens the Opportunities from ?tab=keywords, and the calendar from ?tab=calendar", async () => {
+    expect((await tabsProps({ tab: "keywords" })).initialTab).toBe("keywords");
+    expect((await tabsProps({ tab: "calendar" })).initialTab).toBe("calendar");
+  });
+
+  it("hands the 12 Dec page the same deep link (List view opens on it, research-tabs-v3.render.test.ts)", async () => {
+    flow.enabled.mockResolvedValueOnce(true);
+    flow.read.mockResolvedValueOnce(null);
+    const props = await tabsProps({ tab: "articles", filter: "ready" });
+    expect(props.v3).not.toBeNull();
+    expect(props.initialTab).toBe("articles");
+    expect(props.initialFilter).toBe("ready");
+  });
+
   it("opens Articles for a filter alone, and ignores values it does not know", async () => {
     expect((await tabsProps({ filter: "review" })).initialTab).toBe("articles");
     const odd = await tabsProps({ tab: "queue", filter: "everything" });

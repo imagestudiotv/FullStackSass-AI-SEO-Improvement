@@ -1,12 +1,15 @@
 "use client";
 
 import { Menu } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { useCallback, useState, type ReactNode } from "react";
 
 import { BrandLogo } from "@/components/brand-logo";
 import { WebsiteSwitcher, type SwitcherWebsite } from "@/components/dashboard/website-switcher";
 import type { LockedTools } from "@/components/locked-tools";
 import { SidebarNav, type PlannedBadge, type SidebarAddon } from "@/components/sidebar-nav";
+import { useOpenMobileMenuRequest } from "@/components/mobile-menu-events";
+import { showsAppBottomNav } from "@/lib/app-bottom-nav";
 import type { Messages } from "@/lib/i18n/messages";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +35,19 @@ export function MobileNav({
   switcherText,
   closeLabel,
   footer,
+  tools,
+  toolsLabel,
   t,
 }: {
+  /**
+   * The header's tools the phone header leaves out at 720px and narrower
+   * (Daniel's design, 13 Dec 2026: logo, credits, "Unlock the full power" and
+   * the avatar only) - feedback, dark mode, notifications - at the top of the
+   * drawer there, so none is lost. Hidden above 720px, where the header has them.
+   */
+  tools?: ReactNode;
+  /** The tools row's name for a screen reader. */
+  toolsLabel?: string;
   /** "Earn Credits" and the daily check-in, as at the bottom of the desktop sidebar. */
   footer?: ReactNode;
   onboardingComplete?: boolean;
@@ -69,6 +83,14 @@ export function MobileNav({
   defaultWebsiteId?: string | null;
 }) {
   const [open, setOpen] = useState(false);
+  const pathname = usePathname() ?? "";
+  /*
+    "More" in the phone's bottom bar opens this drawer (components/app-bottom-nav.tsx).
+    While the bar is there (720px and narrower, not on the Network's pages) it
+    is the way in, and the header's menu button goes, as in the design.
+  */
+  useOpenMobileMenuRequest(useCallback(() => setOpen(true), []));
+  const barShown = showsAppBottomNav(pathname);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -76,7 +98,7 @@ export function MobileNav({
         <Button
           variant="ghost"
           size="icon"
-          className="md:hidden"
+          className={barShown ? "md:hidden max-[720px]:hidden" : "md:hidden"}
           aria-label={t.main}
         >
           <Menu className="size-5" />
@@ -89,6 +111,11 @@ export function MobileNav({
             <span className="sr-only">{t.main}</span>
           </SheetTitle>
         </SheetHeader>
+        {tools ? (
+          <div role="group" aria-label={toolsLabel} data-drawer-tools="" className="flex items-center gap-1 border-b px-3 py-2 min-[721px]:hidden">
+            {tools}
+          </div>
+        ) : null}
         {currentWebsite ? (
           <div className="border-b p-3">
             <WebsiteSwitcher websites={websites} current={currentWebsite} t={switcherText} inMenu onNavigate={() => setOpen(false)} />

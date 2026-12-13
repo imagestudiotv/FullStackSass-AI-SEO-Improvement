@@ -20,7 +20,7 @@ import { toast } from "sonner";
 
 import { ArticleList } from "@/components/articles/article-list";
 import { ContentCalendar } from "./content-calendar";
-import { PlannedArticles, type FreeFlowView, type PlanSection } from "./content/planned-articles";
+import { PlannedArticles, type FreeFlowView } from "./content/planned-articles";
 import type { Dec12S2Copy } from "@/lib/i18n/dec12-s2";
 import { PlanBanner } from "./plan-banner";
 import type { ArticleFilter, ResearchTab } from "@/lib/articles/publishing-filters";
@@ -400,13 +400,9 @@ export function ResearchTabs({
             </CardContent>
           </Card>
   );
-  const articlesCard = (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">{t.articles}</CardTitle>
-            <CardDescription>{t.articlesHelp}</CardDescription>
-          </CardHeader>
-          <CardContent>
+  /* Every article of the website with its filter and actions: the Articles tab, and List view on the 12 Dec page. */
+  const articlesBody = (
+          <>
             {articles.length === 0 ? (
               <p className="py-4 text-sm text-muted-foreground">
                 {t.nothingWritten} <strong>{t.write}</strong>
@@ -416,16 +412,20 @@ export function ResearchTabs({
                 filter={articleFilter} onFilter={setArticleFilter} pending={pending} busyId={busyId}
                 onDelete={handleDeleteArticle} t={t} tStatus={tStatus} pc={pc} />
             )}
-          </CardContent>
-        </Card>
+          </>
   );
-  const keywordsCard = (
+  const articlesCard = (
         <Card>
           <CardHeader>
-            <CardTitle className="text-base">{t.keywords}</CardTitle>
-            <CardDescription>{t.keywordsHelp}</CardDescription>
+            <CardTitle className="text-base">{t.articles}</CardTitle>
+            <CardDescription>{t.articlesHelp}</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent>{articlesBody}</CardContent>
+        </Card>
+  );
+  /* Research's keywords, added to and removed from the plan: the Opportunities tab, and List view on the 12 Dec page. */
+  const keywordsBody = (
+          <>
             {/*
               Add your own terms.
 
@@ -608,17 +608,26 @@ export function ResearchTabs({
               />
             ) : null}
             </div>
-          </CardContent>
+          </>
+  );
+  const keywordsCard = (
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-base">{t.keywords}</CardTitle>
+            <CardDescription>{t.keywordsHelp}</CardDescription>
+          </CardHeader>
+          <CardContent>{keywordsBody}</CardContent>
         </Card>
   );
 
   /*
     The Planned Articles page of 12 Dec 2026, behind the "Free 3-article flow"
-    switch: its own tab row carries the plan views, Articles, Opportunities and
-    Refresh, and the panels above stand in for the plan when it is chosen.
+    switch. Its tab row is the design's alone (Calendar | List view; Upcoming
+    | Month on a phone): every article with its filter and actions, and the
+    Opportunities with Refresh, are List view's sections after the queue.
+    ?tab=articles / ?tab=keywords open List view on that section.
   */
   if (v3) {
-    const section: PlanSection = tab === "calendar" ? "plan" : tab;
     return (
       <PlannedArticles
         websiteId={websiteId}
@@ -632,13 +641,13 @@ export function ResearchTabs({
         tCalendar={tCalendar}
         tCommon={tCommon}
         research={v3.research}
-        section={section}
-        onSection={(next) => setTab(next === "plan" ? "calendar" : next)}
-        tabs={{ articles: t.articlesTab, opportunities: t.opportunities, articlesCount: articles.length, keywordsCount: keywords.length, waiting }}
+        initialView={initialTab === "calendar" ? "calendar" : "list"}
+        focus={initialTab === "calendar" ? null : initialTab}
+        planEmpty={planEmptyCard}
+        articlesSection={{ title: t.articles, help: t.articlesHelp, count: articles.length, waiting, body: articlesBody }}
+        ideasSection={{ title: t.opportunities, help: t.keywordsHelp, count: keywords.length, body: keywordsBody }}
         refresh={{ label: researching ? t.looking : t.refresh, busy: researching, disabled: pending || researching, onClick: handleResearch }}
-      >
-        {section === "articles" ? articlesCard : section === "keywords" ? keywordsCard : planEmptyCard}
-      </PlannedArticles>
+      />
     );
   }
 

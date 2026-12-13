@@ -1,0 +1,118 @@
+/*
+  The phone's bottom menu bar of the signed-in dashboard, ported 1:1 from
+  Daniel's design (repget-planned-articles-v3.html `.mobile-nav`, 13 Dec
+  2026): hidden above 720px, a 62px white bar with a hairline on top, five
+  9px items, the current one orange and semibold, 18px line icons.
+
+  One change for the safe area: the design pads the bottom with
+  max(5px, env(safe-area-inset-bottom)) inside a fixed 62px height, which on
+  an iPhone (34px inset) would leave the items 23px. The height grows with
+  the inset instead, so the items keep the design's 52px everywhere and the
+  bar is exactly 62px where there is no inset.
+
+  Global rather than a module: while the bar is on the page (`:has`), the
+  page's own floating parts move up by its height - the toasts (75px, as in
+  the design's `.toast{bottom:75px}`), the chat launcher, its preview and
+  its window (crisp-close.css), and the pages' save bars
+  (`--app-bottom-nav-h`, components/workspace/save-bar.tsx).
+*/
+.rg-app-nav {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  :root:has(.rg-app-nav) {
+    --app-bottom-nav-h: calc(57px + max(5px, env(safe-area-inset-bottom)));
+  }
+
+  .rg-app-nav {
+    display: flex;
+    align-items: stretch;
+    justify-content: space-around;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    box-sizing: border-box;
+    height: calc(57px + max(5px, env(safe-area-inset-bottom)));
+    background: #fff;
+    border-top: 1px solid #e6e6e8;
+    z-index: 30;
+    padding: 5px 5px max(5px, env(safe-area-inset-bottom));
+    line-height: 1.45;
+  }
+
+  .rg-app-nav-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    font-size: 9px;
+    color: #7a7c82;
+    min-width: 52px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    line-height: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rg-app-nav-item.active {
+    color: #c84605;
+    font-weight: 650;
+  }
+  .rg-app-nav-item:focus-visible {
+    outline: 2px solid #c84605;
+    outline-offset: 3px;
+  }
+  .rg-app-nav .ico {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    vertical-align: middle;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* The app's dark theme: the same bar on its dark surface. */
+  .dark .rg-app-nav {
+    background: #17181b;
+    border-top-color: #2e2f33;
+  }
+  .dark .rg-app-nav-item {
+    color: #a1a3a9;
+  }
+  .dark .rg-app-nav-item.active {
+    color: #ff934d;
+  }
+  .dark .rg-app-nav-item:focus-visible {
+    outline-color: #ff934d;
+  }
+
+  /* Toasts above the bar (the design's .toast{bottom:75px} on a phone). */
+  :root:has(.rg-app-nav) [data-sonner-toaster][data-y-position="bottom"] {
+    bottom: calc(var(--app-bottom-nav-h) + 13px) !important;
+  }
+
+  /*
+    The chat launcher and its message preview above the bar (the elements
+    components/chat-clearance.ts measures; the "Set up" tracker then sits
+    above them on its own), and the open chat window above the lifted
+    launcher (crisp-close.css lifts it 80px; this adds the bar).
+  */
+  :root:has(.rg-app-nav) .crisp-client [data-maximized],
+  :root:has(.rg-app-nav) .crisp-client [data-id="new_messages"] {
+    translate: 0 calc(-1 * var(--app-bottom-nav-h));
+  }
+  :root:has(.rg-app-nav) .crisp-client .cc-165wh[data-disable-full-view="true"] .cc-lk42u .cc-w7v18 {
+    margin-bottom: calc(80px + var(--app-bottom-nav-h)) !important;
+    max-height: calc(100vh - 100px - var(--app-bottom-nav-h)) !important;
+  }
+}

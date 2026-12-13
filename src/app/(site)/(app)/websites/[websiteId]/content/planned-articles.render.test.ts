@@ -43,7 +43,15 @@ const row = (id: string, day: number | null, title = `Topic ${id}`) => ({
 const calendar = [row("c1", 10, "How to whiten teeth safely"), row("c2", 13, "Implants or bridges"), row("c3", 14), row("c4", 15), row("c5", 16), row("c6", 17, "A locked topic title")];
 const published = { id: "a1", status: "published", calendarItemId: "c1", title: "How to whiten teeth safely" };
 
-function render(free: FreeFlowView | null, options: { articles?: object[]; byArticle?: Record<string, string>; today?: Date; rows?: object[] } = {}) {
+const sections = {
+  articlesSection: { title: "Articles", help: "Every article", count: 1, waiting: 0, body: createElement("p", null, "the article list") },
+  ideasSection: { title: "Opportunities", help: "Ranked by what you can win", count: 10, body: createElement("p", null, "the keywords panel") },
+};
+
+function render(
+  free: FreeFlowView | null,
+  options: { articles?: object[]; byArticle?: Record<string, string>; today?: Date; rows?: object[]; props?: Record<string, unknown> } = {},
+) {
   return renderToStaticMarkup(
     createElement(PlannedArticles, {
       websiteId: "w1",
@@ -57,12 +65,11 @@ function render(free: FreeFlowView | null, options: { articles?: object[]; byArt
       tCalendar: t.calendar,
       tCommon: t.common,
       research: true,
-      section: "plan",
-      onSection: () => {},
-      tabs: { articles: "Articles", opportunities: "Opportunities", articlesCount: 1, keywordsCount: 10, waiting: 0 },
+      ...sections,
       refresh: { label: "Refresh", busy: false, disabled: false, onClick: () => {} },
       today: options.today ?? TODAY,
-    }),
+      ...options.props,
+    } as never),
   );
 }
 
@@ -127,45 +134,83 @@ describe("Planned Articles - paid", () => {
     expect(html).toContain("A locked topic title");
   });
 
-  it("wires the actions: View article, Write now, the More menu, filters, the other tabs and Refresh", () => {
+  it("wires the actions: View article, Write now, the More menu and the plan's filter", () => {
     const html = render(null);
     expect(html).toContain('href="/websites/w1/articles/a1"');
     expect(html).toContain(copy.page.viewArticle);
     expect(html).toContain(copy.page.writeNow);
     expect(html).toContain(`aria-label="${copy.page.moreActions}"`);
-    expect(html).toContain(`aria-label="${PUBLISHING_CENTER.en.filterLabel}"`);
-    expect(html).toContain("Opportunities");
-    expect(html).toContain("Refresh");
-    expect(html).toContain(copy.page.research);
+    // The plan's state filter: in the calendar's controls and in the queue's head (shown where the calendar is not).
+    expect(count(html, `aria-label="${PUBLISHING_CENTER.en.filterLabel}"`)).toBe(2);
+    for (const state of ["approved", "review", "warning", "scheduled", "published", "planned", "writing"] as const) {
+      expect(html).toContain(`<option value="${state}">${PUBLISHING_CENTER.en.state[state]}</option>`);
+    }
+  });
+});
+
+describe("Planned Articles - the tab row (13 Dec 2026: the design's alone)", () => {
+  const tabRow = (html: string) => html.slice(html.indexOf(`aria-label="${copy.page.viewsLabel}"`), html.indexOf(`aria-label="${copy.page.previousWeek}"`));
+  /** The row's tabs: label -> pressed. */
+  const tabsOf = (html: string) =>
+    Object.fromEntries([...tabRow(html).matchAll(/<button[^>]*aria-pressed="(true|false)"[^>]*>(.*?)<\/button>/g)].map((match) => [match[2].replace(/<[^>]+>/g, ""), match[1] === "true"]));
+
+  it("holds Calendar | List view, Upcoming | Month and the research marker, nothing else", () => {
+    const row = tabRow(render(null));
+    expect(Object.keys(tabsOf(render(null)))).toEqual([copy.page.tabCalendar, copy.page.tabList, copy.page.tabUpcoming, copy.page.tabMonth]);
+    expect(row).toContain(copy.page.research);
+    expect(row).not.toContain("Opportunities");
+    expect(row).not.toContain("Refresh");
+    expect(row).not.toContain("<select");
   });
 
-  it("shows another tab's panel in place of the plan", () => {
-    const html = renderToStaticMarkup(
-      createElement(
-        PlannedArticles,
-        {
-          websiteId: "w1",
-          locale: "en",
-          calendar: calendar as never,
-          articles: [published] as never,
-          byArticle: { a1: "published" },
-          free: null,
-          copy,
-          pc: PUBLISHING_CENTER.en,
-          tCalendar: t.calendar,
-          tCommon: t.common,
-          research: false,
-          section: "keywords",
-          onSection: () => {},
-          tabs: { articles: "Articles", opportunities: "Opportunities", articlesCount: 1, keywordsCount: 10, waiting: 2 },
-          refresh: { label: "Refresh", busy: false, disabled: false, onClick: () => {} },
-          today: TODAY,
-        },
-        createElement("p", null, "the keywords panel"),
-      ),
-    );
+  it("leaves the research marker out while research before writing is off", () => {
+    expect(render(null, { props: { research: false } })).not.toContain(copy.page.research);
+  });
+
+  it("opens on Calendar, and on List view when asked (?tab=articles, ?tab=keywords)", () => {
+    const pressed = (html: string, label: string) => tabsOf(html)[label];
+    const calendarFirst = render(null);
+    expect(pressed(calendarFirst, copy.page.tabCalendar)).toBe(true);
+    expect(pressed(calendarFirst, copy.page.tabList)).toBe(false);
+    const listFirst = render(null, { props: { initialView: "list", focus: "articles" } });
+    expect(pressed(listFirst, copy.page.tabList)).toBe(true);
+    expect(pressed(listFirst, copy.page.tabCalendar)).toBe(false);
+    // The phone opens on Upcoming, the list, either way.
+    expect(pressed(listFirst, copy.page.tabUpcoming)).toBe(true);
+  });
+});
+
+describe("Planned Articles - List view's sections (the old Articles and Opportunities tabs)", () => {
+  it("lists every article, then the Opportunities with Refresh in their head, after the queue", () => {
+    const html = render(null);
+    const queueAt = html.indexOf(copy.page.queueTitle);
+    const articlesAt = html.indexOf('id="planned-all-articles"');
+    const ideasAt = html.indexOf('id="planned-topic-ideas"');
+    expect(queueAt).toBeGreaterThan(-1);
+    expect(articlesAt).toBeGreaterThan(queueAt);
+    expect(ideasAt).toBeGreaterThan(articlesAt);
+    expect(html).toContain("the article list");
     expect(html).toContain("the keywords panel");
+    expect(html.slice(ideasAt)).toMatch(/Opportunities <span[^>]*>\(10\)<\/span>/);
+    expect(html.slice(ideasAt)).toMatch(/<button[^>]*>.*?Refresh<\/button>/);
+  });
+
+  it("names the articles waiting on the customer in the Articles head", () => {
+    const html = render(null, { props: { articlesSection: { ...sections.articlesSection, waiting: 2 } } });
+    expect(html).toContain(`2 ${PUBLISHING_CENTER.en.filterReady}`);
+    expect(html).toContain("2 articles are waiting for your next action");
+  });
+
+  it("shows the plan's empty state in place of the calendar, the sections still after it", () => {
+    const html = render(null, { rows: [], articles: [], byArticle: {}, props: { planEmpty: createElement("p", null, "build your plan") } });
+    expect(html).toContain("build your plan");
     expect(html).not.toContain(copy.page.queueTitle);
+    expect(html.indexOf("the article list")).toBeGreaterThan(html.indexOf("build your plan"));
+  });
+
+  it("disables Refresh while research runs, with its label", () => {
+    const html = render(null, { props: { refresh: { label: "Looking…", busy: true, disabled: true, onClick: () => {} } } });
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-busy="true"[^>]*>.*?Looking…<\/button>/);
   });
 });
 
@@ -185,9 +230,6 @@ describe("Planned Articles - in every language", () => {
           tCalendar: getMessages(locale).app.calendar,
           tCommon: getMessages(locale).app.common,
           research: true,
-          section: "plan",
-          onSection: () => {},
-          tabs: { articles: "A", opportunities: "O", articlesCount: 1, keywordsCount: 1, waiting: 0 },
           refresh: { label: "R", busy: false, disabled: false, onClick: () => {} },
           today: TODAY,
         }),

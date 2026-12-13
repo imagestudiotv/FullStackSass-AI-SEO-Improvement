@@ -3,6 +3,7 @@ import { and, asc, eq, isNull, sql as raw } from "drizzle-orm";
 import Link from "next/link";
 
 import { AppSidebar, HeaderBrand } from "@/components/app-sidebar";
+import { AppBottomNav } from "@/components/app-bottom-nav";
 import { FeedbackButton } from "@/components/feedback-button";
 import { MobileNav } from "@/components/mobile-nav";
 import { NetworkAwareBell } from "@/components/network/network-bell";
@@ -51,6 +52,7 @@ import { plural } from "@/lib/i18n/format";
 import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { websiteMarket } from "@/lib/addons/market-server";
 import { ENGAGE_COPY } from "@/lib/i18n/network";
+import { APP_NAV_COPY } from "@/lib/i18n/dec12-app-nav";
 import { safeSection } from "@/lib/safe-section";
 import { IMPROVEMENTS_NAV_OFF, improvementsNavEntry } from "@/lib/opportunities/nav";
 
@@ -390,13 +392,30 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         )
       : false;
 
+  /*
+    Feedback, dark mode and notifications: in the header, and at 720px and
+    narrower - where Daniel's phone header (13 Dec 2026) keeps only the logo,
+    the credits, "Unlock the full power" and the avatar - at the top of the
+    menu drawer that the bottom bar's "More" opens.
+  */
+  const headerTools = (
+    <>
+      {/* Ideas and problems, straight to RepGet's team (lib/feedback). Only this language's words go to the browser. */}
+      <FeedbackButton copy={FEEDBACK_COPY[locale]} locale={locale} accountEmail={session.user.email} />
+      <ThemeToggle label={t.app.common.darkMode} />
+      {/* Count rendered on the server so the badge is right on first paint. */}
+      <NetworkAwareBell initialUnread={unread} t={t.app.auth} networkUnread={network.unread} networkLabel={network.bellLabel} />
+    </>
+  );
+
   return (
     /*
       The client's layout (2026-11-02): a full-height sidebar with the logo,
       the credits and the website arrows at its top, and the page beside it
       under a slim bar with feedback, theme, notifications and the account.
       On a phone the sidebar is the menu sheet and the bar carries the logo
-      and the credits instead.
+      and the credits instead; at 720px and narrower the page also gets the
+      bottom menu bar (Daniel's design, 13 Dec 2026, components/app-bottom-nav.tsx).
     */
     <div className="flex min-h-svh bg-muted/30">
       <AppSidebar
@@ -446,7 +465,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       </AppSidebar>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        {/* 720px and narrower: the phone top bar of Daniel's design (repget-planned-articles-v3.html .topbar: 53px, 15px sides, 11px gaps; 11px / 7px under 380px). */}
+        <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-background/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 max-[720px]:h-[53px] max-[720px]:gap-[11px] max-[720px]:px-[15px] max-[379px]:gap-[7px] max-[379px]:px-[11px]">
           <MobileNav
             t={t.app.nav}
             websites={switcherWebsites}
@@ -462,6 +482,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             hideCredits={sharedWorkOnly}
             plannedBadge={plannedBadge}
             locked={lockedTools}
+            tools={headerTools}
+            toolsLabel={APP_NAV_COPY[locale].tools}
             footer={
               <>
                 {freeIndicator}
@@ -470,11 +492,12 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             }
           />
           <HeaderBrand>
+            {/* The mark and the word, as the design's phone .brand (the mark alone only on the narrowest screens). */}
             <Link href="/dashboard" aria-label="RepGet" className="flex items-center">
-              <span className="sm:hidden">
+              <span className="min-[330px]:hidden">
                 <BrandMark size={24} />
               </span>
-              <span className="hidden sm:inline-flex">
+              <span className="hidden min-[330px]:inline-flex">
                 <BrandLogo height={22} priority />
               </span>
             </Link>
@@ -483,19 +506,20 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           {showCredits ? (
             <div className="flex items-center gap-1 md:hidden">
               <SidebarCredits organizationId={orgId} t={t.app.nav} tc={creditWords} />
-              <PhoneDailyClaim organizationId={orgId} locale={locale} />
+              {/* Not in the design's phone header: at 720px and narrower the check-in is in the menu drawer (SidebarUsage, under "More"). */}
+              <span className="flex items-center max-[720px]:hidden">
+                <PhoneDailyClaim organizationId={orgId} locale={locale} />
+              </span>
             </div>
           ) : null}
 
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1 max-[720px]:gap-2 max-[379px]:gap-[7px]">
             {selectedOwned && fallbackWebsiteId ? <FreeUnlockHeader websiteId={fallbackWebsiteId} locale={locale} /> /* Free 3-article flow (12 Dec 2026) */ : null}
-            {/* Ideas and problems, straight to RepGet's team (lib/feedback). Only this language's words go to the browser. */}
-            <FeedbackButton copy={FEEDBACK_COPY[locale]} locale={locale} accountEmail={session.user.email} />
-            <ThemeToggle label={t.app.common.darkMode} />
-            {/* Count rendered on the server so the badge is right on first paint. */}
-            <NetworkAwareBell initialUnread={unread} t={t.app.auth} networkUnread={network.unread} networkLabel={network.bellLabel} />
+            {/* In the menu drawer at 720px and narrower (headerTools above). */}
+            <div className="flex items-center gap-1 max-[720px]:hidden">{headerTools}</div>
             {/* The admin link lives in the account menu, which every authenticated layout renders. */}
             <UserMenu
+              phoneCompact
               name={session.user.name}
               email={session.user.email}
               image={session.user.image}
@@ -520,8 +544,24 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           it, the end of a page sat underneath. Only while the tracker shows,
           and only from sm, where it is drawn at all.
         */}
-        <main className={`min-w-0 flex-1 bg-muted/40 px-4 py-6 md:px-8 md:py-8 ${showTracker ? "sm:pb-44 md:pb-44" : ""}`}>{children}</main>
+        {/*
+          720px and narrower: the design's phone content padding (19px 14px
+          88px), the bottom clear of the bottom menu bar below.
+        */}
+        <main
+          className={`min-w-0 flex-1 bg-muted/40 px-4 py-6 md:px-8 md:py-8 max-[720px]:px-[14px] max-[720px]:pt-[19px] max-[720px]:pb-[calc(88px+env(safe-area-inset-bottom))] ${showTracker ? "sm:pb-44 md:pb-44" : ""}`}
+        >
+          {children}
+        </main>
       </div>
+
+      {/* The phone's bottom menu bar: Home, Network, Articles, Growth, More (the drawer above). Hidden above 720px. */}
+      <AppBottomNav
+        copy={APP_NAV_COPY[locale]}
+        selectedWebsiteId={fallbackWebsiteId}
+        defaultWebsiteId={accessibleWebsites[0]?.id ?? null}
+        locked={lockedTools}
+      />
 
       {/*
         Chat here as well as on the marketing site — the brief asks for it on
