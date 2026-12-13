@@ -1,6 +1,8 @@
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
+import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
 import { freePlanCopy, type FreePlanCopy } from "@/lib/i18n/free-plan";
+import type { FlowHold } from "@/lib/plans/free-flow";
 import { TRIAL_DAYS } from "@/lib/plans/features";
 
 /**
@@ -153,9 +155,28 @@ export const FREE_PLAN_PAUSED_TODAY = freePlanMessage("pausedToday");
 /** Free's written articles are waiting to be published: no new one until one is live (lib/plans/free-publish-hold.ts). */
 export const FREE_PLAN_PUBLISH_FIRST = freePlanMessage("publishFirst");
 
+/**
+ * The Free 3-article flow's refusals (lib/plans/free-flow.ts), by why
+ * nothing new is written: an article waits to be published, the last one
+ * went live today, or the free articles are all written.
+ */
+const FLOW_KEYS = { waiting: "waiting", tomorrow: "tomorrow", used_up: "usedUp" } as const;
+
+export function freeFlowMessage(hold: FlowHold, locale: Locale = "en"): string {
+  return DEC12_S2_COPY[locale].flow[FLOW_KEYS[hold]];
+}
+
+/** Why a Free website writes nothing new, as a server returns it (English; localiseFreePlanMessage on screen). */
+export function freeHoldMessage(hold: { flow?: FlowHold }): string {
+  return hold.flow ? freeFlowMessage(hold.flow) : FREE_PLAN_PUBLISH_FIRST;
+}
+
 /** A server's English Free line in the reader's language; any other text unchanged. */
 export function localiseFreePlanMessage(message: string, locale: Locale): string {
   if (locale === "en") return message;
+  for (const hold of Object.keys(FLOW_KEYS) as FlowHold[]) {
+    if (freeFlowMessage(hold, "en") === message) return freeFlowMessage(hold, locale);
+  }
   const keys = Object.keys(freePlanCopy("en").app) as (keyof FreePlanCopy["app"])[];
   for (const key of keys) {
     if (key === "indicator" || key === "indicatorNone") continue;

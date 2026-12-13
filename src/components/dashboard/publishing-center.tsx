@@ -284,18 +284,22 @@ export function PublishingProgressCard({
 /**
  * The bottom-right reminder, for the people who can act on it (never a
  * viewer) and only while something is ready. What it hides behind (tomorrow,
- * or until the ready set changes) is the browser's: PublishingNudge.
+ * or until the ready set changes) is the person's, on the server
+ * (lib/dashboard/publishing-nudge-state.ts): the page passes serverHidden.
  */
 export function PublishingReminder({
   websiteId,
   queue,
   copy,
   canAct,
+  serverHidden = false,
 }: {
   websiteId: string;
   queue: PublishingQueue;
   copy: PublishingCenterCopy;
   canAct: boolean;
+  /** This person hid it already, on any device (publishingNudgeHidden). */
+  serverHidden?: boolean;
 }) {
   const top = queue.next[0];
   if (!canAct || queue.ready === 0 || !top) return null;
@@ -307,6 +311,7 @@ export function PublishingReminder({
       review={queue.counts.review}
       href={articleHref(websiteId, top.id)}
       copy={copy}
+      serverHidden={serverHidden}
     />
   );
 }

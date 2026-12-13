@@ -26,6 +26,8 @@ import { placeBanners } from "./blocks/banner";
 import { bannerHtml } from "./blocks/banner-html";
 import { checkReleasable, heldFromCustomer, reviewHash } from "./review";
 import { AUTO_RELEASE_ACTOR, failedChecks, releaseFirstArticleIfChecked } from "./first-article-release";
+import { claimDispatch } from "@/lib/publishing/dispatch";
+import { pendingFirstArticle } from "@/lib/publishing/policy";
 
 let test: TestDb;
 beforeAll(async () => {
@@ -187,6 +189,31 @@ describe("releaseFirstArticleIfChecked", () => {
     await test.db.delete(creditSettings);
     vi.stubEnv("FIRST_ARTICLE_AUTO_RELEASE", "off");
     expect(await releaseFirstArticleIfChecked(off.article.id)).toMatchObject({ released: false, reason: "off" });
+  });
+
+  it("manual review for every article (client, 2026-12-12): two-step on and auto-release off, even a first article that passed every check waits for a person", async () => {
+    await test.db.insert(platformControls).values({ key: "two_step_articles", enabled: true });
+    await test.db.insert(creditSettings).values({ key: "first_article:auto_release", value: 0 });
+    const { websiteId, article } = await heldFirst();
+    expect(failedChecks(article)).toEqual([]);
+
+    expect(await releaseFirstArticleIfChecked(article.id)).toMatchObject({ released: false, reason: "off" });
+    const row = await read(article.id);
+    expect(row.reviewStatus).toBe("pending");
+    expect(row.reviewApprovedBy).toBeNull();
+    expect(row.approvedRevision).toBeNull();
+    // The customer cannot read it, nothing can release it, and the first-article sweep has nothing to send.
+    expect(heldFromCustomer(row)).toBe(true);
+    expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "pending_review" });
+    expect(await pendingFirstArticle(websiteId)).toBeNull();
+    // Every sender ends at the dispatch claim: refused for each trigger, the plugin's pull included.
+    for (const trigger of ["first_article", "automatic", "manual", "plugin"] as const) {
+      expect(
+        await claimDispatch({ articleId: article.id, websiteId, channel: trigger === "plugin" ? "plugin" : "direct", trigger }),
+      ).toEqual({ ok: false, reason: "pending_review" });
+    }
+    const audits = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, article.id));
+    expect(audits).toEqual([]);
   });
 
   it("under the two-step flow, keeps the customer's view private until released, then serves the approved revision", async () => {

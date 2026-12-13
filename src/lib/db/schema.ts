@@ -1754,8 +1754,32 @@ export const placements = pgTable("placements", {
   publishedAt: timestamp("published_at"),
   liveAt: timestamp("live_at"),
   removedAt: timestamp("removed_at"),
+  /*
+    Backlink matching v2 (migration 0120, lib/backlinks/v2): where and why a
+    v2 link was placed, and what the monthly re-check found. Null on every
+    placement made without it.
+  */
+  /** Which paragraph (0-based, among the article's p and li elements) carries the link. */
+  paragraphIndex: integer("paragraph_index"),
+  /** branded | partial | exact | natural - see lib/backlinks/v2/anchors.ts. */
+  anchorKind: text("anchor_kind"),
+  /** The v2 match score (0-1) when it was placed. */
+  matchScore: real("match_score"),
+  /** The six component scores and the reasons shown to the administrator. */
+  matchBreakdown: jsonb("match_breakdown"),
+  /** The monthly re-check found the link gone from a page that answered (lib/backlinks/v2/recheck.ts). Nothing refunded by this. */
+  removedDetectedAt: timestamp("removed_detected_at"),
+  /** A replacement link was queued for an administrator. */
+  replacementQueuedAt: timestamp("replacement_queued_at"),
+  /** The placement that replaced this one. */
+  replacedByPlacementId: uuid("replaced_by_placement_id").references((): AnyPgColumn => placements.id, { onDelete: "set null" }),
   ...timestamps,
-});
+}, (table) => [
+  index("placements_replacement_queue_idx")
+    .on(table.replacementQueuedAt)
+    .where(sql`${table.replacementQueuedAt} is not null and ${table.replacedByPlacementId} is null`),
+  check("placements_anchor_kind_check", sql`${table.anchorKind} is null or ${table.anchorKind} in ('branded', 'partial', 'exact', 'natural')`),
+]);
 
 /**
  * Pages on a website its owner wants backlinks to, in priority order.
@@ -4383,6 +4407,9 @@ export const socialSuggestions = pgTable(
     postedUrl: text("posted_url"),
     error: text("error"),
     postedAt: timestamp("posted_at"),
+    /* --- Dec 12 social formats (0119) --- */
+    /** A Pin's alt text, written by the AI with the post and editable on review; null = the title (as before). */
+    altText: text("alt_text"),
     ...timestamps,
   },
   (table) => [
@@ -4607,6 +4634,13 @@ export const videoIdeas = pgTable(
     /** NativeAudioSelection for Instagram; the video sent there then has no RepGet music (altVideoUrl). */
     nativeAudio: jsonb("native_audio"),
     altVideoUrl: text("alt_video_url"),
+    /* --- Dec 12 social formats (0119; lib/social/capabilities.ts) --- */
+    /** A Pin's alt text, written by the AI with the caption and editable in Review & publish; null = from the title. */
+    altText: text("alt_text"),
+    /** A carousel's slides as a slideshow Short (YouTube; lib/video/slideshow.ts), made when first needed. */
+    slideshowUrl: text("slideshow_url"),
+    /** When a slideshow render was claimed (lib/video/slideshow.ts): one render per idea; a claim older than SLIDESHOW_CLAIM_MS has expired. */
+    slideshowRenderingAt: timestamp("slideshow_rendering_at"),
     /** Per destination: DestinationState. */
     destinations: jsonb("destinations").$type<Record<string, unknown>>().default({}).notNull(),
     ...timestamps,
@@ -5145,6 +5179,12 @@ export const clubProfiles = pgTable(
     socials: jsonb("socials").$type<Record<string, string>>(),
     /** "Other website links" (Label | https://...): 4 on Free, 8 on Pro (lib/club/socials.ts). */
     links: jsonb("links").$type<{ label: string; url: string }[]>(),
+    /** 12 Dec 2026 (0117): the uploaded cover's original (WebP, at most 2880 px wide) and the chosen crop, for "Reposition". */
+    coverSourceUrl: text("cover_source_url"),
+    coverCrop: jsonb("cover_crop").$type<{ x: number; y: number; width: number; height: number }>(),
+    /** The same for the logo (a square crop of the original). */
+    logoSourceUrl: text("logo_source_url"),
+    logoCrop: jsonb("logo_crop").$type<{ x: number; y: number; width: number; height: number }>(),
     ...timestamps,
   },
   (table) => [
@@ -5345,3 +5385,148 @@ export * from "./club-feed-tables";
 export * from "./club-growth-tables";
 // The profile's feedback threads (the design's profile Feedback tab).
 export * from "./club-profile-tables";
+
+/* ------------------------------------------------------------------------- */
+/* Network, 12 Dec 2026 ticket (0117): a post's photos, up to 10, in order.   */
+/* club_posts.image_url keeps the first one for older readers.                */
+/* ------------------------------------------------------------------------- */
+export * from "./club-post-images";
+
+/* ------------------------------------------------------------------------- */
+/* Website improvement opportunities (12 Dec ticket, migration 0118;         */
+/* lib/opportunities)                                                        */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * One improvement RepGet found on a customer's website and offers to do
+ * (Daniel, 12 Dec: "We find real problems and offer the solution"): the
+ * finding's facts, the pitch in the customer's dashboard language, and the
+ * before/after pictures in the private "site-intel" bucket.
+ *
+ * signature = kind + page + evidence hash (lib/opportunities/signature.ts),
+ * unique per website, so the same finding is never offered twice.
+ *
+ * status: detected -> ready (pictures and words done) -> notified (bell,
+ * banner, email) -> viewed -> interested (asked a question) -> requested
+ * (a website project was opened); or snoozed (until snoozed_until),
+ * dismissed, fixed (the monthly re-check found the problem gone) or expired.
+ */
+export const websiteOpportunities = pgTable(
+  "website_opportunities",
+  {
+    id: pk(),
+    websiteId: websiteId(),
+    organizationId: organizationId(),
+    /** OPPORTUNITY_KINDS (lib/opportunities/shared.ts). */
+    kind: text("kind").notNull(),
+    pageUrl: text("page_url").notNull(),
+    signature: text("signature").notNull(),
+    /** The rule's facts: what was looked at and what was (not) found. */
+    evidence: jsonb("evidence").$type<Record<string, unknown>>().default({}).notNull(),
+    locale: text("locale").default("en").notNull(),
+    headline: text("headline"),
+    problem: text("problem"),
+    solution: text("solution"),
+    benefits: jsonb("benefits").$type<string[]>().default([]).notNull(),
+    cta: text("cta"),
+    /** The "after" section: template id, copy and colours (lib/opportunities/templates.ts PreviewSpec). */
+    previewSpec: jsonb("preview_spec").$type<Record<string, unknown>>(),
+    beforeDesktopPath: text("before_desktop_path"),
+    beforeMobilePath: text("before_mobile_path"),
+    afterPath: text("after_path"),
+    status: text("status").default("detected").notNull(),
+    snoozedUntil: timestamp("snoozed_until"),
+    /** The website project opened from "I want this on my website". */
+    projectId: uuid("project_id").references(() => websiteProjects.id, { onDelete: "set null" }),
+    aiCostCents: integer("ai_cost_cents").default(0).notNull(),
+    /** Hidden by an administrator (Admin -> Opportunities). */
+    suppressed: boolean("suppressed").default(false).notNull(),
+    detectedAt: timestamp("detected_at").defaultNow().notNull(),
+    readyAt: timestamp("ready_at"),
+    notifiedAt: timestamp("notified_at"),
+    viewedAt: timestamp("viewed_at"),
+    requestedAt: timestamp("requested_at"),
+    dismissedAt: timestamp("dismissed_at"),
+    fixedAt: timestamp("fixed_at"),
+    expiredAt: timestamp("expired_at"),
+    /** The last monthly re-check of the problem. */
+    lastCheckedAt: timestamp("last_checked_at"),
+    ...timestamps,
+  },
+  (table) => [
+    uniqueIndex("website_opportunities_signature_uidx").on(table.websiteId, table.signature),
+    index("website_opportunities_website_status_idx").on(table.websiteId, table.status, table.detectedAt),
+    index("website_opportunities_org_idx").on(table.organizationId, table.detectedAt),
+    index("website_opportunities_status_idx").on(table.status, table.detectedAt),
+    index("website_opportunities_project_idx").on(table.projectId),
+    check(
+      "website_opportunities_status_check",
+      sql`${table.status} in ('detected', 'ready', 'notified', 'viewed', 'interested', 'requested', 'snoozed', 'dismissed', 'fixed', 'expired')`,
+    ),
+    check("website_opportunities_kind_check", sql`${table.kind} ~ '^[a-z_]{2,40}$'`),
+    check("website_opportunities_cost_check", sql`${table.aiCostCents} >= 0`),
+    check("website_opportunities_snooze_check", sql`${table.status} <> 'snoozed' or ${table.snoozedUntil} is not null`),
+  ],
+);
+
+/**
+ * One look at one website for opportunities, found or not: the pacing (Free
+ * once ever, trial and paid every 14 days), the daily limit and each run's
+ * cost. status: running -> done | failed | skipped (outcome says why).
+ */
+export const websiteOpportunityRuns = pgTable(
+  "website_opportunity_runs",
+  {
+    id: pk(),
+    websiteId: websiteId(),
+    organizationId: organizationId(),
+    /** "cron" | "event" | "admin". */
+    trigger: text("trigger").default("cron").notNull(),
+    status: text("status").default("running").notNull(),
+    /** "found" | "nothing" | "no_screenshot" | "cost_cap" | "ai_unusable"... */
+    outcome: text("outcome"),
+    findings: integer("findings").default(0).notNull(),
+    opportunityId: uuid("opportunity_id").references(() => websiteOpportunities.id, { onDelete: "set null" }),
+    costCents: integer("cost_cents").default(0).notNull(),
+    error: text("error"),
+    startedAt: timestamp("started_at").defaultNow().notNull(),
+    finishedAt: timestamp("finished_at"),
+  },
+  (table) => [
+    index("website_opportunity_runs_website_idx").on(table.websiteId, table.startedAt),
+    index("website_opportunity_runs_started_idx").on(table.startedAt),
+    check("website_opportunity_runs_status_check", sql`${table.status} in ('running', 'done', 'failed', 'skipped')`),
+    check("website_opportunity_runs_cost_check", sql`${table.costCents} >= 0`),
+  ],
+);
+
+/* ------------------------------------------------------------------------- */
+/* Backlink matching v2 (Dec 12 ticket, stream S8; migration 0120)            */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * What backlink matching v2 knows about one website (lib/backlinks/v2/profiles.ts):
+ * its fine-grained topics, a topic embedding, quality signals and whether it
+ * may take part in v2 matching, with the reasons. Recomputed weekly and on an
+ * administrator's request; read only while the "Backlink matching v2" switch
+ * is on.
+ *
+ *   topics          - [{ term, weight }], weights summing to 1, from page
+ *                     titles, H1s and headings (no AI call).
+ *   topic_embedding - the average of the website's top pages' embeddings, the
+ *                     same type and size as pages.embedding; null when none
+ *                     of its pages has one.
+ *   quality         - SiteQuality (lib/backlinks/v2/quality.ts).
+ *   reasons         - EligibilityReason codes; empty when eligible.
+ */
+export const backlinkSiteProfiles = pgTable("backlink_site_profiles", {
+  websiteId: uuid("website_id")
+    .primaryKey()
+    .references(() => websites.id, { onDelete: "cascade" }),
+  topics: jsonb("topics").$type<{ term: string; weight: number }[]>().default([]).notNull(),
+  topicEmbedding: vector("topic_embedding", { dimensions: 1536 }),
+  quality: jsonb("quality").$type<Record<string, unknown>>().default({}).notNull(),
+  eligible: boolean("eligible").default(false).notNull(),
+  reasons: jsonb("reasons").$type<string[]>().default([]).notNull(),
+  computedAt: timestamp("computed_at").defaultNow().notNull(),
+});

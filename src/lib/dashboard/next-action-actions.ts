@@ -1,11 +1,12 @@
 "use server";
-import { eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
 import { nextActionPreferences } from "@/lib/db/schema";
 import { requireEditor } from "@/lib/websites/require-editor";
 import { getNextActions } from "./next-actions";
+import { NUDGE_KEY_PREFIX } from "./publishing-nudge-state";
 
 export async function snoozeNextAction(websiteId: string, form: FormData): Promise<void> {
   const guard = await requireEditor(z.string().uuid().parse(websiteId));
@@ -25,6 +26,10 @@ export async function snoozeNextAction(websiteId: string, form: FormData): Promi
 export async function restoreNextActions(websiteId: string): Promise<void> {
   const guard = await requireEditor(z.string().uuid().parse(websiteId));
   if (!guard.ok) throw new Error(guard.error);
-  await db.delete(nextActionPreferences).where(eq(nextActionPreferences.websiteId, websiteId));
+  // Restores postponed next actions only: the publishing reminder's rows (publishing-nudge-state.ts) stay.
+  await db.delete(nextActionPreferences).where(and(
+    eq(nextActionPreferences.websiteId, websiteId),
+    sql`left(${nextActionPreferences.taskKey}, ${NUDGE_KEY_PREFIX.length}) <> ${NUDGE_KEY_PREFIX}`,
+  ));
   revalidatePath("/dashboard");
 }

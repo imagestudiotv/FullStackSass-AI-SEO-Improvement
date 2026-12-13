@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { articles, spendReservations } from "@/lib/db/schema";
 import type { Executor } from "@/lib/billing/spend-quota";
 import { articlePace, DAY_MS, dayIndex, paceWindowStart, utcDayStart, type ArticlePace } from "@/lib/keywords/cadence";
+import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
 import { dailyCapFor } from "@/lib/publishing/daily-cap";
 import { articleAllowanceKey, articleAllowanceRule } from "@/lib/usage";
 
@@ -92,7 +93,9 @@ export async function paceFor(websiteId: string, now: Date = new Date(), executo
   if (!allowance.ok) return null;
   const window = allowance.rule.window;
   const day = "since" in window ? dayIndex(window.since, now) : 0;
-  return { ...articlePace({ free: allowance.free, perMonth: allowance.perMonth }, day), free: allowance.free };
+  // On Free, the 3-article flow's switch (lib/plans/free-flow.ts): one a day, its own rules deciding which day.
+  const freeFlow = allowance.free ? await freeFlowEnabled(executor) : false;
+  return { ...articlePace({ free: allowance.free, perMonth: allowance.perMonth, freeFlow }, day), free: allowance.free };
 }
 
 /** How many articles may be started now, with what decided it. */

@@ -6,25 +6,32 @@ import { Icon } from "@/components/network/icon";
 import { ProfileForm } from "@/components/network/profile-form";
 import { requireSession } from "@/lib/auth-guard";
 import { forceNofollowEnabled } from "@/lib/club/dofollow";
-import { EDIT_PROFILE_PATH, isDofollow, profilePath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, isDofollow, linkFollowed, profilePath } from "@/lib/club/links";
 import { ownedProfiles } from "@/lib/club/ownership";
 import { LINK_BOOST_PATH } from "@/lib/club/pay-config";
+import { reframeSource } from "@/lib/club/profile-crop";
 import { profileMedia } from "@/lib/club/profile-data";
+import { proState } from "@/lib/club/pro";
 import { getProfileByHandle } from "@/lib/club/profiles";
 import { getContacts } from "@/lib/club/showcase";
-import { formatLinks } from "@/lib/club/socials";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
+import { storedImagePath } from "@/lib/images/storage";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 import { siteUrl } from "@/lib/site-url";
 
 import "@/components/network/network.css";
+import "@/components/network/network-dec12.css";
 import "@/components/network/profile.css";
 
 /**
- * /network/profile - edit one's Network profile(s), hide or show them, and
- * see the website link's state (dofollow by plan, purchase or badge, or
- * nofollow and how to change it). One profile per website; ?id= picks one.
+ * /network/profile - edit one's Network profile(s): the logo and cover
+ * (with the reframe editor, 12 Dec 2026), the details, the additional
+ * website pages and the social network links; hide or show them; and see
+ * the website link's state (dofollow by plan, purchase, badge or as one of
+ * RepGet's own, or nofollow and how to change it). One profile per website;
+ * ?id= picks one.
  */
 export const dynamic = "force-dynamic";
 
@@ -57,9 +64,21 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
     );
   }
 
-  const [forced, contacts, media] = await Promise.all([forceNofollowEnabled(), getContacts(profile.id), profileMedia(profile.id)]);
-  const dofollow = isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced);
-  const linkState = forced
+  const [forced, contacts, media, pro] = await Promise.all([
+    forceNofollowEnabled(),
+    getContacts(profile.id),
+    profileMedia(profile.id),
+    proState(profile.id)
+      .then((state) => state.pro)
+      .catch(() => false),
+  ]);
+  const own = isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced);
+  // RepGet's own host and team profiles are always followed (lib/club/links.ts profileLinkRel): the chip says what the link is.
+  const internal = !own && linkFollowed(own, profile.websiteUrl, profile.team, forced);
+  const dofollow = own || internal;
+  const linkState = internal
+    ? DEC12_NETWORK_COPY[locale].dofollow.team
+    : forced
     ? copy.edit.linkForced
     : !dofollow
       ? copy.edit.linkNone
@@ -118,8 +137,17 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
                   category: profile.category ?? "",
                   country: profile.country ?? "",
                   email: contacts?.email ?? "",
-                  links: formatLinks(media.links),
                 }}
+                links={media.links}
+                socials={media.socials}
+                pro={pro}
+                images={{
+                  logoUrl: profile.logoUrl ?? null,
+                  coverUrl: media.coverUrl,
+                  logoSource: reframeSource(profile.id, { shown: profile.logoUrl, kept: media.logoSourceUrl, crop: media.logoCrop }, storedImagePath),
+                  coverSource: reframeSource(profile.id, { shown: media.coverUrl, kept: media.coverSourceUrl, crop: media.coverCrop }, storedImagePath),
+                }}
+                extra={DEC12_NETWORK_COPY[locale]}
                 copy={{
                   ...PROFILE_COPY[locale].edit,
                   handle: copy.edit.handle,

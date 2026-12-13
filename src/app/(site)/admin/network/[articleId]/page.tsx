@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { getReviewArticle } from "@/lib/admin/network";
 import { readResearch } from "@/lib/articles/research-types";
 import { reviewHash } from "@/lib/articles/review";
+import { openReplacement } from "@/lib/backlinks/v2/replacements";
 import { db } from "@/lib/db";
 import { articles } from "@/lib/db/schema";
 import { ReviewWorkspace } from "./review-workspace";
@@ -18,14 +19,17 @@ export const metadata = { title: "Article review" };
  */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function AdminNetworkArticlePage({ params }: PageProps<"/admin/network/[articleId]">) {
+export default async function AdminNetworkArticlePage({ params, searchParams }: PageProps<"/admin/network/[articleId]">) {
   const { articleId } = await params;
   if (!UUID.test(articleId)) notFound();
   const review = await getReviewArticle(articleId);
   if (!review) notFound();
+  // Opened from Backlink matching v2's replacement queue (?replaces=<the removed placement>); getReviewArticle required an administrator.
+  const { replaces } = await searchParams;
+  const replacing = review.matching && typeof replaces === "string" && UUID.test(replaces) ? await openReplacement(replaces) : null;
   return (
     <>
-      <ReviewWorkspace review={review} />
+      <ReviewWorkspace review={review} replacing={replacing} />
       <ResearchCheck articleId={articleId} />
     </>
   );

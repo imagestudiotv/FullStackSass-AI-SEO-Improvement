@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeedPost } from "@/lib/club/feed";
 import type { ClubCard, ClubProfilePage } from "@/lib/club/profiles";
 import type { ClubViewer } from "@/lib/club/viewer";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 
 /**
@@ -27,6 +28,7 @@ const data = vi.hoisted(() => ({
   admin: false,
   sponsored: [] as unknown[],
   post: null as unknown,
+  links: [] as { label: string; url: string }[],
 }));
 
 vi.mock("next/link", async () => {
@@ -90,7 +92,7 @@ vi.mock("./pay/profile-extras", () => ({ ProfileExtras: () => null }));
 // The profile stream's actions and reads (lib/club/profile-rules.test.ts and club.test.ts test them): empty here.
 vi.mock("@/lib/club/profile-actions", () => ({}));
 vi.mock("@/lib/club/pay-actions", () => ({}));
-vi.mock("@/lib/club/profile-data", () => ({ profileMedia: async () => ({ coverUrl: null, socials: {}, links: [] }), profileTotals: async () => new Map() }));
+vi.mock("@/lib/club/profile-data", () => ({ profileMedia: async () => ({ coverUrl: null, socials: {}, links: data.links }), profileTotals: async () => new Map() }));
 vi.mock("@/lib/club/feedback", () => ({ listFeedback: async () => [], feedbackCounts: async () => new Map() }));
 vi.mock("@/lib/club/showcase", () => ({ getContacts: async () => null, listShowcase: async () => [], showcaseActive: async () => false }));
 vi.mock("@/lib/club/pro", () => ({ proState: async () => ({ pro: false, source: null, until: null }) }));
@@ -153,6 +155,7 @@ const render = async (element: Promise<ReactElement>) => renderToStaticMarkup(aw
 
 beforeEach(() => {
   data.viewer = VISITOR;
+  data.links = [];
   data.posts = [];
   data.directory = { total: 0, entries: [] };
   data.profile = null;
@@ -169,8 +172,16 @@ describe("the feed", () => {
     data.posts = [1, 2, 3, 4, 5, 6].map((n) => post(n, n === 1 ? { linkUrl: "https://example.org/page" } : {}));
     data.ad = createElement("ins", { className: "adsbygoogle" });
     const html = await render(FeedPage({ locale: "en", search: {} }));
-    expect(html).toContain("Get discovered.");
-    expect(html).toContain('href="/sign-up?source=network"');
+    // The join card (Daniel, 12 Dec 2026: repget-network-sidebar-redesign-v3.html .rg-join).
+    expect(html).toContain('<section class="rg-join" aria-labelledby="rg-join-title">');
+    expect(html).toContain("Your business deserves to be discovered.");
+    expect(html).toContain('<a class="rg-join__cta" href="/sign-up?source=network">Create my free profile');
+    expect(html).toContain("Free. No subscription required.");
+    expect(html).not.toContain("registration-panel");
+    // The visitor's phone bar: Feed, Explore, Join free, Search, Sign in.
+    expect(html).toContain('<nav class="mobile-nav guest-mobile-nav"');
+    for (const text of ["Join free", "Sign in"]) expect(html).toContain(text);
+    expect(html).toContain('<a href="/sign-up?source=network" class="join">');
     expect(html).toContain("Start a post");
     expect(html).toContain('href="/network/trending?topic=Growth"');
     expect(html).toContain("Business 6");
@@ -217,7 +228,8 @@ describe("the feed", () => {
     expect(html).toContain('href="/network/messages"');
     expect(html).toContain("Nothing in this feed yet");
     expect(html).toContain('href="/network/explore"');
-    expect(html).not.toContain("Get discovered.");
+    expect(html).not.toContain("rg-join");
+    expect(html).not.toContain("guest-mobile-nav");
   });
 
   it("puts a promoted post under the composer, labelled, in place of Follow, with sponsored links", async () => {
@@ -242,13 +254,15 @@ describe("the feed", () => {
     expect(html).toContain('class="post-background-card social-bg-post" style="background:linear-gradient(145deg,#f65c39,#c91d58)"');
     expect(html).toContain('<div class="bg-copy">Big news #Launch</div>');
     expect(html).toContain('href="/network/trending?topic=Launch"');
-    expect(html).toContain('src="https://cdn.example/a.webp" alt="Attached post image"');
+    expect(html).toContain('class="post-visual rgn-gallery rgn-gallery-single"');
+    expect(html).toMatch(/<img src="https:\/\/cdn\.example\/a\.webp"[^>]* alt="Attached post image"/);
     expect(html).toContain('<video class="feed-video" src="https://cdn.example/v.mp4" controls="" playsInline="" preload="metadata">');
   });
 
   it("is in the page's language", async () => {
     const html = await render(FeedPage({ locale: "it", search: {} }));
-    expect(html).toContain(NETWORK_COPY.it.join.titleLine);
+    expect(html).toContain(DEC12_NETWORK_COPY.it.join.title);
+    expect(html).toContain(DEC12_NETWORK_COPY.it.join.cta);
     expect(html).toContain('href="/it/network/explore"');
   });
 });
@@ -278,32 +292,15 @@ describe("a post's discussion page", () => {
   });
 });
 
-describe("Explore's invite banner (Daniel's mockup, 2026-12-08)", () => {
-  it("opens the member's own invitation dialog: /network/join/<handle>, never ?ref=", async () => {
+describe("Explore without the invite banner (Daniel, 12 Dec 2026)", () => {
+  it("shows no invite banner to members or visitors", async () => {
     data.viewer = MEMBER;
-    const html = await render(ExplorePage({ locale: "en", search: {} }));
-    expect(html).toContain('<section class="rg-invite-banner" aria-labelledby="rg-banner-title">');
-    expect(html).toContain("Your next connection starts here.");
-    expect(html).toContain("Discover new businesses, build relationships and grow together.");
-    expect(html).toContain('href="/network/explore?invite=1" aria-haspopup="dialog" aria-controls="rg-invite-dialog"');
-    expect(html).toContain('<dialog class="rg-dialog" id="rg-invite-dialog"');
-    expect(html).toContain('value="https://www.repget.com/network/join/my-shop"');
-    expect(html).not.toContain("?ref=");
-    for (const text of ["Invite a business", "Good connections.", "Greater opportunities.", "Your invitation link", "Copy link", "Share your invitation", "LinkedIn", "Facebook", "WhatsApp", "Email", "you earn 100 reputation and 5 promotional credits"]) expect(html).toContain(text);
-    expect(html).toContain("https://www.linkedin.com/sharing/share-offsite/?url=https%3A%2F%2Fwww.repget.com%2Fnetwork%2Fjoin%2Fmy-shop");
-    // The old banner's search button is gone (Search Network stays in the menu).
-    expect(html).not.toContain("Find people &amp; businesses");
-  });
-
-  it("sends a visitor to sign-up and a member without a visible profile to their profile", async () => {
+    const member = await render(ExplorePage({ locale: "en", search: {} }));
+    expect(member).not.toContain("rg-invite-banner");
+    expect(member).not.toContain("rg-invite-dialog");
     const visitor = await render(ExplorePage({ locale: "it", search: {} }));
-    expect(visitor).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/sign-up?source=network">');
-    expect(visitor).not.toContain("rg-invite-dialog");
-    data.viewer = { ...MEMBER, profiles: [{ ...OWNED, visibility: "hidden" as const }], acting: { ...OWNED, visibility: "hidden" as const } };
-    const hidden = await render(ExplorePage({ locale: "en", search: {} }));
-    expect(hidden).toContain('<a class="rg-invite-cta" id="rg-open-invite" href="/network/profile">');
-    data.viewer = { ...MEMBER, profiles: [], acting: null };
-    expect(await render(ExplorePage({ locale: "en", search: {} }))).toContain('href="/network/profile"');
+    expect(visitor).not.toContain("rg-invite-banner");
+    expect(visitor).not.toContain("rg-invite-cta");
   });
 });
 
@@ -395,6 +392,24 @@ describe("a profile", () => {
     // The badge's dofollow is a link spotlight (a sparkle mark).
     expect(html).toContain("link-spotlight");
     expect(html).toContain('class="spotlight-mini" title="Network badge link spotlight"');
+  });
+
+  it("names each extra website page, with its short path; pages on the profile's site follow its link state (12 Dec 2026)", async () => {
+    data.profile = page({ dofollowSource: "badge", dofollowUntil: new Date(Date.now() + 86_400_000) });
+    data.links = [
+      { label: "Film production", url: "https://biz3.com/film-production" },
+      { label: "Partner", url: "https://partner.example/about" },
+    ];
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    expect(html).toMatch(/<a class="textlink" href="https:\/\/biz3\.com\/film-production" target="_blank" rel="noopener">Film production/);
+    expect(html).toContain("/film-production</span>");
+    expect(html).toMatch(/<a class="textlink" href="https:\/\/partner\.example\/about" target="_blank" rel="nofollow ugc noopener">Partner/);
+    expect(html).toContain("partner.example/about</span>");
+  });
+
+  it("is a 404 for a profile the Network no longer lists (its workspace has no one left)", async () => {
+    data.profile = page({ listed: false });
+    await expect(render(ProfilePage({ locale: "en", handle: "biz-3" }))).rejects.toThrow("NOT_FOUND");
   });
 
   it("shows a visitor the tabs, the fallbacks, Contact, Socials and Feedback", async () => {

@@ -39,6 +39,12 @@ export type ScheduleOptions = {
    * sat overdue (production, 1 Dec 2026).
    */
   perDay?: number | null;
+  /**
+   * The Free 3-article flow (lib/plans/free-flow.ts): about thirty titles
+   * from Free's ten search terms, so a keyword may be planned again with a
+   * different angle (repeatSlots) once every keyword has its first article.
+   */
+  repeatKeywords?: boolean;
 };
 
 const SCHEMA = {
@@ -88,6 +94,13 @@ Rules:
   three rewordings of one article. Two titles that would produce the same
   article are a failure.
 - ${NO_DASH_RULE}`;
+
+/**
+ * Said only when keywords are listed more than once (repeatKeywords): one
+ * article per LISTING, each a different angle, so a repeated keyword does
+ * not come back as the same article.
+ */
+const REPEAT_NOTE = `Some keywords are listed more than once. Return one article per listing, in the order given, with the same targetKeyword each time - and give every listing of a keyword a clearly different angle (a how-to, a cost guide, a comparison, mistakes to avoid, a checklist...). Two listings of one keyword must never produce the same article.`;
 
 /**
  * Fills consecutive days, several per day where the plan allows it.
@@ -290,6 +303,26 @@ export function dealSlots(clusters: KeywordCluster[], limit: number, professiona
   return out;
 }
 
+/** How many titles one keyword may get when keywords are repeated (ScheduleOptions.repeatKeywords). */
+export const MAX_ANGLES_PER_KEYWORD = 3;
+
+/**
+ * The slots dealt again, in the same order, up to `limit`: each keyword
+ * comes back for another angle once every keyword has had its turn, at most
+ * MAX_ANGLES_PER_KEYWORD times in all.
+ */
+export function repeatSlots<T>(slots: readonly T[], limit: number, maxPerKeyword = MAX_ANGLES_PER_KEYWORD): T[] {
+  if (slots.length === 0) return [];
+  const out = slots.slice(0, limit);
+  for (let pass = 1; pass < maxPerKeyword && out.length < limit; pass += 1) {
+    for (const slot of slots) {
+      if (out.length >= limit) break;
+      out.push(slot);
+    }
+  }
+  return out;
+}
+
 /** Every cluster's keywords dealt round-robin (see below), up to `max`. */
 function roundRobin(clusters: KeywordCluster[], max: number): Slot[] {
   const slots: Slot[] = [];
@@ -375,7 +408,9 @@ export async function planCalendar(
    * revisited once every other topic has had a slot at that depth, and never
    * beyond the keywords it actually holds.
    */
-  const slots = dealSlots(clusters, limit, schedule.professional);
+  const dealt = dealSlots(clusters, limit, schedule.professional);
+  const slots = schedule.repeatKeywords ? repeatSlots(dealt, limit) : dealt;
+  const repeated = slots.length > dealt.length;
 
   if (slots.length === 0) return [];
 
@@ -444,6 +479,7 @@ export async function planCalendar(
           role: "user",
           content: [
             slots.map((slot) => `${slot.keyword} (topic: ${slot.cluster.name})`).join("\n"),
+            repeated ? REPEAT_NOTE : "",
             existingSection(schedule.existingTitles ?? []),
             dashRuleFor(schedule.language),
           ]
@@ -482,16 +518,20 @@ export async function planCalendar(
   const raw = Array.isArray(parsed.articles) ? parsed.articles : [];
 
   const byKeyword = new Map<string, string>();
+  /** With repeated keywords: every title the model gave a keyword, in its order, one per listing. */
+  const angles = new Map<string, string[]>();
   for (const item of raw) {
     if (typeof item !== "object" || item === null) continue;
     const { title, targetKeyword } = item as Record<string, unknown>;
     if (typeof title !== "string" || typeof targetKeyword !== "string")
       continue;
-    byKeyword.set(
-      targetKeyword.trim().toLowerCase(),
-      // Of the model's titles only: a search term keeps its own hyphens.
-      cleanDashes(title.trim(), { kind: "title", language: schedule.language }).slice(0, 200),
-    );
+    // Of the model's titles only: a search term keeps its own hyphens.
+    const cleaned = cleanDashes(title.trim(), { kind: "title", language: schedule.language }).slice(0, 200);
+    byKeyword.set(targetKeyword.trim().toLowerCase(), cleaned);
+    if (repeated) {
+      const key = targetKeyword.trim().toLowerCase();
+      angles.set(key, [...(angles.get(key) ?? []), cleaned]);
+    }
   }
 
   const dates = scheduleDates(slots.length, new Date(), schedule);
@@ -506,8 +546,45 @@ export async function planCalendar(
    * title — a keyword is at least unique to its slot and describes what the
    * article is about.
    */
+  if (repeated) return withAngles(slots, dealt.length, angles, intentByTerm, schedule);
+
   return slots.map((slot, index) => ({
     title: byKeyword.get(slot.keyword.toLowerCase()) ?? slot.keyword,
+    targetKeyword: slot.keyword,
+    intent: intentByTerm.get(slot.keyword) ?? null,
+    clusterName: slot.cluster.name,
+    scheduledFor: dates[index],
+  }));
+}
+
+/**
+ * The plan when keywords repeat (ScheduleOptions.repeatKeywords): each
+ * listing of a keyword takes the next of the titles the model gave it. A
+ * keyword's first listing falls back to the keyword as always; a repeat with
+ * no title of its own is left out, rather than planned twice under one name.
+ * Dates are laid out over what is kept.
+ */
+export function withAngles(
+  slots: readonly Slot[],
+  firstPass: number,
+  angles: Map<string, string[]>,
+  intentByTerm: Map<string, string>,
+  schedule: ScheduleOptions,
+  from: Date = new Date(),
+): PlannedArticle[] {
+  const taken = new Map<string, number>();
+  const kept: { slot: Slot; title: string }[] = [];
+  slots.forEach((slot, index) => {
+    const key = slot.keyword.toLowerCase();
+    const turn = taken.get(key) ?? 0;
+    taken.set(key, turn + 1);
+    const title = angles.get(key)?.[turn];
+    if (title) kept.push({ slot, title });
+    else if (index < firstPass) kept.push({ slot, title: slot.keyword });
+  });
+  const dates = scheduleDates(kept.length, from, schedule);
+  return kept.map(({ slot, title }, index) => ({
+    title,
     targetKeyword: slot.keyword,
     intent: intentByTerm.get(slot.keyword) ?? null,
     clusterName: slot.cluster.name,

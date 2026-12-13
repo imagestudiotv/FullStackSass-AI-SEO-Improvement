@@ -2,7 +2,9 @@ import "server-only";
 
 import sharp from "sharp";
 
-import { deleteArticleImage, isImageStorageConfigured, storeArticleImage } from "@/lib/images/storage";
+import { deleteArticleImage, isImageStorageConfigured, readStoredFile, storeArticleImage, storedImagePath } from "@/lib/images/storage";
+
+import { cleanCrop, CROP_ASPECT, defaultCrop, PROFILE_SOURCE_MAX_WIDTH, type CropRect } from "./profile-crop";
 
 /**
  * A profile's own pictures (the design's profileImageModal and the
@@ -60,4 +62,94 @@ export async function dropProfileImage(profileId: string, url: string | null | u
   } catch (error) {
     console.error("[club] an old profile picture could not be deleted", error);
   }
+}
+
+/* ------------------------------------------------------------------------- */
+/* Reframing (Daniel, 12 Dec 2026: "the cover can't be reframed"): the        */
+/* original is kept (WebP, at most 2880 px wide) with the crop chosen in the  */
+/* editor (lib/club/profile-crop.ts), and the shown logo / cover is cut from  */
+/* it here - on upload, and again on "Reposition" without a new upload.       */
+/* ------------------------------------------------------------------------- */
+
+/** The upload's limit: the browser sends the original already shrunk to 2880 px wide, so this is generous and stays under Vercel's 4.5 MB. */
+export const PROFILE_SOURCE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
+
+/** The kept original: upright, metadata dropped, at most PROFILE_SOURCE_MAX_WIDTH wide, WebP; with its size. */
+export async function encodeProfileSource(data: Buffer): Promise<{ data: Buffer; width: number; height: number }> {
+  const { data: out, info } = await sharp(data, { animated: false, failOn: "error" })
+    .rotate()
+    .resize({ width: PROFILE_SOURCE_MAX_WIDTH, withoutEnlargement: true })
+    .webp({ quality: 85, alphaQuality: 100 })
+    .toBuffer({ resolveWithObject: true });
+  return { data: out, width: info.width, height: info.height };
+}
+
+/** The shown logo (512 square) or cover (1440 x 320) cut from the original with the crop. */
+export async function cropProfileImage(source: Buffer, kind: "logo" | "cover", crop: CropRect): Promise<Buffer> {
+  const size = PROFILE_IMAGE_SIZES[kind];
+  // The kept original is already upright with no EXIF (encodeProfileSource), so the crop applies as drawn.
+  return sharp(source, { animated: false })
+    .extract({ left: crop.x, top: crop.y, width: crop.width, height: crop.height })
+    .resize(size.width, size.height, { fit: "cover" })
+    .webp({ quality: 84, alphaQuality: 100 })
+    .toBuffer();
+}
+
+/** The picture's size (for checking a crop against it). */
+export async function imageSize(data: Buffer): Promise<{ width: number; height: number }> {
+  const meta = await sharp(data, { animated: false }).metadata();
+  // .rotate() does not change metadata's numbers: an EXIF-turned picture swaps them.
+  const turned = (meta.orientation ?? 1) >= 5;
+  return { width: (turned ? meta.height : meta.width) ?? 0, height: (turned ? meta.width : meta.height) ?? 0 };
+}
+
+export type FramedImage = { url: string; sourceUrl: string; crop: CropRect };
+
+/**
+ * A new logo or cover from an upload: the original kept, the crop checked
+ * (the largest centred one when none came), the shown picture cut and both
+ * stored under network/<profile id>/, cached for a year (new names each time).
+ */
+export async function storeFramedProfileImage(profileId: string, kind: "logo" | "cover", file: unknown, rawCrop: unknown): Promise<{ ok: true; image: FramedImage } | { ok: false; error: ImageError }> {
+  if (!isImageStorageConfigured()) return { ok: false, error: "storage" };
+  if (!(file instanceof File) || file.size === 0) return { ok: false, error: "read" };
+  if (!UPLOAD_TYPES.includes(file.type)) return { ok: false, error: "type" };
+  if (file.size > PROFILE_SOURCE_UPLOAD_MAX_BYTES) return { ok: false, error: "size" };
+  let source: { data: Buffer; width: number; height: number };
+  let shown: Buffer;
+  let crop: CropRect;
+  try {
+    source = await encodeProfileSource(Buffer.from(await file.arrayBuffer()));
+    const aspect = CROP_ASPECT[kind];
+    crop = cleanCrop(rawCrop, source.width, source.height, aspect) ?? defaultCrop(source.width, source.height, aspect);
+    shown = await cropProfileImage(source.data, kind, crop);
+  } catch {
+    return { ok: false, error: "read" };
+  }
+  const options = { cacheControl: String(365 * 24 * 60 * 60) };
+  const sourceUrl = await storeArticleImage("network", profileId, source.data, "image/webp", `${kind}-original`, options);
+  const url = await storeArticleImage("network", profileId, shown, "image/webp", kind, options);
+  return { ok: true, image: { url, sourceUrl, crop } };
+}
+
+/** "Reposition": the shown picture cut again from the kept original (or, for one uploaded before originals were kept, from itself). */
+export async function reframeProfileImage(profileId: string, kind: "logo" | "cover", sourceUrl: string, rawCrop: unknown): Promise<{ ok: true; url: string; crop: CropRect } | { ok: false; error: ImageError }> {
+  if (!isImageStorageConfigured()) return { ok: false, error: "storage" };
+  const path = storedImagePath(sourceUrl);
+  if (!path || path.includes("..") || !path.startsWith(`network/${profileId}/`)) return { ok: false, error: "read" };
+  const stored = await readStoredFile(path, 20 * 1024 * 1024);
+  if (!stored?.data) return { ok: false, error: "read" };
+  let shown: Buffer;
+  let crop: CropRect;
+  try {
+    const size = await imageSize(stored.data);
+    const cleaned = cleanCrop(rawCrop, size.width, size.height, CROP_ASPECT[kind]);
+    if (!cleaned) return { ok: false, error: "read" };
+    crop = cleaned;
+    shown = await cropProfileImage(stored.data, kind, crop);
+  } catch {
+    return { ok: false, error: "read" };
+  }
+  const url = await storeArticleImage("network", profileId, shown, "image/webp", kind, { cacheControl: String(365 * 24 * 60 * 60) });
+  return { ok: true, url, crop };
 }

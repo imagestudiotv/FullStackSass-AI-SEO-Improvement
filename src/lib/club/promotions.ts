@@ -7,6 +7,7 @@ import { clubPosts, clubProfiles, clubPromotions } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { feedPostColumns, toFeedPost, type FeedPost } from "./feed";
+import { listedProfileSql } from "./listing";
 import { CLUB_PRODUCTS, type ClubProductId, type PromotionLabel } from "./pay-config";
 import { card, cardColumns, type ClubCard } from "./profiles";
 import { promotionWindow } from "./promotion-rules";
@@ -40,7 +41,7 @@ export async function sponsoredProfiles(limit: number, executor: Executor = db, 
     .select({ ...cardColumns, label: clubPromotions.label })
     .from(clubPromotions)
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubPromotions.profileId))
-    .where(and(liveAt(now), inArray(clubPromotions.kind, [...PROFILE_KINDS]), eq(clubProfiles.visibility, "visible")))
+    .where(and(liveAt(now), inArray(clubPromotions.kind, [...PROFILE_KINDS]), eq(clubProfiles.visibility, "visible"), listedProfileSql))
     .orderBy(sql`md5(${clubPromotions.id}::text || ${hourOf(now)})`)
     .limit(limit * 4);
   const seen = new Set<string>();
@@ -93,6 +94,7 @@ export async function sponsoredPosts(limit: number, executor: Executor = db, now
         isNull(clubPosts.removedAt),
         isNull(clubPosts.deletedAt),
         eq(clubProfiles.visibility, "visible"),
+        listedProfileSql,
       ),
     )
     .orderBy(sql`md5(${clubPromotions.id}::text || ${hourOf(now)})`)

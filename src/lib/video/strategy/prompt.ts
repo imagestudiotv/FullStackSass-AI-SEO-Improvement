@@ -52,6 +52,8 @@ export const ideaSchema = z.object({
       cta: z.string(),
       caption: z.string(),
       hashtags: z.array(z.string()),
+      /** A Pin's alt text (2026-12-12): what the cover or first slide shows. Optional, so older answers still parse. */
+      altText: z.string().nullable().optional(),
       why: z.string().nullable(),
       techniques: z.array(z.enum(VIRAL_TECHNIQUES)),
       visualHook: z.object({ type: z.enum(HOOK_TYPES), clip: z.string() }).nullable(),
@@ -254,7 +256,7 @@ export function systemPrompt(input: IdeaInput): string {
   const editorial = input.slots.some((slot) => slot.direction === "editorial" && !slot.pov);
   return `You plan and write short vertical social videos (TikTok, Instagram Reels, YouTube Shorts, Facebook Reels, LinkedIn) and photo carousels for a business, from its website's public content and business profile. They must feel native to those platforms - made by a sharp creator, not a conventional advert - and genuinely different from each other: different situations, angles, hooks, pacing and visuals.
 
-Write exactly ${input.count} ideas, one per slot below, in the order given. Write every customer-facing text (title, hook, points, proof, cta, caption, hashtags, why, overlays, reactions, claims) in ${input.language}${input.language === "Romanian" ? " (română, with correct diacritics: ă, â, î, ș, ț)" : ""}. Only scenes[].query is in English.
+Write exactly ${input.count} ideas, one per slot below, in the order given. Write every customer-facing text (title, hook, points, proof, cta, caption, hashtags, altText, why, overlays, reactions, claims) in ${input.language}${input.language === "Romanian" ? " (română, with correct diacritics: ă, â, î, ș, ț)" : ""}. Only scenes[].query is in English.
 
 ${CORE_PROTECTIONS}
 
@@ -281,6 +283,7 @@ EACH IDEA:
 - "proof": one line that makes it credible: a fact from the material or what the business does.
 - "cta": the closing line without a link${s.includeCta ? (s.defaultCta ? `, in the spirit of the business's default call to action: "${s.defaultCta.replace(/"/g, "'")}"` : "") : " (a soft one: the business shows its own only on some videos)"}.
 - "caption": the post text: 1-3 short sentences that add value, conversational, at most one emoji, no links. "hashtags": 3-5 relevant ones without "#" (never #trending or #viral).
+- "altText": one plain sentence (at most 300 characters) in ${input.language} describing what the cover or the first slide shows - the scene, people and objects, and any big words on screen - for people who use screen readers. No hashtags, no links, no "image of".
 - "why": viral ideas only (else null): one sentence on why it could perform well, never a guarantee.
 - "techniques": the slot's techniques this idea really uses (viral only, else []).
 - "visualHook": only for a slot with a hook technique (VISUAL HOOK above); null for every other idea.

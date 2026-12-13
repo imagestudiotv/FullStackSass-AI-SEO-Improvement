@@ -1,0 +1,258 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+/** Website improvement opportunities: the pure parts (no database, no network, no real AI call). */
+
+const ai = vi.hoisted(() => ({ create: vi.fn(), configured: true }));
+vi.mock("@/lib/ai/client", () => ({
+  anthropic: { beta: { messages: { create: ai.create } } },
+  isAiConfigured: () => ai.configured,
+  MODELS: { GENERATION: "claude-opus-5-5" },
+}));
+vi.mock("@/lib/usage", () => ({ llmCostUsd: () => 0.0612 }));
+
+import { DEFAULT_BRAND } from "./detect/brand";
+import { eligibility, mayEmail, pickToday, type Candidate } from "./eligibility";
+import { parsePitch, writePitch, type PitchInput } from "./ai";
+import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
+import { normalizePageUrl, opportunitySignature } from "./signature";
+import { improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS } from "./shared";
+import { escapeHtml, injectionScript, previewSpecSchema, sectionHtml, standalonePage } from "./templates";
+import { checkImageToken, checkRenderToken, imageToken, renderToken } from "./tokens";
+
+const NOW = new Date("2026-12-12T08:00:00Z");
+const DAY = 86_400_000;
+
+describe("signature", () => {
+  it("is the same for the same finding on the same page, whatever the address's form", () => {
+    expect(normalizePageUrl("https://WWW.Example.test/Services/?utm_source=x#top")).toBe(normalizePageUrl("https://www.example.test/Services"));
+    const a = opportunitySignature("no_faq", "https://www.example.test/", "no_faq");
+    expect(a).toBe(opportunitySignature("no_faq", "https://www.example.test", "no_faq"));
+    expect(a).toHaveLength(40);
+    expect(a).not.toBe(opportunitySignature("no_blog", "https://www.example.test/", "no_blog"));
+    expect(opportunitySignature("stale_blog", "https://a.test/", "stale_blog:2026-01-01")).not.toBe(opportunitySignature("stale_blog", "https://a.test/", "stale_blog:2026-03-01"));
+  });
+});
+
+describe("eligibility", () => {
+  const base: Candidate = {
+    websiteId: "w1",
+    organizationId: "o1",
+    plan: "paid",
+    createdAt: new Date(NOW.getTime() - 30 * DAY),
+    crawlCompleted: true,
+    lastRunAt: null,
+    lastOpportunityAt: null,
+    optedOut: false,
+  };
+
+  it("takes paid, trial and Free websites once their first crawl is done", () => {
+    expect(eligibility(base, NOW)).toEqual({ eligible: true });
+    expect(eligibility({ ...base, plan: "trial" }, NOW).eligible).toBe(true);
+    expect(eligibility({ ...base, plan: "free" }, NOW).eligible).toBe(true);
+  });
+
+  it("refuses with a reason", () => {
+    expect(eligibility({ ...base, optedOut: true }, NOW)).toEqual({ eligible: false, reason: "opted_out" });
+    expect(eligibility({ ...base, plan: "none" }, NOW)).toEqual({ eligible: false, reason: "plan" });
+    expect(eligibility({ ...base, crawlCompleted: false }, NOW)).toEqual({ eligible: false, reason: "no_crawl" });
+    expect(eligibility({ ...base, createdAt: new Date(NOW.getTime() - DAY) }, NOW)).toEqual({ eligible: false, reason: "too_new" });
+    expect(eligibility({ ...base, plan: "free", lastRunAt: new Date(NOW.getTime() - 60 * DAY) }, NOW)).toEqual({ eligible: false, reason: "free_done" });
+    expect(eligibility({ ...base, lastRunAt: new Date(NOW.getTime() - 3 * DAY) }, NOW)).toEqual({ eligible: false, reason: "recent" });
+    expect(eligibility({ ...base, lastRunAt: new Date(NOW.getTime() - 20 * DAY) }, NOW).eligible).toBe(true);
+  });
+
+  it("picks the longest unseen first, up to the day's limit", () => {
+    const list: Candidate[] = [
+      { ...base, websiteId: "seen-recently", lastRunAt: new Date(NOW.getTime() - 15 * DAY) },
+      { ...base, websiteId: "never" },
+      { ...base, websiteId: "seen-long-ago", lastRunAt: new Date(NOW.getTime() - 40 * DAY) },
+      { ...base, websiteId: "not-eligible", plan: "none" },
+    ];
+    expect(pickToday(list, NOW, 2).map((c) => c.websiteId)).toEqual(["never", "seen-long-ago"]);
+    expect(pickToday(list, NOW, 0)).toEqual([]);
+  });
+
+  it("emails a website at most once every seven days", () => {
+    expect(mayEmail(null, NOW)).toBe(true);
+    expect(mayEmail(new Date(NOW.getTime() - 6 * DAY), NOW)).toBe(false);
+    expect(mayEmail(new Date(NOW.getTime() - 7 * DAY), NOW)).toBe(true);
+  });
+});
+
+describe("settings", () => {
+  it("defaults: the feature OFF, every kind on, no price, the default limit and cap", () => {
+    const settings = settingsFromRows([]);
+    expect(settings.enabled).toBe(false);
+    expect(OPPORTUNITY_KINDS.every((kind) => settings.kinds[kind])).toBe(true);
+    expect(OPPORTUNITY_KINDS.every((kind) => settings.prices[kind] === null)).toBe(true);
+    expect(settings.dailyLimit).toBe(DEFAULT_DAILY_LIMIT);
+    expect(settings.runCapCents).toBe(DEFAULT_RUN_CAP_CENTS);
+  });
+
+  it("reads the administrators' rows", () => {
+    const settings = settingsFromRows([
+      { key: "opportunities:enabled", value: 1 },
+      { key: "opportunities:kind:no_faq", value: 0 },
+      { key: "opportunities:price:no_blog", value: 290 },
+      { key: "opportunities:days:no_blog", value: 5 },
+      { key: "opportunities:price:no_contact", value: 150 },
+      { key: "opportunities:daily_limit", value: 5 },
+      { key: "opportunities:run_cap_cents", value: 30 },
+    ]);
+    expect(settings.enabled).toBe(true);
+    expect(settings.kinds.no_faq).toBe(false);
+    expect(settings.prices.no_blog).toEqual({ euros: 290, days: 5 });
+    expect(settings.prices.no_contact).toEqual({ euros: 150, days: null });
+    expect(settings.dailyLimit).toBe(5);
+    expect(settings.runCapCents).toBe(30);
+  });
+});
+
+describe("tokens", () => {
+  const saved = process.env.BETTER_AUTH_SECRET;
+  beforeEach(() => {
+    process.env.BETTER_AUTH_SECRET = "test-secret-not-real";
+  });
+  afterEach(() => {
+    process.env.BETTER_AUTH_SECRET = saved;
+  });
+
+  it("signs one picture of one opportunity", () => {
+    const token = imageToken("opp-1", "after")!;
+    expect(checkImageToken("opp-1", "after", token)).toBe(true);
+    expect(checkImageToken("opp-1", "before", token)).toBe(false);
+    expect(checkImageToken("opp-2", "after", token)).toBe(false);
+    expect(checkImageToken("opp-1", "after", `${token}x`)).toBe(false);
+  });
+
+  it("lets the render link live minutes only", () => {
+    const now = NOW.getTime();
+    const expires = Math.floor(now / 1000) + 300;
+    const token = renderToken("opp-1", expires)!;
+    expect(checkRenderToken("opp-1", expires, token, now)).toBe(true);
+    expect(checkRenderToken("opp-1", expires, token, now + 301_000)).toBe(false);
+    const tooFar = Math.floor(now / 1000) + 86_400;
+    expect(checkRenderToken("opp-1", tooFar, renderToken("opp-1", tooFar)!, now)).toBe(false);
+  });
+
+  it("signs nothing without a secret", () => {
+    delete process.env.BETTER_AUTH_SECRET;
+    expect(imageToken("opp-1", "after")).toBeNull();
+    expect(checkImageToken("opp-1", "after", "anything")).toBe(false);
+  });
+});
+
+describe("templates", () => {
+  const hostile = '<script>alert(1)</script>"onload="x';
+  const spec = previewSpecSchema.parse({
+    template: "faq",
+    title: hostile,
+    subtitle: "Answers",
+    items: [{ title: hostile, text: "<img src=x onerror=alert(1)>" }],
+    button: "Ask",
+    colors: { primary: "red;background:url(javascript:x)", accent: "#123456" },
+  });
+
+  it("escapes every word and refuses a colour that is not a hex", () => {
+    expect(escapeHtml(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
+    const html = sectionHtml(spec, DEFAULT_BRAND, "Preview");
+    expect(html).not.toContain("<script>");
+    expect(html).not.toContain("<img");
+    expect(html).toContain("&lt;script&gt;");
+    expect(html).toContain("Preview");
+    const page = standalonePage(spec, DEFAULT_BRAND, "Preview", "en");
+    expect(page).not.toContain("javascript:");
+    expect(page).not.toContain("<script>alert");
+  });
+
+  it("draws every kind's template", () => {
+    for (const kind of OPPORTUNITY_KINDS) {
+      const one = previewSpecSchema.parse({ template: KIND_TEMPLATE[kind], title: "A new section", items: [{ title: "One", text: "First" }], button: "Go" });
+      const html = sectionHtml(one, DEFAULT_BRAND, "Preview");
+      expect(html, kind).toContain("data-repget-preview");
+      // The phone menu shows the entries, not a heading; every other kind shows its heading.
+      expect(html, kind).toContain(KIND_TEMPLATE[kind] === "mobile_menu" ? "One" : "A new section");
+    }
+  });
+
+  it("injects the section as data, never as code from the words", () => {
+    const script = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    expect(script).not.toContain("<script>alert(1)</script>");
+    expect(() => new Function(script)).not.toThrow();
+  });
+
+  it("brings the section's own CSS into the live page, so the after picture is styled", () => {
+    const script = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    expect(script).toContain("createElement('style')");
+    expect(script).toContain(".rgp{all:initial");
+    expect(script).toContain(".rgp .rgp-faq");
+  });
+});
+
+describe("the AI pitch", () => {
+  const good = {
+    kind: "no_faq",
+    headline: "Answer your patients' questions before they call",
+    problem: "Visitors cannot find answers about prices, insurance or the first visit on the homepage.",
+    solution: "We add a short FAQ section with the five questions patients ask most.",
+    benefits: ["Fewer repeated calls", "More trust before booking", "Answers Google can show"],
+    cta: "I want this on my website",
+    preview: { title: "Questions patients ask", subtitle: "", items: [{ title: "Do you take my insurance?", text: "Yes, most plans." }], button: "", placement: "before_footer", colors: { primary: "#0f766e", accent: "#f59e0b" } },
+  };
+
+  it("accepts a valid answer and forces the template from the kind", () => {
+    const result = parsePitch({ ...good, preview: { ...good.preview, template: "hero_cta" } }, ["no_faq", "no_cta"]);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.pitch.kind).toBe("no_faq");
+      expect(result.pitch.preview.template).toBe(KIND_TEMPLATE.no_faq);
+    }
+  });
+
+  it("refuses scores, audits, unknown kinds and wrong shapes; 'none' is its own answer", () => {
+    expect(parsePitch({ ...good, headline: "Your website scored 42/100 today" }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
+    expect(parsePitch({ ...good, problem: "Our audit found many problems on your homepage." }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
+    expect(parsePitch(good, ["no_blog"])).toMatchObject({ ok: false, reason: "unusable" });
+    expect(parsePitch({ ...good, benefits: ["Only one"] }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
+    expect(parsePitch({ ...good, headline: "x".repeat(71) }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
+    expect(parsePitch({ kind: "none" }, ["no_faq"])).toMatchObject({ ok: false, reason: "none" });
+  });
+
+  const input: PitchInput = {
+    locale: "it",
+    website: { url: "https://www.example-dental.test/", name: "Example Dental", industry: "Dentist", language: "it", country: "IT", description: null },
+    brand: DEFAULT_BRAND,
+    findings: [{ kind: "no_faq", pageUrl: "https://www.example-dental.test/", weight: 55, evidenceKey: "no_faq", evidence: { faqSection: false } }],
+    allowedKinds: ["no_faq", "no_cta"],
+    screenshots: { desktop: { data: Buffer.from("jpg"), contentType: "image/jpeg" }, mobile: null },
+  };
+
+  it("makes one Opus call at low effort with strict JSON and the screenshot, and records its cost", async () => {
+    ai.configured = true;
+    ai.create.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify(good) }], usage: { input_tokens: 4000, output_tokens: 600 } });
+    const outcome = await writePitch(input);
+    expect(ai.create).toHaveBeenCalledTimes(1);
+    const request = ai.create.mock.calls[0][0];
+    expect(request.model).toBe("claude-opus-5-5");
+    expect(request.output_config.effort).toBe("low");
+    expect(request.output_config.format.type).toBe("json_schema");
+    expect(JSON.stringify(request.messages)).toContain('"type":"image"');
+    expect(JSON.stringify(request.messages)).toContain("Italian");
+    expect(outcome).toMatchObject({ ok: true, costCents: 7 });
+  });
+
+  it("makes no call without the AI key", async () => {
+    ai.configured = false;
+    ai.create.mockClear();
+    expect(await writePitch(input)).toMatchObject({ ok: false, reason: "unavailable", costCents: 0 });
+    expect(ai.create).not.toHaveBeenCalled();
+    ai.configured = true;
+  });
+});
+
+describe("links", () => {
+  it("stays in the app", () => {
+    expect(improvementsHref("w1")).toBe("/websites/w1/improvements");
+    expect(improvementsHref("w1", "o1")).toBe("/websites/w1/improvements?o=o1");
+  });
+});

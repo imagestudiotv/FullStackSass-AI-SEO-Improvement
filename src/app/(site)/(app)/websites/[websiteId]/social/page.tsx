@@ -13,6 +13,7 @@ import { freePlanPostsThisMonth, isFreePlanWebsite } from "@/lib/plans/free-plan
 import { autoPostAllowed, inWarmup, listAccounts, pinterestBoards, socialAccess } from "@/lib/social/accounts";
 import { isBundleConfigured } from "@/lib/social/bundle";
 import { isConnectNotice } from "@/lib/social/connect-return";
+import { readSocialFormatSwitches } from "@/lib/social/format-switches";
 import { isSocialPlatform, SUGGESTIONS_PER_DAY } from "@/lib/social/platforms";
 import { requireWebsitePage } from "@/lib/tenant";
 
@@ -78,6 +79,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
     getAppMessages(userId),
     searchParams,
   ]);
+  const formats = await readSocialFormatSwitches();
 
   const bundle = isBundleConfigured();
   const pinterest = accounts.find((account) => account.platform === "pinterest" && account.bundleAccountId);
@@ -130,6 +132,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
     warmup: row.warmup,
     link: row.link,
     imageUrl: row.imageUrl,
+    altText: row.altText,
     scheduledFor: row.scheduledFor?.toISOString() ?? null,
     // Scheduled on an account paused since: RepGet will not publish it (publish.ts), so it is the customer's to post.
     ...(row.status === "scheduled" && pausedPlatforms.has(row.platform) ? { status: "new", scheduledFor: null } : {}),
@@ -161,6 +164,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
       freeMonth={freeMonth}
       priceLabel={price > 0 ? plural(t.app.credits.creditsCount, price) : t.app.social.free}
       boards={boards}
+      formats={formats}
       notice={isConnectNotice(notice) ? { kind: notice, platform: noticePlatform } : null}
       locale={locale}
       t={t.app.social}

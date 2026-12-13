@@ -9,7 +9,9 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { db } from "@/lib/db";
 import { creditSettings, usageEvents } from "@/lib/db/schema";
 import { LOCALES, localePath } from "@/lib/i18n/config";
+import { FREE_FLOW_SWITCH_KEY } from "@/lib/plans/free-flow";
 import { FREE_PLAN_OBSERVATION_DAYS } from "@/lib/plans/free-plan";
+import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
 import {
   FREE_PLAN_CAP_KEY,
   freePlanCostLimits,
@@ -60,6 +62,8 @@ export type FreePlanAccountRow = {
 
 export type FreePlanLaunch = {
   cap: number;
+  /** The Free 3-article flow's switch (lib/plans/free-flow.ts). */
+  freeFlow: { enabled: boolean; updatedBy: string | null; updatedAt: Date | null };
   capFromSetting: boolean;
   taken: number;
   /** The first Free start: the launch, and the observation window's first day. */
@@ -176,8 +180,14 @@ export async function getFreePlanLaunch(now: Date = new Date()): Promise<FreePla
   const spendCents = rows.reduce((sum, row) => sum + row.spendTotalCents, 0);
   const limits = freePlanCostLimits();
 
+  const [flowRow] = await db
+    .select({ updatedBy: creditSettings.updatedBy, updatedAt: creditSettings.updatedAt })
+    .from(creditSettings)
+    .where(sql`${creditSettings.key} = ${FREE_FLOW_SWITCH_KEY}`);
+
   return {
     cap: await readFreePlanCap(),
+    freeFlow: { enabled: await freeFlowEnabled(), updatedBy: flowRow?.updatedBy ?? null, updatedAt: flowRow?.updatedAt ?? null },
     capFromSetting: Boolean(setting),
     taken: rows.length,
     launchedAt,
@@ -236,5 +246,33 @@ export async function setFreePlanCap(value: number): Promise<{ ok: true } | { ok
     revalidatePath(localePath(locale, "/"));
     revalidatePath(localePath(locale, "/pricing"));
   }
+  return { ok: true };
+}
+
+/**
+ * The Admin switch "Free 3-article flow" (Daniel, 12 Dec 2026;
+ * lib/plans/free-flow.ts), without a deploy: credit_settings
+ * FREE_FLOW_SWITCH_KEY, 1 on, 0 off. Off by default (no row). Switching it
+ * off puts every Free website back on the 2-waiting hold and the weekly
+ * article at once; nothing written is touched.
+ */
+export async function setFreeFlowEnabled(enabled: boolean): Promise<{ ok: true } | { ok: false; error: string }> {
+  const admin = await requireAdmin();
+  if (typeof enabled !== "boolean") return { ok: false, error: "Choose on or off." };
+  const before = await freeFlowEnabled();
+  const value = enabled ? 1 : 0;
+  await db
+    .insert(creditSettings)
+    .values({ key: FREE_FLOW_SWITCH_KEY, value, updatedBy: admin.email, updatedAt: new Date() })
+    .onConflictDoUpdate({ target: creditSettings.key, set: { value, updatedBy: admin.email, updatedAt: new Date() } });
+  await recordAdminAction({
+    actorEmail: admin.email,
+    action: "free_plan.flow_changed",
+    targetType: "setting",
+    targetId: FREE_FLOW_SWITCH_KEY,
+    summary: `Free 3-article flow: ${before ? "on" : "off"} -> ${enabled ? "on" : "off"}`,
+    detail: { before, after: enabled },
+  });
+  revalidatePath("/admin/free-plan");
   return { ok: true };
 }

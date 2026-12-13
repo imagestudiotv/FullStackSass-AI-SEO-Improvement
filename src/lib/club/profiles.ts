@@ -11,8 +11,9 @@ import { syncDofollow } from "./dofollow";
 import { notify } from "./notifications";
 import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl } from "./handles";
 import type { DofollowSource } from "./links";
+import { listedProfileSql } from "./listing";
 import { proProfileSql } from "./pro";
-import { parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
+import { cleanProfileLinks, cleanSocials, parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
 /**
  * Network profiles (docs/network.md): created for every listable website
@@ -387,7 +388,7 @@ export async function listDirectory(query: DirectoryQuery, executor: Executor = 
     .split(/\s+/)
     .filter(Boolean)
     .slice(0, 6);
-  const conditions: (SQL | undefined)[] = [eq(clubProfiles.visibility, "visible")];
+  const conditions: (SQL | undefined)[] = [eq(clubProfiles.visibility, "visible"), listedProfileSql];
   for (const word of words) {
     const pattern = `%${word.replace(/[%_\\]/g, (ch) => `\\${ch}`)}%`;
     conditions.push(
@@ -419,7 +420,7 @@ export async function directoryCategories(executor: Executor = db): Promise<stri
   const rows = await executor
     .select({ category: clubProfiles.category, n: sql<number>`count(*)::int` })
     .from(clubProfiles)
-    .where(and(eq(clubProfiles.visibility, "visible"), isNotNull(clubProfiles.category)))
+    .where(and(eq(clubProfiles.visibility, "visible"), listedProfileSql, isNotNull(clubProfiles.category)))
     .groupBy(clubProfiles.category)
     .orderBy(sql`count(*) desc`, asc(clubProfiles.category))
     .limit(30);
@@ -431,7 +432,7 @@ export async function miniRanking(limit = 3, executor: Executor = db): Promise<C
   const rows = await executor
     .select(cardColumns)
     .from(clubProfiles)
-    .where(eq(clubProfiles.visibility, "visible"))
+    .where(and(eq(clubProfiles.visibility, "visible"), listedProfileSql))
     .orderBy(sql`${upvoteCount} desc`, desc(clubProfiles.createdAt))
     .limit(limit);
   return rows.map(card);
@@ -448,6 +449,8 @@ export type ClubProfilePage = ClubCard & {
   /** Badge check facts, for the owner's view. */
   badgeOk: boolean;
   badgeCheckedAt: Date | null;
+  /** Listed in the Network (lib/club/listing.ts): false for a workspace left with no members or a social-network page - a 404 but for its owner. */
+  listed?: boolean;
 };
 
 /** One profile by handle (any visibility: the page decides who may see a hidden one); null when there is none. */
@@ -465,12 +468,13 @@ export async function getProfileByHandle(handle: string, executor: Executor = db
       posts: postCount,
       badgeOk: clubProfiles.badgeOk,
       badgeCheckedAt: clubProfiles.badgeCheckedAt,
+      listed: listedProfileSql,
     })
     .from(clubProfiles)
     .where(eq(clubProfiles.handle, clean))
     .limit(1);
   if (!row) return null;
-  const { about, visibility, organizationId, websiteId, following, posts, badgeOk, badgeCheckedAt, ...rest } = row;
+  const { about, visibility, organizationId, websiteId, following, posts, badgeOk, badgeCheckedAt, listed, ...rest } = row;
   return {
     ...card(rest),
     about,
@@ -481,6 +485,7 @@ export async function getProfileByHandle(handle: string, executor: Executor = db
     posts: Number(posts),
     badgeOk,
     badgeCheckedAt,
+    listed: listed !== false,
   };
 }
 
@@ -530,11 +535,16 @@ export type ProfileEdit = {
   logoUrl?: string;
   /** The public contact email (club_profile_contacts); left out: unchanged. */
   email?: string;
-  /** "Other website links", one "Label | https://..." per line (lib/club/socials.ts); left out: unchanged. */
-  links?: string;
+  /**
+   * "Additional website pages": the rows { label, url } of Edit profile (12 Dec 2026), or the older
+   * text, one "Label | https://..." or plain address per line (lib/club/socials.ts); left out: unchanged.
+   */
+  links?: string | ProfileLink[];
+  /** "Social network links" by platform key (lib/club/socials.ts SOCIAL_PLATFORMS); left out: unchanged. */
+  socials?: Record<string, string>;
 };
 
-export type EditError = "name" | "handle_format" | "handle_taken" | "website" | "logo" | "not_found" | "required" | "description" | "email" | "links_format" | "links_limit";
+export type EditError = "name" | "handle_format" | "handle_taken" | "website" | "logo" | "not_found" | "required" | "description" | "email" | "links_format" | "links_limit" | "links_url" | "socials";
 
 function clip(value: unknown, max: number): string {
   return String(value ?? "")
@@ -568,7 +578,7 @@ export async function updateClubProfile(
   input: ProfileEdit,
   executor: Executor = db,
   options: { pro?: boolean } = {},
-): Promise<{ ok: true; handle: string } | { ok: false; error: EditError; limit?: number }> {
+): Promise<{ ok: true; handle: string } | { ok: false; error: EditError; limit?: number; index?: number; key?: string }> {
   const name = clip(input.businessName, NAME_MAX);
   if (name.length < 2) return { ok: false, error: "name" };
   const handle = clip(input.handle, 60).toLowerCase().replace(/^@/, "");
@@ -588,11 +598,24 @@ export async function updateClubProfile(
     .where(eq(clubProfiles.id, profileId))
     .limit(1);
   if (!current) return { ok: false, error: "not_found" };
+  let socials: Socials | undefined;
+  if (input.socials !== undefined) {
+    const cleaned = cleanSocials(input.socials ?? {});
+    if (!cleaned.ok) return { ok: false, error: "socials", key: cleaned.key };
+    socials = cleaned.socials;
+  }
   let links: { links: ProfileLink[]; socials: Socials } | undefined;
   if (input.links !== undefined) {
-    const parsed = parseOtherLinks(input.links, { hasWebsite: Boolean(websiteUrl), pro: options.pro === true, socials: readSocials(current.socials) });
-    if (!parsed.ok) return parsed.error === "limit" ? { ok: false, error: "links_limit", limit: parsed.limit } : { ok: false, error: "links_format" };
-    links = { links: parsed.links, socials: parsed.socials };
+    const base = { hasWebsite: Boolean(websiteUrl), pro: options.pro === true, socials: socials ?? readSocials(current.socials) };
+    if (Array.isArray(input.links)) {
+      const cleaned = cleanProfileLinks(input.links.slice(0, 40), base);
+      if (!cleaned.ok) return cleaned.error === "limit" ? { ok: false, error: "links_limit", limit: cleaned.limit } : cleaned.error === "url" ? { ok: false, error: "links_url", index: cleaned.index } : { ok: false, error: "links_format" };
+      links = { links: cleaned.links, socials: cleaned.socials };
+    } else {
+      const parsed = parseOtherLinks(String(input.links), base);
+      if (!parsed.ok) return parsed.error === "limit" ? { ok: false, error: "links_limit", limit: parsed.limit } : { ok: false, error: "links_format" };
+      links = { links: parsed.links, socials: parsed.socials };
+    }
   }
   if (handle !== current.handle) {
     const [taken] = await executor.select({ id: clubProfiles.id }).from(clubProfiles).where(eq(clubProfiles.handle, handle)).limit(1);
@@ -610,7 +633,7 @@ export async function updateClubProfile(
         category: clip(input.category, 60) || null,
         country: clip(input.country, 60) || null,
         ...(logo === undefined ? {} : { logoUrl: logo || null }),
-        ...(links ? { links: links.links, socials: links.socials } : {}),
+        ...(links ? { links: links.links, socials: links.socials } : socials ? { socials } : {}),
       })
       .where(eq(clubProfiles.id, profileId));
   } catch (error) {
@@ -697,7 +720,7 @@ export async function clubSitemapProfiles(executor: Executor = db): Promise<{ ha
     return await executor
       .select({ handle: clubProfiles.handle, updatedAt: clubProfiles.updatedAt })
       .from(clubProfiles)
-      .where(eq(clubProfiles.visibility, "visible"))
+      .where(and(eq(clubProfiles.visibility, "visible"), listedProfileSql))
       .orderBy(asc(clubProfiles.handle))
       .limit(45_000);
   } catch (error) {

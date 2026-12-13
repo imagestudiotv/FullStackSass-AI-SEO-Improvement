@@ -6,6 +6,7 @@ import path from "node:path";
 import type { Sandbox } from "@vercel/sandbox";
 
 import type { ProductionReelProps } from "@/remotion/props";
+import type { SlidesShortProps } from "@/remotion/slides-short";
 
 import type { ReelProps } from "./formats";
 
@@ -69,10 +70,10 @@ const RENDER_VCPUS = 4;
  * detached when the result goes to Vercel Blob, and RepGet keeps its files in
  * Supabase - so the same command is started here and the file read back.
  */
-function renderConfig(props: RenderProps) {
+function renderConfig(props: RenderProps | SlidesShortProps, compositionId: "Reel" | "SlidesShort" = "Reel") {
   return {
     serveUrl: "/vercel/sandbox/remotion-bundle",
-    compositionId: "Reel",
+    compositionId,
     inputProps: props,
     outputLocation: OUTPUT_FILE,
     codec: "h264",
@@ -136,17 +137,26 @@ export async function addBundle(sandbox: Pick<Sandbox, "mkDir" | "writeFiles">):
 
 /** Starts a reel's render on a new sandbox. */
 export async function startReelRender(props: RenderProps): Promise<RenderHandle> {
+  return startRender(props, "Reel");
+}
+
+/**
+ * A render started detached on a new sandbox. `lifetimeMs`: how long the
+ * sandbox may live at all (Vercel stops it then, whoever forgot it); without
+ * it a reel's 20 minutes, followed over several job steps.
+ */
+async function startRender(props: RenderProps | SlidesShortProps, compositionId: "Reel" | "SlidesShort", lifetimeMs: number | null = null): Promise<RenderHandle> {
   const { createSandbox } = await import("@remotion/vercel");
   const startedAt = Date.now();
-  const sandbox = await createSandbox({ resources: { vcpus: RENDER_VCPUS } });
+  const sandbox = await createSandbox({ resources: { vcpus: RENDER_VCPUS }, ...(lifetimeMs ? { timeoutInMilliseconds: lifetimeMs } : {}) });
   try {
     await addBundle(sandbox);
     const command = await sandbox.runCommand({
       cmd: "node",
-      args: ["render-video.mjs", JSON.stringify(renderConfig(props))],
+      args: ["render-video.mjs", JSON.stringify(renderConfig(props, compositionId))],
       detached: true,
     });
-    await sandbox.extendTimeout(20 * 60 * 1000);
+    if (!lifetimeMs) await sandbox.extendTimeout(20 * 60 * 1000);
     return { sandboxId: sandbox.sandboxId, cmdId: command.cmdId, startedAt, vcpus: RENDER_VCPUS };
   } catch (error) {
     await sandbox.stop().catch(() => undefined);
@@ -396,6 +406,56 @@ export async function remuxNoMusic(videoUrl: string, source: NoMusicSource): Pro
   }
 }
 
+/* ------------------------------------------------- the slideshow Short */
+
+/**
+ * The slideshow Short's time on the render machine, from its creation (a few
+ * slides take about a minute): followed for at most SLIDES_SHORT_BUDGET_MS -
+ * safely inside the videos page's maxDuration (300 s; its server action
+ * makeVideoSlideshow) and the publishing job's (800 s) - and the sandbox
+ * itself lives SLIDES_SHORT_LIFETIME_MS, so a function stopped by Vercel
+ * before it could stop the sandbox leaves nothing billing past that.
+ */
+export const SLIDES_SHORT_BUDGET_MS = 4 * 60 * 1000;
+export const SLIDES_SHORT_LIFETIME_MS = 5 * 60 * 1000;
+const SLIDES_SHORT_POLL_MS = 3000;
+
+/**
+ * A carousel's slideshow Short (2026-12-12, lib/video/slideshow.ts): the
+ * "SlidesShort" composition (src/remotion/SlidesShort.tsx) rendered the way
+ * the reels are - on Vercel a sandbox started detached and followed here
+ * until done (it is a short video: no job steps needed), locally this
+ * machine. Returns the MP4 and the sandbox's runtime for the cost ledger.
+ * Remotion's own ffmpeg has no cross-fade or padding filters, so the
+ * slideshow is drawn by the browser like every other video.
+ */
+export async function renderSlidesShort(
+  props: SlidesShortProps,
+  wait: (ms: number) => Promise<void> = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<{ file: Buffer; runtimeMs: number | null; vcpus: number }> {
+  if (!onVercel()) {
+    const [file] = await renderHere("short", props);
+    if (!file) throw new Error("The local render returned no file");
+    return { file, runtimeMs: null, vcpus: 0 };
+  }
+  const handle = await startRender(props, "SlidesShort", SLIDES_SHORT_LIFETIME_MS);
+  const startedAt = handle.startedAt ?? Date.now();
+  try {
+    for (;;) {
+      const state = await reelRenderProgress(handle);
+      if (state.stage === "done") break;
+      if (state.stage === "error") throw new Error(state.message);
+      if (Date.now() - startedAt > SLIDES_SHORT_BUDGET_MS) throw new Error("The slideshow took too long to render");
+      await wait(SLIDES_SHORT_POLL_MS);
+    }
+  } catch (error) {
+    await stopRender(handle);
+    throw error;
+  }
+  const file = await collectReel(handle);
+  return { file, runtimeMs: Date.now() - startedAt, vcpus: handle.vcpus ?? RENDER_VCPUS };
+}
+
 export async function stopRender(handle: RenderHandle): Promise<void> {
   const { Sandbox } = await import("@vercel/sandbox");
   await Sandbox.get({ sandboxId: handle.sandboxId })
@@ -437,7 +497,7 @@ async function slidesOnVercel(props: RenderProps, count: number): Promise<Buffer
  * (scripts/remotion-render-local.mjs): Remotion's renderer cannot load inside
  * Next's server. Returns the files written, in order.
  */
-async function renderHere(kind: "reel" | "slides" | "remux", props: RenderProps | Record<string, unknown>, count = 0): Promise<Buffer[]> {
+async function renderHere(kind: "reel" | "slides" | "remux" | "short", props: RenderProps | SlidesShortProps | Record<string, unknown>, count = 0): Promise<Buffer[]> {
   const { spawn } = await import("node:child_process");
   const { mkdtemp, readFile, rm, writeFile } = await import("node:fs/promises");
   const { tmpdir } = await import("node:os");

@@ -6,6 +6,7 @@ import { FREE_PLAN, FREE_PLAN_OBSERVATION_DAYS } from "@/lib/plans/free-plan";
 
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { FreePlanCapForm } from "./cap-form";
+import { FreeFlowSwitch } from "./flow-switch";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Free plan launch" };
@@ -95,6 +96,10 @@ export default async function FreePlanLaunchPage() {
         <p className="mt-2 text-xs text-muted-foreground">
           Last 30 UTC days, {data.perDay[0]?.day} to {data.perDay[data.perDay.length - 1]?.day}. Highest day {usd(highest)}.
         </p>
+      </AdminSection>
+
+      <AdminSection id="free-flow" title="Free 3-article flow" description="Daniel, 12 Dec 2026: three articles, each the day after the previous one is live, then a plan unlocks the rest. Off by default." bodyClassName="p-0">
+        <FreeFlowSwitch enabled={data.freeFlow.enabled} updatedBy={data.freeFlow.updatedBy} updatedAt={data.freeFlow.updatedAt} />
       </AdminSection>
 
       <AdminSection id="cap" title="Launch cap" bodyClassName="p-0">

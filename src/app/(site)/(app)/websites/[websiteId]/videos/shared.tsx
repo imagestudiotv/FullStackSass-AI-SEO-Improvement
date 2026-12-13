@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 
 import { BrandIcon } from "@/components/brand-icons";
+import type { SocialFormatsCopy } from "@/lib/i18n/dec12-s5";
 import { format } from "@/lib/i18n/format";
 import type { VideosCopy } from "@/lib/i18n/videos";
 import { prepareVideoUpload, type VideoError, type VideoResult } from "@/lib/video/actions";
@@ -75,6 +76,13 @@ export type IdeaView = {
   reviewBlocks: boolean;
   destinations: Record<string, DestinationState>;
   nativeAudio: NativeAudioSelection | null;
+  /* Social formats (2026-12-12; lib/social/capabilities.ts). */
+  /** A Pin's alt text as written by the AI or edited; null = none yet (the title is used). */
+  altText?: string | null;
+  /** Where a Pin leads: the article's stored address, else the website (the pin builder's "url"). */
+  pinLink?: string | null;
+  /** A carousel's slideshow Short (YouTube), once made. */
+  slideshowUrl?: string | null;
 };
 
 export type VideoAccountView = {
@@ -108,8 +116,16 @@ const errorWords = (t: T): Record<string, string | undefined> => ({ ...t.viral.e
 /*
   Every code the server can answer, or leave on a destination, has words in
   the five languages: a new code without copy fails the type check here.
+  The codes only the parts of 2026-12-12 answer (alt text, board, slideshow)
+  have theirs in lib/i18n/dec12-s5.ts, shown by those parts
+  (social-formats.tsx formatsErrorText).
 */
-type ErrorCopyKey = keyof T["errors"] | keyof T["viral"]["errors"] | keyof T["flow"]["errors"];
+type ErrorCopyKey =
+  | keyof T["errors"]
+  | keyof T["viral"]["errors"]
+  | keyof T["flow"]["errors"]
+  | keyof SocialFormatsCopy["alt"]["problems"]
+  | keyof SocialFormatsCopy["errors"];
 type MissingErrorCopy = Exclude<VideoError | PublishError | DestinationCode | MakeErrorCode, ErrorCopyKey>;
 export const ERROR_COPY_COMPLETE: [MissingErrorCopy] extends [never] ? true : MissingErrorCopy = true;
 

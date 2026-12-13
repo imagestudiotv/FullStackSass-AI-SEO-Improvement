@@ -7,6 +7,7 @@ import type { EngageCopy } from "@/lib/i18n/network-engage";
 import { EngageIcon } from "./engage-icon";
 
 import "./network.css";
+import "./network-dec12.css";
 import "./engage.css";
 
 /**

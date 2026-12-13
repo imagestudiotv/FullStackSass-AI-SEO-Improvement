@@ -14,6 +14,7 @@ import { NETWORK_COPY, NETWORK_PAY_COPY, type NetworkCopy, type NetworkPayCopy }
 import { PayIcon } from "./pay-icon";
 
 import "../network.css";
+import "../network-dec12.css";
 import "./network-pay.css";
 
 /**

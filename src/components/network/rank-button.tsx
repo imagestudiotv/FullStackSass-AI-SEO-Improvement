@@ -9,7 +9,7 @@ import { format, formatNumber } from "@/lib/i18n/format";
 
 import { Avatar } from "./avatar";
 import { Modal } from "./modal";
-import { RankEmblem } from "./rank";
+import { RankEmblem, ShieldCheck } from "./rank";
 import type { RankCopy } from "./rank-copy";
 
 // The copy builder lives in rank-copy.ts: server code calls it, and a function exported from this client file cannot run on the server.
@@ -27,6 +27,7 @@ export function RankButton({
   locale,
   copy,
   label,
+  outline = false,
 }: {
   name: string;
   handle: string;
@@ -36,6 +37,8 @@ export function RankButton({
   copy: RankCopy;
   /** A text link in place of the emblem (the profile's "View level", design rpSummary). */
   label?: string;
+  /** The profile header's plain outline shield in place of the coloured emblem (Daniel's v3 design). */
+  outline?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const state = rpLevel(total);
@@ -48,7 +51,7 @@ export function RankButton({
         </button>
       ) : (
         <button type="button" className="post-rank" title={levelName} aria-label={format(copy.badgeLabel, { name, level: levelName })} onClick={() => setOpen(true)}>
-          <RankEmblem level={state.level} />
+          {outline ? <ShieldCheck /> : <RankEmblem level={state.level} />}
         </button>
       )}
       {open ? (

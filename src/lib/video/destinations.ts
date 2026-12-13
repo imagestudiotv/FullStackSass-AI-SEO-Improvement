@@ -8,6 +8,8 @@
  * (lib/video/x-spend.ts) and passed in as `xAvailable`.
  */
 
+import { takesSlides } from "@/lib/social/capabilities";
+
 import {
   DURATION_SECONDS,
   isVideoPlatform,
@@ -43,6 +45,12 @@ export type CompatibilityInput = {
   platforms: readonly string[];
   /** Whether X is configured for videos (server-side: xVideoStatus().available). Default false. */
   xAvailable?: boolean;
+  /**
+   * The Admin switch social_formats_v2 (2026-12-12): slides go where
+   * lib/social/capabilities.ts sends them (no TikTok; LinkedIn, Threads, X,
+   * Bluesky and a YouTube slideshow added). Default false: as before.
+   */
+  formatsV2?: boolean;
 };
 
 export type Compatibility = {
@@ -63,7 +71,7 @@ export function destinationProblem(platform: VideoPlatform, input: Omit<Compatib
   const spec = VIDEO_PLATFORM_SPECS[platform];
   const length = seconds(input.duration);
   if (platform === "x" && !input.xAvailable) return "x_not_configured";
-  if (input.format === "carousel") return spec.carousel ? null : "no_carousel";
+  if (input.format === "carousel") return (input.formatsV2 ? takesSlides(platform, true) : spec.carousel) ? null : "no_carousel";
   if (input.format === "story") {
     if (!spec.story || spec.storyMaxSeconds === null) return "no_story";
     if (length !== null && length > spec.storyMaxSeconds) return "too_long";
@@ -113,6 +121,8 @@ export const DESTINATION_CODES = [
   "x_limit_reached",
   "native_audio_login",
   "native_audio_file",
+  /** 2026-12-12: a platform only the Admin switch social_formats_v2 offers (Threads, Bluesky), chosen while it was on. */
+  "not_available",
 ] as const;
 export type DestinationCode = (typeof DESTINATION_CODES)[number];
 

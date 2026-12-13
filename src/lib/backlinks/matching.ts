@@ -262,6 +262,20 @@ export async function findHost(
     .filter((candidate) => candidate.score >= 20)
     .sort((a, b) => b.score - a.score);
 
+  /*
+    Backlink matching v2 (switch in Admin -> Partner Network -> Operations):
+    its hard rules and score decide among these. Null while it is off.
+    Imported when called: the v2 scoring imports this module.
+  */
+  const { v2HostOrder } = await import("@/lib/backlinks/v2/exchange");
+  const v2 = await v2HostOrder({
+    requesterWebsiteId: input.requesterWebsiteId,
+    language: input.language,
+    niche: input.niche,
+    hosts: scored.map((c) => ({ websiteId: c.websiteId, domain: c.domain, niche: c.niche, linksGivenThisMonth: c.linksGivenThisMonth })),
+  });
+  if (v2) return scored.find((c) => c.websiteId === v2[0]) ?? null;
+
   return scored[0] ?? null;
 }
 

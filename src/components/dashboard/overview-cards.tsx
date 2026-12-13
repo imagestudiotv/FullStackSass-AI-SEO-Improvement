@@ -1,6 +1,7 @@
 import { ArrowUpRight, ExternalLink, FileText, Link2, Search, SearchCheck, Sparkles, Stethoscope, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
+import { LocalTime } from "@/components/local-time";
 import { AuthorityBadge } from "@/components/reports/authority-badge";
 import { LineChart } from "@/components/reports/line-chart";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
@@ -9,6 +10,7 @@ import { format, formatDate, formatNumber, plural } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import { ARTICLE_DELIVERY, articleTitleText } from "@/lib/i18n/article-delivery";
 import { CONTENT_COPY } from "@/lib/i18n/content-improvements";
+import { DEC12_S1_COPY, WIN_DAY_FORMAT } from "@/lib/i18n/dec12-s1";
 import type { Messages } from "@/lib/i18n/messages";
 // The provider's 0 is "not measured", shown as a dash (lib/keywords/score.ts).
 import { knownDifficulty } from "@/lib/keywords/score";
@@ -249,10 +251,23 @@ export function WinsCard({ overview, t, locale }: { overview: DashboardOverview;
   const { items, from, to } = overview.wins.data;
   const last = new Date(to.getTime() - 86_400_000);
   const range = `${formatDate(from, locale, { day: "numeric", month: "short", timeZone: "UTC" })} - ${formatDate(last, locale, { day: "numeric", month: "short", timeZone: "UTC" })}`;
-  const describe = (win: Win): { icon: React.ReactNode; title: string; detail: string } => {
+  const s1 = DEC12_S1_COPY[locale] ?? DEC12_S1_COPY.en;
+  const describe = (win: Win): { icon: React.ReactNode; title: string; detail: React.ReactNode } => {
     switch (win.kind) {
       case "published":
-        return { icon: <FileText className="size-4" />, title: format(t.winPublished, { title: win.title }), detail: t.winPublishedDetail };
+        // When it went live, in the reader's own zone, and by whom when that is known (client, 2026-12-12).
+        return {
+          icon: <FileText className="size-4" />,
+          title: format(t.winPublished, { title: win.title }),
+          detail: (
+            <LocalTime
+              value={new Date(win.at).toISOString()}
+              locale={locale}
+              options={WIN_DAY_FORMAT}
+              template={win.byRepget ? `${s1.winLiveSince} · ${s1.winByRepget}` : s1.winLiveSince}
+            />
+          ),
+        };
       case "indexed":
         return { icon: <SearchCheck className="size-4" />, title: format(t.winIndexed, { title: win.title }), detail: t.winIndexedDetail };
       case "links_received":

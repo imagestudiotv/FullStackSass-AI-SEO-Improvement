@@ -35,13 +35,26 @@ export function RankEmblem({ level }: { level: Level }) {
   return <svg className="rank-emblem-svg" viewBox="0 0 32 32" aria-hidden="true" dangerouslySetInnerHTML={{ __html: markup }} />;
 }
 
-/** "Contributor" tag with its emblem (design rpTag). */
-export function RankTag({ total, copy }: { total: number; copy: EngageCopy }) {
+/**
+ * The plain outline shield of Daniel's profile design (repget-network-sidebar-redesign-v3.html,
+ * 12 Dec 2026): beside the name and before the level on the public profile header.
+ */
+export function ShieldCheck({ size = 19 }: { size?: number }) {
+  return (
+    <svg className="rank-shield-outline" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="m12 3 8 3v6c0 5-8 9-8 9s-8-4-8-9V6z" />
+      <path d="m9 12 2 2 4-4" />
+    </svg>
+  );
+}
+
+/** "Contributor" tag with its emblem (design rpTag); `outline`: the profile header's plain shield instead. */
+export function RankTag({ total, copy, outline = false }: { total: number; copy: EngageCopy; outline?: boolean }) {
   const state = rpLevel(total);
   const name = copy.levels[state.level.key].name;
   return (
     <span className="rp-tag rank-label" style={{ ["--rank" as string]: state.level.color }} title={name}>
-      <RankEmblem level={state.level} />
+      {outline ? <ShieldCheck size={17} /> : <RankEmblem level={state.level} />}
       <span>{name}</span>
     </span>
   );

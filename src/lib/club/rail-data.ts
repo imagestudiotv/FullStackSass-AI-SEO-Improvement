@@ -12,6 +12,7 @@ import { invitePath } from "./engage-config";
 import { profileStats } from "./engage-data";
 import { achievementsFor, type Achievement } from "./engage-rules";
 import { currentMembership } from "./memberships";
+import { listedProfileSql } from "./listing";
 import { allPayMethods, type PayMethods } from "./pay-prices";
 import { card, cardColumns, isMissingClubSchema, type ClubCard } from "./profiles";
 import { proState } from "./pro";
@@ -63,7 +64,7 @@ function brand(row: { id: string; handle: string; businessName: string; logoUrl:
  * name), over visible profiles.
  */
 export async function brandRanking(mineId: string, executor: Executor = db): Promise<MemberRail["ranking"]> {
-  const visible = eq(clubProfiles.visibility, "visible");
+  const visible = and(eq(clubProfiles.visibility, "visible"), listedProfileSql);
   const top = (await executor.select(brandColumns).from(clubProfiles).where(visible).orderBy(desc(rpOf), desc(profileUpvotesOf), asc(clubProfiles.businessName), asc(clubProfiles.id)).limit(3)).map(brand);
   const [mineRow] = await executor.select({ ...brandColumns, visibility: clubProfiles.visibility }).from(clubProfiles).where(eq(clubProfiles.id, mineId)).limit(1);
   if (!mineRow) return brandRankingRows(top, null, null);
@@ -145,7 +146,7 @@ export async function explorePeopleRanking(limit = 3, executor: Executor = db): 
     const rows = await executor
       .select({ ...cardColumns, postUpvotes: postUpvotesOf })
       .from(clubProfiles)
-      .where(eq(clubProfiles.visibility, "visible"))
+      .where(and(eq(clubProfiles.visibility, "visible"), listedProfileSql))
       .orderBy(desc(postUpvotesOf), desc(clubProfiles.createdAt))
       .limit(limit);
     return rows.map(({ postUpvotes, ...row }) => ({ ...card(row), upvotes: Number(postUpvotes) }));

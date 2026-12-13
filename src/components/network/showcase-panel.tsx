@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
 import { removeShowcaseItemAction, startClubCheckoutAction } from "@/lib/club/pay-actions";
-import { SHOWCASE_ICONS, SHOWCASE_ITEMS, SHOWCASE_TEXT_MAX, SHOWCASE_TITLE_MAX, type ShowcaseIcon } from "@/lib/club/pay-config";
+import { SHOWCASE_ITEMS, SHOWCASE_TEXT_MAX, SHOWCASE_TITLE_MAX, type ShowcaseIcon } from "@/lib/club/pay-config";
 import type { PayMethods } from "@/lib/club/pay-prices";
 import { saveShowcaseCardAction } from "@/lib/club/profile-actions";
 import type { Locale } from "@/lib/i18n/config";
@@ -412,16 +412,7 @@ function ProductModal({ member, item, copy, onClose }: { member: Member; item: S
           <label htmlFor="service-url">{copy.modal.url}</label>
           <input id="service-url" maxLength={500} value={values.url} placeholder={copy.modal.urlPh} onChange={(event) => setValues({ ...values, url: event.target.value })} />
         </div>
-        <div className="field">
-          <label htmlFor="service-icon">{copy.modal.style}</label>
-          <select id="service-icon" value={values.icon} onChange={(event) => setValues({ ...values, icon: event.target.value as ShowcaseIcon })}>
-            {SHOWCASE_ICONS.map((icon) => (
-              <option key={icon} value={icon}>
-                {copy.modal.styles[icon]}
-              </option>
-            ))}
-          </select>
-        </div>
+        {/* 12 Dec 2026 (Daniel): no "Artwork style" choice; a card keeps its artwork (new ones the default) and the column stays. */}
         <div className="notice">
           <Icon name="shield" />
           <span>{copy.modal.notice}</span>

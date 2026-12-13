@@ -59,6 +59,11 @@ type UserMenuProps = {
   network?: NetworkAccount;
   /** "funnel": the onboarding header's account mark from the funnel design (name shown on phones too). */
   variant?: "default" | "funnel";
+  /**
+   * The dashboard's phone header (Daniel's design, 13 Dec 2026, .avatar at
+   * 720px and narrower): the 27px avatar alone, the name only above 720px.
+   */
+  phoneCompact?: boolean;
 };
 
 export type NetworkAccount = {
@@ -95,6 +100,7 @@ export function UserMenu({
   partnerPortalLabel,
   network,
   variant = "default",
+  phoneCompact = false,
 }: UserMenuProps) {
   const router = useRouter();
   const pathname = usePathname() ?? "";
@@ -127,7 +133,7 @@ export function UserMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" className="h-auto gap-2 px-2 py-1.5">
+        <Button variant="ghost" className={phoneCompact ? "h-auto gap-2 px-2 py-1.5 max-[720px]:p-0 max-[720px]:hover:bg-transparent" : "h-auto gap-2 px-2 py-1.5"}>
           {funnel ? (
             /* The onboarding funnel's account mark (repget-funnel-business-pro-preview.html .account): name at every width. */
             <>
@@ -139,11 +145,11 @@ export function UserMenu({
             </>
           ) : (
             <>
-              <Avatar className="size-7">
+              <Avatar className={phoneCompact ? "size-7 max-[720px]:size-[27px]" : "size-7"}>
                 {image ? <AvatarImage src={image} alt={name} /> : null}
-                <AvatarFallback className="text-xs">{initials}</AvatarFallback>
+                <AvatarFallback className={phoneCompact ? "text-xs max-[720px]:text-[10px] max-[720px]:font-semibold" : "text-xs"}>{initials}</AvatarFallback>
               </Avatar>
-              <span className="hidden text-sm sm:inline">{name}</span>
+              <span className={phoneCompact ? "hidden text-sm min-[721px]:inline" : "hidden text-sm sm:inline"}>{name}</span>
             </>
           )}
         </Button>

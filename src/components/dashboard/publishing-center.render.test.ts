@@ -10,9 +10,11 @@ vi.stubGlobal("React", React);
 // PublishNowButton's server action and router: only whether it is drawn matters here.
 vi.mock("@/lib/publishing/actions", () => ({ publishArticle: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }) }));
+// The reminder's server actions (its state is kept per person on the server).
+vi.mock("@/lib/dashboard/publishing-nudge-actions", () => ({ dismissPublishingNudge: vi.fn(), snoozePublishingNudge: vi.fn() }));
 
 import { PublishingCard, PublishingProgressCard, PublishingReminder } from "./publishing-center";
-import { nudgeVisible, PublishingNudge, readySignature } from "./publishing-nudge";
+import { localDay, nextLocalMidnight, nudgeVisible, PublishingNudge, readySignature } from "./publishing-nudge";
 
 const copy = PUBLISHING_CENTER.en;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
@@ -114,7 +116,19 @@ describe("the publishing reminder", () => {
   it("is drawn for someone who can act, pointing at the top article", () => {
     const element = PublishingReminder({ websiteId: "site", queue: ready, copy, canAct: true });
     expect(element?.type).toBe(PublishingNudge);
-    expect(element?.props).toMatchObject({ readyIds: ["a1"], approved: 1, review: 0, href: "/websites/site/articles/a1" });
+    expect(element?.props).toMatchObject({ readyIds: ["a1"], approved: 1, review: 0, href: "/websites/site/articles/a1", serverHidden: false });
+  });
+
+  it("passes on that the person hid it on another device", () => {
+    const element = PublishingReminder({ websiteId: "site", queue: ready, copy, canAct: true, serverHidden: true });
+    expect(element?.props).toMatchObject({ serverHidden: true });
+  });
+
+  it("counts days and tomorrow in the viewer's own time zone", () => {
+    const evening = new Date(2026, 11, 12, 23, 30);
+    expect(localDay(evening)).toBe("2026-12-12");
+    const midnight = nextLocalMidnight(evening);
+    expect([midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), midnight.getHours()]).toEqual([2026, 11, 13, 0]);
   });
 
   it("renders nothing on the server, so the first paint matches the client's", () => {

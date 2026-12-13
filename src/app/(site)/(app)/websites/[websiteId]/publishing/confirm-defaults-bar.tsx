@@ -36,7 +36,7 @@ export function ConfirmDefaultsBar({
   return (
     <div
       className={cn(
-        "fixed inset-x-0 bottom-0 z-40 border-t-2 border-t-primary bg-background/95 pr-24 backdrop-blur transition-transform supports-[backdrop-filter]:bg-background/85 motion-reduce:transition-none md:left-60",
+        "fixed inset-x-0 bottom-0 z-40 max-[720px]:bottom-[var(--app-bottom-nav-h,0px)] border-t-2 border-t-primary bg-background/95 pr-24 backdrop-blur transition-transform supports-[backdrop-filter]:bg-background/85 motion-reduce:transition-none md:left-60",
         keyboardOpen && "pointer-events-none translate-y-full",
       )}
     >

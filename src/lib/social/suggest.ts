@@ -17,6 +17,7 @@ import { PRICING, track } from "@/lib/usage";
 
 import { autoPostAllowed, inWarmup, listAccounts, socialAccess, type SocialAccount } from "./accounts";
 import { isBundleConfigured } from "./bundle";
+import { cleanAltText } from "./capabilities";
 import {
   PLATFORMS,
   SEARCH_WITHOUT_ACCOUNT,
@@ -374,6 +375,8 @@ ${body}`)) continue;
       body,
       link,
       imageUrl: slot.imageUrl,
+      // A Pin's alt text (2026-12-12), sent only with the Admin switch pinterest_alt_text (lib/social/publish.ts).
+      altText: slot.platform === "pinterest" && draft.altText ? cleanAltText(draft.altText) || null : null,
       warmup: slot.warmup,
       status: auto ? "scheduled" : "new",
       scheduledFor: auto ? postingTime(now, random()) : null,

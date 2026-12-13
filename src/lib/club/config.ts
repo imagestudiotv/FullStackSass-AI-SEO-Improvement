@@ -19,6 +19,9 @@ export const BADGE_GRACE_DAYS = 10;
 /** platform_controls key: ON forces every link to nofollow (Admin -> Growth Club). A missing row is OFF. */
 export const FORCE_NOFOLLOW_CONTROL_KEY = "network_force_nofollow";
 
+/** platform_controls key: ON lets a post carry up to 10 photos (Daniel, 12 Dec 2026; Admin -> Growth Club). A missing row is OFF: one photo. */
+export const MULTI_PHOTO_CONTROL_KEY = "network_multi_photo";
+
 /** Team upvotes: each of at most this many active blog profiles upvotes a new profile once, one per day. */
 export const TEAM_UPVOTERS = 3;
 

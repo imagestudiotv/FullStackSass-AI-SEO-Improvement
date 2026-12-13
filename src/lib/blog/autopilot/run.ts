@@ -1,12 +1,13 @@
 import "server-only";
 
-import { and, asc, eq, like, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, like, lt, ne, or, sql } from "drizzle-orm";
 
 import { recordAdminAction } from "@/lib/admin/audit";
 import { readComparison, type ArticleType, type ComparisonBrief } from "@/lib/blog/autopilot/comparison-brief";
 import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import { BlogPostError, cleanBlogPost, isUniqueViolation, RESERVED_SLUGS, type BlogPostInput } from "@/lib/blog/post-fields";
 import { blogSlug } from "@/lib/blog/shared";
+import { blogWriterV2Enabled } from "@/lib/blog/writer-v2/switch";
 import { db } from "@/lib/db";
 import { blogAutopilotRuns, blogAutopilotTopics, blogCategories, blogPosts } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
@@ -32,6 +33,15 @@ export const AUTOPILOT_ACTOR = "Blog autopilot";
 
 export type RunTrigger = "schedule" | "manual";
 
+/**
+ * The rewrite tool's rows in the same table (lib/blog/rewrite/store.ts): a
+ * batch the administrator started ("rewrite-batch") and each rewritten post
+ * ("rewrite"), with its old text kept for one-click restore. They are not
+ * autopilot runs: the autopilot's page and its daily count leave them out.
+ */
+export const REWRITE_BATCH_TRIGGER = "rewrite-batch";
+export const REWRITE_TRIGGER = "rewrite";
+
 export type AutopilotClaim = {
   runId: string;
   topicId: string;
@@ -44,6 +54,12 @@ export type AutopilotClaim = {
   comparison: ComparisonBrief | null;
   /** When the topic was taken: the writer's "today", and the posts it may link to. */
   claimedAt: string;
+  /**
+   * "v2": the new blog writer was switched on when the topic was taken
+   * (lib/blog/writer-v2/switch.ts), and the run writes with it. Absent: the
+   * house-style writer, as before.
+   */
+  writer?: "v2";
 };
 
 export type ClaimOutcome =
@@ -93,6 +109,8 @@ export async function startAutopilotRun(input: {
       .limit(1)
       .for("update");
     if (!next) return { skipped: "empty" };
+    // The writer is chosen now and kept with the run: a switch moved mid-run does not change it.
+    const v2 = await blogWriterV2Enabled(tx);
     // A second scheduled run for the same day and slot stops here (the partial unique index); a manual one never clashes.
     const [run] = await tx
       .insert(blogAutopilotRuns)
@@ -102,7 +120,7 @@ export async function startAutopilotRun(input: {
         slot: input.trigger === "schedule" ? (input.slot ?? 1) : 1,
         topicId: next.id,
         status: "running",
-        detail: input.requestedBy ? { requestedBy: input.requestedBy } : {},
+        detail: { ...(input.requestedBy ? { requestedBy: input.requestedBy } : {}), ...(v2 ? { writer: "v2" } : {}) },
         startedAt: now,
       })
       .onConflictDoNothing()
@@ -110,7 +128,16 @@ export async function startAutopilotRun(input: {
     if (!run) return { skipped: "done-today" };
     await tx.update(blogAutopilotTopics).set({ status: "writing", error: null, updatedAt: now }).where(eq(blogAutopilotTopics.id, next.id));
     await enqueueJob(tx, { id: `${RUN_EVENT}:${run.id}`, name: RUN_EVENT, data: { runId: run.id } });
-    const claimed: AutopilotClaim = { runId: run.id, topicId: next.id, topic: next.topic, keyword: next.keyword, notes: next.notes, ...topicKind(next), claimedAt: now.toISOString() };
+    const claimed: AutopilotClaim = {
+      runId: run.id,
+      topicId: next.id,
+      topic: next.topic,
+      keyword: next.keyword,
+      notes: next.notes,
+      ...topicKind(next),
+      claimedAt: now.toISOString(),
+      ...(v2 ? { writer: "v2" as const } : {}),
+    };
     await input.record?.(tx, claimed);
     return { claimed };
   });
@@ -136,6 +163,7 @@ export async function loadClaim(runId: string, executor: Executor = db): Promise
     notes: row.topic.notes,
     ...topicKind(row.topic),
     claimedAt: row.run.startedAt.toISOString(),
+    ...(row.run.detail.writer === "v2" ? { writer: "v2" as const } : {}),
   };
 }
 
@@ -400,7 +428,8 @@ export async function failStaleRuns(now: Date = new Date()): Promise<number> {
   const stale = await db
     .select({ id: blogAutopilotRuns.id })
     .from(blogAutopilotRuns)
-    .where(and(eq(blogAutopilotRuns.status, "running"), lt(blogAutopilotRuns.startedAt, before)));
+    // A batch of rewrites runs for hours, and has its own Stop (lib/blog/rewrite/store.ts).
+    .where(and(eq(blogAutopilotRuns.status, "running"), lt(blogAutopilotRuns.startedAt, before), ne(blogAutopilotRuns.trigger, REWRITE_BATCH_TRIGGER)));
   for (const run of stale) await failAutopilotRun(run.id, "The writing stopped without finishing. Try again.");
   return stale.length;
 }

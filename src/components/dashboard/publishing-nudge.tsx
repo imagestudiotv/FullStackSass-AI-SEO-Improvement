@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react";
 
 import { useBottomClearOfChat } from "@/components/chat-clearance";
 import { Button } from "@/components/ui/button";
+import { dismissPublishingNudge, snoozePublishingNudge } from "@/lib/dashboard/publishing-nudge-actions";
 import { plural } from "@/lib/i18n/format";
 import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
 
@@ -13,10 +14,15 @@ import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
  * The publishing reminder, bottom right on Home (design
  * repget-publishing-experience-v2.html, renderNudge).
  *
- * What hides it is this browser's, per website, in localStorage:
- *  - "Remind me tomorrow": hidden for the rest of the UTC day.
+ * What hides it is the person's, per website, kept on the server so it holds
+ * on every device (client, 2026-12-12: "It's saying the same thing each
+ * day"; lib/dashboard/publishing-nudge-state.ts):
+ *  - "Remind me tomorrow": hidden until their next midnight.
  *  - the X: hidden until the set of ready articles changes (a new one is
  *    written, or one is published), so a new article brings it back.
+ * The page passes what the server knows (serverHidden). This browser's
+ * localStorage is only an instant cache of a click, so the reminder goes at
+ * once and stays gone while the server write is on its way.
  *
  * Nothing on the server render or the first paint: storage is only readable
  * in the browser, and drawing it then removing it would flash and mismatch.
@@ -26,8 +32,15 @@ const PREFIX = "repget:publishing-nudge:";
 
 type Stored = { snoozedOn?: string; dismissed?: string };
 
-function today(): string {
-  return new Date().toISOString().slice(0, 10);
+/** Today in the viewer's own time zone, YYYY-MM-DD. */
+export function localDay(now: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** The viewer's next midnight, as an instant: when "Remind me tomorrow" ends. */
+export function nextLocalMidnight(now: Date = new Date()): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
 }
 
 /** The ready set, order-free. */
@@ -79,8 +92,11 @@ export function PublishingNudge({
   review,
   href,
   copy,
+  serverHidden = false,
 }: {
   websiteId: string;
+  /** This person already hid it on some device (snoozed today, or closed this ready set). */
+  serverHidden?: boolean;
   /** The ready (approved + review) article ids. */
   readyIds: string[];
   approved: number;
@@ -92,7 +108,7 @@ export function PublishingNudge({
   const signature = readySignature(readyIds);
   const visible = useSyncExternalStore(
     subscribe,
-    () => nudgeVisible(readStored(websiteId), signature, today()),
+    () => !serverHidden && nudgeVisible(readStored(websiteId), signature, localDay()),
     () => false,
   );
   // Above Crisp's launcher (and any message preview it stacks) when the chat is on.
@@ -117,7 +133,11 @@ export function PublishingNudge({
         <button
           type="button"
           aria-label={copy.nudgeDismiss}
-          onClick={() => write(websiteId, { dismissed: signature })}
+          onClick={() => {
+            write(websiteId, { dismissed: signature });
+            // The cache already hid it here; a failed save only means another device still shows it.
+            dismissPublishingNudge(websiteId, readyIds).catch(() => {});
+          }}
           className="ml-px rounded-sm text-[#888] hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <X className="size-4" aria-hidden="true" />
@@ -132,7 +152,10 @@ export function PublishingNudge({
         </Button>
         <button
           type="button"
-          onClick={() => write(websiteId, { snoozedOn: today() })}
+          onClick={() => {
+            write(websiteId, { snoozedOn: localDay() });
+            snoozePublishingNudge(websiteId, nextLocalMidnight().toISOString()).catch(() => {});
+          }}
           className="py-[5px] text-[11px] text-[#777] hover:underline dark:text-muted-foreground"
         >
           {copy.nudgeLater}

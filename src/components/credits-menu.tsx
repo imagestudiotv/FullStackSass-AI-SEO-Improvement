@@ -46,10 +46,11 @@ export function CreditsMenu({
         <button
           type="button"
           aria-label={`${t.yourCredits}: ${balance}`}
-          className="flex h-7 items-center gap-1 rounded-full border bg-background px-2 text-xs font-semibold tabular-nums transition-colors hover:bg-accent data-[state=open]:bg-accent"
+          /* 720px and narrower: the phone header's pill of Daniel's design (repget-planned-articles-v3.html .credits, 13 Dec 2026). */
+          className="flex h-7 items-center gap-1 rounded-full border bg-background px-2 text-xs font-semibold tabular-nums transition-colors hover:bg-accent data-[state=open]:bg-accent max-[720px]:h-auto max-[720px]:rounded-[16px] max-[720px]:px-[7px] max-[720px]:py-[3px] max-[720px]:text-[10px] max-[720px]:leading-[1.45] max-[720px]:[font-weight:650]"
         >
           {available}
-          <Coins className="size-3.5 text-primary" aria-hidden="true" />
+          <Coins className="size-3.5 text-primary max-[720px]:size-[13px]" aria-hidden="true" />
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-64 space-y-3">

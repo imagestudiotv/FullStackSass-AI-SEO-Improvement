@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from "vitest";
  * languages at once"). The posts and categories are replaced with fixtures.
  */
 
-const state = vi.hoisted(() => ({ query: "", editorProps: null as unknown, notice: [] as unknown[] }));
+const state = vi.hoisted(() => ({ query: "", editorProps: null as unknown, notice: [] as unknown[], quality: {} as Record<string, unknown> }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/admin/blog",
@@ -30,6 +30,7 @@ vi.mock("@/lib/admin/guard", () => ({ requireAdmin: async () => ({ email: "admin
 vi.mock("@/lib/blog/categories", () => ({ listCategories: async () => [] }));
 vi.mock("@/lib/admin/blog-sponsorships", () => ({ placementsToReview: async () => 0 }));
 vi.mock("@/lib/admin/badges", () => ({ getBadgeNotice: async () => state.notice }));
+vi.mock("@/lib/admin/blog-rewrite", () => ({ blogQualityBadges: async () => state.quality }));
 
 const { POSTS, CATEGORIES } = vi.hoisted(() => {
   const at = new Date("2026-10-15T10:00:00Z");
@@ -230,5 +231,35 @@ describe("what the Blog badge counts", () => {
     // Above the language tabs and the posts.
     expect(html.indexOf("badge-notice-title")).toBeLessThan(html.indexOf('id="blog-language"'));
     state.notice = [];
+  });
+});
+
+describe("the new blog writer's quality check (Daniel, 2026-12-12)", () => {
+  const check = (passed: boolean) => ({
+    version: 1,
+    passed,
+    checkedAt: "2026-12-12T10:00:00.000Z",
+    issues: passed ? [] : [{ rule: "ai_phrases", message: 'Phrases that read as AI-written: "delve".', blocks: [1] }],
+    metrics: { words: 1480, target: 1500, h2: 7, faqs: 2, longestParagraph: 60 },
+    ...(passed ? { firstPass: { passed: false, issues: [] } } : {}),
+  });
+
+  it("shows a small badge on the posts it checked, with the reasons when it failed", async () => {
+    state.quality = { e1: check(true), e2: check(false) };
+    try {
+      const html = await render();
+      expect(html).toContain("Quality check passed after one fix");
+      expect(html).toContain("Quality check: 1 issue");
+      expect(html).toContain("AI phrases:</span>");
+      expect(html).toContain("delve");
+    } finally {
+      state.quality = {};
+    }
+  });
+
+  it("shows no badge on posts written before the check, and links to the rewrite tool", async () => {
+    const html = await render();
+    expect(html).not.toContain("Quality check");
+    expect(html).toMatch(/href="\/admin\/blog\/rewrite"[^>]*>(?:(?!<\/a>)[\s\S])*Rewrite posts/);
   });
 });

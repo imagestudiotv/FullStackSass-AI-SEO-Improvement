@@ -14,6 +14,8 @@ import { requireEditor } from "@/lib/websites/require-editor";
 
 import { connectUsername, ensureTeam, inWarmup, removeAccount, socialAccess } from "./accounts";
 import { disconnectAccount, isBundleConfigured, portalLink } from "./bundle";
+import { altTextProblem, cleanAltText } from "./capabilities";
+import { readSocialFormatSwitches } from "./format-switches";
 import { cleanUsername, isSocialPlatform, PLATFORMS, type SocialPlatform } from "./platforms";
 import { postTarget, postText, type PostEdit as Edit } from "./post-target";
 import { asksForRecommendations, communityOf, mayMention, mentionHistory, MENTION_WINDOW_DAYS, soundsPromotional } from "./mention";
@@ -422,6 +424,30 @@ export async function editScheduledPost(websiteId: string, id: string, edit: Edi
     .set({ body: text.data.body, title: text.data.title, updatedAt: new Date() })
     .where(and(eq(socialSuggestions.id, id), eq(socialSuggestions.status, "scheduled")));
   revalidatePath(pagePath(websiteId));
+  return { ok: true, data: null };
+}
+
+/**
+ * A Pin's alt text, edited in the review drawer (Daniel's ticket of
+ * 2026-12-12): sent with the Pin only while the Admin switch
+ * pinterest_alt_text is on (lib/social/publish.ts). Emptied, the Pin's title
+ * is sent instead. Not once it is posted.
+ */
+export async function saveSocialAltText(websiteId: string, id: string, altText: string): Promise<SocialResult> {
+  const row = await suggestionFor(websiteId, id);
+  if (!row || row.platform !== "pinterest" || row.kind !== "post") return fail("not_found");
+  const checked = await guard(websiteId, "pinterest");
+  if (!checked.ok) return fail(checked.error);
+  if (!(await readSocialFormatSwitches()).pinterestAlt) return fail("not_included");
+  if (![...DRAFTABLE, "scheduled"].includes(row.status)) return fail("already_handled");
+  const problem = altTextProblem(String(altText ?? ""));
+  const text = problem === "empty" ? "" : cleanAltText(String(altText ?? ""));
+  if (problem === "too_long") return fail("too_long");
+  if (problem === "has_link") return fail("bad_link");
+  await db
+    .update(socialSuggestions)
+    .set({ altText: text || null, updatedAt: new Date() })
+    .where(and(eq(socialSuggestions.id, id), eq(socialSuggestions.websiteId, websiteId), inArray(socialSuggestions.status, [...DRAFTABLE, "scheduled"])));
   return { ok: true, data: null };
 }
 

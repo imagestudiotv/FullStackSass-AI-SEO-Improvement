@@ -5,6 +5,7 @@ import { sql } from "drizzle-orm";
 
 import { OTP_EXPIRES_IN_SECONDS } from "@/lib/auth/otp-lifetime";
 import { MAX_PASSWORD_LENGTH, MIN_PASSWORD_LENGTH } from "@/lib/auth/password-policy";
+import { previewTrustedOrigins } from "@/lib/auth/preview-origin";
 import { AUTH_IP_HEADERS, authRateLimit, OTP_RATE_LIMIT } from "@/lib/auth/rate-limit";
 import { createAuthRateLimitStorage } from "@/lib/auth/rate-limit-store";
 import { db } from "@/lib/db";
@@ -95,6 +96,8 @@ function createAuth() {
     appName: "RepGet",
     secret: required("BETTER_AUTH_SECRET"),
     baseURL: required("BETTER_AUTH_URL"),
+    // A preview's own addresses, on a preview only (lib/auth/preview-origin.ts); [] on the real site.
+    trustedOrigins: previewTrustedOrigins(),
     database: drizzleAdapter(db, {
       provider: "pg",
       schema,

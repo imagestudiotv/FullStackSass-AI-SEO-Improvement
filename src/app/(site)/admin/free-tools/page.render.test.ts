@@ -7,6 +7,8 @@ import { FREE_TOOL_SLUGS } from "@/lib/tools/free-tools";
 
 const state = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("@/lib/admin/free-tools", () => ({ getFreeToolsAdmin: state.load, setToolEnabled: vi.fn(), setToolDailyCap: vi.fn() }));
+const interactive = vi.hoisted(() => ({ load: vi.fn(async () => ({ enabled: false, updatedBy: null, updatedAt: null })) }));
+vi.mock("@/lib/admin/interactive-audit", () => ({ getInteractiveAuditControl: interactive.load, setInteractiveAudit: vi.fn() }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), refresh: vi.fn() }),
   usePathname: () => "/admin/free-tools",
@@ -66,6 +68,9 @@ describe("Admin -> Free tools", () => {
     expect(markup).toContain('aria-label="Robots.txt Checker: off"');
     expect(markup).toContain('aria-label="Free AI Blog Writer: on"');
     expect(markup).toContain("Runs only in the browser: not tracked.");
+    // The interactive audit switch (Dec 12 ticket): off by default.
+    expect(markup).toContain("Interactive audit");
+    expect(markup).toContain("Never changed: off by default");
   });
 
   it("falls back to 30 days for an unknown period", async () => {

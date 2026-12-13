@@ -14,7 +14,7 @@ import { showToast } from "./profile-toast";
 
 /**
  * The profile's Socials card and "Edit social profiles" modal (the design's
- * profileSocialCard, socialLogo, editSocials): branded buttons for the eight
+ * profileSocialCard, socialLogo, editSocials): branded buttons for the nine
  * platforms, links marked "noopener noreferrer nofollow ugc".
  */
 
@@ -28,6 +28,7 @@ const LOGOS: Record<SocialKey, string> = {
   tiktok: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M14 3v12a4 4 0 1 1-4-4M14 3c1 4 4 6 7 6"/></svg>',
   pinterest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m7 22 4-13M9 17c3 2 8-1 8-6 0-5-7-7-10-3-2 2-2 5 0 7"/></svg>',
   threads: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 7C15 2 5 2 4 11s5 12 11 9c5-3 5-10-1-11s-8 7-3 7c5 0 6-7 3-10"/></svg>',
+  bluesky: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.3 4.3C8.6 6 11 9.5 12 11.4c1-1.9 3.4-5.4 5.7-7.1 1.6-1.2 4.3-2.2 4.3.9 0 .6-.4 5.2-.6 5.9-.7 2.6-3.3 3.2-5.6 2.8 4 .7 5 3 2.8 5.2-4.2 4.3-6-1.1-6.5-2.5l-.1-.4-.1.4c-.5 1.4-2.3 6.8-6.5 2.5-2.2-2.2-1.2-4.5 2.8-5.2-2.3.4-4.9-.2-5.6-2.8C2.4 10.4 2 5.8 2 5.2c0-3.1 2.7-2.1 4.3-.9z"/></svg>',
 };
 
 function SocialLogo({ platform }: { platform: SocialKey }) {

@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 import { getBlogAutopilotAdmin, type AdminAutopilotRun } from "@/lib/admin/blog-autopilot";
+import { getBlogWriterV2 } from "@/lib/admin/blog-rewrite";
 import { AUTOPILOT_LANGUAGES, AUTOPILOT_MAX_PER_DAY, romeHourLabel, utcHourLabel } from "@/lib/blog/autopilot/settings";
 import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import { formatDate } from "@/lib/i18n/format";
@@ -12,6 +13,7 @@ import { AdminEmpty } from "../../_ui/states";
 import { AdminStatus, type StatusTone } from "../../_ui/status";
 import { AutopilotSettingsForm } from "./autopilot-settings";
 import { AutopilotTopics } from "./autopilot-topics";
+import { WriterSwitch } from "./writer-switch";
 
 export const metadata: Metadata = { title: "Blog autopilot" };
 
@@ -115,7 +117,7 @@ function costParts(costs: AdminAutopilotRun["costs"]): string {
  * runs. What the autopilot does: lib/blog/autopilot/settings.ts.
  */
 export default async function BlogAutopilotPage() {
-  const data = await getBlogAutopilotAdmin();
+  const [data, writerV2] = await Promise.all([getBlogAutopilotAdmin(), getBlogWriterV2()]);
   const hours = Array.from({ length: 24 }, (_, hour) => ({ value: hour, label: `${utcHourLabel(hour)} (${romeHourLabel(hour)})` }));
   const languages = AUTOPILOT_LANGUAGES.map((code) => ({ code, name: LANGUAGE_NAMES_EN[code] }));
 
@@ -128,6 +130,8 @@ export default async function BlogAutopilotPage() {
 
       <div className="space-y-6">
         <AutopilotSettingsForm settings={data.settings} hours={hours} maxPerDay={AUTOPILOT_MAX_PER_DAY} languages={languages} />
+
+        <WriterSwitch enabled={writerV2} />
 
         <AutopilotTopics queued={data.queued} writing={data.writing} failed={data.failed} written={data.written} />
 

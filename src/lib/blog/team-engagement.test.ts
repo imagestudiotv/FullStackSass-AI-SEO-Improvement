@@ -42,6 +42,7 @@ import {
   teamUpvoteComment,
   teamUpvotePost,
   writeTeamComments,
+  writerInstructions,
 } from "@/lib/blog/team-engagement";
 import { activeTeamProfiles, engagingTeamProfiles, TEAM_ENGAGEMENT_CONTROL_KEY } from "@/lib/blog/team-profiles";
 import { blogTeamEngagement } from "@/inngest/functions/blog-team-engagement";
@@ -163,7 +164,7 @@ describe("the comments the AI writes", () => {
     expect(checkedComment("x".repeat(700))).toBeNull();
   });
 
-  it("are asked for in one call, in the post's language, one per profile without a comment", async () => {
+  it("are asked for in one call, in English whatever the post's language (client, 2026-12-12), one per profile without a comment", async () => {
     const { repget, dumitru, studio } = await threeProfiles();
     const { id } = await post({ locale: "it" });
     const plan = (await loadTeamEngagement(id))!;
@@ -183,13 +184,42 @@ describe("the comments the AI writes", () => {
     const request = state.ask.mock.calls[0][0];
     expect(request.model).toBe("claude-opus-5-5");
     expect(request.effort).toBe("low");
-    expect(request.system).toContain("Written in Italian");
+    expect(request.system).toContain("Written in English");
+    expect(request.system).toContain("Always English, even when the article is in another language");
+    expect(request.system).not.toContain("Italian");
+    expect(plan.locale).toBe("en");
     expect(request.system).toContain("No links");
     expect(request.request).toContain("Dumitru Culiuc");
     expect(request.request).toContain("Put the answer first.");
     expect(written.costUsd).toBe(0.024);
     // The one with an address is left out; the unknown profile too.
     expect(written.comments.map((comment) => comment.profileId)).toEqual([repget, studio]);
+  });
+});
+
+describe("the team's language (client, 2026-12-12: comments came out in Romanian and German)", () => {
+  it.each(["ro", "de", "es", "fr", "it"] as const)("writes in English when the %s version is published first", async (locale) => {
+    await threeProfiles();
+    const { id } = await post({ locale, title: `Titolo ${locale}` });
+    const plan = (await loadTeamEngagement(id))!;
+    expect(plan.locale).toBe("en");
+    expect(writerInstructions()).toContain("Written in English");
+  });
+
+  it("reads the English version of the article when there is one, whichever version triggered the run", async () => {
+    await threeProfiles();
+    const original = await post({ title: "The English original" });
+    const translation = await post({ locale: "ro", translationOf: original.id, title: "Originalul tradus", discussionId: original.discussionId });
+    const plan = (await loadTeamEngagement(translation.id))!;
+    expect(plan.title).toBe("The English original");
+    expect(plan.material).toContain("Title: The English original");
+    expect(plan.material).not.toContain("Originalul tradus");
+  });
+
+  it("reads the post itself when no English version is published", async () => {
+    await threeProfiles();
+    const { id } = await post({ locale: "de", title: "Nur auf Deutsch" });
+    expect((await loadTeamEngagement(id))!.title).toBe("Nur auf Deutsch");
   });
 });
 

@@ -296,6 +296,30 @@ describe("Free: nothing new while 2 written articles wait to be published (Danie
   });
 });
 
+describe("Free 3-article flow switch on (Daniel, 12 Dec 2026)", () => {
+  it("writes the next one the day after the last went live, though its topic was planned a week later", async () => {
+    const { websiteId } = await free();
+    await test.db.insert(creditSettings).values({ key: "free_three_article_flow", value: 1 });
+    // Planned before the switch: Free's topics a week apart.
+    await test.db.insert(calendarItems).values(
+      ["2026-11-21", "2026-11-28", "2026-12-05", "2026-12-12"].map((day, i) => ({ websiteId, title: `Topic ${i + 1}`, status: "planned", scheduledFor: new Date(`${day}T09:00:00Z`) })),
+    );
+    await runAt("2026-11-21T06:00:00Z", websiteId);
+    await write(websiteId);
+    // Not live yet: the next waits.
+    await runAt("2026-11-21T14:00:00Z", websiteId);
+    expect(await written(websiteId)).toBe(1);
+    // Live the same day: still nothing until tomorrow.
+    await test.client.query("update articles set published_url = 'https://example.test/one', first_live_at = '2026-11-21T15:00:00Z' where website_id = $1", [websiteId]);
+    await runAt("2026-11-21T22:00:00Z", websiteId);
+    expect(await written(websiteId)).toBe(1);
+    // The next day: the topic dated the 28th is written now.
+    await runAt("2026-11-22T06:00:00Z", websiteId);
+    expect(await written(websiteId)).toBe(2);
+    expect(await startedOn(websiteId)).toEqual({ "2026-11-21": 1, "2026-11-22": 1 });
+  });
+});
+
 describe("deleting an article never reopens the pace", () => {
   it.each([
     ["Free, the same week", () => free(), ["2026-11-21T14:00:00Z", "2026-11-22T06:00:00Z", "2026-11-25T14:00:00Z", "2026-11-27T22:00:00Z"], "2026-11-28T06:00:00Z"],

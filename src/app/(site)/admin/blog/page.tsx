@@ -1,4 +1,4 @@
-import { Bot, ExternalLink, ImageIcon, Megaphone, MessageSquare, Newspaper, Plus, UsersRound } from "lucide-react";
+import { Bot, ExternalLink, ImageIcon, Megaphone, MessageSquare, Newspaper, PenLine, Plus, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { getBadgeNotice } from "@/lib/admin/badges";
 import { listBlogCategoriesAdmin, listBlogPostsAdmin } from "@/lib/admin/blog";
+import { blogQualityBadges } from "@/lib/admin/blog-rewrite";
 import { placementsToReview } from "@/lib/admin/blog-sponsorships";
 import { BLOG_LOCALES, blogPath, isBlogLocale, LANGUAGE_NAMES, LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import { categoryText } from "@/lib/blog/shared";
@@ -24,6 +25,7 @@ import { AddLanguage } from "./add-language";
 import { BlogCategories } from "./blog-categories";
 import { adminBlogPath, newBlogPostPath } from "./languages";
 import { postStatus } from "./post-status";
+import { QualityBadge } from "./quality-badge";
 
 export const dynamic = "force-dynamic";
 
@@ -87,6 +89,8 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
       (!filteringCategory || (category !== null && post.category === category.name)) &&
       (!needle || [post.title, post.slug].some((text) => text.toLowerCase().includes(needle))),
   );
+  // The new blog writer's quality check, on posts it wrote or rewrote (lib/blog/writer-v2/quality-check.ts).
+  const quality = await blogQualityBadges(rows.map((post) => post.id));
   /**
    * A category under its name in the language shown, as that language's
    * readers see it, marked with that language - or the English name, where
@@ -139,6 +143,13 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
               <Link href="/admin/blog/profiles">
                 <UsersRound aria-hidden="true" />
                 Blog profiles
+              </Link>
+            </Button>
+            {/* Rewrites posts that get Google impressions with the new blog writer (lib/blog/rewrite). */}
+            <Button asChild size="lg" variant="outline">
+              <Link href="/admin/blog/rewrite">
+                <PenLine aria-hidden="true" />
+                Rewrite posts
               </Link>
             </Button>
             {/* The daily article, its languages and its topic list (lib/blog/autopilot). */}
@@ -288,11 +299,12 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
                           {post.title}
                         </Link>
                         {/* A translation of an English post, and one still to be reviewed (lib/blog/locale.ts). */}
-                        {post.translationOf || post.needsReview ? (
-                          <p className="mt-1 flex flex-wrap gap-1.5 text-xs">
+                        {post.translationOf || post.needsReview || quality[post.id] ? (
+                          <div className="mt-1 flex flex-wrap items-start gap-1.5 text-xs">
                             {post.translationOf ? <span className="rounded-full bg-muted px-2 py-0.5 font-medium">Translation</span> : null}
                             {post.needsReview ? <span className="rounded-full bg-warning-soft px-2 py-0.5 font-medium text-warning">Needs review</span> : null}
-                          </p>
+                            {quality[post.id] ? <QualityBadge quality={quality[post.id]} /> : null}
+                          </div>
                         ) : null}
                         <p className="mt-0.5 font-mono text-xs text-muted-foreground wrap-anywhere">{blogPath(post.locale, post.slug)}</p>
                         <p className="mt-0.5 text-xs text-muted-foreground md:hidden">{categoryLabel(post.category)}</p>

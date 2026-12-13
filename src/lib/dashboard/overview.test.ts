@@ -83,6 +83,22 @@ describe("achievements", () => {
     expect(wins.map((w) => (w.kind === "published" ? w.title : ""))).toEqual(["Article new"]);
   });
 
+  it("says which published wins RepGet's own delivery put live (client, 2026-12-12: every row said the same)", async () => {
+    const { orgId, site } = await workspace();
+    await publishedArticle(site.id, site.domain, "delivered", daysAgo(2));
+    // Found live by the live check (or a pasted link): no delivery reported it live.
+    await test.db.insert(articles).values({
+      websiteId: site.id, title: "Article found", slug: "found", status: "draft", bodyHtml: "<p>x</p>",
+      publishedUrl: `https://${site.domain}/found/`, firstLiveAt: daysAgo(3),
+    });
+    const o = await overview(orgId, site.id);
+    const wins = o?.wins.ok ? o.wins.data.items.filter((w) => w.kind === "published") : [];
+    expect(wins.map((w) => (w.kind === "published" ? [w.title, w.byRepget] : null))).toEqual([
+      ["Article delivered", true],
+      ["Article found", false],
+    ]);
+  });
+
   it("an article Google indexed this week is a win (client, 2026-10-13: \"Your article was indexed\"); one indexed earlier, or still waiting, is not", async () => {
     const { orgId, site } = await workspace();
     const recent = await publishedArticle(site.id, site.domain, "indexed-now", daysAgo(20));

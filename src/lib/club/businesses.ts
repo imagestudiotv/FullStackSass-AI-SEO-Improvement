@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { clubFollows, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import { listedProfileSql } from "./listing";
 import { proProfileSql } from "./pro";
 
 /**
@@ -35,7 +36,7 @@ export async function businessesYouMightLike(
   executor: Executor = db,
 ): Promise<BusinessCard[]> {
   const day = (options.now ?? new Date()).toISOString().slice(0, 10);
-  const conditions = [eq(clubProfiles.visibility, "visible"), proProfileSql];
+  const conditions = [eq(clubProfiles.visibility, "visible"), proProfileSql, listedProfileSql];
   if (viewer.ownIds.length > 0) conditions.push(notInArray(clubProfiles.id, viewer.ownIds));
   if (viewer.actingId) {
     conditions.push(sql`not exists (select 1 from ${clubFollows} f where f.follower_profile_id = ${viewer.actingId} and f.followed_profile_id = "club_profiles"."id")`);

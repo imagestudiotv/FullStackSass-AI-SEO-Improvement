@@ -55,6 +55,19 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
   network_profile_live: { kind: "network_profile_live", name: "Acme", profilePath: "/@acme", hideUrl: "https://app.test/network/hide/token" },
   network_upvote: { kind: "network_upvote", name: "Acme", profilePath: "/@acme", count: 2, total: 5 },
   network_dofollow_offer: { kind: "network_dofollow_offer", name: "Acme", domain: "acme.com" },
+  free_flow_ready: { kind: "free_flow_ready", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", step: 3 },
+  free_flow_unlock: { kind: "free_flow_unlock", websiteId: "w1", domain: "example.com", title: "Hello", more: 26 },
+  website_opportunity: {
+    kind: "website_opportunity",
+    websiteId: "w1",
+    opportunityId: "o1",
+    domain: "acme.com",
+    headline: "Your visitors have nowhere to read about you",
+    problem: "acme.com has no blog.",
+    solution: "A blog section on the homepage.",
+    imageUrl: "https://app.test/api/opportunities/image?id=o1&role=after&token=t",
+    imageAlt: "Before and after",
+  },
 };
 
 describe("lifecycle email copy", () => {
@@ -192,5 +205,21 @@ describe("the Email Autopilot additions (2026-11-11)", () => {
     expect(email.text).toContain("https://app.test/billing");
     expect(ESSENTIAL.winback).toBe(false);
     expect(ESSENTIAL.trial_progress).toBe(false);
+  });
+});
+
+describe("the website improvement email (12 Dec ticket)", () => {
+  it("shows the picture, opens the improvement in the app, and escapes the AI's words", () => {
+    const email = renderLifecycleEmail(
+      { ...(SAMPLES.website_opportunity as Extract<LifecycleEmail, { kind: "website_opportunity" }>), headline: "<b>New</b> blog", problem: "Visitors <i>leave</i>." },
+      { locale: "en", name: "Ada", appUrl: "https://app.test", unsubscribeUrl: "https://app.test/unsubscribe/t" },
+    );
+    expect(email.subject).toContain("New");
+    expect(email.html).toContain('src="https://app.test/api/opportunities/image?id=o1&amp;role=after&amp;token=t"');
+    expect(email.html).toContain('alt="Before and after"');
+    expect(email.text).toContain("https://app.test/websites/w1/improvements?o=o1");
+    expect(email.html).not.toContain("<b>New</b>");
+    expect(email.html).not.toContain("<i>leave</i>");
+    expect(ESSENTIAL.website_opportunity).toBe(false);
   });
 });

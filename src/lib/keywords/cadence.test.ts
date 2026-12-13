@@ -38,6 +38,13 @@ describe("articlePace", () => {
     expect(articlePace({ free: true, perMonth: 4 }, 19)).toEqual({ articles: 1, days: 7 });
   });
 
+  it("is one a day on Free in the Free 3-article flow: the flow decides when the next one comes", () => {
+    expect(articlePace({ free: true, perMonth: 4, freeFlow: true }, 0)).toEqual({ articles: 1, days: 1 });
+    expect(articlePace({ free: true, perMonth: 4, freeFlow: false }, 0)).toEqual({ articles: 1, days: 7 });
+    // Paid plans never change with the switch.
+    expect(articlePace({ free: false, perMonth: 30, freeFlow: true }, 3)).toEqual(articlePace({ free: false, perMonth: 30 }, 3));
+  });
+
   it("is one a day for a paid plan of 30 a month or fewer, and without an article limit", () => {
     for (const perMonth of [-1, 1, 5, 10, 30]) {
       expect(articlePace({ free: false, perMonth }, 3)).toEqual({ articles: 1, days: 1 });

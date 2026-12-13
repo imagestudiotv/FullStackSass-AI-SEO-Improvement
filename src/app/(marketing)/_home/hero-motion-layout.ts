@@ -4,7 +4,7 @@
  * depth-layered 3D tiles start large around the headline, fly in through
  * depth while the page scrolls, and DOCK three on the left and three on the
  * right of the website field (above it when there is no room beside it, on
- * a phone). Then the hero holds still for a while with an orange ring on the
+ * a phone, where all six start small in an arc above the headline). Then the hero holds still for a while with an orange ring on the
  * field, the wires lit and dots travelling along them.
  *
  * Pure geometry, so it can be tested without a browser: hero-motion.tsx
@@ -155,7 +155,7 @@ export function tilePoses(geom: HeroGeometry, progress: number, reduced: boolean
   const narrow = geom.width <= 700;
   const split = 0.76;
   dockSlots(geom).forEach((dock, side) => {
-    for (const slot of dock.slots) {
+    for (const [index, slot] of dock.slots.entries()) {
       const name = slot.name;
       const tile = geom.tiles[name]!;
       if (reduced) {
@@ -165,10 +165,16 @@ export function tilePoses(geom: HeroGeometry, progress: number, reduced: boolean
       const f = FLIGHTS[name];
       const { x, y, size: tileSize } = tile;
       const endScale = Math.min(1, dock.size / tileSize);
-      const mx = geom.width * (narrow ? (side === 0 ? 0.37 : 0.64) : f.x);
+      /*
+        On a phone a side's three tiles share one passing point, spread apart
+        (-1, 0, +1 from the outermost, as they start and dock) so they never
+        fly through each other (client, 2026-12-12: all six now show on phones).
+      */
+      const spread = narrow ? index - (dock.slots.length - 1) / 2 : 0;
+      const mx = narrow ? geom.width * (side === 0 ? 0.37 + spread * 0.11 : 0.64 - spread * 0.11) : geom.width * f.x;
       const my = Math.max(
         tileSize * 0.24,
-        Math.min(geom.height - tileSize * 0.24, middle + geom.height * (narrow ? (side === 0 ? -0.22 : 0.17) : f.y)),
+        Math.min(geom.height - tileSize * 0.24, middle + geom.height * (narrow ? (side === 0 ? -0.22 : 0.17) + spread * 0.06 : f.y)),
       );
       const direction = side === 0 ? 1 : -1;
       // A shared tangent makes the hand-over from the fly-through to the docking continuous.

@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { COMMENT_MAX } from "@/lib/club/engage-config";
 import { addCommentAction, deleteCommentAction, reportCommentAction, upvoteCommentAction } from "@/lib/club/engage-actions";
 import type { Locale } from "@/lib/i18n/config";
+import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format, formatNumber } from "@/lib/i18n/format";
 import type { EngageCopy } from "@/lib/i18n/network-engage";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -131,6 +132,8 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
   const [note, setNote] = useState<string | null>(null);
   const [pending, start] = useTransition();
   const upvoteWord = FEED_COPY[locale].comments.upvote;
+  const voteCopy = DEC12_NETWORK_COPY[locale].comments;
+  const countWords = vote.count === 1 ? voteCopy.countOne : format(voteCopy.count, { n: formatNumber(vote.count, locale) });
   const replies = all.filter((reply) => reply.parentId === item.id);
   return (
     <div className={`comment-thread ${depth ? "comment-reply" : ""}`.trim()} id={`comment-${item.id}`}>
@@ -154,13 +157,17 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
             </p>
           </div>
           <div className="comment-actions">
+            {/* One's own comment cannot be upvoted (Daniel, 12 Dec 2026, tried it on his own profiles): said in the tooltip and to screen readers, the count still shown, the button focusable (a disabled button shows no tooltip). */}
             <button
               type="button"
-              className={`comment-vote ${vote.on ? "active" : ""}`.trim()}
-              aria-pressed={vote.on}
-              disabled={pending || item.own}
-              title={item.own ? copy.errors.own : upvoteWord}
+              className={`comment-vote ${vote.on ? "active" : ""} ${item.own ? "own" : ""}`.replace(/\s+/g, " ").trim()}
+              aria-pressed={item.own ? undefined : vote.on}
+              aria-disabled={item.own || undefined}
+              aria-label={item.own ? `${countWords}. ${voteCopy.own}` : `${upvoteWord} (${countWords})`}
+              disabled={pending}
+              title={item.own ? voteCopy.own : upvoteWord}
               onClick={() => {
+                if (item.own) return setNote(voteCopy.own);
                 if (signIn) return askToJoin(signIn);
                 start(async () => {
                   const result = await upvoteCommentAction(item.id);
@@ -169,7 +176,7 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
                 });
               }}
             >
-              <EngageIcon name="up" className="sm" /> {vote.count} <span>{upvoteWord}</span>
+              <EngageIcon name="up" className="sm" /> <b className="comment-vote-count">{formatNumber(vote.count, locale)}</b> <span>{upvoteWord}</span>
             </button>
             <button type="button" onClick={() => (signIn ? askToJoin(signIn) : setReplying(true))}>
               <EngageIcon name="message" className="sm" /> {copy.reply}

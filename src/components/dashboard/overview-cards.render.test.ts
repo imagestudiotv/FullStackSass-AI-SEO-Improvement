@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { DashboardOverview } from "@/lib/dashboard/overview";
 import { getMessages } from "@/lib/i18n/messages";
 import { CONTENT_COPY } from "@/lib/i18n/content-improvements";
-import { AuthorityCard, TodaysArticleCard } from "./overview-cards";
+import { AuthorityCard, TodaysArticleCard, WinsCard } from "./overview-cards";
 
 vi.stubGlobal("React", React);
 
@@ -50,5 +50,43 @@ describe("the Home Backlinks card", () => {
   it("still charts the links once there is one", () => {
     const html = card([0, 0, 1, 1]);
     expect(html).not.toContain(t.noBacklinksYet.replace(/'/g, "&#x27;"));
+  });
+});
+
+describe("the 7-day wins (client, 2026-12-12: every row said \"First published to your website this week\")", () => {
+  const winsOf = (items: unknown[]) =>
+    ({
+      websiteId: "site",
+      wins: { ok: true, data: { from: new Date("2026-12-04T00:00:00Z"), to: new Date("2026-12-11T00:00:00Z"), items } },
+    }) as unknown as DashboardOverview;
+
+  it("says when each article went live, and by RepGet when its delivery did", () => {
+    const t = getMessages("en").app.reports;
+    const html = renderToStaticMarkup(
+      React.createElement(WinsCard, {
+        overview: winsOf([
+          { kind: "published", title: "Delivered", at: new Date("2026-12-09T10:00:00Z"), href: "/a", byRepget: true },
+          { kind: "published", title: "Found", at: new Date("2026-12-08T10:00:00Z"), href: "/b", byRepget: false },
+        ]),
+        t,
+        locale: "en",
+      }),
+    );
+    expect(html).toContain("Live since Wed 9 Dec · published by RepGet");
+    expect(html).toContain("Live since Tue 8 Dec</time>");
+    expect(html).toContain('dateTime="2026-12-09T10:00:00.000Z"');
+    expect(html).not.toContain(t.winPublishedDetail);
+  });
+
+  it.each(["es", "fr", "it", "de", "ro"] as const)("is translated in %s", (locale) => {
+    const html = renderToStaticMarkup(
+      React.createElement(WinsCard, {
+        overview: winsOf([{ kind: "published", title: "X", at: new Date("2026-12-09T10:00:00Z"), href: "/a", byRepget: true }]),
+        t: getMessages(locale).app.reports,
+        locale,
+      }),
+    );
+    expect(html).not.toContain("Live since");
+    expect(html).not.toContain("published by RepGet");
   });
 });
