@@ -45,7 +45,7 @@ const THEME_DEFAULT_COLOURS = new Set([
 ]);
 
 /** Icon and plugin fonts: never the site's text or heading font. */
-const ICON_FONTS = /woocommerce|awesome|dashicons|eicons|icomoon|material (?:icons|symbols)|glyphicons|^star$|swiper|revicons|themify|ionicons|genericons|socicon|bootstrap-icons|elementor|fontello|linearicons|simple-line-icons|et-?modules|^icons?$/i;
+const ICON_FONTS = /woocommerce|awesome|dashicons|eicons|icomoon|material (?:icons|symbols)|glyphicons|^star$|swiper|revicons|themify|ionicons|genericons|socicon|bootstrap-icons|elementor|fontello|linearicons|simple-line-icons|et-?modules|^icons?$|^astra$|^ast-|^divi$|^etmodules$|^avada|^fusion-icons|^porto|^flatsome-?icons?/i;
 
 /** The darkest colour a black-and-white site uses for its buttons and bands. */
 const MONOCHROME_PRIMARY = "#111111";

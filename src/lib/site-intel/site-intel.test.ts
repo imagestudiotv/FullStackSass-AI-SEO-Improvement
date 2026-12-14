@@ -68,7 +68,9 @@ describe("ScreenshotOne", () => {
     expect(body.access_key).toBeUndefined();
     // Several values allowed: lists in JSON, as ScreenshotOne documents them.
     expect(body.wait_until).toEqual(["networkidle2"]);
-    expect(body.scripts_wait_until).toEqual(["networkidle2"]);
+    // After a script: a short fixed pause, never "network idle" (a video page never gets there).
+    expect(body.scripts_wait_until).toBeUndefined();
+    expect(body.delay).toBe(2);
     expect(screenshotOneBody({ url: "https://example.test/123", device: "desktop" }).url).toBe("https://example.test/123");
   });
 
