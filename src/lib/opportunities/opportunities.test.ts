@@ -275,6 +275,17 @@ describe("the AI pitch", () => {
   });
 });
 
+describe("picture problems on the run", () => {
+  it("keeps the provider's reason, without keys or signatures", async () => {
+    const { captureError } = await import("./run");
+    expect(captureError({ ok: false, reason: "failed", error: "ScreenshotOne 400: bad scripts_wait_until" })).toBe("ScreenshotOne 400: bad scripts_wait_until");
+    expect(captureError({ ok: false, reason: "failed", error: "GET https://api.test/take?access_key=abc123&signature=deadbeef failed" })).toBe(
+      "GET https://api.test/take?access_key=***&signature=*** failed",
+    );
+    expect(captureError({ ok: false, reason: "unavailable" })).toBe("unavailable");
+  });
+});
+
 describe("links", () => {
   it("stays in the app", () => {
     expect(improvementsHref("w1")).toBe("/websites/w1/improvements");

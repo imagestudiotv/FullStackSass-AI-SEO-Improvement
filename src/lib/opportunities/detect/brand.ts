@@ -33,6 +33,24 @@ export const DEFAULT_BRAND: Brand = {
 
 const HEX = /#(?:[0-9a-f]{3}){1,2}\b/gi;
 
+/**
+ * Colours a theme or WordPress puts on every site, whatever the brand: the
+ * Elementor kit defaults and WordPress core's preset palette (in each page's
+ * global styles). Counted, they outvote the site's real colours (seen
+ * 14 Dec 2026: imagestudio.com, black and white, came out light blue).
+ */
+const THEME_DEFAULT_COLOURS = new Set([
+  "#6ec1e4", "#54595f", "#7a7a7a", "#61ce70",
+  "#cf2e2e", "#ff6900", "#fcb900", "#7bdcb5", "#00d084", "#8ed1fc", "#0693e3", "#abb8c3", "#9b51e0", "#f78da7",
+]);
+
+/** Icon and plugin fonts: never the site's text or heading font. */
+const ICON_FONTS = /woocommerce|awesome|dashicons|eicons|icomoon|material (?:icons|symbols)|glyphicons|^star$|swiper|revicons|themify|ionicons|genericons|socicon|bootstrap-icons|elementor|fontello|linearicons|simple-line-icons|et-?modules|^icons?$/i;
+
+/** The darkest colour a black-and-white site uses for its buttons and bands. */
+const MONOCHROME_PRIMARY = "#111111";
+const MONOCHROME_ACCENT = "#4b5563";
+
 /** #abc -> #aabbcc, lower case; null for anything else. */
 export function normalizeHex(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -90,21 +108,22 @@ export function extractBrand(html: string, pageUrl: string, name?: string | null
 
   const declared: string[] = [];
   const theme = normalizeHex($('meta[name="theme-color"]').attr("content"));
-  if (theme && !isNeutral(theme)) declared.push(theme);
+  if (theme && !isNeutral(theme) && !THEME_DEFAULT_COLOURS.has(theme)) declared.push(theme);
   for (const match of css.matchAll(PRIMARY_VARS)) {
     const hex = normalizeHex(match[1]);
-    if (hex && !isNeutral(hex)) declared.push(hex);
+    if (hex && !isNeutral(hex) && !THEME_DEFAULT_COLOURS.has(hex)) declared.push(hex);
   }
 
   const counts = new Map<string, number>();
   for (const match of css.matchAll(HEX)) {
     const hex = normalizeHex(match[0]);
-    if (hex && !isNeutral(hex)) counts.set(hex, (counts.get(hex) ?? 0) + 1);
+    if (hex && !isNeutral(hex) && !THEME_DEFAULT_COLOURS.has(hex)) counts.set(hex, (counts.get(hex) ?? 0) + 1);
   }
   const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([hex]) => hex);
   const colours = [...new Set([...declared, ...ranked])];
-  const primary = colours[0] ?? DEFAULT_BRAND.primary;
-  const accent = colours.find((hex) => hex !== primary && Math.abs(luminance(hex) - luminance(primary)) > 0.08) ?? DEFAULT_BRAND.accent;
+  // No colour of its own (a black-and-white site): black buttons and grey, never RepGet's orange.
+  const primary = colours[0] ?? MONOCHROME_PRIMARY;
+  const accent = colours.length === 0 ? MONOCHROME_ACCENT : (colours.find((hex) => hex !== primary && Math.abs(luminance(hex) - luminance(primary)) > 0.08) ?? DEFAULT_BRAND.accent);
 
   // Fonts: Google Fonts links first (the family the site chose), then the CSS.
   const googleFamilies = $('link[href*="fonts.googleapis.com"]')
@@ -115,10 +134,14 @@ export function extractBrand(html: string, pageUrl: string, name?: string | null
     .get()
     .flat();
   const cssFamilies = [...css.matchAll(/font-family\s*:\s*([^;}]+)/gi)].map((m) => m[1]);
-  const fonts = [...googleFamilies, ...cssFamilies].map(cleanFontName).filter((font): font is string => Boolean(font));
+  const textFont = (value: string | null | undefined) => {
+    const clean = cleanFontName(value);
+    return clean && !ICON_FONTS.test(clean) ? clean : null;
+  };
+  const fonts = [...googleFamilies, ...cssFamilies].map(textFont).filter((font): font is string => Boolean(font));
   const headingMatch = /(?:^|[\s,}])h[12][^{]*\{[^}]*?font-family\s*:\s*([^;}]+)/i.exec(css);
   const font = fonts[0] ?? null;
-  const headingFont = cleanFontName(headingMatch?.[1]) ?? fonts[1] ?? font;
+  const headingFont = textFont(headingMatch?.[1]) ?? fonts[1] ?? font;
 
   let logoUrl: string | null = null;
   const logo = $('img[class*="logo" i], img[id*="logo" i], img[alt*="logo" i], .logo img, #logo img, header img').first();
