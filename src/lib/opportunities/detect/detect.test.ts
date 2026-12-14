@@ -116,12 +116,12 @@ describe("extractBrand", () => {
       :root{--wp--preset--color--vivid-red:#cf2e2e;--wp--preset--color--luminous-vivid-orange:#ff6900;--wp--preset--color--vivid-cyan-blue:#0693e3}
       .elementor-kit-5{--e-global-color-primary:#6EC1E4;--e-global-color-secondary:#54595F;--e-global-color-text:#7A7A7A;--e-global-color-accent:#61CE70}
       @font-face{font-family:WooCommerce;src:url(x.woff)} @font-face{font-family:'Font Awesome 5 Free';src:url(y.woff)}
-      h1,h2{font-family:WooCommerce} body{font-family:'Montserrat',sans-serif;color:#000}
+      h1,h2{font-family:WooCommerce} h3{font-family:Astra} body{font-family:'Montserrat',sans-serif;color:#000}
     </style></head><body><a style="background:#000;color:#fff">Book</a></body></html>`;
     const brand = extractBrand(html, URL_, "Image Studio");
     expect(brand.primary).toBe("#111111");
     expect(brand.font).toContain("Montserrat");
-    expect(brand.headingFont).not.toMatch(/WooCommerce|Awesome/);
+    expect(brand.headingFont).not.toMatch(/WooCommerce|Awesome|Astra/);
   });
 
   it("still takes a real brand colour on a WordPress site", () => {

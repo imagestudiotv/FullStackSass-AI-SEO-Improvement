@@ -57,6 +57,9 @@ type Env = Record<string, string | undefined>;
 export const SCREENSHOTONE_ENDPOINT = "https://api.screenshotone.com/take";
 /** Our default timeout per capture, in seconds; the provider's maximum for a synchronous call is 90. */
 export const DEFAULT_TIMEOUT_SECONDS = 45;
+
+/** Seconds to wait after an injected script before the picture is taken. */
+export const SCRIPT_SETTLE_SECONDS = 2;
 /**
  * A capture's price for the cost cap. ScreenshotOne's paid plans are about
  * $0.004-$0.017 per screenshot; SCREENSHOT_CENTS_PER_CAPTURE overrides it.
@@ -102,7 +105,11 @@ function screenshotOneParams(request: ScreenshotRequest, accessKey: string): URL
   if (request.styles) params.set("styles", request.styles);
   if (request.scripts) {
     params.set("scripts", request.scripts);
-    params.set("scripts_wait_until", "networkidle2");
+    // No scripts_wait_until: the injected section is plain markup, and a page
+    // with a video, a chat or analytics never goes network-idle again, so
+    // every capture with a script timed out (live, 14 Dec 2026). A short
+    // pause lets the browser lay the section out instead.
+    params.set("delay", String(SCRIPT_SETTLE_SECONDS));
   }
   return params;
 }
