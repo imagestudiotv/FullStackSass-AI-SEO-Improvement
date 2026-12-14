@@ -3,7 +3,7 @@
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { inngest } from "@/inngest/client";
+import { queueJob } from "@/inngest/send";
 import { recordAdminAction } from "@/lib/admin/audit";
 import { requireAdmin } from "@/lib/admin/guard";
 import { getReviewArticle } from "@/lib/admin/network";
@@ -165,7 +165,9 @@ export async function recomputeProfiles(input: { websiteId?: string } = {}): Pro
     return { ok: true, data: { queued: false } };
   }
   // One run per ten minutes, however often it is asked for.
-  await inngest.send({ id: `v2-profiles:${Math.floor(Date.now() / 600_000)}`, name: PROFILES_EVENT, data: {} });
+  // Through the job outbox like every job (inngest/send.ts): an Inngest outage, or a
+  // preview without its key, delays the run instead of crashing the page (seen 14 Dec 2026).
+  await queueJob({ id: `v2-profiles:${Math.floor(Date.now() / 600_000)}`, name: PROFILES_EVENT, data: {} });
   await recordAdminAction({
     actorEmail: admin.email,
     action: "network.profiles_recomputed",
