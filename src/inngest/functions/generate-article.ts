@@ -33,6 +33,7 @@ import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
 import { articleAllowanceKey, articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
 import { backlinkRequests, placements, publicationDispatches, publishLogs } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
+import { placeAutomaticLinkV2 } from "@/lib/backlinks/v2/exchange";
 import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
 import {
   linkGeneratedArticle,
@@ -1197,6 +1198,40 @@ export const generateArticle = inngest.createFunction(
       return { html, count: linked.length };
     });
 
+    /*
+      BACKLINK MATCHING V2 (Admin -> Partner Network -> "Backlink matching v2",
+      off by default; lib/backlinks/v2/exchange.ts placeAutomaticLinkV2): when
+      the article was asked to carry a partner link and the model left it out,
+      the link is placed in the most relevant paragraph, on varied words. Its
+      own memoised step, after every link pass (which would otherwise unwrap
+      it) and before the blocks and banners, so the saved article has it.
+      Switched off, with no fitting paragraph, or on any failure, the article
+      is unchanged and the placement stays pending for the next article, as
+      before. Only the placed HTML is returned, so a replay reapplies it.
+    */
+    let partnerLinkPlaced = false;
+    if (brief.placementId && brief.brief.backlink) {
+      const placementId = brief.placementId;
+      const targetUrl = brief.brief.backlink.url;
+      const partner = await step.run("place-partner-link", async () => {
+        try {
+          const result = await placeAutomaticLinkV2({ html: linkedHtml.html, placementId, targetUrl, hostWebsiteId: brief.websiteId });
+          return result.placed ? { html: result.html } : null;
+        } catch (error) {
+          logger.warn(
+            { step: "place-partner-link", articleId, websiteId: brief.websiteId, placementId, reason: error instanceof Error ? error.message : "unknown" },
+            "Partner link could not be placed - placement stays pending",
+          );
+          return null;
+        }
+      });
+      if (partner) {
+        linkedHtml.html = partner.html;
+        partnerLinkPlaced = true;
+        logger.info({ step: "place-partner-link", articleId, websiteId: brief.websiteId, placementId }, "Partner link placed by backlink matching v2");
+      }
+    }
+
     /**
      * Quality v2, part E: the visual blocks from Daniel's benchmark article
      * (lib/articles/blocks) - the branded graphic, the map card and the
@@ -1414,7 +1449,8 @@ export const generateArticle = inngest.createFunction(
        * the placement stays pending for the next article.
        */
       if (brief.placementId && brief.brief.backlink) {
-        const included = linkedHtml.html.includes(brief.brief.backlink.url);
+        // The v2 placer writes the address escaped (an & as &amp;), so its own word counts too.
+        const included = partnerLinkPlaced || linkedHtml.html.includes(brief.brief.backlink.url);
         if (!included) {
           logger.warn(
             {

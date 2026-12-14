@@ -102,10 +102,9 @@ export async function v2HostOrder(
  * null) while the switch is off or when no paragraph fits - the placement
  * then stays pending for the next article, as today.
  *
- * THE HOOK (generate-article.ts is owned by another session): in the
- * "save-article" step, before the HTML is saved, one line:
- *   linkedHtml.html = (await placeAutomaticLinkV2({ html: linkedHtml.html, placementId: brief.placementId, targetUrl: brief.brief.backlink.url, hostWebsiteId: brief.websiteId })).html;
- * (inside `if (brief.placementId && brief.brief.backlink)`).
+ * Called by the article writer (inngest/functions/generate-article.ts, its
+ * own "place-partner-link" step right after "add-internal-links", owner OK
+ * 14 Dec 2026), so the saved article and its banners/blocks carry the link.
  */
 export async function placeAutomaticLinkV2(input: {
   html: string;
