@@ -66,6 +66,9 @@ describe("ScreenshotOne", () => {
     const body = JSON.parse(init.body);
     expect(body).toMatchObject({ url: "https://example.test/", scripts: long, viewport_width: 390, viewport_mobile: true, full_page: false });
     expect(body.access_key).toBeUndefined();
+    // Several values allowed: lists in JSON, as ScreenshotOne documents them.
+    expect(body.wait_until).toEqual(["networkidle2"]);
+    expect(body.scripts_wait_until).toEqual(["networkidle2"]);
     expect(screenshotOneBody({ url: "https://example.test/123", device: "desktop" }).url).toBe("https://example.test/123");
   });
 

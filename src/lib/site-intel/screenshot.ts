@@ -124,11 +124,13 @@ export function buildScreenshotOneUrl(request: ScreenshotRequest, keys: { access
 export const MAX_GET_URL_LENGTH = 8000;
 
 /** The JSON body for a POST: the same options, with real booleans and numbers. */
-export function screenshotOneBody(request: ScreenshotRequest): Record<string, string | number | boolean> {
-  const body: Record<string, string | number | boolean> = {};
+export function screenshotOneBody(request: ScreenshotRequest): Record<string, string | number | boolean | string[]> {
+  const body: Record<string, string | number | boolean | string[]> = {};
   for (const [key, value] of screenshotOneParams(request, "").entries()) {
     if (key === "access_key") continue;
-    body[key] = value === "true" ? true : value === "false" ? false : key !== "url" && /^\d+$/.test(value) ? Number(value) : value;
+    // The wait options take several values: a list in JSON, as ScreenshotOne documents them.
+    if (key === "wait_until" || key === "scripts_wait_until") body[key] = [value];
+    else body[key] = value === "true" ? true : value === "false" ? false : key !== "url" && /^\d+$/.test(value) ? Number(value) : value;
   }
   return body;
 }

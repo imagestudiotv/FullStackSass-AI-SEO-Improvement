@@ -78,6 +78,12 @@ async function capture(provider: ScreenshotProvider, cost: Cost, request: Parame
   return provider.capture(request);
 }
 
+/** A failed capture's reason for the run row, with any key or signature taken out. */
+export function captureError(result: { ok: boolean; reason?: string; error?: string }): string {
+  const text = result.error ?? result.reason ?? "failed";
+  return text.replace(/(access_key|signature|secret)=[^&\s"]+/gi, "$1=***").slice(0, 240);
+}
+
 async function store(websiteId: string, recordId: string, name: string, image: { image: Buffer; contentType: string }): Promise<string | null> {
   return storeSiteIntelImage(siteIntelPath(websiteId, recordId, name, extensionFor(image.contentType)), image.image, image.contentType);
 }
@@ -237,6 +243,9 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
     const plainMobile = mobile.ok ? await store(websiteId, inserted.id, "mobile", mobile) : null;
     let before = device === "mobile" ? plainMobile : plainDesktop;
     let after: string | null = null;
+    // Why a picture is missing, kept on the run (Admin -> Website opportunities):
+    // without it a failed capture is silent and only the fallback shows.
+    const pictureProblems: string[] = [];
     if (cost.cents + 2 * provider.centsPerCapture <= settings.runCapCents) {
       const marker = format(copy.page.marker, { thing: copy.kinds[finding.kind] });
       const [marked, injected] = await Promise.all([
@@ -244,7 +253,9 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
         capture(provider, cost, { url: website.url, device, scripts: injectionScript(spec, brand, copy.page.ribbon) }),
       ]);
       if (marked.ok) before = (await store(websiteId, inserted.id, "before", marked)) ?? before;
+      else pictureProblems.push(`before: ${captureError(marked)}`);
       if (injected.ok) after = await store(websiteId, inserted.id, "after", injected);
+      else pictureProblems.push(`after: ${captureError(injected)}`);
     }
     if (!after && cost.cents + provider.centsPerCapture <= settings.runCapCents) {
       // The fallback: the section on its own page, served by a short-lived signed link.
@@ -254,6 +265,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
         const url = `${siteUrl()}/api/opportunities/render?id=${encodeURIComponent(inserted.id)}&exp=${expires}&sig=${encodeURIComponent(token)}`;
         const standalone = await capture(provider, cost, { url, device });
         if (standalone.ok) after = await store(websiteId, inserted.id, "after", standalone);
+        else pictureProblems.push(`fallback: ${captureError(standalone)}`);
       }
     }
 
@@ -268,7 +280,8 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
         updatedAt: new Date(),
       })
       .where(eq(websiteOpportunities.id, inserted.id));
-    await finishRun(run.id, { status: "done", outcome: "found", findings: findings.length, opportunityId: inserted.id, costCents: cost.cents });
+    if (pictureProblems.length > 0) console.error("[opportunities] pictures failed", websiteId, pictureProblems);
+    await finishRun(run.id, { status: "done", outcome: "found", findings: findings.length, opportunityId: inserted.id, costCents: cost.cents, error: pictureProblems.join(" | ") || null });
     await deliver(inserted.id).catch((error) => console.error("[opportunities] delivery failed", error));
     return { outcome: "found", opportunityId: inserted.id, costCents: cost.cents };
   } catch (error) {
