@@ -13,7 +13,7 @@ import { generateFromCalendarItem } from "@/lib/articles/actions";
 import { CALENDAR_FILTERS, matchesCalendarFilter, type CalendarFilter } from "@/lib/articles/publishing-filters";
 import type { QueueState } from "@/lib/articles/publishing-queue-state";
 import type { Locale } from "@/lib/i18n/config";
-import type { Dec12S2Copy } from "@/lib/i18n/dec12-s2";
+import { countForm, type Dec12S2Copy } from "@/lib/i18n/dec12-s2";
 import { format, intlTag, plural } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
@@ -76,6 +76,8 @@ export type FreeFlowView = {
   hold: FlowHold | null;
   /** The free publishing slots: 3. */
   slots: number;
+  /** Nothing waits on the customer: their article is still with the RepGet team. */
+  team?: boolean;
 };
 
 type Props = {
@@ -343,7 +345,9 @@ export function PlannedArticles({
               ? t.subReady
               : step
                 ? free.hold === "waiting"
-                  ? t.subWaiting
+                  ? free.team
+                    ? t.subTeam
+                    : t.subWaiting
                   : t.subPlanned
                 : t.subDone
       : ready
@@ -781,7 +785,7 @@ export function PlannedArticles({
                   <span>
                     <Icon name="lock" className={cx("ico", "sm")} /> {t.comingUp}
                   </span>
-                  <small>{format(t.additional, { count: lockedTotal })}</small>
+                  <small>{format(countForm(locale, lockedTotal, t), { count: lockedTotal })}</small>
                 </div>
                 <button type="button" className={cx("quiet-unlock")} aria-haspopup="dialog" onClick={() => openUpgrade()}>
                   {t.unlockMore} <Icon name="chevron-right" className={cx("ico", "sm")} />
@@ -956,6 +960,7 @@ export function PlannedArticles({
           topic={dialog.topic}
           lockedCount={lockedTotal}
           source={dialog.topic ? "content:locked-topic" : "content:unlock"}
+          locale={locale}
         />
       ) : null}
     </div>

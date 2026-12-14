@@ -75,7 +75,7 @@ describe("the dashboard notice", () => {
 
 describe("Unlock the full power (top bar)", () => {
   it("renders the button with its full and short label; the dialog stays closed", () => {
-    const html = renderToStaticMarkup(createElement(UnlockHeaderButton, { copy: copy.dialog, websiteId: "w1", slots: 3, lockedCount: 27 }));
+    const html = renderToStaticMarkup(createElement(UnlockHeaderButton, { copy: copy.dialog, websiteId: "w1", slots: 3, lockedCount: 27, locale: "en" }));
     expect(html).toContain(copy.dialog.headerFull);
     expect(html).toContain(copy.dialog.headerShort);
     expect(html).toContain('aria-haspopup="dialog"');

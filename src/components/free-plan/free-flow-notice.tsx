@@ -52,7 +52,7 @@ export async function freeFlowNoticeState(websiteId: string): Promise<FreeFlowNo
   const flow = await readFreeFlow(websiteId);
   if (!flow) return null;
   const { state } = flow;
-  // Still being written: nothing to publish yet, so nothing to say.
+  // Still being written, or still with the RepGet team: nothing to publish yet, so nothing to say.
   if (state.kind === "waiting") return state.article ? { kind: "waiting", title: state.article.title, articleId: state.article.id } : null;
   if (state.kind === "tomorrow") return { kind: "tomorrow", title: state.article.title };
   if (state.kind !== "used_up") return null;

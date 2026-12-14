@@ -3,6 +3,8 @@ import { Sparkles } from "lucide-react";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
+import { FREE_FLOW_MAX_ARTICLES } from "@/lib/plans/free-flow";
+import { readFreeFlow } from "@/lib/plans/free-flow-server";
 import { freePlanValues } from "@/lib/plans/free-plan";
 import { freePlanPause, isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { checkLimit } from "@/lib/usage";
@@ -13,7 +15,8 @@ import { UpgradeLink } from "./upgrade-link";
  * The persistent "Free plan · 3 of 4 articles left · Upgrade" line in the
  * app shell (the sidebar's foot, and the phone menu's), for an owner looking
  * at their Free website. Quiet by design: one line, no badge counts, no
- * popups; it says the month's articles left, or that Free AI is paused.
+ * popups; it says the month's articles left (with the Free 3-article flow
+ * on, the website's three free ones), or that Free AI is paused.
  *
  * Renders nothing for any other website, and never breaks the shell: a
  * failed read leaves it out.
@@ -33,15 +36,20 @@ export async function FreePlanIndicator({
   let upgrade: string;
   try {
     if (!(await isFreePlanWebsite(websiteId))) return null;
-    const [articles, pause] = await Promise.all([checkLimit(websiteId, "articles"), freePlanPause(websiteId)]);
+    const [articles, pause, flow] = await Promise.all([checkLimit(websiteId, "articles"), freePlanPause(websiteId), readFreeFlow(websiteId)]);
     const t = freePlanCopy(locale).app;
     const values = freePlanValues(locale);
-    const left = Math.max(0, articles.limit - articles.used);
-    line = pause.paused
-      ? t.pausedShort
-      : left > 0
-        ? format(t.indicator, { ...values, left })
-        : format(t.indicatorNone, values);
+    if (pause.paused) {
+      line = t.pausedShort;
+    } else if (flow) {
+      // The Free 3-article flow: the website's three free articles, not the month's allowance.
+      const flowValues = { ...values, articles: FREE_FLOW_MAX_ARTICLES };
+      const left = Math.max(0, FREE_FLOW_MAX_ARTICLES - flow.state.written);
+      line = left > 0 ? format(t.indicatorFlow, { ...flowValues, left }) : format(t.indicatorFlowNone, flowValues);
+    } else {
+      const left = Math.max(0, articles.limit - articles.used);
+      line = left > 0 ? format(t.indicator, { ...values, left }) : format(t.indicatorNone, values);
+    }
     upgrade = t.upgrade;
   } catch {
     return null;

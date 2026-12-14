@@ -52,6 +52,8 @@ export type InteractiveAuditCopy = {
     speedUnavailableBody: string;
     speedMetrics: { performance: string; lcp: string; cls: string; tbt: string; inp: string; measured: string };
     showFindings: string;
+    /** An area with nothing found: its panel still has the checks' details. */
+    showDetails: string;
     hideFindings: string;
     noFindings: string;
     pageCount: string;
@@ -159,6 +161,7 @@ const EN: InteractiveAuditCopy = {
       measured: "Measured {date} on mobile",
     },
     showFindings: "Show findings ({count})",
+    showDetails: "See details",
     hideFindings: "Hide findings",
     noFindings: "Nothing to fix in this area.",
     pageCount: "{count} page|{count} pages",
@@ -371,6 +374,7 @@ const ES: InteractiveAuditCopy = {
       measured: "Medido el {date} en móvil",
     },
     showFindings: "Ver hallazgos ({count})",
+    showDetails: "Ver detalles",
     hideFindings: "Ocultar hallazgos",
     noFindings: "Nada que arreglar en esta área.",
     pageCount: "{count} página|{count} páginas",
@@ -583,6 +587,7 @@ const FR: InteractiveAuditCopy = {
       measured: "Mesuré le {date} sur mobile",
     },
     showFindings: "Voir les constats ({count})",
+    showDetails: "Voir les détails",
     hideFindings: "Masquer les constats",
     noFindings: "Rien à corriger dans ce domaine.",
     pageCount: "{count} page|{count} pages",
@@ -795,6 +800,7 @@ const IT: InteractiveAuditCopy = {
       measured: "Misurato il {date} su mobile",
     },
     showFindings: "Mostra i problemi ({count})",
+    showDetails: "Vedi i dettagli",
     hideFindings: "Nascondi i problemi",
     noFindings: "Niente da sistemare in quest'area.",
     pageCount: "{count} pagina|{count} pagine",
@@ -1007,6 +1013,7 @@ const DE: InteractiveAuditCopy = {
       measured: "Gemessen am {date} auf dem Smartphone",
     },
     showFindings: "Ergebnisse anzeigen ({count})",
+    showDetails: "Details anzeigen",
     hideFindings: "Ergebnisse ausblenden",
     noFindings: "In diesem Bereich gibt es nichts zu beheben.",
     pageCount: "{count} Seite|{count} Seiten",
@@ -1219,6 +1226,7 @@ const RO: InteractiveAuditCopy = {
       measured: "Măsurat pe {date} pe mobil",
     },
     showFindings: "Arată problemele ({count})",
+    showDetails: "Vezi detaliile",
     hideFindings: "Ascunde problemele",
     noFindings: "Nimic de rezolvat în această zonă.",
     pageCount: "{count} pagină|{count} pagini|{count} de pagini",

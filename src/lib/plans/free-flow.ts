@@ -60,6 +60,12 @@ export type FlowArticle = {
   live: boolean;
   /** When it was first seen live; null when live before that was recorded. */
   liveAt: Date | null;
+  /**
+   * Still with the RepGet team (managed review): written, but the customer
+   * cannot read it yet, so there is nothing for them to publish. It holds the
+   * next article like one being written, never like one waiting for them.
+   */
+  held?: boolean;
 };
 
 export type FreeFlowState =
@@ -70,7 +76,8 @@ export type FreeFlowState =
   /**
    * A written article is not live yet, or one is being written now: nothing
    * new until it is live. `article` is null while the only one waiting is
-   * still being written (it has no text to publish yet).
+   * still being written, or is still with the RepGet team (managed review):
+   * either way the customer has nothing to publish yet.
    */
   | { kind: "waiting"; written: number; article: FlowArticle | null; inProgress: number }
   /** The last article went live today: the next one is written tomorrow. */
@@ -104,13 +111,15 @@ export function freeFlowState(
   const sorted = [...articles].sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   const writing = Math.max(0, inProgress);
   const written = sorted.length + Math.max(0, deleted) + writing;
-  const waiting = sorted.find((article) => !article.live) ?? null;
+  // With the RepGet team: written (it counts above) but not the customer's to publish yet - it waits like one being written.
+  const preparing = writing + sorted.filter((article) => article.held && !article.live).length;
+  const waiting = sorted.find((article) => !article.live && !article.held) ?? null;
   const last = sorted.at(-1) ?? null;
 
-  if (written >= FREE_FLOW_MAX_ARTICLES) return { kind: "used_up", written, last, waiting, inProgress: writing };
+  if (written >= FREE_FLOW_MAX_ARTICLES) return { kind: "used_up", written, last, waiting, inProgress: preparing };
   if (written === 0) return { kind: "first", written: 0 };
-  // One being written waits like a written one: a second must not start beside it (across UTC midnight too).
-  if (waiting || writing > 0) return { kind: "waiting", written, article: waiting, inProgress: writing };
+  // One being written (or with the team) waits like a written one: a second must not start beside it (across UTC midnight too).
+  if (waiting || preparing > 0) return { kind: "waiting", written, article: waiting, inProgress: preparing };
   // Every written article is live: the newest decides when the next may come.
   const newest = sorted.reduce<FlowArticle | null>(
     (latest, article) => (!latest || (article.liveAt?.getTime() ?? 0) > (latest.liveAt?.getTime() ?? 0) ? article : latest),

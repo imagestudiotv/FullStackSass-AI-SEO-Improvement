@@ -415,7 +415,7 @@ export function InteractiveReportView({ view, t }: { view: ReportView; t: Copy }
                     setOpen(category.id);
                     trackAuditEvent("audit_category_open", { domain: view.domain, category: category.id });
                   }}
-                  className={`h-full w-full rounded-2xl border bg-card p-4 text-left transition-colors hover:border-primary/40 ${isOpen ? "border-primary/60 ring-2 ring-primary/15" : ""}`}
+                  className={`flex h-full w-full flex-col rounded-2xl border bg-card p-4 text-left transition-colors hover:border-primary/40 ${isOpen ? "border-primary/60 ring-2 ring-primary/15" : ""}`}
                 >
                   <span className="flex items-center gap-2">
                     <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
@@ -435,8 +435,9 @@ export function InteractiveReportView({ view, t }: { view: ReportView; t: Copy }
                   <span className="mt-3 block">
                     <SeverityCounts counts={category.counts} t={t} />
                   </span>
-                  <span className="mt-3 flex items-center gap-1 text-sm font-medium text-primary">
-                    {isOpen ? t.hideFindings : t.showFindings.replace("{count}", String(total))}
+                  {/* mt-auto: the cards of a row line up their links, whatever their text's length. */}
+                  <span className="mt-auto flex items-center gap-1 pt-3 text-sm font-medium text-primary">
+                    {isOpen ? t.hideFindings : total === 0 ? t.showDetails : t.showFindings.replace("{count}", String(total))}
                     <ChevronDown className={`size-4 transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                   </span>
                 </button>
