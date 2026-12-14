@@ -92,7 +92,7 @@ export function parsePitch(raw: unknown, allowed: readonly string[]): { ok: true
 
 const TEXT = { type: "string" } as const;
 
-function schemaFor(kinds: readonly string[]) {
+export function schemaFor(kinds: readonly string[]) {
   return {
     type: "object",
     properties: {
@@ -100,7 +100,10 @@ function schemaFor(kinds: readonly string[]) {
       headline: { ...TEXT, description: "At most 70 characters. Curious and concrete, about THIS website. No scores, no numbers out of 100." },
       problem: { ...TEXT, description: "1-2 factual sentences: what is missing or wrong, and what it costs the business." },
       solution: { ...TEXT, description: "1-2 sentences: what RepGet's team would add or fix." },
-      benefits: { type: "array", items: TEXT, minItems: 3, maxItems: 3, description: "Exactly three short benefits, at most 90 characters each." },
+      // No minItems/maxItems anywhere in this schema: structured output refuses
+      // maxItems and any minItems above 1 with a 400 (seen live 14 Dec 2026).
+      // The counts are asked in the descriptions and enforced by parsePitch.
+      benefits: { type: "array", items: TEXT, description: "Exactly three short benefits, at most 90 characters each." },
       cta: { ...TEXT, description: "The button's words, at most 40 characters, in the spirit of 'I want this on my website'." },
       preview: {
         type: "object",
@@ -109,9 +112,8 @@ function schemaFor(kinds: readonly string[]) {
           subtitle: { ...TEXT, description: "One supporting line (at most 180 characters), or empty." },
           items: {
             type: "array",
-            maxItems: 6,
             items: { type: "object", properties: { title: TEXT, text: TEXT }, required: ["title", "text"], additionalProperties: false },
-            description: "The section's entries, see the template notes.",
+            description: "The section's entries (at most six), see the template notes.",
           },
           button: { ...TEXT, description: "The section's own button (at most 40 characters), or empty." },
           placement: { type: "string", enum: [...PLACEMENTS] },
@@ -199,13 +201,23 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
   if (input.screenshots.mobile) content.push(imageBlock(input.screenshots.mobile));
   content.push({ type: "text", text: buildPitchPrompt(input) });
 
-  const response = await anthropic.beta.messages.create({
-    model,
-    max_tokens: 2_500 + THINKING_ROOM,
-    system: SYSTEM,
-    output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed) } },
-    messages: [{ role: "user", content }],
-  });
+  // A refused request (400) fails the same way every time: it is recorded as
+  // unusable, not thrown, so the job does not retry it and take the screenshots again.
+  let refused: string | null = null;
+  const response = await anthropic.beta.messages
+    .create({
+      model,
+      max_tokens: 2_500 + THINKING_ROOM,
+      system: SYSTEM,
+      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed) } },
+      messages: [{ role: "user", content }],
+    })
+    .catch((error: unknown) => {
+      if ((error as { status?: unknown } | null)?.status !== 400) throw error;
+      refused = (error instanceof Error ? error.message : "Request refused").slice(0, 300);
+      return null;
+    });
+  if (!response) return { ok: false, reason: "unusable", error: refused ?? "Request refused", costCents: 0 };
   const usage = { inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
   const usd = llmCostUsd(response.model || model, usage.inputTokens, usage.outputTokens) ?? llmCostUsd(model, usage.inputTokens, usage.outputTokens) ?? 0;
   const costCents = Math.ceil(usd * 100);

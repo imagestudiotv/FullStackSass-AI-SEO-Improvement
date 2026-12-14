@@ -12,7 +12,7 @@ vi.mock("@/lib/usage", () => ({ llmCostUsd: () => 0.0612 }));
 
 import { DEFAULT_BRAND } from "./detect/brand";
 import { eligibility, mayEmail, pickToday, type Candidate } from "./eligibility";
-import { parsePitch, writePitch, type PitchInput } from "./ai";
+import { parsePitch, schemaFor, writePitch, type PitchInput } from "./ai";
 import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
 import { normalizePageUrl, opportunitySignature } from "./signature";
 import { improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS } from "./shared";
@@ -239,6 +239,31 @@ describe("the AI pitch", () => {
     expect(JSON.stringify(request.messages)).toContain('"type":"image"');
     expect(JSON.stringify(request.messages)).toContain("Italian");
     expect(outcome).toMatchObject({ ok: true, costCents: 7 });
+  });
+
+  it("sends a schema structured output accepts: no maxItems, no minItems above 1 (both a 400 on 14 Dec 2026)", () => {
+    const problems: string[] = [];
+    const walk = (node: unknown, path: string): void => {
+      if (!node || typeof node !== "object") return;
+      const { minItems, maxItems } = node as { minItems?: unknown; maxItems?: unknown };
+      if (typeof minItems === "number" && minItems > 1) problems.push(`${path}.minItems`);
+      if (maxItems !== undefined) problems.push(`${path}.maxItems`);
+      Object.entries(node).forEach(([key, value]) => walk(value, `${path}.${key}`));
+    };
+    walk(schemaFor(["no_faq", "no_cta"]), "schema");
+    expect(problems).toEqual([]);
+  });
+
+  it("records a refused request (400) as unusable instead of throwing, so the job does not retry it", async () => {
+    ai.configured = true;
+    ai.create.mockRejectedValueOnce(Object.assign(new Error("400 invalid_request_error"), { status: 400 }));
+    expect(await writePitch(input)).toMatchObject({ ok: false, reason: "unusable", costCents: 0, error: "400 invalid_request_error" });
+  });
+
+  it("still throws other failures (an outage is retried)", async () => {
+    ai.configured = true;
+    ai.create.mockRejectedValueOnce(Object.assign(new Error("529 overloaded"), { status: 529 }));
+    await expect(writePitch(input)).rejects.toThrow("529 overloaded");
   });
 
   it("makes no call without the AI key", async () => {
