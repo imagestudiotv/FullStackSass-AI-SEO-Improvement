@@ -89,6 +89,33 @@ describe("freeFlowState: the sequence", () => {
     expect(state).toMatchObject({ kind: "used_up", last: { id: "c" }, waiting: { id: "c" } });
   });
 
+  it("does not ask the customer to publish an article still with the RepGet team, but still holds the next one", () => {
+    const held = { ...article("a", "2026-12-12T08:00:00Z"), held: true };
+    const state = freeFlowState([held], 0, now);
+    expect(state).toEqual({ kind: "waiting", written: 1, article: null, inProgress: 1 });
+  });
+
+  it("asks about the customer's own waiting article, not one the team still has", () => {
+    const team = { ...article("b", "2026-12-12T08:00:00Z"), held: true };
+    const state = freeFlowState([article("a", "2026-12-10T08:00:00Z"), team], 0, now);
+    expect(state).toMatchObject({ kind: "waiting", written: 2, article: { id: "a" }, inProgress: 1 });
+  });
+
+  it("keeps the unlock reminders back while the third article is still with the team", () => {
+    const state = freeFlowState(
+      [article("a", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z"), article("b", "2026-12-03T08:00:00Z", "2026-12-04T08:00:00Z"), { ...article("c", "2026-12-12T08:00:00Z"), held: true }],
+      0,
+      now,
+    );
+    expect(state).toMatchObject({ kind: "used_up", written: 3, waiting: null, inProgress: 1 });
+    expect(lockedSince(state)).toBeNull();
+  });
+
+  it("counts a held article that is already live as live", () => {
+    const state = freeFlowState([{ ...article("a", "2026-12-01T08:00:00Z", "2026-12-02T08:00:00Z"), held: true }], 0, now);
+    expect(state).toEqual({ kind: "open", written: 1 });
+  });
+
   it("calls waiting, tomorrow and used_up holds; first and open are not", () => {
     expect(["waiting", "tomorrow", "used_up"].every((kind) => isFlowHold(kind as never))).toBe(true);
     expect(isFlowHold("first")).toBe(false);

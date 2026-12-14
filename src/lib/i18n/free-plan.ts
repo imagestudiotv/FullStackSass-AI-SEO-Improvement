@@ -47,6 +47,9 @@ export type FreePlanCopy = {
     /** "Free plan · 3 of 4 articles left" */
     indicator: string;
     indicatorNone: string;
+    /** With the Free 3-article flow on (lib/plans/free-flow.ts): the website's lifetime free articles, not the month's. */
+    indicatorFlow: string;
+    indicatorFlowNone: string;
     upgrade: string;
     upgradeTitle: string;
     /** Locked features, each a full sentence. */
@@ -121,6 +124,8 @@ const en: FreePlanCopy = {
   app: {
     indicator: "Free plan · {left} of {articles} articles left",
     indicatorNone: "Free plan · all {articles} articles used this month",
+    indicatorFlow: "Free plan · {left} of {articles} free articles left",
+    indicatorFlowNone: "Free plan · all {articles} free articles written",
     upgrade: "Upgrade",
     upgradeTitle: "Available on paid plans",
     lockedVideos: "AI video production is available on paid plans. Upgrade to turn your ideas into videos.",
@@ -185,6 +190,8 @@ const es: FreePlanCopy = {
   app: {
     indicator: "Plan Free · le quedan {left} de {articles} artículos",
     indicatorNone: "Plan Free · ha usado los {articles} artículos de este mes",
+    indicatorFlow: "Plan Free · le quedan {left} de {articles} artículos gratuitos",
+    indicatorFlowNone: "Plan Free · sus {articles} artículos gratuitos ya están escritos",
     upgrade: "Mejorar plan",
     upgradeTitle: "Disponible en los planes de pago",
     lockedVideos: "La producción de vídeo con IA está disponible en los planes de pago. Mejore su plan para convertir sus ideas en vídeos.",
@@ -249,6 +256,8 @@ const fr: FreePlanCopy = {
   app: {
     indicator: "Plan Free · {left} articles sur {articles} restants",
     indicatorNone: "Plan Free · les {articles} articles du mois sont utilisés",
+    indicatorFlow: "Plan Free · {left} articles gratuits sur {articles} restants",
+    indicatorFlowNone: "Plan Free · vos {articles} articles gratuits sont rédigés",
     upgrade: "Passer à un plan supérieur",
     upgradeTitle: "Disponible avec les plans payants",
     lockedVideos: "La production vidéo par l'IA est disponible avec les plans payants. Passez à un plan supérieur pour transformer vos idées en vidéos.",
@@ -313,6 +322,8 @@ const it: FreePlanCopy = {
   app: {
     indicator: "Piano Free · restano {left} articoli su {articles}",
     indicatorNone: "Piano Free · ha usato i {articles} articoli di questo mese",
+    indicatorFlow: "Piano Free · restano {left} articoli gratuiti su {articles}",
+    indicatorFlowNone: "Piano Free · i {articles} articoli gratuiti sono stati scritti",
     upgrade: "Passi a un piano superiore",
     upgradeTitle: "Disponibile con i piani a pagamento",
     lockedVideos: "La produzione video con IA è disponibile con i piani a pagamento. Passi a un piano superiore per trasformare le sue idee in video.",
@@ -377,6 +388,8 @@ const de: FreePlanCopy = {
   app: {
     indicator: "Free-Plan · noch {left} von {articles} Artikeln",
     indicatorNone: "Free-Plan · alle {articles} Artikel dieses Monats genutzt",
+    indicatorFlow: "Free-Plan · noch {left} von {articles} kostenlosen Artikeln",
+    indicatorFlowNone: "Free-Plan · alle {articles} kostenlosen Artikel geschrieben",
     upgrade: "Upgraden",
     upgradeTitle: "In den bezahlten Plänen verfügbar",
     lockedVideos: "KI-Videoproduktion ist in den bezahlten Plänen verfügbar. Upgraden Sie, um Ihre Ideen in Videos zu verwandeln.",
@@ -441,6 +454,8 @@ const ro: FreePlanCopy = {
   app: {
     indicator: "Planul Free · {left} din {articles} articole rămase",
     indicatorNone: "Planul Free · toate cele {articles} articole folosite luna aceasta",
+    indicatorFlow: "Planul Free · {left} din {articles} articole gratuite rămase",
+    indicatorFlowNone: "Planul Free · toate cele {articles} articole gratuite au fost scrise",
     upgrade: "Upgrade",
     upgradeTitle: "Disponibil în planurile plătite",
     lockedVideos: "Producția video cu AI este disponibilă în planurile plătite. Treceți la un plan superior pentru a vă transforma ideile în videoclipuri.",

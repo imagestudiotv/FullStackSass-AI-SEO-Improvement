@@ -146,7 +146,14 @@ describe("Planned Articles - the 12 Dec design (Free 3-article flow switch)", ()
     flow.enabled.mockResolvedValueOnce(true);
     flow.read.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: {} }, articles: [] });
     const props = await tabsProps();
-    expect((props.v3 as { free: unknown }).free).toEqual({ written: 1, hold: "waiting", slots: 3 });
+    expect((props.v3 as { free: unknown }).free).toEqual({ written: 1, hold: "waiting", slots: 3, team: false });
+  });
+
+  it("says the RepGet team prepares the article when nothing waits on the customer", async () => {
+    flow.enabled.mockResolvedValueOnce(true);
+    flow.read.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: null, inProgress: 1 }, articles: [{ id: "a", live: false, held: true }] });
+    const props = await tabsProps();
+    expect((props.v3 as { free: unknown }).free).toEqual({ written: 1, hold: "waiting", slots: 3, team: true });
   });
 
   it("falls back to the old page when the switch cannot be read", async () => {

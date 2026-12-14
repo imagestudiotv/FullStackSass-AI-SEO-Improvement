@@ -51,8 +51,12 @@ async function plannedArticlesV3(websiteId: string) {
     if (!(await freeFlowEnabled())) return null;
     const flow = await readFreeFlow(websiteId);
     if (!flow) return { free: null };
-    const kind = flow.state.kind;
-    return { free: { written: flow.state.written, hold: isFlowHold(kind) ? kind : null, slots: FREE_FLOW_MAX_ARTICLES } };
+    const { state } = flow;
+    const kind = state.kind;
+    // Nothing waits on the customer, but one is with the RepGet team: the header says the team prepares it.
+    const nothingWaiting = state.kind === "waiting" ? !state.article : state.kind === "used_up" ? !state.waiting : false;
+    const team = nothingWaiting && flow.articles.some((article) => article.held && !article.live);
+    return { free: { written: state.written, hold: isFlowHold(kind) ? kind : null, slots: FREE_FLOW_MAX_ARTICLES, team } };
   } catch (error) {
     console.error("[free-flow] Planned Articles read failed", { websiteId, error });
     return null;

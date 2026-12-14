@@ -28,6 +28,8 @@ export type Dec12S2Copy = {
     subPlanned: string;
     subDone: string;
     subWaiting: string;
+    /** Nothing waits on the customer: their article is still with the RepGet team (managed review). */
+    subTeam: string;
     subTomorrow: string;
     subUsedUp: string;
     reviewPublish: string;
@@ -75,6 +77,9 @@ export type Dec12S2Copy = {
     heldTomorrow: string;
     comingUp: string;
     additional: string;
+    /** One topic; `additionalMany` where the language has a third form (Romanian 20+: "de"). Chosen by countForm(). */
+    additionalOne: string;
+    additionalMany?: string;
     seeAll: string;
     showFewer: string;
     unlockAria: string;
@@ -87,6 +92,9 @@ export type Dec12S2Copy = {
     topicMeta: string;
     plannedForYou: string;
     additional: string;
+    /** One topic; `additionalMany` where the language has a third form (Romanian 20+: "de"). Chosen by countForm(). */
+    additionalOne: string;
+    additionalMany?: string;
     benefits: [string, string, string];
     cta: string;
     dismiss: string;
@@ -145,6 +153,7 @@ const en: Dec12S2Copy = {
     subPlanned: "Write your next article whenever you’re ready.",
     subDone: "All available articles have been published.",
     subWaiting: "Publish it on your website: your next free article is written the day after it is live.",
+    subTeam: "The RepGet team is preparing your article. Once it is ready, publish it on your website: your next free article is written the day after it is live.",
     subTomorrow: "Your last article is live. Your next free article is written tomorrow.",
     subUsedUp: "Your free articles are written. Unlock more to keep publishing from your plan.",
     reviewPublish: "Review & publish",
@@ -192,6 +201,7 @@ const en: Dec12S2Copy = {
     heldTomorrow: "Written tomorrow, the day after your last article went live.",
     comingUp: "Coming up next",
     additional: "{count} additional topics",
+    additionalOne: "{count} additional topic",
     seeAll: "See all {count} planned topics",
     showFewer: "Show fewer locked articles",
     unlockAria: "Unlock article: {title}",
@@ -204,6 +214,7 @@ const en: Dec12S2Copy = {
     topicMeta: "{date} · Planned article",
     plannedForYou: "Already planned for you",
     additional: "{count} additional article topics",
+    additionalOne: "{count} additional article topic",
     benefits: ["More monthly publishing slots", "Continue with your existing content plan", "Keep access to your existing articles"],
     cta: "Unlock more articles",
     dismiss: "Maybe later",
@@ -248,6 +259,7 @@ const es: Dec12S2Copy = {
     subPlanned: "Escriba su próximo artículo cuando quiera.",
     subDone: "Se han publicado todos los artículos disponibles.",
     subWaiting: "Publíquelo en su web: su próximo artículo gratuito se escribe el día después de que esté publicado.",
+    subTeam: "El equipo de RepGet está preparando su artículo. Cuando esté listo, publíquelo en su web: su próximo artículo gratuito se escribe el día después de que esté publicado.",
     subTomorrow: "Su último artículo está publicado. Su próximo artículo gratuito se escribe mañana.",
     subUsedUp: "Sus artículos gratuitos ya están escritos. Desbloquee más para seguir publicando su plan.",
     reviewPublish: "Revisar y publicar",
@@ -295,6 +307,7 @@ const es: Dec12S2Copy = {
     heldTomorrow: "Se escribe mañana, el día después de publicarse su último artículo.",
     comingUp: "Lo próximo",
     additional: "{count} temas más",
+    additionalOne: "{count} tema más",
     seeAll: "Ver los {count} temas planificados",
     showFewer: "Mostrar menos artículos bloqueados",
     unlockAria: "Desbloquear artículo: {title}",
@@ -307,6 +320,7 @@ const es: Dec12S2Copy = {
     topicMeta: "{date} · Artículo planificado",
     plannedForYou: "Ya planificado para usted",
     additional: "{count} temas de artículos más",
+    additionalOne: "{count} tema de artículo más",
     benefits: ["Más espacios de publicación al mes", "Continúe con su plan de contenidos actual", "Conserve el acceso a sus artículos"],
     cta: "Desbloquear más artículos",
     dismiss: "Quizás más tarde",
@@ -351,6 +365,7 @@ const fr: Dec12S2Copy = {
     subPlanned: "Rédigez votre prochain article quand vous le souhaitez.",
     subDone: "Tous les articles disponibles ont été publiés.",
     subWaiting: "Publiez-le sur votre site : votre prochain article gratuit est rédigé le lendemain de sa mise en ligne.",
+    subTeam: "L’équipe RepGet prépare votre article. Une fois prêt, publiez-le sur votre site : votre prochain article gratuit est rédigé le lendemain de sa mise en ligne.",
     subTomorrow: "Votre dernier article est en ligne. Votre prochain article gratuit est rédigé demain.",
     subUsedUp: "Vos articles gratuits sont rédigés. Débloquez-en plus pour continuer à publier votre plan.",
     reviewPublish: "Relire et publier",
@@ -398,6 +413,7 @@ const fr: Dec12S2Copy = {
     heldTomorrow: "Rédigé demain, le lendemain de la mise en ligne de votre dernier article.",
     comingUp: "Prochainement",
     additional: "{count} sujets supplémentaires",
+    additionalOne: "{count} sujet supplémentaire",
     seeAll: "Voir les {count} sujets planifiés",
     showFewer: "Afficher moins d'articles verrouillés",
     unlockAria: "Débloquer l'article : {title}",
@@ -410,6 +426,7 @@ const fr: Dec12S2Copy = {
     topicMeta: "{date} · Article planifié",
     plannedForYou: "Déjà planifié pour vous",
     additional: "{count} sujets d'articles supplémentaires",
+    additionalOne: "{count} sujet d'article supplémentaire",
     benefits: ["Plus de créneaux de publication chaque mois", "Poursuivez votre plan de contenu actuel", "Gardez l'accès à vos articles"],
     cta: "Débloquer plus d'articles",
     dismiss: "Plus tard",
@@ -454,6 +471,7 @@ const it: Dec12S2Copy = {
     subPlanned: "Scriva il prossimo articolo quando vuole.",
     subDone: "Tutti gli articoli disponibili sono stati pubblicati.",
     subWaiting: "Lo pubblichi sul suo sito: il prossimo articolo gratuito viene scritto il giorno dopo che è online.",
+    subTeam: "Il team RepGet sta preparando il suo articolo. Quando è pronto, lo pubblichi sul suo sito: il prossimo articolo gratuito viene scritto il giorno dopo che è online.",
     subTomorrow: "Il suo ultimo articolo è online. Il prossimo articolo gratuito viene scritto domani.",
     subUsedUp: "I suoi articoli gratuiti sono stati scritti. Ne sblocchi altri per continuare a pubblicare il suo piano.",
     reviewPublish: "Rivedi e pubblica",
@@ -501,6 +519,7 @@ const it: Dec12S2Copy = {
     heldTomorrow: "Viene scritto domani, il giorno dopo che il suo ultimo articolo è andato online.",
     comingUp: "Prossimamente",
     additional: "{count} argomenti in più",
+    additionalOne: "{count} argomento in più",
     seeAll: "Vedi tutti i {count} argomenti pianificati",
     showFewer: "Mostra meno articoli bloccati",
     unlockAria: "Sblocca l'articolo: {title}",
@@ -513,6 +532,7 @@ const it: Dec12S2Copy = {
     topicMeta: "{date} · Articolo pianificato",
     plannedForYou: "Già pianificato per lei",
     additional: "{count} argomenti di articoli in più",
+    additionalOne: "{count} argomento di articolo in più",
     benefits: ["Più spazi di pubblicazione al mese", "Continui con il suo piano editoriale attuale", "Mantenga l'accesso ai suoi articoli"],
     cta: "Sblocca più articoli",
     dismiss: "Forse più tardi",
@@ -557,6 +577,7 @@ const de: Dec12S2Copy = {
     subPlanned: "Schreiben Sie Ihren nächsten Artikel, wann Sie möchten.",
     subDone: "Alle verfügbaren Artikel wurden veröffentlicht.",
     subWaiting: "Veröffentlichen Sie ihn auf Ihrer Website: Ihr nächster kostenloser Artikel wird am Tag nach dem Livegang geschrieben.",
+    subTeam: "Das RepGet-Team bereitet Ihren Artikel vor. Sobald er fertig ist, veröffentlichen Sie ihn auf Ihrer Website: Ihr nächster kostenloser Artikel wird am Tag nach dem Livegang geschrieben.",
     subTomorrow: "Ihr letzter Artikel ist live. Ihr nächster kostenloser Artikel wird morgen geschrieben.",
     subUsedUp: "Ihre kostenlosen Artikel sind geschrieben. Schalten Sie mehr frei, um Ihren Plan weiter zu veröffentlichen.",
     reviewPublish: "Prüfen & veröffentlichen",
@@ -604,6 +625,7 @@ const de: Dec12S2Copy = {
     heldTomorrow: "Wird morgen geschrieben, am Tag nach dem Livegang Ihres letzten Artikels.",
     comingUp: "Als Nächstes",
     additional: "{count} weitere Themen",
+    additionalOne: "{count} weiteres Thema",
     seeAll: "Alle {count} geplanten Themen ansehen",
     showFewer: "Weniger gesperrte Artikel anzeigen",
     unlockAria: "Artikel freischalten: {title}",
@@ -616,6 +638,7 @@ const de: Dec12S2Copy = {
     topicMeta: "{date} · Geplanter Artikel",
     plannedForYou: "Bereits für Sie geplant",
     additional: "{count} weitere Artikelthemen",
+    additionalOne: "{count} weiteres Artikelthema",
     benefits: ["Mehr Veröffentlichungsplätze pro Monat", "Machen Sie mit Ihrem bestehenden Inhaltsplan weiter", "Behalten Sie den Zugriff auf Ihre Artikel"],
     cta: "Mehr Artikel freischalten",
     dismiss: "Vielleicht später",
@@ -660,6 +683,7 @@ const ro: Dec12S2Copy = {
     subPlanned: "Scrieți următorul articol când doriți.",
     subDone: "Toate articolele disponibile au fost publicate.",
     subWaiting: "Publicați-l pe site: următorul articol gratuit se scrie a doua zi după ce este live.",
+    subTeam: "Echipa RepGet vă pregătește articolul. Când este gata, publicați-l pe site: următorul articol gratuit se scrie a doua zi după ce este live.",
     subTomorrow: "Ultimul articol este live. Următorul articol gratuit se scrie mâine.",
     subUsedUp: "Articolele gratuite au fost scrise. Deblocați mai multe pentru a continua să publicați planul.",
     reviewPublish: "Verificați și publicați",
@@ -707,6 +731,8 @@ const ro: Dec12S2Copy = {
     heldTomorrow: "Se scrie mâine, a doua zi după ce ultimul articol a devenit live.",
     comingUp: "Urmează",
     additional: "încă {count} subiecte",
+    additionalOne: "încă {count} subiect",
+    additionalMany: "încă {count} de subiecte",
     seeAll: "Vedeți toate cele {count} subiecte planificate",
     showFewer: "Afișați mai puține articole blocate",
     unlockAria: "Deblocați articolul: {title}",
@@ -719,6 +745,8 @@ const ro: Dec12S2Copy = {
     topicMeta: "{date} · Articol planificat",
     plannedForYou: "Deja planificat pentru dumneavoastră",
     additional: "încă {count} subiecte de articole",
+    additionalOne: "încă {count} subiect de articol",
+    additionalMany: "încă {count} de subiecte de articole",
     benefits: ["Mai multe locuri de publicare pe lună", "Continuați cu planul de conținut existent", "Păstrați accesul la articolele existente"],
     cta: "Deblocați mai multe articole",
     dismiss: "Poate mai târziu",
@@ -894,3 +922,15 @@ export const FREE_FLOW_EMAIL_COPY: Record<Locale, FreeFlowEmailCopy> = {
     },
   },
 };
+
+/**
+ * "{count} additional topics" in the right form for the number: one, the
+ * plural, or the language's third form where it has one (Romanian: 20 and
+ * up take "de", which Intl.PluralRules calls "other" and its 2-19 "few").
+ */
+export function countForm(locale: Locale, count: number, forms: { additional: string; additionalOne: string; additionalMany?: string }): string {
+  const category = new Intl.PluralRules(locale).select(count);
+  if (category === "one") return forms.additionalOne;
+  if (category === "other" && forms.additionalMany) return forms.additionalMany;
+  return forms.additional;
+}

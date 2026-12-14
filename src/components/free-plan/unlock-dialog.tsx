@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 
-import type { Dec12S2Copy } from "@/lib/i18n/dec12-s2";
+import type { Locale } from "@/lib/i18n/config";
+import { countForm, type Dec12S2Copy } from "@/lib/i18n/dec12-s2";
 import { format } from "@/lib/i18n/format";
 
 import { UpgradeLink } from "./upgrade-link";
@@ -68,6 +69,7 @@ export function UnlockDialog({
   topic,
   lockedCount,
   source,
+  locale,
 }: {
   open: boolean;
   onClose: () => void;
@@ -80,6 +82,8 @@ export function UnlockDialog({
   lockedCount: number;
   /** For the launch dashboard's upgrade clicks (Admin -> Free plan). */
   source: string;
+  /** For "1 additional article topic" against "2 ... topics". */
+  locale: Locale;
 }) {
   const panel = useRef<HTMLDivElement>(null);
   const closeButton = useRef<HTMLButtonElement>(null);
@@ -162,7 +166,7 @@ export function UnlockDialog({
             ) : (
               <>
                 <span>{copy.plannedForYou}</span>
-                <strong>{format(copy.additional, { count: lockedCount })}</strong>
+                <strong>{format(countForm(locale, lockedCount, copy), { count: lockedCount })}</strong>
               </>
             )}
           </div>
@@ -195,7 +199,19 @@ export function UnlockDialog({
  * "Unlock the full power" in the app's top bar, for a website in the Free
  * 3-article flow: opens the same dialog, with how many topics are planned.
  */
-export function UnlockHeaderButton({ copy, websiteId, slots, lockedCount }: { copy: Dec12S2Copy["dialog"]; websiteId: string; slots: number; lockedCount: number }) {
+export function UnlockHeaderButton({
+  copy,
+  websiteId,
+  slots,
+  lockedCount,
+  locale,
+}: {
+  copy: Dec12S2Copy["dialog"];
+  websiteId: string;
+  slots: number;
+  lockedCount: number;
+  locale: Locale;
+}) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -214,6 +230,7 @@ export function UnlockHeaderButton({ copy, websiteId, slots, lockedCount }: { co
         topic={null}
         lockedCount={lockedCount}
         source="header:unlock"
+        locale={locale}
       />
     </>
   );

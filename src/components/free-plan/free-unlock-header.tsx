@@ -21,5 +21,5 @@ export async function FreeUnlockHeader({ websiteId, locale }: { websiteId: strin
     console.error("[free-flow] header read failed", { websiteId, error });
     return null;
   }
-  return <UnlockHeaderButton copy={DEC12_S2_COPY[locale].dialog} websiteId={websiteId} slots={FREE_FLOW_MAX_ARTICLES} lockedCount={locked} />;
+  return <UnlockHeaderButton copy={DEC12_S2_COPY[locale].dialog} websiteId={websiteId} slots={FREE_FLOW_MAX_ARTICLES} lockedCount={locked} locale={locale} />;
 }
