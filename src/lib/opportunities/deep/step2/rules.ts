@@ -66,7 +66,7 @@ const MOSTLY = 0.6;
 function offeredLanguages(site: Site): { main: string; mainPages: PageFacts[]; offered: string[] } | null {
   const { pages } = site.deep;
   const home = pages[0];
-  const main = languageOf(home);
+  const main = home ? languageOf(home) : null;
   if (!main || home.versions.length < 2) return null;
   const menu = menuKeys(site.deep, main);
   const mainPages = pages.slice(1).filter((page) => languageOf(page) === main && !isHome(page.path) && !page.noindex && (menu.has(page.key) || inServiceFolder(page) || namesService(page, site.website.services)) && (canSell(page) || isAboutOrContact(segmentsOf(page.path).at(-1) ?? "")));
@@ -145,6 +145,7 @@ function wrongLanguageLinks(site: Site): FactRow[] {
 }
 
 const unfinishedTranslation: DeepRule = (site) => {
+  if (site.deep.pages.length === 0) return null;
   const rows = [...missingVersions(site), ...wrongLanguageLinks(site)];
   if (rows.length === 0) return null;
   return { kind: "unfinished_translation", pageUrl: about(site), weight: 59, evidenceKey: "unfinished_translation", evidence: factsEvidence({ rows, confirm: true }) };

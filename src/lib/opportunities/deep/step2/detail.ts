@@ -68,8 +68,10 @@ export function readDetail(html: string, shared: ReadonlyMap<string, number> = n
     .get()
     .join(" ");
   const inline = $("script:not([src]):not([type='application/ld+json'])").text();
+  // A form's own "please enable JavaScript" is about the form.
   const needsScript = $("noscript")
     .toArray()
+    .filter((element) => $(element).closest("form").length === 0)
     .some((element) => /javascript/i.test($(element).text()) && /enable|activ|aktiv|abilit|habilit|requires?|need/i.test($(element).text()));
   $("script, style, noscript, template, svg").remove();
 
@@ -116,13 +118,17 @@ export function readDetail(html: string, shared: ReadonlyMap<string, number> = n
     .find("h2, h3, h4, h5, h6, summary, dt, button, strong, [role=button]")
     .toArray()
     .filter((element) => /\?\s*$/.test(clean($(element).text()))).length;
-  const questions = QUESTION_SIGN.test(shown) || QUESTION_SIGN.test(everywhere) || /"(FAQPage|Question)"/.test(jsonLd) || body.find("details, [aria-expanded], [role=tablist]").length > 0 || asked >= 2;
+  const questions = QUESTION_SIGN.test(body.text()) || QUESTION_SIGN.test(marks(body)) || /"(FAQPage|Question)"/.test(jsonLd) || body.find("details, [role=tablist]").length > 0 || body.find("[aria-expanded]").not("[class*=menu] *, [class*=toggle-nav]").length >= 3 || asked >= 2;
 
   const pictures = body.find("img, picture, [style*='background-image'], video").length;
   const frames = body
     .find("iframe, object, embed")
     .toArray()
-    .some((element) => !VIDEO.test(`${$(element).attr("src") ?? ""} ${$(element).attr("data-src") ?? ""} ${$(element).attr("class") ?? ""}`));
+    .some((element) => {
+      const from = [$(element).attr("src"), $(element).attr("data-src"), $(element).attr("data-lazy-src"), $(element).attr("data")].filter(Boolean).join(" ");
+      // Without an address it waits for a click (a video that opens over the page).
+      return from !== "" && !/^about:blank$/.test(from) && !VIDEO.test(from);
+    });
   // <my-widget></my-widget>: an element only a script can fill.
   const widgets = body
     .find("*")
@@ -132,7 +138,7 @@ export function readDetail(html: string, shared: ReadonlyMap<string, number> = n
   const waiting = body
     .find("[class]")
     .toArray()
-    .some((element) => LOADING.test(marksOf(element)) && !/pre-?loader|(page|site)-loader/i.test(marksOf(element)) && clean($(element).text()).length < 20);
+    .some((element) => LOADING.test(marksOf(element)) && !/pre-?loader|(page|site)-loader/i.test(marksOf(element)) && clean($(element).text()).length < 20 && $(element).closest("form").length === 0);
   const emptyRoot = $(APP_ROOT)
     .toArray()
     .some((element) => count(clean($(element).text())) < 20);

@@ -87,8 +87,8 @@ export const CONTACT_TOOLS =
   /tawk\.to|intercom|crisp\.chat|tidio|hs-scripts|hsforms|hubspot|joinchat|livechat|zendesk|zopim|drift\.com|whatsapp|chatbot|chaty|chatra|olark|smartsupp|gorgias|calendly|booksy|fresha|treatwell|simplybook|acuityscheduling|setmore|doctolib|opentable|thefork|bookly|amelia|typeform|jotform|forms\.gle|docs\.google\.com\/forms|trafft|bookero|callback|call-?now|click-?to-?(call|chat)/i;
 
 export const REVIEW_SIGN =
-  /testimon|reviews?\b|recension|rese[ñn]a|opinione|opinii|t[eé]moignage|avis|bewertung|kundenstimm|kundenmeinung|referenzen|recenzi|p[ăa]reri|★|⭐|trustpilot|trustindex|elfsight|provenexpert|feefo|yotpo|judge\.me|star-?rating|dicono di noi|(clients?|customers?|patients?|guests?|couples?|people) (say|said|love)/i;
-export const QUESTION_SIGN = /\bfaqs?\b|faq|accordion|toggle|frequently|common questions|domande|preguntas|questions fr|foire aux|fragen|[îi]ntreb[ăa]ri|q\s?&\s?a\b/i;
+  /testimon|(?<![a-z])reviews?(?![a-z])|recension|rese[ñn]a|opinion[ei]|opinii|t[eé]moignage|(?<!\p{L})avis(?!\p{L})|bewertung|kundenstimm|kundenmeinung|referenzen|recenzi|p[ăa]reri|★|⭐|trustpilot|trustindex|elfsight|provenexpert|feefo|yotpo|judge\.me|star-?rating|dicono di noi|(clients?|customers?|patients?|guests?|couples?|people) (say|said|love)/iu;
+export const QUESTION_SIGN = /\bfaqs?\b|faq|accordion|(elementor|et_pb|wp|vc)[-_]toggle|toggle[-_](item|content|title)|frequently|common questions|domande|preguntas|questions fr|foire aux|fragen|[îi]ntreb[ăa]ri|q\s?&\s?a\b/i;
 
 /** Language names and codes as a switcher writes them. */
 const CODES = ["en", "es", "fr", "it", "de", "ro", "pt", "nl", "pl", "ru", "uk", "el", "tr", "ar", "he", "zh", "ja", "ko", "cs", "sk", "sl", "hr", "sr", "bg", "hu", "sv", "da", "no", "fi", "et", "lv", "lt", "ca", "eu", "gl", "sq", "mk", "hi", "vi", "th", "id"] as const;
