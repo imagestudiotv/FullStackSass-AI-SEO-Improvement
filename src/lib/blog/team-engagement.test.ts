@@ -164,6 +164,12 @@ describe("the comments the AI writes", () => {
     expect(checkedComment("x".repeat(700))).toBeNull();
   });
 
+  it("are English: one the model wrote in the article's language is left out (live test, 15 Dec)", () => {
+    expect(checkedComment("Mettere la risposta nelle prime righe è la parte che anche noi dimentichiamo più spesso nelle bozze.")).toBeNull();
+    expect(checkedComment("Ce que je retiens surtout, c'est de mettre la réponse dans les deux premières lignes de la page.")).toBeNull();
+    expect(checkedComment("Partea cu răspunsul pus în primele rânduri este cea pe care o uităm cel mai des în ciornele noastre.")).toBeNull();
+  });
+
   it("are asked for in one call, in English whatever the post's language (client, 2026-12-12), one per profile without a comment", async () => {
     const { repget, dumitru, studio } = await threeProfiles();
     const { id } = await post({ locale: "it" });
@@ -172,9 +178,9 @@ describe("the comments the AI writes", () => {
     state.ask.mockResolvedValueOnce({
       value: {
         comments: [
-          { profile: 1, body: "Mettere la risposta nelle prime righe è la parte che anche noi dimentichiamo più spesso nelle bozze." },
+          { profile: 1, body: "Putting the answer in the first lines is the part we forget most often in our own drafts." },
           { profile: 2, body: "Visit www.example.com for the full checklist, which covers the same steps in more detail." },
-          { profile: 3, body: "Mi chiedo quanto debba essere lunga la risposta breve per un sito di fotografia con pochi testi." },
+          { profile: 3, body: "I wonder how long the short answer should be for a photography site that has very little text." },
           { profile: 9, body: "Un commento per un profilo che non esiste e che quindi non deve essere pubblicato da nessuno." },
         ],
       },

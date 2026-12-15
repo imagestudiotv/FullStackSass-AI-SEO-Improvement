@@ -11,7 +11,7 @@ import { fixFor } from "@/lib/audit/fixes";
 import { ISSUE_LABELS, type AuditSummary, type Severity } from "@/lib/audit/rules";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import { interactiveAuditCopy, type InteractiveAuditCopy } from "@/lib/i18n/dec12-s7";
-import { format, formatDate, plural } from "@/lib/i18n/format";
+import { format, formatDate, formatNumber, intlTag, plural, pluralForm } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
 
 import { signUpWithWebsite } from "../../_home/start-field";
@@ -56,6 +56,8 @@ export type ViewCategory = {
   score: number | null;
   band: Band | null;
   counts: Record<Severity, number>;
+  /** The counts in words, pluralised in the reader's language ("2 Warnings", "2 Avisos"). */
+  countLabels: Record<Severity, string>;
   findings: ViewFinding[];
   locked: ViewLocked[];
 };
@@ -119,11 +121,48 @@ export function unlockHref(viewer: AuditViewer, domain: string, locale: Locale):
   return viewer.websiteId ? `/billing?site=${encodeURIComponent(viewer.websiteId)}#plan` : "/billing#plan";
 }
 
+/** A decimal in the reader's convention, with a fixed number of digits: 0.9 s is "0,9 s" in German. */
+export function formatDecimal(value: number, digits: number, locale: Locale): string {
+  return new Intl.NumberFormat(intlTag(locale), { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(value);
+}
+
+/** The checks' params that hold a measured decimal (lib/audit/interactive/checks.ts). */
+const DECIMAL_PARAMS = new Set(["seconds", "cls"]);
+
+/**
+ * The checks store their decimals as English text ("0.9", made with toFixed in
+ * lib/audit/interactive/checks.ts): each is shown with the reader's separators,
+ * keeping its digits. Words (names, lists) are left as they are.
+ */
+export function localiseParams(params: Record<string, string | number>, locale: Locale): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(params).map(([key, value]) => {
+      if (typeof value === "number") return [key, Number.isInteger(value) ? formatNumber(value, locale) : formatDecimal(value, 2, locale)];
+      // Only the measured values: a business name such as "1.5 Bar" stays as it is written.
+      const decimal = DECIMAL_PARAMS.has(key) ? /^-?\d+\.(\d+)$/.exec(value) : null;
+      return [key, decimal ? formatDecimal(Number(value), decimal[1].length, locale) : value];
+    }),
+  );
+}
+
+/**
+ * A count's words: "one|many" by the language's own plural rules (French says
+ * "0 suggestion", English "0 suggestions"), Romanian's three forms by pluralForm.
+ */
+export function countLabel(template: string, count: number, locale: Locale): string {
+  const forms = template.split("|");
+  if (forms.length === 2) {
+    const one = new Intl.PluralRules(intlTag(locale)).select(count) === "one";
+    return format(forms[one ? 0 : 1], { count: formatNumber(count, locale) });
+  }
+  return format(pluralForm(template, count), { count: formatNumber(count, locale) });
+}
+
 /** One finding's words in the reader's language. */
 function findingText(finding: ReportFinding, locale: Locale, copy: InteractiveAuditCopy) {
   const own = copy.findings[finding.type];
   if (own) {
-    return { label: own.label, detail: format(own.detail, finding.params ?? {}), fix: own.fix, effort: null };
+    return { label: own.label, detail: format(own.detail, localiseParams(finding.params ?? {}, locale)), fix: own.fix, effort: null };
   }
   const health = getMessages(locale).app.health;
   const known = issueText(finding.type, health);
@@ -187,6 +226,11 @@ export function buildReportView({
       score: result.score,
       band: result.score === null ? null : bandOf(result.score),
       counts: result.counts,
+      countLabels: {
+        critical: countLabel(t.severityCount.critical, result.counts.critical, locale),
+        warning: countLabel(t.severityCount.warning, result.counts.warning, locale),
+        info: countLabel(t.severityCount.info, result.counts.info, locale),
+      },
       findings,
       locked,
     };
@@ -206,12 +250,12 @@ export function buildReportView({
         measured: format(t.speedMetrics.measured, { date: formatDate(report.speed.fetchedAt, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) }),
         metrics: [
           { label: t.speedMetrics.performance, value: `${Math.round(report.speed.performance)}/100` },
-          ...(report.speed.lcpMs !== null ? [{ label: t.speedMetrics.lcp, value: `${(report.speed.lcpMs / 1000).toFixed(1)} s` }] : []),
-          ...(report.speed.cls !== null ? [{ label: t.speedMetrics.cls, value: report.speed.cls.toFixed(2) }] : []),
+          ...(report.speed.lcpMs !== null ? [{ label: t.speedMetrics.lcp, value: `${formatDecimal(report.speed.lcpMs / 1000, 1, locale)} s` }] : []),
+          ...(report.speed.cls !== null ? [{ label: t.speedMetrics.cls, value: formatDecimal(report.speed.cls, 2, locale) }] : []),
           ...(report.speed.inpMs !== null
-            ? [{ label: t.speedMetrics.inp, value: `${Math.round(report.speed.inpMs)} ms` }]
+            ? [{ label: t.speedMetrics.inp, value: `${formatNumber(Math.round(report.speed.inpMs), locale)} ms` }]
             : report.speed.tbtMs !== null
-              ? [{ label: t.speedMetrics.tbt, value: `${Math.round(report.speed.tbtMs)} ms` }]
+              ? [{ label: t.speedMetrics.tbt, value: `${formatNumber(Math.round(report.speed.tbtMs), locale)} ms` }]
               : []),
         ],
       }

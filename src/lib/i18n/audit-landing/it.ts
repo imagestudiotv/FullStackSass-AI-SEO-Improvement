@@ -11,17 +11,17 @@ export const it: AuditLandingCopy = {
     invalidError: "Inserisca un indirizzo valido, ad esempio ilsuosito.com.",
   },
   hero: {
-    eyebrow: "Audit gratuito del sito · SEO + crawler AI",
+    eyebrow: "Audit gratuito del sito · SEO + crawler IA",
     titleLead: "È online.",
     titleBefore: "Ma riescono a",
     titleAccent: "trovarla?",
     description:
-      "Scopra perché i potenziali clienti potrebbero non vedere la sua attività su **Google e nella ricerca con l’AI**. Ottenga un controllo chiaro del sito e sappia cosa migliorare per primo.",
+      "Scopra perché i potenziali clienti potrebbero non vedere la sua attività su **Google e nella ricerca con l’IA**. Ottenga un controllo chiaro del sito e sappia cosa migliorare per primo.",
     includedTitle: "Gratis con il suo audit",
     inclusions: [
-      { title: "Audit SEO e AI", body: "Veda la salute del suo sito, cosa manca e i segnali che possono influire sulla scoperta da parte dell’AI." },
+      { title: "Audit SEO e IA", body: "Veda la salute del suo sito, cosa manca e i segnali che possono influire sulla scoperta da parte dell’IA." },
       { title: "Un piano per agire", body: "Le modifiche concrete che vale la pena fare, in ordine di priorità, così sa cosa migliorare per primo." },
-      { title: "Accesso dei crawler AI", body: "Quali assistenti AI il suo robots.txt lascia leggere il sito e quali blocca." },
+      { title: "Accesso dei crawler IA", body: "Quali assistenti IA il suo robots.txt lascia leggere il sito e quali blocca." },
     ],
     startKicker: "Inizi il controllo gratuito del sito",
     startConfidence: "Basta l’indirizzo del sito",
@@ -40,7 +40,7 @@ export const it: AuditLandingCopy = {
     searchLabel: "Preparazione alla ricerca",
     searchValue: "Richiede attenzione",
     searchTag: "3 problemi",
-    aiLabel: "Accesso dei crawler AI",
+    aiLabel: "Accesso dei crawler IA",
     aiValue: "Da verificare",
     aiTag: "Verifica",
     chartTitle: "Opportunità di scoperta",
@@ -51,7 +51,7 @@ export const it: AuditLandingCopy = {
   },
   scope: {
     label: "Un audit. Una strada più chiara verso la crescita.",
-    items: ["Salute SEO su Google", "Accesso dei crawler AI", "Problemi del sito", "Priorità concrete"],
+    items: ["Salute SEO su Google", "Accesso dei crawler IA", "Problemi del sito", "Priorità concrete"],
   },
   report: {
     kicker: "Uno sguardo al suo audit",
@@ -63,7 +63,7 @@ export const it: AuditLandingCopy = {
     sampleBadge: "Report di esempio · non è una scansione reale",
     navTitle: "Il suo report",
     tabsLabel: "Schede del report di esempio",
-    tabs: ["Panoramica", "Blocchi SEO", "Scoperta con l’AI", "Piano d’azione"],
+    tabs: ["Panoramica", "Blocchi SEO", "Scoperta con l’IA", "Piano d’azione"],
     navNote: "Questo esempio interattivo mostra il formato del report. Tutte le segnalazioni e i punteggi sono illustrativi.",
     domain: "azienda-esempio.com",
     overview: {
@@ -74,14 +74,14 @@ export const it: AuditLandingCopy = {
       scoreBody: "Alcuni miglioramenti importanti potrebbero aiutare.",
       tiles: [
         { title: "Basi per i motori", body: "Ci sono aspetti da esaminare.", state: "Richiede attenzione" },
-        { title: "Scoperta con l’AI", body: "Verifichi come i crawler AI vedono le sue pagine.", state: "Verifica accesso" },
+        { title: "Scoperta con l’IA", body: "Verifichi come i crawler IA vedono le sue pagine.", state: "Verifica accesso" },
       ],
       issuesTitle: "Principali opportunità",
       issuesNote: "Esempi illustrativi",
       issues: [
         { title: "Descrizioni per la ricerca mancanti", body: "Dia alle persone un motivo migliore per aprire le sue pagine.", tag: "Priorità alta" },
         { title: "Pochi contenuti nelle pagine chiave", body: "Aiuti i motori a capire cosa offre.", tag: "Migliorare" },
-        { title: "Accessibilità ai crawler AI", body: "Verifichi se gli assistenti possono accedere ai suoi contenuti.", tag: "Verifica" },
+        { title: "Accessibilità ai crawler IA", body: "Verifichi se gli assistenti possono accedere ai suoi contenuti.", tag: "Verifica" },
       ],
     },
     seo: {
@@ -97,17 +97,17 @@ export const it: AuditLandingCopy = {
       passed: "Superato",
     },
     ai: {
-      eyebrow: "Scoperta nella ricerca con l’AI",
-      title: "L’AI riesce a trovare la sua attività?",
+      eyebrow: "Scoperta nella ricerca con l’IA",
+      title: "L’IA riesce a trovare la sua attività?",
       body: "Esplori i segnali che influiscono su accesso e scoperta.",
-      cardTitle: "Controlli dei crawler AI",
+      cardTitle: "Controlli dei crawler IA",
       cardBody: "Stati di esempio. Non sono risultati reali.",
       rows: ["Accesso di GPTBot", "Accesso di ClaudeBot", "Accesso di PerplexityBot", "Contenuto di pagina leggibile"],
       reviewRobots: "Verifica robots.txt",
       checkHtml: "Verifica HTML",
       noteTitle: "Essere scansionabili è solo l’inizio.",
       noteBody:
-        "Il controllo gratuito mostra se i crawler AI possono raggiungere il suo sito. I piani a pagamento di RepGet monitorano anche se gli assistenti citano davvero la sua attività.",
+        "Il controllo gratuito mostra se i crawler IA possono raggiungere il suo sito. I piani a pagamento di RepGet monitorano anche se gli assistenti citano davvero la sua attività.",
     },
     actions: {
       eyebrow: "I suoi prossimi passi, per priorità",
@@ -116,7 +116,7 @@ export const it: AuditLandingCopy = {
       items: [
         { title: "Scriva descrizioni utili per le pagine chiave", body: "Spieghi il suo servizio e dia a chi cerca un motivo migliore per scegliere lei." },
         { title: "Migliori i contenuti delle pagine di servizio importanti", body: "Risponda alle domande reali dei clienti con informazioni utili e originali." },
-        { title: "Verifichi i permessi dei crawler AI", body: "Controlli se i sistemi di AI possono accedere alle sue pagine e interpretarle." },
+        { title: "Verifichi i permessi dei crawler IA", body: "Controlli se i sistemi di IA possono accedere alle sue pagine e interpretarle." },
         { title: "Pianifichi contenuti e backlink pertinenti", body: "Crei risorse utili e rafforzi nel tempo l’autorevolezza del sito." },
       ],
       first: "Prima priorità",
@@ -129,10 +129,10 @@ export const it: AuditLandingCopy = {
     kicker: "Cosa controlla RepGet",
     titleLead: "Veda ciò che vedono i motori.",
     titleAccent: "E ciò che sfugge loro.",
-    lead: "I visitatori vedono un sito. I motori di ricerca e gli strumenti di AI vedono segnali, struttura e risposte. Il suo audit mette a fuoco questi segnali.",
+    lead: "I visitatori vedono un sito. I motori di ricerca e gli strumenti di IA vedono segnali, struttura e risposte. Il suo audit mette a fuoco questi segnali.",
     items: [
       { title: "SEO e salute del sito", body: "Individui dettagli mancanti, ostacoli tecnici e punti deboli che possono influire su come il sito appare su Google." },
-      { title: "Preparazione alla ricerca AI", body: "Veda quali crawler AI il suo sito lascia entrare e quali respinge." },
+      { title: "Preparazione alla ricerca IA", body: "Veda quali crawler IA il suo sito lascia entrare e quali respinge." },
       { title: "Opportunità di contenuto", body: "Trovi pagine povere di contenuti, titoli mancanti e immagini senza descrizione, che rendono una pagina più difficile da capire." },
       { title: "Un prossimo passo chiaro", body: "Veda quali modifiche contano per prime, con un punto di partenza pratico invece di un lungo elenco confuso." },
     ],
@@ -148,7 +148,7 @@ export const it: AuditLandingCopy = {
     kicker: "E quando sarà pronto",
     titleLead: "Trasformi i dati in",
     titleAccent: "vera crescita.",
-    body: "Trovare i problemi è una cosa. Correggerli con costanza è un’altra. RepGet riunisce ricerca SEO, contenuti, pubblicazione, backlink e visibilità AI in un unico flusso di lavoro.",
+    body: "Trovare i problemi è una cosa. Correggerli con costanza è un’altra. RepGet riunisce ricerca SEO, contenuti, pubblicazione, backlink e visibilità IA in un unico flusso di lavoro.",
     cta: "Scopra RepGet",
     foot: "Il suo audit gratuito non richiede un piano a pagamento.",
     visualTop: "Esempio · il suo spazio di crescita",
@@ -159,7 +159,7 @@ export const it: AuditLandingCopy = {
       { title: "Trovare parole chiave raggiungibili", body: "Cerchi opportunità per la sua attività" },
       { title: "Scrivere e ottimizzare i contenuti", body: "Pubblichi pagine utili sul suo sito" },
       { title: "Ottenere backlink pertinenti", body: "Rafforzi l’autorevolezza del sito" },
-      { title: "Monitorare la visibilità su ricerca e AI", body: "Sappia cosa migliora nel tempo" },
+      { title: "Monitorare la visibilità su ricerca e IA", body: "Sappia cosa migliora nel tempo" },
     ],
     floatTitle: "Tutto in un unico posto",
     floatBody: "Meno lavoro ripetitivo. Più direzione.",
@@ -171,7 +171,7 @@ export const it: AuditLandingCopy = {
     lead: "Nessuna configurazione tecnica per capire cosa succede al suo sito.",
     steps: [
       { title: "Inserisca il suo sito", body: "Inizi dal dominio. Il controllo gratuito non richiede account né metodo di pagamento." },
-      { title: "Esamini le segnalazioni", body: "Veda i segnali di salute del sito, i problemi SEO e quali crawler AI possono leggerlo." },
+      { title: "Esamini le segnalazioni", body: "Veda i segnali di salute del sito, i problemi SEO e quali crawler IA possono leggerlo." },
       { title: "Segua un piano per priorità", body: "Inizi dalle correzioni importanti. Se vuole aiuto per andare oltre, RepGet può seguire il lavoro continuo di crescita." },
     ],
   },
@@ -179,7 +179,7 @@ export const it: AuditLandingCopy = {
     kicker: "Tutto ciò che deve sapere",
     titleLead: "Buone domande.",
     titleAccent: "Risposte chiare.",
-    lead: "Una guida pratica al suo audit gratuito, dalla SEO e dai crawler AI a ciò che succede dopo il report.",
+    lead: "Una guida pratica al suo audit gratuito, dalla SEO e dai crawler IA a ciò che succede dopo il report.",
     foot: "Capisca il suo sito prima di investire nella sua crescita.",
     items: [
       {
@@ -188,15 +188,15 @@ export const it: AuditLandingCopy = {
       },
       {
         q: "Cosa controlla l’audit SEO?",
-        a: "Legge fino a {pages} pagine pubbliche del suo sito e controlla le basi su cui si affidano i motori: titoli, descrizioni, intestazioni, descrizioni delle immagini, contenuti scarsi, pagine non funzionanti e link tra le pagine. Legge anche il robots.txt per vedere quali crawler AI sono ammessi.",
+        a: "Legge fino a {pages} pagine pubbliche del suo sito e controlla le basi su cui si affidano i motori: titoli, descrizioni, intestazioni, descrizioni delle immagini, contenuti scarsi, pagine non funzionanti e link tra le pagine. Legge anche il robots.txt per vedere quali crawler IA sono ammessi.",
       },
       {
-        q: "Cos’è la visibilità AI e perché è importante?",
-        a: "La visibilità AI indica quanto facilmente gli strumenti di AI possono trovare, interpretare ed eventualmente citare informazioni sulla sua attività. Un sito chiaro e contenuti utili aiutano, ma un audit non può garantire che un assistente AI citi il suo marchio.",
+        q: "Cos’è la visibilità IA e perché è importante?",
+        a: "La visibilità IA indica quanto facilmente gli strumenti di IA possono trovare, interpretare ed eventualmente citare informazioni sulla sua attività. Un sito chiaro e contenuti utili aiutano, ma un audit non può garantire che un assistente IA citi il suo marchio.",
       },
       {
         q: "Controlla la mia visibilità su ChatGPT, Gemini o Perplexity?",
-        a: "Non direttamente. Il controllo gratuito mostra quali crawler AI il suo robots.txt lascia leggere il sito, il che è diverso dal dimostrare che il suo marchio compare in una risposta reale. Il monitoraggio delle citazioni da parte degli assistenti fa parte dei piani a pagamento di RepGet.",
+        a: "Non direttamente. Il controllo gratuito mostra quali crawler IA il suo robots.txt lascia leggere il sito, il che è diverso dal dimostrare che il suo marchio compare in una risposta reale. Il monitoraggio delle citazioni da parte degli assistenti fa parte dei piani a pagamento di RepGet.",
       },
       {
         q: "Come so cosa correggere per primo?",
@@ -229,8 +229,8 @@ export const it: AuditLandingCopy = {
       {
         q: "Cosa succede quando ho finito l’audit?",
         a: [
-          "Può usare le segnalazioni per conto suo. Se vuole aiuto, crei un account: il suo primo giorno è gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità AI e pubblicazione sui social.",
-          "Può usare le segnalazioni per conto suo. Se vuole aiuto, crei un account: i suoi primi {count} giorni sono gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità AI e pubblicazione sui social.",
+          "Può usare le segnalazioni per conto suo. Se vuole aiuto, crei un account: il suo primo giorno è gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità IA e pubblicazione sui social.",
+          "Può usare le segnalazioni per conto suo. Se vuole aiuto, crei un account: i suoi primi {count} giorni sono gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità IA e pubblicazione sui social.",
         ],
       },
     ],
@@ -239,7 +239,7 @@ export const it: AuditLandingCopy = {
     kicker: "Il suo prossimo passo inizia qui",
     titleLead: "I suoi futuri clienti stanno cercando.",
     titleAccent: "Faccia in modo che la trovino.",
-    lead: "Inizi con un audit SEO e AI gratuito del suo sito. Veda cosa manca, conosca le priorità e faccia il passo successivo con fiducia.",
+    lead: "Inizi con un audit SEO e IA gratuito del suo sito. Veda cosa manca, conosca le priorità e faccia il passo successivo con fiducia.",
     assurances: ["Controllo gratuito", "Nessun account richiesto", "Nessuna carta di credito"],
   },
 };

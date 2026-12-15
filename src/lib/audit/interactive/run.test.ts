@@ -18,6 +18,7 @@ const mocks = vi.hoisted(() => ({
   lease: vi.fn(),
   failure: vi.fn(),
   markFailed: vi.fn(),
+  load: vi.fn(),
 }));
 
 vi.mock("@/lib/audit/crawler", () => ({ crawlSite: mocks.crawl }));
@@ -26,6 +27,7 @@ vi.mock("./llms", () => ({ hasLlmsTxt: async () => false }));
 vi.mock("./report-store", () => ({
   newReportId: () => "R".repeat(22),
   recentReportId: mocks.recent,
+  loadReport: mocks.load,
   saveReport: mocks.save,
   markScanFailed: mocks.markFailed,
   recentScanFailure: mocks.failure,
@@ -54,6 +56,7 @@ beforeEach(() => {
   mocks.lease.mockResolvedValue({ key: "lease", holder: "me" });
   mocks.failure.mockResolvedValue(null);
   mocks.markFailed.mockResolvedValue(undefined);
+  mocks.load.mockResolvedValue(null);
   mocks.guard.mockImplementation(async ({ run }: { run: () => Promise<unknown> }) => ({ ok: true, value: await run() }));
   mocks.crawl.mockImplementation(async (_url: string, max: number, onProgress: (crawled: number, found: number) => Promise<void>) => {
     await onProgress(1, 4);
@@ -81,6 +84,22 @@ describe("the live scan", () => {
     const events = await collect();
     expect(mocks.crawl).not.toHaveBeenCalled();
     expect(events[0]).toEqual({ type: "cached" });
+    expect(events.at(-1)).toEqual({ type: "done", reportId: "C".repeat(22) });
+  });
+
+  it("a reused report says how many pages its check read, like the report does (live test, 15 Dec)", async () => {
+    mocks.recent.mockResolvedValue("C".repeat(22));
+    mocks.load.mockResolvedValue({ pagesChecked: 1 });
+    const events = await collect();
+    expect(events.slice(0, 2)).toEqual([{ type: "cached" }, { type: "pages", crawled: 1, found: 1, max: 5 }]);
+    expect(mocks.load).toHaveBeenCalledWith("C".repeat(22));
+  });
+
+  it("a reused report whose page count cannot be read still opens, without a made-up count", async () => {
+    mocks.recent.mockResolvedValue("C".repeat(22));
+    mocks.load.mockRejectedValue(new Error("db down"));
+    const events = await collect();
+    expect(events.some((event) => event.type === "pages")).toBe(false);
     expect(events.at(-1)).toEqual({ type: "done", reportId: "C".repeat(22) });
   });
 
