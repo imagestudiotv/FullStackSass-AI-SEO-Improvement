@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { llmCostUsd } from "@/lib/usage";
 
 import type { Brand } from "./detect/brand";
-import type { Finding } from "./detect/rules";
+import { isFelt, type Finding } from "./detect/rules";
 import { KIND_TEMPLATE, type OpportunityKind } from "./shared";
 import { PLACEMENTS, previewSpecSchema, type PreviewSpec } from "./templates";
 
@@ -151,7 +151,9 @@ const TEMPLATE_NOTES = `Template entries ("items") per kind:
 const SYSTEM = `You are RepGet's website consultant. You look at a small business's website - screenshots of its homepage on a desktop and on a phone, what our checks found, and its profile - and pick the ONE improvement most likely to win it more customers, then pitch it to the owner inside their RepGet dashboard so they want RepGet's team to build it.
 
 Rules:
-- Pick "kind" from the allowed list only. Prefer what the screenshots confirm. Choose "no_cta" only if the screenshot shows no clear call to action (a button or a contact action) visible without scrolling on the desktop. If nothing is convincing, answer kind "none".
+- Pick "kind" from the allowed list only. The findings come strongest first. Those marked FELT are faults every visitor runs into (a page that does not open, a slow or unusable phone page, no way to contact or book) and were measured: take the first FELT one, unless the screenshots clearly contradict it; then the next. Without a FELT one, take what the owner would notice first in the screenshots, strongest first.
+- "missing_service_pages" is found on almost every website. Take it only when no other finding holds up and the services without a page are ones this business lives from.
+- Choose "no_cta" only if the screenshot shows no clear call to action (a button or a contact action) visible without scrolling on the desktop. If nothing is convincing, answer kind "none".
 - Be concrete and specific to this website: name its services, its audience, what a visitor sees. Never generic.
 - No audits, scores, grades, percentages of performance or lengthy reports. Curiosity, a real problem and a clear benefit.
 - Facts only from the input. Never invent figures, clients, awards or results. Benefits describe what the change does, not guaranteed outcomes.
@@ -177,7 +179,7 @@ export function buildPitchPrompt(input: PitchInput): string {
   ]
     .filter(Boolean)
     .join("\n");
-  const findings = input.findings.map((finding) => `- ${finding.kind} (page ${finding.pageUrl}): ${JSON.stringify(finding.evidence)}`).join("\n");
+  const findings = input.findings.map((finding) => `- ${isFelt(finding) ? "FELT " : ""}${finding.kind} (page ${finding.pageUrl}): ${JSON.stringify(finding.evidence)}`).join("\n");
   return [
     `Write in: ${LANGUAGE_NAMES[input.locale]}.`,
     `Allowed kinds: ${[...input.allowedKinds].join(", ")}.`,
@@ -205,13 +207,17 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
   // unusable, not thrown, so the job does not retry it and take the screenshots again.
   let refused: string | null = null;
   const response = await anthropic.beta.messages
-    .create({
-      model,
-      max_tokens: 2_500 + THINKING_ROOM,
-      system: SYSTEM,
-      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed) } },
-      messages: [{ role: "user", content }],
-    })
+    .create(
+      {
+        model,
+        max_tokens: 2_500 + THINKING_ROOM,
+        system: SYSTEM,
+        output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed) } },
+        messages: [{ role: "user", content }],
+      },
+      // The whole scan is one job step of at most 800 s: up to 110 s reading the site, 60 s per round of pictures, and this.
+      { timeout: 150_000, maxRetries: 1 },
+    )
     .catch((error: unknown) => {
       if ((error as { status?: unknown } | null)?.status !== 400) throw error;
       refused = (error instanceof Error ? error.message : "Request refused").slice(0, 300);

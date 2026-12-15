@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_BRAND, extractBrand, normalizeHex, readableOn } from "./brand";
 import { readHomepage } from "./homepage";
-import { detectFindings, SLOW_LCP_MS, STALE_BLOG_DAYS, type SiteSnapshot } from "./rules";
+import { canJudge, detectFindings, isFelt, shortlist, SLOW_LCP_MS, STALE_BLOG_DAYS, type SiteSnapshot } from "./rules";
 
 /** Website improvement opportunities: the rules on small, made-up homepages (no real sites). */
 
@@ -40,6 +40,7 @@ function snapshot(overrides: Partial<SiteSnapshot> = {}): SiteSnapshot {
     pages: [],
     posts: [{ url: `${URL_}blog/a`, publishedAt: new Date(NOW.getTime() - 10 * DAY) }],
     sitemap: [],
+    coverage: { read: 12, complete: true, knownUrls: [] },
     pageSpeed: null,
     mobileRender: null,
     now: NOW,
@@ -148,7 +149,7 @@ describe("detectFindings", () => {
     const kinds = findings.map((finding) => finding.kind);
     expect(kinds).toEqual(expect.arrayContaining(["no_blog", "no_contact", "no_booking", "no_testimonials", "no_faq", "mobile_issues"]));
     expect(kinds).not.toContain("no_lead_capture");
-    expect(kinds[0]).toBe("no_blog");
+    expect(kinds[0]).toBe("no_contact");
     const weights = findings.map((finding) => finding.weight);
     expect([...weights].sort((a, b) => b - a)).toEqual(weights);
     const mobile = findings.find((finding) => finding.kind === "mobile_issues");
@@ -196,5 +197,96 @@ describe("detectFindings", () => {
     expect(byKind.get("slow_mobile")?.evidence.mainContentInSeconds).toBe(6.5);
     expect(byKind.get("broken_pages")?.pageUrl).toBe(`${URL_}old-offer`);
     expect(byKind.get("missing_service_pages")?.evidence.services).toEqual(["Invisible braces", "Root canal therapy"]);
+  });
+});
+
+describe("what is missing, with only part of the website read (15 Dec)", () => {
+  const MISSING = ["no_blog", "no_contact", "no_faq", "missing_service_pages"];
+  const kinds = (overrides: Partial<SiteSnapshot>) => detectFindings(snapshot({ posts: [], homepageHtml: BARE, website: { ...snapshot().website, services: ["Invisible braces", "Root canal therapy"] }, ...overrides })).map((finding) => finding.kind);
+  const at = (...paths: string[]) => paths.map((path) => ({ url: URL_ + path, title: null, h1: null, statusCode: 200 }));
+
+  it("says nothing is missing when the pages could not be read, or too few were", () => {
+    for (const coverage of [
+      { read: 0, complete: false, knownUrls: [] },
+      { read: 2, complete: false, knownUrls: [] },
+      { read: 1, complete: true, knownUrls: [] },
+    ]) {
+      expect(kinds({ coverage }).filter((kind) => MISSING.includes(kind))).toEqual([]);
+    }
+    // The homepage itself was read: what it lacks is still found.
+    expect(kinds({ coverage: { read: 0, complete: false, knownUrls: [] } })).toContain("mobile_issues");
+  });
+
+  it("judges a real one-page website by its homepage", () => {
+    const html = BARE.replace("</body>", `<p>${"We look after your teeth. ".repeat(40)}</p></body>`).replace('<a href="/about">About</a>', "");
+    const found = kinds({ homepageHtml: html, coverage: { read: 1, complete: true, knownUrls: [] }, pages: at("") });
+    expect(found).toEqual(expect.arrayContaining(["no_blog", "no_contact", "no_faq"]));
+    expect(found).not.toContain("missing_service_pages");
+  });
+
+  it("does not say a service has no page after a check that stopped at its page limit", () => {
+    const pages = at("", "about", "team", "prices");
+    expect(kinds({ pages, coverage: { read: 10, complete: false, knownUrls: [] } })).not.toContain("missing_service_pages");
+    expect(kinds({ pages, coverage: { read: 4, complete: true, knownUrls: [] } })).toContain("missing_service_pages");
+  });
+
+  it("takes the sitemap and the links for evidence too", () => {
+    const found = kinds({ coverage: { read: 10, complete: true, knownUrls: ["blog", "faq", "braces", "root-canal", "book-online"].map((path) => URL_ + path) } });
+    for (const kind of ["no_blog", "no_faq", "missing_service_pages", "no_booking"]) expect(found).not.toContain(kind);
+  });
+
+  it("a blog post about a service is not the service's page", () => {
+    expect(kinds({ coverage: { read: 4, complete: true, knownUrls: ["blog/invisible-braces", "blog/root-canal-therapy", "prices", "team"].map((path) => URL_ + path) } })).toContain("missing_service_pages");
+  });
+
+  it("an empty shell that a script fills in says nothing", () => {
+    expect(kinds({ homepageHtml: '<html><body><div id="root"></div></body></html>' })).toEqual([]);
+  });
+
+  it("canJudge tells a quiet rule from a solved problem", () => {
+    const few = snapshot({ coverage: { read: 1, complete: false, knownUrls: [] } });
+    for (const kind of MISSING) expect(canJudge(kind, few)).toBe(false);
+    expect(canJudge("no_testimonials", few)).toBe(true);
+    expect(canJudge("broken_pages", snapshot({ coverage: { read: 0, complete: false, knownUrls: [] } }))).toBe(false);
+    expect(canJudge("no_faq", snapshot())).toBe(true);
+    expect(canJudge("no_faq", snapshot({ homepageHtml: null }))).toBe(false);
+  });
+});
+
+describe("which fault is offered first (Daniel, 15 Dec: one a business owner feels)", () => {
+  const speed = (lcpMs: number) => ({ fcpMs: 2000, lcpMs, cls: 0, tbtMs: 100, speedIndexMs: 4000, performance: 40 });
+  const status = (statusCode: number, ...paths: string[]) => paths.map((path) => ({ url: URL_ + path, title: null, h1: null, statusCode }));
+  const SERVICES = { ...snapshot().website, services: ["Invisible braces", "Root canal therapy"] };
+  /** A good homepage whose services have no page: what every first scan found. */
+  const order = ({ pages = [], ...overrides }: Partial<SiteSnapshot>) =>
+    shortlist(detectFindings(snapshot({ website: SERVICES, pages: [...status(200, "about", "team"), ...pages], ...overrides }))).map((finding) => finding.kind);
+  const NO_VIEWPORT = GOOD.replace(/<meta name="viewport"[^>]*>/, "");
+  const NO_CONTACT = GOOD.replace(/<form[\s\S]*?<\/form>/, "").replace(/<a href="tel:[^<]*<\/a>/, "");
+  const NO_BOOKING = GOOD.replace(/<a href="https:\/\/calendly[^<]*<\/a>/, "");
+
+  it("offers services without a page only where nothing is felt", () => {
+    expect(order({})).toEqual(["missing_service_pages"]);
+    expect(order({ posts: [], homepageHtml: GOOD.replace('<a href="/blog/">Blog</a>', "") })).toEqual(["no_blog", "missing_service_pages"]);
+    expect(order({ pageSpeed: speed(5000) })).toEqual(["slow_mobile", "missing_service_pages"]);
+    for (const felt of [{ pageSpeed: speed(7000) }, { pages: status(404, "old-offer") }, { homepageHtml: NO_VIEWPORT }, { homepageHtml: NO_CONTACT }, { homepageHtml: NO_BOOKING }]) {
+      expect(order(felt)).not.toContain("missing_service_pages");
+    }
+  });
+
+  it("puts the felt ones in a fixed order", () => {
+    expect(order({ pageSpeed: speed(7000), pages: status(404, "old-offer"), homepageHtml: NO_VIEWPORT.replace(/<a href="https:\/\/calendly[^<]*<\/a>/, "") })).toEqual(["slow_mobile", "mobile_issues", "no_booking", "broken_pages"]);
+    expect(order({ pageSpeed: speed(7000), homepageHtml: NO_CONTACT })[0]).toBe("no_contact");
+    // Many broken pages come before one slow page.
+    expect(order({ pageSpeed: speed(7000), pages: status(404, "a", "b", "c", "d", "e") })).toEqual(["broken_pages", "slow_mobile"]);
+  });
+
+  it("needs solid evidence: another way to contact, or a refusal to a robot, is not felt", () => {
+    const contact = (html: string, knownUrls: string[] = []) => detectFindings(snapshot({ homepageHtml: html, coverage: { read: 12, complete: true, knownUrls } })).find((finding) => finding.kind === "no_contact");
+    const felt = (finding: ReturnType<typeof contact>) => Boolean(finding && isFelt(finding));
+    expect(felt(contact(NO_CONTACT))).toBe(true);
+    expect(felt(contact(NO_CONTACT.replace("</body>", '<a href="mailto:hello@example.test">Write to us</a></body>')))).toBe(false);
+    expect(felt(contact(NO_CONTACT.replace("</body>", "<p>Call us: (020) 7946 0000</p></body>")))).toBe(false);
+    expect(felt(contact(NO_CONTACT, [URL_ + "contact"]))).toBe(false);
+    expect(detectFindings(snapshot({ pages: [...status(403, "members"), ...status(503, "shop")] }))).toEqual([]);
   });
 });
