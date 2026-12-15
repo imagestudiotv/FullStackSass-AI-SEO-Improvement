@@ -106,8 +106,8 @@ const n = (value: number) => formatNumber(value, "en");
 const day = (value: Date | string) =>
   formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const plural = (count: number, word: string) => `${n(count)} ${word}${count === 1 ? "" : "s"}`;
-/** A moment with its hour, in the administrator's own time zone (client, 2026-12-12); UTC in the tooltip. */
-const LOCAL_DAY_TIME: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" };
+/** A moment with its hour, in the administrator's own time zone (client, 2026-12-12), named on screen ("GMT+2", tester 2026-12-15); UTC in the tooltip. */
+const LOCAL_DAY_TIME: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" };
 /** A planned moment has a time when it is not the start of its UTC day (a plain planned day is stored as midnight). */
 const hasTime = (value: Date | string) => new Date(value).toISOString().slice(11, 16) !== "00:00";
 /** The planned delivery: the day, or the day and the hour in the administrator's zone when one is set. */
