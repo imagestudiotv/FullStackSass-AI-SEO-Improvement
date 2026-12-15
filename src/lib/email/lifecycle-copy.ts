@@ -3,7 +3,9 @@ import { NETWORK_EMAIL_COPY, type NetworkEmailCopy } from "@/lib/club/email-copy
 import { FREE_FLOW_EMAIL_COPY, type FreeFlowEmailCopy } from "@/lib/i18n/dec12-s2";
 import { OPPORTUNITY_EMAIL_COPY, type OpportunityEmailCopy } from "@/lib/i18n/dec12-s4";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
+import { improvementProofCopy } from "@/lib/i18n/improvement-proof";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
+import { proofText, type Proof } from "@/lib/opportunities/proof";
 import { TRIAL_DAYS } from "@/lib/plans/features";
 
 /**
@@ -197,9 +199,11 @@ export type LifecycleEmail =
       headline: string;
       problem: string;
       solution: string;
-      /** An absolute picture address (signed, long-lived) of the before/after; null for none. */
-      imageUrl: string | null;
-      imageAlt: string;
+      /** What was measured or looked for on their website (lib/opportunities/proof.ts); null when nothing was kept. */
+      proof: Proof | null;
+      /** An absolute, signed, long-lived address of their own page as the scan saw it; null for none. */
+      pictureUrl: string | null;
+      pictureDevice: "desktop" | "mobile";
     };
 
 type BaseCopy = {
@@ -1400,12 +1404,72 @@ type Parts = {
   facts?: string[];
   /** Paragraphs after the list (what to do before a date, an offer's terms). */
   closing?: string[];
+  /** What RepGet's team would do about it, under its own small heading. */
+  fix?: { title: string; text: string };
   /** A link written out in the body (an article's live address). */
   link?: { label: string; href: string };
-  /** A picture after the paragraphs (the website improvement's before/after), with its caption. */
-  image?: { src: string; alt: string; caption: string };
+  /** The proof of a website improvement, after the paragraphs. */
+  proof?: ProofBlock;
   button: { label: string; path: string };
 };
+
+/** What RepGet saw on the customer's website: measured bars, or a short list, and the picture of their page. */
+type ProofBlock = {
+  /** The same facts as sentences, for the plain-text part. */
+  text: { title: string | null; lines: string[]; note: string | null };
+  /** Two bars to compare, `share` of the longest (0-100). */
+  bars?: { label: string; value: string; share: number; tone: "bad" | "good" }[];
+  picture?: { src: string; alt: string; phone: boolean };
+};
+
+/** Lines of proof in an email; the rest is in the dashboard. */
+const PROOF_LINES = 5;
+
+function proofBlock(email: Extract<LifecycleEmail, { kind: "website_opportunity" }>, more: string, locale: Locale): ProofBlock | undefined {
+  const copy = improvementProofCopy(locale);
+  const picture = email.pictureUrl ? { src: email.pictureUrl, alt: format(copy.pictureAlt, { domain: email.domain }), phone: email.pictureDevice === "mobile" } : undefined;
+  const proof = email.proof;
+  if (!proof) return picture ? { text: { title: null, lines: [], note: null }, picture } : undefined;
+  const titles: Record<Proof["type"], string> = { speed: copy.speedTitle, pages: copy.pagesTitle, services: copy.servicesTitle, blog: copy.blogTitle, phone: copy.phoneTitle, checks: copy.checksTitle };
+  const all = proofText(proof, copy, locale);
+  // Pages are counted in full by the scan, which keeps ten of them.
+  const left = Math.max(all.length, proof.type === "pages" ? proof.total : 0) - PROOF_LINES;
+  // One more line takes no more room than saying there is one more.
+  const lines = left > 1 || (left === 1 && all.length === PROOF_LINES) ? [...all.slice(0, PROOF_LINES), format(more, { count: formatNumber(left, locale) })] : all;
+  if (proof.type !== "speed") return { text: { title: titles[proof.type], lines, note: null }, picture };
+  const seconds = (value: number) => format(copy.seconds, { seconds: formatNumber(value, locale) });
+  const share = (value: number) => Math.max(4, Math.min(100, Math.round((value / Math.max(proof.seconds, proof.goodSeconds)) * 100)));
+  return {
+    text: { title: titles.speed, lines, note: copy.speedSource },
+    bars: [
+      { label: copy.speedToday, value: seconds(proof.seconds), share: share(proof.seconds), tone: "bad" },
+      { label: copy.speedFast, value: seconds(proof.goodSeconds), share: share(proof.goodSeconds), tone: "good" },
+    ],
+    picture,
+  };
+}
+
+/** The proof as a framed table: email clients have no flex, grid or <style>. Only the picture depends on a picture. */
+function proofHtml(proof: ProofBlock, href: string): string {
+  const bar = (item: NonNullable<ProofBlock["bars"]>[number]) =>
+    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 12px 0;"><tr><td style="padding:0 0 5px 0;font-size:14px;line-height:1.4;color:#3f3f46;">${escapeHtml(item.label)}</td><td align="right" style="padding:0 0 5px 12px;font-size:14px;line-height:1.4;font-weight:700;color:${item.tone === "bad" ? "#b91c1c" : "#15803d"};white-space:nowrap;">${escapeHtml(item.value)}</td></tr><tr><td colspan="2" style="background-color:#e4e4e7;border-radius:5px;"><table role="presentation" cellpadding="0" cellspacing="0" border="0" width="${item.share}%"><tr><td height="10" style="height:10px;font-size:0;line-height:0;background-color:${item.tone === "bad" ? "#dc2626" : "#16a34a"};border-radius:5px;">&nbsp;</td></tr></table></td></tr></table>`;
+  const line = (text: string) =>
+    `<tr><td valign="top" width="16" style="padding:0 0 7px 0;font-size:14px;line-height:1.5;color:#ec642e;">&bull;</td><td style="padding:0 0 7px 0;font-size:14px;line-height:1.5;color:#3f3f46;word-break:break-word;">${escapeHtml(text)}</td></tr>`;
+  const { title, lines, note } = proof.text;
+  const facts = proof.bars
+    ? `${proof.bars.map(bar).join("")}${note ? `<p style="margin:0;font-size:12px;line-height:1.5;color:#71717a;">${escapeHtml(note)}</p>` : ""}`
+    : lines.length
+      ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%">${lines.map(line).join("")}</table>`
+      : "";
+  const frame = facts
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;background-color:#fafafa;border:1px solid #e4e4e7;border-radius:10px;"><tr><td style="padding:16px 18px ${proof.bars ? 16 : 9}px 18px;">${title ? `<p style="margin:0 0 12px 0;font-size:14px;line-height:1.4;font-weight:700;color:#18181b;">${escapeHtml(title)}</p>` : ""}${facts}</td></tr></table>`
+    : "";
+  const width = proof.picture?.phone ? 240 : 450;
+  const picture = proof.picture
+    ? `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" style="margin:0 0 16px 0;"><tr><td align="center"><a href="${escapeHtml(href)}" style="text-decoration:none;"><img src="${escapeHtml(proof.picture.src)}" alt="${escapeHtml(proof.picture.alt)}" width="${width}" style="display:block;width:100%;max-width:${width}px;height:auto;margin:0 auto;border:1px solid #e4e4e7;border-radius:${proof.picture.phone ? 18 : 8}px;font-size:13px;line-height:1.5;color:#71717a;"></a></td></tr></table>`
+    : "";
+  return frame + picture;
+}
 
 /** A long date in the reader's language, read the same everywhere (UTC). */
 function longDate(value: Date, locale: Locale): string {
@@ -1717,14 +1781,14 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
     }
     case "website_opportunity": {
       const c = copy.website_opportunity;
-      const values = { domain: email.domain, headline: email.headline, solution: email.solution };
+      const values = { domain: email.domain, headline: email.headline, problem: email.problem };
       return {
         subject: format(c.subject, values),
-        heading: format(c.heading, values),
+        heading: email.headline,
         preheader: format(c.preheader, values),
-        paragraphs: [format(c.intro, values), email.headline, email.problem],
-        closing: [format(c.solution, values)],
-        image: email.imageUrl ? { src: email.imageUrl, alt: email.imageAlt, caption: c.picture } : undefined,
+        paragraphs: [format(c.intro, values), email.problem],
+        proof: proofBlock(email, c.more, locale),
+        fix: email.solution ? { title: c.solution, text: email.solution } : undefined,
         button: { label: c.button, path: `/websites/${encodeURIComponent(email.websiteId)}/improvements?o=${encodeURIComponent(email.opportunityId)}` },
       };
     }
@@ -1753,11 +1817,8 @@ export function renderLifecycleEmail(email: LifecycleEmail, context: LifecycleCo
       ...part.paragraphs.map((paragraph) => emailText(escapeHtml(paragraph))),
       part.facts?.length ? emailText(part.facts.map((fact) => `&bull; ${escapeHtml(fact)}`).join("<br>")) : "",
       ...(part.closing ?? []).map((paragraph) => emailText(escapeHtml(paragraph))),
-      part.image
-        ? emailText(
-            `${escapeHtml(part.image.caption)}<br><a href="${escapeHtml(href)}"><img src="${escapeHtml(part.image.src)}" alt="${escapeHtml(part.image.alt)}" width="520" style="display:block;width:100%;max-width:520px;height:auto;margin-top:8px;border:1px solid #e4e4e7;border-radius:8px;"></a>`,
-          )
-        : "",
+      part.proof ? proofHtml(part.proof, href) : "",
+      part.fix ? emailText(`<strong style="color:#18181b;">${escapeHtml(part.fix.title)}</strong><br>${escapeHtml(part.fix.text)}`) : "",
       part.link
         ? emailText(
             `${escapeHtml(part.link.label)}<br><a href="${escapeHtml(part.link.href)}" style="color:#3f3f46;word-break:break-all;">${escapeHtml(part.link.href)}</a>`,
@@ -1779,6 +1840,8 @@ export function renderLifecycleEmail(email: LifecycleEmail, context: LifecycleCo
     ...part.paragraphs,
     ...(part.facts?.length ? [part.facts.map((fact) => `- ${fact}`).join("\n")] : []),
     ...(part.closing ?? []),
+    ...(part.proof?.text.lines.length ? [[part.proof.text.title, ...part.proof.text.lines.map((line) => `- ${line}`), part.proof.text.note].filter(Boolean).join("\n")] : []),
+    ...(part.fix ? [`${part.fix.title}\n${part.fix.text}`] : []),
     ...(part.link ? [`${part.link.label}\n${part.link.href}`] : []),
     `${part.button.label}:\n${href}`,
     copy.signOff,

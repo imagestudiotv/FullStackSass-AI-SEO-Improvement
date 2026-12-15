@@ -52,10 +52,9 @@ function view(overrides: Partial<OpportunityView> = {}): OpportunityView {
     status: "notified",
     pageUrl: "https://www.example.test/",
     ...ENGLISH,
-    before: null,
-    beforeMobile: null,
-    after: null,
-    afterMobile: null,
+    proof: null,
+    proofPicture: null,
+    preview: null,
     projectId: null,
     detectedAt: new Date("2026-12-15T08:00:00Z"),
     price: null,
@@ -136,11 +135,11 @@ describe("the cache", () => {
   });
 
   it("puts the words on the view and nothing else", () => {
-    const translated = applyTranslation(view({ after: "/a" }), ROMANIAN);
+    const translated = applyTranslation(view({ preview: { src: "/a", device: "desktop" } }), ROMANIAN);
     expect(translated.headline).toBe(ROMANIAN.headline);
     expect(translated.benefits).toEqual(ROMANIAN.benefits);
     expect(translated.cta).toBe(ROMANIAN.cta);
-    expect(translated.after).toBe("/a");
+    expect(translated.preview).toEqual({ src: "/a", device: "desktop" });
     expect(applyTranslation(view({ cta: null }), ROMANIAN).cta).toBeNull();
   });
 });
@@ -198,7 +197,7 @@ describe("localizeViews", () => {
   });
 
   it("translates at most a page's worth of opportunities in one view", async () => {
-    const rows = Array.from({ length: 6 }, (_, index) => row({ id: `o${index}` }));
+    const rows = Array.from({ length: MAX_TRANSLATIONS_PER_VIEW + 2 }, (_, index) => row({ id: `o${index}` }));
     const d = deps(rows);
     const result = await localizeViews(rows.map((item) => view({ id: item.id })), "ro", d);
     expect(d.translate).toHaveBeenCalledTimes(MAX_TRANSLATIONS_PER_VIEW);

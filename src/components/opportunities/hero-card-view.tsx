@@ -7,26 +7,38 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import type { Locale } from "@/lib/i18n/config";
 import type { ImprovementsCopy } from "@/lib/i18n/dec12-s4";
-import { format } from "@/lib/i18n/format";
+import { format, plural } from "@/lib/i18n/format";
+import type { ProofCopy } from "@/lib/i18n/improvement-proof";
 import { dismissOpportunity, remindOpportunityLater } from "@/lib/opportunities/actions";
-import { improvementsHref, MOBILE_KINDS, picturePair, type OpportunityView } from "@/lib/opportunities/shared";
+import { improvementsHref, type OpportunityView } from "@/lib/opportunities/shared";
+
+import { ProofThumb } from "./proof-view";
 
 /**
  * The dashboard's website improvement card (12 Dec ticket: "an eye-catching,
  * personalized dashboard notification that leads to the website improvement
- * part of the dashboard"): the before/after thumbnail, the headline, the
- * problem in a line, "See the improvement" into the in-app page, and "Remind
- * me later" / "Not interested", both stored on the server.
+ * part of the dashboard"): the biggest problem's proof (15 Dec: measured or
+ * seen on their own website, no before/after), the headline, the problem in a
+ * line, "See the improvement" into the in-app page, how many more were found,
+ * and "Remind me later" / "Not interested", both stored on the server.
  */
-export function HeroCardView({ opportunity, domain, copy }: { opportunity: OpportunityView; domain: string; copy: ImprovementsCopy }) {
+type Props = {
+  opportunity: OpportunityView;
+  /** Other open problems found on this website. */
+  more: number;
+  domain: string;
+  locale: Locale;
+  copy: ImprovementsCopy;
+  proofCopy: ProofCopy;
+};
+
+export function HeroCardView({ opportunity, more, domain, locale, copy, proofCopy }: Props) {
   const router = useRouter();
   const [hidden, setHidden] = useState(false);
   const [pending, start] = useTransition();
   const c = copy.card;
-  const mobile = MOBILE_KINDS.includes(opportunity.kind);
-  // The finding's own device's pair: a phone finding shows its phone pictures, a desktop one its desktop pictures.
-  const { before, after } = picturePair(opportunity, mobile ? "mobile" : "desktop");
   const href = improvementsHref(opportunity.websiteId, opportunity.id);
 
   function answer(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
@@ -62,24 +74,10 @@ export function HeroCardView({ opportunity, domain, copy }: { opportunity: Oppor
         <X className="size-4" aria-hidden="true" />
       </button>
       <div className="flex flex-col gap-5 p-4 sm:p-5 md:flex-row md:items-center">
-        {before || after ? (
-          <Link href={href} className="group relative block shrink-0 overflow-hidden rounded-lg border bg-muted md:w-80" aria-hidden="true" tabIndex={-1}>
-            <div className="grid grid-cols-2" style={{ aspectRatio: mobile ? "4 / 3" : "16 / 9" }}>
-              {[before, after].map((src, index) => (
-                <div key={index} className="relative overflow-hidden border-r last:border-r-0">
-                  {src ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived picture
-                    <img src={src} alt="" className="size-full object-cover object-top transition-transform duration-300 group-hover:scale-105" />
-                  ) : (
-                    <div className="size-full bg-gradient-to-br from-primary/20 to-primary/5" />
-                  )}
-                  <span className={index === 0 ? "absolute bottom-2 left-2 rounded-full bg-black/70 px-2 py-0.5 text-[11px] font-semibold text-white" : "absolute bottom-2 left-2 rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-primary-foreground"}>
-                    {index === 0 ? c.before : c.after}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </Link>
+        {opportunity.proof || opportunity.proofPicture ? (
+          <div className="w-full shrink-0 pr-8 md:w-80 md:pr-0">
+            <ProofThumb opportunity={opportunity} domain={domain} copy={proofCopy} locale={locale} />
+          </div>
         ) : null}
         <div className="min-w-0 flex-1 pr-6">
           <p className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wider text-primary uppercase">
@@ -104,6 +102,12 @@ export function HeroCardView({ opportunity, domain, copy }: { opportunity: Oppor
               {c.dismiss}
             </Button>
           </div>
+          {more > 0 ? (
+            <Link href={improvementsHref(opportunity.websiteId)} className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-primary underline-offset-4 hover:underline" data-more-problems>
+              {plural(proofCopy.moreFound, more)}
+              <ArrowRight className="size-3.5" aria-hidden="true" />
+            </Link>
+          ) : null}
         </div>
       </div>
     </section>

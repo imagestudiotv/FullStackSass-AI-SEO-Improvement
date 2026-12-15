@@ -1,3 +1,4 @@
+import { MIN_WEBSITE_AGE_DAYS } from "./eligibility";
 import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
 
 /**
@@ -7,11 +8,17 @@ import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
  *
  *   opportunities:enabled          1 on, 0 off. NO ROW IS OFF: nothing runs,
  *                                  nothing shows, until an administrator says so.
+ *   opportunities:automatic        1: the daily job looks at customers' websites
+ *                                  and sends the weekly emails. NO ROW IS OFF:
+ *                                  only websites an administrator picks are
+ *                                  looked at, so new work is tried on our own first.
  *   opportunities:kind:<kind>      0 switches one kind off. No row is on.
  *   opportunities:price:<kind>     The fixed price shown, in whole euros. No row
  *                                  (or 0) hides the price.
  *   opportunities:days:<kind>      "delivered in N days" beside the price.
  *   opportunities:daily_limit      Websites looked at per day. Default 20.
+ *   opportunities:min_age_days     Days after a website was added before its
+ *                                  first scan. Default 2; 0 is the same day.
  *   opportunities:run_cap_cents    The most one run may cost (screenshots + AI),
  *                                  in US cents. Default 60.
  *   opportunities:optout:<site>    1: the owner said "stop suggestions" for
@@ -23,7 +30,9 @@ import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
 
 export const SETTING_PREFIX = "opportunities:";
 export const ENABLED_KEY = "opportunities:enabled";
+export const AUTOMATIC_KEY = "opportunities:automatic";
 export const DAILY_LIMIT_KEY = "opportunities:daily_limit";
+export const MIN_AGE_KEY = "opportunities:min_age_days";
 export const RUN_CAP_KEY = "opportunities:run_cap_cents";
 export const kindKey = (kind: OpportunityKind) => `opportunities:kind:${kind}`;
 export const priceKey = (kind: OpportunityKind) => `opportunities:price:${kind}`;
@@ -33,15 +42,19 @@ export const optOutKey = (websiteId: string) => `opportunities:optout:${websiteI
 export const DEFAULT_DAILY_LIMIT = 20;
 export const DEFAULT_RUN_CAP_CENTS = 60;
 export const MAX_DAILY_LIMIT = 1000;
+export const MAX_MIN_AGE_DAYS = 60;
 export const MAX_PRICE_EUROS = 100_000;
 export const MAX_DAYS = 365;
 export const MAX_RUN_CAP_CENTS = 1000;
 
 export type OpportunitySettings = {
   enabled: boolean;
+  /** The daily job scans and emails customers by itself. */
+  automatic: boolean;
   kinds: Record<OpportunityKind, boolean>;
   prices: Record<OpportunityKind, { euros: number; days: number | null } | null>;
   dailyLimit: number;
+  minAgeDays: number;
   runCapCents: number;
 };
 
@@ -56,12 +69,15 @@ export function settingsFromRows(rows: { key: string; value: number }[]): Opport
     prices[kind] = euros > 0 ? { euros, days: days > 0 ? days : null } : null;
   }
   const limit = map.get(DAILY_LIMIT_KEY);
+  const minAge = map.get(MIN_AGE_KEY);
   const cap = map.get(RUN_CAP_KEY);
   return {
     enabled: (map.get(ENABLED_KEY) ?? 0) > 0,
+    automatic: (map.get(AUTOMATIC_KEY) ?? 0) > 0,
     kinds,
     prices,
     dailyLimit: limit === undefined ? DEFAULT_DAILY_LIMIT : Math.min(MAX_DAILY_LIMIT, limit),
+    minAgeDays: minAge === undefined ? MIN_WEBSITE_AGE_DAYS : Math.min(MAX_MIN_AGE_DAYS, Math.max(0, minAge)),
     runCapCents: cap === undefined ? DEFAULT_RUN_CAP_CENTS : Math.min(MAX_RUN_CAP_CENTS, cap),
   };
 }

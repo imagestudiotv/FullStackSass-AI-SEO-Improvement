@@ -206,7 +206,7 @@ export async function startProject(actor: ClientActor, input: StartProjectInput)
   if (!outcome) return { ok: false, error: WEBSITE_PROJECT_COPY[actor.locale].tooManyOpen, code: "tooManyOpen" };
 
   if (outcome.created) {
-    await emailWebsiteProjectToAdmins({ organizationId: actor.organizationId, kindLabel: KIND_NAMES_EN[input.kind], stage: "requested", projectName: name, projectId: outcome.id });
+    await emailWebsiteProjectToAdmins({ organizationId: actor.organizationId, kindLabel: KIND_NAMES_EN[input.kind], stage: "requested", projectName: name, projectId: outcome.id, excerpt: brief });
   }
   return { ok: true, ...outcome };
 }
@@ -641,7 +641,7 @@ export async function prepareUpload(
  * not taken for it), marks it ready and posts it in the conversation, with
  * an optional line of text.
  */
-export async function finishUpload(actor: ClientActor | TeamActor, fileId: string, options: { body?: string | null } = {}): Promise<Outcome<{ messageId: string }>> {
+export async function finishUpload(actor: ClientActor | TeamActor, fileId: string, options: { body?: string | null; quiet?: boolean } = {}): Promise<Outcome<{ messageId: string }>> {
   if (!UUID.test(fileId)) return refuse(actor, "notFound");
   const [file] = await db
     .select()
@@ -696,13 +696,16 @@ export async function finishUpload(actor: ClientActor | TeamActor, fileId: strin
   if (!result) return refuse(actor, "notFound");
 
   if (actor.side === "client") {
+    // Quiet: RepGet added the file itself (an improvement's picture); the request's own email already told the team.
+    if (options.quiet) return { ok: true, messageId: result.messageId };
     await emailWebsiteProjectToAdmins({
       organizationId: file.organizationId,
       kindLabel: KIND_NAMES_EN[isWebsiteProjectKind(result.project.kind) ? result.project.kind : "new"],
       stage: "message",
       projectName: result.project.name ?? undefined,
       projectId: file.projectId,
-      excerpt: `${file.fileName}${body ? `\n\n${body}` : ""}`,
+      fileName: file.fileName,
+      excerpt: body,
     });
   } else if (!file.internal) {
     await tellClient({ projectId: file.projectId, key: "file", excerpt: body, vars: { file: file.fileName, team: teamVoice(result.project.assignee) } });

@@ -3,37 +3,38 @@ import "server-only";
 import { and, asc, eq, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { emailPreferences, lifecycleEmails, member, user, websiteOpportunities, websiteOpportunityRuns, websites } from "@/lib/db/schema";
-import { sendLifecycleEmail } from "@/lib/email/lifecycle";
+import { emailPreferences, member, user, websiteOpportunities, websiteOpportunityRuns, websites } from "@/lib/db/schema";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { improvementsCopy } from "@/lib/i18n/dec12-s4";
+import { improvementProofCopy } from "@/lib/i18n/improvement-proof";
 import { isAiConfigured } from "@/lib/ai/client";
 import { notify } from "@/lib/notifications/create";
 import { getScreenshotProvider, type Device, type ScreenshotProvider } from "@/lib/site-intel/screenshot";
 import { deleteSiteIntelImages, extensionFor, siteIntelPath, siteIntelStorageAvailable, storeSiteIntelImage } from "@/lib/site-intel/storage";
-import { siteUrl } from "@/lib/site-url";
 import { track } from "@/lib/usage";
 
-import { writePitch, type PitchOutcome } from "./ai";
+import { confirmedServices, writePitch, type PitchOutcome } from "./ai";
 import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
-import { detectFindings, type Finding } from "./detect/rules";
-import { mayEmail, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate } from "./eligibility";
-import { planSql, readOpportunitySettings, websiteOptedOut } from "./service";
+import { canJudge, detectFindings, MAX_PROBLEMS, sitePages, type Finding } from "./detect/rules";
+import { EMAILS_PER_SERIES, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate, type NoneReason, type TodaysSelection } from "./eligibility";
+import { sendNextEmail } from "./series";
+import { outerColumn, planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
 import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
-import { imageToken, RENDER_TTL_SECONDS, renderToken } from "./tokens";
-import { afterMobilePathOf, improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, RECHECK_STATUSES, type OpportunityKind } from "./shared";
+import { hasPreview, improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, picturePathsOf, RECHECK_STATUSES, type OpportunityKind } from "./shared";
 import { optOutKey } from "./settings";
 
 /**
  * The pipeline for one website:
  *
- *   rules (cheap) -> desktop + phone screenshots -> ONE AI call that picks the
- *   best opportunity and writes the pitch -> the marked-up "before" and the
- *   "after" (the section injected into the live homepage, else rendered on
- *   its own page) -> stored -> bell notice, dashboard card, sidebar badge and
- *   (paced) email.
+ *   rules (cheap) -> desktop + phone screenshots -> ONE AI call that writes
+ *   the words for every problem -> all of them saved, biggest first -> for
+ *   the biggest three the proof's picture (the error page itself, or the
+ *   phone screen with the missing place marked) and the new section placed
+ *   into the live homepage -> one bell notice, dashboard card and list,
+ *   sidebar badge, bubble and the first of at most three weekly emails
+ *   (series.ts).
  *
  * Every run is recorded (website_opportunity_runs) with its cost, so the
  * pacing and the cost per website can be read back. The run's cost cap is
@@ -41,8 +42,8 @@ import { optOutKey } from "./settings";
  */
 
 const CENT = 1;
-/** What the AI step is assumed to cost before it runs, for the cap: two pictures and a short answer at low effort. */
-export const AI_ESTIMATE_CENTS = 12;
+/** What the AI step is assumed to cost before it runs, for the cap: two pictures and the words for up to eight problems at low effort. */
+export const AI_ESTIMATE_CENTS = 25;
 
 export type RunOutcome =
   | "found"
@@ -54,6 +55,7 @@ export type RunOutcome =
   | "no_screenshot"
   | "cost_cap"
   | "ai_unusable"
+  | "unreachable"
   | "not_found";
 
 export type Cost = { cents: number };
@@ -88,45 +90,122 @@ async function store(websiteId: string, recordId: string, name: string, image: {
   return storeSiteIntelImage(siteIntelPath(websiteId, recordId, name, extensionFor(image.contentType)), image.image, image.contentType);
 }
 
-export type MarkedPictures = { before: string | null; after: string | null; phoneBefore: string | null; phoneAfter: string | null; problems: string[] };
+/** What to photograph for one problem: the proof on the customer's own page, and the new section in place. */
+export type PicturePlan = {
+  kind: OpportunityKind;
+  pageUrl: string;
+  homepageUrl: string;
+  scripts: { marker: string; inject: string };
+};
+
+export type ProblemPictures = { proof: { path: string; device: Device } | null; preview: string | null; problems: string[] };
+
+type Image = { image: Buffer; contentType: string };
 
 /**
- * The marked "before" and the injected "after" on the finding's device,
- * and - for a desktop finding (15 Dec) - the same two on a phone (390x844),
- * all four captures in parallel, within the run's cost cap (the desktop pair
- * first). Each picture that fails is null, with its reason in `problems`.
+ * How a kind's proof is photographed (Daniel, 15 Dec): the real error page;
+ * the page as a phone shows it (already taken for the AI step: no second
+ * capture); the desktop page, for a missing button at the top; the blog on a
+ * phone; else the phone screen with the missing place marked. Services
+ * without a page are proved by their list alone.
  */
-export async function markedPictures(input: {
+export function proofCapture(plan: PicturePlan): { take: Parameters<ScreenshotProvider["capture"]>[0] } | { reuse: Device } | null {
+  switch (plan.kind) {
+    case "broken_pages":
+      return { take: { url: plan.pageUrl, device: "desktop", allowErrorPage: true } };
+    case "slow_mobile":
+    case "mobile_issues":
+      return { reuse: "mobile" };
+    case "no_cta":
+      return { reuse: "desktop" };
+    case "stale_blog":
+      return { take: { url: plan.pageUrl, device: "mobile" } };
+    case "missing_service_pages":
+      return null;
+    default:
+      return { take: { url: plan.homepageUrl, device: "mobile", scripts: plan.scripts.marker } };
+  }
+}
+
+/** Runs the tasks in order, at most `limit` at once. */
+async function pooled(tasks: (() => Promise<void>)[], limit: number): Promise<void> {
+  const queue = [...tasks];
+  await Promise.all(
+    Array.from({ length: Math.min(limit, queue.length) }, async () => {
+      for (let task = queue.shift(); task; task = queue.shift()) await task();
+    }),
+  );
+}
+
+/** Screenshots taken at the same time for one website. */
+const CAPTURES_AT_ONCE = 4;
+
+/**
+ * The pictures for a scan's biggest problems, within the run's cost cap: a
+ * problem's proof first, then its new section, biggest problem first. A proof
+ * that cannot be taken falls back to the plain phone picture of the homepage;
+ * everything that failed is named in `problems`.
+ */
+export async function problemPictures(input: {
   provider: ScreenshotProvider;
   cost: Cost;
   capCents: number;
-  url: string;
-  device: Device;
-  scripts: { marker: string; inject: string };
-  save: (name: string, image: { image: Buffer; contentType: string }) => Promise<string | null>;
-}): Promise<MarkedPictures> {
-  const { provider, cost, url, device, scripts, save } = input;
-  const result: MarkedPictures = { before: null, after: null, phoneBefore: null, phoneAfter: null, problems: [] };
-  if (cost.cents + 2 * provider.centsPerCapture > input.capCents) return result;
-  // So the "On a phone" view compares a phone "before" with a phone "after", never with the desktop one.
-  const phoneToo = device === "desktop" && cost.cents + 4 * provider.centsPerCapture <= input.capCents;
-  if (device === "desktop" && !phoneToo) result.problems.push("phone: skipped, run cost cap");
-  const [marked, injected, markedPhone, injectedPhone] = await Promise.all([
-    capture(provider, cost, { url, device, scripts: scripts.marker }),
-    capture(provider, cost, { url, device, scripts: scripts.inject }),
-    phoneToo ? capture(provider, cost, { url, device: "mobile", scripts: scripts.marker }) : null,
-    phoneToo ? capture(provider, cost, { url, device: "mobile", scripts: scripts.inject }) : null,
-  ]);
-  if (marked.ok) result.before = await save("before", marked);
-  else result.problems.push(`before: ${captureError(marked)}`);
-  if (injected.ok) result.after = await save("after", injected);
-  else result.problems.push(`after: ${captureError(injected)}`);
-  if (markedPhone?.ok) result.phoneBefore = await save("before-mobile", markedPhone);
-  else if (markedPhone) result.problems.push(`before, phone: ${captureError(markedPhone)}`);
-  if (injectedPhone?.ok) result.phoneAfter = await save("after-mobile", injectedPhone);
-  else if (injectedPhone) result.problems.push(`after, phone: ${captureError(injectedPhone)}`);
-  return result;
+  plans: PicturePlan[];
+  plain: { desktop: Image | null; mobile: Image | null };
+  save: (index: number, name: string, image: Image) => Promise<string | null>;
+}): Promise<ProblemPictures[]> {
+  const { provider, cost, plain, save } = input;
+  const results: ProblemPictures[] = input.plans.map(() => ({ proof: null, preview: null, problems: [] }));
+  const tasks: (() => Promise<void>)[] = [];
+  let planned = cost.cents;
+  const affordable = () => {
+    if (planned + provider.centsPerCapture > input.capCents) return false;
+    planned += provider.centsPerCapture;
+    return true;
+  };
+  input.plans.forEach((plan, index) => {
+    const result = results[index];
+    const reuse = async (device: Device) => {
+      const image = plain[device];
+      const path = image ? await save(index, "proof", image) : null;
+      if (path) result.proof = { path, device };
+    };
+    const proof = proofCapture(plan);
+    if (proof && "reuse" in proof) tasks.push(() => reuse(proof.reuse));
+    else if (proof) {
+      // An error page cannot be replaced by a picture of the homepage.
+      const fallback = plan.kind === "broken_pages" ? async () => undefined : () => reuse("mobile");
+      if (affordable()) {
+        tasks.push(async () => {
+          const shot = await capture(provider, cost, proof.take);
+          const path = shot.ok ? await save(index, "proof", shot) : null;
+          if (path) result.proof = { path, device: proof.take.device };
+          else {
+            result.problems.push(`proof: ${shot.ok ? "could not be stored" : captureError(shot)}`);
+            await fallback();
+          }
+        });
+      } else {
+        result.problems.push("proof: skipped, run cost cap");
+        tasks.push(fallback);
+      }
+    }
+    if (!hasPreview(plan.kind)) return;
+    if (!affordable()) {
+      result.problems.push("preview: skipped, run cost cap");
+      return;
+    }
+    tasks.push(async () => {
+      const shot = await capture(provider, cost, { url: plan.homepageUrl, device: deviceOf(plan.kind), scripts: plan.scripts.inject });
+      if (shot.ok) result.preview = await save(index, "after", shot);
+      else result.problems.push(`preview: ${captureError(shot)}`);
+    });
+  });
+  await pooled(tasks, CAPTURES_AT_ONCE);
+  return results;
 }
+
+const deviceOf = (kind: OpportunityKind): Device => (MOBILE_KINDS.includes(kind) ? "mobile" : "desktop");
 
 /** The blog preview shows the articles RepGet already wrote for this website, when there are any. */
 export function withArticleTitles(spec: PreviewSpec, titles: string[]): PreviewSpec {
@@ -187,15 +266,27 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       return { outcome: "not_found", costCents: 0 };
     }
     const { website, snapshot, articleTitles } = loaded;
+    if (!snapshot.homepageHtml && snapshot.pages.length === 0) {
+      // Nothing could be read: no screenshots of an error page. It counts as looked at, else a dead website would take a place every day.
+      await finishRun(run.id, { status: "failed", outcome: "unreachable", costCents: 0, error: "The homepage could not be read." });
+      return { outcome: "unreachable", costCents: 0 };
+    }
 
-    // Rules, minus kinds switched off and findings already offered (any status).
-    const existing = new Set(
-      (await db.select({ signature: websiteOpportunities.signature }).from(websiteOpportunities).where(eq(websiteOpportunities.websiteId, websiteId))).map((row) => row.signature),
-    );
-    const findings = detectFindings(snapshot).filter((finding) => settings.kinds[finding.kind] && !existing.has(opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey)));
-    const noCtaSignature = opportunitySignature("no_cta", website.url, "no_cta");
+    // Rules, minus kinds switched off, findings already offered (any status), and
+    // a kind whose earlier problem is still open or being worked on: a list of
+    // services that changed by one name is not a second problem.
+    const saved = await db
+      .select({ signature: websiteOpportunities.signature, kind: websiteOpportunities.kind, status: websiteOpportunities.status })
+      .from(websiteOpportunities)
+      .where(eq(websiteOpportunities.websiteId, websiteId));
+    const existing = new Set(saved.map((row) => row.signature));
+    const busy = new Set(saved.filter((row) => row.status === "requested" || (RECHECK_STATUSES as readonly string[]).includes(row.status)).map((row) => row.kind));
+    const findings = detectFindings(snapshot)
+      .filter((finding) => settings.kinds[finding.kind] && !busy.has(finding.kind) && !existing.has(opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey)))
+      .slice(0, MAX_PROBLEMS);
+    const noCta: Finding = { kind: "no_cta", pageUrl: website.url, weight: 60, evidenceKey: "no_cta", evidence: { decidedFrom: "screenshot" } };
     const allowedKinds: OpportunityKind[] = [...new Set(findings.map((finding) => finding.kind))];
-    if (settings.kinds.no_cta && !existing.has(noCtaSignature)) allowedKinds.push("no_cta");
+    if (settings.kinds.no_cta && !busy.has("no_cta") && !existing.has(opportunitySignature(noCta.kind, noCta.pageUrl, noCta.evidenceKey))) allowedKinds.push("no_cta");
     if (allowedKinds.length === 0) {
       await finishRun(run.id, { status: "done", outcome: "nothing", findings: 0, costCents: 0 });
       return { outcome: "nothing", costCents: 0 };
@@ -222,6 +313,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       website: { url: website.url, name: website.brandName, industry: website.industry, language: website.language, country: website.country, description: website.description },
       brand,
       findings,
+      pages: sitePages(snapshot),
       allowedKinds,
       screenshots: {
         desktop: { data: desktop.image, contentType: desktop.contentType },
@@ -246,88 +338,94 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       return { outcome, costCents: cost.cents };
     }
 
-    const pitch = pitched.pitch;
-    const finding: Finding =
-      findings.find((item) => item.kind === pitch.kind) ?? { kind: "no_cta", pageUrl: website.url, weight: 60, evidenceKey: "no_cta", evidence: { decidedFrom: "screenshot" } };
-    const spec = withArticleTitles(pitch.preview, articleTitles);
-    const [inserted] = await db
-      .insert(websiteOpportunities)
-      .values({
-        websiteId,
-        organizationId: site.organizationId,
-        kind: finding.kind,
-        pageUrl: finding.pageUrl,
-        signature: opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey),
-        evidence: { ...finding.evidence, weight: finding.weight },
-        locale,
-        headline: pitch.headline,
-        problem: pitch.problem,
-        solution: pitch.solution,
-        benefits: pitch.benefits,
-        cta: pitch.cta,
-        previewSpec: { ...spec, brand },
-        aiCostCents: Math.ceil(pitched.costCents),
-        detectedAt: now,
+    // Every problem is saved, biggest first by the rules' weight, not the model's order.
+    const problems = pitched.pitches
+      .flatMap((pitch) => {
+        const finding = findings.find((item) => item.kind === pitch.kind) ?? noCta;
+        const spec = withArticleTitles(pitch.preview, articleTitles);
+        if (finding.kind !== "missing_service_pages") return [{ pitch, finding, spec }];
+        // Only services the AI step confirmed against the list of pages are shown to their owner.
+        const services = confirmedServices(finding.evidence.services, pitched.withoutPage);
+        return services ? [{ pitch, finding: { ...finding, evidence: { ...finding.evidence, services } }, spec }] : [];
       })
+      .sort((a, b) => b.finding.weight - a.finding.weight)
+      .slice(0, MAX_PROBLEMS);
+    if (problems.length === 0) {
+      await finishRun(run.id, { status: "done", outcome: "nothing", findings: findings.length, costCents: cost.cents });
+      return { outcome: "nothing", costCents: cost.cents };
+    }
+    const inserted = await db
+      .insert(websiteOpportunities)
+      .values(
+        problems.map(({ pitch, finding, spec }) => ({
+          websiteId,
+          organizationId: site.organizationId,
+          kind: finding.kind,
+          pageUrl: finding.pageUrl,
+          signature: opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey),
+          evidence: { ...finding.evidence, weight: finding.weight },
+          locale,
+          headline: pitch.headline,
+          problem: pitch.problem,
+          solution: pitch.solution,
+          benefits: pitch.benefits,
+          cta: pitch.cta,
+          previewSpec: { ...spec, brand },
+          aiCostCents: Math.ceil(pitched.costCents / problems.length),
+          detectedAt: now,
+        })),
+      )
       .onConflictDoNothing()
-      .returning({ id: websiteOpportunities.id });
-    if (!inserted) {
+      .returning({ id: websiteOpportunities.id, kind: websiteOpportunities.kind });
+    const rows = problems.flatMap((problem) => {
+      const row = inserted.find((item) => item.kind === problem.finding.kind);
+      return row ? [{ ...problem, id: row.id }] : [];
+    });
+    if (rows.length === 0) {
       await finishRun(run.id, { status: "done", outcome: "duplicate", findings: findings.length, costCents: cost.cents });
       return { outcome: "duplicate", costCents: cost.cents };
     }
 
-    // The pictures. Plain ones first, so even a failed injection leaves something to show.
+    // Pictures for the biggest ones: those are emailed. The rest show their facts, and the new section in a frame.
     const copy = improvementsCopy(locale);
-    const device: Device = MOBILE_KINDS.includes(finding.kind) ? "mobile" : "desktop";
-    const plainDesktop = await store(websiteId, inserted.id, "desktop", desktop);
-    // A desktop finding's phone "before" is the MARKED phone picture (below); the plain one is kept only when that fails.
-    const plainMobile = mobile.ok && device === "mobile" ? await store(websiteId, inserted.id, "mobile", mobile) : null;
-    const marker = format(copy.page.marker, { thing: copy.kinds[finding.kind] });
-    const pictures = await markedPictures({
+    const marker = improvementProofCopy(locale).marker;
+    const pictured = rows.slice(0, EMAILS_PER_SERIES);
+    const plain = { desktop, mobile: mobile.ok ? mobile : null };
+    const pictures = await problemPictures({
       provider,
       cost,
       capCents: settings.runCapCents,
-      url: website.url,
-      device,
-      scripts: { marker: markerScript(spec, marker, brand.primary), inject: injectionScript(spec, brand, copy.page.ribbon) },
-      save: (name, image) => store(websiteId, inserted.id, name, image),
+      plans: pictured.map(({ finding, spec }) => ({
+        kind: finding.kind,
+        pageUrl: finding.pageUrl,
+        homepageUrl: website.url,
+        scripts: { marker: markerScript(spec, format(marker, { thing: copy.kinds[finding.kind] }), brand.primary), inject: injectionScript(spec, brand, copy.page.ribbon) },
+      })),
+      plain,
+      save: (index, name, image) => store(websiteId, pictured[index].id, name, image),
     });
-    const before = pictures.before ?? (device === "mobile" ? plainMobile : plainDesktop);
-    let after = pictures.after;
-    const phoneAfter = pictures.phoneAfter;
-    const phoneBefore = pictures.phoneBefore ?? (device === "desktop" && mobile.ok ? await store(websiteId, inserted.id, "mobile", mobile) : null);
-    // Why a picture is missing, kept on the run (Admin -> Website opportunities):
-    // without it a failed capture is silent and only the fallback shows.
-    const pictureProblems = pictures.problems;
-    if (!after && cost.cents + provider.centsPerCapture <= settings.runCapCents) {
-      // The fallback: the section on its own page, served by a short-lived signed link.
-      const expires = Math.floor(now.getTime() / 1000) + RENDER_TTL_SECONDS;
-      const token = renderToken(inserted.id, expires);
-      if (token) {
-        const url = `${siteUrl()}/api/opportunities/render?id=${encodeURIComponent(inserted.id)}&exp=${expires}&sig=${encodeURIComponent(token)}`;
-        const standalone = await capture(provider, cost, { url, device });
-        if (standalone.ok) after = await store(websiteId, inserted.id, "after", standalone);
-        else pictureProblems.push(`fallback: ${captureError(standalone)}`);
-      }
+    // What is missing (a picture, words that could not be used), kept on the run (Admin -> Website opportunities):
+    // without it a failure is silent.
+    const incomplete: string[] = pitched.dropped ? [`words not usable: ${pitched.dropped}`] : [];
+    for (const [index, row] of rows.entries()) {
+      const taken = pictures[index] ?? { proof: null, preview: null, problems: [] };
+      incomplete.push(...taken.problems.map((problem) => `${row.finding.kind} ${problem}`));
+      await db
+        .update(websiteOpportunities)
+        .set({
+          afterPath: taken.preview,
+          // No column for the proof's picture (no migration): it rides in evidence, read by proofPictureOf.
+          ...(taken.proof ? { evidence: { ...row.finding.evidence, weight: row.finding.weight, proofPicture: taken.proof } } : {}),
+          status: "ready",
+          readyAt: new Date(),
+          updatedAt: new Date(),
+        })
+        .where(eq(websiteOpportunities.id, row.id));
     }
-
-    await db
-      .update(websiteOpportunities)
-      .set({
-        beforeDesktopPath: device === "mobile" ? plainDesktop : before,
-        beforeMobilePath: device === "mobile" ? before : phoneBefore,
-        afterPath: after,
-        // No column for the phone "after" (no migration, 15 Dec): it rides in evidence, read by afterMobilePathOf.
-        ...(phoneAfter ? { evidence: { ...finding.evidence, weight: finding.weight, afterMobilePath: phoneAfter } } : {}),
-        status: "ready",
-        readyAt: new Date(),
-        updatedAt: new Date(),
-      })
-      .where(eq(websiteOpportunities.id, inserted.id));
-    if (pictureProblems.length > 0) console.error("[opportunities] pictures failed", websiteId, pictureProblems);
-    await finishRun(run.id, { status: "done", outcome: "found", findings: findings.length, opportunityId: inserted.id, costCents: cost.cents, error: pictureProblems.join(" | ") || null });
-    await deliver(inserted.id).catch((error) => console.error("[opportunities] delivery failed", error));
-    return { outcome: "found", opportunityId: inserted.id, costCents: cost.cents };
+    if (incomplete.length > 0) console.error("[opportunities] scan incomplete", websiteId, incomplete);
+    await finishRun(run.id, { status: "done", outcome: "found", findings: rows.length, opportunityId: rows[0].id, costCents: cost.cents, error: incomplete.join(" | ") || null });
+    await deliver(rows.map((row) => row.id)).catch((error) => console.error("[opportunities] delivery failed", error));
+    return { outcome: "found", opportunityId: rows[0].id, costCents: cost.cents };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Run failed";
     await finishRun(run.id, { status: "failed", outcome: "ai_unusable", costCents: cost.cents, error: message }).catch(() => undefined);
@@ -335,64 +433,36 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
   }
 }
 
-/** Whether a website project email of this kind went for this website in the last 7 days. */
-async function lastEmailFor(websiteId: string): Promise<Date | null> {
-  const [row] = await db
-    .select({ at: sql<Date | null>`max(${lifecycleEmails.createdAt})` })
-    .from(lifecycleEmails)
-    .where(and(eq(lifecycleEmails.kind, "website_opportunity"), sql`${lifecycleEmails.dedupeKey} like ${`website:${websiteId}:%`}`, eq(lifecycleEmails.status, "sent")));
-  return row?.at ? new Date(row.at) : null;
-}
-
 /**
- * Tells the owner: the bell (always), the email (a tip: their preference and
- * the lifecycle kill switch decide; one per opportunity, one per website
- * every 7 days). The dashboard card and the sidebar badge read the row.
+ * Tells the owner about a scan's problems, given biggest first: ONE bell
+ * notice, for the biggest, and the first email of the series (series.ts,
+ * which decides whether one may go). The dashboard's list, card, badge and
+ * bubble read the rows.
  */
-export async function deliver(opportunityId: string, now = new Date()): Promise<void> {
-  const [row] = await db
+export async function deliver(opportunityIds: string[], now = new Date()): Promise<void> {
+  if (opportunityIds.length === 0) return;
+  const rows = await db
     .select({ row: websiteOpportunities, domain: websites.domain })
     .from(websiteOpportunities)
     .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
-    .where(and(eq(websiteOpportunities.id, opportunityId), eq(websiteOpportunities.status, "ready"), eq(websiteOpportunities.suppressed, false)))
-    .limit(1);
-  if (!row) return;
-  const opp = row.row;
-  const locale = isLocale(opp.locale) ? opp.locale : DEFAULT_LOCALE;
-  const copy = improvementsCopy(locale);
-  const href = improvementsHref(opp.websiteId, opp.id);
+    .where(and(inArray(websiteOpportunities.id, opportunityIds), eq(websiteOpportunities.status, "ready"), eq(websiteOpportunities.suppressed, false)));
+  const biggest = opportunityIds.map((id) => rows.find((item) => item.row.id === id)).find((item) => item !== undefined);
+  if (!biggest) return;
+  const { row, domain } = biggest;
+  const locale = isLocale(row.locale) ? row.locale : DEFAULT_LOCALE;
 
   await notify({
-    organizationId: opp.organizationId,
+    organizationId: row.organizationId,
     type: "website.opportunity",
-    title: format(copy.notice.title, { domain: row.domain }),
-    body: opp.headline,
-    href,
+    title: format(improvementsCopy(locale).notice.title, { domain }),
+    body: row.headline,
+    href: improvementsHref(row.websiteId, row.id),
   });
   await db
     .update(websiteOpportunities)
     .set({ status: "notified", notifiedAt: now, updatedAt: now })
-    .where(and(eq(websiteOpportunities.id, opp.id), eq(websiteOpportunities.status, "ready")));
-
-  if (!mayEmail(await lastEmailFor(opp.websiteId), now)) return;
-  const role = opp.afterPath ? "after" : opp.beforeDesktopPath ? "before" : null;
-  const token = role ? imageToken(opp.id, role) : null;
-  await sendLifecycleEmail({
-    kind: "website_opportunity",
-    organizationId: opp.organizationId,
-    dedupeKey: `website:${opp.websiteId}:opportunity:${opp.id}`,
-    build: () => ({
-      kind: "website_opportunity",
-      websiteId: opp.websiteId,
-      opportunityId: opp.id,
-      domain: row.domain,
-      headline: opp.headline ?? "",
-      problem: opp.problem ?? "",
-      solution: opp.solution ?? "",
-      imageUrl: role && token ? `${siteUrl()}/api/opportunities/image?id=${encodeURIComponent(opp.id)}&role=${role}&token=${encodeURIComponent(token)}` : null,
-      imageAlt: copy.page.previewOnly,
-    }),
-  });
+    .where(and(inArray(websiteOpportunities.id, rows.map((item) => item.row.id)), eq(websiteOpportunities.status, "ready")));
+  await sendNextEmail(row.websiteId, rows.map((item) => item.row.id), now);
 }
 
 /* ------------------------------------------------------------- the daily job */
@@ -410,47 +480,51 @@ const CANDIDATE_LIMIT = 500;
 
 /**
  * Today's possible websites, eligible ones only and the longest unseen first,
- * decided in SQL (eligibility() checks each again): a plan, a finished
- * crawl, at least MIN_WEBSITE_AGE_DAYS old, not opted out, never looked at
- * (Free: only ever once) or not for RUN_EVERY_DAYS.
+ * decided in SQL (eligibility() checks each again): a plan, at least the
+ * administrators' number of days old, not opted out, never looked at (Free:
+ * only ever once) or not for RUN_EVERY_DAYS.
  */
-export async function candidates(now = new Date(), limit = CANDIDATE_LIMIT): Promise<Candidate[]> {
-  const oldEnough = new Date(now.getTime() - MIN_WEBSITE_AGE_DAYS * 86_400_000);
-  const recent = new Date(now.getTime() - RUN_EVERY_DAYS * 86_400_000).toISOString();
-  const facts = db
-    .select({
-      websiteId: websites.id,
-      organizationId: websites.organizationId,
-      createdAt: websites.createdAt,
-      plan: planSql(websites.id).as("plan"),
-      crawlCompleted: sql<boolean>`exists (select 1 from crawls c where c.website_id = ${websites.id} and c.status = 'completed')`.as("crawl_completed"),
-      lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websites.id} and ${COUNTED_RUN})`.as("last_run_at"),
-      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websites.id})`.as("last_opportunity_at"),
-      optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websites.id}::text and cs.value > 0)`.as("opted_out"),
-    })
-    .from(websites)
-    .where(lte(websites.createdAt, oldEnough))
-    .as("candidate");
-  const last = sql`greatest(${facts.lastRunAt}, ${facts.lastOpportunityAt})`;
-  const rows = await db
-    .select()
-    .from(facts)
-    .where(
-      and(
-        sql`${facts.plan} <> 'none'`,
-        sql`${facts.crawlCompleted}`,
-        sql`not ${facts.optedOut}`,
-        sql`(${last} is null or (${facts.plan} <> 'free' and ${last} < ${recent}::timestamp))`,
-      ),
-    )
-    .orderBy(sql`${last} asc nulls first`, asc(facts.createdAt))
-    .limit(limit);
+export async function candidates(now = new Date(), minAgeDays = MIN_WEBSITE_AGE_DAYS, limit = CANDIDATE_LIMIT): Promise<Candidate[]> {
+  const rows = await candidatesQuery(now, minAgeDays, limit);
   return rows.map((row) => ({
     ...row,
     createdAt: new Date(row.createdAt),
     lastRunAt: row.lastRunAt ? new Date(row.lastRunAt) : null,
     lastOpportunityAt: row.lastOpportunityAt ? new Date(row.lastOpportunityAt) : null,
   }));
+}
+
+/** The query behind candidates(), on its own so a test can read its SQL. */
+export function candidatesQuery(now: Date, minAgeDays: number, limit: number) {
+  const oldEnough = new Date(now.getTime() - minAgeDays * 86_400_000);
+  const recent = new Date(now.getTime() - RUN_EVERY_DAYS * 86_400_000).toISOString();
+  const websiteId = outerColumn(websites.id);
+  const facts = db
+    .select({
+      websiteId: websites.id,
+      organizationId: websites.organizationId,
+      createdAt: websites.createdAt,
+      plan: planSql(websites.id).as("plan"),
+      lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websiteId} and ${COUNTED_RUN})`.as("last_run_at"),
+      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websiteId})`.as("last_opportunity_at"),
+      optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websiteId}::text and cs.value > 0)`.as("opted_out"),
+    })
+    .from(websites)
+    .where(lte(websites.createdAt, oldEnough))
+    .as("candidate");
+  const last = sql`greatest(${facts.lastRunAt}, ${facts.lastOpportunityAt})`;
+  return db
+    .select()
+    .from(facts)
+    .where(
+      and(
+        sql`${facts.plan} <> 'none'`,
+        sql`not ${facts.optedOut}`,
+        sql`(${last} is null or (${facts.plan} <> 'free' and ${last} < ${recent}::timestamp))`,
+      ),
+    )
+    .orderBy(sql`${last} asc nulls first`, asc(facts.createdAt))
+    .limit(limit);
 }
 
 /** Runs counted against today's limit (UTC day): the same runs as the pacing counts. */
@@ -463,13 +537,52 @@ export async function runsToday(now = new Date()): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-/** Today's websites, or none while switched off or without keys. */
-export async function websitesToScan(now = new Date()): Promise<string[]> {
+/** What a scan needs and does not have, by the environment variables' names. */
+function missingKeys(): string[] {
+  return [
+    getScreenshotProvider().available() ? null : "SCREENSHOTONE_ACCESS_KEY + SCREENSHOTONE_SECRET_KEY",
+    isAiConfigured() ? null : "ANTHROPIC_API_KEY",
+    siteIntelStorageAvailable() ? null : "NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY",
+  ].filter((name): name is string => name !== null);
+}
+
+/**
+ * Today's websites and, when there are none, why. Reads only. The daily job,
+ * Admin's "Run today's scans now" and the number shown next to it all use it.
+ */
+export async function selectToday(now = new Date()): Promise<TodaysSelection> {
   const settings = await readOpportunitySettings();
-  if (!settings.enabled || !getScreenshotProvider().available() || !isAiConfigured() || !siteIntelStorageAvailable()) return [];
-  const remaining = settings.dailyLimit - (await runsToday(now));
-  if (remaining <= 0) return [];
-  return pickToday(await candidates(now, Math.min(CANDIDATE_LIMIT, remaining)), now, remaining).map((candidate) => candidate.websiteId);
+  const [usedToday, possible] = await Promise.all([runsToday(now), candidates(now, settings.minAgeDays)]);
+  const eligible = pickToday(possible, now, CANDIDATE_LIMIT, settings.minAgeDays);
+  const missing = missingKeys();
+  const remaining = Math.max(0, settings.dailyLimit - usedToday);
+  const reason: NoneReason | null = !settings.enabled
+    ? "disabled"
+    : !settings.automatic
+    ? "automatic_off"
+    : missing.length > 0
+      ? "missing_keys"
+      : remaining === 0
+        ? "limit_reached"
+        : eligible.length === 0
+          ? "nobody_eligible"
+          : null;
+  return {
+    websiteIds: reason ? [] : eligible.slice(0, remaining).map((candidate) => candidate.websiteId),
+    reason,
+    eligible: eligible.length,
+    missingKeys: missing,
+    dailyLimit: settings.dailyLimit,
+    minAgeDays: settings.minAgeDays,
+    usedToday,
+  };
+}
+
+export const OPPORTUNITY_SCAN_EVENT = "opportunities/website.scan";
+
+/** One website's scan for today. The id is per website and UTC day, whoever starts it: sent twice, it runs once. */
+export function todaysScanEvent(websiteId: string, trigger: "cron" | "admin", now = new Date()) {
+  return { id: `opportunity-scan:${websiteId}:${now.toISOString().slice(0, 10)}`, name: OPPORTUNITY_SCAN_EVENT, data: { websiteId, trigger } };
 }
 
 /** A run killed between saving the opportunity and its pictures leaves it "detected": after this long it is removed. */
@@ -500,11 +613,11 @@ export async function housekeeping(now = new Date()): Promise<{ woken: number; e
       id: websiteOpportunities.id,
       websiteId: websiteOpportunities.websiteId,
       evidence: websiteOpportunities.evidence,
-      desktop: websiteOpportunities.beforeDesktopPath,
-      mobile: websiteOpportunities.beforeMobilePath,
-      after: websiteOpportunities.afterPath,
+      beforeDesktopPath: websiteOpportunities.beforeDesktopPath,
+      beforeMobilePath: websiteOpportunities.beforeMobilePath,
+      afterPath: websiteOpportunities.afterPath,
     });
-  const pictures = abandoned.flatMap((row) => [row.desktop, row.mobile, row.after, afterMobilePathOf(row)]).filter((path): path is string => Boolean(path));
+  const pictures = abandoned.flatMap(picturePathsOf);
   if (pictures.length) await deleteSiteIntelImages(pictures).catch(() => false);
   return { woken: woken.length, expired: expired.length, abandoned: abandoned.length };
 }
@@ -531,7 +644,7 @@ export async function dueForRecheck(now = new Date(), limit = 25): Promise<strin
  * AI): a problem that is gone -> fixed, with a friendly note. One Inngest
  * step each, so a slow website cannot take the others past a step's limit.
  */
-export async function recheckOne(opportunityId: string, now = new Date()): Promise<"fixed" | "still" | "unknown" | "gone"> {
+export async function recheckOne(opportunityId: string, now = new Date()): Promise<"fixed" | "still" | "unknown" | "undecidable" | "gone"> {
   const [found] = await db
     .select({ row: websiteOpportunities, domain: websites.domain })
     .from(websiteOpportunities)
@@ -543,7 +656,7 @@ export async function recheckOne(opportunityId: string, now = new Date()): Promi
   const checked = () => db.update(websiteOpportunities).set({ lastCheckedAt: now }).where(eq(websiteOpportunities.id, row.id));
   if (row.kind === "no_cta") {
     await checked();
-    return "unknown";
+    return "undecidable";
   }
   const { loadSite } = await import("./snapshot");
   const loaded = await loadSite(row.websiteId, { now, pageSpeed: row.kind === "slow_mobile" }).catch(() => null);
@@ -556,6 +669,11 @@ export async function recheckOne(opportunityId: string, now = new Date()): Promi
   if (stillThere) {
     await checked();
     return "still";
+  }
+  // The rule stayed quiet because too little of the website could be read, not because the problem is gone.
+  if (!canJudge(row.kind, loaded.snapshot)) {
+    await checked();
+    return "unknown";
   }
   const [done] = await db
     .update(websiteOpportunities)

@@ -8,19 +8,20 @@ import type { Locale } from "@/lib/i18n/config";
 import { llmCostUsd } from "@/lib/usage";
 
 import type { Brand } from "./detect/brand";
-import type { Finding } from "./detect/rules";
+import { isFelt, MAX_PROBLEMS, type Finding } from "./detect/rules";
 import { KIND_TEMPLATE, type OpportunityKind } from "./shared";
 import { PLACEMENTS, previewSpecSchema, type PreviewSpec } from "./templates";
 
 /**
  * The AI step (12 Dec ticket): ONE call per website per run, with the
  * website's desktop and phone screenshots, what the rules found and the
- * site's profile. It picks the single best opportunity - one the rules found,
- * or "no_cta" when the screenshot shows no clear call to action above the
- * fold - and writes the pitch in the customer's dashboard language: a
- * curious, concrete headline, the problem in a sentence or two, the
- * solution, three short benefits, the button's words, and the "after"
- * section's words and colours (templates.ts).
+ * site's profile. It writes the words for EVERY problem the rules found
+ * (Daniel, 15 Dec: save and list them all) - leaving out one the screenshots
+ * clearly contradict, and adding "no_cta" when the screenshot shows no clear
+ * call to action above the fold - in the customer's dashboard language: a
+ * concrete headline, the problem in a sentence or two, the fix, three short
+ * benefits, the button's words, and the new section's words and colours
+ * (templates.ts). The order is the rules' (weight), never the model's.
  *
  * Company policy: every Claude call is Opus 5.5 (lib/ai/client.ts), here at
  * low effort. The answer is strict JSON (structured output) and is validated
@@ -43,6 +44,8 @@ export type PitchInput = {
   website: { url: string; name: string | null; industry: string | null; language: string | null; country: string | null; description: string | null };
   brand: Brand;
   findings: Finding[];
+  /** The website's own pages (rules.ts sitePages): whether a service really has none is checked against them. */
+  pages?: { path: string; title: string | null }[];
   /** Kinds an administrator switched off are not offered to the model. */
   allowedKinds: OpportunityKind[];
   screenshots: { desktop: { data: Buffer; contentType: string } | null; mobile: { data: Buffer; contentType: string } | null };
@@ -59,28 +62,32 @@ export type Pitch = {
 };
 
 export type PitchOutcome =
-  | { ok: true; pitch: Pitch; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
+  /** `dropped`: why an entry of the answer could not be used, for the run's record. */
+  /** `withoutPage`: the services that no page of the website is about, asked only with missing_service_pages. */
+  | { ok: true; pitches: Pitch[]; withoutPage?: string[]; dropped?: string; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
   | { ok: false; reason: "unavailable" | "none" | "unusable"; error?: string; costCents: number };
 
 const NO_SCORES = /\b(score|scored|audit|\d+\s*\/\s*100|\d+\s*%\s*(?:score|performance))\b/i;
 
-/** The model's JSON, checked: an allowed kind, the lengths, three benefits, no scores. */
-export function parsePitch(raw: unknown, allowed: readonly string[]): { ok: true; pitch: Pitch } | { ok: false; reason: "none" | "unusable"; error: string } {
-  const schema = z.object({
-    kind: z.string(),
-    headline: z.string().trim().min(8).max(70),
-    problem: z.string().trim().min(10).max(320),
-    solution: z.string().trim().min(10).max(320),
-    benefits: z.array(z.string().trim().min(2).max(90)).length(3),
-    cta: z.string().trim().min(2).max(40),
-    preview: previewSpecSchema.omit({ template: true }).extend({ template: z.string().optional() }),
-  });
-  if (raw && typeof raw === "object" && (raw as { kind?: unknown }).kind === "none") return { ok: false, reason: "none", error: "Nothing worth offering" };
-  const parsed = schema.safeParse(raw);
-  if (!parsed.success) return { ok: false, reason: "unusable", error: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ").slice(0, 300) };
+// A little wider than what is asked: a problem is not lost (a Free website is
+// looked at once) because its German headline runs a few letters long.
+const pitchSchema = z.object({
+  kind: z.string(),
+  headline: z.string().trim().min(8).max(95),
+  problem: z.string().trim().min(10).max(420),
+  solution: z.string().trim().min(10).max(420),
+  benefits: z.array(z.string().trim().min(2).max(130)).length(3),
+  cta: z.string().trim().min(2).max(55),
+  preview: previewSpecSchema.omit({ template: true }).extend({ template: z.string().optional() }),
+});
+
+/** One problem's words, checked: an allowed kind, the lengths, three benefits, no scores. */
+export function parsePitch(raw: unknown, allowed: readonly string[]): { ok: true; pitch: Pitch } | { ok: false; error: string } {
+  const parsed = pitchSchema.safeParse(raw);
+  if (!parsed.success) return { ok: false, error: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ").slice(0, 300) };
   const value = parsed.data;
-  if (!allowed.includes(value.kind)) return { ok: false, reason: "unusable", error: `Kind not allowed: ${value.kind}` };
-  if ([value.headline, value.problem, ...value.benefits].some((text) => NO_SCORES.test(text))) return { ok: false, reason: "unusable", error: "Mentions a score or an audit" };
+  if (!allowed.includes(value.kind)) return { ok: false, error: `Kind not allowed: ${value.kind}` };
+  if ([value.headline, value.problem, ...value.benefits].some((text) => NO_SCORES.test(text))) return { ok: false, error: "Mentions a score or an audit" };
   const kind = value.kind as OpportunityKind;
   // The template follows the kind, whatever the model wrote.
   const preview = previewSpecSchema.parse({ ...value.preview, template: KIND_TEMPLATE[kind] });
@@ -90,16 +97,45 @@ export function parsePitch(raw: unknown, allowed: readonly string[]): { ok: true
   };
 }
 
+/** The whole answer: the usable ones, one per kind. One bad entry does not cost the others. */
+export function parsePitches(raw: unknown, allowed: readonly string[]): { ok: true; pitches: Pitch[]; dropped?: string } | { ok: false; reason: "none" | "unusable"; error: string } {
+  const list = raw && typeof raw === "object" ? (raw as { problems?: unknown }).problems : null;
+  if (!Array.isArray(list)) return { ok: false, reason: "unusable", error: "No list of problems" };
+  if (list.length === 0) return { ok: false, reason: "none", error: "Nothing worth offering" };
+  const pitches: Pitch[] = [];
+  const errors: string[] = [];
+  for (const item of list) {
+    const parsed = parsePitch(item, allowed);
+    if (!parsed.ok) errors.push(`${String((item as { kind?: unknown } | null)?.kind ?? "?").slice(0, 40)}: ${parsed.error}`);
+    else if (!pitches.some((pitch) => pitch.kind === parsed.pitch.kind)) pitches.push(parsed.pitch);
+  }
+  const dropped = errors.join(" | ").slice(0, 300);
+  if (pitches.length === 0) return { ok: false, reason: "unusable", error: dropped };
+  return { ok: true, pitches, ...(dropped ? { dropped } : {}) };
+}
+
+/**
+ * The services called "without a page" that the AI step confirmed by reading
+ * the list of pages. Anything it did not confirm is left out; with fewer than
+ * two left there is no problem to show.
+ */
+export function confirmedServices(named: unknown, withoutPage: readonly string[] | undefined): string[] | null {
+  const key = (name: string) => name.trim().toLowerCase();
+  const confirmed = new Set((withoutPage ?? []).map(key));
+  const services = Array.isArray(named) ? named.filter((name): name is string => typeof name === "string" && confirmed.has(key(name))) : [];
+  return services.length >= 2 ? services : null;
+}
+
 const TEXT = { type: "string" } as const;
 
 export function schemaFor(kinds: readonly string[]) {
-  return {
+  const problem = {
     type: "object",
     properties: {
-      kind: { type: "string", enum: [...kinds, "none"], description: "The single best opportunity, or none." },
-      headline: { ...TEXT, description: "At most 70 characters. Curious and concrete, about THIS website. No scores, no numbers out of 100." },
+      kind: { type: "string", enum: [...kinds] },
+      headline: { ...TEXT, description: "At most 70 characters. The problem, concrete, about THIS website. No scores, no numbers out of 100." },
       problem: { ...TEXT, description: "1-2 factual sentences: what is missing or wrong, and what it costs the business." },
-      solution: { ...TEXT, description: "1-2 sentences: what RepGet's team would add or fix." },
+      solution: { ...TEXT, description: "1-2 sentences: what RepGet's team would do to fix it." },
       // No minItems/maxItems anywhere in this schema: structured output refuses
       // maxItems and any minItems above 1 with a 400 (seen live 14 Dec 2026).
       // The counts are asked in the descriptions and enforced by parsePitch.
@@ -132,6 +168,19 @@ export function schemaFor(kinds: readonly string[]) {
     required: ["kind", "headline", "problem", "solution", "benefits", "cta", "preview"],
     additionalProperties: false,
   } as const;
+  const services = kinds.includes("missing_service_pages");
+  return {
+    type: "object",
+    // Answered first, so that the words below name only the services that are left.
+    properties: {
+      ...(services
+        ? { services_without_page: { type: "array", items: TEXT, description: "From the missing_service_pages finding, copied letter for letter: only the services that NO page in the website's list of pages is about." } }
+        : {}),
+      problems: { type: "array", items: problem, description: `One entry per problem, each kind at most once, at most ${MAX_PROBLEMS}. Empty when nothing holds up.` },
+    },
+    required: services ? ["services_without_page", "problems"] : ["problems"],
+    additionalProperties: false,
+  } as const;
 }
 
 const TEMPLATE_NOTES = `Template entries ("items") per kind:
@@ -143,18 +192,21 @@ const TEMPLATE_NOTES = `Template entries ("items") per kind:
 - no_faq: four or five questions their customers likely ask (title) with short answers (text) based only on the site.
 - single_language: the language names to offer, the site's current language first (title); text empty.
 - mobile_issues: the phone menu's entries (title), from the site's real navigation; button: the main action.
-- slow_mobile: item 1 title = the target time to appear (e.g. "1.8 s"), text = "after"; item 2 title = today's time from the facts (e.g. "6.4 s"), text = "today". Use only figures from the facts.
-- broken_pages: the broken pages' paths (title) with what the fix does (text).
+- slow_mobile, broken_pages: no items, no button; title = the headline again. Nothing is drawn for them.
 - missing_service_pages: the services without a page (title) with a one-line description (text).
 - no_cta: no items; title = a clear above-the-fold promise; subtitle = who it is for; button = the main action.`;
 
-const SYSTEM = `You are RepGet's website consultant. You look at a small business's website - screenshots of its homepage on a desktop and on a phone, what our checks found, and its profile - and pick the ONE improvement most likely to win it more customers, then pitch it to the owner inside their RepGet dashboard so they want RepGet's team to build it.
+const SYSTEM = `You are RepGet's website consultant. You look at a small business's website - screenshots of its homepage on a desktop and on a phone, what our checks found, and its profile - and write, for EACH problem found, the words its owner will read in their RepGet dashboard and in an email: what is wrong, shown next to the proof, and how RepGet's team fixes it.
 
 Rules:
-- Pick "kind" from the allowed list only. Prefer what the screenshots confirm. Choose "no_cta" only if the screenshot shows no clear call to action (a button or a contact action) visible without scrolling on the desktop. If nothing is convincing, answer kind "none".
+- One entry for every finding in the list, with its "kind". Leave a finding out only when the screenshots clearly contradict it (for example a contact form that is plainly there). Those marked FELT were measured and are never left out for being minor.
+- missing_service_pages was found by comparing words, so check it by meaning before anything else: read the website's list of pages, and keep a service in "services_without_page" only when no page there is about it, under any name and in any language ("Music videos" has its page at /music-video; "AI visibility" may be at /rank-on-chatgpt). In doubt, the service has a page. Write that entry, its preview's items included, about the services you kept and no others; leave the entry out when fewer than two are left.
+- Add "no_cta" when it is allowed and the desktop screenshot shows no clear call to action (a button or a contact action) visible without scrolling. Never add any other kind.
+- The entries must not repeat each other: each has its own headline, problem and fix. Every one is read on its own, so it must be understood without the others.
+- The headline names the problem in plain words an owner recognises ("Your homepage takes 8.4 seconds to show on a phone"), not a slogan.
 - Be concrete and specific to this website: name its services, its audience, what a visitor sees. Never generic.
-- No audits, scores, grades, percentages of performance or lengthy reports. Curiosity, a real problem and a clear benefit.
-- Facts only from the input. Never invent figures, clients, awards or results. Benefits describe what the change does, not guaranteed outcomes.
+- No audits, scores, grades, percentages of performance or lengthy reports. A real problem, its cost to the business and a clear fix.
+- Facts only from the input. Never invent figures, clients, awards or results, and never promise a time or a speed after the fix. Benefits describe what the change does, not guaranteed outcomes.
 - Write everything (headline, problem, solution, benefits, cta, the preview's words) in the language given. The preview's words are what would appear on THEIR website, so write them in the website's own language if it differs, and in their voice.
 - Colours: pick from the brand colours given.
 - ${dataRule("website_page")}
@@ -177,7 +229,7 @@ export function buildPitchPrompt(input: PitchInput): string {
   ]
     .filter(Boolean)
     .join("\n");
-  const findings = input.findings.map((finding) => `- ${finding.kind} (page ${finding.pageUrl}): ${JSON.stringify(finding.evidence)}`).join("\n");
+  const findings = input.findings.map((finding) => `- ${isFelt(finding) ? "FELT " : ""}${finding.kind} (page ${finding.pageUrl}): ${JSON.stringify(finding.evidence)}`).join("\n");
   return [
     `Write in: ${LANGUAGE_NAMES[input.locale]}.`,
     `Allowed kinds: ${[...input.allowedKinds].join(", ")}.`,
@@ -186,6 +238,9 @@ export function buildPitchPrompt(input: PitchInput): string {
     findings || "- (nothing from the checks; only no_cta can apply)",
     "",
     dataBlock("website_page", profile),
+    ...(input.findings.some((finding) => finding.kind === "missing_service_pages")
+      ? ["", "The website's pages (address, then title where it was read):", dataBlock("website_page", (input.pages ?? []).map((page) => [page.path, page.title].filter(Boolean).join(" | ")).join("\n") || "(none known)")]
+      : []),
     "",
     "The first picture is the homepage on a desktop (1440x900), the second on a phone (390x844).",
   ].join("\n");
@@ -205,13 +260,17 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
   // unusable, not thrown, so the job does not retry it and take the screenshots again.
   let refused: string | null = null;
   const response = await anthropic.beta.messages
-    .create({
-      model,
-      max_tokens: 2_500 + THINKING_ROOM,
-      system: SYSTEM,
-      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed) } },
-      messages: [{ role: "user", content }],
-    })
+    .create(
+      {
+        model,
+        max_tokens: 9_000 + THINKING_ROOM,
+        system: SYSTEM,
+        output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed) } },
+        messages: [{ role: "user", content }],
+      },
+      // The whole scan is one job step of at most 800 s: up to 110 s reading the site, 60 s per round of pictures, and this.
+      { timeout: 180_000, maxRetries: 1 },
+    )
     .catch((error: unknown) => {
       if ((error as { status?: unknown } | null)?.status !== 400) throw error;
       refused = (error instanceof Error ? error.message : "Request refused").slice(0, 300);
@@ -230,7 +289,9 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
   } catch {
     return { ok: false, reason: "unusable", error: "Not JSON", costCents };
   }
-  const parsed = parsePitch(raw, allowed);
+  const parsed = parsePitches(raw, allowed);
   if (!parsed.ok) return { ok: false, reason: parsed.reason, error: parsed.error, costCents };
-  return { ok: true, pitch: parsed.pitch, costCents, model: response.model || model, usage };
+  const named = (raw as { services_without_page?: unknown }).services_without_page;
+  const withoutPage = Array.isArray(named) ? named.filter((name): name is string => typeof name === "string") : undefined;
+  return { ok: true, pitches: parsed.pitches, withoutPage, dropped: parsed.dropped, costCents, model: response.model || model, usage };
 }

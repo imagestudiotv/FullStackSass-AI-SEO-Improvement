@@ -1,15 +1,20 @@
 import { inngest } from "@/inngest/client";
-import { dueForRecheck, housekeeping, recheckOne, scanWebsite, websitesToScan } from "@/lib/opportunities/run";
+import { whyNone } from "@/lib/opportunities/eligibility";
+import { emailsDue, sendNextEmail } from "@/lib/opportunities/series";
+import { dueForRecheck, housekeeping, OPPORTUNITY_SCAN_EVENT, recheckOne, scanWebsite, selectToday, todaysScanEvent } from "@/lib/opportunities/run";
 
 /**
  * Website improvement opportunities (12 Dec ticket; lib/opportunities).
  *
  * opportunities-daily (06:20 UTC): today's websites - eligible ones, up to
  * the administrators' daily number - each sent as its own event; then the
- * housekeeping (snoozes over, offers expired, half-made ones removed) and
+ * weekly emails about problems found earlier (lib/opportunities/series.ts),
+ * one step per website; then the housekeeping (snoozes over, offers expired, half-made ones removed) and
  * the monthly re-check that marks fixed problems, one step per opportunity.
- * Nothing is picked while Admin -> Opportunities is switched off or the
- * screenshot / AI keys are missing.
+ * Nothing is picked and nothing is emailed while Admin -> Opportunities, or
+ * its "Automatic scans for customers", is switched off; nothing is picked
+ * while the screenshot / AI keys are missing. A day without a pick says why, in the
+ * log and in the run's result (reason, why).
  *
  * opportunities-scan: one website, two at a time across the platform (each
  * run takes a few screenshots and one AI call). "opportunities/website.scan"
@@ -17,30 +22,43 @@ import { dueForRecheck, housekeeping, recheckOne, scanWebsite, websitesToScan } 
  * "regenerate".
  */
 
-export const OPPORTUNITY_SCAN_EVENT = "opportunities/website.scan";
-
 export const opportunitiesDaily = inngest.createFunction(
   { id: "opportunities-daily", retries: 1, concurrency: { limit: 1 }, triggers: [{ cron: "20 6 * * *" }] },
   async ({ step, logger }) => {
     // Today's websites first, so a slow re-check never delays them.
-    const websites = await step.run("select-websites", () => websitesToScan());
-    if (websites.length > 0) {
-      const day = new Date().toISOString().slice(0, 10);
-      await step.sendEvent(
-        "queue-scans",
-        websites.map((websiteId) => ({ id: `opportunity-scan:${websiteId}:${day}`, name: OPPORTUNITY_SCAN_EVENT, data: { websiteId, trigger: "cron" } })),
-      );
+    const { websiteIds, ...selection } = await step.run("select-websites", () => selectToday());
+    const picked = { queued: websiteIds.length, ...selection, why: whyNone(selection) };
+    if (websiteIds.length > 0) {
+      await step.sendEvent("queue-scans", websiteIds.map((websiteId) => todaysScanEvent(websiteId, "cron")));
+      logger.info(picked, "Website opportunities: today's websites");
+    } else if (selection.reason === "missing_keys") {
+      logger.warn(picked, "Website opportunities: nobody picked today");
+    } else {
+      logger.info(picked, "Website opportunities: nobody picked today");
+    }
+    // Today's scans send their own first email: those websites are left to them.
+    const due = (await step.run("emails-select", () => emailsDue())).filter((item) => !websiteIds.includes(item.websiteId));
+    let emailed = 0;
+    for (const { websiteId, opportunityId, fresh } of due) {
+      const outcome = await step.run(`email-${opportunityId}`, async () => {
+        // A week later the owner may have repaired it: looked at again first. A missing
+        // button at the top was the AI's finding: the rules cannot look for it ("undecidable").
+        const check = fresh ? "still" : await recheckOne(opportunityId).catch(() => "unreadable" as const);
+        if (check !== "still" && check !== "undecidable") return check;
+        return sendNextEmail(websiteId, [opportunityId]);
+      });
+      if (outcome === "sent") emailed += 1;
     }
     const kept = await step.run("housekeeping", () => housekeeping());
     logger.info(kept, "Website opportunities housekeeping");
     // The monthly re-check: one step per opportunity (each reads a website).
-    const due = await step.run("recheck-select", () => dueForRecheck());
+    const unseen = await step.run("recheck-select", () => dueForRecheck());
     let fixed = 0;
-    for (const id of due) {
+    for (const id of unseen) {
       const result = await step.run(`recheck-${id}`, () => recheckOne(id).catch(() => "unknown" as const));
       if (result === "fixed") fixed += 1;
     }
-    return { ...kept, queued: websites.length, rechecked: due.length, fixed };
+    return { ...picked, ...kept, emailsDue: due.length, emailed, rechecked: unseen.length, fixed };
   },
 );
 

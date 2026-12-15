@@ -1,3 +1,5 @@
+import type { Proof } from "./proof";
+
 /**
  * Website improvement opportunities (Daniel, 12 Dec ticket): plain values and
  * types for any screen, client components included. The rules live in
@@ -104,6 +106,13 @@ export const KIND_FOCUS: Record<OpportunityKind, "performance" | "technical" | "
   no_cta: "conversion",
 };
 
+/**
+ * Kinds whose fix is something to look at (a new section): "How it will look"
+ * shows it. A faster page or a repaired one looks the same: for those the
+ * proof and the fix say it all.
+ */
+export const hasPreview = (kind: OpportunityKind): boolean => kind !== "slow_mobile" && kind !== "broken_pages";
+
 /** Previews that show a phone, not a desktop. */
 export const MOBILE_KINDS: readonly OpportunityKind[] = ["mobile_issues", "slow_mobile"];
 
@@ -120,8 +129,8 @@ export function improvementsHref(websiteId: string, opportunityId?: string | nul
  * phone "after" of a desktop finding (15 Dec): its path lives in the row's
  * evidence (afterMobilePathOf), not in a column.
  */
-export type ImageRole = "before" | "before_mobile" | "after" | "after_mobile";
-export const IMAGE_ROLES: readonly ImageRole[] = ["before", "before_mobile", "after", "after_mobile"];
+export type ImageRole = "before" | "before_mobile" | "after" | "after_mobile" | "proof";
+export const IMAGE_ROLES: readonly ImageRole[] = ["before", "before_mobile", "after", "after_mobile", "proof"];
 
 export function opportunityImageHref(opportunityId: string, role: ImageRole): string {
   return `/api/opportunities/image?id=${encodeURIComponent(opportunityId)}&role=${role}`;
@@ -134,28 +143,29 @@ export function opportunityImageHref(opportunityId: string, role: ImageRole): st
  * the image route at another picture.
  */
 export function afterMobilePathOf(row: { id: string; websiteId: string; evidence: unknown }): string | null {
-  const value = row.evidence && typeof row.evidence === "object" ? (row.evidence as { afterMobilePath?: unknown }).afterMobilePath : null;
+  return ownPath(row, (row.evidence as { afterMobilePath?: unknown } | null)?.afterMobilePath);
+}
+
+function ownPath(row: { id: string; websiteId: string }, value: unknown): string | null {
   if (typeof value !== "string" || !value.startsWith(`${row.websiteId}/${row.id}/`) || value.includes("..")) return null;
   return value;
 }
 
-type Pictures = Pick<OpportunityView, "kind" | "before" | "beforeMobile" | "after" | "afterMobile">;
-
 /**
- * The before/after pair to compare on a device. A phone finding has one
- * pair, on the phone. A desktop finding has the desktop pair and, when both
- * phone pictures were made (scans since 15 Dec), the phone pair: never the
- * desktop "after" in a phone frame.
+ * The proof's picture (15 Dec): the customer's own page as the scan saw it -
+ * the error page itself, or their phone screen with the missing place marked.
+ * In the row's evidence ({ proofPicture: { path, device } }), no column.
  */
-export function picturePair(opportunity: Pictures, device: "desktop" | "mobile"): { before: string | null; after: string | null } {
-  if (MOBILE_KINDS.includes(opportunity.kind)) return { before: opportunity.beforeMobile ?? opportunity.before, after: opportunity.after };
-  if (device === "mobile") return { before: opportunity.beforeMobile, after: opportunity.afterMobile };
-  return { before: opportunity.before, after: opportunity.after };
+export function proofPictureOf(row: { id: string; websiteId: string; evidence: unknown }): { path: string; device: "desktop" | "mobile" } | null {
+  const value = (row.evidence as { proofPicture?: unknown } | null)?.proofPicture;
+  if (!value || typeof value !== "object") return null;
+  const path = ownPath(row, (value as { path?: unknown }).path);
+  return path ? { path, device: (value as { device?: unknown }).device === "mobile" ? "mobile" : "desktop" } : null;
 }
 
-/** The "On a phone" switch: only a desktop finding with BOTH phone pictures. */
-export function hasPhonePair(opportunity: Pictures): boolean {
-  return !MOBILE_KINDS.includes(opportunity.kind) && Boolean(opportunity.beforeMobile && opportunity.afterMobile);
+/** Every stored picture of a row, to delete them with it. */
+export function picturePathsOf(row: { id: string; websiteId: string; evidence: unknown; beforeDesktopPath: string | null; beforeMobilePath: string | null; afterPath: string | null }): string[] {
+  return [row.beforeDesktopPath, row.beforeMobilePath, row.afterPath, afterMobilePathOf(row), proofPictureOf(row)?.path ?? null].filter((path): path is string => Boolean(path));
 }
 
 /** "Remind me later": seven days. */
@@ -173,13 +183,12 @@ export type OpportunityView = {
   solution: string;
   benefits: string[];
   cta: string | null;
-  /** Picture links; null when the picture could not be made. */
-  before: string | null;
-  beforeMobile: string | null;
-  /** The finding's own device's "after" (a phone for MOBILE_KINDS). */
-  after: string | null;
-  /** A desktop finding's phone "after"; null for phone findings and older scans. */
-  afterMobile: string | null;
+  /** What was measured or looked for, from the stored evidence (proof.ts). */
+  proof: Proof | null;
+  /** The customer's own page as the scan saw it; null when no picture could be made. */
+  proofPicture: { src: string; device: "desktop" | "mobile" } | null;
+  /** "How it will look": the new section on their own website. Null for a kind without one (hasPreview), or when the picture failed. */
+  preview: { src: string; device: "desktop" | "mobile" } | null;
   projectId: string | null;
   detectedAt: Date;
   /** The fixed price, from the admin's setting; null hides it. */

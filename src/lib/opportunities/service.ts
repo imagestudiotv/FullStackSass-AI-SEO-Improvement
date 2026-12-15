@@ -18,14 +18,17 @@ import { track } from "@/lib/usage";
 
 import { optOutKey, SETTING_PREFIX, settingsFromRows, type OpportunitySettings } from "./settings";
 import { cachedTranslation, localizeViews } from "./translate";
+import { proofOf } from "./proof";
 import {
-  afterMobilePathOf,
+  hasPreview,
   isOpportunityKind,
   isOpportunityStatus,
   KIND_FOCUS,
+  MOBILE_KINDS,
   NEW_STATUSES,
   OPEN_STATUSES,
   opportunityImageHref,
+  proofPictureOf,
   SNOOZE_DAYS,
   type OpportunityKind,
   type OpportunityStatus,
@@ -78,6 +81,7 @@ type Row = typeof websiteOpportunities.$inferSelect;
 export function toView(row: Row, settings: OpportunitySettings): OpportunityView {
   const kind: OpportunityKind = isOpportunityKind(row.kind) ? row.kind : "no_cta";
   const status: OpportunityStatus = isOpportunityStatus(row.status) ? row.status : "ready";
+  const picture = proofPictureOf(row);
   return {
     id: row.id,
     websiteId: row.websiteId,
@@ -89,10 +93,9 @@ export function toView(row: Row, settings: OpportunitySettings): OpportunityView
     solution: row.solution ?? "",
     benefits: Array.isArray(row.benefits) ? row.benefits.filter((item): item is string => typeof item === "string").slice(0, 3) : [],
     cta: row.cta,
-    before: row.beforeDesktopPath ? opportunityImageHref(row.id, "before") : null,
-    beforeMobile: row.beforeMobilePath ? opportunityImageHref(row.id, "before_mobile") : null,
-    after: row.afterPath ? opportunityImageHref(row.id, "after") : null,
-    afterMobile: afterMobilePathOf(row) ? opportunityImageHref(row.id, "after_mobile") : null,
+    proof: proofOf(kind, row.evidence),
+    proofPicture: picture ? { src: opportunityImageHref(row.id, "proof"), device: picture.device } : null,
+    preview: row.afterPath && hasPreview(kind) ? { src: opportunityImageHref(row.id, "after"), device: MOBILE_KINDS.includes(kind) ? "mobile" : "desktop" } : null,
     projectId: row.projectId,
     detectedAt: row.readyAt ?? row.detectedAt,
     price: settings.prices[kind],
@@ -111,9 +114,16 @@ function visibleSql(now: Date): SQL {
 }
 
 /**
- * The website's opportunities for its in-app page: the open ones first (the
- * newest), then the requested ones (so a customer finds the conversation
- * again). Empty while the global switch is off.
+ * The biggest first: the weight the rules gave the problem (detect/rules.ts),
+ * then the newest. The same order on the page, the card, the bubble and in
+ * the emails. The id last, so two equal ones never swap places.
+ */
+const BIGGEST_FIRST = sql`case when jsonb_typeof(${websiteOpportunities.evidence} -> 'weight') = 'number' then (${websiteOpportunities.evidence} ->> 'weight')::numeric else 0 end desc, ${websiteOpportunities.detectedAt} desc, ${websiteOpportunities.id}`;
+
+/**
+ * Every problem saved for the website, for its in-app page: the open ones,
+ * biggest first, then the requested ones (so a customer finds the
+ * conversation again). Empty while the global switch is off.
  */
 export async function listForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<{ open: OpportunityView[]; requested: OpportunityView[] }> {
   const settings = await readOpportunitySettings();
@@ -128,16 +138,16 @@ export async function listForWebsite(websiteId: string, organizationId: string, 
         or(visibleSql(now), and(eq(websiteOpportunities.status, "requested"), eq(websiteOpportunities.suppressed, false))),
       ),
     )
-    .orderBy(desc(websiteOpportunities.detectedAt))
-    .limit(20);
+    .orderBy(BIGGEST_FIRST)
+    .limit(40);
   const views = rows.filter((row) => settings.kinds[row.kind as OpportunityKind] !== false).map((row) => toView(row, settings));
   return { open: views.filter((view) => view.status !== "requested"), requested: views.filter((view) => view.status === "requested") };
 }
 
-/** The dashboard's card: the newest open opportunity, or null. */
-export async function heroForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<OpportunityView | null> {
+/** The dashboard's card: the biggest open problem and how many more there are, or null. */
+export async function heroForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<{ opportunity: OpportunityView; more: number } | null> {
   const { open } = await listForWebsite(websiteId, organizationId, now);
-  return open[0] ?? null;
+  return open[0] ? { opportunity: open[0], more: open.length - 1 } : null;
 }
 
 /**
@@ -196,11 +206,14 @@ async function trackTranslation(
 }
 
 /** "1 new" beside Website improvements: open and not yet looked at. 0 while switched off. */
-export async function countNewForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<number> {
+export async function newForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<{ count: number; latestId: string | null }> {
   const settings = await readOpportunitySettings();
-  if (!settings.enabled) return 0;
+  if (!settings.enabled) return { count: 0, latestId: null };
   const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
+    .select({
+      n: sql<number>`count(*)::int`,
+      latestId: sql<string | null>`(array_agg(${websiteOpportunities.id}::text order by ${BIGGEST_FIRST}))[1]`,
+    })
     .from(websiteOpportunities)
     .where(
       and(
@@ -210,7 +223,7 @@ export async function countNewForWebsite(websiteId: string, organizationId: stri
         or(inArray(websiteOpportunities.status, [...NEW_STATUSES]), and(eq(websiteOpportunities.status, "snoozed"), lte(websiteOpportunities.snoozedUntil, now))),
       ),
     );
-  return Number(row?.n ?? 0);
+  return { count: Number(row?.n ?? 0), latestId: row?.latestId ?? null };
 }
 
 /**
@@ -306,8 +319,8 @@ export type RequestOutcome = { ok: true; projectId: string } | { ok: false; erro
 /**
  * "I want this on my website" (intent "want") or "Ask a question" (intent
  * "ask" with the question): opens the opportunity's website project the first
- * time - kind "improvements", prefilled with the finding and the "after"
- * picture - or reuses it, then posts the customer's words in its
+ * time - kind "improvements", prefilled with the finding, its proof and the
+ * preview - or reuses it, then posts the customer's words in its
  * conversation. The opportunity moves to requested (or interested).
  */
 export async function requestOpportunity(
@@ -355,21 +368,30 @@ export async function requestOpportunity(
     .set({ projectId, status: next, requestedAt: next === "requested" ? (row.requestedAt ?? now) : row.requestedAt, viewedAt: row.viewedAt ?? now, updatedAt: now })
     .where(eq(websiteOpportunities.id, row.id));
 
-  if (created && row.afterPath) await attachPreview(actor, projectId, row.afterPath).catch((error) => console.error("[opportunities] could not attach the preview", error));
+  if (created) {
+    // The proof, then the new section: in the conversation for the team, without an email for each (the request's own email says it all).
+    const pictures = [
+      { path: proofPictureOf(row)?.path ?? null, name: "problem" },
+      { path: hasPreview(isOpportunityKind(row.kind) ? row.kind : "no_cta") ? row.afterPath : null, name: "improvement-preview" },
+    ];
+    for (const { path, name } of pictures) {
+      if (path) await attachPicture(actor, projectId, path, name).catch((error) => console.error("[opportunities] could not attach a picture", error));
+    }
+  }
   return { ok: true, projectId };
 }
 
-/** The "after" picture, shared in the new project's conversation through its ordinary upload path. */
-async function attachPreview(actor: ClientActor, projectId: string, path: string): Promise<void> {
+/** One of the improvement's pictures, shared in the new project's conversation through its ordinary upload path. */
+async function attachPicture(actor: ClientActor, projectId: string, path: string, label: string): Promise<void> {
   const bytes = await readSiteIntelImage(path);
   if (!bytes) return;
   const contentType = path.endsWith(".png") ? "image/png" : path.endsWith(".webp") ? "image/webp" : "image/jpeg";
-  const name = `improvement-preview.${path.split(".").pop() ?? "jpg"}`;
+  const name = `${label}.${path.split(".").pop() ?? "jpg"}`;
   const prepared = await prepareUpload(actor, projectId, { name, type: contentType, size: bytes.byteLength });
   if (!prepared.ok) return;
   const put = await fetch(prepared.uploadUrl, { method: "PUT", headers: { "content-type": prepared.contentType }, body: new Uint8Array(bytes) });
   if (!put.ok) return;
-  await finishUpload(actor, prepared.fileId);
+  await finishUpload(actor, prepared.fileId, { quiet: true });
 }
 
 /** A custom improvement, typed on the page: a new improvements project for the website. */
@@ -406,12 +428,23 @@ export type AdminFilters = { status?: string; kind?: string; plan?: "free" | "tr
 
 export type AdminRow = Row & { domain: string; projectStatus: string | null; plan: "free" | "trial" | "paid" | "none" };
 
+/**
+ * A column for use inside a subquery. In a single-table select drizzle drops
+ * the table's name from the columns written directly in a field's sql``, so
+ * `c.website_id = ${websites.id}` became `c.website_id = "id"` - the inner
+ * table's own id, never true - and the daily job picked no website (15 Dec
+ * 2026). Nested in its own sql it keeps its table's name (as in
+ * lib/articles/review.ts liveOnSiteSql).
+ */
+export const outerColumn = (column: SQL | typeof websites.id): SQL => sql`${column}`;
+
 /** The plan a website is on, as SQL: paid, trial, free or none. */
 export function planSql(websiteId: SQL | typeof websites.id): SQL<"free" | "trial" | "paid" | "none"> {
+  const id = outerColumn(websiteId);
   return sql<"free" | "trial" | "paid" | "none">`(case
-    when exists (select 1 from subscriptions s where s.website_id = ${websiteId} and s.status = 'active' and s.plan_id is not null) then 'paid'
-    when exists (select 1 from subscriptions s where s.website_id = ${websiteId} and s.status in ('trialing', 'past_due') and s.plan_id is not null) then 'trial'
-    when exists (select 1 from free_plan_accounts fp where fp.website_id = ${websiteId}) then 'free'
+    when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status = 'active' and s.plan_id is not null) then 'paid'
+    when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status in ('trialing', 'past_due') and s.plan_id is not null) then 'trial'
+    when exists (select 1 from free_plan_accounts fp where fp.website_id = ${id}) then 'free'
     else 'none' end)`;
 }
 
@@ -495,4 +528,16 @@ export async function opportunityById(id: string): Promise<Row | null> {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const [row] = await db.select().from(websiteOpportunities).where(eq(websiteOpportunities.id, id)).limit(1);
   return row ?? null;
+}
+
+/** One opportunity with its website's domain, for the administrators' email preview. */
+export async function opportunityWithDomain(id: string): Promise<{ row: Row; domain: string } | null> {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const [found] = await db
+    .select({ row: websiteOpportunities, domain: websites.domain })
+    .from(websiteOpportunities)
+    .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
+    .where(eq(websiteOpportunities.id, id))
+    .limit(1);
+  return found ?? null;
 }

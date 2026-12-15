@@ -10,6 +10,7 @@ vi.mock("@/lib/opportunities/admin-actions", () => ({
   getOpportunitiesAdmin: state.load,
   markOpportunityFixed: vi.fn(),
   regenerateOpportunity: vi.fn(),
+  runTodaysScans: vi.fn(),
   saveOpportunitySetting: vi.fn(),
   scanWebsiteNow: vi.fn(),
   setOpportunitySuppressed: vi.fn(),
@@ -24,6 +25,10 @@ vi.mock("next/navigation", () => ({
 import OpportunitiesAdminPage from "./page";
 
 const FUNNEL = { detected: 40, notified: 30, viewed: 15, requested: 6, quoted: 3, paid: 2, costCents: 480, runs: 44 };
+const TODAY = {
+  today: { reason: null, eligible: 31, missingKeys: [], dailyLimit: 20, minAgeDays: 2, usedToday: 3, toQueue: 17, alreadyQueued: 0, why: null },
+  lastScan: null,
+};
 
 function row(overrides: Record<string, unknown> = {}) {
   return {
@@ -63,7 +68,7 @@ const render = async (params: Record<string, string> = {}) => renderToStaticMark
 
 describe("Admin -> Website opportunities", () => {
   it("shows the switch OFF by default, the missing keys, every kind with its price, and the funnel", async () => {
-    state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, settings: settingsFromRows([]), keys: { screenshot: false, pagespeed: false, ai: true } });
+    state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, ...TODAY, settings: settingsFromRows([]), keys: { screenshot: false, pagespeed: false, ai: true } });
     const html = await render();
     expect(state.load).toHaveBeenCalledWith({ status: undefined, kind: undefined, plan: "all", page: 1 });
     expect(html).toContain('aria-label="Website opportunities: off"');
@@ -81,7 +86,7 @@ describe("Admin -> Website opportunities", () => {
     state.load.mockResolvedValue({
       rows: [row(), row({ id: "44444444-4444-4444-8444-444444444444", status: "requested", projectId: "55555555-5555-4555-8555-555555555555", projectStatus: "quote_requested", suppressed: true })],
       total: 2,
-      funnel: FUNNEL,
+      funnel: FUNNEL, ...TODAY,
       settings: settingsFromRows([{ key: "opportunities:enabled", value: 1 }, { key: "opportunities:price:no_faq", value: 190 }]),
       keys: { screenshot: true, pagespeed: true, ai: true },
     });
@@ -107,7 +112,7 @@ describe("Admin -> Website opportunities", () => {
         row({ id: "44444444-4444-4444-8444-444444444444", evidence: { afterMobilePath: "elsewhere/after.jpg" } }),
       ],
       total: 2,
-      funnel: FUNNEL,
+      funnel: FUNNEL, ...TODAY,
       settings: settingsFromRows([{ key: "opportunities:enabled", value: 1 }]),
       keys: { screenshot: true, pagespeed: true, ai: true },
     });
@@ -120,8 +125,37 @@ describe("Admin -> Website opportunities", () => {
   });
 
   it("ignores a filter value it does not know", async () => {
-    state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, settings: settingsFromRows([]), keys: { screenshot: true, pagespeed: true, ai: true } });
+    state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, ...TODAY, settings: settingsFromRows([]), keys: { screenshot: true, pagespeed: true, ai: true } });
     await render({ status: "drop table", kind: "nope", plan: "gold" });
     expect(state.load).toHaveBeenCalledWith({ status: undefined, kind: undefined, plan: "all", page: 1 });
+  });
+
+  const load = (extra: Record<string, unknown>) =>
+    state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, settings: settingsFromRows([{ key: "opportunities:enabled", value: 1 }]), keys: { screenshot: true, pagespeed: true, ai: true }, ...TODAY, ...extra });
+  const button = (html: string) => /<button[^>]*>Run today&#x27;s scans now<\/button>/.exec(html)?.[0] ?? "";
+
+  it("says how many websites today's scans would take before the button is pressed, and the last automatic scan", async () => {
+    load({ lastScan: { at: new Date("2026-12-15T06:21:30Z"), websites: 4, found: 3, failed: 1 } });
+    const html = await render();
+    expect(html).toContain("Days after sign-up before the first scan");
+    expect(html).toContain("17 websites would be scanned now. 31 websites due in all. 3 of 20 looked at today.");
+    expect(button(html)).not.toBe("");
+    expect(button(html)).not.toContain('disabled=""');
+    expect(html).toContain("2026-12-15 06:21 UTC: 4 websites looked at, 3 with a finding, 1 failed");
+  });
+
+  it("cannot be pressed when nobody would be scanned, and says why", async () => {
+    load({ today: { ...TODAY.today, reason: "missing_keys", toQueue: 0, why: "Missing keys: ANTHROPIC_API_KEY." } });
+    const html = await render();
+    expect(html).toContain("Missing keys: ANTHROPIC_API_KEY. 31 websites due in all.");
+    expect(button(html)).toContain('disabled=""');
+    expect(html).toContain("None yet: the daily job");
+  });
+
+  it("still opens when today's selection could not be read", async () => {
+    load({ today: null });
+    const html = await render();
+    expect(html).toContain("Could not be read just now");
+    expect(button(html)).toContain('disabled=""');
   });
 });

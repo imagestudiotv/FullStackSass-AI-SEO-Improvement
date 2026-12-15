@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { queueJob } from "@/inngest/send";
 import { deleteSiteIntelImages } from "@/lib/site-intel/storage";
 
+import { whyNone, type TodaysSelection } from "./eligibility";
 import { removeForRegenerate } from "./run";
 import {
   adminFunnel,
@@ -20,8 +21,9 @@ import {
   type AdminRow,
   type Funnel,
 } from "./service";
-import { daysKey, DAILY_LIMIT_KEY, ENABLED_KEY, kindKey, MAX_DAILY_LIMIT, MAX_DAYS, MAX_PRICE_EUROS, MAX_RUN_CAP_CENTS, priceKey, RUN_CAP_KEY, type OpportunitySettings } from "./settings";
-import { afterMobilePathOf, isOpportunityKind } from "./shared";
+import { AUTOMATIC_KEY, daysKey, DAILY_LIMIT_KEY, ENABLED_KEY, kindKey, MAX_DAILY_LIMIT, MAX_DAYS, MAX_MIN_AGE_DAYS, MAX_PRICE_EUROS, MAX_RUN_CAP_CENTS, MIN_AGE_KEY, priceKey, RUN_CAP_KEY, type OpportunitySettings } from "./settings";
+import { isOpportunityKind, picturePathsOf } from "./shared";
+import { lastAutomaticScan, planTodaysScans, queueTodaysScans } from "./today";
 
 /**
  * Admin -> Website opportunities: the list, the funnel, the switches and
@@ -39,16 +41,33 @@ export type OpportunitiesAdmin = {
   funnel: Funnel;
   settings: OpportunitySettings;
   keys: { screenshot: boolean; pagespeed: boolean; ai: boolean };
+  /** What "Run today's scans now" would do, read without starting anything. Null when it could not be read. */
+  today: (Omit<TodaysSelection, "websiteIds"> & { toQueue: number; alreadyQueued: number; why: string | null }) | null;
+  lastScan: Awaited<ReturnType<typeof lastAutomaticScan>>;
 };
 
 export async function getOpportunitiesAdmin(filters: AdminFilters): Promise<OpportunitiesAdmin> {
   await requireAdmin();
   const since = new Date(Date.now() - 90 * 86_400_000);
-  const [list, funnel, settings] = await Promise.all([adminList(filters), adminFunnel(since), readOpportunitySettings()]);
+  const unread = (what: string) => (error: unknown) => {
+    console.error(`[opportunities] could not read ${what}`, error);
+    return null;
+  };
+  const [list, funnel, settings, today, lastScan] = await Promise.all([
+    adminList(filters),
+    adminFunnel(since),
+    readOpportunitySettings(),
+    planTodaysScans()
+      .then(({ selection, toQueue, alreadyQueued }) => ({ ...selection, websiteIds: undefined, toQueue: toQueue.length, alreadyQueued, why: whyNone(selection) }))
+      .catch(unread("today's selection")),
+    lastAutomaticScan().catch(unread("the last automatic scan")),
+  ]);
   return {
     ...list,
     funnel,
     settings,
+    today,
+    lastScan,
     keys: {
       screenshot: Boolean(process.env.SCREENSHOTONE_ACCESS_KEY?.trim() && process.env.SCREENSHOTONE_SECRET_KEY?.trim()),
       pagespeed: Boolean(process.env.PAGESPEED_API_KEY?.trim()),
@@ -74,7 +93,7 @@ export async function regenerateOpportunity(id: string): Promise<Result> {
   await audit(admin.email, "opportunity.regenerated", row.id, `Regenerated a ${row.kind} opportunity`, { websiteId: row.websiteId, kind: row.kind, headline: row.headline }, row.organizationId);
   const removed = await removeForRegenerate(row.id);
   if (!removed) return { ok: false, error: "That opportunity no longer exists." };
-  await deleteSiteIntelImages([row.beforeDesktopPath, row.beforeMobilePath, row.afterPath, afterMobilePathOf(row)].filter((path): path is string => Boolean(path))).catch(() => false);
+  await deleteSiteIntelImages(picturePathsOf(row)).catch(() => false);
   await queueJob({ name: "opportunities/website.scan", data: { websiteId: row.websiteId, trigger: "admin" } });
   revalidatePath(PATH);
   return { ok: true };
@@ -91,6 +110,40 @@ export async function scanWebsiteNow(websiteId: string): Promise<Result> {
   await queueJob({ name: "opportunities/website.scan", data: { websiteId: id, trigger: "admin" } });
   revalidatePath(PATH);
   return { ok: true };
+}
+
+const websitesText = (n: number) => `${n} ${n === 1 ? "website" : "websites"}`;
+
+/**
+ * "Run today's scans now": the daily job's own selection, queued at once.
+ * Each scan has the daily job's id for that website and day, so a second
+ * press, or the job itself, does not scan a website twice.
+ */
+export async function runTodaysScans(): Promise<Result<{ queued: number; message: string }>> {
+  const admin = await requireAdmin();
+  try {
+    const now = new Date();
+    const { selection, toQueue, alreadyQueued } = await planTodaysScans(now);
+    const why = whyNone(selection);
+    if (why) return { ok: true, queued: 0, message: `Nothing queued. ${why}` };
+    if (toQueue.length === 0) return { ok: true, queued: 0, message: `Nothing new queued: ${websitesText(alreadyQueued)} already queued today, results appear below as each finishes.` };
+    await audit(admin.email, "opportunity.scans_started", null, `Started today's website scans: ${websitesText(toQueue.length)}`, { websiteIds: toQueue, alreadyQueued });
+    const { waiting } = await queueTodaysScans(toQueue, now);
+    revalidatePath(PATH);
+    return {
+      ok: true,
+      queued: toQueue.length,
+      message: [
+        `${websitesText(toQueue.length)} queued${alreadyQueued ? ` (${alreadyQueued} more already queued today)` : ""}. Two are scanned at a time; what is found appears below.`,
+        waiting ? `${waiting} of them not sent to the job queue yet: they follow by themselves within minutes.` : null,
+      ]
+        .filter(Boolean)
+        .join(" "),
+    };
+  } catch (error) {
+    console.error("[opportunities] today's scans could not be queued", error);
+    return { ok: false, error: `Could not queue the scans: ${(error instanceof Error ? error.message : "unknown error").slice(0, 200)}` };
+  }
 }
 
 export async function setOpportunitySuppressed(id: string, suppressed: boolean): Promise<Result> {
@@ -113,9 +166,11 @@ export async function markOpportunityFixed(id: string): Promise<Result> {
 
 export type SettingChange =
   | { setting: "enabled"; value: boolean }
+  | { setting: "automatic"; value: boolean }
   | { setting: "kind"; kind: string; value: boolean }
   | { setting: "price"; kind: string; euros: number | null; days: number | null }
   | { setting: "daily_limit"; value: number | null }
+  | { setting: "min_age"; value: number | null }
   | { setting: "run_cap"; cents: number | null };
 
 const whole = (value: number | null, max: number) => value === null || (Number.isInteger(value) && value >= 0 && value <= max);
@@ -128,6 +183,10 @@ export async function saveOpportunitySetting(change: SettingChange): Promise<Res
     case "enabled":
       await writeOpportunitySetting(ENABLED_KEY, change.value ? 1 : 0, admin.email);
       summary = `Website opportunities: ${before.enabled ? "on" : "off"} -> ${change.value ? "on" : "off"}`;
+      break;
+    case "automatic":
+      await writeOpportunitySetting(AUTOMATIC_KEY, change.value ? 1 : 0, admin.email);
+      summary = `Automatic scans for customers: ${before.automatic ? "on" : "off"} -> ${change.value ? "on" : "off"}`;
       break;
     case "kind":
       if (!isOpportunityKind(change.kind)) return { ok: false, error: "Unknown kind." };
@@ -145,6 +204,11 @@ export async function saveOpportunitySetting(change: SettingChange): Promise<Res
       if (!whole(change.value, MAX_DAILY_LIMIT)) return { ok: false, error: `A whole number from 0 to ${MAX_DAILY_LIMIT}.` };
       await writeOpportunitySetting(DAILY_LIMIT_KEY, change.value, admin.email);
       summary = `Opportunity websites per day: ${before.dailyLimit} -> ${change.value ?? "default"}`;
+      break;
+    case "min_age":
+      if (!whole(change.value, MAX_MIN_AGE_DAYS)) return { ok: false, error: `A whole number from 0 to ${MAX_MIN_AGE_DAYS}.` };
+      await writeOpportunitySetting(MIN_AGE_KEY, change.value, admin.email);
+      summary = `Days before a website's first scan: ${before.minAgeDays} -> ${change.value ?? "default"}`;
       break;
     case "run_cap":
       if (!whole(change.cents, MAX_RUN_CAP_CENTS)) return { ok: false, error: `Whole cents from 0 to ${MAX_RUN_CAP_CENTS}.` };
