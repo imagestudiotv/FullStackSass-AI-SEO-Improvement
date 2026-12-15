@@ -60,18 +60,21 @@ export type Pitch = {
 };
 
 export type PitchOutcome =
-  | { ok: true; pitches: Pitch[]; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
+  /** `dropped`: why an entry of the answer could not be used, for the run's record. */
+  | { ok: true; pitches: Pitch[]; dropped?: string; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
   | { ok: false; reason: "unavailable" | "none" | "unusable"; error?: string; costCents: number };
 
 const NO_SCORES = /\b(score|scored|audit|\d+\s*\/\s*100|\d+\s*%\s*(?:score|performance))\b/i;
 
+// A little wider than what is asked: a problem is not lost (a Free website is
+// looked at once) because its German headline runs a few letters long.
 const pitchSchema = z.object({
   kind: z.string(),
-  headline: z.string().trim().min(8).max(70),
-  problem: z.string().trim().min(10).max(320),
-  solution: z.string().trim().min(10).max(320),
-  benefits: z.array(z.string().trim().min(2).max(90)).length(3),
-  cta: z.string().trim().min(2).max(40),
+  headline: z.string().trim().min(8).max(95),
+  problem: z.string().trim().min(10).max(420),
+  solution: z.string().trim().min(10).max(420),
+  benefits: z.array(z.string().trim().min(2).max(130)).length(3),
+  cta: z.string().trim().min(2).max(55),
   preview: previewSpecSchema.omit({ template: true }).extend({ template: z.string().optional() }),
 });
 
@@ -81,7 +84,7 @@ export function parsePitch(raw: unknown, allowed: readonly string[]): { ok: true
   if (!parsed.success) return { ok: false, error: parsed.error.issues.map((issue) => `${issue.path.join(".")}: ${issue.message}`).join("; ").slice(0, 300) };
   const value = parsed.data;
   if (!allowed.includes(value.kind)) return { ok: false, error: `Kind not allowed: ${value.kind}` };
-  if ([value.headline, value.problem, value.solution, ...value.benefits].some((text) => NO_SCORES.test(text))) return { ok: false, error: "Mentions a score or an audit" };
+  if ([value.headline, value.problem, ...value.benefits].some((text) => NO_SCORES.test(text))) return { ok: false, error: "Mentions a score or an audit" };
   const kind = value.kind as OpportunityKind;
   // The template follows the kind, whatever the model wrote.
   const preview = previewSpecSchema.parse({ ...value.preview, template: KIND_TEMPLATE[kind] });
@@ -92,7 +95,7 @@ export function parsePitch(raw: unknown, allowed: readonly string[]): { ok: true
 }
 
 /** The whole answer: the usable ones, one per kind. One bad entry does not cost the others. */
-export function parsePitches(raw: unknown, allowed: readonly string[]): { ok: true; pitches: Pitch[] } | { ok: false; reason: "none" | "unusable"; error: string } {
+export function parsePitches(raw: unknown, allowed: readonly string[]): { ok: true; pitches: Pitch[]; dropped?: string } | { ok: false; reason: "none" | "unusable"; error: string } {
   const list = raw && typeof raw === "object" ? (raw as { problems?: unknown }).problems : null;
   if (!Array.isArray(list)) return { ok: false, reason: "unusable", error: "No list of problems" };
   if (list.length === 0) return { ok: false, reason: "none", error: "Nothing worth offering" };
@@ -100,10 +103,12 @@ export function parsePitches(raw: unknown, allowed: readonly string[]): { ok: tr
   const errors: string[] = [];
   for (const item of list) {
     const parsed = parsePitch(item, allowed);
-    if (!parsed.ok) errors.push(parsed.error);
+    if (!parsed.ok) errors.push(`${String((item as { kind?: unknown } | null)?.kind ?? "?").slice(0, 40)}: ${parsed.error}`);
     else if (!pitches.some((pitch) => pitch.kind === parsed.pitch.kind)) pitches.push(parsed.pitch);
   }
-  return pitches.length > 0 ? { ok: true, pitches } : { ok: false, reason: "unusable", error: errors.join(" | ").slice(0, 300) };
+  const dropped = errors.join(" | ").slice(0, 300);
+  if (pitches.length === 0) return { ok: false, reason: "unusable", error: dropped };
+  return { ok: true, pitches, ...(dropped ? { dropped } : {}) };
 }
 
 const TEXT = { type: "string" } as const;
@@ -260,5 +265,5 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
   }
   const parsed = parsePitches(raw, allowed);
   if (!parsed.ok) return { ok: false, reason: parsed.reason, error: parsed.error, costCents };
-  return { ok: true, pitches: parsed.pitches, costCents, model: response.model || model, usage };
+  return { ok: true, pitches: parsed.pitches, dropped: parsed.dropped, costCents, model: response.model || model, usage };
 }

@@ -261,13 +261,14 @@ describe("the AI pitch", () => {
     expect(parsePitch({ ...good, problem: "Our audit found many problems on your homepage." }, ["no_faq"])).toMatchObject({ ok: false });
     expect(parsePitch(good, ["no_blog"])).toMatchObject({ ok: false });
     expect(parsePitch({ ...good, benefits: ["Only one"] }, ["no_faq"])).toMatchObject({ ok: false });
-    expect(parsePitch({ ...good, headline: "x".repeat(71) }, ["no_faq"])).toMatchObject({ ok: false });
+    expect(parsePitch({ ...good, headline: "x".repeat(96) }, ["no_faq"])).toMatchObject({ ok: false });
   });
 
   it("keeps every usable problem, one per kind; a bad entry does not cost the others", () => {
     const blog = { ...good, kind: "no_blog", headline: "Nothing to read between two visits" };
     const answer = parsePitches({ problems: [good, { ...blog, benefits: [] }, blog, good, { ...good, kind: "invented" }] }, ["no_faq", "no_blog"]);
     expect(answer.ok && answer.pitches.map((pitch) => pitch.kind)).toEqual(["no_faq", "no_blog"]);
+    expect(answer.ok && answer.dropped).toMatch(/^no_blog: benefits.* \| invented: Kind not allowed/);
     expect(parsePitches({ problems: [] }, ["no_faq"])).toMatchObject({ ok: false, reason: "none" });
     expect(parsePitches({ problems: [{ ...blog, benefits: [] }] }, ["no_blog"])).toMatchObject({ ok: false, reason: "unusable" });
     expect(parsePitches(good, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });

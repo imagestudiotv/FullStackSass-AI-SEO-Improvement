@@ -392,12 +392,12 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       plain,
       save: (index, name, image) => store(websiteId, pictured[index].id, name, image),
     });
-    // Why a picture is missing, kept on the run (Admin -> Website opportunities):
-    // without it a failed capture is silent.
-    const pictureProblems: string[] = [];
+    // What is missing (a picture, words that could not be used), kept on the run (Admin -> Website opportunities):
+    // without it a failure is silent.
+    const incomplete: string[] = pitched.dropped ? [`words not usable: ${pitched.dropped}`] : [];
     for (const [index, row] of rows.entries()) {
       const taken = pictures[index] ?? { proof: null, preview: null, problems: [] };
-      pictureProblems.push(...taken.problems.map((problem) => `${row.finding.kind} ${problem}`));
+      incomplete.push(...taken.problems.map((problem) => `${row.finding.kind} ${problem}`));
       await db
         .update(websiteOpportunities)
         .set({
@@ -410,8 +410,8 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
         })
         .where(eq(websiteOpportunities.id, row.id));
     }
-    if (pictureProblems.length > 0) console.error("[opportunities] pictures failed", websiteId, pictureProblems);
-    await finishRun(run.id, { status: "done", outcome: "found", findings: rows.length, opportunityId: rows[0].id, costCents: cost.cents, error: pictureProblems.join(" | ") || null });
+    if (incomplete.length > 0) console.error("[opportunities] scan incomplete", websiteId, incomplete);
+    await finishRun(run.id, { status: "done", outcome: "found", findings: rows.length, opportunityId: rows[0].id, costCents: cost.cents, error: incomplete.join(" | ") || null });
     await deliver(rows.map((row) => row.id)).catch((error) => console.error("[opportunities] delivery failed", error));
     return { outcome: "found", opportunityId: rows[0].id, costCents: cost.cents };
   } catch (error) {
