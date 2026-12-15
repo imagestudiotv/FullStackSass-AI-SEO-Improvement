@@ -109,6 +109,7 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
       <AdminPageHeader
         title="Blog"
         description="RepGet's own blog, one language at a time: each language has its own posts and drafts. A published post is live at once."
+        actionsBelow
         actions={
           <>
             {/* Paid "Get Featured" requests (lib/blog/sponsorship.ts), with how many wait for a decision. */}
