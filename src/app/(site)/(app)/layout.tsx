@@ -36,6 +36,7 @@ import { FreeUnlockHeader } from "@/components/free-plan/free-unlock-header";
 import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { websiteProjectKindOf, websiteProjectsHref } from "@/lib/website-projects/shared";
 import { isWebsiteProjectMode, latestProjectKind, lockedToolsFor } from "@/lib/website-projects/project-mode";
+import { ImprovementBubble } from "@/components/opportunities/improvement-bubble";
 import { SetupTracker } from "@/components/setup-tracker";
 import { getSubscription } from "@/lib/billing";
 import { crispEmailSignature } from "@/lib/support/crisp-identity";
@@ -54,6 +55,7 @@ import { websiteMarket } from "@/lib/addons/market-server";
 import { ENGAGE_COPY } from "@/lib/i18n/network";
 import { APP_NAV_COPY } from "@/lib/i18n/dec12-app-nav";
 import { safeSection } from "@/lib/safe-section";
+import { IMPROVEMENT_BUBBLE_COPY } from "@/lib/i18n/improvement-bubble";
 import { IMPROVEMENTS_NAV_OFF, improvementsNavEntry } from "@/lib/opportunities/nav";
 
 /**
@@ -588,6 +590,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       */}
       {ownedLaunch && showTracker ? (
         <SetupTracker steps={localizeLaunchSteps(ownedLaunch.steps, locale)} t={t.app.common} />
+      ) : null}
+      {/* A website improvement nobody has opened yet, beside the "Set up" icon (Daniel, 15 Dec 2026). */}
+      {newImprovements.latest ? (
+        <ImprovementBubble id={newImprovements.latest.id} href={newImprovements.latest.href} besideSetup={showTracker} copy={IMPROVEMENT_BUBBLE_COPY[locale]} />
       ) : null}
       {/*
         Every screen follows a content plan being built, not only Planned

@@ -4,12 +4,13 @@ import type { Locale } from "@/lib/i18n/config";
 import { improvementsCopy } from "@/lib/i18n/dec12-s4";
 import { format, plural } from "@/lib/i18n/format";
 
-import { countNewForWebsite, readOpportunitySettings } from "./service";
-import { IMPROVEMENTS_PATH } from "./shared";
+import { newForWebsite, readOpportunitySettings } from "./service";
+import { improvementsHref, IMPROVEMENTS_PATH } from "./shared";
 
-export type ImprovementsNavState = { enabled: boolean; count: number };
+/** `latest`: the newest one nobody has opened, for the bubble by the "Set up" icon. */
+export type ImprovementsNavState = { enabled: boolean; count: number; latest: { id: string; href: string } | null };
 
-export const IMPROVEMENTS_NAV_OFF: ImprovementsNavState = { enabled: false, count: 0 };
+export const IMPROVEMENTS_NAV_OFF: ImprovementsNavState = { enabled: false, count: 0, latest: null };
 
 /** Whether "Website improvements" leads to the in-app page: only while Admin -> Website opportunities is on. */
 export async function improvementsInApp(): Promise<boolean> {
@@ -25,7 +26,9 @@ export async function improvementsInApp(): Promise<boolean> {
 export const improvementsNavEntry = {
   async state(websiteId: string | null, organizationId: string): Promise<ImprovementsNavState> {
     if (!(await improvementsInApp())) return IMPROVEMENTS_NAV_OFF;
-    return { enabled: true, count: websiteId ? await countNewForWebsite(websiteId, organizationId) : 0 };
+    if (!websiteId) return { enabled: true, count: 0, latest: null };
+    const { count, latestId } = await newForWebsite(websiteId, organizationId);
+    return { enabled: true, count, latest: latestId ? { id: latestId, href: improvementsHref(websiteId, latestId) } : null };
   },
   addon(id: string, name: string, state: ImprovementsNavState, locale: Locale, offHref: string) {
     if (!state.enabled) return { id, name, href: offHref };

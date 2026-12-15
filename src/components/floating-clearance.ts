@@ -27,8 +27,11 @@ export const FLOAT_CLEAR_VAR = "--rg-float-clear";
  */
 export const FLOATING_CHANGED_EVENT = "repget:floating-changed";
 
-/** The "Set up" badge and panel, which the reminder stacks above. */
-export const SETUP_TRACKER_SELECTOR = '[data-slot="setup-tracker"]';
+/** The "New website improvement" bubble beside the badge (components/opportunities/improvement-bubble.tsx). */
+export const IMPROVEMENT_BUBBLE_SLOT = "improvement-bubble";
+
+/** The "Set up" badge and panel, and the bubble beside it: what the reminder stacks above. */
+export const SETUP_TRACKER_SELECTOR = `[data-slot="setup-tracker"], [data-slot="${IMPROVEMENT_BUBBLE_SLOT}"]`;
 
 /** Between the page's last line and the highest floating part. */
 const GAP = 16;

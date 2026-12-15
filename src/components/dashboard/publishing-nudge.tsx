@@ -139,6 +139,7 @@ export function PublishingNudge({
   return (
     <aside
       ref={ref}
+      data-slot="publishing-nudge"
       aria-label={copy.nudgeLabel}
       style={{ bottom: nudgeBottom(bottom) }}
       className="fixed right-6 z-30 w-[340px] overflow-hidden rounded-xl border border-[#eaded3] bg-card shadow-[0_8px_35px_#2518101c] max-md:right-3 max-md:w-[min(340px,calc(100%-24px))] max-sm:w-[min(310px,calc(100%-24px))] dark:border-border dark:shadow-[0_8px_35px_#0000004d]"

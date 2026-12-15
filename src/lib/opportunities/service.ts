@@ -196,11 +196,14 @@ async function trackTranslation(
 }
 
 /** "1 new" beside Website improvements: open and not yet looked at. 0 while switched off. */
-export async function countNewForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<number> {
+export async function newForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<{ count: number; latestId: string | null }> {
   const settings = await readOpportunitySettings();
-  if (!settings.enabled) return 0;
+  if (!settings.enabled) return { count: 0, latestId: null };
   const [row] = await db
-    .select({ n: sql<number>`count(*)::int` })
+    .select({
+      n: sql<number>`count(*)::int`,
+      latestId: sql<string | null>`(array_agg(${websiteOpportunities.id}::text order by ${websiteOpportunities.detectedAt} desc))[1]`,
+    })
     .from(websiteOpportunities)
     .where(
       and(
@@ -210,7 +213,7 @@ export async function countNewForWebsite(websiteId: string, organizationId: stri
         or(inArray(websiteOpportunities.status, [...NEW_STATUSES]), and(eq(websiteOpportunities.status, "snoozed"), lte(websiteOpportunities.snoozedUntil, now))),
       ),
     );
-  return Number(row?.n ?? 0);
+  return { count: Number(row?.n ?? 0), latestId: row?.latestId ?? null };
 }
 
 /**
