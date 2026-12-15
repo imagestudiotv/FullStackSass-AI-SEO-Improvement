@@ -2,7 +2,7 @@ import { factsEvidence, type DeepNotes, type DeepRule, type Judge } from "../evi
 import type { DeepSite } from "../rules";
 import type { FactRow, PageFacts } from "../types";
 
-import { byImportance, canSell, gapCandidates, inPlaceFolder, inServiceFolder, isHome, lacksSomething, languageOf, median, menuKeys, namesService, segmentsOf, speedCandidates, THIN_WORDS, thinCandidates } from "./pages";
+import { byImportance, canSell, gapCandidates, inPlaceFolder, inServiceFolder, isHome, languageOf, median, menuKeys, namesService, segmentsOf, speedCandidates, THIN_WORDS, thinCandidates } from "./pages";
 import { firstScreen } from "./screen";
 import { isAboutOrContact, isLanguageName, ownName, pathLanguage, plain, stems } from "./words";
 
@@ -193,7 +193,8 @@ const slowPages: DeepRule = (site) => {
 const servicePageGaps: DeepRule = (site) => {
   const { pages, checked } = site.deep;
   if (!checked) return null;
-  const rows: (FactRow & { contact: boolean })[] = [];
+  const withoutContact: FactRow[] = [];
+  const withoutProof: FactRow[] = [];
   for (const page of gapCandidates(site.deep)) {
     const seen = checked[page.key];
     if (!seen || seen.scripted || seen.article || page.form) continue;
@@ -209,13 +210,11 @@ const servicePageGaps: DeepRule = (site) => {
     const noAnswers = !page.questions && !seen.questions && others.some((other) => other.questions && matters(site, other));
     if (!noContact && !(noReviews && noAnswers)) continue;
     const note = ["gap", noContact ? "contact" : "", noReviews ? "reviews" : "", noAnswers ? "questions" : ""].filter(Boolean).join("_");
-    rows.push({ text: page.path, mono: true, ...(page.title ? { detail: page.title } : {}), note, values: { opening: opening(seen.opening) }, contact: noContact });
+    (noContact ? withoutContact : withoutProof).push({ text: page.path, mono: true, ...(page.title ? { detail: page.title } : {}), note, values: { opening: opening(seen.opening) } });
   }
   // One page without reviews and answers is no pattern; one without any way to get in touch is a lost customer.
-  const contact = rows.some((row) => row.contact);
-  if (rows.length === 0 || (!contact && rows.length < 2)) return null;
-  const ordered = rows.sort((a, b) => Number(b.contact) - Number(a.contact)).map(({ contact: _contact, ...row }) => row);
-  return { kind: "service_page_gaps", pageUrl: about(site), weight: contact ? 65 : 52, evidenceKey: "service_page_gaps", evidence: factsEvidence({ rows: ordered, confirm: true }) };
+  if (withoutContact.length === 0 && withoutProof.length < 2) return null;
+  return { kind: "service_page_gaps", pageUrl: about(site), weight: withoutContact.length > 0 ? 65 : 52, evidenceKey: "service_page_gaps", evidence: factsEvidence({ rows: [...withoutContact, ...withoutProof], confirm: true }) };
 };
 
 /* ------------------------------------------------------------ first screen */
