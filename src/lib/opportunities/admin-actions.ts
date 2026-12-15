@@ -21,8 +21,8 @@ import {
   type AdminRow,
   type Funnel,
 } from "./service";
-import { daysKey, DAILY_LIMIT_KEY, ENABLED_KEY, kindKey, MAX_DAILY_LIMIT, MAX_DAYS, MAX_MIN_AGE_DAYS, MAX_PRICE_EUROS, MAX_RUN_CAP_CENTS, MIN_AGE_KEY, priceKey, RUN_CAP_KEY, type OpportunitySettings } from "./settings";
-import { afterMobilePathOf, isOpportunityKind } from "./shared";
+import { AUTOMATIC_KEY, daysKey, DAILY_LIMIT_KEY, ENABLED_KEY, kindKey, MAX_DAILY_LIMIT, MAX_DAYS, MAX_MIN_AGE_DAYS, MAX_PRICE_EUROS, MAX_RUN_CAP_CENTS, MIN_AGE_KEY, priceKey, RUN_CAP_KEY, type OpportunitySettings } from "./settings";
+import { isOpportunityKind, picturePathsOf } from "./shared";
 import { lastAutomaticScan, planTodaysScans, queueTodaysScans } from "./today";
 
 /**
@@ -93,7 +93,7 @@ export async function regenerateOpportunity(id: string): Promise<Result> {
   await audit(admin.email, "opportunity.regenerated", row.id, `Regenerated a ${row.kind} opportunity`, { websiteId: row.websiteId, kind: row.kind, headline: row.headline }, row.organizationId);
   const removed = await removeForRegenerate(row.id);
   if (!removed) return { ok: false, error: "That opportunity no longer exists." };
-  await deleteSiteIntelImages([row.beforeDesktopPath, row.beforeMobilePath, row.afterPath, afterMobilePathOf(row)].filter((path): path is string => Boolean(path))).catch(() => false);
+  await deleteSiteIntelImages(picturePathsOf(row)).catch(() => false);
   await queueJob({ name: "opportunities/website.scan", data: { websiteId: row.websiteId, trigger: "admin" } });
   revalidatePath(PATH);
   return { ok: true };
@@ -166,6 +166,7 @@ export async function markOpportunityFixed(id: string): Promise<Result> {
 
 export type SettingChange =
   | { setting: "enabled"; value: boolean }
+  | { setting: "automatic"; value: boolean }
   | { setting: "kind"; kind: string; value: boolean }
   | { setting: "price"; kind: string; euros: number | null; days: number | null }
   | { setting: "daily_limit"; value: number | null }
@@ -182,6 +183,10 @@ export async function saveOpportunitySetting(change: SettingChange): Promise<Res
     case "enabled":
       await writeOpportunitySetting(ENABLED_KEY, change.value ? 1 : 0, admin.email);
       summary = `Website opportunities: ${before.enabled ? "on" : "off"} -> ${change.value ? "on" : "off"}`;
+      break;
+    case "automatic":
+      await writeOpportunitySetting(AUTOMATIC_KEY, change.value ? 1 : 0, admin.email);
+      summary = `Automatic scans for customers: ${before.automatic ? "on" : "off"} -> ${change.value ? "on" : "off"}`;
       break;
     case "kind":
       if (!isOpportunityKind(change.kind)) return { ok: false, error: "Unknown kind." };

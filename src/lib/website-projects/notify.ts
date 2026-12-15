@@ -25,8 +25,10 @@ export type AdminProjectEvent = {
   credits?: number;
   projectName?: string;
   projectId?: string;
-  /** The customer's words (a message, a file name, review feedback), quoted. */
+  /** The customer's words (their brief, a message, review feedback), quoted. */
   excerpt?: string | null;
+  /** A file the customer shared (stage "message"): named in the email's line, never quoted as if they wrote it. */
+  fileName?: string | null;
 };
 
 const EXCERPT = 600;
@@ -48,12 +50,19 @@ export function composeAdminEmail(event: AdminProjectEvent, workspaceName: strin
       line: `${who} paid ${event.credits} credits: ${event.kindLabel}.`,
       next: "Start the work, share progress in the chat, and complete the handover when it is done.",
     },
-    message: {
-      heading: "New message from a client",
-      subject: `New message: ${who}`,
-      line: `${who} wrote in their ${event.kindLabel.toLowerCase()} project.`,
-      next: "Reply in the project chat.",
-    },
+    message: event.fileName
+      ? {
+          heading: "New file from a client",
+          subject: `New file: ${who}`,
+          line: `${who} shared a file in their ${event.kindLabel.toLowerCase()} project: ${event.fileName}`,
+          next: "Open the project chat to see it.",
+        }
+      : {
+          heading: "New message from a client",
+          subject: `New message: ${who}`,
+          line: `${who} wrote in their ${event.kindLabel.toLowerCase()} project.`,
+          next: "Reply in the project chat.",
+        },
     approved: {
       heading: "Review approved",
       subject: `Approved: ${who}`,

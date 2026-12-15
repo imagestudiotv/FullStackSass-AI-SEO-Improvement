@@ -427,6 +427,20 @@ describe("messages and emails", () => {
     }
   });
 
+  it("says a client shared a file, and quotes only what they wrote (15 Dec)", () => {
+    const event = { organizationId: "o", kindLabel: "Website improvements", stage: "message" as const, projectName: "A", projectId: "p", fileName: "menu <1>.pdf" };
+    const composed = composeAdminEmail({ ...event, excerpt: null }, "W");
+    expect(composed.subject).toBe("New file: A (W)");
+    expect(composed.text).toContain("A (W) shared a file in their website improvements project: menu <1>.pdf");
+    expect(composed.html).not.toContain("<blockquote");
+    expect(composed.html).not.toContain("<1>");
+    expect(composeAdminEmail({ ...event, excerpt: "Our new menu" }, "W").html).toContain("Our new menu</blockquote>");
+    // The request itself carries the brief, cut to a readable length.
+    const requested = composeAdminEmail({ ...event, stage: "requested", fileName: null, excerpt: "b".repeat(900) }, "W");
+    expect(requested.text).toContain(`${"b".repeat(599)}…`);
+    expect(requested.text).not.toContain("b".repeat(600));
+  });
+
   it("starting through the workspace action uses the caller's own workspace", async () => {
     const mine = await workspace();
     state.org = { orgId: mine.organizationId, userId: mine.userId };
@@ -471,6 +485,27 @@ describe("files", () => {
     state.stored.set(bigFile.storagePath, MAX_PROJECT_FILE_BYTES + 5);
     expect(await finishUpload(mine, big.fileId)).toMatchObject({ ok: false, code: "fileSize" });
     expect(await test.db.select().from(websiteProjectFiles).where(eq(websiteProjectFiles.id, big.fileId))).toEqual([]);
+  });
+
+  it("emails the team once for a file a client shares, and not for one RepGet adds (quiet)", async () => {
+    const mine = await workspace();
+    const id = await opened(mine);
+    expect(emailsTo("admin@repget.test").at(-1)?.subject).toContain("New request");
+    const upload = async (name: string, options?: { quiet?: boolean }) => {
+      const prepared = await prepareUpload(mine, id, { name, type: "image/jpeg", size: 100 });
+      if (!prepared.ok) throw new Error("prepare failed");
+      const [file] = await test.db.select().from(websiteProjectFiles).where(eq(websiteProjectFiles.id, prepared.fileId));
+      state.stored.set(file.storagePath, 100);
+      sendEmail.mockClear();
+      expect((await finishUpload(mine, prepared.fileId, options)).ok).toBe(true);
+      return emailsTo("admin@repget.test");
+    };
+    expect(await upload("improvement-preview.jpg", { quiet: true })).toEqual([]);
+    const sent = await upload("photo.jpg");
+    expect(sent).toHaveLength(1);
+    expect(sent[0].subject).toContain("New file");
+    // Both are in the conversation.
+    expect((await getClientProject(mine.organizationId, id))?.messages.filter((message) => message.kind === "file")).toHaveLength(2);
   });
 
   it("deletes stored files six months after the project ended, and unfinished uploads after a day", async () => {

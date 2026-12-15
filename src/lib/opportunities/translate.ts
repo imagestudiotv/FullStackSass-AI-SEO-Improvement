@@ -52,8 +52,8 @@ export type TranslateOutcome =
 
 /** A translation waits this long at most: past it the page shows the original words. */
 export const TRANSLATE_TIMEOUT_MS = 20_000;
-/** The most opportunities translated for one page view (the selected one and the three "more" cards). */
-export const MAX_TRANSLATIONS_PER_VIEW = 4;
+/** The most opportunities translated for one page view: every problem a scan saves (detect/rules.ts MAX_PROBLEMS). */
+export const MAX_TRANSLATIONS_PER_VIEW = 8;
 
 export function sourceText(row: TranslatableRow): OpportunityText {
   return {

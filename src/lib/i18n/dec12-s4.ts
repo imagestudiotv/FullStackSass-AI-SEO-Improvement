@@ -21,8 +21,6 @@ export type ImprovementsCopy = {
     cta: string;
     remind: string;
     dismiss: string;
-    before: string;
-    after: string;
     remindedToast: string;
     dismissedToast: string;
     error: string;
@@ -32,8 +30,6 @@ export type ImprovementsCopy = {
     title: string;
     description: string;
     found: string;
-    problem: string;
-    solution: string;
     benefits: string;
     primary: string;
     ask: string;
@@ -45,8 +41,6 @@ export type ImprovementsCopy = {
     priceDays: string;
     requested: string;
     openConversation: string;
-    more: string;
-    moreEmpty: string;
     customTitle: string;
     customBody: string;
     customName: string;
@@ -64,15 +58,8 @@ export type ImprovementsCopy = {
     askSend: string;
     cancel: string;
     opening: string;
-    slider: string;
-    sliderHint: string;
-    beforeLabel: string;
-    afterLabel: string;
-    desktop: string;
-    phone: string;
     previewOnly: string;
     ribbon: string;
-    marker: string;
     page: string;
     errors: { generic: string; notFound: string; owner: string; tooShort: string };
   };
@@ -112,8 +99,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       cta: "See the improvement",
       remind: "Remind me later",
       dismiss: "Not interested",
-      before: "Before",
-      after: "After",
       remindedToast: "We will remind you in 7 days.",
       dismissedToast: "Got it. We will not show this one again.",
       error: "That did not work. Please try again.",
@@ -123,8 +108,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       title: "Website improvements",
       description: "{domain} · Personalised improvements found by RepGet",
       found: "Found on {date}",
-      problem: "What we noticed",
-      solution: "What we would do",
       benefits: "What you get",
       primary: "I want this on my website",
       ask: "Ask a question",
@@ -136,8 +119,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       priceDays: "From €{price} · delivered in {days} days",
       requested: "You asked for this improvement. Our team replies in your conversation.",
       openConversation: "Open the conversation",
-      more: "More improvements for {domain}",
-      moreEmpty: "No other improvements right now.",
       customTitle: "Something else in mind?",
       customBody: "Tell us what you would like to change on {domain}. Our team replies in a private conversation here, with a quote.",
       customName: "Custom improvement",
@@ -155,15 +136,8 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       askSend: "Send question",
       cancel: "Cancel",
       opening: "Opening your conversation…",
-      slider: "Before and after comparison",
-      sliderHint: "Drag, or use the arrow keys, to compare",
-      beforeLabel: "Before",
-      afterLabel: "After",
-      desktop: "On a computer",
-      phone: "On a phone",
       previewOnly: "Preview of the improvement",
       ribbon: "Preview",
-      marker: "{thing} goes here",
       page: "Page",
       errors: {
         generic: "That did not work. Please try again.",
@@ -210,8 +184,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       cta: "Ver la mejora",
       remind: "Recordármelo más tarde",
       dismiss: "No me interesa",
-      before: "Antes",
-      after: "Después",
       remindedToast: "Se lo recordaremos dentro de 7 días.",
       dismissedToast: "Entendido. No volveremos a mostrar esta.",
       error: "No ha funcionado. Inténtelo de nuevo.",
@@ -221,8 +193,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       title: "Mejoras para su web",
       description: "{domain} · Mejoras personalizadas encontradas por RepGet",
       found: "Encontrada el {date}",
-      problem: "Lo que hemos visto",
-      solution: "Lo que haríamos",
       benefits: "Lo que usted gana",
       primary: "Quiero esto en mi web",
       ask: "Hacer una pregunta",
@@ -234,8 +204,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       priceDays: "Desde {price} € · entrega en {days} días",
       requested: "Ha solicitado esta mejora. Nuestro equipo le responde en su conversación.",
       openConversation: "Abrir la conversación",
-      more: "Más mejoras para {domain}",
-      moreEmpty: "No hay otras mejoras por ahora.",
       customTitle: "¿Tiene otra idea?",
       customBody: "Cuéntenos qué le gustaría cambiar en {domain}. Nuestro equipo le responde aquí, en una conversación privada, con un presupuesto.",
       customName: "Mejora a medida",
@@ -253,15 +221,8 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       askSend: "Enviar pregunta",
       cancel: "Cancelar",
       opening: "Abriendo su conversación…",
-      slider: "Comparación antes y después",
-      sliderHint: "Arrastre, o use las flechas del teclado, para comparar",
-      beforeLabel: "Antes",
-      afterLabel: "Después",
-      desktop: "En un ordenador",
-      phone: "En un móvil",
       previewOnly: "Vista previa de la mejora",
       ribbon: "Vista previa",
-      marker: "Aquí va: {thing}",
       page: "Página",
       errors: {
         generic: "No ha funcionado. Inténtelo de nuevo.",
@@ -308,8 +269,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       cta: "Voir l'amélioration",
       remind: "Me le rappeler plus tard",
       dismiss: "Pas intéressé",
-      before: "Avant",
-      after: "Après",
       remindedToast: "Nous vous le rappellerons dans 7 jours.",
       dismissedToast: "C'est noté. Nous ne la montrerons plus.",
       error: "Cela n'a pas fonctionné. Veuillez réessayer.",
@@ -319,8 +278,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       title: "Améliorations de votre site",
       description: "{domain} · Des améliorations personnalisées trouvées par RepGet",
       found: "Trouvée le {date}",
-      problem: "Ce que nous avons remarqué",
-      solution: "Ce que nous ferions",
       benefits: "Ce que vous y gagnez",
       primary: "Je veux ceci sur mon site",
       ask: "Poser une question",
@@ -332,8 +289,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       priceDays: "À partir de {price} € · livré en {days} jours",
       requested: "Vous avez demandé cette amélioration. Notre équipe vous répond dans votre conversation.",
       openConversation: "Ouvrir la conversation",
-      more: "Autres améliorations pour {domain}",
-      moreEmpty: "Aucune autre amélioration pour le moment.",
       customTitle: "Vous avez une autre idée ?",
       customBody: "Dites-nous ce que vous aimeriez changer sur {domain}. Notre équipe vous répond ici, dans une conversation privée, avec un devis.",
       customName: "Amélioration sur mesure",
@@ -351,15 +306,8 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       askSend: "Envoyer la question",
       cancel: "Annuler",
       opening: "Ouverture de votre conversation…",
-      slider: "Comparaison avant et après",
-      sliderHint: "Faites glisser, ou utilisez les flèches du clavier, pour comparer",
-      beforeLabel: "Avant",
-      afterLabel: "Après",
-      desktop: "Sur un ordinateur",
-      phone: "Sur un mobile",
       previewOnly: "Aperçu de l'amélioration",
       ribbon: "Aperçu",
-      marker: "Ici : {thing}",
       page: "Page",
       errors: {
         generic: "Cela n'a pas fonctionné. Veuillez réessayer.",
@@ -406,8 +354,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       cta: "Vedi il miglioramento",
       remind: "Ricordamelo più tardi",
       dismiss: "Non mi interessa",
-      before: "Prima",
-      after: "Dopo",
       remindedToast: "Glielo ricorderemo tra 7 giorni.",
       dismissedToast: "Ricevuto. Non lo mostreremo più.",
       error: "Non ha funzionato. Riprovi.",
@@ -417,8 +363,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       title: "Miglioramenti del sito",
       description: "{domain} · Miglioramenti personalizzati trovati da RepGet",
       found: "Trovato il {date}",
-      problem: "Cosa abbiamo notato",
-      solution: "Cosa faremmo",
       benefits: "Cosa ottiene",
       primary: "Voglio questo sul mio sito",
       ask: "Fai una domanda",
@@ -430,8 +374,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       priceDays: "Da {price} € · consegna in {days} giorni",
       requested: "Ha richiesto questo miglioramento. Il nostro team le risponde nella conversazione.",
       openConversation: "Apri la conversazione",
-      more: "Altri miglioramenti per {domain}",
-      moreEmpty: "Nessun altro miglioramento al momento.",
       customTitle: "Ha in mente qualcos'altro?",
       customBody: "Ci dica cosa vorrebbe cambiare su {domain}. Il nostro team le risponde qui, in una conversazione privata, con un preventivo.",
       customName: "Miglioramento su misura",
@@ -449,15 +391,8 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       askSend: "Invia la domanda",
       cancel: "Annulla",
       opening: "Apertura della conversazione…",
-      slider: "Confronto prima e dopo",
-      sliderHint: "Trascini, o usi le frecce della tastiera, per confrontare",
-      beforeLabel: "Prima",
-      afterLabel: "Dopo",
-      desktop: "Su un computer",
-      phone: "Su uno smartphone",
       previewOnly: "Anteprima del miglioramento",
       ribbon: "Anteprima",
-      marker: "Qui: {thing}",
       page: "Pagina",
       errors: {
         generic: "Non ha funzionato. Riprovi.",
@@ -504,8 +439,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       cta: "Verbesserung ansehen",
       remind: "Später erinnern",
       dismiss: "Kein Interesse",
-      before: "Vorher",
-      after: "Nachher",
       remindedToast: "Wir erinnern Sie in 7 Tagen daran.",
       dismissedToast: "Verstanden. Wir zeigen diese nicht mehr an.",
       error: "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
@@ -515,8 +448,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       title: "Website-Verbesserungen",
       description: "{domain} · Persönliche Verbesserungen, gefunden von RepGet",
       found: "Gefunden am {date}",
-      problem: "Was uns aufgefallen ist",
-      solution: "Was wir tun würden",
       benefits: "Was Sie davon haben",
       primary: "Das möchte ich auf meiner Website",
       ask: "Eine Frage stellen",
@@ -528,8 +459,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       priceDays: "Ab {price} € · geliefert in {days} Tagen",
       requested: "Sie haben diese Verbesserung angefragt. Unser Team antwortet Ihnen in Ihrem Gespräch.",
       openConversation: "Gespräch öffnen",
-      more: "Weitere Verbesserungen für {domain}",
-      moreEmpty: "Im Moment keine weiteren Verbesserungen.",
       customTitle: "Haben Sie etwas anderes im Sinn?",
       customBody: "Sagen Sie uns, was Sie auf {domain} ändern möchten. Unser Team antwortet Ihnen hier in einem privaten Gespräch, mit einem Angebot.",
       customName: "Individuelle Verbesserung",
@@ -547,15 +476,8 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       askSend: "Frage senden",
       cancel: "Abbrechen",
       opening: "Ihr Gespräch wird geöffnet…",
-      slider: "Vorher-Nachher-Vergleich",
-      sliderHint: "Ziehen Sie, oder nutzen Sie die Pfeiltasten, um zu vergleichen",
-      beforeLabel: "Vorher",
-      afterLabel: "Nachher",
-      desktop: "Am Computer",
-      phone: "Auf dem Handy",
       previewOnly: "Vorschau der Verbesserung",
       ribbon: "Vorschau",
-      marker: "Hier kommt hin: {thing}",
       page: "Seite",
       errors: {
         generic: "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
@@ -605,8 +527,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       cta: "Vedeți îmbunătățirea",
       remind: "Amintiți-mi mai târziu",
       dismiss: "Nu mă interesează",
-      before: "Înainte",
-      after: "După",
       remindedToast: "Vă vom aminti peste 7 zile.",
       dismissedToast: "Am înțeles. Nu o vom mai afișa.",
       error: "Nu a funcționat. Vă rugăm să încercați din nou.",
@@ -616,8 +536,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       title: "Îmbunătățiri pentru site",
       description: "{domain} · Îmbunătățiri personalizate găsite de RepGet",
       found: "Găsită pe {date}",
-      problem: "Ce am observat",
-      solution: "Ce am face",
       benefits: "Ce câștigați",
       primary: "Vreau asta pe site-ul meu",
       ask: "Puneți o întrebare",
@@ -629,8 +547,6 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       priceDays: "De la {price} € · livrare în {days} zile",
       requested: "Ați cerut această îmbunătățire. Echipa noastră vă răspunde în conversația dumneavoastră.",
       openConversation: "Deschideți conversația",
-      more: "Alte îmbunătățiri pentru {domain}",
-      moreEmpty: "Nicio altă îmbunătățire deocamdată.",
       customTitle: "Aveți altceva în minte?",
       customBody: "Spuneți-ne ce ați dori să schimbați pe {domain}. Echipa noastră vă răspunde aici, într-o conversație privată, cu o ofertă de preț.",
       customName: "Îmbunătățire personalizată",
@@ -648,15 +564,8 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       askSend: "Trimiteți întrebarea",
       cancel: "Anulați",
       opening: "Se deschide conversația…",
-      slider: "Comparație înainte și după",
-      sliderHint: "Trageți, sau folosiți săgețile tastaturii, pentru a compara",
-      beforeLabel: "Înainte",
-      afterLabel: "După",
-      desktop: "Pe un computer",
-      phone: "Pe un telefon",
       previewOnly: "Previzualizarea îmbunătățirii",
       ribbon: "Previzualizare",
-      marker: "Aici: {thing}",
       page: "Pagina",
       errors: {
         generic: "Nu a funcționat. Vă rugăm să încercați din nou.",
@@ -683,76 +592,75 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
   },
 };
 
-/** The email (lifecycle kind "website_opportunity"), merged into LIFECYCLE_COPY like the Network's. */
+/**
+ * The email (lifecycle kind "website_opportunity"), merged into LIFECYCLE_COPY
+ * like the Network's. Daniel, 15 Dec: "a clean email" - one problem, its
+ * proof (the words around it are in improvement-proof.ts) and one button.
+ */
 export type OpportunityEmailCopy = {
-  website_opportunity: { subject: string; heading: string; preheader: string; intro: string; solution: string; picture: string; button: string };
+  /** more: {count} further lines of the proof, left out of the email. */
+  website_opportunity: { subject: string; preheader: string; intro: string; more: string; solution: string; button: string };
 };
 
 export const OPPORTUNITY_EMAIL_COPY: Record<Locale, OpportunityEmailCopy> = {
   en: {
     website_opportunity: {
       subject: "{headline}",
-      heading: "An improvement for {domain}",
-      preheader: "A personal idea for {domain}, with a preview on your own website.",
-      intro: "We looked at {domain} and found something that could win you more customers.",
-      solution: "What we would do: {solution}",
-      picture: "A preview on your own website:",
-      button: "See the improvement",
+      preheader: "{problem}",
+      intro: "We looked at {domain} the way your visitors see it, and found this:",
+      more: "And {count} more, shown in your dashboard.",
+      solution: "How we fix it",
+      button: "See the proof and the fix",
     },
   },
   es: {
     website_opportunity: {
       subject: "{headline}",
-      heading: "Una mejora para {domain}",
-      preheader: "Una idea personal para {domain}, con una vista previa en su propia web.",
-      intro: "Hemos revisado {domain} y hemos encontrado algo que podría traerle más clientes.",
-      solution: "Lo que haríamos: {solution}",
-      picture: "Una vista previa en su propia web:",
-      button: "Ver la mejora",
+      preheader: "{problem}",
+      intro: "Hemos visto {domain} como lo ven sus visitantes y hemos encontrado esto:",
+      more: "Y {count} más, en su panel.",
+      solution: "Cómo lo solucionamos",
+      button: "Ver la prueba y la solución",
     },
   },
   fr: {
     website_opportunity: {
       subject: "{headline}",
-      heading: "Une amélioration pour {domain}",
-      preheader: "Une idée personnelle pour {domain}, avec un aperçu sur votre propre site.",
-      intro: "Nous avons examiné {domain} et trouvé quelque chose qui pourrait vous apporter plus de clients.",
-      solution: "Ce que nous ferions : {solution}",
-      picture: "Un aperçu sur votre propre site :",
-      button: "Voir l'amélioration",
+      preheader: "{problem}",
+      intro: "Nous avons regardé {domain} comme le voient vos visiteurs, et voici ce que nous avons trouvé :",
+      more: "Et {count} de plus, dans votre tableau de bord.",
+      solution: "Comment nous le corrigeons",
+      button: "Voir la preuve et la solution",
     },
   },
   it: {
     website_opportunity: {
       subject: "{headline}",
-      heading: "Un miglioramento per {domain}",
-      preheader: "Un'idea personale per {domain}, con un'anteprima sul suo sito.",
-      intro: "Abbiamo esaminato {domain} e trovato qualcosa che potrebbe portarle più clienti.",
-      solution: "Cosa faremmo: {solution}",
-      picture: "Un'anteprima sul suo sito:",
-      button: "Vedi il miglioramento",
+      preheader: "{problem}",
+      intro: "Abbiamo guardato {domain} come lo vedono i suoi visitatori e abbiamo trovato questo:",
+      more: "E altri {count}, nella sua dashboard.",
+      solution: "Come lo risolviamo",
+      button: "Veda la prova e la soluzione",
     },
   },
   de: {
     website_opportunity: {
       subject: "{headline}",
-      heading: "Eine Verbesserung für {domain}",
-      preheader: "Eine persönliche Idee für {domain}, mit einer Vorschau auf Ihrer eigenen Website.",
-      intro: "Wir haben uns {domain} angesehen und etwas gefunden, das Ihnen mehr Kunden bringen könnte.",
-      solution: "Was wir tun würden: {solution}",
-      picture: "Eine Vorschau auf Ihrer eigenen Website:",
-      button: "Verbesserung ansehen",
+      preheader: "{problem}",
+      intro: "Wir haben uns {domain} so angesehen, wie Ihre Besucher es sehen, und Folgendes gefunden:",
+      more: "Und {count} weitere, in Ihrem Dashboard.",
+      solution: "So beheben wir es",
+      button: "Nachweis und Lösung ansehen",
     },
   },
   ro: {
     website_opportunity: {
       subject: "{headline}",
-      heading: "O îmbunătățire pentru {domain}",
-      preheader: "O idee personală pentru {domain}, cu o previzualizare pe propriul site.",
-      intro: "Am analizat {domain} și am găsit ceva care v-ar putea aduce mai mulți clienți.",
-      solution: "Ce am face: {solution}",
-      picture: "O previzualizare pe propriul site:",
-      button: "Vedeți îmbunătățirea",
+      preheader: "{problem}",
+      intro: "Am privit {domain} așa cum îl văd vizitatorii dumneavoastră și am găsit următorul lucru:",
+      more: "Și încă {count}, în panoul dumneavoastră.",
+      solution: "Cum rezolvăm",
+      button: "Vedeți dovada și soluția",
     },
   },
 };

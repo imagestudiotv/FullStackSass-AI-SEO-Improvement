@@ -35,6 +35,8 @@ export type ScreenshotRequest = {
   styles?: string;
   /** JavaScript run in the page before the capture (insert a section, draw a box, scroll). */
   scripts?: string;
+  /** Take the picture although the website answers with an error (404, 500): the picture IS the error page. */
+  allowErrorPage?: boolean;
   /** Seconds for the whole capture; ScreenshotOne allows up to 90 for a synchronous call. */
   timeoutSeconds?: number;
 };
@@ -102,6 +104,8 @@ function screenshotOneParams(request: ScreenshotRequest, accessKey: string): URL
   params.set("wait_until", "networkidle2");
   params.set("timeout", String(timeout));
   params.set("navigation_timeout", String(Math.min(30, timeout)));
+  // Without it the provider refuses a page that answers 4xx/5xx ("host_returned_error").
+  if (request.allowErrorPage) params.set("ignore_host_errors", "true");
   if (request.styles) params.set("styles", request.styles);
   if (request.scripts) {
     params.set("scripts", request.scripts);

@@ -28,7 +28,7 @@ import { NotAdminError } from "@/lib/admin/guard";
 import { getOpportunitiesAdmin, runTodaysScans, saveOpportunitySetting } from "./admin-actions";
 import { candidatesQuery, recheckOne, scanWebsite, selectToday } from "./run";
 import { adminList, writeOpportunitySetting } from "./service";
-import { DAILY_LIMIT_KEY, ENABLED_KEY, MIN_AGE_KEY } from "./settings";
+import { AUTOMATIC_KEY, DAILY_LIMIT_KEY, ENABLED_KEY, MIN_AGE_KEY } from "./settings";
 import { lastAutomaticScan } from "./today";
 
 let test: TestDb;
@@ -52,6 +52,7 @@ beforeEach(async () => {
   await test.db.delete(schema.jobOutbox);
   await test.db.delete(schema.adminAuditLog);
   await writeOpportunitySetting(ENABLED_KEY, 1, null);
+  await writeOpportunitySetting(AUTOMATIC_KEY, 1, null);
   await writeOpportunitySetting(DAILY_LIMIT_KEY, null, null);
   await writeOpportunitySetting(MIN_AGE_KEY, null, null);
 });
@@ -112,6 +113,14 @@ describe("selectToday", () => {
     expect(await selectToday()).toMatchObject({ websiteIds: [], reason: "missing_keys", missingKeys: ["ANTHROPIC_API_KEY"], eligible: 1 });
     await writeOpportunitySetting(ENABLED_KEY, 0, null);
     expect(await selectToday()).toMatchObject({ websiteIds: [], reason: "disabled", eligible: 1 });
+  });
+
+  it("picks no customer by itself until automatic scans are switched on, with the number due", async () => {
+    await seedOpportunitySite(test.db);
+    expect(await saveOpportunitySetting({ setting: "automatic", value: false })).toEqual({ ok: true });
+    expect(await selectToday()).toMatchObject({ websiteIds: [], reason: "automatic_off", eligible: 1 });
+    expect(await runTodaysScans()).toMatchObject({ ok: true, queued: 0 });
+    expect(await scansQueued()).toEqual([]);
   });
 
   it("waits the administrators' number of days after a website was added, saved and audited", async () => {

@@ -169,17 +169,15 @@ export function canJudge(kind: string, snapshot: SiteSnapshot): boolean {
  * (broken pages, a very slow phone page, a page not built for phones, no way
  * to contact or book) and the evidence for it is solid. Weaker evidence for
  * the same kind weighs less, and the rest - more content, more pages - comes
- * after. One website gets one offer at a time, and a Free website one scan
- * ever, so this order decides what its owner sees (Daniel, 15 Dec: every
+ * after. Every finding is saved and listed, but this order decides which one
+ * its owner sees first and which three are emailed (Daniel, 15 Dec: every
  * first result was "services without a page").
  */
 export const FELT_WEIGHT = 80;
 export const isFelt = (finding: Pick<Finding, "weight">) => finding.weight >= FELT_WEIGHT;
 
-/** What the AI chooses from: services without a page are found on nearly every website, so they are offered only where nothing is felt. */
-export function shortlist(findings: Finding[]): Finding[] {
-  return findings.some(isFelt) ? findings.filter((finding) => isFelt(finding) || finding.kind !== "missing_service_pages") : findings;
-}
+/** The most problems saved per scan: past these nothing is worth its owner's time. */
+export const MAX_PROBLEMS = 8;
 
 /* --------------------------------------------------------------- the rules */
 
@@ -344,14 +342,16 @@ export const isBrokenStatus = (status: number) => status === 404 || status === 4
 
 /** Pages the website links to that do not open (snapshot.ts asks for each again before it counts). */
 export function brokenPagesRule(snapshot: SiteSnapshot): Finding | null {
-  const broken = snapshot.pages.filter((page) => page.statusCode !== null && isBrokenStatus(page.statusCode)).map((page) => page.url).sort();
+  const failing = snapshot.pages.filter((page) => page.statusCode !== null && isBrokenStatus(page.statusCode));
+  const broken = [...new Set(failing.map((page) => page.url))].sort();
   if (broken.length === 0) return null;
   return {
     kind: "broken_pages",
     pageUrl: broken[0],
     weight: Math.min(94, 79 + broken.length * 3),
     evidenceKey: `broken_pages:${broken.slice(0, 20).join("|")}`,
-    evidence: { brokenPages: broken.slice(0, 10), count: broken.length },
+    // The server's own answer per page: the proof its owner sees (proof.ts).
+    evidence: { brokenPages: broken.slice(0, 10), count: broken.length, statuses: Object.fromEntries(failing.filter((page) => broken.slice(0, 10).includes(page.url)).map((page) => [page.url, page.statusCode])) },
   };
 }
 
@@ -367,9 +367,12 @@ export function servicePagesRule(snapshot: SiteSnapshot, home: HomepageFacts | n
       .replace(/[^a-z0-9]+/g, " ");
   const read = snapshot.pages.map((page) => plain(`${safePath(page.url)} ${page.title ?? ""} ${page.h1 ?? ""}`));
   const unread = unreadAddresses(snapshot, home).map(plain);
+  const withPage: string[] = [];
   const missing = services.filter((service) => {
     const words = slugWords(service);
     if (words.length === 0) return false;
+    // Only a page that was READ proves the service has one.
+    if (read.some((page) => words.every((word) => page.includes(word)))) withPage.push(service);
     // A page that names the service's main words, in its address or its heading;
     // of a page known by its address only, one of the words is enough to leave the service alone.
     return !read.some((page) => words.every((word) => page.includes(word))) && !unread.some((page) => words.some((word) => page.includes(word)));
@@ -380,7 +383,7 @@ export function servicePagesRule(snapshot: SiteSnapshot, home: HomepageFacts | n
     pageUrl: snapshot.homepageUrl,
     weight: 58,
     evidenceKey: `missing_service_pages:${missing.map((name) => name.toLowerCase()).sort().join("|")}`,
-    evidence: { services: missing.slice(0, 6), offered: services.length },
+    evidence: { services: missing.slice(0, 6), servicesWithPage: withPage.slice(0, 6), offered: services.length },
   };
 }
 

@@ -7,7 +7,7 @@ import { format, plural } from "@/lib/i18n/format";
 import { newForWebsite, readOpportunitySettings } from "./service";
 import { improvementsHref, IMPROVEMENTS_PATH } from "./shared";
 
-/** `latest`: the newest one nobody has opened, for the bubble by the "Set up" icon. */
+/** `latest`: the biggest one nobody has opened, for the bubble by the "Set up" icon. */
 export type ImprovementsNavState = { enabled: boolean; count: number; latest: { id: string; href: string } | null };
 
 export const IMPROVEMENTS_NAV_OFF: ImprovementsNavState = { enabled: false, count: 0, latest: null };

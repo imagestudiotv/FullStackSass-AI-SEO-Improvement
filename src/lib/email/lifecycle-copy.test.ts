@@ -65,8 +65,9 @@ const SAMPLES: Record<LifecycleKind, LifecycleEmail> = {
     headline: "Your visitors have nowhere to read about you",
     problem: "acme.com has no blog.",
     solution: "A blog section on the homepage.",
-    imageUrl: "https://app.test/api/opportunities/image?id=o1&role=after&token=t",
-    imageAlt: "Before and after",
+    proof: { type: "checks", checks: ["blog_link", "blog_articles"] },
+    pictureUrl: "https://app.test/api/opportunities/image?id=o1&role=proof&token=t",
+    pictureDevice: "mobile",
   },
 };
 
@@ -208,15 +209,62 @@ describe("the Email Autopilot additions (2026-11-11)", () => {
   });
 });
 
-describe("the website improvement email (12 Dec ticket)", () => {
+describe("the website improvement email (15 Dec: one problem, its proof, one button)", () => {
+  type Opportunity = Extract<LifecycleEmail, { kind: "website_opportunity" }>;
+  const sample = SAMPLES.website_opportunity as Opportunity;
+  const context = { locale: "en" as const, name: "Ada", appUrl: "https://app.test", unsubscribeUrl: "https://app.test/unsubscribe/t" };
+  const render = (overrides: Partial<Opportunity> = {}, locale: (typeof LOCALES)[number] = "en") => renderLifecycleEmail({ ...sample, ...overrides }, { ...context, locale });
+
+  it("shows the measured time as two bars, and as sentences in the plain text", () => {
+    const email = render({ proof: { type: "speed", seconds: 6.4, goodSeconds: 2.5 }, pictureUrl: null });
+    expect(email.html).toContain("6.4 s");
+    expect(email.html).toContain("2.5 s");
+    expect(email.html).toContain('width="100%"><tr><td height="10"');
+    expect(email.html).toContain('width="39%"><tr><td height="10"');
+    expect(email.html).toContain("Measured with Google PageSpeed");
+    expect(email.text).toContain("6.4 seconds");
+    expect(email.text).toContain("Measured with Google PageSpeed");
+    // The logo is the only picture left.
+    expect(email.html.match(/<img /g)).toHaveLength(1);
+  });
+
+  it("lists at most five lines and says how many more there are", () => {
+    const pages = Array.from({ length: 10 }, (_, index) => ({ path: `/old-${index}`, status: 404 }));
+    const email = render({ proof: { type: "pages", pages, total: 14 } });
+    expect(email.text).toContain("- /old-4 does not open (error 404)");
+    expect(email.text).not.toContain("/old-5");
+    expect(email.text).toContain("And 9 more");
+    expect(render({ proof: { type: "pages", pages: pages.slice(0, 2), total: 2 } }).text).not.toContain("more, shown");
+    // A sixth line is shown, not counted.
+    const six = render({ proof: { type: "pages", pages: pages.slice(0, 6), total: 6 } }).text;
+    expect(six).toContain("/old-5");
+    expect(six).not.toContain("more, shown");
+  });
+
+  it("keeps a phone picture phone-sized and a computer's wide, and works with neither picture nor proof", () => {
+    expect(render().html).toContain("max-width:240px");
+    expect(render({ pictureDevice: "desktop" }).html).toContain("max-width:450px");
+    const bare = render({ proof: null, pictureUrl: null });
+    expect(bare.text).toContain("acme.com has no blog.");
+    expect(bare.text).toContain("How we fix it\nA blog section on the homepage.");
+  });
+
+  it.each(LOCALES)("never speaks of a before and after, a score or an audit in %s", (locale) => {
+    const email = render({}, locale);
+    expect(email.text).not.toMatch(/before and after|before\/after|score|audit|antes y después|prima e dopo|avant.après|vorher/i);
+    // One button, and its address written out once under it.
+    expect(email.html.match(/improvements\?o=o1/g)).toHaveLength(4);
+  });
+
   it("shows the picture, opens the improvement in the app, and escapes the AI's words", () => {
     const email = renderLifecycleEmail(
-      { ...(SAMPLES.website_opportunity as Extract<LifecycleEmail, { kind: "website_opportunity" }>), headline: "<b>New</b> blog", problem: "Visitors <i>leave</i>." },
+      { ...(SAMPLES.website_opportunity as Extract<LifecycleEmail, { kind: "website_opportunity" }>), headline: "<b>New</b> blog", problem: "Visitors <i>leave</i>.", proof: { type: "services", missing: ["<img src=x>"], have: [] } },
       { locale: "en", name: "Ada", appUrl: "https://app.test", unsubscribeUrl: "https://app.test/unsubscribe/t" },
     );
     expect(email.subject).toContain("New");
-    expect(email.html).toContain('src="https://app.test/api/opportunities/image?id=o1&amp;role=after&amp;token=t"');
-    expect(email.html).toContain('alt="Before and after"');
+    expect(email.html).toContain('src="https://app.test/api/opportunities/image?id=o1&amp;role=proof&amp;token=t"');
+    expect(email.html).toContain('alt="A picture of acme.com, as our check saw it"');
+    expect(email.html).not.toContain("<img src=x>");
     expect(email.text).toContain("https://app.test/websites/w1/improvements?o=o1");
     expect(email.html).not.toContain("<b>New</b>");
     expect(email.html).not.toContain("<i>leave</i>");

@@ -56,7 +56,7 @@ export function pickToday(candidates: Candidate[], now: Date, remaining: number,
 }
 
 /** Why nobody is picked today; null when somebody is. */
-export type NoneReason = "disabled" | "missing_keys" | "limit_reached" | "nobody_eligible";
+export type NoneReason = "disabled" | "automatic_off" | "missing_keys" | "limit_reached" | "nobody_eligible";
 
 /** Today's selection, and what decided it. Read-only to make: the daily job, the admin button and the admin page share it (run.ts selectToday). */
 export type TodaysSelection = {
@@ -81,6 +81,8 @@ export function whyNone(selection: Omit<TodaysSelection, "websiteIds">): string 
       return null;
     case "disabled":
       return "Website opportunities is switched off.";
+    case "automatic_off":
+      return "Automatic scans for customers is switched off: only websites you pick are looked at.";
     case "missing_keys":
       return `Missing keys: ${selection.missingKeys.join(", ")}.`;
     case "limit_reached":
@@ -90,9 +92,58 @@ export function whyNone(selection: Omit<TodaysSelection, "websiteIds">): string 
   }
 }
 
-/** Whether another email may go for this website: at most one every 7 days. */
-export const EMAIL_EVERY_DAYS = 7;
+/* ------------------------------------------------------- the weekly emails */
 
-export function mayEmail(lastEmailAt: Date | null, now: Date): boolean {
-  return !lastEmailAt || now.getTime() - lastEmailAt.getTime() >= EMAIL_EVERY_DAYS * DAY;
+/** At most one email per website every 7 days. */
+export const EMAIL_EVERY_DAYS = 7;
+/** The daily job starts at the same minute, an email leaves minutes after it: without some slack, "weekly" would be every eight days. */
+const EMAIL_SLACK = 6 * 3_600_000;
+/** ... and this many in a row: one scan finds several problems, the owner hears about the biggest three. */
+export const EMAILS_PER_SERIES = 3;
+/** The window the series is counted in. */
+export const SERIES_DAYS = 90;
+
+/** What the email decision reads of one saved problem. */
+export type EmailRow = {
+  id: string;
+  status: string;
+  weight: number;
+  suppressed: boolean;
+  detectedAt: Date;
+  requestedAt: Date | null;
+  dismissedAt: Date | null;
+  snoozedUntil: Date | null;
+  updatedAt: Date;
+};
+
+/** An email already recorded for one of them (lifecycle_emails). "failed" may be tried again. */
+export type EmailRecord = { opportunityId: string; status: string; at: Date };
+
+export type NextEmail = { id: string } | { none: "paced" | "series_done" | "answered" | "remind_later" | "nothing_new" };
+
+/**
+ * The next problem to email one website's owner about (Daniel, 15 Dec: one
+ * email a week, up to three, and stop when the customer answers or says no):
+ * the biggest one nobody has opened and no email has shown. An answer - "I
+ * want this", a question, "Not interested" - given since that problem was
+ * found ends the series; "Remind me later" pauses it.
+ */
+export function nextEmail(rows: EmailRow[], records: EmailRecord[], now: Date): NextEmail {
+  const age = (date: Date) => now.getTime() - date.getTime();
+  // A skipped one (the owner turned tips off) keeps the pace too: it is not tried daily.
+  const settled = records.filter((record) => record.status !== "failed");
+  if (settled.some((record) => age(record.at) < EMAIL_EVERY_DAYS * DAY - EMAIL_SLACK)) return { none: "paced" };
+  if (settled.filter((record) => age(record.at) < SERIES_DAYS * DAY).length >= EMAILS_PER_SERIES) return { none: "series_done" };
+  const shown = new Set(settled.map((record) => record.opportunityId));
+  const waiting = rows
+    .filter((row) => !row.suppressed && (row.status === "ready" || row.status === "notified") && !shown.has(row.id))
+    .sort((a, b) => b.weight - a.weight || a.detectedAt.getTime() - b.detectedAt.getTime());
+  const next = waiting[0];
+  if (!next) return { none: "nothing_new" };
+  if (rows.some((row) => row.status === "snoozed" && row.snoozedUntil && row.snoozedUntil > now)) return { none: "remind_later" };
+  const since = next.detectedAt.getTime();
+  const answered = rows.some((row) =>
+    [row.requestedAt, row.dismissedAt, row.status === "interested" ? row.updatedAt : null].some((date) => date !== null && date.getTime() >= since),
+  );
+  return answered ? { none: "answered" } : { id: next.id };
 }

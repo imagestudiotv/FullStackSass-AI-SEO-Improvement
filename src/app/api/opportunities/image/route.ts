@@ -6,14 +6,15 @@ import { getSession } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
 import { member } from "@/lib/db/schema";
 import { opportunityById } from "@/lib/opportunities/service";
-import { afterMobilePathOf, IMAGE_ROLES, type ImageRole } from "@/lib/opportunities/shared";
+import { afterMobilePathOf, IMAGE_ROLES, proofPictureOf, type ImageRole } from "@/lib/opportunities/shared";
 import { checkImageToken } from "@/lib/opportunities/tokens";
 import { signedSiteIntelUrl } from "@/lib/site-intel/storage";
 
 /**
  * A website improvement's picture (lib/opportunities): the marked-up "before"
  * (desktop), the phone "before", the "after", or a desktop finding's phone
- * "after" (its path in the row's evidence). From the private
+ * "after" (its path in the row's evidence), and since 15 Dec the proof: the
+ * customer's own page as the scan saw it (also in evidence). From the private
  * "site-intel" bucket through a signed link that lives five minutes, for:
  *  - a member of the website's workspace, or an administrator (signed in);
  *  - the email's picture, with its token (lib/opportunities/tokens.ts),
@@ -50,7 +51,7 @@ export async function GET(request: NextRequest) {
   }
   if (!allowed) return new NextResponse("Not found", { status: 404 });
 
-  const path = role === "after" ? row.afterPath : role === "after_mobile" ? afterMobilePathOf(row) : role === "before" ? row.beforeDesktopPath : row.beforeMobilePath;
+  const path = role === "proof" ? (proofPictureOf(row)?.path ?? null) : role === "after" ? row.afterPath : role === "after_mobile" ? afterMobilePathOf(row) : role === "before" ? row.beforeDesktopPath : row.beforeMobilePath;
   const url = path ? await signedSiteIntelUrl(path, 300) : null;
   if (!url) return new NextResponse("Not found", { status: 404 });
   const response = NextResponse.redirect(url, 302);

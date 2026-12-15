@@ -11,13 +11,13 @@ vi.mock("@/lib/ai/client", () => ({
 vi.mock("@/lib/usage", () => ({ llmCostUsd: () => 0.0612 }));
 
 import { DEFAULT_BRAND } from "./detect/brand";
-import { eligibility, mayEmail, pickToday, whyNone, type Candidate } from "./eligibility";
-import { buildPitchPrompt, parsePitch, schemaFor, writePitch, type PitchInput } from "./ai";
+import { eligibility, nextEmail, pickToday, whyNone, type Candidate, type EmailRow } from "./eligibility";
+import { buildPitchPrompt, parsePitch, parsePitches, schemaFor, writePitch, type PitchInput } from "./ai";
 import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
 import { normalizePageUrl, opportunitySignature } from "./signature";
-import { afterMobilePathOf, hasPhonePair, improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS, picturePair } from "./shared";
+import { afterMobilePathOf, improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS, picturePathsOf, proofPictureOf } from "./shared";
 import { escapeHtml, injectionScript, markerScript, previewSpecSchema, sectionCss, sectionHtml, standalonePage } from "./templates";
-import { checkImageToken, checkRenderToken, imageToken, renderToken } from "./tokens";
+import { checkImageToken, imageToken } from "./tokens";
 
 const NOW = new Date("2026-12-12T08:00:00Z");
 const DAY = 86_400_000;
@@ -70,10 +70,53 @@ describe("eligibility", () => {
     expect(pickToday(list, NOW, 0)).toEqual([]);
   });
 
-  it("emails a website at most once every seven days", () => {
-    expect(mayEmail(null, NOW)).toBe(true);
-    expect(mayEmail(new Date(NOW.getTime() - 6 * DAY), NOW)).toBe(false);
-    expect(mayEmail(new Date(NOW.getTime() - 7 * DAY), NOW)).toBe(true);
+});
+
+describe("the weekly emails", () => {
+  const ago = (days: number) => new Date(NOW.getTime() - days * DAY);
+  const row = (id: string, weight: number, overrides: Partial<EmailRow> = {}): EmailRow => ({
+    id,
+    weight,
+    status: "notified",
+    suppressed: false,
+    detectedAt: ago(30),
+    requestedAt: null,
+    dismissedAt: null,
+    snoozedUntil: null,
+    updatedAt: ago(30),
+    ...overrides,
+  });
+  const sent = (opportunityId: string, days: number, status = "sent") => ({ opportunityId, status, at: ago(days) });
+  const three = [row("small", 55), row("big", 90), row("middle", 74)];
+
+  it("starts with the biggest problem, then one a week, biggest first", () => {
+    expect(nextEmail(three, [], NOW)).toEqual({ id: "big" });
+    expect(nextEmail(three, [sent("big", 6)], NOW)).toEqual({ none: "paced" });
+    expect(nextEmail(three, [sent("big", 7)], NOW)).toEqual({ id: "middle" });
+    expect(nextEmail(three, [sent("big", 14), sent("middle", 7)], NOW)).toEqual({ id: "small" });
+  });
+
+  it("stops after three, and when every problem was shown or opened", () => {
+    const four = [...three, row("fourth", 50)];
+    expect(nextEmail(four, [sent("big", 21), sent("middle", 14), sent("small", 7)], NOW)).toEqual({ none: "series_done" });
+    expect(nextEmail([row("big", 90, { status: "viewed" })], [], NOW)).toEqual({ none: "nothing_new" });
+    expect(nextEmail([row("big", 90, { suppressed: true })], [], NOW)).toEqual({ none: "nothing_new" });
+  });
+
+  it("stops when the customer answers or says no, and waits while one is put off", () => {
+    expect(nextEmail([...three, row("asked", 92, { status: "requested", requestedAt: ago(3) })], [], NOW)).toEqual({ none: "answered" });
+    expect(nextEmail([...three, row("no", 92, { status: "dismissed", dismissedAt: ago(3) })], [], NOW)).toEqual({ none: "answered" });
+    expect(nextEmail([...three, row("question", 92, { status: "interested", updatedAt: ago(3) })], [], NOW)).toEqual({ none: "answered" });
+    expect(nextEmail([...three, row("later", 92, { status: "snoozed", snoozedUntil: ago(-4) })], [], NOW)).toEqual({ none: "remind_later" });
+  });
+
+  it("an answer from before the problem was found does not silence a new one", () => {
+    expect(nextEmail([row("new", 80, { detectedAt: ago(1) }), row("old", 92, { status: "requested", detectedAt: ago(40), requestedAt: ago(35) })], [], NOW)).toEqual({ id: "new" });
+  });
+
+  it("tries a failed email again, and keeps the pace after a skipped one", () => {
+    expect(nextEmail(three, [sent("big", 1, "failed")], NOW)).toEqual({ id: "big" });
+    expect(nextEmail(three, [sent("big", 1, "skipped")], NOW)).toEqual({ none: "paced" });
   });
 });
 
@@ -83,6 +126,7 @@ describe("why nobody is picked today", () => {
   it("says nothing when somebody is, and names the cause otherwise", () => {
     expect(whyNone(facts)).toBeNull();
     expect(whyNone({ ...facts, reason: "disabled" })).toContain("switched off");
+    expect(whyNone({ ...facts, reason: "automatic_off" })).toContain("switched off");
     expect(whyNone({ ...facts, reason: "missing_keys", missingKeys: ["ANTHROPIC_API_KEY"] })).toBe("Missing keys: ANTHROPIC_API_KEY.");
     expect(whyNone({ ...facts, reason: "limit_reached", usedToday: 20 })).toContain("20 of 20");
     expect(whyNone({ ...facts, reason: "nobody_eligible", eligible: 0 })).toContain("No website is due");
@@ -93,6 +137,8 @@ describe("settings", () => {
   it("defaults: the feature OFF, every kind on, no price, the default limit and cap", () => {
     const settings = settingsFromRows([]);
     expect(settings.enabled).toBe(false);
+    // Customers are only scanned and emailed by themselves once an administrator says so.
+    expect(settings.automatic).toBe(false);
     expect(OPPORTUNITY_KINDS.every((kind) => settings.kinds[kind])).toBe(true);
     expect(OPPORTUNITY_KINDS.every((kind) => settings.prices[kind] === null)).toBe(true);
     expect(settings.dailyLimit).toBe(DEFAULT_DAILY_LIMIT);
@@ -134,16 +180,6 @@ describe("tokens", () => {
     expect(checkImageToken("opp-1", "before", token)).toBe(false);
     expect(checkImageToken("opp-2", "after", token)).toBe(false);
     expect(checkImageToken("opp-1", "after", `${token}x`)).toBe(false);
-  });
-
-  it("lets the render link live minutes only", () => {
-    const now = NOW.getTime();
-    const expires = Math.floor(now / 1000) + 300;
-    const token = renderToken("opp-1", expires)!;
-    expect(checkRenderToken("opp-1", expires, token, now)).toBe(true);
-    expect(checkRenderToken("opp-1", expires, token, now + 301_000)).toBe(false);
-    const tooFar = Math.floor(now / 1000) + 86_400;
-    expect(checkRenderToken("opp-1", tooFar, renderToken("opp-1", tooFar)!, now)).toBe(false);
   });
 
   it("signs nothing without a secret", () => {
@@ -220,13 +256,21 @@ describe("the AI pitch", () => {
     }
   });
 
-  it("refuses scores, audits, unknown kinds and wrong shapes; 'none' is its own answer", () => {
-    expect(parsePitch({ ...good, headline: "Your website scored 42/100 today" }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
-    expect(parsePitch({ ...good, problem: "Our audit found many problems on your homepage." }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
-    expect(parsePitch(good, ["no_blog"])).toMatchObject({ ok: false, reason: "unusable" });
-    expect(parsePitch({ ...good, benefits: ["Only one"] }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
-    expect(parsePitch({ ...good, headline: "x".repeat(71) }, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
-    expect(parsePitch({ kind: "none" }, ["no_faq"])).toMatchObject({ ok: false, reason: "none" });
+  it("refuses scores, audits, unknown kinds and wrong shapes", () => {
+    expect(parsePitch({ ...good, headline: "Your website scored 42/100 today" }, ["no_faq"])).toMatchObject({ ok: false });
+    expect(parsePitch({ ...good, problem: "Our audit found many problems on your homepage." }, ["no_faq"])).toMatchObject({ ok: false });
+    expect(parsePitch(good, ["no_blog"])).toMatchObject({ ok: false });
+    expect(parsePitch({ ...good, benefits: ["Only one"] }, ["no_faq"])).toMatchObject({ ok: false });
+    expect(parsePitch({ ...good, headline: "x".repeat(71) }, ["no_faq"])).toMatchObject({ ok: false });
+  });
+
+  it("keeps every usable problem, one per kind; a bad entry does not cost the others", () => {
+    const blog = { ...good, kind: "no_blog", headline: "Nothing to read between two visits" };
+    const answer = parsePitches({ problems: [good, { ...blog, benefits: [] }, blog, good, { ...good, kind: "invented" }] }, ["no_faq", "no_blog"]);
+    expect(answer.ok && answer.pitches.map((pitch) => pitch.kind)).toEqual(["no_faq", "no_blog"]);
+    expect(parsePitches({ problems: [] }, ["no_faq"])).toMatchObject({ ok: false, reason: "none" });
+    expect(parsePitches({ problems: [{ ...blog, benefits: [] }] }, ["no_blog"])).toMatchObject({ ok: false, reason: "unusable" });
+    expect(parsePitches(good, ["no_faq"])).toMatchObject({ ok: false, reason: "unusable" });
   });
 
   const input: PitchInput = {
@@ -238,7 +282,7 @@ describe("the AI pitch", () => {
     screenshots: { desktop: { data: Buffer.from("jpg"), contentType: "image/jpeg" }, mobile: null },
   };
 
-  it("marks the faults a visitor feels, strongest first, and keeps services without a page for last", async () => {
+  it("marks the faults a visitor feels, strongest first, and asks for every problem", async () => {
     const prompt = buildPitchPrompt({
       ...input,
       findings: [
@@ -251,14 +295,14 @@ describe("the AI pitch", () => {
     ai.create.mockReset().mockRejectedValue(Object.assign(new Error("bad"), { status: 400 }));
     await writePitch(input);
     const system = ai.create.mock.calls[0][0].system as string;
-    expect(system).toContain("take the first FELT one");
-    expect(system).toContain("Take it only when no other finding holds up");
+    expect(system).toContain("One entry for every finding in the list");
+    expect(system).toContain("never promise a time or a speed after the fix");
     ai.create.mockReset();
   });
 
   it("makes one Opus call at low effort with strict JSON and the screenshot, and records its cost", async () => {
     ai.configured = true;
-    ai.create.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify(good) }], usage: { input_tokens: 4000, output_tokens: 600 } });
+    ai.create.mockResolvedValueOnce({ content: [{ type: "text", text: JSON.stringify({ problems: [good] }) }], usage: { input_tokens: 4000, output_tokens: 600 } });
     const outcome = await writePitch(input);
     expect(ai.create).toHaveBeenCalledTimes(1);
     const request = ai.create.mock.calls[0][0];
@@ -322,79 +366,72 @@ describe("links", () => {
   });
 });
 
-describe("the phone pictures of a desktop finding (15 Dec)", () => {
-  const ok = (name: string) => ({ ok: true as const, image: Buffer.from(name), contentType: "image/jpeg", provider: "fake" });
-  function provider(fail: (request: { device: string; scripts?: string }) => boolean = () => false) {
-    const capture = vi.fn(async (request: { device: string; scripts?: string }) =>
-      fail(request) ? { ok: false as const, reason: "failed" as const, error: `timeout on ${request.device}` } : ok(`${request.device}:${request.scripts}`),
+describe("the proof's pictures (15 Dec)", () => {
+  type Shot = { url: string; device: string; scripts?: string; allowErrorPage?: boolean };
+  const image = (name: string) => ({ image: Buffer.from(name), contentType: "image/jpeg" });
+  function provider(fail: (request: Shot) => boolean = () => false) {
+    const capture = vi.fn(async (request: Shot) =>
+      fail(request) ? { ok: false as const, reason: "failed" as const, error: `timeout on ${request.device}` } : { ok: true as const, ...image("shot"), provider: "fake" },
     );
     return { name: "fake", available: () => true, centsPerCapture: 1, capture };
   }
-  const scripts = { marker: "MARK", inject: "INJECT" };
-  const save = vi.fn(async (name: string) => `w1/o1/${name}.jpg`);
-
-  it("takes the marked before and the injected after on the desktop AND at 390x844, in one go", async () => {
-    const { markedPictures } = await import("./run");
-    const fake = provider();
+  const plan = (kind: (typeof OPPORTUNITY_KINDS)[number], pageUrl = "https://www.example.test/") => ({ kind, pageUrl, homepageUrl: "https://www.example.test/", scripts: { marker: "MARK", inject: "INJECT" } });
+  const plain = { desktop: image("desktop"), mobile: image("mobile") };
+  const save = vi.fn(async (index: number, name: string) => `w1/o${index}/${name}.jpg`);
+  const take = async (plans: ReturnType<typeof plan>[], options: { fake?: ReturnType<typeof provider>; capCents?: number } = {}) => {
+    const { problemPictures } = await import("./run");
+    const fake = options.fake ?? provider();
     const cost = { cents: 2 };
-    const result = await markedPictures({ provider: fake, cost, capCents: 60, url: "https://www.example.test/", device: "desktop", scripts, save });
-    expect(fake.capture).toHaveBeenCalledTimes(4);
-    const calls = fake.capture.mock.calls.map(([request]) => `${request.device}:${request.scripts}`).sort();
-    expect(calls).toEqual(["desktop:INJECT", "desktop:MARK", "mobile:INJECT", "mobile:MARK"]);
-    expect(result).toEqual({ before: "w1/o1/before.jpg", after: "w1/o1/after.jpg", phoneBefore: "w1/o1/before-mobile.jpg", phoneAfter: "w1/o1/after-mobile.jpg", problems: [] });
-    expect(cost.cents).toBe(6);
+    return { results: await problemPictures({ provider: fake, cost, capCents: options.capCents ?? 60, plans, plain, save }), shots: fake.capture.mock.calls.map(([request]) => request), cost };
+  };
+
+  it("photographs the real error page, and draws nothing for it", async () => {
+    const { results, shots } = await take([plan("broken_pages", "https://www.example.test/old-offer")]);
+    expect(shots).toEqual([{ url: "https://www.example.test/old-offer", device: "desktop", allowErrorPage: true }]);
+    expect(results[0]).toEqual({ proof: { path: "w1/o0/proof.jpg", device: "desktop" }, preview: null, problems: [] });
   });
 
-  it("keeps the desktop pictures and records the phone failure on the run", async () => {
-    const { markedPictures } = await import("./run");
-    const fake = provider((request) => request.device === "mobile" && request.scripts === "INJECT");
-    const result = await markedPictures({ provider: fake, cost: { cents: 2 }, capCents: 60, url: "https://www.example.test/", device: "desktop", scripts, save });
-    expect(result.before).toBe("w1/o1/before.jpg");
-    expect(result.after).toBe("w1/o1/after.jpg");
-    expect(result.phoneBefore).toBe("w1/o1/before-mobile.jpg");
-    expect(result.phoneAfter).toBeNull();
-    expect(result.problems).toEqual(["after, phone: timeout on mobile"]);
+  it("marks the missing place on their phone, and shows the new section on a computer", async () => {
+    const { results, shots, cost } = await take([plan("no_contact")]);
+    expect(shots.map((shot) => `${shot.device}:${shot.scripts}`)).toEqual(["mobile:MARK", "desktop:INJECT"]);
+    expect(results[0]).toEqual({ proof: { path: "w1/o0/proof.jpg", device: "mobile" }, preview: "w1/o0/after.jpg", problems: [] });
+    expect(cost.cents).toBe(4);
   });
 
-  it("a phone finding takes its two phone pictures only", async () => {
-    const { markedPictures } = await import("./run");
-    const fake = provider();
-    const result = await markedPictures({ provider: fake, cost: { cents: 2 }, capCents: 60, url: "https://www.example.test/", device: "mobile", scripts, save });
-    expect(fake.capture).toHaveBeenCalledTimes(2);
-    expect(fake.capture.mock.calls.every(([request]) => request.device === "mobile")).toBe(true);
-    expect(result.phoneAfter).toBeNull();
+  it("uses the phone picture already taken for a slow page: no second capture", async () => {
+    const { results, shots } = await take([plan("slow_mobile")]);
+    expect(shots).toEqual([]);
+    expect(results[0]).toEqual({ proof: { path: "w1/o0/proof.jpg", device: "mobile" }, preview: null, problems: [] });
   });
 
-  it("puts the desktop pair first when the cost cap leaves room for two captures only", async () => {
-    const { markedPictures } = await import("./run");
-    const fake = provider();
-    const result = await markedPictures({ provider: fake, cost: { cents: 2 }, capCents: 5, url: "https://www.example.test/", device: "desktop", scripts, save });
-    expect(fake.capture).toHaveBeenCalledTimes(2);
-    expect(result.after).toBe("w1/o1/after.jpg");
-    expect(result.problems).toEqual(["phone: skipped, run cost cap"]);
+  it("falls back to the plain phone picture, never for an error page, and says what failed", async () => {
+    const fake = provider((request) => request.scripts !== "INJECT");
+    const { results } = await take([plan("no_contact"), plan("broken_pages", "https://www.example.test/x")], { fake });
+    expect(results[0]).toMatchObject({ proof: { device: "mobile" }, problems: ["proof: timeout on mobile"] });
+    expect(results[1]).toEqual({ proof: null, preview: null, problems: ["proof: timeout on desktop"] });
   });
 
-  it("serves the phone after only from this opportunity's own folder", () => {
+  it("stays within the cost cap, the biggest problem's pictures first", async () => {
+    const { results, shots, cost } = await take([plan("no_contact"), plan("no_faq")], { capCents: 5 });
+    expect(shots).toHaveLength(3);
+    expect(cost.cents).toBe(5);
+    expect(results[0].problems).toEqual([]);
+    expect(results[1].proof).not.toBeNull();
+    expect(results[1].problems).toEqual(["preview: skipped, run cost cap"]);
+  });
+
+  it("serves a picture only from this opportunity's own folder", () => {
     const row = { id: "o1", websiteId: "w1" };
     expect(afterMobilePathOf({ ...row, evidence: { afterMobilePath: "w1/o1/after-mobile.jpg" } })).toBe("w1/o1/after-mobile.jpg");
-    expect(afterMobilePathOf({ ...row, evidence: { afterMobilePath: "w2/o9/after.jpg" } })).toBeNull();
-    expect(afterMobilePathOf({ ...row, evidence: { afterMobilePath: "w1/o1/../../w2/o9/after.jpg" } })).toBeNull();
-    expect(afterMobilePathOf({ ...row, evidence: {} })).toBeNull();
-    expect(afterMobilePathOf({ ...row, evidence: null })).toBeNull();
-  });
-
-  it("compares each device with its own pair, and offers the phone only when both phone pictures exist", () => {
-    const view = { kind: "no_faq" as const, before: "/b", beforeMobile: "/bm", after: "/a", afterMobile: "/am" };
-    expect(picturePair(view, "desktop")).toEqual({ before: "/b", after: "/a" });
-    expect(picturePair(view, "mobile")).toEqual({ before: "/bm", after: "/am" });
-    expect(hasPhonePair(view)).toBe(true);
-    // An older scan: a plain phone picture but no phone "after" -> desktop only.
-    expect(hasPhonePair({ ...view, afterMobile: null })).toBe(false);
-    expect(hasPhonePair({ ...view, beforeMobile: null })).toBe(false);
-    // A phone finding: one pair, on the phone, no switch.
-    const phone = { kind: "mobile_issues" as const, before: "/plain-desktop", beforeMobile: "/bm", after: "/a-phone", afterMobile: null };
-    expect(picturePair(phone, "mobile")).toEqual({ before: "/bm", after: "/a-phone" });
-    expect(hasPhonePair(phone)).toBe(false);
+    expect(proofPictureOf({ ...row, evidence: { proofPicture: { path: "w1/o1/proof.jpg", device: "mobile" } } })).toEqual({ path: "w1/o1/proof.jpg", device: "mobile" });
+    for (const path of ["w2/o9/proof.jpg", "w1/o1/../../w2/o9/proof.jpg", 7, null]) {
+      expect(proofPictureOf({ ...row, evidence: { proofPicture: { path } } })).toBeNull();
+      expect(afterMobilePathOf({ ...row, evidence: { afterMobilePath: path } })).toBeNull();
+    }
+    expect(proofPictureOf({ ...row, evidence: null })).toBeNull();
+    expect(proofPictureOf({ ...row, evidence: { proofPicture: "w1/o1/proof.jpg" } })).toBeNull();
+    const evidence = { proofPicture: { path: "w1/o1/proof.jpg" }, afterMobilePath: "w1/o1/am.jpg" };
+    expect(picturePathsOf({ ...row, evidence, beforeDesktopPath: "w1/o1/b.jpg", beforeMobilePath: null, afterPath: "w1/o1/a.jpg" })).toEqual(["w1/o1/b.jpg", "w1/o1/a.jpg", "w1/o1/am.jpg", "w1/o1/proof.jpg"]);
   });
 });
 

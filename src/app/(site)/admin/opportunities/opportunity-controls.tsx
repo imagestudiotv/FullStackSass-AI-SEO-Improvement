@@ -53,7 +53,7 @@ export function SettingSwitch({
   confirmOff,
 }: {
   label: string;
-  setting: "enabled" | "kind";
+  setting: "enabled" | "automatic" | "kind";
   kind?: string;
   checked: boolean;
   confirmOn?: string;
@@ -66,7 +66,7 @@ export function SettingSwitch({
     const question = next ? confirmOn : confirmOff;
     if (question && !window.confirm(question)) return;
     setOn(next);
-    const change: SettingChange = setting === "enabled" ? { setting, value: next } : { setting, kind: kind ?? "", value: next };
+    const change: SettingChange = setting !== "kind" ? { setting, value: next } : { setting, kind: kind ?? "", value: next };
     run(() => saveOpportunitySetting(change), `${label}: ${next ? "on" : "off"}`, () => setOn(!next));
   }
 

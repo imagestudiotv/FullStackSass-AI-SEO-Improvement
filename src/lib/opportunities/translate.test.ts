@@ -198,7 +198,7 @@ describe("localizeViews", () => {
   });
 
   it("translates at most a page's worth of opportunities in one view", async () => {
-    const rows = Array.from({ length: 6 }, (_, index) => row({ id: `o${index}` }));
+    const rows = Array.from({ length: MAX_TRANSLATIONS_PER_VIEW + 2 }, (_, index) => row({ id: `o${index}` }));
     const d = deps(rows);
     const result = await localizeViews(rows.map((item) => view({ id: item.id })), "ro", d);
     expect(d.translate).toHaveBeenCalledTimes(MAX_TRANSLATIONS_PER_VIEW);

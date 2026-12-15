@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_BRAND, extractBrand, normalizeHex, readableOn } from "./brand";
 import { readHomepage } from "./homepage";
-import { canJudge, detectFindings, isFelt, shortlist, SLOW_LCP_MS, STALE_BLOG_DAYS, type SiteSnapshot } from "./rules";
+import { canJudge, detectFindings, isFelt, SLOW_LCP_MS, STALE_BLOG_DAYS, type SiteSnapshot } from "./rules";
 
 /** Website improvement opportunities: the rules on small, made-up homepages (no real sites). */
 
@@ -259,25 +259,26 @@ describe("which fault is offered first (Daniel, 15 Dec: one a business owner fee
   const SERVICES = { ...snapshot().website, services: ["Invisible braces", "Root canal therapy"] };
   /** A good homepage whose services have no page: what every first scan found. */
   const order = ({ pages = [], ...overrides }: Partial<SiteSnapshot>) =>
-    shortlist(detectFindings(snapshot({ website: SERVICES, pages: [...status(200, "about", "team"), ...pages], ...overrides }))).map((finding) => finding.kind);
+    detectFindings(snapshot({ website: SERVICES, pages: [...status(200, "about", "team"), ...pages], ...overrides })).map((finding) => finding.kind);
   const NO_VIEWPORT = GOOD.replace(/<meta name="viewport"[^>]*>/, "");
   const NO_CONTACT = GOOD.replace(/<form[\s\S]*?<\/form>/, "").replace(/<a href="tel:[^<]*<\/a>/, "");
   const NO_BOOKING = GOOD.replace(/<a href="https:\/\/calendly[^<]*<\/a>/, "");
 
-  it("offers services without a page only where nothing is felt", () => {
+  it("keeps every problem, with services without a page after whatever is felt", () => {
     expect(order({})).toEqual(["missing_service_pages"]);
     expect(order({ posts: [], homepageHtml: GOOD.replace('<a href="/blog/">Blog</a>', "") })).toEqual(["no_blog", "missing_service_pages"]);
     expect(order({ pageSpeed: speed(5000) })).toEqual(["slow_mobile", "missing_service_pages"]);
     for (const felt of [{ pageSpeed: speed(7000) }, { pages: status(404, "old-offer") }, { homepageHtml: NO_VIEWPORT }, { homepageHtml: NO_CONTACT }, { homepageHtml: NO_BOOKING }]) {
-      expect(order(felt)).not.toContain("missing_service_pages");
+      expect(order(felt).at(-1)).toBe("missing_service_pages");
+      expect(order(felt).length).toBeGreaterThan(1);
     }
   });
 
   it("puts the felt ones in a fixed order", () => {
-    expect(order({ pageSpeed: speed(7000), pages: status(404, "old-offer"), homepageHtml: NO_VIEWPORT.replace(/<a href="https:\/\/calendly[^<]*<\/a>/, "") })).toEqual(["slow_mobile", "mobile_issues", "no_booking", "broken_pages"]);
+    expect(order({ pageSpeed: speed(7000), pages: status(404, "old-offer"), homepageHtml: NO_VIEWPORT.replace(/<a href="https:\/\/calendly[^<]*<\/a>/, "") })).toEqual(["slow_mobile", "mobile_issues", "no_booking", "broken_pages", "missing_service_pages"]);
     expect(order({ pageSpeed: speed(7000), homepageHtml: NO_CONTACT })[0]).toBe("no_contact");
     // Many broken pages come before one slow page.
-    expect(order({ pageSpeed: speed(7000), pages: status(404, "a", "b", "c", "d", "e") })).toEqual(["broken_pages", "slow_mobile"]);
+    expect(order({ pageSpeed: speed(7000), pages: status(404, "a", "b", "c", "d", "e") })).toEqual(["broken_pages", "slow_mobile", "missing_service_pages"]);
   });
 
   it("needs solid evidence: another way to contact, or a refusal to a robot, is not felt", () => {

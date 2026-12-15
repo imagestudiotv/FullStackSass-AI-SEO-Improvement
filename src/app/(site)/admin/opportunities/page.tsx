@@ -6,7 +6,7 @@ import { DEC12_S4_COPY } from "@/lib/i18n/dec12-s4";
 import { getOpportunitiesAdmin, type OpportunitiesAdmin } from "@/lib/opportunities/admin-actions";
 import type { AdminFilters } from "@/lib/opportunities/service";
 import { MAX_DAILY_LIMIT, MAX_MIN_AGE_DAYS, MAX_RUN_CAP_CENTS } from "@/lib/opportunities/settings";
-import { afterMobilePathOf, isOpportunityKind, isOpportunityStatus, OPPORTUNITY_KINDS, OPPORTUNITY_STATUSES, opportunityImageHref, type OpportunityStatus } from "@/lib/opportunities/shared";
+import { afterMobilePathOf, isOpportunityKind, isOpportunityStatus, OPPORTUNITY_KINDS, OPPORTUNITY_STATUSES, opportunityImageHref, proofPictureOf, type OpportunityStatus } from "@/lib/opportunities/shared";
 
 import { AdminFacts, AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
@@ -90,7 +90,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
     <AdminPage>
       <AdminPageHeader
         title="Website opportunities"
-        description="Improvements the daily job found on customers' websites, shown to them as a before and after in the dashboard, with a link into a website project. Rules find the problem; one AI call per website writes the words and the preview. No scores and no reports reach the customer."
+        description="Problems RepGet found on customers' websites, each shown with its proof and how we fix it, with a link into a website project. Every problem is listed in the customer's dashboard, biggest first; up to three are emailed, one a week, until they answer. Rules find and measure the problem; one AI call per website writes the words. No scores and no reports reach the customer."
       />
 
       <AdminSection
@@ -109,10 +109,28 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
                       label="Website opportunities"
                       checked={settings.enabled}
                       setting="enabled"
-                      confirmOn="Switch website opportunities on? From tomorrow's 06:20 UTC run, eligible websites are looked at (screenshots + one AI call each) and owners see the results and get an email."
+                      confirmOn="Switch website opportunities on? Customers see what was found on their websites, and the websites you pick below are looked at."
                       confirmOff="Switch website opportunities off? Customers stop seeing them at once."
                     />
                     <span className="text-sm text-muted-foreground">{settings.enabled ? "On" : "Off"}</span>
+                  </div>
+                ),
+              },
+              {
+                label: "Automatic scans for customers",
+                value: (
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-center gap-3">
+                      <SettingSwitch
+                        label="Automatic scans for customers"
+                        checked={settings.automatic}
+                        setting="automatic"
+                        confirmOn="Switch automatic scans on? From the next 06:20 UTC run, customers' websites are looked at (screenshots + one AI call each) and their owners get a notice and up to three emails, one a week."
+                        confirmOff="Switch automatic scans off? No new website is looked at and the weekly emails stop. What was found stays in the dashboards."
+                      />
+                      <span className="text-sm text-muted-foreground">{settings.automatic ? "On" : "Off"}</span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">Off: only the websites you pick on the right are looked at (their owner gets the notice and the email).</p>
                   </div>
                 ),
               },
@@ -203,7 +221,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
         </Table>
       </AdminSection>
 
-      <AdminSection id="found" title="Found" description="Newest first. The pictures open in a new tab (signed, five minutes).">
+      <AdminSection id="found" title="Found" description="Newest first. The pictures open in a new tab (signed, five minutes); Email shows the customer's email as it is sent, without sending it.">
         <div className="space-y-3">
           <AdminToolbar filters={FILTERS} resultLabel={`${count(data.total)} ${data.total === 1 ? "opportunity" : "opportunities"}`} />
           {data.rows.length === 0 ? (
@@ -267,11 +285,13 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
                         </TableCell>
                         <TableCell>
                           <div className="flex flex-col gap-0.5 text-xs">
+                            {proofPictureOf(row) ? <PictureLink href={opportunityImageHref(row.id, "proof")} label="Proof" /> : null}
                             {row.beforeDesktopPath ? <PictureLink href={opportunityImageHref(row.id, "before")} label="Before" /> : null}
                             {row.beforeMobilePath ? <PictureLink href={opportunityImageHref(row.id, "before_mobile")} label="Before, phone" /> : null}
-                            {row.afterPath ? <PictureLink href={opportunityImageHref(row.id, "after")} label="After" /> : null}
+                            {row.afterPath ? <PictureLink href={opportunityImageHref(row.id, "after")} label="New section" /> : null}
                             {afterMobilePathOf(row) ? <PictureLink href={opportunityImageHref(row.id, "after_mobile")} label="After, phone" /> : null}
-                            {!row.beforeDesktopPath && !row.afterPath ? <span className="text-muted-foreground">None</span> : null}
+                            {!proofPictureOf(row) && !row.beforeDesktopPath && !row.afterPath ? <span className="text-muted-foreground">No pictures</span> : null}
+                            <PictureLink href={`${BASE}/${row.id}/email`} label="Email" />
                           </div>
                         </TableCell>
                         <TableCell className="text-right text-xs tabular-nums">{usd(row.aiCostCents)}</TableCell>

@@ -8,6 +8,10 @@ import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
  *
  *   opportunities:enabled          1 on, 0 off. NO ROW IS OFF: nothing runs,
  *                                  nothing shows, until an administrator says so.
+ *   opportunities:automatic        1: the daily job looks at customers' websites
+ *                                  and sends the weekly emails. NO ROW IS OFF:
+ *                                  only websites an administrator picks are
+ *                                  looked at, so new work is tried on our own first.
  *   opportunities:kind:<kind>      0 switches one kind off. No row is on.
  *   opportunities:price:<kind>     The fixed price shown, in whole euros. No row
  *                                  (or 0) hides the price.
@@ -26,6 +30,7 @@ import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
 
 export const SETTING_PREFIX = "opportunities:";
 export const ENABLED_KEY = "opportunities:enabled";
+export const AUTOMATIC_KEY = "opportunities:automatic";
 export const DAILY_LIMIT_KEY = "opportunities:daily_limit";
 export const MIN_AGE_KEY = "opportunities:min_age_days";
 export const RUN_CAP_KEY = "opportunities:run_cap_cents";
@@ -44,6 +49,8 @@ export const MAX_RUN_CAP_CENTS = 1000;
 
 export type OpportunitySettings = {
   enabled: boolean;
+  /** The daily job scans and emails customers by itself. */
+  automatic: boolean;
   kinds: Record<OpportunityKind, boolean>;
   prices: Record<OpportunityKind, { euros: number; days: number | null } | null>;
   dailyLimit: number;
@@ -66,6 +73,7 @@ export function settingsFromRows(rows: { key: string; value: number }[]): Opport
   const cap = map.get(RUN_CAP_KEY);
   return {
     enabled: (map.get(ENABLED_KEY) ?? 0) > 0,
+    automatic: (map.get(AUTOMATIC_KEY) ?? 0) > 0,
     kinds,
     prices,
     dailyLimit: limit === undefined ? DEFAULT_DAILY_LIMIT : Math.min(MAX_DAILY_LIMIT, limit),
