@@ -84,7 +84,7 @@ export function Bubble({ id, href, besideSetup, copy }: { id: string; href: stri
       aria-label={copy.title}
       // Level with the middle of the 42px icon; on a phone, above the bottom menu bar.
       style={{ bottom: `max(${bottom - 10}px, calc(var(--app-bottom-nav-h, 0px) + 12px))` }}
-      className={`fixed right-4 z-30 w-max max-w-[calc(100vw-2rem)] rounded-xl border bg-card shadow-lg ${besideSetup ? "sm:right-[70px]" : ""} [body:has([data-setup-open])_&]:hidden max-md:[body:has([data-slot=publishing-nudge])_&]:hidden`}
+      className={`fixed right-4 z-30 w-max max-w-[calc(100vw-2rem)] rounded-xl border bg-card shadow-lg ${besideSetup ? "sm:right-[70px]" : ""} [body:has([data-setup-open])_&]:hidden max-md:[body:has([data-slot=publishing-nudge])_&]:hidden max-md:[body:has([data-opportunity-card])_&]:hidden`}
     >
       {besideSetup ? <span aria-hidden="true" className="absolute top-1/2 -right-[6px] hidden size-2.5 -translate-y-1/2 rotate-45 border-t border-r bg-card sm:block" /> : null}
       <div className="flex items-start gap-2 py-2.5 pr-2 pl-3.5">
