@@ -11,8 +11,8 @@ vi.mock("@/lib/ai/client", () => ({
 vi.mock("@/lib/usage", () => ({ llmCostUsd: () => 0.0612 }));
 
 import { DEFAULT_BRAND } from "./detect/brand";
-import { eligibility, mayEmail, pickToday, type Candidate } from "./eligibility";
-import { parsePitch, schemaFor, writePitch, type PitchInput } from "./ai";
+import { eligibility, mayEmail, pickToday, whyNone, type Candidate } from "./eligibility";
+import { buildPitchPrompt, parsePitch, schemaFor, writePitch, type PitchInput } from "./ai";
 import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
 import { normalizePageUrl, opportunitySignature } from "./signature";
 import { afterMobilePathOf, hasPhonePair, improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS, picturePair } from "./shared";
@@ -39,13 +39,12 @@ describe("eligibility", () => {
     organizationId: "o1",
     plan: "paid",
     createdAt: new Date(NOW.getTime() - 30 * DAY),
-    crawlCompleted: true,
     lastRunAt: null,
     lastOpportunityAt: null,
     optedOut: false,
   };
 
-  it("takes paid, trial and Free websites once their first crawl is done", () => {
+  it("takes paid, trial and Free websites, with or without a Website Health check", () => {
     expect(eligibility(base, NOW)).toEqual({ eligible: true });
     expect(eligibility({ ...base, plan: "trial" }, NOW).eligible).toBe(true);
     expect(eligibility({ ...base, plan: "free" }, NOW).eligible).toBe(true);
@@ -54,7 +53,6 @@ describe("eligibility", () => {
   it("refuses with a reason", () => {
     expect(eligibility({ ...base, optedOut: true }, NOW)).toEqual({ eligible: false, reason: "opted_out" });
     expect(eligibility({ ...base, plan: "none" }, NOW)).toEqual({ eligible: false, reason: "plan" });
-    expect(eligibility({ ...base, crawlCompleted: false }, NOW)).toEqual({ eligible: false, reason: "no_crawl" });
     expect(eligibility({ ...base, createdAt: new Date(NOW.getTime() - DAY) }, NOW)).toEqual({ eligible: false, reason: "too_new" });
     expect(eligibility({ ...base, plan: "free", lastRunAt: new Date(NOW.getTime() - 60 * DAY) }, NOW)).toEqual({ eligible: false, reason: "free_done" });
     expect(eligibility({ ...base, lastRunAt: new Date(NOW.getTime() - 3 * DAY) }, NOW)).toEqual({ eligible: false, reason: "recent" });
@@ -79,6 +77,18 @@ describe("eligibility", () => {
   });
 });
 
+describe("why nobody is picked today", () => {
+  const facts = { reason: null, eligible: 12, missingKeys: [], dailyLimit: 20, minAgeDays: 2, usedToday: 0 };
+
+  it("says nothing when somebody is, and names the cause otherwise", () => {
+    expect(whyNone(facts)).toBeNull();
+    expect(whyNone({ ...facts, reason: "disabled" })).toContain("switched off");
+    expect(whyNone({ ...facts, reason: "missing_keys", missingKeys: ["ANTHROPIC_API_KEY"] })).toBe("Missing keys: ANTHROPIC_API_KEY.");
+    expect(whyNone({ ...facts, reason: "limit_reached", usedToday: 20 })).toContain("20 of 20");
+    expect(whyNone({ ...facts, reason: "nobody_eligible", eligible: 0 })).toContain("No website is due");
+  });
+});
+
 describe("settings", () => {
   it("defaults: the feature OFF, every kind on, no price, the default limit and cap", () => {
     const settings = settingsFromRows([]);
@@ -87,6 +97,7 @@ describe("settings", () => {
     expect(OPPORTUNITY_KINDS.every((kind) => settings.prices[kind] === null)).toBe(true);
     expect(settings.dailyLimit).toBe(DEFAULT_DAILY_LIMIT);
     expect(settings.runCapCents).toBe(DEFAULT_RUN_CAP_CENTS);
+    expect(settings.minAgeDays).toBe(2);
   });
 
   it("reads the administrators' rows", () => {
@@ -226,6 +237,24 @@ describe("the AI pitch", () => {
     allowedKinds: ["no_faq", "no_cta"],
     screenshots: { desktop: { data: Buffer.from("jpg"), contentType: "image/jpeg" }, mobile: null },
   };
+
+  it("marks the faults a visitor feels, strongest first, and keeps services without a page for last", async () => {
+    const prompt = buildPitchPrompt({
+      ...input,
+      findings: [
+        { kind: "slow_mobile", pageUrl: "https://www.example-dental.test/", weight: 90, evidenceKey: "slow_mobile", evidence: {} },
+        { kind: "no_faq", pageUrl: "https://www.example-dental.test/", weight: 55, evidenceKey: "no_faq", evidence: {} },
+      ],
+    });
+    expect(prompt).toContain("- FELT slow_mobile");
+    expect(prompt).toContain("- no_faq");
+    ai.create.mockReset().mockRejectedValue(Object.assign(new Error("bad"), { status: 400 }));
+    await writePitch(input);
+    const system = ai.create.mock.calls[0][0].system as string;
+    expect(system).toContain("take the first FELT one");
+    expect(system).toContain("Take it only when no other finding holds up");
+    ai.create.mockReset();
+  });
 
   it("makes one Opus call at low effort with strict JSON and the screenshot, and records its cost", async () => {
     ai.configured = true;

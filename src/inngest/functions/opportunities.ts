@@ -1,5 +1,6 @@
 import { inngest } from "@/inngest/client";
-import { dueForRecheck, housekeeping, recheckOne, scanWebsite, websitesToScan } from "@/lib/opportunities/run";
+import { whyNone } from "@/lib/opportunities/eligibility";
+import { dueForRecheck, housekeeping, OPPORTUNITY_SCAN_EVENT, recheckOne, scanWebsite, selectToday, todaysScanEvent } from "@/lib/opportunities/run";
 
 /**
  * Website improvement opportunities (12 Dec ticket; lib/opportunities).
@@ -9,7 +10,8 @@ import { dueForRecheck, housekeeping, recheckOne, scanWebsite, websitesToScan } 
  * housekeeping (snoozes over, offers expired, half-made ones removed) and
  * the monthly re-check that marks fixed problems, one step per opportunity.
  * Nothing is picked while Admin -> Opportunities is switched off or the
- * screenshot / AI keys are missing.
+ * screenshot / AI keys are missing. A day without a pick says why, in the
+ * log and in the run's result (reason, why).
  *
  * opportunities-scan: one website, two at a time across the platform (each
  * run takes a few screenshots and one AI call). "opportunities/website.scan"
@@ -17,19 +19,19 @@ import { dueForRecheck, housekeeping, recheckOne, scanWebsite, websitesToScan } 
  * "regenerate".
  */
 
-export const OPPORTUNITY_SCAN_EVENT = "opportunities/website.scan";
-
 export const opportunitiesDaily = inngest.createFunction(
   { id: "opportunities-daily", retries: 1, concurrency: { limit: 1 }, triggers: [{ cron: "20 6 * * *" }] },
   async ({ step, logger }) => {
     // Today's websites first, so a slow re-check never delays them.
-    const websites = await step.run("select-websites", () => websitesToScan());
-    if (websites.length > 0) {
-      const day = new Date().toISOString().slice(0, 10);
-      await step.sendEvent(
-        "queue-scans",
-        websites.map((websiteId) => ({ id: `opportunity-scan:${websiteId}:${day}`, name: OPPORTUNITY_SCAN_EVENT, data: { websiteId, trigger: "cron" } })),
-      );
+    const { websiteIds, ...selection } = await step.run("select-websites", () => selectToday());
+    const picked = { queued: websiteIds.length, ...selection, why: whyNone(selection) };
+    if (websiteIds.length > 0) {
+      await step.sendEvent("queue-scans", websiteIds.map((websiteId) => todaysScanEvent(websiteId, "cron")));
+      logger.info(picked, "Website opportunities: today's websites");
+    } else if (selection.reason === "missing_keys") {
+      logger.warn(picked, "Website opportunities: nobody picked today");
+    } else {
+      logger.info(picked, "Website opportunities: nobody picked today");
     }
     const kept = await step.run("housekeeping", () => housekeeping());
     logger.info(kept, "Website opportunities housekeeping");
@@ -40,7 +42,7 @@ export const opportunitiesDaily = inngest.createFunction(
       const result = await step.run(`recheck-${id}`, () => recheckOne(id).catch(() => "unknown" as const));
       if (result === "fixed") fixed += 1;
     }
-    return { ...kept, queued: websites.length, rechecked: due.length, fixed };
+    return { ...picked, ...kept, rechecked: due.length, fixed };
   },
 );
 

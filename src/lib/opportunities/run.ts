@@ -17,8 +17,8 @@ import { track } from "@/lib/usage";
 
 import { writePitch, type PitchOutcome } from "./ai";
 import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
-import { detectFindings, type Finding } from "./detect/rules";
-import { mayEmail, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate } from "./eligibility";
+import { canJudge, detectFindings, shortlist, type Finding } from "./detect/rules";
+import { mayEmail, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate, type NoneReason, type TodaysSelection } from "./eligibility";
 import { outerColumn, planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
 import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
@@ -54,6 +54,7 @@ export type RunOutcome =
   | "no_screenshot"
   | "cost_cap"
   | "ai_unusable"
+  | "unreachable"
   | "not_found";
 
 export type Cost = { cents: number };
@@ -187,12 +188,18 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       return { outcome: "not_found", costCents: 0 };
     }
     const { website, snapshot, articleTitles } = loaded;
+    if (!snapshot.homepageHtml && snapshot.pages.length === 0) {
+      // Nothing could be read: no screenshots of an error page. It counts as looked at, else a dead website would take a place every day.
+      await finishRun(run.id, { status: "failed", outcome: "unreachable", costCents: 0, error: "The homepage could not be read." });
+      return { outcome: "unreachable", costCents: 0 };
+    }
 
     // Rules, minus kinds switched off and findings already offered (any status).
     const existing = new Set(
       (await db.select({ signature: websiteOpportunities.signature }).from(websiteOpportunities).where(eq(websiteOpportunities.websiteId, websiteId))).map((row) => row.signature),
     );
-    const findings = detectFindings(snapshot).filter((finding) => settings.kinds[finding.kind] && !existing.has(opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey)));
+    // What is left is shortlisted: services without a page are not offered next to a fault visitors feel.
+    const findings = shortlist(detectFindings(snapshot).filter((finding) => settings.kinds[finding.kind] && !existing.has(opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey))));
     const noCtaSignature = opportunitySignature("no_cta", website.url, "no_cta");
     const allowedKinds: OpportunityKind[] = [...new Set(findings.map((finding) => finding.kind))];
     if (settings.kinds.no_cta && !existing.has(noCtaSignature)) allowedKinds.push("no_cta");
@@ -410,12 +417,23 @@ const CANDIDATE_LIMIT = 500;
 
 /**
  * Today's possible websites, eligible ones only and the longest unseen first,
- * decided in SQL (eligibility() checks each again): a plan, a finished
- * crawl, at least MIN_WEBSITE_AGE_DAYS old, not opted out, never looked at
- * (Free: only ever once) or not for RUN_EVERY_DAYS.
+ * decided in SQL (eligibility() checks each again): a plan, at least the
+ * administrators' number of days old, not opted out, never looked at (Free:
+ * only ever once) or not for RUN_EVERY_DAYS.
  */
-export async function candidates(now = new Date(), limit = CANDIDATE_LIMIT): Promise<Candidate[]> {
-  const oldEnough = new Date(now.getTime() - MIN_WEBSITE_AGE_DAYS * 86_400_000);
+export async function candidates(now = new Date(), minAgeDays = MIN_WEBSITE_AGE_DAYS, limit = CANDIDATE_LIMIT): Promise<Candidate[]> {
+  const rows = await candidatesQuery(now, minAgeDays, limit);
+  return rows.map((row) => ({
+    ...row,
+    createdAt: new Date(row.createdAt),
+    lastRunAt: row.lastRunAt ? new Date(row.lastRunAt) : null,
+    lastOpportunityAt: row.lastOpportunityAt ? new Date(row.lastOpportunityAt) : null,
+  }));
+}
+
+/** The query behind candidates(), on its own so a test can read its SQL. */
+export function candidatesQuery(now: Date, minAgeDays: number, limit: number) {
+  const oldEnough = new Date(now.getTime() - minAgeDays * 86_400_000);
   const recent = new Date(now.getTime() - RUN_EVERY_DAYS * 86_400_000).toISOString();
   const websiteId = outerColumn(websites.id);
   const facts = db
@@ -424,7 +442,6 @@ export async function candidates(now = new Date(), limit = CANDIDATE_LIMIT): Pro
       organizationId: websites.organizationId,
       createdAt: websites.createdAt,
       plan: planSql(websites.id).as("plan"),
-      crawlCompleted: sql<boolean>`exists (select 1 from crawls c where c.website_id = ${websiteId} and c.status = 'completed')`.as("crawl_completed"),
       lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websiteId} and ${COUNTED_RUN})`.as("last_run_at"),
       lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websiteId})`.as("last_opportunity_at"),
       optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websiteId}::text and cs.value > 0)`.as("opted_out"),
@@ -433,25 +450,18 @@ export async function candidates(now = new Date(), limit = CANDIDATE_LIMIT): Pro
     .where(lte(websites.createdAt, oldEnough))
     .as("candidate");
   const last = sql`greatest(${facts.lastRunAt}, ${facts.lastOpportunityAt})`;
-  const rows = await db
+  return db
     .select()
     .from(facts)
     .where(
       and(
         sql`${facts.plan} <> 'none'`,
-        sql`${facts.crawlCompleted}`,
         sql`not ${facts.optedOut}`,
         sql`(${last} is null or (${facts.plan} <> 'free' and ${last} < ${recent}::timestamp))`,
       ),
     )
     .orderBy(sql`${last} asc nulls first`, asc(facts.createdAt))
     .limit(limit);
-  return rows.map((row) => ({
-    ...row,
-    createdAt: new Date(row.createdAt),
-    lastRunAt: row.lastRunAt ? new Date(row.lastRunAt) : null,
-    lastOpportunityAt: row.lastOpportunityAt ? new Date(row.lastOpportunityAt) : null,
-  }));
 }
 
 /** Runs counted against today's limit (UTC day): the same runs as the pacing counts. */
@@ -464,13 +474,50 @@ export async function runsToday(now = new Date()): Promise<number> {
   return Number(row?.n ?? 0);
 }
 
-/** Today's websites, or none while switched off or without keys. */
-export async function websitesToScan(now = new Date()): Promise<string[]> {
+/** What a scan needs and does not have, by the environment variables' names. */
+function missingKeys(): string[] {
+  return [
+    getScreenshotProvider().available() ? null : "SCREENSHOTONE_ACCESS_KEY + SCREENSHOTONE_SECRET_KEY",
+    isAiConfigured() ? null : "ANTHROPIC_API_KEY",
+    siteIntelStorageAvailable() ? null : "NEXT_PUBLIC_SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY",
+  ].filter((name): name is string => name !== null);
+}
+
+/**
+ * Today's websites and, when there are none, why. Reads only. The daily job,
+ * Admin's "Run today's scans now" and the number shown next to it all use it.
+ */
+export async function selectToday(now = new Date()): Promise<TodaysSelection> {
   const settings = await readOpportunitySettings();
-  if (!settings.enabled || !getScreenshotProvider().available() || !isAiConfigured() || !siteIntelStorageAvailable()) return [];
-  const remaining = settings.dailyLimit - (await runsToday(now));
-  if (remaining <= 0) return [];
-  return pickToday(await candidates(now, Math.min(CANDIDATE_LIMIT, remaining)), now, remaining).map((candidate) => candidate.websiteId);
+  const [usedToday, possible] = await Promise.all([runsToday(now), candidates(now, settings.minAgeDays)]);
+  const eligible = pickToday(possible, now, CANDIDATE_LIMIT, settings.minAgeDays);
+  const missing = missingKeys();
+  const remaining = Math.max(0, settings.dailyLimit - usedToday);
+  const reason: NoneReason | null = !settings.enabled
+    ? "disabled"
+    : missing.length > 0
+      ? "missing_keys"
+      : remaining === 0
+        ? "limit_reached"
+        : eligible.length === 0
+          ? "nobody_eligible"
+          : null;
+  return {
+    websiteIds: reason ? [] : eligible.slice(0, remaining).map((candidate) => candidate.websiteId),
+    reason,
+    eligible: eligible.length,
+    missingKeys: missing,
+    dailyLimit: settings.dailyLimit,
+    minAgeDays: settings.minAgeDays,
+    usedToday,
+  };
+}
+
+export const OPPORTUNITY_SCAN_EVENT = "opportunities/website.scan";
+
+/** One website's scan for today. The id is per website and UTC day, whoever starts it: sent twice, it runs once. */
+export function todaysScanEvent(websiteId: string, trigger: "cron" | "admin", now = new Date()) {
+  return { id: `opportunity-scan:${websiteId}:${now.toISOString().slice(0, 10)}`, name: OPPORTUNITY_SCAN_EVENT, data: { websiteId, trigger } };
 }
 
 /** A run killed between saving the opportunity and its pictures leaves it "detected": after this long it is removed. */
@@ -557,6 +604,11 @@ export async function recheckOne(opportunityId: string, now = new Date()): Promi
   if (stillThere) {
     await checked();
     return "still";
+  }
+  // The rule stayed quiet because too little of the website could be read, not because the problem is gone.
+  if (!canJudge(row.kind, loaded.snapshot)) {
+    await checked();
+    return "unknown";
   }
   const [done] = await db
     .update(websiteOpportunities)
