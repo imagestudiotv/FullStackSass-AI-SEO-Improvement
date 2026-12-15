@@ -3,9 +3,9 @@ import type { Metadata } from "next";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { DEC12_S4_COPY } from "@/lib/i18n/dec12-s4";
-import { getOpportunitiesAdmin } from "@/lib/opportunities/admin-actions";
+import { getOpportunitiesAdmin, type OpportunitiesAdmin } from "@/lib/opportunities/admin-actions";
 import type { AdminFilters } from "@/lib/opportunities/service";
-import { MAX_DAILY_LIMIT, MAX_RUN_CAP_CENTS } from "@/lib/opportunities/settings";
+import { MAX_DAILY_LIMIT, MAX_MIN_AGE_DAYS, MAX_RUN_CAP_CENTS } from "@/lib/opportunities/settings";
 import { afterMobilePathOf, isOpportunityKind, isOpportunityStatus, OPPORTUNITY_KINDS, OPPORTUNITY_STATUSES, opportunityImageHref, type OpportunityStatus } from "@/lib/opportunities/shared";
 
 import { AdminFacts, AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
@@ -14,7 +14,7 @@ import { AdminStatus, type StatusTone } from "../_ui/status";
 import { AdminTableCard } from "../_ui/table";
 import { AdminToolbar, type ToolbarFilter } from "../_ui/toolbar";
 import { Pagination } from "../pagination";
-import { KindPriceForm, NumberSetting, RowActions, ScanWebsiteForm, SettingSwitch } from "./opportunity-controls";
+import { KindPriceForm, NumberSetting, RowActions, RunTodayButton, ScanWebsiteForm, SettingSwitch } from "./opportunity-controls";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Website opportunities" };
@@ -47,6 +47,17 @@ const count = (value: number) => new Intl.NumberFormat("en").format(value);
 const usd = (cents: number) => new Intl.NumberFormat("en", { style: "currency", currency: "USD" }).format(cents / 100);
 const when = (date: Date | null) => (date ? new Date(date).toISOString().slice(0, 16).replace("T", " ") : "—");
 const share = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
+const websites = (n: number) => `${count(n)} ${n === 1 ? "website" : "websites"}`;
+
+/** What "Run today's scans now" would do, before it is pressed. */
+function todayText(today: OpportunitiesAdmin["today"]): string {
+  if (!today) return "Could not be read just now. Reload the page.";
+  const due = `${websites(today.eligible)} due in all.`;
+  if (today.why) return today.reason === "nobody_eligible" ? today.why : `${today.why} ${due}`;
+  const queued = today.alreadyQueued ? ` ${count(today.alreadyQueued)} already queued today.` : "";
+  return `${websites(today.toQueue)} would be scanned now.${queued} ${due} ${count(today.usedToday)} of ${count(today.dailyLimit)} looked at today.`;
+}
+
 const one = (value: string | string[] | undefined) => (typeof value === "string" ? value : undefined);
 
 /**
@@ -55,8 +66,8 @@ const one = (value: string | string[] | undefined) => (typeof value === "string"
  * customer went (notified -> viewed -> requested -> quoted -> paid), with
  * the global switch (default OFF), a switch, price and delivery time per
  * kind, the websites-per-day number and the cost cap per run. Nothing on
- * this page makes an AI call or a screenshot; "Regenerate" and "Look now"
- * queue the job.
+ * this page makes an AI call or a screenshot; "Regenerate", "Look now" and
+ * "Run today's scans now" queue the job.
  */
 export default async function OpportunitiesAdminPage({ searchParams }: PageProps<"/admin/opportunities">) {
   const params = await searchParams;
@@ -71,7 +82,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
     page,
   };
   const data = await getOpportunitiesAdmin(filters);
-  const { funnel, settings, keys } = data;
+  const { funnel, settings, keys, today, lastScan } = data;
   const filtering = Boolean(filters.status || filters.kind || filters.plan !== "all");
   const listParams: Record<string, string | undefined> = { status: filters.status, kind: filters.kind, plan: filters.plan === "all" ? undefined : filters.plan };
 
@@ -110,6 +121,10 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
                 value: <NumberSetting label="Websites per day" unit="websites" value={settings.dailyLimit} max={MAX_DAILY_LIMIT} setting="daily_limit" />,
               },
               {
+                label: "Days after sign-up before the first scan",
+                value: <NumberSetting label="Days after sign-up before the first scan" unit="days" value={settings.minAgeDays} max={MAX_MIN_AGE_DAYS} setting="min_age" />,
+              },
+              {
                 label: "Cost cap per website",
                 value: <NumberSetting label="Cost cap per website" unit="US cents" value={settings.runCapCents} max={MAX_RUN_CAP_CENTS} setting="run_cap" />,
               },
@@ -121,6 +136,21 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
               { label: "Page speed (Google)", value: <KeyStatus ok={keys.pagespeed} name="PAGESPEED_API_KEY" optional /> },
               { label: "AI", value: <KeyStatus ok={keys.ai} name="ANTHROPIC_API_KEY" /> },
               { label: "Look at one website now", value: <ScanWebsiteForm /> },
+              {
+                label: "Today's scans",
+                value: (
+                  <div className="space-y-1.5">
+                    <p className="text-sm">{todayText(today)}</p>
+                    <RunTodayButton count={today?.toQueue ?? 0} />
+                  </div>
+                ),
+              },
+              {
+                label: "Last automatic scan",
+                value: lastScan
+                  ? `${when(lastScan.at)} UTC: ${websites(lastScan.websites)} looked at, ${count(lastScan.found)} with a finding${lastScan.failed ? `, ${count(lastScan.failed)} failed` : ""}`
+                  : "None yet: the daily job (06:20 UTC) has not looked at any website.",
+              },
             ]}
           />
         </div>

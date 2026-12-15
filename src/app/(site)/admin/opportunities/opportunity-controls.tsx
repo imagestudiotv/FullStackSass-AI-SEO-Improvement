@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import {
   markOpportunityFixed,
   regenerateOpportunity,
+  runTodaysScans,
   saveOpportunitySetting,
   scanWebsiteNow,
   setOpportunitySuppressed,
@@ -72,7 +73,7 @@ export function SettingSwitch({
   return <Switch checked={on} onCheckedChange={flip} disabled={pending} aria-label={`${label}: ${on ? "on" : "off"}`} />;
 }
 
-/** A whole-number setting (websites per day, cost cap in cents); empty goes back to the default. */
+/** A whole-number setting (websites per day, days before the first scan, cost cap in cents); empty goes back to the default. */
 export function NumberSetting({
   label,
   unit,
@@ -84,7 +85,7 @@ export function NumberSetting({
   unit: string;
   value: number;
   max: number;
-  setting: "daily_limit" | "run_cap";
+  setting: "daily_limit" | "min_age" | "run_cap";
 }) {
   const id = useId();
   const [text, setText] = useState(String(value));
@@ -101,7 +102,7 @@ export function NumberSetting({
           toast.error(`A whole number from 0 to ${max}.`);
           return;
         }
-        const change: SettingChange = setting === "daily_limit" ? { setting, value: number } : { setting, cents: number };
+        const change: SettingChange = setting === "run_cap" ? { setting, cents: number } : { setting, value: number };
         run(() => saveOpportunitySetting(change), `${label} saved`);
       }}
     >
@@ -219,6 +220,39 @@ export function RowActions({ id, suppressed, fixed, label }: { id: string; suppr
           Mark fixed
         </Button>
       )}
+    </div>
+  );
+}
+
+/** Today's scans without waiting for the daily job: says how many first, asks, then says what happened. */
+export function RunTodayButton({ count }: { count: number }) {
+  const router = useRouter();
+  const [pending, start] = useTransition();
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const websites = count === 1 ? "1 website" : `${count} websites`;
+
+  function press() {
+    if (!window.confirm(`Scan up to ${websites} now? Each takes a few screenshots and one AI call. Customers with a finding are notified by bell and by email.`)) return;
+    setResult(null);
+    start(async () => {
+      const answer = await runTodaysScans().catch(() => null);
+      const text = answer ? (answer.ok ? answer.message : answer.error) : FAILED;
+      setResult({ ok: Boolean(answer?.ok), text });
+      if (answer?.ok && answer.queued > 0) toast.success(text);
+      else if (answer?.ok) toast(text);
+      else toast.error(text);
+      router.refresh();
+    });
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <Button type="button" size="sm" disabled={pending || count === 0} onClick={press}>
+        {pending ? "Queueing…" : "Run today's scans now"}
+      </Button>
+      <p role="status" className={result ? (result.ok ? "text-sm" : "text-sm text-destructive") : "sr-only"}>
+        {result?.text ?? ""}
+      </p>
     </div>
   );
 }
