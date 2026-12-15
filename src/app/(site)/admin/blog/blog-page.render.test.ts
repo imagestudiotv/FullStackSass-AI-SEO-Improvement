@@ -182,6 +182,16 @@ describe("the language tabs", () => {
     expect(html).toMatch(/href="\/admin\/blog\/new"[^>]*>(?:(?!<\/a>)[\s\S])*New post/);
   });
 
+  it("puts the header's buttons under the description, where they wrap, instead of beside it", async () => {
+    const html = await render();
+    const head = html.slice(html.lastIndexOf("<header", html.indexOf("<h1")), html.indexOf("</header>", html.indexOf("<h1")));
+    // Stacked at every width: the description keeps the full row, the buttons wrap below it.
+    expect(head).toMatch(/^<header class="flex flex-col gap-4">/);
+    expect(head).toContain('<div class="flex flex-wrap items-center gap-2">');
+    expect(head).toContain("Rewrite posts");
+    expect(head.indexOf("A published post is live at once.")).toBeLessThan(head.indexOf("Featured placements"));
+  });
+
   it("names the language in the page title, so a tab switch is announced", async () => {
     const title = async (params: Params) => (await generateMetadata({ searchParams: Promise.resolve(params) })).title;
     expect(await title({})).toBe("Blog");

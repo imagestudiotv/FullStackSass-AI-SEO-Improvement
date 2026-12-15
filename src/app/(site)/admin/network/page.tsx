@@ -19,6 +19,7 @@ import { ExpandableText } from "../_ui/expandable-text";
 import { BulkCheckbox, BulkDeleteBar, BulkRow, BulkSelectAll, BulkSelectionProvider } from "../bulk-delete";
 import { Pagination } from "../pagination";
 import { MissingLinkActions } from "./missing-links";
+import { QueueArticleCell, QueueArticleFacts, ReviewPills } from "./queue-cells";
 import { ReplacementQueue } from "./replacement-queue";
 import { RowLinksMenu, type RowLink } from "./row-menu";
 
@@ -155,7 +156,7 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                     <TableHead>Article</TableHead>
                     <TableHead className="hidden md:table-cell">Website</TableHead>
                     <TableHead>Planned</TableHead>
-                    <TableHead>Review</TableHead>
+                    <TableHead className="hidden md:table-cell">Review</TableHead>
                     <TableHead data-numeric className="hidden sm:table-cell">Links</TableHead>
                     <TableHead className="hidden xl:table-cell">Delivery</TableHead>
                     <TableHead className="w-12">
@@ -169,9 +170,9 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                       <TableCell>
                         <BulkCheckbox id={article.id} label={article.title} />
                       </TableCell>
-                      <TableCell className="max-w-88 whitespace-normal">
-                        <ArticleLink article={article} />
-                        <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground md:hidden">{article.domain}</span>
+                      {/* Phones: the Website and Review columns are hidden; their facts and pills come under the title. */}
+                      <TableCell className="max-w-88 whitespace-normal max-md:min-w-40">
+                        <QueueArticleCell article={article} review />
                       </TableCell>
                       <TableCell className="hidden max-w-64 whitespace-normal md:table-cell">
                         <span className="block [overflow-wrap:anywhere]">{article.domain}</span>
@@ -179,26 +180,13 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                           {article.organizationName}
                           {article.language ? ` · ${article.language}` : ""}
                         </span>
-                        {/* Which of its website's articles, and the website's plan (client, 2026-12-12). */}
-                        <span className="block text-xs text-muted-foreground">
-                          {article.sequenceLabel} · {article.planLabel}
-                        </span>
+                        <QueueArticleFacts article={article} />
                       </TableCell>
                       <TableCell className="tabular-nums">
                         <PlannedCell value={article.plannedFor} />
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          {article.dueMarker ? <AdminStatus tone="danger" label={article.dueMarker} title="Delivery is within 6 hours, or past: review this one first" /> : null}
-                          {article.reviewStatus === "approved" ? (
-                            <AdminStatus tone="warning" label="Changed since approval" title="Approved earlier, then changed - held until it is approved again" />
-                          ) : (
-                            <AdminStatus tone="pending" label="Pending" />
-                          )}
-                          {/* A new customer's first article: shown first, to be ready quickly. */}
-                          {article.firstArticle ? <AdminStatus tone="info" label="First article" title="Nothing of this website is published yet - a new customer is waiting" /> : null}
-                          {article.researchHeld ? <AdminStatus tone="warning" label="Check sources" title="Its sources are flagged: check them on the review page before approving" /> : null}
-                        </div>
+                      <TableCell className="hidden md:table-cell">
+                        <ReviewPills article={article} />
                       </TableCell>
                       <TableCell data-numeric className="hidden sm:table-cell">{n(article.placements)}</TableCell>
                       <TableCell className="hidden xl:table-cell">
@@ -343,9 +331,8 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
               <TableBody>
                 {approved.map((article) => (
                   <TableRow key={article.id}>
-                    <TableCell className="max-w-88 whitespace-normal">
-                      <ArticleLink article={article} />
-                      <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground md:hidden">{article.domain}</span>
+                    <TableCell className="max-w-88 whitespace-normal max-md:min-w-32">
+                      <QueueArticleCell article={article} />
                     </TableCell>
                     <TableCell className="hidden max-w-64 whitespace-normal md:table-cell">
                       <span className="block [overflow-wrap:anywhere]">{article.domain}</span>
@@ -511,17 +498,6 @@ function SectionTable({ children, toolbar, footer }: { children: ReactNode; tool
 
 function CutNote({ children }: { children: ReactNode }) {
   return <span className="mt-1 block font-medium text-warning">{children}</span>;
-}
-
-function ArticleLink({ article }: { article: QueueArticle }) {
-  return (
-    <Link
-      href={`/admin/network/${article.id}`}
-      className="line-clamp-2 rounded-sm font-medium underline-offset-4 outline-none wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      {article.title}
-    </Link>
-  );
 }
 
 function articleLinks(article: QueueArticle): RowLink[] {

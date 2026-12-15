@@ -421,7 +421,7 @@ export function ProjectsApp({ view, inbox, newCount, unreadCount, project }: Pro
                   </div>
                   <div className={s.row}>
                     <span className={cx(s.pill, project.stage === FINAL_STAGE ? s.green : project.status === "declined" ? null : s.orange)}>{statusName(project)}</span>
-                    <button type="button" className={cx(s.iconbtn, s.mobileRail)} title="Project details" onClick={() => setShowRail((open) => !open)}>
+                    <button type="button" className={cx(s.iconbtn, s.mobileRail)} title="Project details" aria-label="Project details" onClick={() => setShowRail((open) => !open)}>
                       <Ico name="panel" className={s.ico} />
                     </button>
                   </div>
