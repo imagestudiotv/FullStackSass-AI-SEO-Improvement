@@ -145,12 +145,12 @@ const COPY: Record<Locale, AuditEndingCopy> = {
       body: "Il servizio completo del suo piano: articoli ricercati, scritti e pubblicati sul suo sito.",
     },
     withPlan: {
-      title: "Più SEO, AI e social.",
-      body: "Segua la sua visibilità AI, ottenga backlink e pubblichi sui social: tutto incluso nel suo piano.",
+      title: "Più SEO, IA e social.",
+      body: "Segua la sua visibilità IA, ottenga backlink e pubblichi sui social: tutto incluso nel suo piano.",
     },
     finalEyebrow: "La prossima mossa è sua",
     finalTitle: ["Il suo audit è il punto di partenza.", "Poi viene la crescita."],
-    finalBody: "Metta a frutto i risultati con un unico sistema connesso per ricerca, scoperta con l’AI, contenuti e social.",
+    finalBody: "Metta a frutto i risultati con un unico sistema connesso per ricerca, scoperta con l’IA, contenuti e social.",
     finalCta: ["Inizi la sua prova gratuita", "Inizi la sua prova gratuita di {count} giorni"],
   },
   de: {

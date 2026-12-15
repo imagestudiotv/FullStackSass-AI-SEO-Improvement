@@ -33,8 +33,8 @@ export const metadata = { title: "Articles" };
 
 const BASE = "/admin/articles";
 const n = (value: number) => formatNumber(value, "en");
-/** The exact moment, in the administrator's own time zone (client, 2026-12-12: "show the exact time"); UTC in the tooltip. */
-const UPDATED_FORMAT: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" };
+/** The exact moment, in the administrator's own time zone (client, 2026-12-12: "show the exact time"), named on screen (tester, 2026-12-15); UTC in the tooltip. */
+const UPDATED_FORMAT: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", timeZoneName: "short" };
 
 export default async function AdminArticlesPage({
   searchParams,

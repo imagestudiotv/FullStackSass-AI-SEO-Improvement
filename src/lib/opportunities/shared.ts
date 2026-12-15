@@ -115,11 +115,47 @@ export function improvementsHref(websiteId: string, opportunityId?: string | nul
   return opportunityId ? `${base}?o=${encodeURIComponent(opportunityId)}` : base;
 }
 
-/** A stored picture, through the access-checked route. */
-export type ImageRole = "before" | "before_mobile" | "after";
+/**
+ * A stored picture, through the access-checked route. "after_mobile" is the
+ * phone "after" of a desktop finding (15 Dec): its path lives in the row's
+ * evidence (afterMobilePathOf), not in a column.
+ */
+export type ImageRole = "before" | "before_mobile" | "after" | "after_mobile";
+export const IMAGE_ROLES: readonly ImageRole[] = ["before", "before_mobile", "after", "after_mobile"];
 
 export function opportunityImageHref(opportunityId: string, role: ImageRole): string {
   return `/api/opportunities/image?id=${encodeURIComponent(opportunityId)}&role=${role}`;
+}
+
+/**
+ * The phone "after" of a desktop finding, kept in the row's evidence (no
+ * column for it). Only a path the pipeline wrote for THIS opportunity counts
+ * (`<websiteId>/<opportunityId>/...`), so nothing else in evidence can point
+ * the image route at another picture.
+ */
+export function afterMobilePathOf(row: { id: string; websiteId: string; evidence: unknown }): string | null {
+  const value = row.evidence && typeof row.evidence === "object" ? (row.evidence as { afterMobilePath?: unknown }).afterMobilePath : null;
+  if (typeof value !== "string" || !value.startsWith(`${row.websiteId}/${row.id}/`) || value.includes("..")) return null;
+  return value;
+}
+
+type Pictures = Pick<OpportunityView, "kind" | "before" | "beforeMobile" | "after" | "afterMobile">;
+
+/**
+ * The before/after pair to compare on a device. A phone finding has one
+ * pair, on the phone. A desktop finding has the desktop pair and, when both
+ * phone pictures were made (scans since 15 Dec), the phone pair: never the
+ * desktop "after" in a phone frame.
+ */
+export function picturePair(opportunity: Pictures, device: "desktop" | "mobile"): { before: string | null; after: string | null } {
+  if (MOBILE_KINDS.includes(opportunity.kind)) return { before: opportunity.beforeMobile ?? opportunity.before, after: opportunity.after };
+  if (device === "mobile") return { before: opportunity.beforeMobile, after: opportunity.afterMobile };
+  return { before: opportunity.before, after: opportunity.after };
+}
+
+/** The "On a phone" switch: only a desktop finding with BOTH phone pictures. */
+export function hasPhonePair(opportunity: Pictures): boolean {
+  return !MOBILE_KINDS.includes(opportunity.kind) && Boolean(opportunity.beforeMobile && opportunity.afterMobile);
 }
 
 /** "Remind me later": seven days. */
@@ -140,7 +176,10 @@ export type OpportunityView = {
   /** Picture links; null when the picture could not be made. */
   before: string | null;
   beforeMobile: string | null;
+  /** The finding's own device's "after" (a phone for MOBILE_KINDS). */
   after: string | null;
+  /** A desktop finding's phone "after"; null for phone findings and older scans. */
+  afterMobile: string | null;
   projectId: string | null;
   detectedAt: Date;
   /** The fixed price, from the admin's setting; null hides it. */

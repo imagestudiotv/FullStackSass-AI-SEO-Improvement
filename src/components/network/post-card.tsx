@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { FeedPost } from "@/lib/club/feed";
 import { displayHost } from "@/lib/club/handles";
 import { profilePath } from "@/lib/club/links";
-import { backgroundCss, postPath, postTopics, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
+import { backgroundCss, postPath, postTopics, previewCut, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format } from "@/lib/i18n/format";
@@ -36,6 +36,21 @@ import { ShareMenu } from "./share-menu";
 /** The design's extLink rel: nofollow always, "sponsored" on a paid placement, else "ugc". */
 export function postLinkRel(sponsored: boolean): string {
   return `noopener noreferrer nofollow ${sponsored ? "sponsored" : "ugc"}`;
+}
+
+/**
+ * The topic chips under the text: the hashtags the reader does not already see as links in it -
+ * all of them under a background card (its text has no links), those after "See more" on a cut
+ * card, none when the whole text shows (15 Dec 2026: a post ending in a hashtag line showed the
+ * same line twice).
+ */
+export function chipTopics(body: string, { background, full }: { background: boolean; full: boolean }): string[] {
+  const topics = postTopics(body);
+  if (background || !body || topics.length === 0) return topics;
+  const cut = full ? null : previewCut(body);
+  if (cut === null) return [];
+  const shown = new Set(postTopics(body.slice(0, cut)).map((topic) => topic.toLocaleLowerCase()));
+  return topics.filter((topic) => !shown.has(topic.toLocaleLowerCase()));
 }
 
 export function PostCard({
@@ -74,9 +89,9 @@ export function PostCard({
   const paid = sponsored || Boolean(badge);
   const rel = postLinkRel(paid);
   const background = backgroundCss(post.background);
-  const topics = postTopics(post.body);
-  const images = post.images?.length ? post.images : post.imageUrl ? [{ url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
   const full = engage?.open ?? false;
+  const topics = chipTopics(post.body, { background: Boolean(background), full });
+  const images = post.images?.length ? post.images : post.imageUrl ? [{ url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
   const edit: PostEditData | null = own

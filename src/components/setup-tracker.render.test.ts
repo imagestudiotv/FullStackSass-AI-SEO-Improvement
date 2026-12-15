@@ -53,3 +53,17 @@ describe("the panel speaks the account's language", () => {
     expect(html).not.toContain("Show setup steps");
   });
 });
+
+// Tester, 2026-12-15: the 125px "3 Set up ^" pill covered the reminder's text, "Stop suggestions" and an article's Publishing panel.
+describe("the badge is a small round icon", () => {
+  it("shows the count on the Set up rocket, the label only on hover or focus, and marks itself for the reminder to stack above", () => {
+    const html = render("/dashboard");
+    expect(html).toContain('data-slot="setup-tracker"');
+    expect(html).toContain('data-slot="setup-tracker-count"');
+    expect(html).toContain("lucide-rocket");
+    expect(html).toMatch(/class="[^"]*\bh-10\b[^"]*rounded-full/);
+    // "Set up" is there, folded away until hover or keyboard focus.
+    expect(html).toMatch(/<span aria-hidden="true" class="[^"]*max-w-0[^"]*group-hover:max-w-40[^"]*group-focus-visible:max-w-40[^"]*">Set up<\/span>/);
+    expect(html).not.toContain("lucide-chevron-up");
+  });
+});

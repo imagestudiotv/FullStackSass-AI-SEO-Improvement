@@ -12,10 +12,14 @@ import { format } from "@/lib/i18n/format";
 import { improvementsCopy } from "@/lib/i18n/dec12-s4";
 import { postMessage, prepareUpload, finishUpload, startProject, type ClientActor } from "@/lib/website-projects/service";
 
+import { MODELS } from "@/lib/ai/client";
 import { readSiteIntelImage } from "@/lib/site-intel/storage";
+import { track } from "@/lib/usage";
 
 import { optOutKey, SETTING_PREFIX, settingsFromRows, type OpportunitySettings } from "./settings";
+import { cachedTranslation, localizeViews } from "./translate";
 import {
+  afterMobilePathOf,
   isOpportunityKind,
   isOpportunityStatus,
   KIND_FOCUS,
@@ -88,6 +92,7 @@ export function toView(row: Row, settings: OpportunitySettings): OpportunityView
     before: row.beforeDesktopPath ? opportunityImageHref(row.id, "before") : null,
     beforeMobile: row.beforeMobilePath ? opportunityImageHref(row.id, "before_mobile") : null,
     after: row.afterPath ? opportunityImageHref(row.id, "after") : null,
+    afterMobile: afterMobilePathOf(row) ? opportunityImageHref(row.id, "after_mobile") : null,
     projectId: row.projectId,
     detectedAt: row.readyAt ?? row.detectedAt,
     price: settings.prices[kind],
@@ -133,6 +138,61 @@ export async function listForWebsite(websiteId: string, organizationId: string, 
 export async function heroForWebsite(websiteId: string, organizationId: string, now = new Date()): Promise<OpportunityView | null> {
   const { open } = await listForWebsite(websiteId, organizationId, now);
   return open[0] ?? null;
+}
+
+/**
+ * The owner's views in their dashboard language (translate.ts): the rows are
+ * read again by id AND the workspace, not hidden, so an id the viewer cannot
+ * see is never translated (nor paid for). Never throws.
+ */
+export async function localizeOpportunities(organizationId: string, views: OpportunityView[], locale: Locale): Promise<OpportunityView[]> {
+  return localizeViews(views, locale, {
+    load: (ids) =>
+      db
+        .select({
+          id: websiteOpportunities.id,
+          websiteId: websiteOpportunities.websiteId,
+          locale: websiteOpportunities.locale,
+          evidence: websiteOpportunities.evidence,
+          headline: websiteOpportunities.headline,
+          problem: websiteOpportunities.problem,
+          solution: websiteOpportunities.solution,
+          benefits: websiteOpportunities.benefits,
+          cta: websiteOpportunities.cta,
+        })
+        .from(websiteOpportunities)
+        .where(and(inArray(websiteOpportunities.id, ids), eq(websiteOpportunities.organizationId, organizationId), eq(websiteOpportunities.suppressed, false))),
+    save: async (row, target, outcome) => {
+      // Merged into evidence.translations (other languages, and the picture paths, stay), cost added to the row's AI cost.
+      await db
+        .update(websiteOpportunities)
+        .set({
+          evidence: sql`jsonb_set(coalesce(${websiteOpportunities.evidence}, '{}'::jsonb), '{translations}', coalesce(${websiteOpportunities.evidence} -> 'translations', '{}'::jsonb) || jsonb_build_object(${target}::text, ${JSON.stringify(outcome.text)}::jsonb))`,
+          aiCostCents: sql`${websiteOpportunities.aiCostCents} + ${Math.max(0, Math.ceil(outcome.costCents))}`,
+        })
+        .where(and(eq(websiteOpportunities.id, row.id), eq(websiteOpportunities.organizationId, organizationId)));
+      await trackTranslation(organizationId, row, target, outcome);
+    },
+    // A paid answer that could not be used still cost money: recorded, not cached.
+    spent: (row, target, outcome) => trackTranslation(organizationId, row, target, { model: outcome.model ?? MODELS.GENERATION, usage: outcome.usage ?? { inputTokens: 0, outputTokens: 0 }, costCents: outcome.costCents }),
+  });
+}
+
+async function trackTranslation(
+  organizationId: string,
+  row: { id: string; websiteId?: string },
+  locale: Locale,
+  outcome: { model: string; usage: { inputTokens: number; outputTokens: number }; costCents: number },
+): Promise<void> {
+  await track(organizationId, {
+    kind: "llm",
+    provider: "anthropic",
+    model: outcome.model,
+    quantity: outcome.usage.inputTokens + outcome.usage.outputTokens,
+    costUsd: outcome.costCents / 100,
+    websiteId: row.websiteId,
+    metadata: { purpose: "website_opportunity_translation", opportunityId: row.id, locale, inputTokens: outcome.usage.inputTokens, outputTokens: outcome.usage.outputTokens },
+  }).catch(() => undefined);
 }
 
 /** "1 new" beside Website improvements: open and not yet looked at. 0 while switched off. */
@@ -270,7 +330,8 @@ export async function requestOpportunity(
       requestKey: requestKeyFor(row.id),
       name: format(copy.project.name, { thing: copy.kinds[kind], domain }).slice(0, 120),
       siteType: KIND_FOCUS[kind],
-      brief: projectBrief(row, domain, actor.locale),
+      // In the words the owner read on the page: the cached translation into their language, when there is one.
+      brief: projectBrief({ ...row, ...(cachedTranslation(row, actor.locale) ?? {}) }, domain, actor.locale),
       domain: site?.url ?? null,
       contactName: actor.contactName,
       contactEmail: actor.contactEmail,

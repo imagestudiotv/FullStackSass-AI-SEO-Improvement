@@ -70,14 +70,14 @@ export type BadgeNoticeItem = {
   count: number;
   /** As the sidebar says it: "failed autopilot topics". */
   what: string;
-  /** The same for one: "failed autopilot topic". */
-  one: string;
+  /** The same for one: "failed autopilot topic". Left out where `what` reads right for one too ("1 failed in the last 30 days"). */
+  one?: string;
   /** Where it is dealt with, and what the link says. */
   href: string;
   label: string;
 };
 
-/** "1 failed autopilot topic", "2 new comments". */
+/** "1 failed autopilot topic", "2 new comments", "1 failed in the last 30 days". */
 export function noticeCount(item: Pick<BadgeNoticeItem, "count" | "what" | "one">): string {
-  return `${item.count} ${item.count === 1 ? item.one : item.what}`;
+  return `${item.count} ${item.count === 1 ? (item.one ?? item.what) : item.what}`;
 }

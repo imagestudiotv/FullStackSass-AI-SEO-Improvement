@@ -49,6 +49,9 @@ const POST_PATH = /^\/blog\/(?!category$|author$|sponsorship$)[^/]+$/;
 /** "/@<handle>": a Network profile (rewritten to /network/u/<handle>). Same handle in every language. */
 const PROFILE_PATH = /^\/(?:@|network\/u\/)([^/]+)$/;
 
+/** "/audit/report/<id>": an interactive audit report. Same id in every language (app/(marketing)/audit/interactive/report-page.tsx). */
+const AUDIT_REPORT_PATH = /^\/audit\/report\/([A-Za-z0-9_-]{22})$/;
+
 /** A language's blog, and that an article is not in it - each in that language, as the link's name is. */
 const BLOG_FALLBACK: Record<Locale, { blog: string; missing: string }> = {
   en: { blog: "Blog in English", missing: "This article is not available in English" },
@@ -77,6 +80,7 @@ export function LanguageSwitcher({
   const menu = useRef<HTMLDetailsElement>(null);
   const isPost = POST_PATH.test(path);
   const profile = PROFILE_PATH.exec(path)?.[1];
+  const report = AUDIT_REPORT_PATH.exec(path)?.[1];
   const versions = usePostVersions(pathname);
 
   /*
@@ -107,7 +111,7 @@ export function LanguageSwitcher({
   }, []);
 
   // Nothing to switch to on a page that only exists in English.
-  if (!TRANSLATED_PATHS.has(path) && !profile && !isPost) return null;
+  if (!TRANSLATED_PATHS.has(path) && !profile && !report && !isPost) return null;
 
   return (
     <details ref={menu} className={cn("group relative", appearance?.details)}>
@@ -134,11 +138,13 @@ export function LanguageSwitcher({
           // On a post: this article (the language being read, or a published translation), or that language's blog.
           const article = profile
             ? discoverPath(option, profile)
-            : !isPost
-              ? localePath(option, path)
-              : option === locale
-                ? pathname
-                : versions?.[option];
+            : report
+              ? `${localePath(option, "/audit")}/report/${report}`
+              : !isPost
+                ? localePath(option, path)
+                : option === locale
+                  ? pathname
+                  : versions?.[option];
           return (
             <li key={option}>
               <Link

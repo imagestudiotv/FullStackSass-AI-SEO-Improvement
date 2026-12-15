@@ -4,6 +4,7 @@ import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 
 import { MODELS } from "@/lib/ai/client";
 import { askClaude } from "@/lib/blog/autopilot/model";
+import { looksEnglish } from "@/lib/blog/comment-language";
 import {
   BlogEngagementNotFound,
   cleanCommentBody,
@@ -45,7 +46,7 @@ import { queueJob } from "@/inngest/send";
  *   came out in Romanian and German when a translation was published first;
  *   the discussion is shared by every language, and the team writes in
  *   English), read from the English version when there is one, no links, no
- *   hype, no invented facts or stories. Each is checked (length, no addresses) before it is posted; one
+ *   hype, no invented facts or stories. Each is checked (length, no addresses, English) before it is posted; one
  *   that fails is left out. Without ANTHROPIC_API_KEY only the upvotes run.
  * - The team's comments bypass the members' rate limit (COMMENT_RATE), which
  *   is there to stop people flooding; they still obey COMMENT_MAX.
@@ -226,11 +227,18 @@ export async function writeTeamComments(plan: TeamEngagementPlan): Promise<{ com
   return { comments, costUsd: usage.costUsd };
 }
 
-/** A written comment as it may be posted, or null: plain, 40 characters to COMMENT_MAX, no address of any kind. */
+/**
+ * A written comment as it may be posted, or null: plain, 40 characters to
+ * COMMENT_MAX, no address of any kind, and in English (lib/blog/comment-language.ts):
+ * the prompt asks for English, and this makes sure, so a comment the model
+ * wrote in the article's language is left out rather than shown on every
+ * language version (live test, 15 Dec).
+ */
 export function checkedComment(raw: unknown): string | null {
   const body = cleanCommentBody(raw);
   const length = commentLength(body);
   if (length < 40 || length > Math.min(COMMENT_MAX, 600)) return null;
+  if (!looksEnglish(body)) return null;
   if (/https?:|www\.|@|#\w|\b[a-z0-9-]+\.(?:com|net|org|io|ai|co|app|dev|eu|uk|de|fr|it|es|ro)\b/i.test(body)) return null;
   return body;
 }

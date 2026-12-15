@@ -65,8 +65,12 @@ const FIRST_LOOK_MS = DAY_MS;
 
 const one = async (query: PromiseLike<{ n: number }[]>) => Number((await query)[0]?.n ?? 0);
 
-/** Where a count is dealt with, for the page that explains its own badge (getBadgeNotice). */
-type Handled = { one: string; href: string; label: string };
+/**
+ * Where a count is dealt with, for the page that explains its own badge
+ * (getBadgeNotice): only a source with one is listed there. `one` may be left
+ * out where `what` reads right after "1" as it is ("1 failed in the last 30 days").
+ */
+type Handled = { one?: string; href: string; label: string };
 /** `one`: `what` for a count of 1, where it differs and there is no `handled` to say it ("1 claim to decide"). */
 type WaitingSource = { href: string; what: string; one?: string; handled?: Handled; count: (now: Date) => Promise<number> };
 type NewSource = { href: string; what: string; one?: string; seen: SeenPath; handled?: Handled; count: (since: Date) => Promise<number> };
@@ -158,6 +162,16 @@ export const WAITING_SOURCES: WaitingSource[] = [
   {
     href: "/admin/articles",
     what: FAILED_ARTICLES_WHAT,
+    /*
+      Explained on the page itself, where the notice's line carries Dismiss /
+      Dismiss all (client, 2026-12-12). Without `handled`, getBadgeNotice left
+      this line out, so Admin -> Articles never showed the notice or its
+      buttons (tester, 2026-12-15).
+    */
+    handled: {
+      href: "/admin/articles?status=failed",
+      label: "Show them (Status: Failed) - each stays until it is written again, dismissed or deleted",
+    },
     // Not the ones an administrator dismissed (client, 2026-12-12; lib/admin/failed-articles.ts).
     count: (now) =>
       one(db.select({ n: count() }).from(articles).where(openFailedArticleSql(recentFailureSince(now)))),

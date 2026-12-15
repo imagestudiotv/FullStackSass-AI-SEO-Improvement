@@ -215,7 +215,8 @@
   .rgn.rgn .member-profile-header .profile-actions .btn{padding:7px 8px}
 }
 
-/* Phone: Follow keeps its word, the other actions are 34px icon buttons beside the logo; Share is left out; the cover shows its left side. */
+/* Phone: Follow keeps its word, the other actions are 34px icon buttons beside the logo; the cover shows its left side.
+   Share stays (15 Dec 2026: phones had no way to share a profile) and Copy link steps aside for it: Share's menu opens with Copy link, and four icons fit beside the logo at 360px. */
 @media(max-width:767px){
   .rgn.rgn .member-profile-header .profile-cover{height:132px}
   .rgn.rgn .member-profile-header .member-cover-image{object-position:left center}
@@ -225,7 +226,7 @@
   .rgn.rgn .member-profile-header .profile-actions{flex-wrap:nowrap;width:auto;max-width:none;justify-content:flex-end;margin-top:9px;gap:4px}
   .rgn.rgn .member-profile-header .profile-actions .btn{font-size:0;gap:0;padding:7px;min-width:34px;min-height:34px;justify-content:center}
   .rgn.rgn .member-profile-header .profile-actions>.btn:first-child,.rgn.rgn .member-profile-header .profile-actions>:first-child .btn{font-size:11px;gap:4px}
-  .rgn.rgn .member-profile-header .profile-actions .profile-share-btn{display:none}
+  .rgn.rgn .member-profile-header .profile-actions .profile-copy-btn{display:none}
   .rgn.rgn .member-profile-header h1{font-size:25px}
   .rgn.rgn .member-profile-header .profile-bio{font-size:13px}
   .rgn.rgn .member-profile-header .profile-statline{gap:11px;margin:15px 0 12px}

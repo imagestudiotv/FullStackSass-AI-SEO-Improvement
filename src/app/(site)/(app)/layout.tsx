@@ -548,8 +548,15 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           720px and narrower: the design's phone content padding (19px 14px
           88px), the bottom clear of the bottom menu bar below.
         */}
+        {/*
+          Each of these at least --rg-float-clear: what floats over the bottom
+          right while it shows (the "Set up" badge, the publishing reminder
+          stacked above it) says how high it reaches, so the last line of a
+          page scrolls clear of it (components/floating-clearance.ts; tester,
+          2026-12-15). The fixed values hold until the browser has measured.
+        */}
         <main
-          className={`min-w-0 flex-1 bg-muted/40 px-4 py-6 md:px-8 md:py-8 max-[720px]:px-[14px] max-[720px]:pt-[19px] max-[720px]:pb-[calc(88px+env(safe-area-inset-bottom))] ${showTracker ? "sm:pb-44 md:pb-44" : ""}`}
+          className={`min-w-0 flex-1 bg-muted/40 px-4 pt-6 md:px-8 md:pt-8 max-[720px]:px-[14px] max-[720px]:pt-[19px] max-[720px]:pb-[max(calc(88px+env(safe-area-inset-bottom)),var(--rg-float-clear,0px))] ${showTracker ? "pb-[max(1.5rem,var(--rg-float-clear,0px))] sm:pb-[max(11rem,var(--rg-float-clear,0px))]" : "pb-[max(1.5rem,var(--rg-float-clear,0px))] md:pb-[max(2rem,var(--rg-float-clear,0px))]"}`}
         >
           {children}
         </main>

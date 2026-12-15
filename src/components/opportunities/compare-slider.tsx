@@ -44,8 +44,9 @@ export function CompareSlider({
         {/* eslint-disable-next-line @next/next/no-img-element -- as above */}
         <img src={before} alt="" className="absolute inset-0 size-full object-cover object-top" draggable={false} />
       </div>
-      <span className="pointer-events-none absolute top-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">{beforeLabel}</span>
-      <span className="pointer-events-none absolute top-3 right-3 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">{afterLabel}</span>
+      {/* The labels sit at the bottom: at the top they hid the website's logo (15 Dec). */}
+      <span className="pointer-events-none absolute bottom-3 left-3 rounded-full bg-black/70 px-2.5 py-1 text-xs font-semibold text-white">{beforeLabel}</span>
+      <span className="pointer-events-none absolute right-3 bottom-3 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">{afterLabel}</span>
       <div className="pointer-events-none absolute inset-y-0 w-0.5 -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,.15)]" style={{ left: `${position}%` }} aria-hidden="true">
         <span className="absolute top-1/2 left-1/2 grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full border bg-background text-foreground shadow-lg">
           <MoveHorizontal className="size-5" />

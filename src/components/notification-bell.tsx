@@ -39,13 +39,15 @@ export function NotificationBell({
   t?: Messages["app"]["auth"];
 }) {
   const router = useRouter();
+  const [open, setOpen] = useState(false);
   const [items, setItems] = useState<NotificationView[] | null>(null);
   const [unread, setUnread] = useState(initialUnread);
   const [loading, setLoading] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  async function handleOpenChange(open: boolean) {
-    if (!open) return;
+  async function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (!next) return;
     setLoading(true);
     try {
       const result = await listNotifications();
@@ -72,8 +74,15 @@ export function NotificationBell({
   }
 
   function handleClick(item: NotificationView) {
+    /*
+      Closed on the click (tester, 2026-12-15: the panel stayed open over the
+      page it had just opened). Its rows are plain buttons, not menu items,
+      so the menu does not close itself.
+    */
+    setOpen(false);
     if (!item.readAt) {
       setUnread((n) => Math.max(0, n - 1));
+      setItems((prev) => (prev ? prev.map((n) => (n.id === item.id ? { ...n, readAt: new Date() } : n)) : prev));
       // Not awaited: the navigation should not wait on bookkeeping.
       void markRead(item.id);
     }
@@ -81,7 +90,7 @@ export function NotificationBell({
   }
 
   return (
-    <DropdownMenu onOpenChange={handleOpenChange}>
+    <DropdownMenu open={open} onOpenChange={handleOpenChange}>
       <DropdownMenuTrigger asChild>
         <Button
           variant="ghost"

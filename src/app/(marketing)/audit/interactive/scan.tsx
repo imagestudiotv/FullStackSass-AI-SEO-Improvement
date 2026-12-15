@@ -272,7 +272,8 @@ export function InteractiveScan({
                   </span>
                   <span className={`min-w-0 flex-1 text-sm font-medium ${status === "waiting" ? "text-muted-foreground/70" : ""}`}>
                     {copy.steps[step]}
-                    {step === "pages" && status !== "waiting" ? (
+                    {/* A reused result says how many pages that check read (run.ts); without that count, none rather than "0 of 5". */}
+                    {step === "pages" && status !== "waiting" && !(state.cached && state.crawled === 0) ? (
                       <span className="block text-xs font-normal text-muted-foreground tabular-nums">
                         {copy.pagesProgress.replace("{crawled}", String(state.crawled)).replace("{max}", String(state.max))}
                       </span>

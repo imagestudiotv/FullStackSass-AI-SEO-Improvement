@@ -2,9 +2,10 @@
 
 import { ArrowRight, Bell, X } from "lucide-react";
 import Link from "next/link";
-import { useSyncExternalStore } from "react";
+import { useRef, useSyncExternalStore } from "react";
 
 import { useBottomClearOfChat } from "@/components/chat-clearance";
+import { SETUP_TRACKER_SELECTOR, useFloatingClearance } from "@/components/floating-clearance";
 import { Button } from "@/components/ui/button";
 import { dismissPublishingNudge, snoozePublishingNudge } from "@/lib/dashboard/publishing-nudge-actions";
 import { plural } from "@/lib/i18n/format";
@@ -85,6 +86,15 @@ function write(websiteId: string, patch: Stored) {
   listeners.forEach((listener) => listener());
 }
 
+/**
+ * The reminder's distance from the bottom: `clear` (above the chat and the
+ * "Set up" badge), and never lower than 12px above the phone's bottom menu
+ * bar, which sets --app-bottom-nav-h only while it shows (720px and narrower).
+ */
+export function nudgeBottom(clear: number): string {
+  return `max(${clear}px, calc(var(--app-bottom-nav-h, 0px) + 12px))`;
+}
+
 export function PublishingNudge({
   websiteId,
   readyIds,
@@ -111,15 +121,26 @@ export function PublishingNudge({
     () => !serverHidden && nudgeVisible(readStored(websiteId), signature, localDay()),
     () => false,
   );
-  // Above Crisp's launcher (and any message preview it stacks) when the chat is on.
-  const bottom = useBottomClearOfChat(23);
+  /*
+    Above Crisp's launcher (and any message preview it stacks) when the chat
+    is on, and above the "Set up" badge when it shows (tester, 2026-12-15: the
+    badge sat on this text; components/floating-clearance.ts). On a phone,
+    above the bottom menu bar too (--app-bottom-nav-h, components/
+    app-bottom-nav.css): it was drawn behind the bar, "Remind me tomorrow"
+    out of reach.
+  */
+  const bottom = useBottomClearOfChat(23, SETUP_TRACKER_SELECTOR);
+  // The page keeps room under its last line for this reminder.
+  const ref = useRef<HTMLElement>(null);
+  useFloatingClearance(ref, visible, bottom);
   if (!visible) return null;
 
   const title = approved ? plural(copy.nudgeTitleApproved, approved) : plural(copy.nudgeTitleReview, review);
   return (
     <aside
+      ref={ref}
       aria-label={copy.nudgeLabel}
-      style={{ bottom }}
+      style={{ bottom: nudgeBottom(bottom) }}
       className="fixed right-6 z-30 w-[340px] overflow-hidden rounded-xl border border-[#eaded3] bg-card shadow-[0_8px_35px_#2518101c] max-md:right-3 max-md:w-[min(340px,calc(100%-24px))] max-sm:w-[min(310px,calc(100%-24px))] dark:border-border dark:shadow-[0_8px_35px_#0000004d]"
     >
       <div className="flex items-start gap-2.5 px-3.5 pt-[13px] pb-2.5">

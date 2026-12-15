@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type DragEvent } from "react";
 
 import { mediaProblem, type PostImage } from "@/lib/club/post-rules";
-import { format } from "@/lib/i18n/format";
+import { format, plural } from "@/lib/i18n/format";
 import type { Dec12NetworkCopy } from "@/lib/i18n/dec12-s3";
 
 import { ComposerIcon } from "./composer-icon";
@@ -44,6 +44,11 @@ export function tilesFromImages(images: PostImage[]): PhotoTile[] {
 
 export type PhotoProblem = "tooMany" | "invalid" | "unreadable" | "upload" | "not_configured";
 
+/** "A post can have 1 photo." / "A post can have up to 10 photos." from the "one|many" (Romanian "one|few|other") template. */
+export function tooManyPhotos(template: string, max: number): string {
+  return plural(template, max, { max });
+}
+
 export function usePhotoDraft({
   initial,
   max,
@@ -54,7 +59,8 @@ export function usePhotoDraft({
   max: number;
   /** The acting profile's id; null for a visitor (previews only). */
   uploadAs: string | null;
-  onProblem: (problem: PhotoProblem) => void;
+  /** With "tooMany" comes the limit the files were checked against (the switch's limit can arrive after the composer opens). */
+  onProblem: (problem: PhotoProblem, max?: number) => void;
 }) {
   const [tiles, setTiles] = useState<PhotoTile[]>(() => tilesFromImages(initial));
   const current = useRef(tiles);
@@ -120,7 +126,7 @@ export function usePhotoDraft({
       const room = Math.max(0, limit - current.current.length);
       const valid = files.filter((file) => !mediaProblem("photo", file));
       if (valid.length < files.length) onProblem("invalid");
-      if (valid.length > room) onProblem("tooMany");
+      if (valid.length > room) onProblem("tooMany", limit);
       const taken = valid.slice(0, room);
       if (taken.length === 0) return;
       const added: PhotoTile[] = taken.map((file) => {

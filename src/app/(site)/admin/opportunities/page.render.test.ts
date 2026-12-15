@@ -98,6 +98,27 @@ describe("Admin -> Website opportunities", () => {
     expect(html).toContain("$0.11");
   });
 
+  it("links the phone pictures of a desktop finding, the after from evidence (15 Dec)", async () => {
+    const id = "11111111-1111-4111-8111-111111111111";
+    const websiteId = "22222222-2222-4222-8222-222222222222";
+    state.load.mockResolvedValue({
+      rows: [
+        row({ beforeMobilePath: `${websiteId}/${id}/before-mobile.jpg`, evidence: { weight: 55, afterMobilePath: `${websiteId}/${id}/after-mobile.jpg` } }),
+        row({ id: "44444444-4444-4444-8444-444444444444", evidence: { afterMobilePath: "elsewhere/after.jpg" } }),
+      ],
+      total: 2,
+      funnel: FUNNEL,
+      settings: settingsFromRows([{ key: "opportunities:enabled", value: 1 }]),
+      keys: { screenshot: true, pagespeed: true, ai: true },
+    });
+    const html = await render();
+    expect(html).toContain("Before, phone");
+    expect(html).toContain(`/api/opportunities/image?id=${id}&amp;role=after_mobile`);
+    expect(html).toContain("After, phone");
+    // A path outside the opportunity's own folder is not linked.
+    expect(html).not.toContain("id=44444444-4444-4444-8444-444444444444&amp;role=after_mobile");
+  });
+
   it("ignores a filter value it does not know", async () => {
     state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, settings: settingsFromRows([]), keys: { screenshot: true, pagespeed: true, ai: true } });
     await render({ status: "drop table", kind: "nope", plan: "gold" });

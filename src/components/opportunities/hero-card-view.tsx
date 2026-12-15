@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import type { ImprovementsCopy } from "@/lib/i18n/dec12-s4";
 import { format } from "@/lib/i18n/format";
 import { dismissOpportunity, remindOpportunityLater } from "@/lib/opportunities/actions";
-import { improvementsHref, MOBILE_KINDS, type OpportunityView } from "@/lib/opportunities/shared";
+import { improvementsHref, MOBILE_KINDS, picturePair, type OpportunityView } from "@/lib/opportunities/shared";
 
 /**
  * The dashboard's website improvement card (12 Dec ticket: "an eye-catching,
@@ -25,7 +25,8 @@ export function HeroCardView({ opportunity, domain, copy }: { opportunity: Oppor
   const [pending, start] = useTransition();
   const c = copy.card;
   const mobile = MOBILE_KINDS.includes(opportunity.kind);
-  const before = mobile ? (opportunity.beforeMobile ?? opportunity.before) : (opportunity.before ?? opportunity.beforeMobile);
+  // The finding's own device's pair: a phone finding shows its phone pictures, a desktop one its desktop pictures.
+  const { before, after } = picturePair(opportunity, mobile ? "mobile" : "desktop");
   const href = improvementsHref(opportunity.websiteId, opportunity.id);
 
   function answer(action: () => Promise<{ ok: boolean; error?: string }>, done: string) {
@@ -61,10 +62,10 @@ export function HeroCardView({ opportunity, domain, copy }: { opportunity: Oppor
         <X className="size-4" aria-hidden="true" />
       </button>
       <div className="flex flex-col gap-5 p-4 sm:p-5 md:flex-row md:items-center">
-        {before || opportunity.after ? (
+        {before || after ? (
           <Link href={href} className="group relative block shrink-0 overflow-hidden rounded-lg border bg-muted md:w-80" aria-hidden="true" tabIndex={-1}>
             <div className="grid grid-cols-2" style={{ aspectRatio: mobile ? "4 / 3" : "16 / 9" }}>
-              {[before, opportunity.after].map((src, index) => (
+              {[before, after].map((src, index) => (
                 <div key={index} className="relative overflow-hidden border-r last:border-r-0">
                   {src ? (
                     // eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived picture

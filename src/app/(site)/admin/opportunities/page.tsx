@@ -6,7 +6,7 @@ import { DEC12_S4_COPY } from "@/lib/i18n/dec12-s4";
 import { getOpportunitiesAdmin } from "@/lib/opportunities/admin-actions";
 import type { AdminFilters } from "@/lib/opportunities/service";
 import { MAX_DAILY_LIMIT, MAX_RUN_CAP_CENTS } from "@/lib/opportunities/settings";
-import { isOpportunityKind, isOpportunityStatus, OPPORTUNITY_KINDS, OPPORTUNITY_STATUSES, opportunityImageHref, type OpportunityStatus } from "@/lib/opportunities/shared";
+import { afterMobilePathOf, isOpportunityKind, isOpportunityStatus, OPPORTUNITY_KINDS, OPPORTUNITY_STATUSES, opportunityImageHref, type OpportunityStatus } from "@/lib/opportunities/shared";
 
 import { AdminFacts, AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
@@ -240,6 +240,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
                             {row.beforeDesktopPath ? <PictureLink href={opportunityImageHref(row.id, "before")} label="Before" /> : null}
                             {row.beforeMobilePath ? <PictureLink href={opportunityImageHref(row.id, "before_mobile")} label="Before, phone" /> : null}
                             {row.afterPath ? <PictureLink href={opportunityImageHref(row.id, "after")} label="After" /> : null}
+                            {afterMobilePathOf(row) ? <PictureLink href={opportunityImageHref(row.id, "after_mobile")} label="After, phone" /> : null}
                             {!row.beforeDesktopPath && !row.afterPath ? <span className="text-muted-foreground">None</span> : null}
                           </div>
                         </TableCell>

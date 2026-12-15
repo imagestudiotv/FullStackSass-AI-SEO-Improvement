@@ -20,7 +20,7 @@ import {
   requestCustomImprovement,
   wantOpportunity,
 } from "@/lib/opportunities/actions";
-import { improvementsHref, MOBILE_KINDS, type OpportunityView } from "@/lib/opportunities/shared";
+import { hasPhonePair, improvementsHref, MOBILE_KINDS, picturePair, type OpportunityView } from "@/lib/opportunities/shared";
 import { cn } from "@/lib/utils";
 
 /**
@@ -152,9 +152,10 @@ function Detail({
     });
   }
 
-  const before = device === "mobile" ? (opportunity.beforeMobile ?? opportunity.before) : (opportunity.before ?? opportunity.beforeMobile);
-  const after = opportunity.after;
-  const showToggle = !phoneKind && Boolean(opportunity.before && opportunity.beforeMobile);
+  // Each device compares its own pair (15 Dec): the phone frame never shows the desktop "after".
+  // A desktop finding scanned before the phone pictures existed has no phone switch.
+  const showToggle = hasPhonePair(opportunity);
+  const { before, after } = picturePair(opportunity, device);
   const price = opportunity.price
     ? opportunity.price.days
       ? format(p.priceDays, { price: formatNumber(opportunity.price.euros, locale), days: opportunity.price.days })
