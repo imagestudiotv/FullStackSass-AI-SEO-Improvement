@@ -91,6 +91,16 @@ export function MobileNav({
   */
   useOpenMobileMenuRequest(useCallback(() => setOpen(true), []));
   const barShown = showsAppBottomNav(pathname);
+  /*
+    A page change closes the drawer, whatever caused it: a notification opened
+    from the drawer's bell left the menu covering the new page (15 Dec 2026).
+    Reset while rendering, React's pattern for state that follows a prop.
+  */
+  const [shownPath, setShownPath] = useState(pathname);
+  if (shownPath !== pathname) {
+    setShownPath(pathname);
+    if (open) setOpen(false);
+  }
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
