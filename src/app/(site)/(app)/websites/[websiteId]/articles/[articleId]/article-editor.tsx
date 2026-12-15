@@ -2,6 +2,7 @@
 
 import {
   BarChart3,
+  ChevronDown,
   ChevronRight,
   Download,
   ExternalLink,
@@ -20,6 +21,7 @@ import { PARTNER_LINK_SCOPE, PartnerLinkStyles } from "@/components/partner-link
 import { useRefreshWhile } from "@/components/refresh-while";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { EmptyState, Stat } from "@/components/ui/states";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -132,6 +134,36 @@ export type ArticleEditorProps = {
  * and Rewrite (its own section, behind a confirmation) are three separate
  * places, so none is mistaken for another.
  */
+/** The article as a file: HTML, or Markdown for blogs whose editor takes only that (15 Dec 2026). */
+function DownloadMenu({ href, locale }: { href: string; locale: Locale }) {
+  const copy = ARTICLE_DOWNLOAD_COPY[locale];
+  const files = [
+    { href, label: copy.html, hint: copy.hint },
+    { href: `${href}?format=md`, label: copy.markdown, hint: copy.markdownHint },
+  ];
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" className="shrink-0 self-start">
+          <Download aria-hidden="true" />
+          {copy.download}
+          <ChevronDown aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" collisionPadding={16} className="w-72 max-w-[calc(100vw-2rem)]">
+        {files.map((file) => (
+          <DropdownMenuItem key={file.href} asChild>
+            <a href={file.href} download className="flex-col items-start gap-0.5 py-2">
+              <span className="font-medium">{file.label}</span>
+              <span className="text-xs text-muted-foreground">{file.hint}</span>
+            </a>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function ArticleEditor({
   websiteId,
   article,
@@ -523,12 +555,7 @@ export function ArticleEditor({
             </div>
           </div>
           {downloadable && hasBody && !working && article.status !== "failed" ? (
-            <Button variant="outline" asChild className="shrink-0 self-start">
-              <a href={`/websites/${websiteId}/articles/${article.id}/download`} download title={ARTICLE_DOWNLOAD_COPY[locale].hint}>
-                <Download aria-hidden="true" />
-                {ARTICLE_DOWNLOAD_COPY[locale].download}
-              </a>
-            </Button>
+            <DownloadMenu href={`/websites/${websiteId}/articles/${article.id}/download`} locale={locale} />
           ) : null}
           {liveUrl ? (
             <Button variant="outline" asChild className="shrink-0 self-start">

@@ -33,7 +33,7 @@ vi.mock("@/lib/articles/review", () => ({
 import { GET } from "./route";
 
 const ID = "11111111-2222-4333-8444-555555555555";
-const call = () => GET(new Request(`https://repget.test/websites/w1/articles/${ID}/download`), { params: Promise.resolve({ websiteId: "w1", articleId: ID }) });
+const call = (query = "") => GET(new Request(`https://repget.test/websites/w1/articles/${ID}/download${query}`), { params: Promise.resolve({ websiteId: "w1", articleId: ID }) });
 
 const approved = {
   id: ID,
@@ -64,6 +64,19 @@ describe("article download", () => {
     expect(html).toContain("<h2>Start</h2>");
     expect(html).not.toContain("<script>");
     expect(state.released).toEqual([ID]);
+  });
+
+  it("serves the same article as a Markdown attachment with ?format=md", async () => {
+    const response = await call("?format=md");
+    expect(response.headers.get("Content-Type")).toBe("text/markdown; charset=utf-8");
+    expect(response.headers.get("Content-Disposition")).toBe('attachment; filename="how-to-plan-seo.md"');
+    expect(await response.text()).toBe("# How to plan SEO\n\n![Cover](https://cdn.example.com/a.png)\n\n## Start\n\nText\n");
+    expect(state.released).toEqual([ID]);
+  });
+
+  it("keeps the same gates for Markdown", async () => {
+    state.release = { ok: false, reason: "pending_review" };
+    await expect(call("?format=md")).rejects.toThrow("NOT_FOUND");
   });
 
   it("refuses a draft held for the team's review (publishing gate), as a 404", async () => {
