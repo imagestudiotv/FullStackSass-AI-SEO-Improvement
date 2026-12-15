@@ -1,5 +1,7 @@
 # Day 1 security work — 2026-10-05
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 Scope: article HTML, shared authentication throttling, CSP rollout, dependency
 advisories and credential-rotation evidence. UI redesign and backlink/SEO policy
 changes belong to subsequent days. No deployment or production migration was

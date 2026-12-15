@@ -1,5 +1,7 @@
 # PayPal go-live checklist
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 For the owner. It switches PayPal subscriptions on for real customers at https://www.repget.com.
 
 Do the steps in order. Steps 4 and 5 change production: do them together, at a quiet hour.

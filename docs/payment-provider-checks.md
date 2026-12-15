@@ -1,5 +1,7 @@
 # Payment provider checks (owner-run)
 
+> **Record of past work.** It describes the state on its own date, not today. Current process: [agents/releases.md](agents/releases.md); index: [README.md](README.md).
+
 This is for the owner. It turns "stub-tested" into "sandbox-verified" for the payment branch `feature/payment-s1-p11`.
 
 **Test mode and sandbox only.** Never point it at production data, and never use live credentials for anything but the read-only configuration check.
