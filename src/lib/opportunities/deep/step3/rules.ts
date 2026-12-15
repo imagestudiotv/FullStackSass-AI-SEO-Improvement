@@ -275,7 +275,8 @@ function isTranslation(a: PageFacts, b: PageFacts): boolean {
 
 export const competingPagesRule: DeepRule = (site) => {
   const context = contextOf(site);
-  const { pairs, turns } = site.deep.search ?? {};
+  const pairs = site.deep.search?.pairs;
+  const turns = site.deep.search?.turns;
   if (!context || !pairs || !turns) return null;
   const searches = bySearch(pairs);
   const found: { search: string; shown: number; row: FactRow }[] = [];

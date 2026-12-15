@@ -115,6 +115,27 @@ describe("losing_visitors", () => {
     expect(run({ ...lost, positionAfter: 7 }, { ...steady, weeks: [20, 22, 21, 20, 10, 9, 11, 10] })).toBeNull();
     expect(run(lost, steady, trend("/wedding-films", [1, 1, 1, 1, 10, 12, 11, 12], { listed: false }))).toBeNull();
   });
+  it("is not fooled by chance: steady pages of every size, with the luck of ordinary weeks", () => {
+    // A fixed random series, so the test gives the same answer every time.
+    let seed = 20261215;
+    const random = () => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed / 2147483648;
+    };
+    const clicks = (mean: number) => {
+      const days = 200;
+      return Array.from({ length: days }, random).filter((value) => value < mean / days).length;
+    };
+    let found = 0;
+    const tries = 4000;
+    for (let i = 0; i < tries; i += 1) {
+      const mean = [8, 12, 25, 60][i % 4];
+      const weeks = Array.from({ length: 8 }, () => clicks(mean));
+      // The place moves by more than one: the worst case, as if it alone had slipped.
+      if (losingVisitorsRule(site({ trends: [trend("/wedding-video", weeks, { positionAfter: 6.5 })] }))) found += 1;
+    }
+    expect(found / tries).toBeLessThan(0.002);
+  });
   it("leaves articles to Losing Traffic, and says nothing without a full comparison", () => {
     expect(losingVisitorsRule(site({ trends: [lost, steady], posts: [{ key: lost.key, title: "x" }] }))).toBeNull();
     expect(losingVisitorsRule(site({}))).toBeNull();
