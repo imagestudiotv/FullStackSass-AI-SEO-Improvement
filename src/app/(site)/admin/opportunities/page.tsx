@@ -262,7 +262,11 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
                       icon={null}
                     />
                   </TableCell>
-                  <TableCell className="max-w-96 text-xs break-words whitespace-normal text-muted-foreground">{run.note ?? "—"}</TableCell>
+                  <TableCell className="max-w-96 text-xs whitespace-normal text-muted-foreground">
+                    <span className="line-clamp-2 break-words" title={run.note ?? undefined}>
+                      {run.note ?? "—"}
+                    </span>
+                  </TableCell>
                   <TableCell className="text-right text-xs tabular-nums">{usd(run.costCents)}</TableCell>
                 </TableRow>
               ))}
