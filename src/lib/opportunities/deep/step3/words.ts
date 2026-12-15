@@ -1,3 +1,5 @@
+import { placesIn } from "@/lib/keywords/places";
+
 /**
  * Comparing a search with the words of the website. Pure. Two ways, because a
  * mistake costs something different each time: `knows` is strict (is this
@@ -29,6 +31,16 @@ const EMPTY_WORDS = new Set(
 /** The words that say what a search is about. A year or a number does not. */
 export function subjectWords(search: string): string[] {
   return [...new Set(plain(search).split(" "))].filter((word) => word.length >= 3 && !EMPTY_WORDS.has(word) && !/^\d+$/.test(word));
+}
+
+/** A word after one of these is nearly always a town: "videographer in bergamo", "fotografo a bergamo". */
+const BEFORE_A_PLACE = /(?:^| )(?:in|near|around|a|en|cerca de|vicino a|bei|nahe|din|langa) (\p{L}+)$/u;
+
+/** The same without the towns and countries it names: what is wanted, not where. */
+export function withoutPlaces(search: string): string[] {
+  const places = new Set(placesIn(search).flatMap((place) => place.name.split(" ")));
+  const last = BEFORE_A_PLACE.exec(plain(search))?.[1];
+  return subjectWords(search).filter((word) => !places.has(word) && word !== last);
 }
 
 /** A word without its ending: "videos" finds "video", "fotografi" finds "fotografo". */

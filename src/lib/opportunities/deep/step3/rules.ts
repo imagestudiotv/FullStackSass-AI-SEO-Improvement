@@ -5,7 +5,7 @@ import type { DeepSite } from "../rules";
 import type { FactRow, PageFacts } from "../types";
 import type { SiteSnapshot } from "../../detect/rules";
 import type { PageTrend, SearchPair } from "./collect";
-import { isNameSearch, sameSearch, subjectWords, Vocabulary } from "./words";
+import { isNameSearch, sameSearch, subjectWords, Vocabulary, withoutPlaces } from "./words";
 
 /**
  * The rules of step 3: facts in, a finding or null out. No network, no database.
@@ -37,6 +37,8 @@ type Context = {
   topics: Vocabulary;
   /** Its services and trade alone: a search of one word must be one of these, or it may be only a town. */
   offer: Vocabulary;
+  /** Each page's own headings. */
+  headings: Vocabulary[];
   named: (search: string) => boolean;
 };
 
@@ -70,6 +72,7 @@ function contextOf(site: Site): Context | null {
       ...site.website.services,
     ]),
     offer,
+    headings: own.map((page) => new Vocabulary(headings(page))),
     topics: new Vocabulary([...site.website.services, site.website.industry, ...[...called].filter(([word, n]) => n >= 2 && !names.knows(word)).map(([word]) => word)]),
     named: (text) => isNameSearch(text, business),
   };
@@ -79,15 +82,18 @@ function contextOf(site: Site): Context | null {
 
 /**
  * The search is about what this page offers: every word of it is used on the
- * website, half of them or more in the page's own headings, and one says what
- * the business does. A client's or another company's name fails it.
+ * website, half of them or more in the page's own headings, and one of those
+ * says what the business does (a town does not). A client's or another
+ * company's name fails it.
  */
 function isAbout(context: Context, page: PageFacts, search: string): boolean {
-  const words = subjectWords(search);
-  if (words.length === 0 || !words.every((word) => context.all.knows(word)) || !words.some((word) => context.topics.knows(word))) return false;
+  if (!subjectWords(search).every((word) => context.all.knows(word))) return false;
+  const words = withoutPlaces(search);
+  if (words.length === 0) return false;
   if (words.length === 1 && !context.offer.knows(words[0])) return false;
   const named = new Vocabulary(headings(page));
-  return words.filter((word) => named.knows(word)).length * 2 >= words.length;
+  const used = words.filter((word) => named.knows(word));
+  return used.length * 2 >= words.length && used.some((word) => context.topics.mayKnow(word));
 }
 
 /** The page Google showed most for each search, most shown first. */
@@ -328,9 +334,13 @@ export const unansweredSearchesRule: DeepRule = (site) => {
     if (list.some((other) => !context.known.has(other.key))) continue;
     const page = context.pages.get(pair.key);
     if (!page || context.named(search)) continue;
-    const words = subjectWords(search);
     // One word ties it to the business, and the one that says what is wanted appears nowhere on the website.
-    if (!words.some((word) => context.topics.knows(word)) || !words.some((word) => /^[a-z]{4,}$/.test(word) && !context.all.mayKnow(word))) continue;
+    const words = withoutPlaces(search);
+    const unknown = words.filter((word) => !context.all.mayKnow(word));
+    const rest = words.filter((word) => !unknown.includes(word));
+    if (!rest.some((word) => context.topics.knows(word)) || !unknown.some((word) => /^[a-z]{4,}$/.test(word))) continue;
+    // A page is about all the rest: the unknown word may be only a town that no list has ("wedding videographer" + a village).
+    if (rest.length >= 2 && context.headings.some((named) => rest.every((word) => named.knows(word)))) continue;
     found.push({ search, pair, page });
   }
   const rows = distinct(found.sort((a, b) => b.pair.impressions - a.pair.impressions)).map(

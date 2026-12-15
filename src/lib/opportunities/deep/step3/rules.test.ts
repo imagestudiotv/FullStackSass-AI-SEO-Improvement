@@ -193,6 +193,10 @@ describe("unanswered_searches", () => {
     expect(run({ ...asked, key: keyAt("/never-read") })).toBeNull();
     expect(run(asked, { complete: false })).toBeNull();
   });
+  it("is quiet when only the town is missing, listed or not", () => {
+    for (const search of ["wedding video london", "corporate video production manchester", "video in bergamo", "wedding video lecco", "london", "video studio london"]) expect(run({ ...asked, search }), search).toBeNull();
+    expect(run({ ...asked, search: "livestream video london" })).not.toBeNull();
+  });
   it("is quiet for a search in another alphabet or without any tie to the business", () => {
     expect(run({ ...asked, search: "видео съемка" })).toBeNull();
     expect(run({ ...asked, search: "pasta recipe" })).toBeNull();
