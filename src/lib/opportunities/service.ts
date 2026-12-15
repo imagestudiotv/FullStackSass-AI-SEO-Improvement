@@ -406,12 +406,23 @@ export type AdminFilters = { status?: string; kind?: string; plan?: "free" | "tr
 
 export type AdminRow = Row & { domain: string; projectStatus: string | null; plan: "free" | "trial" | "paid" | "none" };
 
+/**
+ * A column for use inside a subquery. In a single-table select drizzle drops
+ * the table's name from the columns written directly in a field's sql``, so
+ * `c.website_id = ${websites.id}` became `c.website_id = "id"` - the inner
+ * table's own id, never true - and the daily job picked no website (15 Dec
+ * 2026). Nested in its own sql it keeps its table's name (as in
+ * lib/articles/review.ts liveOnSiteSql).
+ */
+export const outerColumn = (column: SQL | typeof websites.id): SQL => sql`${column}`;
+
 /** The plan a website is on, as SQL: paid, trial, free or none. */
 export function planSql(websiteId: SQL | typeof websites.id): SQL<"free" | "trial" | "paid" | "none"> {
+  const id = outerColumn(websiteId);
   return sql<"free" | "trial" | "paid" | "none">`(case
-    when exists (select 1 from subscriptions s where s.website_id = ${websiteId} and s.status = 'active' and s.plan_id is not null) then 'paid'
-    when exists (select 1 from subscriptions s where s.website_id = ${websiteId} and s.status in ('trialing', 'past_due') and s.plan_id is not null) then 'trial'
-    when exists (select 1 from free_plan_accounts fp where fp.website_id = ${websiteId}) then 'free'
+    when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status = 'active' and s.plan_id is not null) then 'paid'
+    when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status in ('trialing', 'past_due') and s.plan_id is not null) then 'trial'
+    when exists (select 1 from free_plan_accounts fp where fp.website_id = ${id}) then 'free'
     else 'none' end)`;
 }
 

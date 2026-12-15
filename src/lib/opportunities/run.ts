@@ -19,7 +19,7 @@ import { writePitch, type PitchOutcome } from "./ai";
 import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
 import { detectFindings, type Finding } from "./detect/rules";
 import { mayEmail, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate } from "./eligibility";
-import { planSql, readOpportunitySettings, websiteOptedOut } from "./service";
+import { outerColumn, planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
 import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
 import { imageToken, RENDER_TTL_SECONDS, renderToken } from "./tokens";
@@ -417,16 +417,17 @@ const CANDIDATE_LIMIT = 500;
 export async function candidates(now = new Date(), limit = CANDIDATE_LIMIT): Promise<Candidate[]> {
   const oldEnough = new Date(now.getTime() - MIN_WEBSITE_AGE_DAYS * 86_400_000);
   const recent = new Date(now.getTime() - RUN_EVERY_DAYS * 86_400_000).toISOString();
+  const websiteId = outerColumn(websites.id);
   const facts = db
     .select({
       websiteId: websites.id,
       organizationId: websites.organizationId,
       createdAt: websites.createdAt,
       plan: planSql(websites.id).as("plan"),
-      crawlCompleted: sql<boolean>`exists (select 1 from crawls c where c.website_id = ${websites.id} and c.status = 'completed')`.as("crawl_completed"),
-      lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websites.id} and ${COUNTED_RUN})`.as("last_run_at"),
-      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websites.id})`.as("last_opportunity_at"),
-      optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websites.id}::text and cs.value > 0)`.as("opted_out"),
+      crawlCompleted: sql<boolean>`exists (select 1 from crawls c where c.website_id = ${websiteId} and c.status = 'completed')`.as("crawl_completed"),
+      lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websiteId} and ${COUNTED_RUN})`.as("last_run_at"),
+      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websiteId})`.as("last_opportunity_at"),
+      optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websiteId}::text and cs.value > 0)`.as("opted_out"),
     })
     .from(websites)
     .where(lte(websites.createdAt, oldEnough))
