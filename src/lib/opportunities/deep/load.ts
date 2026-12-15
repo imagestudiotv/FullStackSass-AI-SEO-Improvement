@@ -21,7 +21,7 @@ export type CollectInput = {
 };
 
 /** A collector that cannot finish in this time is left out. */
-export const COLLECT_MS = 100_000;
+export const COLLECT_MS = 90_000;
 
 async function within<T extends object>(work: Promise<T>, what: string): Promise<T | object> {
   let timer: ReturnType<typeof setTimeout> | undefined;

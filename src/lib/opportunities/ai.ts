@@ -322,8 +322,8 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
         output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed, { checked: input.findings.filter(needsCheck).map((finding) => finding.kind), maxProblems: input.maxProblems }) } },
         messages: [{ role: "user", content }],
       },
-      // The whole scan is one job step of at most 800 s: up to 110 s reading the site, 60 s per round of pictures, and this.
-      { timeout: 180_000, maxRetries: 1 },
+      // The whole scan is one job step of at most 800 s: up to 110 s reading the site, 150 s for the deeper checks, 75 s per round of pictures, and this, a second try included.
+      { timeout: 180_000, maxRetries: 1, signal: AbortSignal.timeout(240_000) },
     )
     .catch((error: unknown) => {
       if ((error as { status?: unknown } | null)?.status !== 400) throw error;
