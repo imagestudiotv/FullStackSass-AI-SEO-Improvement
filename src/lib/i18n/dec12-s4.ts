@@ -61,6 +61,8 @@ export type ImprovementsCopy = {
     opening: string;
     previewOnly: string;
     ribbon: string;
+    /** Above the example reviews of a preview. */
+    exampleReviews: string;
     page: string;
     errors: { generic: string; notFound: string; owner: string; tooShort: string };
   };
@@ -140,6 +142,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       opening: "Opening your conversation…",
       previewOnly: "Preview of the improvement",
       ribbon: "Preview",
+      exampleReviews: "Example reviews. Your customers' own words go here.",
       page: "Page",
       errors: {
         generic: "That did not work. Please try again.",
@@ -226,6 +229,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       opening: "Abriendo su conversación…",
       previewOnly: "Vista previa de la mejora",
       ribbon: "Vista previa",
+      exampleReviews: "Reseñas de ejemplo. Aquí irán las palabras de sus clientes.",
       page: "Página",
       errors: {
         generic: "No ha funcionado. Inténtelo de nuevo.",
@@ -312,6 +316,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       opening: "Ouverture de votre conversation…",
       previewOnly: "Aperçu de l'amélioration",
       ribbon: "Aperçu",
+      exampleReviews: "Exemples d’avis. Les mots de vos clients viendront ici.",
       page: "Page",
       errors: {
         generic: "Cela n'a pas fonctionné. Veuillez réessayer.",
@@ -398,6 +403,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       opening: "Apertura della conversazione…",
       previewOnly: "Anteprima del miglioramento",
       ribbon: "Anteprima",
+      exampleReviews: "Recensioni di esempio. Qui andranno le parole dei Suoi clienti.",
       page: "Pagina",
       errors: {
         generic: "Non ha funzionato. Riprovi.",
@@ -484,6 +490,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       opening: "Ihr Gespräch wird geöffnet…",
       previewOnly: "Vorschau der Verbesserung",
       ribbon: "Vorschau",
+      exampleReviews: "Beispielbewertungen. Hier stehen später die Worte Ihrer Kunden.",
       page: "Seite",
       errors: {
         generic: "Das hat nicht geklappt. Bitte versuchen Sie es erneut.",
@@ -573,6 +580,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
       opening: "Se deschide conversația…",
       previewOnly: "Previzualizarea îmbunătățirii",
       ribbon: "Previzualizare",
+      exampleReviews: "Recenzii de exemplu. Aici vor fi cuvintele clienților dumneavoastră.",
       page: "Pagina",
       errors: {
         generic: "Nu a funcționat. Vă rugăm să încercați din nou.",

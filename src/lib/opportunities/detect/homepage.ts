@@ -1,5 +1,7 @@
 import * as cheerio from "cheerio";
 
+import { mentionsBooking, mentionsQuestions, namesReviews } from "./words";
+
 /**
  * What a homepage's HTML says about the things a visitor needs: a way to get
  * in touch, to book, proof from other customers, answers, a blog, languages,
@@ -21,7 +23,10 @@ export type HomepageFacts = {
   contactForm: boolean;
   phoneLinks: number;
   whatsapp: boolean;
+  /** Links to write an email, the ones Cloudflare hides from robots included. */
   emailLinks: number;
+  /** An email address written on the page, link or not. */
+  emailWritten: boolean;
   /** A booking tool or a "book now" link. */
   booking: boolean;
   bookingProvider: string | null;
@@ -62,15 +67,15 @@ const BOOKING_PROVIDERS: [RegExp, string][] = [
   [/amelia|bookly|wp-booking|ameliabooking/i, "WordPress booking"],
 ];
 
-const BOOK_WORDS =
-  /\b(book (now|online|an appointment|a table|your)|make a reservation|reserve (now|a table)|schedule (a|an) (call|appointment|consultation)|prenota|prenotazione|reservar|reserva (ahora|online)|pedir cita|réserver|prendre rendez-vous|jetzt buchen|termin buchen|online buchen|reservieren|programare|programează|rezervă|rezervare)\b/i;
-
 const TESTIMONIAL_MARK = /(?:^|[\s_-])(testimonials?|reviews?|recensioni|opinion[ie]s|t[eé]moignages?|bewertungen|kundenstimmen|recenzii)(?:[\s_-]|$)|trustpilot|trustindex|elfsight|google-reviews/i;
-const TESTIMONIAL_WORDS =
-  /\b(what our (clients|customers|patients|guests) say|testimonials?|reviews?|dicono di noi|recensioni|opiniones|testimonios|ce que disent nos clients|témoignages|avis clients|kundenstimmen|bewertungen|erfahrungen|recenzii|testimoniale|păreri)\b/i;
+/** A menu or footer repeats on every page: "Reviews" in it is a link to another page, not a section of this one. */
+const MENU = "a, button, nav, header, footer, [role=navigation], [role=banner], [role=contentinfo]";
+/** Longer than this is a sentence, not the name of a section. */
+const LABEL_LENGTH = 60;
 
-const FAQ_WORDS =
-  /\b(faq|frequently asked questions|domande frequenti|preguntas frecuentes|questions fréquentes|foire aux questions|häufige fragen|häufig gestellte fragen|întrebări frecvente)\b/i;
+/** An address hidden by Cloudflare's email protection: visitors see it, robots get a placeholder. */
+const HIDDEN_EMAIL = /\/cdn-cgi\/l\/email-protection/i;
+const WRITTEN_EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}|\[email\s*protected\]/i;
 
 const NEWSLETTER_MARK = /newsletter|subscribe|mailchimp|mc4wp|klaviyo|sendinblue|brevo|convertkit|mailerlite|iscriviti|suscr|abonn|anmelden|abonează/i;
 
@@ -190,6 +195,22 @@ export function readHomepage(html: string, pageUrl: string): HomepageFacts {
     .get()
     .join(" | ");
 
+  // The small line above a heading ("Testimonials" over "Stories from our clients") names the section as much as the heading does.
+  const labelsText = $("body *")
+    .not("h1, h2, h3, h4, summary, dt")
+    .map((_, el) => {
+      const own = $(el)
+        .contents()
+        .map((__, node) => (node.type === "text" ? node.data : ""))
+        .get()
+        .join(" ")
+        .replace(/\s+/g, " ")
+        .trim();
+      return own && own.length <= LABEL_LENGTH && $(el).closest(MENU).length === 0 ? own : null;
+    })
+    .get()
+    .join(" | ");
+
   const viewport = $('meta[name="viewport"]').attr("content")?.trim() || null;
   const widthMatch = viewport ? /width\s*=\s*(\d{3,4})/.exec(viewport) : null;
   const whole = baseStyles(styles);
@@ -212,11 +233,12 @@ export function readHomepage(html: string, pageUrl: string): HomepageFacts {
     contactForm,
     phoneLinks: hrefs.filter((href) => /^tel:/i.test(href)).length,
     whatsapp: hrefs.some((href) => /wa\.me\/|api\.whatsapp\.com|whatsapp:\/\/|web\.whatsapp\.com/i.test(href)),
-    emailLinks: hrefs.filter((href) => /^mailto:/i.test(href)).length,
-    booking: Boolean(bookingProvider) || BOOK_WORDS.test(linkText),
+    emailLinks: hrefs.filter((href) => /^mailto:/i.test(href) || HIDDEN_EMAIL.test(href)).length,
+    emailWritten: WRITTEN_EMAIL.test(text) || $("[data-cfemail]").length > 0,
+    booking: Boolean(bookingProvider) || mentionsBooking(linkText),
     bookingProvider,
-    testimonials: TESTIMONIAL_MARK.test(classAndIds) || /"(Review|AggregateRating)"/.test(jsonLd) || TESTIMONIAL_WORDS.test(headingsText),
-    faq: /\bfaq\b/i.test(classAndIds) || /"FAQPage"/.test(jsonLd) || FAQ_WORDS.test(headingsText) || $("details").length >= 3,
+    testimonials: TESTIMONIAL_MARK.test(classAndIds) || /"(Review|AggregateRating)"/.test(jsonLd) || namesReviews({ headings: headingsText, labels: labelsText }),
+    faq: /\bfaq\b/i.test(classAndIds) || /"FAQPage"/.test(jsonLd) || mentionsQuestions(`${headingsText} | ${labelsText}`) || $("details").length >= 3,
     newsletter,
     blogLink,
     tinyTextPx,
@@ -224,4 +246,22 @@ export function readHomepage(html: string, pageUrl: string): HomepageFacts {
     text,
     internalLinks: [...new Set(internalLinks)],
   };
+}
+
+/** The beginning and the end of a long homepage are kept: the end is where the contact details are. */
+const WORDS_START = 6000;
+const WORDS_END = 2500;
+
+/**
+ * Everything the homepage says, menu and footer included, for the AI step to
+ * check the findings against: the rules look for words, and a section named in
+ * words they do not know was reported as missing (15 Dec 2026).
+ */
+export function homepageWords(html: string): string {
+  const $ = cheerio.load(html);
+  $("script, style, noscript, template, svg").remove();
+  // Elements side by side without a space between them would glue two words into one.
+  $("body *").append(" ");
+  const text = $("body").text().replace(/\s+/g, " ").trim();
+  return text.length <= WORDS_START + WORDS_END ? text : `${text.slice(0, WORDS_START)} [...] ${text.slice(-WORDS_END)}`;
 }
