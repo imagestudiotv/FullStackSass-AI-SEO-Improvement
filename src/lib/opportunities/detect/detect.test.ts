@@ -79,6 +79,26 @@ describe("readHomepage", () => {
     expect(facts.tinyTextPx).toBe(11);
   });
 
+  it("judges the whole page's text and width, not one caption, a max-width, print, or the rem trick", () => {
+    const facts = (css: string) => {
+      const { tinyTextPx, fixedWidthPx } = readHomepage(`<html><head><style>${css}</style></head><body>Hi</body></html>`, URL_);
+      return [tinyTextPx, fixedWidthPx];
+    };
+    for (const fine of [
+      ".card p { font-size: 9px } .label{font-size:8px}",
+      "html{font-size:10px} body{font-size:1.6rem}",
+      "body{font-size:10px} p{font-size:16px}",
+      "body{max-width:1140px;margin:auto} .container{max-width:1200px}",
+      ".container{width:1170px;max-width:100%}",
+      "@media print{body{font-size:9px;width:980px}} @media (min-width:1200px){.row{margin:0}.container{width:1170px}}",
+      "/* body{font-size:9px} */ .header .container{width:1170px}",
+    ]) {
+      expect(facts(fine), fine).toEqual([null, null]);
+    }
+    expect(facts("@font-face{font-family:A;src:url(a)} html, body{font-size:11px;width:980px}")).toEqual([11, 980]);
+    expect(facts("p{font-size:10px} #wrapper{min-width:1024px}")).toEqual([10, 1024]);
+  });
+
   it("does not take a 'preview' class for reviews, nor a search box for a contact form", () => {
     const facts = readHomepage(`<html><body><div class="image-preview"></div><form role="search"><input name="s"></form></body></html>`, URL_);
     expect(facts.testimonials).toBe(false);

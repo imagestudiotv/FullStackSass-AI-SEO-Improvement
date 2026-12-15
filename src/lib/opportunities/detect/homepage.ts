@@ -88,6 +88,30 @@ function absolute(href: string, base: URL): URL | null {
   }
 }
 
+/**
+ * The whole page's text size and fixed width, from its own CSS. Only a rule
+ * for body, p or the page's frame itself says something about the whole page:
+ * one small caption (".card p"), a max-width, a rule for print or for wide
+ * screens, and "html { font-size: 10px }" (a way to count in rem) do not
+ * (imagestudio.com, 15 Dec: 9px labels on a page whose text is 14px).
+ */
+function baseStyles(css: string): { textPx: number | null; widthPx: number | null } {
+  // Without comments and @ blocks (@media, @font-face, @supports).
+  const plain = css.replace(/\/\*[\s\S]*?\*\//g, "").replace(/@[^{};]*\{(?:[^{}]*\{[^{}]*\})*[^{}]*\}/g, "");
+  const size: { body: number | null; p: number | null } = { body: null, p: null };
+  let widthPx: number | null = null;
+  for (const [, selectors, block] of plain.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const names = selectors.split(",").map((name) => name.trim().toLowerCase());
+    const font = /(?:^|[;\s])font-size\s*:\s*(\d+(?:\.\d+)?)(px)?/i.exec(block);
+    for (const name of ["body", "p"] as const) if (font && names.includes(name)) size[name] = font[2] ? Number(font[1]) : null;
+    if (names.some((name) => ["body", "html", "#page", ".container", "#wrapper"].includes(name))) {
+      const width = /(?:^|[;\s])(?:min-)?width\s*:\s*(\d{3,4})px/i.exec(block);
+      if (width && Number(width[1]) > 480 && !/max-width\s*:\s*100(?:%|vw)/i.test(block)) widthPx = Number(width[1]);
+    }
+  }
+  return { textPx: size.p ?? size.body, widthPx };
+}
+
 export function readHomepage(html: string, pageUrl: string): HomepageFacts {
   const base = new URL(pageUrl);
   const host = base.hostname.replace(/^www\./, "");
@@ -168,10 +192,9 @@ export function readHomepage(html: string, pageUrl: string): HomepageFacts {
 
   const viewport = $('meta[name="viewport"]').attr("content")?.trim() || null;
   const widthMatch = viewport ? /width\s*=\s*(\d{3,4})/.exec(viewport) : null;
-  const bodyWidth = /(?:^|[\s,}])(?:body|html|#page|\.container|#wrapper)\s*\{[^}]*?(?:min-)?width\s*:\s*(\d{3,4})px/i.exec(styles);
-  const fixedWidthPx = widthMatch ? Number(widthMatch[1]) : bodyWidth && Number(bodyWidth[1]) > 480 ? Number(bodyWidth[1]) : null;
-  const tiny = /(?:^|[\s,}])(?:body|html|p)\s*\{[^}]*?font-size\s*:\s*(\d+(?:\.\d+)?)px/i.exec(styles);
-  const tinyTextPx = tiny && Number(tiny[1]) < 12 ? Number(tiny[1]) : null;
+  const whole = baseStyles(styles);
+  const fixedWidthPx = widthMatch ? Number(widthMatch[1]) : whole.widthPx;
+  const tinyTextPx = whole.textPx !== null && whole.textPx < 12 ? whole.textPx : null;
 
   return {
     lang: $("html").attr("lang")?.trim().toLowerCase() || null,
