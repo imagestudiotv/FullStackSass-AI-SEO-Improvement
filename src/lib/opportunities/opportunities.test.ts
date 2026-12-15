@@ -15,8 +15,8 @@ import { eligibility, mayEmail, pickToday, type Candidate } from "./eligibility"
 import { parsePitch, schemaFor, writePitch, type PitchInput } from "./ai";
 import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
 import { normalizePageUrl, opportunitySignature } from "./signature";
-import { improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS } from "./shared";
-import { escapeHtml, injectionScript, previewSpecSchema, sectionHtml, standalonePage } from "./templates";
+import { afterMobilePathOf, hasPhonePair, improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS, picturePair } from "./shared";
+import { escapeHtml, injectionScript, markerScript, previewSpecSchema, sectionCss, sectionHtml, standalonePage } from "./templates";
 import { checkImageToken, checkRenderToken, imageToken, renderToken } from "./tokens";
 
 const NOW = new Date("2026-12-12T08:00:00Z");
@@ -290,5 +290,104 @@ describe("links", () => {
   it("stays in the app", () => {
     expect(improvementsHref("w1")).toBe("/websites/w1/improvements");
     expect(improvementsHref("w1", "o1")).toBe("/websites/w1/improvements?o=o1");
+  });
+});
+
+describe("the phone pictures of a desktop finding (15 Dec)", () => {
+  const ok = (name: string) => ({ ok: true as const, image: Buffer.from(name), contentType: "image/jpeg", provider: "fake" });
+  function provider(fail: (request: { device: string; scripts?: string }) => boolean = () => false) {
+    const capture = vi.fn(async (request: { device: string; scripts?: string }) =>
+      fail(request) ? { ok: false as const, reason: "failed" as const, error: `timeout on ${request.device}` } : ok(`${request.device}:${request.scripts}`),
+    );
+    return { name: "fake", available: () => true, centsPerCapture: 1, capture };
+  }
+  const scripts = { marker: "MARK", inject: "INJECT" };
+  const save = vi.fn(async (name: string) => `w1/o1/${name}.jpg`);
+
+  it("takes the marked before and the injected after on the desktop AND at 390x844, in one go", async () => {
+    const { markedPictures } = await import("./run");
+    const fake = provider();
+    const cost = { cents: 2 };
+    const result = await markedPictures({ provider: fake, cost, capCents: 60, url: "https://www.example.test/", device: "desktop", scripts, save });
+    expect(fake.capture).toHaveBeenCalledTimes(4);
+    const calls = fake.capture.mock.calls.map(([request]) => `${request.device}:${request.scripts}`).sort();
+    expect(calls).toEqual(["desktop:INJECT", "desktop:MARK", "mobile:INJECT", "mobile:MARK"]);
+    expect(result).toEqual({ before: "w1/o1/before.jpg", after: "w1/o1/after.jpg", phoneBefore: "w1/o1/before-mobile.jpg", phoneAfter: "w1/o1/after-mobile.jpg", problems: [] });
+    expect(cost.cents).toBe(6);
+  });
+
+  it("keeps the desktop pictures and records the phone failure on the run", async () => {
+    const { markedPictures } = await import("./run");
+    const fake = provider((request) => request.device === "mobile" && request.scripts === "INJECT");
+    const result = await markedPictures({ provider: fake, cost: { cents: 2 }, capCents: 60, url: "https://www.example.test/", device: "desktop", scripts, save });
+    expect(result.before).toBe("w1/o1/before.jpg");
+    expect(result.after).toBe("w1/o1/after.jpg");
+    expect(result.phoneBefore).toBe("w1/o1/before-mobile.jpg");
+    expect(result.phoneAfter).toBeNull();
+    expect(result.problems).toEqual(["after, phone: timeout on mobile"]);
+  });
+
+  it("a phone finding takes its two phone pictures only", async () => {
+    const { markedPictures } = await import("./run");
+    const fake = provider();
+    const result = await markedPictures({ provider: fake, cost: { cents: 2 }, capCents: 60, url: "https://www.example.test/", device: "mobile", scripts, save });
+    expect(fake.capture).toHaveBeenCalledTimes(2);
+    expect(fake.capture.mock.calls.every(([request]) => request.device === "mobile")).toBe(true);
+    expect(result.phoneAfter).toBeNull();
+  });
+
+  it("puts the desktop pair first when the cost cap leaves room for two captures only", async () => {
+    const { markedPictures } = await import("./run");
+    const fake = provider();
+    const result = await markedPictures({ provider: fake, cost: { cents: 2 }, capCents: 5, url: "https://www.example.test/", device: "desktop", scripts, save });
+    expect(fake.capture).toHaveBeenCalledTimes(2);
+    expect(result.after).toBe("w1/o1/after.jpg");
+    expect(result.problems).toEqual(["phone: skipped, run cost cap"]);
+  });
+
+  it("serves the phone after only from this opportunity's own folder", () => {
+    const row = { id: "o1", websiteId: "w1" };
+    expect(afterMobilePathOf({ ...row, evidence: { afterMobilePath: "w1/o1/after-mobile.jpg" } })).toBe("w1/o1/after-mobile.jpg");
+    expect(afterMobilePathOf({ ...row, evidence: { afterMobilePath: "w2/o9/after.jpg" } })).toBeNull();
+    expect(afterMobilePathOf({ ...row, evidence: { afterMobilePath: "w1/o1/../../w2/o9/after.jpg" } })).toBeNull();
+    expect(afterMobilePathOf({ ...row, evidence: {} })).toBeNull();
+    expect(afterMobilePathOf({ ...row, evidence: null })).toBeNull();
+  });
+
+  it("compares each device with its own pair, and offers the phone only when both phone pictures exist", () => {
+    const view = { kind: "no_faq" as const, before: "/b", beforeMobile: "/bm", after: "/a", afterMobile: "/am" };
+    expect(picturePair(view, "desktop")).toEqual({ before: "/b", after: "/a" });
+    expect(picturePair(view, "mobile")).toEqual({ before: "/bm", after: "/am" });
+    expect(hasPhonePair(view)).toBe(true);
+    // An older scan: a plain phone picture but no phone "after" -> desktop only.
+    expect(hasPhonePair({ ...view, afterMobile: null })).toBe(false);
+    expect(hasPhonePair({ ...view, beforeMobile: null })).toBe(false);
+    // A phone finding: one pair, on the phone, no switch.
+    const phone = { kind: "mobile_issues" as const, before: "/plain-desktop", beforeMobile: "/bm", after: "/a-phone", afterMobile: null };
+    expect(picturePair(phone, "mobile")).toEqual({ before: "/bm", after: "/a-phone" });
+    expect(hasPhonePair(phone)).toBe(false);
+  });
+});
+
+describe("the injected section on a phone (15 Dec)", () => {
+  const spec = previewSpecSchema.parse({ template: "blog_section", title: "Three articles", items: [{ title: "One" }, { title: "Two" }, { title: "Three" }], button: "Read" });
+
+  it("stacks the cards in one column and never grows wider than the screen", () => {
+    const css = sectionCss(spec, DEFAULT_BRAND);
+    expect(css).toContain("minmax(min(220px,100%),1fr)");
+    expect(css).toContain("max-width:100%");
+    const phone = css.slice(css.indexOf("@media (max-width:640px)"));
+    expect(phone).toContain(".rgp .rgp-grid{grid-template-columns:1fr;");
+    expect(phone).toContain(".rgp .rgp-split{grid-template-columns:1fr;");
+  });
+
+  it("scrolls a tall section to its top, and the marker box fits a phone", () => {
+    const inject = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    const mark = markerScript(spec, "A page for each service goes here", "#0f766e");
+    expect(inject).toContain("rgpShow(el)");
+    expect(mark).toContain("rgpShow(box)");
+    expect(mark).toContain("width:calc(100% - 24px)");
+    expect(() => new Function(inject)).not.toThrow();
+    expect(() => new Function(mark)).not.toThrow();
   });
 });

@@ -49,6 +49,7 @@ function opportunity(overrides: Partial<OpportunityView> = {}): OpportunityView 
     before: "/api/opportunities/image?id=1&role=before",
     beforeMobile: "/api/opportunities/image?id=1&role=before_mobile",
     after: "/api/opportunities/image?id=1&role=after",
+    afterMobile: null,
     projectId: null,
     detectedAt: new Date("2026-12-12T08:00:00Z"),
     price: null,
@@ -150,7 +151,55 @@ describe("the Website improvements page", () => {
   });
 });
 
+describe("the phone view of a desktop finding (15 Dec)", () => {
+  it("has no phone switch for an older scan without a phone after (desktop only)", () => {
+    const html = app();
+    expect(html).not.toContain(copy.page.phone);
+    expect(html).toContain('role=before"');
+    expect(html).toContain('role=after"');
+    expect(html).not.toContain("role=before_mobile");
+  });
+
+  it("offers the phone switch when both phone pictures exist, starting on the desktop pair", () => {
+    const html = app({ selected: opportunity({ afterMobile: "/api/opportunities/image?id=1&role=after_mobile" }) });
+    expect(html).toContain(copy.page.phone);
+    expect(html).toContain(copy.page.desktop);
+    expect(html).toContain('aria-pressed="true"');
+    // The desktop pair first; the phone after is never the desktop one in a phone frame.
+    expect(html).toContain('role=after"');
+    expect(html).not.toContain("390 / 844");
+  });
+
+  it("a phone finding shows its phone pair with no switch", () => {
+    const html = app({ selected: opportunity({ kind: "mobile_issues" }) });
+    expect(html).not.toContain(copy.page.desktop);
+    expect(html).toContain("role=before_mobile");
+    expect(html).toContain("390 / 844");
+  });
+
+  it("the dashboard card shows the desktop pair of a desktop finding", () => {
+    const html = renderToStaticMarkup(
+      createElement(HeroCardView, { opportunity: opportunity({ afterMobile: "/api/opportunities/image?id=1&role=after_mobile" }), domain: "example.test", copy }),
+    );
+    expect(html).toContain('role=before"');
+    expect(html).toContain('role=after"');
+    expect(html).not.toContain("role=after_mobile");
+  });
+});
+
 describe("the before/after slider", () => {
+  it("keeps its labels off the top corners, where the website's logo is", () => {
+    const html = renderToStaticMarkup(
+      createElement(CompareSlider, { before: "/b.jpg", after: "/a.jpg", beforeLabel: "Before", afterLabel: "After", label: "Compare", hint: "Drag" }),
+    );
+    const labels = html.match(/<span class="pointer-events-none absolute [^"]*">(Before|After)<\/span>/g) ?? [];
+    expect(labels).toHaveLength(2);
+    for (const label of labels) {
+      expect(label).toContain("bottom-3");
+      expect(label).not.toContain("top-3");
+    }
+  });
+
   it("is a labelled range control over both pictures", () => {
     const html = renderToStaticMarkup(
       createElement(CompareSlider, { before: "/b.jpg", after: "/a.jpg", beforeLabel: "Before", afterLabel: "After", label: "Compare", hint: "Drag" }),

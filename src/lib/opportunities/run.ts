@@ -56,7 +56,7 @@ export type RunOutcome =
   | "ai_unusable"
   | "not_found";
 
-type Cost = { cents: number };
+export type Cost = { cents: number };
 
 /** The workspace owner's dashboard language: chosen in Settings, else the browser's at sign-up. */
 export async function ownerLocale(organizationId: string): Promise<Locale> {
@@ -86,6 +86,46 @@ export function captureError(result: { ok: boolean; reason?: string; error?: str
 
 async function store(websiteId: string, recordId: string, name: string, image: { image: Buffer; contentType: string }): Promise<string | null> {
   return storeSiteIntelImage(siteIntelPath(websiteId, recordId, name, extensionFor(image.contentType)), image.image, image.contentType);
+}
+
+export type MarkedPictures = { before: string | null; after: string | null; phoneBefore: string | null; phoneAfter: string | null; problems: string[] };
+
+/**
+ * The marked "before" and the injected "after" on the finding's device,
+ * and - for a desktop finding (15 Dec) - the same two on a phone (390x844),
+ * all four captures in parallel, within the run's cost cap (the desktop pair
+ * first). Each picture that fails is null, with its reason in `problems`.
+ */
+export async function markedPictures(input: {
+  provider: ScreenshotProvider;
+  cost: Cost;
+  capCents: number;
+  url: string;
+  device: Device;
+  scripts: { marker: string; inject: string };
+  save: (name: string, image: { image: Buffer; contentType: string }) => Promise<string | null>;
+}): Promise<MarkedPictures> {
+  const { provider, cost, url, device, scripts, save } = input;
+  const result: MarkedPictures = { before: null, after: null, phoneBefore: null, phoneAfter: null, problems: [] };
+  if (cost.cents + 2 * provider.centsPerCapture > input.capCents) return result;
+  // So the "On a phone" view compares a phone "before" with a phone "after", never with the desktop one.
+  const phoneToo = device === "desktop" && cost.cents + 4 * provider.centsPerCapture <= input.capCents;
+  if (device === "desktop" && !phoneToo) result.problems.push("phone: skipped, run cost cap");
+  const [marked, injected, markedPhone, injectedPhone] = await Promise.all([
+    capture(provider, cost, { url, device, scripts: scripts.marker }),
+    capture(provider, cost, { url, device, scripts: scripts.inject }),
+    phoneToo ? capture(provider, cost, { url, device: "mobile", scripts: scripts.marker }) : null,
+    phoneToo ? capture(provider, cost, { url, device: "mobile", scripts: scripts.inject }) : null,
+  ]);
+  if (marked.ok) result.before = await save("before", marked);
+  else result.problems.push(`before: ${captureError(marked)}`);
+  if (injected.ok) result.after = await save("after", injected);
+  else result.problems.push(`after: ${captureError(injected)}`);
+  if (markedPhone?.ok) result.phoneBefore = await save("before-mobile", markedPhone);
+  else if (markedPhone) result.problems.push(`before, phone: ${captureError(markedPhone)}`);
+  if (injectedPhone?.ok) result.phoneAfter = await save("after-mobile", injectedPhone);
+  else if (injectedPhone) result.problems.push(`after, phone: ${captureError(injectedPhone)}`);
+  return result;
 }
 
 /** The blog preview shows the articles RepGet already wrote for this website, when there are any. */
@@ -242,37 +282,23 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
     const plainDesktop = await store(websiteId, inserted.id, "desktop", desktop);
     // A desktop finding's phone "before" is the MARKED phone picture (below); the plain one is kept only when that fails.
     const plainMobile = mobile.ok && device === "mobile" ? await store(websiteId, inserted.id, "mobile", mobile) : null;
-    let before = device === "mobile" ? plainMobile : plainDesktop;
-    let after: string | null = null;
-    let phoneBefore: string | null = null;
-    let phoneAfter: string | null = null;
+    const marker = format(copy.page.marker, { thing: copy.kinds[finding.kind] });
+    const pictures = await markedPictures({
+      provider,
+      cost,
+      capCents: settings.runCapCents,
+      url: website.url,
+      device,
+      scripts: { marker: markerScript(spec, marker, brand.primary), inject: injectionScript(spec, brand, copy.page.ribbon) },
+      save: (name, image) => store(websiteId, inserted.id, name, image),
+    });
+    const before = pictures.before ?? (device === "mobile" ? plainMobile : plainDesktop);
+    let after = pictures.after;
+    const phoneAfter = pictures.phoneAfter;
+    const phoneBefore = pictures.phoneBefore ?? (device === "desktop" && mobile.ok ? await store(websiteId, inserted.id, "mobile", mobile) : null);
     // Why a picture is missing, kept on the run (Admin -> Website opportunities):
     // without it a failed capture is silent and only the fallback shows.
-    const pictureProblems: string[] = [];
-    if (cost.cents + 2 * provider.centsPerCapture <= settings.runCapCents) {
-      const marker = format(copy.page.marker, { thing: copy.kinds[finding.kind] });
-      const markerScriptText = markerScript(spec, marker, brand.primary);
-      const injectScriptText = injectionScript(spec, brand, copy.page.ribbon);
-      // A desktop finding is also shown on a phone (15 Dec): the same two captures at 390x844, in parallel,
-      // so the "On a phone" view compares a phone "before" with a phone "after", never the desktop one.
-      const phoneToo = device === "desktop" && cost.cents + 4 * provider.centsPerCapture <= settings.runCapCents;
-      if (device === "desktop" && !phoneToo) pictureProblems.push("phone: skipped, run cost cap");
-      const [marked, injected, markedPhone, injectedPhone] = await Promise.all([
-        capture(provider, cost, { url: website.url, device, scripts: markerScriptText }),
-        capture(provider, cost, { url: website.url, device, scripts: injectScriptText }),
-        phoneToo ? capture(provider, cost, { url: website.url, device: "mobile", scripts: markerScriptText }) : null,
-        phoneToo ? capture(provider, cost, { url: website.url, device: "mobile", scripts: injectScriptText }) : null,
-      ]);
-      if (marked.ok) before = (await store(websiteId, inserted.id, "before", marked)) ?? before;
-      else pictureProblems.push(`before: ${captureError(marked)}`);
-      if (injected.ok) after = await store(websiteId, inserted.id, "after", injected);
-      else pictureProblems.push(`after: ${captureError(injected)}`);
-      if (markedPhone?.ok) phoneBefore = await store(websiteId, inserted.id, "before-mobile", markedPhone);
-      else if (markedPhone) pictureProblems.push(`before, phone: ${captureError(markedPhone)}`);
-      if (injectedPhone?.ok) phoneAfter = await store(websiteId, inserted.id, "after-mobile", injectedPhone);
-      else if (injectedPhone) pictureProblems.push(`after, phone: ${captureError(injectedPhone)}`);
-    }
-    if (device === "desktop" && !phoneBefore && mobile.ok) phoneBefore = await store(websiteId, inserted.id, "mobile", mobile);
+    const pictureProblems = pictures.problems;
     if (!after && cost.cents + provider.centsPerCapture <= settings.runCapCents) {
       // The fallback: the section on its own page, served by a short-lived signed link.
       const expires = Math.floor(now.getTime() / 1000) + RENDER_TTL_SECONDS;
