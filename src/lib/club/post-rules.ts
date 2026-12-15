@@ -273,6 +273,16 @@ export function postPath(locale: Locale, id: string): string {
   return `${prefix(locale)}/post/${id}`;
 }
 
+/**
+ * Whether this address is the post's own discussion page (/post/<id>, /it/post/<id>): deleting
+ * the post there leaves for the feed (15 Dec 2026: it stayed on a page that no longer exists);
+ * in a list (the feed, a profile) only the card leaves.
+ */
+export function isPostPage(pathname: string, postId: string): boolean {
+  if (!postId) return false;
+  return String(pathname ?? "").replace(/\/+$/, "").endsWith(`/post/${postId}`);
+}
+
 /** A hashtag's page (design topicLink): the Trending page filtered by it. */
 export function topicPath(locale: Locale, topic: string): string {
   return `${prefix(locale)}/network/trending?topic=${encodeURIComponent(topic)}`;

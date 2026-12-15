@@ -9,9 +9,11 @@ import { siteUrl } from "@/lib/site-url";
 
 import { loadCompletion } from "./completion";
 import { invitePath } from "./engage-config";
+import { forceNofollowEnabled } from "./dofollow";
 import { profileStats } from "./engage-data";
 import { achievementsFor, type Achievement } from "./engage-rules";
 import { currentMembership } from "./memberships";
+import { profileLinkFollowed, type DofollowSource } from "./links";
 import { listedProfileSql } from "./listing";
 import { allPayMethods, type PayMethods } from "./pay-prices";
 import { card, cardColumns, isMissingClubSchema, type ClubCard } from "./profiles";
@@ -30,7 +32,8 @@ import type { ClubViewer } from "./viewer";
  */
 
 export type MemberRail = {
-  profile: { id: string; handle: string; businessName: string; logoUrl: string | null; verified: boolean };
+  /** linkFollowed: its website link is dofollow, as its "Your website link" box says (the ranking card then hides its dofollow offer). */
+  profile: { id: string; handle: string; businessName: string; logoUrl: string | null; verified: boolean; linkFollowed: boolean };
   visibility: { views: number; clicks: number; followers: number; strength: number | null; pro: boolean };
   rp: { total: number; achievements: Achievement[] };
   ranking: { brand: RankedBrand; position: number | null; mine: boolean }[];
@@ -95,6 +98,21 @@ async function visibilityTotals(profileId: string, executor: Executor = db): Pro
   return { views: Number(stats?.views ?? 0), clicks: Number(stats?.clicks ?? 0), followers: Number(follows?.n ?? 0) };
 }
 
+/** Whether the profile's website link is followed (lib/club/links.ts profileLinkFollowed, Force nofollow included). */
+export async function linkFollowedFor(profileId: string, executor: Executor = db, now: Date = new Date()): Promise<boolean> {
+  const [[row], forced] = await Promise.all([
+    executor
+      .select({ dofollowSource: clubProfiles.dofollowSource, dofollowUntil: clubProfiles.dofollowUntil, websiteUrl: clubProfiles.websiteUrl, blogProfileId: clubProfiles.blogProfileId })
+      .from(clubProfiles)
+      .where(eq(clubProfiles.id, profileId))
+      .limit(1),
+    forceNofollowEnabled(executor),
+  ]);
+  if (!row) return false;
+  const source = (["plan", "purchase", "badge"].includes(row.dofollowSource) ? row.dofollowSource : "none") as DofollowSource;
+  return profileLinkFollowed({ dofollowSource: source, dofollowUntil: row.dofollowUntil, websiteUrl: row.websiteUrl, team: row.blogProfileId !== null }, forced, now);
+}
+
 const NO_METHODS: PayMethods = { card: false, paypal: false, credits: false };
 
 /** Everything the member's rail and menu show, for their acting profile; null for a visitor or a member with no profile. */
@@ -102,8 +120,9 @@ export async function loadMemberRail(viewer: ClubViewer, now: Date = new Date())
   const acting = viewer.acting;
   if (!viewer.signedIn || !acting) return null;
   const id = acting.id;
-  const [verified, totals, strength, stats, ranking, referrals, pro, membership] = await Promise.all([
+  const [verified, linkFollowed, totals, strength, stats, ranking, referrals, pro, membership] = await Promise.all([
     tolerant("verification", () => isProfileVerified(id), false),
+    tolerant("link", () => linkFollowedFor(id, db, now), false),
     tolerant("visibility", () => visibilityTotals(id), { views: 0, clicks: 0, followers: 0 }),
     tolerant("completion", async () => (await loadCompletion(id))?.percent ?? null, null as number | null),
     tolerant("reputation", () => profileStats(id), null),
@@ -114,7 +133,7 @@ export async function loadMemberRail(viewer: ClubViewer, now: Date = new Date())
   ]);
   const methods = allPayMethods();
   return {
-    profile: { id, handle: acting.handle, businessName: acting.businessName, logoUrl: acting.logoUrl, verified },
+    profile: { id, handle: acting.handle, businessName: acting.businessName, logoUrl: acting.logoUrl, verified, linkFollowed },
     visibility: { ...totals, strength, pro: pro.pro },
     rp: { total: stats?.rp ?? 0, achievements: stats ? achievementsFor(stats) : [] },
     ranking,

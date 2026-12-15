@@ -8,7 +8,7 @@ import { deletePostAction } from "@/lib/club/actions";
 import { toggleSaveAction } from "@/lib/club/engage-actions";
 import { hidePostAction, reportPostReasonAction } from "@/lib/club/feed-actions";
 import { feedPath } from "@/lib/club/links";
-import { REPORT_CONTEXT_MAX, REPORT_REASONS, type ReportReason } from "@/lib/club/post-rules";
+import { isPostPage, REPORT_CONTEXT_MAX, REPORT_REASONS, type ReportReason } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
@@ -32,6 +32,9 @@ import { askToJoin } from "./shell-events";
 function go(href: string) {
   window.location.assign(href);
 }
+
+/** After deleting a post on its own page: how long the soft navigation to the feed may take before a full load. */
+const LEAVE_FALLBACK_MS = 6000;
 
 export function PostFrame({ postId, id, className, children }: { postId: string; id: string; className: string; children: ReactNode }) {
   const gone = useGone(postId);
@@ -191,8 +194,19 @@ export function PostMenu({
                   setModal(null);
                   markGone(postId);
                   toast.success(copy.menu.deleted);
-                  // design confirm-delete-post: back to the feed.
-                  if (/\/post\//.test(window.location.pathname)) router.push(feedPath(locale));
+                  // design confirm-delete-post: from the post's own page, back to the feed (15 Dec 2026: push + refresh
+                  // left the member on /post/<id>, now "Post not found"). Replace without a refresh, so Back does not
+                  // return to it; if the soft navigation has not happened after a few seconds, load the feed.
+                  const here = window.location.pathname;
+                  if (isPostPage(here, postId)) {
+                    const feed = feedPath(locale);
+                    router.replace(feed);
+                    window.setTimeout(() => {
+                      if (window.location.pathname === here) window.location.replace(feed);
+                    }, LEAVE_FALLBACK_MS);
+                    return;
+                  }
+                  // In a list (the feed, a profile) the card has left; the counts refresh.
                   router.refresh();
                 })
               }

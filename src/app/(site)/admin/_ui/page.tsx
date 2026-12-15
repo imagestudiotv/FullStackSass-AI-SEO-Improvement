@@ -38,6 +38,9 @@ export function AdminPage({
 /**
  * Title, one line of purpose, and the page's own actions on the right.
  * `back` keeps a detail page's way out of it next to its title.
+ * `actionsBelow` puts a long row of actions under the description instead,
+ * where it wraps: beside it, the actions took the row and squeezed the
+ * description into a narrow column (Blog's seven buttons, 2026-12-15).
  */
 export function AdminPageHeader({
   title,
@@ -45,6 +48,7 @@ export function AdminPageHeader({
   actions,
   back,
   meta,
+  actionsBelow = false,
 }: {
   title: ReactNode;
   description?: ReactNode;
@@ -52,9 +56,10 @@ export function AdminPageHeader({
   back?: { href: string; label: string };
   /** Small facts under the title (status, website, dates). */
   meta?: ReactNode;
+  actionsBelow?: boolean;
 }) {
   return (
-    <header className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <header className={cn("flex flex-col gap-4", !actionsBelow && "md:flex-row md:items-end md:justify-between")}>
       <div className="min-w-0 space-y-1.5">
         {back ? (
           <Link
@@ -71,7 +76,7 @@ export function AdminPageHeader({
         {description ? <p className="max-w-3xl text-sm text-muted-foreground">{description}</p> : null}
         {meta ? <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5 text-sm text-muted-foreground">{meta}</div> : null}
       </div>
-      {actions ? <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div> : null}
+      {actions ? <div className={cn("flex flex-wrap items-center gap-2", !actionsBelow && "shrink-0")}>{actions}</div> : null}
     </header>
   );
 }

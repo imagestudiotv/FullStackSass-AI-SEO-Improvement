@@ -14,13 +14,16 @@ import { ComposeModal, EMPTY_DRAFT, readSavedDraft, type ComposeAuthor, type Com
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 
+import "./composer-phone.css";
+
 /**
  * "Start a post" (design composer, .composer-social): the avatar (a guest
  * avatar for a visitor), the starter, and the four tools - Photo, Video,
  * Post with background, Poll - each opening the composer modal in its mode
  * (Photo and Video pick the file first). ?compose=1 opens it on arrival,
  * with a visitor's saved draft. After publishing, the feed shows Latest
- * from the top so the new post is first.
+ * from the top so the new post is first. On phones the four tools stay on
+ * one row, icon over label (composer-phone.css).
  */
 export function Composer({
   locale,

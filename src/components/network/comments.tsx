@@ -6,9 +6,11 @@ import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { COMMENT_MAX } from "@/lib/club/engage-config";
+import { withoutDeleted } from "@/lib/club/engage-rules";
 import { addCommentAction, deleteCommentAction, reportCommentAction, upvoteCommentAction } from "@/lib/club/engage-actions";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { DEC15_E_COPY } from "@/lib/i18n/dec15-e";
 import { format, formatNumber } from "@/lib/i18n/format";
 import type { EngageCopy } from "@/lib/i18n/network-engage";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -32,7 +34,9 @@ import { askToJoin } from "./shell-events";
  * links, each author's rank opens the levels, comments are upvoted by
  * other members (never one's own), replied to, reported or deleted.
  * Comments are rendered by the server (lib/club/comments.ts); after a
- * change the page refreshes.
+ * change the page refreshes. A deleted comment leaves the thread at once,
+ * with a toast (15 Dec 2026: it stayed on screen until a reload); on an
+ * error it stays and the error shows.
  */
 
 export type CommentItem = {
@@ -56,7 +60,31 @@ function go(href: string) {
   window.location.assign(href);
 }
 
-type ThreadContext = { postId: string; all: CommentItem[]; signIn: string | null; copy: CommentsCopy; refresh: () => void; locale: Locale; rank: RankCopy };
+/**
+ * What Delete does with the action's answer (null: it threw): "removed" (the comment leaves the
+ * thread, "Comment deleted"), "signin", or "error" (it stays, with the reason).
+ */
+export function commentDeleteOutcome(
+  result: { ok: true } | { ok: false; error: string } | null,
+  copy: Pick<CommentsCopy, "errors" | "generic">,
+  locale: Locale,
+): { kind: "removed"; toast: string } | { kind: "signin" } | { kind: "error"; message: string } {
+  if (result?.ok) return { kind: "removed", toast: DEC15_E_COPY[locale].comments.deleted };
+  if (result?.error === "signin") return { kind: "signin" };
+  return { kind: "error", message: (result && copy.errors[result.error as keyof CommentsCopy["errors"]]) || copy.generic };
+}
+
+type ThreadContext = {
+  postId: string;
+  all: CommentItem[];
+  signIn: string | null;
+  copy: CommentsCopy;
+  refresh: () => void;
+  /** Takes a deleted comment off the thread before the server's copy comes back. */
+  removed: (id: string) => void;
+  locale: Locale;
+  rank: RankCopy;
+};
 
 function CommentForm({
   postId,
@@ -126,7 +154,7 @@ function CommentForm({
 }
 
 function Comment({ item, depth, context }: { item: CommentItem; depth: number; context: ThreadContext }) {
-  const { postId, all, signIn, copy, refresh, locale, rank } = context;
+  const { postId, all, signIn, copy, refresh, removed, locale, rank } = context;
   const [vote, setVote] = useState({ on: item.upvoted, count: item.upvotes });
   const [replying, setReplying] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -185,12 +213,21 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
               <button
                 type="button"
                 disabled={pending}
-                onClick={() =>
+                onClick={() => {
+                  setNote(null);
                   start(async () => {
-                    const result = await deleteCommentAction(item.id);
-                    if (result.ok) refresh();
-                  })
-                }
+                    const outcome = commentDeleteOutcome(await deleteCommentAction(item.id).catch(() => null), copy, locale);
+                    if (outcome.kind === "signin") return go("/sign-in");
+                    if (outcome.kind === "error") {
+                      setNote(outcome.message);
+                      toast.error(outcome.message);
+                      return;
+                    }
+                    removed(item.id);
+                    toast.success(outcome.toast);
+                    refresh();
+                  });
+                }}
               >
                 <EngageIcon name="close" className="sm" /> {copy.remove}
               </button>
@@ -282,14 +319,16 @@ export function PostEngage({
   // Read again after opening and after each change (null: the page's own copy).
   const [loaded, setLoaded] = useState<CommentItem[] | null>(null);
   const [, startReload] = useTransition();
-  const shown = full ? comments : (loaded ?? comments);
+  // Deleted here: hidden at once, whatever copy (the page's, the reloaded one) still lists them.
+  const [deleted, setDeleted] = useState<ReadonlySet<string>>(() => new Set());
+  const shown = withoutDeleted(full ? comments : (loaded ?? comments), deleted);
   const roots = shown.filter((comment) => !comment.parentId || !shown.some((other) => other.id === comment.parentId));
   const reload = () =>
     startReload(async () => {
       const result = await postThreadAction(postId, locale).catch(() => null);
       if (result?.ok) setLoaded(result.comments);
     });
-  const context: ThreadContext = { postId, all: shown, signIn, copy, refresh: full ? () => router.refresh() : reload, locale, rank };
+  const context: ThreadContext = { postId, all: shown, signIn, copy, refresh: full ? () => router.refresh() : reload, removed: (id) => setDeleted((set) => new Set(set).add(id)), locale, rank };
   const sectionId = full ? "commentsSection" : `comments-${postId}`;
   const count = (
     <>

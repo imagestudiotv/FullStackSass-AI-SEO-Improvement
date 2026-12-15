@@ -261,3 +261,11 @@ export function metaHasToken(html: string, token: string): boolean {
 export function fileHasToken(text: string, token: string): boolean {
   return String(text ?? "").trim() === token;
 }
+
+/**
+ * A thread without the comments deleted on this page (15 Dec 2026: Delete left the comment on
+ * screen until a reload). Their replies stay and become roots, as the server lists them.
+ */
+export function withoutDeleted<T extends { id: string }>(comments: T[], deleted: ReadonlySet<string>): T[] {
+  return deleted.size === 0 ? comments : comments.filter((comment) => !deleted.has(comment.id));
+}

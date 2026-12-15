@@ -1,0 +1,31 @@
+/*
+ * "Start a post" on phones (15 Dec 2026, live test at 390 and 360 px): the four tools - Photo,
+ * Video, Post with background, Poll - stay on one row, each an icon over its label (two lines
+ * at most), so every button keeps a visible, accessible name. Before, network.css put them in
+ * three columns (Poll alone on a second row) and hid the labels at 400 px and below.
+ * Above 600 px nothing changes (network.css). Selectors carry one class more than network.css's
+ * phone rules, so they win whatever order the style sheets load in.
+ */
+@media (max-width: 600px) {
+  .rgn .composer.composer-social .compose-actions.modern {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 0 2px;
+  }
+  .rgn .composer.composer-social .compose-actions.modern button.compose-tool {
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 6px 2px;
+    font-size: 11px;
+    line-height: 1.2;
+    white-space: normal;
+    text-align: center;
+  }
+  .rgn .composer.composer-social .compose-actions.modern button.compose-tool span {
+    display: block;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    hyphens: auto;
+  }
+}

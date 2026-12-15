@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
@@ -136,6 +138,15 @@ describe("the admin project inbox and chat", () => {
       expect(html).toContain(text);
     }
     expect(html).not.toContain("Decline request");
+  });
+
+  it("keeps the status pill and the details button inside the frame on a phone", () => {
+    const p = project({ name: "A page for each service for a website with a long name" });
+    const html = renderToStaticMarkup(createElement(ProjectsApp, { view: "all", inbox: [inboxRow(p)], newCount: 0, unreadCount: 0, project: p }));
+    expect(html).toMatch(/<button[^>]*title="Project details" aria-label="Project details"/);
+    // Only the name's side of the head may shrink; the pill + button side never does.
+    const css = readFileSync(join(__dirname, "projects.module.css"), "utf8");
+    expect(css).toMatch(/\.channelHead > \.row:last-child \{\s*flex: none;\s*\}/);
   });
 
   it("without any request, says where they come from", () => {

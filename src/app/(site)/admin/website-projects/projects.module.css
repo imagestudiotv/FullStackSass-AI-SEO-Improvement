@@ -575,6 +575,15 @@
   gap: 7px;
   min-width: 0;
 }
+/*
+  The status pill and the details button never shrink: only the project
+  name beside them wraps. With min-width 0 on both rows, a long name made
+  the browser shrink this one too, and on a phone the details button was
+  pushed past the frame's edge and clipped (live test, 2026-12-15).
+*/
+.channelHead > .row:last-child {
+  flex: none;
+}
 .channelHead .ico {
   width: 17px;
   height: 17px;
