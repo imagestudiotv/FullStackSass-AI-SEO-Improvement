@@ -183,8 +183,24 @@ describe("unfinished_translation", () => {
     for (const link of ['<a href="/drone">English</a>', '<a href="/drone">EN</a>', '<a href="/drone">🇬🇧</a>', '<a href="/drone">Leer en inglés</a>', '<a href="/">Inicio</a>', '<a href="/wedding-films">Bodas</a>', '<a href="/drone"><img src="x.png"></a>'])
       expect([link, find("unfinished_translation", site({}, [spanish("/wedding-films", link), spanish("/drone")]))]).toEqual([link, null]);
   });
-  it("is quiet about a link when the translation was not read", () => {
-    expect(find("unfinished_translation", site({}, [spanish("/wedding-films", '<a href="/drone">Vea nuestro dron</a>')]))).toBeNull();
+  it("is quiet about a link when the translation was neither read nor opened", () => {
+    const pages = [spanish("/wedding-films", '<a href="/drone">Vea nuestro dron</a>')];
+    expect(find("unfinished_translation", site({}, pages))).toBeNull();
+    expect(STEP2_JUDGE.unfinished_translation?.(site({}, pages))).toBe(false);
+    expect(rowsOf(find("unfinished_translation", site({}, pages, { opened: ["example.test/es/dron"] })))).toMatchObject([{ text: "/es/bodas", values: { page: "/es/dron" } }]);
+  });
+  it("opens a translation it did not read, and believes it only when it names the page back", async () => {
+    const pages = [...site().deep.pages, spanish("/wedding-films", '<a href="/drone">Vea nuestro dron</a>')];
+    const collect = async (answer: PageInput | null) => {
+      const fetchPage = vi.fn(async (url: string) => (answer ? { url, status: 200, html: html(answer) } : null));
+      const { opened } = await collectStep2({ websiteId: "x", homepageUrl: `${HOST}/`, pages, complete: true, sitemapPages: [], kinds: new Set(["unfinished_translation"]), now: new Date() }, { fetchPage });
+      expect(fetchPage.mock.calls.map(([url]) => url)).toEqual([`${HOST}/es/dron`]);
+      return opened;
+    };
+    expect(await collect({ path: "/es/dron", lang: "es", versions: both("/drone") })).toEqual(["example.test/es/dron"]);
+    expect(await collect({ path: "/es/dron", lang: "en", versions: both("/drone") })).toEqual([]);
+    expect(await collect({ path: "/es/dron", lang: "es" })).toEqual([]);
+    expect(await collect(null)).toEqual([]);
   });
   it("is gone only when the translated pages were read too", () => {
     const judge = STEP2_JUDGE.unfinished_translation;

@@ -1,10 +1,12 @@
 import { factsEvidence, type DeepNotes, type DeepRule, type Judge } from "../evidence";
+import { pageKey, pathOfUrl } from "../page";
 import type { DeepSite } from "../rules";
 import type { FactRow, PageFacts } from "../types";
 
-import { byImportance, canSell, gapCandidates, inPlaceFolder, inServiceFolder, isHome, languageOf, median, menuKeys, namesService, segmentsOf, speedCandidates, THIN_WORDS, thinCandidates } from "./pages";
+import { leadsAway } from "./leads";
+import { byImportance, canSell, gapCandidates, inPlaceFolder, inServiceFolder, isHome, languageOf, median, menuKeys, MIN_PEERS, namesService, RICH_WORDS, segmentsOf, speedCandidates, THIN_WORDS, thinCandidates } from "./pages";
 import { firstScreen } from "./screen";
-import { isAboutOrContact, isLanguageName, ownName, pathLanguage, plain, stems } from "./words";
+import { isAboutOrContact, ownName, pathLanguage, plain, stems } from "./words";
 
 type Site = Parameters<DeepRule>[0];
 
@@ -25,9 +27,6 @@ function matters(site: Site, page: PageFacts): boolean {
 
 /** More pictures than this with few words: a gallery. */
 const GALLERY_PICTURES = 10;
-/** Other pages to compare with, at least. */
-const MIN_PEERS = 3;
-const RICH_WORDS = 300;
 const CLEARLY_MORE = 2.5;
 
 const parentOf = (page: PageFacts) => segmentsOf(page.path).slice(0, -1).join("/");
@@ -87,7 +86,7 @@ function missingVersions(site: Site): FactRow[] {
   if (!known || known.offered.length === 0 || !site.deep.languageAddresses) return [];
   const { pages } = site.deep;
   const paired = new Set(pages.flatMap((page) => page.versions.filter((version) => version.key !== page.key).map((version) => version.key)));
-  const addresses = [...site.deep.languageAddresses.map((url) => ({ path: safePath(url), key: keyOf(url) })), ...pages.map((page) => ({ path: page.path, key: page.key }))];
+  const addresses = [...site.deep.languageAddresses.map((url) => ({ path: pathOfUrl(url), key: pageKey(url) })), ...pages.map((page) => ({ path: page.path, key: page.key }))];
   const rows: FactRow[] = [];
   for (const page of byImportance(site.deep, known.mainPages)) {
     const words = stems(`${segmentsOf(page.path).join(" ")} ${page.h1[0] ?? ""}`);
@@ -97,7 +96,7 @@ function missingVersions(site: Site): FactRow[] {
       const own = pages.filter((other) => languageOf(other) === lang);
       // A version that names this page, or that this page links to, is there: it is only not listed.
       if (own.some((other) => other.versions.some((version) => version.key === page.key))) return false;
-      if (page.links.some((link) => link.internal && pathLanguage(safePath(link.url)) === lang && !isHome(safePath(link.url)))) return false;
+      if (page.links.some((link) => link.internal && pathLanguage(pathOfUrl(link.url)) === lang && !isHome(pathOfUrl(link.url)))) return false;
       // Pages in that language that are nobody's version: one with a word in common may be this one's.
       const alone = addresses.filter((item) => pathLanguage(item.path) === lang && !isHome(item.path) && !paired.has(item.key)).map((item) => item.path);
       if (alone.some((path) => words.some((word) => plain(path).includes(word)))) return false;
@@ -110,40 +109,11 @@ function missingVersions(site: Site): FactRow[] {
   return rows;
 }
 
-/** Links on a translated page to another language's page, although that page was read in the reader's own language too. */
-function wrongLanguageLinks(site: Site): FactRow[] {
-  const { pages } = site.deep;
-  const main = languageOf(pages[0]);
-  const all = byKey(site.deep);
-  // "es|key of the English page" -> the Spanish page that names it as its other version.
-  const partner = new Map<string, PageFacts>();
-  for (const page of pages) {
-    const language = languageOf(page);
-    if (!language || page.noindex) continue;
-    for (const version of page.versions) if (version.lang !== language && version.key !== page.key) partner.set(`${language}|${version.key}`, page);
-  }
-  const rows: FactRow[] = [];
-  const seen = new Set<string>();
-  for (const page of pages) {
-    const language = languageOf(page);
-    if (!language || language === main || page.noindex) continue;
-    for (const link of page.links) {
-      if (!link.internal || !link.text || isHome(safePath(link.url)) || isLanguageName(link.text)) continue;
-      // The same page in another language: a language switcher, whatever it is called.
-      if (link.key === page.key || page.versions.some((version) => version.key === link.key)) continue;
-      const own = partner.get(`${language}|${link.key}`);
-      if (!own || own.key === page.key) continue;
-      const target = all.get(link.key);
-      // Both must say so: the target, when it was read, is in another language and names the same translation.
-      if (target && (languageOf(target) === language || languageOf(target) === null || !target.versions.some((version) => version.key === own.key))) continue;
-      const once = `${language}|${link.key}`;
-      if (seen.has(once)) continue;
-      seen.add(once);
-      rows.push({ text: page.path, mono: true, detail: `${link.text} → ${safePath(link.url)}`, note: "translation_link", values: { language: ownName(language), page: own.path } });
-    }
-  }
-  return rows;
-}
+/** Links on a translated page that lead out of its language, although the same page in it was opened. */
+const wrongLanguageLinks = (site: Site): FactRow[] =>
+  leadsAway(site.deep.pages)
+    .filter((link) => link.sure || site.deep.opened?.includes(link.own.key))
+    .map((link) => ({ text: link.page.path, mono: true, detail: `${link.linkText} → ${link.target.path}`, note: "translation_link", values: { language: ownName(link.language), page: link.own.path } }));
 
 const unfinishedTranslation: DeepRule = (site) => {
   if (site.deep.pages.length === 0) return null;
@@ -151,26 +121,6 @@ const unfinishedTranslation: DeepRule = (site) => {
   if (rows.length === 0) return null;
   return { kind: "unfinished_translation", pageUrl: about(site), weight: 59, evidenceKey: "unfinished_translation", evidence: factsEvidence({ rows, confirm: true }) };
 };
-
-function safePath(url: string): string {
-  try {
-    const { pathname } = new URL(url);
-    try {
-      return decodeURIComponent(pathname);
-    } catch {
-      return pathname;
-    }
-  } catch {
-    return url;
-  }
-}
-function keyOf(url: string): string {
-  try {
-    return `${new URL(url).hostname.toLowerCase().replace(/^www\./, "")}${safePath(url).replace(/\/+$/, "") || "/"}`;
-  } catch {
-    return url;
-  }
-}
 
 /* -------------------------------------------------------------- slow pages */
 
@@ -267,7 +217,7 @@ export const STEP2_JUDGE: Judge = {
   // The translated pages must have been read too: links on them may be what was wrong.
   unfinished_translation: (site) => {
     const known = offeredLanguages(site);
-    return known !== null && known.offered.length > 0 && (site.deep.complete || known.offered.every((lang) => site.deep.pages.filter((page) => languageOf(page) === lang).length >= 10));
+    return known !== null && known.offered.length > 0 && site.deep.languageAddresses !== undefined && leadsAway(site.deep.pages).every((link) => link.sure) && (site.deep.complete || known.offered.every((lang) => site.deep.pages.filter((page) => languageOf(page) === lang).length >= 10));
   },
   unclear_first_screen: (site) => readFirstScreen(site) !== null,
 };

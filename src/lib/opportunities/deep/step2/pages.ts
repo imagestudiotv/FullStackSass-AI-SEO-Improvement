@@ -67,7 +67,7 @@ export function median(numbers: readonly number[]): number {
   return sorted.length === 0 ? 0 : sorted[Math.floor((sorted.length - 1) / 2)];
 }
 
-/** Pages in a fixed order: the main menu's first, in the menu's own order, then by address. */
+/** Pages in a fixed order: the homepage's language first, then folders of services, the main menu in its own order, the address. */
 export function byImportance(site: Pages, pages: PageFacts[]): PageFacts[] {
   const orders = new Map<string, Map<string, number>>();
   const orderOf = (page: PageFacts) => {
@@ -81,7 +81,9 @@ export function byImportance(site: Pages, pages: PageFacts[]): PageFacts[] {
     }
     return order.get(page.key) ?? 1_000;
   };
-  return [...pages].sort((a, b) => Number(inServiceFolder(b)) - Number(inServiceFolder(a)) || orderOf(a) - orderOf(b) || a.path.localeCompare(b.path));
+  const main = site.pages[0] ? languageOf(site.pages[0]) : null;
+  const foreign = (page: PageFacts) => Number(languageOf(page) !== main);
+  return [...pages].sort((a, b) => foreign(a) - foreign(b) || Number(inServiceFolder(b)) - Number(inServiceFolder(a)) || orderOf(a) - orderOf(b) || a.path.localeCompare(b.path));
 }
 
 /* ------------------------------------------------- what is worth a second look */
@@ -90,8 +92,21 @@ export function byImportance(site: Pages, pages: PageFacts[]): PageFacts[] {
 export const THIN_WORDS = 150;
 const AT_MOST = 8;
 
-/** Short pages that could sell something; the rule decides after the second look. */
-export const thinCandidates = (site: Pages): PageFacts[] => byImportance(site, site.pages.filter((page) => page.words < THIN_WORDS && languageOf(page) !== null && canSell(page))).slice(0, AT_MOST);
+/** Other pages to compare with, at least, and the words they must have. */
+export const MIN_PEERS = 3;
+export const RICH_WORDS = 300;
+
+/** Short pages that could sell something, in a language with enough full pages to compare with; the rule decides after the second look. */
+export function thinCandidates(site: Pages): PageFacts[] {
+  const rich = (language: string) => site.pages.filter((page) => page.words >= RICH_WORDS && languageOf(page) === language && canSell(page)).length >= MIN_PEERS;
+  return byImportance(
+    site,
+    site.pages.filter((page) => {
+      const language = page.words < THIN_WORDS ? languageOf(page) : null;
+      return language !== null && canSell(page) && rich(language);
+    }),
+  ).slice(0, AT_MOST);
+}
 
 /** The page lacks a way to act, or both other customers' words and answers. */
 export const lacksSomething = (page: PageFacts): boolean => !page.action || (!page.reviews && !page.questions);

@@ -3,11 +3,12 @@ import { runPageSpeed } from "@/lib/site-intel/pagespeed";
 import { CRAWLER_USER_AGENT } from "@/lib/websites/crawl";
 
 import type { CollectInput } from "../load";
-import { pageKey } from "../page";
+import { pageKey, readPage } from "../page";
 import type { FetchPage } from "../read";
 
 import { readDetail, scriptSentences, type PageDetail } from "./detail";
-import { gapCandidates, speedCandidates, thinCandidates } from "./pages";
+import { leadsAway } from "./leads";
+import { gapCandidates, languageOf, speedCandidates, thinCandidates } from "./pages";
 import { pathLanguage } from "./words";
 
 /** What step 2 needs beyond the pages themselves. A part that is missing could not be read: its rules stay quiet. */
@@ -16,6 +17,8 @@ export type Step2Data = {
   checked?: Record<string, PageDetail>;
   /** The pages tested on a phone; seconds until the main content shows, null when the test failed. */
   speed?: { key: string; path: string; seconds: number | null }[];
+  /** Translations that a page names but that were not among the pages read: opened now, by PageFacts.key. */
+  opened?: string[];
   /** The sitemap's addresses in a language folder ("/es/..."), read or not. */
   languageAddresses?: string[];
 };
@@ -27,6 +30,8 @@ const LAST_START = 0.7;
 /** Requests at once, phone tests included. */
 const AT_ONCE = 4;
 const MAX_BYTES = 2_500_000;
+/** Translations opened per scan to be sure that they exist. */
+const TRANSLATIONS = 4;
 
 const fetchHtml: FetchPage = async (url) => {
   try {
@@ -51,7 +56,27 @@ export async function collectStep2(input: CollectInput, options: Options = {}): 
   const data: Step2Data = {};
   const tasks: (() => Promise<void>)[] = [];
 
-  if (kinds.has("unfinished_translation")) data.languageAddresses = input.sitemapPages.filter((url) => languageFolder(url)).slice(0, 400);
+  const read = async (url: string, key: string) => {
+    if (Date.now() - started > ms * LAST_START) return null;
+    const answer = await fetchPage(url);
+    // Cut off or moved: what is missing from it may be there.
+    return answer?.html && answer.html.length < MAX_BYTES * 0.98 && /<\/(body|html)>/i.test(answer.html) && pageKey(answer.url) === key ? answer.html : null;
+  };
+
+  if (kinds.has("unfinished_translation")) {
+    data.languageAddresses = input.sitemapPages.filter((url) => languageFolder(url)).slice(0, 400);
+    const opened: string[] = [];
+    data.opened = opened;
+    const unread = new Map(leadsAway(pages).filter((link) => !link.sure).map((link) => [link.own.key, link]));
+    for (const link of [...unread.values()].slice(0, TRANSLATIONS)) {
+      tasks.push(async () => {
+        const html = await read(link.own.url, link.own.key);
+        const page = html ? readPage(html, link.own.url) : null;
+        // It opens, is in the reader's language, and names the page the link leads to as its other version.
+        if (page && languageOf(page) === link.language && !page.noindex && page.versions.some((version) => version.key === link.target.key)) opened.push(link.own.key);
+      });
+    }
+  }
 
   if (kinds.has("slow_pages")) {
     const tested = speedCandidates({ pages });
@@ -69,12 +94,6 @@ export async function collectStep2(input: CollectInput, options: Options = {}): 
 
   const wanted = new Map([...(kinds.has("thin_pages") ? thinCandidates({ pages }) : []), ...(kinds.has("service_page_gaps") ? gapCandidates({ pages }) : [])].map((page) => [page.key, page]));
   if (wanted.size > 0) {
-    const read = async (url: string, key: string) => {
-      if (Date.now() - started > ms * LAST_START) return null;
-      const answer = await fetchPage(url);
-      // Cut off or moved: what is missing from it may be there.
-      return answer?.html && answer.html.length < MAX_BYTES * 0.98 && /<\/(body|html)>/i.test(answer.html) && pageKey(answer.url) === key ? answer.html : null;
-    };
     // The homepage first: a sentence in its scripts too (a cookie notice) is not a page's own text.
     const shared = read(home.url, home.key)
       .then((html) => (html ? scriptSentences(html) : undefined))
@@ -100,7 +119,7 @@ export async function collectStep2(input: CollectInput, options: Options = {}): 
   clearTimeout(timer);
   // Nothing more is started, and what still arrives does not change what was handed over.
   tasks.length = 0;
-  return { ...data, ...(data.checked ? { checked: { ...data.checked } } : {}), ...(data.speed ? { speed: [...data.speed] } : {}) };
+  return { ...data, ...(data.opened ? { opened: [...data.opened] } : {}), ...(data.checked ? { checked: { ...data.checked } } : {}), ...(data.speed ? { speed: [...data.speed] } : {}) };
 }
 
 function languageFolder(url: string): boolean {
