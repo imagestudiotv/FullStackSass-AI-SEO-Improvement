@@ -60,6 +60,20 @@ function go(href: string) {
   window.location.assign(href);
 }
 
+/**
+ * What Delete does with the action's answer (null: it threw): "removed" (the comment leaves the
+ * thread, "Comment deleted"), "signin", or "error" (it stays, with the reason).
+ */
+export function commentDeleteOutcome(
+  result: { ok: true } | { ok: false; error: string } | null,
+  copy: Pick<CommentsCopy, "errors" | "generic">,
+  locale: Locale,
+): { kind: "removed"; toast: string } | { kind: "signin" } | { kind: "error"; message: string } {
+  if (result?.ok) return { kind: "removed", toast: DEC15_E_COPY[locale].comments.deleted };
+  if (result?.error === "signin") return { kind: "signin" };
+  return { kind: "error", message: (result && copy.errors[result.error as keyof CommentsCopy["errors"]]) || copy.generic };
+}
+
 type ThreadContext = {
   postId: string;
   all: CommentItem[];
@@ -202,17 +216,16 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
                 onClick={() => {
                   setNote(null);
                   start(async () => {
-                    const result = await deleteCommentAction(item.id).catch(() => null);
-                    if (result?.ok) {
-                      removed(item.id);
-                      toast.success(DEC15_E_COPY[locale].comments.deleted);
-                      refresh();
+                    const outcome = commentDeleteOutcome(await deleteCommentAction(item.id).catch(() => null), copy, locale);
+                    if (outcome.kind === "signin") return go("/sign-in");
+                    if (outcome.kind === "error") {
+                      setNote(outcome.message);
+                      toast.error(outcome.message);
                       return;
                     }
-                    if (result?.error === "signin") return go("/sign-in");
-                    const message = (result && copy.errors[result.error as keyof CommentsCopy["errors"]]) || copy.generic;
-                    setNote(message);
-                    toast.error(message);
+                    removed(item.id);
+                    toast.success(outcome.toast);
+                    refresh();
                   });
                 }}
               >
