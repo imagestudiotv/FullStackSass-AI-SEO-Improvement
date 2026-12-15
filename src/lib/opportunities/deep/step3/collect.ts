@@ -93,8 +93,9 @@ export type PageTrend = {
 };
 
 export type SearchData = {
-  /** The website's own names and its known competitors': searches for a business by name are left out. */
+  /** The website's own names, and its known competitors': searches for a business by name are left out. */
   names: string[];
+  rivals: string[];
   /** Articles and blog posts: never a page of the business. */
   posts: { key: string; title: string }[];
   pairs?: SearchPair[];
@@ -124,13 +125,13 @@ const keyOf = (host: string, path: string): string => {
 
 const weighted = (position: SQL | AnyPgColumn, impressions: SQL | AnyPgColumn) => sql<number | null>`(sum(${position} * ${impressions}) / nullif(sum(${impressions}), 0))::float`;
 
-async function names(input: CollectInput, host: string): Promise<string[]> {
+async function names(input: CollectInput, host: string): Promise<Pick<SearchData, "names" | "rivals">> {
   const [[site], rivals] = await Promise.all([
     db.select({ brandName: websites.brandName }).from(websites).where(eq(websites.id, input.websiteId)).limit(1),
     db.select({ domain: competitors.domain }).from(competitors).where(eq(competitors.websiteId, input.websiteId)).limit(50),
   ]);
   const label = (domain: string) => domain.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "").split(/[./:]/)[0].replace(/-/g, " ");
-  return [site?.brandName ?? "", label(host), ...rivals.map((rival) => label(rival.domain))].map((name) => name.trim()).filter(Boolean);
+  return { names: [site?.brandName?.trim() ?? "", label(host)].filter(Boolean), rivals: rivals.map((rival) => label(rival.domain)).filter(Boolean) };
 }
 
 async function posts(websiteId: string): Promise<SearchData["posts"]> {
@@ -324,7 +325,7 @@ async function read(input: CollectInput): Promise<Step3Data> {
   const period = bySearch ? await searchPeriod(input, host) : null;
   const trends = input.kinds.has("losing_visitors") ? await pageTrends(input, host) : undefined;
   if (!period && !trends) return {};
-  const data: SearchData = { names: await names(input, host), posts: await posts(input.websiteId), ...(trends ? { trends } : {}) };
+  const data: SearchData = { ...(await names(input, host)), posts: await posts(input.websiteId), ...(trends ? { trends } : {}) };
   if (period) {
     data.pairs = await searchPairs(input.websiteId, host, period);
     if (input.kinds.has("competing_pages")) data.turns = await pageTurns(input.websiteId, host, period, data.pairs);

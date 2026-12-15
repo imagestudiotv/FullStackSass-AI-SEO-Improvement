@@ -292,7 +292,7 @@ export function buildPitchPrompt(input: PitchInput): string {
     ...(notes.length > 0 ? ["", "Notes on these kinds:", ...notes] : []),
     "",
     dataBlock("website_page", profile),
-    ...(input.findings.some((finding) => finding.kind === "missing_service_pages")
+    ...(input.findings.some((finding) => finding.kind === "missing_service_pages" || finding.kind === "unanswered_searches")
       ? ["", "The website's pages (address, then title where it was read):", dataBlock("website_page", (input.pages ?? []).map((page) => [page.path, page.title].filter(Boolean).join(" | ")).join("\n") || "(none known)")]
       : []),
     "",

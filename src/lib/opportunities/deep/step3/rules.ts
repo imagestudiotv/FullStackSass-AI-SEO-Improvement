@@ -22,9 +22,9 @@ type Site = SiteSnapshot & { deep: DeepSite };
 /** The days every number here covers (collect.ts PERIOD_DAYS; a plain number, that file is server-only). */
 const DAYS = 28;
 
-/** Pages that are never a landing page for a search. */
+/** Pages that are never a landing page for a search, by the last part of their address. */
 const UTILITY =
-  /[\/_-](privacy\w*|cookies?|cookie-policy|terms\w*|legal\w*|imprint|impressum|datenschutz\w*|agb|disclaimer|aviso-legal|mentions-legales|note-legali|termini\w*|termeni\w*|confidentialit\w*|contacts?|contact-us|contatti|contacto|contactez\w*|kontakt|login|sign-?in|sign-?up|register|account|cart|checkout|thank-?you|thanks|grazie|gracias|merci|danke|multumim|search|suche|cerca|buscar|recherche|404)([\/_.-]|$)/i;
+  /\/(privacy[\w-]*|cookies?[\w-]*|terms[\w-]*|legal|legal-notice|imprint|impressum|datenschutz\w*|agb|disclaimer|aviso-legal|mentions-legales|note-legali|termini[\w-]*|termeni[\w-]*|politica-[\w-]+|politique-[\w-]+|contacts?|contact-us|contatti|contacto|contactez[\w-]*|kontakt|login|log-in|sign-?in|sign-?up|register|account|my-account|cart|checkout|thank-?you|thanks|grazie|gracias|merci|danke|multumim|search|suche|cerca|buscar|recherche|404)\/?$/i;
 
 type Context = {
   /** The website's own pages that a search may lead to, by key. */
@@ -35,6 +35,8 @@ type Context = {
   all: Vocabulary;
   /** Words for what the business does: its services, and what two or more pages are called. */
   topics: Vocabulary;
+  /** Its services and trade alone: a search of one word must be one of these, or it may be only a town. */
+  offer: Vocabulary;
   named: (search: string) => boolean;
 };
 
@@ -51,6 +53,10 @@ function contextOf(site: Site): Context | null {
   const own = deep.pages.filter((page) => !posts.has(page.key));
   const pages = new Map(own.filter((page) => !page.noindex && !UTILITY.test(page.path)).map((page) => [page.key, page]));
   const names = new Vocabulary(search.names);
+  const offer = new Vocabulary([...site.website.services, site.website.industry]);
+  // "north light video" for Northlight Films: the word of the name that is not a trade stands for the whole.
+  const ownWords = search.names.flatMap(subjectWords).filter((word) => word.length >= 7 && !offer.knows(word));
+  const business = [...search.names, ...ownWords, ...search.rivals];
   const called = new Map<string, number>();
   for (const page of own) for (const word of new Set([page.title, ...page.h1, page.path].flatMap((text) => subjectWords(text ?? "")))) called.set(word, (called.get(word) ?? 0) + 1);
   const context: Context = {
@@ -63,8 +69,9 @@ function contextOf(site: Site): Context | null {
       ...[...site.coverage.knownUrls, ...site.sitemap.map((entry) => entry.url), ...site.posts.map((post) => post.url)].map(pathOfUrl),
       ...site.website.services,
     ]),
+    offer,
     topics: new Vocabulary([...site.website.services, site.website.industry, ...[...called].filter(([word, n]) => n >= 2 && !names.knows(word)).map(([word]) => word)]),
-    named: (text) => isNameSearch(text, search.names),
+    named: (text) => isNameSearch(text, business),
   };
   contexts.set(deep, context);
   return context;
@@ -78,6 +85,7 @@ function contextOf(site: Site): Context | null {
 function isAbout(context: Context, page: PageFacts, search: string): boolean {
   const words = subjectWords(search);
   if (words.length === 0 || !words.every((word) => context.all.knows(word)) || !words.some((word) => context.topics.knows(word))) return false;
+  if (words.length === 1 && !context.offer.knows(words[0])) return false;
   const named = new Vocabulary(headings(page));
   return words.filter((word) => named.knows(word)).length * 2 >= words.length;
 }
@@ -109,7 +117,7 @@ const titleOf = (page: PageFacts) => page.title ?? page.h1[0] ?? page.path;
  * How many of 100 searches lead to a click at each place, set LOW on purpose.
  * Published averages are about twice as high: 27.6 at place 1, falling to
  * about 2.5 at place 10 (Backlinko, 4 million results); 19 and 12.6 at places
- * 1 and 2 in 2025 (GrowthSRC, 200,000 keywords), after Google's AI answers,
+ * 1 and 2 in 2025 (GrowthSRC), after Google's AI answers,
  * which take 58 of 100 clicks at place 1 and 19 at place 10 where they show
  * (Ahrefs, December 2025). Half of the average leaves room for those answers,
  * for maps and for adverts.
