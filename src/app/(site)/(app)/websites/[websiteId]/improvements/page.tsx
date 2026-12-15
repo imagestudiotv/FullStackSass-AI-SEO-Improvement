@@ -4,7 +4,7 @@ import { getAppMessages } from "@/lib/i18n/app-locale";
 import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { improvementsCopy } from "@/lib/i18n/dec12-s4";
 import { renderStandalone } from "@/lib/opportunities/run";
-import { listForWebsite, opportunityById } from "@/lib/opportunities/service";
+import { listForWebsite, localizeOpportunities, opportunityById } from "@/lib/opportunities/service";
 import { requireWebsitePage } from "@/lib/tenant";
 
 import { ImprovementsApp } from "./improvements-app";
@@ -36,8 +36,11 @@ export default async function WebsiteImprovementsPage({ params, searchParams }: 
   const { open, requested } = owner ? await listForWebsite(ctx.site.id, ctx.ownerOrgId) : { open: [], requested: [] };
   const all = [...open, ...requested];
   const wanted = typeof query.o === "string" ? query.o : null;
-  const selected = all.find((item) => item.id === wanted) ?? open[0] ?? requested[0] ?? null;
-  const others = open.filter((item) => item.id !== selected?.id).slice(0, 3);
+  const picked = all.find((item) => item.id === wanted) ?? open[0] ?? requested[0] ?? null;
+  const shown = [picked, ...open.filter((item) => item.id !== picked?.id).slice(0, 3)].filter((item) => item !== null);
+  // In the dashboard's language (15 Dec): the words were written in the language of the day of the scan.
+  // Only the owner's own, listed above, are translated; any problem keeps the original words.
+  const [selected = null, ...others] = owner ? await localizeOpportunities(ctx.ownerOrgId, shown, locale) : shown;
 
   // No "after" picture (no screenshot key yet, or the capture failed): the section on its own, in a sandboxed frame.
   let previewHtml: string | null = null;
