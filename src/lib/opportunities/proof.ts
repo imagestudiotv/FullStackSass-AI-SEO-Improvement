@@ -109,6 +109,12 @@ export function factNote(row: FactRow, copy: ProofCopy, locale: Locale): string 
   return template.includes("|") && typeof count === "number" ? plural(template, count, values) : format(template, values);
 }
 
+/** The heading above each kind of proof, on the screens and in the email. */
+export function proofTitle(proof: Proof, copy: ProofCopy): string {
+  if (proof.type === "facts") return copy.facts.titles[proof.kind] ?? copy.title;
+  return { speed: copy.speedTitle, pages: copy.pagesTitle, services: copy.servicesTitle, blog: copy.blogTitle, phone: copy.phoneTitle, checks: copy.checksTitle }[proof.type];
+}
+
 /** The proof behind a row, from its evidence (jsonb: every field is checked). Null when there is nothing to show. */
 export function proofOf(kind: OpportunityKind, evidence: unknown): Proof | null {
   const facts = evidence && typeof evidence === "object" ? (evidence as Record<string, unknown>) : {};

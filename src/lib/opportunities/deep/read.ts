@@ -16,7 +16,7 @@ export const FOLDER_PAGES = 15;
 
 /** Never a main page: blog posts, files, shop and account screens, feeds, archives. */
 const SKIP =
-  /\/(blog|news|articles?|articoli|notizie|noticias|actualites|aktuelles|stiri|magazine|journal|insights|tag|tags|category|categoria|categorie|author|autore|feed|wp-admin|wp-json|wp-login\.php|cart|checkout|basket|carrello|carrito|pagamento|finalizar-compra|my-account|account|login|signin|sign-in|logout)(\/|$)|\/\d{4}\/\d{2}\/|\/page\/\d+|\.(jpe?g|png|gif|svg|webp|avif|pdf|zip|mp4|mp3|css|js|ico|xml|txt|json|woff2?)$/i;
+  /\/(blog|posts?|editorial|news|articles?|articoli|notizie|noticias|actualites|aktuelles|stiri|magazine|journal|insights|tag|tags|category|categoria|categorie|author|autore|feed|wp-admin|wp-json|wp-login\.php|cart|checkout|basket|carrello|carrito|pagamento|finalizar-compra|my-account|account|login|signin|sign-in|logout)(\/|$)|\/\d{4}\/\d{2}\/|\/page\/\d+|\.(jpe?g|png|gif|svg|webp|avif|pdf|zip|mp4|mp3|css|js|ico|xml|txt|json|woff2?)$/i;
 
 export function isMainPage(url: string): boolean {
   try {

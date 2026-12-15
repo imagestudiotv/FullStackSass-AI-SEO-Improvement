@@ -5,7 +5,7 @@ import { OPPORTUNITY_EMAIL_COPY, type OpportunityEmailCopy } from "@/lib/i18n/de
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { improvementProofCopy } from "@/lib/i18n/improvement-proof";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
-import { proofText, type Proof } from "@/lib/opportunities/proof";
+import { proofText, proofTitle, type Proof } from "@/lib/opportunities/proof";
 import { TRIAL_DAYS } from "@/lib/plans/features";
 
 /**
@@ -1430,17 +1430,17 @@ function proofBlock(email: Extract<LifecycleEmail, { kind: "website_opportunity"
   const picture = email.pictureUrl ? { src: email.pictureUrl, alt: format(copy.pictureAlt, { domain: email.domain }), phone: email.pictureDevice === "mobile" } : undefined;
   const proof = email.proof;
   if (!proof) return picture ? { text: { title: null, lines: [], note: null }, picture } : undefined;
-  const titles: Record<Proof["type"], string> = { speed: copy.speedTitle, pages: copy.pagesTitle, services: copy.servicesTitle, blog: copy.blogTitle, phone: copy.phoneTitle, checks: copy.checksTitle };
+  const title = proofTitle(proof, copy);
   const all = proofText(proof, copy, locale);
-  // Pages are counted in full by the scan, which keeps ten of them.
-  const left = Math.max(all.length, proof.type === "pages" ? proof.total : 0) - PROOF_LINES;
+  // Pages and facts are counted in full by the scan, which keeps the first ones.
+  const left = Math.max(all.length, proof.type === "pages" || proof.type === "facts" ? proof.total : 0) - PROOF_LINES;
   // One more line takes no more room than saying there is one more.
   const lines = left > 1 || (left === 1 && all.length === PROOF_LINES) ? [...all.slice(0, PROOF_LINES), format(more, { count: formatNumber(left, locale) })] : all;
-  if (proof.type !== "speed") return { text: { title: titles[proof.type], lines, note: null }, picture };
+  if (proof.type !== "speed") return { text: { title, lines, note: null }, picture };
   const seconds = (value: number) => format(copy.seconds, { seconds: formatNumber(value, locale) });
   const share = (value: number) => Math.max(4, Math.min(100, Math.round((value / Math.max(proof.seconds, proof.goodSeconds)) * 100)));
   return {
-    text: { title: titles.speed, lines, note: copy.speedSource },
+    text: { title, lines, note: copy.speedSource },
     bars: [
       { label: copy.speedToday, value: seconds(proof.seconds), share: share(proof.seconds), tone: "bad" },
       { label: copy.speedFast, value: seconds(proof.goodSeconds), share: share(proof.goodSeconds), tone: "good" },

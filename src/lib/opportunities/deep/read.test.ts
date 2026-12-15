@@ -60,7 +60,7 @@ describe("readPage", () => {
 describe("readMainPages", () => {
   it("leaves out posts, files and account screens", () => {
     expect(["/services", "/wedding-videographer"].every((path) => isMainPage(`https://a.test${path}`))).toBe(true);
-    expect(["/blog/x", "/2026/01/x", "/cart", "/login", "/a.pdf", "/page/2", "/tag/film"].some((path) => isMainPage(`https://a.test${path}`))).toBe(false);
+    expect(["/blog/x", "/editorial/post/x", "/2026/01/x", "/cart", "/login", "/a.pdf", "/page/2", "/tag/film"].some((path) => isMainPage(`https://a.test${path}`))).toBe(false);
   });
 
   const site = (pages: Record<string, string | number>) =>

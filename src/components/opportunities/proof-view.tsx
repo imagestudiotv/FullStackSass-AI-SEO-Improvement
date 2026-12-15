@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import type { ProofCopy } from "@/lib/i18n/improvement-proof";
-import { factNote, proofText, type Proof } from "@/lib/opportunities/proof";
+import { factNote, proofText, proofTitle, type Proof } from "@/lib/opportunities/proof";
 import type { OpportunityView } from "@/lib/opportunities/shared";
 import { cn } from "@/lib/utils";
 
@@ -14,12 +14,6 @@ import { cn } from "@/lib/utils";
  * website (lib/opportunities/proof.ts), and the picture of their page as the
  * scan saw it. Every fact is written out; colour only supports the words.
  */
-
-/** The heading above each kind of proof. */
-export function proofTitle(proof: Proof, copy: ProofCopy): string {
-  if (proof.type === "facts") return copy.facts.titles[proof.kind] ?? copy.title;
-  return { speed: copy.speedTitle, pages: copy.pagesTitle, services: copy.servicesTitle, blog: copy.blogTitle, phone: copy.phoneTitle, checks: copy.checksTitle }[proof.type];
-}
 
 /** The two bars, to scale: the slower one fills the width. */
 function SpeedBars({ proof, copy, locale, compact }: { proof: Extract<Proof, { type: "speed" }>; copy: ProofCopy; locale: Locale; compact?: boolean }) {
