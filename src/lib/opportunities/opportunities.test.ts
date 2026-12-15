@@ -15,6 +15,7 @@ import { eligibility, nextEmail, pickToday, whyNone, type Candidate, type EmailR
 import { buildPitchPrompt, confirmedServices, parsePitch, parsePitches, schemaFor, writePitch, type PitchInput } from "./ai";
 import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
 import { normalizePageUrl, opportunitySignature } from "./signature";
+import { DEEP_KINDS } from "./deep/kinds";
 import { afterMobilePathOf, improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS, picturePathsOf, proofPictureOf } from "./shared";
 import { escapeHtml, injectionScript, markerScript, previewSpecSchema, sectionCss, sectionHtml, standalonePage } from "./templates";
 import { checkImageToken, imageToken } from "./tokens";
@@ -134,12 +135,12 @@ describe("why nobody is picked today", () => {
 });
 
 describe("settings", () => {
-  it("defaults: the feature OFF, every kind on, no price, the default limit and cap", () => {
+  it("defaults: the feature OFF, every basic kind on, the deeper ones off, no price, the default limit and cap", () => {
     const settings = settingsFromRows([]);
     expect(settings.enabled).toBe(false);
     // Customers are only scanned and emailed by themselves once an administrator says so.
     expect(settings.automatic).toBe(false);
-    expect(OPPORTUNITY_KINDS.every((kind) => settings.kinds[kind])).toBe(true);
+    expect(OPPORTUNITY_KINDS.filter((kind) => !settings.kinds[kind])).toEqual([...DEEP_KINDS]);
     expect(OPPORTUNITY_KINDS.every((kind) => settings.prices[kind] === null)).toBe(true);
     expect(settings.dailyLimit).toBe(DEFAULT_DAILY_LIMIT);
     expect(settings.runCapCents).toBe(DEFAULT_RUN_CAP_CENTS);

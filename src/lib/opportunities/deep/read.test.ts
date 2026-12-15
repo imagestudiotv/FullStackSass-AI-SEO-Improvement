@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { pageKey, readPage } from "./page";
-import { isMainPage, readMainPages } from "./read";
+import { FOLDER_PAGES, folderOf, isMainPage, readMainPages } from "./read";
 
 /** Reading a website's main pages for the deeper checks (15 Dec). Nothing is fetched. */
 
@@ -78,6 +78,14 @@ describe("readMainPages", () => {
     expect(complete).toBe(true);
     expect(fetchPage.mock.calls.map(([url]) => new URL(url).pathname).indexOf("/it/servizi")).toBeGreaterThan(0);
     expect(fetchPage).toHaveBeenCalledTimes(5);
+  });
+
+  it("leaves room for the rest when a folder holds hundreds of alike pages", async () => {
+    expect([folderOf("https://a.test/x"), folderOf("https://a.test/it/x"), folderOf("https://a.test/it/shop/x"), folderOf("https://a.test/@ada")]).toEqual([null, null, "/shop", "/@"]);
+    const shop = Array.from({ length: 40 }, (_, i) => `/shop/item-${i}`);
+    const { pages, complete } = await readMainPages({ homepageUrl: HOME, homepageHtml: doc([...shop, "/about"].map((path) => `<a href="${path}">P</a>`).join("")), sitemapPages: [] }, { fetchPage: site({ ...Object.fromEntries(shop.map((path) => [path, doc(path)])), "/about": doc("About") }) });
+    expect(pages).toHaveLength(1 + FOLDER_PAGES + 1);
+    expect(complete).toBe(true);
   });
 
   it("says when it did not read everything: the limit, or a page that does not answer", async () => {
