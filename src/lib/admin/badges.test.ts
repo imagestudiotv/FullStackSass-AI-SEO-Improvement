@@ -29,6 +29,7 @@ import { GET, POST } from "@/app/(site)/admin/badges/route";
 import { getAdminBadges, getBadgeNotice, NEW_SOURCES, WAITING_SOURCES } from "@/lib/admin/badges";
 import { readSeen, SEEN_COOKIE, writeSeen } from "@/lib/admin/badges-seen";
 import { assembleBadges, badgeNumber, noticeCount, SEEN_PATHS, seenPathOf, type AdminBadges } from "@/lib/admin/badges-shared";
+import { FAILED_ARTICLES_WHAT, failedArticleDismissedKey } from "@/lib/admin/failed-articles";
 import { listServiceOrders, markServiceOrderDelivered } from "@/lib/admin/service-orders";
 import { getSocialPosting } from "@/lib/admin/social-posting";
 import { ADMIN_NAV_ITEMS } from "@/app/(site)/admin/_ui/nav";
@@ -337,8 +338,35 @@ describe("a page's own account of its badge (Daniel, 2026-11-26: 2 on Blog, noth
     expect(noticeCount(after[0])).toMatch(/^\d+ websites? with a failed analysis$/);
   });
 
-  it("explains every count of the Blog and Websites badges, and nothing for a page without one", async () => {
-    for (const source of [...WAITING_SOURCES, ...NEW_SOURCES].filter((entry) => entry.href === "/admin/blog" || entry.href === "/admin/websites")) {
+  // Tester, 2026-12-15: the failed-articles source had no `handled`, so this list was always empty and Dismiss all never showed.
+  it("Admin -> Articles explains its failed articles, so the notice and its Dismiss all show", async () => {
+    const { websiteId } = await seedWebsite(test);
+    await test.db.delete(schema.articles).where(eq(schema.articles.status, "failed"));
+    expect(await getBadgeNotice("/admin/articles")).toEqual([]);
+
+    await test.db.insert(schema.articles).values([
+      { websiteId, title: "recent", status: "failed", updatedAt: ago(1) },
+      // Older than the badge's 30 days: the overview counts it, the menu and this notice do not.
+      { websiteId, title: "old", status: "failed", updatedAt: ago(24 * 40) },
+    ]);
+    const badge = (await read())["/admin/articles"];
+    const notice = await getBadgeNotice("/admin/articles");
+    expect(notice.reduce((sum, item) => sum + item.count, 0)).toBe(badge.count);
+    expect(notice.map((item) => [item.kind, item.what, item.href, item.count])).toEqual([
+      ["waiting", FAILED_ARTICLES_WHAT, "/admin/articles?status=failed", 1],
+    ]);
+    // The page's action is keyed by this line's `what` (articles/page.tsx).
+    expect(noticeCount(notice[0])).toBe(`1 ${FAILED_ARTICLES_WHAT}`);
+
+    // A dismissed failure leaves the notice, as it leaves the badge.
+    const [recent] = await test.db.select({ id: schema.articles.id }).from(schema.articles).where(eq(schema.articles.title, "recent"));
+    await test.db.insert(schema.creditSettings).values({ key: failedArticleDismissedKey(recent.id), value: 1, updatedAt: new Date() });
+    expect(await getBadgeNotice("/admin/articles")).toEqual([]);
+  });
+
+  it("explains every count of the Blog, Websites and Articles badges, and nothing for a page without one", async () => {
+    const explained = new Set(["/admin/blog", "/admin/websites", "/admin/articles"]);
+    for (const source of [...WAITING_SOURCES, ...NEW_SOURCES].filter((entry) => explained.has(entry.href))) {
       expect(source.handled, source.what).toBeDefined();
     }
     expect(await getBadgeNotice("/admin/nothing-here")).toEqual([]);
