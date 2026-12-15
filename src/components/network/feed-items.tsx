@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { Fragment, type ReactNode } from "react";
 
 import { AD_EVERY, AD_FIRST, FEED_MAX } from "@/lib/club/config";
+import { countryLabel } from "@/lib/club/countries";
 import { postExtras } from "@/lib/club/engage-data";
 import { listFeed, type FeedPost, type FeedSort } from "@/lib/club/feed";
 import { businessesYouMightLike, type BusinessCard } from "@/lib/club/businesses";
@@ -108,7 +109,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
           coverUrl: item.coverUrl,
           color: profileColor(item.handle),
           category: item.category,
-          country: item.country || pcopy.fallback.country,
+          country: countryLabel(item.country, pcopy.fallback.country),
         }))}
         exploreHref={explorePath(locale)}
         copy={NETWORK_DEC8_COPY[locale].businesses}

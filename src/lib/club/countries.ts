@@ -36,6 +36,19 @@ export const COUNTRY_SUGGESTIONS: readonly string[] = [
   "Western Sahara", "Worldwide", "Yemen", "Zambia", "Zimbabwe", "Åland Islands",
 ];
 
+/**
+ * What a profile without a country is (15 Dec 2026): the public page already showed "Worldwide" for
+ * it, and Edit profile now starts from this value instead of an empty required field whose browser
+ * check blocked "Save profile" without a word.
+ */
+export const WORLDWIDE = "Worldwide";
+
+/** The country as shown: the page's own word for an empty one or "Worldwide". */
+export function countryLabel(country: string | null | undefined, worldwide: string): string {
+  const value = country?.trim() ?? "";
+  return !value || value.toLowerCase() === WORLDWIDE.toLowerCase() ? worldwide : value;
+}
+
 /** Up to `limit` matches for what was typed: names starting with it first (the design's order). */
 export function countrySuggestions(query: string, limit = 8): string[] {
   const q = query.trim().toLowerCase();

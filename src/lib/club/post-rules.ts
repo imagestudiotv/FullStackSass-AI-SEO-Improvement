@@ -281,6 +281,16 @@ export function topicPath(locale: Locale, topic: string): string {
 /** The public origin share links and embeds point at. */
 export const SHARE_ORIGIN = "https://www.repget.com";
 
+/**
+ * The absolute public address of a site path, for Share (copy, LinkedIn, Facebook, X, WhatsApp, embed).
+ * An address that already is absolute is kept. The profile's Share got "/@handle" and LinkedIn opened
+ * share-offsite/?url=%2F%40handle (15 Dec 2026).
+ */
+export function absoluteShareUrl(pathOrUrl: string): string {
+  if (/^https?:\/\//i.test(pathOrUrl)) return pathOrUrl;
+  return `${SHARE_ORIGIN}${pathOrUrl.startsWith("/") ? "" : "/"}${pathOrUrl}`;
+}
+
 export type ShareChannel = "gmail" | "linkedin" | "facebook" | "x" | "whatsapp" | "telegram" | "email";
 
 /** The share target of a channel (design shareToChannel). */

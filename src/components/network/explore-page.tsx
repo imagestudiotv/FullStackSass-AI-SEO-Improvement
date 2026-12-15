@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 
 import { AD_EVERY, DIRECTORY_MAX, DIRECTORY_PAGE_SIZE } from "@/lib/club/config";
+import { countryLabel } from "@/lib/club/countries";
 import { isAdmin } from "@/lib/admin/guard";
 import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { loadEngageSummary } from "@/lib/club/engage-data";
@@ -179,7 +180,7 @@ export async function ExplorePage({ locale, search }: { locale: Locale; search: 
                       <div className="row flexwrap explore-list-meta">
                         <span className="muted small">@{entry.handle}</span>
                         <span className="muted small">
-                          <Icon name="pin" className="sm" /> {entry.country || pcopy.fallback.country}
+                          <Icon name="pin" className="sm" /> {countryLabel(entry.country, pcopy.fallback.country)}
                         </span>
                         <span className="chip neutral">{entry.category || type}</span>
                       </div>

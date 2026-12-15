@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { shareChannelUrl, shareEmbedCode, type ShareChannel } from "@/lib/club/post-rules";
+import { absoluteShareUrl, shareChannelUrl, shareEmbedCode, type ShareChannel } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
@@ -175,7 +175,9 @@ export function ShareMenu(props: {
   className?: string;
   label?: string;
 }) {
-  const { url, title, text, kind, name, handle, locale } = props;
+  const { title, text, kind, name, handle, locale } = props;
+  // A site path is made absolute: a relative one broke every channel (15 Dec 2026).
+  const url = absoluteShareUrl(props.url);
   const copy = FEED_COPY[locale].share;
   const button = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);

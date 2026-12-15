@@ -5,6 +5,7 @@ import { useCallback, useState, useSyncExternalStore, useTransition, type Clipbo
 
 import { setProfileVisibilityAction } from "@/lib/club/actions";
 import { ABOUT_MAX, DESCRIPTION_MAX, NAME_MAX } from "@/lib/club/config";
+import { WORLDWIDE } from "@/lib/club/countries";
 import { saveProfileEditAction } from "@/lib/club/profile-actions";
 import type { ProfileEdit } from "@/lib/club/profiles";
 import { LINK_LABEL_MAX, pageNameFromUrl, PROFILE_LINK_LIMIT, safeUrl, SOCIAL_PLATFORMS, socialKeyFor, splitPastedUrls, type ProfileLink, type Socials } from "@/lib/club/socials";
@@ -95,7 +96,8 @@ function ProfileFields({
   onSaved,
 }: ProfileFormProps) {
   const router = useRouter();
-  const [values, setValues] = useState<Values>(initial);
+  // No country yet = Worldwide, as the public page shows it: the empty required field blocked "Save profile" silently (15 Dec 2026).
+  const [values, setValues] = useState<Values>(() => ({ ...initial, country: initial.country.trim() || WORLDWIDE }));
   const [pages, setPages] = useState<PageRow[]>(() => (links.length ? links.map((link) => pageRow(link.label, link.url, false)) : [pageRow("", "", true)]));
   const [social, setSocial] = useState<Record<string, string>>(() => Object.fromEntries(SOCIAL_PLATFORMS.map((platform) => [platform.key, socials[platform.key] ?? ""])));
   const [tab, setTab] = useState<"pages" | "socials">("pages");
@@ -139,12 +141,31 @@ function ProfileFields({
   });
   return (
     <form
+      // The checks below (and the server's) say what is wrong in words; the browser's own required/url checks blocked
+      // Save without a visible word when the field was out of view or on the hidden Social networks tab (15 Dec 2026).
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
         setMessage(null);
+        const form = event.currentTarget;
+        const focus = (id: string) => form.querySelector<HTMLElement>(`#${id}`)?.focus();
         const handle = values.handle.trim().toLowerCase().replace(/^@/, "");
-        if (!values.category.trim() || !values.country.trim()) return setMessage({ ok: false, text: copy.errors.required });
-        if (!HANDLE_RE.test(handle) || handle.endsWith("-")) return setMessage({ ok: false, text: copy.errors.handle_format });
+        if (values.businessName.trim().length < 2) {
+          focus("f-name");
+          return setMessage({ ok: false, text: copy.errors.name });
+        }
+        if (!values.category.trim() || !values.country.trim()) {
+          focus(values.category.trim() ? "f-country" : "f-category");
+          return setMessage({ ok: false, text: copy.errors.required });
+        }
+        if (!HANDLE_RE.test(handle) || handle.endsWith("-")) {
+          focus("f-handle");
+          return setMessage({ ok: false, text: copy.errors.handle_format });
+        }
+        if (!values.description.trim()) {
+          focus("f-tagline");
+          return setMessage({ ok: false, text: copy.errors.description });
+        }
         const badPage = pages.findIndex((row) => row.url.trim() && !safeUrl(row.url));
         if (badPage >= 0) {
           setTab("pages");

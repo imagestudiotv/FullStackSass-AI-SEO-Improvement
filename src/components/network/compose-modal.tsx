@@ -22,7 +22,7 @@ import { format } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { Avatar } from "./avatar";
-import { droppedPhotos, PhotoTray, usePhotoDraft, type PhotoProblem } from "./compose-photos";
+import { droppedPhotos, PhotoTray, tooManyPhotos, usePhotoDraft, type PhotoProblem } from "./compose-photos";
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
@@ -136,10 +136,12 @@ export function ComposeModal({
     maxImagesRef.current = addLimit;
   }, [addLimit]);
   const problem = useCallback(
-    (kind: PhotoProblem) =>
+    // "tooMany" names the limit the files were checked against: the starter bar's photos are added as the
+    // switch's limit arrives, before addLimit (and this ref) catch up - the toast said "up to 1 photos" (15 Dec).
+    (kind: PhotoProblem, max?: number) =>
       toast.error(
         kind === "tooMany"
-          ? format(photoCopy.tooMany, { max: maxImagesRef.current })
+          ? tooManyPhotos(photoCopy.tooMany, max ?? maxImagesRef.current)
           : kind === "invalid"
             ? photoCopy.invalid
             : kind === "unreadable"
@@ -241,6 +243,7 @@ export function ComposeModal({
         const max = Math.max(limit, photos.tiles.length, 1);
         setMaxImages(max);
         setAddLimit(Math.max(1, limit));
+        maxImagesRef.current = Math.max(1, limit);
         const media = first.current;
         first.current = null;
         if (media?.kind === "photo") choosePhotos(media.files, Math.max(1, limit));
@@ -508,7 +511,7 @@ export function ComposeModal({
                 className="social-tool"
                 title={maxImages > 1 ? photoCopy.add : copy.addPhoto}
                 aria-label={maxImages > 1 ? photoCopy.add : copy.addPhoto}
-                onClick={() => (photos.tiles.length >= addLimit && !isVideo ? problem("tooMany") : photoInput.current?.click())}
+                onClick={() => (photos.tiles.length >= addLimit && !isVideo ? problem("tooMany", addLimit) : photoInput.current?.click())}
               >
                 <ComposerIcon name="photo" />
               </button>

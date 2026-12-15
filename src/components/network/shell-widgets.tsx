@@ -26,12 +26,40 @@ export function OpenModalButton({ modal, className, children, label }: { modal: 
   );
 }
 
+/** Phones (shell.css): the round button floats over the text column. */
+const PHONE_QUERY = "(max-width: 740px)";
+
+/**
+ * Whether Back to top shows (design updateBackToTop): from 350px of scroll. On a phone it sits over
+ * the text (15 Dec 2026: over a profile's About while reading), so there it shows only while the
+ * reader scrolls back up, the moment they look for the top, and steps aside as they read on.
+ */
+export function backToTopShown(y: number, previousY: number, phone: boolean, wasShown: boolean): boolean {
+  if (y < 350) return false;
+  if (!phone) return true;
+  if (y < previousY - 4) return true;
+  if (y > previousY + 4) return false;
+  return wasShown;
+}
+
 /** Design #backToTop / updateBackToTop: hidden until the page is scrolled 350px. */
 export function BackToTop({ label }: { label: string }) {
   const [shown, setShown] = useState(false);
   useEffect(() => {
-    const update = () => setShown(window.scrollY >= 350);
-    update();
+    const phone = window.matchMedia(PHONE_QUERY);
+    let last = window.scrollY;
+    let now = false;
+    const update = () => {
+      const y = window.scrollY;
+      now = backToTopShown(y, last, phone.matches, now);
+      last = y;
+      setShown(now);
+    };
+    const start = () => {
+      now = !phone.matches && window.scrollY >= 350;
+      setShown(now);
+    };
+    start();
     window.addEventListener("scroll", update, { passive: true });
     return () => window.removeEventListener("scroll", update);
   }, []);
