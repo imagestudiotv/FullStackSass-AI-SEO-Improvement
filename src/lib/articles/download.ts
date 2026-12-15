@@ -1,3 +1,4 @@
+import { htmlToMarkdown, markdownImage, markdownText } from "@/lib/articles/markdown";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { escapeHtml } from "@/lib/email/layout";
 
@@ -41,8 +42,18 @@ ${sanitizeHtml(article.bodyHtml)}
 `;
 }
 
+/**
+ * The same article as Markdown, for blogs whose editor takes Markdown and not
+ * HTML (15 Dec 2026). Title, picture, body - no front matter: pasted into an
+ * editor it would show as text.
+ */
+export function articleDownloadMarkdown(article: DownloadableArticle): string {
+  const parts = [`# ${markdownText(article.title)}`, markdownImage(article.imageUrl, article.imageAlt), htmlToMarkdown(article.bodyHtml)];
+  return `${parts.filter(Boolean).join("\n\n")}\n`;
+}
+
 /** "my-article.html": the slug, or a safe form of the title. */
-export function articleDownloadName(article: Pick<DownloadableArticle, "slug" | "title">): string {
+export function articleDownloadName(article: Pick<DownloadableArticle, "slug" | "title">, extension: "html" | "md" = "html"): string {
   const base = (article.slug || article.title)
     .normalize("NFKD")
     .replace(/[̀-ͯ]/g, "")
@@ -50,5 +61,5 @@ export function articleDownloadName(article: Pick<DownloadableArticle, "slug" | 
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
-  return `${base || "article"}.html`;
+  return `${base || "article"}.${extension}`;
 }
