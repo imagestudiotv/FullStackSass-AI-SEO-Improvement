@@ -101,16 +101,15 @@ export function readDetail(html: string, shared: ReadonlyMap<string, number> = n
   if (/(?:\+|\(0|\b0)\d[\d\s().\/-]{6,}\d/.test($("body").text())) contact = true;
 
   const body = $("body").clone();
-  const marksOf = (element: Parameters<typeof $>[0]) => $(element).attr("class") ?? "";
   const bodyClass = $("body").attr("class") ?? "";
-  const marks = (root: ReturnType<typeof $>) =>
-    root
+  const marks = () =>
+    body
       .find("[class], [id], [aria-label], [data-widget_type]")
       .map((_, element) => `${$(element).attr("class") ?? ""} ${$(element).attr("id") ?? ""} ${$(element).attr("aria-label") ?? ""} ${$(element).attr("data-widget_type") ?? ""}`)
       .get()
       .join(" ");
   body.find(menus).remove();
-  const everywhere = marks(body);
+  const everywhere = marks();
   const shown = body.text();
   body.find(FOOTER).remove();
   const reviews = REVIEW_SIGN.test(shown) || REVIEW_SIGN.test(everywhere) || REVIEW_SIGN.test(tools) || /"(AggregateRating|Review)"/.test(jsonLd) || body.find("blockquote, q, cite").length > 0;
@@ -118,7 +117,7 @@ export function readDetail(html: string, shared: ReadonlyMap<string, number> = n
     .find("h2, h3, h4, h5, h6, summary, dt, button, strong, [role=button]")
     .toArray()
     .filter((element) => /\?\s*$/.test(clean($(element).text()))).length;
-  const questions = QUESTION_SIGN.test(body.text()) || QUESTION_SIGN.test(marks(body)) || /"(FAQPage|Question)"/.test(jsonLd) || body.find("details, [role=tablist]").length > 0 || body.find("[aria-expanded]").not("[class*=menu] *, [class*=toggle-nav]").length >= 3 || asked >= 2;
+  const questions = QUESTION_SIGN.test(body.text()) || QUESTION_SIGN.test(marks()) || /"(FAQPage|Question)"/.test(jsonLd) || body.find("details, [role=tablist]").length > 0 || body.find("[aria-expanded]").not("[class*=menu] *, [class*=toggle-nav]").length >= 3 || asked >= 2;
 
   const pictures = body.find("img, picture, [style*='background-image'], video").length;
   const frames = body
@@ -138,7 +137,7 @@ export function readDetail(html: string, shared: ReadonlyMap<string, number> = n
   const waiting = body
     .find("[class]")
     .toArray()
-    .some((element) => LOADING.test(marksOf(element)) && !/pre-?loader|(page|site)-loader/i.test(marksOf(element)) && clean($(element).text()).length < 20 && $(element).closest("form").length === 0);
+    .some((element) => LOADING.test($(element).attr("class") ?? "") && !/pre-?loader|(page|site)-loader/i.test($(element).attr("class") ?? "") && clean($(element).text()).length < 20 && $(element).closest("form").length === 0);
   const emptyRoot = $(APP_ROOT)
     .toArray()
     .some((element) => count(clean($(element).text())) < 20);

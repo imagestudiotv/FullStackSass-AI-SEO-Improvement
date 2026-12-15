@@ -139,3 +139,10 @@ export function pathLanguage(path: string): string | null {
 /** Contact and about pages: fine short, but a reader wants them in their own language. */
 const ABOUT_OR_CONTACT = /^(about|about us|contact|contact us|contatti|chi siamo|contacto|sobre nosotros|quienes somos|a propos|qui sommes nous|contactez nous|kontakt|uber uns|ueber uns|despre|despre noi)$/;
 export const isAboutOrContact = (segment: string): boolean => ABOUT_OR_CONTACT.test(plain(segment));
+
+/** Legal texts: a link to them in another language costs nobody a customer. */
+const LEGAL = anyOf(`
+  privacy, datenschutz\\w*, privacidad, confidentialite, confidentialitate, cookies?, gdpr, rgpd, legal, legales, legali, impressum, imprint, disclaimer
+  terms, terminos, termini, condizioni, condiciones, conditions generales, conditii, termeni, agb, cgv, cgu, polic(y|ies), refunds?, rimborsi, widerruf\\w*
+`);
+export const isLegal = (text: string): boolean => LEGAL.test(plain(text));

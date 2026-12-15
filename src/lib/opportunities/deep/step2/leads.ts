@@ -2,7 +2,7 @@ import { pathOfUrl } from "../page";
 import type { PageFacts } from "../types";
 
 import { isHome, languageOf } from "./pages";
-import { isLanguageName } from "./words";
+import { isLanguageName, isLegal } from "./words";
 
 /** A link on a translated page to another language's page that the website also has in the reader's own language. Pure. */
 export type LeadsAway = {
@@ -35,7 +35,7 @@ export function leadsAway(pages: readonly PageFacts[]): LeadsAway[] {
     for (const link of page.links) {
       const path = pathOfUrl(link.url);
       const once = `${language}|${link.key}`;
-      if (found.has(once) || !link.internal || !link.text || isHome(path) || isLanguageName(link.text)) continue;
+      if (found.has(once) || !link.internal || !link.text || isHome(path) || isLegal(path) || isLanguageName(link.text)) continue;
       // The same page in another language: a language switcher, whatever it is called.
       if (link.key === page.key || page.versions.some((version) => version.key === link.key)) continue;
       const target = read.get(link.key);

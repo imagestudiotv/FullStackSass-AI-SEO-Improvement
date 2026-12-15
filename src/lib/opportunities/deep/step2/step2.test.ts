@@ -183,6 +183,10 @@ describe("unfinished_translation", () => {
     for (const link of ['<a href="/drone">English</a>', '<a href="/drone">EN</a>', '<a href="/drone">🇬🇧</a>', '<a href="/drone">Leer en inglés</a>', '<a href="/">Inicio</a>', '<a href="/wedding-films">Bodas</a>', '<a href="/drone"><img src="x.png"></a>'])
       expect([link, find("unfinished_translation", site({}, [spanish("/wedding-films", link), spanish("/drone")]))]).toEqual([link, null]);
   });
+  it("is quiet about a link to a legal text in another language", () => {
+    const legal = (path: string, lang: string) => pageOf({ path, lang, versions: { en: "/privacy-policy", es: "/es/privacidad" } }, lang === "es" ? Object.values(ES) : undefined);
+    expect(find("unfinished_translation", site({}, [spanish("/wedding-films", '<a href="/privacy-policy">Privacidad</a>'), legal("/privacy-policy", "en"), legal("/es/privacidad", "es")]))).toBeNull();
+  });
   it("is quiet about a link when the translation was neither read nor opened", () => {
     const pages = [spanish("/wedding-films", '<a href="/drone">Vea nuestro dron</a>')];
     expect(find("unfinished_translation", site({}, pages))).toBeNull();
