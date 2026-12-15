@@ -150,7 +150,7 @@ function DownloadMenu({ href, locale }: { href: string; locale: Locale }) {
           <ChevronDown aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-72 max-w-[calc(100vw-2rem)]">
+      <DropdownMenuContent align="end" collisionPadding={16} className="w-72 max-w-[calc(100vw-2rem)]">
         {files.map((file) => (
           <DropdownMenuItem key={file.href} asChild>
             <a href={file.href} download className="flex-col items-start gap-0.5 py-2">
