@@ -17,7 +17,7 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_links: "Links that lead to an error page",
     },
     notes: {
-      title_home: "The title only says that this is the homepage, not what your business does.",
+      title_home: "The title says that this is the homepage, not what your business does.",
       title_general: "The title is too general: people do not see what exactly you offer, or where.",
       title_general_no_description: "The title is too general, and the page has no description for Google.",
       title_general_description_same: "The title is too general, and {page} has the same description.",
@@ -46,7 +46,7 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_links: "Enlaces que llevan a una página de error",
     },
     notes: {
-      title_home: "El título solo dice que es la página de inicio, no a qué se dedica su negocio.",
+      title_home: "El título dice que es la página de inicio, no a qué se dedica su negocio.",
       title_general: "El título es demasiado general: no se ve qué ofrece usted exactamente, ni dónde.",
       title_general_no_description: "El título es demasiado general y la página no tiene descripción para Google.",
       title_general_description_same: "El título es demasiado general y {page} tiene la misma descripción.",
@@ -75,7 +75,7 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_links: "Des liens qui mènent à une page d’erreur",
     },
     notes: {
-      title_home: "Le titre dit seulement qu’il s’agit de la page d’accueil, pas ce que fait votre entreprise.",
+      title_home: "Le titre dit qu’il s’agit de la page d’accueil, pas ce que fait votre entreprise.",
       title_general: "Le titre est trop général : on ne voit pas ce que vous proposez exactement, ni où.",
       title_general_no_description: "Le titre est trop général et la page n’a pas de description pour Google.",
       title_general_description_same: "Le titre est trop général et {page} a la même description.",
@@ -104,7 +104,7 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_links: "Link che portano a una pagina di errore",
     },
     notes: {
-      title_home: "Il titolo dice solo che è la pagina iniziale, non di cosa si occupa la Sua attività.",
+      title_home: "Il titolo dice che è la pagina iniziale, non di cosa si occupa la Sua attività.",
       title_general: "Il titolo è troppo generico: non si capisce che cosa offre esattamente, né dove.",
       title_general_no_description: "Il titolo è troppo generico e la pagina non ha una descrizione per Google.",
       title_general_description_same: "Il titolo è troppo generico e {page} ha la stessa descrizione.",
@@ -133,7 +133,7 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_links: "Links, die zu einer Fehlerseite führen",
     },
     notes: {
-      title_home: "Der Titel sagt nur, dass dies die Startseite ist, nicht, was Ihr Unternehmen macht.",
+      title_home: "Der Titel sagt, dass dies die Startseite ist, nicht, was Ihr Unternehmen macht.",
       title_general: "Der Titel ist zu allgemein: Man sieht nicht, was genau Sie anbieten oder wo.",
       title_general_no_description: "Der Titel ist zu allgemein, und die Seite hat keine Beschreibung für Google.",
       title_general_description_same: "Der Titel ist zu allgemein, und {page} hat dieselbe Beschreibung.",
@@ -162,7 +162,7 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_links: "Linkuri care duc la o pagină de eroare",
     },
     notes: {
-      title_home: "Titlul spune doar că este pagina de start, nu cu ce se ocupă afacerea dumneavoastră.",
+      title_home: "Titlul spune că este pagina de start, nu cu ce se ocupă afacerea dumneavoastră.",
       title_general: "Titlul este prea general: nu se vede ce oferiți exact și nici unde.",
       title_general_no_description: "Titlul este prea general, iar pagina nu are o descriere pentru Google.",
       title_general_description_same: "Titlul este prea general, iar {page} are aceeași descriere.",

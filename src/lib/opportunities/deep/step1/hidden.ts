@@ -1,7 +1,7 @@
 import { factsEvidence, type DeepRule, type Judge } from "../evidence";
 import type { DeepSite } from "../rules";
 import type { FactRow, PageFacts, PageLink } from "../types";
-import { aboutTheBusiness, homepageNames, isOverview, languageOf, languagePrefix, linkId, menuNeedsScript, withoutTranslations } from "./pages";
+import { aboutTheBusiness, homepageNames, isOverview, languageOf, languagePrefix, linkId, menuNeedsScript, shownAddress, withoutTranslations } from "./pages";
 
 /** A page with more links than this to it is found. */
 const MAX_INBOUND = 2;
@@ -94,8 +94,8 @@ export const hiddenPages: DeepRule = ({ homepageUrl, homepageHtml, deep }) => {
     const base = { text: page.title ?? page.h1[0] ?? page.path, detail: page.path };
     const pages = read.pages.length;
     if (from.length === 0) return { ...base, note: "hidden_no_link", values: { pages } };
-    if (from.length === 1) return { ...base, note: "hidden_one_link", values: { pages, page: from[0].path } };
-    return { ...base, note: "hidden_two_links", values: { pages, page: from[0].path, other: from[1].path } };
+    if (from.length === 1) return { ...base, note: "hidden_one_link", values: { pages, page: shownAddress(from[0].url) } };
+    return { ...base, note: "hidden_two_links", values: { pages, page: shownAddress(from[0].url), other: shownAddress(from[1].url) } };
   });
   return { kind: "hidden_pages", pageUrl: homepageUrl, weight: 56, evidenceKey: "hidden_pages", evidence: { ...factsEvidence({ rows, confirm: true }) } };
 };

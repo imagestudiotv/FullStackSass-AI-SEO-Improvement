@@ -25,7 +25,7 @@ export const STEP1_NOTES: DeepNotes = {
       "title_general (also with _description_same or _no_description): found by counting words, so it may be wrong. Keep it only when a stranger who reads the whole title, the business's name included, cannot tell what exactly is offered there, or a local business does not say where or for whom ('Drone', 'Podcast', 'Reels Edit', 'Wedding Videographer' without a place). Leave it out when the few words are precise for this page ('Dentist Rome', 'Shopify integration'), when they are the name of a product, a person, a place to visit or a project, or when one long word names the service fully and the place does not matter.",
       "title_same, description_same (also with _more: the page named in values shares it): true as measured; keep all pages of such a group or none.",
       "description_none: true as measured; keep it when customers look for the page.",
-      "title_home: the homepage is called only 'Home'; keep it.",
+      "title_home: the homepage is called 'Home'; keep it unless the rest of the title says what the business does.",
     ].join(" "),
     write:
       "how these pages look in Google's results: the title and the short text under it are what people read before they click. Say which pages (name two or three) and what is missing in their titles or descriptions. The fix: a clear title and description of their own for each page, saying what is offered, where and for whom. Never promise a position in Google, and never say that the page cannot be found there.",

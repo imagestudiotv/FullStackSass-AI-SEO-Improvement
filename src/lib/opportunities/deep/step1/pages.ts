@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 
+import { pathOfUrl } from "../page";
 import type { PageFacts, PageLink } from "../types";
 
 /** What the rules of step 1 need to know about a page: its language, whether it matters, what its title says without the brand. Pure. */
@@ -52,11 +53,11 @@ const plainText = (text: string) =>
 
 /** Wherever it stands in the last part of an address, it says: legal, account, shop screen, made for the owner. */
 const NEVER =
-  /(^|[-_])(privacy|cookies?|gdpr|legal|legales|legali|legale|mentions|impressum|imprint|datenschutz\w*|agb|cgv|cgu|disclaimer|policy|politica|politique|politik|terms|termini|terminos|termeni|conditions|condizioni|condiciones|conditii|bedingungen|refunds?|returns?|rimborsi?|reembolsos?|widerruf\w*|rambursare|contact\w*|contatt\w*|kontakt\w*|login|log-in|signin|signup|sign-in|sign-up|anmelden|registrier\w*|registrati|register|registro|connexion|password|contrasena|passwort|parola|account|cuenta|compte|konto|cont|profile?|dashboard|checkout|cart|basket|carrello|carrito|panier|warenkorb|cos|thanks?|thank-you|grazie|gracias|merci|danke|multumim|unsubscribe|affiliat\w*|afiliad\w*|affili\w*|afilier\w*|sitemap|testing|sample|template|elementor|lorem|coming-soon|404|search)([-_]|$)/;
+  /(^|[-_])(privacy|cookies?|gdpr|legal|legales|legali|legale|mentions|impressum|imprint|datenschutz\w*|agb|cgv|cgu|disclaimer|policy|politica|politique|politik|terms|termini|terminos|termeni|conditions|condizioni|condiciones|conditii|bedingungen|refunds?|returns?|resi|shipping|spedizion\w*|envios|livraisons?|versand|livrare|rimborsi?|reembolsos?|widerruf\w*|rambursare|contact\w*|contatt\w*|kontakt\w*|login|log-in|signin|signup|sign-in|sign-up|anmelden|registrier\w*|registrati|register|registro|connexion|password|contrasena|passwort|parola|account|cuenta|compte|konto|cont|profile?|dashboard|checkout|cart|basket|carrello|carrito|panier|warenkorb|cos|thanks?|thank-you|grazie|gracias|merci|danke|multumim|unsubscribe|affiliat\w*|afiliad\w*|affili\w*|afilier\w*|sitemap|testing|sample|template|elementor|lorem|coming-soon|404|search|galler\w*|galeri\w*|\w*galerie)([-_]|$)/;
 
 /** Only as the whole last part of an address: as a word in a longer one it may name a service ("team-building"). */
 const PLAIN =
-  /^(about|about-(us|me)|chi-siamo|sobre|sobre-(nosotros|mi)|quienes-somos|nosotros|a-propos|qui-(sommes-nous|suis-je)|ueber-(uns|mich)|uber-uns|despre|despre-(noi|mine)|cine-suntem|company|azienda|empresa|entreprise|unternehmen|companie|team|our-team|staff|equipo|equipe|echipa|story|our-story|history|storia|historia|histoire|geschichte|mission|values|pricing|prices?|price-list|prezzi|listino|listino-prezzi|tarif(s|as|e)?|precios|prix|preise|preturi|plans?|rates|faqs?|domande-frequenti|preguntas-frecuentes|questions-frequentes|haeufige-fragen|intrebari-frecvente|blog|news|press|stampa|prensa|presse|media|careers?|jobs?|work-with-us|lavora-con-noi|empleo|karriere|cariere|gallery|galleria|galeria|galerie|portfolio|portafolio|portofoliu|projects?|progetti|proyectos|projets|projekte|proiecte|our-work|works?|lavori|trabajos|realisations|referenzen|case-studies|success-stories|testimonials?|reviews?|recensioni|opiniones|avis|temoignages|bewertungen|recenzii|help|support|docs|documentation|guides?|resources?|risorse|recursos|ressources|resurse|downloads?|newsletter|events?|eventi|eventos|evenements|veranstaltungen|evenimente|partners?|partenaires|clients?|clienti|clientes|kunden|links?|cerca|buscar|recherche|suche|cautare|menu|home|index|homepage|shop|store|tienda|negozio|boutique|magazin|prodotti|products?|productos|produits|produkte|produse|services?|servizi|servicios|leistungen|servicii|locations?|sedi|features|tools?|demo|test|booking|book|book-now|prenota|prenotazioni|reservas?|reservations?|reservierung|rezervari|trending|explore|discover|directions|dove-siamo|donde-estamos|anfahrt|welcome|start)$/;
+  /^(about|about-(us|me)|chi-siamo|sobre|sobre-(nosotros|mi)|quienes-somos|nosotros|a-propos(-de-nous)?|qui-(sommes-nous|suis-je)|ueber-(uns|mich)|uber-uns|despre|despre-(noi|mine)|cine-suntem|company|azienda|empresa|entreprise|unternehmen|companie|team|our-team|staff|equipo|equipe|echipa|story|our-story|history|storia|historia|histoire|geschichte|mission|values|pricing|prices?|price-list|prezzi|listino|listino-prezzi|tarif(s|as|e)?|precios|prix|preise|preturi|plans?|rates|faqs?|domande-frequenti|preguntas-frecuentes|questions-frequentes|haeufige-fragen|intrebari-frecvente|blog|news|press|stampa|prensa|presse|media|careers?|jobs?|work-with-us|lavora-con-noi|empleo|karriere|cariere|gallery|galleria|galeria|galerie|portfolio|portafolio|portofoliu|projects?|progetti|proyectos|projets|projekte|proiecte|our-work|works?|lavori|trabajos|realisations|referenzen|case-studies|success-stories|testimonials?|reviews?|recensioni|dicono-di-noi|opiniones|avis|temoignages|bewertungen|recenzii|help|support|docs|documentation|guides?|resources?|risorse|recursos|ressources|resurse|downloads?|newsletter|events?|eventi|eventos|evenements|veranstaltungen|evenimente|partners?|partenaires|clients?|clienti|clientes|kunden|links?|cerca|buscar|recherche|suche|cautare|menu|home|index|homepage|shop|store|tienda|negozio|boutique|magazin|prodotti|products?|productos|produits|produkte|produse|services?|servizi|servicios|leistungen|servicii|locations?|sedi|features|tools?|demo|test|booking|(book|reserve|reserver|reservar|prenota|rezerva)(-.*)?|prenotazioni|reservas?|reservations?|reservierung|rezervari|trending|explore|discover|directions|dove-siamo|donde-estamos|anfahrt|welcome|start)$/;
 
 /** Pages in these folders are entries (posts, products, people, projects, manuals): they are named after themselves. */
 const ENTRY_FOLDER =
@@ -112,20 +113,19 @@ function hostName(url: string): string {
   }
 }
 
-/** The business's own name inside the titles: the part that is the domain's name, or stands in a third of all titles. */
+/** The business's own name inside the titles: the part that is the domain's name, or stands in a third of the titles. */
 export function brandParts(pages: readonly PageFacts[]): Set<string> {
   const brands = new Set<string>();
   const host = hostName(pages[0]?.url ?? "");
   if (host) brands.add(host);
   const seen = new Map<string, number>();
-  let titled = 0;
-  for (const page of pages) {
-    if (!page.title) continue;
-    titled += 1;
-    const parts = page.title.split(SEPARATOR).map(compact).filter(Boolean);
+  // Different titles only: one title on many pages is a problem to show, not a name.
+  const titles = new Set(pages.flatMap((page) => page.title ?? []));
+  for (const title of titles) {
+    const parts = title.split(SEPARATOR).map(compact).filter(Boolean);
     if (parts.length > 1) for (const part of new Set([parts[0], parts[parts.length - 1]])) seen.set(part, (seen.get(part) ?? 0) + 1);
   }
-  for (const [part, count] of seen) if (count >= 3 && count * 3 >= titled) brands.add(part);
+  for (const [part, count] of seen) if (count >= 3 && count * 3 >= titles.size) brands.add(part);
   return brands;
 }
 
@@ -146,8 +146,15 @@ export function titleSays(title: string, brands: ReadonlySet<string>): string[] 
 /** Written without spaces between words: its words cannot be counted. */
 export const uncountable = (title: string) => /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(title);
 
+/** The address as a person reads it, with the page's number where that is all it has, short enough for a line. */
+export function shownAddress(url: string): string {
+  const number = /[?&](page_id|p)=\d+/.exec(url)?.[0].slice(1);
+  const path = `${pathOfUrl(url)}${number ? `?${number}` : ""}`;
+  return path.length > 90 ? `${path.slice(0, 89)}…` : path;
+}
+
 /** "Home", as a website builder names the first page. */
-export const HOME_WORDS = /^(home|homepage|home ?page|start|startseite|inicio|pagina principal|accueil|acasa|prima pagina|pagina iniziale|index|welcome|untitled|new page)$/;
+export const HOME_WORDS = /^(home|homepage|home ?page|start|startseite|inicio|pagina principal|accueil|page d accueil|acasa|prima pagina|pagina iniziale|index|welcome|untitled|new page)$/;
 
 /* ---------------------------------------------------------------- links */
 

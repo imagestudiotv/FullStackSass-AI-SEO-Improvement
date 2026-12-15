@@ -1,6 +1,6 @@
 import { factsEvidence, type DeepRule } from "../evidence";
 import type { FactRow, PageFacts } from "../types";
-import { aboutTheBusiness, brandParts, HOME_WORDS, isHomepage, languageOf, titleSays, uncountable, withoutTranslations } from "./pages";
+import { aboutTheBusiness, brandParts, HOME_WORDS, isHomepage, languageOf, shownAddress, titleSays, uncountable, withoutTranslations } from "./pages";
 
 /** Fewer words than this on a page: a shell a script fills in, whose title and description it may also set. */
 const MIN_WORDS = 50;
@@ -31,7 +31,7 @@ function sharing(pages: readonly PageFacts[], home: PageFacts, text: (page: Page
 }
 
 /** "The same as on /reel/ (and 3 more)". */
-const others = (note: string, pages: PageFacts[]) => (pages.length === 1 ? { note, values: { page: pages[0].path } } : { note: `${note}_more`, values: { page: pages[0].path, count: pages.length - 1 } });
+const others = (note: string, pages: PageFacts[]): Pick<FactRow, "note" | "values"> => (pages.length === 1 ? { note, values: { page: shownAddress(pages[0].url) } } : { note: `${note}_more`, values: { page: shownAddress(pages[0].url), count: pages.length - 1 } });
 
 /**
  * How the pages look in Google. Counted words find the titles that may be too

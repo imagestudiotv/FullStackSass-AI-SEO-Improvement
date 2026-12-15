@@ -6,7 +6,7 @@ import { pageKey, readPage, sameSite } from "../page";
 import { isMainPage } from "../read";
 import type { PageFacts, PageLink } from "../types";
 import { holdersOf, readAnswer, showsError, worthAsking, type BrokenLink, type ErrorAnswer } from "./links";
-import { languageOf, linkId } from "./pages";
+import { languageOf, languagePrefix, linkId } from "./pages";
 
 /** What became of the website's own links that the main pages' reading did not answer. */
 export type LinkCheck = {
@@ -94,11 +94,16 @@ async function checkLinks(input: CollectInput, options: { ask?: Ask; ms?: number
   let finished = true;
   let checked = 0;
 
-  // What a visitor meets first is asked for first, and pages before posts and files.
+  // Pages before posts and files; first those of the homepage's language, last what only leads to another language.
   const queues: { id: string; url: string; page: boolean }[][] = [[], [], [], []];
+  const language = languageOf(home, home);
   const add = (page: PageFacts) => {
-    const own = languageOf(page, home) === languageOf(home, home);
-    const rank = (link: PageLink) => (!isMainPage(link.url) ? 3 : own && link.place !== "body" ? 0 : link.place === "body" ? 1 : 2);
+    const own = languageOf(page, home) === language;
+    const rank = (link: PageLink) => {
+      if (!isMainPage(link.url)) return 3;
+      if (own && (languagePrefix(new URL(link.url).pathname) ?? language) === language) return 0;
+      return link.place === "body" ? 1 : 2;
+    };
     for (const link of page.links) {
       if (!worthAsking(link)) continue;
       const id = linkId(link);
