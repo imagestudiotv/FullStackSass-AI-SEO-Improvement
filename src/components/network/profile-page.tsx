@@ -8,6 +8,7 @@ import { cache, type ReactNode } from "react";
 import { loadProfile, profileEngagement, profileMetadata, ProfileView } from "@/app/(marketing)/discover/[slug]/profile-view";
 import { loadCompletion } from "@/lib/club/completion";
 import type { Completion } from "@/lib/club/completion-rules";
+import { countryLabel } from "@/lib/club/countries";
 import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import { loadEngageSummary, postExtras, profileExtras } from "@/lib/club/engage-data";
@@ -16,13 +17,14 @@ import { listFeed, type FeedPost } from "@/lib/club/feed";
 import { feedbackCounts, listFeedback } from "@/lib/club/feedback";
 import { countLive, feedbackThreads, type FeedbackNode } from "@/lib/club/feedback-rules";
 import { displayHost } from "@/lib/club/handles";
-import { feedPath, isDofollow, linkFollowed, profileLinkRel, profilePath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, feedPath, isDofollow, linkFollowed, profileLinkRel, profilePath } from "@/lib/club/links";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { payMethodsFor, type PayMethods } from "@/lib/club/pay-prices";
 import { proState } from "@/lib/club/pro";
 import { reframeSource } from "@/lib/club/profile-crop";
 import { profileMedia, profileTotals, type ProfileMedia } from "@/lib/club/profile-data";
 import { linkSpotlight, profileColor, profileType } from "@/lib/club/profile-look";
+import { absoluteShareUrl } from "@/lib/club/post-rules";
 import { getProfileByHandle, isMissingClubSchema, type ClubProfilePage } from "@/lib/club/profiles";
 import { earnedKeys } from "@/lib/club/reputation";
 import { onWebsite, shortLinkPath } from "@/lib/club/socials";
@@ -31,8 +33,10 @@ import { timeAgo } from "@/lib/club/time";
 import { loadViewer, viewerMarks } from "@/lib/club/viewer";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { DEC15_NETWORK_COPY } from "@/lib/i18n/dec15-c";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { FEED_COPY } from "@/lib/i18n/network-feed";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 import { storedImagePath } from "@/lib/images/storage";
 import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
@@ -244,6 +248,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   const showcaseMember = { id: profile.id, ...member, rp: mine.rp, href: here };
   const showcaseItems = showcase.items.map((item) => ({ ...item }));
   const price = formatEuro(CLUB_PRODUCTS.showcase.cents, locale);
+  // The rail's "Your reputation" is the acting profile's: the same card when the owner looks at that profile.
+  const railHasReputation = owner && viewer.acting?.id === profile.id;
 
   const coverView = (
     <div className={`profile-cover cover${color}`}>
@@ -412,7 +418,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
               <ContactButton profileId={profile.id} member={member} details={contactDetails} website={websiteRow} owner={owner} locale={locale} copy={contactCopy} label={pcopy.header.contact} />
               <CopyLinkButton path={here} label={copy.profile.copyLink} copiedLabel={copy.profile.linkCopied} className="btn profile-copy-btn" icon="link" />
               {/* Share is a bordered button and there is no Save icon in the header (Daniel's v3 design, 12 Dec 2026); profiles are still saved from Explore. */}
-              <ShareMenu url={here} title={`${profile.businessName} | RepGet Network`} text={profile.description ?? ""} kind="profile" name={profile.businessName} handle={profile.handle} locale={locale} className="btn profile-share-btn" />
+              <ShareMenu url={absoluteShareUrl(here)} title={`${profile.businessName} | RepGet Network`} text={profile.description ?? ""} kind="profile" name={profile.businessName} handle={profile.handle} locale={locale} className="btn profile-share-btn" />
             </div>
           </div>
           <h1>
@@ -431,7 +437,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
             <span>·</span>
             <span className="row" style={{ gap: 3 }}>
               <Icon name="pin" className="sm" />
-              {profile.country || pcopy.fallback.country}
+              {countryLabel(profile.country, pcopy.fallback.country)}
             </span>
           </div>
           <p className="profile-bio">{profile.description || pcopy.fallback.bio}</p>
@@ -583,7 +589,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                 <div className="panel empty">
                   <Icon name="message" />
                   <h3>{pcopy.activity.noPostsTitle}</h3>
-                  <p>{pcopy.activity.noPostsFollow}</p>
+                  <p>{owner ? DEC15_NETWORK_COPY[locale].profile.ownerNoPosts : pcopy.activity.noPostsFollow}</p>
                   {owner ? (
                     <Link className="btn primary" href={feedPath(locale, { compose: 1 })}>
                       {pcopy.activity.createPost}
@@ -597,7 +603,13 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           ) : tab === "posts" ? (
             <>
               {owner ? (
-                <Composer locale={locale} author={{ id: profile.id, ...member }} visitor={false} join={{ signUp: SIGN_UP_HREF, signIn: signInHref(here) }} />
+                <Composer
+                  locale={locale}
+                  author={{ id: profile.id, ...member }}
+                  visitor={false}
+                  join={{ signUp: SIGN_UP_HREF, signIn: signInHref(here) }}
+                  hidden={profile.visibility !== "visible" ? { text: FEED_COPY[locale].composer.errors.hidden, action: copy.edit.show, href: `${EDIT_PROFILE_PATH}?id=${profile.id}` } : null}
+                />
               ) : null}
               {posts.length ? (
                 posts.map(postCard)
@@ -643,7 +655,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           )}
         </section>
         <aside className="rightcol">
-          <ProfileRpSummary member={member} total={mine.rp} achievements={achievements} owner={owner} locale={locale} copy={pcopy.rp} engage={engageCopy} rankCopy={rankCopy} />
+          {/* The owner's own card is the rail's "Your reputation" already (network-frame.tsx RpSummaryCard): not twice (15 Dec 2026). */}
+          {railHasReputation ? null : <ProfileRpSummary member={member} total={mine.rp} achievements={achievements} owner={owner} locale={locale} copy={pcopy.rp} engage={engageCopy} rankCopy={rankCopy} />}
           <SocialCard profileId={profile.id} socials={media.socials} owner={owner} copy={{ ...pcopy.socials, close: pcopy.common.close, cancel: pcopy.common.cancel, generic: pcopy.common.generic }} />
         </aside>
       </div>

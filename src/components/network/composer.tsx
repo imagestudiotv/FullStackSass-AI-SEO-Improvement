@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { feedPath } from "@/lib/club/links";
 import type { Locale } from "@/lib/i18n/config";
@@ -26,6 +28,7 @@ export function Composer({
   visitor,
   autoOpen = false,
   join,
+  hidden = null,
 }: {
   locale: Locale;
   author: ComposeAuthor | null;
@@ -34,6 +37,11 @@ export function Composer({
   autoOpen?: boolean;
   /** Where a visitor joins or signs in to publish (both come back with ?compose=1). */
   join: { signUp: string; signIn: string };
+  /**
+   * The acting profile is hidden (15 Dec 2026): it cannot post, so the composer says so up front and
+   * its tools do not open (a member uploaded ten photos and typed before Post said no).
+   */
+  hidden?: { text: string; action: string; href: string } | null;
 }) {
   const copy = FEED_COPY[locale].composer;
   const router = useRouter();
@@ -41,9 +49,19 @@ export function Composer({
   const photo = useRef<HTMLInputElement>(null);
   const video = useRef<HTMLInputElement>(null);
 
-  const begin = useCallback((draft: Partial<ComposeDraft> = {}, media: Media | null = null) => {
-    setOpen({ draft: { ...EMPTY_DRAFT, ...draft }, media, key: Date.now() });
-  }, []);
+  const hiddenText = hidden?.text ?? null;
+  const begin = useCallback(
+    (draft: Partial<ComposeDraft> = {}, media: Media | null = null) => {
+      if (hiddenText) {
+        toast.error(hiddenText);
+        return;
+      }
+      setOpen({ draft: { ...EMPTY_DRAFT, ...draft }, media, key: Date.now() });
+    },
+    [hiddenText],
+  );
+  /** Photo and Video pick their files first - not for a hidden profile, which cannot post them. */
+  const pick = (input: React.RefObject<HTMLInputElement | null>) => (hiddenText ? begin() : input.current?.click());
 
   // ?compose=1: open once, with the draft a visitor left before joining; then drop the parameter.
   useEffect(() => {
@@ -72,12 +90,23 @@ export function Composer({
           {copy.startPost}
         </button>
       </div>
+      {hidden ? (
+        <div className="notice composer-hidden-note" role="status" style={{ marginTop: 12 }}>
+          <Icon name="hide" />
+          <span>
+            {hidden.text}{" "}
+            <Link className="textlink" href={hidden.href}>
+              {hidden.action}
+            </Link>
+          </span>
+        </div>
+      ) : null}
       <div className="compose-actions modern">
-        <button type="button" className="compose-tool" onClick={() => photo.current?.click()}>
+        <button type="button" className="compose-tool" onClick={() => pick(photo)}>
           <ComposerIcon name="photo" />
           <span>{copy.photo}</span>
         </button>
-        <button type="button" className="compose-tool" onClick={() => video.current?.click()}>
+        <button type="button" className="compose-tool" onClick={() => pick(video)}>
           <ComposerIcon name="video" />
           <span>{copy.video}</span>
         </button>

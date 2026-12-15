@@ -6,7 +6,7 @@ import Link from "next/link";
 import { FEED_MAX, FEED_PAGE_SIZE } from "@/lib/club/config";
 import { loadEngageSummary, postExtras } from "@/lib/club/engage-data";
 import { trendingTopics, type FeedPost, type FeedSort } from "@/lib/club/feed";
-import { explorePath, feedPath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, explorePath, feedPath } from "@/lib/club/links";
 import { isMissingClubSchema, miniRanking, type ClubCard } from "@/lib/club/profiles";
 import type { PromotionLabel } from "@/lib/club/pay-config";
 import { sponsoredPosts } from "@/lib/club/promotions";
@@ -121,6 +121,7 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
             visitor={!viewer.signedIn}
             autoOpen={search.compose === "1"}
             join={{ signUp: `${SIGN_UP_HREF}&next=${encodeURIComponent(back)}`, signIn: signInHref(back) }}
+            hidden={acting && acting.visibility !== "visible" ? { text: feedCopy.composer.errors.hidden, action: copy.edit.show, href: `${EDIT_PROFILE_PATH}?id=${acting.id}` } : null}
           />
           {sponsored}
           {topic ? (
