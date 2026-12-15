@@ -319,6 +319,8 @@ export function SetupTracker({
     */
     <div
       data-slot="setup-tracker"
+      // The improvement bubble steps aside while this is open.
+      data-setup-open=""
       className="fixed right-4 z-[999999] hidden w-80 max-w-[calc(100vw-2rem)] overflow-y-auto overscroll-contain rounded-2xl sm:block"
       style={{ bottom, maxHeight: `calc(100dvh - ${bottom + 16}px)` }}
     >
