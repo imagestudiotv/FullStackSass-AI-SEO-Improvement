@@ -14,9 +14,9 @@ import { getScreenshotProvider, type Device, type ScreenshotProvider } from "@/l
 import { deleteSiteIntelImages, extensionFor, siteIntelPath, siteIntelStorageAvailable, storeSiteIntelImage } from "@/lib/site-intel/storage";
 import { track } from "@/lib/usage";
 
-import { writePitch, type PitchOutcome } from "./ai";
+import { confirmedServices, writePitch, type PitchOutcome } from "./ai";
 import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
-import { canJudge, detectFindings, MAX_PROBLEMS, type Finding } from "./detect/rules";
+import { canJudge, detectFindings, MAX_PROBLEMS, sitePages, type Finding } from "./detect/rules";
 import { EMAILS_PER_SERIES, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate, type NoneReason, type TodaysSelection } from "./eligibility";
 import { sendNextEmail } from "./series";
 import { outerColumn, planSql, readOpportunitySettings, websiteOptedOut } from "./service";
@@ -313,6 +313,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       website: { url: website.url, name: website.brandName, industry: website.industry, language: website.language, country: website.country, description: website.description },
       brand,
       findings,
+      pages: sitePages(snapshot),
       allowedKinds,
       screenshots: {
         desktop: { data: desktop.image, contentType: desktop.contentType },
@@ -339,9 +340,20 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
 
     // Every problem is saved, biggest first by the rules' weight, not the model's order.
     const problems = pitched.pitches
-      .map((pitch) => ({ pitch, finding: findings.find((item) => item.kind === pitch.kind) ?? noCta, spec: withArticleTitles(pitch.preview, articleTitles) }))
+      .flatMap((pitch) => {
+        const finding = findings.find((item) => item.kind === pitch.kind) ?? noCta;
+        const spec = withArticleTitles(pitch.preview, articleTitles);
+        if (finding.kind !== "missing_service_pages") return [{ pitch, finding, spec }];
+        // Only services the AI step confirmed against the list of pages are shown to their owner.
+        const services = confirmedServices(finding.evidence.services, pitched.withoutPage);
+        return services ? [{ pitch, finding: { ...finding, evidence: { ...finding.evidence, services } }, spec }] : [];
+      })
       .sort((a, b) => b.finding.weight - a.finding.weight)
       .slice(0, MAX_PROBLEMS);
+    if (problems.length === 0) {
+      await finishRun(run.id, { status: "done", outcome: "nothing", findings: findings.length, costCents: cost.cents });
+      return { outcome: "nothing", costCents: cost.cents };
+    }
     const inserted = await db
       .insert(websiteOpportunities)
       .values(

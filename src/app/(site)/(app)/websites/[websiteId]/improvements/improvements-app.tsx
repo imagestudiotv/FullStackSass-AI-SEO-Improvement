@@ -267,7 +267,7 @@ function Detail({
                   </>
                 ) : canAct ? (
                   <>
-                    <Button type="button" size="lg" className="h-11 w-full text-base font-semibold" disabled={pending} onClick={() => run(() => wantOpportunity(opportunity.id))}>
+                    <Button type="button" size="lg" className="h-auto min-h-11 w-full py-2 text-base font-semibold whitespace-normal" disabled={pending} onClick={() => run(() => wantOpportunity(opportunity.id))}>
                       {pending ? p.opening : opportunity.cta?.trim() || p.primary}
                       <ArrowRight data-icon="inline-end" aria-hidden="true" />
                     </Button>

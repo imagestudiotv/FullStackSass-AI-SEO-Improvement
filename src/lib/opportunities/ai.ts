@@ -44,6 +44,8 @@ export type PitchInput = {
   website: { url: string; name: string | null; industry: string | null; language: string | null; country: string | null; description: string | null };
   brand: Brand;
   findings: Finding[];
+  /** The website's own pages (rules.ts sitePages): whether a service really has none is checked against them. */
+  pages?: { path: string; title: string | null }[];
   /** Kinds an administrator switched off are not offered to the model. */
   allowedKinds: OpportunityKind[];
   screenshots: { desktop: { data: Buffer; contentType: string } | null; mobile: { data: Buffer; contentType: string } | null };
@@ -61,7 +63,8 @@ export type Pitch = {
 
 export type PitchOutcome =
   /** `dropped`: why an entry of the answer could not be used, for the run's record. */
-  | { ok: true; pitches: Pitch[]; dropped?: string; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
+  /** `withoutPage`: the services that no page of the website is about, asked only with missing_service_pages. */
+  | { ok: true; pitches: Pitch[]; withoutPage?: string[]; dropped?: string; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
   | { ok: false; reason: "unavailable" | "none" | "unusable"; error?: string; costCents: number };
 
 const NO_SCORES = /\b(score|scored|audit|\d+\s*\/\s*100|\d+\s*%\s*(?:score|performance))\b/i;
@@ -111,6 +114,18 @@ export function parsePitches(raw: unknown, allowed: readonly string[]): { ok: tr
   return { ok: true, pitches, ...(dropped ? { dropped } : {}) };
 }
 
+/**
+ * The services called "without a page" that the AI step confirmed by reading
+ * the list of pages. Anything it did not confirm is left out; with fewer than
+ * two left there is no problem to show.
+ */
+export function confirmedServices(named: unknown, withoutPage: readonly string[] | undefined): string[] | null {
+  const key = (name: string) => name.trim().toLowerCase();
+  const confirmed = new Set((withoutPage ?? []).map(key));
+  const services = Array.isArray(named) ? named.filter((name): name is string => typeof name === "string" && confirmed.has(key(name))) : [];
+  return services.length >= 2 ? services : null;
+}
+
 const TEXT = { type: "string" } as const;
 
 export function schemaFor(kinds: readonly string[]) {
@@ -153,10 +168,17 @@ export function schemaFor(kinds: readonly string[]) {
     required: ["kind", "headline", "problem", "solution", "benefits", "cta", "preview"],
     additionalProperties: false,
   } as const;
+  const services = kinds.includes("missing_service_pages");
   return {
     type: "object",
-    properties: { problems: { type: "array", items: problem, description: `One entry per problem, each kind at most once, at most ${MAX_PROBLEMS}. Empty when nothing holds up.` } },
-    required: ["problems"],
+    // Answered first, so that the words below name only the services that are left.
+    properties: {
+      ...(services
+        ? { services_without_page: { type: "array", items: TEXT, description: "From the missing_service_pages finding, copied letter for letter: only the services that NO page in the website's list of pages is about." } }
+        : {}),
+      problems: { type: "array", items: problem, description: `One entry per problem, each kind at most once, at most ${MAX_PROBLEMS}. Empty when nothing holds up.` },
+    },
+    required: services ? ["services_without_page", "problems"] : ["problems"],
     additionalProperties: false,
   } as const;
 }
@@ -178,6 +200,7 @@ const SYSTEM = `You are RepGet's website consultant. You look at a small busines
 
 Rules:
 - One entry for every finding in the list, with its "kind". Leave a finding out only when the screenshots clearly contradict it (for example a contact form that is plainly there). Those marked FELT were measured and are never left out for being minor.
+- missing_service_pages was found by comparing words, so check it by meaning before anything else: read the website's list of pages, and keep a service in "services_without_page" only when no page there is about it, under any name and in any language ("Music videos" has its page at /music-video; "AI visibility" may be at /rank-on-chatgpt). In doubt, the service has a page. Write that entry, its preview's items included, about the services you kept and no others; leave the entry out when fewer than two are left.
 - Add "no_cta" when it is allowed and the desktop screenshot shows no clear call to action (a button or a contact action) visible without scrolling. Never add any other kind.
 - The entries must not repeat each other: each has its own headline, problem and fix. Every one is read on its own, so it must be understood without the others.
 - The headline names the problem in plain words an owner recognises ("Your homepage takes 8.4 seconds to show on a phone"), not a slogan.
@@ -215,6 +238,9 @@ export function buildPitchPrompt(input: PitchInput): string {
     findings || "- (nothing from the checks; only no_cta can apply)",
     "",
     dataBlock("website_page", profile),
+    ...(input.findings.some((finding) => finding.kind === "missing_service_pages")
+      ? ["", "The website's pages (address, then title where it was read):", dataBlock("website_page", (input.pages ?? []).map((page) => [page.path, page.title].filter(Boolean).join(" | ")).join("\n") || "(none known)")]
+      : []),
     "",
     "The first picture is the homepage on a desktop (1440x900), the second on a phone (390x844).",
   ].join("\n");
@@ -265,5 +291,7 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
   }
   const parsed = parsePitches(raw, allowed);
   if (!parsed.ok) return { ok: false, reason: parsed.reason, error: parsed.error, costCents };
-  return { ok: true, pitches: parsed.pitches, dropped: parsed.dropped, costCents, model: response.model || model, usage };
+  const named = (raw as { services_without_page?: unknown }).services_without_page;
+  const withoutPage = Array.isArray(named) ? named.filter((name): name is string => typeof name === "string") : undefined;
+  return { ok: true, pitches: parsed.pitches, withoutPage, dropped: parsed.dropped, costCents, model: response.model || model, usage };
 }

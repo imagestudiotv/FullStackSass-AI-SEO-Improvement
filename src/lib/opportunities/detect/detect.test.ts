@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { DEFAULT_BRAND, extractBrand, normalizeHex, readableOn } from "./brand";
 import { readHomepage } from "./homepage";
-import { canJudge, detectFindings, isFelt, SLOW_LCP_MS, STALE_BLOG_DAYS, type SiteSnapshot } from "./rules";
+import { canJudge, detectFindings, isFelt, SLOW_LCP_MS, sitePages, STALE_BLOG_DAYS, type SiteSnapshot } from "./rules";
 
 /** Website improvement opportunities: the rules on small, made-up homepages (no real sites). */
 
@@ -237,6 +237,47 @@ describe("what is missing, with only part of the website read (15 Dec)", () => {
 
   it("a blog post about a service is not the service's page", () => {
     expect(kinds({ coverage: { read: 4, complete: true, knownUrls: ["blog/invisible-braces", "blog/root-canal-therapy", "prices", "team"].map((path) => URL_ + path) } })).toContain("missing_service_pages");
+  });
+
+  // The first samples told imagestudio.com that six services had no page. All six had one.
+  const STUDIO: [string, string][] = [
+    ["wedding", "Wedding Photographer & Videographer in Italy | Image Studio"],
+    ["commercial", "Commercial Video Production & Brand Films | Image Studio"],
+    ["music-video", "Music Video Director & Production | Image Studio"],
+    ["film-production", "Film Production Company | Cinematic Video | Image Studio"],
+    ["drone", "Drone | Image Studio"],
+    ["ai-production", "AI Video Production & Content for Brands | Image Studio"],
+  ];
+  const STUDIO_SERVICES = ["Wedding photography and films", "Commercial production and campaigns", "Music videos", "Film production and documentaries", "Drone cinematography", "AI-assisted creative production"];
+
+  it("never says a service has no page when a page shares a real word with it, read or not (imagestudio.com)", () => {
+    const website = { ...snapshot().website, services: STUDIO_SERVICES };
+    const read = STUDIO.map(([path, title]) => ({ url: URL_ + path, title, h1: null, statusCode: 200 }));
+    expect(kinds({ website, pages: read })).not.toContain("missing_service_pages");
+    expect(kinds({ website, pages: read.map((page) => ({ ...page, title: null, statusCode: 403 })) })).not.toContain("missing_service_pages");
+    expect(kinds({ website, pages: at("about"), coverage: { read: 1, complete: true, knownUrls: STUDIO.map(([path]) => URL_ + path) } })).not.toContain("missing_service_pages");
+    // Services that really have none are still named, and only those.
+    const without = detectFindings(snapshot({ website: { ...website, services: ["Drone footage", "Podcast editing", "Film production"] }, pages: [...at("about", "team"), ...read.filter((page) => !/drone/.test(page.url))] }));
+    expect(without.find((finding) => finding.kind === "missing_service_pages")?.evidence.services).toEqual(["Drone footage", "Podcast editing"]);
+  });
+
+  it("the homepage, the blog and the word 'services' are not a service's page; plurals are", () => {
+    const pages = [{ url: URL_, title: "Invisible braces and root canal therapy", h1: null, statusCode: 200 }, ...at("services", "about", "blog/invisible-braces")];
+    expect(kinds({ pages })).toContain("missing_service_pages");
+    const website = { ...snapshot().website, services: ["Impianti dentali", "Cleaning services", "Crowns"] };
+    const found = (...paths: string[]) => detectFindings(snapshot({ website, pages: at("about", "services", ...paths) })).find((finding) => finding.kind === "missing_service_pages")?.evidence.services;
+    expect(found()).toEqual(["Impianti dentali", "Cleaning services", "Crowns"]);
+    expect(found("impianto")).toEqual(["Cleaning services", "Crowns"]);
+    expect(found("impianto", "crown")).toBeUndefined();
+  });
+
+  it("gives the AI step the website's own pages, read ones with their title", () => {
+    const site = snapshot({ pages: [...at("", "blog/a"), { url: `${URL_}implants/`, title: "Implants", h1: "Dental implants", statusCode: 200 }], coverage: { read: 3, complete: true, knownUrls: [`${URL_}team`, `${URL_}implants`] } });
+    const pages = sitePages(site);
+    expect(pages[0]).toEqual({ path: "/implants", title: "Implants - Dental implants" });
+    expect(pages).toContainEqual({ path: "/team", title: null });
+    expect(pages.filter((page) => page.path === "/implants")).toHaveLength(1);
+    expect(pages.some((page) => page.path === "/" || page.path.startsWith("/blog/a"))).toBe(false);
   });
 
   it("an empty shell that a script fills in says nothing", () => {

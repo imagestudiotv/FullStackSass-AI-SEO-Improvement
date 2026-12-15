@@ -165,6 +165,23 @@ describe("one scan", () => {
     expect(await newForWebsite(site.websiteId, site.orgId)).toEqual({ count: 6, latestId: result.opportunityId });
   });
 
+  it("shows only the services the AI step found no page for, and no such problem when fewer than two are left", async () => {
+    const services = ["Invisible braces", "Root canal therapy", "Implants"];
+    const scan = async (withoutPage?: string[]) => {
+      const site = await ownedSite();
+      const read = loaded(site);
+      state.load.mockResolvedValue({ ...read, snapshot: { ...read.snapshot, website: { ...read.snapshot.website, services }, coverage: { read: 4, complete: true, knownUrls: [] } } });
+      const seen: PitchInput[] = [];
+      await scanWebsite(site.websiteId, { trigger: "admin", pitch: async (input) => (seen.push(input), { ...(await pitch(input)), withoutPage }) });
+      expect(seen[0].pages).toContainEqual({ path: "/team", title: "Team - Team" });
+      expect(seen[0].findings.find((finding) => finding.kind === "missing_service_pages")?.evidence.services).toEqual(services);
+      return (await rowsOf(site.websiteId)).find((row) => row.kind === "missing_service_pages")?.evidence.services;
+    };
+    expect(await scan(["Invisible braces", "Implants"])).toEqual(["Invisible braces", "Implants"]);
+    expect(await scan(["Implants"])).toBeUndefined();
+    expect(await scan(undefined)).toBeUndefined();
+  });
+
   it("looked at again, saves nothing twice, also when the evidence moved a little", async () => {
     const { site } = await scanned();
     const before = (await rowsOf(site.websiteId)).length;

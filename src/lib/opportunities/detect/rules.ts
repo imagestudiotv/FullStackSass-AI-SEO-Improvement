@@ -119,6 +119,19 @@ function slugWords(value: string): string[] {
     .filter((word) => word.length >= 4);
 }
 
+/** Words that say "a service", not which one: a page under /services/ is not every service's page. */
+const ANY_SERVICE = /^(servi[czs]|dienst|leistung|profes)/;
+
+/** A word without its ending, so "videos" finds "video" and "impianti" finds "impianto". */
+function stem(word: string): string {
+  const singular = word.replace(/(ies|s)$/, "");
+  const base = singular.length >= 4 ? singular : word;
+  const short = base.replace(/[aeiouy]$/, "");
+  return short.length >= 5 ? short : base;
+}
+
+const serviceStems = (service: string) => slugWords(service).filter((word) => !ANY_SERVICE.test(word)).map(stem);
+
 /** Blog posts: never a service's own page, whatever words their address has. */
 export const BLOG_LIKE = /\/(blog|news|articles?|articoli|notizie|noticias|actualites|aktuelles|stiri|magazine|journal|insights|\d{4}\/\d{2})\//i;
 
@@ -137,6 +150,18 @@ function unreadAddresses(snapshot: SiteSnapshot, home: HomepageFacts | null): st
 }
 
 const pagesKnown = (snapshot: SiteSnapshot, home: HomepageFacts | null) => new Set(snapshot.pages.map((page) => pageKey(page.url))).size + unreadAddresses(snapshot, home).length;
+
+/** The most pages shown to the AI step, which says whether one of them is about a service. */
+const PAGES_TO_CHECK = 200;
+
+/** The pages read, without the homepage and the blog's posts. One that answered with an error still counts: it may only refuse robots. */
+const ownPages = (snapshot: SiteSnapshot) => snapshot.pages.filter((page) => pageKey(page.url) !== "/" && !BLOG_LIKE.test(`${safePath(page.url)}/`));
+
+/** The website's own pages, without the homepage and the blog's posts: where a service's page would be. */
+export function sitePages(snapshot: SiteSnapshot): { path: string; title: string | null }[] {
+  const read = ownPages(snapshot).map((page) => ({ path: pageKey(page.url), title: [page.title, page.h1].filter(Boolean).join(" - ").slice(0, 140) || null }));
+  return [...read, ...unreadAddresses(snapshot, homeOf(snapshot)).map((path) => ({ path, title: null }))].slice(0, PAGES_TO_CHECK);
+}
 
 /** Enough of the site read to say "there is no contact, no blog, no questions page". */
 function enoughRead(snapshot: SiteSnapshot, home: HomepageFacts | null): boolean {
@@ -355,7 +380,15 @@ export function brokenPagesRule(snapshot: SiteSnapshot): Finding | null {
   };
 }
 
-/** Services the business offers that have no page of their own (nothing for Google to show for them). */
+/**
+ * Services the business offers that have no page of their own (nothing for
+ * Google to show for them). One real word in common with any page is enough
+ * to leave a service alone: "Music videos" has its page at /music-video, and
+ * telling an owner that a page of theirs does not exist costs more than
+ * missing one (imagestudio.com, 14 Dec: six services, six pages, all called
+ * missing). What is left is checked again by meaning, in the AI step (ai.ts):
+ * "AI visibility" may live at /rank-on-chatgpt, or in another language.
+ */
 export function servicePagesRule(snapshot: SiteSnapshot, home: HomepageFacts | null): Finding | null {
   const services = snapshot.website.services.map((name) => name.trim()).filter((name) => name.length >= 3 && name.length <= 60).slice(0, 12);
   if (services.length < 2 || !everyPageKnown(snapshot, home)) return null;
@@ -365,17 +398,15 @@ export function servicePagesRule(snapshot: SiteSnapshot, home: HomepageFacts | n
       .normalize("NFD")
       .replace(/[\u0300-\u036f]/g, "")
       .replace(/[^a-z0-9]+/g, " ");
-  const read = snapshot.pages.map((page) => plain(`${safePath(page.url)} ${page.title ?? ""} ${page.h1 ?? ""}`));
+  const read = ownPages(snapshot).map((page) => plain(`${safePath(page.url)} ${page.title ?? ""} ${page.h1 ?? ""}`));
   const unread = unreadAddresses(snapshot, home).map(plain);
   const withPage: string[] = [];
   const missing = services.filter((service) => {
-    const words = slugWords(service);
+    const words = serviceStems(service);
     if (words.length === 0) return false;
-    // Only a page that was READ proves the service has one.
+    // Only a page that was READ and names the whole service proves it has one.
     if (read.some((page) => words.every((word) => page.includes(word)))) withPage.push(service);
-    // A page that names the service's main words, in its address or its heading;
-    // of a page known by its address only, one of the words is enough to leave the service alone.
-    return !read.some((page) => words.every((word) => page.includes(word))) && !unread.some((page) => words.some((word) => page.includes(word)));
+    return ![...read, ...unread].some((page) => words.some((word) => page.includes(word)));
   });
   if (missing.length < 2) return null;
   return {

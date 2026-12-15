@@ -12,7 +12,7 @@ vi.mock("@/lib/usage", () => ({ llmCostUsd: () => 0.0612 }));
 
 import { DEFAULT_BRAND } from "./detect/brand";
 import { eligibility, nextEmail, pickToday, whyNone, type Candidate, type EmailRow } from "./eligibility";
-import { buildPitchPrompt, parsePitch, parsePitches, schemaFor, writePitch, type PitchInput } from "./ai";
+import { buildPitchPrompt, confirmedServices, parsePitch, parsePitches, schemaFor, writePitch, type PitchInput } from "./ai";
 import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
 import { normalizePageUrl, opportunitySignature } from "./signature";
 import { afterMobilePathOf, improvementsHref, KIND_TEMPLATE, OPPORTUNITY_KINDS, picturePathsOf, proofPictureOf } from "./shared";
@@ -324,8 +324,21 @@ describe("the AI pitch", () => {
       if (maxItems !== undefined) problems.push(`${path}.maxItems`);
       Object.entries(node).forEach(([key, value]) => walk(value, `${path}.${key}`));
     };
-    walk(schemaFor(["no_faq", "no_cta"]), "schema");
+    walk(schemaFor(["no_faq", "no_cta", "missing_service_pages"]), "schema");
     expect(problems).toEqual([]);
+  });
+
+  it("checks services without a page by meaning, against the website's own pages", async () => {
+    const services = { kind: "missing_service_pages" as const, pageUrl: "https://www.example-dental.test/", weight: 58, evidenceKey: "s", evidence: { services: ["AI visibility", "Podcasts", "Crowns"] } };
+    const prompt = buildPitchPrompt({ ...input, findings: [services], pages: [{ path: "/rank-on-chatgpt", title: "Rank on ChatGPT" }, { path: "/team", title: null }] });
+    expect(prompt).toContain("/rank-on-chatgpt | Rank on ChatGPT\n/team");
+    expect(buildPitchPrompt({ ...input, pages: [{ path: "/team", title: null }] })).not.toContain("/team");
+    expect(schemaFor(["missing_service_pages", "no_cta"]).required).toEqual(["services_without_page", "problems"]);
+    expect(schemaFor(["no_cta"]).required).toEqual(["problems"]);
+    expect(confirmedServices(services.evidence.services, ["podcasts ", "Crowns", "Invented"])).toEqual(["Podcasts", "Crowns"]);
+    // One left is no problem, and neither is an answer that did not say.
+    expect(confirmedServices(services.evidence.services, ["Crowns"])).toBeNull();
+    expect(confirmedServices(services.evidence.services, undefined)).toBeNull();
   });
 
   it("records a refused request (400) as unusable instead of throwing, so the job does not retry it", async () => {
