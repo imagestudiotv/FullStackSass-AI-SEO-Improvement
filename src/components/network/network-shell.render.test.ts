@@ -34,7 +34,7 @@ const achievement = (id: string, earned: boolean): Achievement =>
 
 function rail(extra: Partial<MemberRail> = {}): MemberRail {
   return {
-    profile: { id: OWNED.id, handle: "my-shop", businessName: "My Shop", logoUrl: null, verified: true },
+    profile: { id: OWNED.id, handle: "my-shop", businessName: "My Shop", logoUrl: null, verified: true, linkFollowed: false },
     visibility: { views: 1234, clicks: 56, followers: 7, strength: 60, pro: false },
     rp: { total: 320, achievements: [achievement("first-post", true), achievement("rising-star", false)] },
     ranking: [

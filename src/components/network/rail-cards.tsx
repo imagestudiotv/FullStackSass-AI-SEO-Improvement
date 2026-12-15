@@ -151,15 +151,18 @@ export function BrandRankingCard({ locale, rail, copy }: { locale: Locale; rail:
           </div>
         ))}
       </div>
-      <Link className="ranking-link-offer" href={LINK_BOOST_PATH}>
-        <span className="ranking-link-icon">
-          <Icon name="link" />
-        </span>
-        <span>
-          <b>{r.offerTitle}</b>
-          <small>{format(r.offerSub, { price: formatEuro(CLUB_PRODUCTS.dofollow_year.cents, locale) })}</small>
-        </span>
-      </Link>
+      {/* Not while the link is already dofollow (15 Dec 2026: the offer sat next to a "dofollow" box). */}
+      {rail.profile.linkFollowed ? null : (
+        <Link className="ranking-link-offer" href={LINK_BOOST_PATH}>
+          <span className="ranking-link-icon">
+            <Icon name="link" />
+          </span>
+          <span>
+            <b>{r.offerTitle}</b>
+            <small>{format(r.offerSub, { price: formatEuro(CLUB_PRODUCTS.dofollow_year.cents, locale) })}</small>
+          </span>
+        </Link>
+      )}
       <div className="rank-explore-link">
         <Link className="textlink" href={explorePath(locale)}>
           <Icon name="arrow" className="sm" /> {r.explore}

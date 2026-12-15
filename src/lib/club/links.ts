@@ -85,6 +85,19 @@ export function linkFollowed(dofollow: boolean, websiteUrl?: string | null, team
   return (!forced && (dofollow || team)) || isRepGetUrl(websiteUrl);
 }
 
+/**
+ * A profile's website link, followed or not, from its stored state: the rule of the "Your website
+ * link" box on /network/profile (isDofollow, then linkFollowed). The rail's "Turn on the dofollow
+ * link" offer reads it too, so it never sells a dofollow the box already shows (15 Dec 2026).
+ */
+export function profileLinkFollowed(
+  profile: { dofollowSource: DofollowSource; dofollowUntil: Date | string | null; websiteUrl: string | null; team: boolean },
+  forced: boolean,
+  now: Date = new Date(),
+): boolean {
+  return linkFollowed(isDofollow({ source: profile.dofollowSource, until: profile.dofollowUntil }, forced, now), profile.websiteUrl, profile.team, forced);
+}
+
 /** True for an absolute address on RepGet's own host (with or without www). */
 export function isRepGetUrl(url: string | null | undefined): boolean {
   if (!url) return false;
