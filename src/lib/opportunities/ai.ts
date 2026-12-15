@@ -7,6 +7,8 @@ import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import type { Locale } from "@/lib/i18n/config";
 import { llmCostUsd } from "@/lib/usage";
 
+import { deepMeta } from "./deep/kinds";
+import { DEEP_NOTES } from "./deep/rules";
 import type { Brand } from "./detect/brand";
 import { isFelt, MAX_PROBLEMS, type Finding } from "./detect/rules";
 import { KIND_TEMPLATE, type OpportunityKind } from "./shared";
@@ -46,6 +48,8 @@ export type PitchInput = {
   findings: Finding[];
   /** The website's own pages (rules.ts sitePages): whether a service really has none is checked against them. */
   pages?: { path: string; title: string | null }[];
+  /** The most problems written about; default MAX_PROBLEMS. A test scan shows more. */
+  maxProblems?: number;
   /** Kinds an administrator switched off are not offered to the model. */
   allowedKinds: OpportunityKind[];
   screenshots: { desktop: { data: Buffer; contentType: string } | null; mobile: { data: Buffer; contentType: string } | null };
@@ -64,7 +68,7 @@ export type Pitch = {
 export type PitchOutcome =
   /** `dropped`: why an entry of the answer could not be used, for the run's record. */
   /** `withoutPage`: the services that no page of the website is about, asked only with missing_service_pages. */
-  | { ok: true; pitches: Pitch[]; withoutPage?: string[]; dropped?: string; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
+  | { ok: true; pitches: Pitch[]; withoutPage?: string[]; held?: Record<string, number[]>; dropped?: string; costCents: number; model: string; usage: { inputTokens: number; outputTokens: number } }
   | { ok: false; reason: "unavailable" | "none" | "unusable"; error?: string; costCents: number };
 
 const NO_SCORES = /\b(score|scored|audit|\d+\s*\/\s*100|\d+\s*%\s*(?:score|performance))\b/i;
@@ -126,9 +130,35 @@ export function confirmedServices(named: unknown, withoutPage: readonly string[]
   return services.length >= 2 ? services : null;
 }
 
+/** A deeper finding's rows as the AI step sees them: numbered from 1, so it can say which ones hold up. */
+const needsCheck = (finding: Finding) => deepMeta(finding.kind) !== null && finding.evidence.confirm === true;
+
+/**
+ * A deeper finding with only the rows the AI step confirmed, or null when too
+ * few are left. A measured one (confirm: false) is taken as it is. An answer
+ * that says nothing about the finding confirms nothing.
+ */
+export function heldFinding(finding: Finding, held: Record<string, number[]> | undefined): Finding | null {
+  if (!needsCheck(finding)) return finding;
+  const rows = Array.isArray(finding.evidence.rows) ? finding.evidence.rows : [];
+  const kept = rows.filter((_, index) => held?.[finding.kind]?.includes(index + 1));
+  if (kept.length < Math.max(1, deepMeta(finding.kind)?.minRows ?? 1)) return null;
+  // The rows past the list's end were never checked: they are not counted.
+  return { ...finding, evidence: { ...finding.evidence, rows: kept, total: kept.length } };
+}
+
+function readHeld(value: unknown): Record<string, number[]> {
+  const held: Record<string, number[]> = {};
+  for (const item of Array.isArray(value) ? value : []) {
+    const { kind, rows } = (item ?? {}) as { kind?: unknown; rows?: unknown };
+    if (typeof kind === "string" && Array.isArray(rows)) held[kind] = rows.filter((row): row is number => Number.isInteger(row));
+  }
+  return held;
+}
+
 const TEXT = { type: "string" } as const;
 
-export function schemaFor(kinds: readonly string[]) {
+export function schemaFor(kinds: readonly string[], options: { checked?: readonly string[]; maxProblems?: number } = {}) {
   const problem = {
     type: "object",
     properties: {
@@ -169,6 +199,7 @@ export function schemaFor(kinds: readonly string[]) {
     additionalProperties: false,
   } as const;
   const services = kinds.includes("missing_service_pages");
+  const checked = options.checked ?? [];
   return {
     type: "object",
     // Answered first, so that the words below name only the services that are left.
@@ -176,9 +207,23 @@ export function schemaFor(kinds: readonly string[]) {
       ...(services
         ? { services_without_page: { type: "array", items: TEXT, description: "From the missing_service_pages finding, copied letter for letter: only the services that NO page in the website's list of pages is about." } }
         : {}),
-      problems: { type: "array", items: problem, description: `One entry per problem, each kind at most once, at most ${MAX_PROBLEMS}. Empty when nothing holds up.` },
+      ...(checked.length > 0
+        ? {
+            rows_that_hold: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { kind: { type: "string", enum: [...checked] }, rows: { type: "array", items: { type: "integer" } } },
+                required: ["kind", "rows"],
+                additionalProperties: false,
+              },
+              description: "For each finding marked CHECK: the numbers of the rows that really are a problem, judged by meaning. An empty list when none is.",
+            },
+          }
+        : {}),
+      problems: { type: "array", items: problem, description: `One entry per problem, each kind at most once, at most ${options.maxProblems ?? MAX_PROBLEMS}. Empty when nothing holds up.` },
     },
-    required: services ? ["services_without_page", "problems"] : ["problems"],
+    required: [...(services ? ["services_without_page"] : []), ...(checked.length > 0 ? ["rows_that_hold"] : []), "problems"],
     additionalProperties: false,
   } as const;
 }
@@ -192,7 +237,7 @@ const TEMPLATE_NOTES = `Template entries ("items") per kind:
 - no_faq: four or five questions their customers likely ask (title) with short answers (text) based only on the site.
 - single_language: the language names to offer, the site's current language first (title); text empty.
 - mobile_issues: the phone menu's entries (title), from the site's real navigation; button: the main action.
-- slow_mobile, broken_pages: no items, no button; title = the headline again. Nothing is drawn for them.
+- slow_mobile, broken_pages, and every kind not listed here: no items, no button; title = the headline again. Nothing is drawn for them.
 - missing_service_pages: the services without a page (title) with a one-line description (text).
 - no_cta: no items; title = a clear above-the-fold promise; subtitle = who it is for; button = the main action.`;
 
@@ -201,6 +246,7 @@ const SYSTEM = `You are RepGet's website consultant. You look at a small busines
 Rules:
 - One entry for every finding in the list, with its "kind". Leave a finding out only when the screenshots clearly contradict it (for example a contact form that is plainly there). Those marked FELT were measured and are never left out for being minor.
 - missing_service_pages was found by comparing words, so check it by meaning before anything else: read the website's list of pages, and keep a service in "services_without_page" only when no page there is about it, under any name and in any language ("Music videos" has its page at /music-video; "AI visibility" may be at /rank-on-chatgpt). In doubt, the service has a page. Write that entry, its preview's items included, about the services you kept and no others; leave the entry out when fewer than two are left.
+- A finding marked CHECK was found by comparing words or sizes and may be wrong. Before writing, decide row by row (its "row" number) whether it really is a problem for this business, following the note given for that kind, and answer in "rows_that_hold". In doubt, leave the row out: telling an owner something untrue about their own website costs more than missing a problem. Write that entry only about the rows you kept; leave the entry out when none is left.
 - Add "no_cta" when it is allowed and the desktop screenshot shows no clear call to action (a button or a contact action) visible without scrolling. Never add any other kind.
 - The entries must not repeat each other: each has its own headline, problem and fix. Every one is read on its own, so it must be understood without the others.
 - The headline names the problem in plain words an owner recognises ("Your homepage takes 8.4 seconds to show on a phone"), not a slogan.
@@ -229,13 +275,21 @@ export function buildPitchPrompt(input: PitchInput): string {
   ]
     .filter(Boolean)
     .join("\n");
-  const findings = input.findings.map((finding) => `- ${isFelt(finding) ? "FELT " : ""}${finding.kind} (page ${finding.pageUrl}): ${JSON.stringify(finding.evidence)}`).join("\n");
+  const evidence = (finding: Finding) =>
+    deepMeta(finding.kind) !== null && Array.isArray(finding.evidence.rows) ? { total: finding.evidence.total, rows: finding.evidence.rows.map((row, index) => ({ row: index + 1, ...(row as object) })) } : finding.evidence;
+  const findings = input.findings.map((finding) => `- ${needsCheck(finding) ? "CHECK " : ""}${isFelt(finding) ? "FELT " : ""}${finding.kind} (page ${finding.pageUrl}): ${JSON.stringify(evidence(finding))}`).join("\n");
+  // Only the kinds found in this scan: the rest would be noise.
+  const notes = input.findings.flatMap((finding) => {
+    const note = DEEP_NOTES[finding.kind];
+    return note ? [`- ${finding.kind}: ${note.write}${note.check && needsCheck(finding) ? ` CHECK: ${note.check}` : ""}`] : [];
+  });
   return [
     `Write in: ${LANGUAGE_NAMES[input.locale]}.`,
     `Allowed kinds: ${[...input.allowedKinds].join(", ")}.`,
     `Brand colours: primary ${input.brand.primary}, accent ${input.brand.accent}.`,
     "What our checks found (strongest first):",
     findings || "- (nothing from the checks; only no_cta can apply)",
+    ...(notes.length > 0 ? ["", "Notes on these kinds:", ...notes] : []),
     "",
     dataBlock("website_page", profile),
     ...(input.findings.some((finding) => finding.kind === "missing_service_pages")
@@ -263,9 +317,9 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
     .create(
       {
         model,
-        max_tokens: 9_000 + THINKING_ROOM,
+        max_tokens: Math.max(9_000, 1_100 * (input.maxProblems ?? MAX_PROBLEMS)) + THINKING_ROOM,
         system: SYSTEM,
-        output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed) } },
+        output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed, { checked: input.findings.filter(needsCheck).map((finding) => finding.kind), maxProblems: input.maxProblems }) } },
         messages: [{ role: "user", content }],
       },
       // The whole scan is one job step of at most 800 s: up to 110 s reading the site, 60 s per round of pictures, and this.
@@ -293,5 +347,5 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
   if (!parsed.ok) return { ok: false, reason: parsed.reason, error: parsed.error, costCents };
   const named = (raw as { services_without_page?: unknown }).services_without_page;
   const withoutPage = Array.isArray(named) ? named.filter((name): name is string => typeof name === "string") : undefined;
-  return { ok: true, pitches: parsed.pitches, withoutPage, dropped: parsed.dropped, costCents, model: response.model || model, usage };
+  return { ok: true, pitches: parsed.pitches, withoutPage, held: readHeld((raw as { rows_that_hold?: unknown }).rows_that_hold), dropped: parsed.dropped, costCents, model: response.model || model, usage };
 }

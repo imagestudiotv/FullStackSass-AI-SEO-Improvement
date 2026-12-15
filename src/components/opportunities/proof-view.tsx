@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import type { ProofCopy } from "@/lib/i18n/improvement-proof";
-import { proofText, type Proof } from "@/lib/opportunities/proof";
+import { factNote, proofText, type Proof } from "@/lib/opportunities/proof";
 import type { OpportunityView } from "@/lib/opportunities/shared";
 import { cn } from "@/lib/utils";
 
@@ -17,6 +17,7 @@ import { cn } from "@/lib/utils";
 
 /** The heading above each kind of proof. */
 export function proofTitle(proof: Proof, copy: ProofCopy): string {
+  if (proof.type === "facts") return copy.facts.titles[proof.kind] ?? copy.title;
   return { speed: copy.speedTitle, pages: copy.pagesTitle, services: copy.servicesTitle, blog: copy.blogTitle, phone: copy.phoneTitle, checks: copy.checksTitle }[proof.type];
 }
 
@@ -58,6 +59,53 @@ function Row({ ok = false, label, state, mono = false }: { ok?: boolean; label: 
   );
 }
 
+/** Pages as Google lists them (address, title, text), each with what is wrong beside it. */
+function GoogleResults({ proof, copy, locale }: { proof: Extract<Proof, { type: "facts" }>; copy: ProofCopy; locale: Locale }) {
+  return (
+    <ul className="space-y-2.5" data-proof-google>
+      {proof.rows.map((row, index) => {
+        const note = factNote(row, copy, locale);
+        return (
+          <li key={`${index}-${row.text}`} className="rounded-lg border bg-background px-3.5 py-3">
+            {row.url ? <p className="truncate text-xs text-muted-foreground">{row.url}</p> : null}
+            <p className="mt-0.5 text-base leading-snug break-words text-[#1a0dab] dark:text-[#8ab4f8]">{row.text}</p>
+            {row.detail ? <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed break-words text-muted-foreground">{row.detail}</p> : null}
+            {note ? (
+              <p className="mt-1.5 flex items-start gap-1.5 text-xs font-medium text-red-700 dark:text-red-300">
+                <X className="mt-0.5 size-3 shrink-0" aria-hidden="true" />
+                <span className="min-w-0 break-words">{note}</span>
+              </p>
+            ) : null}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Any other list of facts: the page, link or search, then what is wrong with it underneath (a note can be long). */
+function FactList({ proof, copy, locale }: { proof: Extract<Proof, { type: "facts" }>; copy: ProofCopy; locale: Locale }) {
+  return (
+    <List>
+      {proof.rows.map((row, index) => {
+        const note = factNote(row, copy, locale);
+        return (
+          <li key={`${index}-${row.text}`} className="flex items-start gap-2.5 px-3 py-2.5 text-sm">
+            <span className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300">
+              <X className="size-3.5" aria-hidden="true" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className={cn("block text-foreground", row.mono ? "font-mono text-[13px] leading-5 break-all" : "break-words")}>{row.text}</span>
+              {row.detail ? <span className="block text-xs break-words text-muted-foreground">{row.detail}</span> : null}
+              {note ? <span className="mt-0.5 block text-xs font-medium break-words text-red-700 dark:text-red-300">{note}</span> : null}
+            </span>
+          </li>
+        );
+      })}
+    </List>
+  );
+}
+
 const List = ({ children }: { children: ReactNode }) => <ul className="divide-y rounded-lg border bg-background">{children}</ul>;
 
 /** The facts in full, for the improvement's own page. */
@@ -79,6 +127,11 @@ export function ProofFacts({ proof, copy, locale }: { proof: Proof; copy: ProofC
             ))}
           </List>
           {proof.total > proof.pages.length ? <p className="text-xs text-muted-foreground">{format(copy.morePages, { count: formatNumber(proof.total - proof.pages.length, locale) })}</p> : null}
+        </>
+      ) : proof.type === "facts" ? (
+        <>
+          {proof.style === "google" ? <GoogleResults proof={proof} copy={copy} locale={locale} /> : <FactList proof={proof} copy={copy} locale={locale} />}
+          {proof.total > proof.rows.length ? <p className="text-xs text-muted-foreground">{format(copy.morePages, { count: formatNumber(proof.total - proof.rows.length, locale) })}</p> : null}
         </>
       ) : proof.type === "services" ? (
         <List>

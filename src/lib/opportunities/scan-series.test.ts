@@ -39,11 +39,11 @@ import { LIFECYCLE_CONTROL_KEY } from "@/lib/email/lifecycle";
 
 import type { PitchInput, PitchOutcome } from "./ai";
 import { previewSpecSchema } from "./templates";
-import { scanWebsite } from "./run";
+import { candidatesQuery, dueForRecheck, scanWebsite } from "./run";
 import { emailsDue } from "./series";
-import { dismiss, heroForWebsite, listForWebsite, newForWebsite, writeOpportunitySetting } from "./service";
-import { AUTOMATIC_KEY, ENABLED_KEY } from "./settings";
-import { KIND_TEMPLATE } from "./shared";
+import { adminFunnel, adminSetSuppressed, dismiss, heroForWebsite, listForWebsite, newForWebsite, recentRuns, websitesByIdOrDomain, writeOpportunitySetting } from "./service";
+import { AUTOMATIC_KEY, ENABLED_KEY, kindKey } from "./settings";
+import { isTestRow, KIND_TEMPLATE, proofPictureOf } from "./shared";
 
 let test: TestDb;
 const DAY = 86_400_000;
@@ -190,6 +190,75 @@ describe("one scan", () => {
     state.load.mockResolvedValue(again);
     await scanWebsite(site.websiteId, { trigger: "admin", pitch: async (input) => (input.findings.length ? pitch(input) : { ok: false, reason: "none", costCents: 0 }) });
     expect(await rowsOf(site.websiteId)).toHaveLength(before);
+  });
+});
+
+describe("a test only scan (Admin)", () => {
+  const testOnly = async (site: { websiteId: string; domain: string }, overrides: object = {}) => {
+    state.load.mockResolvedValue({ ...loaded(site, overrides), speedNote: "speed 8.4 s" });
+    return scanWebsite(site.websiteId, { trigger: "test", pitch });
+  };
+
+  it("saves what it finds hidden, with pictures, and tells the owner nothing", async () => {
+    const site = await ownedSite();
+    expect((await testOnly(site)).outcome).toBe("found");
+    const rows = await rowsOf(site.websiteId);
+    expect(rows).toHaveLength(6);
+    expect(rows.every((row) => row.suppressed && isTestRow(row))).toBe(true);
+    expect(rows.every((row) => proofPictureOf(row) !== null)).toBe(true);
+    expect(state.emails).toEqual([]);
+    expect(await test.db.select().from(schema.notifications).where(eq(schema.notifications.organizationId, site.orgId))).toEqual([]);
+    expect((await listForWebsite(site.websiteId, site.orgId)).open).toEqual([]);
+    expect(await newForWebsite(site.websiteId, site.orgId)).toMatchObject({ count: 0 });
+    expect((await adminFunnel(new Date(0))).detected).toBe(0);
+  });
+
+  it("looks for a kind that is switched off too", async () => {
+    const site = await ownedSite();
+    await writeOpportunitySetting(kindKey("no_faq"), 0, null);
+    await testOnly(site);
+    expect((await rowsOf(site.websiteId)).map((row) => row.kind)).toContain("no_faq");
+    await writeOpportunitySetting(kindKey("no_faq"), 1, null);
+  });
+
+  it("stands in the way of nothing: the real scan still comes, finds the same and tells the owner", async () => {
+    const site = await ownedSite();
+    await testOnly(site);
+    const [candidate] = await candidatesQuery(new Date(), 0, 10);
+    expect(candidate).toMatchObject({ websiteId: site.websiteId, lastRunAt: null, lastOpportunityAt: null });
+    expect(await dueForRecheck(new Date(Date.now() + 60 * DAY))).toEqual([]);
+    state.load.mockResolvedValue(loaded(site));
+    expect((await scanWebsite(site.websiteId, { trigger: "admin", pitch })).outcome).toBe("found");
+    expect((await listForWebsite(site.websiteId, site.orgId)).open).toHaveLength(6);
+    expect(state.emails).toHaveLength(1);
+  });
+
+  it("run again, replaces its earlier results and leaves the real ones alone", async () => {
+    const { site } = await scanned();
+    await testOnly(site);
+    await testOnly(site);
+    const rows = await rowsOf(site.websiteId);
+    expect([rows.filter(isTestRow).length, rows.filter((row) => !isTestRow(row)).length]).toEqual([6, 6]);
+  });
+
+  it("can never be shown to the customer", async () => {
+    const site = await ownedSite();
+    await testOnly(site);
+    const [row] = await rowsOf(site.websiteId);
+    expect(await adminSetSuppressed(row.id, false)).toBeNull();
+    expect((await rowsOf(site.websiteId)).every((item) => item.suppressed)).toBe(true);
+  });
+
+  it("is in the list of last scans, with what the speed test measured", async () => {
+    const site = await ownedSite();
+    await testOnly(site);
+    expect(await recentRuns(5)).toMatchObject([{ domain: site.domain, trigger: "test", outcome: "found", findings: 6, note: "speed 8.4 s" }]);
+  });
+
+  it("finds a website by its id or any form of its address", async () => {
+    const site = await ownedSite();
+    for (const value of [site.websiteId, site.domain, ` https://www.${site.domain}/about?x=1 `]) expect(await websitesByIdOrDomain(value)).toEqual([{ id: site.websiteId, domain: site.domain }]);
+    for (const value of ["nothing.test", "not an address", ""]) expect(await websitesByIdOrDomain(value)).toEqual([]);
   });
 });
 

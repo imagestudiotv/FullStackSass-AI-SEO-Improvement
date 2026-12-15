@@ -1,6 +1,9 @@
 import type { Locale } from "@/lib/i18n/config";
 import type { CheckId, PhoneProblem } from "@/lib/opportunities/proof";
 
+import { checksCopy } from "./improvement-checks";
+import type { ChecksCopy } from "./improvement-checks/types";
+
 /**
  * The proof of a website improvement (Daniel, 15 Dec: real proof, no
  * before/after): the in-app page, the dashboard card and the email. Six
@@ -61,9 +64,13 @@ export type ProofCopy = {
   asked: string;
   /** On the dashboard card: "one|many", {count} more problems. */
   moreFound: string;
+  /** The deeper checks' headings and notes (improvement-checks/), filled in by improvementProofCopy. */
+  facts: ChecksCopy;
 };
 
-const en: ProofCopy = {
+type OwnCopy = Omit<ProofCopy, "facts">;
+
+const en: OwnCopy = {
   title: "The problem on your website",
   fixTitle: "How we fix it",
   lookTitle: "How it will look",
@@ -125,7 +132,7 @@ const en: ProofCopy = {
   moreFound: "{count} more problem found|{count} more problems found",
 };
 
-const es: ProofCopy = {
+const es: OwnCopy = {
   title: "El problema en su web",
   fixTitle: "Cómo lo solucionamos",
   lookTitle: "Cómo quedará",
@@ -187,7 +194,7 @@ const es: ProofCopy = {
   moreFound: "{count} problema más encontrado|{count} problemas más encontrados",
 };
 
-const fr: ProofCopy = {
+const fr: OwnCopy = {
   title: "Le problème sur votre site",
   fixTitle: "Comment nous le réglons",
   lookTitle: "Le résultat",
@@ -249,7 +256,7 @@ const fr: ProofCopy = {
   moreFound: "{count} autre problème trouvé|{count} autres problèmes trouvés",
 };
 
-const it: ProofCopy = {
+const it: OwnCopy = {
   title: "Il problema sul suo sito",
   fixTitle: "Come lo risolviamo",
   lookTitle: "Come apparirà",
@@ -311,7 +318,7 @@ const it: ProofCopy = {
   moreFound: "{count} altro problema trovato|{count} altri problemi trovati",
 };
 
-const de: ProofCopy = {
+const de: OwnCopy = {
   title: "Das Problem auf Ihrer Website",
   fixTitle: "So beheben wir es",
   lookTitle: "So wird es aussehen",
@@ -374,7 +381,7 @@ const de: ProofCopy = {
 };
 
 // Romanian plurals have three forms: "one|few|other" (lib/i18n/format.ts).
-const ro: ProofCopy = {
+const ro: OwnCopy = {
   title: "Problema de pe site-ul dumneavoastră",
   fixTitle: "Cum o rezolvăm",
   lookTitle: "Cum va arăta",
@@ -436,6 +443,6 @@ const ro: ProofCopy = {
   moreFound: "Încă {count} problemă găsită|Încă {count} probleme găsite|Încă {count} de probleme găsite",
 };
 
-export const IMPROVEMENT_PROOF_COPY: Record<Locale, ProofCopy> = { en, es, fr, it, de, ro };
+export const IMPROVEMENT_PROOF_COPY: Record<Locale, OwnCopy> = { en, es, fr, it, de, ro };
 
-export const improvementProofCopy = (locale: Locale): ProofCopy => IMPROVEMENT_PROOF_COPY[locale];
+export const improvementProofCopy = (locale: Locale): ProofCopy => ({ ...IMPROVEMENT_PROOF_COPY[locale], facts: checksCopy(locale) });

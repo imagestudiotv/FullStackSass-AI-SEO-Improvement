@@ -1,5 +1,7 @@
 import type { PageSpeedMetrics } from "@/lib/site-intel/pagespeed";
 
+import { deepMeta } from "../deep/kinds";
+import { canJudgeDeep, deepFindings, type DeepSite } from "../deep/rules";
 import type { OpportunityKind } from "../shared";
 import { readHomepage, type HomepageFacts } from "./homepage";
 
@@ -63,6 +65,8 @@ export type SiteSnapshot = {
   sitemap: { url: string; lastmod: Date | null }[];
   coverage: Coverage;
   pageSpeed: PageSpeedMetrics | null;
+  /** The main pages read for the deeper checks (deep/); null when none of those is switched on. */
+  deep?: DeepSite | null;
   /** From a phone render, when the screenshot provider reported it. */
   mobileRender: { scrollWidth: number; viewportWidth: number } | null;
   now: Date;
@@ -181,6 +185,7 @@ function everyPageKnown(snapshot: SiteSnapshot, home: HomepageFacts | null): boo
  * quiet for want of pages.
  */
 export function canJudge(kind: string, snapshot: SiteSnapshot): boolean {
+  if (deepMeta(kind) !== null) return canJudgeDeep(kind, snapshot);
   const home = homeOf(snapshot);
   if (!home && kind !== "slow_mobile" && kind !== "broken_pages") return false;
   if (kind === "broken_pages") return snapshot.coverage.read > 0;
@@ -456,6 +461,7 @@ export function detectFindings(snapshot: SiteSnapshot): Finding[] {
     brokenPagesRule(snapshot),
     servicePagesRule(snapshot, home),
     leadCaptureRule(snapshot, home),
+    ...deepFindings(snapshot),
   ].filter((finding): finding is Finding => finding !== null);
   // A contact form is also lead capture: offer one, not both.
   const withoutDuplicate = findings.some((finding) => finding.kind === "no_contact") ? findings.filter((finding) => finding.kind !== "no_lead_capture") : findings;

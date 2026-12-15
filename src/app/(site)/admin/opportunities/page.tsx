@@ -6,7 +6,7 @@ import { DEC12_S4_COPY } from "@/lib/i18n/dec12-s4";
 import { getOpportunitiesAdmin, type OpportunitiesAdmin } from "@/lib/opportunities/admin-actions";
 import type { AdminFilters } from "@/lib/opportunities/service";
 import { MAX_DAILY_LIMIT, MAX_MIN_AGE_DAYS, MAX_RUN_CAP_CENTS } from "@/lib/opportunities/settings";
-import { afterMobilePathOf, isOpportunityKind, isOpportunityStatus, OPPORTUNITY_KINDS, OPPORTUNITY_STATUSES, opportunityImageHref, proofPictureOf, type OpportunityStatus } from "@/lib/opportunities/shared";
+import { afterMobilePathOf, isOpportunityKind, isOpportunityStatus, OPPORTUNITY_KINDS, OPPORTUNITY_STATUSES, isTestRow, opportunityImageHref, proofPictureOf, type OpportunityStatus } from "@/lib/opportunities/shared";
 
 import { AdminFacts, AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
@@ -46,6 +46,21 @@ const FILTERS: ToolbarFilter[] = [
 const count = (value: number) => new Intl.NumberFormat("en").format(value);
 const usd = (cents: number) => new Intl.NumberFormat("en", { style: "currency", currency: "USD" }).format(cents / 100);
 const when = (date: Date | null) => (date ? new Date(date).toISOString().slice(0, 16).replace("T", " ") : "—");
+/** How a scan ended, in words. */
+const OUTCOMES: Record<string, string> = {
+  found: "Found",
+  nothing: "Nothing to offer",
+  duplicate: "Nothing new",
+  disabled: "Switched off",
+  opted_out: "Owner stopped suggestions",
+  no_keys: "Keys missing",
+  no_screenshot: "No screenshot",
+  cost_cap: "Cost cap reached",
+  ai_unusable: "AI answer not usable",
+  unreachable: "Website not reachable",
+  not_found: "Website gone",
+};
+const TRIGGERS: Record<string, string> = { cron: "Daily job", admin: "Administrator", event: "Event", test: "Test only" };
 const share = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
 const websites = (n: number) => `${count(n)} ${n === 1 ? "website" : "websites"}`;
 
@@ -82,7 +97,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
     page,
   };
   const data = await getOpportunitiesAdmin(filters);
-  const { funnel, settings, keys, today, lastScan } = data;
+  const { funnel, settings, keys, today, lastScan, runs } = data;
   const filtering = Boolean(filters.status || filters.kind || filters.plan !== "all");
   const listParams: Record<string, string | undefined> = { status: filters.status, kind: filters.kind, plan: filters.plan === "all" ? undefined : filters.plan };
 
@@ -186,7 +201,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
       <AdminSection
         id="kinds"
         title="Kinds and prices"
-        description="Each kind can be switched off. A price shows on the customer's page as a fixed price (whole euros, with the delivery days); empty hides the price and the customer asks for a quote."
+        description="Each kind can be switched on and off. The deeper checks start off: try them with Test only, then switch on the ones that are right. A price shows on the customer's page as a fixed price (whole euros, with the delivery days); empty hides the price and the customer asks for a quote."
         bodyClassName="p-0"
       >
         <Table>
@@ -219,6 +234,43 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
             ))}
           </TableBody>
         </Table>
+      </AdminSection>
+
+      <AdminSection id="runs" title="Last scans" description="The last 20, newest first: how each ended, and what the speed test measured. A test only scan tells nobody." bodyClassName="p-0">
+        {runs && runs.length > 0 ? (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Started (UTC)</TableHead>
+                <TableHead>Website</TableHead>
+                <TableHead>Started by</TableHead>
+                <TableHead>Result</TableHead>
+                <TableHead>Notes</TableHead>
+                <TableHead className="text-right">Cost</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {runs.map((run) => (
+                <TableRow key={run.id}>
+                  <TableCell className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">{when(run.startedAt)}</TableCell>
+                  <TableCell className="font-medium">{run.domain}</TableCell>
+                  <TableCell className="text-xs">{TRIGGERS[run.trigger] ?? run.trigger}</TableCell>
+                  <TableCell>
+                    <AdminStatus
+                      tone={run.status === "failed" ? "danger" : run.status === "running" ? "pending" : run.outcome === "found" ? "success" : "neutral"}
+                      label={run.status === "running" ? "Running" : `${OUTCOMES[run.outcome ?? ""] ?? run.outcome ?? run.status}${run.outcome === "found" ? ` (${count(run.findings)})` : ""}`}
+                      icon={null}
+                    />
+                  </TableCell>
+                  <TableCell className="max-w-96 text-xs break-words whitespace-normal text-muted-foreground">{run.note ?? "—"}</TableCell>
+                  <TableCell className="text-right text-xs tabular-nums">{usd(run.costCents)}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        ) : (
+          <p className="px-4 py-6 text-sm text-muted-foreground">{runs ? "No scan yet." : "Could not be read just now. Reload the page."}</p>
+        )}
       </AdminSection>
 
       <AdminSection id="found" title="Found" description="Newest first. The pictures open in a new tab (signed, five minutes); Email shows the customer's email as it is sent, without sending it.">
@@ -275,7 +327,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
                         <TableCell>
                           <div className="flex flex-col items-start gap-1">
                             <AdminStatus tone={STATUS_TONE[statusValue]} label={statusValue} icon={null} />
-                            {row.suppressed ? <AdminStatus tone="danger" label="hidden" icon={null} title="Hidden from the customer by an administrator" /> : null}
+                            {isTestRow(row) ? <AdminStatus tone="neutral" label="test only" icon={null} title="Found by a test scan: the customer does not see it and was not told" /> : row.suppressed ? <AdminStatus tone="danger" label="hidden" icon={null} title="Hidden from the customer by an administrator" /> : null}
                             {row.projectId ? (
                               <a href={`/admin/website-projects?project=${row.projectId}`} className="text-xs hover:underline">
                                 Project{row.projectStatus ? `: ${row.projectStatus.replace("_", " ")}` : ""}
@@ -296,7 +348,7 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
                         </TableCell>
                         <TableCell className="text-right text-xs tabular-nums">{usd(row.aiCostCents)}</TableCell>
                         <TableCell>
-                          <RowActions id={row.id} suppressed={row.suppressed} fixed={row.status === "fixed"} label={label} />
+                          <RowActions id={row.id} suppressed={row.suppressed} fixed={row.status === "fixed"} test={isTestRow(row)} label={label} />
                         </TableCell>
                       </TableRow>
                     );

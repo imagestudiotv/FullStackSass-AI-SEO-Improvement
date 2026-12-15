@@ -1,3 +1,4 @@
+import { isDeepKind } from "./deep/kinds";
 import { MIN_WEBSITE_AGE_DAYS } from "./eligibility";
 import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
 
@@ -12,7 +13,9 @@ import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
  *                                  and sends the weekly emails. NO ROW IS OFF:
  *                                  only websites an administrator picks are
  *                                  looked at, so new work is tried on our own first.
- *   opportunities:kind:<kind>      0 switches one kind off. No row is on.
+ *   opportunities:kind:<kind>      0 switches one kind off. No row is on - but
+ *                                  OFF for the deeper checks (deep/kinds.ts),
+ *                                  which are tried with test scans first.
  *   opportunities:price:<kind>     The fixed price shown, in whole euros. No row
  *                                  (or 0) hides the price.
  *   opportunities:days:<kind>      "delivered in N days" beside the price.
@@ -63,7 +66,7 @@ export function settingsFromRows(rows: { key: string; value: number }[]): Opport
   const kinds = {} as OpportunitySettings["kinds"];
   const prices = {} as OpportunitySettings["prices"];
   for (const kind of OPPORTUNITY_KINDS) {
-    kinds[kind] = (map.get(kindKey(kind)) ?? 1) > 0;
+    kinds[kind] = (map.get(kindKey(kind)) ?? (isDeepKind(kind) ? 0 : 1)) > 0;
     const euros = map.get(priceKey(kind)) ?? 0;
     const days = map.get(daysKey(kind)) ?? 0;
     prices[kind] = euros > 0 ? { euros, days: days > 0 ? days : null } : null;

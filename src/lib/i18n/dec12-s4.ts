@@ -1,5 +1,6 @@
 import type { Locale } from "@/lib/i18n/config";
 import type { OpportunityKind } from "@/lib/opportunities/shared";
+import { deepKindNames } from "@/lib/i18n/improvement-checks";
 
 /**
  * Website improvement opportunities (Daniel, 12 Dec ticket): the dashboard
@@ -79,6 +80,7 @@ export type ImprovementsCopy = {
 export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
   en: {
     kinds: {
+      ...deepKindNames("en"),
       no_blog: "A blog section",
       stale_blog: "Fresh blog articles",
       no_contact: "A contact form",
@@ -164,6 +166,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
   },
   es: {
     kinds: {
+      ...deepKindNames("es"),
       no_blog: "Una sección de blog",
       stale_blog: "Artículos nuevos en el blog",
       no_contact: "Un formulario de contacto",
@@ -249,6 +252,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
   },
   fr: {
     kinds: {
+      ...deepKindNames("fr"),
       no_blog: "Une rubrique blog",
       stale_blog: "De nouveaux articles de blog",
       no_contact: "Un formulaire de contact",
@@ -334,6 +338,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
   },
   it: {
     kinds: {
+      ...deepKindNames("it"),
       no_blog: "Una sezione blog",
       stale_blog: "Nuovi articoli sul blog",
       no_contact: "Un modulo di contatto",
@@ -419,6 +424,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
   },
   de: {
     kinds: {
+      ...deepKindNames("de"),
       no_blog: "Ein Blog-Bereich",
       stale_blog: "Neue Blogartikel",
       no_contact: "Ein Kontaktformular",
@@ -504,6 +510,7 @@ export const DEC12_S4_COPY: Record<Locale, ImprovementsCopy> = {
   },
   ro: {
     kinds: {
+      ...deepKindNames("ro"),
       no_blog: "O secțiune de blog",
       stale_blog: "Articole noi pe blog",
       no_contact: "Un formular de contact",

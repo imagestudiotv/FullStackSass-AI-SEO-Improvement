@@ -11,7 +11,7 @@ const state = vi.hoisted(() => ({ db: null as unknown, crawl: vi.fn(), fetch: vi
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }) }));
 vi.mock("@/lib/audit/crawler", () => ({ crawlSite: state.crawl }));
 vi.mock("@/lib/net/safe-fetch", () => ({ safeFetch: state.fetch }));
-vi.mock("@/lib/site-intel/pagespeed", () => ({ runPageSpeed: async () => ({ status: "skipped" }) }));
+vi.mock("@/lib/site-intel/pagespeed", () => ({ runPageSpeed: async () => ({ status: "unavailable" }) }));
 
 import { coverageOf, loadSite, OWN_READ_PAGES, readOwnPages, readSitemap, stillBroken } from "./snapshot";
 

@@ -2,7 +2,7 @@ import "server-only";
 
 import { createHash } from "node:crypto";
 
-import { and, desc, eq, gte, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, lte, notLike, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { creditSettings, websiteOpportunities, websiteOpportunityRuns, websiteProjects, websites } from "@/lib/db/schema";
@@ -30,6 +30,7 @@ import {
   opportunityImageHref,
   proofPictureOf,
   SNOOZE_DAYS,
+  TEST_PREFIX,
   type OpportunityKind,
   type OpportunityStatus,
   type OpportunityView,
@@ -492,7 +493,7 @@ export async function adminFunnel(since: Date): Promise<Funnel> {
     })
     .from(websiteOpportunities)
     .leftJoin(websiteProjects, eq(websiteProjects.id, websiteOpportunities.projectId))
-    .where(gte(websiteOpportunities.detectedAt, since));
+    .where(and(gte(websiteOpportunities.detectedAt, since), notLike(websiteOpportunities.signature, `${TEST_PREFIX}%`)));
   const [runs] = await db
     .select({ runs: sql<number>`count(*)::int`, cost: sql<number>`coalesce(sum(${websiteOpportunityRuns.costCents}), 0)::int` })
     .from(websiteOpportunityRuns)
@@ -509,8 +510,45 @@ export async function adminFunnel(since: Date): Promise<Funnel> {
   };
 }
 
+export type RecentRun = { id: string; domain: string; websiteId: string; trigger: string; status: string; outcome: string | null; findings: number; costCents: number; note: string | null; startedAt: Date };
+
+/** The last scans, newest first, with how each ended and why (Admin: "Last scans"). */
+export async function recentRuns(limit = 20): Promise<RecentRun[]> {
+  return db
+    .select({
+      id: websiteOpportunityRuns.id,
+      domain: websites.domain,
+      websiteId: websiteOpportunityRuns.websiteId,
+      trigger: websiteOpportunityRuns.trigger,
+      status: websiteOpportunityRuns.status,
+      outcome: websiteOpportunityRuns.outcome,
+      findings: websiteOpportunityRuns.findings,
+      costCents: websiteOpportunityRuns.costCents,
+      note: websiteOpportunityRuns.error,
+      startedAt: websiteOpportunityRuns.startedAt,
+    })
+    .from(websiteOpportunityRuns)
+    .innerJoin(websites, eq(websites.id, websiteOpportunityRuns.websiteId))
+    .orderBy(desc(websiteOpportunityRuns.startedAt))
+    .limit(limit);
+}
+
+/** The websites an administrator means by an id or an address ("example.com", "https://www.example.com/"). */
+export async function websitesByIdOrDomain(value: string): Promise<{ id: string; domain: string }[]> {
+  const text = value.trim().toLowerCase();
+  if (/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(text)) return db.select({ id: websites.id, domain: websites.domain }).from(websites).where(eq(websites.id, text)).limit(1);
+  const domain = text.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/[/?#].*$/, "");
+  if (!/^[^\s/]+\.[^\s/]+$/.test(domain)) return [];
+  return db.select({ id: websites.id, domain: websites.domain }).from(websites).where(inArray(websites.domain, [domain, `www.${domain}`])).orderBy(asc(websites.createdAt)).limit(10);
+}
+
+/** Hides or shows one. A test scan's finding stays hidden: its owner was never told about it, and it was made to be judged here. */
 export async function adminSetSuppressed(id: string, suppressed: boolean): Promise<Row | null> {
-  const [row] = await db.update(websiteOpportunities).set({ suppressed, updatedAt: new Date() }).where(eq(websiteOpportunities.id, id)).returning();
+  const [row] = await db
+    .update(websiteOpportunities)
+    .set({ suppressed, updatedAt: new Date() })
+    .where(and(eq(websiteOpportunities.id, id), suppressed ? undefined : notLike(websiteOpportunities.signature, `${TEST_PREFIX}%`)))
+    .returning();
   return row ?? null;
 }
 

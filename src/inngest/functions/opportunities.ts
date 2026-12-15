@@ -19,7 +19,7 @@ import { dueForRecheck, housekeeping, OPPORTUNITY_SCAN_EVENT, recheckOne, scanWe
  * opportunities-scan: one website, two at a time across the platform (each
  * run takes a few screenshots and one AI call). "opportunities/website.scan"
  * with { websiteId, trigger } - the daily job, or an administrator's
- * "regenerate".
+ * "regenerate", "look now" or "test only" (trigger "test": nobody is told).
  */
 
 export const opportunitiesDaily = inngest.createFunction(
@@ -68,7 +68,7 @@ export const opportunitiesScan = inngest.createFunction(
     const data = (event?.data ?? {}) as { websiteId?: unknown; trigger?: unknown };
     if (typeof data.websiteId !== "string") return { outcome: "invalid" };
     const websiteId = data.websiteId;
-    const trigger = data.trigger === "admin" ? "admin" : data.trigger === "cron" ? "cron" : "event";
+    const trigger = data.trigger === "admin" || data.trigger === "cron" || data.trigger === "test" ? data.trigger : "event";
     const result = await step.run("scan", () => scanWebsite(websiteId, { trigger }));
     logger.info({ websiteId, ...result }, "Website opportunities scan");
     return result;

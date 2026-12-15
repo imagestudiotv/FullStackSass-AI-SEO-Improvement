@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, isNotNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, like, lt, lte, notLike, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { emailPreferences, member, user, websiteOpportunities, websiteOpportunityRuns, websites } from "@/lib/db/schema";
@@ -14,7 +14,8 @@ import { getScreenshotProvider, type Device, type ScreenshotProvider } from "@/l
 import { deleteSiteIntelImages, extensionFor, siteIntelPath, siteIntelStorageAvailable, storeSiteIntelImage } from "@/lib/site-intel/storage";
 import { track } from "@/lib/usage";
 
-import { confirmedServices, writePitch, type PitchOutcome } from "./ai";
+import { confirmedServices, heldFinding, writePitch, type PitchOutcome } from "./ai";
+import { DEEP_KINDS, deepMeta } from "./deep/kinds";
 import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
 import { canJudge, detectFindings, MAX_PROBLEMS, sitePages, type Finding } from "./detect/rules";
 import { EMAILS_PER_SERIES, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate, type NoneReason, type TodaysSelection } from "./eligibility";
@@ -22,7 +23,7 @@ import { sendNextEmail } from "./series";
 import { outerColumn, planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
 import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
-import { hasPreview, improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, picturePathsOf, RECHECK_STATUSES, type OpportunityKind } from "./shared";
+import { hasPreview, improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, picturePathsOf, RECHECK_STATUSES, TEST_PREFIX, type OpportunityKind } from "./shared";
 import { optOutKey } from "./settings";
 
 /**
@@ -110,6 +111,18 @@ type Image = { image: Buffer; contentType: string };
  * without a page are proved by their list alone.
  */
 export function proofCapture(plan: PicturePlan): { take: Parameters<ScreenshotProvider["capture"]>[0] } | { reuse: Device } | null {
+  switch (deepMeta(plan.kind)?.picture) {
+    case "none":
+      return null;
+    case "home_desktop":
+      return { reuse: "desktop" };
+    case "home_mobile":
+      return { reuse: "mobile" };
+    case "page_desktop":
+      return { take: { url: plan.pageUrl, device: "desktop" } };
+    case "page_mobile":
+      return { take: { url: plan.pageUrl, device: "mobile" } };
+  }
   switch (plan.kind) {
     case "broken_pages":
       return { take: { url: plan.pageUrl, device: "desktop", allowErrorPage: true } };
@@ -173,8 +186,8 @@ export async function problemPictures(input: {
     const proof = proofCapture(plan);
     if (proof && "reuse" in proof) tasks.push(() => reuse(proof.reuse));
     else if (proof) {
-      // An error page cannot be replaced by a picture of the homepage.
-      const fallback = plan.kind === "broken_pages" ? async () => undefined : () => reuse("mobile");
+      // An error page, or one certain page, cannot be replaced by a picture of the homepage.
+      const fallback = plan.kind === "broken_pages" || deepMeta(plan.kind) !== null ? async () => undefined : () => reuse("mobile");
       if (affordable()) {
         tasks.push(async () => {
           const shot = await capture(provider, cost, proof.take);
@@ -223,13 +236,27 @@ async function finishRun(runId: string, values: { status: "done" | "failed" | "s
       findings: values.findings ?? 0,
       opportunityId: values.opportunityId ?? null,
       costCents: Math.max(0, Math.ceil(values.costCents)),
-      error: values.error?.slice(0, 500) ?? null,
+      error: values.error?.slice(0, 600) ?? null,
       finishedAt: new Date(),
     })
     .where(eq(websiteOpportunityRuns.id, runId));
 }
 
-export type ScanOptions = { trigger: "cron" | "event" | "admin"; provider?: ScreenshotProvider; now?: Date; pitch?: typeof writePitch };
+/** "test": Admin's "Test only". Every kind is looked for, what is found is saved hidden, and the owner is told nothing. */
+export type ScanOptions = { trigger: "cron" | "event" | "admin" | "test"; provider?: ScreenshotProvider; now?: Date; pitch?: typeof writePitch };
+
+/** The most problems a test scan shows: every kind that can be found, so each can be judged. */
+export const MAX_TEST_PROBLEMS = 16;
+
+/** Removes a website's earlier test results, with their pictures: only the newest test is of use. */
+async function clearTests(websiteId: string): Promise<void> {
+  const gone = await db
+    .delete(websiteOpportunities)
+    .where(and(eq(websiteOpportunities.websiteId, websiteId), like(websiteOpportunities.signature, `${TEST_PREFIX}%`)))
+    .returning({ id: websiteOpportunities.id, websiteId: websiteOpportunities.websiteId, evidence: websiteOpportunities.evidence, beforeDesktopPath: websiteOpportunities.beforeDesktopPath, beforeMobilePath: websiteOpportunities.beforeMobilePath, afterPath: websiteOpportunities.afterPath });
+  const pictures = gone.flatMap(picturePathsOf);
+  if (pictures.length > 0) await deleteSiteIntelImages(pictures).catch(() => false);
+}
 
 /** One website, start to finish. Never throws for a website's own problems; records them on the run. */
 export async function scanWebsite(websiteId: string, options: ScanOptions): Promise<{ outcome: RunOutcome; opportunityId?: string; costCents: number }> {
@@ -258,37 +285,49 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
     return { outcome: "no_keys", costCents: 0 };
   }
 
+  const test = options.trigger === "test";
+  const wanted = (kind: OpportunityKind) => test || settings.kinds[kind];
+  const maxProblems = test ? MAX_TEST_PROBLEMS : MAX_PROBLEMS;
+  // Added to the run's note, whatever the outcome (Admin: "Last scans").
+  let speedNote = "";
+  const finish = (values: Parameters<typeof finishRun>[1]) => finishRun(run.id, { ...values, error: [speedNote, values.error].filter(Boolean).join(" | ") || null });
+
   try {
+    if (test) await clearTests(websiteId);
     const { loadSite } = await import("./snapshot");
-    const loaded = await loadSite(websiteId, { now });
+    const loaded = await loadSite(websiteId, { now, deep: new Set<string>(DEEP_KINDS.filter(wanted)) });
     if (!loaded) {
-      await finishRun(run.id, { status: "skipped", outcome: "not_found", costCents: 0 });
+      await finish({ status: "skipped", outcome: "not_found", costCents: 0 });
       return { outcome: "not_found", costCents: 0 };
     }
     const { website, snapshot, articleTitles } = loaded;
+    speedNote = loaded.speedNote ?? "";
     if (!snapshot.homepageHtml && snapshot.pages.length === 0) {
       // Nothing could be read: no screenshots of an error page. It counts as looked at, else a dead website would take a place every day.
-      await finishRun(run.id, { status: "failed", outcome: "unreachable", costCents: 0, error: "The homepage could not be read." });
+      await finish({ status: "failed", outcome: "unreachable", costCents: 0, error: "The homepage could not be read." });
       return { outcome: "unreachable", costCents: 0 };
     }
 
     // Rules, minus kinds switched off, findings already offered (any status), and
     // a kind whose earlier problem is still open or being worked on: a list of
     // services that changed by one name is not a second problem.
-    const saved = await db
-      .select({ signature: websiteOpportunities.signature, kind: websiteOpportunities.kind, status: websiteOpportunities.status })
-      .from(websiteOpportunities)
-      .where(eq(websiteOpportunities.websiteId, websiteId));
+    // A test looks at the website as if for the first time.
+    const saved = test
+      ? []
+      : await db
+          .select({ signature: websiteOpportunities.signature, kind: websiteOpportunities.kind, status: websiteOpportunities.status })
+          .from(websiteOpportunities)
+          .where(and(eq(websiteOpportunities.websiteId, websiteId), notLike(websiteOpportunities.signature, `${TEST_PREFIX}%`)));
     const existing = new Set(saved.map((row) => row.signature));
     const busy = new Set(saved.filter((row) => row.status === "requested" || (RECHECK_STATUSES as readonly string[]).includes(row.status)).map((row) => row.kind));
     const findings = detectFindings(snapshot)
-      .filter((finding) => settings.kinds[finding.kind] && !busy.has(finding.kind) && !existing.has(opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey)))
-      .slice(0, MAX_PROBLEMS);
+      .filter((finding) => wanted(finding.kind) && !busy.has(finding.kind) && !existing.has(opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey)))
+      .slice(0, maxProblems);
     const noCta: Finding = { kind: "no_cta", pageUrl: website.url, weight: 60, evidenceKey: "no_cta", evidence: { decidedFrom: "screenshot" } };
     const allowedKinds: OpportunityKind[] = [...new Set(findings.map((finding) => finding.kind))];
-    if (settings.kinds.no_cta && !busy.has("no_cta") && !existing.has(opportunitySignature(noCta.kind, noCta.pageUrl, noCta.evidenceKey))) allowedKinds.push("no_cta");
+    if (wanted("no_cta") && !busy.has("no_cta") && !existing.has(opportunitySignature(noCta.kind, noCta.pageUrl, noCta.evidenceKey))) allowedKinds.push("no_cta");
     if (allowedKinds.length === 0) {
-      await finishRun(run.id, { status: "done", outcome: "nothing", findings: 0, costCents: 0 });
+      await finish({ status: "done", outcome: "nothing", findings: 0, costCents: 0 });
       return { outcome: "nothing", costCents: 0 };
     }
 
@@ -298,11 +337,11 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       capture(provider, cost, { url: website.url, device: "mobile" }),
     ]);
     if (!desktop.ok) {
-      await finishRun(run.id, { status: "failed", outcome: "no_screenshot", findings: findings.length, costCents: cost.cents, error: desktop.error ?? desktop.reason });
+      await finish({ status: "failed", outcome: "no_screenshot", findings: findings.length, costCents: cost.cents, error: desktop.error ?? desktop.reason });
       return { outcome: "no_screenshot", costCents: cost.cents };
     }
     if (cost.cents + AI_ESTIMATE_CENTS > settings.runCapCents) {
-      await finishRun(run.id, { status: "skipped", outcome: "cost_cap", findings: findings.length, costCents: cost.cents });
+      await finish({ status: "skipped", outcome: "cost_cap", findings: findings.length, costCents: cost.cents });
       return { outcome: "cost_cap", costCents: cost.cents };
     }
 
@@ -314,6 +353,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       brand,
       findings,
       pages: sitePages(snapshot),
+      maxProblems,
       allowedKinds,
       screenshots: {
         desktop: { data: desktop.image, contentType: desktop.contentType },
@@ -334,7 +374,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
     }
     if (!pitched.ok) {
       const outcome: RunOutcome = pitched.reason === "none" ? "nothing" : "ai_unusable";
-      await finishRun(run.id, { status: pitched.reason === "none" ? "done" : "failed", outcome, findings: findings.length, costCents: cost.cents, error: pitched.error ?? null });
+      await finish({ status: pitched.reason === "none" ? "done" : "failed", outcome, findings: findings.length, costCents: cost.cents, error: pitched.error ?? null });
       return { outcome, costCents: cost.cents };
     }
 
@@ -343,15 +383,18 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       .flatMap((pitch) => {
         const finding = findings.find((item) => item.kind === pitch.kind) ?? noCta;
         const spec = withArticleTitles(pitch.preview, articleTitles);
-        if (finding.kind !== "missing_service_pages") return [{ pitch, finding, spec }];
+        if (finding.kind !== "missing_service_pages") {
+          const held = heldFinding(finding, pitched.held);
+          return held ? [{ pitch, finding: held, spec }] : [];
+        }
         // Only services the AI step confirmed against the list of pages are shown to their owner.
         const services = confirmedServices(finding.evidence.services, pitched.withoutPage);
         return services ? [{ pitch, finding: { ...finding, evidence: { ...finding.evidence, services } }, spec }] : [];
       })
       .sort((a, b) => b.finding.weight - a.finding.weight)
-      .slice(0, MAX_PROBLEMS);
+      .slice(0, maxProblems);
     if (problems.length === 0) {
-      await finishRun(run.id, { status: "done", outcome: "nothing", findings: findings.length, costCents: cost.cents });
+      await finish({ status: "done", outcome: "nothing", findings: findings.length, costCents: cost.cents });
       return { outcome: "nothing", costCents: cost.cents };
     }
     const inserted = await db
@@ -362,7 +405,8 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
           organizationId: site.organizationId,
           kind: finding.kind,
           pageUrl: finding.pageUrl,
-          signature: opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey),
+          signature: `${test ? TEST_PREFIX : ""}${opportunitySignature(finding.kind, finding.pageUrl, finding.evidenceKey)}`,
+          suppressed: test,
           evidence: { ...finding.evidence, weight: finding.weight },
           locale,
           headline: pitch.headline,
@@ -382,14 +426,14 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       return row ? [{ ...problem, id: row.id }] : [];
     });
     if (rows.length === 0) {
-      await finishRun(run.id, { status: "done", outcome: "duplicate", findings: findings.length, costCents: cost.cents });
+      await finish({ status: "done", outcome: "duplicate", findings: findings.length, costCents: cost.cents });
       return { outcome: "duplicate", costCents: cost.cents };
     }
 
     // Pictures for the biggest ones: those are emailed. The rest show their facts, and the new section in a frame.
     const copy = improvementsCopy(locale);
     const marker = improvementProofCopy(locale).marker;
-    const pictured = rows.slice(0, EMAILS_PER_SERIES);
+    const pictured = test ? rows : rows.slice(0, EMAILS_PER_SERIES);
     const plain = { desktop, mobile: mobile.ok ? mobile : null };
     const pictures = await problemPictures({
       provider,
@@ -423,12 +467,12 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
         .where(eq(websiteOpportunities.id, row.id));
     }
     if (incomplete.length > 0) console.error("[opportunities] scan incomplete", websiteId, incomplete);
-    await finishRun(run.id, { status: "done", outcome: "found", findings: rows.length, opportunityId: rows[0].id, costCents: cost.cents, error: incomplete.join(" | ") || null });
-    await deliver(rows.map((row) => row.id)).catch((error) => console.error("[opportunities] delivery failed", error));
+    await finish({ status: "done", outcome: "found", findings: rows.length, opportunityId: rows[0].id, costCents: cost.cents, error: incomplete.join(" | ") || null });
+    if (!test) await deliver(rows.map((row) => row.id)).catch((error) => console.error("[opportunities] delivery failed", error));
     return { outcome: "found", opportunityId: rows[0].id, costCents: cost.cents };
   } catch (error) {
     const message = error instanceof Error ? error.message : "Run failed";
-    await finishRun(run.id, { status: "failed", outcome: "ai_unusable", costCents: cost.cents, error: message }).catch(() => undefined);
+    await finish({ status: "failed", outcome: "ai_unusable", costCents: cost.cents, error: message }).catch(() => undefined);
     throw error;
   }
 }
@@ -471,9 +515,10 @@ export async function deliver(opportunityIds: string[], now = new Date()): Promi
  * A run that counts as "looked at" (pacing) and against the daily limit:
  * finished or still going, and a skipped run that had already paid for
  * screenshots (the cost cap stopped it) - else it would be picked again
- * every day, paying again each time.
+ * every day, paying again each time. A test scan never counts: the website's
+ * own first scan is still to come.
  */
-const COUNTED_RUN = sql.raw(`(r.status in ('running', 'done', 'failed') or (r.status = 'skipped' and r.cost_cents > 0))`);
+const COUNTED_RUN = sql.raw(`(r.trigger <> 'test' and (r.status in ('running', 'done', 'failed') or (r.status = 'skipped' and r.cost_cents > 0)))`);
 
 /** The most websites read per day for today's picks. */
 const CANDIDATE_LIMIT = 500;
@@ -506,7 +551,7 @@ export function candidatesQuery(now: Date, minAgeDays: number, limit: number) {
       createdAt: websites.createdAt,
       plan: planSql(websites.id).as("plan"),
       lastRunAt: sql<Date | null>`(select max(r.started_at) from website_opportunity_runs r where r.website_id = ${websiteId} and ${COUNTED_RUN})`.as("last_run_at"),
-      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websiteId})`.as("last_opportunity_at"),
+      lastOpportunityAt: sql<Date | null>`(select max(o.detected_at) from website_opportunities o where o.website_id = ${websiteId} and o.signature not like ${`${TEST_PREFIX}%`})`.as("last_opportunity_at"),
       optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websiteId}::text and cs.value > 0)`.as("opted_out"),
     })
     .from(websites)
@@ -631,6 +676,7 @@ export async function dueForRecheck(now = new Date(), limit = 25): Promise<strin
     .where(
       and(
         inArray(websiteOpportunities.status, [...RECHECK_STATUSES]),
+        notLike(websiteOpportunities.signature, `${TEST_PREFIX}%`),
         or(lt(websiteOpportunities.lastCheckedAt, monthAgo), and(sql`${websiteOpportunities.lastCheckedAt} is null`, lt(websiteOpportunities.detectedAt, monthAgo))),
       ),
     )
@@ -659,7 +705,8 @@ export async function recheckOne(opportunityId: string, now = new Date()): Promi
     return "undecidable";
   }
   const { loadSite } = await import("./snapshot");
-  const loaded = await loadSite(row.websiteId, { now, pageSpeed: row.kind === "slow_mobile" }).catch(() => null);
+  const deep = deepMeta(row.kind) === null ? undefined : new Set([row.kind]);
+  const loaded = await loadSite(row.websiteId, { now, pageSpeed: row.kind === "slow_mobile", deep }).catch(() => null);
   // Without the homepage (or, for speed, PageSpeed) nothing can be said; try again next month.
   if (!loaded?.snapshot.homepageHtml || (row.kind === "slow_mobile" && !loaded.snapshot.pageSpeed)) {
     await checked();
