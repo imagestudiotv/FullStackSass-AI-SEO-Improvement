@@ -4,12 +4,17 @@ import { LOCALES } from "@/lib/i18n/config";
 import { pluralForm } from "@/lib/i18n/format";
 import { IMPROVEMENT_PROOF_COPY, improvementProofCopy } from "@/lib/i18n/improvement-proof";
 
+import { isDeepKind, type DeepKind } from "./deep/kinds";
 import { CHECK_IDS, GOOD_SECONDS, PHONE_PROBLEMS, proofOf, proofText, type Proof } from "./proof";
 import { OPPORTUNITY_KINDS, type OpportunityKind } from "./shared";
 
 /** The proof of a problem (15 Dec): read from stored evidence, said in six languages. */
 
-const EVIDENCE: Record<OpportunityKind, Record<string, unknown>> = {
+/** The basic kinds; a deeper check proves its own in its step's tests. */
+type BasicKind = Exclude<OpportunityKind, DeepKind>;
+const BASIC_KINDS = OPPORTUNITY_KINDS.filter((kind): kind is BasicKind => !isDeepKind(kind));
+
+const EVIDENCE: Record<BasicKind, Record<string, unknown>> = {
   no_blog: { blogLink: false, posts: 0, blogPagesCrawled: 0 },
   stale_blog: { lastPostAt: "2026-03-12T00:00:00.000Z", daysSinceLastPost: 275, posts: 4 },
   no_contact: { contactForm: false, phoneLinks: 0, whatsapp: false, emailLinks: 0, contactPage: null },
@@ -27,7 +32,7 @@ const EVIDENCE: Record<OpportunityKind, Record<string, unknown>> = {
 
 describe("proofOf", () => {
   it("has a proof for every kind, said in plain sentences in every language", () => {
-    for (const kind of OPPORTUNITY_KINDS) {
+    for (const kind of BASIC_KINDS) {
       const proof = proofOf(kind, EVIDENCE[kind]);
       expect(proof, kind).not.toBeNull();
       for (const locale of LOCALES) {
