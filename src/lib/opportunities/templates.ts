@@ -219,9 +219,11 @@ function rgpSpot(placement){
   return {parent:main,before:main.firstElementChild?main.firstElementChild.nextSibling:null};
 }
 function rgpShow(el){
-  var vh=window.innerHeight||800;
-  if(el.getBoundingClientRect().height<vh*0.75){el.scrollIntoView({block:'center'});return;}
-  el.scrollIntoView({block:'start'});window.scrollBy(0,-Math.round(vh*0.1));
+  var vh=window.innerHeight||800;var r=el.getBoundingClientRect();var tall=r.height>=vh*0.75;
+  var top=Math.max(0,Math.round((window.pageYOffset||0)+r.top-(tall?vh*0.1:(vh-r.height)/2)));
+  try{document.documentElement.style.scrollBehavior='auto';}catch(e){}
+  window.scrollTo({top:top,left:0,behavior:'instant'});
+  if(Math.abs((window.pageYOffset||0)-top)>40){el.scrollIntoView({block:tall?'start':'center',behavior:'instant'});}
 }`;
 
 /**

@@ -390,4 +390,11 @@ describe("the injected section on a phone (15 Dec)", () => {
     expect(() => new Function(inject)).not.toThrow();
     expect(() => new Function(mark)).not.toThrow();
   });
+
+  it("scrolls once, instantly: a smooth-scrolling site kept the phone picture at the top (imagestudio, 15 Dec)", () => {
+    const inject = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    expect(inject).toContain("behavior:'instant'");
+    expect(inject).toContain("scrollBehavior='auto'");
+    expect(inject).not.toContain("scrollBy(");
+  });
 });
