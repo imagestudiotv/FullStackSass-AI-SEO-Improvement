@@ -23,7 +23,7 @@ import { planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
 import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
 import { imageToken, RENDER_TTL_SECONDS, renderToken } from "./tokens";
-import { improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, RECHECK_STATUSES, type OpportunityKind } from "./shared";
+import { afterMobilePathOf, improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, RECHECK_STATUSES, type OpportunityKind } from "./shared";
 import { optOutKey } from "./settings";
 
 /**
@@ -240,23 +240,39 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
     const copy = improvementsCopy(locale);
     const device: Device = MOBILE_KINDS.includes(finding.kind) ? "mobile" : "desktop";
     const plainDesktop = await store(websiteId, inserted.id, "desktop", desktop);
-    const plainMobile = mobile.ok ? await store(websiteId, inserted.id, "mobile", mobile) : null;
+    // A desktop finding's phone "before" is the MARKED phone picture (below); the plain one is kept only when that fails.
+    const plainMobile = mobile.ok && device === "mobile" ? await store(websiteId, inserted.id, "mobile", mobile) : null;
     let before = device === "mobile" ? plainMobile : plainDesktop;
     let after: string | null = null;
+    let phoneBefore: string | null = null;
+    let phoneAfter: string | null = null;
     // Why a picture is missing, kept on the run (Admin -> Website opportunities):
     // without it a failed capture is silent and only the fallback shows.
     const pictureProblems: string[] = [];
     if (cost.cents + 2 * provider.centsPerCapture <= settings.runCapCents) {
       const marker = format(copy.page.marker, { thing: copy.kinds[finding.kind] });
-      const [marked, injected] = await Promise.all([
-        capture(provider, cost, { url: website.url, device, scripts: markerScript(spec, marker, brand.primary) }),
-        capture(provider, cost, { url: website.url, device, scripts: injectionScript(spec, brand, copy.page.ribbon) }),
+      const markerScriptText = markerScript(spec, marker, brand.primary);
+      const injectScriptText = injectionScript(spec, brand, copy.page.ribbon);
+      // A desktop finding is also shown on a phone (15 Dec): the same two captures at 390x844, in parallel,
+      // so the "On a phone" view compares a phone "before" with a phone "after", never the desktop one.
+      const phoneToo = device === "desktop" && cost.cents + 4 * provider.centsPerCapture <= settings.runCapCents;
+      if (device === "desktop" && !phoneToo) pictureProblems.push("phone: skipped, run cost cap");
+      const [marked, injected, markedPhone, injectedPhone] = await Promise.all([
+        capture(provider, cost, { url: website.url, device, scripts: markerScriptText }),
+        capture(provider, cost, { url: website.url, device, scripts: injectScriptText }),
+        phoneToo ? capture(provider, cost, { url: website.url, device: "mobile", scripts: markerScriptText }) : null,
+        phoneToo ? capture(provider, cost, { url: website.url, device: "mobile", scripts: injectScriptText }) : null,
       ]);
       if (marked.ok) before = (await store(websiteId, inserted.id, "before", marked)) ?? before;
       else pictureProblems.push(`before: ${captureError(marked)}`);
       if (injected.ok) after = await store(websiteId, inserted.id, "after", injected);
       else pictureProblems.push(`after: ${captureError(injected)}`);
+      if (markedPhone?.ok) phoneBefore = await store(websiteId, inserted.id, "before-mobile", markedPhone);
+      else if (markedPhone) pictureProblems.push(`before, phone: ${captureError(markedPhone)}`);
+      if (injectedPhone?.ok) phoneAfter = await store(websiteId, inserted.id, "after-mobile", injectedPhone);
+      else if (injectedPhone) pictureProblems.push(`after, phone: ${captureError(injectedPhone)}`);
     }
+    if (device === "desktop" && !phoneBefore && mobile.ok) phoneBefore = await store(websiteId, inserted.id, "mobile", mobile);
     if (!after && cost.cents + provider.centsPerCapture <= settings.runCapCents) {
       // The fallback: the section on its own page, served by a short-lived signed link.
       const expires = Math.floor(now.getTime() / 1000) + RENDER_TTL_SECONDS;
@@ -273,8 +289,10 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       .update(websiteOpportunities)
       .set({
         beforeDesktopPath: device === "mobile" ? plainDesktop : before,
-        beforeMobilePath: device === "mobile" ? before : plainMobile,
+        beforeMobilePath: device === "mobile" ? before : phoneBefore,
         afterPath: after,
+        // No column for the phone "after" (no migration, 15 Dec): it rides in evidence, read by afterMobilePathOf.
+        ...(phoneAfter ? { evidence: { ...finding.evidence, weight: finding.weight, afterMobilePath: phoneAfter } } : {}),
         status: "ready",
         readyAt: new Date(),
         updatedAt: new Date(),
@@ -452,8 +470,15 @@ export async function housekeeping(now = new Date()): Promise<{ woken: number; e
   const abandoned = await db
     .delete(websiteOpportunities)
     .where(and(eq(websiteOpportunities.status, "detected"), lt(websiteOpportunities.detectedAt, new Date(now.getTime() - ABANDONED_AFTER_MS))))
-    .returning({ desktop: websiteOpportunities.beforeDesktopPath, mobile: websiteOpportunities.beforeMobilePath, after: websiteOpportunities.afterPath });
-  const pictures = abandoned.flatMap((row) => [row.desktop, row.mobile, row.after]).filter((path): path is string => Boolean(path));
+    .returning({
+      id: websiteOpportunities.id,
+      websiteId: websiteOpportunities.websiteId,
+      evidence: websiteOpportunities.evidence,
+      desktop: websiteOpportunities.beforeDesktopPath,
+      mobile: websiteOpportunities.beforeMobilePath,
+      after: websiteOpportunities.afterPath,
+    });
+  const pictures = abandoned.flatMap((row) => [row.desktop, row.mobile, row.after, afterMobilePathOf(row)]).filter((path): path is string => Boolean(path));
   if (pictures.length) await deleteSiteIntelImages(pictures).catch(() => false);
   return { woken: woken.length, expired: expired.length, abandoned: abandoned.length };
 }

@@ -16,6 +16,7 @@ import { readSiteIntelImage } from "@/lib/site-intel/storage";
 
 import { optOutKey, SETTING_PREFIX, settingsFromRows, type OpportunitySettings } from "./settings";
 import {
+  afterMobilePathOf,
   isOpportunityKind,
   isOpportunityStatus,
   KIND_FOCUS,
@@ -88,6 +89,7 @@ export function toView(row: Row, settings: OpportunitySettings): OpportunityView
     before: row.beforeDesktopPath ? opportunityImageHref(row.id, "before") : null,
     beforeMobile: row.beforeMobilePath ? opportunityImageHref(row.id, "before_mobile") : null,
     after: row.afterPath ? opportunityImageHref(row.id, "after") : null,
+    afterMobile: afterMobilePathOf(row) ? opportunityImageHref(row.id, "after_mobile") : null,
     projectId: row.projectId,
     detectedAt: row.readyAt ?? row.detectedAt,
     price: settings.prices[kind],

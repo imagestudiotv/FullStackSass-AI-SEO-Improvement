@@ -21,7 +21,7 @@ import {
   type Funnel,
 } from "./service";
 import { daysKey, DAILY_LIMIT_KEY, ENABLED_KEY, kindKey, MAX_DAILY_LIMIT, MAX_DAYS, MAX_PRICE_EUROS, MAX_RUN_CAP_CENTS, priceKey, RUN_CAP_KEY, type OpportunitySettings } from "./settings";
-import { isOpportunityKind } from "./shared";
+import { afterMobilePathOf, isOpportunityKind } from "./shared";
 
 /**
  * Admin -> Website opportunities: the list, the funnel, the switches and
@@ -74,7 +74,7 @@ export async function regenerateOpportunity(id: string): Promise<Result> {
   await audit(admin.email, "opportunity.regenerated", row.id, `Regenerated a ${row.kind} opportunity`, { websiteId: row.websiteId, kind: row.kind, headline: row.headline }, row.organizationId);
   const removed = await removeForRegenerate(row.id);
   if (!removed) return { ok: false, error: "That opportunity no longer exists." };
-  await deleteSiteIntelImages([row.beforeDesktopPath, row.beforeMobilePath, row.afterPath].filter((path): path is string => Boolean(path))).catch(() => false);
+  await deleteSiteIntelImages([row.beforeDesktopPath, row.beforeMobilePath, row.afterPath, afterMobilePathOf(row)].filter((path): path is string => Boolean(path))).catch(() => false);
   await queueJob({ name: "opportunities/website.scan", data: { websiteId: row.websiteId, trigger: "admin" } });
   revalidatePath(PATH);
   return { ok: true };
