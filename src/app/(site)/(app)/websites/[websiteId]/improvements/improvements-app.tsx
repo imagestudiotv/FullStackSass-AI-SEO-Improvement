@@ -206,8 +206,16 @@ function Detail({
             </div>
           ) : null}
           <div className={cn(device === "mobile" && "mx-auto max-w-[340px]")}>
+            {/* The other device's pair loads now, so the switch is instant (it showed the last device's picture, squeezed, while loading). */}
+            {showToggle
+              ? Object.values(picturePair(opportunity, device === "mobile" ? "desktop" : "mobile"))
+                  .filter((src): src is string => Boolean(src))
+                  // eslint-disable-next-line @next/next/no-img-element -- a signed, short-lived picture, preloaded only
+                  .map((src) => <img key={src} src={src} alt="" hidden aria-hidden="true" data-preload-picture="" />)
+              : null}
             {before && after ? (
               <CompareSlider
+                key={device}
                 before={before}
                 after={after}
                 beforeLabel={p.beforeLabel}
