@@ -28,9 +28,9 @@ const html = ({ title, description, menu = [], body = "", footer = [], words = 2
   `<html lang="${lang}"><head>${title === undefined ? "" : `<title>${title}</title>`}${description === undefined ? "" : `<meta name="description" content="${description}">`}${head}</head><body><header><nav>${list(menu)}</nav></header><main>${body}<p>${text(words, seed)}</p></main><footer>${list(footer)}</footer></body></html>`;
 const page = (path: string, doc: Doc = {}): PageFacts => readPage(html({ title: `A good long title for ${path} in Rome | Rossi`, description: `About ${path}`, ...doc }, path.replace(/\W/g, "")), new URL(path, HOME).toString());
 
-const links = (over: Partial<LinkCheck> = {}): LinkCheck => ({ broken: [], checked: 0, finished: true, leadsTo: {}, answered: [], pages: [], ...over });
-const site = (pages: PageFacts[], over: { deep?: Partial<DeepSite>; homepageHtml?: string | null; statuses?: { url: string; statusCode: number }[] } = {}) =>
-  ({ homepageUrl: HOME, homepageHtml: over.homepageHtml === undefined ? "<html><body><nav></nav></body></html>" : over.homepageHtml, pages: (over.statuses ?? []).map((item) => ({ ...item, title: null, h1: null })), deep: { pages, complete: true, ...over.deep } }) as unknown as SiteSnapshot & { deep: DeepSite };
+const links = (over: Partial<LinkCheck> = {}): LinkCheck => ({ broken: [], checked: 0, finished: true, leadsTo: {}, answered: [], pages: [], blog: { state: "none", index: [], articles: [] }, ...over });
+const site = (pages: PageFacts[], over: { deep?: Partial<DeepSite>; homepageHtml?: string | null; statuses?: { url: string; statusCode: number }[]; blogUrl?: string; posts?: string[] } = {}) =>
+  ({ homepageUrl: HOME, homepageHtml: over.homepageHtml === undefined ? "<html><body><nav></nav></body></html>" : over.homepageHtml, pages: (over.statuses ?? []).map((item) => ({ ...item, title: null, h1: null })), posts: (over.posts ?? []).map((url) => ({ url, publishedAt: null })), sitemap: [], website: { blogUrl: over.blogUrl ?? null }, deep: { pages, complete: true, ...over.deep } }) as unknown as SiteSnapshot & { deep: DeepSite };
 const facts = (finding: Finding | null) => finding?.evidence as unknown as FactsEvidence | undefined;
 const rows = (finding: Finding | null) => facts(finding)?.rows.map((row) => [row.url ? new URL(row.url).pathname : row.detail ?? row.text, row.note]) ?? [];
 
@@ -179,6 +179,47 @@ describe("hidden_pages", () => {
     expect(rows(check([...main(), drone, page("/it/film", { lang: "it", menu: ["/drone"] })]))).toEqual([["/drone", "hidden_no_link"]]);
   });
 
+  describe("the blog, whose articles may have a menu of their own", () => {
+    const article = (n: number, doc: Doc = {}) => page(`/blog/a${n}`, { menu: MENU, ...doc });
+    const withBlog = (articles: PageFacts[], index: PageFacts[] = [page("/blog", { menu: MENU })]) => ({ deep: { links: links({ blog: { state: "read" as const, index, articles } }) } });
+    const own = { menu: [...MENU, "/drone"] };
+
+    it("says so when only the articles' menu leads to the page", () => {
+      const found = check([...main(), drone], withBlog([article(1, own), article(2, own), article(3, own)]));
+      // Ten main pages, the blog's index and three articles.
+      expect(facts(found)?.rows).toEqual([{ text: drone.title, detail: "/drone", note: "hidden_articles_only", values: { pages: 14 } }]);
+      const one = check([...main({ "/weddings": { body: list(["/drone"]) } }), drone], withBlog([article(1, own), article(2, own)]));
+      expect(facts(one)?.rows[0]).toMatchObject({ note: "hidden_one_link_and_articles", values: { pages: 13, page: "/weddings" } });
+      const two = check([...main({ "/weddings": { body: list(["/drone"]) }, "/films": { body: list(["/drone"]) } }), drone], withBlog([article(1, own)]));
+      expect(facts(two)?.rows[0]).toMatchObject({ note: "hidden_two_links_and_articles", values: { page: "/weddings", other: "/films" } });
+    });
+
+    it("stays quiet when an article's text or footer, the blog's index, or only some menus lead to it", () => {
+      const pages = [...main(), drone];
+      expect(check(pages, withBlog([article(1, { body: list(["/drone"]) }), article(2)]))).toBeNull();
+      expect(check(pages, withBlog([article(1, { footer: ["/drone"] }), article(2)]))).toBeNull();
+      expect(check(pages, withBlog([article(1, own), article(2)]))).toBeNull();
+      expect(check(pages, withBlog([article(1, own)], [page("/blog", own)]))).toBeNull();
+    });
+
+    it("stays quiet when there is a blog and no article could be read", () => {
+      const pages = [...main(), drone];
+      const unread = { deep: { links: links({ blog: { state: "unread", index: [page("/blog")], articles: [] } }) } };
+      expect(check(pages, unread)).toBeNull();
+      expect(judgeHidden(site(pages, unread))).toBe(false);
+      // Known from the sitemap, WordPress or the profile only: not seen on any page, so not read either.
+      expect(check(pages, { blogUrl: `${HOME}blog` })).toBeNull();
+      expect(check(pages, { posts: [`${HOME}blog/a1`] })).toBeNull();
+      // Posts with an address like any page are among the main pages.
+      expect(check([...pages, page("/a-post", { menu: MENU })], { posts: [`${HOME}a-post`] })).not.toBeNull();
+    });
+
+    it("needs no blog", () => {
+      expect(rows(check([...main(), drone]))).toEqual([["/drone", "hidden_no_link"]]);
+      expect(rows(check([...main(), drone], withBlog([article(1), article(2)])))).toEqual([["/drone", "hidden_no_link"]]);
+    });
+  });
+
   it("is judged gone only with every link answered", () => {
     const pages = main();
     expect(judgeHidden(site(pages, { deep: { links: links() } }))).toBe(true);
@@ -247,8 +288,10 @@ describe("collectStep1", () => {
     };
     return { ask, asked };
   };
-  const run = async (pages: PageFacts[], ask: Ask, options: { ms?: number; limit?: number } = {}) => (await collectStep1(input(pages), { ask, pauseMs: 0, ...options })).links!;
+  const run = async (pages: PageFacts[], ask: Ask, options: { ms?: number; limit?: number } = {}, kinds = ALL) => (await collectStep1(input(pages, kinds), { ask, pauseMs: 0, ...options })).links!;
   const home = (body: string) => page("/", { body });
+  /** Without the blog's sample, which hidden_pages alone needs. */
+  const LINKS_ONLY = new Set(["broken_links"]);
 
   it("does nothing when neither kind is wanted", async () => {
     const { ask, asked } = server({});
@@ -269,7 +312,7 @@ describe("collectStep1", () => {
 
   it("asks shortly for posts and files, and in full when the server refuses the short question", async () => {
     const { ask, asked } = server({ "/blog/a": [200], "/price.pdf": [405, 200], "/blog/b": [404, 200] });
-    const found = await run([home(list(["/blog/a", "/price.pdf", "/blog/b"]))], ask);
+    const found = await run([home(list(["/blog/a", "/price.pdf", "/blog/b"]))], ask, {}, LINKS_ONLY);
     expect(asked.sort()).toEqual(["GET /blog/b", "GET /price.pdf", "HEAD /blog/a", "HEAD /blog/b", "HEAD /price.pdf"]);
     expect(found).toMatchObject({ broken: [], finished: true, checked: 3 });
   });
@@ -297,10 +340,45 @@ describe("collectStep1", () => {
     expect(found.pages.map((item) => item.path).sort()).toEqual(["/es/film", "/new", "/seven"]);
   });
 
+  describe("the blog's sample", () => {
+    const blogHome = home(list(["/blog", "/blog/a1", "/blog/category/x", "/blog/page/2", "/blog/photo.jpg", "/it/blog/uno", "/cart"]));
+    const index = { status: 200, html: html({ title: "Blog", body: list(["/blog/a2", "/blog/a3", "/blog/a4", "/blog/a5"]) }) };
+    const post = { status: 200, html: html({ title: "Post", menu: ["/drone"], body: list(["/blog/gone"]) }) };
+    const posts = { "/blog/a1": [post], "/blog/a2": [post], "/blog/a3": [post], "/blog/a4": [post], "/blog/a5": [post] };
+
+    it("reads the index and three articles of the same language, for this rule only", async () => {
+      const { ask, asked } = server({ "/blog": [index], ...posts, "/blog/gone": [404] });
+      const found = await run([blogHome], ask);
+      expect(found.blog.state).toBe("read");
+      expect(found.blog.index.map((item) => item.path)).toEqual(["/blog"]);
+      expect(found.blog.articles.map((item) => item.path)).toEqual(["/blog/a1", "/blog/a5", "/blog/a3"]);
+      expect(asked.slice(0, 4)).toEqual(["GET /blog", "GET /blog/a1", "GET /blog/a5", "GET /blog/a3"]);
+      expect(asked.join(" ")).not.toMatch(/cart|GET \/blog\/(category|page|photo)/);
+      // The articles are no main pages, and their links are not the link check's business.
+      expect(found.pages.map((item) => item.path)).toEqual(["/drone"]);
+      expect(found.broken).toEqual([]);
+    });
+
+    it("says when no article could be opened, after six tries", async () => {
+      const { ask, asked } = server({ "/blog": [index], ...Object.fromEntries(Object.keys(posts).map((path) => [path, [403]])) });
+      expect((await run([blogHome], ask)).blog).toMatchObject({ state: "unread", articles: [] });
+      expect(asked.filter((line) => /^GET \/blog\/a/.test(line)).length).toBeLessThanOrEqual(12);
+    });
+
+    it("opens nothing without a blog, or when only broken links are wanted", async () => {
+      const none = server({});
+      expect((await run([home(list(["/film"]))], none.ask)).blog.state).toBe("none");
+      const { ask, asked } = server({ "/blog": [index], ...posts });
+      const { links: found } = await collectStep1(input([blogHome], new Set(["broken_links"])), { ask, pauseMs: 0 });
+      expect(found?.blog.state).toBe("none");
+      expect(asked).not.toContain("GET /blog");
+    });
+  });
+
   it("stops at its limits: addresses, time, at most four at once", async () => {
     const many = [home(list(Array.from({ length: 30 }, (_, i) => `/blog/p${i}`)))];
     const { ask, asked } = server({});
-    expect(await run(many, ask, { limit: 10 })).toMatchObject({ checked: 10, finished: true });
+    expect(await run(many, ask, { limit: 10 }, LINKS_ONLY)).toMatchObject({ checked: 10, finished: true });
     expect(asked).toHaveLength(10);
 
     let now = 0;
@@ -312,7 +390,7 @@ describe("collectStep1", () => {
       return { url, status: 200, html: "" };
     };
     const started = Date.now();
-    const cut = await run(many, slow, { ms: 150 });
+    const cut = await run(many, slow, { ms: 150 }, LINKS_ONLY);
     expect(Date.now() - started).toBeLessThan(1_000);
     expect(cut.finished).toBe(false);
     expect(cut.checked).toBeLessThan(30);
@@ -354,7 +432,7 @@ describe("the words", () => {
 
   it("has every note the rules use, and tells the AI step about every kind", () => {
     const base = ["title_same", "description_same", "title_general_description_same"];
-    const used = ["title_home", "title_general", "title_general_no_description", ...base, ...base.map((key) => `${key}_more`), "description_none", "hidden_no_link", "hidden_one_link", "hidden_two_links", "broken_link", "broken_link_more"];
+    const used = ["title_home", "title_general", "title_general_no_description", ...base, ...base.map((key) => `${key}_more`), "description_none", "hidden_no_link", "hidden_one_link", "hidden_two_links", "hidden_articles_only", "hidden_one_link_and_articles", "hidden_two_links_and_articles", "broken_link", "broken_link_more"];
     expect(Object.keys(STEP1_COPY.en.notes).sort()).toEqual([...used].sort());
     for (const kind of STEP1_KINDS) {
       expect(STEP1_NOTES[kind]?.write, kind).toBeTruthy();

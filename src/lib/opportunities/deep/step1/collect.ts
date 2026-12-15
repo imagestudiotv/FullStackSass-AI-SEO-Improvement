@@ -22,7 +22,15 @@ export type LinkCheck = {
   answered: string[];
   /** More main pages, read on the way (other languages, past the main reading's limit): their links count too. */
   pages: PageFacts[];
+  /** The blog or news part in the homepage's language, which often has a menu of its own. Read for hidden_pages only. */
+  blog: BlogSample;
 };
+
+/**
+ * "none": the pages read link to no blog. "unread": they do, and no article
+ * could be opened, so nothing is known of what the articles link to.
+ */
+export type BlogSample = { state: "none" | "unread" | "read"; index: PageFacts[]; articles: PageFacts[] };
 
 /** What step 1 needs beyond the pages themselves. */
 export type Step1Data = { links?: LinkCheck };
@@ -39,6 +47,9 @@ const REQUEST_MS = 12_000;
 const PAUSE_MS = 4_000;
 /** Links looked at a second time, at most. */
 const MAX_SUSPECTS = 24;
+/** Articles read of the blog, and opened at most to find them. */
+const ARTICLES = 3;
+const MAX_ARTICLES_ASKED = 6;
 /** So many "gone" among the links asked for says the website turns robots away, not that its links are broken. */
 const DOUBTFUL = { atLeast: 10, share: 0.6 };
 
@@ -61,6 +72,11 @@ const ask: Ask = async (url, method, timeoutMs) => {
     return null;
   }
 };
+
+/** Posts and their index, which the main pages' reading leaves out (read.ts); the archives by tag, author or number are neither. */
+const BLOG = /\/(blog|posts?|editorial|news|articles?|articoli|notizie|noticias|actualites|aktuelles|stiri|magazine|journal|insights)(\/|$)|\/\d{4}\/\d{2}\//i;
+const BLOG_INDEX = /\/(blog|posts?|editorial|news|articles?|articoli|notizie|noticias|actualites|aktuelles|stiri|magazine|journal|insights)\/?$/i;
+const NO_POST = /\/(tags?|category|categoria|categorie|authors?|autore|autor|auteur|feed|page|search)(\/|$)|\.[a-z0-9]{2,5}$/i;
 
 const gone = (status: number): status is 404 | 410 => status === 404 || status === 410;
 /** Says nothing about the link today: asked again next month. */
@@ -112,7 +128,10 @@ async function checkLinks(input: CollectInput, options: { ask?: Ask; ms?: number
       queues[rank(link)].push({ id, url: link.url, page: isMainPage(link.url) });
     }
   };
+  const blog: BlogSample = input.kinds.has("hidden_pages") ? await readBlog() : { state: "none", index: [], articles: [] };
   input.pages.forEach(add);
+  // An article's menu may name a page by an old address: where that leads must be known too.
+  for (const article of blog.articles) add({ ...article, links: article.links.filter((link) => link.place === "menu") });
   const next = () => queues.find((queue) => queue.length > 0)?.shift();
 
   const firstRoundEnds = started + ms * FIRST_ROUND;
@@ -164,7 +183,40 @@ async function checkLinks(input: CollectInput, options: { ask?: Ask; ms?: number
   const broken = input.kinds.has("broken_links") ? await secondLook() : [];
   // A link that is gone is no way to another page: for hidden pages that is an answer.
   for (const { id } of suspects) answered.add(id);
-  return { broken, checked, finished, leadsTo, answered: [...answered], pages: extra };
+  return { broken, checked, finished, leadsTo, answered: [...answered], pages: extra, blog };
+
+  /** The blog's index and a few articles, in the homepage's language. Before the links, so that a slow website does not cost it. */
+  async function readBlog(): Promise<BlogSample> {
+    const posts = new Map<string, string>();
+    const indexes = new Map<string, string>();
+    const collect = (page: PageFacts) => {
+      for (const link of page.links) {
+        const path = new URL(link.url).pathname;
+        if (!worthAsking(link) || isMainPage(link.url) || !BLOG.test(path) || NO_POST.test(path) || (languagePrefix(path) ?? language) !== language) continue;
+        (BLOG_INDEX.test(path) ? indexes : posts).set(link.key, link.url);
+      }
+    };
+    input.pages.filter((page) => languageOf(page, home) === language).forEach(collect);
+    if (posts.size === 0 && indexes.size === 0) return { state: "none", index: [], articles: [] };
+    const open = async (url: string): Promise<PageFacts | null> => {
+      const answer = await request(url, "GET", Math.min(REQUEST_MS, Math.max(1_000, stopAt - Date.now()))).catch(() => null);
+      if (!answer || answer.status !== 200 || !answer.html || !sameSite(answer.url, home.url)) return null;
+      known.add(pageKey(url));
+      answered.add(pageKey(url));
+      return { ...readPage(answer.html, answer.url), text: "" };
+    };
+    // The shortest address is the blog itself, not one of its parts.
+    const [first] = [...indexes.values()].sort((a, b) => a.length - b.length);
+    const index = first ? await open(first) : null;
+    if (index) collect(index);
+    const list = [...posts.values()];
+    // From the newest to the oldest at hand: a menu may have changed in between.
+    const spread = [0, list.length - 1, Math.floor(list.length / 2), ...list.keys()];
+    const queue = [...new Set(spread)].filter((at) => at >= 0).map((at) => list[at]).slice(0, MAX_ARTICLES_ASKED);
+    const articles: PageFacts[] = [];
+    while (queue.length > 0 && articles.length < ARTICLES) articles.push(...(await Promise.all(queue.splice(0, ARTICLES - articles.length).map(open))).filter((page): page is PageFacts => page !== null));
+    return { state: list.length > 0 ? (articles.length > 0 ? "read" : "unread") : index ? "read" : "unread", index: index ? [index] : [], articles };
+  }
 
   async function secondLook(): Promise<BrokenLink[]> {
     if (suspects.length === 0) return [];
