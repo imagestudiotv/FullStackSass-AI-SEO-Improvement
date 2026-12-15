@@ -36,6 +36,10 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_link: "This link on {page} leads to {target}, which shows an error page.",
       broken_link_more: "This link on {page} and {count} more page leads to {target}, which shows an error page.|This link on {page} and {count} more pages leads to {target}, which shows an error page.",
     },
+    brief: {
+      broken_link: "“{text}” leads to {target}",
+      broken_link_on: "“{text}” on {page} leads to {target}",
+    },
   },
   es: {
     kinds: {
@@ -67,6 +71,10 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       hidden_two_links_and_articles: "Su página de inicio, su menú y su pie de página no llevan aquí. De las {pages} páginas que revisamos, solo {page}, {other} y el menú de los artículos de su blog llevan a ella. Las que no revisamos también pueden enlazarla.",
       broken_link: "Este enlace en {page} lleva a {target}, que muestra una página de error.",
       broken_link_more: "Este enlace en {page} y en {count} página más lleva a {target}, que muestra una página de error.|Este enlace en {page} y en {count} páginas más lleva a {target}, que muestra una página de error.",
+    },
+    brief: {
+      broken_link: "«{text}» lleva a {target}",
+      broken_link_on: "«{text}» en {page} lleva a {target}",
     },
   },
   fr: {
@@ -100,6 +108,10 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_link: "Ce lien sur {page} mène à {target}, qui affiche une page d’erreur.",
       broken_link_more: "Ce lien sur {page} et {count} autre page mène à {target}, qui affiche une page d’erreur.|Ce lien sur {page} et {count} autres pages mène à {target}, qui affiche une page d’erreur.",
     },
+    brief: {
+      broken_link: "« {text} » mène à {target}",
+      broken_link_on: "« {text} » sur {page} mène à {target}",
+    },
   },
   it: {
     kinds: {
@@ -131,6 +143,10 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       hidden_two_links_and_articles: "La Sua pagina iniziale, il suo menu e il suo piè di pagina non portano qui. Delle {pages} pagine che abbiamo controllato, solo {page}, {other} e il menu degli articoli del Suo blog portano a questa. Anche quelle che non abbiamo controllato possono avere un link.",
       broken_link: "Questo link su {page} porta a {target}, che mostra una pagina di errore.",
       broken_link_more: "Questo link su {page} e su {count} altra pagina porta a {target}, che mostra una pagina di errore.|Questo link su {page} e su altre {count} pagine porta a {target}, che mostra una pagina di errore.",
+    },
+    brief: {
+      broken_link: "«{text}» porta a {target}",
+      broken_link_on: "«{text}» su {page} porta a {target}",
     },
   },
   de: {
@@ -164,6 +180,10 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       broken_link: "Dieser Link auf {page} führt zu {target}, und dort erscheint eine Fehlerseite.",
       broken_link_more: "Dieser Link auf {page} und {count} weiteren Seite führt zu {target}, und dort erscheint eine Fehlerseite.|Dieser Link auf {page} und {count} weiteren Seiten führt zu {target}, und dort erscheint eine Fehlerseite.",
     },
+    brief: {
+      broken_link: "„{text}“ führt zu {target}",
+      broken_link_on: "„{text}“ auf {page} führt zu {target}",
+    },
   },
   ro: {
     kinds: {
@@ -195,6 +215,10 @@ export const STEP1_COPY: Record<Locale, StepCopy<Step1Kind>> = {
       hidden_two_links_and_articles: "Pagina de start, meniul și subsolul ei nu duc aici. Dintre paginile verificate ({pages}), doar {page}, {other} și meniul articolelor de pe blogul dumneavoastră duc la ea. Și cele neverificate pot trimite către ea.",
       broken_link: "Acest link de pe {page} duce la {target}, unde apare o pagină de eroare.",
       broken_link_more: "Acest link de pe {page} și încă {count} pagină duce la {target}, unde apare o pagină de eroare.|Acest link de pe {page} și încă {count} pagini duce la {target}, unde apare o pagină de eroare.|Acest link de pe {page} și încă {count} de pagini duce la {target}, unde apare o pagină de eroare.",
+    },
+    brief: {
+      broken_link: "„{text}” duce la {target}",
+      broken_link_on: "„{text}” de pe {page} duce la {target}",
     },
   },
 };

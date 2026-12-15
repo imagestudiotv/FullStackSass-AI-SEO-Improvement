@@ -1,5 +1,6 @@
 import * as cheerio from "cheerio";
 
+import { mentionsQuestions, mentionsReviews } from "../detect/words";
 import type { LinkPlace, PageFacts, PageLink } from "./types";
 
 /** Reads one page's HTML into the facts the deeper rules use. Pure: no network. */
@@ -56,8 +57,6 @@ const HIDDEN = "[hidden], [aria-hidden=true], [style*='display:none'], [style*='
 const ACTION_URL = /^(tel:|mailto:|sms:)|wa\.me|api\.whatsapp|calendly\.com|[\/_-](contact|contacts|contatti|contacto|kontakt|contactez|quote|get-a-quote|enquir\w*|inquir\w*|book|booking|prenota\w*|reserv\w*|termin|preventivo|presupuesto|devis|angebot|programare|sign-?up|register|trial|checkout|cart|buy|order|apply)([\/_.?-]|$)/i;
 const ACTION_WORDS = /\b(contact|get in touch|enquir|inquir|book|quote|call us|start|sign up|buy|order|add to cart|contatt|prenot|preventivo|richiedi|acquista|contacta|reserv|presupuesto|solicit|comprar|contactez|réserv|devis|acheter|kontakt|anfrag|buchen|angebot|kaufen|jetzt|rezerv|solicit|cumpăr|programe)/i;
 const REVIEW_MARK = /(?:^|[\s_-])(testimonials?|reviews?|recensioni|opinion[ie]s|t[eé]moignages?|bewertungen|kundenstimmen|recenzii)(?:[\s_-]|$)|trustpilot|trustindex|elfsight|google-reviews/i;
-const REVIEW_WORDS = /\b(what our (clients|customers|patients|guests|couples) say|testimonials?|client reviews|customer reviews|dicono di noi|recensioni|opiniones de|testimonios|témoignages|avis clients|kundenstimmen|bewertungen|testimoniale|recenzii|păreri)\b/i;
-const QUESTION_WORDS = /\b(faqs?|frequently asked|common questions|domande frequenti|preguntas frecuentes|questions fréquentes|foire aux questions|häufige fragen|häufig gestellte|întrebări frecvente)\b/i;
 
 const clean = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -149,8 +148,8 @@ export function readPage(html: string, pageUrl: string): PageFacts {
     versions,
     action: action || form,
     form,
-    reviews: REVIEW_MARK.test(classes) || REVIEW_WORDS.test(text) || /"(AggregateRating|Review)"/.test(jsonLd),
-    questions: /"FAQPage"/.test(jsonLd) || QUESTION_WORDS.test(text) || body.find("details").length >= 3,
+    reviews: REVIEW_MARK.test(classes) || mentionsReviews(text) || /"(AggregateRating|Review)"/.test(jsonLd),
+    questions: /"FAQPage"/.test(jsonLd) || mentionsQuestions(text) || body.find("details").length >= 3,
     deadPictures,
     noindex,
   };

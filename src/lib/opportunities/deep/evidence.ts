@@ -21,11 +21,16 @@ export const MAX_ROWS = 8;
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
+/** A link's or heading's words without the arrow a website draws after them ("Project enquiries →"): in a sentence it reads as a mistake. */
+export function tidyLabel(text: string): string {
+  return text.replace(/^[\s\u2190-\u21FF\u2794-\u27BF\u203A\u2039>]+|[\s\u2190-\u21FF\u2794-\u27BF\u203A\u2039>]+$/g, "") || text;
+}
+
 /** A finding's evidence, within the limits of the screen and the email. The strongest rows first. */
 export function factsEvidence(input: { rows: FactRow[]; style?: FactsEvidence["style"]; confirm: boolean; total?: number }): FactsEvidence {
   const rows = input.rows.slice(0, MAX_ROWS).map((row) => ({
     ...row,
-    text: cut(row.text, 140),
+    text: cut(tidyLabel(row.text), 140),
     ...(row.detail === undefined ? {} : { detail: cut(row.detail, 220) }),
     ...(row.url === undefined ? {} : { url: cut(row.url, 160) }),
   }));
