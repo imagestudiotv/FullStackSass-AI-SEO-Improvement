@@ -1,6 +1,6 @@
 import { factsEvidence, type DeepRule } from "../evidence";
 import type { FactRow, PageFacts } from "../types";
-import { aboutTheBusiness, brandParts, HOME_WORDS, isHomepage, languageOf, titleSays, uncountable } from "./pages";
+import { aboutTheBusiness, brandParts, HOME_WORDS, isHomepage, languageOf, titleSays, uncountable, withoutTranslations } from "./pages";
 
 /** Fewer words than this on a page: a shell a script fills in, whose title and description it may also set. */
 const MIN_WORDS = 50;
@@ -47,9 +47,9 @@ export const weakTitles: DeepRule = ({ homepageUrl, deep }) => {
   const sameTitle = sharing(matter, home, (page) => page.title);
   const sameDescription = sharing(matter, home, (page) => page.description);
 
-  const rows: { rank: number; own: boolean; row: FactRow }[] = [];
+  const all: { page: PageFacts; rank: number; own: boolean; row: FactRow }[] = [];
   const add = (page: PageFacts, rank: number, fact: Pick<FactRow, "note" | "values">) =>
-    rows.push({ rank, own: languageOf(page, home) === languageOf(home, home), row: { text: page.title ?? page.path, url: page.url, ...(page.description ? { detail: page.description } : {}), ...fact } });
+    all.push({ page, rank, own: languageOf(page, home) === languageOf(home, home), row: { text: page.title ?? page.path, url: page.url, ...(page.description ? { detail: page.description } : {}), ...fact } });
 
   for (const page of filled) {
     if (!isHomepage(page, deep.pages) || !page.title) continue;
@@ -68,6 +68,8 @@ export const weakTitles: DeepRule = ({ homepageUrl, deep }) => {
     else if (descriptions) add(page, 3, others("description_same", descriptions));
     else if (!page.description) add(page, 4, { note: "description_none" });
   }
+  const own = all.filter((row) => row.own);
+  const rows = withoutTranslations([...own, ...all.filter((row) => !row.own)]);
   if (rows.length < 2) return null;
   if (rows.every(({ rank }) => rank === 4) && rows.length < MIN_WITHOUT_DESCRIPTION) return null;
   rows.sort((a, b) => a.rank - b.rank || Number(b.own) - Number(a.own));

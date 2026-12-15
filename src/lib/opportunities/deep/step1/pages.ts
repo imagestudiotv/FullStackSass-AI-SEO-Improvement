@@ -32,6 +32,16 @@ export function homepageOf(language: string, pages: readonly PageFacts[]): PageF
 
 export const isHomepage = (page: PageFacts, pages: readonly PageFacts[]) => page.path === "/" || page === pages[0] || homepageOf(languageOf(page, pages[0]), pages) === page;
 
+/** The same page in other languages has the same problem: shown once, in the language that comes first. */
+export function withoutTranslations<T extends { page: PageFacts }>(items: readonly T[]): T[] {
+  const kept: T[] = [];
+  for (const item of items) {
+    const translated = kept.some(({ page }) => page.key !== item.page.key && (page.versions.some((version) => version.key === item.page.key) || item.page.versions.some((version) => version.key === page.key)));
+    if (!translated) kept.push(item);
+  }
+  return kept;
+}
+
 /* ----------------------------------------------------- pages that matter */
 
 const plainText = (text: string) =>
@@ -172,4 +182,20 @@ export function menuNeedsScript(homepageHtml: string | null): boolean {
       const around = entry.closest("li, [class*=dropdown], [class*=submenu], [class*=menu-item]").find("a[href]").not(entry).length || entry.parent().find("a[href]").not(entry).length;
       return inside === 0 && around === 0;
     });
+}
+
+/**
+ * Whether the homepage's code names this page anywhere, not only in a plain
+ * link: sliders, pop-ups and buttons keep their addresses in settings that a
+ * script reads (a real homepage had a service in a slider, 15 Dec).
+ */
+export function homepageNames(homepageHtml: string, path: string): boolean {
+  const code = homepageHtml.replace(/\\\//g, "/").replace(/%2F/gi, "/").toLowerCase();
+  const wanted = [path, encodeURI(path)].map((form) => form.toLowerCase().replace(/\/+$/, ""));
+  return wanted.some((form) => {
+    for (let at = code.indexOf(form); at !== -1; at = code.indexOf(form, at + 1)) {
+      if (!/[a-z0-9_-]/.test(code[at + form.length] ?? " ")) return true;
+    }
+    return false;
+  });
 }
