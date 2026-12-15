@@ -67,6 +67,15 @@ afterEach(() => vi.clearAllMocks());
 const render = async (params: Record<string, string> = {}) => renderToStaticMarkup(await OpportunitiesAdminPage({ searchParams: Promise.resolve(params) } as never));
 
 describe("Admin -> Website opportunities", () => {
+  it("lists the last scans in words, and marks a test's finding, which can only be tested again", async () => {
+    const run = { id: "r1", domain: "example.test", websiteId: "w", trigger: "test", status: "done", outcome: "found", findings: 4, costCents: 12, note: "speed 2.1 s", startedAt: new Date("2026-12-15T18:00:00Z") };
+    state.load.mockResolvedValue({ rows: [row({ signature: "test:x", suppressed: true })], total: 1, funnel: FUNNEL, ...TODAY, runs: [run, { ...run, id: "r2", trigger: "cron", outcome: "nothing", note: null }], settings: settingsFromRows([]), keys: { screenshot: true, pagespeed: true, ai: true } });
+    const html = await render();
+    for (const text of ["Last scans", "Test only", "Found (4)", "speed 2.1 s", "Daily job", "Nothing to offer", "test only", "Test again: "]) expect(html).toContain(text);
+    expect(html).not.toContain("Show again");
+    expect(html).not.toContain("Mark fixed: ");
+  });
+
   it("shows the switch OFF by default, the missing keys, every kind with its price, and the funnel", async () => {
     state.load.mockResolvedValue({ rows: [], total: 0, funnel: FUNNEL, ...TODAY, settings: settingsFromRows([]), keys: { screenshot: false, pagespeed: false, ai: true } });
     const html = await render();

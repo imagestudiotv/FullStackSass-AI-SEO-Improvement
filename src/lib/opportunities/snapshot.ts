@@ -7,9 +7,10 @@ import { db } from "@/lib/db";
 import { articles, audits, crawls, issues, pages, sitePosts, websites } from "@/lib/db/schema";
 import { safeFetch } from "@/lib/net/safe-fetch";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
-import { runPageSpeed, type PageSpeedMetrics } from "@/lib/site-intel/pagespeed";
+import { runPageSpeed, type PageSpeedMetrics, type PageSpeedResult } from "@/lib/site-intel/pagespeed";
 import { CRAWLER_USER_AGENT } from "@/lib/websites/crawl";
 
+import { loadDeep } from "./deep/load";
 import { BLOG_LIKE, isBrokenStatus, MIN_PAGES_TO_JUDGE, type Coverage, type SiteSnapshot } from "./detect/rules";
 
 /**
@@ -26,7 +27,18 @@ export type LoadedSite = {
   snapshot: SiteSnapshot;
   /** Titles of articles RepGet wrote for this website, for the blog preview. */
   articleTitles: string[];
+  /** What became of the speed test, for the scan's record: without it a failed test looks like a fast website. */
+  speedNote: string;
 };
+
+/** "speed 3.2 s" | "speed test failed: PageSpeed 429" | "speed not tested: no key" */
+export function speedNoteOf(result: PageSpeedResult | null): string {
+  if (!result) return "speed not tested";
+  if (result.status === "unavailable") return "speed not tested: no key";
+  if (result.status === "failed") return `speed test failed: ${result.error.replace(/key=[^&\s]+/gi, "key=***").slice(0, 80)}`;
+  const seconds = result.metrics.lcpMs === null ? "no main content measured" : `${(result.metrics.lcpMs / 1000).toFixed(1)} s`;
+  return `speed ${seconds}${result.cached ? ` (measured ${result.fetchedAt.slice(0, 10)})` : ""}`;
+}
 
 function strings(value: unknown, max = 20): string[] {
   if (!Array.isArray(value)) return [];
@@ -213,7 +225,8 @@ export function coverageOf(input: {
   };
 }
 
-export async function loadSite(websiteId: string, options: { pageSpeed?: boolean; now?: Date } = {}): Promise<LoadedSite | null> {
+/** `deep`: the deeper checks' kinds wanted; none (the default) reads no more pages than before they existed. */
+export async function loadSite(websiteId: string, options: { pageSpeed?: boolean; now?: Date; deep?: ReadonlySet<string> } = {}): Promise<LoadedSite | null> {
   const now = options.now ?? new Date();
   const [website] = await db.select().from(websites).where(eq(websites.id, websiteId)).limit(1);
   if (!website) return null;
@@ -248,10 +261,12 @@ export async function loadSite(websiteId: string, options: { pageSpeed?: boolean
   const failed = stored ? await brokenInLastCheck(websiteId) : (own?.failures ?? []).filter((failure) => BROKEN_REASON.test(failure.reason)).map((failure) => failure.url);
   const broken = (await stillBroken(failed)).map((page) => ({ ...page, title: null, h1: null }));
   const pageSpeed: PageSpeedMetrics | null = speed && speed.status === "ok" ? speed.metrics : null;
+  const deep = options.deep?.size ? await loadDeep({ websiteId, homepageUrl, homepageHtml, sitemapPages: sitemap.pages, kinds: options.deep, now }) : null;
 
   return {
     website,
     articleTitles: articleRows.map((row) => row.title).filter(Boolean),
+    speedNote: speedNoteOf(speed),
     snapshot: {
       homepageUrl,
       homepageHtml,
@@ -269,6 +284,7 @@ export async function loadSite(websiteId: string, options: { pageSpeed?: boolean
       sitemap: sitemap.blog,
       coverage: coverageOf({ stored, own, sitemap }),
       pageSpeed,
+      deep,
       mobileRender: null,
       now,
     },

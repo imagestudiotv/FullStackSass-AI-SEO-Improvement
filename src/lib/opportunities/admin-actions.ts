@@ -15,14 +15,17 @@ import {
   adminMarkFixed,
   adminSetSuppressed,
   opportunityById,
+  recentRuns,
+  websitesByIdOrDomain,
   readOpportunitySettings,
   writeOpportunitySetting,
   type AdminFilters,
   type AdminRow,
   type Funnel,
+  type RecentRun,
 } from "./service";
 import { AUTOMATIC_KEY, daysKey, DAILY_LIMIT_KEY, ENABLED_KEY, kindKey, MAX_DAILY_LIMIT, MAX_DAYS, MAX_MIN_AGE_DAYS, MAX_PRICE_EUROS, MAX_RUN_CAP_CENTS, MIN_AGE_KEY, priceKey, RUN_CAP_KEY, type OpportunitySettings } from "./settings";
-import { isOpportunityKind, picturePathsOf } from "./shared";
+import { isOpportunityKind, isTestRow, picturePathsOf } from "./shared";
 import { lastAutomaticScan, planTodaysScans, queueTodaysScans } from "./today";
 
 /**
@@ -44,6 +47,8 @@ export type OpportunitiesAdmin = {
   /** What "Run today's scans now" would do, read without starting anything. Null when it could not be read. */
   today: (Omit<TodaysSelection, "websiteIds"> & { toQueue: number; alreadyQueued: number; why: string | null }) | null;
   lastScan: Awaited<ReturnType<typeof lastAutomaticScan>>;
+  /** The last scans and how each ended. Null when they could not be read. */
+  runs: RecentRun[] | null;
 };
 
 export async function getOpportunitiesAdmin(filters: AdminFilters): Promise<OpportunitiesAdmin> {
@@ -53,7 +58,7 @@ export async function getOpportunitiesAdmin(filters: AdminFilters): Promise<Oppo
     console.error(`[opportunities] could not read ${what}`, error);
     return null;
   };
-  const [list, funnel, settings, today, lastScan] = await Promise.all([
+  const [list, funnel, settings, today, lastScan, runs] = await Promise.all([
     adminList(filters),
     adminFunnel(since),
     readOpportunitySettings(),
@@ -61,6 +66,7 @@ export async function getOpportunitiesAdmin(filters: AdminFilters): Promise<Oppo
       .then(({ selection, toQueue, alreadyQueued }) => ({ ...selection, websiteIds: undefined, toQueue: toQueue.length, alreadyQueued, why: whyNone(selection) }))
       .catch(unread("today's selection")),
     lastAutomaticScan().catch(unread("the last automatic scan")),
+    recentRuns().catch(unread("the last scans")),
   ]);
   return {
     ...list,
@@ -68,6 +74,7 @@ export async function getOpportunitiesAdmin(filters: AdminFilters): Promise<Oppo
     settings,
     today,
     lastScan,
+    runs,
     keys: {
       screenshot: Boolean(process.env.SCREENSHOTONE_ACCESS_KEY?.trim() && process.env.SCREENSHOTONE_SECRET_KEY?.trim()),
       pagespeed: Boolean(process.env.PAGESPEED_API_KEY?.trim()),
@@ -90,6 +97,8 @@ export async function regenerateOpportunity(id: string): Promise<Result> {
   const admin = await requireAdmin();
   const row = await opportunityById(id);
   if (!row) return { ok: false, error: "That opportunity no longer exists." };
+  // A test's finding is tested again: a real scan would tell the website's owner.
+  if (isTestRow(row)) return scanWebsiteNow(row.websiteId, { test: true });
   await audit(admin.email, "opportunity.regenerated", row.id, `Regenerated a ${row.kind} opportunity`, { websiteId: row.websiteId, kind: row.kind, headline: row.headline }, row.organizationId);
   const removed = await removeForRegenerate(row.id);
   if (!removed) return { ok: false, error: "That opportunity no longer exists." };
@@ -99,15 +108,20 @@ export async function regenerateOpportunity(id: string): Promise<Result> {
   return { ok: true };
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/** Looks at one website now (the switch, the opt-out and the keys still apply). */
-export async function scanWebsiteNow(websiteId: string): Promise<Result> {
+/**
+ * Looks at one website now, by its id or its address (the switch, the opt-out
+ * and the keys still apply). `test`: every kind is looked for, also those
+ * switched off; what is found is listed here only, and its owner is not told.
+ */
+export async function scanWebsiteNow(website: string, options: { test?: boolean } = {}): Promise<Result> {
   const admin = await requireAdmin();
-  const id = websiteId.trim();
-  if (!UUID.test(id)) return { ok: false, error: "Paste a website id." };
-  await audit(admin.email, "opportunity.regenerated", null, "Asked for a new look at a website", { websiteId: id });
-  await queueJob({ name: "opportunities/website.scan", data: { websiteId: id, trigger: "admin" } });
+  const test = options.test === true;
+  const found = await websitesByIdOrDomain(website);
+  if (found.length === 0) return { ok: false, error: "No website with that address or id." };
+  if (found.length > 1) return { ok: false, error: `${found.length} websites use that address. Paste the id of one: ${found.map((item) => item.id).join(", ")}` };
+  const [{ id, domain }] = found;
+  await audit(admin.email, "opportunity.regenerated", null, test ? `Test scan of ${domain} (its owner is not told)` : "Asked for a new look at a website", { websiteId: id, test });
+  await queueJob({ name: "opportunities/website.scan", data: { websiteId: id, trigger: test ? "test" : "admin" } });
   revalidatePath(PATH);
   return { ok: true };
 }
@@ -149,7 +163,7 @@ export async function runTodaysScans(): Promise<Result<{ queued: number; message
 export async function setOpportunitySuppressed(id: string, suppressed: boolean): Promise<Result> {
   const admin = await requireAdmin();
   const row = await adminSetSuppressed(id, suppressed);
-  if (!row) return { ok: false, error: "That opportunity no longer exists." };
+  if (!row) return { ok: false, error: "That opportunity no longer exists, or it is a test's: those stay hidden." };
   await audit(admin.email, suppressed ? "opportunity.suppressed" : "opportunity.unsuppressed", row.id, `${suppressed ? "Hid" : "Showed again"} a ${row.kind} opportunity`, { websiteId: row.websiteId }, row.organizationId);
   revalidatePath(PATH);
   return { ok: true };

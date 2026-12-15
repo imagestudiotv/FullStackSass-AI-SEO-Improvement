@@ -1,3 +1,4 @@
+import { DEEP_KINDS, deepMeta, type DeepKind } from "./deep/kinds";
 import type { Proof } from "./proof";
 
 /**
@@ -24,6 +25,8 @@ export const OPPORTUNITY_KINDS = [
   "missing_service_pages",
   "no_lead_capture",
   "no_cta",
+  // The deeper checks (deep/): off until an administrator switches each one on.
+  ...DEEP_KINDS,
 ] as const;
 export type OpportunityKind = (typeof OPPORTUNITY_KINDS)[number];
 
@@ -73,7 +76,11 @@ export const TEMPLATE_IDS = [
 ] as const;
 export type TemplateId = (typeof TEMPLATE_IDS)[number];
 
+/** The deeper checks draw no new section: their proof and the fix say it all (hasPreview). */
+const forDeep = <T>(value: (kind: DeepKind) => T) => Object.fromEntries(DEEP_KINDS.map((kind) => [kind, value(kind)])) as Record<DeepKind, T>;
+
 export const KIND_TEMPLATE: Record<OpportunityKind, TemplateId> = {
+  ...forDeep((): TemplateId => "fix_card"),
   no_blog: "blog_section",
   stale_blog: "blog_section",
   no_contact: "contact_form",
@@ -91,6 +98,7 @@ export const KIND_TEMPLATE: Record<OpportunityKind, TemplateId> = {
 
 /** The website project focus each kind opens (workspace-shared.ts IMPROVEMENT_FOCUS). */
 export const KIND_FOCUS: Record<OpportunityKind, "performance" | "technical" | "experience" | "seo" | "conversion" | "functionality" | "review"> = {
+  ...forDeep((kind) => deepMeta(kind)?.focus ?? "seo"),
   no_blog: "seo",
   stale_blog: "seo",
   no_contact: "conversion",
@@ -111,7 +119,7 @@ export const KIND_FOCUS: Record<OpportunityKind, "performance" | "technical" | "
  * shows it. A faster page or a repaired one looks the same: for those the
  * proof and the fix say it all.
  */
-export const hasPreview = (kind: OpportunityKind): boolean => kind !== "slow_mobile" && kind !== "broken_pages";
+export const hasPreview = (kind: OpportunityKind): boolean => kind !== "slow_mobile" && kind !== "broken_pages" && deepMeta(kind) === null;
 
 /** Previews that show a phone, not a desktop. */
 export const MOBILE_KINDS: readonly OpportunityKind[] = ["mobile_issues", "slow_mobile"];
@@ -167,6 +175,14 @@ export function proofPictureOf(row: { id: string; websiteId: string; evidence: u
 export function picturePathsOf(row: { id: string; websiteId: string; evidence: unknown; beforeDesktopPath: string | null; beforeMobilePath: string | null; afterPath: string | null }): string[] {
   return [row.beforeDesktopPath, row.beforeMobilePath, row.afterPath, afterMobilePathOf(row), proofPictureOf(row)?.path ?? null].filter((path): path is string => Boolean(path));
 }
+
+/**
+ * A test scan's finding (Admin: "Test only"): saved hidden, its owner is told
+ * nothing. Its signature starts with this, so it never stands in the way of a
+ * real scan's.
+ */
+export const TEST_PREFIX = "test:";
+export const isTestRow = (row: { signature: string }): boolean => row.signature.startsWith(TEST_PREFIX);
 
 /** "Remind me later": seven days. */
 export const SNOOZE_DAYS = 7;

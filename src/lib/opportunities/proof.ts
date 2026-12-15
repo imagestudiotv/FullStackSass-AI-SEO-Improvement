@@ -2,6 +2,8 @@ import { format, formatDate, formatNumber, plural } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { ProofCopy } from "@/lib/i18n/improvement-proof";
 
+import { isDeepKind } from "./deep/kinds";
+import type { FactRow, FactStyle } from "./deep/types";
 import type { OpportunityKind } from "./shared";
 
 /**
@@ -48,7 +50,9 @@ export type Proof =
   | { type: "services"; missing: string[]; have: string[] }
   | { type: "blog"; lastPostAt: string; days: number }
   | { type: "phone"; problems: PhoneProblem[] }
-  | { type: "checks"; checks: CheckId[] };
+  | { type: "checks"; checks: CheckId[] }
+  /** The deeper checks (deep/): the pages, links or searches it is about, each with a short note. */
+  | { type: "facts"; kind: string; style: FactStyle; rows: FactRow[]; total: number };
 
 const KIND_CHECKS: Partial<Record<OpportunityKind, readonly CheckId[]>> = {
   no_contact: ["contact_form", "phone_link", "whatsapp"],
@@ -81,6 +85,36 @@ function pathOf(url: string): string {
   }
 }
 
+const text = (value: unknown, max: number): string | undefined => (typeof value === "string" && value.trim() ? value.slice(0, max) : undefined);
+
+/** A stored fact, checked field by field; null when it has nothing to show. */
+function factRow(value: unknown): FactRow | null {
+  if (!value || typeof value !== "object") return null;
+  const raw = value as Record<string, unknown>;
+  const main = text(raw.text, 160);
+  if (!main) return null;
+  const values = raw.values && typeof raw.values === "object" ? Object.fromEntries(Object.entries(raw.values).filter((entry): entry is [string, string | number] => typeof entry[1] === "string" || (typeof entry[1] === "number" && Number.isFinite(entry[1])))) : undefined;
+  const detail = text(raw.detail, 240);
+  const url = text(raw.url, 200);
+  const note = text(raw.note, 60);
+  return { text: main, ...(raw.mono === true ? { mono: true } : {}), ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(values ? { values } : {}) };
+}
+
+/** A fact's note in words, or null without one: numbers in the language's own form, "one|many" by {count}. */
+export function factNote(row: FactRow, copy: ProofCopy, locale: Locale): string | null {
+  const template = row.note ? copy.facts.notes[row.note] : undefined;
+  if (!template) return null;
+  const values = Object.fromEntries(Object.entries(row.values ?? {}).map(([key, value]) => [key, typeof value === "number" ? formatNumber(value, locale) : value]));
+  const count = row.values?.count;
+  return template.includes("|") && typeof count === "number" ? plural(template, count, values) : format(template, values);
+}
+
+/** The heading above each kind of proof, on the screens and in the email. */
+export function proofTitle(proof: Proof, copy: ProofCopy): string {
+  if (proof.type === "facts") return copy.facts.titles[proof.kind] ?? copy.title;
+  return { speed: copy.speedTitle, pages: copy.pagesTitle, services: copy.servicesTitle, blog: copy.blogTitle, phone: copy.phoneTitle, checks: copy.checksTitle }[proof.type];
+}
+
 /** The proof behind a row, from its evidence (jsonb: every field is checked). Null when there is nothing to show. */
 export function proofOf(kind: OpportunityKind, evidence: unknown): Proof | null {
   const facts = evidence && typeof evidence === "object" ? (evidence as Record<string, unknown>) : {};
@@ -109,6 +143,10 @@ export function proofOf(kind: OpportunityKind, evidence: unknown): Proof | null 
       return problems.length > 0 ? { type: "phone", problems } : null;
     }
     default: {
+      if (isDeepKind(kind)) {
+        const rows = (Array.isArray(facts.rows) ? facts.rows : []).map(factRow).filter((row): row is FactRow => row !== null).slice(0, 8);
+        return rows.length > 0 ? { type: "facts", kind, style: facts.style === "google" ? "google" : "list", rows, total: Math.max(rows.length, positive(facts.total) ?? 0) } : null;
+      }
       const checks = [...(KIND_CHECKS[kind] ?? [])];
       // An email link IS a way to write: only its absence is a fact to show.
       if (kind === "no_contact" && facts.emailLinks === 0) checks.push("email_link");
@@ -138,5 +176,10 @@ export function proofText(proof: Proof, copy: ProofCopy, locale: Locale): string
       return proof.problems.map((problem) => copy.phone[problem]);
     case "checks":
       return proof.checks.map((check) => copy.checks[check]);
+    case "facts":
+      return proof.rows.map((row) => {
+        const note = factNote(row, copy, locale);
+        return note ? `${row.text}: ${note}` : row.text;
+      });
   }
 }

@@ -178,8 +178,15 @@ export function KindPriceForm({ kind, name, euros, days }: { kind: string; name:
 }
 
 /** Regenerate, hide / show, mark fixed: one opportunity. */
-export function RowActions({ id, suppressed, fixed, label }: { id: string; suppressed: boolean; fixed: boolean; label: string }) {
+export function RowActions({ id, suppressed, fixed, test = false, label }: { id: string; suppressed: boolean; fixed: boolean; test?: boolean; label: string }) {
   const { pending, run } = useSave();
+  // A test's finding is here to be judged: it can be tested again, never shown to the customer.
+  if (test)
+    return (
+      <Button type="button" size="sm" variant="outline" disabled={pending} aria-label={`Test again: ${label}`} onClick={() => run(() => regenerateOpportunity(id), "Testing again: this website's test results are replaced in a few minutes")}>
+        Test again
+      </Button>
+    );
   return (
     <div className="flex flex-wrap gap-1.5">
       <Button
@@ -257,26 +264,40 @@ export function RunTodayButton({ count }: { count: number }) {
   );
 }
 
-/** Looks at one website now, by its id. */
+/** Looks at one website now, by its address or id. "Test only" tells nobody. */
 export function ScanWebsiteForm() {
   const id = useId();
-  const [websiteId, setWebsiteId] = useState("");
+  const [website, setWebsite] = useState("");
   const { pending, run } = useSave();
+  const empty = website.trim().length < 4;
   return (
     <form
       className="flex flex-wrap items-center gap-2"
       onSubmit={(event) => {
         event.preventDefault();
-        run(() => scanWebsiteNow(websiteId), "Queued: the result appears here in a few minutes");
+        run(() => scanWebsiteNow(website, { test: true }), "Test queued: the result appears here in a few minutes. Nobody is told.");
       }}
     >
       <label htmlFor={id} className="text-sm font-medium">
-        Website id
+        Address or id
       </label>
-      <Input id={id} value={websiteId} onChange={(event) => setWebsiteId(event.target.value)} placeholder="00000000-0000-0000-0000-000000000000" className="h-8 w-80 font-mono text-xs" />
-      <Button type="submit" size="sm" disabled={pending || websiteId.trim().length < 36}>
+      <Input id={id} value={website} onChange={(event) => setWebsite(event.target.value)} placeholder="example.com" className="h-8 w-80 max-w-full text-xs" />
+      <Button type="submit" size="sm" disabled={pending || empty}>
+        Test only
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={pending || empty}
+        onClick={() => {
+          if (!window.confirm("Look at this website for real? If something is found, its owner gets a notice and, unless one went out this week, an email.")) return;
+          run(() => scanWebsiteNow(website), "Queued: the result appears here in a few minutes");
+        }}
+      >
         Look now
       </Button>
+      <p className="basis-full text-xs text-muted-foreground">Test only looks for every kind, also those switched off, and shows the result only here: no notice, no email. Look now is the real scan.</p>
     </form>
   );
 }
