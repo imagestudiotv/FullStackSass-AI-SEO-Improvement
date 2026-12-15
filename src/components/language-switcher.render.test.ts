@@ -103,3 +103,25 @@ describe("on a Network profile (/@<handle>)", () => {
     expect(menu.de.href).toBe("/de/@image-studio");
   });
 });
+
+describe("on an interactive audit report (live test, 15 Dec: no language picker)", () => {
+  const id = "AbCdEfGhIjKlMnOpQrStUv";
+
+  it("offers the same report in every language, from English or a translation", () => {
+    state.pathname = `/audit/report/${id}`;
+    let menu = links();
+    expect(menu.en).toEqual({ href: `/audit/report/${id}`, text: "English" });
+    expect(menu.ro.href).toBe(`/ro/audit/report/${id}`);
+    expect(menu.it.href).toBe(`/it/audit/report/${id}`);
+
+    state.pathname = `/es/audit/report/${id}`;
+    menu = links();
+    expect(menu.en.href).toBe(`/audit/report/${id}`);
+    expect(menu.de.href).toBe(`/de/audit/report/${id}`);
+  });
+
+  it("offers nothing for an address that is not a report id", () => {
+    state.pathname = "/audit/report/not-an-id";
+    expect(renderToStaticMarkup(createElement(LanguageSwitcher, { label: "x" }))).toBe("");
+  });
+});

@@ -22,6 +22,7 @@ vi.mock("@/lib/audit/interactive/report-store", () => ({ loadReport: async (id: 
 vi.mock("@/lib/audit/interactive/viewer", () => ({ resolveAuditViewer: async () => ({ kind: "anonymous" }) }));
 vi.mock("@/lib/billing", () => ({ startingOffer: async () => ({ price: "€29", trialDays: 3 }) }));
 
+import { countLabel, localiseParams } from "./report-model";
 import { ReportBody, reportMetadata } from "./report-page";
 
 const ID = "Q2hlY2tlZEV4YW1wbGUxMg";
@@ -136,7 +137,7 @@ describe("in other languages", () => {
     const t = text(render({ kind: "anonymous" }, "es"));
     expect(t).toContain("Puntuación por área");
     expect(t).toContain("Búsqueda con IA");
-    expect(t).toContain("Arréglalo con RepGet");
+    expect(t).toContain("Arreglarlo con RepGet");
     expect(t).toContain("Los asistentes de IA están bloqueados");
     expect(t).toContain("La prueba de velocidad aún no está disponible");
     expect(t).not.toContain("Fix it with RepGet");
@@ -146,9 +147,32 @@ describe("in other languages", () => {
     const html = render({ kind: "anonymous" }, "ro");
     const t = text(html);
     expect(t).toContain("Scor pe zone");
-    expect(t).toContain("Rezolvă cu RepGet");
+    expect(t).toContain("Rezolvați cu RepGet");
     expect(t).toMatch(/Încă \d+ probleme? (este|sunt) blocat/);
     expect(html).toContain('aria-label="Scor general:');
+  });
+
+  it("Spanish, Italian and Romanian speak formally, like the rest of the site (live test, 15 Dec)", () => {
+    const es = text(render({ kind: "paid", websiteId: null }, "es"));
+    expect(es).toContain("Quite del robots.txt");
+    expect(es).not.toMatch(/\b(tu|tus|eres)\b/);
+    const it = text(render({ kind: "paid", websiteId: null }, "it"));
+    expect(it).toContain("Rimuova dal robots.txt");
+    expect(it).toContain("Ricerca IA");
+    expect(it).not.toMatch(/\b(tuo|tua|tuoi|tue)\b|\bAI\b/);
+    const ro = text(render({ kind: "paid", websiteId: null }, "ro"));
+    expect(ro).toContain("Eliminați din robots.txt");
+    expect(ro).not.toMatch(/\b(tău|tale)\b/);
+  });
+
+  it("pluralises the area cards' counts in every language", () => {
+    const report = makeReport();
+    const ai = report.categories.find((category) => category.category === "ai")!;
+    const en = text(render({ kind: "anonymous" }, "en", report));
+    expect(en).toContain(`${ai.counts.critical} Critical`);
+    expect(en).not.toMatch(/\b[02-9] (Warning|Suggestion)\b/);
+    expect(text(render({ kind: "anonymous" }, "de", report))).not.toMatch(/\b[02-9] (Warnung|Vorschlag)\b/);
+    expect(text(render({ kind: "anonymous" }, "es", report))).not.toMatch(/\b[02-9] (Aviso|Sugerencia)\b/);
   });
 
   it("German and Italian findings use the Website health page's words for classic rules", () => {
@@ -172,5 +196,46 @@ describe("the share page's metadata", () => {
     const meta = await reportMetadata("fr", "AAAAAAAAAAAAAAAAAAAAAA");
     expect(meta.robots).toMatchObject({ index: false });
     expect(meta.title).toBeUndefined();
+  });
+});
+
+describe("numbers and counts in the reader's language", () => {
+  it("pluralises by the language's rules: French 0 and 1 are singular, Romanian has three forms", () => {
+    expect(countLabel("{count} Warning|{count} Warnings", 1, "en")).toBe("1 Warning");
+    expect(countLabel("{count} Warning|{count} Warnings", 2, "en")).toBe("2 Warnings");
+    expect(countLabel("{count} Warning|{count} Warnings", 0, "en")).toBe("0 Warnings");
+    expect(countLabel("{count} Suggestion|{count} Suggestions", 0, "fr")).toBe("0 Suggestion");
+    expect(countLabel("{count} Vorschlag|{count} Vorschläge", 2, "de")).toBe("2 Vorschläge");
+    const ro = "{count} Sugestie|{count} Sugestii|{count} de Sugestii";
+    expect([1, 2, 20].map((count) => countLabel(ro, count, "ro"))).toEqual(["1 Sugestie", "2 Sugestii", "20 de Sugestii"]);
+  });
+
+  it("shows the checks' decimals with the reader's separator, and leaves names alone", () => {
+    expect(localiseParams({ seconds: "0.9", cls: "0.12", ms: 1250, name: "1.5 Bar" }, "de")).toEqual({ seconds: "0,9", cls: "0,12", ms: "1.250", name: "1.5 Bar" });
+    expect(localiseParams({ seconds: "0.9" }, "en")).toEqual({ seconds: "0.9" });
+  });
+
+  it("formats the speed test's values for the reader", () => {
+    const report = makeReport();
+    report.speed = { available: true, performance: 71, lcpMs: 900, cls: 0.05, tbtMs: 120, inpMs: null, strategy: "mobile", fetchedAt: "2026-12-12T10:00:00Z" };
+    expect(text(render({ kind: "paid", websiteId: null }, "it", report))).toContain("0,9 s");
+    expect(text(render({ kind: "paid", websiteId: null }, "en", report))).toContain("0.9 s");
+  });
+});
+
+describe("the share page's languages", () => {
+  it("declares the same report in every language, English as x-default", async () => {
+    state.report = makeReport();
+    const meta = await reportMetadata("ro", ID);
+    expect(meta.alternates?.canonical).toBe(`/ro/audit/report/${ID}`);
+    expect(meta.alternates?.languages).toEqual({
+      en: `/audit/report/${ID}`,
+      es: `/es/audit/report/${ID}`,
+      fr: `/fr/audit/report/${ID}`,
+      it: `/it/audit/report/${ID}`,
+      de: `/de/audit/report/${ID}`,
+      ro: `/ro/audit/report/${ID}`,
+      "x-default": `/audit/report/${ID}`,
+    });
   });
 });

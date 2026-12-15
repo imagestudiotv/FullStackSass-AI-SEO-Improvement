@@ -6,7 +6,7 @@ import { loadReport } from "@/lib/audit/interactive/report-store";
 import { resolveAuditViewer } from "@/lib/audit/interactive/viewer";
 import type { AuditViewer, InteractiveReport } from "@/lib/audit/interactive/types";
 import { startingOffer } from "@/lib/billing";
-import type { Locale } from "@/lib/i18n/config";
+import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { interactiveAuditCopy } from "@/lib/i18n/dec12-s7";
 import { format } from "@/lib/i18n/format";
 import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
@@ -27,6 +27,16 @@ import { InteractiveReportView } from "./report-view";
  * new reports are made.
  */
 
+/**
+ * The same report in every language (hreflang), English as x-default: each
+ * language's page exists for every report (/es/audit/report/<id>...), and the
+ * footer's language switch offers the same set (components/language-switcher.tsx).
+ */
+export function reportAlternates(id: string): Record<Locale | "x-default", string> {
+  const byLocale = Object.fromEntries(LOCALES.map((locale) => [locale, reportPath(locale, id)])) as Record<Locale, string>;
+  return { ...byLocale, "x-default": reportPath("en", id) };
+}
+
 export async function reportMetadata(locale: Locale, id: string): Promise<Metadata> {
   const report = await loadReport(id).catch(() => null);
   const robots = { index: false, follow: false, googleBot: { index: false, follow: false } };
@@ -41,7 +51,7 @@ export async function reportMetadata(locale: Locale, id: string): Promise<Metada
     title,
     description,
     robots,
-    alternates: { canonical: path },
+    alternates: { canonical: path, languages: reportAlternates(report.id) },
     openGraph: { ...SITE_OPEN_GRAPH, url: path, title, description, images: [image] },
     twitter: { card: "summary_large_image", title, description, images: [image.url] },
   };

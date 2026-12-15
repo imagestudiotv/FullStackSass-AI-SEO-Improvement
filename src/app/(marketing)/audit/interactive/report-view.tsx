@@ -85,6 +85,23 @@ const SEVERITIES: Severity[] = ["critical", "warning", "info"];
 
 const noSubscription = () => () => {};
 
+/**
+ * Brings an area's findings into view once it opens. On a phone the six cards
+ * stack one above the other and the panel opens below all of them, so a tap
+ * seemed to do nothing (live test, 15 Dec). Scrolls only when the panel's top
+ * is not already on screen, and without animation for reduced motion.
+ */
+function revealPanel(panelId: string) {
+  window.requestAnimationFrame(() => {
+    const panel = document.getElementById(panelId);
+    if (!panel) return;
+    const top = panel.getBoundingClientRect().top;
+    if (top >= 0 && top <= window.innerHeight * 0.6) return;
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    panel.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" });
+  });
+}
+
 /** The overall score as a dial, with its words for screen readers. */
 export function ScoreDial({ score, band, label, outOf, bandLabel }: { score: number; band: Band; label: string; outOf: string; bandLabel: string }) {
   const radius = 52;
@@ -115,8 +132,8 @@ export function ScoreDial({ score, band, label, outOf, bandLabel }: { score: num
   );
 }
 
-/** Counts per severity. Spans, not a list: it sits inside the area's button, which allows phrasing content only. */
-function SeverityCounts({ counts, t }: { counts: Record<Severity, number>; t: Copy }) {
+/** Counts per severity, in words (report-model.ts countLabel). Spans, not a list: it sits inside the area's button, which allows phrasing content only. */
+function SeverityCounts({ counts, labels }: { counts: Record<Severity, number>; labels: Record<Severity, string> }) {
   return (
     <span className="flex flex-wrap gap-1.5">
       {SEVERITIES.map((severity) => (
@@ -125,7 +142,7 @@ function SeverityCounts({ counts, t }: { counts: Record<Severity, number>; t: Co
           className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums ${counts[severity] > 0 ? SEVERITY_CHIP[severity] : "bg-muted text-muted-foreground"}`}
         >
           <span aria-hidden="true" className={`size-1.5 rounded-full ${counts[severity] > 0 ? SEVERITY_DOT[severity] : "bg-muted-foreground/40"}`} />
-          {counts[severity]} {t.severity[severity]}
+          {labels[severity]}
         </span>
       ))}
     </span>
@@ -224,7 +241,7 @@ function CategoryPanel({
   const Icon = CATEGORY_ICON[category.id];
   const empty = category.findings.length === 0 && category.locked.length === 0;
   return (
-    <section id={panelId} className={`${styles.panel} mt-4 rounded-2xl border bg-muted/20 p-4 sm:p-5`} data-open={open ? "true" : "false"} data-category={category.id} aria-label={category.name}>
+    <section id={panelId} className={`${styles.panel} mt-4 scroll-mt-24 rounded-2xl border bg-muted/20 p-4 sm:p-5`} data-open={open ? "true" : "false"} data-category={category.id} aria-label={category.name}>
       <h3 className="flex items-center gap-2 text-lg font-semibold">
         <Icon className="size-4 text-primary" aria-hidden="true" />
         {category.name}
@@ -413,6 +430,7 @@ export function InteractiveReportView({ view, t }: { view: ReportView; t: Copy }
                   aria-controls={`${id}-panel-${category.id}`}
                   onClick={() => {
                     setOpen(category.id);
+                    revealPanel(`${id}-panel-${category.id}`);
                     trackAuditEvent("audit_category_open", { domain: view.domain, category: category.id });
                   }}
                   className={`flex h-full w-full flex-col rounded-2xl border bg-card p-4 text-left transition-colors hover:border-primary/40 ${isOpen ? "border-primary/60 ring-2 ring-primary/15" : ""}`}
@@ -433,7 +451,7 @@ export function InteractiveReportView({ view, t }: { view: ReportView; t: Copy }
                   </span>
                   <span className="mt-2 block text-xs text-muted-foreground">{category.about}</span>
                   <span className="mt-3 block">
-                    <SeverityCounts counts={category.counts} t={t} />
+                    <SeverityCounts counts={category.counts} labels={category.countLabels} />
                   </span>
                   {/* mt-auto: the cards of a row line up their links, whatever their text's length. */}
                   <span className="mt-auto flex items-center gap-1 pt-3 text-sm font-medium text-primary">

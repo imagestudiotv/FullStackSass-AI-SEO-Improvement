@@ -11,7 +11,7 @@ import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
 
 import { buildReport } from "./build";
 import { hasLlmsTxt } from "./llms";
-import { markScanFailed, newReportId, recentReportId, recentScanFailure, saveReport } from "./report-store";
+import { loadReport, markScanFailed, newReportId, recentReportId, recentScanFailure, saveReport } from "./report-store";
 import { measureSpeedWithin } from "./speed-source";
 import { SCAN_STEPS, type ScanEvent, type ScanStep } from "./types";
 
@@ -95,7 +95,7 @@ export async function runInteractiveAudit(
     return id ? { reportId: id } : null;
   };
 
-  const finish = (outcome: Outcome, cached: boolean) => {
+  const finish = async (outcome: Outcome, cached: boolean) => {
     if ("error" in outcome) {
       emit({ type: "error", kind: outcome.error, message: outcome.error });
       return;
@@ -103,6 +103,9 @@ export async function runInteractiveAudit(
     if (cached) {
       // Nothing ran: every step is already done, and the screen says why it was instant.
       emit({ type: "cached" });
+      // The pages that check really read, so the step agrees with the report ("1 page read", not "0 of 5").
+      const pages = await loadReport(outcome.reportId).then((report) => report?.pagesChecked ?? null, () => null);
+      if (pages !== null) emit({ type: "pages", crawled: pages, found: pages, max: PUBLIC_AUDIT_MAX_PAGES });
       for (const step of SCAN_STEPS) emit({ type: "step", step, status: "done" });
     }
     emit({ type: "done", reportId: outcome.reportId });
@@ -140,7 +143,7 @@ export async function runInteractiveAudit(
   const waited = await waitBehind({ domain, visitor, reuse, attempt, signal });
   if ("aborted" in waited) return;
   if ("refusal" in waited) return refuse(waited.refusal);
-  finish(waited.outcome, !ran);
+  await finish(waited.outcome, !ran);
 }
 
 type WaitResult = { outcome: Outcome } | { refusal: PublicToolRefusal } | { aborted: true };
