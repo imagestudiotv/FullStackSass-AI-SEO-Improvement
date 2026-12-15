@@ -36,13 +36,13 @@ const n = (value: number) => formatNumber(value, "en");
 const day = (value: Date | null) =>
   value ? formatDate(value, "en", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : "No date";
 
-/** A planned day, or its day and hour in the administrator's own zone when it has one (a plain day is stored as midnight UTC). */
+/** A planned day, or its day and hour in the administrator's own zone, named on screen, when it has one (a plain day is stored as midnight UTC). */
 function PlannedCell({ value }: { value: Date | null }) {
   if (!value || value.toISOString().slice(11, 16) === "00:00") return <>{day(value)}</>;
   return (
     <LocalTime
       value={value.toISOString()}
-      options={{ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }}
+      options={{ day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "short" }}
       utcTitle
     />
   );

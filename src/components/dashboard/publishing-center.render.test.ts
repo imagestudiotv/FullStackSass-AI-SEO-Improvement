@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 vi.mock("@/lib/dashboard/publishing-nudge-actions", () => ({ dismissPublishingNudge: vi.fn(), snoozePublishingNudge: vi.fn() }));
 
 import { PublishingCard, PublishingProgressCard, PublishingReminder } from "./publishing-center";
-import { localDay, nextLocalMidnight, nudgeVisible, PublishingNudge, readySignature } from "./publishing-nudge";
+import { localDay, nextLocalMidnight, nudgeBottom, nudgeVisible, PublishingNudge, readySignature } from "./publishing-nudge";
 
 const copy = PUBLISHING_CENTER.en;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
@@ -145,5 +145,13 @@ describe("the publishing reminder", () => {
     expect(nudgeVisible({ snoozedOn: "2026-12-04" }, sig, "2026-12-05")).toBe(true);
     expect(nudgeVisible({ dismissed: readySignature(["a", "b"]) }, sig, "2026-12-04")).toBe(false);
     expect(nudgeVisible({ dismissed: readySignature(["a"]) }, sig, "2026-12-04")).toBe(true);
+  });
+});
+
+/** On a phone the reminder was drawn behind the bottom menu bar, "Remind me tomorrow" out of reach (tester, 2026-12-15). */
+describe("where the publishing reminder sits", () => {
+  it("never lower than 12px above the phone's bottom menu bar, else where the chat and the Set up badge leave room", () => {
+    expect(nudgeBottom(23)).toBe("max(23px, calc(var(--app-bottom-nav-h, 0px) + 12px))");
+    expect(nudgeBottom(164)).toBe("max(164px, calc(var(--app-bottom-nav-h, 0px) + 12px))");
   });
 });

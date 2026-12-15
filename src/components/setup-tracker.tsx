@@ -1,16 +1,17 @@
 "use client";
 
-import { Check, ChevronDown, ChevronUp, Lock, X } from "lucide-react";
+import { Check, ChevronDown, Lock, Rocket, X } from "lucide-react";
 import { format } from "@/lib/i18n/format";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 import type { LaunchStep } from "@/lib/onboarding/launch";
 import { countedSteps, setupProgress } from "@/lib/onboarding/progress";
 
 import { useBottomClearOfChat } from "./chat-clearance";
+import { FLOATING_CHANGED_EVENT, useFloatingClearance } from "./floating-clearance";
 
 /**
  * The floating "Set up · Step 3 of 7" panel, above the chat launcher.
@@ -162,6 +163,23 @@ export function SetupTracker({
   const [openedHere, setOpenedHere] = useState<string | null>(null);
   const coversPublish = /^\/websites\/[^/]+\/articles\/[^/]+/.test(pathname ?? "") && openedHere !== pathname;
   const dismissed = dismissedBefore || dismissedNow || openedHere === null || coversPublish;
+  const remaining = steps.filter((step) => !step.done && !step.optional);
+
+  /*
+    The page keeps room under its last line for the badge (components/
+    floating-clearance.ts), and the publishing reminder, which stacks above
+    the badge, measures again whenever it moves, opens or closes. Not the open
+    panel: it is opened on purpose, and room for its height would make the
+    page jump.
+  */
+  const badgeRef = useRef<HTMLDivElement>(null);
+  useFloatingClearance(badgeRef, dismissed && remaining.length > 0, bottom);
+  useEffect(() => {
+    window.dispatchEvent(new Event(FLOATING_CHANGED_EVENT));
+    return () => {
+      window.dispatchEvent(new Event(FLOATING_CHANGED_EVENT));
+    };
+  }, [bottom, dismissed, collapsed]);
 
   function dismiss() {
     setOpenedHere(null);
@@ -192,7 +210,6 @@ export function SetupTracker({
     }
   }
 
-  const remaining = steps.filter((step) => !step.done && !step.optional);
   // The one count (lib/onboarding/progress.ts), as the sidebar and Setup show it.
   const progress = setupProgress(steps);
 
@@ -243,22 +260,39 @@ export function SetupTracker({
    * disappearing case the client describes is already handled above: once no
    * required steps remain, the whole component renders nothing and never
    * comes back, badge included.
+   *
+   * A ROUND ICON, not the "3 Set up ^" pill (tester, 2026-12-15: the 125px
+   * pill sat on the publishing reminder's text, on "Stop suggestions for this
+   * website" and on an article's Publishing panel). 40px wide it stays in the
+   * page's right margin and the cards' own padding, so it covers no text.
+   * The sidebar's Set up rocket, with the count on it; "Set up" slides out on
+   * hover and keyboard focus, and the accessible name says it all.
    */
   if (dismissed) {
     return (
-      <div data-slot="setup-tracker" className="fixed right-4 z-[999999] hidden sm:block" style={{ bottom }}>
+      <div ref={badgeRef} data-slot="setup-tracker" className="fixed right-4 z-[999999] hidden sm:block" style={{ bottom }}>
         <button
           type="button"
           onClick={restore}
           aria-label={format(t.showSetupStepsLeft, { n: progress.remaining })}
-          className="flex items-center gap-2 rounded-full border bg-card py-2 pr-4 pl-2.5 shadow-lg transition-colors hover:bg-accent"
+          className="group relative flex h-10 items-center rounded-full border bg-card text-foreground shadow-lg transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-[11px] font-semibold text-primary-foreground">
+          <span
+            aria-hidden="true"
+            className="max-w-0 overflow-hidden whitespace-nowrap text-sm font-medium opacity-0 transition-[max-width,opacity,padding] duration-200 group-hover:max-w-40 group-hover:pl-3.5 group-hover:opacity-100 group-focus-visible:max-w-40 group-focus-visible:pl-3.5 group-focus-visible:opacity-100 motion-reduce:transition-none"
+          >
+            {t.setUp}
+          </span>
+          <span className="flex size-[38px] shrink-0 items-center justify-center text-primary">
+            <Rocket className="size-[18px]" aria-hidden="true" />
+          </span>
+          <span
+            data-slot="setup-tracker-count"
+            className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-[10px] font-semibold text-primary-foreground ring-2 ring-background"
+          >
             {/* The one count, as the sidebar and Setup show it: never "Launched live". */}
             {progress.remaining}
           </span>
-          <span className="text-sm font-medium">{t.setUp}</span>
-          <ChevronUp className="size-4 text-muted-foreground" aria-hidden="true" />
         </button>
       </div>
     );
