@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from "react";
 
+import { FLOATING_CHANGED_EVENT } from "./floating-clearance";
+
 /**
  * Keeps our own bottom-right floating panel (the "Set up" tracker) clear of
  * the chat widget (outside review, 2026-11-27: the RepGet chat bubble sat on
@@ -41,8 +43,13 @@ export function bottomClearOf(boxes: Box[], viewport: { width: number; height: n
   return Math.max(minimum, Math.ceil(viewport.height - highest + gap));
 }
 
-/** bottomClearOf, kept up to date while Crisp loads, opens, shows a preview, or the window is resized. */
-export function useBottomClearOfChat(minimum: number): number {
+/**
+ * bottomClearOf, kept up to date while Crisp loads, opens, shows a preview, or
+ * the window is resized. `alsoClear`: our own floating parts to sit above as
+ * well (the publishing reminder above the "Set up" badge), measured again when
+ * they say they moved (FLOATING_CHANGED_EVENT, components/floating-clearance.ts).
+ */
+export function useBottomClearOfChat(minimum: number, alsoClear?: string): number {
   const [bottom, setBottom] = useState(minimum);
 
   useEffect(() => {
@@ -50,7 +57,8 @@ export function useBottomClearOfChat(minimum: number): number {
     const measure = () => {
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
-        const boxes = Array.from(document.querySelectorAll(CHAT_FLOATING_SELECTOR), (element) => element.getBoundingClientRect());
+        const selector = alsoClear ? `${CHAT_FLOATING_SELECTOR}, ${alsoClear}` : CHAT_FLOATING_SELECTOR;
+        const boxes = Array.from(document.querySelectorAll(selector), (element) => element.getBoundingClientRect());
         setBottom(bottomClearOf(boxes, { width: window.innerWidth, height: window.innerHeight }, minimum));
       });
     };
@@ -70,14 +78,16 @@ export function useBottomClearOfChat(minimum: number): number {
     const outer = new MutationObserver(watch);
     outer.observe(document.body, { childList: true });
     window.addEventListener("resize", measure);
+    if (alsoClear) window.addEventListener(FLOATING_CHANGED_EVENT, measure);
     watch();
     return () => {
       cancelAnimationFrame(frame);
       outer.disconnect();
       inner.disconnect();
       window.removeEventListener("resize", measure);
+      window.removeEventListener(FLOATING_CHANGED_EVENT, measure);
     };
-  }, [minimum]);
+  }, [minimum, alsoClear]);
 
   return bottom;
 }

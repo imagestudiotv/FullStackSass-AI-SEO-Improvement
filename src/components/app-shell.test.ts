@@ -293,6 +293,10 @@ describe("app layout - owner", () => {
     expect(findAll(tree, SidebarCredits).map((credits) => credits.organizationId)).toEqual([OWNER_ORG, OWNER_ORG]);
 
     expect(findAll(tree, SetupTracker)).toHaveLength(1);
+    // Room under the page for the Set up badge, and at least what floats over the bottom right reaches (tester, 2026-12-15).
+    const main = String(findOne(tree, "main").className);
+    expect(main).toContain("sm:pb-[max(11rem,var(--rg-float-clear,0px))]");
+    expect(main).toContain("max-[720px]:pb-[max(calc(88px+env(safe-area-inset-bottom)),var(--rg-float-clear,0px))]");
   });
 });
 
@@ -341,6 +345,10 @@ describe("app layout - invited guest who owns nothing", () => {
     expect(findAll(tree, SidebarCredits)).toHaveLength(0);
 
     expect(findAll(tree, SetupTracker)).toHaveLength(0);
+    // No badge, so no room kept for it; still room for the publishing reminder when it shows.
+    const main = String(findOne(tree, "main").className);
+    expect(main).not.toContain("11rem");
+    expect(main).toContain("md:pb-[max(2rem,var(--rg-float-clear,0px))]");
   });
 
   it("still follows research on the shared site", async () => {
