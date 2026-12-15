@@ -145,11 +145,14 @@ describe("unfinished_translation", () => {
   const both = (path: string) => ({ en: path, es: ES[path] });
   const english = (path: string, versions: Record<string, string> = both(path)) => pageOf({ path, versions });
   const spanish = (path: string, body = "") => pageOf({ path: ES[path], lang: "es", versions: both(path), body }, Object.values(ES));
-  const site = (change: Partial<Record<string, PageFacts>> = {}, extra: PageFacts[] = [], data: Step2Data = {}) => siteOf([english("/"), ...EN.map((path) => change[path] ?? english(path)), ...extra], data);
+  const site = (change: Partial<Record<string, PageFacts>> = {}, extra: PageFacts[] = [], data: Step2Data = {}) => siteOf([english("/"), ...EN.map((path) => change[path] ?? english(path)), ...extra], { languageAddresses: [], ...data });
 
   it("names a main page without a version in a language the others have", () => {
     const rows = rowsOf(find("unfinished_translation", site({ "/drone": english("/drone", { en: "/drone" }) })));
     expect(rows).toMatchObject([{ text: "/drone", note: "translation_missing", values: { languages: "Español" } }]);
+  });
+  it("is quiet when the sitemap's addresses could not be collected", () => {
+    expect(find("unfinished_translation", site({ "/drone": english("/drone", { en: "/drone" }) }, [], { languageAddresses: undefined }))).toBeNull();
   });
   it("is quiet when every page has one, and on a website in one language", () => {
     expect(find("unfinished_translation", site())).toBeNull();

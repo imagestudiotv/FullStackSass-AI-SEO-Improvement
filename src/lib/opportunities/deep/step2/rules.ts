@@ -83,10 +83,11 @@ function offeredLanguages(site: Site): { main: string; mainPages: PageFacts[]; o
 /** Main pages that name no version in a language, with nothing in that language that could be it. */
 function missingVersions(site: Site): FactRow[] {
   const known = offeredLanguages(site);
-  if (!known || known.offered.length === 0) return [];
+  // Without the sitemap's addresses a translation under another name could be overlooked.
+  if (!known || known.offered.length === 0 || !site.deep.languageAddresses) return [];
   const { pages } = site.deep;
   const paired = new Set(pages.flatMap((page) => page.versions.filter((version) => version.key !== page.key).map((version) => version.key)));
-  const addresses = [...(site.deep.languageAddresses ?? []).map((url) => ({ path: safePath(url), key: keyOf(url) })), ...pages.map((page) => ({ path: page.path, key: page.key }))];
+  const addresses = [...site.deep.languageAddresses.map((url) => ({ path: safePath(url), key: keyOf(url) })), ...pages.map((page) => ({ path: page.path, key: page.key }))];
   const rows: FactRow[] = [];
   for (const page of byImportance(site.deep, known.mainPages)) {
     const words = stems(`${segmentsOf(page.path).join(" ")} ${page.h1[0] ?? ""}`);
