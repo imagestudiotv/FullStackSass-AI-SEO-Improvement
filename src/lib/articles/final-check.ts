@@ -401,7 +401,7 @@ function statedIn(folded: string, { pattern }: Condition): string | null {
   const near = folded.slice(Math.max(0, match.index - 30), match.index + match[0].length);
   return NEGATION.test(near) && !DO_NOT_MISS.test(near) ? null : match[0];
 }
-const figuresIn = (text: string) => text.match(/\d+/g) ?? [];
+const figuresIn = (text: string): string[] => text.match(/\d+/g) ?? [];
 
 function conditionChecks(parts: Parts, basis: AssessmentBasis): AssessmentCheck[] {
   const own = [...basis.ownStatements, ...basis.offers.flatMap((offer) => [offer.name, offer.quote])].flatMap(sentencesOf);
