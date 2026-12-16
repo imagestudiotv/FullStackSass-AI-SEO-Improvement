@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
-import { clubConnections, clubNotifications, clubProfiles, clubRpEvents, clubWeeklyPicks, websites } from "@/lib/db/schema";
+import { clubConnections, clubMemberships, clubNotifications, clubProfiles, clubRpEvents, clubWeeklyPicks, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -59,6 +59,7 @@ type Business = Awaited<ReturnType<typeof business>>;
 
 const ask = (from: Business, to: Business, now = NOW) => requestConnection({ userId: from.userId, fromProfileId: from.id, toProfileId: to.id, now });
 const hide = (one: Business) => test.db.update(clubProfiles).set({ visibility: "hidden" }).where(eq(clubProfiles.id, one.id));
+const pro = (one: Business) => test.db.insert(clubMemberships).values({ profileId: one.id, product: "pro", provider: "stripe", status: "active", interval: "month" });
 const points = (one: Business, amount: number, day: string) => test.db.insert(clubRpEvents).values({ profileId: one.id, amount, day, eventKey: randomUUID(), kind: "vote", reason: "post_upvote" });
 
 describe("business connections", () => {
@@ -114,8 +115,10 @@ describe("business connections", () => {
 });
 
 describe("the monthly ranking", () => {
-  it("counts the points earned since the 1st, of visible businesses that earned some", async () => {
-    const [a, b, c, hidden] = [await business(), await business(), await business(), await business()];
+  it("counts the points earned since the 1st, of visible Network businesses that earned some", async () => {
+    const [a, b, c, hidden, listing] = [await business(), await business(), await business(), await business(), await business()];
+    for (const one of [a, b, c, hidden]) await pro(one);
+    await points(listing, 700, "2026-12-15");
     await points(a, 500, "2026-11-30");
     await points(a, 10, "2026-12-01");
     await points(b, 40, "2026-12-15");
@@ -128,6 +131,8 @@ describe("the monthly ranking", () => {
     expect(all.total).toBe(2);
     expect(all.entries.map((row) => [row.handle, row.points, row.position])).toEqual([[b.handle, 40, 2]]);
     expect(month.entries.some((row) => row.handle === c.handle)).toBe(false);
+    // "Top businesses this month" is the same list: no website listing, whatever it earned.
+    expect((await loadSideBoxes([], NOW)).top.map((row) => row.handle)).toEqual([b.handle, a.handle]);
   });
 
   it("starts on the 1st in UTC", () => {

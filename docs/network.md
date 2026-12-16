@@ -106,7 +106,7 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | `business-connections.ts`, `connection-rules.ts`, `connection-actions.ts` | business connections: ask, accept, decline, end (16 Dec 2026, migration 0125) |
 | `meet.ts`, `meet-rules.ts`, `meet-actions.ts` | Meet Businesses: visible, listed businesses in an order that stays the same for a UTC day, 20 at a time, never the member's own |
 | `passport.ts` | `passportSvg`: the business passport a profile downloads (pure) |
-| `rankings.ts`, `weekly-picks.ts` | reputation earned this month or in all, the side boxes; Business of the week, chosen in Admin |
+| `rankings.ts`, `weekly-picks.ts` | reputation earned this month or in all by Network businesses, the website listings after them, the side boxes; Business of the week, chosen in Admin |
 | `network-screens.ts`, `screen-index.ts` | which of the redesign's screens are finished (menu, side boxes, sitemap), and when one may be indexed |
 | `viewer.ts` | the signed-in viewer's state for a page (`loadViewer`: owned profiles, acting profile, unread; `viewerMarks`: upvoted/following/own ids) |
 
@@ -501,8 +501,8 @@ only when `network-screens.ts` says it is finished and `screen-index.ts` finds s
 
 **Business Match** (`matching-rules.ts`, pure): categories whose fields complement each other, the same
 "open to" (never "new clients" alone), the same country and website language; the page states the
-reasons. No AI. **Rankings** use `club_rp_events` only: a business that earned nothing in the period has
-no position; the website listings among them follow the ranking with "—" (`rankings.ts` `unrankedListings`),
+reasons. No AI. **Rankings** use `club_rp_events` only. Podium and positions are for Network businesses that earned
+something in the period; every website listing follows them with "—", by its points (`rankings.ts` `listingsAfterRanking`),
 within the same "Show more" pages.
 
 **The post window** (`composer.tsx`, `compose-modal.tsx`, `compose-form.tsx`, `compose-preview.tsx`): nine

@@ -13,10 +13,11 @@ import { isMissingClubSchema } from "./profiles";
 /**
  * Business rankings from real reputation (club_rp_events, with dates): the
  * points a business earned this month (UTC, from the 1st), in the last 7 or 30
- * days ("Trending") or in all, over visible, listed profiles. A business that
- * earned nothing in the period is not in the ranking - no invented points;
- * the website listings among them can be shown after it, without a position
- * (unrankedListings). Ties: profile upvotes, then name.
+ * days ("Trending") or in all. Only Network businesses (pro.ts
+ * businessProfileSql) that earned some have a position - no invented points.
+ * The website listings always follow after them, without a position, also with
+ * points (listingsAfterRanking; the design's rule, 16 Dec 2026). Both over visible,
+ * listed profiles. Ties: profile upvotes, then name.
  */
 
 export type RankingPeriod = "month" | "week" | "days30" | "all";
@@ -31,8 +32,6 @@ export type RankedBusiness = {
   /** Reputation earned in the period. */
   points: number;
   upvotes: number;
-  /** A Network business; else a website listing (pro.ts businessProfileSql). */
-  business: boolean;
   /** 1 for the first. */
   position: number;
 };
@@ -68,7 +67,7 @@ export async function reputationRanking(
 ): Promise<{ total: number; entries: RankedBusiness[] }> {
   const points = pointsOf(options.period, options.now ?? new Date());
   const offset = Math.max(0, Math.floor(options.offset ?? 0));
-  const where = and(eq(clubProfiles.visibility, "visible"), listedProfileSql, sql`${points} > 0`);
+  const where = and(eq(clubProfiles.visibility, "visible"), listedProfileSql, businessProfileSql, sql`${points} > 0`);
   const [count] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubProfiles).where(where);
   const rows = await executor
     .select({
@@ -80,7 +79,6 @@ export async function reputationRanking(
       country: clubProfiles.country,
       points,
       upvotes: upvotesOf,
-      business: sql<boolean>`${businessProfileSql}`,
     })
     .from(clubProfiles)
     .where(where)
@@ -89,27 +87,30 @@ export async function reputationRanking(
     .offset(offset);
   return {
     total: Number(count?.n ?? 0),
-    entries: rows.map((row, index) => ({ ...row, points: Number(row.points), upvotes: Number(row.upvotes), business: Boolean(row.business), position: offset + index + 1 })),
+    entries: rows.map((row, index) => ({ ...row, points: Number(row.points), upvotes: Number(row.upvotes), position: offset + index + 1 })),
   };
 }
 
+export type WebsiteListing = SideBusiness & { /** Reputation earned in the period; 0 without any. */ points: number };
+
 /**
- * The website listings (profiles that are not a Network business) without a
- * point in the period: the design's rows after the ranking, "—" instead of a
- * position. Most upvoted first, then by name. `limit` 0 only counts them.
+ * The website listings (profiles that are not a Network business): the
+ * design's rows after the ranking, "—" instead of a position. By the points of
+ * the period, then upvotes, then name. `limit` 0 only counts them.
  */
-export async function unrankedListings(options: { period: RankingPeriod; limit: number; now?: Date }, executor: Executor = db): Promise<{ total: number; entries: SideBusiness[] }> {
-  const where = and(eq(clubProfiles.visibility, "visible"), listedProfileSql, sql`not ${businessProfileSql}`, sql`${pointsOf(options.period, options.now ?? new Date())} <= 0`);
+export async function listingsAfterRanking(options: { period: RankingPeriod; limit: number; now?: Date }, executor: Executor = db): Promise<{ total: number; entries: WebsiteListing[] }> {
+  const points = pointsOf(options.period, options.now ?? new Date());
+  const where = and(eq(clubProfiles.visibility, "visible"), listedProfileSql, sql`not ${businessProfileSql}`);
   const [count] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubProfiles).where(where);
   const total = Number(count?.n ?? 0);
   if (options.limit <= 0 || total === 0) return { total, entries: [] };
-  const entries = await executor
-    .select({ id: clubProfiles.id, handle: clubProfiles.handle, businessName: clubProfiles.businessName, logoUrl: clubProfiles.logoUrl, category: clubProfiles.category })
+  const rows = await executor
+    .select({ id: clubProfiles.id, handle: clubProfiles.handle, businessName: clubProfiles.businessName, logoUrl: clubProfiles.logoUrl, category: clubProfiles.category, points })
     .from(clubProfiles)
     .where(where)
-    .orderBy(desc(upvotesOf), sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id))
+    .orderBy(desc(points), desc(upvotesOf), sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id))
     .limit(options.limit);
-  return { total, entries };
+  return { total, entries: rows.map((row) => ({ ...row, points: Math.max(0, Number(row.points)) })) };
 }
 
 export type SideBusiness = { id: string; handle: string; businessName: string; logoUrl: string | null; category: string | null };

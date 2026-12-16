@@ -42,7 +42,7 @@ import { readSearch, type SearchParams } from "./network-search-rules";
 import { OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES } from "./post-kinds";
 import { profileMedia } from "./profile-data";
 import { addProfileOpenTo, ensureClubProfileForWebsite, updateClubProfile } from "./profiles";
-import { reputationRanking, rollingStartDay, unrankedListings } from "./rankings";
+import { listingsAfterRanking, reputationRanking, rollingStartDay } from "./rankings";
 
 let test: TestDb;
 const tag = () => randomUUID().slice(0, 8);
@@ -170,9 +170,12 @@ describe("Search Network", () => {
   });
 });
 
+const pro = (one: Business) => test.db.insert(clubMemberships).values({ profileId: one.id, product: "pro", provider: "stripe", status: "active", interval: "month" });
+
 describe("Trending", () => {
   it("ranks what was earned in the last 7 days, today included", async () => {
     const [a, b, c] = [await business(), await business(), await business()];
+    for (const one of [a, b, c]) await pro(one);
     const points = (one: Business, amount: number, day: string) => test.db.insert(clubRpEvents).values({ profileId: one.id, amount, day, eventKey: randomUUID(), kind: "vote", reason: "post_upvote" });
     await points(a, 10, "2026-12-16");
     await points(b, 20, "2026-12-10");
@@ -188,21 +191,24 @@ describe("Trending", () => {
     expect(month.entries.map((one) => [one.id, one.points])).toEqual([[a.id, 910], [c.id, 500], [b.id, 20]]);
   });
 
-  it("leaves the website listings without points for after the ranking; a Network business is not one", async () => {
-    const [ranked, earlier, zeta, alder, pro, hidden] = [await business(), await business({ name: "Earlier" }), await business({ name: "Zeta" }), await business({ name: "alder" }), await business(), await business()];
-    const points = (one: Business, day: string) => test.db.insert(clubRpEvents).values({ profileId: one.id, amount: 5, day, eventKey: randomUUID(), kind: "vote", reason: "post_upvote" });
-    await points(ranked, "2026-12-16");
-    await points(earlier, "2026-01-05");
-    await test.db.insert(clubMemberships).values({ profileId: pro.id, product: "pro", provider: "stripe", status: "active", interval: "month" });
+  it("ranks Network businesses only; the website listings follow by their points, whatever they earned", async () => {
+    const [ranked, idle, earlier, zeta, alder, top, hidden] = [await business(), await business(), await business({ name: "Earlier" }), await business({ name: "Zeta" }), await business({ name: "alder" }), await business({ name: "Top" }), await business()];
+    const points = (one: Business, amount: number, day: string) => test.db.insert(clubRpEvents).values({ profileId: one.id, amount, day, eventKey: randomUUID(), kind: "vote", reason: "post_upvote" });
+    for (const one of [ranked, idle]) await pro(one);
+    await points(ranked, 5, "2026-12-16");
+    await points(top, 900, "2026-12-16");
+    await points(hidden, 950, "2026-12-16");
+    await points(earlier, 40, "2026-01-05");
     await hide(hidden);
     const listed = async (period: "week" | "all", limit = 10) => {
-      const { total, entries } = await unrankedListings({ period, limit, now: NOW });
-      return [total, entries.map((one) => one.id)];
+      const { total, entries } = await listingsAfterRanking({ period, limit, now: NOW });
+      return [total, entries.map((one) => [one.id, one.points])];
     };
-    expect(await listed("week")).toEqual([3, [alder.id, earlier.id, zeta.id]]);
-    expect(await listed("all")).toEqual([2, [alder.id, zeta.id]]);
-    expect(await listed("all", 0)).toEqual([2, []]);
-    expect((await reputationRanking({ period: "all", limit: 10, now: NOW })).entries.map((one) => one.business)).toEqual([false, false]);
+    expect(await listed("week")).toEqual([4, [[top.id, 900], [alder.id, 0], [earlier.id, 0], [zeta.id, 0]]]);
+    expect(await listed("all")).toEqual([4, [[top.id, 900], [earlier.id, 40], [alder.id, 0], [zeta.id, 0]]]);
+    expect(await listed("all", 0)).toEqual([4, []]);
+    const { total, entries } = await reputationRanking({ period: "all", limit: 10, now: NOW });
+    expect([total, entries.map((one) => [one.id, one.position])]).toEqual([1, [[ranked.id, 1]]]);
   });
 });
 

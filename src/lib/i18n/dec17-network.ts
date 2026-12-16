@@ -89,7 +89,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseDiscovery: "Discover curated businesses",
       top: "Top businesses this month",
       topPoints: "{points} points",
-      topEmpty: "No points earned yet this month.",
+      topEmpty: "No Network business has earned points yet this month.",
       topAll: "View business rankings",
     },
     connect: {
@@ -154,7 +154,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseDiscovery: "Descubrir empresas seleccionadas",
       top: "Mejores empresas del mes",
       topPoints: "{points} puntos",
-      topEmpty: "Todavía no hay puntos este mes.",
+      topEmpty: "Ninguna empresa de la Red ha ganado puntos todavía este mes.",
       topAll: "Ver la clasificación",
     },
     connect: {
@@ -219,7 +219,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseDiscovery: "Découvrir une sélection d'entreprises",
       top: "Meilleures entreprises du mois",
       topPoints: "{points} points",
-      topEmpty: "Aucun point gagné ce mois-ci pour le moment.",
+      topEmpty: "Aucune entreprise du Réseau n’a encore gagné de points ce mois-ci.",
       topAll: "Voir le classement",
     },
     connect: {
@@ -284,7 +284,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseDiscovery: "Scopra aziende selezionate",
       top: "Le migliori aziende del mese",
       topPoints: "{points} punti",
-      topEmpty: "Nessun punto guadagnato finora questo mese.",
+      topEmpty: "Nessuna azienda del Network ha ancora guadagnato punti questo mese.",
       topAll: "Vedi la classifica",
     },
     connect: {
@@ -349,7 +349,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseDiscovery: "Ausgewählte Unternehmen entdecken",
       top: "Top-Unternehmen des Monats",
       topPoints: "{points} Punkte",
-      topEmpty: "Diesen Monat wurden noch keine Punkte gesammelt.",
+      topEmpty: "Diesen Monat hat noch kein Unternehmen im Netzwerk Punkte gesammelt.",
       topAll: "Zur Rangliste",
     },
     connect: {
@@ -414,7 +414,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseDiscovery: "Descoperiți afaceri selectate",
       top: "Cele mai bune afaceri ale lunii",
       topPoints: "{points} puncte",
-      topEmpty: "Niciun punct câștigat încă luna aceasta.",
+      topEmpty: "Nicio afacere din Rețea nu a câștigat încă puncte luna aceasta.",
       topAll: "Vedeți clasamentul",
     },
     connect: {

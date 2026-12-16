@@ -4,7 +4,7 @@ import Link from "next/link";
 
 import { feedPath, profilePath, rankingsPath } from "@/lib/club/links";
 import { isMissingClubSchema } from "@/lib/club/profiles";
-import { reputationRanking, unrankedListings, type RankedBusiness, type RankingPeriod, type SideBusiness } from "@/lib/club/rankings";
+import { listingsAfterRanking, reputationRanking, type RankedBusiness, type RankingPeriod, type WebsiteListing } from "@/lib/club/rankings";
 import { loadViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
@@ -27,8 +27,9 @@ import "./network-rankings.css";
  * days or the last 30 (?period=30); a podium for the first three and the
  * leaderboard. Real reputation only, exact (lib/club/rankings.ts); with one
  * or two ranked businesses there are one or two steps, never an empty one.
- * After the ranking come the website listings without any in the period,
- * "—" instead of a position (design .rk-website).
+ * The podium and the positions are for Network businesses; after them come the
+ * website listings by their points, "—" instead of a position (design
+ * .rk-website).
  */
 export type RankingsSearch = { period?: string; tab?: string; limit?: string };
 
@@ -46,16 +47,17 @@ export async function RankingsPage({ locale, search }: { locale: Locale; search:
   const viewer = await loadViewer();
   let total = 0;
   let entries: RankedBusiness[] = [];
-  let listings: SideBusiness[] = [];
+  let listings: WebsiteListing[] = [];
   try {
     ({ total, entries } = await reputationRanking({ period, limit }));
-    const after = await unrankedListings({ period, limit: limit - entries.length });
+    const after = await listingsAfterRanking({ period, limit: limit - entries.length });
     listings = after.entries;
     total += after.total;
   } catch (error) {
     if (!isMissingClubSchema(error)) throw error;
   }
   const reputation = (points: number) => format(copy.reputation, { points: formatNumber(points, locale) });
+  const rule = `${copy.rules[period]} ${copy.positions}`;
   const shown = entries.length + listings.length;
   const podium = entries.slice(0, 3);
   const { filters, viewListing } = NETWORK_MEET_COPY[locale];
@@ -96,7 +98,7 @@ export async function RankingsPage({ locale, search }: { locale: Locale; search:
           <Icon name="award" />
           <h3>{copy.empty[period]}</h3>
           <p>{copy.emptyBody}</p>
-          <p className="rk-rule">{copy.rules[period]}</p>
+          <p className="rk-rule">{rule}</p>
           <div className="n17-actions">
             <Link className="btn n17-dark" href={feedPath(locale)}>
               {copy.emptyCta}
@@ -127,7 +129,7 @@ export async function RankingsPage({ locale, search }: { locale: Locale; search:
       {shown > 0 ? (
         <section className="panel rk-list" aria-labelledby="rk-list-title">
           <h3 id="rk-list-title">{entries.length === 0 ? filters.web : trending ? copy.boardTrending : copy.boardTop}</h3>
-          {entries.length > 0 ? <p className="rk-rule">{copy.rules[period]}</p> : null}
+          {entries.length > 0 ? <p className="rk-rule">{rule}</p> : null}
           {entries.length > 0 ? (
             <ol>
               {entries.map((entry) => (
@@ -140,7 +142,7 @@ export async function RankingsPage({ locale, search }: { locale: Locale; search:
                       <small>{entry.category || `@${entry.handle}`}</small>
                     </span>
                     <span className="rk-points">{reputation(entry.points)}</span>
-                    <span className="rk-btn">{entry.business ? copy.viewProfile : viewListing}</span>
+                    <span className="rk-btn">{copy.viewProfile}</span>
                   </Link>
                 </li>
               ))}
@@ -157,7 +159,7 @@ export async function RankingsPage({ locale, search }: { locale: Locale; search:
                       <strong>{entry.businessName}</strong>
                       <small>{entry.category || `@${entry.handle}`}</small>
                     </span>
-                    <span className="rk-points">{reputation(0)}</span>
+                    <span className="rk-points">{reputation(entry.points)}</span>
                     <span className="rk-btn">{viewListing}</span>
                   </Link>
                 </li>

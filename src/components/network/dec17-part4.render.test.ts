@@ -52,7 +52,7 @@ vi.mock("@/lib/club/rankings", () => ({
     data.asked.push(options);
     return data.ranking;
   },
-  unrankedListings: async ({ limit }: { limit: number }) => ({ total: data.listings.length, entries: data.listings.slice(0, limit) }),
+  listingsAfterRanking: async ({ limit }: { limit: number }) => ({ total: data.listings.length, entries: data.listings.slice(0, limit) }),
 }));
 vi.mock("@/lib/club/network-search", () => ({
   searchEverything: async () => {
@@ -86,8 +86,8 @@ const html = async (page: Promise<ReactNode>) => {
   const { prelude } = await prerender(createElement("div", null, await page));
   return (await new Response(prelude).text()).replace(/<!-- -->/g, "");
 };
-const ranked = (n: number, points = 1250): RankedBusiness => ({ id: `r${n}`, handle: `shop-${n}`, businessName: `Shop ${n}`, logoUrl: null, category: n === 2 ? null : "Crafts", country: null, points: points - n, upvotes: 0, business: n === 1, position: n });
-const listing = (n: number) => ({ id: `l${n}`, handle: `site-${n}`, businessName: `Site ${n}`, logoUrl: null, category: null });
+const ranked = (n: number, points = 1250): RankedBusiness => ({ id: `r${n}`, handle: `shop-${n}`, businessName: `Shop ${n}`, logoUrl: null, category: n === 2 ? null : "Crafts", country: null, points: points - n, upvotes: 0, position: n });
+const listing = (n: number, points = 0) => ({ id: `l${n}`, handle: `site-${n}`, businessName: `Site ${n}`, logoUrl: null, category: null, points });
 const rank = (count: number, total = count) => (data.ranking = { total, entries: Array.from({ length: count }, (_, i) => ranked(i + 1)) });
 
 beforeEach(() => {
@@ -106,7 +106,7 @@ describe("Business Rankings", () => {
   it("draws one step per ranked business, and no podium without any", async () => {
     rank(0);
     const none = await html(RankingsPage({ locale: "en", search: {} }));
-    expect(none).toContain("No Reputation earned yet this month.");
+    expect(none).toContain("No Network business has earned Reputation yet this month.");
     expect(none).not.toContain("rk-podium");
     for (const [count, classes] of [[1, "rk-podium one"], [2, "rk-podium two"], [3, "rk-podium"]] as const) {
       rank(count);
@@ -123,7 +123,7 @@ describe("Business Rankings", () => {
     expect(out).toContain("1,249 Reputation");
     expect(out).not.toContain("+ Reputation");
     expect(out).toContain("The RepGet selection / This month");
-    expect(out).toContain("Reputation earned since the 1st of this month.");
+    expect(out).toContain("Reputation earned since the 1st of this month. Positions are for Network businesses; website listings follow below.");
     expect(out).toContain("@shop-2");
     expect(out).toContain('href="/network/rankings?limit=50"');
     expect(out).toContain("Join the Network for free");
@@ -147,18 +147,20 @@ describe("Business Rankings", () => {
     expect(data.asked.at(-1)).toEqual({ period: "days30", limit: 25 });
     expect(long).toContain("in the last 30 days");
     expect(long).toContain('href="/network/rankings?tab=trending&amp;period=30&amp;limit=50"');
-    expect(trending).toContain("the businesses that earned the most Reputation in the last 7 days");
+    expect(trending).toContain("the Network businesses that earned the most Reputation in the last 7 days");
   });
 
-  it("lists the website listings without points after the ranking, within the page's limit", async () => {
+  it("lists the website listings after the ranking, also with more points, within the page's limit", async () => {
     rank(2);
-    data.listings = [listing(1), listing(2)];
+    data.listings = [listing(1, 4130), listing(2)];
     const out = await html(RankingsPage({ locale: "en", search: {} }));
     expect(out.indexOf("Site 1")).toBeGreaterThan(out.indexOf('href="/@shop-2"'));
     expect(out.match(/class="rk-row rk-website"/g)).toHaveLength(2);
     expect(out.match(/<strong aria-hidden="true">—<\/strong>/g)).toHaveLength(2);
-    expect(out.match(/View listing/g)).toHaveLength(3);
-    expect(out.match(/View profile/g)).toHaveLength(1);
+    expect(out).toContain("4,130 Reputation");
+    expect(out.match(/class="rk-step"/g)).toHaveLength(2);
+    expect(out.match(/View listing/g)).toHaveLength(2);
+    expect(out.match(/View profile/g)).toHaveLength(2);
     expect(out).not.toContain("Show more");
     data.listings = Array.from({ length: 40 }, (_, n) => listing(n));
     const more = await html(RankingsPage({ locale: "en", search: {} }));
@@ -167,7 +169,7 @@ describe("Business Rankings", () => {
     // Nobody earned anything yet: the reason first, then the listings under their own name.
     rank(0);
     const none = await html(RankingsPage({ locale: "en", search: {} }));
-    expect(none).toContain("No Reputation earned yet this month.");
+    expect(none).toContain("No Network business has earned Reputation yet this month.");
     expect(none).toContain('<h3 id="rk-list-title">Website listings</h3>');
   });
 });
