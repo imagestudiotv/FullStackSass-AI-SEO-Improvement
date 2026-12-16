@@ -1,7 +1,53 @@
 import { describe, expect, it } from "vitest";
 
-import { isPlatformDomain } from "./platform-domains";
+import { isNotOwnWebsite, isPlatformDomain } from "./platform-domains";
 import { InvalidUrlError, normalizeWebsiteUrl } from "./url";
+
+describe("isNotOwnWebsite", () => {
+  it("refuses social profiles, their subdomains and their share links", () => {
+    for (const address of [
+      "tiktok.com",
+      "vm.tiktok.com",
+      "https://vm.tiktok.com/ZMabc123/",
+      "https://www.tiktok.com/@someone",
+      "m.facebook.com",
+      "business.facebook.com/page",
+      "fb.me",
+      "lnkd.in",
+      "it.linkedin.com",
+      "youtu.be",
+      "maps.app.goo.gl",
+      "maps.google.com",
+      "wa.me/40700000000",
+      "WWW.Instagram.com.",
+    ]) {
+      expect(isNotOwnWebsite(address), address).toBe(true);
+      expect(() => normalizeWebsiteUrl(address), address).toThrow("Enter your own website, not a social profile");
+      expect(isPlatformDomain(address), address).toBe(true);
+    }
+  });
+
+  it("accepts websites on a builder or blog host, and names that only look alike", () => {
+    for (const address of [
+      "my-store.myshopify.com",
+      "sites.google.com/view/my-shop",
+      "name.wixsite.com",
+      "name.substack.com",
+      "name.wordpress.com",
+      "mytiktok.com",
+      "tiktok.com.example.org",
+      "box.com",
+      "chat.me",
+      "fit.company",
+      "imagestudio.com",
+    ]) {
+      expect(isNotOwnWebsite(address), address).toBe(false);
+      expect(() => normalizeWebsiteUrl(address), address).not.toThrow();
+    }
+    expect(isNotOwnWebsite("")).toBe(false);
+    expect(isNotOwnWebsite(null)).toBe(false);
+  });
+});
 
 describe("isPlatformDomain", () => {
   it("knows the platforms, their subdomains, hosted addresses and country sites", () => {

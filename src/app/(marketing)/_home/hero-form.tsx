@@ -10,6 +10,7 @@ import { CALLBACK_URL } from "@/lib/auth/next";
 import type { FinalCtaCopy } from "@/lib/i18n/home/final-cta";
 import type { HeroCopy } from "@/lib/i18n/home/hero";
 import { brandQuery, brandSearchClientId, searchBrands, type BrandMatch } from "@/lib/websites/brand-search";
+import { isNotOwnWebsite } from "@/lib/websites/platform-domains";
 import type { SiteCard } from "@/lib/websites/site-card";
 import { JoinWithGoogle } from "./join-with-google";
 import styles from "./sections/hero.module.css";
@@ -26,6 +27,7 @@ export type HeroFormStrings = Pick<
   | "useEmail"
   | "useWebsite"
   | "invalidWebsite"
+  | "socialWebsite"
   | "invalidEmail"
   | "moreWays"
   | "noWebsite"
@@ -293,6 +295,12 @@ export function HeroForm({
       }
       if (!domain) {
         setError(strings.invalidWebsite);
+        input.current?.focus();
+        return;
+      }
+      // Said here, not at the plan's checkout, where adding the website would refuse it (lib/websites/url.ts).
+      if (isNotOwnWebsite(domain)) {
+        setError(strings.socialWebsite);
         input.current?.focus();
         return;
       }

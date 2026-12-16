@@ -68,7 +68,7 @@ describe("the growth plan page", () => {
   });
 
   it.each(LOCALES)("%s: sends the visitor home without a usable address", (locale) => {
-    for (const domain of [undefined, "", "not a website"]) {
+    for (const domain of [undefined, "", "not a website", "https://vm.tiktok.com/ZMabc/"]) {
       redirected.to = null;
       expect(() => GrowthPlanPageContent({ locale, searchParams: { domain } })).toThrow(/NEXT_REDIRECT/);
       expect(redirected.to).toBe(localePath(locale, "/"));

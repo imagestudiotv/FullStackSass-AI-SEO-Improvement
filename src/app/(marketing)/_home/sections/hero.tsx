@@ -87,6 +87,7 @@ export function Hero({ locale, href, children }: SectionProps & { children?: Rea
                 useEmail: t.useEmail,
                 useWebsite: t.useWebsite,
                 invalidWebsite: t.invalidWebsite,
+                socialWebsite: t.socialWebsite,
                 invalidEmail: t.invalidEmail,
                 moreWays: t.moreWays,
                 noWebsite: t.noWebsite,
