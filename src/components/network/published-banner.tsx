@@ -16,7 +16,7 @@ import styles from "./published-banner.module.css";
 export async function PublishedBanner({ locale, profile }: { locale: Locale; profile: { id: string; handle: string } }) {
   const t = networkFunnelCopy(locale).published;
   const business = await proState(profile.id)
-    .then((state) => state.pro)
+    .then((state) => state.business)
     .catch(() => false);
   return (
     <div className={styles.banner} role="status">
