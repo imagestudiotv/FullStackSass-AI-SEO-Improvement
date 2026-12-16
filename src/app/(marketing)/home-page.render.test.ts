@@ -35,7 +35,6 @@ vi.mock("next/image", () => ({
 }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/" }));
 
-import { plain } from "./_home/text";
 import { HomePageSections } from "./home-page";
 import { PricingPreview } from "./pricing-preview";
 import { Testimonials } from "./testimonials-section";
@@ -195,19 +194,50 @@ describe("homepage sections", () => {
     expect(html).toContain('href="#pricing"');
   });
 
-  it.each(LOCALES)("%s: the hero's one heading says the step-34 title's two lines, under its positioning line", (locale) => {
+  it.each(LOCALES)("%s: the hero's one heading reads as one sentence, under its positioning line", (locale) => {
     const t = heroCopy(locale).hero;
     const html = renderHome(locale);
     const h1 = html.match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
-    expect(words(h1)).toBe(esc(`${t.lineOne} ${plain(t.lineTwo)}`));
+    // "Get discovered on Google, social media and AI search": no name twice, none of the changing ones.
+    expect(words(h1)).toBe(esc(`${t.title.lead} Google, ${t.title.social} ${t.title.and} ${t.title.ai}`));
     expect(html.indexOf(esc(t.positioning))).toBeLessThan(html.indexOf("<h1"));
-    expect(words(html.slice(html.indexOf("</h1>"), html.indexOf("<form")))).toContain(esc(plain(t.summary)));
-    // The second line's last word is the accented one.
-    expect(h1).toMatch(/<em[^>]*>[^<]+<\/em><\/span><\/h1>$/);
     // The pill and "Meet RepGet." are no longer in the hero.
     expect(h1).not.toContain("RepGet");
     // The old hero's floating cards and rating pill are gone.
     expect(html).not.toContain("growth features");
+  });
+
+  it.each(LOCALES)("%s: the title's changing name is all in the first HTML, ChatGPT showing, and hidden from a screen reader", (locale) => {
+    const h1 = renderHome(locale).match(/<h1[\s\S]*?<\/h1>/)?.[0] ?? "";
+    expect([...h1.matchAll(/data-name="([^"]+)" data-place="([^"]+)"/g)].map((m) => [m[1], m[2]])).toEqual([
+      ["ChatGPT", "shown"],
+      ["perplexity", "next"],
+      ["Gemini", "next"],
+      ["Claude", "left"],
+    ]);
+    // Google's wordmark and the box of names are drawings; each name has its logo in the page, no picture to load.
+    expect(h1.match(/aria-hidden="true"/g)).toHaveLength(2);
+    expect(h1.slice(h1.lastIndexOf('aria-hidden="true"')).match(/<svg/g)).toHaveLength(4);
+    expect(h1).not.toContain("<img");
+  });
+
+  it.each(LOCALES)("%s: the sentence under the title links each tool to its page, in this language", (locale) => {
+    const t = heroCopy(locale).hero;
+    const html = renderHome(locale);
+    const summary = html.slice(html.indexOf("</h1>"), html.indexOf("<form"));
+    const links = t.summaryLinks;
+    const filled = t.summary.replace(/\{(\w+)\}/g, (_, name: keyof typeof links) => links[name]);
+    expect(words(summary)).toBe(esc(`${filled} ${t.summaryEnd}`));
+    const to = (path: string) => (locale === "en" ? path : localePath(locale, path));
+    const found = Object.fromEntries([...summary.matchAll(/<a href="([^"]+)"[^>]*>([^<]+)<\/a>/g)].map((m) => [m[2], m[1]]));
+    expect(found).toEqual({
+      [esc(links.aiVisibility)]: to("/rank-on-chatgpt"),
+      [esc(links.keywords)]: to("/ai-blog-writer"),
+      [esc(links.seoContent)]: to("/ai-blog-writer"),
+      [esc(links.socialPosts)]: to("/features#social"),
+      [esc(links.backlinks)]: to("/backlinks"),
+    });
+    if (locale !== "en") for (const path of Object.values(found)) expect(path).toMatch(new RegExp(`^/${locale}/`));
   });
 
   it.each(LOCALES)("%s: Meet RepGet comes after the ribbon, small, with the mascots as still decoration", (locale) => {
