@@ -35,7 +35,7 @@ import {
 import { sanitizeHtml, countWords } from "@/lib/articles/generate";
 import { siteScope } from "@/lib/articles/link-guard";
 import type { ActionResult } from "@/lib/websites/actions";
-import { afterArticleEdit, underReview } from "@/lib/articles/review";
+import { afterArticleEdit, liveOnSiteSql, shownStatusSql, underReview } from "@/lib/articles/review";
 import { readFormatCheck, type ArticleFormatCheck } from "@/lib/articles/format-record";
 import { ArticleInFlightError, editArticle } from "@/lib/publishing/dispatch";
 
@@ -73,7 +73,7 @@ export async function getPlatformStats(): Promise<PlatformStats> {
       users: raw<number>`(select count(*) from "user")::int`,
       websites: raw<number>`(select count(*) from websites)::int`,
       articles: raw<number>`(select count(*) from articles)::int`,
-      publishedArticles: raw<number>`(select count(*) from articles where status = 'published')::int`,
+      publishedArticles: raw<number>`(select count(*) from articles where ${liveOnSiteSql})::int`,
     })
     .from(raw`(select 1) as _`);
 
@@ -320,7 +320,8 @@ export async function listAllArticles(options: {
     );
   }
   if (options.status && options.status !== "all") {
-    conditions.push(eq(articles.status, options.status));
+    // As the list shows it: a draft its owner published is under "published".
+    conditions.push(eq(shownStatusSql, options.status));
   }
   const createdSince = sinceFrom(options.created);
   if (createdSince) conditions.push(gte(articles.createdAt, createdSince));
@@ -344,7 +345,7 @@ export async function listAllArticles(options: {
     .select({
       id: articles.id,
       title: articles.title,
-      status: articles.status,
+      status: shownStatusSql,
       wordCount: articles.wordCount,
       updatedAt: articles.updatedAt,
       websiteId: articles.websiteId,
@@ -404,7 +405,8 @@ export async function getAdminArticle(
     .select({
       id: articles.id,
       title: articles.title,
-      status: articles.status,
+      status: shownStatusSql,
+      storedStatus: articles.status,
       wordCount: articles.wordCount,
       updatedAt: articles.updatedAt,
       websiteId: articles.websiteId,
@@ -425,8 +427,8 @@ export async function getAdminArticle(
     .limit(1);
   if (!row) return null;
 
-  const { reviewStatus, publishedUrl, formatCheck, ...detail } = row;
-  return { ...detail, underReview: underReview({ reviewStatus, status: row.status, publishedUrl }), formatCheck: readFormatCheck(formatCheck) };
+  const { reviewStatus, publishedUrl, formatCheck, storedStatus, ...detail } = row;
+  return { ...detail, underReview: underReview({ reviewStatus, status: storedStatus, publishedUrl }), formatCheck: readFormatCheck(formatCheck) };
 }
 
 /**

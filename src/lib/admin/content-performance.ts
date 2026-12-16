@@ -5,7 +5,7 @@ import { articles, usageEvents, websites } from "@/lib/db/schema";
 import { requireAdmin } from "./guard";
 import { articleTask, type ArticleTask } from "@/lib/ai/article-tasks";
 import { readResearch, researchRollout } from "@/lib/articles/research-types";
-import { reviewHashSql } from "@/lib/articles/review";
+import { reviewHashSql, shownStatusSql } from "@/lib/articles/review";
 
 export const CONTENT_TASKS = {
   research_plan: "Search planning",
@@ -65,7 +65,7 @@ export async function getContentPerformance(now = new Date()) {
       sql`${usageEvents.metadata}->>'purpose' in (${sql.join(purposes.map(purpose => sql`${purpose}`), sql`, `)})`,
     )).groupBy(task, model, version).orderBy(task, model, version),
     db.select({
-      id: articles.id, title: articles.title, domain: websites.domain, status: articles.status,
+      id: articles.id, title: articles.title, domain: websites.domain, status: shownStatusSql,
       research: articles.research, updatedAt: articles.updatedAt,
       held: sql<boolean>`${articles.researchReviewRequired} and ${articles.researchApprovedHash} is distinct from ${reviewHashSql}`,
     }).from(articles).innerJoin(websites, eq(articles.websiteId, websites.id))

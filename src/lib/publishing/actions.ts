@@ -14,7 +14,7 @@ import {
   publishLogs,
 } from "@/lib/db/schema";
 import { pluginUpdates, siteInfoPluginVersion } from "@/lib/plugin/protocol";
-import { checkReleasable, HELD_MESSAGE, liveOnSiteSql, PLUGIN_DRAFT_MESSAGE, PLUGIN_UPDATE_NEEDED, PREPARING_MESSAGE, sendableRevision, sendToTeam, twoStepArticles } from "@/lib/articles/review";
+import { checkReleasable, deliveredSql, HELD_MESSAGE, liveOnSiteSql, ownerPublishedSql, PLUGIN_DRAFT_MESSAGE, PLUGIN_UPDATE_NEEDED, PREPARING_MESSAGE, sendableRevision, sendToTeam, twoStepArticles } from "@/lib/articles/review";
 import {
   ProviderError,
   type Credentials,
@@ -431,6 +431,20 @@ export async function publishArticle(
     if (latest?.status === "sent" && latest.revisionHash === sendable.hash && latest.requestedStatus === "publish" && !(latest.channel === "plugin" && latest.remoteStatus !== "publish")) {
       return { ok: false, error: HOLD_MESSAGES.already_sent };
     }
+  }
+
+  /*
+    Copied onto the website by its owner and never delivered: RepGet has no
+    post to update, and sending it would make a second one. The claim refuses
+    it too; said here, the press is answered instead of silently held. Not
+    while an earlier send got no answer: that page may be RepGet's own.
+  */
+  const [own] = await db
+    .select({ ownerPublished: ownerPublishedSql, delivered: deliveredSql })
+    .from(articles)
+    .where(eq(articles.id, article.id));
+  if (own?.ownerPublished && !own.delivered && !(await latestUncertain(article.id))) {
+    return { ok: false, error: HOLD_MESSAGES.owner_published };
   }
 
   // A CMS connection, not merely any connection: the Google one lives in the

@@ -5,6 +5,7 @@ import { isDraftRefusal } from "@/lib/articles/review";
 import { emailArticleFailed, emailArticlePublished } from "@/lib/email/lifecycle-triggers";
 import { notify } from "@/lib/notifications/create";
 import { resolveIntegrationKey } from "@/lib/plugin/keys";
+import { applyPostStatus } from "@/lib/plugin/post-status";
 import { markFirstArticleSentAndContinue } from "@/lib/publishing/policy";
 import { recordArticlePublication } from "@/lib/backlinks/placements";
 import { acknowledgePluginDispatch, type PluginReport } from "@/lib/publishing/acknowledge";
@@ -21,6 +22,11 @@ import { acknowledgePluginDispatch, type PluginReport } from "@/lib/publishing/a
  * lib/publishing/acknowledge.ts: 1.6.0+ plugins send `dispatchId` and the
  * status WordPress actually stored; older plugins are correlated by article.
  * A repeated report changes nothing; a late one is recorded as history.
+ *
+ * 1.11.0+ also reports, with `event: "status"`, that a post RepGet delivered
+ * was published, unpublished or moved by somebody on the website: not a
+ * delivery, and checked on the page before it is believed
+ * (lib/plugin/post-status.ts).
  */
 
 export const dynamic = "force-dynamic";
@@ -53,6 +59,7 @@ export async function POST(request: NextRequest) {
   }
 
   let body: {
+    event?: unknown;
     articleId?: unknown;
     dispatchId?: unknown;
     url?: unknown;
@@ -77,6 +84,20 @@ export async function POST(request: NextRequest) {
       { status: 400, headers: CORS },
     );
   }
+
+  // Never an error for the plugin to retry on: what RepGet cannot use, it says once.
+  if (body.event === "status") {
+    if (!UUID.test(articleId)) return NextResponse.json({ ok: true, recorded: "unknown" }, { headers: CORS });
+    const recorded = await applyPostStatus(resolved.websiteId, {
+      articleId,
+      remoteId: typeof body.remoteId === "string" || typeof body.remoteId === "number" ? String(body.remoteId) : null,
+      url: typeof body.url === "string" ? body.url.slice(0, 2000) : null,
+      // A status RepGet does not know (a workflow plugin's) is not public.
+      status: typeof body.status === "string" && POST_STATUSES.has(body.status) ? body.status : "draft",
+    });
+    return NextResponse.json({ ok: true, recorded }, { headers: CORS });
+  }
+
   const dispatchId = typeof body.dispatchId === "string" && UUID.test(body.dispatchId) ? body.dispatchId : null;
 
   // The plugin reports failures too; a post that could not be created must

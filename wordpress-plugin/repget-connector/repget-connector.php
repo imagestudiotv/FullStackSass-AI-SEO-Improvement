@@ -2,7 +2,7 @@
 /**
  * Plugin Name: RepGet Connector
  * Description: Publishes articles written by RepGet straight to this site. Press Connect to RepGet to connect.
- * Version: 1.10.1
+ * Version: 1.11.0
  * Requires at least: 5.6
  * Requires PHP: 7.4
  * License: GPLv2 or later
@@ -42,7 +42,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('REPGET_VERSION', '1.10.1');
+define('REPGET_VERSION', '1.11.0');
 define('REPGET_OPTION_KEY', 'repget_integration_key');
 define('REPGET_OPTION_STATUS', 'repget_status');
 define('REPGET_OPTION_ENDPOINT', 'repget_endpoint');
@@ -117,6 +117,10 @@ define('REPGET_META_HEADER', '_repget_header_image');
 define('REPGET_META_SOCIAL', '_repget_social_written');
 /** On a post: what this plugin last wrote to it, and which revision that was. See "A Publish press on a draft" below. */
 define('REPGET_META_WRITTEN', '_repget_written');
+/** RepGet's posts published, unpublished or moved on this site, not reported yet: post id => report. See "Changed on this site" below. */
+define('REPGET_OPTION_STATUS_REPORTS', 'repget_status_reports');
+/** Hourly tries to report one change before it is given up: three days. RepGet also looks at the site by itself once a day. */
+define('REPGET_STATUS_MAX_TRIES', 72);
 /** Posts one run of the social fields backfill looks at, at most. */
 define('REPGET_SOCIAL_BACKFILL_MAX', 50);
 
@@ -1354,6 +1358,7 @@ function repget_forget_connection() {
     delete_option(REPGET_OPTION_KEY);
     delete_option(REPGET_OPTION_STATUS);
     delete_option(REPGET_OPTION_CONNECTION);
+    delete_option(REPGET_OPTION_STATUS_REPORTS);
     delete_transient(REPGET_VERIFY_CACHE);
 }
 
@@ -2843,11 +2848,141 @@ function repget_sync_locked() {
       Released whatever happens, including on an exception, so a failed sync
       does not hold it for the full TTL - but only ever this owner's lock.
     */
+    // What this check writes is reported by the check itself: see "Changed on this site".
+    $GLOBALS['repget_syncing'] = true;
     try {
         return repget_sync($token);
     } finally {
+        $GLOBALS['repget_syncing'] = false;
         repget_lock_release($token);
     }
+}
+
+/* -------------------------------------------------------------------------- */
+/* Changed on this site (1.11.0)                                              */
+/* -------------------------------------------------------------------------- */
+
+/*
+  An article RepGet delivered as a draft is published here, by a person, days
+  later - and before 1.11.0 nothing told RepGet, which went on saying "draft"
+  and asking for it to be published. The same for a post taken back to draft,
+  thrown away, or given another address.
+
+  Three rules:
+   - only posts RepGet delivered (REPGET_META_ARTICLE), and only when they go
+     live, stop being live, or move while live. Any other save is nobody's
+     business but the site's;
+   - saving a post never waits for RepGet: the hook writes one option and asks
+     WordPress's cron for a run a moment later. The hourly check sends what
+     that run could not;
+   - what is sent is how the post stands when it is sent, not when it was
+     queued, so ten saves in a row are one report. RepGet looks at the page
+     itself before it believes a word of it.
+*/
+add_action('transition_post_status', 'repget_post_status_changed', 10, 3);
+function repget_post_status_changed($new, $old, $post) {
+    if ($new === $old || ($new !== 'publish' && $old !== 'publish') || !is_object($post)) {
+        return;
+    }
+    repget_queue_status_report($post->ID);
+}
+
+add_action('post_updated', 'repget_post_address_changed', 10, 3);
+function repget_post_address_changed($post_id, $after, $before) {
+    if (!is_object($after) || !is_object($before) || $after->post_status !== 'publish' || $before->post_status !== 'publish') {
+        return; // Published or unpublished by this save: the hook above has it.
+    }
+    // What an address is made of.
+    foreach (array('post_name', 'post_type', 'post_parent', 'post_date') as $field) {
+        if ((string) $after->$field !== (string) $before->$field) {
+            repget_queue_status_report($post_id);
+            return;
+        }
+    }
+}
+
+// Deleted for good without passing through the trash: no status change is announced.
+add_action('before_delete_post', 'repget_post_deleted');
+function repget_post_deleted($post_id) {
+    if (get_post_status($post_id) === 'publish') {
+        repget_queue_status_report($post_id);
+    }
+}
+
+function repget_status_reports() {
+    $reports = get_option(REPGET_OPTION_STATUS_REPORTS, array());
+    return is_array($reports) ? $reports : array();
+}
+
+/** Remembers that RepGet should hear about this post, and asks WordPress's cron for a run. Sends nothing itself. */
+function repget_queue_status_report($post_id) {
+    $post_id = (int) $post_id;
+    if ($post_id <= 0 || !empty($GLOBALS['repget_syncing']) || repget_key() === '') {
+        return;
+    }
+    $article_id = get_post_meta($post_id, REPGET_META_ARTICLE, true);
+    if (!is_string($article_id) || $article_id === '') {
+        return;
+    }
+
+    $reports = repget_status_reports();
+    unset($reports[$post_id]); // Back in at the end: the newest last.
+    $reports[$post_id] = array(
+        'article_id' => $article_id,
+        // Tells a change made while an earlier one is being sent from that one.
+        'mark'       => uniqid('', true),
+        'tries'      => 0,
+    );
+    // Bounded, as the acknowledgements are. RepGet's own daily look finds what is dropped.
+    if (count($reports) > 200) {
+        $reports = array_slice($reports, -200, null, true);
+    }
+    update_option(REPGET_OPTION_STATUS_REPORTS, $reports, false);
+
+    if (!wp_next_scheduled('repget_status_event')) {
+        wp_schedule_single_event(time(), 'repget_status_event');
+    }
+}
+
+/**
+ * Sends the waiting reports, oldest first. From WordPress's cron only, never
+ * from a save. One RepGet did not answer, or could not see on the site yet (a
+ * page cache, say), stays for the next hourly check.
+ */
+add_action('repget_status_event', 'repget_flush_status_reports');
+function repget_flush_status_reports() {
+    if (repget_key() === '') {
+        return;
+    }
+    foreach (array_slice(repget_status_reports(), 0, 20, true) as $post_id => $report) {
+        $status = get_post_status($post_id);
+        $status = is_string($status) && $status !== '' ? $status : 'trash'; // Deleted for good.
+        $answer = repget_request('/api/plugin/published', array(
+            'method' => 'POST',
+            'body'   => wp_json_encode(array(
+                'event'     => 'status',
+                'articleId' => (string) $report['article_id'],
+                'remoteId'  => (int) $post_id,
+                'url'       => $status === 'publish' ? get_permalink($post_id) : null,
+                'status'    => $status,
+            )),
+        ));
+        $unseen = is_array($answer) && isset($answer['recorded']) && $answer['recorded'] === 'not_confirmed';
+        repget_settle_status_report($post_id, $report, !is_wp_error($answer) && !$unseen, $unseen ? 3 : REPGET_STATUS_MAX_TRIES);
+    }
+}
+
+/** Takes a report off the list, or counts a try - unless the post changed again while it was being sent. */
+function repget_settle_status_report($post_id, $report, $done, $max_tries) {
+    $reports = repget_status_reports();
+    if (!isset($reports[$post_id]) || $reports[$post_id]['mark'] !== $report['mark']) {
+        return;
+    }
+    $reports[$post_id]['tries'] = (int) $report['tries'] + 1;
+    if ($done || $reports[$post_id]['tries'] >= $max_tries) {
+        unset($reports[$post_id]);
+    }
+    update_option(REPGET_OPTION_STATUS_REPORTS, $reports, false);
 }
 
 /**
@@ -4155,6 +4290,7 @@ function repget_deactivate() {
     // Leaving a scheduled event behind would keep calling an API the site no
     // longer has a plugin for.
     wp_clear_scheduled_hook('repget_sync_event');
+    wp_clear_scheduled_hook('repget_status_event');
 
     /*
       Release the sync lock on the way out. A site deactivated mid-sync would
@@ -4240,6 +4376,8 @@ function repget_cron_sync() {
       and before 1.5.1 it took no lock at all.
     */
     repget_sync_locked();
+    // Changes made on this site that RepGet has not heard of yet (1.11.0).
+    repget_flush_status_reports();
 }
 
 /* -------------------------------------------------------------------------- */

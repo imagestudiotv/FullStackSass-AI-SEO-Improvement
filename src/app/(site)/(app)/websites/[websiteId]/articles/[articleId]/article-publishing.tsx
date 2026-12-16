@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/workspace/notice";
 import { WorkspaceSection } from "@/components/workspace/section";
 import { draftRefusalText, type ArticleDeliveryCopy } from "@/lib/i18n/article-delivery";
+import type { OwnerPublishedCopy } from "@/lib/i18n/dec16-live";
 import { format } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
@@ -104,9 +105,11 @@ function currentLine(input: {
  * it is out of the customer's hands (a failed press goes round its feed again), so
  * the failure's "try again" is left out rather than pointing at no button.
  */
-function outcomeLine(facts: PublishFacts, t: Messages["app"]["editor"], delivery: ArticleDeliveryCopy, nothingToPress: boolean): Line {
+function outcomeLine(facts: PublishFacts, t: Messages["app"]["editor"], delivery: ArticleDeliveryCopy, owner: OwnerPublishedCopy, nothingToPress: boolean): Line {
   const outcome = facts.lastOutcome;
   switch (outcome.kind) {
+    case "ownerPublished":
+      return { icon: CheckCircle2, tone: "success", text: owner.found };
     case "live":
       return { icon: CheckCircle2, tone: "success", text: format(t.stateLive, { date: outcome.when }) };
     case "draft":
@@ -176,6 +179,7 @@ export function ArticlePublishing({
   t,
   tCommon,
   delivery,
+  owner,
 }: {
   websiteId: string;
   plan: PublishPlan;
@@ -198,6 +202,7 @@ export function ArticlePublishing({
   t: Messages["app"]["editor"];
   tCommon: Messages["app"]["common"];
   delivery: ArticleDeliveryCopy;
+  owner: OwnerPublishedCopy;
 }) {
   const statusId = useId();
   const unsavedId = useId();
@@ -205,7 +210,7 @@ export function ArticlePublishing({
   const draftSentId = useId();
   const now = currentLine({ facts, plan, working, awaiting, pressExpired, pressTime, t, delivery });
   const destination = facts.destination;
-  const outcome = outcomeLine(facts, t, delivery, destination.kind === "plugin" && plan.mode !== "actions");
+  const outcome = outcomeLine(facts, t, delivery, owner, destination.kind === "plugin" && plan.mode !== "actions");
 
   const actions = plan.mode === "actions" ? plan : null;
   const blocked = actions?.blocked ?? null;
@@ -362,6 +367,7 @@ export function ArticlePublishing({
         </div>
       </dl>
 
+      {plan.mode === "ownPage" ? <Notice tone="info">{owner.ownPage}</Notice> : null}
       {plan.mode === "pluginPublished" ? <Notice tone="info">{t.statePluginPublished}</Notice> : null}
       {plan.mode === "pluginDraft" ? <Notice tone="info">{delivery.pluginDraftNote}</Notice> : null}
 

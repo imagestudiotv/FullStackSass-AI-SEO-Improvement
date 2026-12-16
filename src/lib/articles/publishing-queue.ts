@@ -3,7 +3,7 @@ import "server-only";
 import { and, eq, isNull, notExists, sql } from "drizzle-orm";
 import { cache } from "react";
 
-import { heldFromCustomerSql, reviewHashSql, twoStepOffSql } from "@/lib/articles/review";
+import { heldFromCustomerSql, reviewHashSql, takenOfflineSql, twoStepOffSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articles, calendarItems, keywords } from "@/lib/db/schema";
 import { PREPARING_TITLE } from "@/lib/i18n/article-delivery";
@@ -42,8 +42,11 @@ async function readPublishingQueue(websiteId: string): Promise<PublishingQueue> 
         title: articles.title,
         status: articles.status,
         reviewStatus: articles.reviewStatus,
+        approvedAt: articles.reviewApprovedAt,
+        createdAt: articles.createdAt,
         publishedUrl: articles.publishedUrl,
         firstLiveAt: articles.firstLiveAt,
+        takenOffline: takenOfflineSql,
         researchHeld: sql<boolean>`${articles.researchReviewRequired} and ${articles.researchApprovedHash} is distinct from ${reviewHashSql}`,
         twoStep: sql<boolean>`not ${twoStepOffSql}`,
         held: heldFromCustomerSql,
@@ -85,6 +88,7 @@ async function readPublishingQueue(websiteId: string): Promise<PublishingQueue> 
         state,
         plannedDay: row.plannedFor ? row.plannedFor.toISOString().slice(0, 10) : null,
         volume: row.volume ?? null,
+        readyAt: (row.approvedAt ?? row.createdAt).toISOString(),
       });
     }
   }

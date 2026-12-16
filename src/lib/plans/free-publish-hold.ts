@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
+import { liveOnSiteSql } from "@/lib/articles/review";
 import { articles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 import type { FlowHold } from "@/lib/plans/free-flow";
@@ -45,7 +46,7 @@ export const FREE_WAITING_LIMIT = 2;
 const waiting = and(
   isNotNull(articles.bodyHtml),
   isNull(articles.translationOf),
-  sql`not (${articles.status} = 'published' or (${articles.publishedUrl} is not null and ${articles.firstLiveAt} is not null))`,
+  sql`not ${liveOnSiteSql}`,
 );
 
 export type FreePublishHold =

@@ -15,7 +15,7 @@ import {
   websitesAwaitingFirstArticle,
 } from "@/lib/publishing/policy";
 import { deletedArticleSql, nextStartDay, startsLeft } from "@/lib/articles/pace";
-import { lastDeliveryRefusedSql, releasableSql } from "@/lib/articles/review";
+import { deliveredSql, lastDeliveryRefusedSql, ownerPublishedSql, releasableSql } from "@/lib/articles/review";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 import { inFreeFlow } from "@/lib/plans/free-flow-server";
@@ -147,6 +147,12 @@ export async function publishDueDrafts(): Promise<number> {
         releasableSql,
         // Refused because the post on the website changed: stopped and explained, not tried again tomorrow.
         raw`not ${lastDeliveryRefusedSql}`,
+        /*
+          Published on the website by its owner: the claim would refuse it
+          (owner_published), every day. A draft RepGet delivered may still go
+          out as an update on a website that publishes live.
+        */
+        raw`not (${ownerPublishedSql} and (not ${deliveredSql} or ${websites.publishAs} = 'draft'))`,
         raw`exists (
           select 1 from integrations i
           where i.website_id = ${articles.websiteId}

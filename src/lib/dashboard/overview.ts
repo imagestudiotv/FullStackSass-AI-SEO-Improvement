@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, desc, eq, inArray, sql } from "drizzle-orm";
 
-import { customerTitleOf, hasCustomerRevision, heldFromCustomerSql, reviewHashSql, servedStatus, twoStepOffSql } from "@/lib/articles/review";
+import { customerTitleOf, hasCustomerRevision, heldFromCustomerSql, reviewHashSql, servedStatus, takenOfflineSql, twoStepOffSql } from "@/lib/articles/review";
 import { PREPARING_TITLE } from "@/lib/i18n/article-delivery";
 import { readOneAuthority, type AuthorityReading } from "@/lib/authority/metric";
 import { db } from "@/lib/db";
@@ -315,6 +315,7 @@ async function loadTodaysArticle(websiteId: string): Promise<TodaysArticle | nul
       twoStep: sql<boolean>`not ${twoStepOffSql}`,
       held: heldFromCustomerSql,
       firstLiveAt: articles.firstLiveAt,
+      takenOffline: takenOfflineSql,
       stored: sql<Record<string, unknown> | null>`${articles.approvedRevision} - 'bodyHtml'`,
     })
     .from(articles)
@@ -346,11 +347,13 @@ async function loadTodaysArticle(websiteId: string): Promise<TodaysArticle | nul
 
   // Held with a stored revision: the customer has that one, finished, or on their website.
   const served = article.held && article.stored;
+  const live = servedStatus(article) === "published";
   const state: TodaysArticle["state"] =
-    served ? (servedStatus(article) === "published" ? "published" : "ready")
-    : article.status === "published" ? "published"
+    served ? (live ? "published" : "ready")
     : article.status === "generating" || article.status === "queued" ? "writing"
     : article.status === "failed" ? "failed"
+    // On the website however it got there: also a draft the owner published by hand (live-state.ts).
+    : live ? "published"
     // Under the two-step flow: with the team, or ready. Nothing here asks the customer to review.
     : article.held ? "preparing"
     : article.twoStep && article.reviewStatus === "approved" && !article.publishedUrl ? "ready"

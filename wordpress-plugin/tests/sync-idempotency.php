@@ -325,6 +325,14 @@ function repget_request($path, $args = array()) {
         }
         $body = json_decode($args['body'], true);
         $GLOBALS['ack_bodies'][] = $body;
+        if (isset($body['event'])) {
+            if (!empty($GLOBALS['during_report'])) {
+                $hook = $GLOBALS['during_report'];
+                $GLOBALS['during_report'] = null;
+                $hook();
+            }
+            return array('ok' => true, 'recorded' => empty($GLOBALS['status_unseen']) ? 'published' : 'not_confirmed');
+        }
         unset($GLOBALS['queue'][$body['articleId']]);
         return array('ok' => true);
     }
@@ -344,6 +352,9 @@ function register_deactivation_hook() {}
 function wp_clear_scheduled_hook($h) {}
 function wp_next_scheduled($h) { return false; }
 function wp_schedule_event() {}
+function delete_transient($k) { return true; }
+/** The clock is WordPress's: only what was asked for is recorded. */
+function wp_schedule_single_event($at, $hook) { $GLOBALS['scheduled'][] = $hook; return true; }
 function is_admin() { return false; }
 function plugin_basename($f) { return 'repget-connector/repget-connector.php'; }
 function admin_url($p = '') { return "https://site.test/wp-admin/{$p}"; }
@@ -1042,6 +1053,102 @@ check('apply, next batch: plain SEO title used, a template is not', m($old[3], '
 check('posts that are not RepGet\'s are never looked at', social_keys($bystander) === array());
 $r = repget_social_backfill(50, 0, false);
 check('a second look finds nothing left to do', $r['to_write'] === 0);
+
+echo "\nCHANGED ON THIS SITE (1.11.0): RepGet hears when its post is published, unpublished or moved\n";
+/** A person saves the post in WordPress: the row, then core's announcement of it. */
+function person_saves($id, $changes) {
+    $before = get_post($id);
+    $GLOBALS['posts'][$id] = array_merge($GLOBALS['posts'][$id], $changes);
+    $after = get_post($id);
+    if (isset($changes['post_status'])) repget_post_status_changed($after->post_status, $before->post_status, $after);
+    repget_post_address_changed($id, $after, $before);
+}
+function status_bodies() {
+    return array_values(array_filter($GLOBALS['ack_bodies'], function ($b) { return isset($b['event']); }));
+}
+function delivered_as_draft($id) {
+    reset_all();
+    $GLOBALS['scheduled'] = array();
+    $GLOBALS['queue'] = array($id => article($id, 'Delivered', 'draft', dispatch_uuid(900)));
+    repget_sync_locked();
+    $GLOBALS['queue'] = array();
+    return repget_find_post($id);
+}
+$p = delivered_as_draft('c1');
+check('what the plugin writes itself is not reported a second time', $GLOBALS['scheduled'] === array() && repget_status_reports() === array());
+person_saves($p, array('post_title' => 'Edited'));
+check('a draft that stays a draft is nobody\'s business', repget_status_reports() === array());
+$calls = $GLOBALS['ack_calls'];
+person_saves($p, array('post_status' => 'publish'));
+check('published by a person: nothing is sent while it is being saved, a run is asked for', $GLOBALS['ack_calls'] === $calls && $GLOBALS['scheduled'] === array('repget_status_event') && count(repget_status_reports()) === 1);
+repget_flush_status_reports();
+$sent = status_bodies();
+check('...then RepGet is told the article, the post, its address and its status', $sent === array(array('event' => 'status', 'articleId' => 'c1', 'remoteId' => $p, 'url' => "https://site.test/?p={$p}", 'status' => 'publish')), json_encode($sent));
+check('...and the report is done with', repget_status_reports() === array());
+repget_flush_status_reports();
+check('nothing waiting, nothing sent', count(status_bodies()) === 1);
+
+person_saves($p, array('post_title' => 'Edited again'));
+check('an edit that moves nothing is not reported', repget_status_reports() === array());
+person_saves($p, array('post_name' => 'a-better-address'));
+check('another address is', count(repget_status_reports()) === 1);
+person_saves($p, array('post_status' => 'draft'));
+repget_flush_status_reports();
+$sent = status_bodies();
+check('several changes are one report: how the post stands now', count($sent) === 2 && $sent[1]['status'] === 'draft' && $sent[1]['url'] === null, json_encode($sent));
+
+$p = delivered_as_draft('c2');
+person_saves($p, array('post_status' => 'publish'));
+$GLOBALS['ack_works'] = false;
+repget_flush_status_reports();
+check('RepGet does not answer: kept for the hourly check', count(repget_status_reports()) === 1);
+$GLOBALS['ack_works'] = true;
+repget_cron_sync();
+check('...which sends it', count(status_bodies()) === 1 && repget_status_reports() === array());
+person_saves($p, array('post_status' => 'trash'));
+$GLOBALS['ack_works'] = false;
+for ($i = 0; $i < REPGET_STATUS_MAX_TRIES; $i++) repget_flush_status_reports();
+check('...and gives up after three days of hourly tries', repget_status_reports() === array());
+$GLOBALS['ack_works'] = true;
+
+person_saves($p, array('post_status' => 'publish'));
+$GLOBALS['status_unseen'] = true;
+repget_flush_status_reports();
+repget_flush_status_reports();
+check('RepGet could not see the page yet (a page cache): asked again', count(repget_status_reports()) === 1);
+repget_flush_status_reports();
+check('...three times at most', repget_status_reports() === array());
+$GLOBALS['status_unseen'] = false;
+
+person_saves($p, array('post_status' => 'draft'));
+$GLOBALS['during_report'] = function () use ($p) { person_saves($p, array('post_status' => 'publish')); };
+repget_flush_status_reports();
+check('changed again while it was being sent: the newer change is still to be told', count(repget_status_reports()) === 1);
+repget_flush_status_reports();
+$sent = status_bodies();
+check('...and is', end($sent)['status'] === 'publish' && repget_status_reports() === array());
+
+repget_post_deleted($p);
+wp_delete_post($p, true);
+repget_flush_status_reports();
+$sent = status_bodies();
+check('deleted for good while live: told as thrown away', end($sent)['status'] === 'trash' && end($sent)['articleId'] === 'c2');
+
+$other = wp_insert_post(array('post_title' => 'The site\'s own post', 'post_status' => 'draft'));
+person_saves($other, array('post_status' => 'publish'));
+check('a post RepGet did not deliver is never reported', repget_status_reports() === array());
+
+for ($i = 0; $i < 230; $i++) {
+    $id = wp_insert_post(array('post_title' => "n{$i}", 'post_status' => 'draft', 'guid' => repget_identity_guid("n{$i}"), 'meta_input' => array(REPGET_META_ARTICLE => "n{$i}")));
+    person_saves($id, array('post_status' => 'publish'));
+}
+$kept = repget_status_reports();
+check('the list is bounded, the newest kept', count($kept) === 200 && end($kept)['article_id'] === 'n229');
+$calls = $GLOBALS['ack_calls'];
+repget_flush_status_reports();
+check('...and sent twenty at a time', $GLOBALS['ack_calls'] - $calls === 20 && count(repget_status_reports()) === 180);
+repget_forget_connection();
+check('disconnecting forgets them: they were for that account', repget_status_reports() === array());
 
 /*
   The 1.7.0 connect flow and updates have their own stubbed-WordPress harness

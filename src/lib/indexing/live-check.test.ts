@@ -5,7 +5,19 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { inScope, siteScope, type SiteScope } from "@/lib/articles/link-guard";
-import { adminAuditLog, articleIndexing, articles, creditSettings, notifications, sitePosts, websites } from "@/lib/db/schema";
+import { liveOnSiteSql, shownStatusSql } from "@/lib/articles/review";
+import {
+  adminAuditLog,
+  articleIndexing,
+  articles,
+  creditSettings,
+  integrations,
+  notifications,
+  publicationDispatches,
+  publishLogs,
+  sitePosts,
+  websites,
+} from "@/lib/db/schema";
 import type { RequestFn, ResolvedAddress } from "@/lib/net/safe-fetch";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
@@ -50,6 +62,7 @@ import {
   checkSite,
   checkSites,
   confirmLive,
+  dailyShare,
   isPreviewUrl,
   orderChildren,
   pageIsArticle,
@@ -360,7 +373,7 @@ describe("the daily check", () => {
       [`${origin}/wedding-photography-prices-rome/`]: { body: articleHtml("Wedding photography prices in Milan and Turin") },
     });
 
-    const outcome = await checkSite((await pendingLiveChecks())[0], { fetch: net.fetch });
+    const outcome = await checkSite((await pendingLiveChecks())[0], { fetch: net.fetch }, undefined, { discover: false });
     expect(outcome.found).toEqual([]);
     // Only the near slug was worth one request; the unrelated ones none.
     expect(net.calls.filter((url) => !url.endsWith(".xml") && !url.endsWith(".txt"))).toEqual([`${origin}/wedding-photography-prices-rome/`]);
@@ -408,6 +421,176 @@ describe("the daily check", () => {
 });
 
 /* ------------------------------------------------------------------------ */
+/* Delivered WordPress drafts (client, 16 Dec 2026: "our system don't mark  */
+/* as published")                                                           */
+/* ------------------------------------------------------------------------ */
+
+/** The article was delivered as this WordPress post, stored as a draft. */
+async function delivered(articleId: string, websiteId: string, remoteId: string, remoteUrl: string, createdAt = new Date(Date.now() - DAY)) {
+  const [dispatch] = await test.db
+    .insert(publicationDispatches)
+    .values({
+      articleId,
+      websiteId,
+      channel: "plugin",
+      trigger: "plugin",
+      revisionHash: "h",
+      requestedStatus: "draft",
+      status: "sent",
+      remoteId,
+      remoteUrl,
+      remoteStatus: "draft",
+      claimedAt: createdAt,
+      completedAt: createdAt,
+    })
+    .returning();
+  await test.db.insert(publishLogs).values({ articleId, status: "published", remoteId, remoteUrl, remoteStatus: "draft", dispatchId: dispatch.id, createdAt });
+}
+
+/** A WordPress single post's own page: its body class names the post. */
+const wpPost = (id: string, title: string, extra = "") =>
+  `<html><head><title>${title}</title><link rel="shortlink" href="/?p=${id}">${extra}</head><body class="wp-singular story-template single single-story postid-${id}"><h1>${title}</h1><p>Text.</p></body></html>`;
+
+describe("delivered as a WordPress draft: the three states an address can be in", () => {
+  it("(a) live but still status draft: shown as published, and not looked for again", async () => {
+    const { websiteId, origin } = await site();
+    const live = await article(websiteId, { publishedUrl: `${origin}/prices/`, firstLiveAt: new Date() });
+    await delivered(live.id, websiteId, "31", `${origin}/prices/`);
+    const [row] = await test.db.select({ live: liveOnSiteSql, shown: shownStatusSql, status: articles.status }).from(articles);
+    expect(row).toEqual({ live: true, shown: "published", status: "draft" });
+    expect(await pendingLiveChecks()).toEqual([]);
+  });
+
+  it("(b) an address that answers 404 is not published: the address alone never says so", async () => {
+    const { websiteId, origin } = await site();
+    const waiting = await article(websiteId, { publishedUrl: `${origin}/stories/prices/` });
+    await delivered(waiting.id, websiteId, "32", `${origin}/stories/prices/`);
+    const net = fakeWeb({});
+    expect(await checkSites(await pendingLiveChecks(), { fetch: net.fetch })).toMatchObject({ found: 0 });
+    // WordPress is also asked for the post by its id, in case its address changed.
+    expect(net.calls.slice(0, 2)).toEqual([`${origin}/stories/prices/`, `${origin}/?p=32`]);
+    const [row] = await test.db.select({ live: liveOnSiteSql, shown: shownStatusSql, at: articles.firstLiveAt }).from(articles);
+    expect(row).toEqual({ live: false, shown: "draft", at: null });
+  });
+
+  it("(c) published since the last check, title and headings rewritten: that post at its address is proof by itself", async () => {
+    const { websiteId, origin } = await site();
+    const draft = await article(websiteId, { publishedUrl: `${origin}/stories/prices/` });
+    await delivered(draft.id, websiteId, "33", `${origin}/stories/prices/`);
+    const listed = await pendingLiveChecks();
+    expect(await checkSites(listed, { fetch: fakeWeb({}).fetch })).toMatchObject({ found: 0 });
+
+    const net = fakeWeb({ [`${origin}/stories/prices/`]: { body: wpPost("33", "What we charge for your big day") } });
+    expect(await checkSites(listed, { fetch: net.fetch })).toMatchObject({ found: 1 });
+    expect(net.calls).toEqual([`${origin}/stories/prices/`]);
+    const [row] = await test.db.select({ live: liveOnSiteSql, url: articles.publishedUrl }).from(articles);
+    expect(row).toEqual({ live: true, url: `${origin}/stories/prices/` });
+  });
+
+  it("an address changed by hand: found by asking WordPress for the post", async () => {
+    const { websiteId, origin } = await site();
+    const draft = await article(websiteId, { publishedUrl: `${origin}/old-address/` });
+    await delivered(draft.id, websiteId, "34", `${origin}/old-address/`);
+    const net = fakeWeb({
+      [`${origin}/?p=34`]: { location: "/stories/new-address/" },
+      // No post id on the page (a theme without body classes), but it calls itself an article.
+      [`${origin}/stories/new-address/`]: { body: articleHtml("A new title", [], '<meta property="og:type" content="article">') },
+    });
+    const outcome = await checkSite((await pendingLiveChecks())[0], { fetch: net.fetch });
+    expect(outcome.found).toEqual([{ articleId: draft.id, url: `${origin}/stories/new-address/`, via: "published_url" }]);
+  });
+
+  it("the post id proves nothing on another post, a list, a noindex page, the home page or behind a password", async () => {
+    const scope = siteScope({ url: "https://shop.test", domain: "shop.test" });
+    const facts = { title: "Wedding photography prices in Rome", headings: HEADINGS, postId: "40" };
+    const net = fakeWeb({
+      "https://shop.test/other/": { body: wpPost("41", "Another story") },
+      "https://shop.test/list/": { body: wpPost("40", "Journal").replace("wp-singular story-template single single-story postid-40", "blog") },
+      "https://shop.test/hidden/": { body: wpPost("40", "Renamed", '<meta name="robots" content="noindex">') },
+      "https://shop.test/locked/": { body: wpPost("40", "Protected: Renamed").replace("<p>Text.</p>", '<form class="post-password-form"><input type="password"></form>') },
+      "https://shop.test/?p=40": { location: "/" },
+      "https://shop.test/": { body: wpPost("40", "Home") },
+      "https://shop.test/mine/": { body: wpPost("40", "Renamed") },
+    });
+    const check = (url: string) => confirmLive(url, scope, facts, { fetch: net.fetch });
+    expect(await check("https://shop.test/other/")).toEqual({ status: "mismatch" });
+    expect(await check("https://shop.test/list/")).toEqual({ status: "not_article" });
+    expect(await check("https://shop.test/hidden/")).toEqual({ status: "noindex" });
+    expect(await check("https://shop.test/locked/")).toEqual({ status: "mismatch" });
+    expect(await check("https://shop.test/?p=40")).toEqual({ status: "preview" });
+    expect(await check("https://shop.test/mine/")).toEqual({ status: "live", url: "https://shop.test/mine/" });
+    // Asked by id and sent on to a page that does not call itself an article: not taken.
+    const soft = fakeWeb({ "https://shop.test/?p=40": { location: "/sorry/" }, "https://shop.test/sorry/": { body: articleHtml("Sorry") } });
+    expect(await confirmLive("https://shop.test/?p=40", scope, facts, { fetch: soft.fetch })).toEqual({ status: "mismatch" });
+  });
+
+  it("the site's own post list: matched by its exact address first, under any content type and title", async () => {
+    const { websiteId, origin } = await site();
+    // Twenty delivered drafts, all newer than the one that was published.
+    for (let i = 0; i < 20; i++) {
+      const other = await article(websiteId, { title: `Draft number ${i} about something`, slug: `draft-${i}`, publishedUrl: `${origin}/stories/draft-${i}/` });
+      await delivered(other.id, websiteId, String(100 + i), `${origin}/stories/draft-${i}/`);
+    }
+    const old = await article(websiteId, { title: "The oldest one", slug: "oldest", publishedUrl: `${origin}/stories/oldest/`, createdAt: new Date(Date.now() - 50 * DAY) });
+    await delivered(old.id, websiteId, "99", `${origin}/stories/oldest/`);
+    await test.db.insert(sitePosts).values({ websiteId, postType: "custom_post", remoteId: 99, title: "Renamed by its owner", url: `${origin}/stories/oldest` });
+    const net = fakeWeb({ [`${origin}/stories/oldest/`]: { body: wpPost("99", "Renamed by its owner") } });
+    const outcome = await checkSite((await pendingLiveChecks())[0], { fetch: net.fetch }, undefined, { discover: false });
+    expect(outcome.found).toEqual([{ articleId: old.id, url: `${origin}/stories/oldest/`, via: "published_url" }]);
+    expect(net.calls[0]).toBe(`${origin}/stories/oldest/`);
+  });
+
+  it("the post id is RepGet's latest delivery's, and only WordPress's", async () => {
+    const { websiteId, origin } = await site();
+    const wp = await article(websiteId, { publishedUrl: `${origin}/a/` });
+    await delivered(wp.id, websiteId, "51", `${origin}/a/`, new Date(Date.now() - 3 * DAY));
+    await delivered(wp.id, websiteId, "52", `${origin}/a/`);
+    const other = await article(websiteId, { publishedUrl: `${origin}/b/`, title: "Another one" });
+    const [shopify] = await test.db.insert(integrations).values({ websiteId, kind: "shopify", status: "connected" }).returning();
+    await test.db.insert(publishLogs).values({ articleId: other.id, integrationId: shopify.id, status: "published", remoteId: "777", remoteUrl: `${origin}/b/` });
+    const [listed] = await pendingLiveChecks();
+    expect(Object.fromEntries(listed.articles.map((a) => [a.id, a.postId]))).toEqual({ [wp.id]: "52", [other.id]: null });
+  });
+});
+
+describe("whose turn it is, and for how long an article is looked for", () => {
+  it("every stored address gets its turn within a few days, the newest every day", () => {
+    const list = Array.from({ length: 30 }, (_, i) => i);
+    const seen = new Set<number>();
+    for (let day = 0; day < 4; day++) {
+      const share = dailyShare(list, 12, new Date(Date.UTC(2026, 11, 16 + day, 6)));
+      expect(share).toHaveLength(12);
+      expect(new Set(share).size).toBe(12);
+      expect(share.slice(0, 6)).toEqual([0, 1, 2, 3, 4, 5]);
+      share.forEach((i) => seen.add(i));
+    }
+    expect(seen.size).toBe(30);
+    expect(dailyShare([1, 2], 12, new Date())).toEqual([1, 2]);
+  });
+
+  it("counts from the team's approval, and keeps looking for a delivered draft for a year", async () => {
+    const { websiteId, origin } = await site();
+    const approvedLate = await article(websiteId, { title: "Approved late", createdAt: new Date(Date.now() - 80 * DAY), reviewStatus: "approved", reviewApprovedAt: new Date(Date.now() - 5 * DAY) });
+    const deliveredLongAgo = await article(websiteId, { title: "Delivered long ago", createdAt: new Date(Date.now() - 200 * DAY), publishedUrl: `${origin}/?p=9` });
+    await article(websiteId, { title: "Never delivered", createdAt: new Date(Date.now() - 80 * DAY) });
+    await article(websiteId, { title: "Too old", createdAt: new Date(Date.now() - 400 * DAY), publishedUrl: `${origin}/?p=8` });
+    const [listed] = await pendingLiveChecks();
+    expect(listed.articles.map((a) => a.id)).toEqual([approvedLate.id, deliveredLongAgo.id]);
+  });
+
+  it("a live post RepGet's own later delivery took offline is looked for again, and found when its owner puts it back", async () => {
+    const { websiteId, origin } = await site();
+    const post = await article(websiteId, { publishedUrl: `${origin}/prices/`, firstLiveAt: new Date(Date.now() - 5 * DAY) });
+    await delivered(post.id, websiteId, "61", `${origin}/prices/`);
+    const read = async () => (await test.db.select({ live: liveOnSiteSql }).from(articles))[0].live;
+    expect(await read()).toBe(false);
+    const net = fakeWeb({ [`${origin}/prices/`]: { body: wpPost("61", "Renamed") } });
+    expect(await checkSites(await pendingLiveChecks(), { fetch: net.fetch })).toMatchObject({ found: 1 });
+    expect(await read()).toBe(true);
+  });
+});
+
+/* ------------------------------------------------------------------------ */
 /* Paste the link                                                           */
 /* ------------------------------------------------------------------------ */
 
@@ -426,6 +609,27 @@ describe("Published it yourself? Paste the link", () => {
     expect(stored).toMatchObject({ publishedUrl: `https://www.${origin.slice(8)}/blog/prices/`, firstLiveAt: expect.any(Date) });
 
     expect(await confirmPublishedLink(websiteId, draft.id, `${origin}/blog/prices/`)).toEqual({ ok: false, error: "already_live" });
+  });
+
+  it("accepts a page whose title and headings were rewritten: by its opening text, or as the post RepGet delivered", async () => {
+    const { websiteId, site: row, origin } = await site();
+    editor.site = row;
+    const opening = [
+      "Choosing a wedding photographer in Rome starts with knowing what the day will look like from the first portrait to the last dance.",
+      "Most couples we meet want relaxed pictures of their families, the ceremony in full and a few quiet minutes alone in the old town.",
+      "This guide walks through the packages photographers offer, what is usually included, and the questions worth asking before you sign anything.",
+    ];
+    const copied = await article(websiteId, { bodyHtml: opening.map((text) => `<p>${text}</p>`).join("") });
+    const post = await article(websiteId, { title: "Where to take engagement photos", publishedUrl: `${origin}/?p=71` });
+    await delivered(post.id, websiteId, "71", `${origin}/?p=71`);
+    const net = fakeWeb({
+      [`${origin}/what-we-charge/`]: { body: articleHtml("What we charge").replace("<p>Powered", `${opening.map((text) => `<p>${text}</p>`).join("")}<p>Powered`) },
+      [`${origin}/our-favourite-spots/`]: { body: wpPost("71", "Our favourite spots") },
+    });
+    web.current = net.fetch as never;
+    expect(await confirmPublishedLink(websiteId, copied.id, `${origin}/what-we-charge/`)).toMatchObject({ ok: true });
+    expect(await confirmPublishedLink(websiteId, post.id, `${origin}/what-we-charge/`)).toEqual({ ok: false, error: "mismatch" });
+    expect(await confirmPublishedLink(websiteId, post.id, `${origin}/our-favourite-spots/`)).toMatchObject({ ok: true });
   });
 
   it("refuses another website, a preview, nonsense, a page that is not the article; a viewer may not", async () => {

@@ -118,6 +118,14 @@ describe("which live articles are translated", () => {
     await test.db.update(articles).set({ status: "draft", publishedUrl: null }).where(eq(articles.id, original.id));
     expect(await dueFor(websiteId)).toEqual([]);
   });
+
+  it("one its owner published by hand too, though its status is still draft; never while it is being rewritten", async () => {
+    const { websiteId, original } = await scene();
+    await test.db.update(articles).set({ status: "draft" }).where(eq(articles.id, original.id));
+    expect(await dueFor(websiteId)).toEqual(["es", "it"]);
+    await test.db.update(articles).set({ status: "generating" }).where(eq(articles.id, original.id));
+    expect(await dueFor(websiteId)).toEqual([]);
+  });
 });
 
 describe("a translation", () => {

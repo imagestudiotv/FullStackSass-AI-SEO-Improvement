@@ -1,7 +1,7 @@
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { inScope, type LinkTarget, type SiteScope } from "@/lib/articles/link-guard";
-import { customerTitleSql, publicRevisionSql } from "@/lib/articles/review";
+import { customerTitleSql, liveOnSiteSql, publicRevisionSql } from "@/lib/articles/review";
 import { keyWords, overlap, pathWords } from "@/lib/articles/link-words";
 import { cachedPages, fetchWithinScope, verifyUrls, type VerifyOptions } from "@/lib/articles/link-verify";
 import { kindAnchors, kindRank, usefulPageKind, type UsefulKind } from "@/lib/articles/useful-pages";
@@ -210,7 +210,7 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
     .select({ id: articles.id, url: articles.publishedUrl, title: customerTitleSql })
     .from(articles)
     // Not translations (lib/articles/translations.ts): an article links pages in its own language.
-    .where(and(eq(articles.websiteId, websiteId), eq(articles.status, "published"), isNotNull(articles.publishedUrl), isNull(articles.translationOf), sql`${publicRevisionSql}`));
+    .where(and(eq(articles.websiteId, websiteId), liveOnSiteSql, isNotNull(articles.publishedUrl), isNull(articles.translationOf), sql`${publicRevisionSql}`));
   const verified = await cachedPages(websiteId, now);
 
   const candidates: Candidate[] = [

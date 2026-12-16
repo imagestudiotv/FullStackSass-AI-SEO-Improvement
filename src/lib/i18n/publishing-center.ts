@@ -55,8 +55,6 @@ export type PublishingCenterCopy = {
   /** "{count} article is ready to publish|{count} articles are ready to publish" */
   nudgeTitleApproved: string;
   nudgeTitleReview: string;
-  nudgeBodyApproved: string;
-  nudgeBodyReview: string;
   nudgeCtaApproved: string;
   nudgeCtaReview: string;
   nudgeLater: string;
@@ -159,8 +157,6 @@ const en: PublishingCenterCopy = {
 
   nudgeTitleApproved: "{count} article is ready to publish|{count} articles are ready to publish",
   nudgeTitleReview: "{count} article is ready to review|{count} articles are ready to review",
-  nudgeBodyApproved: "Your approved content is waiting. Publish it now or see your other completed articles.",
-  nudgeBodyReview: "Your content is written. Take a moment to review and publish it.",
   nudgeCtaApproved: "Review & publish",
   nudgeCtaReview: "Review articles",
   nudgeLater: "Remind me tomorrow",
@@ -260,8 +256,6 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
 
     nudgeTitleApproved: "{count} artículo está listo para publicar|{count} artículos están listos para publicar",
     nudgeTitleReview: "{count} artículo está listo para revisar|{count} artículos están listos para revisar",
-    nudgeBodyApproved: "Su contenido aprobado le espera. Publíquelo ahora o vea sus otros artículos terminados.",
-    nudgeBodyReview: "Su contenido ya está escrito. Dedique un momento a revisarlo y publicarlo.",
     nudgeCtaApproved: "Revisar y publicar",
     nudgeCtaReview: "Revisar artículos",
     nudgeLater: "Recordármelo mañana",
@@ -353,8 +347,6 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
 
     nudgeTitleApproved: "{count} article est prêt à publier|{count} articles sont prêts à publier",
     nudgeTitleReview: "{count} article est prêt à relire|{count} articles sont prêts à relire",
-    nudgeBodyApproved: "Votre contenu approuvé vous attend. Publiez-le maintenant ou consultez vos autres articles terminés.",
-    nudgeBodyReview: "Votre contenu est rédigé. Prenez un moment pour le relire et le publier.",
     nudgeCtaApproved: "Relire et publier",
     nudgeCtaReview: "Relire les articles",
     nudgeLater: "Me le rappeler demain",
@@ -447,8 +439,6 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
     nudgeTitleApproved:
       "{count} articolo è pronto per la pubblicazione|{count} articoli sono pronti per la pubblicazione",
     nudgeTitleReview: "{count} articolo è pronto per la revisione|{count} articoli sono pronti per la revisione",
-    nudgeBodyApproved: "I suoi contenuti approvati la aspettano. Li pubblichi ora o veda gli altri articoli completati.",
-    nudgeBodyReview: "I suoi contenuti sono stati scritti. Si prenda un momento per rivederli e pubblicarli.",
     nudgeCtaApproved: "Rivedi e pubblica",
     nudgeCtaReview: "Rivedi gli articoli",
     nudgeLater: "Ricordamelo domani",
@@ -541,10 +531,6 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
     nudgeTitleApproved:
       "{count} Artikel ist bereit zur Veröffentlichung|{count} Artikel sind bereit zur Veröffentlichung",
     nudgeTitleReview: "{count} Artikel ist bereit zur Prüfung|{count} Artikel sind bereit zur Prüfung",
-    nudgeBodyApproved:
-      "Ihre freigegebenen Inhalte warten. Veröffentlichen Sie sie jetzt oder sehen Sie sich Ihre anderen fertigen Artikel an.",
-    nudgeBodyReview:
-      "Ihre Inhalte sind geschrieben. Nehmen Sie sich einen Moment Zeit, um sie zu prüfen und zu veröffentlichen.",
     nudgeCtaApproved: "Prüfen & veröffentlichen",
     nudgeCtaReview: "Artikel prüfen",
     nudgeLater: "Morgen erinnern",
@@ -639,8 +625,6 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
       "{count} articol este gata de publicare|{count} articole sunt gata de publicare|{count} de articole sunt gata de publicare",
     nudgeTitleReview:
       "{count} articol este gata de revizuire|{count} articole sunt gata de revizuire|{count} de articole sunt gata de revizuire",
-    nudgeBodyApproved: "Conținutul aprobat vă așteaptă. Publicați-l acum sau vedeți celelalte articole finalizate.",
-    nudgeBodyReview: "Conținutul este scris. Acordați-vă un moment să îl revizuiți și să îl publicați.",
     nudgeCtaApproved: "Revizuiți și publicați",
     nudgeCtaReview: "Revizuiți articolele",
     nudgeLater: "Amintiți-mi mâine",

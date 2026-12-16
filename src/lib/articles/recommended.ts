@@ -3,7 +3,7 @@ import { and, desc, eq, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import type { RecommendedLink } from "@/lib/articles/article-blocks";
 import { inScope, siteScope } from "@/lib/articles/link-guard";
 import { keyWords, overlap, pathWords } from "@/lib/articles/link-words";
-import { customerTitleSql, publicRevisionSql } from "@/lib/articles/review";
+import { customerTitleSql, liveOnSiteSql, publicRevisionSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articles, websites } from "@/lib/db/schema";
 import { liveArticleUrl } from "@/lib/publishing/live-address";
@@ -71,7 +71,7 @@ export async function recommendedArticles(
       and(
         eq(articles.websiteId, input.websiteId),
         ne(articles.id, input.articleId),
-        eq(articles.status, "published"),
+        liveOnSiteSql,
         isNotNull(articles.publishedUrl),
         isNull(articles.translationOf),
         sql`${publicRevisionSql}`,
