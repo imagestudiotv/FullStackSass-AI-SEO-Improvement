@@ -21,7 +21,7 @@ vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(sta
 const queue = vi.hoisted(() => ({ send: vi.fn(), createFunction: vi.fn((config: unknown, handler: unknown) => ({ config, handler })) }));
 vi.mock("@/inngest/client", () => ({ inngest: queue }));
 const calls = vi.hoisted(() => ({
-  create: vi.fn(), search: vi.fn(), fetch: vi.fn(), outline: vi.fn(), body: vi.fn(), synthesize: vi.fn(), correct: vi.fn(), banner: vi.fn(), late: vi.fn(),
+  create: vi.fn(), search: vi.fn(), fetch: vi.fn(), outline: vi.fn(), body: vi.fn(), synthesize: vi.fn(), correct: vi.fn(), banner: vi.fn(), late: vi.fn(), notify: vi.fn(),
 }));
 vi.mock("@/lib/ai/client", async (original) => ({ ...(await original<object>()), anthropic: { messages: { create: calls.create } }, isAiConfigured: () => true }));
 vi.mock("@/lib/providers/dataforseo", async (original) => ({ ...(await original<object>()), isDataForSeoConfigured: () => true, articleSearch: calls.search }));
@@ -46,7 +46,7 @@ vi.mock("@/lib/articles/blocks/banner-context", async (original) => {
   return { ...real, articleBanners: async (...args: Parameters<typeof real.articleBanners>) => calls.late(await real.articleBanners(...args)) };
 });
 vi.mock("@/lib/images/generate", async (original) => ({ ...(await original<object>()), isImageGenerationConfigured: () => false }));
-vi.mock("@/lib/notifications/create", async (original) => ({ ...(await original<object>()), notify: vi.fn(), recordNotification: vi.fn() }));
+vi.mock("@/lib/notifications/create", async (original) => ({ ...(await original<object>()), notify: calls.notify, recordNotification: vi.fn() }));
 import { generateArticle, queueArticleForCalendarItem } from "./generate-article";
 import { assessmentVerdict, readAssessment } from "@/lib/articles/guard-types";
 import { checkReleasable, reviewHash } from "@/lib/articles/review";
@@ -185,6 +185,8 @@ describe("an article of a shop whose competitor sells the same", () => {
     expect(open.every((check) => check.field === "banner")).toBe(true);
     expect(row).toMatchObject({ status: "draft", reviewStatus: "pending", researchReviewRequired: true });
     expect((await checkReleasable(row.id)).ok).toBe(false);
+    // The team has it: the customer is not told it is ready to review.
+    expect(calls.notify).not.toHaveBeenCalled();
     expect(f.sent()).toHaveLength(0);
   });
 

@@ -1450,7 +1450,7 @@ export const generateArticle = inngest.createFunction(
       logger.info({ step: "write-banners", articleId, websiteId: brief.websiteId, header: Boolean(banners.header), footer: Boolean(banners.footer) }, "Banners added");
     }
 
-    await step.run("save-article", async () => {
+    const saved = await step.run("save-article", async () => {
       /*
         No check that the research sources are still linked: client articles
         name their sources in plain text and link no other website (Daniel,
@@ -1638,6 +1638,7 @@ export const generateArticle = inngest.createFunction(
         },
         "Article saved as draft",
       );
+      return { heldByChecks };
     });
 
     /*
@@ -1879,6 +1880,8 @@ export const generateArticle = inngest.createFunction(
         team has approved it (notifyReady, lib/articles/release.ts), once.
       */
       if (await twoStepArticles()) return;
+      // Held by its own checks: the same, whatever the flow (an older run's save step returned nothing).
+      if (saved?.heldByChecks) return;
       // notify() answers false rather than throwing: here that is the notice not sent, retried and then recovered by onFailure.
       const sent = await notify({
         organizationId,
