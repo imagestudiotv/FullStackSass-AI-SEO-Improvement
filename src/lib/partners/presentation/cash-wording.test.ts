@@ -102,10 +102,29 @@ describe.each([...LOCALES])("/partners in %s", (locale) => {
       expect(text).not.toMatch(CREDITS);
       expect(text).not.toMatch(/\{\w+\}/);
     }
-    // Only the separate customer programme's line and the commission rule still name credits.
+  });
+
+  it("on the whole page, only the separate customer programme and the commission rule name credits, and no other answer changes", () => {
     const t = partnerCopy(locale).page;
-    const rest = page(locale, cash(true, true)).split(t.creditBody).join("").split(t.creditLink).join("");
-    expect(rest).not.toContain(t.credits.disclaimer);
+    const answers = (payout: PublicPayoutTerms) => {
+      const html = page(locale, payout);
+      const schema = JSON.parse(html.match(/<script type="application\/ld\+json">(.*?)<\/script>/)![1]) as { mainEntity: { name: string; acceptedAnswer: { text: string } }[] };
+      return { html, faq: schema.mainEntity.map((entry) => entry.acceptedAnswer.text) };
+    };
+    const payoutIndex = t.faq.findIndex((item) => item.payout);
+    const others = (faq: string[]) => faq.filter((_, index) => index !== payoutIndex);
+    const credits = answers({ form: "credits", pack: { priceCents: 7900, credits: 100, currency: "eur" }, countries: ["IT"] });
+    for (const payout of [cash(true, true), cash(true, false), cash(false, false)]) {
+      const now = answers(payout);
+      expect(others(now.faq)).toEqual(others(credits.faq));
+      // The starting rate is a percentage, never the credit pack's rate.
+      expect(others(now.faq).join(" ")).toMatch(/25\s?%/);
+      expect(now.faq.filter((answer) => CREDITS.test(answer)).length).toBeLessThanOrEqual(1);
+      const body = now.html.replace(/<script.*?<\/script>/g, "");
+      const named = body.replace(/<[^>]+>/g, "|").split("|").filter((piece) => CREDITS.test(piece));
+      const allowed = [t.creditBody, t.creditLink, PARTNER_CASH_COPY[locale].page.pending.creditBody, ...others(now.faq)];
+      expect(named.filter((piece) => !allowed.includes(piece))).toEqual([]);
+    }
   });
 
   it("while payouts cannot run: no money, method or credits promised", () => {

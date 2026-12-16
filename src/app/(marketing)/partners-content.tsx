@@ -89,7 +89,8 @@ export function PartnersContent({
   const payoutAnswer = (written: string) => ({ credits: copy.credits.faq, pending: cash.pending.faq, bank: cash.bankOnly.faq, bank_and_paypal: written })[wording];
   const faq = copy.faq.map((item) => ({
     question: item.question,
-    answer: fill(item.payout ? payoutAnswer(item.answer) : item.answer, { ...faqValues, rate: creditRate }),
+    // {rate} is the credit rate in the payout answer alone; other answers use it for the commission rate.
+    answer: item.payout ? fill(payoutAnswer(item.answer), { ...faqValues, rate: creditRate }) : fill(item.answer, faqValues),
   }));
   const faqSchema = {
     "@context": "https://schema.org",
