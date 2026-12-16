@@ -147,6 +147,29 @@ describe("loadPublishing", () => {
     expect(edited.facts.alreadySent).toEqual({ publish: false, draft: false });
   });
 
+  it("a WordPress draft its owner published: live, its version already there, and said as found; an address alone changes nothing", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const url = "https://example.com/stories/wedding-films/";
+    const row = await seedArticle(websiteId, { publishedUrl: url });
+    const [dispatch] = await test.db
+      .insert(publicationDispatches)
+      .values({ articleId: row.id, websiteId, channel: "direct", trigger: "automatic", revisionHash: reviewHash(row), requestedStatus: "draft", status: "sent", remoteId: "7", remoteStatus: "draft", claimedAt: new Date(Date.now() - 86_400_000) })
+      .returning({ id: publicationDispatches.id });
+    await test.db.insert(publishLogs).values({ articleId: row.id, dispatchId: dispatch.id, status: "published", remoteId: "7", remoteStatus: "draft", remoteUrl: url });
+    expect((await load(websiteId, row)).facts).toMatchObject({ liveOnSite: false, alreadySent: { publish: false, draft: true }, lastOutcome: { kind: "draft" } });
+
+    await test.db.update(articles).set({ firstLiveAt: new Date() }).where(eq(articles.id, row.id));
+    expect((await load(websiteId, row)).facts).toMatchObject({ liveOnSite: true, ownPage: false, alreadySent: { publish: true }, lastOutcome: { kind: "ownerPublished" } });
+    // Changed here since: an update is worth sending.
+    expect((await load(websiteId, { ...row, title: "Edited title" })).facts.alreadySent.publish).toBe(false);
+  });
+
+  it("an article copied onto the website by its owner: live, and RepGet has no post there", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const row = await seedArticle(websiteId, { publishedUrl: "https://example.com/mine/", firstLiveAt: new Date() });
+    expect((await load(websiteId, row)).facts).toMatchObject({ liveOnSite: true, ownPage: true, lastOutcome: { kind: "ownerPublished" } });
+  });
+
   it("a delivery in flight counts only within the in-flight timeout", async () => {
     const { websiteId } = await seedWebsite(test);
     const row = await seedArticle(websiteId);

@@ -133,12 +133,14 @@ import { GET as pluginArticles } from "@/app/api/plugin/articles/route";
 import { POST as pluginPublished } from "@/app/api/plugin/published/route";
 import { publishArticleJob } from "@/inngest/functions/publish-article";
 import { publishDueDrafts } from "@/inngest/functions/scheduled-articles";
-import { updateArticle } from "@/lib/articles/actions";
+import { getAdminArticle } from "@/lib/admin/actions";
+import { getArticle, listArticles, updateArticle } from "@/lib/articles/actions";
 import { reviewHash } from "@/lib/articles/review";
 import { approveArticle, reopenArticle } from "@/lib/backlinks/managed";
-import { confirmNotPublished } from "@/lib/publishing/actions";
+import { trialProgress, weeklySummary } from "@/lib/email/lifecycle-triggers";
+import { confirmNotPublished, publishArticle } from "@/lib/publishing/actions";
 import { writeControl } from "@/lib/publishing/controls";
-import { claimDispatch, IN_FLIGHT_TIMEOUT_MS, settleDispatch } from "@/lib/publishing/dispatch";
+import { claimDispatch, IN_FLIGHT_TIMEOUT_MS, OWN_PAGE_MESSAGE, settleDispatch } from "@/lib/publishing/dispatch";
 import { ProviderError } from "@/lib/publishing/provider";
 
 let test: TestDb;
@@ -486,6 +488,87 @@ describe("a send whose answer was lost", () => {
     asMember(uid, s.orgId);
     await expect(confirmNotPublished(s.websiteId, s.post.id)).resolves.toEqual({ ok: true, data: null });
     await expect(run(s)).resolves.toMatchObject({ status: "publish" });
+  });
+});
+
+/** Makes the signed-in customer an owner of the workspace. */
+async function signInAsOwner(orgId: string) {
+  const { member, user } = await import("@/lib/db/auth-tables");
+  const uid = `u_${randomUUID().slice(0, 8)}`;
+  await test.db.insert(user).values({ id: uid, name: "E", email: `${uid}@e.test`, emailVerified: true, createdAt: new Date(), updatedAt: new Date() });
+  await test.db.insert(member).values({ id: `m_${randomUUID()}`, organizationId: orgId, userId: uid, role: "owner", createdAt: new Date() });
+  asMember(uid, orgId);
+}
+
+describe("an article its owner published on the website themselves (client, 16 Dec 2026)", () => {
+  /** Found live by the daily check: address and first-live date, the status left as it was. */
+  const seenLive = (articleId: string, url: string) =>
+    test.db.update(articles).set({ publishedUrl: url, firstLiveAt: new Date(Date.now() + 1000) }).where(eq(articles.id, articleId));
+
+  it("delivered as a draft and published by hand: shown as published everywhere, and a press updates that same post", async () => {
+    const s = await scene({ autoPublish: false });
+    await expect(run(s, replayingSteps(), { status: "draft" })).resolves.toMatchObject({ status: "draft" });
+    expect(cms.calls).toEqual(["create"]);
+    await signInAsOwner(s.orgId);
+    const asAdmin = async () => {
+      const customer = state.session;
+      state.session = { user: { id: "u_admin", email: ADMIN, emailVerified: true }, session: { id: "s_admin", activeOrganizationId: null } };
+      const status = (await getAdminArticle(s.post.id))?.status;
+      state.session = customer;
+      return status;
+    };
+    const shown = async () => ({
+      list: (await listArticles(s.websiteId))[0].status,
+      page: (await getArticle(s.websiteId, s.post.id))?.status,
+      trial: (await trialProgress(s.websiteId)).articlesLive,
+      week: (await weeklySummary(s.orgId, new Date(Date.now() + 5000))).liveArticles,
+      admin: await asAdmin(),
+    });
+    // The WordPress draft has an address already: that alone says nothing.
+    expect((await test.db.select({ url: articles.publishedUrl }).from(articles).where(eq(articles.id, s.post.id)))[0].url).toBeTruthy();
+    expect(await shown()).toMatchObject({ trial: 0, week: 0, admin: "draft" });
+
+    await seenLive(s.post.id, "https://site.test/wedding-films/");
+    expect(await shown()).toEqual({ list: "published", page: "published", trial: 1, week: 1, admin: "published" });
+
+    // Edited here and pressed: the same post, never a second one, and it stays public.
+    await test.db.update(articles).set({ bodyHtml: "<p>Wedding films, edited.</p>" }).where(eq(articles.id, s.post.id));
+    await expect(run(s)).resolves.toMatchObject({ status: "publish" });
+    expect(cms.calls.filter((call) => call === "create")).toHaveLength(1);
+    expect(cms.calls.at(-1)).toBe("update:1");
+    expect(cms.posts.get("1")).toMatchObject({ status: "publish" });
+  });
+
+  it("nothing automatic sends it as a draft again: that would take the owner's page offline", async () => {
+    const s = await scene({ plannedFor: new Date(Date.now() - 86_400_000) });
+    await run(s, replayingSteps(), { status: "draft" });
+    await seenLive(s.post.id, "https://site.test/wedding-films/");
+    await test.db.update(articles).set({ bodyHtml: "<p>Rewritten.</p>" }).where(eq(articles.id, s.post.id));
+    const calls = cms.calls.length;
+    await test.db.update(websites).set({ publishAs: "draft" }).where(eq(websites.id, s.websiteId));
+    await expect(run(s, replayingSteps(), { trigger: "automatic", status: "draft" })).resolves.toEqual({ held: "owner_published" });
+    expect(cms.calls).toHaveLength(calls);
+    // The release does not queue it every day either.
+    expect(await publishDueDrafts()).toBe(0);
+  });
+
+  it("copied by hand and never delivered: no send may make a second post, a press included, and the press says why", async () => {
+    const s = await scene({ plannedFor: new Date(Date.now() - 86_400_000) });
+    await seenLive(s.post.id, "https://site.test/my-own-page/");
+    await expect(run(s)).resolves.toEqual({ held: "owner_published" });
+    await expect(run(s, replayingSteps(), { trigger: "automatic" })).resolves.toEqual({ held: "owner_published" });
+    expect(cms.posts.size).toBe(0);
+    expect(await publishDueDrafts()).toBe(0);
+    await signInAsOwner(s.orgId);
+    await expect(publishArticle(s.websiteId, s.post.id, "publish")).resolves.toEqual({ ok: false, error: OWN_PAGE_MESSAGE });
+  });
+
+  it("a post RepGet itself published is updated as before after a rewrite", async () => {
+    const s = await scene();
+    await expect(run(s)).resolves.toMatchObject({ status: "publish" });
+    await test.db.update(articles).set({ status: "draft", bodyHtml: "<p>Rewritten.</p>" }).where(eq(articles.id, s.post.id));
+    await expect(run(s, replayingSteps(), { trigger: "automatic" })).resolves.toMatchObject({ status: "publish" });
+    expect(cms.calls).toEqual(["create", "update:1"]);
   });
 });
 

@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 
-import { customerTitleSql, nothingToShowSql } from "@/lib/articles/review";
+import { customerTitleSql, liveOnSiteSql, nothingToShowSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articles, calendarItems, creditSettings } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
@@ -65,7 +65,7 @@ export async function flowArticles(websiteId: string, executor: Reader = db): Pr
       title: customerTitleSql,
       createdAt: articles.createdAt,
       calendarItemId: articles.calendarItemId,
-      live: sql<boolean>`(${articles.status} = 'published' or (${articles.publishedUrl} is not null and ${articles.firstLiveAt} is not null))`,
+      live: liveOnSiteSql,
       /*
         When it was first seen live, else when RepGet delivered it (its
         publish log). Never updated_at: a later edit would move it to today

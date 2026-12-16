@@ -55,6 +55,9 @@ describe("dashboard next steps", () => {
     const a = await fixture();
     await test.db.insert(articles).values({ websiteId: a.id, title: "Held", status: "draft", reviewStatus: "pending" });
     expect((await getNextActions(a.id, a.orgId, true)).map(x => x.kind)).not.toContain("draft");
+    // Published on the website by its owner: not waiting for anybody.
+    await test.db.insert(articles).values({ websiteId: a.id, title: "By hand", status: "draft", publishedUrl: "https://example.test/by-hand/", firstLiveAt: new Date() });
+    expect((await getNextActions(a.id, a.orgId, true)).map(x => x.kind)).not.toContain("draft");
     await test.db.insert(articles).values({ websiteId: a.id, title: "Ready", status: "draft" });
     expect((await getNextActions(a.id, a.orgId, true)).map(x => x.kind)).toContain("draft");
     await test.db.update(websites).set({ autoPublish: true }).where(eq(websites.id, a.id));

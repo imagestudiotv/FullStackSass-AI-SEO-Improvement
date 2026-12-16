@@ -204,6 +204,23 @@ describe("today's article and search", () => {
     expect(await displayed()).toMatchObject({ state: "awaiting_research_review" });
   });
 
+  it("says published for a draft its owner published on the website, and not for one that only has an address", async () => {
+    const { orgId, site } = await workspace();
+    const [row] = await test.db
+      .insert(articles)
+      .values({ websiteId: site.id, title: "By hand", status: "draft", bodyHtml: "<p>x</p>", publishedUrl: `https://${site.domain}/by-hand/` })
+      .returning();
+    const today = async () => {
+      const o = await overview(orgId, site.id);
+      return o?.todaysArticle.ok ? o.todaysArticle.data?.state : null;
+    };
+    expect(await today()).not.toBe("published");
+    await test.db.update(articles).set({ firstLiveAt: new Date() }).where(eq(articles.id, row.id));
+    expect(await today()).toBe("published");
+    await test.db.update(articles).set({ status: "failed" }).where(eq(articles.id, row.id));
+    expect(await today()).toBe("failed");
+  });
+
   it("shows an article held for review as with the RepGet team, never as publishable", async () => {
     const { orgId, site } = await workspace();
     await test.db.insert(articles).values({ websiteId: site.id, title: "Held", status: "draft", bodyHtml: "<p>x</p>", reviewStatus: "pending" });

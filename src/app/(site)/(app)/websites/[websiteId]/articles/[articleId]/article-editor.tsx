@@ -33,6 +33,7 @@ import { regenerateArticle, updateArticle, type ArticleDetail } from "@/lib/arti
 import { listReusableImages, uploadInlineImage } from "@/lib/articles/image-actions";
 import { articleStats } from "@/lib/articles/stats";
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
+import { OWNER_PUBLISHED_COPY } from "@/lib/i18n/dec16-live";
 import { ARTICLE_DOWNLOAD_COPY } from "@/lib/i18n/article-download";
 import type { AfterDeliveryOperation } from "@/lib/articles/after-delivery";
 import type { Locale } from "@/lib/i18n/config";
@@ -200,13 +201,13 @@ export function ArticleEditor({
   const textLocked = article.withTeam;
   /** Edits wait while a rewrite would replace them or a delivery holds the row. */
   const editable = canEdit && !working && !delivering && !textLocked;
-  const delivery = ARTICLE_DELIVERY[locale];
+  const delivery = { ...ARTICLE_DELIVERY[locale], errOwnPage: OWNER_PUBLISHED_COPY[locale].ownPage };
   // The Free plan's refusals (a rewrite, the paused AI) come from the server in English, like every refusal.
   const errorText = (error: string) => actionErrorText(localiseFreePlanMessage(error, locale), { t, tWorkspace, tImage, delivery });
   /** The two-step flow's words for "this goes back to the team" (lib/i18n/article-delivery.ts). */
   const backToTeam = facts.liveOnSite ? delivery.saveNoteLive : delivery.saveNote;
   /** Finished by the team and not on the website yet. */
-  const readyToPublish = Boolean(facts.twoStep && facts.review === "approved" && article.status === "draft" && !article.publishedUrl);
+  const readyToPublish = Boolean(facts.twoStep && facts.review === "approved" && article.status === "draft" && !article.publishedUrl && !facts.liveOnSite);
 
   /* ------------------------------------------------------------ the draft */
   const draft = useArticleDraft({
@@ -688,6 +689,7 @@ export function ArticleEditor({
             t={t}
             tCommon={tCommon}
             delivery={delivery}
+            owner={OWNER_PUBLISHED_COPY[locale]}
           />
 
           <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">

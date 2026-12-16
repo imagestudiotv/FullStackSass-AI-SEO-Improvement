@@ -34,7 +34,9 @@ export type LastOutcome =
   | { kind: "live" | "draft" | "scheduled" | "delivered" | "pluginUnconfirmed"; when: string }
   | { kind: "failed"; when: string; errorKind: ProviderErrorKind }
   /** A press on a draft the plugin would not publish, and why. */
-  | { kind: "refused"; when: string; refusal: DraftRefusal };
+  | { kind: "refused"; when: string; refusal: DraftRefusal }
+  /** On the website, published there by its owner after (or without) the last delivery. */
+  | { kind: "ownerPublished" };
 
 /** Read on the server; plain data, dates already formatted. */
 export type PublishFacts = {
@@ -57,8 +59,10 @@ export type PublishFacts = {
   uncertain: boolean;
   /** A dispatch is in flight right now (claimed within the in-flight timeout). */
   delivering: boolean;
-  /** The CMS reported the post live, or the article is published. */
+  /** The article is on the website, however it got there (liveOnSiteSql, lib/articles/review.ts). */
   liveOnSite: boolean;
+  /** Its owner copied it onto the website: RepGet has no post there, so a send would make a second one. */
+  ownPage?: boolean;
   /** The saved revision already reached the site with this status (the claim's already_sent rule). */
   alreadySent: { publish: boolean; draft: boolean };
   /** Somebody published the post in WordPress, so nothing says it holds this version. Publish stays off: it would overwrite them. */
@@ -100,6 +104,8 @@ export type PublishPlan =
   | { mode: "hidden" }
   | { mode: "connect" }
   | { mode: "pluginWaiting"; as: "publish" | "draft" }
+  /** Published by hand, never delivered: RepGet has no post to update, and must not make a second one. */
+  | { mode: "ownPage" }
   /** Created by the plugin, which cannot update a post it created. */
   | { mode: "pluginPublished" }
   /** The two-step flow: held as a WordPress draft by a plugin too old to publish it from here. Says to update it; no button. */
@@ -136,6 +142,7 @@ export function planPublishing(input: {
 }): PublishPlan {
   const { facts } = input;
   if (!input.canEdit || !input.hasBody) return { mode: "hidden" };
+  if (facts.ownPage) return { mode: "ownPage" };
   if (facts.destination.kind === "none") return { mode: "connect" };
   if (facts.destination.kind === "plugin") {
     if (input.publishRequested === "publish" || input.publishRequested === "draft") {

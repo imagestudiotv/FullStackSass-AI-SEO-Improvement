@@ -4,7 +4,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 
 import type { ArticleDetail } from "@/lib/articles/actions";
 import { linksTo } from "@/lib/articles/link-guard";
-import { draftRefusalOf, liveOnSiteSql, releaseCheckFor, reviewHash, type DraftRefusal } from "@/lib/articles/review";
+import { deliveredSql, draftRefusalOf, liveOnSiteSql, ownerPublishedSql, releaseCheckFor, reviewHash, type DraftRefusal } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articles, calendarItems, publicationDispatches, publishLogs } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
@@ -129,6 +129,8 @@ export async function loadPublishing(input: {
         researchReviewRequired: articles.researchReviewRequired,
         researchApprovedHash: articles.researchApprovedHash,
         live: liveOnSiteSql,
+        ownerPublished: ownerPublishedSql,
+        delivered: deliveredSql,
         storedSource: sql<string | null>`${articles.approvedRevision} ->> 'source'`,
         storedHash: sql<string | null>`${articles.approvedRevision} ->> 'hash'`,
         scheduledFor: calendarItems.scheduledFor,
@@ -207,6 +209,9 @@ export async function loadPublishing(input: {
   const revision = reviewHash(fields);
   const sameRevision = Boolean(lastSent && lastSent.revisionHash === revision);
 
+  /** Found on the website where its owner published it: the last delivery's "draft" is no longer how it stands. */
+  const ownerPublished = Boolean(extra?.ownerPublished);
+
   const scheduledFor = extra?.scheduledFor ?? null;
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const plannedInFuture = scheduledFor
@@ -226,17 +231,21 @@ export async function loadPublishing(input: {
     delivering: Boolean(
       latest && latest.status === "in_flight" && latest.claimedAt.getTime() > now.getTime() - IN_FLIGHT_TIMEOUT_MS,
     ),
-    liveOnSite: twoStep ? Boolean(extra?.live) : article.status === "published" || lastSent?.remoteStatus === "publish",
+    liveOnSite: Boolean(extra?.live),
+    // Not while an earlier send got no answer: the page may be that one.
+    ownPage: ownerPublished && !extra?.delivered && !input.uncertain,
     alreadySent: {
       // What stood on the website at switch-on is already there, with or without a recorded send.
       publish:
         // A post the plugin holds as a draft is not there yet, whatever was asked for: the press publishes it (the claim's rule).
         (sameRevision && lastSent?.requestedStatus === "publish" && !(twoStep && input.destination.kind === "plugin" && lastSent.remoteStatus !== "publish")) ||
-        Boolean(twoStep && extra?.storedSource === "published" && extra.storedHash === revision && extra.live),
+        Boolean(twoStep && extra?.storedSource === "published" && extra.storedHash === revision && extra.live) ||
+        // The draft RepGet delivered, published by its owner: pressing Publish has nothing left to do.
+        (sameRevision && ownerPublished),
       draft: sameRevision && lastSent?.requestedStatus === "draft",
     },
     publishedInWordPress: Boolean(sameRevision && lastSent?.publishedInWordPress),
-    lastOutcome: outcomeOf(logs[0], latest, locale),
+    lastOutcome: ownerPublished && logs[0]?.status !== "failed" ? { kind: "ownerPublished" } : outcomeOf(logs[0], latest, locale),
     latestDispatchId: latest?.id ?? null,
     latestLogId: logs[0]?.id ?? null,
     planned: scheduledFor ? formatDay(scheduledFor, locale) : null,

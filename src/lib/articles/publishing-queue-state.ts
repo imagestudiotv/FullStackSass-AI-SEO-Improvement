@@ -1,3 +1,5 @@
+import { isLiveOnSite as live } from "./live-state";
+
 /**
  * The publishing centre's one vocabulary (client, 2026-12-04, design
  * repget-publishing-experience-v2.html): "No one is posting articles because
@@ -53,6 +55,8 @@ export type QueueFacts = {
   reviewStatus: string | null;
   publishedUrl: string | null;
   firstLiveAt: Date | null;
+  /** RepGet's own later delivery took the post offline (takenOfflineSql). */
+  takenOffline?: boolean;
   /** Sources the customer must check first (flow off only). */
   researchHeld: boolean;
   twoStep: boolean;
@@ -62,9 +66,6 @@ export type QueueFacts = {
   hasStored: boolean;
 };
 
-function live(row: Pick<QueueFacts, "status" | "publishedUrl" | "firstLiveAt">): boolean {
-  return row.status === "published" || Boolean(row.publishedUrl && row.firstLiveAt);
-}
 
 /**
  * One article's state. Mirrors the dashboard's TodaysArticle rule

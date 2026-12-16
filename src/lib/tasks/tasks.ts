@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, eq, gte, inArray, sql } from "drizzle-orm";
 
-import { heldFromCustomerSql } from "@/lib/articles/review";
+import { heldFromCustomerSql, liveOnSiteSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articles, socialAccounts, socialSuggestions, videoIdeas, websites } from "@/lib/db/schema";
 import { getLaunchState, type LaunchStepId } from "@/lib/onboarding/launch";
@@ -122,6 +122,8 @@ export async function getTasks(
       : db.select(counted).from(articles).where(and(
           eq(articles.websiteId, websiteId),
           eq(articles.status, "draft"),
+          // Already on the website, published there by hand: nothing left to do.
+          sql`not ${liveOnSiteSql}`,
           // Under the two-step flow, an article the team is working on is not a task of the customer's.
           sql`not ${heldFromCustomerSql}`,
         )),

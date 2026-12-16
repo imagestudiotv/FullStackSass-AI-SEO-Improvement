@@ -2,6 +2,7 @@ import "server-only";
 
 import { sql, type SQL } from "drizzle-orm";
 
+import { liveOnSiteAs } from "@/lib/articles/review";
 import { articles, calendarItems } from "@/lib/db/schema";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
 
@@ -22,7 +23,7 @@ export const articleSequenceSql: SQL<number> = sql<number>`(
 export const websitePublishedSql: SQL<number> = sql<number>`(
   select count(*)::int from articles pub
   where pub.website_id = ${articles.websiteId}
-    and (pub.status = 'published' or (pub.published_url is not null and pub.first_live_at is not null))
+    and ${liveOnSiteAs("pub")}
 )`;
 
 /** The website's current subscription (active first, then newest), as Free's gate reads one. */

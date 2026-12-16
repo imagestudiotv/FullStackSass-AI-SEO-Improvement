@@ -132,7 +132,7 @@ export function actionErrorText(
     tWorkspace: Messages["app"]["workspace"];
     tImage: Messages["app"]["image"];
     /** The two-step flow's refusals (lib/i18n/article-delivery.ts). */
-    delivery?: ArticleDeliveryCopy;
+    delivery?: ArticleDeliveryCopy & { /** lib/i18n/dec16-live.ts ownPage. */ errOwnPage?: string };
   },
 ): string {
   const { t, tWorkspace, tImage, delivery } = copy;
@@ -144,6 +144,7 @@ export function actionErrorText(
     [/on your website as a draft\. To publish it from here/i, delivery?.pluginDraftNote ?? error],
     [/RepGet plugin on your website to version 1\.10/i, delivery?.errPluginUpdate ?? error],
     [/^This exact version is already on the website/i, delivery?.errAlreadyOnSite ?? t.alreadySentLive],
+    [/^You published this article on your website yourself/i, delivery?.errOwnPage ?? error],
     [/^Already being delivered/i, delivery?.errAlreadyDelivering ?? t.errInFlight],
     [/^Title cannot be empty/i, t.titleRequired],
     [/has not been written yet/i, t.errNotWritten],

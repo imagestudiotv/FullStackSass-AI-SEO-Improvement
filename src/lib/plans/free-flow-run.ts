@@ -2,7 +2,7 @@ import "server-only";
 
 import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 
-import { customerTitleSql, heldFromCustomerSql } from "@/lib/articles/review";
+import { customerTitleSql, heldFromCustomerSql, liveOnSiteSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articles, emailPreferences, member, notifications, user, websites } from "@/lib/db/schema";
 import { sendLifecycleEmail, type LifecycleOutcome } from "@/lib/email/lifecycle";
@@ -232,7 +232,7 @@ async function emailReady(site: FreeFlowSite, article: { id: string; title: stri
     build: async () => {
       // Published in the meantime (or deleted): nothing to remind.
       const [row] = await db
-        .select({ live: sql<boolean>`(${articles.status} = 'published' or (${articles.publishedUrl} is not null and ${articles.firstLiveAt} is not null))` })
+        .select({ live: liveOnSiteSql })
         .from(articles)
         .where(eq(articles.id, article.id))
         .limit(1);

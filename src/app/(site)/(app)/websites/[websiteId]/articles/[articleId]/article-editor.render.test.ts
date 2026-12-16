@@ -193,6 +193,19 @@ describe("the article workspace", () => {
     expect(html).toContain('href="https://example.com/wedding-films-italy"');
   });
 
+  it("a draft its owner published on the website: says it is published, and offers no second Publish", () => {
+    const article = { ...ARTICLE, status: "published", publishedUrl: "https://example.com/stories/wedding-films/" };
+    const html = render({ article, facts: { ...FACTS, liveOnSite: true, alreadySent: { publish: true, draft: true }, lastOutcome: { kind: "ownerPublished" } } });
+    expect(html).toContain("Published on your website. RepGet found the live page.");
+    expect(button(html, en.app.editor.updatePost)).toContain('disabled=""');
+    expect(button(html, en.app.editor.publish)).toBeNull();
+
+    const own = render({ article, facts: { ...FACTS, liveOnSite: true, ownPage: true, lastOutcome: { kind: "ownerPublished" } } });
+    expect(own).toContain("so RepGet cannot update that page");
+    expect(button(own, en.app.editor.publish)).toBeNull();
+    expect(button(own, en.app.editor.updatePost)).toBeNull();
+  });
+
   it("links to Integrations when nothing is connected, beside the article, never in a dialog over it", () => {
     const html = render({ facts: { ...FACTS, destination: { kind: "none" } } });
     expect(html).toContain(en.app.editor.connectToPublish);

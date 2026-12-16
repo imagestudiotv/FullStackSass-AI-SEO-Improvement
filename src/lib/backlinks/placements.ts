@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { linksTo } from "@/lib/articles/link-guard";
-import { storedRevision, twoStepArticles } from "@/lib/articles/review";
+import { liveOnSiteSql, storedRevision, twoStepArticles } from "@/lib/articles/review";
 import { recordCredit } from "@/lib/backlinks/credits";
 import type { LinkCheckResult } from "@/lib/backlinks/verify";
 import { db } from "@/lib/db";
@@ -288,7 +288,7 @@ export async function discoverPublishedPlacements(): Promise<number> {
       and(
         isNull(placements.liveUrl),
         inArray(placements.status, ["drafted", "live"]),
-        eq(articles.status, "published"),
+        liveOnSiteSql,
         isNotNull(articles.publishedUrl),
       ),
     )

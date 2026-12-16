@@ -8,6 +8,8 @@ import { db } from "@/lib/db";
 import { articles, calendarItems, networkSites, platformControls } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import { isLiveOnSite, type LiveFacts } from "./live-state";
+
 /**
  * The RepGet team's review gate for the managed Partner Network.
  *
@@ -371,9 +373,9 @@ export function hasCustomerRevision(id: SQL): SQL<boolean> {
   return sql<boolean>`not exists (select 1 from articles where articles.id = ${id} and ${nothingToShowSql})`;
 }
 
-/** What the customer's status says for an article served from its stored revision. */
-export function servedStatus(row: { publishedUrl: string | null; firstLiveAt: Date | null; status: string }): "published" | "draft" {
-  return row.status === "published" || (row.publishedUrl && row.firstLiveAt) ? "published" : "draft";
+/** What the customer's status says for an article: on the website or not (live-state.ts, the rule's other half). */
+export function servedStatus(row: LiveFacts): "published" | "draft" {
+  return isLiveOnSite(row) ? "published" : "draft";
 }
 
 /** The refusal for anything a customer tries on an article the team has. */
@@ -429,16 +431,89 @@ export function draftRefusalOf(stored: string | null | undefined): DraftRefusal 
   return (Object.keys(DRAFT_REFUSALS) as DraftRefusal[]).find((key) => DRAFT_REFUSALS[key] === stored) ?? null;
 }
 
-/**
- * The post is actually live on the website: the article says so, or (a rewrite
- * sets it back to draft) the latest delivery was stored as published.
- */
-export const liveOnSiteSql: SQL<boolean> = sql<boolean>`(${articles.status} = 'published' or (${articles.publishedUrl} is not null and (
+/** The columns the live rule reads, for a query that names articles by another alias. */
+type ArticleColumns = { id: SQL; status: SQL; publishedUrl: SQL; firstLiveAt: SQL };
+
+// Nested, so a single-table select keeps them qualified: bare, inside a subquery, id would be that table's.
+const ARTICLES: ArticleColumns = {
+  id: sql`${sql`${articles.id}`}`,
+  status: sql`${sql`${articles.status}`}`,
+  publishedUrl: sql`${sql`${articles.publishedUrl}`}`,
+  firstLiveAt: sql`${sql`${articles.firstLiveAt}`}`,
+};
+
+/** What the CMS stored for RepGet's latest timely delivery; null when nothing was delivered, or it never said. */
+const lastStoredStatus = (a: ArticleColumns) => sql`(
   select pd.remote_status from publication_dispatches pd
-  -- Nested, so a single-table select keeps it qualified: bare, it would read pd.id.
-  where pd.article_id = ${sql`${articles.id}`} and pd.status = 'sent' and not pd.late
+  where pd.article_id = ${a.id} and pd.status = 'sent' and not pd.late
   order by pd.claimed_at desc limit 1
-) = 'publish'))`;
+)`;
+
+const takenOffline = (a: ArticleColumns) => sql<boolean>`coalesce((
+  select pd.remote_status is not null and pd.remote_status <> 'publish' and coalesce(pd.completed_at, pd.claimed_at) > ${a.firstLiveAt}
+  from publication_dispatches pd
+  where pd.article_id = ${a.id} and pd.status = 'sent' and not pd.late
+  order by pd.claimed_at desc limit 1
+), false)`;
+
+const liveOnSite = (a: ArticleColumns) => sql<boolean>`(${a.status} = 'published' or (${a.publishedUrl} is not null and (
+  (${a.firstLiveAt} is not null and not ${takenOffline(a)})
+  or coalesce(${lastStoredStatus(a)} = 'publish', false)
+)))`;
+
+/**
+ * RepGet's own latest delivery, made after the article was first live, was
+ * stored by the CMS as a draft: the post was taken off the website. Selected
+ * next to the columns isLiveOnSite (live-state.ts) reads.
+ */
+export const takenOfflineSql: SQL<boolean> = takenOffline(ARTICLES);
+
+/**
+ * THE ARTICLE IS ON THE WEBSITE, for queries: the one rule every count, badge
+ * and list reads (live-state.ts says it for rows already read). True when
+ *   - the CMS stored RepGet's delivery as published (status); or
+ *   - it has an address and a first-live date - found by the daily check, the
+ *     customer's pasted link or the plugin's report (lib/indexing/live-check.ts,
+ *     lib/plugin/post-status.ts) after the owner published it by hand - unless
+ *     a later delivery of RepGet's took it offline; or
+ *   - its latest delivery was stored as published (a rewrite sets the status
+ *     back to draft while the post stays up).
+ */
+export const liveOnSiteSql: SQL<boolean> = liveOnSite(ARTICLES);
+
+/** liveOnSiteSql in a raw query that calls articles by another name ("a", "pub"). The alias is code, never input. */
+export function liveOnSiteAs(alias: string): SQL<boolean> {
+  const column = (name: string) => sql.raw(`${alias}.${name}`);
+  return liveOnSite({ id: column("id"), status: column("status"), publishedUrl: column("published_url"), firstLiveAt: column("first_live_at") });
+}
+
+/** shownStatus (live-state.ts) for queries: "published" for an article on the website, else its own status. */
+export const shownStatusSql: SQL<string> = sql<string>`(case
+  when ${ARTICLES.status} not in ('queued', 'generating', 'failed') and ${liveOnSiteSql} then 'published'
+  else ${ARTICLES.status}
+end)`;
+
+/** RepGet has put a post for this article on the website, as a draft or live: it knows that post. */
+export const deliveredSql: SQL<boolean> = sql<boolean>`(exists (
+  select 1 from publication_dispatches pd where pd.article_id = ${ARTICLES.id} and pd.status = 'sent'
+) or exists (
+  select 1 from publish_logs pl where pl.article_id = ${ARTICLES.id} and pl.status = 'published'
+))`;
+
+/**
+ * On the website because its OWNER put it there: RepGet's own last delivery
+ * was stored as a draft, or there never was one. (A delivery from before its
+ * stored status was recorded counts as RepGet's: unknown is never the
+ * owner's.) Two cases the sending code must tell from a post
+ * RepGet published (lib/publishing/dispatch.ts):
+ *   - delivered as a draft and published by hand: RepGet knows the post, so a
+ *     Publish press updates it - but nothing automatic may send it as a draft
+ *     again, which would take the owner's page offline;
+ *   - copied by hand, never delivered (deliveredSql): RepGet knows no post, so
+ *     a send would make a second one.
+ */
+export const ownerPublishedSql: SQL<boolean> = sql<boolean>`(${ARTICLES.status} <> 'published'
+  and ${liveOnSiteSql} and (coalesce(${lastStoredStatus(ARTICLES)} <> 'publish', false) or not ${deliveredSql}))`;
 
 /**
  * The review state a freshly written draft is saved with, decided INSIDE the

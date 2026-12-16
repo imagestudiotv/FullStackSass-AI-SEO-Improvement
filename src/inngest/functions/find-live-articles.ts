@@ -15,7 +15,8 @@ export const SITES_PER_STEP = 5;
  * is worth having on its own (the article page and the dashboard say so).
  * Each batch of websites is its own step, so a slow site never repeats the
  * others, and a step stays well within the platform's time limit (each
- * request is capped at 8 s, each website at about fifteen requests).
+ * request is capped at 8 s, each website at about forty requests and two
+ * minutes: LIVE_CHECK_LIMITS, LIVE_DISCOVERY_DAILY).
  */
 export const findLiveArticles = inngest.createFunction(
   {
