@@ -220,20 +220,39 @@ const X_SINGLE = [
   [8242, 8247],
 ] as const;
 
+/** An emoji as one sign, however it is put together: a flag, a keycap, skin tones, a family (joined by U+200D). */
+const EMOJI = /\p{Regional_Indicator}{2}|[0-9#*]\uFE0F?\u20E3|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*/gu;
+
 /**
  * A caption's length as the platform counts it, so that what fits here is
- * not refused there (2026-12-16): X counts an emoji or a Chinese character as
- * two, Threads an emoji by its UTF-8 bytes; the others are held to the
- * longest way of counting (UTF-16 units).
+ * not refused there (2026-12-16) - and nothing is cut that would fit. Only
+ * where the counting is written down:
+ *  - X: an emoji of any kind is 2, and so is a Chinese or Japanese character
+ *    (https://docs.x.com/fundamentals/counting-characters);
+ *  - Threads: an emoji is its UTF-8 bytes
+ *    (https://developers.facebook.com/docs/threads/posts);
+ *  - Bluesky: 300 UTF-16 units, as bundle.social checks it
+ *    (https://bundle.social/tools/bluesky-character-counter).
+ * The others: characters.
  */
 export function captionLength(platform: VideoPlatform, text: string): number {
-  if (platform === "x") {
-    return [...text].reduce((sum, char) => sum + (X_SINGLE.some(([from, to]) => char.codePointAt(0)! >= from && char.codePointAt(0)! <= to) ? 1 : 2), 0);
+  if (platform === "bluesky") return text.length;
+  if (platform !== "x" && platform !== "threads") return [...text].length;
+  const isX = platform === "x";
+  const source = isX ? text.normalize("NFC") : text;
+  const single = (char: string) => !isX || X_SINGLE.some(([from, to]) => char.codePointAt(0)! >= from && char.codePointAt(0)! <= to);
+  const letters = (value: string) => [...value].reduce((sum, char) => sum + (single(char) ? 1 : 2), 0);
+  let total = 0;
+  let at = 0;
+  for (const match of source.matchAll(EMOJI)) {
+    const [sign] = match;
+    const start = match.index ?? at;
+    total += letters(source.slice(at, start));
+    at = start + sign.length;
+    // The copyright and registered signs are letters unless drawn as emoji.
+    total += sign.length === 1 && sign.codePointAt(0)! < 4352 ? 1 : isX ? 2 : new TextEncoder().encode(sign).length;
   }
-  if (platform === "threads") {
-    return [...text].reduce((sum, char) => sum + (char.length > 1 || /\p{Extended_Pictographic}/u.test(char) ? new TextEncoder().encode(char).length : 1), 0);
-  }
-  return text.length;
+  return total + letters(source.slice(at));
 }
 
 /** A caption as it is sent to a platform: within its limit, counted its way. */

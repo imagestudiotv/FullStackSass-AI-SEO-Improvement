@@ -10,7 +10,8 @@ import { CAPABILITIES, pinAltText, splitSlides, SWITCHES_OFF, takesSlides, video
 import { readSocialFormatSwitches } from "@/lib/social/format-switches";
 import { createMultiPost, findPostByReference, getPost, isBundleConfigured, tiktokPostSettings, uploadFromUrl, uploadMediaFromUrl, type BundlePost } from "@/lib/social/bundle";
 import { deliver, type Delivery } from "@/lib/social/deliver";
-import { mayBeLive, pausesAccount, refusalKind } from "@/lib/social/refusal";
+import { countsAsRefusal, mayBeLive, pausesAccount, refusalKind } from "@/lib/social/refusal";
+import { notePublished, noteRefusal } from "@/lib/social/streak";
 
 import { captionFor, compatibility, emptyDestination, postedPlatforms, readDestinations, type DestinationCode } from "./destinations";
 import {
@@ -67,7 +68,8 @@ import { chargeXSpend, releaseXSpend, reserveXSpend, trackXPost, xPostCostUsd, x
  * suspension, spam) pauses that account's automatic posting until the
  * customer resumes it - a refusal repeated daily is how accounts get banned.
  * A refusal of the video itself (its size, its text) fails only that video
- * (lib/social/refusal.ts). RepGet's own provider limits (bundle.social's
+ * (lib/social/refusal.ts); the third in a row nobody can read pauses the
+ * account too (lib/social/streak.ts). RepGet's own provider limits (bundle.social's
  * monthly posts, the X balance) pause it too, and the daily job starts it again
  * by itself (lib/social/pause.ts, recover.ts).
  *
@@ -440,8 +442,8 @@ export async function publishVideo(
 ): Promise<{ outcome: VideoPublishOutcome; at?: string }> {
   const claimed = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(videoIdeas).where(eq(videoIdeas.id, id)).for("update");
-    // Handed over by a run that died before saying so: followed, never sent again.
-    if (row?.status === "posting" && Object.values(readDestinations(row.destinations)).some((state) => state?.status === "posting")) return { outcome: "posting" as const };
+    // Taken by a run that died before saying so, handed over or not: followed, never sent again.
+    if (row?.status === "posting") return { outcome: "posting" as const };
     if (!row || row.status !== "scheduled") return { outcome: "skipped" as const };
     if (!options.manual && reviewBlocksAutoPublish(row)) {
       await tx.update(videoIdeas).set({ status: "ready", scheduledFor: null, error: REVIEW_REQUIRED, updatedAt: now }).where(eq(videoIdeas.id, id));
@@ -477,11 +479,16 @@ export async function publishVideo(
   /*
     Slides going out by themselves (2026-12-16): only to the networks ticked
     for slides. This also holds a post scheduled before social_formats_v2 was
-    switched on, which carries the platforms ticked for videos.
+    switched on, which carries the platforms ticked for videos. A network
+    marked "scheduled" is the customer's own pick (publish-actions.ts
+    publishVideoIdea), whichever job gets here first: never unasked.
   */
   const slidesV2 = format === "carousel" && switches.formatsV2;
   const settings = slidesV2 ? await readVideoSettings(row.websiteId) : null;
-  const unasked = settings && !options.manual ? wanted.filter((platform) => takesSlides(platform, true) && !chosenFor(format, settings, true).includes(platform)) : [];
+  const unasked =
+    settings && !options.manual
+      ? wanted.filter((platform) => destinations[platform]?.status !== "scheduled" && takesSlides(platform, true) && !chosenFor(format, settings, true).includes(platform))
+      : [];
   const { targets, noBoard, skipped, connected } = await publishTargets(
     row.websiteId,
     wanted.filter((platform) => !unasked.includes(platform)),
@@ -661,6 +668,7 @@ export async function publishVideo(
       }
       for (const platform of platforms) {
         if (pausesAccount(kind)) await pause(row.websiteId, platform, error.message, now);
+        if (countsAsRefusal(error.message, { status: error.status, type: error.type })) await noteRefusal(row.websiteId, platform, error.message, now);
         failed(platform, error);
       }
     };
@@ -700,6 +708,7 @@ export async function publishVideo(
         if (delivery.kind === "refused") {
           const { error } = delivery;
           if (pausesAccount(refusalKind(error.message, { status: error.status, type: error.type }))) await pause(row.websiteId, "x", error.message, now);
+          if (countsAsRefusal(error.message, { status: error.status, type: error.type })) await noteRefusal(row.websiteId, "x", error.message, now);
           await refused(error);
         }
       }
@@ -752,6 +761,13 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>, opt
   }
   const nativeAudio = readNativeAudio(row.nativeAudio);
   const pending = (Object.keys(destinations) as VideoPlatform[]).filter((platform) => destinations[platform]?.status === "posting");
+  // Told to the account's count once this is saved (lib/social/streak.ts): what went out, and what was refused without a reason anybody can read.
+  const published: VideoPlatform[] = [];
+  const unclear: { platform: VideoPlatform; reason: string }[] = [];
+  const tell = async () => {
+    for (const platform of published) await notePublished(row.websiteId, platform);
+    for (const { platform, reason } of unclear) await noteRefusal(row.websiteId, platform, reason, now);
+  };
   const unanswered = pending.filter((platform) => !destinations[platform]!.bundlePostId && destinations[platform]!.ref);
   for (const ref of options.lookUp ? new Set(unanswered.map((platform) => destinations[platform]!.ref!)) : []) {
     let found: BundlePost | null;
@@ -795,9 +811,12 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>, opt
         const audio = platform === "instagram" && nativeAudio && isAudioRefusal(reason);
         const unsure = mayBeLive(detail?.code, `${reason} ${detail?.userFacingMessage ?? ""}`);
         if (unsure) console.warn("[video] a publish was cut off; it may be live", { id, platform, reason: short(reason) });
-        if (!audio && !unsure && pausesAccount(refusalKind(reason, { code: detail?.code }))) await pause(row.websiteId, platform, reason, now);
+        const about = { code: detail?.code, userFacing: detail?.userFacingMessage };
+        if (!audio && !unsure && pausesAccount(refusalKind(reason, about))) await pause(row.websiteId, platform, reason, now);
+        if (!audio && !unsure && countsAsRefusal(reason, about)) unclear.push({ platform, reason });
         destinations[platform] = { ...state, status: "failed", error: unsure ? UNCONFIRMED : short(reason) };
       } else {
+        published.push(platform);
         destinations[platform] = { ...state, status: "posted", url: external?.permalink ?? null, error: partial ? short(`${X_THREAD_PARTLY}: ${refusal}`) : null };
       }
       if (platform === "x") await settleXSpend(row, destinations[platform]!, failed);
@@ -813,6 +832,7 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>, opt
   }
   if (all.some((platform) => destinations[platform]?.status === "posting")) {
     await db.update(videoIdeas).set({ destinations, updatedAt: now }).where(stillPosting(id));
+    await tell();
     return "posting";
   }
   const posted = all.filter((platform) => destinations[platform]?.status === "posted");
@@ -832,6 +852,7 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>, opt
       updatedAt: now,
     })
     .where(stillPosting(id));
+  await tell();
   if (!any) await releaseScheduleSlot(id);
   return !any ? "failed" : notes.length > 0 ? "partly" : "posted";
 }

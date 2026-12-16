@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { captionFor, captionLength } from "./destinations";
 import { isVideoPlatform } from "./formats";
 import { chosenFor, readPlatformMarks, storePlatformMarks } from "./setting-marks";
 
@@ -28,5 +29,37 @@ describe("where a post goes by itself", () => {
   it("slides: Instagram and Facebook as ticked, the newer networks only when ticked for slides, never TikTok", () => {
     expect(chosenFor("carousel", settings, true)).toEqual(["instagram", "bluesky"]);
     expect(chosenFor("carousel", settings, false)).toEqual(settings.platforms);
+  });
+});
+
+describe("a caption's length as its network counts it", () => {
+  it.each([
+    // X: an emoji is 2 however it is put together, a Chinese character 2 (docs.x.com, counting characters).
+    ["x", "ok", 2],
+    ["x", "é ©", 3],
+    ["x", "❤️", 2],
+    ["x", "👨‍👩‍👧‍👦", 2],
+    ["x", "🙋🏽", 2],
+    ["x", "🇮🇪", 2],
+    ["x", "1️⃣", 2],
+    ["x", "写真", 4],
+    // Threads: an emoji by its UTF-8 bytes, anything else 1 (developers.facebook.com, Threads posts).
+    ["threads", "é 写", 3],
+    ["threads", "😀", 4],
+    ["threads", "👨‍👩‍👧‍👦", 25],
+    // Bluesky: bundle.social checks 300 UTF-16 units (bundle.social/tools/bluesky-character-counter).
+    ["bluesky", "😀", 2],
+    ["bluesky", "é", 1],
+    // The others: characters, as before.
+    ["linkedin", "😀é", 2],
+    ["instagram", "😀é", 2],
+  ] as const)("%s: %s is %i", (platform, text, length) => {
+    expect(captionLength(platform, text)).toBe(length);
+  });
+
+  it("cuts nothing that fits", () => {
+    const emoji = "👨‍👩‍👧‍👦".repeat(140);
+    expect(captionFor("x", emoji)).toBe(emoji);
+    expect(captionFor("instagram", "😀".repeat(1500))).toBe("😀".repeat(1500));
   });
 });

@@ -24,6 +24,8 @@ vi.mock("@/inngest/send", () => ({ queueJob: vi.fn(async () => true) }));
 vi.mock("@/lib/ai/client", () => ({ anthropic: { messages: { create: vi.fn() } }, isAiConfigured: () => true, MODELS: { GENERATION: "claude-sonnet-5" } }));
 vi.mock("./slideshow", () => ({ makeSlideshowVersion: vi.fn(async () => "https://files.example/slideshow.mp4"), SLIDESHOW_CLAIM_MS: 360_000 }));
 
+import { asksToCheck } from "@/lib/social/streak";
+
 import { customerNote } from "./customer-view";
 import { readDestinations } from "./destinations";
 import { finishMaking } from "./make";
@@ -143,12 +145,12 @@ function fakeBundle(answer: (body: Body, call: number) => Answer = () => null) {
     online: () => [...posts.values()].flatMap((item) => item.body.socialAccountTypes).sort(),
     posts,
     /** Every kept post published, except the networks named with their error. */
-    settle(errors: Record<string, { message: string; code?: string }> = {}) {
+    settle(errors: Record<string, { message: string; code?: string; userFacing?: string }> = {}) {
       for (const { body, post } of posts.values()) {
         const failed = body.socialAccountTypes.filter((type) => errors[type]);
         post.status = failed.length > 0 ? "ERROR" : "POSTED";
         post.errors = failed.length > 0 ? Object.fromEntries(failed.map((type) => [type, errors[type].message])) : null;
-        post.errorsVerbose = Object.fromEntries(failed.map((type) => [type, { code: errors[type].code ?? null, errorMessage: errors[type].message }]));
+        post.errorsVerbose = Object.fromEntries(failed.map((type) => [type, { code: errors[type].code ?? null, errorMessage: errors[type].message, userFacingMessage: errors[type].userFacing ?? null }]));
         post.externalData = Object.fromEntries(body.socialAccountTypes.filter((type) => !errors[type]).map((type) => [type, { id: "1", permalink: `https://social.example/${type}` }]));
       }
     },
@@ -290,7 +292,60 @@ describe("what a network answered after accepting", () => {
   });
 });
 
+describe("a network refusing without a reason anybody knows", () => {
+  it("fails the video each time, and pauses the account after the third in a row", async () => {
+    const { websiteId, row } = await ready(["instagram", "facebook"]);
+    for (let n = 1; n <= 3; n += 1) {
+      expect(await paused(websiteId)).toEqual([]);
+      await test.db.update(videoIdeas).set({ status: "scheduled", platforms: ["instagram", "facebook"], destinations: {} }).where(eq(videoIdeas.id, row.id));
+      const bundle = fakeBundle();
+      await publishVideo(row.id, NOW, { manual: true });
+      bundle.settle({ FACEBOOK: { message: "Something odd" } });
+      expect(await checkVideoPublished(row.id, LATER)).toBe("partly");
+    }
+    expect(await paused(websiteId)).toEqual(["facebook"]);
+    const [account] = await test.db.select().from(socialAccounts).where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "facebook")));
+    expect(asksToCheck(account.pausedReason)).toBe(true);
+  });
+
+  it("counts a request turned down the same way, and starts again once a video is out", async () => {
+    const { websiteId, row } = await ready(["instagram"]);
+    const go = async (message: string | null) => {
+      await test.db.update(videoIdeas).set({ status: "scheduled", platforms: ["instagram"], destinations: {} }).where(eq(videoIdeas.id, row.id));
+      const bundle = fakeBundle(() => (message ? { status: 400, message } : null));
+      await publishVideo(row.id, NOW, { manual: true });
+      bundle.settle();
+      if (!message) await checkVideoPublished(row.id, LATER);
+    };
+    for (const message of ["Nope", "Nope", null, "Nope", "Nope", "The aspect ratio is wrong", "The aspect ratio is wrong"]) await go(message);
+    expect(await paused(websiteId)).toEqual([]);
+    await go("Nope");
+    expect(await paused(websiteId)).toEqual(["instagram"]);
+  });
+
+  it("reads the platform's own sentence too", async () => {
+    const { websiteId, row } = await ready(["instagram"]);
+    const bundle = fakeBundle();
+    await publishVideo(row.id, NOW, { manual: true });
+    bundle.settle({ INSTAGRAM: { message: "Error 4711", userFacing: "User is suspended" } });
+    await checkVideoPublished(row.id, LATER);
+    expect(await paused(websiteId)).toEqual(["instagram"]);
+  });
+});
+
 describe("slides going out by themselves", () => {
+  it("keep a network the customer picked by hand, also when an older automatic job gets there first", async () => {
+    await switchOn(SOCIAL_FORMATS_CONTROL_KEY);
+    const { websiteId, row } = await ready(["instagram", "threads"], {
+      ...carousel,
+      destinations: Object.fromEntries(["instagram", "threads"].map((platform) => [platform, { status: "scheduled", bundlePostId: null, url: null, error: null, attempts: 0 }])),
+    });
+    await ticked(websiteId, ["instagram"]);
+    const bundle = fakeBundle();
+    await publishVideo(row.id, NOW);
+    expect(bundle.online()).toEqual(["INSTAGRAM", "THREADS"]);
+  });
+
   it("skip every network ticked for videos only, also when scheduled before the switch", async () => {
     await switchOn(SOCIAL_FORMATS_CONTROL_KEY);
     const { websiteId, row } = await ready(["instagram", "youtube", "linkedin"], carousel);
