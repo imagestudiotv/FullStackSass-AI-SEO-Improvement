@@ -79,14 +79,25 @@ export async function startPayoutSetup(deps: PartnerDeps, access: Access): Promi
   const connect = deps.connect;
   if (!connect) return fail("disabled", "stripe_not_configured");
   const environment = connect.environment();
-  const country = access.partner.country?.toUpperCase() ?? "";
-  if (!deps.settings.payoutCountries().includes(country)) return fail("invalid", "country_not_supported");
-
   if (!(await withinStripeBudget(deps, access.partner.id))) return fail("rate_limited");
 
   const repos = deps.uow.repositories;
   const key = creationKey(access.partner.id, environment);
-  let account = await repos.stripeAccounts.reserve(access.partner.id, environment, key, country, deps.clock.now());
+  /*
+    The country is read again and the account row reserved under the partner's
+    row lock, the one an administrator's change of country takes
+    (partner-country.ts): the account is always created in the country the
+    partner has, never in one corrected a moment before. No Stripe call here.
+  */
+  const reserved = await deps.uow.transaction(async (tx) => {
+    const partner = await tx.partners.lock(access.partner.id);
+    const current = partner?.country?.toUpperCase() ?? "";
+    if (!deps.settings.payoutCountries().includes(current)) return null;
+    return { account: await tx.stripeAccounts.reserve(access.partner.id, environment, key, current, deps.clock.now()), country: current };
+  });
+  if (!reserved) return fail("invalid", "country_not_supported");
+  const { country } = reserved;
+  let account = reserved.account;
   if (!account.stripeAccountId && deps.clock.now().getTime() - account.createdAt.getTime() > IDEMPOTENCY_WINDOW_MS) {
     /*
       Reserved more than a day ago and never confirmed: Stripe may have made the

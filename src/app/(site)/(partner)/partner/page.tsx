@@ -15,6 +15,7 @@ import {
   type MetricRange,
 } from "@/lib/partners/application/queries/partner-dashboard";
 import { isLocale, localePath } from "@/lib/i18n/config";
+import { PARTNER_CASH_COPY } from "@/lib/i18n/dec16-partner-cash";
 import { fill } from "@/lib/partners/presentation/copy";
 import { rateLabel } from "@/lib/partners/presentation/format";
 import { PAYOUT_STATUS_COPY } from "@/lib/partners/presentation/payout-status-copy";
@@ -47,7 +48,9 @@ export default async function PartnerOverviewPage({ searchParams }: PageProps<"/
   const t = copy.portal;
   const { progress, partner, policy, payout } = overview;
   const payoutCopy = PAYOUT_STATUS_COPY[locale];
-  const paid = { form: payout.form, definition: payoutCopy.paidDefinition[payout.form] };
+  // After the switch to money, what was paid as credits before is still in this figure: it says so.
+  const definition = payout.form === "cash" && payout.received.credits ? PARTNER_CASH_COPY[locale].portal.paidBoth : payoutCopy.paidDefinition[payout.form];
+  const paid = { form: payout.form, definition };
   const remaining = progress.next ? fill(t.overview.remaining, { count: progress.remaining, tier: progress.next.name }) : t.overview.topTier;
   const ranges = METRIC_RANGES.map((range) => ({
     days: range,

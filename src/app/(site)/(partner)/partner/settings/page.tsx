@@ -1,8 +1,10 @@
 import { PayoutSetup, type SetupState } from "@/components/partners/payout-setup";
+import { CreditHistory } from "@/components/partners/credit-history";
 import { CreditPayoutSetup } from "@/components/partners/credit-payout-setup";
 import { PayoutStatus } from "@/components/partners/payout-status";
 import { PayPalPayoutSetup } from "@/components/partners/paypal-payout-setup";
 import { localePath } from "@/lib/i18n/config";
+import { PARTNER_CASH_COPY } from "@/lib/i18n/dec16-partner-cash";
 import { partnerPayoutStatus } from "@/lib/partners/application/queries/payout-status";
 import { PAYOUT_STATUS_COPY } from "@/lib/partners/presentation/payout-status-copy";
 import { payoutStatusView } from "@/lib/partners/presentation/views";
@@ -55,26 +57,29 @@ export default async function PartnerSettingsPage({ searchParams }: PageProps<"/
   // Partners paid in RepGet credits (owner's decision 2026-11-07): the cash setup is hidden while so.
   const credits = (deps.settings.payoutForm?.() ?? "cash") === "credits";
   const repos = deps.uow.repositories;
+  const cashCopy = PARTNER_CASH_COPY[locale].portal;
+  const money = (minor: number | bigint, currency: string) =>
+    new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase() }).format(Number(minor) / 100);
+  // Credits already received stay visible after partners are paid in money.
+  const received = (environment ? await repos.credits.received(access.partner.id, environment, credits ? 12 : 100) : []).map((receipt) => ({
+    id: receipt.id,
+    date: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(receipt.createdAt),
+    commission: receipt.amount === null ? cashCopy.history.rounding : money(receipt.amount, receipt.currency),
+    credits: receipt.credits,
+    workspace: receipt.workspace ?? cashCopy.history.workspaceGone,
+  }));
   const creditView = credits
     ? await (async () => {
-        const [workspaces, current, pack, grants] = await Promise.all([
+        const [workspaces, current, pack] = await Promise.all([
           access.partner.userId ? repos.credits.ownedWorkspaces(access.partner.userId) : Promise.resolve([]),
           repos.credits.creditWorkspaceOf(access.partner.id),
           repos.credits.smallestPack(),
-          environment ? repos.credits.grants(access.partner.id, environment, 12) : Promise.resolve([]),
         ]);
-        const money = (minor: number | bigint, currency: string) =>
-          new Intl.NumberFormat(locale, { style: "currency", currency: currency.toUpperCase() }).format(Number(minor) / 100);
         return {
           workspaces,
           current,
           rate: pack ? { credits: String(pack.credits), price: money(pack.priceCents, pack.currency) } : null,
-          grants: grants.map((grant) => ({
-            id: grant.id,
-            date: new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(grant.createdAt),
-            commission: money(grant.amount, grant.currency),
-            credits: grant.credits,
-          })),
+          grants: received.map(({ id, date, commission, credits: given }) => ({ id, date, commission, credits: given })),
         };
       })()
     : null;
@@ -113,9 +118,11 @@ export default async function PartnerSettingsPage({ searchParams }: PageProps<"/
           method={method}
           manual={paypal.available && paypal.mode === "manual"}
           canChooseStripe={state === "ready"}
+          noMethodYet={cashCopy.noMethodYet}
         />
       ) : null}
       </div>
+      {!credits && received.length > 0 ? <CreditHistory copy={cashCopy.history} columns={PARTNER_CREDITS_COPY[locale]} rows={received} /> : null}
       <section className="rounded-xl border bg-card p-6" aria-labelledby="profile-title">
         <h2 id="profile-title" className="font-semibold">{t.settings.profile}</h2>
         <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">

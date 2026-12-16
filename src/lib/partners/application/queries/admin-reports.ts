@@ -7,7 +7,7 @@ import { Money } from "../../domain/value-objects/money";
 import type { AdminContext } from "../contracts/commands";
 import type { PartnerRecord, ReviewCaseKind, ReviewCaseRecord } from "../ports/repositories";
 import type { PartnerDeps } from "../use-cases/deps";
-import { previewSettlement } from "../use-cases/prepare-settlement";
+import { payoutDestination, previewSettlement } from "../use-cases/prepare-settlement";
 import { ADMIN_PAGE_SIZE } from "./admin-overview";
 import { partnerBalances } from "./partner-dashboard";
 
@@ -195,9 +195,9 @@ export async function adminPayoutPreview(deps: PartnerDeps, admin: AdminContext,
   const rows = [];
   for (const pair of slice) {
     const partner = partners.get(pair.partnerId);
-    const [plan, account, recent] = await Promise.all([
+    const [plan, destination, recent] = await Promise.all([
       previewSettlement(deps, pair.partnerId, pair.currency),
-      repos.stripeAccounts.find(pair.partnerId, environment),
+      partner ? payoutDestination(deps, partner, environment) : Promise.resolve(null),
       repos.reporting.settlements({ environment, partnerId: pair.partnerId, offset: 0, limit: 24 }),
     ]);
     // One settlement per partner, currency and month (unique run key, even once cancelled).
@@ -205,7 +205,7 @@ export async function adminPayoutPreview(deps: PartnerDeps, admin: AdminContext,
     const blockers: string[] = [];
     if (!partner) blockers.push("partner_missing");
     else if (!canReceiveAutomaticPayout(partner)) blockers.push(partner.status === "active" ? "payout_hold" : "partner_suspended");
-    if (!account?.stripeAccountId || account.status !== "ready") blockers.push("onboarding_incomplete");
+    if (destination && !destination.ok) blockers.push(destination.reason);
     const threshold = payoutThreshold(version.policy, pair.currency);
     rows.push({
       partner: partnerSummary(partner),

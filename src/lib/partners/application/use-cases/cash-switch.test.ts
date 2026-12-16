@@ -1,0 +1,433 @@
+import { randomUUID } from "node:crypto";
+
+import { and, eq } from "drizzle-orm";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import {
+  addons,
+  adminAuditLog,
+  creditLedger,
+  member,
+  organization,
+  partnerCommissions,
+  partnerCreditGrants,
+  partnerCreditTopups,
+  partnerLedgerEntries,
+  partnerProfiles,
+  partnerSettlements,
+  partnerStripeAccounts,
+  user,
+} from "@/lib/db/schema";
+import { settingsFromEnv } from "@/lib/partners/infrastructure/settings";
+import { createTestDb, type TestDb } from "@/test/db";
+import { fakeBilling, fakePayouts, partnerTestDeps, readiness, seedPartner, seedStripeCustomer, seedUser, seedWorkspace, setControl } from "@/test/partners";
+
+/**
+ * The switch from RepGet credits to money (PARTNER_PAYOUT_FORM=cash), and
+ * back: the same commission is never paid twice and never lost, whatever it
+ * was doing at that moment. Two deployments of one program - the same
+ * database, clock, Stripe and customers - that differ only in that variable.
+ */
+
+const state = vi.hoisted(() => ({ db: null as unknown }));
+vi.mock("@/lib/db", () => ({
+  db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }),
+  isDatabaseConfigured: () => true,
+}));
+
+import type { AdminContext } from "../contracts/commands";
+import { partnerPayoutStatus } from "../queries/payout-status";
+import { captureSignupEligibility } from "./attribute-new-customer";
+import { cashNoticePreview, sendCashNoticeBatch, startCashNotice } from "./cash-notice";
+import { executeSettlement } from "./execute-transfer";
+import { startPayoutSetup } from "./manage-payout-account";
+import { changePartnerCountry } from "./partner-country";
+import { chooseCreditWorkspace, convertMaturedCommissions, convertPartnerCommissions, topUpCreditFractions } from "./partner-credits";
+import { payoutMode } from "./payout-mode";
+import { recordManualPayPalPayout, setPayPalRecipient, verifyPayPalRecipient } from "./paypal-payouts";
+import { prepareSettlement, runMonthlySettlements } from "./prepare-settlement";
+import { processChargeAdjustments } from "./process-adjustment";
+import { processInvoice } from "./process-payment";
+import { recordReferralClick } from "./record-referral-click";
+import { sendWelcome } from "./review-application";
+
+let test: TestDb;
+const DAY = 86_400_000;
+const admin: AdminContext = { kind: "admin", userId: "a", email: "admin@repget.test" };
+const eur = (partnerId: string) => ({ partnerId, currency: "eur" });
+
+beforeAll(async () => {
+  test = await createTestDb();
+  state.db = test.db;
+  await setControl(test.db, "partner_program", true);
+  await setControl(test.db, "partner_commissions", true);
+  await test.db.insert(addons).values([{ slug: `credits_${randomUUID()}`, name: "100 credits", priceCents: 7900, creditsGranted: 100, kind: "credits" }]);
+});
+beforeEach(() => setControl(test.db, "partner_payouts", true));
+
+const PAYPAL = { PARTNER_PAYPAL_PAYOUTS: "manual", PARTNER_PAYPAL_FEE_BEARER: "repget", PARTNER_PAYPAL_PAYOUT_COUNTRIES: "IN" };
+
+function world(extra: Record<string, string> = {}) {
+  const billing = fakeBilling();
+  const stripe = fakePayouts();
+  stripe.fund("eur", 1_000_000);
+  const settings = (form: string) =>
+    settingsFromEnv({ STRIPE_SECRET_KEY: "sk_test_fake", NEXT_PUBLIC_APP_URL: "https://repget.test", PARTNER_PAYOUT_FORM: form, ...extra } as unknown as NodeJS.ProcessEnv);
+  const made = partnerTestDeps(test.db, { billing: billing.source, connect: stripe.gateway, payouts: stripe.gateway, settings: settings("credits") });
+  made.deps.random = { ...made.deps.random, indexes: (n: number) => [1, 2, 3, 4, 5, 6].slice(0, n) };
+  return { ...made, billing, stripe, credits: made.deps, cash: { ...made.deps, settings: settings("cash") } };
+}
+type World = ReturnType<typeof world>;
+
+async function partner(w: World, { workspace = true, stripe = true, country = "IT" } = {}) {
+  const p = await seedPartner(test.db, { country });
+  const organizationId = workspace ? await seedWorkspace(test.db, p.userId) : null;
+  if (organizationId) await chooseCreditWorkspace(w.credits, { partnerId: p.partnerId, organizationId });
+  if (stripe) {
+    const accountId = `acct_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
+    await test.db.insert(partnerStripeAccounts).values({ partnerId: p.partnerId, environment: "test", stripeAccountId: accountId, status: "ready", country, detailsSubmitted: true, payoutsEnabled: true, transfersCapability: "active", payoutInterval: "manual", creationKey: randomUUID() });
+    w.stripe.accounts.set(accountId, readiness(accountId, { status: "ready", country, detailsSubmitted: true, payoutsEnabled: true, transfersCapability: "active", requirementsCurrentlyDue: [], metadataPartnerId: p.partnerId }));
+  }
+  return { ...p, workspace: organizationId! };
+}
+
+/** One referred customer paying EUR 99.00 `daysAgo` days ago: a EUR 24.75 commission. */
+async function commission(w: World, code: string, daysAgo = 40) {
+  const now = w.clock.now();
+  w.clock.set(new Date(now.getTime() - (daysAgo + 1) * DAY));
+  const click = await recordReferralClick(w.credits, { code, existingToken: null, landingPath: "/", referrerHost: null, visitor: randomUUID() });
+  const createdAt = w.clock.now();
+  const person = await seedUser(test.db, { createdAt });
+  const orgId = await seedWorkspace(test.db, person.id, { createdAt });
+  await captureSignupEligibility(w.credits, { userId: person.id, email: person.email, createdAt, method: "email", trackingToken: click.setCookie!.token, ipAddress: null, userAgent: null });
+  const customerId = await seedStripeCustomer(test.db, orgId);
+  w.clock.set(now);
+  const invoice = w.billing.invoice({ customerId, total: 9900, collections: [{ cash: 9900, paidAt: new Date(now.getTime() - daysAgo * DAY) }] });
+  await processInvoice(w.credits, invoice.invoiceId, "test");
+  return invoice.collections[0].chargeId!;
+}
+
+const balance = async (organizationId: string) =>
+  (await test.db.select().from(creditLedger).where(and(eq(creditLedger.organizationId, organizationId), eq(creditLedger.type, "partner_commission")))).reduce((sum, row) => sum + row.amount, 0);
+const settlementsOf = async (partnerId: string) =>
+  (await test.db.select().from(partnerSettlements).where(eq(partnerSettlements.partnerId, partnerId))).sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
+const statusesOf = async (partnerId: string) =>
+  (await test.db.select({ s: partnerCommissions.status }).from(partnerCommissions).where(eq(partnerCommissions.partnerId, partnerId))).map((row) => row.s).sort();
+/** Everything settled for the partner, credits and money, in cents: what must never exceed what was earned. */
+const settled = async (partnerId: string) =>
+  (await test.db.select().from(partnerLedgerEntries).where(and(eq(partnerLedgerEntries.partnerId, partnerId), eq(partnerLedgerEntries.kind, "transfer_confirmed")))).reduce((sum, row) => sum - Number(row.amount), 0);
+const monthly = async (deps: World["cash"], partnerId: string) => (await runMonthlySettlements(deps)).results.find((row) => row.partnerId === partnerId)?.outcome;
+const recordFor = async (w: World, partnerId: string) => (await w.credits.uow.repositories.partners.findById(partnerId))!;
+
+describe("the first monthly run after the switch", () => {
+  it("pays in money only what was not converted: mature now, immature once it matures", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await convertMaturedCommissions(w.credits);
+    expect(await balance(p.workspace)).toBe(31);
+    // Two more: one mature at the switch, one 10 days old. The sweep in credits has not run again.
+    await commission(w, p.code, 35);
+    await commission(w, p.code, 10);
+
+    // EUR 24.75 is under the EUR 25.00 minimum: carried over, never converted, never lost.
+    expect(await monthly(w.cash, p.partnerId)).toMatchObject({ kind: "carried_forward", reason: "below_threshold" });
+    expect((await convertPartnerCommissions(w.cash, eur(p.partnerId))).kind).toBe("skipped");
+
+    w.clock.advance(31 * DAY);
+    const outcome = await monthly(w.cash, p.partnerId);
+    expect(outcome).toMatchObject({ kind: "created", transferAmount: BigInt(4950) });
+    const [, cash] = await settlementsOf(p.partnerId);
+    await executeSettlement(w.cash, cash.id);
+    expect(await settled(p.partnerId)).toBe(3 * 2475);
+    expect(await statusesOf(p.partnerId)).toEqual(["paid", "paid", "paid"]);
+    // Back in credits there is nothing left to convert.
+    expect((await convertPartnerCommissions(w.credits, eur(p.partnerId))).kind).toBe("skipped");
+    expect(w.stripe.created.transfers).toBe(1);
+  });
+
+  it("pays a partner who never had a workspace everything that waited", async () => {
+    const w = world();
+    const p = await partner(w, { workspace: false });
+    await commission(w, p.code);
+    await commission(w, p.code);
+    expect(await convertPartnerCommissions(w.credits, eur(p.partnerId))).toMatchObject({ reason: "no_credit_workspace" });
+    expect(await monthly(w.cash, p.partnerId)).toMatchObject({ kind: "created", transferAmount: BigInt(4950) });
+  });
+
+  it("deducts a refund of a commission that had been paid as credits, once", async () => {
+    const w = world();
+    const p = await partner(w);
+    const charge = await commission(w, p.code);
+    await convertPartnerCommissions(w.credits, eur(p.partnerId));
+    w.billing.setCharge(charge, { refunded: 9900 });
+    await processChargeAdjustments(w.cash, charge, "test");
+    for (let i = 0; i < 3; i += 1) await commission(w, p.code);
+    expect(await monthly(w.cash, p.partnerId)).toMatchObject({ kind: "created", transferAmount: BigInt(4950), offset: BigInt(2475) });
+    expect(await balance(p.workspace)).toBe(31);
+  });
+
+  it("moves nothing while the form alone was switched: the payouts switch still decides", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await commission(w, p.code);
+    await setControl(test.db, "partner_payouts", false);
+    expect(await payoutMode(w.cash)).toBe("cash_pending");
+    expect(await monthly(w.cash, p.partnerId)).toEqual({ kind: "skipped", reason: "payouts_disabled" });
+    expect((await convertPartnerCommissions(w.cash, eur(p.partnerId))).kind).toBe("skipped");
+    expect(await settlementsOf(p.partnerId)).toEqual([]);
+    expect(await settled(p.partnerId)).toBe(0);
+  });
+
+  it("a conversion and a payout started together pay the commissions once", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await commission(w, p.code);
+    // Two deployments overlapping during the switch: the old one still converts while the new one pays.
+    const [converted, prepared] = await Promise.all([
+      convertPartnerCommissions(w.credits, eur(p.partnerId)),
+      prepareSettlement(w.cash, { kind: "system", origin: "test" }, { ...eur(p.partnerId), runKey: "2026-10" }),
+    ]);
+    expect([converted.kind === "converted", prepared.kind === "created"].filter(Boolean)).toHaveLength(1);
+    for (const row of await settlementsOf(p.partnerId)) if (row.payoutMethod === "stripe") await executeSettlement(w.cash, row.id);
+    await convertPartnerCommissions(w.credits, eur(p.partnerId));
+    expect(await settled(p.partnerId)).toBe(4950);
+  });
+});
+
+describe("going back to credits", () => {
+  it("releases a payout nothing was sent for, and its commissions become credits", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await commission(w, p.code);
+    await monthly(w.cash, p.partnerId);
+    const [open] = await settlementsOf(p.partnerId);
+    // While it is open, the commissions are reserved: nothing to convert.
+    expect((await convertPartnerCommissions(w.credits, eur(p.partnerId))).kind).toBe("skipped");
+    await executeSettlement(w.credits, open.id);
+    expect((await settlementsOf(p.partnerId))[0]).toMatchObject({ state: "canceled", canceledReason: "cash_payouts_off" });
+    expect(await convertPartnerCommissions(w.credits, eur(p.partnerId))).toMatchObject({ kind: "converted", amount: BigInt(4950), credits: 62 });
+    expect(w.stripe.created.transfers).toBe(0);
+  });
+
+  it("keeps a transfer whose answer was lost reserved until Stripe says what happened: never also credits", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await commission(w, p.code);
+    await monthly(w.cash, p.partnerId);
+    const [open] = await settlementsOf(p.partnerId);
+    w.stripe.loseNextTransferAnswer();
+    await executeSettlement(w.cash, open.id);
+    expect((await settlementsOf(p.partnerId))[0].state).toBe("transfer_unknown");
+    expect((await convertPartnerCommissions(w.credits, eur(p.partnerId))).kind).toBe("skipped");
+    // Stripe had made it: found, and settled once, though partners are in credits again.
+    w.clock.advance(DAY / 24);
+    await executeSettlement(w.credits, open.id);
+    expect(await settled(p.partnerId)).toBe(4950);
+    expect((await convertPartnerCommissions(w.credits, eur(p.partnerId))).kind).toBe("skipped");
+    expect(await balance(p.workspace)).toBe(0);
+    expect(w.stripe.created.transfers).toBe(1);
+  });
+
+  it("never releases a manual PayPal payout by itself: a person may have sent it already", async () => {
+    const w = world(PAYPAL);
+    const p = await partner(w, { stripe: false, country: "IN" });
+    await setPayPalRecipient(w.cash, { partnerId: p.partnerId, email: "p@example.test" });
+    expect(await verifyPayPalRecipient(w.cash, { partnerId: p.partnerId, code: "123456" })).toMatchObject({ ok: true });
+    await commission(w, p.code);
+    await commission(w, p.code);
+    expect(await monthly(w.cash, p.partnerId)).toMatchObject({ kind: "created" });
+    const [open] = await settlementsOf(p.partnerId);
+    await executeSettlement(w.credits, open.id);
+    expect((await settlementsOf(p.partnerId))[0].state).toBe("reserved");
+    expect((await convertPartnerCommissions(w.credits, eur(p.partnerId))).kind).toBe("skipped");
+    expect(await recordManualPayPalPayout(w.credits, admin, { settlementId: open.id, transactionId: "TX123456789012345", note: "sent before the switch back" })).toMatchObject({ ok: true });
+  });
+});
+
+describe("the last fraction of a credit", () => {
+  it("is rounded up once, only when money is really paid, and never granted again back in credits", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code); // 31.33 credits: 31 granted, EUR 0.26 left over
+    await convertPartnerCommissions(w.credits, eur(p.partnerId));
+    await topUpCreditFractions(w.credits);
+    await setControl(test.db, "partner_payouts", false);
+    await topUpCreditFractions(w.cash);
+    expect(await balance(p.workspace)).toBe(31);
+
+    await setControl(test.db, "partner_payouts", true);
+    await Promise.all([topUpCreditFractions(w.cash), topUpCreditFractions(w.cash)]);
+    await topUpCreditFractions(w.cash);
+    expect(await balance(p.workspace)).toBe(32);
+    expect(await test.db.select().from(partnerCreditTopups).where(eq(partnerCreditTopups.partnerId, p.partnerId))).toHaveLength(1);
+    // The commission stays settled for what it was: no ledger entry, nothing owed.
+    expect(await settled(p.partnerId)).toBe(2475);
+
+    // Back to credits: 2 x 24.75 is 62.66 credits in all, 62 whole ones, 32 already there.
+    await commission(w, p.code);
+    expect(await convertPartnerCommissions(w.credits, eur(p.partnerId))).toMatchObject({ kind: "converted", credits: 30 });
+    expect(await balance(p.workspace)).toBe(62);
+    // And to money once more: the new fraction, once.
+    await topUpCreditFractions(w.cash);
+    await topUpCreditFractions(w.cash);
+    expect(await balance(p.workspace)).toBe(63);
+    const received = await w.cash.uow.repositories.credits.received(p.partnerId, "test", 20);
+    expect(received.map((row) => row.credits).sort((a, b) => a - b)).toEqual([1, 1, 30, 31]);
+    expect(received.filter((row) => row.amount === null)).toHaveLength(2);
+  });
+
+  it("goes to another workspace of the partner when the first is gone, and waits when there is none", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await convertPartnerCommissions(w.credits, eur(p.partnerId));
+    await test.db.delete(member).where(and(eq(member.organizationId, p.workspace), eq(member.userId, p.userId)));
+    await topUpCreditFractions(w.cash);
+    expect(await test.db.select().from(partnerCreditTopups).where(eq(partnerCreditTopups.partnerId, p.partnerId))).toHaveLength(0);
+    const other = await seedWorkspace(test.db, p.userId);
+    await topUpCreditFractions(w.cash);
+    expect(await balance(other)).toBe(1);
+  });
+
+  it("gives nothing when the conversions came out whole", async () => {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await convertPartnerCommissions(w.credits, eur(p.partnerId));
+    // EUR 24.49 is exactly 31 credits at EUR 0.79.
+    await test.db.update(partnerCreditGrants).set({ amount: BigInt(2449) }).where(eq(partnerCreditGrants.partnerId, p.partnerId));
+    await topUpCreditFractions(w.cash);
+    expect(await balance(p.workspace)).toBe(31);
+  });
+});
+
+describe("what was received as credits, after the switch", () => {
+  it("stays listed with its date, amount and workspace, and nobody paid reads that payouts have not started", async () => {
+    const w = world();
+    const p = await partner(w);
+    const fresh = await partner(w);
+    await commission(w, p.code);
+    await convertPartnerCommissions(w.credits, eur(p.partnerId));
+    const [row] = await w.cash.uow.repositories.credits.received(p.partnerId, "test", 10);
+    const [workspace] = await test.db.select().from(organization).where(eq(organization.id, p.workspace));
+    expect(row).toMatchObject({ amount: BigInt(2475), currency: "eur", credits: 31, workspace: workspace.name });
+    expect((await partnerPayoutStatus(w.cash, await recordFor(w, p.partnerId))).received).toEqual({ credits: true, cash: false });
+    expect((await partnerPayoutStatus(w.cash, await recordFor(w, fresh.partnerId))).received).toEqual({ credits: false, cash: false });
+    // A workspace deleted since does not hide what was received.
+    await test.db.delete(organization).where(eq(organization.id, p.workspace));
+    expect(await w.cash.uow.repositories.credits.received(p.partnerId, "test", 10)).toMatchObject([{ credits: 31, workspace: null }]);
+  });
+});
+
+describe("a partner in a country no method covers", () => {
+  it("is told where payouts reach, and becomes payable as soon as PayPal covers the country, without an administrator", async () => {
+    const p = await partner(world(), { stripe: false, country: "IN" });
+    const before = world();
+    const status = await partnerPayoutStatus(before.cash, await recordFor(before, p.partnerId));
+    expect(status).toMatchObject({ step: "country", covered: { paypal: [] } });
+    expect(status.covered!.bank).toContain("IT");
+
+    const w = world(PAYPAL);
+    expect(await partnerPayoutStatus(w.cash, await recordFor(w, p.partnerId))).toMatchObject({ step: "paypal_confirm", covered: null });
+    await setPayPalRecipient(w.cash, { partnerId: p.partnerId, email: "p2@example.test" });
+    expect(w.mail.at(-1)).toMatchObject({ link: "https://repget.test/partner/settings#payout-setup" });
+    await verifyPayPalRecipient(w.cash, { partnerId: p.partnerId, code: "123456" });
+    // Confirming is choosing, where PayPal is the only way.
+    expect(await w.cash.uow.repositories.paypalPayouts.payoutMethodOf(p.partnerId)).toBe("paypal");
+    expect((await partnerPayoutStatus(w.cash, await recordFor(w, p.partnerId))).step).toBe("paypal_ready");
+  });
+
+  it("keeps the bank payout chosen where Stripe can pay them too", async () => {
+    const w = world({ ...PAYPAL, PARTNER_PAYPAL_PAYOUT_COUNTRIES: "IT" });
+    const p = await partner(w);
+    await setPayPalRecipient(w.cash, { partnerId: p.partnerId, email: "p3@example.test" });
+    await verifyPayPalRecipient(w.cash, { partnerId: p.partnerId, code: "123456" });
+    expect(await w.cash.uow.repositories.paypalPayouts.payoutMethodOf(p.partnerId)).toBe("stripe");
+  });
+});
+
+describe("an administrator correcting a partner's country", () => {
+  it("changes it with a reason, in the log, and the Stripe account is then made in the new country", async () => {
+    const w = world();
+    const p = await partner(w, { stripe: false, country: "IN" });
+    const stale = { context: { kind: "partner" as const, userId: p.userId, partnerId: p.partnerId }, partner: await recordFor(w, p.partnerId) };
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "FR", "no")).toMatchObject({ ok: false, detail: "reason" });
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "XX", "Moved to France")).toMatchObject({ ok: false, detail: "country_unknown" });
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "fr", "Moved to France")).toEqual({ ok: true, value: { country: "FR", changed: true } });
+    const [entry] = await test.db.select().from(adminAuditLog).where(and(eq(adminAuditLog.targetId, p.partnerId), eq(adminAuditLog.action, "partner.country_changed")));
+    expect(entry.detail).toMatchObject({ from: "IN", to: "FR", reason: "Moved to France" });
+    // The partner's open page still says India: the server reads the country again.
+    expect(await startPayoutSetup(w.cash, stale)).toMatchObject({ ok: true });
+    expect(w.stripe.calls.find((call) => call.method === "createConnectedAccount")?.args).toMatchObject({ country: "FR" });
+    // Now a Stripe account exists for France.
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "IT", "Wrong again")).toMatchObject({ ok: false, detail: "stripe_account_other_country" });
+  });
+
+  it("is refused while a payout is open, and puts a PayPal partner back on the bank where PayPal does not reach", async () => {
+    const w = world(PAYPAL);
+    const p = await partner(w, { stripe: false, country: "IN" });
+    await setPayPalRecipient(w.cash, { partnerId: p.partnerId, email: "p4@example.test" });
+    await verifyPayPalRecipient(w.cash, { partnerId: p.partnerId, code: "123456" });
+    await commission(w, p.code);
+    await commission(w, p.code);
+    await monthly(w.cash, p.partnerId);
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "IT", "Lives in Italy")).toMatchObject({ ok: false, detail: "payout_open" });
+    await test.db.update(partnerSettlements).set({ state: "canceled" }).where(eq(partnerSettlements.partnerId, p.partnerId));
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "IT", "Lives in Italy")).toMatchObject({ ok: true });
+    expect(await w.cash.uow.repositories.paypalPayouts.payoutMethodOf(p.partnerId)).toBe("stripe");
+  });
+});
+
+describe("the email saying that partners are paid in money", () => {
+  it("goes out only when asked, while money is paid, once per partner and in their language", async () => {
+    // Only this test's partners: everyone seeded before counts as told.
+    await test.db.update(partnerProfiles).set({ cashNoticeSentAt: new Date() });
+    const w = world();
+    const ready = await partner(w);
+    const italian = await partner(w, { stripe: false });
+    await test.db.update(user).set({ locale: "it" }).where(eq(user.id, italian.userId));
+    const elsewhere = await partner(w, { stripe: false, country: "IN" });
+    const suspended = await partner(w);
+    await test.db.update(partnerProfiles).set({ status: "suspended" }).where(eq(partnerProfiles.id, suspended.partnerId));
+
+    expect(await cashNoticePreview(w.credits)).toMatchObject({ allowed: false, waiting: 3 });
+    expect(await startCashNotice(w.credits, admin, 3)).toMatchObject({ ok: false, detail: "cash_not_running" });
+    expect(await sendCashNoticeBatch(w.credits)).toMatchObject({ sent: 0, stopped: true });
+    await setControl(test.db, "partner_payouts", false);
+    expect(await startCashNotice(w.cash, admin, 3)).toMatchObject({ ok: false, detail: "cash_not_running" });
+    await setControl(test.db, "partner_payouts", true);
+
+    expect(await cashNoticePreview(w.cash)).toEqual({ allowed: true, waiting: 3, unpayable: 1 });
+    expect(await startCashNotice(w.cash, admin, 2)).toMatchObject({ ok: false, detail: "count_changed" });
+    expect(await startCashNotice(w.cash, admin, 3)).toEqual({ ok: true, value: { partners: 3 } });
+    expect(await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.action, "partner.cash_notice_started"))).toHaveLength(1);
+    expect(w.mail).toEqual([]);
+
+    // The mailer is down: nobody counts as told, and the next batch tries them again.
+    w.failMail(true);
+    expect((await sendCashNoticeBatch(w.cash)).failed).toHaveLength(3);
+    w.failMail(false);
+    await Promise.all([sendCashNoticeBatch(w.cash), sendCashNoticeBatch(w.cash)]);
+    await sendCashNoticeBatch(w.cash);
+    expect(w.mail.map((mail) => mail.kind).sort()).toEqual(["cash:ready:en", "cash:stripe:it", "cash:unavailable:en"]);
+    expect(await startCashNotice(w.cash, admin, 0)).toMatchObject({ ok: false, detail: "nobody_to_tell" });
+    expect((await recordFor(w, elsewhere.partnerId)).cashNoticeSentAt).not.toBeNull();
+    expect((await recordFor(w, suspended.partnerId)).cashNoticeSentAt).toBeNull();
+    expect((await recordFor(w, ready.partnerId)).cashNoticeSentAt).not.toBeNull();
+  });
+
+  it("is not sent to a partner whose welcome email already said it; one welcomed before the switch still gets it", async () => {
+    const w = world();
+    const before = await partner(w);
+    await sendWelcome(w.credits, before.partnerId);
+    expect((await recordFor(w, before.partnerId)).cashNoticeSentAt).toBeNull();
+    const after = await partner(w);
+    await sendWelcome(w.cash, after.partnerId);
+    expect((await recordFor(w, after.partnerId)).cashNoticeSentAt).not.toBeNull();
+  });
+});

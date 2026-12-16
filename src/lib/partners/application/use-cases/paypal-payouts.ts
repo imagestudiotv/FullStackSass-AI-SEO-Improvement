@@ -88,8 +88,28 @@ export function payPalPayoutAvailability(deps: PartnerDeps, partner: Pick<Partne
   if (bearer !== "repget") return { available: false, reason: "partner_fee_not_built" };
   const countries = deps.settings.paypalPayoutCountries?.() ?? [];
   if (!partner.country || !countries.includes(partner.country.toUpperCase())) return { available: false, reason: "country_not_supported" };
-  if (mode === "automated" && !deps.paypalPayouts) return { available: false, reason: "paypal_not_configured" };
+  const missing = payPalGatewayProblem(deps, mode);
+  if (missing) return { available: false, reason: missing };
   return { available: true, mode };
+}
+
+/**
+ * Automated payouts go through PayPal's API: its credentials must be here,
+ * and in the same world (test or live) as the partner records - a live
+ * program never pays through PayPal's sandbox, or the reverse. Manual ones
+ * are sent by a person, so they need neither.
+ */
+function payPalGatewayProblem(deps: PartnerDeps, mode: "automated" | "manual"): string | null {
+  if (mode === "manual") return null;
+  if (!deps.paypalPayouts) return "paypal_not_configured";
+  return deps.paypalPayouts.environment() === deps.settings.environment() ? null : "paypal_wrong_environment";
+}
+
+/** The countries PayPal can pay partners in here: none unless PayPal payouts can actually run. */
+export function payPalCountries(deps: PartnerDeps): string[] {
+  const mode = deps.settings.paypalPayoutMode?.() ?? "off";
+  if (mode === "off" || deps.settings.paypalFeeBearer?.() !== "repget" || payPalGatewayProblem(deps, mode)) return [];
+  return deps.settings.paypalPayoutCountries?.() ?? [];
 }
 
 /**
@@ -99,10 +119,7 @@ export function payPalPayoutAvailability(deps: PartnerDeps, partner: Pick<Partne
  * country only PayPal covers is not refused while PayPal can pay it.
  */
 export function payableCountries(deps: PartnerDeps): string[] {
-  const stripe = deps.settings.payoutCountries();
-  const mode = deps.settings.paypalPayoutMode?.() ?? "off";
-  const paypal = mode !== "off" && deps.settings.paypalFeeBearer?.() === "repget" ? (deps.settings.paypalPayoutCountries?.() ?? []) : [];
-  return [...new Set([...stripe, ...paypal])].sort();
+  return [...new Set([...deps.settings.payoutCountries(), ...payPalCountries(deps)])].sort();
 }
 
 /**
@@ -151,10 +168,12 @@ export async function setPayPalRecipient(deps: PartnerDeps, input: { partnerId: 
     subject: "Confirm your PayPal address for RepGet payouts",
     lines: [
       `Your confirmation code is ${code}.`,
-      "Enter it on your RepGet partner payout page within 30 minutes to receive your payouts at this PayPal address.",
+      "Enter it under Settings in your RepGet partner portal within 30 minutes to receive your payouts at this PayPal address.",
       "If you did not ask for this, ignore this email: nothing changes.",
     ],
-    portalUrl: `${deps.settings.appUrl()}/partner/payouts`,
+    // The form that takes the code is in Settings, not on the payouts page.
+    portalUrl: `${deps.settings.appUrl()}/partner/settings#payout-setup`,
+    button: "Enter the code",
   });
   if (!sent.ok) return fail("ineligible", "email_not_sent");
   return ok({ receiver });
@@ -181,8 +200,25 @@ export async function verifyPayPalRecipient(deps: PartnerDeps, input: { partnerI
     return fail("invalid", "code");
   }
   await repos.paypalPayouts.markVerified(account.id, now);
+  await choosePayPalWhereStripeCannot(deps, input.partnerId, environment);
   await notifyAddressChange(deps, input.partnerId, account.receiver);
   return ok({ receiver: account.receiver });
+}
+
+/**
+ * A partner only PayPal can pay has nothing to choose between: confirming
+ * the address is choosing it. Otherwise they would look ready and never be
+ * paid, their method still being the bank payout their country does not
+ * have. Where Stripe can pay them too, the choice stays theirs.
+ */
+async function choosePayPalWhereStripeCannot(deps: PartnerDeps, partnerId: string, environment: Environment) {
+  const repos = deps.uow.repositories;
+  const partner = await repos.partners.findById(partnerId);
+  if (!partner || deps.settings.payoutCountries().includes(partner.country?.toUpperCase() ?? "")) return;
+  if (!payPalPayoutAvailability(deps, partner).available) return;
+  const account = await repos.stripeAccounts.find(partnerId, environment);
+  if (account?.stripeAccountId) return;
+  await repos.paypalPayouts.setPayoutMethod(partnerId, "paypal", deps.clock.now());
 }
 
 /**
@@ -256,6 +292,12 @@ export async function payPalStage(deps: PartnerDeps, settlement: SettlementRecor
   if (!availability.available) return waitOrRelease(deps, settlement, availability.reason);
   // Manual: a person sends it and records it (recordManualPayPalPayout); nothing automatic.
   if (availability.mode === "manual") return { next: new Date(now.getTime() + 24 * HOUR), error: "manual_payout_to_send" };
+  /*
+    Back to credits since it was prepared: nothing was sent, so its commissions
+    are released and become credits. Never in manual mode (above): a person may
+    have sent it and not recorded it yet, so a person confirms or cancels it.
+  */
+  if ((deps.settings.payoutForm?.() ?? "cash") === "credits") return release(deps, settlement, "cash_payouts_off");
 
   const account = (await repos.paypalPayouts.findAccountById(settlement.paypalAccountId!))!;
   const number = attempts.length + 1;

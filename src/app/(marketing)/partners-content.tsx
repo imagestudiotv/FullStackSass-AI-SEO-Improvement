@@ -7,7 +7,9 @@ import { repgetFirstPaymentCents, repgetOfferEnabled } from "@/lib/billing/repge
 import type { ProgramPolicy } from "@/lib/partners/domain/policies/program";
 import { fill, type PartnerCopy } from "@/lib/partners/presentation/copy";
 import { policyValues, rateLabel, sortedTiers } from "@/lib/partners/presentation/format";
-import type { PublicPayoutTerms } from "@/lib/partners/presentation/payout-terms";
+import { isLocale } from "@/lib/i18n/config";
+import { PARTNER_CASH_COPY } from "@/lib/i18n/dec16-partner-cash";
+import { payoutWording, type PublicPayoutTerms } from "@/lib/partners/presentation/payout-terms";
 
 /**
  * The public partner program page (/partners and its translations), in
@@ -36,7 +38,7 @@ export function PartnersContent({
   href,
   plans = [],
   intlLocale = "en-IE",
-  payout = { form: "cash", countries: [] },
+  payout = { form: "cash", running: true, paypal: true, countries: [] },
 }: {
   copy: PartnerCopy["page"];
   policy: ProgramPolicy;
@@ -49,7 +51,8 @@ export function PartnersContent({
   /**
    * How partners are paid right now (presentation/payout-terms.ts): credits
    * replace the payout answer and add a line to the disclaimer; cash shows
-   * Daniel's payout wording as written. Without it, cash.
+   * Daniel's payout wording as written, without PayPal where PayPal payouts
+   * cannot run, and "payouts start soon" while none can. Without it, cash.
    */
   payout?: PublicPayoutTerms;
 }) {
@@ -80,10 +83,13 @@ export function PartnersContent({
           }).format(payout.pack.priceCents / 100),
         })
       : copy.credits.rateUnknown;
-  // While partners are paid in credits, the payout answer says so; nothing promises a method that is off.
+  // The payout answer says how partners are paid now; nothing promises a method that is off.
+  const wording = payoutWording(payout);
+  const cash = PARTNER_CASH_COPY[isLocale(locale) ? locale : "en"].page;
+  const payoutAnswer = (written: string) => ({ credits: copy.credits.faq, pending: cash.pending.faq, bank: cash.bankOnly.faq, bank_and_paypal: written })[wording];
   const faq = copy.faq.map((item) => ({
     question: item.question,
-    answer: item.payout && payout.form === "credits" ? fill(copy.credits.faq, { ...faqValues, rate: creditRate }) : fill(item.answer, faqValues),
+    answer: fill(item.payout ? payoutAnswer(item.answer) : item.answer, { ...faqValues, rate: creditRate }),
   }));
   const faqSchema = {
     "@context": "https://schema.org",
@@ -310,7 +316,7 @@ export function PartnersContent({
           </div>
           {/* Customers' own referral program, for credit: separate, and still linked from here. */}
           <p className={styles.credit}>
-            <span>{copy.creditBody}</span>
+            <span>{wording === "pending" ? cash.pending.creditBody : copy.creditBody}</span>
             <Link href={href("/affiliate")}>{copy.creditLink}</Link>
           </p>
         </div>

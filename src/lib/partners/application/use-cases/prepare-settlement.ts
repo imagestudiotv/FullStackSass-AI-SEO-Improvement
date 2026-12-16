@@ -5,7 +5,7 @@ import { payoutThreshold } from "../../domain/policies/program";
 import { Money } from "../../domain/value-objects/money";
 import type { AdminContext, SystemContext } from "../contracts/commands";
 import { fail, ok, type Result } from "../contracts/results";
-import type { Environment } from "../ports/repositories";
+import type { Environment, PartnerRecord } from "../ports/repositories";
 import type { PartnerRepositories } from "../ports/unit-of-work";
 import type { PartnerDeps } from "./deps";
 import { rebuildProjection, snapshotOf } from "./mature-commissions";
@@ -78,6 +78,23 @@ export async function previewSettlement(deps: PartnerDeps, partnerId: string, cu
   return deps.uow.transaction(async (repos) => (await plan(repos, deps, partnerId, environment, currency)).plan);
 }
 
+type Destination = { payoutMethod: "stripe"; stripeAccountId: string; paypalAccountId: null } | { payoutMethod: "paypal"; stripeAccountId: null; paypalAccountId: string };
+
+/** Where this partner's money would go now, or why it cannot go. The run and the admin's preview ask the same question. */
+export async function payoutDestination(deps: PartnerDeps, partner: PartnerRecord, environment: Environment): Promise<{ ok: true; value: Destination } | { ok: false; reason: string }> {
+  const repos = deps.uow.repositories;
+  if ((await repos.paypalPayouts.payoutMethodOf(partner.id)) === "paypal") {
+    const availability = payPalPayoutAvailability(deps, partner);
+    if (!availability.available) return { ok: false, reason: availability.reason };
+    const paypal = await repos.paypalPayouts.findAccount(partner.id, environment);
+    if (paypal?.status !== "verified") return { ok: false, reason: "paypal_not_verified" };
+    return { ok: true, value: { payoutMethod: "paypal", stripeAccountId: null, paypalAccountId: paypal.id } };
+  }
+  const account = await repos.stripeAccounts.find(partner.id, environment);
+  if (!account?.stripeAccountId || account.status !== "ready") return { ok: false, reason: "onboarding_incomplete" };
+  return { ok: true, value: { payoutMethod: "stripe", stripeAccountId: account.stripeAccountId, paypalAccountId: null } };
+}
+
 export async function prepareSettlement(
   deps: PartnerDeps,
   actor: SystemContext | AdminContext,
@@ -97,20 +114,11 @@ export async function prepareSettlement(
     settlement records the destination, so a later change of method or
     address never redirects money already reserved.
   */
-  let destination: { payoutMethod: "stripe"; stripeAccountId: string; paypalAccountId: null } | { payoutMethod: "paypal"; stripeAccountId: null; paypalAccountId: string };
-  if ((await repos.paypalPayouts.payoutMethodOf(input.partnerId)) === "paypal") {
-    const partner = await repos.partners.findById(input.partnerId);
-    if (!partner) return { kind: "skipped", reason: "not_found" };
-    const availability = payPalPayoutAvailability(deps, partner);
-    if (!availability.available) return { kind: "skipped", reason: availability.reason };
-    const paypal = await repos.paypalPayouts.findAccount(input.partnerId, environment);
-    if (paypal?.status !== "verified") return { kind: "skipped", reason: "paypal_not_verified" };
-    destination = { payoutMethod: "paypal", stripeAccountId: null, paypalAccountId: paypal.id };
-  } else {
-    const account = await repos.stripeAccounts.find(input.partnerId, environment);
-    if (!account?.stripeAccountId || account.status !== "ready") return { kind: "skipped", reason: "onboarding_incomplete" };
-    destination = { payoutMethod: "stripe", stripeAccountId: account.stripeAccountId, paypalAccountId: null };
-  }
+  const recipient = await repos.partners.findById(input.partnerId);
+  if (!recipient) return { kind: "skipped", reason: "not_found" };
+  const resolved = await payoutDestination(deps, recipient, environment);
+  if (!resolved.ok) return { kind: "skipped", reason: resolved.reason };
+  const destination = resolved.value;
 
   const outcome = await deps.uow.transaction(async (tx): Promise<SettlementOutcome> => {
     const partner = await tx.partners.lock(input.partnerId);

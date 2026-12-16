@@ -126,7 +126,7 @@ describe("the public /partners page", () => {
   it("with cash payouts on, shows Daniel's PayPal payout wording as written; PayPal-paid subscriptions earn commission either way", () => {
     const words = text(
       renderToStaticMarkup(
-        createElement(PartnersContent, { copy: partnerCopy("en").page, policy: DEFAULT_PROGRAM_POLICY, open: true, locale: "en", href: (p: string) => p, payout: { form: "cash", countries: ["IT"] } }),
+        createElement(PartnersContent, { copy: partnerCopy("en").page, policy: DEFAULT_PROGRAM_POLICY, open: true, locale: "en", href: (p: string) => p, payout: { form: "cash", running: true, paypal: true, countries: ["IT"] } }),
       ),
     );
     expect(words).toContain("Payouts are sent to your bank account through Stripe Connect, or via PayPal where that option is available.");

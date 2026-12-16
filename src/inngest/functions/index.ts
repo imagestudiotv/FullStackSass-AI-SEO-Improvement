@@ -23,7 +23,7 @@ import { indexArticles } from "./index-articles";
 import { findLiveArticles } from "./find-live-articles";
 import { freeFlow } from "./free-flow";
 import { partnerCommissionsSweep, partnerProviderEvent, partnerTiersDaily } from "./partner-commissions";
-import { partnerApplicationNotice, partnerWelcome } from "./partner-onboarding";
+import { partnerApplicationNotice, partnerCashNotice, partnerWelcome } from "./partner-onboarding";
 import { partnerPayoutsMonthly, partnerPayoutsSweep, partnerSettlementExecute } from "./partner-payouts";
 import { partnerReconciliation } from "./partner-reconciliation";
 import { billingMaintenance, deliverOutbox, paidAcquisitionMaintenance } from "./maintenance";
@@ -91,6 +91,7 @@ export const functions = [
   translateLiveArticles,
   partnerWelcome,
   partnerApplicationNotice,
+  partnerCashNotice,
   partnerProviderEvent,
   partnerCommissionsSweep,
   partnerTiersDaily,

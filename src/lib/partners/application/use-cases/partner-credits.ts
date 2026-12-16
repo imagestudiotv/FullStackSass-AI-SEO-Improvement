@@ -4,6 +4,7 @@ import { fail, ok, type Result } from "../contracts/results";
 import type { CreditPack, Environment } from "../ports/repositories";
 import type { PartnerDeps } from "./deps";
 import { rebuildProjection } from "./mature-commissions";
+import { payoutMode } from "./payout-mode";
 import { plan } from "./prepare-settlement";
 
 /**
@@ -32,6 +33,8 @@ import { plan } from "./prepare-settlement";
  *
  * FRACTIONS ARE NEVER LOST: a conversion's credits are the whole credits of
  * everything converted so far at this rate, less those already granted at it.
+ * When partners are paid in money instead, no later conversion completes the
+ * last fraction, so it is rounded up to one credit (topUpCreditFractions).
  */
 
 export function creditsForTotal(totalMinor: bigint, pack: Pick<CreditPack, "priceCents" | "credits">): number {
@@ -99,7 +102,8 @@ export async function convertPartnerCommissions(deps: PartnerDeps, input: { part
     if (!settlement) return { kind: "skipped", reason: "already_settled" };
 
     const before = await tx.credits.grantedAtRate(input.partnerId, environment, input.currency, pack.priceCents, pack.credits);
-    const credits = creditsForTotal(before.amount + settlement.transferAmount, pack) - before.credits;
+    // Never below zero: after a rounding up (topUpCreditFractions) the partner is ahead by part of a credit, and the next conversion catches up.
+    const credits = Math.max(0, creditsForTotal(before.amount + settlement.transferAmount, pack) - before.credits);
     const ledgerKey = `partner-credits:${settlement.id}`;
 
     await tx.commissions.appendLedger({
@@ -158,6 +162,62 @@ export async function convertMaturedCommissions(deps: PartnerDeps): Promise<{ co
     }
   }
   return { converted, credits };
+}
+
+/**
+ * Closing the credits account once partners are paid in MONEY.
+ *
+ * A conversion settles the whole commission but grants whole credits; the
+ * fraction (less than one credit: under EUR 0.79 at today's rate) waits for
+ * the next conversion. In cash there is none, so it would be owed for ever
+ * and shown nowhere. It is rounded UP, once, to one credit in the workspace
+ * that received the others. Not paid in money: the ledger already settled
+ * that commission in full, and reopening it would pay part of it twice.
+ *
+ * Only while cash payouts really run - until then the switch may be taken
+ * back, and the next conversion completes the fraction exactly. Recorded and
+ * counted with the grants at its rate (grantedAtRate), so going back to
+ * credits never grants it again. Under the partner's lock, like a
+ * conversion; safe to repeat. A partner with no workspace left, suspended or
+ * on hold is left for a later run.
+ */
+export async function topUpCreditFractions(deps: PartnerDeps): Promise<{ partners: number }> {
+  const environment = deps.settings.environment();
+  if (!environment || (await payoutMode(deps)) !== "cash") return { partners: 0 };
+  const open = await deps.uow.repositories.credits.openFractions(environment);
+  let partners = 0;
+  for (const rate of open) {
+    try {
+      if (await topUpFraction(deps, environment, rate)) partners += 1;
+    } catch (error) {
+      console.error(`[partners] could not round up ${rate.partnerId}'s last credit; the next run tries again`, error);
+    }
+  }
+  return { partners };
+}
+
+async function topUpFraction(deps: PartnerDeps, environment: Environment, rate: { partnerId: string; currency: string; packCents: number; packCredits: number }): Promise<boolean> {
+  return deps.uow.transaction(async (tx) => {
+    const partner = await tx.partners.lock(rate.partnerId);
+    if (!partner?.userId || !canReceiveAutomaticPayout(partner)) return false;
+    const given = await tx.credits.grantedAtRate(rate.partnerId, environment, rate.currency, rate.packCents, rate.packCredits);
+    // Exactly the fraction: nothing left over, or already rounded up, means nothing to give.
+    const whole = creditsForTotal(given.amount, { priceCents: rate.packCents, credits: rate.packCredits });
+    if (whole !== given.credits || (given.amount * BigInt(rate.packCredits)) % BigInt(rate.packCents) === BigInt(0)) return false;
+
+    // Where the others went: the chosen workspace, or the last one credited, while the partner still owns it.
+    const owned = new Set((await tx.credits.ownedWorkspaces(partner.userId)).map((workspace) => workspace.id));
+    const chosen = await tx.credits.creditWorkspaceOf(partner.id);
+    const last = (await tx.credits.grants(partner.id, environment, 1))[0]?.organizationId ?? null;
+    const organizationId = [chosen, last, ...owned].find((id): id is string => id !== null && owned.has(id));
+    if (!organizationId) return false;
+
+    const ledgerKey = `partner-credit-topup:${partner.id}:${environment}:${rate.currency}:${rate.packCents}:${rate.packCredits}:${given.amount}`;
+    const recorded = await tx.credits.recordTopUp({ ...rate, environment, organizationId, credits: 1, ledgerKey, now: deps.clock.now() });
+    if (!recorded) return false;
+    await tx.credits.grantCredits({ organizationId, credits: 1, ledgerKey, settlementId: partner.id, note: "Partner commissions paid as credits: the last fraction, rounded up" });
+    return true;
+  });
 }
 
 export type { Environment };

@@ -119,6 +119,7 @@ async function transferStage(deps: PartnerDeps, settlement: SettlementRecord): P
     const partner = await repos.partners.findById(settlement.partnerId);
     const mayResubmit =
       (await repos.controls.isEnabled("partner_payouts")) &&
+      (deps.settings.payoutForm?.() ?? "cash") === "cash" &&
       deps.settings.moneyMovementAllowed(settlement.environment) &&
       gateway.environment() === settlement.environment &&
       partner !== null &&
@@ -132,6 +133,8 @@ async function transferStage(deps: PartnerDeps, settlement: SettlementRecord): P
     return { next: new Date(now.getTime() + 24 * HOUR), error: reason };
   };
   if (!(await repos.controls.isEnabled("partner_payouts"))) return cancel("payouts_disabled");
+  // Back to credits since it was prepared: nothing was sent, so its commissions are released and become credits.
+  if ((deps.settings.payoutForm?.() ?? "cash") === "credits") return cancel("cash_payouts_off");
   if (!deps.settings.moneyMovementAllowed(settlement.environment)) return cancel("money_movement_blocked");
   if (gateway.environment() !== settlement.environment) return cancel("wrong_environment");
   const partner = await repos.partners.findById(settlement.partnerId);

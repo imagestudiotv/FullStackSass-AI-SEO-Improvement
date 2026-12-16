@@ -147,6 +147,14 @@ export function reportingRepository(db: Executor): ReportingRepository {
       };
     },
 
+    async paidMethods(partnerId, environment) {
+      const rows = await db
+        .selectDistinct({ method: partnerSettlements.payoutMethod })
+        .from(partnerSettlements)
+        .where(and(eq(partnerSettlements.partnerId, partnerId), eq(partnerSettlements.environment, environment), eq(partnerSettlements.state, "paid")));
+      return rows.map((row) => row.method as "stripe" | "paypal" | "credits");
+    },
+
     async settlements(filter) {
       const conditions: SQL[] = [eq(partnerSettlements.environment, filter.environment)];
       if (filter.partnerId) conditions.push(eq(partnerSettlements.partnerId, filter.partnerId));

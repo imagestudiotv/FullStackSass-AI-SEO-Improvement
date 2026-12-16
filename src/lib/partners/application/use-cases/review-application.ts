@@ -15,7 +15,8 @@ import { fail, ok, type Result } from "../contracts/results";
 import type { PartnerRecord } from "../ports/repositories";
 import { applicationNoticeId } from "./application-notices";
 import type { PartnerDeps } from "./deps";
-import { payPalPayoutAvailability } from "./paypal-payouts";
+import { cashMethods } from "./cash-notice";
+import { payoutMode } from "./payout-mode";
 
 /**
  * Administrator review of applications, and the partner lifecycle.
@@ -272,12 +273,11 @@ export async function setPayoutHold(
   });
 }
 
-/** How this partner is paid here, for the welcome email: only a method that is on and covers their country. */
-function welcomePayout(deps: PartnerDeps, partner: PartnerRecord): "credits" | "stripe" | "paypal" | "stripe_or_paypal" | "unavailable" {
-  if ((deps.settings.payoutForm?.() ?? "cash") === "credits") return "credits";
-  const stripe = deps.settings.payoutCountries().includes(partner.country?.toUpperCase() ?? "");
-  const paypal = payPalPayoutAvailability(deps, partner).available;
-  return stripe && paypal ? "stripe_or_paypal" : stripe ? "stripe" : paypal ? "paypal" : "unavailable";
+/** How this partner is paid here, for the welcome email: only a method that is on and covers their country, and "soon" while no payout can run. */
+async function welcomePayout(deps: PartnerDeps, partner: PartnerRecord): Promise<"credits" | "soon" | ReturnType<typeof cashMethods>> {
+  const mode = await payoutMode(deps);
+  if (mode === "credits") return "credits";
+  return mode === "cash" ? cashMethods(deps, partner) : "soon";
 }
 
 /**
@@ -290,17 +290,20 @@ export async function sendWelcome(deps: PartnerDeps, partnerId: string): Promise
   const partner = await repos.partners.findById(partnerId);
   if (!partner) return fail("not_found");
   if (!(await repos.partners.claimWelcomeEmail(partnerId, deps.clock.now()))) return ok("already_sent");
+  const payout = await welcomePayout(deps, partner);
   const appUrl = deps.settings.appUrl();
   const sent = await deps.mailer.sendPartnerWelcome({
     to: partner.contactEmail,
     name: partner.displayName,
     referralUrl: `${appUrl}${referralLinkPath(partner.referralCode)}`,
     portalUrl: `${appUrl}/partner`,
-    payout: welcomePayout(deps, partner),
+    payout,
   });
   if (!sent.ok) {
     await repos.partners.releaseWelcomeEmail(partnerId);
     throw new Error(`Welcome email not sent: ${sent.error ?? "unknown"}`);
   }
+  // It already told them how they are paid in money: the one notice about the switch (cash-notice.ts) is not for them.
+  if (payout !== "credits" && payout !== "soon") await repos.partners.claimCashNotice(partnerId, deps.clock.now());
   return ok("sent");
 }

@@ -11,6 +11,8 @@ export type DirectoryUser = {
   /** Read from the user row, never trusted from a session. */
   emailVerified: boolean;
   createdAt: Date;
+  /** The app language they chose (a Locale), or null: emails then go out in English. */
+  locale: string | null;
 };
 
 export interface UserDirectory {
@@ -69,7 +71,19 @@ export interface Mailer {
     name: string;
     referralUrl: string;
     portalUrl: string;
-    payout: "credits" | "stripe" | "paypal" | "stripe_or_paypal" | "unavailable";
+    payout: "credits" | "soon" | "stripe" | "paypal" | "stripe_or_paypal" | "unavailable";
+  }): Promise<{ ok: boolean; error?: string }>;
+  /**
+   * "You are now paid in money" (use-cases/cash-notice.ts), in the partner's
+   * language. `setup`: only the methods that can pay this partner; "ready"
+   * when their details are already in place.
+   */
+  sendCashNotice(input: {
+    to: string;
+    name: string;
+    locale: string | null;
+    setup: "ready" | "stripe" | "paypal" | "stripe_or_paypal" | "unavailable";
+    settingsUrl: string;
   }): Promise<{ ok: boolean; error?: string }>;
   /** `button`: the link's label, "Open the partner portal" unless given. */
   sendPartnerNotice(input: { to: string; name: string; subject: string; lines: string[]; portalUrl: string; button?: string }): Promise<{ ok: boolean; error?: string }>;

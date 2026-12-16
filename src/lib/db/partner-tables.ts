@@ -145,6 +145,8 @@ export const partnerProfiles = pgTable(
      * financial row here. Null: nothing is converted until they choose.
      */
     creditOrganizationId: text("credit_organization_id"),
+    /** When the partner was told, once, that they are now paid in money (use-cases/cash-notice.ts). Null: not told. */
+    cashNoticeSentAt: timestamp("cash_notice_sent_at"),
     ...timestamps,
   },
   (table) => [
@@ -732,6 +734,40 @@ export const partnerCreditGrants = pgTable(
     uniqueIndex("partner_credit_grants_ledger_uidx").on(table.ledgerKey),
     index("partner_credit_grants_partner_idx").on(table.partnerId, table.environment, table.currency),
     check("partner_credit_grants_amounts_check", sql`${table.amount} > 0 and ${table.credits} >= 0 and ${table.packCents} > 0 and ${table.packCredits} > 0`),
+  ],
+);
+
+/**
+ * The last fraction of a credit, rounded UP once partners are paid in money
+ * (use-cases/partner-credits.ts topUpCreditFractions): the commission it
+ * belongs to was settled in full as credits, and no later conversion would
+ * complete it. Counted with the grants at the same rate, so going back to
+ * credits never grants the fraction twice. No commission and no partner
+ * ledger entry: the liability was already settled.
+ */
+export const partnerCreditTopups = pgTable(
+  "partner_credit_topups",
+  {
+    id: pk(),
+    partnerId: uuid("partner_id")
+      .notNull()
+      .references(() => partnerProfiles.id, { onDelete: "restrict" }),
+    environment: text("environment").notNull(),
+    /** The workspace credited (text id, as elsewhere in financial history). */
+    organizationId: text("organization_id").notNull(),
+    currency: text("currency").notNull(),
+    credits: integer("credits").notNull(),
+    /** The rate whose fraction this completes: pack_credits for pack_cents. */
+    packCents: integer("pack_cents").notNull(),
+    packCredits: integer("pack_credits").notNull(),
+    /** credit_ledger's idempotency key for the grant. */
+    ledgerKey: text("ledger_key").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("partner_credit_topups_ledger_uidx").on(table.ledgerKey),
+    index("partner_credit_topups_partner_idx").on(table.partnerId, table.environment, table.currency),
+    check("partner_credit_topups_amounts_check", sql`${table.credits} > 0 and ${table.packCents} > 0 and ${table.packCredits} > 0`),
   ],
 );
 

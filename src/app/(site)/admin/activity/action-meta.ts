@@ -197,6 +197,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "partner.reconciliation_run": { label: "Partner reconciliation run", icon: Handshake },
   "partner.provider_events_retried": { label: "Partner Stripe work retried", icon: Handshake },
   "partner.referral_code_changed": { label: "Partner link name changed", icon: Handshake },
+  "partner.country_changed": { label: "Partner country changed", icon: Handshake },
+  "partner.cash_notice_started": { label: "Partners told they are paid in money", icon: Handshake },
   "free_plan.flow_changed": { label: "Free 3-article flow switched", icon: Gauge },
 };
 
