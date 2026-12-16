@@ -100,12 +100,12 @@ export type HeroGeometry = {
   tiles: Partial<Record<TileName, { x: number; y: number; size: number }>>;
 };
 
-export type TilePose = { dx: number; dy: number; scale: number; rx: number; ry: number; rz: number; bob: number };
+export type TilePose = { dx: number; dy: number; scale: number; rx: number; ry: number; rz: number; bob: number; /** 1 = fully shown. Below 1 only where the tiles leave instead of docking (a phone). */ opacity: number };
 
 /** The tile's first pose: where CSS puts it, turned as the design starts it. Also the pose without motion. */
 export function startPose(name: TileName): TilePose {
   const [rx, ry, rz] = FLIGHTS[name].start;
-  return { dx: 0, dy: 0, scale: 1, rx, ry, rz, bob: 5 };
+  return { dx: 0, dy: 0, scale: 1, rx, ry, rz, bob: 5, opacity: 1 };
 }
 
 export function tileTransform(pose: Pick<TilePose, "rx" | "ry" | "rz">): string {
@@ -119,9 +119,16 @@ const curve = (a: number, b: number, c: number, d: number, t: number) => {
   return u * u * u * a + 3 * u * u * t * b + 3 * u * t * t * c + t * t * t * d;
 };
 
+/** On a phone the tiles are fully gone this far into the docking, while still about two thirds of their flight size. */
+const FADE_BY = 0.5;
+
 export type DockSide = { size: number; above: boolean; slots: { name: TileName; x: number; y: number }[] };
 
-/** Where each visible tile docks, and at what size: beside the field, or above it when the side is too narrow. */
+/**
+ * Where each visible tile docks, and at what size: beside the field, or - when
+ * the side is too narrow for that, as on a phone - towards a point above it,
+ * where it never arrives: it fades out on the way (tilePoses).
+ */
 export function dockSlots(geom: HeroGeometry): [DockSide, DockSide] {
   const { form } = geom;
   const middle = form.top + form.height / 2;
@@ -148,6 +155,10 @@ export function dockSlots(geom: HeroGeometry): [DockSide, DockSide] {
  * Every visible tile's pose at `progress` (0..1). Up to 76% of the scroll the
  * tiles fly inward through the composition turning through depth; then they
  * converge on their dock, shrinking to the dock's size and turning flat.
+ * Where the dock is above the field (a phone), they are gone before they are
+ * small: Daniel, 2026-12-15, "we don't want them small at all on mobile, they
+ * disturb; initial is fine and scrolling effect is fine, but final position is
+ * not good". Scrolling back brings them back the same way.
  */
 export function tilePoses(geom: HeroGeometry, progress: number, reduced: boolean): Partial<Record<TileName, TilePose>> {
   const out: Partial<Record<TileName, TilePose>> = {};
@@ -184,6 +195,7 @@ export function tilePoses(geom: HeroGeometry, progress: number, reduced: boolean
       let py: number;
       let scale: number;
       let angles: number[];
+      let opacity = 1;
       if (progress <= split) {
         const t = progress / split;
         const u = t * (2 - t) * 0.12 + t * 0.88;
@@ -200,8 +212,9 @@ export function tilePoses(geom: HeroGeometry, progress: number, reduced: boolean
         py = curve(my, my + vy * 0.31, slot.y, slot.y, t);
         scale = mix(f.zoom, endScale, smooth(t));
         angles = f.mid.map((v) => mix(v, 0, smooth(t)));
+        if (dock.above) opacity = 1 - smooth(Math.min(1, t / FADE_BY));
       }
-      out[name] = { dx: px - x, dy: py - y, scale, rx: angles[0], ry: angles[1], rz: angles[2], bob: 5 * (1 - progress) };
+      out[name] = { dx: px - x, dy: py - y, scale, rx: angles[0], ry: angles[1], rz: angles[2], bob: 5 * (1 - progress), opacity };
     }
   });
   return out;

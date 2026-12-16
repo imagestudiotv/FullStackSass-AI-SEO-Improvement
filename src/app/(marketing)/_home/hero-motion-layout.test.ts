@@ -161,7 +161,27 @@ describe("the six tiles", () => {
     }
   });
 
-  it("docks all six above the field on a phone, three a side, inside its width and apart", () => {
+  it("leaves no tile on a phone once docked: gone before it is small, back when scrolling up (Daniel, 2026-12-15)", () => {
+    for (const geom of [phoneAt(360), phone, phoneAt(430)]) {
+      const at = (progress: number) => Object.values(tilePoses(geom, progress, false));
+      // The start and the whole fly-through are untouched.
+      for (const progress of [0, 0.3, 0.6, 0.76]) for (const pose of at(progress)) expect(pose.opacity).toBe(1);
+      // Docked, and well before: nothing to see.
+      for (const progress of [0.9, 0.95, 1]) for (const pose of at(progress)) expect(pose.opacity).toBe(0);
+      // Fading, never jumping.
+      for (let p = 0.76; p < 0.9; p += 0.01) {
+        const [now, next] = [at(p)[0].opacity, at(p + 0.01)[0].opacity];
+        expect(next).toBeLessThanOrEqual(now);
+        expect(now - next).toBeLessThan(0.2);
+      }
+    }
+  });
+
+  it("keeps every tile fully shown beside the field on a computer", () => {
+    for (const progress of [0, 0.5, 0.8, 0.9, 1]) for (const pose of Object.values(tilePoses(desktop, progress, false))) expect(pose.opacity).toBe(1);
+  });
+
+  it("aims all six above the field on a phone, three a side, inside its width and apart", () => {
     const [left, right] = dockSlots(phone);
     expect(left.above).toBe(true);
     expect(right.above).toBe(true);
