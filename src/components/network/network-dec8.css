@@ -59,8 +59,9 @@
 .rgn .biz-card-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .rgn .biz-card-chips span{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 8px;border-radius:7px;background:var(--soft);color:var(--sub);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rgn .biz-card-chips .icon{width:12px;height:12px;color:var(--muted);flex-shrink:0}
-.rgn .biz-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:auto}
-.rgn .biz-card-actions .btn{justify-content:center;min-width:0;padding-left:8px;padding-right:8px}
+.rgn .biz-card-actions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px;margin-top:auto}
+.rgn .biz-card-actions .btn{justify-content:center;min-width:0;gap:5px;font-size:12px;padding-left:8px;padding-right:8px}
+.rgn .biz-card-actions .btn .icon{width:14px;height:14px;flex-shrink:0}
 .rgn .biz-card-actions .btn:first-child:not(.soft){background:#1d1b22;border-color:#1d1b22;color:#fff}
 .rgn .biz-card-actions .btn:first-child:not(.soft) .icon{color:#ff8a4c}
 .rgn .biz-card-actions .btn:first-child:not(.soft):hover{background:#000}
