@@ -10,6 +10,7 @@ import { countWords, normaliseSlug } from "@/lib/articles/generate";
 import { linkPhrase, linksTo, linkTextFor, siteScope, unlinkUrl } from "@/lib/articles/link-guard";
 import { reviewHash, revisionToStore, twoStepArticles } from "@/lib/articles/review";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
+import { fixSectionLinks } from "@/lib/articles/toc";
 import { readOneAuthority } from "@/lib/authority/metric";
 import { effectiveMinSourceRank, minRankCapFor } from "@/lib/backlinks/authority-cap";
 import { ArticleInFlightError, lockForEdit } from "@/lib/publishing/dispatch";
@@ -708,7 +709,7 @@ export async function editReviewedArticle(input: ReviewEdit): Promise<{ reviewVe
       .limit(1);
     // Sanitised exactly as the customer's editor does: links to the site itself stay followed.
     const sanitizeOptions = host ? { siteHosts: siteScope(host).hosts } : {};
-    const bodyHtml = sanitizeHtml(input.bodyHtml, sanitizeOptions);
+    const bodyHtml = sanitizeHtml(fixSectionLinks(input.bodyHtml), sanitizeOptions);
     if (!bodyHtml.trim()) throw new PlacementError("The article text cannot be empty");
 
     const next = { ...article, title, slug, metaDescription, bodyHtml };

@@ -33,6 +33,7 @@ import {
   websites,
 } from "@/lib/db/schema";
 import { sanitizeHtml, countWords } from "@/lib/articles/generate";
+import { fixSectionLinks } from "@/lib/articles/toc";
 import { siteScope } from "@/lib/articles/link-guard";
 import type { ActionResult } from "@/lib/websites/actions";
 import { afterArticleEdit, liveOnSiteSql, shownStatusSql, underReview } from "@/lib/articles/review";
@@ -473,7 +474,7 @@ export async function updateAnyArticle(
       .innerJoin(websites, eq(websites.id, articles.websiteId))
       .where(eq(articles.id, articleId))
       .limit(1);
-    const clean = sanitizeHtml(input.bodyHtml, site ? { siteHosts: siteScope(site).hosts } : {});
+    const clean = sanitizeHtml(fixSectionLinks(input.bodyHtml), site ? { siteHosts: siteScope(site).hosts } : {});
     patch.bodyHtml = clean;
     patch.wordCount = countWords(clean);
   }

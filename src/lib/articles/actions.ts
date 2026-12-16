@@ -12,6 +12,7 @@ import {
 import { requireWebsite } from "@/lib/tenant";
 import { requireEditor } from "@/lib/websites/require-editor";
 import { sanitizeHtml, countWords, normaliseSlug } from "@/lib/articles/generate";
+import { fixSectionLinks } from "@/lib/articles/toc";
 import { deleteArticleAndSettleLinks } from "@/lib/articles/deletion";
 import { siteScope } from "@/lib/articles/link-guard";
 import { PREPARING_TITLE } from "@/lib/i18n/article-delivery";
@@ -366,7 +367,7 @@ export async function updateArticle(
      * into the editor must not survive the round trip.
      */
     // Links to the site itself stay followed internal links (see sanitize.ts).
-    const clean = sanitizeHtml(input.bodyHtml, { siteHosts: siteScope(site).hosts });
+    const clean = sanitizeHtml(fixSectionLinks(input.bodyHtml), { siteHosts: siteScope(site).hosts });
     patch.bodyHtml = clean;
     patch.wordCount = countWords(clean);
   }

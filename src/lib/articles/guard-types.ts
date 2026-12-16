@@ -133,6 +133,8 @@ export const articleAssessmentSchema = z.object({
   policy: z.string(),
   /** reviewHash (lib/articles/review.ts) of exactly the text that was checked. */
   revision: z.string().min(1),
+  /** A fingerprint of its readable words only (final-check.ts): the meaning check stays valid while they are the same, also when a picture changes. */
+  textRevision: z.string().optional(),
   assessedAt: z.string(),
   checks: z.array(assessmentCheckSchema),
   basis: assessmentBasisSchema,
