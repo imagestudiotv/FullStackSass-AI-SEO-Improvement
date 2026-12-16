@@ -11,6 +11,7 @@ import { PAYPAL_PENDING_COPY } from "@/lib/i18n/paypal-pending";
 import { TRIAL_DAYS } from "@/lib/plans/features";
 import { freePlanDisplay, type FreePlanCounter } from "@/lib/plans/free-plan";
 import { domainParam } from "@/lib/tools/i18n/meta";
+import { isNotOwnWebsite } from "@/lib/websites/platform-domains";
 
 import type { AccountAuthCopy, SignedInAccount } from "./account-step";
 import type { BillingAppCopy } from "./billing-step";
@@ -61,7 +62,8 @@ export function GrowthPlanPageContent({
   account?: SignedInAccount | null;
 }) {
   const domain = cleanWebsite(domainParam(searchParams));
-  if (!domain) redirect(localePath(locale, "/"));
+  // A social profile or share link is no website either: no plan to make, and the checkout would refuse it.
+  if (!domain || isNotOwnWebsite(domain)) redirect(localePath(locale, "/"));
 
   const signUp = localePath(locale, "/sign-up");
   const onboarding = localePath(locale, "/onboarding/website");

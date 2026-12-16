@@ -1,5 +1,5 @@
 import { isInternalHostname, normalizeHostname } from "@/lib/net/ip";
-import { NOT_OWN_WEBSITE_HOSTS } from "@/lib/websites/platform-domains";
+import { isNotOwnWebsite } from "@/lib/websites/platform-domains";
 
 /**
  * URL normalisation for website records.
@@ -24,14 +24,6 @@ export type NormalizedUrl = {
   /** Host without "www.", lowercased: "example.com". Used for de-duplication. */
   domain: string;
 };
-
-/**
- * Hosts that are never a customer's own website. Someone pasting a Google or
- * Facebook URL has misunderstood the field, and letting it through produces a
- * crawl of a site we have no business crawling. The list is shared with the
- * automatic Free start (lib/websites/platform-domains.ts).
- */
-const BLOCKED_HOSTS = NOT_OWN_WEBSITE_HOSTS;
 
 /**
  * Rejects hosts that are not a public website by NAME or by IP literal.
@@ -87,7 +79,12 @@ export function normalizeWebsiteUrl(input: string): NormalizedUrl {
     throw new InvalidUrlError();
   }
 
-  if (BLOCKED_HOSTS.has(domain)) {
+  /*
+    Never a customer's own website, subdomains included (vm.tiktok.com).
+    Someone pasting a Google or Facebook URL has misunderstood the field, and
+    letting it through produces a crawl of a site we have no business crawling.
+  */
+  if (isNotOwnWebsite(domain)) {
     throw new InvalidUrlError("Enter your own website, not a social profile");
   }
 

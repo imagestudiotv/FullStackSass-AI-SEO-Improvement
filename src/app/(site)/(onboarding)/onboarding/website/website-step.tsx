@@ -95,6 +95,11 @@ export function WebsiteStep({
     setLooking(false);
 
     if (!result.ok) {
+      // Adding it would be refused as well: no "you can still continue".
+      if (result.refused) {
+        toast.error(result.error);
+        return;
+      }
       /**
        * A warning rather than an error: the address may be perfectly valid
        * and simply blocking our fetch, and the next button still works.

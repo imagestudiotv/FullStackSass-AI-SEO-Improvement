@@ -48,7 +48,8 @@ export type WebsitePreview = {
 
 export type PreviewResult =
   | { ok: true; data: WebsitePreview }
-  | { ok: false; error: string };
+  /** `refused`: never accepted as a website, so adding it would fail too. */
+  | { ok: false; error: string; refused?: boolean };
 
 export async function previewWebsite(rawUrl: string): Promise<PreviewResult> {
   /**
@@ -63,7 +64,7 @@ export async function previewWebsite(rawUrl: string): Promise<PreviewResult> {
     normalized = normalizeWebsiteUrl(rawUrl);
   } catch (error) {
     if (error instanceof InvalidUrlError) {
-      return { ok: false, error: error.message };
+      return { ok: false, error: error.message, refused: true };
     }
     throw error;
   }

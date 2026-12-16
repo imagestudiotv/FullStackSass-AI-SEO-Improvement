@@ -7,9 +7,11 @@
  *
  * Two uses, two strictness levels:
  *
- *  - NOT_OWN_WEBSITE_HOSTS (exact match) is refused when a website is added
- *    (lib/websites/url.ts normalizeWebsiteUrl): somebody pasting a Facebook
- *    address has misunderstood the field.
+ *  - isNotOwnWebsite (NOT_OWN_WEBSITE_HOSTS and every subdomain) is refused
+ *    when a website is added (lib/websites/url.ts normalizeWebsiteUrl):
+ *    somebody pasting a Facebook address has misunderstood the field. Matched
+ *    exactly until 2026-12-17, it let "vm.tiktok.com", the link TikTok's Share
+ *    button gives, start a paid trial that no article could be written for.
  *  - isPlatformDomain (the hosts AND every subdomain, plus the platforms'
  *    hosted-site suffixes) keeps RepGet from starting Free BY ITSELF for one
  *    (lib/plans/auto-free.ts). Client, 2026-12-08: an article was written for
@@ -18,7 +20,11 @@
  *    email: only the automatic start is refused.
  */
 
-/** Hosts refused outright as "your website" (add-website form). */
+/**
+ * Refused outright as "your website", with every subdomain (m.facebook.com).
+ * Only hosts where nobody has a website of their own: a page on a builder or
+ * a blog host (name.myshopify.com, name.substack.com) is somebody's site.
+ */
 export const NOT_OWN_WEBSITE_HOSTS: ReadonlySet<string> = new Set([
   "google.com",
   "facebook.com",
@@ -30,7 +36,28 @@ export const NOT_OWN_WEBSITE_HOSTS: ReadonlySet<string> = new Set([
   "tiktok.com",
   "amazon.com",
   "wikipedia.org",
+  // The same networks' other names and share links
+  "fb.com",
+  "fb.me",
+  "fb.watch",
+  "instagr.am",
+  "t.co",
+  "lnkd.in",
+  "youtu.be",
+  "goo.gl",
+  "g.page",
+  "threads.net",
+  "threads.com",
+  "pinterest.com",
+  "pin.it",
+  "snapchat.com",
+  "whatsapp.com",
+  "wa.me",
+  "t.me",
 ]);
+
+/** Hosted websites on a refused host: somebody's own site, so they stay allowed. */
+const HOSTED_ON_REFUSED: readonly string[] = ["sites.google.com"];
 
 /**
  * Platforms (and their hosted-site suffixes): never started on Free by
@@ -39,17 +66,10 @@ export const NOT_OWN_WEBSITE_HOSTS: ReadonlySet<string> = new Set([
 const PLATFORM_DOMAINS: readonly string[] = [
   ...NOT_OWN_WEBSITE_HOSTS,
   // Social and video
-  "fb.com",
-  "threads.net",
-  "pinterest.com",
   "reddit.com",
-  "snapchat.com",
-  "youtu.be",
   "vimeo.com",
   "twitch.tv",
-  "whatsapp.com",
   "telegram.org",
-  "t.me",
   "medium.com",
   "substack.com",
   "tumblr.com",
@@ -123,11 +143,20 @@ export function bareHost(domain: string | null | undefined): string {
     .replace(/^www\./, "");
 }
 
+const onHost = (host: string, parent: string) => host === parent || host.endsWith(`.${parent}`);
+
+/** True for a social profile, a share link or another address that is never somebody's own website. */
+export function isNotOwnWebsite(domain: string | null | undefined): boolean {
+  const host = bareHost(domain);
+  if (!host || HOSTED_ON_REFUSED.some((hosted) => onHost(host, hosted))) return false;
+  return [...NOT_OWN_WEBSITE_HOSTS].some((refused) => onHost(host, refused));
+}
+
 /** True for a platform's own domain or an address it hosts (see above). */
 export function isPlatformDomain(domain: string | null | undefined): boolean {
   const host = bareHost(domain);
   if (!host) return false;
-  if (PLATFORM_DOMAINS.some((platform) => host === platform || host.endsWith(`.${platform}`))) return true;
+  if (PLATFORM_DOMAINS.some((platform) => onHost(host, platform))) return true;
   const labels = host.split(".");
   for (let i = 0; i < labels.length - 1; i++) {
     if (PLATFORM_BRANDS.includes(labels[i]!) && COUNTRY_ENDING.test(labels.slice(i + 1).join("."))) return true;

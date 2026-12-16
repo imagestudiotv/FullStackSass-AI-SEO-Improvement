@@ -35,6 +35,8 @@ export type HeroCopy = {
     useEmail: string;
     useWebsite: string;
     invalidWebsite: string;
+    /** A social profile or share link (vm.tiktok.com) instead of a website. */
+    socialWebsite: string;
     invalidEmail: string;
     /** Accessible name of the row under the field. */
     moreWays: string;
@@ -85,6 +87,7 @@ const en: HeroCopy = {
     useEmail: "Use your email instead",
     useWebsite: "Use your website instead",
     invalidWebsite: "Please enter a website address, like yourwebsite.com.",
+    socialWebsite: "That is a link to another platform. Please enter your own website, like yourwebsite.com.",
     invalidEmail: "Please enter a valid email address.",
     moreWays: "More ways to get started",
     noWebsite: "Don't have a website?",
@@ -125,6 +128,7 @@ const es: HeroCopy = {
     useEmail: "Usar su correo en su lugar",
     useWebsite: "Usar su sitio web en su lugar",
     invalidWebsite: "Escriba la dirección de un sitio web, como susitioweb.com.",
+    socialWebsite: "Ese enlace es de otra plataforma. Escriba la dirección de su propio sitio web, como susitioweb.com.",
     invalidEmail: "Escriba un correo electrónico válido.",
     moreWays: "Otras formas de empezar",
     noWebsite: "¿No tiene sitio web?",
@@ -165,6 +169,7 @@ const fr: HeroCopy = {
     useEmail: "Utiliser votre e-mail à la place",
     useWebsite: "Utiliser votre site à la place",
     invalidWebsite: "Saisissez l’adresse d’un site, par exemple votresite.com.",
+    socialWebsite: "Ce lien mène à une autre plateforme. Saisissez l’adresse de votre propre site, par exemple votresite.com.",
     invalidEmail: "Saisissez une adresse e-mail valide.",
     moreWays: "Autres façons de commencer",
     noWebsite: "Pas encore de site ?",
@@ -205,6 +210,7 @@ const it: HeroCopy = {
     useEmail: "Usi l’email al suo posto",
     useWebsite: "Usi il sito al suo posto",
     invalidWebsite: "Inserisca l’indirizzo di un sito, ad esempio ilsuosito.com.",
+    socialWebsite: "Questo link porta a un’altra piattaforma. Inserisca l’indirizzo del Suo sito, ad esempio ilsuosito.com.",
     invalidEmail: "Inserisca un indirizzo email valido.",
     moreWays: "Altri modi per iniziare",
     noWebsite: "Non ha un sito web?",
@@ -245,6 +251,7 @@ const de: HeroCopy = {
     useEmail: "Stattdessen E-Mail verwenden",
     useWebsite: "Stattdessen Website verwenden",
     invalidWebsite: "Bitte geben Sie eine Website-Adresse ein, z. B. ihrewebsite.de.",
+    socialWebsite: "Dieser Link führt zu einer anderen Plattform. Bitte geben Sie Ihre eigene Website ein, z. B. ihrewebsite.de.",
     invalidEmail: "Bitte geben Sie eine gültige E-Mail-Adresse ein.",
     moreWays: "Weitere Möglichkeiten zum Start",
     noWebsite: "Keine Website?",
@@ -286,6 +293,7 @@ const ro: HeroCopy = {
     useEmail: "Continuă cu e-mail",
     useWebsite: "Continuă cu adresa site-ului",
     invalidWebsite: "Introdu adresa unui site, de exemplu siteultau.ro.",
+    socialWebsite: "Acest link duce la o altă platformă. Introdu adresa propriului tău site, de exemplu siteultau.ro.",
     invalidEmail: "Introdu o adresă de e-mail validă.",
     moreWays: "Alte moduri de a începe",
     noWebsite: "Nu ai încă un site?",
