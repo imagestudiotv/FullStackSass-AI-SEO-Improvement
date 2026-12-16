@@ -1,37 +1,52 @@
 /*
   The interactive audit report (report-view.tsx). Layout and colour come from
   the site's Tailwind tokens, so night mode follows the rest of the site;
-  this file holds only what utilities cannot say: the locked rows' veil, the
+  this file holds only what utilities cannot say: the locked rows' bars, the
   one-open-panel rule and the print (PDF) view.
 */
 
-/* A locked finding: placeholder bars (never real text) under a soft veil. */
-.locked {
-  position: relative;
-  overflow: hidden;
-}
-
+/*
+  A locked finding: blurred bars in the shape of a title and a line of text.
+  They are drawn, not hidden: the finding's own words are not in the page.
+*/
 .lockedBars {
-  filter: blur(3px);
-  opacity: 0.7;
+  display: block;
+  filter: blur(2.5px);
   user-select: none;
 }
 
-.lockedBars span {
+.lockedBars i {
   display: block;
-  height: 0.6rem;
-  border-radius: 999px;
-  background: var(--muted-foreground);
+  height: 0.65rem;
+  border-radius: 4px;
+  /* Broken into word-like pieces. */
+  background: repeating-linear-gradient(90deg, var(--muted-foreground) 0 2.6rem, transparent 2.6rem 3rem, var(--muted-foreground) 3rem 4.4rem, transparent 4.4rem 4.8rem);
+  opacity: 0.45;
+}
+
+.lockedBars i + i {
+  height: 0.5rem;
+  margin-top: 0.5rem;
   opacity: 0.25;
 }
 
-.lockedOverlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--card) 70%, transparent) 30%, var(--card) 70%);
+/* Where a preview stands: a plain screen behind the drawn result. */
+.screen {
+  background: color-mix(in oklab, var(--muted) 45%, var(--card));
+}
+
+/* A search result's title keeps the blue people know, darker on white and lighter at night. */
+.resultTitle {
+  color: #1a4fb4;
+}
+
+:global(.dark) .resultTitle {
+  color: #9cbcff;
+}
+
+/* A fix's steps: folded on screen until asked for, always open on paper. */
+.steps[data-open="false"] {
+  display: none;
 }
 
 /* The dial's arc animates in once, unless motion is reduced. */
@@ -73,14 +88,43 @@
     break-inside: auto;
   }
 
+  .steps {
+    display: block !important;
+  }
+
+  /* Paper is as wide as a small tablet: the header stays side by side there. */
+  .headerRow {
+    flex-direction: row;
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .headerRow > * {
+    text-align: left;
+  }
+
   .card {
     break-inside: avoid;
     box-shadow: none !important;
   }
 
+  /* Printers leave backgrounds out by default; the dials, bars and chips need theirs. */
+  .report,
+  .report * {
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+
+  /* Smaller than on screen, so a page holds two or three findings. */
   .report {
     color: #111;
     background: #fff;
+    zoom: 0.8;
+  }
+
+  .report h3,
+  .report h4 {
+    break-after: avoid;
   }
 
   .report a {

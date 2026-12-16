@@ -63,7 +63,7 @@ export type PageSpeedResult =
   | { status: "failed"; error: string };
 
 /** A PageSpeed answer as the audit's Speed category reads it. No performance score: not available. */
-export function fromPageSpeed(result: PageSpeedResult): SpeedResult {
+export function fromPageSpeed(result: PageSpeedResult, strategy: SpeedMeasurement["strategy"] = "mobile"): SpeedResult {
   if (result.status !== "ok" || result.metrics.performance === null || !Number.isFinite(result.metrics.performance)) return { available: false };
   const { metrics } = result;
   return {
@@ -73,7 +73,7 @@ export function fromPageSpeed(result: PageSpeedResult): SpeedResult {
     cls: metrics.cls,
     tbtMs: metrics.tbtMs,
     inpMs: null,
-    strategy: "mobile",
+    strategy,
     fetchedAt: result.fetchedAt,
   };
 }
@@ -94,6 +94,25 @@ export const measureSpeed: SpeedSource = async (url) => {
     return { available: false };
   }
 };
+
+/**
+ * The same free test as a computer sees the page. It runs beside the phone's
+ * and the scan never waits for it (run.ts): not ready in time, the report
+ * shows the phone alone. Never throws.
+ */
+export const measureDesktopSpeed: SpeedSource = async (url) => {
+  try {
+    const { runPageSpeed } = await import("@/lib/site-intel/pagespeed");
+    return fromPageSpeed(await runPageSpeed(url, { strategy: "desktop" }), "desktop");
+  } catch {
+    return { available: false };
+  }
+};
+
+/** What a test has answered by now, or "not available": never waits. */
+export async function readyOrNot(test: Promise<SpeedResult>): Promise<SpeedResult> {
+  return Promise.race([test.catch((): SpeedResult => ({ available: false })), new Promise<SpeedResult>((resolve) => setTimeout(() => resolve({ available: false }), 0))]);
+}
 
 /** A speed test that gives up after `ms`: a slow PSI answer must not hold the whole scan. Never throws. */
 export async function measureSpeedWithin(url: string, ms: number = SPEED_WAIT_MS, source: SpeedSource = measureSpeed): Promise<SpeedResult> {

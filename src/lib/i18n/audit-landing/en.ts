@@ -138,7 +138,7 @@ export const en: AuditLandingCopy = {
     ],
   },
   offer: {
-    kicker: "When you create an account",
+    kicker: "When you start the free trial",
     title: ["Your first day is free", "Your first {count} days are free"],
     body: "Confirm your email, choose a plan and add a card or PayPal. Nothing is charged today: for {days} days you get your plan's full service, every feature included. Your plan then starts, and is charged, unless you cancel before the trial ends.",
     link: "Start your audit",
@@ -229,8 +229,8 @@ export const en: AuditLandingCopy = {
       {
         q: "What happens after I finish the audit?",
         a: [
-          "You can use the findings on your own. If you want help, create an account: your first day is free, with the full service of RepGet's plans: SEO content, backlinks, AI visibility tracking and social publishing.",
-          "You can use the findings on your own. If you want help, create an account: your first {count} days are free, with the full service of RepGet's plans: SEO content, backlinks, AI visibility tracking and social publishing.",
+          "You can use the findings on your own. If you want help, start the free trial: your first day is free, with the full service of RepGet's plans: SEO content, backlinks, AI visibility tracking and social publishing.",
+          "You can use the findings on your own. If you want help, start the free trial: your first {count} days are free, with the full service of RepGet's plans: SEO content, backlinks, AI visibility tracking and social publishing.",
         ],
       },
     ],

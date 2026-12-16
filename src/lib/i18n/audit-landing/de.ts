@@ -138,7 +138,7 @@ export const de: AuditLandingCopy = {
     ],
   },
   offer: {
-    kicker: "Wenn Sie ein Konto erstellen",
+    kicker: "Wenn Sie die kostenlose Testphase starten",
     title: ["Ihr erster Tag ist kostenlos", "Ihre ersten {count} Tage sind kostenlos"],
     body: "Bestätigen Sie Ihre E-Mail-Adresse, wählen Sie einen Tarif und hinterlegen Sie eine Karte oder PayPal. Heute wird nichts berechnet: {days} Tage lang erhalten Sie den vollen Service Ihres Tarifs, mit allen Funktionen. Danach beginnt Ihr Tarif und wird berechnet, sofern Sie nicht vor dem Ende der Testphase kündigen.",
     link: "Ihr Audit starten",
@@ -229,8 +229,8 @@ export const de: AuditLandingCopy = {
       {
         q: "Was passiert nach dem Audit?",
         a: [
-          "Sie können die Ergebnisse selbst nutzen. Wenn Sie Hilfe möchten, erstellen Sie ein Konto: Ihr erster Tag ist kostenlos, mit dem vollen Service der RepGet-Tarife: SEO-Inhalte, Backlinks, die Verfolgung der KI-Sichtbarkeit und das Veröffentlichen in sozialen Netzwerken.",
-          "Sie können die Ergebnisse selbst nutzen. Wenn Sie Hilfe möchten, erstellen Sie ein Konto: Ihre ersten {count} Tage sind kostenlos, mit dem vollen Service der RepGet-Tarife: SEO-Inhalte, Backlinks, die Verfolgung der KI-Sichtbarkeit und das Veröffentlichen in sozialen Netzwerken.",
+          "Sie können die Ergebnisse selbst nutzen. Wenn Sie Hilfe möchten, starten Sie die kostenlose Testphase: Ihr erster Tag ist kostenlos, mit dem vollen Service der RepGet-Tarife: SEO-Inhalte, Backlinks, die Verfolgung der KI-Sichtbarkeit und das Veröffentlichen in sozialen Netzwerken.",
+          "Sie können die Ergebnisse selbst nutzen. Wenn Sie Hilfe möchten, starten Sie die kostenlose Testphase: Ihre ersten {count} Tage sind kostenlos, mit dem vollen Service der RepGet-Tarife: SEO-Inhalte, Backlinks, die Verfolgung der KI-Sichtbarkeit und das Veröffentlichen in sozialen Netzwerken.",
         ],
       },
     ],

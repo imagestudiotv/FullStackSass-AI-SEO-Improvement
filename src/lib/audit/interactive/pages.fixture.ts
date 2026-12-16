@@ -17,6 +17,7 @@ export const NO_SIGNALS: AuditSignals = {
   addressElement: false,
   mapsLink: false,
   viewport: true,
+  share: { ogTitle: null, ogDescription: null, ogImage: null, twitterCard: null, twitterTitle: null, twitterDescription: null, twitterImage: null },
 };
 
 /** A healthy page; override what a test is about. */

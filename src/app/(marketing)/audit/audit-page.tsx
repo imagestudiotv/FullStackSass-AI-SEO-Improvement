@@ -10,6 +10,7 @@ import { metaLeadEvent } from "@/lib/conversions/meta-request";
 import { auditLandingCopy } from "@/lib/i18n/audit-landing";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import { interactiveAuditCopy } from "@/lib/i18n/dec12-s7";
+import { dec16AuditCopy } from "@/lib/i18n/dec16-audit";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { TOOLS_COMMON } from "@/lib/tools/i18n/common";
 import { localizeToolMessage } from "@/lib/tools/i18n/messages";
@@ -58,6 +59,7 @@ export async function AuditPageContent({ locale, searchParams }: { locale: Local
           domain={domain}
           locale={locale}
           copy={interactiveAuditCopy(locale).scan}
+          tips={dec16AuditCopy(locale).scan}
           form={form}
           formAction={localePath(locale, "/audit")}
           reportBase={reportBase(locale)}
