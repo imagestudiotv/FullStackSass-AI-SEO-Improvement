@@ -5,14 +5,16 @@ import { revalidatePath } from "next/cache";
 import { getSession } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
 import { storedImagePath } from "@/lib/images/storage";
-import { isVideoStorageConfigured, signedUpload, videoFilePath } from "@/lib/video/storage";
+import { isVideoStorageConfigured, signedPostVideo, videoFilePath } from "@/lib/video/storage";
 
 import { onPostPublished } from "./engage-hooks";
 import { createPost, hidePost, postImageUrls, reportPost, updatePost, type EditError, type PostError } from "./feed";
 import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, type PollError } from "./polls";
+import { videoFolder } from "./post-files";
 import { postImageLimit } from "./post-images";
 import { cleanPostImages, editedImagesAllowed, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
+import { cleanVideoSize, type VideoSize } from "./post-video";
 
 /**
  * The feed's calls from the browser (the composer modal, the post "..."
@@ -33,11 +35,6 @@ async function userId(): Promise<string | null> {
 type Fail<E extends string> = { ok: false; error: E | "signin" | "generic" };
 
 const uuidOrNull = (value: unknown) => (UUID.test(String(value ?? "")) ? String(value) : null);
-
-/** The video bucket's folder for a profile's post videos (lib/video/storage.ts signedUpload's first argument). */
-function videoFolder(profileId: string): string {
-  return `network-${profileId}`;
-}
 
 /** Photo and video addresses are ours, uploaded for one of the member's profiles (every photo and its thumbnail). */
 async function mediaIsTheirs(user: string, imageUrl: string | null, videoUrl: string | null, images: PostImage[] = []): Promise<boolean> {
@@ -171,9 +168,14 @@ export async function reportPostReasonAction(postId: string, reason: string, con
 /**
  * A signed address the browser uploads a post's video to (straight to
  * storage: a 50 MB file never passes through a server function), in the
- * acting profile's folder of the video bucket.
+ * acting profile's folder of the video bucket; `still` is the video's size
+ * when the browser has a still picture of it, which then gets an address too
+ * (`stillUrl`, sent before the video - lib/club/post-video.ts).
  */
-export async function preparePostVideoAction(file: { type: string; size: number }, asProfileId?: string | null): Promise<{ ok: true; signedUrl: string; publicUrl: string } | Fail<"no_profile" | "not_configured" | "video" | "video_size">> {
+export async function preparePostVideoAction(
+  file: { type: string; size: number; still?: VideoSize | null },
+  asProfileId?: string | null,
+): Promise<{ ok: true; signedUrl: string; publicUrl: string; stillUrl: string | null } | Fail<"no_profile" | "not_configured" | "video" | "video_size">> {
   const id = await userId();
   if (!id) return { ok: false, error: "signin" };
   const acting = await actingProfile(id, uuidOrNull(asProfileId));
@@ -182,7 +184,7 @@ export async function preparePostVideoAction(file: { type: string; size: number 
   if (problem === "video" || problem === "video_size") return { ok: false, error: problem };
   if (!isVideoStorageConfigured()) return { ok: false, error: "not_configured" };
   try {
-    const upload = await signedUpload(videoFolder(acting.id), file.type);
+    const upload = await signedPostVideo(videoFolder(acting.id), file.type, cleanVideoSize(file.still));
     return { ok: true, ...upload };
   } catch (error) {
     console.error("[club] post video upload not prepared", error);

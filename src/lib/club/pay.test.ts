@@ -108,7 +108,7 @@ describe("Network Pro", () => {
   it("comes from a running membership and ends after its period plus the grace", () => {
     const now = new Date("2026-12-04T10:00:00Z");
     const end = new Date("2026-12-10T00:00:00Z");
-    expect(resolvePro({ team: false, paidPlanTier: null, memberships: [{ status: "active", currentPeriodEnd: end }] }, now)).toEqual({ pro: true, source: "membership", until: end });
+    expect(resolvePro({ team: false, paidPlanTier: null, memberships: [{ status: "active", currentPeriodEnd: end }] }, now)).toEqual({ pro: true, source: "membership", until: end, business: true });
     expect(resolvePro({ team: false, paidPlanTier: null, memberships: [{ status: "active", currentPeriodEnd: end }] }, new Date("2026-12-14T00:00:00Z")).pro).toBe(false);
     expect(resolvePro({ team: false, paidPlanTier: null, memberships: [{ status: "canceled", currentPeriodEnd: end }] }, now).pro).toBe(false);
     expect(resolvePro({ team: true, paidPlanTier: null, memberships: [] }, now).source).toBe("team");

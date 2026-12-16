@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 
+import { UGC_REL } from "@/lib/club/links";
 import { saveContactDetailsAction } from "@/lib/club/profile-actions";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
@@ -23,7 +24,7 @@ import { showToast } from "./profile-toast";
  * and passed in.
  */
 
-export type ContactDetails = { email: string | null; phone: string | null; contactUrl: string | null; bookingUrl: string | null };
+export type ContactDetails = { email: string | null; phone: string | null; contactUrl: string | null; bookingUrl: string | null; /** The rel of the contact and booking pages; UGC_REL unless the page says otherwise (a RepGet team profile). */ linkRel?: string };
 type Member = { name: string; handle: string; logoUrl: string | null };
 export type ContactCopy = ProfileCopy["contact"] & { close: string; generic: string };
 
@@ -82,14 +83,14 @@ function Rows({ details, website, owner, copy, onAddEmail }: { details: ContactD
       ) : null}
       {details.contactUrl ? (
         <Row icon="external" label={copy.page}>
-          <a className="textlink" href={details.contactUrl} target="_blank" rel="nofollow ugc noopener">
+          <a className="textlink" href={details.contactUrl} target="_blank" rel={details.linkRel ?? UGC_REL}>
             {host(details.contactUrl)} <Icon name="external" className="sm" />
           </a>
         </Row>
       ) : null}
       {details.bookingUrl ? (
         <Row icon="calendar" label={copy.booking}>
-          <a className="textlink" href={details.bookingUrl} target="_blank" rel="nofollow ugc noopener">
+          <a className="textlink" href={details.bookingUrl} target="_blank" rel={details.linkRel ?? UGC_REL}>
             {host(details.bookingUrl)} <Icon name="external" className="sm" />
           </a>
         </Row>

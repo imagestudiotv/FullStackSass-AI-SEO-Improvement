@@ -14,7 +14,7 @@ export function profileColor(handle: string): number {
 /**
  * The design's type chip (Daniel, 2026-12-08: "paid for Network Pro are
  * named business, and free are named websites"): a Network Pro profile -
- * RepGet's team profiles, a website on Grow/Scale, a Pro membership - reads
+ * RepGet's team profiles, a website on Grow/Scale, a paid Pro membership - reads
  * "Business", every other one "Website".
  */
 export type ProfileType = "website" | "business";

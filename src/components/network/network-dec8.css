@@ -26,7 +26,7 @@
 .rgn .popup button.acting-switcher-item .avatar{width:28px;height:28px;flex-shrink:0;font-size:11px}
 
 /* "Businesses you might like" after the feed's 5th post (businesses-carousel.tsx; Daniel's reference picture). */
-.rgn .biz-band{position:relative;overflow:hidden;padding:20px 20px 18px;border:0;border-radius:14px;background:linear-gradient(112deg,#28222f 0%,#392a30 43%,#654036 100%);color:#fff;box-shadow:none}
+.rgn .panel.biz-band{position:relative;overflow:hidden;padding:20px 20px 18px;border:0;border-radius:14px;background:linear-gradient(112deg,#28222f 0%,#392a30 43%,#654036 100%);color:#fff;box-shadow:none}
 .rgn .biz-band:after{content:"";position:absolute;right:-90px;top:-120px;width:300px;height:300px;border-radius:50%;background:radial-gradient(closest-side,#ff793e2e,transparent);pointer-events:none}
 .rgn .biz-band-head{position:relative;z-index:1;display:flex;align-items:center;gap:14px;margin-bottom:16px}
 .rgn .biz-band-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#ffffff14;border:1px solid #ffffff10;color:#ffa36d}
@@ -67,7 +67,7 @@
 :root.dark .rgn .biz-card-actions .btn:first-child:not(.soft){background:#f3eff6;border-color:#f3eff6;color:#1d1b22}
 :root.dark .rgn .biz-card{box-shadow:0 8px 24px #00000059}
 @media(max-width:670px){
-  .rgn .biz-band{padding:16px 14px 14px;border-radius:12px}
+  .rgn .panel.biz-band{padding:16px 14px 14px;border-radius:12px}
   .rgn .biz-band-head{flex-wrap:wrap;gap:10px}
   .rgn .biz-band-icon{flex-basis:40px;width:40px;height:40px;border-radius:11px}
   .rgn .biz-band-head h2{font-size:17px}

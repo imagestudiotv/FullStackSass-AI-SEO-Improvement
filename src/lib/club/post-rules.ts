@@ -33,8 +33,9 @@ export const NETWORK_POST_MAX_IMAGES = 10;
 export const POST_IMAGE_MAX_BYTES = 20 * 1024 * 1024;
 export const POST_IMAGE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 export const POST_IMAGE_COMPRESS = { edge: 2048, quality: 0.85 } as const;
-/** Stored as WebP (sharp): the photo at most 1600 px on its longest side (q80), and a 640 px thumbnail (q75) for the feed. */
+/** Stored as WebP (sharp): the photo at most 1600 px on its longest side (q80), a 1080 px copy of a larger one (16 Dec 2026, lib/images/small-copy.ts) and a 640 px thumbnail (q75) for the feed. */
 export const POST_IMAGE_MAX_WIDTH = 1600;
+export const POST_IMAGE_MIDDLE_EDGE = 1080;
 export const POST_IMAGE_THUMB_EDGE = 640;
 export const POST_IMAGE_ALT_MAX = 300;
 
@@ -72,12 +73,12 @@ export function cleanPostImages(value: unknown, max: number = NETWORK_POST_MAX_I
 
 /**
  * How the feed lays a post's photos out (Daniel, 12 Dec 2026, natural
- * layout): one photo at its own shape, its ratio (width / height) kept
- * between 4:5 and 1.91:1 - nothing is cropped inside that range; two side by
- * side; three as one large and two small; four or more as a 2 x 2 grid with
- * "+N" on the last tile.
+ * layout): one photo whole at its own proportions, whatever they are
+ * (16 Dec 2026: a tall one was cropped), at most SINGLE_MAX_HEIGHT px high
+ * on a quiet background; two side by side; three as one large and two small;
+ * four or more as a 2 x 2 grid with "+N" on the last tile.
  */
-export const SINGLE_RATIO = { min: 4 / 5, max: 1.91 } as const;
+export const SINGLE_MAX_HEIGHT = { desktop: 680, phone: 520 } as const;
 
 /**
  * Whether an edited photo list may be saved with the current limit (1 with
@@ -94,9 +95,28 @@ export function editedImagesAllowed(images: readonly PostImage[], limit: number,
   return images.every((image) => kept.has(image.url));
 }
 
+/** A single photo's own ratio (width / height), never bent; 4:3 until the size of a photo from before sizes were stored is known. */
 export function singleRatio(width: number | null | undefined, height: number | null | undefined): number {
   if (!width || !height || width <= 0 || height <= 0) return 4 / 3;
-  return Math.min(SINGLE_RATIO.max, Math.max(SINGLE_RATIO.min, width / height));
+  return width / height;
+}
+
+/**
+ * The `sizes` of a post's photos: how wide they are drawn, so the browser
+ * takes the smallest file that is sharp there (16 Dec 2026). The photos'
+ * column is the card less its padding and indents (network-dec16.css): all
+ * but 101 px of a phone, about 660 px on a computer, 830 px in the widest
+ * layout. A tall single photo is narrower: its height limit by its ratio.
+ */
+export function photoSizes(kind: "single" | "pair" | "trio" | "grid", index: number, ratio: number): string {
+  if (kind === "single") {
+    const desktop = Math.round(SINGLE_MAX_HEIGHT.desktop * ratio);
+    const phone = Math.round(SINGLE_MAX_HEIGHT.phone * ratio);
+    return `(max-width: 740px) min(100vw - 101px, ${phone}px), (max-width: 1050px) min(100vw - 250px, ${desktop}px), (max-width: 1699px) ${Math.min(660, desktop)}px, ${Math.min(830, desktop)}px`;
+  }
+  if (kind === "trio" && index === 0) return "(max-width: 740px) 66vw, (max-width: 1699px) 440px, 550px";
+  if (kind === "trio") return "(max-width: 740px) 33vw, (max-width: 1699px) 220px, 280px";
+  return "(max-width: 740px) 50vw, (max-width: 1699px) 330px, 415px";
 }
 
 export function galleryLayout(count: number): { kind: "none" | "single" | "pair" | "trio" | "grid"; shown: number; more: number } {

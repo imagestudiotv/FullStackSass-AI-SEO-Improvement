@@ -33,6 +33,7 @@ import "./profile.css";
 import "./shell.css";
 // After the others: the 12 Dec 2026 changes win on equal selectors.
 import "./network-dec12.css";
+import "./network-dec16.css";
 
 /**
  * The Network's shell, shared by the public pages' frame (shell.tsx, inside

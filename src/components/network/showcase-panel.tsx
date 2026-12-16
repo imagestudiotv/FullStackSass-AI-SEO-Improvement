@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition } from "react";
 
+import { OFFER_REL } from "@/lib/club/links";
 import { removeShowcaseItemAction, startClubCheckoutAction } from "@/lib/club/pay-actions";
 import { SHOWCASE_ITEMS, SHOWCASE_TEXT_MAX, SHOWCASE_TITLE_MAX, type ShowcaseIcon } from "@/lib/club/pay-config";
 import type { PayMethods } from "@/lib/club/pay-prices";
@@ -11,6 +12,7 @@ import { saveShowcaseCardAction } from "@/lib/club/profile-actions";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import type { ProfileCopy } from "@/lib/i18n/network-profile";
+import { smallest } from "@/lib/images/small-copy";
 
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
@@ -33,14 +35,15 @@ import { RankButton, type RankCopy } from "./rank-button";
 export type ShowcaseCard = { position: number; title: string; description: string | null; url: string | null; imageUrl: string | null; icon: ShowcaseIcon };
 export type ShowcaseCopy = ProfileCopy["showcase"] & { close: string; generic: string; imageErrors: ProfileCopy["image"]["errors"]; bad: string };
 
-type Member = { id: string; name: string; handle: string; logoUrl: string | null; rp: number; href: string };
+type Member = { id: string; name: string; handle: string; logoUrl: string | null; rp: number; href: string; /** The rel of its offers' links; OFFER_REL unless the page says otherwise (a RepGet team profile). */ offerRel?: string };
 
-function Artwork({ item, index, member, copy }: { item: ShowcaseCard; index: number; member: Member; copy: ShowcaseCopy }) {
+/** `large`: in the details window, where the card's smaller copy would be soft. */
+function Artwork({ item, index, member, copy, large = false }: { item: ShowcaseCard; index: number; member: Member; copy: ShowcaseCopy; large?: boolean }) {
   if (item.imageUrl) {
     return (
       <div className="service-art service-art-photo">
         {/* eslint-disable-next-line @next/next/no-img-element -- the member's uploaded picture in our image bucket. */}
-        <img src={item.imageUrl} alt={item.title} loading="lazy" />
+        <img src={large ? item.imageUrl : smallest(item.imageUrl)} alt={item.title} loading="lazy" decoding="async" />
       </div>
     );
   }
@@ -110,7 +113,7 @@ function Cards({
               {preview ? (
                 <span className="muted small">{copy.previewCard}</span>
               ) : item.url ? (
-                <a className="service-link service-stretched-link" href={item.url} target="_blank" rel="sponsored noopener">
+                <a className="service-link service-stretched-link" href={item.url} target="_blank" rel={member.offerRel ?? OFFER_REL}>
                   {copy.viewOffer} <Icon name="external" className="sm" />
                 </a>
               ) : (
@@ -488,7 +491,7 @@ function DetailsModal({
   return (
     <Modal title={item.title} size="wide" closeLabel={copy.close} onClose={onClose}>
       <div className="service-edit-preview">
-        <Artwork item={item} index={Math.max(0, index)} member={member} copy={copy} />
+        <Artwork item={item} index={Math.max(0, index)} member={member} copy={copy} large />
       </div>
       <div className="row" style={{ margin: "14px 0" }}>
         <Avatar name={member.name} handle={member.handle} logoUrl={member.logoUrl} />

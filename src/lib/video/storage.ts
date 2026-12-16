@@ -2,6 +2,8 @@ import "server-only";
 
 import { createClient } from "@supabase/supabase-js";
 
+import { stillMark, type VideoSize } from "@/lib/club/post-video";
+
 /**
  * Where the videos' files live: the voice tracks, the finished reels and
  * carousel slides, and the customer's own pictures and clips. Supabase
@@ -133,6 +135,24 @@ export async function signedUpload(websiteId: string, contentType: string): Prom
   const { data, error } = await bucket.createSignedUploadUrl(path);
   if (error || !data) throw new Error(`Could not prepare the upload: ${error?.message ?? "no address"}`);
   return { signedUrl: data.signedUrl, publicUrl: bucket.getPublicUrl(path).data.publicUrl };
+}
+
+/**
+ * The signed addresses for a Network post's video and, when the browser has
+ * one, its still picture (lib/club/post-video.ts): two files of one name,
+ * which carries the video's size and says the still exists.
+ */
+export async function signedPostVideo(folder: string, contentType: string, still: VideoSize | null): Promise<{ signedUrl: string; publicUrl: string; stillUrl: string | null }> {
+  await ensureBucket();
+  const bucket = client().storage.from(BUCKET);
+  const base = `${folder}/media/${Date.now()}-${Math.random().toString(36).slice(2, 10).padEnd(8, "0")}${still ? stillMark(still) : ""}`;
+  const sign = async (path: string) => {
+    const { data, error } = await bucket.createSignedUploadUrl(path);
+    if (error || !data) throw new Error(`Could not prepare the upload: ${error?.message ?? "no address"}`);
+    return data.signedUrl;
+  };
+  const video = `${base}.${EXTENSIONS[contentType] ?? "bin"}`;
+  return { signedUrl: await sign(video), publicUrl: bucket.getPublicUrl(video).data.publicUrl, stillUrl: still ? await sign(`${base}.jpg`) : null };
 }
 
 /** The bucket key of one of our URLs, only for the given website's folder; null for anything else. */

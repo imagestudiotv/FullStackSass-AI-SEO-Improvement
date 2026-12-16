@@ -18,13 +18,13 @@ import { FEED_COPY } from "@/lib/i18n/network-feed";
  * same linking for comments.
  */
 
-export function LinkedText({ text, locale }: { text: string; locale: Locale }) {
+export function LinkedText({ text, locale, hashtags = true }: { text: string; locale: Locale; /** Off on a coloured card, whose topics are the chips beside it. */ hashtags?: boolean }) {
   const out: ReactNode[] = textPieces(text).map((piece, index) =>
     piece.kind === "link" ? (
       <a key={index} className="post-link" href={piece.href} target="_blank" rel={POST_TEXT_LINK_REL}>
         {piece.text}
       </a>
-    ) : piece.kind === "tag" ? (
+    ) : piece.kind === "tag" && hashtags ? (
       <Link key={index} className="post-hashtag" href={topicPath(locale, piece.topic)}>
         {piece.text}
       </Link>

@@ -8,6 +8,7 @@ import { EngageIcon } from "./engage-icon";
 
 import "./network.css";
 import "./network-dec12.css";
+import "./network-dec16.css";
 import "./engage.css";
 
 /**
