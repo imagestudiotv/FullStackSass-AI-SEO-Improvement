@@ -9,8 +9,8 @@ import { isUniqueViolation } from "@/lib/blog/post-fields";
 import { db } from "@/lib/db";
 import { caseStudies, caseStudyUpdates } from "@/lib/db/schema";
 import { LOCALES, localePath } from "@/lib/i18n/config";
-import { CASE_STUDY_COPY, CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
-import { cleanCopy, type CaseStudyCopyChanges } from "@/lib/success-stories/image-studio-copy";
+import { CASE_STUDY_COPY, CASE_STUDY_PATH, type CaseStudyReportNumbers } from "@/lib/marketing/case-study-image-studio";
+import { cleanCopy, readCopy, type CaseStudyCopyChanges } from "@/lib/success-stories/image-studio-copy";
 import {
   CaseStudyError,
   cleanMonthlyUpdate,
@@ -20,7 +20,8 @@ import {
   type MonthlyUpdate,
   type MonthlyUpdateInput,
 } from "@/lib/success-stories/image-studio-fields";
-import { readImageStudioCopy, readImageStudioSettings, readImageStudioUpdates } from "@/lib/success-stories/image-studio-read";
+import { readImageStudioCopy, readImageStudioReport, readImageStudioSettings, readImageStudioUpdates } from "@/lib/success-stories/image-studio-read";
+import { cleanReport, readReport, type CaseStudyReportInput, type StoredCaseStudyCopy } from "@/lib/success-stories/image-studio-report";
 import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
 import type { ActionResult } from "@/lib/websites/actions";
 
@@ -29,8 +30,8 @@ import type { ActionResult } from "@/lib/websites/actions";
  * able to edit also image studio success story, I want to upload the info
  * after 1 month of using repget"). The owner updates it himself, monthly, in
  * every language (no machine translation; an empty language shows English):
- * the headline figures and the homepage card's note and figures, the page's
- * dates, and the monthly updates. Every change is checked on the server
+ * the headline figures and the homepage card's note and figures, the latest
+ * search report's numbers, the page's dates, and the monthly updates. Every change is checked on the server
  * (requireAdmin, then lib/success-stories/image-studio-fields.ts) and
  * recorded in the admin audit log; the pages that show it are refreshed at
  * once.
@@ -38,6 +39,8 @@ import type { ActionResult } from "@/lib/websites/actions";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const NOT_FOUND = "Monthly update not found";
+
+type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 /** The pages that show the case study's figures or updates, in every language, and the editor. */
 function refresh() {
@@ -53,13 +56,18 @@ function refresh() {
   revalidatePath("/admin/success-stories/image-studio");
 }
 
-export type ImageStudioStoryAdmin = { settings: CaseStudySettings; updates: MonthlyUpdate[]; copy: CaseStudyCopyChanges };
+export type ImageStudioStoryAdmin = { settings: CaseStudySettings; updates: MonthlyUpdate[]; copy: CaseStudyCopyChanges; report: CaseStudyReportNumbers };
 
 /** The editor's data: the settings (or the October defaults) and every update, drafts included, newest first. */
 export async function getImageStudioStoryAdmin(): Promise<ImageStudioStoryAdmin> {
   await requireAdmin();
-  const [settings, updates, copy] = await Promise.all([readImageStudioSettings(), readImageStudioUpdates({ drafts: true }), readImageStudioCopy()]);
-  return { settings, updates, copy };
+  const [settings, updates, copy, report] = await Promise.all([
+    readImageStudioSettings(),
+    readImageStudioUpdates({ drafts: true }),
+    readImageStudioCopy(),
+    readImageStudioReport(),
+  ]);
+  return { settings, updates, copy, report };
 }
 
 /** Saves the headline figures, the homepage card's note and the page's dates. */
@@ -109,12 +117,13 @@ export async function saveImageStudioCopy(input: CaseStudyCopyChanges): Promise<
     if (error instanceof CaseStudyError) return { ok: false, error: error.message };
     throw error;
   }
-  const before = await readImageStudioCopy();
   const changed = Object.values(copy).reduce((sum, entry) => sum + Object.keys(entry ?? {}).length, 0);
   const now = new Date();
   await db.transaction(async (tx) => {
-    await ensureCaseStudy(tx, admin.email);
-    await tx.update(caseStudies).set({ copy, updatedBy: admin.email, updatedAt: now }).where(eq(caseStudies.key, IMAGE_STUDIO_KEY));
+    const stored = await lockStoredCopy(tx, admin.email);
+    // The search report lives in the same column: it stays as it is.
+    const next: StoredCaseStudyCopy = stored.report === undefined ? copy : { ...copy, report: stored.report };
+    await tx.update(caseStudies).set({ copy: next, updatedBy: admin.email, updatedAt: now }).where(eq(caseStudies.key, IMAGE_STUDIO_KEY));
     await recordAdminAction(
       {
         actorEmail: admin.email,
@@ -122,7 +131,7 @@ export async function saveImageStudioCopy(input: CaseStudyCopyChanges): Promise<
         targetType: "case_study",
         targetId: IMAGE_STUDIO_KEY,
         summary: `Saved Image Studio's page text: ${changed} field${changed === 1 ? "" : "s"} changed from the original`,
-        detail: { before, after: copy },
+        detail: { before: readCopy(stored), after: copy },
       },
       tx,
     );
@@ -132,11 +141,53 @@ export async function saveImageStudioCopy(input: CaseStudyCopyChanges): Promise<
 }
 
 /**
+ * Saves the latest search report's numbers and the audit score (image-studio-
+ * report.ts): the page works out every percentage, bar and sentence from them.
+ */
+export async function saveImageStudioReport(input: CaseStudyReportInput): Promise<ActionResult<CaseStudyReportNumbers>> {
+  const admin = await requireAdmin();
+  let report: CaseStudyReportNumbers;
+  try {
+    report = cleanReport(input);
+  } catch (error) {
+    if (error instanceof CaseStudyError) return { ok: false, error: error.message };
+    throw error;
+  }
+  const now = new Date();
+  await db.transaction(async (tx) => {
+    const stored = await lockStoredCopy(tx, admin.email);
+    // Beside the page text, which stays as it is.
+    const next: StoredCaseStudyCopy = { ...stored, report };
+    await tx.update(caseStudies).set({ copy: next, updatedBy: admin.email, updatedAt: now }).where(eq(caseStudies.key, IMAGE_STUDIO_KEY));
+    await recordAdminAction(
+      {
+        actorEmail: admin.email,
+        action: "success_story.image_studio_report_saved",
+        targetType: "case_study",
+        targetId: IMAGE_STUDIO_KEY,
+        summary: `Saved Image Studio's search report of ${report.published}: ${report.clicks} clicks, ${report.impressions} impressions, position ${report.position}, ${report.days} days, audit score ${report.auditScore}`,
+        detail: { before: readReport(stored), after: report },
+      },
+      tx,
+    );
+  });
+  refresh();
+  return { ok: true, data: report };
+}
+
+/** case_studies.copy as stored, locked until the transaction ends: two saves at once cannot drop each other's part. */
+async function lockStoredCopy(tx: Tx, email: string): Promise<StoredCaseStudyCopy> {
+  await ensureCaseStudy(tx, email);
+  const [row] = await tx.select({ copy: caseStudies.copy }).from(caseStudies).where(eq(caseStudies.key, IMAGE_STUDIO_KEY)).for("update");
+  return (row?.copy ?? {}) as StoredCaseStudyCopy;
+}
+
+/**
  * The settings row the updates hang on, created with the October figures when
  * it is not there yet (migration 0113 seeds it; this covers a deleted row).
  * Inside the transaction only: no read through `db` here.
  */
-async function ensureCaseStudy(tx: Parameters<Parameters<typeof db.transaction>[0]>[0], email: string) {
+async function ensureCaseStudy(tx: Tx, email: string) {
   const [row] = await tx.select({ key: caseStudies.key }).from(caseStudies).where(eq(caseStudies.key, IMAGE_STUDIO_KEY)).limit(1);
   if (row) return;
   const settings = imageStudioDefaults();

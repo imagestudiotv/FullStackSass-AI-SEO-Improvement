@@ -6,11 +6,12 @@ import { cache } from "react";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { caseStudies, caseStudyUpdates } from "@/lib/db/schema";
 import { localePath, type Locale } from "@/lib/i18n/config";
-import { CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
+import { CASE_STUDY_PATH, type CaseStudyReportNumbers } from "@/lib/marketing/case-study-image-studio";
 
 import { readCopy, type CaseStudyCopyChanges } from "./image-studio-copy";
 import { imageStudioDefaults } from "./image-studio-defaults";
 import { IMAGE_STUDIO_KEY, inLocale, type CaseStudySettings, type ImageStudioStory, type MonthlyUpdate } from "./image-studio-fields";
+import { readReport } from "./image-studio-report";
 
 /**
  * Reads the editable parts of the Image Studio case study (image-studio-
@@ -61,21 +62,31 @@ export async function readImageStudioSettings(): Promise<CaseStudySettings> {
 }
 
 /**
- * The page text changed in Admin -> Image Studio -> Page text (Daniel,
- * 2026-12-11; image-studio-copy.ts), per language: none before migration
- * 0116 or without a database - the page shows the text written in code.
+ * case_studies.copy as it is stored: the page text by language, and the
+ * search report under its own key. Nothing before migration 0116 or without
+ * a database - the page shows the text and numbers written in code.
  */
-export const readImageStudioCopy = cache(async (): Promise<CaseStudyCopyChanges> => {
+const readStoredCopy = cache(async (): Promise<unknown> => {
   if (!isDatabaseConfigured()) return {};
   try {
     const [row] = await db.select({ copy: caseStudies.copy }).from(caseStudies).where(eq(caseStudies.key, IMAGE_STUDIO_KEY)).limit(1);
-    return readCopy(row?.copy);
+    return row?.copy;
   } catch (error) {
     if (!isMissingSchema(error)) throw error;
     console.warn("[case-study] case_studies.copy does not exist yet (migration 0116): showing the page text written in code");
     return {};
   }
 });
+
+/** The page text changed in Admin -> Image Studio -> Page text (image-studio-copy.ts), per language. */
+export async function readImageStudioCopy(): Promise<CaseStudyCopyChanges> {
+  return readCopy(await readStoredCopy());
+}
+
+/** The search report saved in Admin -> Image Studio -> Search report (image-studio-report.ts), or the one written in code. */
+export async function readImageStudioReport(): Promise<CaseStudyReportNumbers> {
+  return readReport(await readStoredCopy());
+}
 
 /** The monthly updates, newest month first; drafts only when asked (the admin editor and preview). */
 export async function readImageStudioUpdates({ drafts = false }: { drafts?: boolean } = {}): Promise<MonthlyUpdate[]> {
@@ -95,8 +106,13 @@ export async function readImageStudioUpdates({ drafts = false }: { drafts?: bool
 
 /** The public page's data: published updates only. Once per request. */
 export const readImageStudioStory = cache(async (): Promise<ImageStudioStory> => {
-  const [settings, updates, copy] = await Promise.all([readImageStudioSettings(), readImageStudioUpdates(), readImageStudioCopy()]);
-  return { settings, updates, copy };
+  const [settings, updates, copy, report] = await Promise.all([
+    readImageStudioSettings(),
+    readImageStudioUpdates(),
+    readImageStudioCopy(),
+    readImageStudioReport(),
+  ]);
+  return { settings, updates, copy, report };
 });
 
 /** The homepage's Image Studio card, in one language (getImageStudioCard). */

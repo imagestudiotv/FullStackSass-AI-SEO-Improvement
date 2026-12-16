@@ -1,12 +1,14 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { WEBSITE_CREATION_PATH } from "@/lib/config/site";
 import { finalCtaCopy } from "@/lib/i18n/home/final-cta";
-import { heroCopy } from "@/lib/i18n/home/hero";
+import { heroCopy, type HeroCopy } from "@/lib/i18n/home/hero";
+import { TOOL_ANCHORS } from "@/lib/marketing/product-tools";
 import { HeroForm } from "../hero-form";
 import { HeroMotion } from "../hero-motion";
-import { rich } from "../text";
 import type { SectionProps } from "../types";
+import { HeroTitle } from "./hero-title";
 import styles from "./hero.module.css";
 
 /** The design's class names, hyphens and all, mapped to the module's. */
@@ -18,11 +20,34 @@ const c = (names: string) =>
 
 const TITLE_ID = "home-hero-title";
 
+/** Where the summary's links go (the design's pages; "social posts" to that tool on /features). */
+const SUMMARY_PATHS: Record<keyof HeroCopy["hero"]["summaryLinks"], string> = {
+  aiVisibility: "/rank-on-chatgpt",
+  keywords: "/ai-blog-writer",
+  seoContent: "/ai-blog-writer",
+  socialPosts: `/features#${TOOL_ANCHORS.social}`,
+  backlinks: "/backlinks",
+};
+
+/** The summary, each {name} in it as a link to that tool's page. */
+function summaryWithLinks({ summary, summaryLinks }: HeroCopy["hero"], href: SectionProps["href"]): ReactNode[] {
+  return summary.split(/\{(\w+)\}/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const name = part as keyof typeof SUMMARY_PATHS;
+    return (
+      <Link key={name} prefetch={false} href={href(SUMMARY_PATHS[name])}>
+        {summaryLinks[name]}
+      </Link>
+    );
+  });
+}
+
 /**
  * The hero, step-34 design (client 2026-12-08,
  * repget-step-34-graphite-backlink.html, ticket points 3 and 5): a small
- * positioning line, the two-line title (ONE heading) and the summary above
- * the website field. The field and everything under it are the 2026-11-03
+ * positioning line, the title (ONE heading, hero-title.tsx) and the summary
+ * above the website field; the title and the summary are the client's of
+ * 2026-12-16 (homepage-hero.html). The field and everything under it are the 2026-11-03
  * design's (`rgx-hero`) and behave as before.
  *
  * The channel tiles (_home/hero-motion.tsx): the hero and the platform ribbon
@@ -47,11 +72,10 @@ export function Hero({ locale, href, children }: SectionProps & { children?: Rea
 
           <div className={c("rgx-hero-content")} data-hero-content="">
             <p className={c("rgx-positioning")}>{t.positioning}</p>
-            <h1 id={TITLE_ID} className={c("rgx-title")}>
-              {/* The space keeps the two lines apart for a screen reader. */}
-              <span className={c("rgx-line")}>{t.lineOne}</span> <span className={c("rgx-line")}>{rich(t.lineTwo)}</span>
-            </h1>
-            <p className={c("rgx-description")}>{rich(t.summary)}</p>
+            <HeroTitle id={TITLE_ID} copy={t.title} />
+            <p className={c("rgx-description")}>
+              {summaryWithLinks(t, href)} <span className={c("rgx-description-end")}>{t.summaryEnd}</span>
+            </p>
 
             <HeroForm
               strings={{
