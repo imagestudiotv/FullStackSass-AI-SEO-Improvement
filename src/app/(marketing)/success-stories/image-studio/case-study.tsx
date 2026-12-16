@@ -1,36 +1,49 @@
-import { ArrowRight, ExternalLink } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 
-import { Button } from "@/components/ui/button";
-import { BLOG_CHROME, homePath } from "@/lib/blog/locale";
+import { BlogYouTube } from "@/components/blog-blocks/blog-youtube";
+import { homePath } from "@/lib/blog/locale";
 import { jsonLdScript } from "@/lib/blog/shared";
+import { YOUTUBE_WORDS, youTubePoster } from "@/lib/blog/youtube";
+import { profilePath } from "@/lib/club/links";
 import { CASE_STUDY_UPDATES_COPY } from "@/lib/i18n/case-study-updates";
 import { DEFAULT_LOCALE, localePath, type Locale } from "@/lib/i18n/config";
-import { format, formatDate, formatNumber } from "@/lib/i18n/format";
+import { format, formatDate, formatNumber, intlTag } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
-import { CASE_STUDY_COPY, CASE_STUDY_PATH, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
+import { CASE_STUDY_COPY, CASE_STUDY_PATH, caseStudyReport, IMAGE_STUDIO, type CaseStudyCopy } from "@/lib/marketing/case-study-image-studio";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { siteUrl } from "@/lib/site-url";
-import { withCopy, type LocaleCopy } from "@/lib/success-stories/image-studio-copy";
-import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
-import { fallbackLang, inLocale, paragraphs, type ImageStudioStory } from "@/lib/success-stories/image-studio-fields";
 import { breadcrumbList, organizationRef } from "@/lib/structured-data";
+import { withCopy, type LocaleCopy } from "@/lib/success-stories/image-studio-copy";
+import { imageStudioDefaults, placeFigures, type OctoberFigure } from "@/lib/success-stories/image-studio-defaults";
+import { fallbackLang, inLocale, paragraphs, type ImageStudioStory, type MonthlyUpdate } from "@/lib/success-stories/image-studio-fields";
 import { cn } from "@/lib/utils";
+
+import styles from "./case-study.module.css";
+import { InlineText, plainText } from "./inline-text";
+import { StoryLink } from "./story-link";
 
 /**
  * The Image Studio case study, in every language (lib/marketing/
  * case-study-image-studio.ts holds the numbers and the words): /success-stories/
  * image-studio and /it/success-stories/image-studio and the rest render this.
  *
- * The October reading - the starting point, the work, the chart - is drawn
- * from IMAGE_STUDIO. What the owner edits in Admin -> Success stories ->
- * Image Studio (lib/success-stories/image-studio-fields.ts; client,
- * 2026-12-08) comes in as `story`: the headline figures, the "updated" and
- * "next update" dates, and the monthly updates, newest first, under the
- * figures. Without it (tests, a build without a database) the page is the
- * October one (image-studio-defaults.ts).
+ * The client's design of 2026-12-16: the business card, the performance
+ * report, then the story beside its menu. The latest 28-day report and every
+ * figure worked out from it come from IMAGE_STUDIO.report (caseStudyReport);
+ * the October reading - the starting point, the work, the weekly chart, the
+ * owner's words - is kept whole under "Original report and published content".
+ *
+ * What the owner edits in Admin -> Success stories -> Image Studio
+ * (lib/success-stories/image-studio-fields.ts; client, 2026-12-08) comes in as
+ * `story`: the headline figures (placeFigures says where each one goes), the
+ * "updated" and "next update" dates, the monthly updates, which join the
+ * growth journal, and the page's text. Without it (tests, a build without a
+ * database) the page shows what is written in code.
+ *
+ * Readable without JavaScript: the before/after tabs are radio buttons, and
+ * the questions and the original report are native <details>.
  */
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -53,6 +66,8 @@ export function dates(locale: Locale) {
     /** The chart's labels, on two lines: "5" over "Oct". */
     day: (iso: string) => formatDate(utc(iso), locale, { day: "numeric", timeZone: "UTC" }),
     month: (iso: string) => formatDate(utc(iso), locale, { month: "short", timeZone: "UTC" }),
+    /** October 2026 */
+    monthYear: (iso: string) => formatDate(utc(iso), locale, { month: "long", year: "numeric", timeZone: "UTC" }),
   };
 }
 
@@ -101,44 +116,86 @@ export function caseStudyMetadata(locale: Locale, changes?: LocaleCopy): Metadat
   };
 }
 
+/** The design's arrow after a link's words: decoration. */
+const Arrow = ({ down = false }: { down?: boolean }) => <span aria-hidden="true"> {down ? "↓" : "↗"}</span>;
+
+const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+const later = (a: string, b: string) => (a > b ? a : b);
+
+/** Numbers in the page's language: 665 · 56.8K · 2.34× · 134% · +134%. */
+function numbers(locale: Locale) {
+  const tag = intlTag(locale);
+  return {
+    n: (value: number) => formatNumber(value, locale),
+    // British English writes "56.8k"; the design's is the usual "56.8K".
+    compact: (value: number) => value.toLocaleString(locale === "en" ? "en-US" : tag, { notation: "compact", maximumFractionDigits: 1 }),
+    times: (value: number) => `${value.toLocaleString(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`,
+    percent: (value: number, digits = 0) => value.toLocaleString(tag, { style: "percent", maximumFractionDigits: digits }),
+    plus: (value: number) => value.toLocaleString(tag, { style: "percent", maximumFractionDigits: 0, signDisplay: "always" }),
+  };
+}
+
 export function CaseStudyPage({
   locale,
   story,
   preview = false,
 }: {
   locale: Locale;
-  /** From the database (lib/success-stories/image-studio-read.ts); none: the October page. */
+  /** From the database (lib/success-stories/image-studio-read.ts); none: the page as written in code. */
   story?: ImageStudioStory;
   /** The admin preview: draft updates are shown, marked as drafts. */
   preview?: boolean;
 }) {
   // The text written in code, with what the owner changed in the admin on top (Daniel, 2026-12-11).
   const c = withCopy(CASE_STUDY_COPY[locale], story?.copy?.[locale]);
+  const st = c.story;
   const u = CASE_STUDY_UPDATES_COPY[locale];
+  const t = getMessages(locale);
+  const newTab = t.home.opensInNewTab;
+  const d = dates(locale);
+  const { n, compact, times, percent, plus } = numbers(locale);
+  const s = IMAGE_STUDIO;
+  const report = caseStudyReport();
+  const days = s.report.days;
+  const month = d.monthYear(s.started);
+
   const settings = story?.settings ?? imageStudioDefaults();
   const updates = (story?.updates ?? []).filter((update) => preview || update.published);
   // "What comes next" is the October plan ("On 1 November, the first full month..."): once a month has been reported, it is out of date.
   const reported = (story?.updates ?? []).some((update) => update.published);
-  const monthName = (month: string) => formatDate(utc(`${month}-01`), locale, { month: "long", year: "numeric", timeZone: "UTC" });
-  const t = getMessages(locale);
-  const d = dates(locale);
-  const n = (value: number) => formatNumber(value, locale);
-  const s = IMAGE_STUDIO;
-  const chart = clicksChart();
-  const live = s.liveArticles.length;
-  const scheduled = s.writtenArticles - live;
-  const lastWeek = s.weeks[s.weeks.length - 1];
-  // The first two to go live, in date order.
-  const [first, second] = [...s.liveArticles].sort((a, b) => a.live.localeCompare(b.live));
-  // Many weeks make narrow columns: on a phone, only the highlighted weeks keep their value (the table has all).
-  const crowded = chart.bars.length > 12;
-  // The articles' titles are English, as on imagestudio.com.
-  const titleLang = locale === DEFAULT_LOCALE ? undefined : "en";
+  const placed = placeFigures(settings);
+  // Never older than the report on the page, whatever the admin's date says.
+  const updatedOn = later(settings.updatedOn, s.report.published);
+  const nextUpdate = settings.nextUpdate && settings.nextUpdate > updatedOn ? settings.nextUpdate : null;
+  const updatedLine = nextUpdate
+    ? format(c.updated, { date: d.long(updatedOn), next: d.long(nextUpdate) })
+    : format(u.updatedOnly, { date: d.long(updatedOn) });
+
+  const facts = {
+    live: n(s.liveArticles.length),
+    planned: n(s.dayOne.plannedArticles),
+    written: n(s.writtenArticles),
+    keywords: n(s.dayOne.keywords),
+    questions: n(s.aiQuestions),
+    checks: n(s.aiChecks),
+    from: d.dayMonth(s.baselineFrom),
+    to: d.long(s.baselineTo),
+    weekClicks: n(s.baseline.clicks),
+    weekImpressions: n(s.baseline.impressions),
+    clicksUp: percent(report.clicks.increase),
+    impressionsUp: percent(report.impressions.increase),
+    updated: d.long(updatedOn),
+    next: nextUpdate ? d.long(nextUpdate) : "",
+  };
+  const faq = c.faq
+    // With no next update set, a question about its date has no answer.
+    .filter((item) => nextUpdate || !`${item.q} ${item.a}`.includes("{next}"))
+    .map((item) => ({ q: format(item.q, facts), a: format(item.a, facts) }));
 
   const site = siteUrl();
   const path = localePath(locale, CASE_STUDY_PATH);
+  const signUp = localePath(locale, "/sign-up");
   const trail = [
-    { name: BLOG_CHROME[locale].home, path: homePath(locale) },
     { name: t.successStories.eyebrow, path: localePath(locale, "/success-stories") },
     { name: "Image Studio", path },
   ];
@@ -146,397 +203,459 @@ export function CaseStudyPage({
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      headline: c.title,
+      headline: `${st.heroTitle} ${st.heroAccent}`,
+      alternativeHeadline: c.title,
       description: c.metaDescription,
+      image: { "@type": "ImageObject", url: `${site}${s.banner.src}`, width: s.banner.width, height: s.banner.height },
       inLanguage: locale,
       url: `${site}${path}`,
       mainEntityOfPage: `${site}${path}`,
       datePublished: s.published,
-      dateModified: settings.updatedOn,
+      dateModified: updatedOn,
       author: organizationRef(site),
       publisher: organizationRef(site),
       // With its logo, the one the testimonials show (Ahrefs, 2026-12-08: an Organization with no logo).
       about: { "@type": "Organization", name: "Image Studio", url: s.site, logo: { "@type": "ImageObject", url: `${site}${IMAGE_STUDIO_LOGO}`, width: 128, height: 128 } },
     },
     breadcrumbList(site, trail),
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: faq.map((item) => ({ "@type": "Question", name: item.q, acceptedAnswer: { "@type": "Answer", text: plainText(item.a) } })),
+    },
+    // Google needs the upload date: no video data until it is known (IMAGE_STUDIO.video).
+    ...(s.video.uploadDate
+      ? [
+          {
+            "@context": "https://schema.org",
+            "@type": "VideoObject",
+            name: st.videoName,
+            description: st.videoText,
+            thumbnailUrl: youTubePoster(s.video.id),
+            uploadDate: s.video.uploadDate,
+            embedUrl: `https://www.youtube-nocookie.com/embed/${s.video.id}`,
+          },
+        ]
+      : []),
   ];
 
-  const figures = settings.figures.map((figure) => ({ value: figure.value, label: inLocale(figure.label, locale), lang: fallbackLang(figure.label, locale) }));
+  const menu = [
+    { to: "results", number: "01", words: st.menu.results },
+    { to: "video", number: "02", words: st.menu.video },
+    { to: "business", number: null, words: st.menu.business },
+    { to: "strategy", number: "03", words: st.menu.strategy },
+    { to: "journal", number: "04", words: st.menu.journal },
+    { to: "evidence", number: "05", words: st.menu.evidence },
+    { to: "faq", number: "06", words: st.menu.faq },
+  ];
+
+  const compared = [
+    { key: "clicks", figures: report.clicks, panel: styles.panelClicks },
+    { key: "impressions", figures: report.impressions, panel: styles.panelImpressions },
+  ];
+
+  const strategy: { step: "audit" | "research" | "plan" | "create" | "monitor"; value: string }[] = [
+    { step: "audit", value: `${n(s.audit.score)}/${n(100)}` },
+    { step: "research", value: placed.october.keywords ?? n(s.dayOne.keywords) },
+    { step: "plan", value: placed.october.planned ?? n(s.plannedArticles) },
+    { step: "create", value: placed.october.written ?? n(s.writtenArticles) },
+    { step: "monitor", value: placed.october.ai ?? n(s.aiQuestions) },
+  ];
+
+  // The journal after October: the months the owner wrote about and the latest report, oldest first.
+  const months: { month: string; update: MonthlyUpdate | null }[] = updates.map((update) => ({ month: update.month, update }));
+  if (!months.some((entry) => entry.month === s.report.month)) months.push({ month: s.report.month, update: null });
+  months.sort((a, b) => a.month.localeCompare(b.month));
 
   return (
-    <div className="px-4 py-14 sm:py-16">
+    <div className={styles.page}>
       <script
         type="application/ld+json"
-        // Built from constants here, but escaped like every blog page's.
+        // Our own constants and the admin's text, escaped like every blog page's.
         dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }}
       />
-      <article className="mx-auto flex max-w-3xl flex-col gap-14">
-        <header className="flex flex-col gap-5">
-          <nav aria-label={t.app.editor.breadcrumbLabel} className="flex flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
-            {trail.slice(0, -1).map((step) => (
-              <span key={step.path} className="flex items-center gap-1.5">
-                <Link href={step.path} className="text-primary hover:underline">
-                  {step.name}
+
+      <section id="business" tabIndex={-1} aria-label={st.businessEyebrow} className={styles.opening}>
+        <div className={styles.wrap}>
+          <div className={styles.business}>
+            <div className={styles.banner}>
+              {/* One compressed file of ours at the size it is shown: next/image would add a server round trip for nothing. */}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={s.banner.src} alt={st.bannerAlt} width={s.banner.width} height={s.banner.height} fetchPriority="high" decoding="async" />
+              {/* The studio's wordmark; its name follows as text. */}
+              <div className={styles.wordmark} aria-hidden="true">
+                IMAGE<b>STUDIO</b>
+                <small>PHOTOGRAPHY &amp; FILM</small>
+              </div>
+              <span className={styles.location}>{st.location}</span>
+            </div>
+            <div>
+              <p className={styles.eyebrow}>01 / {st.businessEyebrow}</p>
+              <p className={styles.businessName}>Image Studio</p>
+              <p className={styles.businessText}>{st.businessText}</p>
+              <div className={styles.businessLinks}>
+                <a className={styles.website} href={s.site} target="_blank" rel="noopener">
+                  {st.visitWebsite}
+                  <Arrow />
+                  <span className="sr-only"> {newTab}</span>
+                </a>
+                <Link prefetch={false} className={styles.profile} href={profilePath(locale, s.networkHandle)}>
+                  {st.businessProfile}
+                  <Arrow />
                 </Link>
-                <span aria-hidden="true">/</span>
-              </span>
-            ))}
-            <span className="text-foreground">Image Studio</span>
-          </nav>
-          <p className="text-xs font-semibold tracking-[0.14em] text-primary uppercase">{format(c.eyebrow, { date: d.long(s.started) })}</p>
-          <h1 className="text-3xl font-semibold tracking-tight text-balance sm:text-4xl">{c.title}</h1>
-          <p className="text-lg text-pretty text-muted-foreground">{c.lede}</p>
-          <p className="text-sm text-muted-foreground">
-            {settings.nextUpdate
-              ? format(c.updated, { date: d.long(settings.updatedOn), next: d.long(settings.nextUpdate) })
-              : format(u.updatedOnly, { date: d.long(settings.updatedOn) })}
-          </p>
-        </header>
-
-        <section>
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
-            {figures.map((figure, index) => (
-              <div key={index} className="flex flex-col-reverse gap-1 bg-background p-4">
-                <dt lang={figure.lang} className="text-sm text-muted-foreground">
-                  {figure.label}
-                </dt>
-                <dd className="font-mono text-2xl font-medium tracking-tight tabular-nums">{figure.value}</dd>
               </div>
-            ))}
-          </dl>
-        </section>
-
-        {updates.length > 0 ? (
-          <section aria-labelledby="updates" className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1">
-              <h2 id="updates" className="text-2xl font-semibold tracking-tight">
-                {u.title}
-              </h2>
-              <p className="text-muted-foreground">{u.intro}</p>
             </div>
-            <ol className="flex flex-col border-l-2 border-border">
-              {updates.map((update) => {
-                const month = monthName(update.month);
-                return (
-                  <Step
-                    key={update.id}
-                    when={month}
-                    title={inLocale(update.title, locale)}
-                    titleLang={fallbackLang(update.title, locale)}
-                    draft={preview && !update.published}
-                    data={update.month}
-                  >
-                    <div lang={fallbackLang(update.body, locale)} className="flex flex-col gap-2">
-                      {paragraphs(inLocale(update.body, locale)).map((paragraph, index) => (
-                        <p key={index} className="whitespace-pre-line text-pretty">
-                          {paragraph}
-                        </p>
-                      ))}
-                    </div>
-                    {update.figures.length > 0 ? (
-                      <dl aria-label={format(u.figuresLabel, { month })} className="mt-3 grid gap-3 sm:grid-cols-3">
-                        {update.figures.map((figure, index) => (
-                          <div key={index} className="flex flex-col-reverse gap-0.5 border-t-2 border-foreground pt-2">
-                            <dt lang={fallbackLang(figure.label, locale)} className="text-sm text-muted-foreground">
-                              {inLocale(figure.label, locale)}
-                            </dt>
-                            <dd className="font-mono text-xl text-foreground tabular-nums">{figure.value}</dd>
-                          </div>
-                        ))}
-                      </dl>
-                    ) : null}
-                  </Step>
-                );
-              })}
-            </ol>
-          </section>
-        ) : null}
-
-        <section aria-labelledby="client" className="flex flex-col gap-4">
-          <h2 id="client" className="text-2xl font-semibold tracking-tight">
-            {c.clientTitle}
-          </h2>
-          <div className="grid gap-6 sm:grid-cols-2">
-            <div className="flex flex-col gap-3 text-pretty">
-              {c.client.map((paragraph) => (
-                <p key={paragraph}>{paragraph}</p>
+            <dl className={styles.facts}>
+              {[
+                { label: st.industryLabel, value: st.industry },
+                { label: st.journeyLabel, value: capital(format(st.journey, { month })) },
+                { label: st.platformLabel, value: s.platform },
+              ].map((fact) => (
+                <div key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.value}</dd>
+                </div>
               ))}
-            </div>
-            <dl className="flex flex-col gap-3 text-sm">
-              <div>
-                <dt className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{c.servicesLabel}</dt>
-                <dd className="mt-1">{c.services}</dd>
-              </div>
-              <div>
-                <dt className="text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{c.buyersLabel}</dt>
-                <dd className="mt-1">{c.buyers}</dd>
-              </div>
             </dl>
           </div>
-        </section>
+        </div>
+      </section>
 
-        <section aria-labelledby="start" className="flex flex-col gap-4">
-          <h2 id="start" className="text-2xl font-semibold tracking-tight">
-            {c.startTitle}
-          </h2>
-          <p>{format(c.startIntro, { from: d.dayMonth(s.baselineFrom), to: d.long(s.baselineTo) })}</p>
-          <dl className="grid gap-3 sm:grid-cols-3">
-            {[
-              { value: n(s.baseline.clicks), label: c.baseline.clicks },
-              { value: n(s.baseline.impressions), label: c.baseline.impressions },
-              { value: n(s.baseline.position), label: c.baseline.position },
-            ].map((stat) => (
-              <div key={stat.label} className="flex flex-col-reverse gap-0.5 border-t-2 border-foreground pt-2">
-                <dt className="text-sm text-muted-foreground">{stat.label}</dt>
-                <dd className="font-mono text-xl tabular-nums">≈ {stat.value}</dd>
+      <header className={styles.hero}>
+        <div className={styles.wrap}>
+          <nav aria-label={t.app.editor.breadcrumbLabel} className={styles.crumb}>
+            <Link href={trail[0].path}>{trail[0].name}</Link>
+            <span aria-hidden="true"> / </span>
+            <span aria-current="page">Image Studio</span>
+          </nav>
+          <div className={styles.heroGrid}>
+            <div>
+              <p className={styles.eyebrow}>{st.heroEyebrow}</p>
+              <h1>
+                {st.heroTitle} <em>{st.heroAccent}</em>
+              </h1>
+              <p className={styles.lead}>{st.heroText}</p>
+              <div className={styles.actions}>
+                <StoryLink to="results" className={styles.btn}>
+                  {st.explore}
+                  <Arrow down />
+                </StoryLink>
+                <a className={styles.textLink} href={s.site} target="_blank" rel="noopener">
+                  {st.visitStudio}
+                  <Arrow />
+                  <span className="sr-only"> {newTab}</span>
+                </a>
               </div>
-            ))}
-          </dl>
-          <p>{format(c.auditIntro, { date: d.long(s.started), score: n(s.audit.score), pages: n(s.audit.pagesRead) })}</p>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5">
-            {c.auditFindings.map((finding) => (
-              <li key={finding}>
-                {format(finding, {
-                  noindex: n(s.audit.noindex),
-                  titles: n(s.audit.longTitles),
-                  thin: n(s.audit.thinPages),
-                  minor: n(s.audit.minor),
-                })}
-              </li>
-            ))}
-          </ul>
-          <p>{format(c.aiStart, { questions: n(s.aiQuestions), checks: n(s.aiChecks), from: d.dayMonth(s.started), to: d.long(s.aiTo) })}</p>
-        </section>
-
-        <section aria-labelledby="done" className="flex flex-col gap-4">
-          <h2 id="done" className="text-2xl font-semibold tracking-tight">
-            {c.doneTitle}
-          </h2>
-          <ol className="flex flex-col border-l-2 border-border">
-            <Step when={format(c.steps.plan.when, { date: d.short(s.started) })} title={c.steps.plan.title}>
-              <p>{format(c.steps.plan.body, { keywords: n(s.dayOne.keywords), planned: n(s.dayOne.plannedArticles) })}</p>
-            </Step>
-            <Step
-              when={format(c.steps.articles.when, { from: d.short(s.started), to: d.short(s.writtenTo) })}
-              title={format(c.steps.articles.title, { written: n(s.writtenArticles) })}
-            >
-              <p>{format(c.steps.articles.body, { words: n(s.averageWords), live: n(live) })}</p>
-              <ul className="mt-1.5 flex flex-col gap-1">
-                {s.liveArticles.map((article) => (
-                  <li key={article.url}>
-                    <a href={article.url} target="_blank" rel="noopener" className="text-primary underline-offset-4 hover:underline">
-                      <span lang={titleLang}>{article.title}</span>
-                      <span className="sr-only"> {t.home.opensInNewTab}</span>
-                    </a>{" "}
-                    <span className="text-muted-foreground">({d.short(article.live)})</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-1.5">{format(c.steps.articles.rest, { scheduled: n(scheduled) })}</p>
-            </Step>
-            <Step when={format(c.steps.ai.when, { date: d.short(s.started) })} title={c.steps.ai.title}>
-              <p>{format(c.steps.ai.body, { questions: n(s.aiQuestions) })}</p>
-            </Step>
-          </ol>
-        </section>
-
-        <section aria-labelledby="results" className="flex flex-col gap-4">
-          <h2 id="results" className="text-2xl font-semibold tracking-tight">
-            {c.resultsTitle}
-          </h2>
-          <figure className="flex flex-col gap-3">
-            <h3 className="font-semibold">{c.chartTitle}</h3>
-            {/* The bars as one image for screen readers; the table under "Show the numbers" has every value. */}
-            <div
-              role="img"
-              aria-label={format(c.chartLabel, {
-                from: d.dayMonth(s.weeks[0].start),
-                to: d.long(chart.end),
-                min: n(chart.min),
-                max: n(chart.max),
-                last: n(lastWeek.clicks),
-                lastWeek: d.dayMonth(lastWeek.start),
-              })}
-              className="flex flex-col gap-1.5"
-            >
-            <div aria-hidden="true" className="relative ml-9 h-56 border-b border-foreground">
-              {chart.ticks.map((tick) => (
-                <div key={tick} className="absolute inset-x-0 border-t border-dashed border-border" style={{ bottom: `${(tick / chart.axisMax) * 100}%` }}>
-                  <span className="absolute -left-9 -top-2 w-7 text-right font-mono text-[0.7rem] text-muted-foreground">{n(tick)}</span>
-                </div>
-              ))}
-              {chart.startAt !== null ? (
-                // Behind the bars, so their values stay readable.
-                <div className="absolute inset-y-0 border-l-2 border-dashed border-primary" style={{ left: `${chart.startAt}%` }}>
-                  <span className="absolute right-1.5 -top-0.5 bg-background px-1 text-[0.7rem] font-semibold whitespace-nowrap text-primary">
-                    {format(c.startMarker, { date: d.short(s.started) })}
-                  </span>
-                </div>
-              ) : null}
-              <div className="absolute inset-0 grid items-end" style={{ gridTemplateColumns: `repeat(${chart.bars.length}, minmax(0, 1fr))` }}>
-                {chart.bars.map((bar) => (
-                  <div
-                    key={bar.start}
-                    data-week={bar.start}
-                    className={cn("relative mx-[18%] rounded-t-sm", bar.after ? "bg-primary" : "bg-muted-foreground/30")}
-                    style={{ height: `${bar.height}%` }}
-                  >
-                    <b
-                      className={cn(
-                        "absolute bottom-full left-1/2 mb-0.5 -translate-x-1/2 bg-background px-0.5 font-mono text-[0.7rem] font-medium whitespace-nowrap",
-                        bar.after ? "text-primary" : "text-muted-foreground",
-                        crowded && !bar.after && "max-sm:hidden",
-                      )}
-                    >
-                      {n(bar.clicks)}
-                    </b>
-                  </div>
-                ))}
+              <p className={styles.note}>{format(st.heroNote, { month })}</p>
+            </div>
+            <div className={styles.proof}>
+              <div className={styles.proofTop}>
+                <span>{st.reportLabel}</span>
+                <span className={styles.tag}>{st.ongoing}</span>
               </div>
+              <p className={styles.heroNumber}>{times(report.clicks.multiple)}</p>
+              <p className={styles.proofLabel}>{st.moreClicks}</p>
+              <div className={styles.miniChart}>
+                <div>
+                  <i style={{ height: `${report.clicks.share.toFixed(1)}%` }} />
+                  <small>{st.baseline}</small>
+                </div>
+                <div>
+                  <i style={{ height: "100%" }} />
+                  <small>{st.latest}</small>
+                </div>
+              </div>
+              <dl className={styles.proofMetrics}>
+                <div>
+                  <dt>{st.clicks}</dt>
+                  <dd>{plus(report.clicks.increase)}</dd>
+                </div>
+                <div>
+                  <dt>{st.impressions}</dt>
+                  <dd>{plus(report.impressions.increase)}</dd>
+                </div>
+              </dl>
+              <p className={styles.note}>
+                {format(st.reportSource, { days })}
+                <br />
+                {format(st.reportPublished, { date: d.long(s.report.published) })}
+              </p>
             </div>
-            <div
-              aria-hidden="true"
-              className="ml-9 grid text-center font-mono text-[0.68rem] leading-tight text-muted-foreground"
-              style={{ gridTemplateColumns: `repeat(${chart.bars.length}, minmax(0, 1fr))` }}
-            >
-              {chart.bars.map((bar) => (
-                <span key={bar.start}>
-                  {d.day(bar.start)}
-                  <br />
-                  {bar.newMonth ? d.month(bar.start) : " "}
-                </span>
-              ))}
-            </div>
-            </div>
-            <figcaption className="text-sm text-muted-foreground">{format(c.chartCaption, { date: d.long(s.dataTo) })}</figcaption>
-          </figure>
-          <details className="rounded-lg border px-4 py-2.5">
-            <summary className="cursor-pointer text-sm font-medium">{c.showNumbers}</summary>
-            <div className="mt-2 overflow-x-auto">
-              <table className="w-full text-sm tabular-nums">
-                <thead>
-                  <tr className="border-b text-muted-foreground">
-                    <th scope="col" className="py-1.5 pr-3 text-left font-medium">
-                      {c.columns.week}
-                    </th>
-                    <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                      {c.columns.clicks}
-                    </th>
-                    <th scope="col" className="px-3 py-1.5 text-right font-medium">
-                      {c.columns.impressions}
-                    </th>
-                    <th scope="col" className="py-1.5 pl-3 text-right font-medium">
-                      {c.columns.position}
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {s.weeks.map((week) => (
-                    <tr key={week.start} className="border-b last:border-0">
-                      <td className="py-1.5 pr-3 whitespace-nowrap">{d.short(week.start)}</td>
-                      <td className="px-3 py-1.5 text-right">{n(week.clicks)}</td>
-                      <td className="px-3 py-1.5 text-right">{n(week.impressions)}</td>
-                      <td className="py-1.5 pl-3 text-right">{n(week.position)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </details>
-          <p className="text-pretty">
-            {format(c.resultsBody, {
-              week: d.dayMonth(lastWeek.start),
-              clicks: n(lastWeek.clicks),
-              position: n(lastWeek.position),
-              before: n(s.baseline.position),
-              first: d.dayMonth(first.live),
-              second: d.dayMonth(second.live),
-              next: d.long(s.nextUpdate),
-            })}
-          </p>
-        </section>
+          </div>
+        </div>
+      </header>
 
-        <section aria-labelledby="quote" className="flex flex-col gap-3">
-          <h2 id="quote" className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
-            {c.quoteLabel}
-          </h2>
-          <figure className="flex flex-col gap-3 border-l-[3px] border-primary pl-5">
-            <blockquote className="text-lg leading-relaxed text-pretty">
-              <p>{format(c.quote, { keywords: n(s.dayOne.keywords), planned: n(s.dayOne.plannedArticles) })}</p>
-            </blockquote>
-            <figcaption className="text-sm text-muted-foreground">{format(c.quoteBy, { name: s.owner })}</figcaption>
-          </figure>
-        </section>
-
-        {reported ? null : (
-          <section aria-labelledby="next" className="flex flex-col gap-4">
-            <h2 id="next" className="text-2xl font-semibold tracking-tight">
-              {c.nextTitle}
-            </h2>
-            <ul className="flex list-disc flex-col gap-1.5 pl-5">
-              {c.next.map((item) => (
-                <li key={item}>{format(item, { scheduled: n(scheduled), next: d.long(s.nextUpdate) })}</li>
+      <div className={cn(styles.wrap, styles.editorial)}>
+        <aside className={styles.aside}>
+          <nav aria-label={st.menuTitle}>
+            <p className={styles.eyebrow} aria-hidden="true">
+              {st.menuTitle}
+            </p>
+            <ul className={styles.menu}>
+              {menu.map((item) => (
+                <li key={item.to}>
+                  <StoryLink to={item.to}>
+                    {item.number ? <span>{item.number}</span> : null}
+                    {item.words}
+                    {item.number ? null : <span aria-hidden="true"> ↑</span>}
+                  </StoryLink>
+                </li>
               ))}
             </ul>
-          </section>
-        )}
-
-        <section aria-labelledby="cta" className="flex flex-col gap-3 rounded-2xl border bg-muted/40 p-6 sm:p-8">
-          <h2 id="cta" className="text-2xl font-semibold tracking-tight text-balance">
-            {c.ctaTitle}
-          </h2>
-          <p className="text-muted-foreground">{c.ctaBody}</p>
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Button asChild>
-              <Link href={localePath(locale, "/audit")}>
-                {c.ctaPrimary}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
-            <Button variant="outline" asChild>
-              <Link href={localePath(locale, "/pricing")}>{c.ctaSecondary}</Link>
-            </Button>
+          </nav>
+          <div className={styles.asideCta}>
+            <b>{st.motto}</b>
+            <p className={styles.text}>{st.menuCta}</p>
+            <Link prefetch={false} className={styles.btn} href={signUp}>
+              {c.ctaPrimary}
+              <Arrow />
+            </Link>
           </div>
-        </section>
+        </aside>
 
-        <section aria-labelledby="faq" className="flex flex-col gap-3">
-          <h2 id="faq" className="text-2xl font-semibold tracking-tight">
-            {c.faqTitle}
-          </h2>
-          {c.faq.map((item) => (
-            <details key={item.q} className="rounded-lg border px-4 py-3">
-              <summary className="cursor-pointer font-medium">{item.q}</summary>
-              <p className="mt-2 text-muted-foreground">{item.a}</p>
+        <article className="min-w-0">
+          <Section id="results" eyebrow={`01 / ${st.resultsEyebrow}`} title={st.resultsTitle} text={format(st.resultsText, { days })} tag={st.resultsTag}>
+            <dl className={styles.four}>
+              {[
+                { label: st.clicks, value: n(report.clicks.latest), up: report.clicks.increase },
+                { label: st.impressions, value: compact(report.impressions.latest), up: report.impressions.increase },
+                { label: st.position, value: n(report.position), up: null },
+                { label: st.ctr, value: percent(report.ctr, 1), up: null },
+              ].map((figure) => (
+                <div key={figure.label}>
+                  <dt>{figure.label}</dt>
+                  <dd className={styles.figure}>{figure.value}</dd>
+                  {figure.up === null ? null : <dd className={styles.up}>↑ {percent(figure.up)}</dd>}
+                </div>
+              ))}
+            </dl>
+            {/* Headline figures the owner added or renamed in Admin. */}
+            {placed.own.length > 0 ? (
+              <dl className={styles.four}>
+                {placed.own.map((figure, index) => (
+                  <div key={index}>
+                    <dt lang={fallbackLang(figure.label, locale)}>{inLocale(figure.label, locale)}</dt>
+                    <dd className={styles.figure}>{figure.value}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : null}
+            <fieldset className={styles.compare}>
+              <legend>
+                <h3>{st.compareTitle}</h3>
+              </legend>
+              <input type="radio" name="case-study-metric" id="metric-clicks" defaultChecked className={cn(styles.metricInput, styles.pickClicks)} />
+              <input type="radio" name="case-study-metric" id="metric-impressions" className={cn(styles.metricInput, styles.pickImpressions)} />
+              <div className={styles.tabs}>
+                <label htmlFor="metric-clicks" className={styles.tabClicks}>
+                  {st.clicks}
+                </label>
+                <label htmlFor="metric-impressions" className={styles.tabImpressions}>
+                  {st.impressions}
+                </label>
+              </div>
+              {compared.map((metric) => (
+                <div key={metric.key} data-metric={metric.key} className={metric.panel}>
+                  <p className={styles.barLabel}>
+                    <span>{st.compareBaseline}</span>
+                    <b>{n(metric.figures.baseline)}</b>
+                  </p>
+                  <div aria-hidden="true" className={styles.bar} style={{ width: `${metric.figures.share.toFixed(1)}%` }} />
+                  <p className={styles.barLabel}>
+                    <span>{format(st.compareLatest, { days })}</span>
+                    <b>{n(metric.figures.latest)}</b>
+                  </p>
+                  <div aria-hidden="true" className={cn(styles.bar, styles.barLatest)} />
+                </div>
+              ))}
+              <p className={styles.note}>{st.compareNote}</p>
+            </fieldset>
+          </Section>
+
+          <Section id="video" eyebrow={`02 / ${st.videoEyebrow}`} title={st.videoTitle}>
+            <p className={styles.note}>{st.videoText}</p>
+            <BlogYouTube
+              video={{ id: s.video.id, start: null }}
+              playLabel={format(YOUTUBE_WORDS[locale].playNamed, { title: st.videoName })}
+              frameTitle={st.videoName}
+              lang={locale}
+              className={styles.video}
+            />
+            <p className={styles.videoLink}>
+              <a href={`https://www.youtube.com/watch?v=${s.video.id}`} target="_blank" rel="noopener">
+                {st.videoLink}
+                <Arrow />
+                <span className="sr-only"> {newTab}</span>
+              </a>
+            </p>
+          </Section>
+
+          <Section id="strategy" eyebrow={`03 / ${st.strategyEyebrow}`} title={st.strategyTitle} text={st.strategyText}>
+            {strategy.map(({ step, value }, index) => (
+              <div key={step} data-step={step} className={styles.feature}>
+                <p className={styles.featureTag}>
+                  0{index + 1} · {st[step].tag}
+                </p>
+                <h3>{st[step].title}</h3>
+                <p className={styles.big}>{value}</p>
+                <p className={styles.featureText}>{st[step].text}</p>
+              </div>
+            ))}
+            <div className={styles.feature}>
+              <p className={styles.featureTag}>{st.motto}</p>
+              <h3>{st.strategyCta}</h3>
+              <Link className={styles.btn} href={homePath(locale)}>
+                {st.strategyLink}
+                <Arrow />
+              </Link>
+            </div>
+          </Section>
+
+          <Section id="journal" eyebrow={`04 / ${st.journalEyebrow}`} title={st.journalTitle}>
+            <div className={styles.two}>
+              <ol className={styles.timeline}>
+                <Event when={d.long(s.started)} title={st.begins.title}>
+                  <p className={styles.text}>{st.begins.text}</p>
+                </Event>
+                <Event when={d.long(s.writtenTo)} title={st.engine.title}>
+                  <p className={styles.text}>{format(st.engine.text, { written: n(s.writtenArticles) })}</p>
+                </Event>
+                {months.map((entry) => (
+                  <MonthEvent
+                    key={entry.month}
+                    month={entry.month}
+                    update={entry.update}
+                    // The month of the latest report: its date, its increase and its line.
+                    report={
+                      entry.month === s.report.month
+                        ? {
+                            when: d.long(s.report.published),
+                            title: st.doubled.title,
+                            figure: plus(report.clicks.increase),
+                            text: format(st.doubled.text, { impressions: percent(report.impressions.increase) }),
+                          }
+                        : null
+                    }
+                    monthName={d.monthYear(`${entry.month}-01`)}
+                    locale={locale}
+                    words={{ more: st.readUpdate, figures: u.figuresLabel, newTab }}
+                  />
+                ))}
+              </ol>
+              <div className={styles.box}>
+                <span className={styles.tag}>{st.latestTag}</span>
+                <h3 className={styles.boxTitle}>{st.latestTitle}</h3>
+                <p className={styles.text}>{st.latestText}</p>
+                <p className={styles.note}>{updatedLine}</p>
+                <StoryLink to="original-report" className={cn(styles.btn, styles.outline)}>
+                  {st.latestLink}
+                  <Arrow down />
+                </StoryLink>
+              </div>
+            </div>
+          </Section>
+
+          <Section id="evidence" eyebrow={`05 / ${st.evidenceEyebrow}`} title={st.evidenceTitle}>
+            <details open className={styles.evidence}>
+              <summary>{st.dataTitle}</summary>
+              <div className={styles.scroll}>
+                <table>
+                  <thead>
+                    <tr>
+                      <th scope="col">{st.dataMetric}</th>
+                      <th scope="col">{st.dataBaseline}</th>
+                      <th scope="col">{st.dataLatest}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <th scope="row">{st.dataClicks}</th>
+                      <td>{n(report.clicks.baseline)}</td>
+                      <td>{n(report.clicks.latest)}</td>
+                    </tr>
+                    <tr>
+                      <th scope="row">{st.dataImpressions}</th>
+                      <td>{n(report.impressions.baseline)}</td>
+                      <td>{n(report.impressions.latest)}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <p className={styles.text}>{format(st.dataNote, { days })}</p>
             </details>
-          ))}
-        </section>
+            <details className={styles.evidence}>
+              <summary>{st.originalTitle}</summary>
+              <OriginalReport locale={locale} c={c} figures={placed.october} reported={reported} newTab={newTab} />
+            </details>
+            <details className={styles.evidence}>
+              <summary>{st.ownershipTitle}</summary>
+              <p className={styles.text}>{st.ownershipText}</p>
+            </details>
+          </Section>
 
-        <footer className="flex flex-col gap-2 border-t pt-6 text-sm text-muted-foreground">
-          <p className="font-medium text-foreground">{c.sourcesTitle}</p>
-          <ul className="flex list-disc flex-col gap-1 pl-5">
-            <li>{format(c.sources[0], { from: d.dayMonth(s.dataFrom), to: d.long(s.dataTo) })}</li>
-            <li>{format(c.sources[1], { date: d.long(s.updated) })}</li>
-          </ul>
-          <p>
-            <a href={s.site} target="_blank" rel="noopener" className="inline-flex items-center gap-1 text-primary underline-offset-4 hover:underline">
-              imagestudio.com
-              <ExternalLink className="size-3.5" aria-hidden="true" />
-              <span className="sr-only">{t.home.opensInNewTab}</span>
-            </a>
-          </p>
-        </footer>
-      </article>
+          <Section id="faq" eyebrow={`06 / ${st.faqEyebrow}`} title={c.faqTitle}>
+            <p className={styles.note}>{st.faqText}</p>
+            <div className={cn(styles.faq, styles.links)}>
+              {faq.map((item) => (
+                <details key={item.q}>
+                  <summary>{item.q}</summary>
+                  <p>
+                    <InlineText text={item.a} locale={locale} newTab={newTab} />
+                  </p>
+                </details>
+              ))}
+            </div>
+          </Section>
+
+          <section aria-labelledby="cta-title" className={styles.ctaSection}>
+            <div className={styles.cta}>
+              <p className={styles.eyebrow}>{st.motto}</p>
+              <h2 id="cta-title">{c.ctaTitle}</h2>
+              <p>{c.ctaBody}</p>
+              <Link prefetch={false} className={styles.btn} href={signUp}>
+                {c.ctaPrimary}
+                <Arrow />
+              </Link>
+              <p className={styles.ctaNote}>{st.ctaNote}</p>
+            </div>
+          </section>
+        </article>
+      </div>
     </div>
   );
 }
 
-/** One dated step of the work (or one monthly update), on the timeline's line. */
-function Step({
+/** One numbered part of the story: its small line, heading and, at the top, its text and tag. */
+function Section({ id, eyebrow, title, text, tag, children }: { id: string; eyebrow: string; title: string; text?: string; tag?: string; children: ReactNode }) {
+  const heading = (
+    <>
+      <p className={styles.eyebrow}>{eyebrow}</p>
+      <h2 id={`${id}-title`}>{title}</h2>
+      {text ? <p className={styles.text}>{text}</p> : null}
+    </>
+  );
+  return (
+    <section id={id} tabIndex={-1} aria-labelledby={`${id}-title`} className={styles.section}>
+      {tag ? (
+        <div className={styles.sectionHead}>
+          <div>{heading}</div>
+          <span className={styles.tag}>{tag}</span>
+        </div>
+      ) : (
+        heading
+      )}
+      {children}
+    </section>
+  );
+}
+
+/** One dated entry of the growth journal. */
+function Event({
   when,
   title,
   titleLang,
   draft = false,
-  data,
+  month,
   children,
 }: {
   when: string;
@@ -545,20 +664,323 @@ function Step({
   /** The admin preview's marker on an update that is not public yet. */
   draft?: boolean;
   /** data-month, for the tests. */
-  data?: string;
+  month?: string;
   children: ReactNode;
 }) {
   return (
-    <li data-month={data} className="relative flex flex-col gap-1 pb-6 pl-6 last:pb-0">
-      <span aria-hidden="true" className="absolute -left-1.75 top-1.5 size-3 rounded-full border-2 border-primary bg-background" />
-      <span className="font-mono text-xs text-primary tabular-nums">
+    <li data-month={month} className={styles.event}>
+      <p className={styles.when}>
         {when}
-        {draft ? <span className="ml-2 rounded-sm bg-warning-soft px-1.5 py-0.5 font-sans font-semibold text-warning">Draft - not on the public page</span> : null}
-      </span>
-      <h3 lang={titleLang} className="font-semibold">
-        {title}
-      </h3>
-      <div className="text-muted-foreground">{children}</div>
+        {draft ? <span className={styles.draft}>Draft - not on the public page</span> : null}
+      </p>
+      <h3 lang={titleLang}>{title}</h3>
+      {children}
     </li>
+  );
+}
+
+/**
+ * A month in the journal: the owner's update, the latest report, or both in
+ * one entry. His own first figure is the large one, else the report's
+ * increase. The report's line, or an update's first paragraph, stays in view;
+ * the rest of a long update opens under it, so the timeline keeps its shape.
+ */
+function MonthEvent({
+  month,
+  update,
+  report,
+  monthName,
+  locale,
+  words,
+}: {
+  month: string;
+  update: MonthlyUpdate | null;
+  report: { when: string; title: string; figure: string; text: string } | null;
+  monthName: string;
+  locale: Locale;
+  words: { more: string; figures: string; newTab: string };
+}) {
+  const title = update ? inLocale(update.title, locale) : (report?.title ?? "");
+  const body = update ? paragraphs(withoutTitle(inLocale(update.body, locale), title)) : [];
+  const shown = report ? [] : body.slice(0, 1);
+  const rest = report ? body : body.slice(1);
+  const bodyLang = update ? fallbackLang(update.body, locale) : undefined;
+  const [first, ...more] = update?.figures ?? [];
+  const written = (list: string[]) =>
+    list.map((paragraph, index) => (
+      <p key={index} className={styles.text}>
+        <InlineText text={paragraph} locale={locale} newTab={words.newTab} />
+      </p>
+    ));
+  return (
+    <Event
+      when={report?.when ?? monthName}
+      title={title}
+      titleLang={update ? fallbackLang(update.title, locale) : undefined}
+      draft={update ? !update.published : false}
+      month={month}
+    >
+      {first ? (
+        <dl className={styles.eventFigure} aria-label={format(words.figures, { month: monthName })}>
+          <div>
+            <dt lang={fallbackLang(first.label, locale)}>{inLocale(first.label, locale)}</dt>
+            <dd className={cn(styles.big, styles.green)}>{first.value}</dd>
+          </div>
+          {more.map((figure, index) => (
+            <div key={index}>
+              <dt lang={fallbackLang(figure.label, locale)}>{inLocale(figure.label, locale)}</dt>
+              <dd>{figure.value}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : report ? (
+        <p className={cn(styles.big, styles.green)}>{report.figure}</p>
+      ) : null}
+      {report ? <p className={styles.text}>{report.text}</p> : null}
+      {shown.length > 0 ? (
+        <div lang={bodyLang} className={styles.links}>
+          {written(shown)}
+        </div>
+      ) : null}
+      {rest.length > 0 ? (
+        <details className={styles.more}>
+          <summary>{words.more}</summary>
+          <div lang={bodyLang} className={styles.links}>
+            {written(rest)}
+          </div>
+        </details>
+      ) : null}
+    </Event>
+  );
+}
+
+/** An update's text without its title, when the text starts with the title again. */
+function withoutTitle(text: string, title: string): string {
+  const [first, ...rest] = text.trim().split("\n");
+  return title && rest.length > 0 && first.trim() === title ? rest.join("\n").trim() : text;
+}
+
+/** The October reading as it was published: the client, the starting point, the work, the weekly chart and the owner's words. */
+function OriginalReport({
+  locale,
+  c,
+  figures,
+  reported,
+  newTab,
+}: {
+  locale: Locale;
+  c: CaseStudyCopy;
+  figures: Partial<Record<OctoberFigure, string>>;
+  /** A month has been published since: the October plan is out of date. */
+  reported: boolean;
+  newTab: string;
+}) {
+  const s = IMAGE_STUDIO;
+  const d = dates(locale);
+  const { n } = numbers(locale);
+  const chart = clicksChart();
+  const live = s.liveArticles.length;
+  const scheduled = s.writtenArticles - live;
+  const lastWeek = s.weeks[s.weeks.length - 1];
+  // The first two to go live, in date order.
+  const [first, second] = [...s.liveArticles].sort((a, b) => a.live.localeCompare(b.live));
+  // The articles' titles are English, as on imagestudio.com.
+  const titleLang = locale === DEFAULT_LOCALE ? undefined : "en";
+  const columns: CSSProperties = { gridTemplateColumns: `repeat(${chart.bars.length}, minmax(0, 1fr))` };
+
+  return (
+    <div id="original-report" tabIndex={-1} className={cn(styles.original, styles.links)}>
+      <p>{format(c.story.originalIntro, { date: d.long(s.published) })}</p>
+      <p className={styles.eyebrow}>{format(c.eyebrow, { date: d.long(s.started) })}</p>
+      <h3>{c.title}</h3>
+      <p>{c.lede}</p>
+
+      <h4>{c.clientTitle}</h4>
+      {c.client.map((paragraph) => (
+        <p key={paragraph}>{paragraph}</p>
+      ))}
+      <dl className={styles.client}>
+        <div>
+          <dt>{c.servicesLabel}</dt>
+          <dd>{c.services}</dd>
+        </div>
+        <div>
+          <dt>{c.buyersLabel}</dt>
+          <dd>{c.buyers}</dd>
+        </div>
+      </dl>
+
+      <h4>{c.startTitle}</h4>
+      <p>{format(c.startIntro, { from: d.dayMonth(s.baselineFrom), to: d.long(s.baselineTo) })}</p>
+      <dl className={styles.baseline}>
+        {[
+          { value: figures.clicks ?? `≈ ${n(s.baseline.clicks)}`, label: c.baseline.clicks },
+          { value: `≈ ${n(s.baseline.impressions)}`, label: c.baseline.impressions },
+          { value: figures.position ?? `≈ ${n(s.baseline.position)}`, label: c.baseline.position },
+        ].map((stat) => (
+          <div key={stat.label}>
+            <dt>{stat.label}</dt>
+            <dd>{stat.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p>{format(c.auditIntro, { date: d.long(s.started), score: n(s.audit.score), pages: n(s.audit.pagesRead) })}</p>
+      <ul className={styles.bullets}>
+        {c.auditFindings.map((finding) => (
+          <li key={finding}>
+            {format(finding, { noindex: n(s.audit.noindex), titles: n(s.audit.longTitles), thin: n(s.audit.thinPages), minor: n(s.audit.minor) })}
+          </li>
+        ))}
+      </ul>
+      <p>{format(c.aiStart, { questions: n(s.aiQuestions), checks: n(s.aiChecks), from: d.dayMonth(s.started), to: d.long(s.aiTo) })}</p>
+
+      <h4>{c.doneTitle}</h4>
+      <ol className={styles.steps}>
+        <li>
+          <p className={styles.when}>{format(c.steps.plan.when, { date: d.short(s.started) })}</p>
+          <h5>{c.steps.plan.title}</h5>
+          <p>{format(c.steps.plan.body, { keywords: n(s.dayOne.keywords), planned: n(s.dayOne.plannedArticles) })}</p>
+        </li>
+        <li>
+          <p className={styles.when}>{format(c.steps.articles.when, { from: d.short(s.started), to: d.short(s.writtenTo) })}</p>
+          <h5>{format(c.steps.articles.title, { written: n(s.writtenArticles) })}</h5>
+          <p>{format(c.steps.articles.body, { words: n(s.averageWords), live: n(live) })}</p>
+          <ul>
+            {s.liveArticles.map((article) => (
+              <li key={article.url}>
+                <a href={article.url} target="_blank" rel="noopener">
+                  <span lang={titleLang}>{article.title}</span>
+                  <span className="sr-only"> {newTab}</span>
+                </a>{" "}
+                ({d.short(article.live)})
+              </li>
+            ))}
+          </ul>
+          <p>{format(c.steps.articles.rest, { scheduled: n(scheduled) })}</p>
+        </li>
+        <li>
+          <p className={styles.when}>{format(c.steps.ai.when, { date: d.short(s.started) })}</p>
+          <h5>{c.steps.ai.title}</h5>
+          <p>{format(c.steps.ai.body, { questions: n(s.aiQuestions) })}</p>
+        </li>
+      </ol>
+
+      <h4>{c.resultsTitle}</h4>
+      <figure className={styles.weeks}>
+        <h5>{c.chartTitle}</h5>
+        {/* The bars as one image for screen readers; the table under "Show the numbers" has every value. */}
+        <div
+          role="img"
+          aria-label={format(c.chartLabel, {
+            from: d.dayMonth(s.weeks[0].start),
+            to: d.long(chart.end),
+            min: n(chart.min),
+            max: n(chart.max),
+            last: n(lastWeek.clicks),
+            lastWeek: d.dayMonth(lastWeek.start),
+          })}
+        >
+          <div aria-hidden="true" className={styles.plot}>
+            {chart.ticks.map((tick) => (
+              <div key={tick} className={styles.tick} style={{ bottom: `${(tick / chart.axisMax) * 100}%` }}>
+                <span>{n(tick)}</span>
+              </div>
+            ))}
+            {chart.startAt !== null ? (
+              // Behind the bars, so their values stay readable.
+              <div className={styles.firstDay} style={{ left: `${chart.startAt}%` }}>
+                <span>{format(c.startMarker, { date: d.short(s.started) })}</span>
+              </div>
+            ) : null}
+            <div className={styles.weekBars} style={columns}>
+              {chart.bars.map((bar) => (
+                <div key={bar.start} data-week={bar.start} className={cn(styles.weekBar, bar.after && styles.weekAfter)} style={{ height: `${bar.height}%` }}>
+                  <b>{n(bar.clicks)}</b>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div aria-hidden="true" data-week-days="" className={styles.weekDays} style={columns}>
+            {chart.bars.map((bar) => (
+              <span key={bar.start}>
+                {d.day(bar.start)}
+                <br />
+                {bar.newMonth ? d.month(bar.start) : " "}
+              </span>
+            ))}
+          </div>
+        </div>
+        <figcaption>{format(c.chartCaption, { date: d.long(s.dataTo) })}</figcaption>
+      </figure>
+      <details className={styles.numbers}>
+        <summary>{c.showNumbers}</summary>
+        <div className={styles.scroll}>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">{c.columns.week}</th>
+                <th scope="col">{c.columns.clicks}</th>
+                <th scope="col">{c.columns.impressions}</th>
+                <th scope="col">{c.columns.position}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {s.weeks.map((week) => (
+                <tr key={week.start} data-row={week.start}>
+                  <td>{d.short(week.start)}</td>
+                  <td>{n(week.clicks)}</td>
+                  <td>{n(week.impressions)}</td>
+                  <td>{n(week.position)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+      <p>
+        {format(c.resultsBody, {
+          week: d.dayMonth(lastWeek.start),
+          clicks: n(lastWeek.clicks),
+          position: n(lastWeek.position),
+          before: n(s.baseline.position),
+          first: d.dayMonth(first.live),
+          second: d.dayMonth(second.live),
+          next: d.long(s.nextUpdate),
+        })}
+      </p>
+
+      <figure className={styles.quote}>
+        <p className={styles.eyebrow}>{c.quoteLabel}</p>
+        <blockquote>
+          <p>{format(c.quote, { keywords: n(s.dayOne.keywords), planned: n(s.dayOne.plannedArticles) })}</p>
+        </blockquote>
+        <figcaption>{format(c.quoteBy, { name: s.owner })}</figcaption>
+      </figure>
+
+      {reported ? null : (
+        <div data-part="next">
+          <h4>{c.nextTitle}</h4>
+          <ul className={styles.bullets}>
+            {c.next.map((item) => (
+              <li key={item}>{format(item, { scheduled: n(scheduled), next: d.long(s.nextUpdate) })}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <h4>{c.sourcesTitle}</h4>
+      <ul className={styles.bullets}>
+        {c.sources.map((source) => (
+          <li key={source}>{format(source, { from: d.dayMonth(s.dataFrom), to: d.long(s.dataTo), date: d.long(s.updated) })}</li>
+        ))}
+      </ul>
+      <p>
+        <a href={s.site} target="_blank" rel="noopener">
+          imagestudio.com
+          <Arrow />
+          <span className="sr-only"> {newTab}</span>
+        </a>
+      </p>
+    </div>
   );
 }

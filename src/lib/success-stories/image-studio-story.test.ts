@@ -287,16 +287,15 @@ describe("the public page, from the database", () => {
   it("shows the saved figures and dates, and the published updates newest first in the visitor's language", async () => {
     await added();
     await added({ month: "2026-12", title: { en: "December, a draft" }, body: { en: "Not yet." }, figures: [], published: false });
-    await saveImageStudioSettings({ ...imageStudioDefaults(), figures: [{ value: "412", label: { en: "clicks in November" }, cardLabel: {}, onCard: true }], updatedOn: "2026-12-01", nextUpdate: "2027-01-01" });
+    await saveImageStudioSettings({ ...imageStudioDefaults(), figures: [{ value: "412", label: { en: "clicks in November" }, cardLabel: {}, onCard: true }], updatedOn: "2026-12-15", nextUpdate: "2027-01-01" });
 
     const html = renderToStaticMarkup(await ImageStudioCaseStudyPage());
-    expect(html).toContain("Updated 1 December 2026 · next update 1 January 2027");
+    expect(html).toContain("Updated 15 December 2026 · next update 1 January 2027");
     expect(html).toContain(">412<");
     expect(html).toContain(">clicks in November<");
-    expect(html).not.toContain(">291<");
     expect(html).toContain("November: the first full month");
     expect(html).not.toContain("December, a draft");
-    expect(html).toMatch(/"dateModified":"2026-12-01"/);
+    expect(html).toMatch(/"dateModified":"2026-12-15"/);
 
     // The same data, read once for the localised pages.
     const story = await readImageStudioStory();
