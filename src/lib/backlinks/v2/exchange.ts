@@ -128,9 +128,33 @@ export async function placeAutomaticLinkV2(input: {
     return { html: input.html, placed: null };
   }
 
+  const suggestion = await suggestForTarget(input.html, { placementId: input.placementId, targetUrl: input.targetUrl });
+  if (!suggestion) return { html: input.html, placed: null };
+  const linked = linkPhrase(input.html, suggestion.anchor, input.targetUrl, siteScope(host).hosts);
+  if (!linked.linked) return { html: input.html, placed: null };
+  await db
+    .update(placements)
+    .set({ anchor: suggestion.anchor, anchorKind: suggestion.anchorKind, paragraphIndex: paragraphOfLink(linked.html, input.targetUrl) ?? suggestion.paragraphIndex })
+    .where(eq(placements.id, input.placementId));
+  return { html: linked.html, placed: suggestion };
+}
+
+/**
+ * Where in this article a link of the placement fits best, and on which of
+ * its words; null when no paragraph fits. Reads only, whatever the switch
+ * says: a rewrite puts a link it lost back with it (../rewrite-links.ts).
+ */
+export async function suggestForTarget(html: string, input: { placementId: string; targetUrl: string }): Promise<Suggestion | null> {
+  const [row] = await db
+    .select({ beneficiaryWebsiteId: backlinkRequests.websiteId })
+    .from(placements)
+    .innerJoin(backlinkRequests, eq(backlinkRequests.id, placements.requestId))
+    .where(eq(placements.id, input.placementId))
+    .limit(1);
+  if (!row) return null;
   const [sites, profiles] = await Promise.all([receivingSites([row.beneficiaryWebsiteId]), readProfiles([row.beneficiaryWebsiteId])]);
   const site = sites.get(row.beneficiaryWebsiteId);
-  if (!site) return { html: input.html, placed: null };
+  if (!site) return null;
   const target = site.targets.find((t) => comparableLinkUrl(t.url) === comparableLinkUrl(input.targetUrl)) ?? {
     url: input.targetUrl,
     priority: "medium",
@@ -140,19 +164,11 @@ export async function placeAutomaticLinkV2(input: {
     headings: null,
   };
   const history = await anchorHistory([input.targetUrl]);
-  const suggestion = suggestPlacement(input.html, {
+  return suggestPlacement(html, {
     brandName: site.brandName,
     domain: site.domain,
     topics: profiles.get(row.beneficiaryWebsiteId)?.topics ?? [],
     targets: [{ ...target, url: input.targetUrl }],
     anchorHistory: () => history.get(comparableLinkUrl(input.targetUrl)) ?? [],
   });
-  if (!suggestion) return { html: input.html, placed: null };
-  const linked = linkPhrase(input.html, suggestion.anchor, input.targetUrl, siteScope(host).hosts);
-  if (!linked.linked) return { html: input.html, placed: null };
-  await db
-    .update(placements)
-    .set({ anchor: suggestion.anchor, anchorKind: suggestion.anchorKind, paragraphIndex: paragraphOfLink(linked.html, input.targetUrl) ?? suggestion.paragraphIndex })
-    .where(eq(placements.id, input.placementId));
-  return { html: linked.html, placed: suggestion };
 }
