@@ -30,14 +30,18 @@ import { SponsoredChip } from "./pay/sponsored";
 import { postEngageCopy } from "./post-engage";
 import { RankButton } from "./rank-button";
 import { SaveIconButton } from "./save-icon-button";
+import { Marked } from "./search-results";
 import { WebsiteLink } from "./website-link";
 
+import "./profile.css";
+import "./network-dec8.css";
 import "./network-meet.css";
 
 /**
  * The directory's cards (16 Dec 2026 design .directory-business-card; before
  * it the exploreListCard), used by Explore Businesses and by the feed's
- * "Explore businesses", with the filter and the search box shown above them.
+ * "Explore businesses" and by Search Network's Businesses tab, with the
+ * filter and the search box shown above them in the first two.
  */
 
 /** A read whose table may not be there yet: the cards show without it. */
@@ -86,6 +90,7 @@ export async function DirectoryCards({
   signIn,
   ad = null,
   admin = false,
+  words = [],
 }: {
   locale: Locale;
   viewer: ClubViewer;
@@ -94,6 +99,8 @@ export async function DirectoryCards({
   signIn: string | null;
   ad?: ReactNode;
   admin?: boolean;
+  /** The searched words, marked in the name and the description (Search Network). */
+  words?: readonly string[];
 }) {
   const copy = NETWORK_COPY[locale];
   const pcopy = PROFILE_COPY[locale];
@@ -142,13 +149,13 @@ export async function DirectoryCards({
               <div className="grow explore-list-info">
                 <div className="row flexwrap" style={{ gap: 7 }}>
                   <h3>
-                    <Link href={href}>{entry.businessName}</Link>
+                    <Link href={href}>{words.length ? <Marked text={entry.businessName} words={words} /> : entry.businessName}</Link>
                   </h3>
                   <RankButton name={entry.businessName} handle={entry.handle} logoUrl={entry.logoUrl} total={entry.rp ?? 0} locale={locale} copy={rankCopy} />
                   <span className={`n17-kind${entry.pro ? " member" : ""}`}>{type}</span>
                   <SponsoredChip label={label} locale={locale} />
                 </div>
-                <p>{entry.description || pcopy.fallback.cardBio}</p>
+                <p>{entry.description && words.length ? <Marked text={entry.description} words={words} /> : entry.description || pcopy.fallback.cardBio}</p>
                 <div className="row flexwrap explore-list-meta">
                   <span className="muted small">@{entry.handle}</span>
                   <span className="muted small">

@@ -38,7 +38,9 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: 
 vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
 vi.mock("./screen-page", () => ({ ScreenFrame: ({ children }: { children: ReactNode }) => children }));
 vi.mock("./shell", () => ({ SIGN_UP_HREF: "/sign-up?source=network", signInHref: (here: string) => `/sign-in?next=${encodeURIComponent(here)}` }));
-vi.mock("./search-business-cards", () => ({ SearchBusinessCards: () => "CARDS" }));
+vi.mock("./directory-cards", () => ({
+  DirectoryCards: async (props: { entries: { item: { businessName: string } }[]; words: string[] }) => `CARDS:${props.entries.map(({ item }) => item.businessName).join()}:${props.words.join()}`,
+}));
 vi.mock("@/lib/club/profiles", () => ({ isMissingClubSchema: () => false }));
 vi.mock("@/lib/club/viewer", () => ({ loadViewer: async () => data.viewer }));
 vi.mock("@/lib/club/saves", () => ({ savedIds: async () => new Set() }));
@@ -186,6 +188,13 @@ describe("Search Network", () => {
     expect(empty).toContain("No matching results");
     expect(empty).toContain("remove your filters");
     for (const label of ["Country", "Industry", "Business intention"]) expect(empty).toContain(`aria-label="${label}"`);
+  });
+
+  it("shows Explore's cards on the Businesses tab, with the words to mark", async () => {
+    data.found = found({ counts: { ...found().counts, all: 2, businesses: 2 }, total: 2, businesses: [{ businessName: "Lantern House" }, { businessName: "Lantern Co" }] as SearchFound["businesses"] });
+    const out = await html(SearchPage({ locale: "en", search: { q: "Lantérn", type: "businesses" } }));
+    expect(out).toContain("CARDS:Lantern House,Lantern Co:lantern");
+    expect(out).not.toContain("ns-row");
   });
 
   it("keeps the panel and says so when the search fails", async () => {

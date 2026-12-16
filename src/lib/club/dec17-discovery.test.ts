@@ -40,7 +40,8 @@ import { businessMatches } from "./matching";
 import { searchEverything, type SearchLabels } from "./network-search";
 import { readSearch, type SearchParams } from "./network-search-rules";
 import { OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES } from "./post-kinds";
-import { ensureClubProfileForWebsite } from "./profiles";
+import { profileMedia } from "./profile-data";
+import { addProfileOpenTo, ensureClubProfileForWebsite, updateClubProfile } from "./profiles";
 import { reputationRanking, weekStartDay } from "./rankings";
 
 let test: TestDb;
@@ -213,6 +214,34 @@ describe("Business Match", () => {
   it("says when the profile gives nothing to compare", async () => {
     const blank = await business({ category: null });
     expect(await businessMatches({ profileId: blank.id, ownIds: [blank.id] })).toEqual({ facts: false, matches: [] });
+  });
+});
+
+describe("what a business is open to", () => {
+  const edit = (one: Business, category: string) => ({ businessName: one.name, handle: one.handle, description: "Plain text.", about: "", websiteUrl: "", category, country: "Italy" });
+
+  it("is written by Edit profile, and found by the search's intention and by Business Match", async () => {
+    const [me, other] = [await business({ name: "Alder", category: "Crafts" }), await business({ name: "Birch", category: "Crafts" })];
+    const intent = async () => (await find({ type: "businesses", intent: "collaborations" })).businesses.map((one) => one.businessName);
+    expect(await intent()).toEqual([]);
+    for (const one of [me, other]) expect(await updateClubProfile(one.id, { ...edit(one, "Crafts"), openTo: ["collaborations", "made up", "collaborations"] })).toMatchObject({ ok: true });
+    expect((await profileMedia(me.id)).openTo).toEqual(["collaborations"]);
+    expect((await intent()).sort()).toEqual(["Alder", "Birch"]);
+    expect((await businessMatches({ profileId: me.id, ownIds: [me.id], now: NOW })).matches[0]?.reasons).toContainEqual({ kind: "open", keys: ["collaborations"] });
+
+    // A form without the field leaves it as it is; nothing ticked empties it.
+    await updateClubProfile(me.id, edit(me, "Crafts"));
+    expect((await profileMedia(me.id)).openTo).toEqual(["collaborations"]);
+    await updateClubProfile(me.id, { ...edit(me, "Crafts"), openTo: [] });
+    expect((await profileMedia(me.id)).openTo).toEqual([]);
+  });
+
+  it("gains what an introduction says, and keeps the rest", async () => {
+    const one = await business({ openTo: ["partnerships"] });
+    await addProfileOpenTo(one.id, ["new_clients"]);
+    expect((await profileMedia(one.id)).openTo).toEqual(["new_clients", "partnerships"]);
+    for (const nothing of [[], null, ["made up"], "partnerships"]) await addProfileOpenTo(one.id, nothing);
+    expect((await profileMedia(one.id)).openTo).toEqual(["new_clients", "partnerships"]);
   });
 });
 

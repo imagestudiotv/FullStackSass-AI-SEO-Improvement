@@ -15,8 +15,8 @@ import { NETWORK_SEARCH_COPY, type NetworkSearchCopy } from "@/lib/i18n/dec17-ne
 import { formatNumber } from "@/lib/i18n/format";
 import { visitorKey } from "@/lib/visitor-key";
 
+import { DirectoryCards } from "./directory-cards";
 import { ScreenFrame } from "./screen-page";
-import { SearchBusinessCards } from "./search-business-cards";
 import { ResultGroups, ResultsLine, SearchNotice } from "./search-results";
 import { SearchWorkspace, type FilterOptions, type WorkspaceCopy } from "./search-workspace";
 import { signInHref } from "./shell";
@@ -112,6 +112,11 @@ export async function SearchPage({ locale, search }: { locale: Locale; search: N
       ).catch(() => new Set<string>())
     : new Set<string>();
   const words = foldedWords(state.q);
+  // Explore's cards (the design's directoryCard), without sponsored ones or ads among results.
+  const businessCards =
+    found && state.scope === "businesses" && found.businesses.length
+      ? await DirectoryCards({ locale, viewer, entries: found.businesses.map((item) => ({ item, label: null })), signIn, words })
+      : null;
   const filtered = SCOPE_FILTERS[state.scope].some((name) => state.filters[name]);
   const counts = found && state.q ? (Object.fromEntries(Object.entries(found.counts).map(([scope, count]) => [scope, formatNumber(count, locale)])) as Record<SearchScope, string>) : null;
   const shown = state.scope === "all" ? 0 : state.limit;
@@ -139,7 +144,7 @@ export async function SearchPage({ locale, search }: { locale: Locale; search: N
                   found={found}
                   state={state}
                   context={{ locale, copy, words, now: new Date(), saved, signIn }}
-                  businessCards={state.scope === "businesses" ? <SearchBusinessCards locale={locale} viewer={viewer} businesses={found.businesses} words={words} signIn={signIn} /> : null}
+                  businessCards={businessCards}
                 />
               )}
               {shown > 0 && found.total > shown && shown < SEARCH_MAX ? (

@@ -37,6 +37,7 @@ import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC15_NETWORK_COPY } from "@/lib/i18n/dec15-c";
 import { NETWORK_PROFILE_DEC17_COPY } from "@/lib/i18n/dec17-network-profile";
+import { NETWORK_SEARCH_COPY } from "@/lib/i18n/dec17-network-search";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -368,6 +369,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           socials={media.socials}
           pro={pro.pro}
           images={{ logoUrl: profile.logoUrl ?? null, coverUrl: media.coverUrl, logoSource, coverSource }}
+          openTo={{ values: media.openTo ?? [], ...NETWORK_PROFILE_DEC17_COPY[locale].openTo, options: NETWORK_SEARCH_COPY[locale].intents }}
           extra={DEC12_NETWORK_COPY[locale]}
           copy={{
             ...pcopy.edit,

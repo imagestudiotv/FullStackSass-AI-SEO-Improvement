@@ -6,6 +6,7 @@ import { useCallback, useState, useSyncExternalStore, useTransition, type Clipbo
 import { setProfileVisibilityAction } from "@/lib/club/actions";
 import { ABOUT_MAX, DESCRIPTION_MAX, NAME_MAX } from "@/lib/club/config";
 import { WORLDWIDE } from "@/lib/club/countries";
+import { OPEN_TO_KEYS, type OpenToKey } from "@/lib/club/post-kinds";
 import { saveProfileEditAction } from "@/lib/club/profile-actions";
 import type { ProfileEdit } from "@/lib/club/profiles";
 import { LINK_LABEL_MAX, pageNameFromUrl, PROFILE_LINK_LIMIT, safeUrl, SOCIAL_PLATFORMS, socialKeyFor, splitPastedUrls, type ProfileLink, type Socials } from "@/lib/club/socials";
@@ -18,9 +19,14 @@ import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { ProfileImagesEditor, type ProfileImagesState } from "./profile-crop";
 
+import "./profile-open-to.css";
+
 export type ProfileFormCopy = ProfileCopy["edit"] & { handle: string; save: string; saved: string; hide: string; show: string; generic: string };
 
-type Values = Required<Omit<ProfileEdit, "logoUrl" | "links" | "socials">>;
+type Values = Required<Omit<ProfileEdit, "logoUrl" | "links" | "socials" | "openTo">>;
+
+/** "Open to" (16 Dec 2026): what is saved, and its words in the page's language. */
+export type ProfileOpenTo = { values: OpenToKey[]; label: string; hint: string; options: Record<OpenToKey, string> };
 
 /** One "Additional website pages" row; `auto` while its name is still the one made from the address. */
 type PageRow = { key: number; label: string; url: string; auto: boolean };
@@ -58,6 +64,8 @@ type ProfileFormProps = {
   pro?: boolean;
   /** The logo and cover with the reframe editor (Edit my profile, 12 Dec 2026); without it the pencils on the public profile change them. */
   images?: ProfileImagesState | null;
+  /** Without it the form has no "Open to" and a save leaves it as it is. */
+  openTo?: ProfileOpenTo | null;
   /** The 12 Dec words in the page's language. */
   extra?: Dec12NetworkCopy;
   /** After a save, with the (maybe new) handle: the profile modal moves to the new address. */
@@ -68,7 +76,8 @@ type ProfileFormProps = {
  * The design's "Edit your profile" form (profileModal) as a page section:
  * the logo and cover with the reframe editor (on /network/profile, 12 Dec
  * 2026), name, handle, category and country (with suggestions), website,
- * public contact email, short description, about, and two tabs - the
+ * public contact email, short description, about, what it is open to (16
+ * Dec 2026; matching and the search read it), and two tabs - the
  * additional website pages (a name and an address per row; pasted
  * addresses, one or many, are named from their path) and the social network
  * links; and the hide/show switch.
@@ -92,6 +101,7 @@ function ProfileFields({
   socials = {},
   pro = false,
   images = null,
+  openTo = null,
   extra = DEC12_NETWORK_COPY.en,
   onSaved,
 }: ProfileFormProps) {
@@ -100,6 +110,7 @@ function ProfileFields({
   const [values, setValues] = useState<Values>(() => ({ ...initial, country: initial.country.trim() || WORLDWIDE }));
   const [pages, setPages] = useState<PageRow[]>(() => (links.length ? links.map((link) => pageRow(link.label, link.url, false)) : [pageRow("", "", true)]));
   const [social, setSocial] = useState<Record<string, string>>(() => Object.fromEntries(SOCIAL_PLATFORMS.map((platform) => [platform.key, socials[platform.key] ?? ""])));
+  const [open, setOpen] = useState<OpenToKey[]>(openTo?.values ?? []);
   const [tab, setTab] = useState<"pages" | "socials">("pages");
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -177,7 +188,7 @@ function ProfileFields({
         }
         const sentLinks = pages.filter((row) => row.url.trim() || row.label.trim()).map((row) => ({ label: row.label.trim(), url: row.url.trim() }));
         start(async () => {
-          const result = await saveProfileEditAction(profileId, { ...values, handle, links: sentLinks, socials: social }).catch(() => null);
+          const result = await saveProfileEditAction(profileId, { ...values, handle, links: sentLinks, socials: social, ...(openTo ? { openTo: open } : {}) }).catch(() => null);
           if (result?.ok) {
             setValues((current) => ({ ...current, handle: result.handle }));
             setMessage({ ok: true, text: copy.saved });
@@ -225,6 +236,27 @@ function ProfileFields({
       <Field id="f-about" label={copy.about}>
         <textarea id="f-about" value={values.about} onChange={set("about")} maxLength={ABOUT_MAX} rows={6} placeholder={copy.aboutPh} />
       </Field>
+      {openTo ? (
+        <fieldset className="n17-open-to">
+          <legend>{openTo.label}</legend>
+          <div>
+            {OPEN_TO_KEYS.map((key) => (
+              <label key={key}>
+                <input
+                  type="checkbox"
+                  checked={open.includes(key)}
+                  onChange={(event) => {
+                    const on = event.target.checked;
+                    setOpen((current) => (on ? [...current, key] : current.filter((item) => item !== key)));
+                  }}
+                />
+                <span>{openTo.options[key]}</span>
+              </label>
+            ))}
+          </div>
+          <span className="hint">{openTo.hint}</span>
+        </fieldset>
+      ) : null}
       <div className="rgn-link-tabs" role="tablist" aria-label={copy.links}>
         <button type="button" role="tab" id={`${profileId}-tab-pages`} aria-controls={`${profileId}-panel-pages`} aria-selected={tab === "pages"} className={tab === "pages" ? "active" : undefined} onClick={() => setTab("pages")}>
           {l.tabPages}

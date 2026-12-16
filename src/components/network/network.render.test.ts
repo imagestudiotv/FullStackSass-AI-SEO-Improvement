@@ -86,6 +86,7 @@ vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null }));
 // Business connections (16 Dec 2026; lib/club/dec17-network.test.ts tests them).
 vi.mock("@/lib/club/business-connections", () => ({ connectionMarks: async () => data.connections }));
 vi.mock("@/lib/club/connection-actions", () => ({}));
+vi.mock("@/lib/club/network-search", () => ({}));
 vi.mock("@/lib/club/rankings", () => ({ NO_SIDE_BOXES: { discover: [], top: [] }, loadSideBoxes: async () => ({ discover: [], top: [] }) }));
 vi.mock("@/lib/club/profiles", () => ({
   isMissingClubSchema: () => false,

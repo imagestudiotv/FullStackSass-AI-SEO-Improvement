@@ -469,3 +469,37 @@ as `club.comment_removed` / `club.comment_restored`.
 Not built (no data source yet): achievements for profile views, website clicks, profile feedback,
 collaborations and the weekly editorial award; the design's demo buttons; the credits wallet card
 (monetisation); post editing (posts cannot be edited, so a poll never changes after a vote).
+
+## The redesign (16 Dec 2026)
+
+Migration `drizzle/0125_network_dec17.sql` (additive), tables in `src/lib/db/club-redesign-tables.ts`.
+Styles: `network-dec17.css` (tokens `--n17-*` and shared classes, loaded by the shell) and one file per
+screen. Words: `src/lib/i18n/dec17-network*.ts`, 6 languages. Pages use `ScreenFrame`
+(`screen-page.tsx`): the menu, the side columns, the page head. A screen is linked and may be indexed
+only when `network-screens.ts` says it is finished and `screen-index.ts` finds something real on it.
+
+| table / column | what |
+| --- | --- |
+| `club_posts.kind`, `.title`, `.details` | a post, or an introduction, opportunity, launch, growth story or poll (`post-kinds.ts`) |
+| `club_opportunities` | an opportunity's category, place, design and whether it is open |
+| `club_connections` | one row per pair of businesses: pending, accepted or declined |
+| `club_weekly_picks` | Business of the week, by week (Monday, UTC); chosen in Admin |
+| `club_collections`, `club_collection_items` | a member's named lists of businesses, public or private |
+| `club_profiles.open_to` | what the business is open to (`OPEN_TO_KEYS`); written by Edit profile, and added to by a published introduction (`profiles.ts` `addProfileOpenTo`); read by matching and the search |
+
+| address (public, 6 languages) | page | code |
+| --- | --- | --- |
+| `/network/meet` | one business at a time | `meet-page.tsx`, `meet-deck.tsx`, `lib/club/meet.ts` |
+| `/network/explore` | the directory | `explore-page.tsx`, `directory-cards.tsx` (also the search's Businesses tab) |
+| `/network/rankings` | reputation earned this month or in all (`?period=all`), "Trending" = the last 7 days (`?tab=trending`) | `rankings-page.tsx`, `lib/club/rankings.ts` |
+| `/network/search` | one search over businesses, posts, opportunities, stories, polls and products (`?q`, `?type`, filters); "/" opens it; never indexed; a limit per visitor (`search-limit.ts`) | `search-page.tsx`, `search-workspace.tsx`, `lib/club/network-search.ts` |
+| `/network/discovery` | Business of the week, Business Match, collections, connections | `discovery-page.tsx`, `lib/club/matching.ts`, `collections.ts`, `business-connections.ts` |
+| `/@<handle>` | the dark Business Passport header, its download, Business in focus with Connect | `profile-page.tsx`, `passport-button.tsx`, `profile-focus.tsx` |
+
+**Business Match** (`matching-rules.ts`, pure): categories whose fields complement each other, the same
+"open to" (never "new clients" alone), the same country and website language; the page states the
+reasons. No AI. **Rankings** use `club_rp_events` only: a business that earned nothing is not listed.
+
+**Admin** -> Growth Club: Business of the week (`weekly-picks.ts`), reported and newest collections with
+remove and restore (`lib/admin/growth-club-collections.ts`). Saved collections are on Business
+Discovery's Collections tab.
