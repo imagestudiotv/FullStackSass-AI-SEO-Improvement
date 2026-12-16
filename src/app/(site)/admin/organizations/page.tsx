@@ -9,6 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listOrganizations } from "@/lib/admin/actions";
+import { deletedLine } from "@/lib/admin/article-state";
 import { pageFrom, showsFree } from "@/lib/admin/shared";
 
 import { AdminPage, AdminPageHeader } from "../_ui/page";
@@ -222,6 +223,7 @@ export default async function AdminOrganizationsPage({
                       ) : (
                         <span className="text-muted-foreground">0</span>
                       )}
+                      {deletedLine(row) ? <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">{deletedLine(row)}</p> : null}
                     </TableCell>
                     <TableCell className="hidden text-muted-foreground xl:table-cell">
                       <DateCell value={row.createdAt} />

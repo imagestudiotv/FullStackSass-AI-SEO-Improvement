@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { freePlanAccounts, member, organization, payments, plans, subscriptions, user, websites } from "@/lib/db/schema";
+import { articles, freePlanAccounts, member, organization, payments, plans, spendReservations, subscriptions, user, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -174,6 +174,34 @@ describe("a workspace on the Free plan", () => {
     expect(showsFree("active", true)).toBe(false);
     expect(showsFree("trialing", true)).toBe(false);
     expect(showsFree(null, false)).toBe(false);
+  });
+});
+
+/*
+  December 2026: a trial customer deleted its only article, and both lists
+  read as if RepGet had never written one.
+*/
+describe("deleted articles", () => {
+  it("are counted from the allowance ledger, on the website and its workspace, and nowhere else", async () => {
+    const grow = await plan("grow7", "Grow");
+    const { orgId, siteIds } = await workspace("gone", ["gil"], [
+      { status: "active", planId: grow, createdAt: new Date() },
+      { status: "active", planId: grow, createdAt: new Date() },
+    ]);
+    const [kept] = await test.db.insert(articles).values({ websiteId: siteIds[1], title: "Kept", bodyHtml: "<p>Text</p>" }).returning({ id: articles.id });
+    const row = (websiteId: string, state: string, subjectId: string) => ({ key: `articles:${websiteId}`, operation: "article.generate", organizationId: orgId, websiteId, state, limitValue: 10, subjectId });
+    await test.db.insert(spendReservations).values([
+      row(siteIds[0], "consumed", randomUUID()),
+      // Given back (it never cost anything, or it is a translation's): not an article written.
+      row(siteIds[0], "released", randomUUID()),
+      row(siteIds[1], "consumed", kept.id),
+    ]);
+
+    const sites = (await listWebsites("gone-")).rows;
+    expect(sites.find((site) => site.id === siteIds[0])).toMatchObject({ articleCount: 0, articlesWritten: 0, articlesDeleted: 1 });
+    expect(sites.find((site) => site.id === siteIds[1])).toMatchObject({ articleCount: 1, articlesWritten: 1, articlesDeleted: 0 });
+    const org = (await listOrganizations(tag)).rows.find((entry) => entry.id === orgId);
+    expect(org).toMatchObject({ articleCount: 1, articlesWritten: 1, articlesDeleted: 1 });
   });
 });
 

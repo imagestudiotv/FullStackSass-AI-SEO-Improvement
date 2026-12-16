@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { recordAdminAction } from "@/lib/admin/audit";
 import { countSupportRequests } from "@/lib/admin/free-plan-support";
 import { requireAdmin } from "@/lib/admin/guard";
+import { deletedArticlesSql } from "@/lib/articles/pace";
 import { db } from "@/lib/db";
 import { creditSettings, usageEvents } from "@/lib/db/schema";
 import { LOCALES, localePath } from "@/lib/i18n/config";
@@ -49,6 +50,9 @@ export type FreePlanAccountRow = {
   firstArticleAt: Date | null;
   firstPublishedAt: Date | null;
   articles: number;
+  /** Written and deleted since (article-state.ts deletedLine). */
+  articlesWritten: number;
+  articlesDeleted: number;
   socialScheduled: number;
   upgradeClicks: number;
   checkoutsStarted: number;
@@ -110,6 +114,8 @@ export async function getFreePlanLaunch(now: Date = new Date()): Promise<FreePla
         (select min(a.created_at) from articles a where a.website_id = f.website_id) as first_article_at,
         (select min(a.first_live_at) from articles a where a.website_id = f.website_id) as first_published_at,
         (select count(*)::int from articles a where a.website_id = f.website_id) as articles,
+        (select count(*)::int from articles a where a.website_id = f.website_id and a.translation_of is null and a.body_html is not null) as articles_written,
+        ${deletedArticlesSql(sql`f.website_id`)} as articles_deleted,
         (select count(*)::int from social_suggestions s
           where s.website_id = f.website_id and (s.scheduled_for is not null or s.status in ('scheduled', 'posting', 'posted'))) as social_scheduled,
         (select count(*)::int from free_plan_events e
@@ -149,6 +155,8 @@ export async function getFreePlanLaunch(now: Date = new Date()): Promise<FreePla
     firstArticleAt: date(row.first_article_at),
     firstPublishedAt: date(row.first_published_at),
     articles: Number(row.articles ?? 0),
+    articlesWritten: Number(row.articles_written ?? 0),
+    articlesDeleted: Number(row.articles_deleted ?? 0),
     socialScheduled: Number(row.social_scheduled ?? 0),
     upgradeClicks: Number(row.upgrade_clicks ?? 0),
     checkoutsStarted: Number(row.checkouts_started ?? 0),
