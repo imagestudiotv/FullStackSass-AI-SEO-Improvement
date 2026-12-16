@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { member, user } from "@/lib/db/auth-tables";
 import { articles, calendarItems, integrationKeys, publicationDispatches, websites } from "@/lib/db/schema";
 import { ARTICLE_DELIVERY, draftRefusalText, type ArticleDeliveryCopy } from "@/lib/i18n/article-delivery";
-import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
+import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { emailFirstArticleReady } from "@/lib/email/lifecycle-triggers";
 import { notify } from "@/lib/notifications/create";
@@ -159,7 +159,6 @@ async function hasPluginKey(websiteId: string): Promise<boolean> {
   return Boolean(key);
 }
 
-/** Notifications are stored once, for everyone in the workspace, in its owner's language. */
 /** The workspace owner's language, for a notice written by a job. */
 export async function ownerLanguage(organizationId: string): Promise<Locale> {
   const [owner] = await db
