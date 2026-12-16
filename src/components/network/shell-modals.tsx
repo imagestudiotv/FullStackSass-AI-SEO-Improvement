@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { profilePath } from "@/lib/club/links";
+import { networkSearchPath, profilePath } from "@/lib/club/links";
+import { screenReady } from "@/lib/club/network-screens";
 import type { ClubProductId } from "@/lib/club/pay-config";
 import type { PayMethods } from "@/lib/club/pay-prices";
 import { postPath } from "@/lib/club/post-rules";
@@ -19,6 +20,7 @@ import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { BuyButtons } from "./pay/buy-buttons";
+import { focusSearch, isSearchShortcut, wantSearchFocus } from "./search-focus";
 import { OPEN_MODAL_EVENT } from "./shell-events";
 import { ShareSymbol, ShellIcon, type ShellIconName } from "./shell-icon";
 import { copyText } from "./shell-widgets";
@@ -63,6 +65,21 @@ const MEMBER_ONLY: NetworkModal[] = ["pro", "invite"];
 export function NetworkOverlays(props: OverlayProps) {
   const [open, setOpen] = useState<NetworkModal | null>(null);
   const params = useSearchParams();
+  const router = useRouter();
+  const searchHref = networkSearchPath(props.locale);
+  // The "/" shortcut (16 Dec 2026 design).
+  useEffect(() => {
+    if (!screenReady("search")) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (!isSearchShortcut(event)) return;
+      event.preventDefault();
+      if (focusSearch()) return;
+      wantSearchFocus();
+      router.push(searchHref);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [router, searchHref]);
   const show = useCallback(
     (modal: NetworkModal) => {
       if (!props.signedIn && MEMBER_ONLY.includes(modal)) return setOpen("join");
@@ -148,11 +165,12 @@ function PolicyModal({ copy, closeLabel, onClose }: Closable) {
   );
 }
 
-/** Design searchModal / searchResults: live results as the member types. */
+/** Design searchModal / searchResults: live results as the member types; Enter, or the last line, opens Search Network with the same words. */
 function SearchModal({ locale, copy, closeLabel, onClose }: Closable) {
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<{ q: string; data: SearchResults } | null>(null);
   const input = useRef<HTMLInputElement>(null);
+  const router = useRouter();
   useEffect(() => {
     const timer = setTimeout(() => input.current?.focus(), 30);
     return () => clearTimeout(timer);
@@ -176,12 +194,22 @@ function SearchModal({ locale, copy, closeLabel, onClose }: Closable) {
   }, [query]);
   const q = query.trim();
   const shown = q && results ? results.data : null;
+  const all = q && screenReady("search") ? networkSearchPath(locale, { q }) : null;
   return (
     <Modal title={copy.menu.search} size="wide" closeLabel={closeLabel} onClose={onClose}>
-      <div className="searchfield live-search-field">
+      <form
+        className="searchfield live-search-field"
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!all) return;
+          onClose();
+          router.push(all);
+        }}
+      >
         <Icon name="search" />
         <input ref={input} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={copy.menu.searchPlaceholder} aria-label={copy.menu.search} autoComplete="off" />
-      </div>
+      </form>
       <div className="live-search-results" aria-live="polite">
         {shown && shown.profiles.length ? (
           <>
@@ -217,6 +245,15 @@ function SearchModal({ locale, copy, closeLabel, onClose }: Closable) {
           </>
         ) : null}
         {shown && !shown.profiles.length && !shown.posts.length && results?.q === q ? <p className="muted search-no-results">{copy.menu.noResults}</p> : null}
+        {all && shown ? (
+          <Link className="search-result" href={all} onClick={onClose}>
+            <div className="grow">
+              <b>{copy.menu.search}</b>
+              <small>{q}</small>
+            </div>
+            <Icon name="arrow" className="sm" />
+          </Link>
+        ) : null}
       </div>
     </Modal>
   );
