@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { deletedLine } from "@/lib/admin/article-state";
 import { getFreePlanLaunch, type FreePlanAccountRow } from "@/lib/admin/free-plan";
 import { FREE_PLAN, FREE_PLAN_OBSERVATION_DAYS } from "@/lib/plans/free-plan";
 
@@ -157,6 +158,7 @@ function AccountRow({ row, monthlyCapCents }: { row: FreePlanAccountRow; monthly
       <TableCell>
         {day(row.firstArticleAt)}
         {row.articles ? <span className="block text-xs text-muted-foreground">{row.articles} article(s)</span> : null}
+        {deletedLine(row) ? <span className="block text-xs text-muted-foreground">{deletedLine(row)}</span> : null}
       </TableCell>
       <TableCell>{day(row.firstPublishedAt)}</TableCell>
       <TableCell>{row.socialScheduled || "—"}</TableCell>

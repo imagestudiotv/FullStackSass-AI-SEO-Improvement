@@ -15,6 +15,7 @@ import { revalidatePath } from "next/cache";
 
 import { adminFailureReason, isFreeLimitFailure } from "@/lib/admin/article-failure";
 import { requireAdmin } from "@/lib/admin/guard";
+import { deletedArticlesSql } from "@/lib/articles/pace";
 import { cmsConnectedFilterSql, cmsConnectionSql, pluginSeenSql } from "@/lib/admin/website-cms";
 import { ADMIN_PAGE_SIZE, containsPattern, sinceFrom, type Page } from "@/lib/admin/shared";
 import { db } from "@/lib/db";
@@ -115,6 +116,9 @@ export type AdminOrganization = {
   memberCount: number;
   websiteCount: number;
   articleCount: number;
+  /** Articles with text it still has, and those written and deleted since, on its present websites (article-state.ts deletedLine). */
+  articlesWritten: number;
+  articlesDeleted: number;
   planName: string | null;
   status: string | null;
   /** The workspace has a Free plan row (free_plan_accounts): shown as "Free" without a live subscription (showsFree). */
@@ -220,6 +224,15 @@ export async function listOrganizations(
       articleCount: raw<number>`(
         select count(*) from articles a
         join websites w on w.id = a.website_id
+        where w.organization_id = ${organization.id}
+      )::int`,
+      articlesWritten: raw<number>`(
+        select count(*) from articles a
+        join websites w on w.id = a.website_id
+        where w.organization_id = ${organization.id} and a.translation_of is null and a.body_html is not null
+      )::int`,
+      articlesDeleted: raw<number>`(
+        select coalesce(sum(${deletedArticlesSql(raw`w.id`)}), 0) from websites w
         where w.organization_id = ${organization.id}
       )::int`,
       isAgency: raw<boolean>`exists(
@@ -756,6 +769,9 @@ export type AdminWebsite = {
   organizationName: string | null;
   createdAt: Date;
   articleCount: number;
+  /** Original articles with text it still has, and those written and deleted since (article-state.ts deletedLine). */
+  articlesWritten: number;
+  articlesDeleted: number;
   /** Articles on the customer's website (a live address recorded). */
   articlesLive: number;
   /** Articles still held for the team's review. */
@@ -855,6 +871,8 @@ export async function listWebsites(
         size.
       */
       articleCount: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id})::int`,
+      articlesWritten: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.translation_of is null and a.body_html is not null)::int`,
+      articlesDeleted: deletedArticlesSql(websites.id),
       articlesLive: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.published_url is not null)::int`,
       articlesHeld: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.review_status = 'pending')::int`,
       firstReadyAt: raw<Date | null>`(
