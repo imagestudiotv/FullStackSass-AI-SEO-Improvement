@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import { CASE_STUDY_STORY_COPY, type CaseStudyStoryCopy } from "@/lib/i18n/dec17-case-study";
 
 /**
  * The first case study: Image Studio (client, 2026-10-15: "Create one case
@@ -6,27 +7,30 @@ import type { Locale } from "@/lib/i18n/config";
  * professional case-study structure using Image Studio as our first
  * documented example").
  *
- * A LIVE case study, not a results page: RepGet started on imagestudio.com on
- * 1 October 2026, two weeks before this was written, which is too early to
- * credit any change in Google to it. So the page records the real starting
- * point and what RepGet did, and adds the results on the 1st of every month.
+ * A LIVE case study: RepGet started on imagestudio.com on 1 October 2026, two
+ * weeks before the first version. The page records the real starting point and
+ * what RepGet did, and adds each new report. It says what changed while RepGet
+ * was in use, never that RepGet alone caused it.
  *
  * The rules it keeps, agreed with the client on 2026-10-15:
  * - Only what a RepGet plan does. The site-speed and technical work done by
  *   hand on imagestudio.com is left out: a customer could not buy it.
- * - The owner's quote is signed as the owner of Image Studio and RepGet. The
- *   client chose (2026-10-15) not to add a separate same-owner line.
+ * - The owner's quote is signed as the owner of Image Studio and RepGet, and
+ *   since the 2026-12-16 design the page also says so under "Ownership and
+ *   attribution" and in its questions.
  * - Real numbers only, each with its source (the chart is drawn from them,
  *   never generated). The figures come from Image Studio's own Google Search
  *   Console as RepGet imports it, and from RepGet's records for the site.
  *
- * MONTHLY UPDATE: change IMAGE_STUDIO (updated, nextUpdate, dataTo, weeks,
- * writtenArticles, liveArticles, aiChecks, aiMentions...) and, in every
- * language, the sentences written for this month: resultsBody and next, and
- * the ones the guard tests in case-study.render.test.ts name when a count
- * they depend on changes - "in two weeks" (figures.written), "no mentions
- * yet" (figures.ai, aiStart), "the two that are live" (faq). dayOne, the
- * audit and the baseline are the starting point and do not change.
+ * THE PAGE (2026-12-16 design, words in lib/i18n/dec17-case-study.ts) leads
+ * with the latest 28-day Search Console report, IMAGE_STUDIO.report. The
+ * October reading - everything else in IMAGE_STUDIO and the words below - is
+ * kept as it was published, under "Original report", and does not change.
+ *
+ * NEW REPORT: change IMAGE_STUDIO.report (published, clicks, impressions,
+ * position). Every percentage, multiple, bar and click-through rate on the
+ * page is worked out from it and the baseline (caseStudyReport below). The
+ * monthly updates and the page's dates are edited in Admin.
  */
 
 export const CASE_STUDY_PATH = "/success-stories/image-studio";
@@ -88,7 +92,20 @@ export const IMAGE_STUDIO = {
     { start: "2026-09-28", clicks: 87, impressions: 5607, position: 13.5 },
     { start: "2026-10-05", clicks: 146, impressions: 6303, position: 13.5 },
   ] satisfies CaseStudyWeek[],
-  /** The articles live so far. Their titles are in English, as on the site. */
+  /**
+   * The latest report, as the owner published it on 2 December 2026 (Admin ->
+   * Image Studio -> Monthly updates): Search Console's last 28 days. Admin has
+   * no number fields for it, so it is typed here.
+   */
+  report: { month: "2026-12", published: "2026-12-02", days: 28, clicks: 665, impressions: 56800, position: 14.4 },
+  platform: "WordPress",
+  /** Its RepGet Network profile, /@imagestudio (2026-12-16 design). */
+  networkHandle: "imagestudio",
+  /** uploadDate: null until it is known; VideoObject data needs it (Google), so none is published without it. */
+  video: { id: "OGlQNjqd26g", uploadDate: null as string | null },
+  /** On the opening card; its description is story.bannerAlt. */
+  banner: { src: "/images/ai-blog-writer-sample/lakeside-convertible-campaign.webp", width: 1200, height: 688 },
+  /** The articles live in the original report. Their titles are in English, as on the site. */
   liveArticles: [
     {
       title: "Wedding Video Cards vs Paper Invites",
@@ -103,7 +120,39 @@ export const IMAGE_STUDIO = {
   ],
 };
 
-export type CaseStudyCopy = {
+/**
+ * The latest report against the eight weeks before RepGet, each figure worked
+ * out from the numbers above.
+ *
+ * The baseline is shown exact (the eight weeks' total, brought to the
+ * report's length: 283 clicks, 18,059 impressions). The increases are
+ * measured from the baseline as published, its weekly averages rounded to
+ * about 71 clicks and 4,500 impressions: that is how the owner's update of 2
+ * December reached 134% and 216%, and the page's answer on the percentages
+ * says so. From the exact baseline they would round to 135% and 215%.
+ */
+export function caseStudyReport() {
+  const { report, baseline } = IMAGE_STUDIO;
+  const before = IMAGE_STUDIO.weeks.filter((week) => week.start >= IMAGE_STUDIO.baselineFrom && week.start <= IMAGE_STUDIO.baselineTo);
+  const weeks = report.days / 7;
+  const metric = (key: "clicks" | "impressions") => {
+    const base = Math.round((before.reduce((sum, week) => sum + week[key], 0) / before.length) * weeks);
+    const multiple = report[key] / (baseline[key] * weeks);
+    return {
+      latest: report[key],
+      baseline: base,
+      /** The baseline's bar against the latest one's, in percent. */
+      share: (base / report[key]) * 100,
+      /** 2.34: the latest period against the baseline. */
+      multiple,
+      /** 1.34: +134%. */
+      increase: multiple - 1,
+    };
+  };
+  return { clicks: metric("clicks"), impressions: metric("impressions"), position: report.position, ctr: report.clicks / report.impressions };
+}
+
+export type CaseStudyCopy = CaseStudyStoryCopy & {
   metaTitle: string;
   metaDescription: string;
   /** {date}: the first day. */
@@ -166,12 +215,6 @@ export type CaseStudyCopy = {
   nextTitle: string;
   /** {scheduled}, {next} */
   next: string[];
-  ctaTitle: string;
-  ctaBody: string;
-  ctaPrimary: string;
-  ctaSecondary: string;
-  faqTitle: string;
-  faq: { q: string; a: string }[];
   sourcesTitle: string;
   /** {from}, {to}, {date} */
   sources: string[];
@@ -183,7 +226,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
   en: {
     metaTitle: "Image Studio case study",
     metaDescription:
-      "A Rome and Milan film studio on RepGet, tracked in public: the starting point, what RepGet did and the results, updated on the 1st of every month.",
+      "A Rome and Milan film studio on RepGet, tracked in public: the starting point, what RepGet did and the results, updated with every new report.",
     eyebrow: "Case study · started {date}",
     title: "Image Studio: a Rome and Milan film studio on RepGet, tracked in public from day one",
     lede: "We are documenting RepGet's work on imagestudio.com as it happens: where the site started, what RepGet did, and what changed. This page is updated on the 1st of every month, good news or not.",
@@ -261,25 +304,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
       "The first backlinks from related sites.",
       "On {next}, the first full month: clicks, positions, indexed articles and AI mentions, set against the starting point above.",
     ],
-    ctaTitle: "See where your site starts",
-    ctaBody: "The free audit is a shorter version of the audit Image Studio started with. It takes about a minute and needs no account.",
-    ctaPrimary: "Run the free audit",
-    ctaSecondary: "See plans",
-    faqTitle: "Questions",
-    faq: [
-      {
-        q: "Are these numbers real?",
-        a: "Yes. Clicks, appearances and positions come from Image Studio's own Google Search Console. The audit, keyword, plan and article counts are RepGet's records. The chart is drawn from those numbers; it is not an illustration.",
-      },
-      {
-        q: "Why publish a case study after two weeks?",
-        a: "So the starting point is on record before any results come in. Each month adds what changed, including what did not.",
-      },
-      {
-        q: "Can I read the articles?",
-        a: "Yes, the two that are live are linked above. The rest are added to this page as they are published.",
-      },
-    ],
+    ...CASE_STUDY_STORY_COPY.en,
     sourcesTitle: "Where the numbers come from",
     sources: [
       "Google Search Console for imagestudio.com, imported daily by RepGet, {from} to {to}.",
@@ -376,25 +401,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
       "Los primeros backlinks desde sitios relacionados.",
       "El {next}, el primer mes completo: clics, posiciones, artículos indexados y menciones en IA, comparados con el punto de partida.",
     ],
-    ctaTitle: "Vea de dónde parte su sitio",
-    ctaBody: "La auditoría gratuita es una versión reducida de la auditoría con la que empezó Image Studio. Tarda un minuto y no necesita cuenta.",
-    ctaPrimary: "Hacer la auditoría gratuita",
-    ctaSecondary: "Ver planes",
-    faqTitle: "Preguntas",
-    faq: [
-      {
-        q: "¿Son reales estas cifras?",
-        a: "Sí. Los clics, las apariciones y las posiciones proceden del propio Google Search Console de Image Studio. Las cifras de la auditoría, las palabras clave, el plan y los artículos son registros de RepGet. El gráfico se dibuja con esas cifras; no es una ilustración.",
-      },
-      {
-        q: "¿Por qué publicar un caso de estudio a las dos semanas?",
-        a: "Para que el punto de partida quede registrado antes de que lleguen los resultados. Cada mes se añade lo que cambió, y también lo que no.",
-      },
-      {
-        q: "¿Puedo leer los artículos?",
-        a: "Sí, los dos publicados están enlazados arriba. Los demás se añadirán a esta página a medida que se publiquen.",
-      },
-    ],
+    ...CASE_STUDY_STORY_COPY.es,
     sourcesTitle: "De dónde salen las cifras",
     sources: [
       "Google Search Console de imagestudio.com, importado a diario por RepGet, del {from} al {to}.",
@@ -491,25 +498,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
       "Les premiers backlinks depuis des sites du même secteur.",
       "Le {next}, le premier mois complet : clics, positions, articles indexés et mentions par l'IA, comparés au point de départ.",
     ],
-    ctaTitle: "Voyez d'où part votre site",
-    ctaBody: "L'audit gratuit est une version courte de l'audit par lequel Image Studio a commencé. Il prend environ une minute et ne demande aucun compte.",
-    ctaPrimary: "Lancer l'audit gratuit",
-    ctaSecondary: "Voir les offres",
-    faqTitle: "Questions",
-    faq: [
-      {
-        q: "Ces chiffres sont-ils réels ?",
-        a: "Oui. Les clics, apparitions et positions proviennent du Google Search Console d'Image Studio. Les chiffres de l'audit, des mots-clés, du plan et des articles sont les données de RepGet. Le graphique est tracé à partir de ces chiffres ; ce n'est pas une illustration.",
-      },
-      {
-        q: "Pourquoi publier une étude de cas au bout de deux semaines ?",
-        a: "Pour que le point de départ soit consigné avant l'arrivée des résultats. Chaque mois ajoute ce qui a changé, et aussi ce qui n'a pas changé.",
-      },
-      {
-        q: "Puis-je lire les articles ?",
-        a: "Oui, les deux articles en ligne sont liés ci-dessus. Les autres seront ajoutés à cette page au fil de leur publication.",
-      },
-    ],
+    ...CASE_STUDY_STORY_COPY.fr,
     sourcesTitle: "D'où viennent les chiffres",
     sources: [
       "Google Search Console d'imagestudio.com, importé chaque jour par RepGet, du {from} au {to}.",
@@ -606,25 +595,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
       "I primi backlink da siti affini.",
       "Il {next}, il primo mese completo: clic, posizioni, articoli indicizzati e menzioni nell'IA, a confronto con il punto di partenza.",
     ],
-    ctaTitle: "Scopra da dove parte il suo sito",
-    ctaBody: "L'audit gratuito è una versione ridotta dell'audit con cui è partito Image Studio. Richiede circa un minuto e nessun account.",
-    ctaPrimary: "Controlla il mio sito",
-    ctaSecondary: "Vedi i piani",
-    faqTitle: "Domande",
-    faq: [
-      {
-        q: "Questi numeri sono reali?",
-        a: "Sì. Clic, apparizioni e posizioni provengono dal Google Search Console di Image Studio. I numeri di audit, parole chiave, piano e articoli sono dati di RepGet. Il grafico è disegnato su questi numeri; non è un'illustrazione.",
-      },
-      {
-        q: "Perché pubblicare un caso di studio dopo due settimane?",
-        a: "Perché il punto di partenza resti registrato prima che arrivino i risultati. Ogni mese si aggiunge cosa è cambiato, e anche cosa no.",
-      },
-      {
-        q: "Posso leggere gli articoli?",
-        a: "Sì, i due già online sono collegati qui sopra. Gli altri verranno aggiunti a questa pagina man mano che escono.",
-      },
-    ],
+    ...CASE_STUDY_STORY_COPY.it,
     sourcesTitle: "Da dove vengono i numeri",
     sources: [
       "Google Search Console di imagestudio.com, importato ogni giorno da RepGet, dal {from} al {to}.",
@@ -720,25 +691,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
       "Die ersten Backlinks von themenverwandten Websites.",
       "Am {next} der erste volle Monat: Klicks, Positionen, indexierte Artikel und KI-Erwähnungen, verglichen mit dem Ausgangspunkt.",
     ],
-    ctaTitle: "Sehen Sie, wo Ihre Website steht",
-    ctaBody: "Das kostenlose Audit ist eine kürzere Fassung des Audits, mit dem Image Studio begonnen hat. Es dauert etwa eine Minute und braucht kein Konto.",
-    ctaPrimary: "Kostenloses Audit starten",
-    ctaSecondary: "Pläne ansehen",
-    faqTitle: "Fragen",
-    faq: [
-      {
-        q: "Sind diese Zahlen echt?",
-        a: "Ja. Klicks, Einblendungen und Positionen stammen aus der Google Search Console von Image Studio. Die Zahlen zu Audit, Keywords, Plan und Artikeln sind Aufzeichnungen von RepGet. Das Diagramm ist aus diesen Zahlen gezeichnet; es ist keine Illustration.",
-      },
-      {
-        q: "Warum eine Fallstudie nach zwei Wochen veröffentlichen?",
-        a: "Damit der Ausgangspunkt festgehalten ist, bevor Ergebnisse kommen. Jeden Monat kommt hinzu, was sich verändert hat, und auch, was nicht.",
-      },
-      {
-        q: "Kann ich die Artikel lesen?",
-        a: "Ja, die beiden veröffentlichten sind oben verlinkt. Die übrigen werden dieser Seite hinzugefügt, sobald sie erscheinen.",
-      },
-    ],
+    ...CASE_STUDY_STORY_COPY.de,
     sourcesTitle: "Woher die Zahlen kommen",
     sources: [
       "Google Search Console für imagestudio.com, täglich von RepGet importiert, {from} bis {to}.",
@@ -755,7 +708,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
   ro: {
     metaTitle: "Studiu de caz: Image Studio",
     metaDescription:
-      "Un studio de film din Roma și Milano pe RepGet, urmărit public: punctul de plecare, munca RepGet și rezultatele, actualizate pe data de 1 a fiecărei luni.",
+      "Un studio de film din Roma și Milano pe RepGet, urmărit public: punctul de plecare, munca RepGet și rezultatele, actualizate la fiecare raport nou.",
     eyebrow: "Studiu de caz · din {date}",
     title: "Image Studio: un studio de film din Roma și Milano pe RepGet, urmărit public din prima zi",
     lede: "Documentăm munca RepGet pe imagestudio.com pe măsură ce se întâmplă: de unde a pornit site-ul, ce a făcut RepGet și ce s-a schimbat. Pagina este actualizată pe data de 1 a fiecărei luni, fie că veștile sunt bune, fie că nu.",
@@ -833,25 +786,7 @@ export const CASE_STUDY_COPY: Record<Locale, CaseStudyCopy> = {
       "Primele backlinkuri de la site-uri cu tematică apropiată.",
       "Pe {next}, prima lună completă: clicuri, poziții, articole indexate și mențiuni în AI, comparate cu punctul de plecare de mai sus.",
     ],
-    ctaTitle: "Vedeți de unde pornește site-ul dumneavoastră",
-    ctaBody: "Auditul gratuit este o versiune mai scurtă a auditului cu care a început Image Studio. Durează aproximativ un minut și nu necesită cont.",
-    ctaPrimary: "Rulați auditul gratuit",
-    ctaSecondary: "Vedeți planurile",
-    faqTitle: "Întrebări",
-    faq: [
-      {
-        q: "Sunt reale aceste cifre?",
-        a: "Da. Clicurile, afișările și pozițiile provin din Google Search Console al Image Studio. Cifrele pentru audit, cuvinte-cheie, plan și articole sunt din evidențele RepGet. Graficul este desenat din aceste cifre; nu este o ilustrație.",
-      },
-      {
-        q: "De ce publicați un studiu de caz după două săptămâni?",
-        a: "Pentru ca punctul de plecare să fie consemnat înainte să apară rezultatele. În fiecare lună adăugăm ce s-a schimbat, inclusiv ce nu s-a schimbat.",
-      },
-      {
-        q: "Pot citi articolele?",
-        a: "Da, cele două publicate au linkuri mai sus. Celelalte sunt adăugate pe această pagină pe măsură ce sunt publicate.",
-      },
-    ],
+    ...CASE_STUDY_STORY_COPY.ro,
     sourcesTitle: "De unde provin cifrele",
     sources: [
       "Google Search Console pentru imagestudio.com, importat zilnic de RepGet, {from} - {to}.",

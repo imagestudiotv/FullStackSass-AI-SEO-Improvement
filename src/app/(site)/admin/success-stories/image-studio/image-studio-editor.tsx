@@ -296,7 +296,7 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
       <AdminSection
         id="figures"
         title="Headline figures"
-        description="Under the page's title. Tick up to 3 for the homepage card and the /success-stories card; the card label is the homepage's shorter wording."
+        description="The four October figures (keywords, plan, articles, AI questions) are the numbers of the growth strategy's steps while their English label is unchanged; a figure with a new label is shown under the results. The large 28-day figures (clicks, impressions, position) are set in code. Tick up to 3 for the homepage card and the /success-stories card; the card label is the homepage's shorter wording."
         actions={
           <Button onClick={saveSettings} disabled={pending || !settingsChanged}>
             {pending && !editing ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}
@@ -309,7 +309,7 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
             <div className="space-y-1.5">
               <Label htmlFor="updated-on">Updated on</Label>
               <Input id="updated-on" type="date" value={settings.updatedOn} onChange={(e) => setSettings((current) => ({ ...current, updatedOn: e.target.value }))} />
-              <p className="text-xs text-muted-foreground">{"“Updated …” under the page's title. Change it with each monthly update."}</p>
+              <p className="text-xs text-muted-foreground">{"“Updated …” beside the growth journal. Change it with each monthly update."}</p>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="next-update">Next update (optional)</Label>
@@ -433,7 +433,7 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
       <AdminSection
         id="updates"
         title="Monthly updates"
-        description="Shown under the figures on the story page, newest month first, in the visitor's language. One update per month."
+        description="Added to the growth journal on the story page, oldest month first, in the visitor's language: the first figure large, the first paragraph, the rest behind “Read the full update”. One update per month."
         actions={
           <Button
             variant="outline"
@@ -449,7 +449,7 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
           {editing && editing.id === null ? updateForm : null}
           {data.updates.length === 0 && !editing ? (
             <p className="rounded-xl border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-              No monthly updates yet. Add the first one after a month of RepGet: it shows on the story page, above the October starting point.
+              No monthly updates yet. Add the first one after a month of RepGet: it shows in the growth journal on the story page.
             </p>
           ) : null}
           <ul className="space-y-3">
