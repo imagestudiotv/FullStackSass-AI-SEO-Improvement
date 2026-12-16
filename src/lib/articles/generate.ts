@@ -12,6 +12,7 @@ import { factsInstruction, NO_INVENTED_BUSINESS_FACTS, type BriefFact } from "./
 import { voiceInstruction, type StyleExample } from "./voice-prompt";
 import { isTldrHeading, tldrLabel } from "./article-blocks";
 import { structureRules } from "./structure-rules";
+import type { SellerContext, VerifiedOffer, VoicePlan } from "./guard-types";
 import { load } from "cheerio";
 
 /**
@@ -166,6 +167,18 @@ export type ArticleBrief = {
   imageStyle: string | null;
   imageBrief: string | null;
   imageInstructions: string | null;
+
+  /*
+    The safer writer (lib/articles/article-guard.ts), decided once per run.
+    Absent or false: every prompt and rule is the one before it, exactly.
+  */
+  guarded?: boolean;
+  /** Who the customer and its competitors are (lib/articles/seller-context.ts). Only when guarded. */
+  seller?: SellerContext;
+  /** What the customer sells on this subject, in its own pages' words (lib/quality/offers.ts). Only when guarded. */
+  offers?: VerifiedOffer[];
+  /** One grammatical person for the whole article (lib/articles/voice-plan.ts). Only when guarded. */
+  voice?: VoicePlan;
 };
 
 export type ArticleOutline = {
