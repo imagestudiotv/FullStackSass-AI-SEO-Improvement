@@ -695,6 +695,8 @@ export const partnerStripeAccounts = pgTable(
     currentDeadline: timestamp("current_deadline"),
     payoutInterval: text("payout_interval"),
     creationKey: text("creation_key").notNull(),
+    /** Creation requests sent with creation_key that Stripe has not refused: any of them may have made the account. 1 when unknown. */
+    openRequests: integer("open_requests").default(1).notNull(),
     lastSyncedAt: timestamp("last_synced_at"),
     ...timestamps,
   },

@@ -12,6 +12,7 @@ import {
   retrySettlementAction,
   voidManualPayPalPayoutAction,
 } from "@/lib/partners/presentation/admin-actions";
+import { manualPayPalInstruction } from "@/lib/partners/presentation/manual-paypal";
 import { idSchema } from "@/lib/partners/presentation/validation";
 import { partnerDeps } from "@/lib/partners/server";
 
@@ -65,11 +66,7 @@ export default async function PartnerPayoutPage({ params }: PageProps<"/admin/pa
                 action={recordManualPayPalPayoutAction.bind(null, settlement.id)}
                 label="Record manual PayPal payment…"
                 title="Record the PayPal payment you sent?"
-                description={`MANUAL payout. ${
-                  detail.paypalAddressChanged
-                    ? `The partner changed their PayPal address since: do NOT send it now. Only record a payment already sent to ${receiver ?? "the address confirmed before"}; if there is none, cancel the payout.`
-                    : `If it was not sent yet, send exactly ${money(settlement.transferAmount, settlement.currency)} in PayPal to ${receiver ?? "the partner's confirmed PayPal address"}.`
-                } Then enter PayPal's transaction id. Nothing is settled until another administrator confirms it.`}
+                description={manualPayPalInstruction({ problem: detail.manualSendProblem, amount: money(settlement.transferAmount, settlement.currency), receiver: receiver ?? null })}
                 confirmLabel="Record payment"
                 success="Manual payment recorded"
                 field={{ label: "PayPal transaction id", hint: "17 characters, from the payment in PayPal's activity.", initial: "", required: true, maxLength: 17 }}
@@ -165,7 +162,7 @@ export default async function PartnerPayoutPage({ params }: PageProps<"/admin/pa
                     : "Stripe",
             },
             settlement.payoutMethod === "paypal"
-              ? { label: "PayPal address", value: <span className="font-mono">{receiver ?? "-"} ({detail.paypalAddressChanged ? "changed or no longer confirmed" : "confirmed"})</span> }
+              ? { label: "PayPal address", value: <span className="font-mono">{receiver ?? "-"} ({detail.paypalAccount?.status === "verified" && detail.paypalAccount.receiver === receiver ? "confirmed" : "changed or no longer confirmed"})</span> }
               : settlement.payoutMethod === "credits"
                 ? { label: "Destination", value: "The partner's chosen workspace (credit ledger, type partner_commission)" }
                 : { label: "Connected account", value: <span className="font-mono">{settlement.stripeAccountId}</span> },

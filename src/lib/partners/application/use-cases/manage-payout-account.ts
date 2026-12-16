@@ -10,9 +10,11 @@ import type { PartnerDeps } from "./deps";
  *
  * ONE ACCOUNT PER PARTNER AND ENVIRONMENT. The row is reserved first (a
  * unique index), then the account is created with a stable idempotency key,
- * so a double click, a retry or two tabs make one account. A clear refusal
- * made nothing and the reservation is forgotten; a lost answer keeps it, with
- * its key, until Stripe or an administrator says what happened. Stripe collects
+ * so a double click, a retry or two tabs make one account. Every request with
+ * that key is counted before it is sent. A refusal proves only that THAT
+ * request made nothing: the reservation is forgotten when all of them were
+ * refused, and kept, with its key, while one has no answer, until Stripe or an
+ * administrator says what happened. Stripe collects
  * identity and bank details; nothing sensitive is stored here.
  *
  * RETURNING FROM STRIPE PROVES NOTHING. Stripe sends the partner back to the
@@ -74,8 +76,6 @@ const STRIPE_BUDGET = { perPartnerPerMinute: 12 };
 const IDEMPOTENCY_WINDOW_MS = 23 * 60 * 60 * 1000;
 /** After the last moment a creation could have been requested, plus the time one can take. */
 const UNCONFIRMED_CLEARABLE_MS = 24 * 60 * 60 * 1000;
-/** Refusals Stripe gives before it looks at the idempotency key: they prove nothing about an earlier request. */
-const REFUSED_AT_THE_DOOR = new Set(["rate_limited", "not_authorized"]);
 
 async function withinStripeBudget(deps: PartnerDeps, partnerId: string): Promise<boolean> {
   return deps.burstLimiter.admit([{ key: `partner-stripe:${partnerId}`, limit: STRIPE_BUDGET.perPartnerPerMinute, windowSeconds: 60 }], "partner.stripe");
@@ -100,13 +100,16 @@ export async function startPayoutSetup(deps: PartnerDeps, access: Access): Promi
     const partner = await tx.partners.lock(access.partner.id);
     const current = partner?.country?.toUpperCase() ?? "";
     if (!deps.settings.payoutCountries().includes(current)) return null;
-    const first = (await tx.stripeAccounts.find(access.partner.id, environment)) === null;
-    return { first, account: await tx.stripeAccounts.reserve(access.partner.id, environment, key, current, deps.clock.now()), country: current };
+    const now = deps.clock.now();
+    const account = await tx.stripeAccounts.reserve(access.partner.id, environment, key, current, now);
+    const expired = !account.stripeAccountId && now.getTime() - account.createdAt.getTime() > IDEMPOTENCY_WINDOW_MS;
+    if (!account.stripeAccountId && !expired) await tx.stripeAccounts.requestStarted(account.id);
+    return { account, country: current, expired };
   });
   if (!reserved) return fail("invalid", "country_not_supported");
   const { country } = reserved;
   let account = reserved.account;
-  if (!account.stripeAccountId && deps.clock.now().getTime() - account.createdAt.getTime() > IDEMPOTENCY_WINDOW_MS) {
+  if (reserved.expired) {
     /*
       Reserved more than a day ago and never confirmed: Stripe may have made the
       account while the answer was lost, and its idempotency key has expired, so
@@ -135,8 +138,12 @@ export async function startPayoutSetup(deps: PartnerDeps, access: Access): Promi
       idempotencyKey: account.creationKey,
     });
     if (created.kind === "refused") {
-      // Nothing was made by this request, nor by one before it with the same key: the country can change, and a later try starts afresh.
-      if (reserved.first || !REFUSED_AT_THE_DOOR.has(created.code ?? "")) await repos.stripeAccounts.release(account.id);
+      const reservationId = account.id;
+      await deps.uow.transaction(async (tx) => {
+        await tx.partners.lock(access.partner.id);
+        // Every request with this key was refused: no account exists, the country can change, and a later try starts afresh.
+        if ((await tx.stripeAccounts.requestRefused(reservationId)) === 0) await tx.stripeAccounts.release(reservationId);
+      });
       return fail("invalid", created.code ?? "account_refused");
     }
     // The same idempotency key is used next time, so a lost answer cannot make a second account.
@@ -145,7 +152,7 @@ export async function startPayoutSetup(deps: PartnerDeps, access: Access): Promi
     const { creationKey: usedKey, id: reservationId } = account;
     await deps.uow.transaction(async (tx) => {
       await tx.partners.lock(access.partner.id);
-      // Another tab's refusal may have forgotten the reservation meanwhile: the account exists, so it is kept all the same.
+      // An administrator may have cleared the reservation meanwhile: the account exists, so it is kept all the same.
       const row = await tx.stripeAccounts.reserve(access.partner.id, environment, usedKey, country, deps.clock.now());
       await tx.stripeAccounts.attach(row.id, accountId);
       if (row.id !== reservationId) console.warn("[partners] a connected account was attached to a new reservation");

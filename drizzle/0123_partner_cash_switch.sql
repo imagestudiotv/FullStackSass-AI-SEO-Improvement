@@ -1,5 +1,5 @@
--- Partners paid in money instead of RepGet credits (stream S8 of 2026-12-16). Additive only: three nullable
--- columns and one new table. Nothing writes to either while PARTNER_PAYOUT_FORM is not "cash", so the day
+-- Partners paid in money instead of RepGet credits (stream S8 of 2026-12-16). Additive only: four
+-- columns and one new table. Nothing writes to them while PARTNER_PAYOUT_FORM is not "cash", so the day
 -- this ships nothing changes for partners.
 --
 -- partner_profiles.cash_notice_sent_at: when this partner was told, once, that they are now paid in money
@@ -11,6 +11,10 @@ ALTER TABLE "partner_profiles" ADD COLUMN "cash_notice_sent_at" timestamp;--> st
 -- released or sent by itself. Null (none exist: PayPal payouts were never on) is treated as manual.
 ALTER TABLE "partner_settlements" ADD COLUMN "paypal_payout_mode" text;--> statement-breakpoint
 ALTER TABLE "partner_settlements" ADD COLUMN "paypal_receiver" text;--> statement-breakpoint
+-- partner_stripe_accounts.open_requests: account creations asked of Stripe with this row's key and not answered
+-- "refused". The reservation is forgotten after a refusal only at 0: otherwise one of them may have made the
+-- account. Existing rows count as having one, since nothing recorded what became of theirs.
+ALTER TABLE "partner_stripe_accounts" ADD COLUMN "open_requests" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
 -- partner_credit_topups: credits are granted whole, and a conversion's fraction waits for the next one. Once
 -- partners are paid in money there is no next conversion, so what is left (less than one credit) is rounded
 -- up to one whole credit, recorded here and counted with the grants, so going back to credits never grants

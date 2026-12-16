@@ -686,6 +686,10 @@ export interface StripeAccountRepository {
   /** Reserves the partner's one account row for this environment (ON CONFLICT DO NOTHING). */
   reserve(partnerId: string, environment: Environment, creationKey: string, country: string | null, now: Date): Promise<StripeAccountRecord>;
   attach(id: string, stripeAccountId: string): Promise<void>;
+  /** A creation request is about to be sent with the reservation's key. */
+  requestStarted(id: string): Promise<void>;
+  /** Stripe refused one: it made nothing. Returns how many others may still have made the account. */
+  requestRefused(id: string): Promise<number>;
   /** Forgets a reservation that never got an account. One that has an account is never deleted. */
   release(id: string): Promise<boolean>;
   updateReadiness(id: string, values: AccountReadinessValues & { syncedAt: Date }): Promise<void>;

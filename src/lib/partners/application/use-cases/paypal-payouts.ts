@@ -4,7 +4,7 @@ import { CREDIT_PARTNER_COUNTRIES } from "../../domain/policies/countries";
 import type { AdminContext } from "../contracts/commands";
 import { fail, ok, type Result } from "../contracts/results";
 import type { PayPalPayoutEvidence } from "../ports/payout-gateway";
-import type { Environment, PartnerRecord, PayPalPayoutRecord, SettlementRecord } from "../ports/repositories";
+import type { CommissionRecord, Environment, PartnerRecord, PayPalPayoutRecord, SettlementRecord } from "../ports/repositories";
 import type { PartnerDeps } from "./deps";
 import { cancelSettlement, sentByAPerson } from "./prepare-settlement";
 
@@ -37,7 +37,8 @@ import { cancelSettlement, sentByAPerson } from "./prepare-settlement";
  *              settled by recording alone. It may be sent long before it is
  *              recorded, so it is never released, or sent by RepGet, whatever
  *              is switched off or changed meanwhile: after a week a review
- *              case asks a person to record, confirm or cancel it.
+ *              case asks a person to record, confirm or cancel it, and comes
+ *              back a week after it was resolved while nobody did.
  *
  * A payout's mode and address are fixed when it is prepared
  * (partner_settlements.paypal_payout_mode, paypal_receiver).
@@ -294,6 +295,8 @@ export async function payPalStage(deps: PartnerDeps, settlement: SettlementRecor
   if (sentByAPerson(settlement)) return waitForPerson(deps, settlement);
 
   // ---- a new attempt: only from "reserved", only after the pre-flight passes ----
+  // Prepared for an address the partner has replaced since, and no attempt paid: prepared again for the new one.
+  if (await payPalAddressChanged(deps, settlement)) return release(deps, settlement, "paypal_address_changed");
   // Back to credits since it was prepared: nothing was sent, so its commissions are released and become credits.
   if ((deps.settings.payoutForm?.() ?? "cash") === "credits") return release(deps, settlement, "cash_payouts_off");
   const partner = await repos.partners.findById(settlement.partnerId);
@@ -304,9 +307,10 @@ export async function payPalStage(deps: PartnerDeps, settlement: SettlementRecor
   // Prepared for PayPal's API, which is off now: never handed to a person; released after a week, and prepared again as manual.
   if (availability.mode !== "automated") return waitOrRelease(deps, settlement, "paypal_mode_changed");
 
-  const account = (await repos.paypalPayouts.findAccountById(settlement.paypalAccountId!))!;
+  // The address it was prepared for, never one set a moment ago.
+  const receiver = settlement.paypalReceiver ?? (await repos.paypalPayouts.findAccountById(settlement.paypalAccountId!))!.receiver;
   const number = attempts.length + 1;
-  const attempt = await recordAttempt(deps, settlement, { mode: "automated", number, receiver: account.receiver });
+  const attempt = await recordAttempt(deps, settlement, { mode: "automated", number, receiver });
   // A refund, dispute or hold since: what is left is prepared again by the next run, as for Stripe.
   if (attempt === "changed") return release(deps, settlement, "allocations_changed");
   if (!attempt) return { next: new Date(now.getTime() + 5 * MINUTE), error: "attempt_exists" };
@@ -322,15 +326,21 @@ async function release(deps: PartnerDeps, settlement: SettlementRecord, reason: 
 /**
  * Manual: a person sends it and records it (recordManualPayPalPayout). RepGet
  * cannot know whether that happened, so nothing here sends or releases it.
- * After a week without a record, ONE review case asks for it; the payout
- * stays as it is, so it can still be recorded or cancelled.
+ * After a week without a record a review case asks for it, and again a week
+ * after that case was resolved while the payout still waits: until someone
+ * acts, this partner gets no other payout. The payout stays as it is, so it can still be
+ * recorded or cancelled.
  */
 async function waitForPerson(deps: PartnerDeps, settlement: SettlementRecord): Promise<Step> {
   const now = deps.clock.now();
-  if (now.getTime() - settlement.createdAt.getTime() > UNSENT_LIMIT_MS) {
+  const about = `paypal_manual_unrecorded:${settlement.id}:`;
+  const asked = (await deps.uow.repositories.reviews.list({ kind: "payout_discrepancy", partnerId: settlement.partnerId, offset: 0, limit: 100 })).rows.filter((row) => row.dedupeKey.startsWith(about));
+  // Since it was prepared, or since a person last closed the question without recording or cancelling it.
+  const since = Math.max(settlement.createdAt.getTime(), ...asked.map((row) => row.resolvedAt?.getTime() ?? 0));
+  if (asked.every((row) => row.status !== "open") && now.getTime() - since >= UNSENT_LIMIT_MS) {
     await deps.uow.repositories.reviews.open({
       kind: "payout_discrepancy",
-      dedupeKey: `paypal_manual_unrecorded:${settlement.id}`,
+      dedupeKey: `${about}${asked.length + 1}`,
       environment: settlement.environment,
       partnerId: settlement.partnerId,
       attributionId: null,
@@ -355,6 +365,45 @@ async function waitOrRelease(deps: PartnerDeps, settlement: SettlementRecord, re
   const since = Math.max(settlement.createdAt.getTime(), settlement.resumedAt?.getTime() ?? 0);
   if (now - since > UNSENT_LIMIT_MS) return release(deps, settlement, reason);
   return { next: new Date(now + 6 * HOUR), error: reason };
+}
+
+/** Whether the partner has set another PayPal address since this payout was prepared. */
+export async function payPalAddressChanged(deps: PartnerDeps, settlement: SettlementRecord): Promise<boolean> {
+  if (!settlement.paypalAccountId || settlement.paypalReceiver === null) return false;
+  const account = await deps.uow.repositories.paypalPayouts.findAccountById(settlement.paypalAccountId);
+  return account !== null && account.receiver !== settlement.paypalReceiver;
+}
+
+/** A reserved commission is still worth exactly what the payout reserved, and nothing holds it. */
+function stillDue(commission: CommissionRecord | null, amount: bigint): boolean {
+  return (
+    commission !== null &&
+    commission.status === "reserved" &&
+    commission.amount - commission.reversedAmount === amount &&
+    commission.holdReason === null &&
+    commission.reviewState === "approved"
+  );
+}
+
+/**
+ * Why a person must NOT send this manual payout (any more), or null when they
+ * may: the checks an automated one passes before it is sent. Only about money
+ * not sent yet - one already sent is recorded whatever this says.
+ */
+export async function manualSendProblem(deps: PartnerDeps, settlement: SettlementRecord): Promise<string | null> {
+  if ((deps.settings.payoutForm?.() ?? "cash") === "credits") return "cash_payouts_off";
+  if (await payPalAddressChanged(deps, settlement)) return "paypal_address_changed";
+  const partner = await deps.uow.repositories.partners.findById(settlement.partnerId);
+  const preflight = await payPalPreflight(deps, settlement, partner);
+  if (preflight) return preflight;
+  const availability = payPalPayoutAvailability(deps, partner!);
+  if (!availability.available) return availability.reason;
+  const due = await deps.uow.transaction(async (tx) => {
+    const items = [...(await tx.settlements.items(settlement.id, true))].sort((a, b) => (a.commissionId < b.commissionId ? -1 : 1));
+    for (const item of items) if (!stillDue(await tx.commissions.lockCommission(item.commissionId), item.amount)) return false;
+    return items.reduce((sum, item) => sum + item.amount, BigInt(0)) === settlement.grossAmount;
+  });
+  return due ? null : "allocations_changed";
 }
 
 /** Everything a new or repeated PayPal payout needs, re-checked each time. Null when it may go. */
@@ -389,13 +438,7 @@ async function recordAttempt(
     const gross = items.reduce((sum, item) => sum + item.amount, BigInt(0));
     for (const item of [...items].sort((a, b) => (a.commissionId < b.commissionId ? -1 : 1))) {
       const commission = await tx.commissions.lockCommission(item.commissionId);
-      const unchanged =
-        commission !== null &&
-        commission.status === "reserved" &&
-        commission.amount - commission.reversedAmount === item.amount &&
-        commission.holdReason === null &&
-        commission.reviewState === "approved";
-      if (input.mode === "automated" && !unchanged) return "changed" as const;
+      if (input.mode === "automated" && !stillDue(commission, item.amount)) return "changed" as const;
     }
     if (input.mode === "automated" && gross !== settlement.grossAmount) return "changed" as const;
     const created = await tx.paypalPayouts.createAttempt({

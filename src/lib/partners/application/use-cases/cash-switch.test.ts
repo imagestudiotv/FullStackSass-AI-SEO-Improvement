@@ -47,7 +47,7 @@ import { changePartnerCountry } from "./partner-country";
 import { chooseCreditWorkspace, convertMaturedCommissions, convertPartnerCommissions, topUpCreditFractions } from "./partner-credits";
 import { payoutMode } from "./payout-mode";
 import type { PayPalPayoutGateway } from "../ports/payout-gateway";
-import { confirmManualPayPalPayout, recordManualPayPalPayout, setPayPalRecipient, verifyPayPalRecipient } from "./paypal-payouts";
+import { confirmManualPayPalPayout, manualSendProblem, recordManualPayPalPayout, setPayPalRecipient, verifyPayPalRecipient } from "./paypal-payouts";
 import { cancelSettlement, prepareSettlement, runMonthlySettlements } from "./prepare-settlement";
 import { processChargeAdjustments } from "./process-adjustment";
 import { processInvoice } from "./process-payment";
@@ -362,6 +362,87 @@ describe("a PayPal payout, when something is switched off before it is settled",
     expect(ledger.liability).toBe(BigInt(-2475));
   });
 
+  it("manual: the review case comes back while nobody acted, one at a time", async () => {
+    const env = payPalWorld("manual");
+    const p = await reserved(env);
+    const after = async (days: number) => {
+      env.w.clock.advance(days * DAY);
+      await executeSettlement(env.prepared, p.id);
+      return (await casesOf(p.id)).map((row) => row.status).sort();
+    };
+    const resolve = async () => test.db.update(partnerReviewCases).set({ status: "resolved", resolvedAt: env.w.clock.now() }).where(and(eq(partnerReviewCases.settlementId, p.id), eq(partnerReviewCases.status, "open")));
+    expect(await after(6)).toEqual([]);
+    expect(await after(2)).toEqual(["open"]);
+    expect(await after(7)).toEqual(["open"]);
+    await resolve();
+    expect(await after(1)).toEqual(["resolved"]);
+    expect(await after(7)).toEqual(["open", "resolved"]);
+    await resolve();
+    // Recorded: nothing left to ask.
+    expect(await recordManualPayPalPayout(env.prepared, admin, { settlementId: p.id, transactionId: TX, note: "" })).toMatchObject({ ok: true });
+    expect(await after(20)).toEqual(["resolved", "resolved"]);
+  });
+
+  it("manual: says when it must not be sent any more, and why", async () => {
+    const env = payPalWorld("manual");
+    const p = await partner(env.w, { stripe: false, country: "IN" });
+    await setPayPalRecipient(env.prepared, { partnerId: p.partnerId, email: "india@example.test" });
+    await verifyPayPalRecipient(env.prepared, { partnerId: p.partnerId, code: "123456" });
+    const charge = await commission(env.w, p.code);
+    await commission(env.w, p.code);
+    await monthly(env.prepared, p.partnerId);
+    const open = async () => (await env.prepared.uow.repositories.settlements.findById((await settlementsOf(p.partnerId))[0].id))!;
+    const problem = async (deps = env.prepared) => manualSendProblem(deps, await open());
+    expect(await problem()).toBeNull();
+    // RepGet never sends a manual one itself, so a person still can after a change to automated.
+    expect(await problem(env.as("cash", "automated"))).toBeNull();
+    expect(await problem(env.as("credits", "manual"))).toBe("cash_payouts_off");
+    expect(await problem(env.as("cash", "off"))).toBe("paypal_payouts_off");
+    await setControl(test.db, "partner_payouts", false);
+    expect(await problem()).toBe("payouts_disabled");
+    await setControl(test.db, "partner_payouts", true);
+    const profile = (values: Partial<typeof partnerProfiles.$inferInsert>) => test.db.update(partnerProfiles).set(values).where(eq(partnerProfiles.id, p.partnerId));
+    await profile({ payoutHoldReason: "checking" });
+    expect(await problem()).toBe("payout_hold");
+    await profile({ payoutHoldReason: null, status: "suspended" });
+    expect(await problem()).toBe("partner_suspended");
+    await profile({ status: "active" });
+    expect(await problem()).toBeNull();
+    env.w.billing.setCharge(charge, { refunded: 4950 });
+    await processChargeAdjustments(env.prepared, charge, "test");
+    expect(await problem()).toBe("allocations_changed");
+    await setPayPalRecipient(env.prepared, { partnerId: p.partnerId, email: "new@example.test" });
+    expect(await problem()).toBe("paypal_address_changed");
+    await verifyPayPalRecipient(env.prepared, { partnerId: p.partnerId, code: "123456" });
+    expect(await problem()).toBe("paypal_address_changed");
+  });
+
+  it("automated: released when the address changed before anything was sent, and prepared again for the new one", async () => {
+    const env = payPalWorld("automated");
+    const p = await reserved(env);
+    await setPayPalRecipient(env.prepared, { partnerId: p.partnerId, email: "new@example.test" });
+    await verifyPayPalRecipient(env.prepared, { partnerId: p.partnerId, code: "123456" });
+    await executeSettlement(env.prepared, p.id);
+    expect(env.sent).toEqual([]);
+    expect((await settlementsOf(p.partnerId))[0]).toMatchObject({ state: "canceled", canceledReason: "paypal_address_changed" });
+    expect(await monthly(env.prepared, p.partnerId)).toMatchObject({ kind: "created", transferAmount: BigInt(4950) });
+    expect((await settlementsOf(p.partnerId)).find((row) => row.state === "reserved")).toMatchObject({ paypalReceiver: "new@example.test" });
+  });
+
+  it("automated: one that may have been sent keeps its address", async () => {
+    const env = payPalWorld("automated");
+    const p = await reserved(env);
+    env.answers.push({ kind: "unknown", message: "timeout" }, { kind: "unknown", message: "timeout" });
+    await executeSettlement(env.prepared, p.id);
+    await setPayPalRecipient(env.prepared, { partnerId: p.partnerId, email: "new@example.test" });
+    await verifyPayPalRecipient(env.prepared, { partnerId: p.partnerId, code: "123456" });
+    env.w.clock.advance(DAY);
+    await executeSettlement(env.prepared, p.id);
+    expect(await stateOf(p.partnerId)).toBe("transfer_unknown");
+    const rows = await test.db.select().from(partnerPayPalPayouts).where(eq(partnerPayPalPayouts.settlementId, p.id));
+    expect(rows.map((row) => row.receiver)).toEqual(["india@example.test"]);
+  });
+
   it("manual: only a person cancels it, and it can then be paid again", async () => {
     const env = payPalWorld("manual");
     const p = await reserved(env);
@@ -607,9 +688,27 @@ describe("a Stripe account that was never made", () => {
     await startPayoutSetup(refusing(w, { kind: "unknown", message: "timeout" }), await accessOf(w, p));
     const first = await rowOf(p.partnerId);
     expect(first).toMatchObject({ stripeAccountId: null });
-    for (const code of ["rate_limited", "not_authorized"]) await startPayoutSetup(refusing(w, { kind: "refused", code, message: "no" }), await accessOf(w, p));
+    // No refusal of a later request says what became of the first.
+    for (const code of ["rate_limited", "rate_limit", "lock_timeout", "parameter_invalid", null]) await startPayoutSetup(refusing(w, { kind: "refused", code, message: "no" }), await accessOf(w, p));
     expect((await rowOf(p.partnerId))?.id).toBe(first!.id);
     expect(await changePartnerCountry(w.cash, admin, p.partnerId, "IT", "Lives in Italy")).toMatchObject({ ok: false, detail: "stripe_account_unconfirmed" });
+  });
+
+  it("stays reserved while another tab's request with the same key has no answer", async () => {
+    const w = world();
+    const p = await partner(w, { stripe: false, country: "FR" });
+    let answer!: (outcome: { kind: "unknown"; message: string }) => void;
+    const waiting = new Promise<{ kind: "unknown"; message: string }>((resolve) => (answer = resolve));
+    let asked!: () => void;
+    const started = new Promise<void>((resolve) => (asked = resolve));
+    const slow = { ...w.cash, connect: { ...w.stripe.gateway, createConnectedAccount: async () => (asked(), waiting) } };
+    const firstTab = startPayoutSetup(slow, await accessOf(w, p));
+    await started;
+    const reserved = await rowOf(p.partnerId);
+    await startPayoutSetup(refusing(w, { kind: "refused", code: "parameter_invalid", message: "no" }), await accessOf(w, p));
+    answer({ kind: "unknown", message: "timeout" });
+    await firstTab;
+    expect((await rowOf(p.partnerId))?.id).toBe(reserved!.id);
   });
 
   it("can be cleared by an administrator once no request can still be running, with a reason in the log", async () => {

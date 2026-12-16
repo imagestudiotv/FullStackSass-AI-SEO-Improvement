@@ -268,7 +268,8 @@ describe("an automated PayPal payout", () => {
     await setPayPalRecipient(w.deps, { partnerId: partner.partnerId, email: "someone-else@example.test" });
     await executeSettlement(w.deps, id);
     expect(w.paypal.calls).toHaveLength(0);
-    expect(await settlement(id)).toMatchObject({ state: "reserved" });
+    // Nothing was sent: released, so the next run prepares it for the new address.
+    expect(await settlement(id)).toMatchObject({ state: "canceled", canceledReason: "paypal_address_changed" });
   });
 
   it("cannot reserve the same commissions twice: a second settlement for the run is refused", async () => {

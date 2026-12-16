@@ -7,6 +7,7 @@ import { Money } from "../../domain/value-objects/money";
 import type { AdminContext } from "../contracts/commands";
 import type { PartnerRecord, ReviewCaseKind, ReviewCaseRecord } from "../ports/repositories";
 import type { PartnerDeps } from "../use-cases/deps";
+import { manualSendProblem } from "../use-cases/paypal-payouts";
 import { payoutDestination, previewSettlement, sentByAPerson } from "../use-cases/prepare-settlement";
 import { ADMIN_PAGE_SIZE } from "./admin-overview";
 import { partnerBalances } from "./partner-dashboard";
@@ -150,8 +151,8 @@ export async function adminSettlementDetail(deps: PartnerDeps, admin: AdminConte
     paypalAccount,
     /** Prepared for a person to send: it may have been sent already, whatever the settings say now. */
     manualPayPal,
-    /** The partner's PayPal address is no longer the confirmed one this was prepared for: it must not be sent now. */
-    paypalAddressChanged: settlement.payoutMethod === "paypal" && (paypalAccount?.status !== "verified" || (settlement.paypalReceiver !== null && paypalAccount.receiver !== settlement.paypalReceiver)),
+    /** Why a person must not send it (any more); null when they may (manualSendProblem). */
+    manualSendProblem: manualPayPal && settlement.state === "reserved" ? await manualSendProblem(deps, settlement) : null,
     /** Manual PayPal: record what was sent (step 1), or confirm/void what was recorded (step 2). */
     canRecordManualPayPal: manualPayPal && settlement.state === "reserved",
     manualPending,

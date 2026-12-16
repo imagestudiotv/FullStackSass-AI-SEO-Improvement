@@ -286,7 +286,8 @@ describe("a PayPal payout that cannot go now", () => {
     const w = world();
     const partner = await payPalPartner(w);
     const id = await prepare(w, partner.partnerId);
-    await setPayPalRecipient(w.deps, { partnerId: partner.partnerId, email: "new@example.test" });
+    // The same address again, its new code never entered (another address releases it at once: cash-switch.test.ts).
+    await setPayPalRecipient(w.deps, { partnerId: partner.partnerId, email: (await settlement(id)).paypalReceiver! });
     await executeSettlement(w.deps, id);
     expect(await settlement(id)).toMatchObject({ state: "reserved" });
     w.clock.set(new Date(w.clock.now().getTime() + 8 * DAY));
