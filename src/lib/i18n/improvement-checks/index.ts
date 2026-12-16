@@ -13,5 +13,5 @@ export function deepKindNames(locale: Locale): Record<DeepKind, string> {
 
 export function checksCopy(locale: Locale): ChecksCopy {
   const steps = [STEP1_COPY[locale], STEP2_COPY[locale], STEP3_COPY[locale]];
-  return { titles: Object.assign({}, ...steps.map((step) => step.titles)), notes: Object.assign({}, ...steps.map((step) => step.notes)) };
+  return { titles: Object.assign({}, ...steps.map((step) => step.titles)), notes: Object.assign({}, ...steps.map((step) => step.notes)), brief: Object.assign({}, ...steps.map((step) => step.brief)) };
 }

@@ -11,7 +11,7 @@ import { runPageSpeed, type PageSpeedMetrics, type PageSpeedResult } from "@/lib
 import { CRAWLER_USER_AGENT } from "@/lib/websites/crawl";
 
 import { loadDeep } from "./deep/load";
-import { BLOG_LIKE, isBrokenStatus, MIN_PAGES_TO_JUDGE, type Coverage, type SiteSnapshot } from "./detect/rules";
+import { BLOG_LIKE, homepageLacksQuestions, isBrokenStatus, MIN_PAGES_TO_JUDGE, type Coverage, type SiteSnapshot } from "./detect/rules";
 
 /**
  * Everything the rules look at for one website, read in one go: the website's
@@ -225,7 +225,11 @@ export function coverageOf(input: {
   };
 }
 
-/** `deep`: the deeper checks' kinds wanted; none (the default) reads no more pages than before they existed. */
+/**
+ * `deep`: the kinds that need the main pages read: the deeper checks, and
+ * "no_faq", which says something about the whole website. None (the default)
+ * reads no more pages than before they existed.
+ */
 export async function loadSite(websiteId: string, options: { pageSpeed?: boolean; now?: Date; deep?: ReadonlySet<string> } = {}): Promise<LoadedSite | null> {
   const now = options.now ?? new Date();
   const [website] = await db.select().from(websites).where(eq(websites.id, websiteId)).limit(1);
@@ -261,7 +265,9 @@ export async function loadSite(websiteId: string, options: { pageSpeed?: boolean
   const failed = stored ? await brokenInLastCheck(websiteId) : (own?.failures ?? []).filter((failure) => BROKEN_REASON.test(failure.reason)).map((failure) => failure.url);
   const broken = (await stillBroken(failed)).map((page) => ({ ...page, title: null, h1: null }));
   const pageSpeed: PageSpeedMetrics | null = speed && speed.status === "ok" ? speed.metrics : null;
-  const deep = options.deep?.size ? await loadDeep({ websiteId, homepageUrl, homepageHtml, sitemapPages: sitemap.pages, kinds: options.deep, now }) : null;
+  const needs = new Set(options.deep);
+  if (needs.has("no_faq") && !homepageLacksQuestions(homepageHtml, homepageUrl)) needs.delete("no_faq");
+  const deep = needs.size > 0 ? await loadDeep({ websiteId, homepageUrl, homepageHtml, sitemapPages: sitemap.pages, kinds: needs, now }) : null;
 
   return {
     website,

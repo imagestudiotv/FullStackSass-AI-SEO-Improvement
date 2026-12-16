@@ -2,6 +2,7 @@ import { format, formatDate, formatNumber, plural } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import type { ProofCopy } from "@/lib/i18n/improvement-proof";
 
+import { tidyLabel } from "./deep/evidence";
 import { isDeepKind } from "./deep/kinds";
 import type { FactRow, FactStyle } from "./deep/types";
 import type { OpportunityKind } from "./shared";
@@ -97,7 +98,7 @@ function factRow(value: unknown): FactRow | null {
   const detail = text(raw.detail, 240);
   const url = text(raw.url, 200);
   const note = text(raw.note, 60);
-  return { text: main, ...(raw.mono === true ? { mono: true } : {}), ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(values ? { values } : {}) };
+  return { text: tidyLabel(main), ...(raw.mono === true ? { mono: true } : {}), ...(detail ? { detail } : {}), ...(url ? { url } : {}), ...(note ? { note } : {}), ...(values ? { values } : {}) };
 }
 
 /** A fact's note in words, or null without one: numbers in the language's own form, "one|many" by {count}. */
@@ -176,10 +177,16 @@ export function proofText(proof: Proof, copy: ProofCopy, locale: Locale): string
       return proof.problems.map((problem) => copy.phone[problem]);
     case "checks":
       return proof.checks.map((check) => copy.checks[check]);
-    case "facts":
+    case "facts": {
+      const onePage = new Set(proof.rows.map((row) => row.values?.page)).size === 1;
       return proof.rows.map((row) => {
+        // The page is named by the words beside the proof: in a short line it is worth repeating only when there are several.
+        const key = row.note?.replace(/_more$/, "") ?? "";
+        const brief = copy.facts.brief?.[onePage ? key : `${key}_on`] ?? copy.facts.brief?.[key];
+        if (brief) return format(brief, { text: row.text, ...row.values });
         const note = factNote(row, copy, locale);
         return note ? `${row.text}: ${note}` : row.text;
       });
+    }
   }
 }

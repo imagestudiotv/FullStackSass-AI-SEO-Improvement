@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+import { unseal } from "./seal";
+
 /**
  * Website screenshots (12 Dec ticket; shared by the website improvement
  * opportunities and, later, the SEO audit). One small interface, one provider
@@ -35,6 +37,8 @@ export type ScreenshotRequest = {
   styles?: string;
   /** JavaScript run in the page before the capture (insert a section, draw a box, scroll). */
   scripts?: string;
+  /** The script draws the seal (seal.ts): a picture without it does not show what the script added, and is not used. */
+  sealed?: boolean;
   /** Take the picture although the website answers with an error (404, 500): the picture IS the error page. */
   allowErrorPage?: boolean;
   /** Seconds for the whole capture; ScreenshotOne allows up to 90 for a synchronous call. */
@@ -109,6 +113,8 @@ function screenshotOneParams(request: ScreenshotRequest, accessKey: string): URL
   if (request.styles) params.set("styles", request.styles);
   if (request.scripts) {
     params.set("scripts", request.scripts);
+    // A website that allows only its own scripts refuses ours without this (a live test, 15 Dec 2026).
+    params.set("bypass_csp", "true");
     // No scripts_wait_until: the injected section is plain markup, and a page
     // with a video, a chat or analytics never goes network-idle again, so
     // every capture with a script timed out (live, 14 Dec 2026). A short
@@ -146,6 +152,9 @@ export function screenshotOneBody(request: ScreenshotRequest): Record<string, st
   return body;
 }
 
+/** The page did not keep, or did not accept, what the script added. */
+export const NOT_IN_PICTURE = "the new section is not in the picture";
+
 /** The biggest picture accepted from the provider. */
 const MAX_IMAGE_BYTES = 12 * 1024 * 1024;
 
@@ -179,7 +188,9 @@ export function screenshotOneProvider(env: Env = process.env, fetchImpl: typeof 
         if (!contentType.startsWith("image/")) return { ok: false, reason: "failed", error: `Not an image: ${contentType}` };
         const image = Buffer.from(await response.arrayBuffer());
         if (image.byteLength === 0 || image.byteLength > MAX_IMAGE_BYTES) return { ok: false, reason: "failed", error: `Image size ${image.byteLength}` };
-        return { ok: true, image, contentType, provider: "screenshotone" };
+        if (!request.sealed) return { ok: true, image, contentType, provider: "screenshotone" };
+        const clean = await unseal(image, contentType, VIEWPORTS[request.device].scale);
+        return clean ? { ok: true, image: clean, contentType, provider: "screenshotone" } : { ok: false, reason: "failed", error: NOT_IN_PICTURE };
       } catch (error) {
         return { ok: false, reason: "failed", error: error instanceof Error ? error.message : "Capture failed" };
       }
