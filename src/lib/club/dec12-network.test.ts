@@ -104,10 +104,10 @@ describe("post photos", () => {
     expect(galleryLayout(7)).toEqual({ kind: "grid", shown: 4, more: 3 });
   });
 
-  it("keeps one photo's own shape between 4:5 and 1.91:1", () => {
+  it("keeps one photo's own shape, however tall or wide (16 Dec 2026)", () => {
     expect(singleRatio(1600, 900)).toBeCloseTo(16 / 9);
-    expect(singleRatio(900, 1600)).toBeCloseTo(0.8);
-    expect(singleRatio(3000, 1000)).toBeCloseTo(1.91);
+    expect(singleRatio(900, 1600)).toBeCloseTo(9 / 16);
+    expect(singleRatio(3000, 1000)).toBeCloseTo(3);
     expect(singleRatio(null, null)).toBeCloseTo(4 / 3);
   });
 
