@@ -5,22 +5,27 @@ import type { Locale } from "@/lib/i18n/config";
  * 2026-11-03: `rgx-hero` and `rgx-channel-ribbon`), in every language.
  *
  * English is the design's own wording (the owner asked for the design's
- * texts on 2026-11-04); above the field it is the step-34 headline of
- * 2026-12-08 (repget-step-34-graphite-backlink.html, ticket point 5), with
- * "Meet RepGet." after the ribbon. The ribbon's counter shows the real number of things RepGet has
+ * texts on 2026-11-04); above the field it is the headline and the
+ * sentence of 2026-12-16 (homepage-hero.html), with "Meet RepGet." after the
+ * ribbon. The ribbon's counter shows the real number of things RepGet has
  * made (lib/marketing/content-count.ts), so only its caption is here.
- *
- * Marks: `**words**` bold, `*words*` the accent colour (see _home/text.tsx).
  */
 export type HeroCopy = {
   hero: {
     /** The small line above the title (step-34 design, 2026-12-08), shown in capitals by CSS. */
     positioning: string;
-    /** The title's two lines (one heading); the second's last word in the accent colour (`*word*`). */
-    lineOne: string;
-    lineTwo: string;
-    /** Under the title (`**bold**` allowed). */
+    /**
+     * The title (one heading), read in this order:
+     * "{lead} / Google, {social} {and} [the name that changes]" (_home/sections/hero-title.tsx).
+     * `ai` is what a screen reader and a search engine read in place of the
+     * changing name, so the heading is always one whole sentence.
+     */
+    title: { lead: string; social: string; and: string; ai: string };
+    /** Under the title: each {name} is a link, with its words in `summaryLinks`. */
     summary: string;
+    /** The summary's last sentence, kept on one line. */
+    summaryEnd: string;
+    summaryLinks: { aiVisibility: string; keywords: string; seoContent: string; socialPosts: string; backlinks: string };
     websiteLabel: string;
     emailLabel: string;
     /** The examples the field's placeholder types out. */
@@ -62,9 +67,16 @@ export type HeroCopy = {
 const en: HeroCopy = {
   hero: {
     positioning: "The all-in-one AI growth platform",
-    lineOne: "Grow your online visibility.",
-    lineTwo: "Attract more *customers.*",
-    summary: "Get discovered on **Google, social media and AI search** with powerful SEO, automated content and quality backlinks.",
+    title: { lead: "Get discovered on", social: "social media", and: "and", ai: "AI search" },
+    summary: "Track your {aiVisibility}, discover {keywords}, automate {seoContent}, create {socialPosts} and build {backlinks}.",
+    summaryEnd: "All from one platform.",
+    summaryLinks: {
+      aiVisibility: "AI visibility",
+      keywords: "valuable keywords",
+      seoContent: "SEO content",
+      socialPosts: "social posts",
+      backlinks: "quality backlinks",
+    },
     websiteLabel: "Your website address",
     emailLabel: "Your email address",
     websitePlaceholder: "yourwebsite.com",
@@ -95,9 +107,16 @@ const en: HeroCopy = {
 const es: HeroCopy = {
   hero: {
     positioning: "La plataforma de crecimiento con IA todo en uno",
-    lineOne: "Aumente su visibilidad online.",
-    lineTwo: "Atraiga más *clientes.*",
-    summary: "Hágase visible en **Google, las redes sociales y la búsqueda con IA** con un SEO potente, contenido automatizado y backlinks de calidad.",
+    title: { lead: "Hágase visible en", social: "redes sociales", and: "y", ai: "búsqueda con IA" },
+    summary: "Mida su {aiVisibility}, descubra {keywords}, automatice su {seoContent}, cree {socialPosts} y consiga {backlinks}.",
+    summaryEnd: "Todo en una plataforma.",
+    summaryLinks: {
+      aiVisibility: "visibilidad en IA",
+      keywords: "palabras clave valiosas",
+      seoContent: "contenido SEO",
+      socialPosts: "publicaciones para redes",
+      backlinks: "backlinks de calidad",
+    },
     websiteLabel: "La dirección de su sitio web",
     emailLabel: "Su correo electrónico",
     websitePlaceholder: "susitioweb.com",
@@ -128,9 +147,16 @@ const es: HeroCopy = {
 const fr: HeroCopy = {
   hero: {
     positioning: "La plateforme de croissance IA tout-en-un",
-    lineOne: "Développez votre visibilité en ligne.",
-    lineTwo: "Attirez plus de *clients.*",
-    summary: "Soyez trouvé sur **Google, les réseaux sociaux et la recherche IA** grâce à un SEO puissant, du contenu automatisé et des backlinks de qualité.",
+    title: { lead: "Soyez visible sur", social: "les réseaux sociaux", and: "et", ai: "la recherche IA" },
+    summary: "Suivez votre {aiVisibility}, trouvez des {keywords}, automatisez votre {seoContent}, créez des {socialPosts} et obtenez des {backlinks}.",
+    summaryEnd: "Tout sur une seule plateforme.",
+    summaryLinks: {
+      aiVisibility: "visibilité IA",
+      keywords: "mots-clés porteurs",
+      seoContent: "contenu SEO",
+      socialPosts: "posts sociaux",
+      backlinks: "backlinks de qualité",
+    },
     websiteLabel: "L’adresse de votre site",
     emailLabel: "Votre adresse e-mail",
     websitePlaceholder: "votresite.com",
@@ -161,9 +187,16 @@ const fr: HeroCopy = {
 const it: HeroCopy = {
   hero: {
     positioning: "La piattaforma di crescita con IA tutto in uno",
-    lineOne: "Aumenti la Sua visibilità online.",
-    lineTwo: "Attiri più *clienti.*",
-    summary: "Si faccia trovare su **Google, sui social e nella ricerca con IA** con una SEO efficace, contenuti automatizzati e backlink di qualità.",
+    title: { lead: "Si faccia trovare su", social: "social media", and: "e", ai: "ricerca con IA" },
+    summary: "Monitori la Sua {aiVisibility}, scopra {keywords}, automatizzi i {seoContent}, crei {socialPosts} e ottenga {backlinks}.",
+    summaryEnd: "Tutto in un’unica piattaforma.",
+    summaryLinks: {
+      aiVisibility: "visibilità IA",
+      keywords: "parole chiave di valore",
+      seoContent: "contenuti SEO",
+      socialPosts: "post social",
+      backlinks: "backlink di qualità",
+    },
     websiteLabel: "L’indirizzo del Suo sito",
     emailLabel: "Il Suo indirizzo email",
     websitePlaceholder: "ilsuosito.com",
@@ -194,9 +227,16 @@ const it: HeroCopy = {
 const de: HeroCopy = {
   hero: {
     positioning: "Die All-in-one-KI-Wachstumsplattform",
-    lineOne: "Steigern Sie Ihre Online-Sichtbarkeit.",
-    lineTwo: "Gewinnen Sie mehr *Kunden.*",
-    summary: "Werden Sie auf **Google, in sozialen Medien und in der KI-Suche** gefunden – mit starkem SEO, automatisierten Inhalten und hochwertigen Backlinks.",
+    title: { lead: "Werden Sie sichtbar auf", social: "Social Media", and: "und", ai: "in der KI-Suche" },
+    summary: "{aiVisibility} messen, {keywords} finden, {seoContent} automatisieren, {socialPosts} erstellen und {backlinks} aufbauen.",
+    summaryEnd: "Alles auf einer Plattform.",
+    summaryLinks: {
+      aiVisibility: "KI-Sichtbarkeit",
+      keywords: "wertvolle Keywords",
+      seoContent: "SEO-Inhalte",
+      socialPosts: "Social-Media-Beiträge",
+      backlinks: "hochwertige Backlinks",
+    },
     websiteLabel: "Ihre Website-Adresse",
     emailLabel: "Ihre E-Mail-Adresse",
     websitePlaceholder: "ihrewebsite.de",
@@ -226,12 +266,18 @@ const de: HeroCopy = {
 
 const ro: HeroCopy = {
   hero: {
-    // Daniel's Romanian title (repget-romania-hero-preview.html, 2026-12-03) is the step-34 title already;
-    // his words, speaking to the reader as "tu". The line above it and the summary are the step-34 texts.
+    // Speaks to the reader as "tu", as in the client's Romanian hero (repget-romania-hero-preview.html, 2026-12-03).
     positioning: "Platforma all-in-one de creștere cu AI",
-    lineOne: "Crește-ți vizibilitatea online.",
-    lineTwo: "Atrage mai mulți *clienți.*",
-    summary: "Fii descoperit pe **Google, rețelele sociale și în căutarea AI** cu SEO puternic, conținut automatizat și backlinkuri de calitate.",
+    title: { lead: "Fii descoperit pe", social: "rețelele sociale", and: "și", ai: "în căutarea AI" },
+    summary: "Urmărește-ți {aiVisibility}, descoperă {keywords}, automatizează {seoContent}, creează {socialPosts} și obține {backlinks}.",
+    summaryEnd: "Totul pe o singură platformă.",
+    summaryLinks: {
+      aiVisibility: "vizibilitatea în AI",
+      keywords: "cuvinte-cheie valoroase",
+      seoContent: "conținutul SEO",
+      socialPosts: "postări sociale",
+      backlinks: "backlinkuri de calitate",
+    },
     websiteLabel: "Adresa site-ului tău",
     emailLabel: "Adresa ta de e-mail",
     websitePlaceholder: "siteultau.ro",

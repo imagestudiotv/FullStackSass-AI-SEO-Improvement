@@ -171,7 +171,7 @@
   opacity: 0.7;
 }
 
-/* Above the field (step-34 design, 2026-12-08): the positioning line, the two-line title and the summary. */
+/* Above the field: the positioning line (step-34 design, 2026-12-08), then the title and the summary (homepage-hero.html, 2026-12-16). */
 .rgx-positioning {
   display: inline-flex;
   align-items: center;
@@ -194,49 +194,227 @@
 :global(.dark) .rgx-positioning {
   color: #ff9b65;
 }
+/*
+  The title: "Get discovered on", then a smaller second line with Google's
+  wordmark, the social platforms and the changing name. It may be wider than
+  the rest (.rgx-hero-content), so the longest language keeps its two lines.
+*/
 .rgx-title {
-  width: 100%;
-  max-width: 1000px;
-  margin: 0 auto;
+  --title-width: min(1220px, 100vw - 40px);
+  width: var(--title-width);
+  margin: 0 calc(50% - var(--title-width) / 2);
   color: inherit;
-  font-size: clamp(49px, 4.85vw, 81px);
-  font-weight: 820;
-  letter-spacing: -0.071em;
-  line-height: 1.05;
+  font-size: clamp(50px, 5.15vw, 86px);
+  font-weight: 700;
+  letter-spacing: -0.061em;
+  line-height: 1.04;
   overflow-wrap: normal;
 }
-.rgx-line {
+.rgx-title-lead {
   display: block;
+  letter-spacing: -0.064em;
 }
-.rgx-title em {
-  font-style: normal;
-  color: #ef682e;
+.rgx-title-channels {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 0.22em;
+  row-gap: 0.1em;
+  margin-top: 0.24em;
+  font-size: 0.73em;
+  line-height: 1.16;
+  letter-spacing: -0.044em;
 }
-.rgx-description {
-  max-width: 690px;
-  margin: 23px auto 23px;
-  color: #535d54;
-  font-size: clamp(16px, 1.25vw, 19px);
+.rgx-title-group {
+  display: inline-flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  column-gap: 0.22em;
+}
+.rgx-title-google {
   font-weight: 450;
-  line-height: 1.52;
+  white-space: nowrap;
 }
-.rgx-description strong {
-  font-weight: 700;
-  color: #202820;
+.rgx-title .rgx-wordmark {
+  display: inline-block;
+  width: 2.927em;
+  height: 0.99em;
+  margin-right: 0.012em;
+  vertical-align: -0.25em;
+  overflow: visible;
 }
-:global(.dark) .rgx-description {
-  color: #aeb3ae;
+.rgx-title-social {
+  /* Room for the last letter: the gradient is cut at the box, which the tight letter spacing ends early. */
+  margin-right: -0.05em;
+  padding-right: 0.05em;
+  color: #c64e1b;
+  font-weight: 650;
+  white-space: nowrap;
+  background: linear-gradient(105deg, #c34619 0%, #d95d21 55%, #b84421 100%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
 }
-:global(.dark) .rgx-description strong {
-  color: #f3f1ec;
+:global(.dark) .rgx-title-social {
+  color: #ff9b61;
+  background-image: linear-gradient(105deg, #ff9b61 0%, #ffb17a 55%, #ff8b67 100%);
+}
+.rgx-title-ai {
+  display: inline-flex;
+  align-items: baseline;
+  column-gap: 0.24em;
+  font-weight: 450;
+  white-space: nowrap;
+}
+/* The names share one grid cell: the widest gives the width, so a change moves nothing. Clipped where they slide in and out. */
+.rgx-names {
+  display: inline-grid;
+  align-items: baseline;
+  justify-items: start;
+  margin: -0.14em -0.05em -0.14em 0;
+  padding: 0.14em 0.05em 0.14em 0;
+  overflow: hidden;
+  cursor: default;
+}
+.rgx-name {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.18em;
+  color: #161921;
+  font-size: 0.85em;
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 1.16;
+  opacity: 0;
+  transform: translateY(12px);
+  transition:
+    opacity 0.32s ease,
+    transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* The name itself: written here, so the heading's own text stays one sentence (hero-title.tsx). */
+.rgx-name::after {
+  content: attr(data-name);
+  align-self: baseline;
+}
+.rgx-name[data-place="shown"] {
+  opacity: 1;
+  transform: none;
+}
+.rgx-name[data-place="left"] {
+  transform: translateY(-13px);
+}
+.rgx-name svg {
+  flex: none;
+  width: 0.96em;
+  height: 0.96em;
+}
+.rgx-name-perplexity {
+  font-weight: 500;
+}
+.rgx-name-perplexity svg {
+  color: #20808d;
+}
+.rgx-name-claude {
+  font-family: Georgia, serif;
+  font-weight: 500;
+  letter-spacing: -0.055em;
+}
+:global(.dark) .rgx-name {
+  color: #f5f5f5;
+}
+:global(.dark) .rgx-name-perplexity svg {
+  color: inherit;
+}
+@media (forced-colors: active) {
+  .rgx-title-social {
+    background: none;
+    color: CanvasText;
+    -webkit-text-fill-color: currentColor;
+  }
+  .rgx-name {
+    color: CanvasText;
+  }
 }
 
-@media (max-width: 1020px) {
+.rgx-description {
+  max-width: 740px;
+  margin: 23px auto 23px;
+  color: #58635a;
+  font-size: clamp(16px, 1.25vw, 19px);
+  font-weight: 400;
+  letter-spacing: -0.014em;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+/* The other languages say it in more words: a wider line keeps it on two. */
+.rgx-description:not(:lang(en)) {
+  max-width: 810px;
+}
+.rgx-description a {
+  color: #26332b;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: #c5c6bf;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition:
+    color 0.18s ease,
+    text-decoration-color 0.18s ease;
+}
+.rgx-description a:hover,
+.rgx-description a:focus-visible {
+  color: #e95e28;
+  text-decoration-color: #e95e28;
+}
+.rgx-description a:focus-visible {
+  outline: 2px solid #f2672e;
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+.rgx-description-end {
+  white-space: nowrap;
+}
+:global(.dark) .rgx-description {
+  color: #c3cbc0;
+}
+:global(.dark) .rgx-description a {
+  color: #eef1eb;
+  text-decoration-color: #737e72;
+}
+:global(.dark) .rgx-description a:hover,
+:global(.dark) .rgx-description a:focus-visible {
+  color: #ff965a;
+  text-decoration-color: #ff965a;
+}
+
+@media (max-width: 1120px) {
   .rgx-title {
-    font-size: clamp(43px, 6.3vw, 65px);
+    font-size: clamp(48px, 5.65vw, 69px);
   }
+  .rgx-title-channels {
+    font-size: 0.77em;
+  }
+}
+@media (max-width: 1020px) {
   .rgx-hero-content {
     max-width: 740px;
+  }
+}
+/* The design's three rows: the lead, "Google, social media", "and ChatGPT". */
+@media (max-width: 760px) {
+  .rgx-title {
+    font-size: clamp(31px, 9.2vw, 56px);
+  }
+  /* The longest first row ("Werden Sie sichtbar auf"): smaller, so "auf" is not left alone on a line. */
+  .rgx-title:lang(de) {
+    font-size: clamp(28px, 8.4vw, 56px);
+  }
+  .rgx-title-channels {
+    flex-direction: column;
+    align-items: center;
+    font-size: 0.76em;
   }
 }
 @media (max-width: 690px) {
@@ -251,20 +429,15 @@
     margin-bottom: 16px;
     gap: 6px;
   }
-  .rgx-title {
-    font-size: clamp(31px, 8.5vw, 49px);
-    line-height: 1.08;
-    letter-spacing: -0.058em;
-  }
-  .rgx-line {
-    white-space: normal;
-  }
   .rgx-description {
     width: 100%;
     max-width: 450px;
     font-size: 15px;
-    line-height: 1.55;
-    margin-top: 17px;
+    line-height: 1.5;
+    margin: 15px auto 21px;
+  }
+  .rgx-description:not(:lang(en)) {
+    max-width: 450px;
   }
   .rgx-hero::after {
     background: radial-gradient(ellipse 75% 23% at 50% var(--attention-y, 65%), #f77b2420, transparent 95%);
@@ -275,15 +448,13 @@
     padding-left: 12px;
     padding-right: 12px;
   }
-  .rgx-title {
-    font-size: 33px;
-  }
   .rgx-description {
     font-size: 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rgx-hero-content > * {
+  .rgx-hero-content > *,
+  .rgx-name {
     transition: none !important;
   }
 }
