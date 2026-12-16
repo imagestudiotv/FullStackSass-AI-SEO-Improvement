@@ -76,6 +76,7 @@ import { publishArticleJob } from "@/inngest/functions/publish-article";
 import { GET as pluginArticles } from "@/app/api/plugin/articles/route";
 
 import { poweredByHtml } from "./delivery";
+import { checkReleasable, reviewHash } from "./review";
 import { auditArticleLinks, linkGeneratedArticle, prepareStoredArticle } from "./internal-links";
 
 const ORIGIN = "https://imagestudio.com";
@@ -256,6 +257,19 @@ ${poweredByHtml()}`);
     expect(result.html).toContain(`<p>Ask about <a href="${ORIGIN}/wedding-photography/">wedding photography</a> early.</p>`);
     expect(result.html.match(/<a /g)).toHaveLength(1);
     expect((await linkGeneratedArticle({ ...input, internalLinkTarget: 0, preferUrls: offers })).html).toBe(input.html);
+  });
+
+  it("links an online shop's product category only when asked to treat the site as a shop", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const shop = "https://shop.example";
+    await test.db.update(websites).set({ url: shop, domain: "shop.example" }).where(eq(websites.id, websiteId));
+    const category = `${shop}/category/serving-platters/`;
+    const listed = [category, ...["a1", "b2", "c3", "d4"].map((name) => `${shop}/product/${name}/`)];
+    net.site.set(`${shop}/sitemap.xml`, { status: 200, headers: XML, body: `<?xml version="1.0"?><urlset>${listed.map((url) => `<url><loc>${url}</loc></url>`).join("")}</urlset>` });
+    net.site.set(category, { status: 200, headers: HTML, body: page("Serving platters") });
+    const input = { websiteId, title: "Serving platters for a party", targetKeyword: null, html: "<p>Serving platters feed ten.</p>", internalLinkTarget: 1 };
+    expect((await linkGeneratedArticle(input)).html).toBe(input.html);
+    expect((await linkGeneratedArticle({ ...input, shop: true })).html).toContain(`href="${category}"`);
   });
 
   it("with internalLinkTarget 0, adds no links and removes the writer's own", async () => {
@@ -456,6 +470,28 @@ ${poweredByHtml()}`);
 ${poweredByHtml()}`);
     expect(prepared!.post.contentHtml).not.toContain('href="#"');
     expect(prepared!.post.contentHtml).not.toContain("destination-wedding-photography-films");
+  });
+
+  it.each<{ name: string; review: "approved" | null; html: string; repaired: string; ok: boolean }>([
+    { name: "a dead link removed, approved by the team", review: "approved", html: '<p>Call <a href="#">us</a>.</p>', repaired: "<p>Call us.</p>", ok: true },
+    { name: "a dead link removed, its sources approved by the customer", review: null, html: '<p>Call <a href="#">us</a>.</p>', repaired: "<p>Call us.</p>", ok: true },
+    {
+      name: "another page put in", review: "approved", ok: false,
+      html: '<p>See <a href="/destination-wedding-photography-films">wedding photography</a>.</p>',
+      repaired: `<p>See <a href="${ORIGIN}/wedding-photography/">wedding photography</a>.</p>`,
+    },
+  ])("a checked article keeps its approval after a repair, not after a replacement: $name", async ({ review, html, repaired, ok }) => {
+    const { websiteId } = await imagestudio();
+    // Known pages, for the replacement.
+    await prepareStoredArticle(await queuedDraft(websiteId), websiteId);
+    const articleId = await queuedDraft(websiteId, html);
+    const [draft] = await test.db.select().from(articles).where(eq(articles.id, articleId));
+    const hash = reviewHash(draft);
+    await test.db.update(articles).set({ researchReviewRequired: true, researchApprovedHash: hash, ...(review ? { reviewStatus: review, reviewApprovedHash: hash } : {}) }).where(eq(articles.id, articleId));
+    expect((await prepareStoredArticle(articleId, websiteId))?.html).toBe(repaired);
+    expect((await checkReleasable(articleId)).ok).toBe(ok);
+    const [after] = await test.db.select({ reviewStatus: articles.reviewStatus }).from(articles).where(eq(articles.id, articleId));
+    expect(after.reviewStatus).toBe(ok ? review : "pending");
   });
 
   it("an edit saved while links were being checked wins, and is itself checked", async () => {

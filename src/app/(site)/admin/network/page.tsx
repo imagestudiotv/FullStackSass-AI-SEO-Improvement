@@ -119,7 +119,7 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
       <AdminSection
         id="review"
         title={`Waiting for review (${n(waiting)})`}
-        description="Held from every publishing path until approved. Soonest delivery first; red when it is due within 6 hours or overdue."
+        description="Held from every publishing path until approved. Free trials ending within 48 hours first, then soonest delivery; red when it is due within 6 hours or overdue."
         bodyClassName="p-0"
         className="scroll-mt-20"
       >

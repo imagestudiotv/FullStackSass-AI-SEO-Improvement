@@ -98,6 +98,38 @@ describe("a title in another language", () => {
   });
 });
 
+describe("on the safer article rules", () => {
+  const rows = (...pairs: [name: string, keyword: string][]) => pairs.map(([name, keyword]) => ({ name, pillarKeyword: keyword, terms: [keyword] }));
+  const failed = { finalMessage: async () => { throw new Error("Overloaded"); } };
+
+  it("a title left out, or the bare search term again, is made from the topic's name, and the dates close up", async () => {
+    ai.stream.mockReturnValueOnce(planned(["catering cluj", "Catering Cluj"], ["platouri festive", "Platouri festive: idei pentru masa de Crăciun"]));
+    const checks: TitleCheck[] = [];
+    const articles = await planCalendar(
+      rows(["Catering pentru evenimente", "catering cluj"], ["How to choose the right caterer", "how to choose the right caterer"], ["Platouri", "platouri festive"], ["Other keywords", "meniu nunta"]),
+      4,
+      new Map(),
+      { language: "Romanian", guarded: true, perMonth: 30, onTitleCheck: (check) => checks.push(check) },
+    );
+    expect(articles.map((article) => article.title)).toEqual(["Catering pentru evenimente: ghid practic", "Platouri festive: idei pentru masa de Crăciun", "Meniu nunta: ghid practic"]);
+    // Neither the keyword nor the name of the second topic is Romanian: left out, with no empty day.
+    expect(checks[0]).toMatchObject({ dropped: 1 });
+    const days = articles.map((article) => new Date(article.scheduledFor).setHours(0, 0, 0, 0));
+    expect(Math.round((days[2] - days[0]) / 86_400_000)).toBe(2);
+  });
+
+  it("the made-up title is checked after a failed second answer too, and a second angle without a title is left out", async () => {
+    const english = "How to Choose the Right Caterer for Your Wedding";
+    ai.stream.mockReturnValueOnce(planned(["how to choose the right caterer", english], ["how to choose the right caterer", `${english} Day`])).mockReturnValueOnce(failed);
+    expect(await planCalendar(rows(["Other keywords", "how to choose the right caterer"]), 2, new Map(), { language: "Romanian", guarded: true, repeatKeywords: true })).toEqual([]);
+  });
+
+  it("with no language to make a headline in, a bare search term is not a title", async () => {
+    ai.stream.mockReturnValueOnce(planned());
+    expect(await planCalendar(rows(["Other keywords", "catering cluj"]), 1, new Map(), { guarded: true })).toEqual([]);
+  });
+});
+
 describe("a false alarm", () => {
   it("keeps the title: the second answer returns it unchanged", async () => {
     const title = "Catering Cluj: Costs";

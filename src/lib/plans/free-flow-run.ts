@@ -12,6 +12,7 @@ import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { checkSites, deliveredPostIdSql, type LiveSite } from "@/lib/indexing/live-check";
 import { notify } from "@/lib/notifications/create";
+import { recordPipelineEvent } from "@/lib/pipeline-events";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
 import {
   liveCheckDue,
@@ -198,6 +199,11 @@ async function liveSiteFor(site: FreeFlowSite, articleIds: string[]): Promise<Li
 
 export type SiteRun = { websiteId: string; checked: number; found: number; requests: number; emails: number; bells: number; /** Topics added by the one-time plan extension (free-flow-plan.ts). */ planned: number };
 
+/** Once per website and day: the run goes on, so without this only a log line says it. */
+function recordFailure(websiteId: string, code: "free_flow_extension_failed" | "free_flow_run_failed", now: Date): Promise<void> {
+  return recordPipelineEvent({ stage: "planning", code, level: "warning", websiteId, dedupeKey: `${websiteId}:${now.toISOString().slice(0, 10)}:planning:${code}` });
+}
+
 /** The flow's work for one Free website. Never throws for one website's trouble: logged and reported as nothing done. */
 export async function runFreeFlowSite(site: FreeFlowSite, now: Date = new Date()): Promise<SiteRun> {
   const outcome: SiteRun = { websiteId: site.websiteId, checked: 0, found: 0, requests: 0, emails: 0, bells: 0, planned: 0 };
@@ -211,6 +217,7 @@ export async function runFreeFlowSite(site: FreeFlowSite, now: Date = new Date()
       if (extended.status === "extended") outcome.planned = extended.added;
     } catch (error) {
       console.error("[free-flow] plan extension failed", site.websiteId, error);
+      await recordFailure(site.websiteId, "free_flow_extension_failed", now);
     }
 
     // 1. Live check, with discovery.
@@ -280,6 +287,7 @@ export async function runFreeFlowSite(site: FreeFlowSite, now: Date = new Date()
     }
   } catch (error) {
     console.error("[free-flow] website run failed", site.websiteId, error);
+    await recordFailure(site.websiteId, "free_flow_run_failed", now);
   }
   return outcome;
 }

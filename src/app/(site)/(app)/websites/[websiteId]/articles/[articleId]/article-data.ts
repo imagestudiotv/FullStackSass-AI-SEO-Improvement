@@ -3,6 +3,7 @@ import "server-only";
 import { and, desc, eq, sql } from "drizzle-orm";
 
 import type { ArticleDetail } from "@/lib/articles/actions";
+import { heldByChecks } from "@/lib/articles/approval-policy";
 import { linksTo } from "@/lib/articles/link-guard";
 import { deliveredSql, draftRefusalOf, liveOnSiteSql, ownerPublishedSql, releaseCheckFor, reviewHash, type DraftRefusal } from "@/lib/articles/review";
 import { db } from "@/lib/db";
@@ -128,6 +129,8 @@ export async function loadPublishing(input: {
         reviewApprovedHash: articles.reviewApprovedHash,
         researchReviewRequired: articles.researchReviewRequired,
         researchApprovedHash: articles.researchApprovedHash,
+        // Read for reviewSource only: its findings never leave this function.
+        assessment: articles.assessment,
         live: liveOnSiteSql,
         ownerPublished: ownerPublishedSql,
         delivered: deliveredSql,
@@ -221,8 +224,8 @@ export async function loadPublishing(input: {
   const facts: PublishFacts = {
     destination: input.destination,
     review,
-    // Under the two-step flow every review is the team's: the customer approves nothing.
-    reviewSource: !twoStep && extra?.researchReviewRequired && (extra.researchApprovedHash !== revision || extra.reviewStatus === null) ? "research" : "team",
+    // Under the two-step flow every review is the team's: the customer approves nothing. Nor an article the automatic checks hold.
+    reviewSource: !twoStep && extra?.researchReviewRequired && !heldByChecks({ ...fields, research: null, assessment: extra.assessment }) && (extra.researchApprovedHash !== revision || extra.reviewStatus === null) ? "research" : "team",
     twoStep,
     pluginPublishesDrafts: input.pluginPublishesDrafts,
     withTeam: article.withTeam,

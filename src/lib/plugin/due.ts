@@ -1,9 +1,10 @@
-import { and, asc, eq, isNotNull, isNull, lte, or, sql as raw } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, lte, notInArray, or, sql as raw } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { articles, calendarItems, publishLogs, websites } from "@/lib/db/schema";
 import { isFirstArticle } from "@/lib/publishing/policy";
 import { liveOnSiteSql, notBeforePlannedSql, releasableSql, twoStepOffSql } from "@/lib/articles/review";
+import { translationState } from "@/lib/articles/translation-source";
 import { notFrozenSql } from "@/lib/publishing/controls";
 import { notInFlightSql } from "@/lib/publishing/dispatch";
 
@@ -41,13 +42,28 @@ const approvedOnOrAfterPlannedDaySql = raw`(
  * language (`translations`: 1.9.0+, pluginTranslates) - an older one would
  * publish it as one more post in the site's main language. Left out of the
  * query, not skipped after it, so it never takes a batch place it cannot use.
+ * One whose original was edited since waits for its new translation
+ * (translationState), and leaves its place in the batch to the next article.
  */
-export function dueArticlesForPlugin(
+export async function dueArticlesForPlugin(
   websiteId: string,
   limit: number,
   now: Date = new Date(),
   options: { translations?: boolean; updates?: boolean } = {},
 ) {
+  const waiting: string[] = [];
+  for (;;) {
+    const due = await dueRows(websiteId, limit, now, options, waiting);
+    const before = waiting.length;
+    for (const row of due) {
+      if (row.translationOf && (await translationState(db, { translationId: row.id, websiteId }))?.outdated) waiting.push(row.id);
+    }
+    // Each round leaves more of them out, so this ends.
+    if (waiting.length === before) return due;
+  }
+}
+
+function dueRows(websiteId: string, limit: number, now: Date, options: { translations?: boolean; updates?: boolean }, waiting: string[]) {
   return db
     .select({
       id: articles.id,
@@ -71,6 +87,7 @@ export function dueArticlesForPlugin(
     .where(
       and(
         eq(articles.websiteId, websiteId),
+        waiting.length > 0 ? notInArray(articles.id, waiting) : undefined,
         /*
           Written but not yet live. A published row already has its post - except
           under the two-step flow, where a person's press goes to a plugin that

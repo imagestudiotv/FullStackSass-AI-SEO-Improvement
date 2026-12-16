@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { articles, sitePosts, websites } from "@/lib/db/schema";
+import { articles, pages, platformControls, providerCache, sitePosts, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -13,6 +13,7 @@ import { seedWebsite } from "@/test/fixtures";
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }) }));
 
+import { GUARD_ALL_KEY } from "@/lib/articles/article-guard";
 import { coveredTopics, isCovered } from "./covered";
 
 let test: TestDb;
@@ -46,5 +47,28 @@ describe("what a website covers", () => {
     expect(isCovered("music video production crews", covered)).toBe(true);
     // A failure covers nothing: it can be planned again.
     expect(isCovered("wedding film cost", covered)).toBe(false);
+  });
+
+  it("is, without a WordPress list and on the safer rules, the articles among the pages RepGet read", async () => {
+    const { websiteId } = await seedWebsite(test);
+    await test.db.insert(pages).values([
+      { websiteId, url: "https://shop.example/blog/green-tea-storage", title: "Green Tea Storage | Shop", statusCode: 200 },
+      { websiteId, url: "https://shop.example/blog/gone", title: "Gone for Good", statusCode: 404 },
+      { websiteId, url: "https://shop.example/tea-tasting-dublin", title: "Tea Tasting Dublin", statusCode: 200 },
+    ]);
+    const verdict = (url: string, title: string) => ({ url, status: "ok", finalUrl: url, httpStatus: 200, title, isHtml: true });
+    await test.db.insert(providerCache).values(
+      [verdict("https://shop.example/blog/green-tea-storage/", "Green Tea Storage"), verdict("https://shop.example/news/matcha-whisk-care", "Matcha Whisk Care")].map((response, index) => ({
+        provider: "internal-link", endpoint: websiteId, paramsHash: `${websiteId}:${index}`, response, expiresAt: new Date(Date.now() + 3_600_000),
+      })),
+    );
+    expect((await coveredTopics(websiteId)).siteTitles).toEqual([]);
+
+    await test.db.insert(platformControls).values({ key: GUARD_ALL_KEY, enabled: true });
+    const covered = await coveredTopics(websiteId);
+    expect(covered.siteTitles).toEqual(["Green Tea Storage", "Matcha Whisk Care"]);
+    // A page that sells it does not cover it.
+    expect(isCovered("tea tasting dublin", covered)).toBe(false);
+    await test.db.delete(platformControls);
   });
 });

@@ -148,8 +148,10 @@ function isUsefulTarget(url: string, origin: string): boolean {
 /**
  * The path half of isUsefulTarget, for callers that decide "same site"
  * themselves (the internal linker accepts a site's www twin as well).
+ * `productCategories`: /category/... holds this shop's products
+ * (lib/websites/article-locales.ts shopSite), so it is no archive there.
  */
-export function isUsefulPath(pathname: string): boolean {
+export function isUsefulPath(pathname: string, options: { productCategories?: boolean } = {}): boolean {
   const path = pathname.replace(/\/+$/, "");
 
   // The homepage. It needs the link least and is what people pick by default.
@@ -162,7 +164,7 @@ export function isUsefulPath(pathname: string): boolean {
    */
   const skip = [
     /(^|\/)(feed|rss|atom)(\/|$)/i,
-    /(^|\/)(tag|tags|category|categories|author)\//i,
+    options.productCategories ? /(^|\/)(tag|tags|author)\//i : /(^|\/)(tag|tags|category|categories|author)\//i,
     /(^|\/)page\/\d+/i,
     /^\/(wp-content|wp-admin|wp-json)/i,
     /\.(xml|json|txt|pdf|jpe?g|png|gif|webp|svg|css|js)$/i,

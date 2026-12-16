@@ -4,7 +4,9 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ArticleDetail } from "@/lib/articles/actions";
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
+import { LOCALES } from "@/lib/i18n/config";
 import { OWNER_PUBLISHED_COPY } from "@/lib/i18n/dec16-live";
+import { MANUAL_PUBLISH_COPY } from "@/lib/i18n/dec17-articles-delivery";
 import { format } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
 
@@ -223,6 +225,14 @@ describe("the article workspace", () => {
     expect(button(html, en.app.editor.tryAgain)).not.toBeNull();
   });
 
+  it("says from which day an article Free's budget stopped can be tried again, instead of the general line", () => {
+    const failed = { article: { ...ARTICLE, status: "failed", bodyHtml: null }, failureKind: "freeMonth" as const };
+    const html = render({ ...failed, pauseNotice: "You can try again from 1 January 2027." });
+    expect(html).toContain("You can try again from 1 January 2027.");
+    expect(html).not.toContain("wait for next month");
+    expect(render(failed)).toContain("wait for next month");
+  });
+
   /*
     Saved, then a later step failed (lib/articles/after-delivery.ts): the
     article is there, with Publish; the note says what did not happen, and
@@ -397,6 +407,25 @@ describe("the two-step flow (docs/two-step-articles.md)", () => {
     expect(html).toContain("/integrations");
     expect(button(html, en.app.editor.publish)).toBeNull();
     expect(html).not.toContain(d.ready);
+  });
+
+  it("not connected: the steps to publish it by hand, in every language, only for a text that may leave RepGet and is not there already", () => {
+    const facts: PublishFacts = { ...READY, destination: { kind: "none" } };
+    for (const locale of LOCALES) {
+      const html = render({ facts, locale, downloadable: true });
+      expect(html).toContain(MANUAL_PUBLISH_COPY[locale].stepPaste);
+      expect(html).not.toContain("{box}");
+    }
+    const copy = MANUAL_PUBLISH_COPY.en;
+    expect(render({ facts })).not.toContain(copy.title);
+    expect(render({ facts: READY, downloadable: true })).not.toContain(copy.title);
+    expect(render({ facts, downloadable: true, canEdit: false })).not.toContain(copy.title);
+    // RepGet's own draft may be on the website: a pasted copy would be a second post.
+    expect(render({ facts, downloadable: true, article: { ...ARTICLE, publishedUrl: "https://example.com/?p=4" } })).not.toContain(copy.title);
+    const live = render({ facts: { ...facts, liveOnSite: true }, downloadable: true });
+    expect(live).toContain(copy.liveNotConnected);
+    expect(live).not.toContain(d.readyConnect);
+    expect(live).not.toContain(copy.title);
   });
 
   it("a version already on the website: Publish waits, and says why", () => {

@@ -7,6 +7,7 @@ import { cachedPages, fetchWithinScope, verifyUrls, type VerifyOptions } from "@
 import { kindAnchors, kindRank, usefulPageKind, type UsefulKind } from "@/lib/articles/useful-pages";
 import { extractLocs, isSitemapIndex, isUsefulPath } from "@/lib/backlinks/sitemap";
 import { db } from "@/lib/db";
+import { isWordPress, shopSite } from "@/lib/websites/article-locales";
 import { recoverMovedArticle } from "@/lib/publishing/live-address";
 import { articles, pages } from "@/lib/db/schema";
 
@@ -96,11 +97,28 @@ function childOrder(loc: string): number {
   return 2;
 }
 
-/** Page URLs listed in the site's sitemap, bounded. */
+/**
+ * The same for a site that may be a shop: its product categories right after
+ * its pages, then products. Otherwise the first few hundred posts and
+ * products fill the list, and the categories are never in it.
+ */
+function shopChildOrder(wordpress: boolean): (loc: string) => number {
+  return (loc) => {
+    if (/product_cat|product-?categor|collection/i.test(loc) || (!wordpress && /categor/i.test(loc))) return 0.5;
+    const order = childOrder(loc);
+    return order === 2 && /product/i.test(loc) ? 0.75 : order;
+  };
+}
+
+/**
+ * Page URLs listed in the site's sitemap, bounded. `shop`: an online shop's
+ * categories are pages too, and are read before its posts (used with the
+ * safer article writer, lib/articles/article-guard.ts).
+ */
 export async function sitemapCandidates(
   scope: SiteScope,
   configured: string | null,
-  options: VerifyOptions = {},
+  options: VerifyOptions & { shop?: boolean } = {},
 ): Promise<string[]> {
   let fetches = 0;
   const read = async (url: string): Promise<string | null> => {
@@ -117,8 +135,11 @@ export async function sitemapCandidates(
     if (!xml) continue;
 
     let entries = extractLocs(xml).map((entry) => entry.loc);
+    let files: string[] = [source];
     if (isSitemapIndex(xml)) {
-      const children = [...entries].sort((a, b) => childOrder(a) - childOrder(b)).slice(0, MAX_CHILD_SITEMAPS);
+      const order = options.shop ? shopChildOrder(isWordPress([source, ...entries])) : childOrder;
+      files = [source, ...entries];
+      const children = [...entries].sort((a, b) => order(a) - order(b)).slice(0, MAX_CHILD_SITEMAPS);
       entries = [];
       for (const child of children) {
         const childXml = await read(child);
@@ -127,10 +148,11 @@ export async function sitemapCandidates(
       }
     }
 
+    const productCategories = options.shop === true && shopSite(entries, files).plainCategories;
     const urls = entries.filter((url) => {
       if (!inScope(url, scope)) return false;
       try {
-        return isUsefulPath(new URL(url).pathname);
+        return isUsefulPath(new URL(url).pathname, { productCategories });
       } catch {
         return false;
       }
@@ -184,6 +206,8 @@ export type InventoryInput = {
   excludeUrls?: string[];
   /** How many targets are wanted (the website's internalLinkTarget). */
   limit: number;
+  /** An online shop's categories count as pages (sitemapCandidates). */
+  shop?: boolean;
 };
 
 /**
@@ -232,10 +256,11 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
   const scoreOf = (candidate: Candidate) =>
     overlap(subjectWords, new Set([...keyWords(candidate.title ?? ""), ...keyWords(pathWords(candidate.url))]));
 
+  let productCategories = false;
   const usable = (url: string) => {
     if (!inScope(url, scope) || excluded.has(url)) return false;
     try {
-      return isUsefulPath(new URL(url).pathname);
+      return isUsefulPath(new URL(url).pathname, { productCategories });
     } catch {
       return false;
     }
@@ -266,9 +291,10 @@ export async function findVerifiedTargets(input: InventoryInput, options: Verify
   // The sitemap and the home page's navigation only when what we already know is not enough.
   if (ranked.size < input.limit) {
     const listed = [
-      ...(await sitemapCandidates(scope, input.sitemapUrl, options)),
+      ...(await sitemapCandidates(scope, input.sitemapUrl, { ...options, shop: input.shop })),
       ...navigationCandidates(crawled, scope),
     ].map((url) => ({ url, title: null }));
+    if (input.shop) productCategories = shopSite(listed.map((entry) => entry.url)).plainCategories;
     listed.forEach(consider);
     listed.forEach(considerUseful);
   }

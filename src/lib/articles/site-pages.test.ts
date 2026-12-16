@@ -133,10 +133,11 @@ describe("discovering a small site's pages before its first article", () => {
 
   it("stops starting sitemap requests once its time is up", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
+    const { fetchPage } = await import("@/lib/websites/fetch-page");
+    const simulatedSite = vi.mocked(fetchPage).getMockImplementation();
     try {
       const start = Date.now();
       // Each request "takes" 5 s of clock.
-      const { fetchPage } = await import("@/lib/websites/fetch-page");
       vi.mocked(fetchPage).mockImplementation(async (url: string) => {
         net.requested.push(url);
         vi.setSystemTime(Date.now() + 5_000);
@@ -147,6 +148,7 @@ describe("discovering a small site's pages before its first article", () => {
       expect(net.requested.length).toBeLessThanOrEqual(4);
       expect(Date.now() - start).toBeLessThan(30_000);
     } finally {
+      if (simulatedSite) vi.mocked(fetchPage).mockImplementation(simulatedSite);
       vi.useRealTimers();
     }
   });
@@ -159,5 +161,30 @@ describe("what is checked first", () => {
     expect(pagesToCheck({ url: ORIGIN }, scope, urls)).toEqual([
       `${ORIGIN}/`, `${ORIGIN}/pricing`, `${ORIGIN}/contact`, `${ORIGIN}/about`, `${ORIGIN}/blog/a/b`,
     ]);
+  });
+});
+
+describe("an online shop", () => {
+  it("has its categories and a few products checked, not its first products only", () => {
+    const products = Array.from({ length: 200 }, (_, i) => `${ORIGIN}/product/p${i}`);
+    const categories = Array.from({ length: 20 }, (_, i) => `${ORIGIN}/category/range-of-platters-${i}`);
+    const urls = [...products, ...categories, `${ORIGIN}/cart`, `${ORIGIN}/contact`, `${ORIGIN}/pricing`];
+    const checked = pagesToCheck({ url: ORIGIN }, siteScope({ url: ORIGIN }), urls, undefined, { shop: true });
+    const count = (folder: string) => checked.filter((url) => url.includes(folder)).length;
+    expect([count("/category/"), count("/product/"), count("/cart"), count("/contact"), count("/pricing")]).toEqual([8, 4, 0, 1, 1]);
+    // Without the option, as before.
+    expect(pagesToCheck({ url: ORIGIN }, siteScope({ url: ORIGIN }), urls)).toHaveLength(15);
+  });
+
+  it("gets the page about the article's subject from the sitemap when no known page is about it", async () => {
+    serveSmallSaas();
+    const id = nextId();
+    await discoverSitePages(site(id));
+    const about = `${ORIGIN}/catering/festive-cheese-platters`;
+    net.site.set(`${ORIGIN}/sitemap.xml`, { status: 200, headers: XML, body: urlset([...TEN, "/catering/festive-cheese-platters"]) });
+    net.site.set(about, { status: 200, headers: HTML, body: page("Festive cheese platters") });
+    const subject = "How to choose festive cheese platters";
+    expect((await pagesForWriter(site(id), { subject })).map((p) => p.url)).not.toContain(about);
+    expect((await pagesForWriter(site(id), { subject, topical: true }))[0].url).toBe(about);
   });
 });

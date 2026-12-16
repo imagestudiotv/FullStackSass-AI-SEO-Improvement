@@ -2,7 +2,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { eq } from "drizzle-orm";
 
-import { articles, jobOutbox, spendReservations, subscriptions, websites } from "@/lib/db/schema";
+import { afterDeliveryOperation } from "@/lib/articles/after-delivery";
+import { articles, jobOutbox, notifications, pipelineEvents, publicationDispatches, publishLogs, spendReservations, subscriptions, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedCalendarItem, seedWebsite } from "@/test/fixtures";
 
@@ -288,6 +289,25 @@ describe("giving up on a job", () => {
       reservation: "released",
       outbox: "failed",
     });
+  });
+
+  it("says it when a publish request never reached the queue, unless the article went out some other way", async () => {
+    inngestMock.send.mockRejectedValue(new Error("queue down"));
+    const giveUp = async (sentSince: boolean) => {
+      const { orgId, websiteId } = await seedWebsite(test);
+      const [article] = await test.db.insert(articles).values({ websiteId, title: "Written", bodyHtml: "<p>Text</p>", status: "draft" }).returning();
+      const eventId = `article-approved:${article.id}:1`;
+      await test.db.insert(jobOutbox).values({ eventId, name: "article/publish.requested", data: { articleId: article.id, websiteId, organizationId: orgId }, attempts: MAX_DELIVERY_ATTEMPTS - 1, nextAttemptAt: t0, createdAt: at(-60) });
+      if (sentSince) await test.db.insert(publicationDispatches).values({ articleId: article.id, websiteId, channel: "direct", trigger: "automatic", revisionHash: "h", requestedStatus: "publish", status: "sent", claimedAt: t0 });
+      expect((await deliverJobs(test.db, { now: t0, only: [eventId] })).failed).toEqual([eventId]);
+      const [after] = await test.db.select().from(articles).where(eq(articles.id, article.id));
+      const logs = await test.db.select().from(publishLogs).where(eq(publishLogs.articleId, article.id));
+      const told = await test.db.select().from(notifications).where(eq(notifications.organizationId, orgId));
+      const counted = await test.db.select().from(pipelineEvents).where(eq(pipelineEvents.articleId, article.id));
+      return { status: after.status, operation: afterDeliveryOperation(after.error), logs: logs.map((log) => log.status), told: told.map((notice) => notice.type), counted: counted.map((event) => event.code) };
+    };
+    expect(await giveUp(false)).toEqual({ status: "draft", operation: "publish_request", logs: ["failed"], told: ["article.failed"], counted: ["publish_job_given_up"] });
+    expect(await giveUp(true)).toEqual({ status: "draft", operation: null, logs: [], told: [], counted: ["publish_job_given_up"] });
   });
 
   it("never frees a reservation whose paid call had started", async () => {

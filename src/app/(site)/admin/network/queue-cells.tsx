@@ -38,28 +38,40 @@ export function QueueArticleCell({ article, review = false }: { article: QueueAr
   );
 }
 
-/** Which of its website's articles, and the website's plan (client, 2026-12-12). */
+/** Which of its website's articles, the website's plan (client, 2026-12-12), and the article's age. */
 export function QueueArticleFacts({ article, className }: { article: QueueArticle; className?: string }) {
   return (
     <span className={cn("block text-xs text-muted-foreground", className)}>
-      {article.sequenceLabel} · {article.planLabel}
+      {article.sequenceLabel} · {article.planLabel} · {article.age}
     </span>
   );
 }
 
-/** Where it stands in review: due/overdue first, then pending or changed, first article, sources to check. */
+/**
+ * Where it stands in review: due/overdue and a trial about to end first, then
+ * pending or changed, first article, sources to check. An article with
+ * automatic checks says why it waits and what to do next instead of "Pending"
+ * and "Check sources": its one approval covers the sources.
+ */
 export function ReviewPills({ article, className }: { article: QueueArticle; className?: string }) {
+  const { trial, waiting } = article;
   return (
     <div className={cn("flex flex-wrap gap-1", className)}>
       {article.dueMarker ? <DueMarker label={article.dueMarker} /> : null}
+      {trial ? <AdminStatus tone="danger" label={trial} title="The customer's free trial ends soon: review this one first" /> : null}
       {article.reviewStatus === "approved" ? (
         <AdminStatus tone="warning" label="Changed since approval" title="Approved earlier, then changed - held until it is approved again" />
+      ) : waiting ? (
+        <AdminStatus tone={waiting.tone} label={waiting.label} />
       ) : (
         <AdminStatus tone="pending" label="Pending" />
       )}
       {/* A new customer's first article: shown first, to be ready quickly. */}
       {article.firstArticle ? <AdminStatus tone="info" label="First article" title="Nothing of this website is published yet - a new customer is waiting" /> : null}
-      {article.researchHeld ? <AdminStatus tone="warning" label="Check sources" title="Its sources are flagged: check them on the review page before approving" /> : null}
+      {article.researchHeld && !waiting ? <AdminStatus tone="warning" label="Check sources" title="Its sources are flagged: check them on the review page before approving" /> : null}
+      {waiting && article.reviewStatus !== "approved" ? (
+        <span className="block w-full max-w-56 whitespace-normal text-xs text-muted-foreground">{waiting.next}</span>
+      ) : null}
     </div>
   );
 }

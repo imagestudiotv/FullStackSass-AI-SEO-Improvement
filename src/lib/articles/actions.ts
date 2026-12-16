@@ -318,6 +318,7 @@ export async function regenerateArticle(
     websiteId: site.id,
     articleId: article.id,
     status: "queued",
+    operation: "rewrite",
   });
   if (!result.ok) return { ok: false, error: await startRefusal(site.id, result.error) };
 

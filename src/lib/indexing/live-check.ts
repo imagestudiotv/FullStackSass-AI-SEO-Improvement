@@ -7,6 +7,7 @@ import { customerTitleSql, heldFromCustomerSql, nothingToShowSql, takenOfflineSq
 import { extractLocs, isSitemapIndex, isUsefulPath } from "@/lib/backlinks/sitemap";
 import { db } from "@/lib/db";
 import { articles, sitePosts, websites } from "@/lib/db/schema";
+import { recordPipelineEvent } from "@/lib/pipeline-events";
 
 import {
   blogIndexLinks,
@@ -613,7 +614,16 @@ export function orderChildren(children: { loc: string; lastmod: string | null }[
 /* One website                                                              */
 /* ------------------------------------------------------------------------ */
 
-export type SiteOutcome = { websiteId: string; found: Found[]; requests: number };
+export type SiteOutcome = {
+  websiteId: string;
+  found: Found[];
+  requests: number;
+  /** Asked, and not one request got an answer to judge: nothing is known about its articles, which is not "not live". */
+  unreadable?: boolean;
+};
+
+/** The pipeline event for such a check, once a website a day: Admin -> Websites says "unknown" by it (lib/admin/article-facts.ts). */
+export const LIVE_LOOKUP_FAILED = "live_lookup_failed";
 
 /**
  * The discovery pass's limits (checkSite with `discover`), per website and
@@ -673,8 +683,16 @@ export async function checkSite(site: LiveSite, given: LiveCheckDeps = {}, limit
   // Every request goes through this one: past the website's time, none is made.
   const until = Date.now() + limits.siteMs;
   const send = given.fetch ?? fetchWithinScope;
-  const fetchPage: typeof fetchWithinScope = async (...args) =>
-    Date.now() > until ? { ok: false, status: "unavailable", reason: "the website's time for today is used" } : send(...args);
+  let asked = false;
+  let answered = false;
+  const fetchPage: typeof fetchWithinScope = async (...args) => {
+    if (Date.now() > until) return { ok: false, status: "unavailable", reason: "the website's time for today is used" };
+    asked = true;
+    const result = await send(...args);
+    // A 404 is an answer; a timeout, a 5xx and a firewall are not.
+    if (result.ok || result.status === "missing") answered = true;
+    return result;
+  };
   const deps: LiveCheckDeps = { ...given, fetch: fetchPage };
   let scope: SiteScope;
   try {
@@ -953,6 +971,7 @@ export async function checkSite(site: LiveSite, given: LiveCheckDeps = {}, limit
 
   await daily();
   if (discoveryRequests > 0 && remaining.size > 0) await discover();
+  outcome.unreadable = asked && !answered;
   return outcome;
 }
 
@@ -1060,15 +1079,30 @@ export async function pendingLiveChecks(now: Date = new Date(), limits = LIVE_CH
  * is not changed - it is what the CMS stored for RepGet's own last delivery,
  * which the sending code goes by - and every count and badge reads the two
  * together (lib/articles/live-state.ts, liveOnSiteSql).
+ *
+ * `version`: the article's articleVersionSql as it was before the look at the
+ * website began. A crawl takes minutes; an article changed since then (the
+ * plugin said its post was taken back, a new delivery) is newer than what the
+ * crawl saw, so it is left alone. The next check looks again.
  */
-export async function markLive(found: { articleId: string; websiteId: string; url: string }, now: Date = new Date()): Promise<boolean> {
+export async function markLive(
+  found: { articleId: string; websiteId: string; url: string },
+  now: Date = new Date(),
+  version?: string,
+): Promise<boolean> {
   const rows = await db
     .update(articles)
     .set({ publishedUrl: found.url, firstLiveAt: now })
-    .where(and(eq(articles.id, found.articleId), eq(articles.websiteId, found.websiteId), notKnownLiveSql))
+    .where(and(eq(articles.id, found.articleId), eq(articles.websiteId, found.websiteId), notKnownLiveSql, version === undefined ? undefined : eq(articleVersionSql, version)))
     .returning({ id: articles.id });
   return rows.length > 0;
 }
+
+/**
+ * When the article last changed, as the database's own text: compared for
+ * "unchanged", never for "later", so no two clocks are compared.
+ */
+export const articleVersionSql: SQL<string> = sql<string>`${articles.updatedAt}::text`;
 
 /** Checks a batch of websites side by side (different hosts), and records what was found. */
 export async function checkSites(
@@ -1077,11 +1111,16 @@ export async function checkSites(
   now: Date = new Date(),
   options: CheckSiteOptions = {},
 ): Promise<{ sites: number; found: number; requests: number }> {
+  // Read before the first request: what is recorded meanwhile is newer than what the crawl sees (markLive).
+  const ids = sites.flatMap((site) => site.articles.map((article) => article.id));
+  const versions = new Map(
+    ids.length === 0 ? [] : (await db.select({ id: articles.id, version: articleVersionSql }).from(articles).where(inArray(articles.id, ids))).map((row) => [row.id, row.version]),
+  );
   const outcomes = await Promise.all(
     sites.map((site) =>
       checkSite(site, deps, LIVE_CHECK_LIMITS, { now, ...options }).catch((error) => {
         console.error("[live-check] website check failed", site.websiteId, error);
-        return { websiteId: site.websiteId, found: [], requests: 0 } as SiteOutcome;
+        return { websiteId: site.websiteId, found: [], requests: 0, unreadable: true } as SiteOutcome;
       }),
     ),
   );
@@ -1089,8 +1128,18 @@ export async function checkSites(
   let requests = 0;
   for (const outcome of outcomes) {
     requests += outcome.requests;
+    if (outcome.unreadable) {
+      await recordPipelineEvent({
+        stage: "delivery",
+        code: LIVE_LOOKUP_FAILED,
+        level: "warning",
+        websiteId: outcome.websiteId,
+        detail: { requests: outcome.requests },
+        dedupeKey: `${now.toISOString().slice(0, 10)}:delivery:${LIVE_LOOKUP_FAILED}:${outcome.websiteId}`,
+      });
+    }
     for (const hit of outcome.found) {
-      if (await markLive({ articleId: hit.articleId, websiteId: outcome.websiteId, url: hit.url }, now)) found += 1;
+      if (await markLive({ articleId: hit.articleId, websiteId: outcome.websiteId, url: hit.url }, now, versions.get(hit.articleId))) found += 1;
     }
   }
   return { sites: sites.length, found, requests };

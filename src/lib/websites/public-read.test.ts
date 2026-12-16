@@ -114,3 +114,23 @@ describe("fetchHomepageOrPublic", () => {
     await expect(fetchHomepageOrPublic("https://erbe.example/", allowed, { fetchHomepage: vi.fn(async () => Promise.reject(refusal)), fetch: get })).rejects.toBe(refusal);
   });
 });
+
+describe("fetchHomepageOrPublic, the wider reading", () => {
+  const routes = {
+    "https://erbe.example/wp-json/": json({ name: "Erbe", description: "Erboristeria a Milano", namespaces: ["wp/v2"] }),
+    "https://erbe.example/wp-json/wp/v2/pages?per_page=10&_fields=link,title,excerpt,content": json(WP_PAGES),
+  };
+  const failing = (status?: number) => vi.fn(async () => Promise.reject(new CrawlError("no", status ? "http_error" : "timeout", status)));
+
+  it("also asks the public addresses after a server error or an empty homepage, never past a password or a site that does not answer", async () => {
+    const read = (fetchHomepage: () => Promise<PageSnapshot>, get = stub(routes)) =>
+      fetchHomepageOrPublic("https://erbe.example/", allowed, { fetchHomepage, fetch: get, wide: true }).then((page) => page.readFrom, () => "failed");
+    expect(await read(failing(502))).toBe("wordpress-api");
+    expect(await read(failing(401))).toBe("failed");
+    expect(await read(failing())).toBe("failed");
+    const shell = { finalUrl: "https://erbe.example/", title: "Erbe", text: "Erbe", wordCount: 1, internalUrls: [], platformSignals: [], needsScripts: true } as unknown as PageSnapshot;
+    expect(await read(async () => shell)).toBe("wordpress-api");
+    // Nothing public to read: what the homepage gave is kept.
+    expect(await read(async () => shell, stub({}))).toBeUndefined();
+  });
+});

@@ -17,6 +17,8 @@
  * write in. Pure: no database, no network.
  */
 
+import { addressFolders, foldAddress, pageKinds, utilityPage, wordsOf, type PageKind } from "@/lib/websites/article-locales";
+
 export type UsefulKind = "pricing" | "demo" | "example" | "case-study" | "product" | "service" | "contact";
 
 /** Most useful to a reader first: what it costs, trying it, seeing it, then the rest. */
@@ -24,10 +26,7 @@ export const KIND_ORDER: readonly UsefulKind[] = ["pricing", "demo", "example", 
 
 /** Lowercase words without accents: "Preços" -> "precos". */
 function words(text: string): string[] {
-  return text
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
+  return foldAddress(text)
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
 }
@@ -105,6 +104,25 @@ const KIND_PHRASES: Partial<Record<UsefulKind, readonly string[]>> = {
   contact: [" get in touch ", " contact us ", " book a call "],
 };
 
+/*
+  The rest of the words, in all nine article languages, from the one list the
+  site reader uses too (lib/websites/article-locales.ts). Only for a short
+  address or title: "how-to-open-an-online-shop" is a post.
+*/
+const SHARED_KINDS: Partial<Record<UsefulKind, readonly PageKind[]>> = {
+  pricing: ["pricing"],
+  "case-study": ["work"],
+  product: ["product", "shop", "menu", "collection"],
+  service: ["service"],
+  contact: ["contact"],
+};
+const SHARED = KIND_ORDER.map((kind) => {
+  const all = wordsOf(SHARED_KINDS[kind] ?? []);
+  return { kind, words: new Set(all.filter((word) => !word.includes("-"))), phrases: all.filter((word) => word.includes("-")).map((word) => line(word.split("-"))) };
+});
+/** Folders whose pages are what the site sells: /collections/<x>, /magazin/<x>. */
+const SELLS: readonly PageKind[] = ["shop", "menu", "collection", "product"];
+
 /** Words that are never a reason on their own (a "/plan-your-wedding" post is no pricing page). */
 const WEAK_IN_LONG_PATHS = new Set(["plan", "plans", "work", "results", "stories", "tool", "tools", "cost", "costs", "offer"]);
 
@@ -117,7 +135,7 @@ export function excludedPage(url: string, title?: string | null): boolean {
     return true;
   }
   const all = [...words(path), ...words(pageName(title))];
-  if (all.some((word) => EXCLUDED_WORDS.has(word))) return true;
+  if (all.some((word) => EXCLUDED_WORDS.has(word)) || utilityPage(url)) return true;
   const text = line(all);
   return EXCLUDED_PHRASES.some((phrase) => text.includes(phrase));
 }
@@ -130,7 +148,8 @@ function kindOf(list: string[], strict: boolean): UsefulKind | null {
   for (const kind of KIND_ORDER) {
     if (list.some((word) => KIND_WORDS[kind].includes(word) && !(strict && WEAK_IN_LONG_PATHS.has(word)))) return kind;
   }
-  return null;
+  if (strict) return null;
+  return SHARED.find((shared) => shared.phrases.some((phrase) => text.includes(phrase)) || list.some((word) => shared.words.has(word)))?.kind ?? null;
 }
 
 /**
@@ -155,6 +174,8 @@ export function usefulPageKind(url: string, title?: string | null): UsefulKind |
   const long = last.length > 3;
   const fromPath = kindOf(last, long) ?? (segments.length > 1 ? kindOf(words(segments.join(" ")), true) : null);
   if (fromPath) return fromPath;
+  const folder = addressFolders(url).slice(0, -1).find((name) => !/^[a-z]{2}(?:-[a-z]{2})?$/.test(name));
+  if (folder && SELLS.includes(pageKinds(folder)[0])) return "product";
   // A title only speaks for a short address: a post titled "Pricing your services" is still a post.
   if (long || segments.length > 2) return null;
   const titleWords = words(pageName(title));
@@ -169,7 +190,8 @@ export function usefulPageKind(url: string, title?: string | null): UsefulKind |
 const KIND_ANCHORS: Record<UsefulKind, readonly string[]> = {
   pricing: [
     "pricing plans", "plans and pricing", "pricing page", "pricing", "prices", "price", "prezzi", "prezzo", "listino prezzi",
-    "precios", "precio", "tarifas", "tarifs", "prix", "preise", "preis", "preços", "preço", "prețuri",
+    "precios", "precio", "tarifas", "tarifs", "prix", "preise", "preis", "preços", "preço", "prețuri", "lista de prețuri",
+    "prijzen", "tarieven", "cennik",
   ],
   demo: ["free trial", "book a demo", "demo", "trial", "prova gratuita", "prueba gratuita", "essai gratuit", "kostenlos testen"],
   example: [
@@ -181,11 +203,11 @@ const KIND_ANCHORS: Record<UsefulKind, readonly string[]> = {
     "case studies", "case study", "success stories", "customer stories", "showcase", "portfolio", "casi studio",
     "casos de éxito", "études de cas", "referenzen", "portofoliu",
   ],
-  product: ["features", "platform", "product", "software", "funzionalità", "piattaforma", "funciones", "plataforma", "fonctionnalités", "plateforme", "funktionen", "plattform"],
-  service: ["our services", "services", "servizi", "servicios", "prestations", "leistungen", "serviços", "servicii"],
+  product: ["features", "platform", "product", "software", "funzionalità", "piattaforma", "funciones", "plataforma", "fonctionnalités", "plateforme", "funktionen", "plattform", "onze producten", "nasze produkty", "produsele noastre"],
+  service: ["our services", "services", "servizi", "servicios", "prestations", "leistungen", "serviços", "servicii", "diensten", "usługi"],
   contact: [
     "contact us", "get in touch", "contact", "contattaci", "contattarci", "contatti", "contáctanos", "contacto",
-    "contactez-nous", "kontakt", "fale conosco", "contato", "contactați-ne",
+    "contactez-nous", "kontakt", "fale conosco", "contato", "contactați-ne", "skontaktuj się z nami", "neem contact op",
   ],
 };
 

@@ -14,7 +14,7 @@ vi.mock("@/lib/websites/fetch-page", () => ({
 
 import { detectPlatform } from "@/lib/audit/ai-crawlers";
 
-import { CrawlError, fetchHomepage } from "./crawl";
+import { CrawlError, fetchHomepage, isTransient, readProblemOf, snapshotProblem } from "./crawl";
 
 const platformOf = async () => {
   const snapshot = await fetchHomepage("https://site.example/", () => true);
@@ -66,5 +66,30 @@ describe("the generator meta tag", () => {
       <body class="ghost"><h1>We build on every platform</h1><p>Shopify, WordPress, Ghost.</p>
       <img src="shopify/logo.png" alt="Shopify"><img src="WordPress logo.png" alt="WordPress"></body></html>`;
     expect((await platformOf()).platform).toBe("Next.js");
+  });
+});
+
+describe("why a website could not be read", () => {
+  it.each([
+    [new CrawlError("", "http_error", 403), "blocked", false],
+    [new CrawlError("", "http_error", 451), "blocked", false],
+    [new CrawlError("", "http_error", 401), "password", false],
+    [new CrawlError("", "http_error", 404), "not_found", false],
+    [new CrawlError("", "http_error", 502), "server_error", true],
+    [new CrawlError("", "http_error", 429), "server_error", true],
+    [new CrawlError("", "timeout"), "not_answering", true],
+    [new CrawlError("", "not_html"), "not_a_page", false],
+  ])("%o", (error, reason, again) => {
+    expect([readProblemOf(error), isTransient(error)]).toEqual([reason, again]);
+  });
+
+  it.each([
+    ["a page its scripts fill", `<title>Shop</title><div id="root"></div><script src="/a.js"></script>`, "needs_browser"],
+    ["a script page with its own text", `<div id="__next"><p>${"Platters for parties. ".repeat(30)}</p></div><script src="/a.js"></script>`, null],
+    ["almost no text", "<title>Shop</title><p>Coming soon</p>", "too_little_text"],
+    ["a challenge served as a page", "<title>Just a moment...</title><p>Checking your browser</p>", "blocked"],
+  ])("%s", async (_name, html, problem) => {
+    page.html = `<html><body>${html}</body></html>`;
+    expect(snapshotProblem(await fetchHomepage("https://site.example/", () => true))).toBe(problem);
   });
 });

@@ -1,14 +1,20 @@
-import { and, asc, eq, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
 import type { Metadata } from "next";
 import { cache } from "react";
 
 import { PageHeader } from "@/components/ui/page-header";
+import { Notice } from "@/components/workspace/notice";
 import { requireWebsitePlan } from "@/lib/billing/require-plan";
 import { db } from "@/lib/db";
-import { competitors } from "@/lib/db/schema";
+import { competitors, pipelineEvents } from "@/lib/db/schema";
 import { DISMISSED_SOURCE } from "@/lib/geo/competitor-sources";
 import { getAppMessages } from "@/lib/i18n/app-locale";
+import { PROFILE_OFFERS_COPY } from "@/lib/i18n/dec17-articles-profile";
+import { READING_COPY } from "@/lib/i18n/dec17-articles-reading";
 import { format } from "@/lib/i18n/format";
+import { profileIsGuess } from "@/lib/keywords/fallback-profile";
+import { effectiveMarket } from "@/lib/providers/dataforseo-markets";
+import { READ_PROBLEMS, type ReadProblem } from "@/lib/websites/crawl";
 import { requireOrg, requireWebsitePage } from "@/lib/tenant";
 
 import { googleListingFor, listBusinessFacts } from "@/lib/quality/sheet-store";
@@ -26,6 +32,27 @@ export const dynamic = "force-dynamic";
  * read to know whether more exist.
  */
 const COMPETITOR_LIMIT = 200;
+
+/**
+ * Why the last analysis could not read the website, or got no text from it
+ * (analyze-website.ts records it); null when it was read.
+ */
+async function readProblemFor(websiteId: string): Promise<{ failed: boolean; reason: ReadProblem } | null> {
+  const [last] = await db
+    .select({ code: pipelineEvents.code, detail: pipelineEvents.detail })
+    .from(pipelineEvents)
+    .where(
+      and(
+        eq(pipelineEvents.websiteId, websiteId),
+        eq(pipelineEvents.stage, "analysis"),
+        inArray(pipelineEvents.code, ["homepage_read", "homepage_thin", "site_not_read"]),
+      ),
+    )
+    .orderBy(desc(pipelineEvents.createdAt))
+    .limit(1);
+  const reason = READ_PROBLEMS.find((known) => known === (last?.detail as { reason?: unknown } | null | undefined)?.reason);
+  return last && reason ? { failed: last.code === "site_not_read", reason } : null;
+}
 
 /** One read of the reader's language per request, shared by the title and the page. */
 const messagesFor = cache((userId: string) => getAppMessages(userId));
@@ -69,9 +96,37 @@ export default async function BusinessSettingsPage({ params }: PageProps<"/websi
   const quality = isQualityV2(site);
   const [facts, google] = quality ? await Promise.all([listBusinessFacts(site.id), googleListingFor(site.id)]) : [[], null];
 
+  const [guessed, unread] = await Promise.all([profileIsGuess(site.id), readProblemFor(site.id)]);
+  const reading = READING_COPY[locale];
+  // Of a page that answered with no text, only while its details are our guess: once checked there is nothing left to do.
+  const unreadReason = unread && (unread.failed ? site.status === "failed" : guessed) ? unread.reason : null;
+
+  const languages = languageOptions(locale);
+  const markets = marketSuggestions(locale);
+  const market = effectiveMarket(site);
+  const placeName = (value: string) => markets.find((option) => option.value === value)?.label || value;
+  const otherMarket =
+    market.substitute && market.country && (market.issue === "pair_unsupported" || market.issue === "country_unlisted")
+      ? format(reading.marketBody, {
+          language: languages.find((option) => option.value === market.language)?.label ?? market.language ?? "",
+          country: placeName(market.country),
+          place: placeName(market.substitute.location),
+        })
+      : null;
+
   return (
     <>
       <PageHeader title={tp.pageTitle} description={format(tp.pageDescription, { domain: site.domain })} />
+      {unreadReason || otherMarket ? (
+        <div className="mb-6 space-y-3">
+          {unreadReason ? (
+            <Notice tone="warning" title={reading.title}>
+              {reading.reasons[unreadReason]}
+            </Notice>
+          ) : null}
+          {otherMarket ? <Notice title={reading.marketTitle}>{otherMarket}</Notice> : null}
+        </div>
+      ) : null}
       <BusinessSettings
         website={{
           id: site.id,
@@ -90,8 +145,13 @@ export default async function BusinessSettingsPage({ params }: PageProps<"/websi
         // Presentation only: every action still checks requireEditor itself.
         canEdit={access !== "viewer"}
         isOwner={access === "owner"}
-        languageOptions={languageOptions(locale)}
-        marketSuggestions={marketSuggestions(locale)}
+        languageOptions={languages}
+        marketSuggestions={markets}
+        offers={{
+          services: Array.isArray(site.services) ? site.services.filter((service): service is string => typeof service === "string") : [],
+          guessed,
+          t: PROFILE_OFFERS_COPY[locale],
+        }}
         marketAliases={access === "viewer" ? {} : marketAliases()}
         dashboardLanguage={dashboardLanguageName(locale)}
         t={tp}

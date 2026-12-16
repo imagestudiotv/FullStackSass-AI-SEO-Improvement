@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 
 import { deliveredSql, liveOnSiteSql, ownerPublishedSql, plannedDayHasCome, releaseCheckFor, reviewHash, sendableRevision, type ReviewFields } from "@/lib/articles/review";
+import { translationState } from "@/lib/articles/translation-source";
 import { db } from "@/lib/db";
 import { linksTo } from "@/lib/articles/link-guard";
 import { articles, backlinkRequests, calendarItems, placements, publicationDispatches, websites } from "@/lib/db/schema";
@@ -120,6 +121,8 @@ export type HoldReason =
   | "uncertain_previous"
   | "awaiting_plugin"
   | "translation_needs_plugin"
+  /** Its original was edited since it was translated (lib/articles/translation-source.ts). */
+  | "translation_outdated"
   /** The page on the website is the owner's own work: sending this would copy it, or take it offline. */
   | "owner_published";
 
@@ -458,6 +461,15 @@ export async function claimDispatch(input: {
     if (schedule) return { ok: false, reason: schedule } as const;
 
     if (await liveInFlight(tx, row.id, now)) return { ok: false, reason: "in_flight" } as const;
+
+    /*
+      Never sent, and its original says something else by now: a new translation
+      takes its place, or the team gets it with the reason, on the next run of
+      the translation job (replaceOutdatedTranslation, lib/articles/translations.ts).
+    */
+    if (row.translationOf && (await translationState(tx, { translationId: row.id, websiteId: input.websiteId }))?.outdated) {
+      return { ok: false, reason: "translation_outdated" } as const;
+    }
 
     const status = effectiveStatus(input.trigger, row, input.requestedStatus);
     const existingDraft =
@@ -812,4 +824,6 @@ export const HOLD_MESSAGES: Record<HoldReason, string> = {
   owner_published: OWN_PAGE_MESSAGE,
   translation_needs_plugin:
     "A translation is published by the RepGet plugin for WordPress (1.9.0 or later), which links it to the original article in WPML.",
+  translation_outdated:
+    "The original article was changed after this translation was made. RepGet translates it again, or the RepGet team checks it, before it goes out.",
 };

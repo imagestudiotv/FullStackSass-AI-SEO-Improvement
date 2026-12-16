@@ -1,11 +1,12 @@
 import { and, eq, gte, inArray, isNotNull, isNull, lt, lte, or, sql as raw } from "drizzle-orm";
 
 import { inngest } from "@/inngest/client";
-import { PACE_REACHED, queueArticleForCalendarItem, retryFailedArticle } from "@/inngest/functions/generate-article";
+import { PACE_REACHED, queueArticleForCalendarItem, RETRIES_USED, retryFailedArticle } from "@/inngest/functions/generate-article";
 import { db } from "@/lib/db";
 import { agencyWorkspaces, articles, calendarItems, integrationKeys, notifications, subscriptions, websites } from "@/lib/db/schema";
 import { DAY_MS } from "@/lib/keywords/cadence";
 import { notify } from "@/lib/notifications/create";
+import { recordPipelineEvent } from "@/lib/pipeline-events";
 import { nudgePluginIfDue } from "@/lib/plugin/sync";
 import { PUBLISHING_KINDS } from "@/lib/publishing/kinds";
 import {
@@ -14,14 +15,15 @@ import {
   pendingFirstArticle,
   websitesAwaitingFirstArticle,
 } from "@/lib/publishing/policy";
-import { deletedArticleSql, nextStartDay, startsLeft } from "@/lib/articles/pace";
+import { deletedArticleSql, nextStartDay, RETRY_FAILED_FOR_DAYS, startsLeft } from "@/lib/articles/pace";
 import { deliveredSql, lastDeliveryRefusedSql, liveOnSiteSql, ownerPublishedSql, releasableSql } from "@/lib/articles/review";
+import { FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY, PAUSED_RETRY_FOR_DAYS } from "@/lib/plans/free-plan";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 import { flowFinishedSql, freeFlowEnabled, inFreeFlow } from "@/lib/plans/free-flow-server";
 import { emailFreePublishHold } from "@/lib/email/lifecycle-triggers";
 import { isControlEnabled } from "@/lib/publishing/controls";
-import { bringTopicsToDailyPace, moveMissedTopicsForward, spaceTopics } from "@/lib/publishing/missed-days";
+import { bringTopicsToDailyPace, moveMissedTopicsForward, ownFailureDays, spaceTopics } from "@/lib/publishing/missed-days";
 import { checkLimit } from "@/lib/usage";
 import { UNLIMITED } from "@/lib/usage-shared";
 
@@ -57,8 +59,8 @@ const WEBSITE_BATCH = 200;
  */
 const LOOKAHEAD_DAYS = 2;
 
-/** How long an article whose writing failed is tried again by itself. */
-const RETRY_FAILED_FOR_DAYS = 7;
+/** Failed articles one run looks through for those it may still try again. */
+const FAILED_BATCH = 20;
 
 /** Between two automatic tries, so runs woken by other websites' events do not use them up in minutes. */
 const RETRY_GAP_MS = 2 * 60 * 60 * 1000;
@@ -354,6 +356,13 @@ export const scheduledArticles = inngest.createFunction(
         },
         "Websites with due calendar items selected",
       );
+      // A full batch leaves websites out until the next run: said where the team looks, not only in the log.
+      if (rows.length === WEBSITE_BATCH) {
+        await recordPipelineEvent({
+          stage: "planning", code: "website_batch_full", level: "warning", detail: { batch: WEBSITE_BATCH },
+          dedupeKey: `${new Date().toISOString().slice(0, 10)}:planning:website_batch_full`,
+        });
+      }
       return rows;
     });
 
@@ -400,7 +409,7 @@ export const scheduledArticles = inngest.createFunction(
         continue;
       }
 
-      const result = await step.run(`queue-${site.websiteId}`, async () => {
+      const queueSite = () => step.run(`queue-${site.websiteId}`, async () => {
         const now = new Date();
         const room = await startsLeft(site.websiteId, now);
 
@@ -432,6 +441,15 @@ export const scheduledArticles = inngest.createFunction(
               { step: `queue-${site.websiteId}`, websiteId: site.websiteId, daysSkipped: missed.days, topicsMoved: missed.moved },
               "Missed days skipped - planned topics moved forward to restart from today",
             );
+            // Only counted: the skipped days stay skipped, whoever they were lost through.
+            const ours = await ownFailureDays(site.websiteId, missed.days, now);
+            if (ours > 0) {
+              await recordPipelineEvent({
+                stage: "planning", code: "days_lost_to_failures", level: "warning", websiteId: site.websiteId,
+                detail: { days: ours, skipped: missed.days },
+                dedupeKey: `${site.websiteId}:${now.toISOString().slice(0, 10)}:planning:days_lost_to_failures`,
+              });
+            }
           }
         }
 
@@ -472,7 +490,8 @@ export const scheduledArticles = inngest.createFunction(
           so the customer is owed them. One that failed today may be tried
           again today; an older one takes the day's place. Bounded
           (AUTO_RETRIES); past that the topic waits for a person, and no longer
-          keeps the topics after it from being written.
+          keeps the topics after it from being written, nor the failed
+          articles after it from being tried again.
         */
         const failed = await db
           .select({ id: articles.id })
@@ -483,7 +502,14 @@ export const scheduledArticles = inngest.createFunction(
               eq(articles.websiteId, site.websiteId),
               eq(calendarItems.status, "planned"),
               isNull(articles.bodyHtml),
-              gte(articles.createdAt, new Date(now.getTime() - RETRY_FAILED_FOR_DAYS * DAY_MS)),
+              or(
+                gte(articles.createdAt, new Date(now.getTime() - RETRY_FAILED_FOR_DAYS * DAY_MS)),
+                // Stopped by Free's AI budget: waits for the limit to start again. Until then retryFailedArticle refuses, and no try is used.
+                and(
+                  inArray(articles.error, [FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY]),
+                  gte(articles.createdAt, new Date(now.getTime() - PAUSED_RETRY_FOR_DAYS * DAY_MS)),
+                ),
+              ),
               or(
                 and(eq(articles.status, "failed"), lt(articles.updatedAt, new Date(now.getTime() - RETRY_GAP_MS))),
                 and(inArray(articles.status, ["queued", "generating"]), lt(articles.updatedAt, new Date(now.getTime() - DEAD_JOB_MS))),
@@ -491,11 +517,19 @@ export const scheduledArticles = inngest.createFunction(
             ),
           )
           .orderBy(articles.createdAt)
-          .limit(Math.max(room.pace?.articles ?? 0, 1));
+          .limit(FAILED_BATCH);
+        const retriesPerRun = Math.max(room.pace?.articles ?? 0, 1);
         let retried = 0;
         for (const article of failed) {
+          if (retried >= retriesPerRun) break;
           const outcome = await retryFailedArticle(site.websiteId, article.id, now);
           if (outcome.ok) retried += 1;
+          else if (outcome.error === RETRIES_USED) {
+            await recordPipelineEvent({
+              stage: "planning", code: "article_retries_used", level: "error", websiteId: site.websiteId, articleId: article.id,
+              dedupeKey: `${article.id}:planning:article_retries_used`,
+            });
+          }
           logger.info(
             { step: `queue-${site.websiteId}`, websiteId: site.websiteId, articleId: article.id, retried: outcome.ok, reason: outcome.ok ? null : outcome.error },
             "Article whose writing failed - automatic retry",
@@ -667,6 +701,23 @@ export const scheduledArticles = inngest.createFunction(
 
         return { queued: count + retried, limited: false };
       });
+
+      /*
+        One website's failure (its step's tries used up) must not end the run:
+        every website after it would be left unwritten, and as the order puts
+        whoever has waited longest first, the same one would fail first again.
+      */
+      const result = await queueSite().catch(async (error: unknown) => {
+        logger.error({ step: `queue-${site.websiteId}`, websiteId: site.websiteId, error: String(error) }, "Scheduling failed for one website - going on with the others");
+        await step.run(`failed-${site.websiteId}`, () =>
+          recordPipelineEvent({
+            stage: "planning", code: "website_run_failed", level: "error", websiteId: site.websiteId,
+            dedupeKey: `${site.websiteId}:${new Date().toISOString().slice(0, 10)}:planning:website_run_failed`,
+          }),
+        );
+        return null;
+      });
+      if (!result) continue;
 
       queued += result.queued;
       if (result.limited) limitReached.push(site.organizationId);

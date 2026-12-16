@@ -4,7 +4,8 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "@/lib/db/auth-tables";
-import { agencyWorkspaces, articles, calendarItems, creditSettings, freePlanAccounts, notifications, organization, websites } from "@/lib/db/schema";
+import { agencyWorkspaces, articles, calendarItems, creditSettings, freePlanAccounts, notifications, organization, pipelineEvents, usageEvents, websites } from "@/lib/db/schema";
+import { FREE_PLAN_PAUSED } from "@/lib/plans/free-plan";
 import { dailyLimitKey, DEFAULT_DAILY_LIMITS } from "@/lib/publishing/daily-cap";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
@@ -67,6 +68,7 @@ beforeEach(async () => {
   await test.client.exec("delete from articles; delete from calendar_items; delete from spend_reservations; delete from free_plan_accounts; delete from notifications; delete from websites; delete from credit_settings; delete from job_outbox");
 });
 afterEach(() => {
+  vi.unstubAllEnvs();
   vi.useRealTimers();
 });
 
@@ -550,6 +552,61 @@ describe("paid plans: one a day, or the plan's own share above 30 a month", () =
     }
     // Day 1: started, tried again. Day 2: the last try, nothing beside it. Then one new topic a day.
     expect(statuses).toEqual([["failed"], ["failed"], ["failed", "draft"], ["failed", "draft", "draft"]]);
+  });
+
+  it("tries a failed article again although an older one has used its tries, and counts the days our failures cost", async () => {
+    const { websiteId } = await paid(30);
+    await plan(websiteId, "2026-11-21", 10);
+    const failAll = () => test.client.query("update articles set status = 'failed', updated_at = created_at where website_id = $1 and body_html is null", [websiteId]);
+    const consume = () => test.client.query("update spend_reservations set state = 'consumed' where website_id = $1 and state = 'reserved'", [websiteId]);
+    // The first topic fails until its tries are used (as above), then the second fails on its first try.
+    for (const at of ["2026-11-21T06:00", "2026-11-21T14:00", "2026-11-22T06:00", "2026-11-23T06:00"]) {
+      await runAt(`${at}:00Z`, websiteId);
+      await failAll();
+      await consume();
+    }
+    expect((await rows(websiteId)).map((row) => row.status)).toEqual(["failed", "failed"]);
+    await runAt("2026-11-23T14:00:00Z", websiteId);
+    expect((await rows(websiteId)).map((row) => row.status)).toEqual(["failed", "queued"]);
+
+    const events = await test.db.select().from(pipelineEvents).where(eq(pipelineEvents.websiteId, websiteId));
+    expect(events.map((event) => event.code).sort()).toEqual(["article_retries_used", "days_lost_to_failures"]);
+    expect(events.find((event) => event.code === "days_lost_to_failures")?.detail).toEqual({ days: 1, skipped: 1 });
+  });
+
+  it("tries an article Free's budget stopped again after the month's limit starts again, using no try before, and only with automatic writing", async () => {
+    vi.stubEnv("FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS", "300");
+    const { websiteId, orgId } = await free();
+    await plan(websiteId, "2026-12-01", 1);
+    await runAt("2026-12-01T06:00:00Z", websiteId);
+    const [article] = await rows(websiteId);
+    await fail(websiteId);
+    await test.db.update(articles).set({ error: FREE_PLAN_PAUSED }).where(eq(articles.websiteId, websiteId));
+    await test.db.insert(usageEvents).values({ organizationId: orgId, websiteId, kind: "llm", costUsd: "3.100000", createdAt: new Date("2026-12-01T07:00:00Z") });
+    const tries = async () => (await test.client.query("select id from spend_reservations where website_id = $1 and key like 'article-auto-retry:%'", [websiteId])).rows.length;
+
+    for (const day of ["2026-12-02", "2026-12-20", "2026-12-31"]) await run(`${day}T06:00:00Z`);
+    expect((await rows(websiteId)).map((row) => row.status)).toEqual(["failed"]);
+    expect(await tries()).toBe(0);
+
+    await test.db.update(websites).set({ generationMode: "manual" }).where(eq(websites.id, websiteId));
+    await run("2027-01-01T06:00:00Z");
+    expect((await rows(websiteId))[0]!.status).toBe("failed");
+    await test.db.update(websites).set({ generationMode: "automatic" }).where(eq(websites.id, websiteId));
+    await run("2027-01-01T14:00:00Z");
+    expect((await rows(websiteId)).map((row) => [row.id, row.status])).toEqual([[article!.id, "queued"]]);
+    expect(await tries()).toBe(1);
+  });
+
+  it("goes on with the other websites when one fails, and records it", async () => {
+    const [broken, fine] = [await paid(30), await paid(30)];
+    for (const site of [broken, fine]) await plan(site.websiteId, "2026-11-21", 3);
+    vi.setSystemTime(new Date("2026-11-21T06:00:00Z"));
+    const failing = { run: async (id: string, fn: () => unknown) => { if (id === `queue-${broken.websiteId}`) throw new Error("no connection"); return fn(); } };
+    expect(await (scheduledArticles as unknown as Job).handler({ step: failing, logger })).toMatchObject({ queued: 1 });
+    expect(await rows(fine.websiteId)).toHaveLength(1);
+    const events = await test.db.select({ websiteId: pipelineEvents.websiteId, code: pipelineEvents.code }).from(pipelineEvents).where(eq(pipelineEvents.code, "website_run_failed"));
+    expect(events).toEqual([{ websiteId: broken.websiteId, code: "website_run_failed" }]);
   });
 
   it("looks at no website without a plan, however many overdue topics it has", async () => {

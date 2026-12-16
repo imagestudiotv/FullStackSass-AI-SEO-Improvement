@@ -4,9 +4,11 @@ import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { member, user } from "@/lib/db/auth-tables";
-import { agencyWorkspaces, articles, calendarItems, freePlanAccounts, spendReservations, websites } from "@/lib/db/schema";
+import { agencyWorkspaces, articles, calendarItems, creditSettings, freePlanAccounts, spendReservations, websites } from "@/lib/db/schema";
 import { FIRST_PLAN_ATTEMPTS, FIRST_PLAN_WINDOW_MS } from "@/lib/keywords/first-plan";
 import { researchSiteKey } from "@/lib/keywords/research-job";
+import { FREE_FLOW_SWITCH_KEY } from "@/lib/plans/free-flow";
+import { FREE_PLAN_PAUSED } from "@/lib/plans/free-plan";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -67,6 +69,9 @@ describe("firstArticleStatus", () => {
     expect(await code(websiteId)).toBe("analysing");
     await set(websiteId, { status: "failed" });
     expect(await firstArticleStatus(websiteId)).toMatchObject({ code: "analysis_failed", waiting: false });
+    // Its job died: it does not say "being analysed" for ever.
+    await set(websiteId, { status: "crawling", updatedAt: new Date(Date.now() - 3600_000) });
+    expect(await firstArticleStatus(websiteId)).toMatchObject({ code: "analysis_failed", waiting: false, action: "retry_analysis" });
   });
 
   it("with the automatic Free start on (the default), says Free is starting by itself", async () => {
@@ -100,15 +105,56 @@ describe("firstArticleStatus", () => {
     expect(await code(websiteId)).toBe("researching");
     await set(websiteId, { status: "ready" });
     await runs(websiteId, ["released"]);
-    expect(await firstArticleStatus(websiteId)).toMatchObject({ code: "research_waiting", waiting: true });
+    expect(await firstArticleStatus(websiteId)).toMatchObject({ code: "research_waiting", waiting: true, attempts: { used: 0, of: FIRST_PLAN_ATTEMPTS }, nextTry: expect.any(Date) });
     await runs(websiteId, Array.from({ length: FIRST_PLAN_ATTEMPTS }, () => "consumed"));
-    expect(await firstArticleStatus(websiteId)).toMatchObject({ code: "research_gave_up", waiting: false });
+    expect(await firstArticleStatus(websiteId)).toMatchObject({ code: "research_gave_up", waiting: false, action: "retry_plan", attempts: { used: FIRST_PLAN_ATTEMPTS, of: FIRST_PLAN_ATTEMPTS } });
+  });
+
+  it("tells an article written and deleted from one never written", async () => {
+    const site = await free();
+    const deleted = () =>
+      test.db.insert(spendReservations).values({ key: `articles:${site.websiteId}`, operation: "article.generate", websiteId: site.websiteId, subjectId: randomUUID(), state: "consumed", limitValue: 4 });
+    await topic(site.websiteId, 5);
+    expect((await firstArticleStatus(site.websiteId))?.deleted).toBeUndefined();
+    await deleted();
+    const status = await firstArticleStatus(site.websiteId);
+    expect(status).toMatchObject({ code: "due_later", deleted: 1 });
+    expect(status?.message).toMatch(/^1 article was written and deleted since\. /);
+    // All three free articles written and deleted, in the 3-article flow: not "due" any more.
+    await deleted();
+    await deleted();
+    await test.db.insert(creditSettings).values({ key: FREE_FLOW_SWITCH_KEY, value: 1 });
+    try {
+      expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "articles_used", waiting: false, action: "customer", deleted: 3 });
+    } finally {
+      await test.db.delete(creditSettings).where(eq(creditSettings.key, FREE_FLOW_SWITCH_KEY));
+    }
+  });
+
+  it("says when no topic is left, and when a failed article is not tried again by itself", async () => {
+    const site = await free();
+    await test.db.insert(calendarItems).values({ websiteId: site.websiteId, title: "Removed", status: "skipped" });
+    expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "no_topics", waiting: false, action: "retry_plan" });
+    await topic(site.websiteId, 0, { status: "failed", error: "The model declined" });
+    expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "writing_failed", waiting: true });
+    await set(site.websiteId, { generationMode: "manual" });
+    expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "writing_failed", waiting: false, action: "customer" });
+    await set(site.websiteId, { generationMode: "automatic" });
+    await test.db.update(articles).set({ createdAt: new Date(Date.now() - 8 * 86_400_000) }).where(eq(articles.websiteId, site.websiteId));
+    expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "no_topics", waiting: false });
+    // Stopped by Free's AI budget: tried again once the limit starts again, however old.
+    await test.db.update(articles).set({ error: FREE_PLAN_PAUSED }).where(eq(articles.websiteId, site.websiteId));
+    expect(await firstArticleStatus(site.websiteId)).toMatchObject({ code: "writing_failed", waiting: true });
   });
 
   it("says when nobody will start it: an old website, an agency's", async () => {
     const old = await free();
-    await set(old.websiteId, { createdAt: new Date(Date.now() - FIRST_PLAN_WINDOW_MS - 60_000) });
-    expect(await firstArticleStatus(old.websiteId)).toMatchObject({ code: "research_not_started", waiting: false });
+    const before = new Date(Date.now() - FIRST_PLAN_WINDOW_MS - 60_000);
+    await set(old.websiteId, { createdAt: before });
+    // Free started now: the sweep still looks at it.
+    expect(await firstArticleStatus(old.websiteId)).toMatchObject({ code: "research_not_started", waiting: true });
+    await test.db.update(freePlanAccounts).set({ startedAt: before }).where(eq(freePlanAccounts.websiteId, old.websiteId));
+    expect(await firstArticleStatus(old.websiteId)).toMatchObject({ code: "research_not_started", waiting: false, action: "retry_plan" });
     const agency = await seedWebsite(test, { status: null });
     await test.db.insert(agencyWorkspaces).values({ organizationId: agency.orgId });
     expect(await firstArticleStatus(agency.websiteId)).toMatchObject({ code: "research_not_started", waiting: false });

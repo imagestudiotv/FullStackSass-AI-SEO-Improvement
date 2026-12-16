@@ -3,7 +3,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { queueJob } from "@/inngest/send";
+import { queueJob, queueJobOutcome } from "@/inngest/send";
 import { encryptSecret, maskSecret } from "@/lib/crypto";
 import { db } from "@/lib/db";
 import {
@@ -50,6 +50,9 @@ import type { ActionResult } from "@/lib/websites/actions";
  * and how a connection is verified all come from the provider itself. Adding a
  * CMS means writing an adapter and registering it, not editing this file.
  */
+
+/** The press could not even be written down (queueJobOutcome). Nothing changed, so pressing again is safe. */
+const PUBLISH_NOT_STARTED = "Publishing could not be started. The article is saved. Try again in a moment.";
 
 /**
  * Stored credential values, keyed by the provider's field names. Secret fields
@@ -517,7 +520,7 @@ export async function publishArticle(
       .where(eq(articles.id, articleId))
       .limit(1);
     // The press is answered when the plugin has reported. An older address alone says nothing about this update.
-    const answered = twoStep ? after?.publishRequested === null : Boolean(after?.publishedUrl);
+    const answered = after?.publishRequested === null && (twoStep || Boolean(after.publishedUrl));
 
     revalidatePath(`/websites/${site.id}/articles/${articleId}`);
     return {
@@ -530,10 +533,12 @@ export async function publishArticle(
     };
   }
 
-  await queueJob({
+  const queued = await queueJobOutcome({
     name: "article/publish.requested",
     data: { articleId, websiteId: site.id, organizationId: ownerOrgId, status, trigger: "manual" },
   });
+  // Not written down, so nothing will come of this press: say so, rather than let the page wait for a result.
+  if (queued === "not_recorded") return { ok: false, error: PUBLISH_NOT_STARTED };
 
   revalidatePath(`/websites/${site.id}/articles/${articleId}`);
   return { ok: true, data: { publishedUrl: null, queued: false } };

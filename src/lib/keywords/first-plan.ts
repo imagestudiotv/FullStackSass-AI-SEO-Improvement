@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, or, sql } from "drizzle-orm";
+import { and, eq, lt, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
@@ -47,9 +47,18 @@ import { awaitingAnswers } from "@/lib/quality/questions";
  *
  * Not for agency workspaces: their websites (the Partner Network's own) are
  * planned by hand, and a plan would set the scheduler writing for them.
+ *
+ * AFTER THAT A PERSON ACTS: the team is told once (first-plan-alert.ts) and
+ * can press "Try again" (lib/admin/first-plan-retry.ts, options.byAdmin).
  */
 
-/** Only websites added this recently are swept: older ones without a plan were left that way by someone. */
+/**
+ * How long the sweep looks at a website, counted from the latest of: it was
+ * added, its Free started, its subscription (or the present period) started.
+ * Counted from the day it was added alone, a customer who chose a plan more
+ * than two weeks later was never planned. One still without a plan after this
+ * is reported to the team (first-plan-alert.ts).
+ */
 export const FIRST_PLAN_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 /** Runs that spent something before the automatic start gives up. */
@@ -87,7 +96,19 @@ export function plannable(now: Date) {
   return or(eq(websites.status, "ready"), and(eq(websites.status, "researching"), lt(websites.updatedAt, new Date(now.getTime() - RESEARCH_STALE_MS))));
 }
 
-/** Websites the sweep looks at: added recently, analysed, never planned, outside agency workspaces. */
+/**
+ * The moment FIRST_PLAN_WINDOW_MS counts from, for a query over websites.
+ * (Written out, not ${websites.id}: drizzle drops the table's name in a
+ * one-table select. greatest() leaves out what is null.)
+ */
+export const firstPlanSinceSql: SQL = sql`greatest(
+  websites.created_at,
+  (select fps.started_at from free_plan_accounts fps where fps.website_id = websites.id),
+  (select max(greatest(sps.created_at, sps.current_period_start)) from subscriptions sps
+    where sps.website_id = websites.id and sps.status in ('active', 'trialing', 'past_due'))
+)`;
+
+/** Websites the sweep looks at: added or subscribed recently, analysed, never planned, outside agency workspaces. */
 export async function firstPlanCandidates(now: Date = new Date()): Promise<string[]> {
   const rows = await db
     .select({ id: websites.id })
@@ -95,7 +116,7 @@ export async function firstPlanCandidates(now: Date = new Date()): Promise<strin
     .where(
       and(
         plannable(now),
-        gte(websites.createdAt, new Date(now.getTime() - FIRST_PLAN_WINDOW_MS)),
+        sql`${firstPlanSinceSql} >= ${new Date(now.getTime() - FIRST_PLAN_WINDOW_MS).toISOString()}::timestamp`,
         sql`not exists (select 1 from ${calendarItems} where ${calendarItems.websiteId} = ${websites.id})`,
         sql`not exists (select 1 from ${articles} where ${articles.websiteId} = ${websites.id})`,
         sql`not exists (select 1 from ${agencyWorkspaces} where ${agencyWorkspaces.organizationId} = ${websites.organizationId})`,
@@ -105,8 +126,17 @@ export async function firstPlanCandidates(now: Date = new Date()): Promise<strin
   return rows.map((row) => row.id);
 }
 
-/** Starts the website's first content plan if it is due (see above). Safe to call any number of times. */
-export async function planFirstIfDue(websiteId: string, now: Date = new Date()): Promise<FirstPlanOutcome> {
+/**
+ * Starts the website's first content plan if it is due (see above). Safe to call any number of times.
+ *
+ * `byAdmin`: an administrator's "Try again" after the cause was corrected. ONE
+ * more run, past the waits and FIRST_PLAN_ATTEMPTS; it counts like the others,
+ * so the attempts are never reset and nothing goes on by itself after it. The
+ * plan, Free's AI budget, a run already going and the hourly research limits
+ * are checked all the same. A plan with nothing left to write does not stand
+ * in its way; an article, or a topic still to write, does.
+ */
+export async function planFirstIfDue(websiteId: string, now: Date = new Date(), options: { byAdmin?: boolean } = {}): Promise<FirstPlanOutcome> {
   const [site] = await db
     .select({ id: websites.id, status: websites.status, updatedAt: websites.updatedAt, organizationId: websites.organizationId })
     .from(websites)
@@ -127,28 +157,40 @@ export async function planFirstIfDue(websiteId: string, now: Date = new Date()):
     .select({
       articles: sql<boolean>`exists (select 1 from ${articles} where ${articles.websiteId} = ${site.id})`,
       calendar: sql<boolean>`exists (select 1 from ${calendarItems} where ${calendarItems.websiteId} = ${site.id})`,
+      written: sql<boolean>`exists (select 1 from articles pw where pw.website_id = ${site.id} and (pw.body_html is not null or pw.status in ('queued', 'generating')))`,
+      openTopic: sql<boolean>`exists (select 1 from calendar_items po where po.website_id = ${site.id} and po.status = 'planned'
+        and not exists (select 1 from articles pa where pa.calendar_item_id = po.id))`,
     })
     .from(websites)
     .where(eq(websites.id, site.id));
-  if (planned && (planned.articles || planned.calendar)) return "already_planned";
+  if (planned && (options.byAdmin ? planned.written || planned.openTopic : planned.articles || planned.calendar)) return "already_planned";
   if (await awaitingAnswers(site.id, now)) return "awaiting_answers";
 
   // Paid, trial, Free: whoever may have articles may have their plan (the same check as the scheduler's).
   const allowance = await articleAllowanceRule(site.id);
   if (!allowance.ok) return "not_entitled";
 
-  const runs = await researchRuns(site.id);
-  if (runs.spent >= FIRST_PLAN_ATTEMPTS) return "gave_up";
-  if (runs.last && now.getTime() - runs.last.getTime() < FIRST_PLAN_WAITS_MS[Math.min(runs.total, FIRST_PLAN_WAITS_MS.length) - 1]) return "waiting";
+  if (!options.byAdmin) {
+    const runs = await researchRuns(site.id);
+    if (runs.spent >= FIRST_PLAN_ATTEMPTS) return "gave_up";
+    const next = nextFirstPlanTry(runs);
+    if (next && now.getTime() < next.getTime()) return "waiting";
+  }
 
   // Free pauses when its AI budget is used: the run would be refused at its first paid call.
   if (!(await isEntitledToSpend(site.id, { freeArticles: true })).ok) return "paused";
 
   return startResearchJob(site.id, allowance.organizationId, {
     refuseIfRunning: true,
-    rules: [{ key: `research:first:${site.id}`, limit: FIRST_PLAN_ATTEMPTS, window: { since: new Date(0) } }],
+    rules: options.byAdmin ? [] : [{ key: `research:first:${site.id}`, limit: FIRST_PLAN_ATTEMPTS, window: { since: new Date(0) } }],
     trigger: "first",
   });
+}
+
+/** When the next automatic try is due after these runs; null before the first. */
+export function nextFirstPlanTry(runs: { total: number; last: Date | null }): Date | null {
+  if (!runs.last) return null;
+  return new Date(runs.last.getTime() + FIRST_PLAN_WAITS_MS[Math.min(runs.total, FIRST_PLAN_WAITS_MS.length) - 1]);
 }
 
 /**

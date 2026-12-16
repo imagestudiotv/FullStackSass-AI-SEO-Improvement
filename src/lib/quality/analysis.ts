@@ -4,7 +4,7 @@ import { googleView, type GoogleView } from "@/lib/quality/google-view";
 import { shouldAsk } from "@/lib/quality/questions";
 import { saveSiteSheet } from "@/lib/quality/sheet-store";
 import { extractSiteProfile, SiteProfileUnusable } from "@/lib/quality/site-profile";
-import { readKeyPages, type SitePage } from "@/lib/quality/site-reader";
+import type { SitePage } from "@/lib/quality/site-reader";
 import { prefillBrandVoice } from "@/lib/quality/voice-prefill";
 import { llmCostUsd, track } from "@/lib/usage";
 import type { PageSnapshot } from "@/lib/websites/crawl";
@@ -32,11 +32,6 @@ export type SiteReadV2 = {
 };
 
 type Ctx = { websiteId: string; organizationId: string; reservations?: Reservation[] };
-
-/** Step "read-key-pages": the homepage and up to ten key pages. */
-export async function readSitePages(snapshot: PageSnapshot): Promise<SitePage[]> {
-  return readKeyPages(snapshot);
-}
 
 /**
  * Step "extract-site-profile": the profile and the facts sheet from the

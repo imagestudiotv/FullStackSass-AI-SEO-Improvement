@@ -7,6 +7,7 @@ import { reviewHash } from "@/lib/articles/review";
 import { openReplacement } from "@/lib/backlinks/v2/replacements";
 import { db } from "@/lib/db";
 import { articles } from "@/lib/db/schema";
+import { ResearchNotes } from "./research-notes";
 import { ReviewWorkspace } from "./review-workspace";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ async function ResearchCheck({ articleId }: { articleId: string }) {
   const [article] = await db.select().from(articles).where(eq(articles.id, articleId)).limit(1);
   if (!article) return null;
   const research = readResearch(article.research);
-  if (!research && !article.researchReviewRequired) return null;
+  if (!research && !article.researchReviewRequired && article.assessment === null) return null;
   const held = article.researchReviewRequired && article.researchApprovedHash !== reviewHash(article);
   const warnings = [...(research?.warnings ?? []), ...(research?.quality?.issues ?? [])];
 
@@ -68,6 +69,7 @@ async function ResearchCheck({ articleId }: { articleId: string }) {
           ))}
         </ul>
       ) : null}
+      <ResearchNotes article={article} />
       {research ? (
         <details className="mt-3 text-sm">
           <summary className="cursor-pointer py-2 text-primary">

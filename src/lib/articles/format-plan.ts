@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 
 import { normalizeTerm } from "@/lib/keywords/variants";
+import { searchMarket } from "@/lib/keywords/search-market";
 import { labsMarket } from "@/lib/providers/dataforseo-markets";
 import { normalizeLanguage } from "@/lib/websites/languages";
 
@@ -24,6 +25,8 @@ export type FormatPlan = {
   results: number;
   /** Chosen in code from the keyword's words because no model decided it (fallbackFormat): a guess, never an assessed format. */
   fallback?: true;
+  /** The country whose ranking pages were read when Google has none for the website's own market (formatSearchMarket). */
+  substituteMarket?: string;
 };
 
 export type SerpResult = { url: string; title?: string; description?: string };
@@ -35,9 +38,18 @@ const MAX_EXAMPLES = 40;
 /**
  * The Google market to read for a website's keyword, or null when DataForSEO
  * has none in its language: results in another language would describe
- * another audience's expectations.
+ * another audience's expectations. `guarded` (lib/articles/article-guard.ts):
+ * a market that is not the website's own is marked `substitute`.
  */
-export function formatSearchMarket(country: string | null, language: string | null): { location: string; language: string } | null {
+export function formatSearchMarket(
+  country: string | null,
+  language: string | null,
+  options: { guarded?: boolean } = {},
+): { location: string; language: string; substitute?: true } | null {
+  if (options.guarded) {
+    const market = searchMarket({ country, language });
+    return market ? { location: market.location, language: market.language, ...(market.substituteFor ? { substitute: true as const } : {}) } : null;
+  }
   if (!country || !language) return null;
   const market = labsMarket(country, language);
   return market.language.toLowerCase() === language.trim().toLowerCase() ? { location: market.location, language: market.language } : null;
@@ -100,7 +112,7 @@ export function formatInstruction(plan: FormatPlan | null | undefined, options: 
  * search is answered by this business, and neither ever lists companies.
  */
 function guardedFormatInstruction(plan: FormatPlan): string {
-  const lead = `Article format, ${plan.basis === "serp" ? "from the pages that rank for this search" : "judged from the search's own words"}: ${plan.format.replace("_", " ")}. It takes precedence over the general structure rules (how many sections, how often to use lists), never over the rules on offers, other sellers, facts and voice. Open by answering the search directly, with no background first.`;
+  const lead = `Article format, ${plan.basis === "serp" ? `from the pages that rank for this search${plan.substituteMarket ? ` in ${plan.substituteMarket}, as there are no results for the business's own market (a guide to the format only, never to its readers, prices or rules)` : ""}` : "judged from the search's own words"}: ${plan.format.replace("_", " ")}. It takes precedence over the general structure rules (how many sections, how often to use lists), never over the rules on offers, other sellers, facts and voice. Open by answering the search directly, with no background first.`;
   switch (plan.format) {
     case "examples":
       return `${lead} The reader wants ready-to-use examples, not advice about writing them. Write at least ${plan.minItems ?? MIN_EXAMPLES} complete examples in full, each ready to use as it is, grouped under H2/H3 headings by occasion, tone, recipient or kind, each example its own <li> or <p>. Make them varied, natural and specific, written natively in the article's language; they are original writing, not facts, and need no source. Tips come after them, in one short section at most. In the outline, give each examples section a point saying how many examples it holds and in what style.`;

@@ -8,6 +8,7 @@ import { excludedPage, kindRank, usefulPageKind } from "@/lib/articles/useful-pa
 import { isUsefulPath } from "@/lib/backlinks/sitemap";
 import { db } from "@/lib/db";
 import { pages } from "@/lib/db/schema";
+import { shopPage, shopSite } from "@/lib/websites/article-locales";
 
 /**
  * A website's pages, discovered and verified BEFORE its first article.
@@ -40,6 +41,13 @@ const SITEMAP_TIME_MS = 12_000;
 const VERIFY_TIME_MS = 20_000;
 /** Pages checked per discovery, the home page included. */
 const MAX_VERIFY = 15;
+/** The same for an online shop (option `shop`): its main categories and first products as well. */
+const MAX_VERIFY_SHOP = 25;
+const SHOP_CATEGORIES = 8;
+const SHOP_PRODUCTS = 4;
+/** Pages about one article's subject, looked for in the sitemap when none is known yet (`topical`). */
+const MAX_VERIFY_TOPICAL = 4;
+const TOPICAL_TIME_MS = 10_000;
 /** A sitemap with fewer entries than this is "tiny": the home page's links are read too. */
 const TINY_SITEMAP = 20;
 /** Pages handed to the writer. */
@@ -78,24 +86,34 @@ const pathDepth = (url: string) => {
  * The pages to check, best first: the home page, then the pages useful in
  * any article (pricing, demo, example, case study, product, service,
  * contact), then the rest by how near the top of the site they are. Never
- * legal, account, cart or application pages.
+ * legal, account, cart or application pages. `options.shop`: in an online
+ * shop, where thousands of products would otherwise fill the list in the
+ * order of their addresses' length, at most SHOP_CATEGORIES categories and
+ * SHOP_PRODUCTS products are taken, in the site's own order.
  */
-export function pagesToCheck(site: { url: string }, scope: SiteScope, urls: string[], max = MAX_VERIFY): string[] {
+export function pagesToCheck(site: { url: string }, scope: SiteScope, urls: string[], max?: number, options: { shop?: boolean } = {}): string[] {
   const home = homeUrl(site.url);
+  const shop = options.shop ? shopSite(urls) : null;
+  const left = { category: SHOP_CATEGORIES, product: SHOP_PRODUCTS };
   const candidates = [...new Set(urls)].filter((url) => {
     if (!inScope(url, scope) || excludedPage(url)) return false;
     try {
-      return isUsefulPath(new URL(url).pathname);
+      if (!isUsefulPath(new URL(url).pathname, { productCategories: shop?.plainCategories })) return false;
     } catch {
       return false;
     }
+    const sold = shop ? shopPage(url, shop) : null;
+    return sold === null || left[sold]-- > 0;
   });
+  const limit = max ?? (shop?.shop ? MAX_VERIFY_SHOP : MAX_VERIFY);
   const rank = (url: string) => {
+    const sold = shop ? shopPage(url, shop) : null;
+    if (sold) return kindRank("product") + (sold === "category" ? 0 : 0.5);
     const kind = usefulPageKind(url);
     return kind ? kindRank(kind) : 100 + pathDepth(url);
   };
   const ordered = candidates.sort((a, b) => rank(a) - rank(b) || a.length - b.length);
-  return [...(home ? [home] : []), ...ordered].slice(0, max);
+  return [...(home ? [home] : []), ...ordered].slice(0, limit);
 }
 
 export type DiscoveryResult = { listed: number; navigation: number; checked: number; verified: number };
@@ -108,7 +126,7 @@ export type DiscoveryResult = { listed: number; navigation: number; checked: num
  */
 export async function discoverSitePages(
   site: SiteForPages,
-  options: VerifyOptions & { navigation?: string[] } = {},
+  options: VerifyOptions & { navigation?: string[]; /** Online shops: see pagesToCheck and sitemapCandidates. */ shop?: boolean } = {},
 ): Promise<DiscoveryResult> {
   const result: DiscoveryResult = { listed: 0, navigation: 0, checked: 0, verified: 0 };
   try {
@@ -141,7 +159,7 @@ export async function discoverSitePages(
     }
 
     // The home page is in the list again, answered from the cache.
-    const urls = pagesToCheck(site, scope, [...listed, ...navigation]);
+    const urls = pagesToCheck(site, scope, [...listed, ...navigation], undefined, { shop: options.shop });
     result.checked = urls.length;
     if (urls.length === 0) return result;
     const verdicts = await verifyUrls(site.id, urls, scope, { ...options, budgetMs: VERIFY_TIME_MS, concurrency: 4 });
@@ -162,18 +180,26 @@ export type WriterPage = { url: string; title: string; description: string | nul
  * no verified page of this website at all - a website analysed before this
  * was built - the pages are discovered first (`discover`), within the same
  * bounds.
+ *
+ * `topical`: when no known page is about the subject, the sitemap is asked for
+ * one and at most MAX_VERIFY_TOPICAL are verified. The pages verified at
+ * sign-up are the same for every article, so a shop's right category was
+ * often not among them.
  */
 export async function pagesForWriter(
   site: SiteForPages,
-  input: { subject: string; excludeUrls?: string[]; discover?: boolean },
+  input: { subject: string; excludeUrls?: string[]; discover?: boolean; topical?: boolean },
   options: VerifyOptions = {},
 ): Promise<WriterPage[]> {
   const scope = siteScope({ url: site.url, domain: site.domain });
   const now = (options.now ?? (() => new Date()))();
+  const excluded = new Set(input.excludeUrls ?? []);
+  const subject = keyWords(input.subject);
+  let productCategories = false;
+  let onSubject = 0;
   const pick = (cached: Awaited<ReturnType<typeof cachedPages>>) => {
-    const excluded = new Set(input.excludeUrls ?? []);
     const seen = new Set<string>();
-    const subject = keyWords(input.subject);
+    onSubject = 0;
     const out: { page: WriterPage; rank: number }[] = [];
     for (const verdict of cached) {
       if (!verdict.isHtml) continue;
@@ -181,7 +207,7 @@ export async function pagesForWriter(
       if (seen.has(url) || excluded.has(url) || !inScope(url, scope) || isHome(url, scope)) continue;
       seen.add(url);
       try {
-        if (!isUsefulPath(new URL(url).pathname)) continue;
+        if (!isUsefulPath(new URL(url).pathname, { productCategories })) continue;
       } catch {
         continue;
       }
@@ -190,6 +216,7 @@ export async function pagesForWriter(
       const score = overlap(subject, new Set([...keyWords(title), ...keyWords(pathWords(url))]));
       const kind = usefulPageKind(url, verdict.title);
       if (score < 2 && !kind) continue;
+      if (score >= 2) onSubject += 1;
       out.push({ page: { url, title, description: verdict.description ?? null }, rank: score >= 2 ? -score : kindRank(kind!) });
     }
     return out.sort((a, b) => a.rank - b.rank || a.page.url.length - b.page.url.length || a.page.url.localeCompare(b.page.url)).slice(0, MAX_WRITER_PAGES).map((entry) => entry.page);
@@ -200,5 +227,20 @@ export async function pagesForWriter(
     await discoverSitePages(site, options);
     cached = await cachedPages(site.id, now);
   }
-  return pick(cached);
+  if (input.topical) productCategories = shopSite(cached.map((page) => page.finalUrl ?? page.url)).plainCategories;
+  const known = pick(cached);
+  if (!input.topical || onSubject > 0) return known;
+
+  const listed = await sitemapCandidates(scope, site.sitemapUrl, { ...options, shop: true, stopAt: Date.now() + TOPICAL_TIME_MS }).catch(() => []);
+  const about = listed
+    .filter((url) => !excluded.has(url) && !excludedPage(url))
+    .map((url) => ({ url, score: overlap(subject, keyWords(pathWords(url))) }))
+    .filter((entry) => entry.score >= 2)
+    .sort((a, b) => b.score - a.score || a.url.length - b.url.length)
+    .slice(0, MAX_VERIFY_TOPICAL)
+    .map((entry) => entry.url);
+  if (about.length === 0) return known;
+  productCategories = shopSite(listed).plainCategories;
+  await verifyUrls(site.id, about, scope, { ...options, budgetMs: TOPICAL_TIME_MS, concurrency: 4 }).catch(() => undefined);
+  return pick(await cachedPages(site.id, now));
 }

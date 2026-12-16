@@ -1,4 +1,7 @@
+import { z } from "zod";
+
 import { planBadge } from "@/lib/admin/customer-activity-rules";
+import { assessmentCheckSchema, MANDATORY_COMPONENTS } from "@/lib/articles/guard-types";
 
 /**
  * Facts the Partner Network review shows about an article (client,
@@ -67,4 +70,65 @@ export function dueMarker(dueAt: Date | string | null, now: Date = new Date()): 
   if (hours < -1) return `overdue ${Math.floor(-hours)}h`;
   if (hours < 1) return "due now";
   return `due in ${Math.floor(hours)}h`;
+}
+
+/** A trial that ends within this many hours puts its articles first in the queue: a trial is three days long. */
+export const TRIAL_NEAR_HOURS = 48;
+
+/** "trial ends in 20h"; null when no trial ends within TRIAL_NEAR_HOURS. */
+export function trialMarker(endsAt: Date | string | null, now: Date = new Date()): string | null {
+  const hours = hoursUntil(endsAt, now);
+  if (hours === null || hours < 0 || hours > TRIAL_NEAR_HOURS) return null;
+  return hours < 1 ? "trial ends now" : `trial ends in ${Math.floor(hours)}h`;
+}
+
+/** How long ago the article was started: "new", "5h old", "1 day old", "12 days old". */
+export function ageLabel(createdAt: Date | string, now: Date = new Date()): string {
+  const hours = -(hoursUntil(createdAt, now) ?? 0);
+  if (hours < 1) return "new";
+  if (hours < 24) return `${Math.floor(hours)}h old`;
+  const days = Math.floor(hours / 24);
+  return `${days} day${days === 1 ? "" : "s"} old`;
+}
+
+/** Why an article with automatic checks waits, and what to do about it. */
+export type WaitingReason = { tone: "danger" | "warning" | "success"; label: string; next: string };
+
+const storedChecks = z.array(assessmentCheckSchema);
+
+/**
+ * Why a waiting article with automatic checks waits (articles.assessment), in
+ * a few words; the findings themselves are on its review page. Null for an
+ * article without them: the queue says about it what it always said.
+ */
+export function waitingReason(row: { assessed: boolean; checks: unknown; checksCurrent: boolean }): WaitingReason | null {
+  if (!row.assessed) return null;
+  const parsed = storedChecks.safeParse(row.checks);
+  if (!parsed.success) return { tone: "warning", label: "Checks unreadable", next: "Read the whole article yourself before approving." };
+  if (!row.checksCurrent) return { tone: "warning", label: "Changed since the checks", next: "Open it and press Check again: it is free." };
+
+  const having = (status: string) => parsed.data.filter((check) => check.status === status).length;
+  const present = new Set(parsed.data.map((check) => check.component));
+  const serious = having("block");
+  const others = having("warning") + having("unavailable") + MANDATORY_COMPONENTS.filter((component) => !present.has(component)).length;
+  if (serious > 0) {
+    return {
+      tone: "danger",
+      label: `${serious} serious finding${serious === 1 ? "" : "s"}${others > 0 ? `, ${others} to check` : ""}`,
+      next: "Correct the text, or accept the findings with a reason.",
+    };
+  }
+  if (others > 0) return { tone: "warning", label: `${others} point${others === 1 ? "" : "s"} to check`, next: "Read these parts, then approve or correct them." };
+  return { tone: "success", label: "Checks passed", next: "Read it, then approve." };
+}
+
+/** What the queue shows about a waiting article beside its place, plan and delivery. */
+export type QueueFacts = { age: string; trial: string | null; waiting: WaitingReason | null };
+
+/** The facts of one row selected with queueFactColumns (review-facts-sql.ts). */
+export function queueFacts(
+  row: { createdAt: Date; trialEndsAt: Date | null; assessed: boolean; checks: unknown; checksCurrent: boolean },
+  now: Date = new Date(),
+): QueueFacts {
+  return { age: ageLabel(row.createdAt, now), trial: trialMarker(row.trialEndsAt, now), waiting: waitingReason(row) };
 }

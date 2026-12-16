@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 
-import type { PageSnapshot } from "@/lib/websites/crawl";
+import { CrawlError, type PageSnapshot } from "@/lib/websites/crawl";
 
-import { MAX_PAGES, PAGE_CHARS, TOTAL_CHARS, pickKeyPages, readKeyPages, roleOf, sameSite } from "./site-reader";
+import { MAX_PAGES, PAGE_CHARS, SHOP_MAX_PAGES, TOTAL_CHARS, onlyHomepageReason, pickKeyPages, readKeyPages, readSite, roleOf, sameSite } from "./site-reader";
 
 /** A page as fetchHomepage returns it; only the fields the reader uses matter. */
 function snapshot(url: string, over: Partial<PageSnapshot> = {}): PageSnapshot {
@@ -127,5 +127,61 @@ describe("readKeyPages", () => {
     expect(sitemapUrls).toHaveBeenCalledOnce();
     expect(pages.reduce((sum, p) => sum + p.text.length, 0)).toBeLessThanOrEqual(TOTAL_CHARS);
     expect(pages.length).toBe(3);
+  });
+});
+
+describe("readSite, the wider reading", () => {
+  const home = (paths: string[], over: Partial<PageSnapshot> = {}) => snapshot(HOME, { internalUrls: paths.map((path) => `${HOME}${path}`), ...over });
+
+  it("asks the sitemap for a kind of page the homepage does not link to, however many other links it has", async () => {
+    const page = home(["despre-noi", "servicii", "blog/a", "blog/b", "blog/c"], { lang: "ro" });
+    const sitemapUrls = vi.fn(async () => [`${HOME}preturi`, `${HOME}contact`]);
+    const fetchPage = async (url: string) => snapshot(url);
+    expect((await readSite(page, { fetchPage, sitemapUrls })).counts).toMatchObject({ missing: "pricing,contact", fromSitemap: 0 });
+    expect(sitemapUrls).not.toHaveBeenCalled();
+    const { pages, counts } = await readSite(page, { fetchPage, sitemapUrls, wide: true });
+    expect(pages.map((read) => read.role)).toEqual(expect.arrayContaining(["pricing", "contact"]));
+    expect(counts).toMatchObject({ missing: "", fromSitemap: 2, read: counts.picked });
+  });
+
+  it("samples a shop: its categories, some products and the prices, inside the page and text limits", async () => {
+    const paths = [
+      "cart", "checkout", "contact", "about", "price-list",
+      ...Array.from({ length: 30 }, (_, i) => `collections/c${i}`),
+      ...Array.from({ length: 300 }, (_, i) => `products/p${i}`),
+    ];
+    const { pages, counts } = await readSite(home(paths), {
+      wide: true, sitemapUrls: async () => [], fetchPage: async (url) => snapshot(url, { text: "t".repeat(PAGE_CHARS) }),
+    });
+    const of = (role: string) => pages.filter((page) => page.role === role).length;
+    expect([of("category"), of("product"), of("pricing"), of("contact"), of("about")]).toEqual([5, 4, 1, 1, 1]);
+    expect(pages.length - 1).toBeLessThanOrEqual(SHOP_MAX_PAGES);
+    expect(pages.reduce((sum, page) => sum + page.text.length, 0)).toBeLessThanOrEqual(TOTAL_CHARS);
+    expect(counts).toMatchObject({ shop: true, refused: 2, overLimit: 25 + 296 });
+  });
+
+  it("asks once more after a passing failure, never after a refusal, and says why only the homepage was read", async () => {
+    const tries = new Map<string, number>();
+    const answer = (failures: Record<string, Error>, times: number) => async (url: string) => {
+      const path = url.slice(HOME.length);
+      tries.set(path, (tries.get(path) ?? 0) + 1);
+      if (failures[path] && (tries.get(path) as number) <= times) throw failures[path];
+      return snapshot(url);
+    };
+    const sitemapUrls = async () => [];
+    const refused = new CrawlError("no", "http_error", 403);
+    const busy = new CrawlError("busy", "http_error", 503);
+    const first = await readSite(home(["about", "contact"]), { wide: true, sitemapUrls, fetchPage: answer({ about: busy, contact: refused }, 1) });
+    expect(first.pages.map((page) => page.role)).toEqual(["home", "about"]);
+    expect([tries.get("about"), tries.get("contact")]).toEqual([2, 1]);
+    expect(first.counts).toMatchObject({ read: 1, blocked: 1, failed: 0 });
+
+    const only = async (paths: string[], fetchPage: (url: string) => Promise<PageSnapshot>) =>
+      onlyHomepageReason((await readSite(home(paths), { wide: true, sitemapUrls, fetchPage })).counts);
+    expect(await only([], async (url) => snapshot(url))).toBe("no_links");
+    expect(await only(["x1"], async (url) => snapshot(url))).toBe("no_known_pages");
+    expect(await only(["about"], async () => Promise.reject(refused))).toBe("blocked");
+    expect(await only(["about"], async () => Promise.reject(busy))).toBe("not_answering");
+    expect(await only(["about"], async (url) => snapshot(url, { text: "" }))).toBe("no_text");
   });
 });

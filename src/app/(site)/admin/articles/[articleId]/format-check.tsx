@@ -64,7 +64,7 @@ export function FormatCheckSection({ record }: { record: ArticleFormatCheck | nu
               {plan.minItems ? `, at least ${n(plan.minItems)} examples` : ""}
               <span className="text-muted-foreground">
                 {" "}
-                ({plan.basis === "serp" ? `from ${n(plan.results)} search ${plan.results === 1 ? "result" : "results"}` : "from the keyword alone"})
+                ({plan.fallback ? "chosen without Google's results" : plan.basis === "serp" ? `from ${n(plan.results)} search ${plan.results === 1 ? "result" : "results"}` : "from the keyword alone"})
               </span>
             </>
           ) : (

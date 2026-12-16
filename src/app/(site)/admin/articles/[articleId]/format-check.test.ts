@@ -15,6 +15,13 @@ describe("the format check in Admin", () => {
     expect(render(null)).toContain("Not recorded");
   });
 
+  it("says when the format was chosen without Google's results", () => {
+    const guess = { format: "examples" as const, minItems: 20, basis: "keyword" as const, results: 0, fallback: true as const };
+    const html = render(formatCheckRecord({ plan: guess, firstCheck: null, corrected: false, recheck: null }));
+    expect(html).toContain("chosen without Google&#x27;s results");
+    expect(html).not.toContain("from the keyword alone");
+  });
+
   it("shows the plan, why it is held, and the correction's re-check", () => {
     const html = render(formatCheckRecord({
       plan,

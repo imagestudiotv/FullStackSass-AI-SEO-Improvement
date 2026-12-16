@@ -122,6 +122,12 @@ describe("formatSearchMarket", () => {
     expect(formatSearchMarket("Kenya", "Swahili")).toBeNull();
     expect(formatSearchMarket(null, "English")).toBeNull();
   });
+
+  it("marks another country's results on the safer rules", () => {
+    expect(formatSearchMarket("Ukraine", "Ukrainian", { guarded: true })).toEqual({ location: "Ukraine", language: "Ukrainian" });
+    expect(formatSearchMarket("Italy", "English", { guarded: true })).toEqual({ location: "United States", language: "English", substitute: true });
+    expect(formatSearchMarket("Kenya", "Swahili", { guarded: true })).toBeNull();
+  });
 });
 
 describe("parseFormatReview", () => {

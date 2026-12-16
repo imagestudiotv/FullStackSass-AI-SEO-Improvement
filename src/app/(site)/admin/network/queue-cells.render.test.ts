@@ -30,6 +30,9 @@ const article = (overrides: Partial<QueueArticle> = {}): QueueArticle => ({
   sequenceLabel: "1st article · 0 published",
   planLabel: "Free",
   dueMarker: "overdue 41h",
+  age: "2 days old",
+  trial: null,
+  waiting: null,
   ...overrides,
 });
 
@@ -41,7 +44,7 @@ describe("the review queue's article cell", () => {
     expect(html).toContain(">SEO Writing Tools Compared: Which One Fits a Small Team in 2027</a>");
     // Phones only: domain, which article and the plan, and the review pills.
     expect(html).toMatch(/<span class="[^"]*md:hidden[^"]*">example-site\.test<\/span>/);
-    expect(html).toMatch(/<span class="block text-xs text-muted-foreground md:hidden">1st article · 0 published · Free<\/span>/);
+    expect(html).toMatch(/<span class="block text-xs text-muted-foreground md:hidden">1st article · 0 published · Free · 2 days old<\/span>/);
     expect(html).toMatch(/<div class="flex flex-wrap gap-1 mt-1\.5 md:hidden">/);
     for (const pill of ["overdue 41h", "Pending", "First article", "Check sources"]) expect(html).toContain(pill);
     // The due marker leads the pills.
@@ -60,10 +63,20 @@ describe("the review queue's article cell", () => {
   });
 
   it("keeps the desktop columns' facts and pills as they were", () => {
-    expect(renderToStaticMarkup(createElement(QueueArticleFacts, { article: article() }))).toBe('<span class="block text-xs text-muted-foreground">1st article · 0 published · Free</span>');
+    expect(renderToStaticMarkup(createElement(QueueArticleFacts, { article: article() }))).toBe('<span class="block text-xs text-muted-foreground">1st article · 0 published · Free · 2 days old</span>');
     const pills = renderToStaticMarkup(createElement(ReviewPills, { article: article({ reviewStatus: "approved", firstArticle: false, researchHeld: false, dueMarker: null }) }));
     expect(pills).toMatch(/^<div class="flex flex-wrap gap-1">/);
     expect(pills).toContain("Changed since approval");
     expect(pills).not.toContain("Pending");
+  });
+
+  it("says why an article with automatic checks waits and what to do, and when the trial ends", () => {
+    const waiting = { tone: "danger" as const, label: "2 serious findings, 1 to check", next: "Correct the text, or accept the findings with a reason." };
+    const pills = renderToStaticMarkup(createElement(ReviewPills, { article: article({ waiting, trial: "trial ends in 20h" }) }));
+    for (const words of ["overdue 41h", "trial ends in 20h", waiting.label, waiting.next, "First article"]) expect(pills).toContain(words);
+    for (const replaced of ["Pending", "Check sources"]) expect(pills).not.toContain(replaced);
+
+    const approved = renderToStaticMarkup(createElement(ReviewPills, { article: article({ waiting, reviewStatus: "approved", approvedCurrent: true }) }));
+    expect(approved).not.toContain(waiting.next);
   });
 });

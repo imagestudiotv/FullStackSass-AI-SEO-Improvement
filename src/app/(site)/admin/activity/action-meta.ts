@@ -74,6 +74,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "website.free_budget_granted": { label: "Extra Free AI budget for today", icon: Globe },
   "website.analysis_retried": { label: "Website analysis retried", icon: Globe },
   "website.analysis_failure_dismissed": { label: "Failed website analysis dismissed", icon: Globe },
+  "website.first_plan_retried": { label: "First content plan started again", icon: Globe },
+  "pipeline.repeated_failure_alert": { label: "Team alerted: a step keeps failing", icon: Gauge },
   "user.deleted": { label: "User deleted", icon: Trash2, removal: true },
 
   "article.updated": { label: "Article edited", icon: FileText },

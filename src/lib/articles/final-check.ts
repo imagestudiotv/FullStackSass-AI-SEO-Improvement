@@ -493,7 +493,7 @@ function voiceChecks(parts: Parts, basis: AssessmentBasis): AssessmentCheck[] {
 /* --------------------------------- language ------------------------------- */
 
 /** Everyday words of the nine article languages, accents removed. A language is told by its share of them. */
-const COMMON_WORDS: [language: string, words: ReadonlySet<string>][] = Object.entries({
+export const COMMON_WORDS: [language: string, words: ReadonlySet<string>][] = Object.entries({
   English: "the and of to in is for that with you your are this it on as be or from can how what when not have will at by an which more than if",
   Spanish: "el la los las de que y en un una para con por se su es como mas lo al del si tu esta son o cuando sus muy sin este puedes",
   French: "le la les des de et en un une pour avec est que qui dans vous votre vos sur pas ce cette par plus ou au aux sont il du ne se",

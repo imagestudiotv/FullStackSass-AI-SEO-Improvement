@@ -7,6 +7,7 @@ import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
 import { factsInstruction } from "./business-facts";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, offersInstruction, withoutBasisLabels } from "./guarded-prompts";
+import { personPassages } from "./rewrite-keep";
 import {
   ARTICLE_FORMATS,
   articleText,
@@ -145,6 +146,7 @@ export async function correctArticleFormat(
   measure?: MeasureAi,
 ): Promise<{ bodyHtml: string; wordCount: number }> {
   const researched = brief.research?.status === "ready";
+  const own = brief.guarded ? personPassages(brief.rewrite) : null;
   const route = articleTask("format_correction", researched, { qualityV2: brief.qualityV2, guarded: brief.guarded });
   const response = await measuredRequest("format_correction", () => anthropic.messages.create({
     model: route.model,
@@ -157,7 +159,7 @@ Fix the listed problems: add what the format needs and move it where the format 
 Do not invent facts, statistics, prices, dates, studies, quotes, customers or claims about the business. Examples, wishes and templates are original writing and may be added freely; factual statements may not.
 Keep every existing link exactly as it is and add no new links: none to other websites and no web addresses in the text.
 Retain only allowed article HTML (<h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <a> and tables), no <h1>, Markdown, scripts or wrapper.
-${[NO_DASH_RULE, dashRuleFor(brief.language), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null].filter(Boolean).join("\n")}
+${[NO_DASH_RULE, dashRuleFor(brief.language), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null, own?.rule].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")}`,
     messages: [{
       role: "user",
@@ -169,7 +171,7 @@ ${dataRule("business_profile")} ${dataRule("website_page")}`,
           ...(brief.guarded ? { differentiators: brief.usps, confirmedFacts: brief.facts } : {}),
         })),
         // The business's own offers and facts, so the rewrite keeps them as they are.
-        ...(brief.guarded ? [offersInstruction(brief.offers), factsInstruction(brief.siteFacts)].filter((part): part is string => part !== null) : []),
+        ...(brief.guarded ? [offersInstruction(brief.offers), factsInstruction(brief.siteFacts), own?.block ?? null].filter((part): part is string => part !== null) : []),
         dataBlock("website_page", JSON.stringify({ problems: review.problems, draft: html })),
       ].join("\n"),
     }],

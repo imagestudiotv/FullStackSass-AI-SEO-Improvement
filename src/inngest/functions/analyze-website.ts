@@ -12,17 +12,24 @@ import { db } from "@/lib/db";
 import { planFirstIfDue } from "@/lib/keywords/first-plan";
 import { startFreeAutomatically } from "@/lib/plans/auto-free";
 import { QUESTIONS_WAIT_MS } from "@/lib/quality/questions";
-import { competitors, pages, websites } from "@/lib/db/schema";
+import { businessSheets, competitors, pages, websites } from "@/lib/db/schema";
 import { keepLiveDomains } from "@/lib/websites/verify-domain";
 import { PRICING, track } from "@/lib/usage";
-import { CrawlError } from "@/lib/websites/crawl";
+import { recordPipelineEvent, type PipelineEvent } from "@/lib/pipeline-events";
+import { effectiveMarket } from "@/lib/providers/dataforseo-markets";
+import { CrawlError, isTransient, readProblemOf, snapshotProblem } from "@/lib/websites/crawl";
 import { fetchHomepageOrPublic } from "@/lib/websites/public-read";
 import { cleanDomain, extractProfile } from "@/lib/websites/extract";
 import { isPublicWebsiteUrl } from "@/lib/websites/url";
 import { GOOGLE_LOCAL_SOURCE } from "@/lib/geo/competitor-sources";
-import { lookUpGoogle, profileFromPages, readSitePages, storeSiteRead } from "@/lib/quality/analysis";
+import { lookUpGoogle, profileFromPages, storeSiteRead } from "@/lib/quality/analysis";
+import { onlyHomepageReason, readSite } from "@/lib/quality/site-reader";
 import { isQualityV2 } from "@/lib/quality/switch";
+import { articleGuardOn } from "@/lib/articles/article-guard";
+import { siteScope } from "@/lib/articles/link-guard";
+import { sitemapCandidates } from "@/lib/articles/link-inventory";
 import { discoverSitePages } from "@/lib/articles/site-pages";
+import { guessMark, isEmptyProfile, profileIsGuess } from "@/lib/keywords/fallback-profile";
 import { ensureClubProfileForWebsite } from "@/lib/club/profiles";
 import { fillProfileImagesFromSite } from "@/lib/club/funnel";
 
@@ -33,7 +40,34 @@ import { fillProfileImagesFromSite } from "@/lib/club/funnel";
  * replays the function from the top but returns the fetch's stored result
  * instead of re-running it, so a retry does not re-crawl the customer's site
  * or re-bill the model call that already succeeded.
+ *
+ * What was read, refused or skipped is recorded as pipeline events (stage
+ * "analysis"), so "only the homepage was read" says why. The newest of
+ * homepage_read, homepage_thin and site_not_read is the website's reading
+ * state; the Business settings page explains it to the customer.
  */
+
+/** No sitemap file is asked for after this long when the key pages are looked for (the wider reading). */
+const SITEMAP_TIME_MS = 12_000;
+
+/**
+ * Marks the saved profile as a guess (lib/keywords/fallback-profile.ts): the
+ * homepage gave no text and no other page was read, so it rests on a title
+ * and an address. The customer is asked to check it.
+ */
+async function markProfileAsGuess(websiteId: string): Promise<void> {
+  const [saved] = await db
+    .select({ industry: websites.industry, country: websites.country, description: websites.description, services: websites.services })
+    .from(websites)
+    .where(eq(websites.id, websiteId))
+    .limit(1);
+  if (!saved) return;
+  const profileModel = guessMark(saved);
+  await db
+    .insert(businessSheets)
+    .values({ websiteId, profileModel })
+    .onConflictDoUpdate({ target: businessSheets.websiteId, set: { profileModel, updatedAt: new Date() } });
+}
 
 export const analyzeWebsite = inngest.createFunction(
   {
@@ -56,6 +90,11 @@ export const analyzeWebsite = inngest.createFunction(
         { step: "on-failure", websiteId, reason: error.message },
         "Analysis failed after all retries - website marked failed",
       );
+      const failedRun = event.data.run_id as string | undefined;
+      await recordPipelineEvent({
+        stage: "analysis", code: "analysis_failed", level: "error", websiteId,
+        ...(failedRun ? { dedupeKey: `${failedRun}:analysis:analysis_failed` } : {}),
+      });
 
       await db
         .update(websites)
@@ -72,7 +111,7 @@ export const analyzeWebsite = inngest.createFunction(
       );
     },
   },
-  async ({ event, step, logger }) => {
+  async ({ event, step, logger, runId }) => {
     const { websiteId, organizationId, reservations } = event.data as {
       websiteId: string;
       /** The website's owner: whoever pays. */
@@ -93,9 +132,13 @@ export const analyzeWebsite = inngest.createFunction(
      */
     logger.info({ step: "start", websiteId, organizationId }, "Analysis started");
 
+    /** Fixed codes and counts only, once per run (lib/pipeline-events.ts). Never throws. */
+    const record = (code: string, level: PipelineEvent["level"], detail: PipelineEvent["detail"] = {}) =>
+      recordPipelineEvent({ stage: "analysis", code, level, websiteId, detail, ...(runId ? { dedupeKey: `${runId}:analysis:${code}` } : {}) });
+
     const site = await step.run("load-website", async () => {
       const [found] = await db
-        .select({ id: websites.id, url: websites.url, domain: websites.domain, createdAt: websites.createdAt })
+        .select({ id: websites.id, url: websites.url, domain: websites.domain, sitemapUrl: websites.sitemapUrl, createdAt: websites.createdAt })
         .from(websites)
         .where(eq(websites.id, websiteId))
         .limit(1);
@@ -104,8 +147,13 @@ export const analyzeWebsite = inngest.createFunction(
         Quality v2 (lib/quality/switch.ts), decided once per run: every later
         step reads this, so a run never mixes the two pipelines. Off - the
         default - is today's analysis, step for step.
+
+        `guarded`: the safer article writer (lib/articles/article-guard.ts),
+        read once per run too. On: more of the site is read (shops, missing
+        kinds of pages, one more try), and what the owner set is kept.
       */
-      const row = { id: found.id, url: found.url, domain: found.domain, quality: isQualityV2(found) };
+      const guarded = await articleGuardOn(websiteId);
+      const row = { id: found.id, url: found.url, domain: found.domain, sitemapUrl: found.sitemapUrl, quality: isQualityV2(found), guarded };
 
       await db
         .update(websites)
@@ -129,7 +177,11 @@ export const analyzeWebsite = inngest.createFunction(
           from its public WordPress API or feed instead, when it has one
           (lib/websites/public-read.ts); page.readFrom says so.
         */
-        const page = await fetchHomepageOrPublic(site.url, isPublicWebsiteUrl);
+        const page = await fetchHomepageOrPublic(site.url, isPublicWebsiteUrl, { wide: site.guarded });
+        const problem = snapshotProblem(page);
+        await record(problem ? "homepage_thin" : "homepage_read", problem ? "warning" : "info", {
+          reason: problem, words: page.wordCount, links: page.internalUrls.length, from: page.readFrom ?? "page",
+        });
 
         /**
          * The shape of what came back, not just "ok".
@@ -179,11 +231,19 @@ export const analyzeWebsite = inngest.createFunction(
             },
             "Crawl failed",
           );
+          await record("site_not_read", "error", { reason: readProblemOf(error), status: error.status ?? null });
 
-          await db
-            .update(websites)
-            .set({ status: "failed", updatedAt: new Date() })
-            .where(eq(websites.id, websiteId));
+          /*
+            Not while another try is coming: the customer read "failed" and
+            pressed "Try again" on an analysis that was still going. After the
+            last try onFailure says it.
+          */
+          if (!isTransient(error)) {
+            await db
+              .update(websites)
+              .set({ status: "failed", updatedAt: new Date() })
+              .where(eq(websites.id, websiteId));
+          }
 
           /**
            * A REFUSAL IS PERMANENT. DO NOT RETRY IT.
@@ -261,12 +321,26 @@ export const analyzeWebsite = inngest.createFunction(
     */
     let v2: Awaited<ReturnType<typeof profileFromPages>> | null = null;
     let google: Awaited<ReturnType<typeof lookUpGoogle>> | null = null;
+    let otherPagesRead = 0;
     if (site.quality) {
       const sitePages = await step.run("read-key-pages", async () => {
-        const read = await readSitePages(snapshot);
-        logger.info({ step: "read-key-pages", websiteId, pages: read.length, roles: read.map((p) => p.role) }, "Key pages read");
+        const { pages: read, counts } = await readSite(
+          snapshot,
+          site.guarded
+            ? {
+                wide: true,
+                // The site's own list with its pages and categories first, robots.txt and the www twin included.
+                sitemapUrls: () =>
+                  sitemapCandidates(siteScope({ url: snapshot.finalUrl, domain: site.domain }), site.sitemapUrl, { shop: true, stopAt: Date.now() + SITEMAP_TIME_MS }),
+              }
+            : {},
+        );
+        logger.info({ step: "read-key-pages", websiteId, pages: read.length, roles: read.map((p) => p.role), ...counts }, "Key pages read");
+        if (read.length > 1) await record("pages_read", "info", counts);
+        else await record("only_homepage_read", "warning", { reason: onlyHomepageReason(counts), ...counts });
         return read;
       });
+      otherPagesRead = sitePages.length - 1;
       v2 = await step.run("extract-site-profile", async () => {
         const read = await profileFromPages(sitePages, snapshot, { websiteId, organizationId, reservations });
         logger.info(
@@ -283,6 +357,7 @@ export const analyzeWebsite = inngest.createFunction(
           },
           "Site profile extracted",
         );
+        if (read.fellBack) await record("profile_from_homepage_only", "warning", { pages: sitePages.length });
         return read;
       });
       const read = v2;
@@ -349,7 +424,7 @@ export const analyzeWebsite = inngest.createFunction(
       return extracted;
     });
 
-    await step.run("save-profile", async () => {
+    const saved = await step.run("save-profile", async () => {
       /**
        * A language the customer set by hand wins over detection.
        *
@@ -361,23 +436,42 @@ export const analyzeWebsite = inngest.createFunction(
        *
        * Every other field is refreshed: those are descriptions of the site as
        * it is now, where newer detection is genuinely better.
+       *
+       * With the safer article writer (`guarded`) whatever is filled in stays,
+       * unless it is only our own guess. An analysis runs again after one that
+       * failed, which is when the customer has typed the details by hand: the
+       * second run used to write over their market and their list of services.
        */
       const [current] = await db
-        .select({ language: websites.language })
+        .select({
+          language: websites.language,
+          brandName: websites.brandName,
+          industry: websites.industry,
+          country: websites.country,
+          description: websites.description,
+          targetAudience: websites.targetAudience,
+          services: websites.services,
+        })
         .from(websites)
         .where(eq(websites.id, websiteId))
         .limit(1);
+      const own = site.guarded && current && !(await profileIsGuess(websiteId)) ? current : null;
+      const typed = (value: string | null | undefined) => (value?.trim() ? value : null);
+      const ownServices: unknown = own?.services;
+      const result = {
+        brandName: typed(own?.brandName) ?? profile.brandName,
+        industry: typed(own?.industry) ?? profile.industry,
+        country: typed(own?.country) ?? profile.country,
+        language: current?.language ?? profile.language,
+        description: typed(own?.description) ?? profile.description,
+        targetAudience: typed(own?.targetAudience) ?? profile.targetAudience,
+        services: Array.isArray(ownServices) && ownServices.length > 0 ? ownServices : profile.services,
+      };
 
       await db
         .update(websites)
         .set({
-          brandName: profile.brandName,
-          industry: profile.industry,
-          country: profile.country,
-          language: current?.language ?? profile.language,
-          description: profile.description,
-          targetAudience: profile.targetAudience,
-          services: profile.services,
+          ...result,
           status: "ready",
           updatedAt: new Date(),
         })
@@ -461,6 +555,23 @@ export const analyzeWebsite = inngest.createFunction(
         },
         "Profile saved, status set to ready",
       );
+
+      // Where Google has no search data for this market, said instead of found out from odd topics.
+      const market = effectiveMarket(result, v2?.market ?? null);
+      if (market.issue) {
+        await record(`market_${market.issue}`, market.issue === "no_country" ? "info" : "warning", {
+          substitute: market.substitute?.location ?? null,
+        });
+      }
+
+      /*
+        Nothing of the site was read: the profile rests on a title and an
+        address. Marked after the facts sheet where there is one, which
+        writes the same field.
+      */
+      const guessed = site.guarded && snapshotProblem(snapshot) !== null && otherPagesRead === 0 && (!own || isEmptyProfile(own));
+      if (guessed && !v2) await markProfileAsGuess(websiteId);
+      return { industry: result.industry, country: result.country, guessed };
     });
 
     /*
@@ -471,7 +582,9 @@ export const analyzeWebsite = inngest.createFunction(
     if (v2) {
       const read = v2;
       await step.run("save-business-sheet", async () => {
-        const stored = await storeSiteRead(websiteId, read, google, { industry: profile.industry, country: profile.country });
+        // "??": a run that began before save-profile returned anything.
+        const stored = await storeSiteRead(websiteId, read, google, { industry: saved?.industry ?? profile.industry, country: saved?.country ?? profile.country });
+        if (saved?.guessed) await markProfileAsGuess(websiteId);
         logger.info({ step: "save-business-sheet", websiteId, ...stored }, "Business facts sheet saved");
         return stored;
       });
@@ -516,12 +629,14 @@ export const analyzeWebsite = inngest.createFunction(
         if (!own) return null;
         const found = await discoverSitePages(
           { id: websiteId, url: own.url, domain: own.domain, sitemapUrl: own.sitemapUrl },
-          { navigation: snapshot.internalUrls ?? [] },
+          { navigation: snapshot.internalUrls ?? [], ...(site.guarded ? { shop: true } : {}) },
         );
+        await record(found.verified > 0 ? "link_pages_found" : "link_pages_none", found.verified > 0 ? "info" : "warning", found);
         logger.info({ step: "discover-link-pages", websiteId, ...found }, "Website pages discovered for internal links");
         return found;
       } catch (error) {
         logger.warn({ step: "discover-link-pages", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Website pages not discovered - the article's link step looks again");
+        await record("link_pages_failed", "warning");
         return null;
       }
     });
@@ -544,6 +659,7 @@ export const analyzeWebsite = inngest.createFunction(
         return profile;
       } catch (error) {
         logger.warn({ step: "network-profile", websiteId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Network profile not created - the daily job retries");
+        await record("network_profile_failed", "warning");
         return null;
       }
     });
@@ -561,6 +677,7 @@ export const analyzeWebsite = inngest.createFunction(
           return await planFirstIfDue(websiteId);
         } catch (error) {
           logger.warn({ step: id, websiteId, error: String(error) }, "First content plan not started - the sweep retries");
+          await record("first_plan_not_started", "warning");
           return "failed" as const;
         }
       });

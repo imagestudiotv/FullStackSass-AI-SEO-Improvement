@@ -14,6 +14,12 @@ import { researchTally } from "@/lib/articles/research-diagnostics";
 import { sellerContextFor } from "@/lib/articles/seller-context";
 import { voicePlanFor } from "@/lib/articles/voice-plan";
 import { offersForTopic } from "@/lib/quality/offers";
+import { optionalWorkAllowed } from "@/lib/articles/article-budget-server";
+import type { OptionalWork } from "@/lib/articles/article-budget";
+import { keepCurrentText, revisionBaseOf, rewriteContextFor, saveDecision } from "@/lib/articles/rewrite-context";
+import { keepFromCurrent, picturesToMake, rewriteModeOf, type RewriteMode } from "@/lib/articles/rewrite-keep";
+import { ownerLanguage } from "@/lib/articles/release";
+import { textKeptNotice } from "@/lib/i18n/dec17-articles-rewrite";
 import { recordPipelineEvent } from "@/lib/pipeline-events";
 import { correctResearchDraft, needsEvidenceCorrection } from "@/lib/articles/evidence-correction";
 import { articleSearch, isDataForSeoConfigured } from "@/lib/providers/dataforseo";
@@ -42,7 +48,7 @@ import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
 import { articleAllowanceKey, articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
 import { backlinkRequests, placements, publicationDispatches, publishLogs } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
-import { carriedLinks, restoreCarriedLinks, settleCarriedLinks } from "@/lib/backlinks/rewrite-links";
+import { carriedLinks, restoreCarriedLinks, settleCarriedLinks, withHandMadeLinks } from "@/lib/backlinks/rewrite-links";
 import { placeAutomaticLinkV2 } from "@/lib/backlinks/v2/exchange";
 import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
 import {
@@ -85,7 +91,7 @@ import {
 import { articleSpending, returnUndelivered } from "@/lib/articles/spending";
 import { afterDelivery, afterDeliveryOperation, afterDeliveryRecord } from "@/lib/articles/after-delivery";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
-import { freePlanMessage } from "@/lib/plans/free-plan";
+import { freePauseNotice, freePlanMessage } from "@/lib/plans/free-plan";
 import { endFreeTrialIfUsed } from "@/lib/billing/end-free-trial";
 import { freeArticlesDailyRule, freeArticlesUsedMessage, trialArticlesUsedMessage } from "@/lib/billing/free-articles";
 import { FREE_ARTICLES_ONLY, FREE_ARTICLES_ONLY_PAYPAL } from "@/lib/plans/features";
@@ -184,11 +190,13 @@ export const generateArticle = inngest.createFunction(
        * article, and there is no article. Read from the event rather than
        * re-queried, since the row update above already succeeded.
        */
+      // A Free limit: which one, and from which day it can be tried again, in their language.
+      const paused = freePauseNotice(error.message, new Date(), new Date(), await ownerLanguage(organizationId).catch(() => "en" as const));
       await notify({
         organizationId,
         type: "article.failed",
-        title: "An article could not be written",
-        body: error.message.slice(0, 200),
+        title: paused?.title ?? "An article could not be written",
+        body: paused?.body ?? error.message.slice(0, 200),
         href: websiteId ? `/websites/${websiteId}` : null,
       });
     },
@@ -353,6 +361,8 @@ export const generateArticle = inngest.createFunction(
         the text, and a new one waits for the next article.
       */
       const carried = await carriedLinks(articleId);
+      // What a rewrite starts from, and must not lose or overwrite (lib/articles/rewrite-context.ts). Null for an article without text.
+      const rewriting = guarded ? await rewriteContextFor(articleId, rewriteModeOf(event.data)) : null;
       const kept = carried.find((link) => link.inText) ?? null;
       const pending = kept ? null : waiting;
 
@@ -469,15 +479,27 @@ export const generateArticle = inngest.createFunction(
         pictureSource: site.pictureSource === "library" ? ("library" as const) : ("generate" as const),
         placementId: pending?.placementId ?? null,
         carriedLinks: carried,
-        ...(guarded ? { ownWords: ownWordsOnPage(sheet.facts, site.articleBanner) } : {}),
+        ...(guarded
+          ? { ownWords: ownWordsOnPage(sheet.facts, site.articleBanner), rewrite: rewriting?.context ?? null, base: rewriting?.base ?? revisionBaseOf(article) }
+          : {}),
       };
     });
     // A run that built its brief before this existed has none.
-    const carried = brief.carriedLinks ?? [];
+    const carried = withHandMadeLinks(brief.carriedLinks ?? [], brief.rewrite?.edits.links ?? []);
+    // The article's own pictures come back (keepFromCurrent): only the missing ones are made.
+    const bodyImages = picturesToMake(brief.rewrite, brief.bodyImages);
     // On the "Safer articles" switch (lib/articles/guarded-run.ts); a run that built its brief before that existed is not.
     const guarded = brief.brief.guarded === true;
     // What a step could not do, counted for Admin (lib/pipeline-events.ts). Called only inside steps.
-    const note = runEvents({ key: generationRunOf({ reservations }) ?? `article-generate:${event.id ?? articleId}`, articleId, websiteId: brief.websiteId });
+    const runKey = generationRunOf({ reservations }) ?? `article-generate:${event.id ?? articleId}`;
+    const note = runEvents({ key: runKey, articleId, websiteId: brief.websiteId });
+    /*
+      On the same switch, work an article can do without is left out when a
+      Free website's month has no room for it, so what is left pays for the
+      article's own steps and checks (lib/articles/article-budget-server.ts).
+      No limit changes. Asked only inside steps.
+    */
+    const affords = async (work: OptionalWork) => !guarded || (await optionalWorkAllowed({ websiteId: brief.websiteId, articleId, runKey, work }));
 
     /*
       Every paid call below pays through this, within the reservations the run
@@ -576,7 +598,7 @@ export const generateArticle = inngest.createFunction(
       const startedAt = Date.now();
       try {
         await spending.requireEntitled();
-        const market = isDataForSeoConfigured() ? formatSearchMarket(brief.brief.country, brief.brief.language) : null;
+        const market = isDataForSeoConfigured() ? formatSearchMarket(brief.brief.country, brief.brief.language, { guarded }) : null;
         let results: SerpResult[] = [];
         if (market) {
           try {
@@ -593,7 +615,8 @@ export const generateArticle = inngest.createFunction(
         }
         const plan = await spending.outsideLimits(() => classifyArticleFormat(brief.brief, results, meter));
         logger.info({ step: "article-format", articleId, format: plan.format, minItems: plan.minItems, basis: plan.basis, results: plan.results, durationMs: Date.now() - startedAt }, "Article format chosen");
-        return plan;
+        // Results of another country, where Google has none of the business's own: the plan says so to the writer.
+        return market?.substitute && plan.basis === "serp" ? { ...plan, substituteMarket: market.location } : plan;
       } catch (error) {
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "article-format", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Article format could not be chosen; writing without one");
@@ -635,6 +658,7 @@ export const generateArticle = inngest.createFunction(
           subject: `${brief.brief.title} ${brief.brief.targetKeyword ?? ""}`,
           excludeUrls: current?.publishedUrl ? [current.publishedUrl] : [],
           discover: true,
+          ...(guarded ? { topical: true } : {}),
         });
         logger.info({ step: "site-pages", articleId, websiteId: brief.websiteId, pages: found.length }, "Website pages for the writer");
         return found;
@@ -670,6 +694,7 @@ export const generateArticle = inngest.createFunction(
       ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null, format: formatPlan,
       ...(styleExamples.length ? { styleExamples } : {}),
       ...(writerPages.length ? { sitePages: writerPages } : {}),
+      ...(brief.rewrite ? { rewrite: brief.rewrite } : {}),
       ...(guarded
         ? {
             offers: own?.offers ?? [],
@@ -808,7 +833,12 @@ export const generateArticle = inngest.createFunction(
 
     const checkedResearch = await step.run("check-evidence", async () => {
       if (!research) return null;
-      await spending.requireEntitled();
+      /*
+        Guarded, here and in the four steps below: withinLimits asks the same
+        inside the try, so a limit reached now leaves the written article
+        saved and held as unchecked, instead of failing the run and losing it.
+      */
+      if (!guarded) await spending.requireEntitled();
       try {
         const quality = await spending.withinLimits(() => checkDraft(draft.bodyHtml, writingBrief, research, basis, meter));
         return { ...research, quality };
@@ -824,7 +854,7 @@ export const generateArticle = inngest.createFunction(
     const correction = await step.run("correct-evidence", async () => {
       if (!checkedResearch || !needsEvidenceCorrection(draft.bodyHtml, checkedResearch, { guarded })) return null;
       const modelExperiment = articleModelExperiment();
-      await spending.requireEntitled();
+      if (!guarded) await spending.requireEntitled();
       try {
         const result = await spending.withinLimits(() => correctResearchDraft(draft.bodyHtml, writingBrief, checkedResearch, meter));
         return { result, modelExperiment, audit: {
@@ -843,7 +873,7 @@ export const generateArticle = inngest.createFunction(
       if (!checkedResearch || !correction) return checkedResearch;
       const correctedResearch = { ...checkedResearch, correction: correction.audit };
       if (!correction.result) return correctedResearch;
-      await spending.requireEntitled();
+      if (!guarded) await spending.requireEntitled();
       try {
         const quality = await spending.withinLimits(() => checkDraft(firstRevision.bodyHtml, writingBrief, research!, basis, meter));
         return { ...correctedResearch, quality };
@@ -857,8 +887,10 @@ export const generateArticle = inngest.createFunction(
     // Give those concrete findings one final edit, without retrying a failure.
     const followUp = await step.run("correct-remaining-evidence", async () => {
       if (!correction?.result || !firstReview || !needsEvidenceCorrection(firstRevision.bodyHtml, firstReview, { guarded })) return null;
+      // Left out: the findings stay, and hold the article.
+      if (!(await affords("second_correction"))) return null;
       const modelExperiment = articleModelExperiment();
-      await spending.requireEntitled();
+      if (!guarded) await spending.requireEntitled();
       try {
         const result = await spending.withinLimits(() => correctResearchDraft(firstRevision.bodyHtml, writingBrief, firstReview, meter));
         return { result, modelExperiment, audit: { applied: true, issues: firstReview.quality!.issues } };
@@ -873,7 +905,7 @@ export const generateArticle = inngest.createFunction(
       if (!firstReview || !followUp) return firstReview;
       const correctedResearch = { ...firstReview, correction: { ...correction!.audit, followUp: followUp.audit } };
       if (!followUp.result) return correctedResearch;
-      await spending.requireEntitled();
+      if (!guarded) await spending.requireEntitled();
       try {
         const quality = await spending.withinLimits(() => checkDraft(written.bodyHtml, writingBrief, research!, basis, meter));
         return { ...correctedResearch, quality };
@@ -911,9 +943,10 @@ export const generateArticle = inngest.createFunction(
      */
     const library = await step.run("choose-library-pictures", async () => {
       if (brief.pictureSource !== "library") return null;
-      const slots = imageSlots(written.bodyHtml, brief.bodyImages, { faq: Boolean(brief.brief.faqSection) });
+      const slots = imageSlots(written.bodyHtml, bodyImages, { faq: Boolean(brief.brief.faqSection) });
       try {
-        const chosen = await chooseLibraryPictures(
+        // Paid like every other call: entitled, and within the limits.
+        const chosen = await spending.withinLimits(() => chooseLibraryPictures(
           {
             websiteId: brief.websiteId,
             title: brief.brief.title,
@@ -925,7 +958,7 @@ export const generateArticle = inngest.createFunction(
             ...(guarded ? { guarded } : {}),
           },
           meter,
-        );
+        ));
         logger.info(
           { step: "choose-library-pictures", articleId, websiteId: brief.websiteId, cover: Boolean(chosen?.cover), sections: chosen?.sections.length ?? 0, wanted: slots.length },
           chosen ? "Pictures chosen from the site's library" : "The site's library has no usable pictures - a cover will be made",
@@ -1071,12 +1104,12 @@ export const generateArticle = inngest.createFunction(
      * that picture is left out and the writing goes on.
      */
     const bodyPlan = await step.run("describe-body-images", async () => {
-      if (brief.bodyImages === 0) return null;
+      if (bodyImages === 0) return null;
       // From the site's library, or none: in "library" mode no picture is made for a section.
       if (brief.pictureSource === "library") return null;
       if (!isImageGenerationConfigured() || !isImageStorageConfigured()) return null;
-      const slots = imageSlots(written.bodyHtml, brief.bodyImages, { faq: Boolean(brief.brief.faqSection) });
-      if (slots.length === 0) return null;
+      const slots = imageSlots(written.bodyHtml, bodyImages, { faq: Boolean(brief.brief.faqSection) });
+      if (slots.length === 0 || !(await affords("body_pictures"))) return null;
       try {
         const scenes = await spending.withinLimits(
           () =>
@@ -1092,7 +1125,7 @@ export const generateArticle = inngest.createFunction(
         );
         const planned = slots.flatMap((slot, i) => (scenes?.[i] ? [{ h2: slot.h2, scene: scenes[i].scene, alt: scenes[i].alt }] : []));
         logger.info(
-          { step: "describe-body-images", articleId, websiteId: brief.websiteId, wanted: brief.bodyImages, sections: slots.length, described: planned.length },
+          { step: "describe-body-images", articleId, websiteId: brief.websiteId, wanted: bodyImages, sections: slots.length, described: planned.length },
           "Body pictures planned",
         );
         return planned;
@@ -1113,6 +1146,7 @@ export const generateArticle = inngest.createFunction(
       const placed = await step.run(`body-image-${n + 1}`, async (): Promise<PlacedImage | null> => {
         const startedAt = Date.now();
         try {
+          if (!(await affords("body_picture"))) return null;
           const generated = await spending.withinLimits(
             () =>
               generateArticleImage(brief.brief.title, brief.brief.industry, null, {
@@ -1209,7 +1243,7 @@ export const generateArticle = inngest.createFunction(
           // No links to other websites but these (lib/articles/outside-links.ts).
           socialUrls: brief.brief.socialLinks.map((link) => link.url),
           // The business's own offer pages first, on words of the article's language.
-          ...(guarded ? { preferUrls: (own?.offers ?? []).flatMap((offer) => offer.url ?? []), language: brief.brief.language } : {}),
+          ...(guarded ? { preferUrls: (own?.offers ?? []).flatMap((offer) => offer.url ?? []), language: brief.brief.language, shop: true } : {}),
         });
         html = result.html;
         linked = result.inserted;
@@ -1366,6 +1400,7 @@ export const generateArticle = inngest.createFunction(
     const visualBlocks = await step.run("plan-visual-blocks", async () => {
       try {
         const settings = { graphic: brief.brief.articleGraphic === true, map: brief.brief.articleMap === true, contact: brief.brief.articleContactCard === true };
+        if (settings.graphic && !(await affords("article_graphic"))) settings.graphic = false;
         if (!settings.graphic && !settings.map && !settings.contact) return null;
         const context = await blocksContext(brief.websiteId, settings);
         if (!context) return null;
@@ -1435,6 +1470,13 @@ export const generateArticle = inngest.createFunction(
           {
             measure: meter,
             paid: spending.withinLimits,
+            // Not affordable: the banners keep their plain words (articleBanners takes a refused call for that).
+            ...(guarded
+              ? { paid: async <T,>(call: () => Promise<T>) => {
+                  if (!(await affords("banner_words"))) throw new Error("No room left for the banners' words");
+                  return spending.withinLimits(call);
+                } }
+              : {}),
             store: isImageStorageConfigured() ? (data, contentType, name) => storeArticleImage(brief.websiteId, articleId, data, contentType, name) : undefined,
           },
         );
@@ -1509,14 +1551,36 @@ export const generateArticle = inngest.createFunction(
         states (lib/articles/final-check.ts). Anything but a clear result holds
         it for the team, also for a website outside the managed review.
       */
+      // A rewrite: the pictures, HTML blocks, links and address the current article must not lose.
+      const kept = brief.rewrite
+        ? keepFromCurrent({
+            context: brief.rewrite, next: { html: articleHtml, slug: written.slug, metaDescription: written.metaDescription },
+            carriedUrls: carried.filter((link) => link.inText).map((link) => link.url), siteHosts: new Set(basis?.seller.ownHosts ?? []),
+          })
+        : null;
       const [named] = basis ? await db.select({ title: articles.title }).from(articles).where(eq(articles.id, articleId)).limit(1) : [];
+      const final = {
+        title: named?.title ?? brief.brief.title, slug: kept ? kept.slug : written.slug, metaDescription: kept ? kept.metaDescription : written.metaDescription,
+        bodyHtml: kept?.html ?? articleHtml, imageUrl: image?.url ?? null, imageAlt: image?.alt ?? null,
+      };
       const { assessment, held: heldByChecks } = finalAssessment({
-        basis, research: finalResearch, researchMode: mode, formatCheck,
-        article: { title: named?.title ?? brief.brief.title, slug: written.slug, metaDescription: written.metaDescription, bodyHtml: articleHtml, imageUrl: image?.url ?? null, imageAlt: image?.alt ?? null },
+        basis, research: finalResearch, researchMode: mode, formatCheck, article: final, kept,
       });
-      await db.transaction(async (tx) => {
+      const outcome = await db.transaction(async (tx): Promise<"saved" | "kept" | "gone"> => {
         // Decided in this transaction, under the managed-review lock: see reviewStatusForNewDraft.
         const reviewStatus = (await reviewStatusForNewDraft(tx, brief.websiteId)) ?? (heldByChecks ? "pending" : null);
+        /*
+          Edited, approved or deleted by a person while this run was writing
+          (lib/articles/rewrite-context.ts): theirs stays, and nothing is
+          delivered. Only on the "Safer articles" switch.
+        */
+        const decision = brief.base ? await saveDecision(tx, { articleId, base: brief.base, run: generationRunOf({ reservations }) }) : { save: "write" as const };
+        if (decision.save === "gone") return "gone";
+        if (decision.save === "done") return decision.kept ? "kept" : "saved";
+        if (decision.save === "keep") {
+          await keepCurrentText(tx, { articleId, run: generationRunOf({ reservations }), written: final, previousStatus: event.data.previousStatus as string | undefined });
+          return "kept";
+        }
         await tx
           .update(articles)
           .set({
@@ -1533,12 +1597,12 @@ export const generateArticle = inngest.createFunction(
             reviewApprovedBy: null,
             reviewApprovedHash: null,
             reviewVersion: sql`${articles.reviewVersion} + 1`,
-            bodyHtml: articleHtml,
+            bodyHtml: final.bodyHtml,
             // Saved with the article; see the generate-image step.
             imageUrl: image?.url ?? null,
             imageAlt: image?.alt ?? null,
-            metaDescription: written.metaDescription,
-            slug: written.slug,
+            metaDescription: final.metaDescription,
+            slug: final.slug,
             wordCount: written.wordCount,
             status: "draft",
             generationStep: null,
@@ -1553,7 +1617,9 @@ export const generateArticle = inngest.createFunction(
          */
         await tx.insert(articleVersions).values({
           articleId,
-          bodyHtml: articleHtml,
+          bodyHtml: final.bodyHtml,
+          // With them, a later rewrite can tell a person's description from this one (migration 0124).
+          fields: { title: final.title, slug: final.slug, metaDescription: final.metaDescription, imageUrl: final.imageUrl, imageAlt: final.imageAlt },
           /*
             Which run saved it, and the revision it saved (the row as updated
             above, hashed as a dispatch records the revision it sends): the
@@ -1564,7 +1630,9 @@ export const generateArticle = inngest.createFunction(
         });
 
         await spending.deliver(tx);
+        return "saved";
       });
+      if (outcome !== "saved") return { heldByChecks: false, outcome };
       if (assessment) await note("checks", heldByChecks ? "article_held" : "article_clear", "info", openChecks(assessment));
 
       if (brief.calendarItemId) {
@@ -1638,8 +1706,24 @@ export const generateArticle = inngest.createFunction(
         },
         "Article saved as draft",
       );
-      return { heldByChecks };
+      return { heldByChecks, outcome };
     });
+    /*
+      Nothing was delivered: the person's text stays, the article's slot goes
+      back, and the customer reads why (deleted meanwhile: nobody to tell).
+    */
+    if (saved?.outcome === "kept" || saved?.outcome === "gone") {
+      await step.run("text-kept", async () => {
+        await returnUndelivered(reservations);
+        if (saved.outcome === "gone") return;
+        await note("saving", "current_text_kept", "info");
+        await notify({
+          organizationId, type: "article.failed", ...textKeptNotice(await ownerLanguage(organizationId).catch(() => "en" as const)),
+          href: `/websites/${brief.websiteId}/articles/${articleId}`,
+        });
+      });
+      return { articleId, words: 0, sections: 0 };
+    }
 
     /*
       A new customer's first article, held for the team, goes out NOW when
@@ -2346,6 +2430,8 @@ function generationJob(data: {
   reservations: Reservation[];
   /** For a requeue: what the row goes back to if the job can never be delivered. */
   previousStatus?: string;
+  /** For a requeue somebody asked for: brought up to date, or written anew (lib/articles/rewrite-keep.ts). */
+  operation?: RewriteMode;
 }) {
   return {
     id: generationRunOf(data) ?? `article-generate:${data.articleId}`,
@@ -2563,6 +2649,8 @@ export async function requeueArticle(input: {
   status: "queued" | "generating";
   /** A second try RepGet makes by itself (retryFailedArticle): bounded, and within the pace. */
   automatic?: boolean;
+  /** What was asked for; absent, the job decides from the article's state (rewriteModeOf). */
+  operation?: RewriteMode;
   now?: Date;
 }): Promise<QueueOutcome> {
   const { websiteId, articleId } = input;
@@ -2706,6 +2794,7 @@ export async function requeueArticle(input: {
         reservations: [...slot.reservations, ...monthly],
         // If the job can never be delivered, a draft goes back to being a draft.
         previousStatus: current.status,
+        ...(input.operation ? { operation: input.operation } : {}),
       });
       // The claim and its job commit together (lib/jobs/outbox.ts).
       await enqueueJob(tx, job);

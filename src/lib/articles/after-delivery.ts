@@ -18,7 +18,7 @@
 
 export type AfterDeliveryOperation = "publish_request" | "ready_notice";
 
-const LABELS: Record<AfterDeliveryOperation, string> = {
+export const AFTER_DELIVERY_LABELS: Record<AfterDeliveryOperation, string> = {
   publish_request: "Publishing could not be requested",
   ready_notice: "The article-ready notice could not be sent",
 };
@@ -32,7 +32,7 @@ export async function afterDelivery<T>(operation: AfterDeliveryOperation, run: (
     return await run();
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
-    throw new Error(`${LABELS[operation]}: ${reason}`, { cause: error });
+    throw new Error(`${AFTER_DELIVERY_LABELS[operation]}: ${reason}`, { cause: error });
   }
 }
 
@@ -54,7 +54,7 @@ export function afterDeliveryRecord(message: string) {
 /** The operation a reported or stored failure names, or null when it names none. */
 export function afterDeliveryOperation(message: string | null | undefined): AfterDeliveryOperation | null {
   if (!message) return null;
-  for (const [operation, label] of Object.entries(LABELS) as [AfterDeliveryOperation, string][]) {
+  for (const [operation, label] of Object.entries(AFTER_DELIVERY_LABELS) as [AfterDeliveryOperation, string][]) {
     if (message.startsWith(`${label}: `)) return operation;
   }
   return null;

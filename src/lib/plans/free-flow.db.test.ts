@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, user } from "@/lib/db/auth-tables";
-import { articles, calendarItems, clusters, creditSettings, freePlanAccounts, keywords, lifecycleEmails, notifications, platformControls, publishLogs, websites } from "@/lib/db/schema";
+import { articles, calendarItems, clusters, creditSettings, freePlanAccounts, freePlanEvents, keywords, lifecycleEmails, notifications, platformControls, publishLogs, sitePosts, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -52,8 +52,12 @@ const planner = vi.hoisted(() => ({
   }),
 }));
 vi.mock("@/lib/keywords/calendar", async (importOriginal) => ({ ...(await importOriginal<object>()), planCalendar: planner.planCalendar }));
+// The topic check on the safer article rules: answered here, no model.
+const fit = vi.hoisted(() => ({ checkFit: vi.fn() }));
+vi.mock("@/lib/keywords/topic-fit", async (importOriginal) => ({ ...(await importOriginal<object>()), checkFit: fit.checkFit }));
 
 import { generateFromCalendarItem } from "@/lib/articles/actions";
+import { GUARD_CHOSEN_KEY, GUARD_SITE_PREFIX } from "@/lib/articles/article-guard";
 import { reviewHashSql } from "@/lib/articles/review";
 import { LIFECYCLE_CONTROL_KEY } from "@/lib/email/lifecycle";
 import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
@@ -441,6 +445,53 @@ describe("extendFlowPlan: a website planned before the switch", () => {
     expect((await extend(1))[0]).toBe("Implants");
     // Four planned already: the first three are the customer's plan, and the rest is dealt as before.
     expect((await extend(4))[0]).toBe("Whitening");
+  });
+
+  describe("on the safer article rules", () => {
+    async function guardedSite() {
+      const planned = await plannedBefore();
+      const { websiteId } = planned.site;
+      await test.db.update(websites).set({ industry: "Dental clinic", services: ["Teeth whitening"], language: "English" }).where(eq(websites.id, websiteId));
+      await test.db.insert(platformControls).values([{ key: GUARD_CHOSEN_KEY, enabled: true }, { key: `${GUARD_SITE_PREFIX}${websiteId}`, enabled: true }]).onConflictDoNothing();
+      fit.checkFit.mockReset();
+      return { ...planned, extend: () => extendFlowPlan({ websiteId, organizationId: planned.site.orgId }, planned.now) };
+    }
+    const answered = (misfits: string[]) => async (_scope: unknown, items: { term: string }[]) => ({
+      rejected: [], passed: [], professional: [], sentToModel: items.length, modelSkipped: null, usage: { inputTokens: 100, outputTokens: 20 },
+      decisions: items.map(({ term }) => ({ term, decision: misfits.includes(term) ? "rejected" : "fits", by: "ai", reason: null })),
+    });
+
+    it("plans only what fits and the website's own articles do not cover, after one check", async () => {
+      const { site, extend } = await guardedSite();
+      await test.db.insert(sitePosts).values({ websiteId: site.websiteId, postType: "posts", remoteId: 1, title: "Whitening Cost", url: "https://shop.example/1" });
+      fit.checkFit.mockImplementation(answered(["home whitening"]));
+      expect(await extend()).toEqual({ status: "extended", redated: 4, added: 26 });
+      expect(fit.checkFit).toHaveBeenCalledTimes(1);
+      const [groups, , , schedule] = planner.planCalendar.mock.calls[0];
+      expect(groups).toEqual([{ name: "Whitening", pillarKeyword: "teeth whitening", terms: ["teeth whitening"] }]);
+      expect(schedule).toMatchObject({ guarded: true });
+    });
+
+    it("plans nothing new when nothing fits, and does not ask again", async () => {
+      const { extend } = await guardedSite();
+      fit.checkFit.mockImplementation(answered(["teeth whitening", "whitening cost", "home whitening"]));
+      expect(await extend()).toEqual({ status: "skipped", reason: "no_fit" });
+      expect(await extend()).toEqual({ status: "skipped", reason: "already_tried" });
+      expect(planner.planCalendar).not.toHaveBeenCalled();
+    });
+
+    it("leaves the plan as it is and tries again later when the check did not answer and cost nothing", async () => {
+      const { site, extend } = await guardedSite();
+      const dates = async () => (await test.db.select({ at: calendarItems.scheduledFor }).from(calendarItems).where(eq(calendarItems.websiteId, site.websiteId))).map((row) => row.at?.getTime()).sort();
+      const before = await dates();
+      fit.checkFit.mockImplementation(async (_scope: unknown, items: { term: string }[]) => ({
+        rejected: [], passed: [], professional: [], sentToModel: 0, modelSkipped: "Overloaded", usage: { inputTokens: 0, outputTokens: 0 },
+        decisions: items.map(({ term }) => ({ term, decision: "unchecked", by: "none", reason: null })),
+      }));
+      expect(await extend()).toEqual({ status: "skipped", reason: "not_checked" });
+      expect(await dates()).toEqual(before);
+      expect(await test.db.select().from(freePlanEvents).where(eq(freePlanEvents.source, site.websiteId))).toEqual([]);
+    });
   });
 
   it("does nothing while the switch is off", async () => {

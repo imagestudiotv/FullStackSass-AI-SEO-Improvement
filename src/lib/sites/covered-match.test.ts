@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { coveredBy, topicWords, withoutCovered, type CoveredTopics } from "./covered-match";
+import { articleTitleOf, coveredBy, topicWords, withoutCovered, type CoveredTopics } from "./covered-match";
 
 /**
  * Whether a keyword is already covered (client, 2026-10-20: plan new ideas,
@@ -42,6 +42,26 @@ describe("a keyword already covered", () => {
   it("ignores the small words of every language RepGet writes", () => {
     expect(topicWords("How much does a wedding photographer cost in Italy")).toEqual(["wedd", "photograph", "cost", "ital"]);
     expect(topicWords("Il fotografo per matrimonio sul lago di Como")).toEqual(["fotografo", "matrimonio", "lago", "como"]);
+  });
+});
+
+describe("an article among a website's pages, by its address", () => {
+  it.each([
+    ["https://shop.example/blog/how-to-store-tea", "How to Store Tea | Brightframe Studio", "How to Store Tea"],
+    ["https://shop.example/blogs/news/how-to-store-tea", null, "how to store tea"],
+    ["https://shop.example/ro/stiri/meniu-de-nunta.html", "", "meniu de nunta"],
+    ["https://shop.example/2025/04/green-tea-guide", "Green-tea guide - Brightframe Studio", "Green-tea guide"],
+    // What it sells, lists, people and the blog's own page cover nothing.
+    ["https://shop.example/services/tea-tasting", "Tea Tasting", null],
+    ["https://shop.example/", "Home", null],
+    ["https://shop.example/blog", "Blog", null],
+    ["https://shop.example/blog/category/green-tea", "Green Tea", null],
+    ["https://shop.example/blog/page/2", "Blog", null],
+    ["https://shop.example/blog/12", "Blog", null],
+    ["https://shop.example/blog/%E0%A4%A", "Broken", null],
+    ["not an address", "Blog", null],
+  ])("%s", (url, title, expected) => {
+    expect(articleTitleOf(url, title)).toBe(expected);
   });
 });
 

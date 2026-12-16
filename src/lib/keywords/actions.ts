@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { DROPPED_TOPIC_STATUS } from "@/lib/admin/draft-deletion-rules.mjs";
 import { db } from "@/lib/db";
 import { calendarItems, clusters, keywords } from "@/lib/db/schema";
+import { resolveAppLocale } from "@/lib/i18n/app-locale";
+import { DEC17_ARTICLES_PLAN } from "@/lib/i18n/dec17-articles-plan";
 import { requireWebsite } from "@/lib/tenant";
 import { requireEditor } from "@/lib/websites/require-editor";
 import { articlesToPlan } from "@/lib/keywords/replan";
@@ -201,12 +203,18 @@ export async function updateCalendarItem(
 
   // Scoped by websiteId as well as id: without it, a valid item id from
   // another tenant would be editable through a website this caller does own.
-  await db
+  const saved = await db
     .update(calendarItems)
     .set(patch)
     .where(
       and(eq(calendarItems.id, itemId), eq(calendarItems.websiteId, site.id)),
-    );
+    )
+    .returning({ id: calendarItems.id });
+  // The plan was rebuilt while the page was open: "saved" would be untrue.
+  if (saved.length === 0) {
+    const locale = await resolveAppLocale(guard.context.userId);
+    return { ok: false, error: DEC17_ARTICLES_PLAN[locale].topicGone };
+  }
 
   revalidatePath(`/websites/${site.id}/content`);
   return { ok: true, data: null };

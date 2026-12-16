@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { copyWithSectionLinks } from "@/components/articles/copy-section-links";
 import { PARTNER_LINK_SCOPE, PartnerLinkStyles } from "@/components/partner-link-styles";
 import { RichTextEditor } from "@/components/rich-text-editor";
 import { Button } from "@/components/ui/button";
@@ -168,6 +169,7 @@ export function AdminArticleEditor({
                 // The working copy, sanitised as a save would (lib/articles/use-draft.ts).
                 <div
                   className={cn("mt-6", ARTICLE_BODY_CLASSES)}
+                  onCopy={copyWithSectionLinks}
                   dangerouslySetInnerHTML={{ __html: previewHtml(body) }}
                 />
               ) : (

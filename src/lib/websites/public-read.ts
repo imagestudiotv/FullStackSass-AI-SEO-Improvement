@@ -1,6 +1,6 @@
 import * as cheerio from "cheerio";
 
-import { CRAWLER_USER_AGENT, CrawlError, fetchHomepage, type PageSnapshot } from "@/lib/websites/crawl";
+import { CRAWLER_USER_AGENT, CrawlError, fetchHomepage, isTransient, snapshotProblem, type PageSnapshot } from "@/lib/websites/crawl";
 import { fetchPage } from "@/lib/websites/fetch-page";
 
 /**
@@ -208,18 +208,42 @@ export function isRefusal(error: unknown): error is CrawlError {
  * The homepage, or - when the site refuses automated visitors - the same
  * site read from its public API or feed. Any other failure, or a refusal
  * with nothing public to read, is thrown as the homepage's own error.
+ *
+ * `wide` (the safer article writer, lib/articles/article-guard.ts): the
+ * public addresses are also asked when the homepage's server answers with an
+ * error, and when the homepage gives no text because scripts write it or it
+ * says almost nothing. Never past a password, and never when the site does
+ * not answer at all: its other addresses would not either.
  */
 export async function fetchHomepageOrPublic(
   url: string,
   isAllowedHost: (candidate: string) => boolean,
-  deps: { fetchHomepage?: typeof fetchHomepage; fetch?: PublicFetch } = {},
+  deps: { fetchHomepage?: typeof fetchHomepage; fetch?: PublicFetch; wide?: boolean } = {},
 ): Promise<PageSnapshot> {
-  try {
-    return await (deps.fetchHomepage ?? fetchHomepage)(url, isAllowedHost);
-  } catch (error) {
-    if (!isRefusal(error)) throw error;
+  const published = async () => {
     const snapshot = await readFromPublicEndpoints(url, isAllowedHost, { fetch: deps.fetch }).catch(() => null);
-    if (!snapshot || snapshot.wordCount < 20) throw error;
+    return snapshot && snapshot.wordCount >= 20 ? snapshot : null;
+  };
+  let page: PageSnapshot;
+  try {
+    page = await (deps.fetchHomepage ?? fetchHomepage)(url, isAllowedHost);
+  } catch (error) {
+    const serverError = deps.wide === true && error instanceof CrawlError && error.status !== undefined && isTransient(error);
+    if (!isRefusal(error) && !serverError) throw error;
+    const snapshot = await published();
+    if (!snapshot) throw error;
     return snapshot;
   }
+  if (!deps.wide || !snapshotProblem(page)) return page;
+  const snapshot = await published();
+  if (!snapshot || snapshot.wordCount <= page.wordCount) return page;
+  // What the homepage did give is kept: its links, language, icon and picture.
+  return {
+    ...snapshot,
+    lang: snapshot.lang ?? page.lang,
+    internalUrls: [...new Set([...page.internalUrls, ...snapshot.internalUrls])].slice(0, 200),
+    faviconUrl: page.faviconUrl,
+    ogImageUrl: page.ogImageUrl,
+    platformSignals: [...page.platformSignals, ...snapshot.platformSignals],
+  };
 }

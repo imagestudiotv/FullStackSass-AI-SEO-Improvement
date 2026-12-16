@@ -12,8 +12,9 @@ import { listWebsites, type AdminWebsite } from "@/lib/admin/actions";
 import { getBadgeNotice } from "@/lib/admin/badges";
 import { dismissedFailures, FAILED_ANALYSIS_WHAT, openFailedAnalyses } from "@/lib/admin/failed-analysis";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
+import { websiteArticleFacts, type WebsiteArticleFacts } from "@/lib/admin/article-facts";
 import { articleStateLines, deletedLine } from "@/lib/admin/article-state";
-import { firstArticleStatus } from "@/lib/articles/first-article-status";
+import { firstArticleStatus, type FirstArticleStatus } from "@/lib/articles/first-article-status";
 import { cmsBadge } from "@/lib/admin/website-cms";
 import { readFirstArticleSettings } from "@/lib/onboarding/first-article-settings";
 import { listDailyLimits } from "@/lib/publishing/daily-cap";
@@ -40,6 +41,7 @@ import {
 import { pageHref, Pagination } from "../pagination";
 import { FailedAnalyses } from "./failed-analyses";
 import { FirstArticleSettings } from "./first-article-settings";
+import { RetryFirstPlanButton } from "./retry-first-plan-button";
 import { StartFreeButton } from "./start-free-button";
 import { WebsiteActions } from "./website-actions";
 
@@ -84,11 +86,11 @@ function WebsiteStatus({ status }: { status: string }) {
 }
 
 /** Under the count: how fast the first article was ready, and where the articles are (lib/admin/article-state.ts). */
-function ArticleState({ row }: { row: AdminWebsite }) {
-  const lines = articleStateLines(row);
+function ArticleState({ row, facts }: { row: AdminWebsite; facts: WebsiteArticleFacts | undefined }) {
+  const lines = facts ? articleStateLines({ ...facts, firstReadyAt: row.firstReadyAt, createdAt: row.createdAt, cms: row.cms }) : [];
   if (lines.length === 0) return null;
   return (
-    <div className="mt-0.5 space-y-0.5 text-xs whitespace-nowrap text-muted-foreground">
+    <div className="mt-0.5 ml-auto max-w-56 space-y-0.5 text-xs whitespace-normal text-muted-foreground">
       {lines.map((line) => (
         <p key={line}>{line}</p>
       ))}
@@ -118,14 +120,14 @@ function oncePerWebsite(rows: AdminWebsite[]): AdminWebsite[] {
 }
 
 /**
- * Why a recent website has no article yet (lib/articles/first-article-status.ts),
+ * Why a recent website has no written article yet (lib/articles/first-article-status.ts),
  * so nobody has to guess. A reason that cannot be read is left out.
  */
-async function noArticleReasons(rows: AdminWebsite[]): Promise<Map<string, { message: string; code: string }>> {
+async function noArticleReasons(rows: AdminWebsite[]): Promise<Map<string, Pick<FirstArticleStatus, "message" | "code" | "action">>> {
   const recent = Date.now() - NO_ARTICLE_DAYS * 24 * 60 * 60 * 1000;
-  const waiting = rows.filter((row) => row.articleCount === 0 && row.createdAt.getTime() >= recent);
+  const waiting = rows.filter((row) => row.articlesWritten === 0 && row.createdAt.getTime() >= recent);
   const reasons = await Promise.all(waiting.map((row) => firstArticleStatus(row.id).catch(() => null)));
-  return new Map(waiting.flatMap((row, i) => (reasons[i] ? [[row.id, { message: reasons[i].message, code: reasons[i].code }] as const] : [])));
+  return new Map(waiting.flatMap((row, i) => (reasons[i] ? [[row.id, { message: reasons[i].message, code: reasons[i].code, action: reasons[i].action }] as const] : [])));
 }
 
 export default async function AdminWebsitesPage({
@@ -153,6 +155,11 @@ export default async function AdminWebsitesPage({
   const indexed = await listIndexOverrides();
   const indexedIds = new Set(indexed.map((site) => site.websiteId));
   const whyOf = await noArticleReasons(rows);
+  // Where each website's articles stand, and what the team deleted. Unreadable: the counts stay, without their states.
+  const factsOf = await websiteArticleFacts(rows.map((row) => row.id)).catch((error) => {
+    console.error("[admin/websites] article states could not be read", error);
+    return new Map<string, WebsiteArticleFacts>();
+  });
   // Free websites in this page: their menu offers "Write anyway (today)" (lib/admin/write-anyway.ts).
   const freeIds = await freePlanWebsiteIds(rows.map((row) => row.id)).catch(() => new Set<string>());
   // What the sidebar's number counts (owner, 2026-11-27): read with the cookie as it was before this visit cleared "new".
@@ -344,6 +351,8 @@ export default async function AdminWebsitesPage({
               <TableBody>
                 {rows.map((row) => {
                   const bareDomain = row.domain.toLowerCase().replace(/^www\./, "");
+                  const facts = factsOf.get(row.id);
+                  const deleted = deletedLine({ ...row, deletedByTeam: facts?.deletedByTeam });
                   return (
                     <BulkRow key={row.id} id={row.id}>
                       <TableCell>
@@ -359,6 +368,8 @@ export default async function AdminWebsitesPage({
                           {whyOf.get(row.id) ? <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">{row.articlesDeleted > 0 ? "No article now" : "No article yet"}: {whyOf.get(row.id)!.message}</p> : null}
                           {/* Owner's email not confirmed: start Free for them (owner + Daniel, 2026-12-10). */}
                           {whyOf.get(row.id)?.code === "email_unconfirmed" ? <StartFreeButton websiteId={row.id} domain={row.domain} /> : null}
+                          {/* Its first content plan gave up, or was never made: one more research run. */}
+                          {whyOf.get(row.id)?.action === "retry_plan" ? <RetryFirstPlanButton websiteId={row.id} domain={row.domain} /> : null}
                           {row.sameDomainElsewhere > 0 ? (
                             /* One WordPress site can publish for only one of them; the link lists them all. */
                             <p className="mt-0.5 flex items-start gap-1 whitespace-normal text-xs text-warning">
@@ -407,9 +418,10 @@ export default async function AdminWebsitesPage({
                         ) : (
                           <span className="text-muted-foreground">0</span>
                         )}
-                        {row.articleCount > 0 ? <ArticleState row={row} /> : null}
+                        {row.articleCount > 0 ? <ArticleState row={row} facts={facts} /> : null}
                         {/* A deleted article is in no count above, but it was written. */}
-                        {deletedLine(row) ? <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">{deletedLine(row)}</p> : null}
+                        {deleted ? <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">{deleted}</p> : null}
+                        {row.articleCount === 0 && !deleted ? <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">Never written</p> : null}
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">
                         {/*

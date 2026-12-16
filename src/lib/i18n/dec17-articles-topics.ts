@@ -16,6 +16,8 @@ export type TopicNotices = {
   noneFit: Notice;
   /** Topics fit, but there is nothing new to plan on them. */
   nothingNew: Notice;
+  /** A new website's first plan: the research failed, also on the last try RepGet makes by itself. */
+  failed: Notice;
 };
 
 const en: TopicNotices = {
@@ -34,6 +36,10 @@ const en: TopicNotices = {
   nothingNew: {
     title: "No new topics were planned",
     body: "The search terms were refreshed, but there was no new topic to plan. You can add your own search terms and build the content plan again.",
+  },
+  failed: {
+    title: "Your content plan could not be created",
+    body: "RepGet tried several times, but the search term research did not finish, so you have no content plan yet. You can start it again from the content plan page. If it fails again, please contact support.",
   },
 };
 
@@ -54,6 +60,10 @@ const es: TopicNotices = {
     title: "No se han planificado temas nuevos",
     body: "Los términos de búsqueda se han actualizado, pero no había ningún tema nuevo que planificar. Puede añadir sus propios términos de búsqueda y volver a crear el plan de contenidos.",
   },
+  failed: {
+    title: "No se ha podido crear su plan de contenidos",
+    body: "RepGet lo ha intentado varias veces, pero la búsqueda de términos no ha terminado, por lo que aún no tiene un plan de contenidos. Puede iniciarla de nuevo desde la página del plan de contenidos. Si vuelve a fallar, contacte con soporte.",
+  },
 };
 
 const fr: TopicNotices = {
@@ -72,6 +82,10 @@ const fr: TopicNotices = {
   nothingNew: {
     title: "Aucun nouveau sujet n'a été planifié",
     body: "Les termes de recherche ont été actualisés, mais il n'y avait aucun nouveau sujet à planifier. Vous pouvez ajouter vos propres termes de recherche et recréer le plan de contenu.",
+  },
+  failed: {
+    title: "Votre plan de contenu n'a pas pu être créé",
+    body: "RepGet a essayé plusieurs fois, mais la recherche de termes n'a pas abouti : vous n'avez donc pas encore de plan de contenu. Vous pouvez la relancer depuis la page du plan de contenu. En cas de nouvel échec, veuillez contacter le support.",
   },
 };
 
@@ -92,6 +106,10 @@ const it: TopicNotices = {
     title: "Non sono stati pianificati nuovi argomenti",
     body: "I termini di ricerca sono stati aggiornati, ma non c'era alcun nuovo argomento da pianificare. Può aggiungere i Suoi termini di ricerca e creare di nuovo il piano dei contenuti.",
   },
+  failed: {
+    title: "Non è stato possibile creare il Suo piano dei contenuti",
+    body: "RepGet ha provato più volte, ma la ricerca dei termini non è terminata, quindi non ha ancora un piano dei contenuti. Può avviarla di nuovo dalla pagina del piano dei contenuti. Se non riesce di nuovo, contatti l'assistenza.",
+  },
 };
 
 const de: TopicNotices = {
@@ -111,6 +129,10 @@ const de: TopicNotices = {
     title: "Es wurden keine neuen Themen geplant",
     body: "Die Suchbegriffe wurden aktualisiert, es gab aber kein neues Thema zu planen. Sie können eigene Suchbegriffe hinzufügen und den Inhaltsplan erneut erstellen.",
   },
+  failed: {
+    title: "Ihr Inhaltsplan konnte nicht erstellt werden",
+    body: "RepGet hat es mehrmals versucht, aber die Recherche der Suchbegriffe wurde nicht abgeschlossen. Deshalb haben Sie noch keinen Inhaltsplan. Sie können die Recherche auf der Seite des Inhaltsplans erneut starten. Schlägt sie wieder fehl, wenden Sie sich bitte an den Support.",
+  },
 };
 
 const ro: TopicNotices = {
@@ -129,6 +151,10 @@ const ro: TopicNotices = {
   nothingNew: {
     title: "Nu au fost planificate subiecte noi",
     body: "Termenii de căutare au fost actualizați, dar nu a existat niciun subiect nou de planificat. Puteți adăuga propriii termeni de căutare și puteți crea din nou planul de conținut.",
+  },
+  failed: {
+    title: "Planul dumneavoastră de conținut nu a putut fi creat",
+    body: "RepGet a încercat de mai multe ori, dar cercetarea termenilor de căutare nu s-a încheiat, așa că nu aveți încă un plan de conținut. O puteți porni din nou din pagina planului de conținut. Dacă eșuează din nou, vă rugăm să contactați asistența.",
   },
 };
 

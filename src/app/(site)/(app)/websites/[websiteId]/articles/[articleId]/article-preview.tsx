@@ -1,3 +1,4 @@
+import { copyWithSectionLinks } from "@/components/articles/copy-section-links";
 import { PARTNER_LINK_SCOPE } from "@/components/partner-link-styles";
 import { Notice } from "@/components/workspace/notice";
 import { ARTICLE_BODY_CLASSES } from "./article-body-classes";
@@ -94,6 +95,7 @@ export function ArticlePreview({
 
         <div
           className={`${PARTNER_LINK_SCOPE} ${ARTICLE_BODY_CLASSES}`}
+          onCopy={copyWithSectionLinks}
           dangerouslySetInnerHTML={{ __html: resolveSiteLinks(previewHtml(bodyHtml), siteOrigin) }}
         />
       </article>
