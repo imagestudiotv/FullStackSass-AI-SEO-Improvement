@@ -414,7 +414,7 @@ Lock order everywhere: partner, balance projection, attribution, payment fact, c
 
 Owner's decisions, 2026-11-07: **"credits now, cash later"**. Partners' earnings become RepGet credits, not money. Code: `use-cases/partner-credits.ts`.
 
-- **Form.** `PARTNER_PAYOUT_FORM`: unset or `credits` means credits; `cash` turns the cash methods back on (Stripe Connect, and PayPal below). While on credits, no cash settlement is prepared, and the monthly cash run skips every partner (`cash_payouts_off`). Settlements already sent in cash keep being tracked.
+- **Form.** `PARTNER_PAYOUT_FORM`: unset or `credits` means credits; `cash` turns the cash methods back on (Stripe Connect, and PayPal below). While on credits, no cash settlement is prepared, and the monthly cash run skips every partner (`cash_payouts_off`). Settlements already sent in cash keep being tracked; one prepared but not sent is released, and its commissions become credits. The switch itself: [partner-program-launch.md](partner-program-launch.md), section 11.
 - **Rate.** The smallest active credit pack's price, today EUR 79.00 for 100 credits, so 79 cents of commission is one credit.
   - It is read when converting and recorded on each grant (`partner_credit_grants`), so a later price change never re-prices what was granted.
   - A fraction of a credit is never lost: each conversion grants the whole credits of everything converted so far at that rate, less those already granted at it. Four EUR 24.75 conversions give 31, 31, 31, then 32.
@@ -429,6 +429,20 @@ Owner's decisions, 2026-11-07: **"credits now, cash later"**. Partners' earnings
 - **All in one transaction.** The settlement, the ledger entry, the commissions marked paid, the grant row and the credit ledger entry (type `partner_commission`, keyed `partner-credits:<settlement>`) commit together.
 - **Switch:** the `partner_payouts` control gates conversions, as it gates cash payouts.
 
+### From credits to money
+
+Code: `use-cases/payout-mode.ts`, `use-cases/cash-notice.ts`, `use-cases/partner-country.ts`, `presentation/payout-terms.ts`, `presentation/cash-readiness.ts`. Words: `src/lib/i18n/dec16-partner-cash.ts`.
+
+- **Three situations** (`payoutMode`):
+  - `credits`: `PARTNER_PAYOUT_FORM` is not `cash`;
+  - `cash_pending`: cash is chosen but no payout can run (no Stripe key, `PARTNER_LIVE_PAYOUTS` not `enabled`, or `partner_payouts` off). Every page says that payouts start soon and the balance is kept: no money, method or date is promised;
+  - `cash`: payouts run. PayPal is named only while PayPal payouts can run somewhere, and the bank only where Stripe pays.
+- **Nothing is cached.** `/partners` and the portal are rendered per request and read the switch from the database, so a change shows on the next visit. A change of variable needs a new deployment.
+- **What was converted stays converted.** The credits a partner received stay listed in Settings (date, amount, workspace) and on the Payouts page. Commissions not converted, mature or not, are paid by the monthly run. A refund of a commission paid as credits is deducted from later money, through the same ledger.
+- **The last fraction of a credit.** A conversion settles the whole commission but grants whole credits; the rest (less than one credit, under EUR 0.79) waits for the next conversion. Once money is really paid there is none, so the sweep rounds it UP to one credit, once per partner and rate (`partner_credit_topups`, migration 0123). It is counted with the grants at that rate, so going back to credits never grants it again. It writes no ledger entry: the commission was already settled in full.
+- **A country no method covers.** The partner keeps the balance and reads which countries each method reaches. When PayPal starts covering the country, their Settings offer it at once; confirming the address selects PayPal where Stripe cannot pay them. An administrator can correct a wrong country on the partner's page: reason required, logged, refused while a Stripe account for another country exists or a payout is open. The payout setup reads the country again under the same partner lock.
+- **Telling partners.** One email per active partner, in their language, only from the button on `/admin/partners`, only while money is being paid, in batches of 10. `partner_profiles.cash_notice_sent_at` is claimed before sending. A partner welcomed after the switch does not get it: the welcome email already says it.
+
 ### Partners paid through PayPal
 
 Code: `use-cases/paypal-payouts.ts`, `infrastructure/paypal/payout-gateway.ts`.
@@ -442,7 +456,7 @@ Code: `use-cases/paypal-payouts.ts`, `infrastructure/paypal/payout-gateway.ts`.
 
 **The partner's side** (portal, Settings):
 - They give a PayPal email address. A 6-digit code is sent to it and must be entered within 30 minutes. Only the code's keyed hash is stored; 5 attempts are allowed.
-- Then they choose "Pay me with PayPal".
+- Then they choose "Pay me with PayPal". Where Stripe cannot pay them, confirming the address already chooses it.
 - The method applies from the next run. A settlement for an address that is being confirmed again is not sent until it is; the partner's own email is told when a payout address is confirmed.
 - Countries come from the server. Applications accept Stripe's countries plus PayPal's, while PayPal payouts can run (`payableCountries`).
 
@@ -536,9 +550,9 @@ Every action calls `requireAdmin()` itself and is recorded in the activity log i
 
 | Page | Actions |
 |---|---|
-| `/admin/partners` | The three switches; readiness; counts of what needs attention; queue failed Stripe work again; exports (optionally for a period) |
+| `/admin/partners` | The three switches; the checklist for paying in money; the email telling partners about it; readiness; counts of what needs attention; queue failed Stripe work again; exports (optionally for a period) |
 | `/admin/partners/applications`, `/admin/partners/partners` | Approve (with the link name, pre-filled from the applicant's name), reject, suspend, reactivate, hold or release payouts |
-| `/admin/partners/partners/[id]` | The partner's link and earlier link names; change the link name (old links keep working); balances per currency, recent payouts, the ledger, coupons (create, deactivate), balance adjustment |
+| `/admin/partners/partners/[id]` | The partner's link and earlier link names; change the link name (old links keep working); change the payout country; balances per currency, recent payouts, the ledger, coupons (create, deactivate), balance adjustment |
 | `/admin/partners/attribution` | Attribution history; confirm a referral held for review; disqualify (unpaid commissions rejected) |
 | `/admin/partners/commissions` | Filter by status and payment period; approve (held for review), reject (a reversing ledger entry; final - later refunds and disputes no longer touch it), hold, release (a dispute's hold can be neither replaced nor released) |
 | `/admin/partners/payouts` | Next-run preview with blockers; run this month's payouts now; prepare one partner now (still one payout per currency per month); reconcile now; every settlement |
@@ -573,8 +587,11 @@ Names only; values belong in the host's environment settings (see [credentials.m
 | `STRIPE_CONNECT_WEBHOOK_SECRET` | Connect webhook (events on connected accounts), Part 2 |
 | `PARTNER_LIVE_PAYOUTS` | `enabled` allows live transfers and bank payouts; anything else keeps live money still |
 | `PARTNER_PAYOUT_COUNTRIES` | Optional comma-separated ISO countries partners may be paid in; defaults to US, CA, GB, CH and the EEA |
-| `PARTNER_PAYOUT_FORM` | `cash` pays partners in money; unset or `credits` pays RepGet credits |
-| `PARTNER_PAYPAL_PAYOUTS`, `PARTNER_PAYPAL_FEE_BEARER`, `PARTNER_PAYPAL_PAYOUT_COUNTRIES` | PayPal payouts; all unset = off |
+| `PARTNER_PAYOUT_FORM` | `cash` pays partners in money; unset or anything else pays RepGet credits. Always set last (launch page, section 11) |
+| `PARTNER_PAYPAL_PAYOUTS` | `automated` (PayPal Payouts, which PayPal must have approved) or `manual` (two administrators); anything else = off |
+| `PARTNER_PAYPAL_FEE_BEARER` | Must be `repget` for any PayPal payout |
+| `PARTNER_PAYPAL_PAYOUT_COUNTRIES` | Comma-separated ISO countries paid through PayPal; empty = none |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` | Existing (checkout). Automated payouts use them; PayPal's mode must match Stripe's |
 | `ADMIN_EMAILS` | Existing. Also told about new applications |
 | `PARTNER_TRACKING_SECRET` | Optional key for pseudonymous visitor hashes; falls back to `BETTER_AUTH_SECRET` |
 
@@ -611,4 +628,4 @@ Known limitations and deliberate differences from the original specification:
 - **Notifications** to partners are emails only (the app's in-app notifications are for customer workspaces).
 - **Reporting.** Admin lists have status filters and the commissions list a payment period; search exists for applications, partners and coupons. Partner histories paginate without filters. Exports are CSV.
 - **Logs** are plain messages with the relevant ids, not structured JSON.
-- **Tests.** The architecture test checks imports inside `src/lib/partners` and client components, and scans for float operations on money in the application and infrastructure layers; it is a guard, not a proof. In the browser tests the Stripe-dependent step of a flow (a payment, a transfer, a bank payout) runs as the real use case in the tests' process with a fake Stripe, and the app's own clock is not controlled ([e2e/partners/README.md](../e2e/partners/README.md)). No test runs against Stripe test mode yet.
+- **Tests.** The architecture test checks imports inside `src/lib/partners` and client components, and scans for float operations on money in the application and infrastructure layers; it is a guard, not a proof. In the browser tests the Stripe-dependent step of a flow (a payment, a transfer, a bank payout) runs as the real use case in the tests' process with a fake Stripe, and the app's own clock is not controlled ([e2e/partners/README.md](../e2e/partners/README.md)). The automated tests use a fake Stripe; the whole flow, from application to a paid bank payout, was run by hand in a Stripe sandbox on 2026-10-20 ([partner-program-launch.md](partner-program-launch.md), section 5). PayPal payouts and the switch from credits to money have been tested with fakes only.
