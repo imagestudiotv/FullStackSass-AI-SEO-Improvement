@@ -318,6 +318,58 @@ describe("Free 3-article flow switch on (Daniel, 12 Dec 2026)", () => {
     expect(await written(websiteId)).toBe(2);
     expect(await startedOn(websiteId)).toEqual({ "2026-11-21": 1, "2026-11-22": 1 });
   });
+
+  it("writes it the day after on any weekday, the customer's weekday choice left aside as the page says 'tomorrow'", async () => {
+    const { websiteId } = await free();
+    await test.db.insert(creditSettings).values({ key: "free_three_article_flow", value: 1 });
+    await test.db.update(websites).set({ publishingDays: [1, 2, 3, 4, 5] }).where(eq(websites.id, websiteId));
+    await plan(websiteId, "2026-11-20", 4);
+    await runAt("2026-11-20T06:00:00Z", websiteId);
+    await write(websiteId);
+    // Live on the Friday: the second comes on the Saturday.
+    await test.client.query("update articles set published_url = 'https://example.test/one', first_live_at = '2026-11-20T15:00:00Z' where website_id = $1", [websiteId]);
+    await runAt("2026-11-21T06:00:00Z", websiteId);
+    expect(await written(websiteId)).toBe(2);
+  });
+
+  /** A Free website with `count` written articles, thirty days old, and topics due today. */
+  async function withWritten(count: number, live: boolean) {
+    const site = await free();
+    for (let i = 0; i < count; i++) {
+      await test.db.insert(articles).values({
+        websiteId: site.websiteId,
+        title: `Written ${i + 1}`,
+        bodyHtml: "<p>x</p>",
+        status: "draft",
+        createdAt: new Date(`2026-10-0${i + 1}T08:00:00Z`),
+        ...(live ? { publishedUrl: `https://example.test/${i}`, firstLiveAt: new Date(`2026-10-0${i + 1}T10:00:00Z`) } : {}),
+      });
+    }
+    await plan(site.websiteId, "2026-11-20", 2);
+    return site.websiteId;
+  }
+  const batch = async () => {
+    logger.info.mockClear();
+    await run("2026-11-20T06:00:00Z");
+    return (logger.info.mock.calls.find(([detail]) => detail?.step === "select-websites")?.[0] as { websiteCount: number }).websiteCount;
+  };
+
+  it("takes no place in the batch for a website that used its three articles, deleted ones included", async () => {
+    await withWritten(3, true);
+    const deleted = await withWritten(2, true);
+    const [site] = await test.db.select().from(websites).where(eq(websites.id, deleted));
+    await test.client.query(
+      "insert into spend_reservations (key, operation, organization_id, website_id, limit_value, state, subject_id) values ($1, 'articles', $2, $3, 4, 'consumed', $4)",
+      [`articles:${deleted}`, site.organizationId, deleted, randomUUID()],
+    );
+    // Off: both are looked at, as before.
+    expect(await batch()).toBe(2);
+    await test.db.insert(creditSettings).values({ key: "free_three_article_flow", value: 1 });
+    expect(await batch()).toBe(0);
+    // One with an article left still is.
+    await withWritten(2, true);
+    expect(await batch()).toBe(1);
+  });
 });
 
 describe("deleting an article never reopens the pace", () => {
