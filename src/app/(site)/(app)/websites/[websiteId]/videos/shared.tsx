@@ -95,6 +95,8 @@ export type VideoAccountView = {
   paused: boolean;
   /** Paused after the platform refused a post: the customer may resume it. */
   resumable: boolean;
+  /** Paused after three refusals in a row nobody could read: the customer is asked to check the account (lib/social/streak.ts). */
+  check?: boolean;
   /** Pinterest's board (social_accounts.target, chosen on Opportunities); null for the others. */
   board: string | null;
 };

@@ -15,6 +15,7 @@ import { VIDEOS_COPY } from "@/lib/i18n/videos";
 import { isBundleConfigured } from "@/lib/social/bundle";
 import { SWITCHES_OFF } from "@/lib/social/capabilities";
 import { pauseKind } from "@/lib/social/pause";
+import { asksToCheck } from "@/lib/social/streak";
 import { requireWebsitePage } from "@/lib/tenant";
 import {
   CAPTION_STYLES,
@@ -289,6 +290,7 @@ export default async function WebsiteVideosPage({ params, searchParams }: PagePr
       // Never the reason. Only a platform's refusal is the customer's to resume; RepGet's own provider limits end by themselves (lib/social/pause.ts).
       paused: account.pausedAt !== null,
       resumable: account.pausedAt !== null && pauseKind(account.pausedReason) === "platform",
+      check: account.pausedAt !== null && asksToCheck(account.pausedReason),
       // Pinterest's board, shared with the social Pins (chosen on Opportunities).
       board: account.target?.trim() || null,
     }));

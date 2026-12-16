@@ -641,6 +641,9 @@ function PublishingPane(props: {
                         {t.connected} · {account.username}
                       </p>
                     ) : null}
+                    {account?.check ? (
+                      <p className="text-xs text-amber-700 dark:text-amber-400">{format(ready.checkAccount, { platform: VIDEO_PLATFORM_SPECS[platform].name })}</p>
+                    ) : null}
                     {x && xMessage ? <p className="text-xs text-amber-700 dark:text-amber-400">{xMessage}</p> : null}
                     {/* The board is chosen right here (2026-12-16): the account's boards, or a name to be reminded of when posting by hand. */}
                     {board && formats.pinterestAlt ? (

@@ -12,6 +12,7 @@ import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
 import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import type { SocialConnectionsCopy } from "@/lib/i18n/social-connections";
 import { connectSocialUsername, disconnectSocial, startSocialConnect } from "@/lib/social/actions";
+import type { SocialFormatSwitches } from "@/lib/social/capabilities";
 import { CONNECTIONS_ANCHOR, type ConnectNotice } from "@/lib/social/connect-return";
 import { availablePlatforms, PLATFORMS, type SocialPlatform } from "@/lib/social/platforms";
 import { cn } from "@/lib/utils";
@@ -70,6 +71,7 @@ export function ConnectionsPanel({
   priceLabel,
   notice,
   onSettings,
+  formats,
   locale,
   t,
   copy,
@@ -85,6 +87,8 @@ export function ConnectionsPanel({
   /** How the last connection went, from the return's query (api/social/connected). */
   notice: { kind: ConnectNotice; platform: string | null } | null;
   onSettings: () => void;
+  /** The Admin switches (lib/social/format-switches.ts); off when not given. */
+  formats?: SocialFormatSwitches;
   locale: Locale;
   t: T;
   copy: SocialConnectionsCopy;
@@ -102,7 +106,7 @@ export function ConnectionsPanel({
   const locked = (platform: SocialPlatform) => !platforms.includes(platform);
   // Pinterest's card names the board its Pins go to (2026-12-16), changed in Account settings below.
   const board = (platform: SocialPlatform) => {
-    const target = platform === "pinterest" ? accounts.find((account) => account.platform === platform && account.connected)?.target : null;
+    const target = formats?.pinterestAlt && platform === "pinterest" ? accounts.find((account) => account.platform === platform && account.connected)?.target : null;
     return target ? format(SOCIAL_READY_COPY[locale].board.card, { board: target }) : null;
   };
   // As before: an account on a platform the plan no longer includes does not count.

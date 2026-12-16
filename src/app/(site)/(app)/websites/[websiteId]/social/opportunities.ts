@@ -19,6 +19,8 @@ export type AccountView = {
   inWarmup: boolean;
   /** Automatic posting is paused. Why is never sent to the browser (lib/social/pause.ts): administrators read it in Admin. */
   paused: boolean;
+  /** Paused after three refusals in a row nobody could read: the customer is asked to check the account (lib/social/streak.ts). */
+  check?: boolean;
   target: string | null;
 };
 

@@ -15,6 +15,7 @@ import { isBundleConfigured } from "@/lib/social/bundle";
 import { isConnectNotice } from "@/lib/social/connect-return";
 import { readSocialFormatSwitches } from "@/lib/social/format-switches";
 import { isSocialPlatform, SUGGESTIONS_PER_DAY } from "@/lib/social/platforms";
+import { asksToCheck } from "@/lib/social/streak";
 import { requireWebsitePage } from "@/lib/tenant";
 import { readVideoSettings } from "@/lib/video/settings";
 
@@ -119,6 +120,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
     warmupEndsAt: account.warmupEndsAt.toISOString(),
     inWarmup: inWarmup(account, now),
     paused: account.pausedAt !== null,
+    check: account.pausedAt !== null && asksToCheck(account.pausedReason),
     target: account.target,
   }));
   const pausedPlatforms = new Set(accounts.filter((account) => account.pausedAt).map((account) => account.platform));

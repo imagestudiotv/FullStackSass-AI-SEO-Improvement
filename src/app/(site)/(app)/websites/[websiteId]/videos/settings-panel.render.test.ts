@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LOCALES } from "@/lib/i18n/config";
 import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
+import { format } from "@/lib/i18n/format";
 import { VIDEOS_COPY } from "@/lib/i18n/videos";
 
 /**
@@ -76,6 +77,15 @@ describe("the publishing settings", () => {
     const html = publishing("en", { settings: { pinBoard: "Wedding ideas" } });
     expect(html).toContain('value="Wedding ideas"');
     expect(html).toContain(SOCIAL_READY_COPY.en.board.typedPlaceholder);
+  });
+
+  it.each(LOCALES)("ask in %s to check an account its network refused three times, beside the button that resumes it", (locale) => {
+    const facebook = { platform: "facebook", username: "brand", connected: true, paused: true, resumable: true, board: null };
+    const words = format(SOCIAL_READY_COPY[locale].checkAccount, { platform: "Facebook" }).replaceAll("'", "&#x27;");
+    const html = publishing(locale, { accounts: [{ ...facebook, check: true }], formats: { formatsV2: false, pinterestAlt: false } });
+    expect(html).toContain(words);
+    expect(html).toContain(VIDEOS_COPY[locale].resume);
+    expect(publishing(locale, { accounts: [facebook] })).not.toContain(words);
   });
 
   it("are as before with the switches off", () => {

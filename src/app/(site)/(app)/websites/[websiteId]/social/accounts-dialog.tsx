@@ -14,6 +14,7 @@ import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
 import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import type { SocialConnectionsCopy } from "@/lib/i18n/social-connections";
 import { setPinterestBoard, setSocialAutoPost, type SocialResult } from "@/lib/social/actions";
+import type { SocialFormatSwitches } from "@/lib/social/capabilities";
 import { PLATFORMS, profileUrl, SOCIAL_PLATFORMS, type SocialPlatform } from "@/lib/social/platforms";
 
 import type { AccountView } from "./opportunities";
@@ -40,6 +41,8 @@ export function AccountsDialog({
   platforms: string[];
   manualOnly?: boolean;
   boards: string[];
+  /** The Admin switches (lib/social/format-switches.ts); off when not given. */
+  formats?: SocialFormatSwitches;
   canEdit: boolean;
   pending: boolean;
   run: Run;
@@ -77,7 +80,7 @@ export function AccountsDialog({
   );
 }
 
-function AccountRow({
+export function AccountRow({
   platform,
   account,
   manualOnly,
@@ -86,6 +89,7 @@ function AccountRow({
   pending,
   run,
   websiteId,
+  formats,
   locale,
   t,
 }: {
@@ -97,6 +101,7 @@ function AccountRow({
   pending: boolean;
   run: Run;
   websiteId: string;
+  formats?: SocialFormatSwitches;
   locale: Locale;
   t: T;
 }) {
@@ -150,7 +155,7 @@ function AccountRow({
         )}
         {account.paused && account.connected && account.autoPostable && !manualOnly ? (
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="min-w-0 flex-1 text-xs text-muted-foreground">{words.paused}</p>
+            <p className="min-w-0 flex-1 text-xs text-muted-foreground">{account.check ? format(SOCIAL_READY_COPY[locale].checkAccount, { platform: spec.name }) : words.paused}</p>
             {canEdit ? (
               <Button
                 size="sm"
@@ -186,7 +191,7 @@ function AccountRow({
               </Button>
             ) : null}
             {/* One board for the website's Pins, said plainly (2026-12-16): the review window's picker changes this same one. */}
-            <p className="basis-full text-xs text-muted-foreground">{SOCIAL_READY_COPY[locale].board.settingsHelp}</p>
+            {formats?.pinterestAlt ? <p className="basis-full text-xs text-muted-foreground">{SOCIAL_READY_COPY[locale].board.settingsHelp}</p> : null}
           </div>
         ) : null}
         {platform === "quora" ? <p className="text-xs text-muted-foreground">{t.quoraNote}</p> : null}

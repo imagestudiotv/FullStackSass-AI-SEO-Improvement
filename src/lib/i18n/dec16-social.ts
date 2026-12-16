@@ -42,6 +42,8 @@ export type SocialReadyCopy = {
   newNetworks: string;
   /** The publishing window, when nothing is ticked. */
   pick: string;
+  /** An account paused after three refusals in a row nobody could read (lib/social/streak.ts). */
+  checkAccount: string;
   /** Notes left on a video, and the codes a destination can have (lib/video/destinations.ts). */
   notes: { slides_no_tiktok: string; slides_no_network: string; unconfirmed: string; not_chosen: string };
 };
@@ -82,6 +84,7 @@ export const SOCIAL_READY_COPY: Record<Locale, SocialReadyCopy> = {
     },
     newNetworks: "New: videos can also go to Threads and Bluesky. Tick them to use them.",
     pick: "Choose at least one network for this post.",
+    checkAccount: "{platform} refused the last 3 posts without saying why, so automatic posting is paused. Please open your account on {platform} and check that everything is in order, then turn automatic posting on again here.",
     notes: {
       slides_no_tiktok: "RepGet no longer sends slides to TikTok, so this post was not published. Choose another network for it, or post it by hand.",
       slides_no_network: "No connected network is ticked for slides, so this post was not published. Choose one here, or tick it in Settings.",
@@ -124,6 +127,7 @@ export const SOCIAL_READY_COPY: Record<Locale, SocialReadyCopy> = {
     },
     newNetworks: "Novedad: los vídeos también pueden ir a Threads y Bluesky. Márcalos para usarlos.",
     pick: "Elige al menos una red para esta publicación.",
+    checkAccount: "{platform} rechazó las 3 últimas publicaciones sin decir por qué, así que la publicación automática está en pausa. Abre tu cuenta en {platform}, comprueba que todo esté en orden y vuelve a activar aquí la publicación automática.",
     notes: {
       slides_no_tiktok: "RepGet ya no envía diapositivas a TikTok, por eso esta publicación no se publicó. Elige otra red para ella o publícala a mano.",
       slides_no_network: "No hay ninguna red conectada marcada para diapositivas, por eso esta publicación no se publicó. Elige una aquí o márcala en Ajustes.",
@@ -166,6 +170,7 @@ export const SOCIAL_READY_COPY: Record<Locale, SocialReadyCopy> = {
     },
     newNetworks: "Nouveau : les vidéos peuvent aussi aller sur Threads et Bluesky. Cochez-les pour les utiliser.",
     pick: "Choisissez au moins un réseau pour cette publication.",
+    checkAccount: "{platform} a refusé les 3 dernières publications sans dire pourquoi : la publication automatique est donc en pause. Ouvrez votre compte sur {platform}, vérifiez que tout est en ordre, puis réactivez ici la publication automatique.",
     notes: {
       slides_no_tiktok: "RepGet n'envoie plus de diapositives sur TikTok : cette publication n'a donc pas été publiée. Choisissez un autre réseau ou publiez-la à la main.",
       slides_no_network: "Aucun réseau connecté n'est coché pour les diapositives : cette publication n'a donc pas été publiée. Choisissez-en un ici ou cochez-le dans les Paramètres.",
@@ -208,6 +213,7 @@ export const SOCIAL_READY_COPY: Record<Locale, SocialReadyCopy> = {
     },
     newNetworks: "Novità: i video possono andare anche su Threads e Bluesky. Selezionali per usarli.",
     pick: "Scegli almeno una rete per questo post.",
+    checkAccount: "{platform} ha rifiutato gli ultimi 3 post senza dire perché, quindi la pubblicazione automatica è in pausa. Apri il tuo account su {platform}, controlla che sia tutto a posto e poi riattiva qui la pubblicazione automatica.",
     notes: {
       slides_no_tiktok: "RepGet non invia più slide a TikTok, quindi questo post non è stato pubblicato. Scegli un'altra rete o pubblicalo a mano.",
       slides_no_network: "Nessuna rete collegata è selezionata per le slide, quindi questo post non è stato pubblicato. Scegline una qui o selezionala nelle Impostazioni.",
@@ -250,6 +256,7 @@ export const SOCIAL_READY_COPY: Record<Locale, SocialReadyCopy> = {
     },
     newNetworks: "Neu: Videos können auch an Threads und Bluesky gehen. Wähle sie aus, um sie zu nutzen.",
     pick: "Wähle mindestens ein Netzwerk für diesen Beitrag.",
+    checkAccount: "{platform} hat die letzten 3 Beiträge ohne Angabe von Gründen abgelehnt, deshalb ist die automatische Veröffentlichung pausiert. Öffne dein Konto bei {platform}, prüfe, ob alles in Ordnung ist, und schalte die automatische Veröffentlichung hier wieder ein.",
     notes: {
       slides_no_tiktok: "RepGet sendet keine Folien mehr an TikTok, daher wurde dieser Beitrag nicht veröffentlicht. Wähle ein anderes Netzwerk dafür oder poste ihn von Hand.",
       slides_no_network: "Für Folien ist kein verbundenes Netzwerk ausgewählt, daher wurde dieser Beitrag nicht veröffentlicht. Wähle hier eines oder in den Einstellungen.",
@@ -292,6 +299,7 @@ export const SOCIAL_READY_COPY: Record<Locale, SocialReadyCopy> = {
     },
     newNetworks: "Nou: videoclipurile pot merge și pe Threads și Bluesky. Bifează-le ca să le folosești.",
     pick: "Alege cel puțin o rețea pentru această postare.",
+    checkAccount: "{platform} a refuzat ultimele 3 postări fără să spună de ce, așa că postarea automată este în pauză. Deschide-ți contul pe {platform}, verifică dacă totul este în regulă și apoi repornește aici postarea automată.",
     notes: {
       slides_no_tiktok: "RepGet nu mai trimite slide-uri pe TikTok, așa că această postare nu a fost publicată. Alege altă rețea pentru ea sau posteaz-o manual.",
       slides_no_network: "Nicio rețea conectată nu este bifată pentru slide-uri, așa că această postare nu a fost publicată. Alege una aici sau bifeaz-o în Setări.",

@@ -160,6 +160,7 @@ export function SocialPanel(props: {
         priceLabel={props.priceLabel}
         notice={props.notice}
         onSettings={() => setManage(true)}
+        formats={props.formats}
         locale={locale}
         t={t}
         copy={copy}
@@ -302,6 +303,7 @@ export function SocialPanel(props: {
         platforms={props.platforms}
         manualOnly={props.manualOnly}
         boards={props.boards}
+        formats={props.formats}
         canEdit={canEdit}
         pending={pending}
         run={run}

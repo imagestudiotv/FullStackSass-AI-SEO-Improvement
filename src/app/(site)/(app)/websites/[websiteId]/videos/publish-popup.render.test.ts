@@ -274,6 +274,16 @@ describe("what is ticked under Auto publish", () => {
     expect(html).toContain(SOCIAL_READY_COPY.en.pick);
   });
 
+  it("with the switch off, as before: every connected network when none of the chosen ones can be used", () => {
+    const off = { x: { available: false, reason: "disabled" }, instagramAudio: { available: false, reason: "not_configured" }, linkedin: { connected: false, target: null }, formats: { formatsV2: false, pinterestAlt: false } };
+    const html = auto({ accounts: [account("facebook"), account("youtube")], settings: { platforms: ["instagram"], slidePlatforms: [], pinBoard: null, priorityTopics: null }, publishing: off });
+    expect(ticked(html)).toEqual(["Facebook", "YouTube Shorts"]);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Publish now/);
+    expect(html).not.toContain(SOCIAL_READY_COPY.en.pick);
+    const slides = auto({ idea: { ...carousel, platforms: [] }, accounts: [account("facebook")], settings: { platforms: ["instagram"], slidePlatforms: [], pinBoard: null, priorityTopics: null }, publishing: off });
+    expect(ticked(slides)).toEqual(["Facebook"]);
+  });
+
   it("Pinterest alone when the Pin is published from its tab", () => {
     const html = auto({ only: "pinterest", accounts: [account("instagram"), account("pinterest", { board: "Social" })], settings: { platforms: ["instagram"], slidePlatforms: [], pinBoard: null, priorityTopics: null }, pin: pin({ connected: true, board: "Social" }) });
     expect(ticked(html)).toEqual(["Pinterest"]);

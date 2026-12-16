@@ -835,7 +835,10 @@ export function AutoPane(props: PaneProps & { pin: PinState; only: VideoPlatform
     const sent = Object.keys(idea.destinations).length > 0;
     const wanted: readonly string[] =
       idea.platforms.length > 0 && (sent || !slides) ? idea.platforms : chosenFor(slides ? "carousel" : "reel", props.settings, formats.formatsV2);
-    return usable.filter((platform) => wanted.includes(platform) && !already.includes(platform));
+    const open = usable.filter((platform) => !already.includes(platform));
+    const picked = open.filter((platform) => wanted.includes(platform));
+    // With the switch off, as before: every connected one when none of the chosen ones can be used.
+    return picked.length > 0 || formats.formatsV2 ? picked : open;
   });
   const [at, setAt] = useState("");
   const send = chosen.filter((platform) => usable.includes(platform as VideoPlatform) && !already.includes(platform));
@@ -909,7 +912,7 @@ export function AutoPane(props: PaneProps & { pin: PinState; only: VideoPlatform
             );
           })}
         </div>
-        {send.length === 0 && usable.some((platform) => !already.includes(platform)) ? (
+        {formats.formatsV2 && send.length === 0 && usable.some((platform) => !already.includes(platform)) ? (
           <p className="text-xs font-medium text-amber-700 dark:text-amber-400">{ready.pick}</p>
         ) : null}
         {blocked.size > 0 ? (
