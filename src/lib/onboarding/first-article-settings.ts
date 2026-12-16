@@ -7,26 +7,31 @@ import type { Executor } from "@/lib/db/types";
 /**
  * "First article in minutes" (Daniel, 2026-12-02: "We have new website
  * subscribed today, but after hours of waiting there is no article in
- * Partner Network - we want article ready in minutes"). Two switches, both ON
- * unless switched off:
+ * Partner Network - we want article ready in minutes"). Two switches:
  *
- *   auto_free     A new website starts the Free plan by itself when its
+ *   auto_free     ON unless switched off. A new website starts the Free plan by itself when its
  *                 analysis finishes, unless it already has a plan, a trial or
  *                 a checkout under way (lib/plans/auto-free.ts). Until then a
  *                 customer who stopped at the plan step had nothing written
  *                 (seven websites between 11 Nov and 1 Dec).
- *   auto_release  A website's FIRST article that passes every automatic check
- *                 is approved by RepGet itself and goes out at once, instead
- *                 of waiting in the team's review queue (lib/articles/
- *                 first-article-release.ts). One that fails a check is held and
- *                 the team is emailed at once, as before. 30 Nov: written in
- *                 two minutes, held seven hours for a person.
+ *   auto_release  OFF unless an administrator switches it on (Daniel,
+ *                 2026-12-15, for the third time: "We want all manual
+ *                 reviewing for now, don't auto approve. All articles passes
+ *                 the Partner Network review"). It was on by default from 2
+ *                 to 16 Dec, so it kept approving although nobody had switched
+ *                 it on. On, a website's FIRST article that passes every
+ *                 automatic check is approved by RepGet itself (lib/articles/
+ *                 first-article-release.ts). Off, every article waits for a
+ *                 person; the team is emailed as soon as one is written
+ *                 (lib/articles/team-notify.ts).
  *
  * WHERE: Admin -> Websites, "First article" (credit_settings rows
  * first_article:auto_free and first_article:auto_release, 1 = on, 0 = off).
- * Without a row, the environment decides (FIRST_ARTICLE_AUTO_FREE,
- * FIRST_ARTICLE_AUTO_RELEASE = "off" to switch off), else ON. No migration:
- * credit_settings already holds the admin's other no-deploy settings.
+ * Without a row, the environment can switch auto_free off
+ * (FIRST_ARTICLE_AUTO_FREE = "off"); auto_release is off whatever the
+ * environment says, so only a saved row - a person's choice - can approve
+ * articles without a person. No migration: credit_settings already holds the
+ * admin's other no-deploy settings.
  */
 
 export type FirstArticleSetting = "auto_free" | "auto_release";
@@ -35,20 +40,16 @@ export const FIRST_ARTICLE_SETTINGS: readonly FirstArticleSetting[] = ["auto_fre
 
 export const firstArticleSettingKey = (setting: FirstArticleSetting) => `first_article:${setting}`;
 
-const ENV_NAME: Record<FirstArticleSetting, string> = {
-  auto_free: "FIRST_ARTICLE_AUTO_FREE",
-  auto_release: "FIRST_ARTICLE_AUTO_RELEASE",
-};
-
 type Env = Record<string, string | undefined>;
 
-/** The value without an admin row: the environment's "off", else on. */
+/** The value without an admin row: auto_release is off; auto_free is on unless the environment says "off". */
 export function envDefault(setting: FirstArticleSetting, env: Env = process.env): boolean {
-  const raw = env[ENV_NAME[setting]]?.trim().toLowerCase();
+  if (setting === "auto_release") return false;
+  const raw = env.FIRST_ARTICLE_AUTO_FREE?.trim().toLowerCase();
   return !(raw === "off" || raw === "0" || raw === "false");
 }
 
-/** A stored row wins; without one, the environment; else on. */
+/** A stored row wins; without one, the default (envDefault). */
 export function resolveSetting(setting: FirstArticleSetting, stored: number | undefined, env: Env = process.env): boolean {
   if (stored !== undefined) return stored > 0;
   return envDefault(setting, env);

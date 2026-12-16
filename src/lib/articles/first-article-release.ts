@@ -14,8 +14,10 @@ import { firstArticleSettingOn } from "@/lib/onboarding/first-article-settings";
 
 /**
  * A new customer's FIRST article, released by RepGet when every automatic
- * check passed (owner, 2026-12-02; setting auto_release in lib/onboarding/
- * first-article-settings.ts, on unless switched off).
+ * check passed - ONLY while an administrator has switched that on (setting
+ * auto_release in lib/onboarding/first-article-settings.ts). Off by default
+ * since 2026-12-16 (Daniel: "We want all manual reviewing for now, don't
+ * auto approve"); built 2026-12-02, when it was on by default.
  *
  * WHY. A website taking part in the Partner Network has every new draft held
  * for the RepGet team (lib/articles/review.ts), the first one included. On

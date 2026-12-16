@@ -17,8 +17,8 @@ const ROWS: { setting: FirstArticleSetting; label: string; help: string }[] = [
   },
   {
     setting: "auto_release",
-    label: "Release first articles that pass every check",
-    help: "A new customer's first article held for the team goes out at once when no automatic check flagged it (sources, format). One that fails a check stays held and the team is emailed straight away with what failed.",
+    label: "Approve first articles automatically",
+    help: "Off: every article waits for a person, and the team is emailed as soon as one is written. On: a new customer's first article that no automatic check flagged (sources, format) is approved by RepGet and goes out without anyone reading it.",
   },
 ];
 
