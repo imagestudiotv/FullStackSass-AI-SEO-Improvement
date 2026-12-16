@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, desc, eq, gt, lt, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubFollows, clubPosts, clubPostUpvotes, clubProfiles, clubProfileStats, clubProfileUpvotes, clubRpEvents } from "@/lib/db/schema";
+import { clubFollows, clubProfiles, clubProfileStats, clubProfileUpvotes, clubRpEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 import { siteUrl } from "@/lib/site-url";
 
@@ -16,7 +16,7 @@ import { currentMembership } from "./memberships";
 import { profileLinkFollowed, type DofollowSource } from "./links";
 import { listedProfileSql } from "./listing";
 import { allPayMethods, type PayMethods } from "./pay-prices";
-import { card, cardColumns, isMissingClubSchema, type ClubCard } from "./profiles";
+import { isMissingClubSchema } from "./profiles";
 import { NOT_PRO, proState } from "./pro";
 import { referralCounts } from "./referrals";
 import { brandRankingRows, proPanelState, type ProPanelState, type RankedBrand } from "./shell-rules";
@@ -150,27 +150,5 @@ export async function safeMemberRail(viewer: ClubViewer): Promise<MemberRail | n
   } catch (error) {
     if (!isMissingClubSchema(error)) console.error("[club] the member rail could not be read", error);
     return null;
-  }
-}
-
-const postUpvotesOf = sql<number>`(select count(*)::int from ${clubPostUpvotes} u inner join ${clubPosts} p on p.id = u.post_id where p.profile_id = "club_profiles"."id" and p.removed_at is null and p.deleted_at is null)`;
-
-/**
- * "Explore people & businesses" for visitors (design explorePeoplePanel,
- * communityVotes): the visible profiles with the most upvotes received on
- * their posts. `upvotes` on each card is that count.
- */
-export async function explorePeopleRanking(limit = 3, executor: Executor = db): Promise<ClubCard[]> {
-  try {
-    const rows = await executor
-      .select({ ...cardColumns, postUpvotes: postUpvotesOf })
-      .from(clubProfiles)
-      .where(and(eq(clubProfiles.visibility, "visible"), listedProfileSql))
-      .orderBy(desc(postUpvotesOf), desc(clubProfiles.createdAt))
-      .limit(limit);
-    return rows.map(({ postUpvotes, ...row }) => ({ ...card(row), upvotes: Number(postUpvotes) }));
-  } catch (error) {
-    if (!isMissingClubSchema(error)) console.error("[club] the explore ranking could not be read", error);
-    return [];
   }
 }

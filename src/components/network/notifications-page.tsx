@@ -7,6 +7,7 @@ import type { NotificationView } from "@/lib/club/notifications";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, isClubProductId, PRO_PATH, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { timeAgo } from "@/lib/club/time";
 import type { Locale } from "@/lib/i18n/config";
+import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { SHELL_COPY } from "@/lib/i18n/network-shell";
@@ -44,6 +45,8 @@ const ICONS: Record<NotificationView["kind"], EngageIconName> = {
   collab_request: "handshake",
   collab_confirmed: "handshake",
   weekly_award: "trophy",
+  connection_request: "handshake",
+  connection_accepted: "handshake",
 };
 
 export function notificationWords(item: NotificationView, locale: Locale): { title: string; text: string | null; href: string } {
@@ -109,6 +112,17 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
         text: format(shell.weeklyAwardText, { profile: `@${item.handle}`, amount: formatNumber(RP_AWARDS.weekly.amount, locale) }),
         href: ENGAGE_PATHS.reputation,
       };
+    // The other business's profile: its Connect button answers a request.
+    case "connection_request":
+    case "connection_accepted": {
+      const words = DEC17_NETWORK_COPY[locale].notices;
+      const asked = item.kind === "connection_request";
+      return {
+        title: asked ? words.request : words.accepted,
+        text: format(asked ? words.requestText : words.acceptedText, { name, profile: `@${item.handle}` }),
+        href: profilePath(locale, item.actor?.handle ?? item.handle),
+      };
+    }
   }
 }
 

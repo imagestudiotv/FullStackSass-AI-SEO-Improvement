@@ -1,3 +1,4 @@
+import type { ConnectionMark } from "@/lib/club/connection-rules";
 import type { PostExtras } from "@/lib/club/engage-data";
 import { rpLevel } from "@/lib/club/engage-rules";
 import { profilePath } from "@/lib/club/links";
@@ -21,7 +22,7 @@ import { rankCopy, type RankCopy } from "./rank-copy";
 export type PostEngageCopy = { comments: CommentsCopy; polls: PollCopy; rank: RankCopy; save: { save: string; saved: string } };
 
 /** `open`: the post's discussion page (the thread shows, the text is whole); `views`: its impressions. */
-export type PostEngageProps = { comments: CommentItem[]; poll: PollView | null; rp: number; saved: boolean; open: boolean; views: number; copy: PostEngageCopy };
+export type PostEngageProps = { comments: CommentItem[]; poll: PollView | null; rp: number; saved: boolean; open: boolean; views: number; /** How the viewer's business stands to the author (an introduction's Connect). */ connection?: ConnectionMark | null; copy: PostEngageCopy };
 
 export function postEngageCopy(locale: Locale): PostEngageCopy {
   const copy = ENGAGE_COPY[locale];
@@ -54,6 +55,7 @@ export function postEngageProps(post: { id: string; author: { id: string } }, ex
     saved: extras.saved.has(post.id),
     open,
     views: extras.views?.get(post.id) ?? 0,
+    connection: extras.connections?.get(post.author.id) ?? null,
     copy,
   };
 }

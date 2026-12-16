@@ -9,16 +9,18 @@ import { isVideoStorageConfigured, signedPostVideo, videoFilePath } from "@/lib/
 
 import { onPostPublished } from "./engage-hooks";
 import { createPost, hidePost, postImageUrls, reportPost, updatePost, type EditError, type PostError } from "./feed";
+import { createKindPost, updateKindPost, type KindPostError } from "./kind-posts";
 import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, type PollError } from "./polls";
 import { videoFolder } from "./post-files";
 import { postImageLimit } from "./post-images";
+import type { KindInput } from "./post-kinds";
 import { cleanPostImages, editedImagesAllowed, mediaProblem, NETWORK_POST_MAX_IMAGES, pollDraftValid, REPORT_REASONS, type ComposeMode, type PostImage } from "./post-rules";
 import { cleanVideoSize, type VideoSize } from "./post-video";
 
 /**
  * The feed's calls from the browser (the composer modal, the post "..."
- * menu): publish a text / photo / video / background / poll post, edit one,
+ * menu): publish a post of any of the nine formats, edit one,
  * hide one from one's feed, report one with a reason, and prepare a video
  * upload. Like lib/club/actions.ts, each checks the session and acts only as
  * a profile the member may act as; errors are codes the page words
@@ -85,10 +87,21 @@ export type ComposeInput = {
   videoUrl?: string | null;
   videoName?: string | null;
   pollOptions?: string[];
+  /** How long a new poll is open, in hours (post-kinds.ts POLL_DURATIONS). */
+  pollHours?: number | null;
+  /** An introduction, an opportunity, a launch or a growth story: its own fields (16 Dec 2026); `body` is then not read. */
+  kind?: KindInput | null;
   asProfileId?: string | null;
 };
 
-type ComposeError = PostError | PollError | EditError | "media";
+type ComposeError = PostError | PollError | EditError | KindPostError | "media";
+
+/** The picture of a post with its own fields (an opportunity may have one), checked like any photo; null when it is not theirs. */
+async function kindPicture(user: string, input: ComposeInput): Promise<PostImage[] | null> {
+  if (input.kind?.kind !== "opportunity") return [];
+  const images = cleanPostImages(input.images, 1);
+  return images && (await mediaIsTheirs(user, null, null, images)) ? images : null;
+}
 
 /** Publishes the composer's post (design composeModal "Post"): live at once, as the acting profile. */
 export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: true; id: string } | Fail<ComposeError>> {
@@ -97,10 +110,14 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
   const acting = await actingProfile(id, uuidOrNull(input.asProfileId));
   if (!acting) return { ok: false, error: "no_profile" };
   let result: { ok: true; id: string } | { ok: false; error: ComposeError };
-  if (input.mode === "poll") {
+  if (input.kind) {
+    const images = await kindPicture(id, input);
+    if (!images) return { ok: false, error: "media" };
+    result = await createKindPost({ userId: id, profileId: acting.id, post: input.kind, images });
+  } else if (input.mode === "poll") {
     const options = Array.isArray(input.pollOptions) ? input.pollOptions.slice(0, 12).map(String) : [];
     if (!pollDraftValid(String(input.body ?? ""), options)) return { ok: false, error: "options" };
-    result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options });
+    result = await createPollPost({ userId: id, profileId: acting.id, question: String(input.body ?? ""), options, hours: Number(input.pollHours) || null });
   } else {
     const background = input.mode === "background" ? (input.background ?? null) : null;
     const images = await postImagesOf(input);
@@ -125,6 +142,13 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
   const id = await userId();
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
+  if (input.kind) {
+    const pictures = await kindPicture(id, input);
+    if (!pictures) return { ok: false, error: "media" };
+    const saved = await updateKindPost({ userId: id, postId: String(postId), post: input.kind, images: pictures });
+    if (saved.ok) revalidatePath("/network", "layout");
+    return saved;
+  }
   const background = input.mode === "background" ? (input.background ?? null) : null;
   const images = await postImagesOf(input, String(postId));
   if (images === null) return { ok: false, error: "media" };

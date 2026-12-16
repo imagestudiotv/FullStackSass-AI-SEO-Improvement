@@ -85,6 +85,12 @@ export type AdminAction =
   | "club.promotion_cancelled"
   | "club.promo_credits_granted"
   | "club.editorial_award_granted"
+  // "Business of the week" (Admin -> Growth Club, 16 Dec 2026).
+  | "club.weekly_business_chosen"
+  | "club.weekly_business_cleared"
+  // Business Discovery: members' collections (lib/admin/growth-club-collections.ts).
+  | "club.collection_removed"
+  | "club.collection_restored"
   // Network wave 2 (engagement): comment moderation.
   | "club.comment_removed"
   | "club.comment_restored"
@@ -125,6 +131,7 @@ export type AdminAction =
   /* Image Studio's case study: figures, dates and monthly updates (lib/admin/image-studio-story.ts). */
   | "success_story.image_studio_saved"
   | "success_story.image_studio_text_saved"
+  | "success_story.image_studio_report_saved"
   | "success_story.update_created"
   | "success_story.update_saved"
   | "success_story.update_deleted"

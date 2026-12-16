@@ -22,6 +22,14 @@ export function profileType(profile: { pro: boolean }): ProfileType {
   return profile.pro ? "business" : "website";
 }
 
+/** The directory's filter (16 Dec 2026 design: All profiles, Network businesses, Website listings), in the address as ?type=. */
+export const LISTING_TYPES = ["all", "business", "web"] as const;
+export type ListingType = (typeof LISTING_TYPES)[number];
+
+export function readListingType(value: unknown): ListingType {
+  return (LISTING_TYPES as readonly unknown[]).includes(value) ? (value as ListingType) : "all";
+}
+
 /**
  * The website link spotlight (the design's activeLinkSpotlight /
  * websiteLink): a dofollow link that comes from the Network badge

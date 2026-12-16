@@ -40,7 +40,7 @@ export function stripLocale(pathname: string): string {
 
 /**
  * Which menu item a Network address lights (design activeNav). The keys are
- * the menu's: feed, explore, trending, profile, edit, reputation, saved,
+ * the menu's: feed, explore, meet, opportunities, search, rankings, discovery, trending, profile, edit, reputation, saved,
  * messages, notifications, analytics, promote, verify, credits. Pages
  * reached from another item light that item (challenges -> reputation,
  * link -> verify, pro and showcase -> none: they are reached from the Pro panel).
@@ -50,6 +50,9 @@ export function activeMenuKey(pathname: string, ownHandle: string | null = null)
   if (path === "/network") return "feed";
   if (path === "/network/explore") return "explore";
   if (path === "/network/trending") return "trending";
+  // The redesign's screens light their own item (Business Discovery has none: it is reached from a side box).
+  const screen = path.match(/^\/network\/(meet|opportunities|search|rankings|discovery)$/);
+  if (screen) return screen[1];
   if (path === "/network/profile") return "edit";
   if (ownHandle && (path === `/@${ownHandle}` || path === `/network/u/${ownHandle}`)) return "profile";
   const direct: Record<string, string> = {
@@ -87,12 +90,13 @@ export function bellBadge(count: number): string | null {
 
 /**
  * Where an old or retired Network address goes: settings -> the feed,
- * leaderboard / opportunities / launches -> Explore. Null: it stays.
+ * leaderboard / launches -> Explore. Null: it stays. (/network/opportunities
+ * is a page again since the redesign of 16 Dec 2026.)
  * (/network/credits stays: the promo wallet is separate - Daniel.)
  */
 export function canonicalNetworkPath(path: string): string | null {
   if (path === "/network/settings" || path.startsWith("/network/settings/")) return "/network";
-  if (/^\/network\/(leaderboard|opportunities|launches)(?:\/|$)/.test(path)) return "/network/explore";
+  if (/^\/network\/(leaderboard|launches)(?:\/|$)/.test(path)) return "/network/explore";
   return null;
 }
 

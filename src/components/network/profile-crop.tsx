@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState, useTransition, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 
 import { repositionProfileImageAction, resetProfileImageAction } from "@/lib/club/profile-actions";
-import { clampCrop, CROP_ASPECT, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, phoneBand, PROFILE_SOURCE_MAX_WIDTH, roundCrop, zoomCrop, type CropKind, type CropRect, type ReframeSource } from "@/lib/club/profile-crop";
+import { clampCrop, CROP_ASPECT, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, PROFILE_SOURCE_MAX_WIDTH, roundCrop, shownBand, zoomCrop, type CropKind, type CropRect, type ReframeSource } from "@/lib/club/profile-crop";
 import type { Dec12NetworkCopy } from "@/lib/i18n/dec12-s3";
 
 import { Icon } from "./icon";
@@ -114,7 +114,7 @@ export function CropEditor({
   const helpId = useId();
   const zoom = cropZoom(crop, width, height, aspect);
   const setZoom = (value: number) => setCrop((current) => zoomCrop(current, value, width, height, aspect));
-  const band = phoneBand(aspect);
+  const band = shownBand(aspect);
 
   const onPointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (busy || !frame.current) return;
@@ -177,8 +177,8 @@ export function CropEditor({
           }}
         />
         {kind === "cover" ? (
-          <span className="rgn-crop-phone" style={{ left: `${band.left * 100}%`, width: `${band.width * 100}%` }} aria-hidden="true">
-            <span>{copy.phone}</span>
+          <span className="rgn-crop-shown" style={{ top: `${band.top * 100}%`, height: `${band.height * 100}%` }} aria-hidden="true">
+            <span>{copy.shown}</span>
           </span>
         ) : null}
       </div>

@@ -365,6 +365,13 @@ describe("the header's menus", () => {
     expect(html).toMatch(/<a aria-current="page" href="\/es\/pricing"|<a href="\/es\/pricing" aria-current="page"/);
   });
 
+  it.each(["/it/network", "/it/network/rankings", "/it/@brightframe", "/it/network/u/brightframe", "/it/post/1"])("marks the Network on %s", (pathname) => {
+    nav.pathname = pathname;
+    const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));
+    const current = [...html.matchAll(/<a\s[^>]*aria-current="page"[^>]*>/g)].map(([tag]) => /href="([^"]+)"/.exec(tag)?.[1]);
+    expect(new Set(current)).toEqual(new Set(["/it/network"]));
+  });
+
   it("the phone menu is a closed disclosure with both menus as <details>, the pages and Sign in", () => {
     nav.pathname = "/it";
     const html = renderToStaticMarkup(createElement(MarketingNav, { chrome }));

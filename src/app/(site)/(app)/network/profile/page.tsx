@@ -17,6 +17,8 @@ import { getContacts } from "@/lib/club/showcase";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
 import { storedImagePath } from "@/lib/images/storage";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { NETWORK_PROFILE_DEC17_COPY } from "@/lib/i18n/dec17-network-profile";
+import { NETWORK_SEARCH_COPY } from "@/lib/i18n/dec17-network-search";
 import { NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 import { siteUrl } from "@/lib/site-url";
@@ -147,6 +149,7 @@ export default async function NetworkProfileEditPage({ searchParams }: Props) {
                   logoSource: reframeSource(profile.id, { shown: profile.logoUrl, kept: media.logoSourceUrl, crop: media.logoCrop }, storedImagePath),
                   coverSource: reframeSource(profile.id, { shown: media.coverUrl, kept: media.coverSourceUrl, crop: media.coverCrop }, storedImagePath),
                 }}
+                openTo={{ values: media.openTo ?? [], ...NETWORK_PROFILE_DEC17_COPY[locale].openTo, options: NETWORK_SEARCH_COPY[locale].intents }}
                 extra={DEC12_NETWORK_COPY[locale]}
                 copy={{
                   ...PROFILE_COPY[locale].edit,

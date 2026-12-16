@@ -135,6 +135,12 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/network/explore",
   // design trendingPage: every topic and the most upvoted discussions (components/network/trending-page.tsx).
   "/network/trending",
+  // The redesign's screens (16 Dec 2026; lib/club/network-screens.ts).
+  "/network/meet",
+  "/network/opportunities",
+  "/network/search",
+  "/network/rankings",
+  "/network/discovery",
   "/affiliate",
   // The cash partner program (lib/partners/presentation/copy.ts).
   "/partners",

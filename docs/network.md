@@ -103,6 +103,11 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | `email-copy.ts` | their words in six languages, merged into `LIFECYCLE_COPY` |
 | `hide-token.ts` | signed one-click "hide my profile" token (HMAC, purpose-prefixed, per workspace) |
 | `actions.ts` | `"use server"` actions the pages call (upvote, follow, post, report, message, edit, hide/show, hide-by-token) |
+| `business-connections.ts`, `connection-rules.ts`, `connection-actions.ts` | business connections: ask, accept, decline, end (16 Dec 2026, migration 0125) |
+| `meet.ts`, `meet-rules.ts`, `meet-actions.ts` | Meet Businesses: visible, listed businesses in an order that stays the same for a UTC day, 20 at a time, never the member's own |
+| `passport.ts` | `passportSvg`: the business passport a profile downloads (pure) |
+| `rankings.ts`, `weekly-picks.ts` | reputation earned this month or in all by Network businesses, the website listings after them, the side boxes; Business of the week, chosen in Admin |
+| `network-screens.ts`, `screen-index.ts` | which of the redesign's screens are finished (menu, side boxes, sitemap), and when one may be indexed |
 | `viewer.ts` | the signed-in viewer's state for a page (`loadViewer`: owned profiles, acting profile, unread; `viewerMarks`: upvoted/following/own ids) |
 
 UI: `src/components/network/` - `network.css` (the design's CSS, generated and scoped under `.rgn`),
@@ -124,10 +129,13 @@ Public (marketing roots, all 6 languages, `force-dynamic`, nonce CSP via `src/pr
 | address | page | notes |
 | --- | --- | --- |
 | `/network`, `/<l>/network` | feed (the design's landing) | composer, posts, AdSense every 5 posts, right rail, left join panel for visitors |
-| `/network/explore`, `/<l>/network/explore` | directory | Image Studio pinned, then Business, then Website, each by reputation; `?q=` search, `?category=` filter; AdSense in-list; the "Invite a business" banner (`invite-banner.tsx`, `?invite=1` opens its dialog); an administrator's X per card |
+| `/network/explore`, `/<l>/network/explore` | directory | Image Studio pinned, then Business, then Website, each by reputation; `?q=` search, `?type=` (`business` / `web`) and `?category=` filters; AdSense in-list; an administrator's X per card; the cards are `directory-cards.tsx`, shared with the feed |
+| `/network/meet`, `/<l>/network/meet` | Meet Businesses | one business at a time (`meet-deck.tsx`): Previous, Message, Follow, Save, Skip, Next and the arrow keys; `?type=` as in the directory |
 | `/@<handle>`, `/<l>/@<handle>` | public profile | **rewrite** (next.config.ts `beforeFiles`) to `/network/u/<handle>` - `@` folders are parallel-route slots. Falls back to the old customer-story showcase when only a Customer Stories profile has that slug |
 | `/network/hide/<token>` | one-click hide page | GET shows a button (mail scanners must not hide anything); the POST hides every profile of the workspace |
 | `/network/signed-out?to=<page>` | route handler | a public Network page reached with a dead session cookie: clears the Better Auth cookies, sets `rgn_public` (60 s: the proxy does not rewrite meanwhile) and returns to the public page (`lib/club/member-view.ts`) |
+| `/network?filter=` | the feed's buttons | `businesses` (with `?q=` and `?type=`), `opportunity`, `growth` or `poll`, with the same sort, topic, paging and ads; the sponsored placement and the businesses' carousel only in the whole feed; `?compose=<format>` opens the post window (`lib/club/compose-fields.ts`) |
+| `/network/opportunities`, `/<l>/network/opportunities` | Business Opportunities | open opportunities (posts of kind `opportunity`, `lib/club/opportunities.ts`): `?category=`, `?q=`, `?view=saved` / `mine` for a member, `?limit=`; "For You" puts what fits the member's profile first (the rule is in that file), a visitor sees the newest; answers are messages with the post attached; `?compose=opportunity` opens the post window |
 
 Redirects (permanent, all languages, `lib/seo/network-routes.ts` `networkRedirects`; rewrites `networkRewrites`):
 `/discover` -> `/network/explore`, `/discover/<slug>` -> `/@<slug>`. The backfill gives a website
@@ -463,3 +471,48 @@ as `club.comment_removed` / `club.comment_restored`.
 Not built (no data source yet): achievements for profile views, website clicks, profile feedback,
 collaborations and the weekly editorial award; the design's demo buttons; the credits wallet card
 (monetisation); post editing (posts cannot be edited, so a poll never changes after a vote).
+
+## The redesign (16 Dec 2026)
+
+Migration `drizzle/0125_network_dec17.sql` (additive), tables in `src/lib/db/club-redesign-tables.ts`.
+Styles: `network-dec17.css` (tokens `--n17-*` and shared classes, loaded by the shell) and one file per
+screen. Words: `src/lib/i18n/dec17-network*.ts`, 6 languages. Pages use `ScreenFrame`
+(`screen-page.tsx`): the menu, the side columns, the page head. A screen is linked and may be indexed
+only when `network-screens.ts` says it is finished and `screen-index.ts` finds something real on it.
+
+| table / column | what |
+| --- | --- |
+| `club_posts.kind`, `.title`, `.details` | a post, or an introduction, opportunity, launch, growth story or poll (`post-kinds.ts`) |
+| `club_opportunities` | an opportunity's category, place, design and whether it is open |
+| `club_connections` | one row per pair of businesses: pending, accepted or declined |
+| `club_weekly_picks` | Business of the week, by week (Monday, UTC); chosen in Admin |
+| `club_collections`, `club_collection_items` | a member's named lists of businesses, public or private |
+| `club_profiles.open_to` | what the business is open to (`OPEN_TO_KEYS`); written by Edit profile, and added to by a published introduction (`profiles.ts` `addProfileOpenTo`); read by matching and the search |
+
+| address (public, 6 languages) | page | code |
+| --- | --- | --- |
+| `/network/meet` | one business at a time | `meet-page.tsx`, `meet-deck.tsx`, `lib/club/meet.ts` |
+| `/network/explore` | the directory | `explore-page.tsx`, `directory-cards.tsx` (also the search's Businesses tab and the feed's "Explore businesses") |
+| `/network/opportunities` | Business Opportunities: categories, search, "Saved" and "Yours" for a member | `opportunities-page.tsx`, `opportunity-cards.tsx` (also the search's Opportunities tab), `lib/club/opportunities.ts` |
+| `/network/rankings` | reputation earned this month or in all (`?period=all`), "Trending" = the last 7 days (`?tab=trending`) or the last 30 (`&period=30`), both rolling | `rankings-page.tsx`, `lib/club/rankings.ts` |
+| `/network/search` | one search over businesses, posts, opportunities, stories, polls and products (`?q`, `?type`, filters); "/" opens it, on phones also the magnifier beside "Menu"; a profile opened from it says "Back to search" (`search-return.ts`); never indexed; a limit per visitor (`search-limit.ts`) | `search-page.tsx`, `search-workspace.tsx`, `lib/club/network-search.ts` |
+| `/network/discovery` | Business of the week, Business Match, collections, connections | `discovery-page.tsx`, `lib/club/matching.ts`, `collections.ts`, `business-connections.ts` |
+| `/@<handle>` | the dark Business Passport header, its download, Business in focus with Connect | `profile-page.tsx`, `passport-button.tsx`, `profile-focus.tsx` |
+
+**Business Match** (`matching-rules.ts`, pure): categories whose fields complement each other, the same
+"open to" (never "new clients" alone), the same country and website language; the page states the
+reasons. No AI. **Rankings** use `club_rp_events` only. Podium and positions are for Network businesses that earned
+something in the period; every website listing follows them with "—", by its points (`rankings.ts` `listingsAfterRanking`),
+within the same "Show more" pages.
+
+**The post window** (`composer.tsx`, `compose-modal.tsx`, `compose-form.tsx`, `compose-preview.tsx`): nine
+formats beside a live preview, opened by the composer's tools, `?compose=<format>` or `compose-open.tsx`;
+the fields and their checks are in `compose-fields.ts` and `post-kinds.ts`. The kinds with fields of their
+own are saved by `kind-posts.ts` and drawn by `post-feature.tsx`, the same card in the feed, on the post's
+page and in the preview. A growth story's numbers are the member's own and say so. An answer to an
+opportunity is a private message with the post attached (`opportunities.ts` `respondToOpportunity`).
+Opportunities start empty: none are made up.
+
+**Admin** -> Growth Club: Business of the week (`weekly-picks.ts`), reported and newest collections with
+remove and restore (`lib/admin/growth-club-collections.ts`). Saved collections are on Business
+Discovery's Collections tab.

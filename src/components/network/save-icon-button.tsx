@@ -8,8 +8,8 @@ import { toggleSaveAction } from "@/lib/club/engage-actions";
 import { EngageIcon } from "./engage-icon";
 import { askToJoin } from "./shell-events";
 
-/** The design's icon-only "Save profile" (aBtn save-profile: .iconbtn, "on" when saved). */
-export function SaveIconButton({ profileId, initialOn, labels, signInHref }: { profileId: string; initialOn: boolean; labels: { save: string; saved: string }; signInHref: string | null }) {
+/** The design's icon-only "Save profile" (aBtn save-profile: .iconbtn, "on" when saved), and the search's "Save opportunity" (a post: `target`). */
+export function SaveIconButton({ profileId, target = "profile", initialOn, labels, signInHref }: { profileId: string; target?: "profile" | "post"; initialOn: boolean; labels: { save: string; saved: string }; signInHref: string | null }) {
   const router = useRouter();
   const [on, setOn] = useState(initialOn);
   const [pending, start] = useTransition();
@@ -24,7 +24,7 @@ export function SaveIconButton({ profileId, initialOn, labels, signInHref }: { p
       onClick={() => {
         if (signInHref) return askToJoin(signInHref);
         start(async () => {
-          const result = await toggleSaveAction("profile", profileId);
+          const result = await toggleSaveAction(target, profileId);
           if (result.ok) setOn(result.on);
           else if (result.error === "signin") router.push("/sign-in");
         });

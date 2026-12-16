@@ -53,10 +53,12 @@
   stroke-linejoin: round;
 }
 
+/* The right column is never narrower than its own words ("Se connecter", "Commencer gratuitement"):
+   a long language moves the middle a little to the left instead of covering its last link. */
 .nav {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(145px, 1fr) auto minmax(190px, 1fr);
+  grid-template-columns: minmax(145px, 1fr) auto minmax(max-content, 1fr);
   align-items: center;
   gap: 22px;
   width: min(1280px, calc(100% - 48px));
@@ -346,7 +348,7 @@
   .nav {
     width: calc(100% - 40px);
     gap: 10px;
-    grid-template-columns: minmax(140px, 1fr) auto minmax(210px, 1fr);
+    grid-template-columns: minmax(140px, 1fr) auto minmax(max-content, 1fr);
   }
   .navlinks {
     gap: 0;
@@ -490,7 +492,12 @@
   .logo {
     width: 116px;
   }
+  .brand,
+  .toggle {
+    flex-shrink: 0;
+  }
   .navright {
+    min-width: 0;
     gap: 4px;
   }
   .theme {
@@ -504,6 +511,10 @@
     gap: 7px;
     padding: 6px 8px 6px 12px;
     font-size: 12px;
+    /* Two lines when the words do not fit beside the logo (French): the menu button stays on the screen. */
+    flex-shrink: 1;
+    min-width: 0;
+    white-space: normal;
   }
   .cta .ico {
     width: 23px;

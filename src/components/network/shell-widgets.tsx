@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { mobileActive, type NetworkModal } from "@/lib/club/shell-rules";
 
 import { Icon } from "./icon";
+import { focusSearch, wantSearchFocus } from "./search-focus";
 import { openNetworkModal } from "./shell-events";
 import { ShellIcon, type ShellIconName } from "./shell-icon";
 
@@ -23,6 +24,24 @@ export function OpenModalButton({ modal, className, children, label }: { modal: 
     <button type="button" className={className} aria-label={label} onClick={() => openNetworkModal(modal)}>
       {children}
     </button>
+  );
+}
+
+/** The magnifier beside the phone's "Menu" button (16 Dec 2026 design .ns-mobile-search): Search Network, its field ready to type in. */
+export function PhoneSearchLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Link
+      className="n17-phone-search"
+      href={href}
+      aria-label={label}
+      onClick={(event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        if (focusSearch()) event.preventDefault();
+        else wantSearchFocus();
+      }}
+    >
+      <Icon name="search" />
+    </Link>
   );
 }
 

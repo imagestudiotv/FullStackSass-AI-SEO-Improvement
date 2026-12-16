@@ -74,14 +74,14 @@ describe("the retired Network addresses", () => {
     expect(canonicalNetworkPath("/network/settings/privacy")).toBe("/network");
     expect(canonicalNetworkPath("/network/leaderboard")).toBe("/network/explore");
     expect(canonicalNetworkPath("/network/launches/today")).toBe("/network/explore");
-    expect(canonicalNetworkPath("/network/opportunitiesx")).toBeNull();
+    expect(canonicalNetworkPath("/network/opportunities")).toBeNull();
     expect(canonicalNetworkPath("/network/credits")).toBeNull();
   });
 
   it("is in next.config's permanent redirects, in every language", () => {
     const redirects = networkRedirects();
     expect(redirects).toContainEqual({ source: "/network/settings/:path*", destination: "/network", permanent: true });
-    expect(redirects).toContainEqual({ source: "/:locale(es|fr|it|de|ro)/network/:section(leaderboard|opportunities|launches)", destination: "/:locale/network/explore", permanent: true });
+    expect(redirects).toContainEqual({ source: "/:locale(es|fr|it|de|ro)/network/:section(leaderboard|launches)", destination: "/:locale/network/explore", permanent: true });
     expect(redirects.some((rule) => rule.source.includes("credits"))).toBe(false);
   });
 });

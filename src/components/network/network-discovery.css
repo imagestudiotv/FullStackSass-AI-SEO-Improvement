@@ -1,0 +1,86 @@
+/*
+ * Business Discovery (16 Dec 2026 design, #discovery .gh-*): the head, the
+ * tabs, Business of the week, Business Match, Collections and Connections.
+ * Loaded by discovery-page.tsx after network-dec17.css, whose tokens it uses.
+ */
+.rgn.rgn .gh-head{margin-bottom:16px}
+.rgn.rgn .gh-head h1{font-size:30px;line-height:1.15;letter-spacing:-1px;margin:0}
+.rgn.rgn .gh-head p{color:var(--muted);margin:4px 0}
+.rgn.rgn .gh-kicker{font-size:10px;font-weight:800;letter-spacing:1.5px;color:var(--n17-link);text-transform:uppercase}
+.rgn.rgn .gh-muted{color:var(--muted);margin:4px 0}
+.rgn.rgn .gh-tabs{display:flex;flex-wrap:wrap;gap:7px;padding:3px 0 14px}
+.rgn.rgn .gh-tabs a,.rgn.rgn .gh-btn,.rgn.rgn .gh-select{border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:650;line-height:1.3}
+.rgn.rgn .gh-tabs a{font-size:14px;line-height:1.5;white-space:nowrap}
+.rgn.rgn .gh-tabs a:hover,.rgn.rgn .gh-btn:hover{border-color:var(--muted)}
+.rgn.rgn .gh-tabs a[aria-current]{background:var(--n17-strong);border-color:var(--n17-strong);color:var(--n17-on-strong)}
+.rgn.rgn .gh-btn.on{background:var(--n17-lit);border-color:var(--n17-orange);color:var(--n17-lit-text)}
+.rgn.rgn .gh-btn.n17-dark{background:var(--n17-strong);border-color:var(--n17-strong);color:var(--n17-on-strong)}
+.rgn.rgn .gh-btn.n17-dark:hover{background:var(--n17-strong-hover)}
+.rgn.rgn .gh-select{max-width:260px;min-width:0;text-overflow:ellipsis}
+.rgn.rgn .gh-panel{padding:20px;margin:0 0 14px}
+.rgn.rgn .gh-panel>h2,.rgn.rgn .gh-row>h2{margin:0 0 8px;font-size:19px;letter-spacing:-.4px;overflow-wrap:anywhere}
+.rgn.rgn .gh-panel h3.gh-list{font-size:14px;margin:18px 0 8px}
+.rgn.rgn .gh-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.rgn.rgn .gh-row>h2{margin:0}
+.rgn.rgn .gh-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.rgn.rgn .gh-text{margin:12px 0 14px;line-height:1.55;overflow-wrap:anywhere}
+.rgn.rgn .gh-note{font-size:12px;line-height:1.5;color:var(--muted);margin:12px 0 0}
+
+/* Business of the week: dark in both themes, as drawn. */
+.rgn.rgn .gh-feature{background:radial-gradient(circle at 100% 0,#483124,#15181e 55%);color:#fff;border-radius:14px;padding:25px;margin-bottom:14px}
+:root.dark .rgn.rgn .gh-feature{box-shadow:inset 0 0 0 1px #ffffff1a}
+.rgn.rgn .gh-feature h2{font-size:28px;line-height:1.2;letter-spacing:-.8px;margin:8px 0;color:#fff}
+.rgn.rgn .gh-feature>p{color:#c7cbd3;margin:12px 0 16px;line-height:1.55;overflow-wrap:anywhere}
+.rgn.rgn .gh-feature .gh-kicker{color:#ffad77}
+.rgn.rgn .gh-feature .gh-btn{background:#ff873f;border-color:#ff873f;color:#15181e}
+.rgn.rgn .gh-feature .gh-btn:hover{background:#ff9a5c}
+
+.rgn.rgn .gh-person{display:flex;align-items:center;gap:12px;margin:12px 0;min-width:0}
+.rgn.rgn .gh-person .avatar{width:48px;height:48px;border-radius:10px}
+.rgn.rgn .gh-person-text{flex:1;min-width:0}
+.rgn.rgn .gh-person strong,.rgn.rgn .gh-person small{display:block;overflow-wrap:anywhere}
+.rgn.rgn .gh-person small{font-size:13px;color:var(--muted)}
+.rgn.rgn .gh-feature .gh-person small{color:#c7cbd3}
+.rgn.rgn .gh-person a:hover strong{text-decoration:underline}
+.rgn.rgn .gh-about{margin:0 0 4px;font-size:13px;line-height:1.55;color:var(--sub);overflow-wrap:anywhere}
+.rgn.rgn .gh-people{list-style:none;margin:0 0 14px;padding:0}
+.rgn.rgn .gh-people li{display:flex;align-items:center;justify-content:space-between;gap:0 10px;flex-wrap:wrap}
+.rgn.rgn .gh-people li+li{border-top:1px solid var(--n17-line)}
+.rgn.rgn .gh-people .gh-person{flex:1 1 220px}
+.rgn.rgn .gh-people .gh-links{margin-bottom:12px}
+
+.rgn.rgn .gh-match-reason{background:var(--n17-soft);padding:12px;border-radius:8px;margin:12px 0;font-size:13px;line-height:1.55}
+.rgn.rgn .gh-match-reason ul{margin:6px 0 0;padding-left:18px;list-style:disc}
+
+.rgn.rgn .gh-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:10px}
+.rgn.rgn .gh-collection{display:flex;flex-direction:column;border:1px solid var(--n17-line);border-radius:12px;overflow:hidden;background:var(--paper);min-width:0}
+.rgn.rgn .gh-art{padding:22px;min-height:110px;margin:0;background:#192d35;color:#fff;font-size:22px;line-height:1.25;font-weight:750;letter-spacing:-.5px;overflow-wrap:anywhere}
+.rgn.rgn .gh-collection:nth-child(2n) .gh-art{background:#efe4d5;color:#44372a}
+.rgn.rgn .gh-inner{flex:1;display:flex;flex-direction:column;padding:14px}
+.rgn.rgn .gh-inner>p{margin:0;overflow-wrap:anywhere}
+.rgn.rgn .gh-by{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:6px;font-size:12px;color:var(--muted)}
+.rgn.rgn .gh-by a:hover{text-decoration:underline}
+.rgn.rgn .gh-inner .gh-links{margin-top:auto;padding-top:8px}
+.rgn.rgn .gh-rest{font-size:12px;color:var(--muted)}
+.rgn.rgn .gh-back{margin-bottom:14px}
+.rgn.rgn .gh-blank{padding:22px 0 6px;text-align:center;color:var(--muted)}
+.rgn.rgn .gh-more{display:flex;justify-content:center;margin-top:14px}
+
+/* The collection windows. */
+.rgn.rgn .gh-label{font-size:12px;font-weight:680;color:var(--sub)}
+.rgn.rgn .gh-chosen{display:flex;align-items:center;gap:10px;border:1px solid var(--n17-line);border-radius:8px;padding:8px 10px}
+.rgn.rgn .gh-chosen strong{flex:1;min-width:0;overflow-wrap:anywhere}
+.rgn.rgn .gh-names{display:grid;gap:2px;max-height:210px;overflow:auto}
+.rgn.rgn .gh-names button{display:flex;align-items:center;gap:10px;width:100%;padding:7px 8px;border:0;border-radius:8px;background:transparent;color:var(--ink);text-align:left}
+.rgn.rgn .gh-names button:hover,.rgn.rgn .gh-names button:focus-visible{background:var(--n17-soft)}
+.rgn.rgn .gh-names strong,.rgn.rgn .gh-names small{display:block}
+.rgn.rgn .gh-names small{color:var(--muted);font-size:12px}
+.rgn.rgn .gh-error{color:#c0342b;font-size:13px;margin:0 0 12px}
+:root.dark .rgn.rgn .gh-error{color:#ff9d94}
+@media(max-width:520px){
+.rgn.rgn .gh-grid{grid-template-columns:minmax(0,1fr)}
+.rgn.rgn .gh-panel{padding:14px}
+.rgn.rgn .gh-feature{padding:18px}
+.rgn.rgn .gh-head h1{font-size:25px}
+.rgn.rgn .gh-select{max-width:100%}
+}

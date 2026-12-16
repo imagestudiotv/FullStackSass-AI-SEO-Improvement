@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { NETWORK_PROFILE_DEC17_COPY } from "@/lib/i18n/dec17-network-profile";
+import { NETWORK_SEARCH_COPY } from "@/lib/i18n/dec17-network-search";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 
@@ -97,6 +99,17 @@ describe("Edit profile's links and pictures (12 Dec 2026)", () => {
     expect(html).toContain("1 left");
     // No old "Label | URL" text box.
     expect(html).not.toContain('id="f-links"');
+  });
+
+  it("ticks what the business is open to, when the page gives it (16 Dec 2026)", () => {
+    expect(renderToStaticMarkup(createElement(ProfileForm, props))).not.toContain("n17-open-to");
+    const openTo = { values: ["partnerships" as const], ...NETWORK_PROFILE_DEC17_COPY.en.openTo, options: NETWORK_SEARCH_COPY.en.intents };
+    const html = renderToStaticMarkup(createElement(ProfileForm, { ...props, openTo }));
+    const part = /<fieldset class="n17-open-to">[\s\S]*?<\/fieldset>/.exec(html)?.[0] ?? "";
+    expect(part).toContain("<legend>Open to</legend>");
+    expect(part.match(/type="checkbox"/g)).toHaveLength(5);
+    expect(part.match(/checked=""/g)).toHaveLength(1);
+    expect(part).toMatch(/checked=""\/><span>Partnerships/);
   });
 
   it("allows 8 on Pro and says when the limit is reached", () => {
