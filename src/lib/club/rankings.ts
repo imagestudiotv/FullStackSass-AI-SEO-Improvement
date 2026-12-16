@@ -11,12 +11,13 @@ import { isMissingClubSchema } from "./profiles";
 
 /**
  * Business rankings from real reputation (club_rp_events, with dates): the
- * points a business earned this month (UTC, from the 1st) or in all, over
- * visible, listed profiles. A business that earned nothing in the period is
- * not in the ranking - no invented points. Ties: profile upvotes, then name.
+ * points a business earned this month (UTC, from the 1st), in the last 7 days
+ * ("Trending") or in all, over visible, listed profiles. A business that
+ * earned nothing in the period is not in the ranking - no invented points.
+ * Ties: profile upvotes, then name.
  */
 
-export type RankingPeriod = "month" | "all";
+export type RankingPeriod = "month" | "week" | "all";
 
 export type RankedBusiness = {
   id: string;
@@ -37,11 +38,16 @@ export function monthStartDay(now: Date): string {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 
+/** The first of the last 7 UTC days, today included, as YYYY-MM-DD. */
+export function weekStartDay(now: Date): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 6)).toISOString().slice(0, 10);
+}
+
 const upvotesOf = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id")`;
 
 function pointsOf(period: RankingPeriod, now: Date) {
-  return period === "month"
-    ? sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id" and e.day >= ${monthStartDay(now)}::date), 0)::int`
+  return period !== "all"
+    ? sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id" and e.day >= ${period === "week" ? weekStartDay(now) : monthStartDay(now)}::date), 0)::int`
     : sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id"), 0)::int`;
 }
 
