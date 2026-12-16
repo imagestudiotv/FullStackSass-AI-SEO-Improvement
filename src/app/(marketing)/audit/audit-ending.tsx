@@ -31,15 +31,18 @@ export function AuditEnding({
   hiddenIssues,
   offer,
   locale,
+  href,
 }: {
   domain: string;
   hiddenIssues: number;
   offer: { price: string | null; trialDays: number };
   locale: Locale;
+  /** Where the trial starts for someone already signed in; without it, sign-up with the website carried. */
+  href?: string;
 }) {
   const t = auditEndingCopy(locale);
   const report = AUDIT_COPY[locale].result;
-  const signUp = signUpWithWebsite(localePath(locale, "/sign-up"), localePath(locale, "/onboarding/website"), domain);
+  const signUp = href ?? signUpWithWebsite(localePath(locale, "/sign-up"), localePath(locale, "/onboarding/website"), domain);
   const pages = (text: string) =>
     text.replaceAll("{pages}", String(ACCOUNT_AUDIT_MAX_PAGES)).replaceAll("{freePages}", String(PUBLIC_AUDIT_MAX_PAGES));
 
