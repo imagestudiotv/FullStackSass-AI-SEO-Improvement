@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, user } from "@/lib/db/auth-tables";
-import { articles, calendarItems, clusters, creditSettings, freePlanAccounts, keywords, notifications, platformControls, publishLogs } from "@/lib/db/schema";
+import { articles, calendarItems, clusters, creditSettings, freePlanAccounts, keywords, notifications, platformControls, publishLogs, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -274,6 +274,24 @@ describe("extendFlowPlan: a website planned before the switch", () => {
     await test.db.delete(calendarItems).where(eq(calendarItems.websiteId, site.websiteId));
     expect(await extendFlowPlan({ websiteId: site.websiteId, organizationId: site.orgId }, now)).toEqual({ status: "skipped", reason: "already_tried" });
     expect(planner.planCalendar).toHaveBeenCalledTimes(1);
+  });
+
+  it("puts what the business sells among the first three, after the topics the customer already sees", async () => {
+    const extend = async (kept: number) => {
+      const { site, now } = await plannedBefore();
+      await test.db.update(websites).set({ industry: "Dental clinic", services: ["Dental implants"], language: "English" }).where(eq(websites.id, site.websiteId));
+      const [cluster] = await test.db.insert(clusters).values({ websiteId: site.websiteId, name: "Implants", pillarKeyword: "dental implants cost" }).returning({ id: clusters.id });
+      await test.db.insert(keywords).values({ websiteId: site.websiteId, term: "dental implants cost", clusterId: cluster.id, priorityScore: 1 });
+      await test.db.update(keywords).set({ priorityScore: 50 }).where(eq(keywords.term, "teeth whitening"));
+      const items = await test.db.select({ id: calendarItems.id }).from(calendarItems).where(eq(calendarItems.websiteId, site.websiteId));
+      for (const item of items.slice(kept)) await test.db.delete(calendarItems).where(eq(calendarItems.id, item.id));
+      planner.planCalendar.mockClear();
+      await extendFlowPlan({ websiteId: site.websiteId, organizationId: site.orgId }, now);
+      return (planner.planCalendar.mock.calls[0][0] as { name: string }[]).map((topic) => topic.name);
+    };
+    expect((await extend(1))[0]).toBe("Implants");
+    // Four planned already: the first three are the customer's plan, and the rest is dealt as before.
+    expect((await extend(4))[0]).toBe("Whitening");
   });
 
   it("does nothing while the switch is off", async () => {

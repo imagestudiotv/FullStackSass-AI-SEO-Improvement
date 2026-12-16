@@ -13,10 +13,12 @@ import { labsMarket } from "@/lib/providers/dataforseo-markets";
 import { MODELS } from "@/lib/ai/client";
 import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
 import { db } from "@/lib/db";
-import { clusters, keywords, websites } from "@/lib/db/schema";
+import { calendarItems, clusters, keywords, websites } from "@/lib/db/schema";
 import { businessFactsFor } from "@/lib/quality/facts";
 import { isQualityV2 } from "@/lib/quality/switch";
-import { planCalendar } from "@/lib/keywords/calendar";
+import { articlesStartedEver } from "@/lib/articles/pace";
+import { planCalendar, type TitleCheck } from "@/lib/keywords/calendar";
+import { keepOffers, LEAD_TOPICS, leadWithOffers, type TermFacts } from "@/lib/keywords/first-topics";
 import { articlesToPlan, keptDates, planSchedule, replaceUnstartedPlan } from "@/lib/keywords/replan";
 import { clusterKeywords } from "@/lib/keywords/cluster";
 import { brandMarks, isBrandSearch } from "@/lib/keywords/brand";
@@ -27,7 +29,7 @@ import { inferSiteType } from "@/lib/keywords/site-type";
 import { foldKeywordVariants, protectedKeywordTerms } from "@/lib/keywords/dedupe";
 import { normalizeTerm } from "@/lib/keywords/variants";
 import { wordIntents } from "@/lib/keywords/intent-words";
-import { businessScope, checkFit, marketRejection, withoutRejected, type FitCheck, type FitItem } from "@/lib/keywords/topic-fit";
+import { businessScope, checkFit, marketRejection, scopeFacts, scopeIsKnown, withoutRejected, type FitCheck, type FitItem } from "@/lib/keywords/topic-fit";
 import {
   isEmptyProfile,
   mergeProfile,
@@ -44,6 +46,7 @@ import {
   type KeywordMetrics,
 } from "@/lib/providers/dataforseo";
 import { checkLimit, PRICING, track, UNLIMITED } from "@/lib/usage";
+import { trackTitleRetry } from "@/lib/keywords/title-retry-cost";
 import { notify } from "@/lib/notifications/create";
 import { coveredTopics } from "@/lib/sites/covered";
 import { withoutCovered } from "@/lib/sites/covered-match";
@@ -669,6 +672,21 @@ export const researchKeywords = inngest.createFunction(
       : null;
     const relevantRows = fitted ? fitted.rows : labelled.rows;
 
+    /*
+      A website's first three articles lead with what the business sells
+      (lib/keywords/first-topics.ts). How many of them are still to come - an
+      article written and deleted since was one of them - and the business to
+      judge by. None left, or a publisher: null, and every step below plans
+      exactly as it did. Asked inside the steps, so a replay reads it again.
+    */
+    const firstArticles = async () => {
+      if (labelled.siteType !== "business") return null;
+      const left = LEAD_TOPICS - (await articlesStartedEver(websiteId));
+      if (left <= 0) return null;
+      const scope = businessScope(profiled, await businessFactsFor(websiteId));
+      return scopeIsKnown(scope) ? { left, scope } : null;
+    };
+
     const stored = await step.run("score-and-store", async () => {
       /*
         A search that names the website - its own name or a namesake's,
@@ -754,7 +772,12 @@ export const researchKeywords = inngest.createFunction(
         Searches for a business by name last: the plan leaves them out, and a
         small allowance (Free's 10) spent on them had nothing left to plan.
       */
-      const selected = [...ranked.filter((k) => k.intent !== "navigational"), ...ranked.filter((k) => k.intent === "navigational")].slice(0, allowance);
+      const inOrder = [...ranked.filter((k) => k.intent !== "navigational"), ...ranked.filter((k) => k.intent === "navigational")];
+      // A small allowance keeps a few terms the business sells: its first articles are planned from them.
+      const first = ranked.length > allowance ? await firstArticles() : null;
+      const selected = first
+        ? keepOffers(inOrder, allowance, LEAD_TOPICS, { scope: first.scope, siteType: labelled.siteType, skip: new Set((fitted?.professional ?? []).map(normalizeTerm)) })
+        : inOrder.slice(0, allowance);
 
       if (selected.length > 0) {
         await db
@@ -874,6 +897,8 @@ export const researchKeywords = inngest.createFunction(
       // The plan's monthly allowance, also in the free trial (lib/usage-shared.ts monthlyLimit).
       const monthly = articles.monthlyLimit ?? articles.limit;
       const target = monthly === UNLIMITED ? 12 : monthly;
+      // For the first articles the same call also names the terms the business sells.
+      const first = await firstArticles();
 
       const result = await spend(() =>
         clusterKeywords(
@@ -883,6 +908,7 @@ export const researchKeywords = inngest.createFunction(
           })),
           target,
           plannerModel,
+          first ? scopeFacts(first.scope) : null,
         ),
       );
 
@@ -1083,14 +1109,39 @@ export const researchKeywords = inngest.createFunction(
         logger.info({ step: "plan-calendar", websiteId, covered: fresh.dropped.length, examples: fresh.dropped.slice(0, 5) }, "Keywords the site already covers were left out of the plan");
       }
 
+      // The website's first articles lead with what it sells; everything after them is dealt as before.
+      const first = await firstArticles();
+      let topics = fresh.clusters;
+      if (first) {
+        const rows = await db
+          .select({ term: keywords.term, intent: keywords.intent, score: keywords.priorityScore, source: keywords.source })
+          .from(keywords)
+          .where(eq(keywords.websiteId, websiteId));
+        const facts: TermFacts = new Map(rows.map((row) => [normalizeTerm(row.term), { intent: row.intent, score: row.score, manual: row.source === "manual" }]));
+        // A topic already written whose article is gone was deleted by the customer: not the next first article.
+        const gone = await db
+          .select({ keyword: calendarItems.targetKeyword })
+          .from(calendarItems)
+          .where(and(eq(calendarItems.websiteId, websiteId), eq(calendarItems.status, "generated"), raw`not exists (select 1 from articles ga where ga.calendar_item_id = calendar_items.id)`));
+        const skip = new Set([...professional, ...gone.flatMap((item) => (item.keyword ? [normalizeTerm(item.keyword)] : []))]);
+        topics = leadWithOffers(fresh.clusters, first.left, { scope: first.scope, siteType: labelled.siteType, facts, skip });
+        logger.info(
+          { step: "plan-calendar", websiteId, firstArticlesLeft: first.left, lead: topics.slice(0, first.left).map((topic) => topic.pillarKeyword), before: fresh.clusters.slice(0, first.left).map((topic) => topic.pillarKeyword) },
+          "First articles lead with what the business sells",
+        );
+      }
+
+      const titleChecks: TitleCheck[] = [];
       const titled = await spend(() =>
-        planCalendar(fresh.clusters, allowance.count, intents, {
+        planCalendar(topics, allowance.count, intents, {
           perMonth: allowance.perMonth,
           occupied,
           ...layout,
           existingTitles: [...covered.siteTitles, ...covered.writtenTitles],
-          // Titles keep the dashes this language's grammar needs (lib/articles/dashes.ts).
+          // Written and checked in the website's content language (calendar.ts languageRule, title-language.ts).
           language: profiled.language,
+          brandName: profiled.brandName,
+          onTitleCheck: (check) => titleChecks.push(check),
           model: plannerModel,
           ...(professional.length > 0 ? { professional: new Set(professional) } : {}),
         }),
@@ -1114,6 +1165,8 @@ export const researchKeywords = inngest.createFunction(
         costUsd: 0.5 * price.inputPer1k + 0.5 * price.outputPer1k,
         metadata: { purpose: "calendar_planning", articles: articles.length },
       });
+      await trackTitleRetry(organizationId, websiteId, plannerModel, titleChecks[0] ?? null);
+      if (titleChecks[0]) logger.info({ step: "plan-calendar", websiteId, titleCheck: titleChecks[0] }, "Titles checked against the website's language");
 
       logger.info(
         {
