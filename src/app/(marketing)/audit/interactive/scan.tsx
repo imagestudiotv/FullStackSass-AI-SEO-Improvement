@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, Check, Loader2, RotateCw } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Lightbulb, Loader2, RotateCw } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
@@ -8,6 +8,7 @@ import { trackAuditEvent } from "@/lib/audit/interactive/track";
 import { SCAN_STEPS, type ScanEvent, type ScanStep } from "@/lib/audit/interactive/types";
 import type { AuditLandingCopy } from "@/lib/i18n/audit-landing";
 import type { InteractiveAuditCopy } from "@/lib/i18n/dec12-s7";
+import type { AuditScanExtraCopy } from "@/lib/i18n/dec16-audit";
 
 import { AuditStartForm } from "../audit-start-form";
 import landing from "../audit-landing.module.css";
@@ -66,6 +67,58 @@ export function scanPercent(state: ScanState): number {
   return Math.round((done / SCAN_STEPS.length) * 100);
 }
 
+/** How long a tip stays before the next one. */
+export const TIP_MS = 9000;
+
+/**
+ * Short advice beside the real progress (16 Dec ticket). It says nothing
+ * about this website and nothing about the progress. It moves on by itself
+ * until the reader points at it, tabs to it or asks for the next one, and
+ * never by itself when motion is reduced.
+ */
+export function ScanTips({ copy }: { copy: AuditScanExtraCopy }) {
+  const [index, setIndex] = useState(0);
+  const [held, setHeld] = useState(false);
+  const count = copy.tips.length;
+
+  useEffect(() => {
+    if (held || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = window.setInterval(() => setIndex((current) => (current + 1) % count), TIP_MS);
+    return () => window.clearInterval(timer);
+  }, [held, count]);
+
+  return (
+    <aside
+      className="mt-4 flex items-start gap-3 rounded-xl bg-muted/50 p-3 sm:p-4"
+      aria-label={copy.title}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={() => setHeld(false)}
+      data-tip={index}
+    >
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <Lightbulb className="size-4" aria-hidden="true" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="text-xs font-semibold tracking-wide text-primary uppercase">{copy.title}</p>
+        {/* Every tip takes its place in one cell, so the box keeps the longest one's height and nothing below it jumps. */}
+        <div className="mt-1 grid text-sm">
+          {copy.tips.map((tip, position) => (
+            <p key={tip} className={`col-start-1 row-start-1 transition-opacity duration-300 motion-reduce:transition-none ${position === index ? "" : "invisible opacity-0"}`} aria-hidden={position === index ? undefined : true}>
+              {tip}
+            </p>
+          ))}
+        </div>
+        <button type="button" onClick={() => setIndex((index + 1) % count)} className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline">
+          {copy.next}
+          <ArrowRight className="size-3.5" aria-hidden="true" />
+        </button>
+      </div>
+    </aside>
+  );
+}
+
 /**
  * The interactive audit's live scan (Dec 12 ticket; the interaction pattern
  * of the reference the client sent: visible steps, a timer, a percentage).
@@ -76,6 +129,7 @@ export function InteractiveScan({
   domain,
   locale,
   copy,
+  tips,
   form,
   formAction,
   reportBase,
@@ -83,6 +137,7 @@ export function InteractiveScan({
   domain: string;
   locale: string;
   copy: InteractiveAuditCopy["scan"];
+  tips: AuditScanExtraCopy;
   form: AuditLandingCopy["form"];
   formAction: string;
   /** "/audit/report" or "/es/audit/report". */
@@ -240,6 +295,9 @@ export function InteractiveScan({
           >
             <div className="h-full rounded-full bg-primary transition-[width] duration-500 ease-out" style={{ width: `${percent}%` }} />
           </div>
+
+          {/* Beside the real progress. A reused check opens its report at once: nothing to wait for. */}
+          {state.cached ? null : <ScanTips copy={tips} />}
 
           {state.cached ? <p className="mt-4 rounded-lg bg-muted/60 px-3 py-2 text-sm text-muted-foreground">{copy.cached}</p> : null}
 
