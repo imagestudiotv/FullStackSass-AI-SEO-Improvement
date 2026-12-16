@@ -256,20 +256,29 @@ function safePath(url: string): string {
   }
 }
 
-/** No way to get in touch from the homepage: no form, no phone link, no WhatsApp. */
+/** The address of a page to get in touch. */
+const CONTACT_PAGE = /\/(contacts?|contact-?us|contatti|contattaci|contacto|contactenos|kontakt|contactez(-nous)?|nous-contacter|get-in-touch)(\.\w+)?(\/|$)/i;
+
+/**
+ * No way to get in touch from the homepage: no form, no phone link, no
+ * WhatsApp, no email address and no link to a contact page. With any of them a
+ * visitor can write, and saying the opposite is untrue (a live test, 15 Dec:
+ * the address was in the footer of the very picture shown as proof).
+ */
 export function contactRule(snapshot: SiteSnapshot, home: HomepageFacts | null): Finding | null {
   if (!home) return null;
-  if (home.contactForm || home.phoneLinks > 0 || home.whatsapp) return null;
+  if (home.contactForm || home.phoneLinks > 0 || home.whatsapp || home.emailLinks > 0 || home.emailWritten) return null;
+  if (home.internalLinks.some((url) => CONTACT_PAGE.test(safePath(url)))) return null;
   if (!enoughRead(snapshot, home)) return null;
   const phoneInText = WRITTEN_PHONE.test(home.text);
-  const contactPage = [...snapshot.pages.map((page) => page.url), ...snapshot.coverage.knownUrls].find((url) => /\/(contact|contatti|contacto|kontakt|contacte?z?)(\/|$)/i.test(safePath(url)));
+  const contactPage = [...snapshot.pages.map((page) => page.url), ...snapshot.coverage.knownUrls].find((url) => CONTACT_PAGE.test(safePath(url)));
   return {
     kind: "no_contact",
     pageUrl: snapshot.homepageUrl,
-    // Felt only with no way at all: an email link, a written number or a contact page is one.
-    weight: contactPage ? 64 : home.emailLinks > 0 || phoneInText ? 74 : 92,
+    // Felt only with no way at all: a number to copy, or a contact page the homepage does not link to, is one.
+    weight: contactPage ? 64 : phoneInText ? 74 : 92,
     evidenceKey: `no_contact:${contactPage ? "page" : "none"}`,
-    evidence: { contactForm: false, phoneLinks: 0, whatsapp: false, emailLinks: home.emailLinks, contactPage: contactPage ?? null },
+    evidence: { contactForm: false, phoneLinks: 0, whatsapp: false, emailLinks: home.emailLinks, phoneWrittenWithoutLink: phoneInText, contactPageNotLinkedFromHomepage: contactPage ?? null },
   };
 }
 
@@ -299,11 +308,24 @@ export function testimonialsRule(snapshot: SiteSnapshot, home: HomepageFacts | n
   return { kind: "no_testimonials", pageUrl: snapshot.homepageUrl, weight: 66, evidenceKey: "no_testimonials", evidence: { reviewsOnHomepage: false } };
 }
 
+/** Whether the homepage has no questions and answers: only then are the other pages read for them (snapshot.ts). */
+export function homepageLacksQuestions(html: string | null, url: string): boolean {
+  if (!html) return false;
+  try {
+    return !readHomepage(html, url).faq;
+  } catch {
+    return false;
+  }
+}
+
+/** No questions and answers on the homepage, on a page of their own, or on any main page read. */
 export function faqRule(snapshot: SiteSnapshot, home: HomepageFacts | null): Finding | null {
   if (!home || home.faq || !enoughRead(snapshot, home)) return null;
+  const pagesRead = snapshot.deep?.pages ?? [];
+  if (pagesRead.some((page) => page.questions)) return null;
   const faqPage = [...snapshot.pages.map((page) => page.url), ...snapshot.coverage.knownUrls, ...home.internalLinks].some((url) => /faq|domande|preguntas|questions|fragen|intrebari/i.test(safePath(url)));
   if (faqPage) return null;
-  return { kind: "no_faq", pageUrl: snapshot.homepageUrl, weight: 55, evidenceKey: "no_faq", evidence: { faqSection: false, faqPage: false } };
+  return { kind: "no_faq", pageUrl: snapshot.homepageUrl, weight: 55, evidenceKey: "no_faq", evidence: { faqSection: false, faqPage: false, otherPagesRead: Math.max(0, pagesRead.length - 1) } };
 }
 
 /** One language, for an audience that speaks more. */

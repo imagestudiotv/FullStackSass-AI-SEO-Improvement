@@ -17,12 +17,13 @@ import { track } from "@/lib/usage";
 import { confirmedServices, heldFinding, writePitch, type PitchOutcome } from "./ai";
 import { DEEP_KINDS, deepMeta } from "./deep/kinds";
 import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
+import { homepageWords } from "./detect/homepage";
 import { canJudge, detectFindings, MAX_PROBLEMS, sitePages, type Finding } from "./detect/rules";
 import { EMAILS_PER_SERIES, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate, type NoneReason, type TodaysSelection } from "./eligibility";
 import { sendNextEmail } from "./series";
 import { outerColumn, planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
-import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewSpec } from "./templates";
+import { injectionScript, markerScript, previewSpecSchema, standalonePage, type PreviewLabels, type PreviewSpec } from "./templates";
 import { hasPreview, improvementsHref, MOBILE_KINDS, OPPORTUNITY_KINDS, picturePathsOf, RECHECK_STATUSES, TEST_PREFIX, type OpportunityKind } from "./shared";
 import { optOutKey } from "./settings";
 
@@ -136,9 +137,11 @@ export function proofCapture(plan: PicturePlan): { take: Parameters<ScreenshotPr
     case "missing_service_pages":
       return null;
     default:
-      return { take: { url: plan.homepageUrl, device: "mobile", scripts: plan.scripts.marker } };
+      return { take: { url: plan.homepageUrl, device: "mobile", scripts: plan.scripts.marker, sealed: true } };
   }
 }
+
+const previewLabels = (copy: ReturnType<typeof improvementsCopy>): PreviewLabels => ({ ribbon: copy.page.ribbon, exampleReviews: copy.page.exampleReviews });
 
 /** Runs the tasks in order, at most `limit` at once. */
 async function pooled(tasks: (() => Promise<void>)[], limit: number): Promise<void> {
@@ -209,7 +212,7 @@ export async function problemPictures(input: {
       return;
     }
     tasks.push(async () => {
-      const shot = await capture(provider, cost, { url: plan.homepageUrl, device: deviceOf(plan.kind), scripts: plan.scripts.inject });
+      const shot = await capture(provider, cost, { url: plan.homepageUrl, device: deviceOf(plan.kind), scripts: plan.scripts.inject, sealed: true });
       if (shot.ok) result.preview = await save(index, "after", shot);
       else result.problems.push(`preview: ${captureError(shot)}`);
     });
@@ -295,7 +298,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
   try {
     if (test) await clearTests(websiteId);
     const { loadSite } = await import("./snapshot");
-    const loaded = await loadSite(websiteId, { now, deep: new Set<string>(DEEP_KINDS.filter(wanted)) });
+    const loaded = await loadSite(websiteId, { now, deep: new Set<string>([...DEEP_KINDS, "no_faq" as const].filter(wanted)) });
     if (!loaded) {
       await finish({ status: "skipped", outcome: "not_found", costCents: 0 });
       return { outcome: "not_found", costCents: 0 };
@@ -353,6 +356,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       brand,
       findings,
       pages: sitePages(snapshot),
+      homepageText: snapshot.homepageHtml ? homepageWords(snapshot.homepageHtml) : null,
       maxProblems,
       allowedKinds,
       screenshots: {
@@ -443,7 +447,7 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
         kind: finding.kind,
         pageUrl: finding.pageUrl,
         homepageUrl: website.url,
-        scripts: { marker: markerScript(spec, format(marker, { thing: copy.kinds[finding.kind] }), brand.primary), inject: injectionScript(spec, brand, copy.page.ribbon) },
+        scripts: { marker: markerScript(spec, format(marker, { thing: copy.kinds[finding.kind] }), brand.primary), inject: injectionScript(spec, brand, previewLabels(copy)) },
       })),
       plain,
       save: (index, name, image) => store(websiteId, pictured[index].id, name, image),
@@ -705,7 +709,7 @@ export async function recheckOne(opportunityId: string, now = new Date()): Promi
     return "undecidable";
   }
   const { loadSite } = await import("./snapshot");
-  const deep = deepMeta(row.kind) === null ? undefined : new Set([row.kind]);
+  const deep = deepMeta(row.kind) === null && row.kind !== "no_faq" ? undefined : new Set([row.kind]);
   const loaded = await loadSite(row.websiteId, { now, pageSpeed: row.kind === "slow_mobile", deep }).catch(() => null);
   // Without the homepage (or, for speed, PageSpeed) nothing can be said; try again next month.
   if (!loaded?.snapshot.homepageHtml || (row.kind === "slow_mobile" && !loaded.snapshot.pageSpeed)) {
@@ -753,7 +757,7 @@ export function renderableSpec(previewSpec: unknown): { spec: PreviewSpec; brand
 export function renderStandalone(previewSpec: unknown, locale: Locale): string | null {
   const ready = renderableSpec(previewSpec);
   if (!ready) return null;
-  return standalonePage(ready.spec, ready.brand, improvementsCopy(locale).page.ribbon, locale);
+  return standalonePage(ready.spec, ready.brand, previewLabels(improvementsCopy(locale)), locale);
 }
 
 /** Admin "regenerate": the opportunity is removed (its signature freed) and the website looked at again. */

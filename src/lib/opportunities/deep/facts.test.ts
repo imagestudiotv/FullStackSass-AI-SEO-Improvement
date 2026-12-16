@@ -67,4 +67,12 @@ describe("the proof", () => {
     expect(factNote({ text: "/x", note: "unknown" }, copy, "de")).toBeNull();
     expect(proofText({ type: "facts", kind: "measured_kind", style: "list", total: 1, rows: [{ text: "/x", note: "links", values: { count: 2 } }] }, copy, "de")).toEqual(["/x: 2 Links"]);
   });
+  it("says a broken link in one short line, with its page only when there are several (Daniel's email)", () => {
+    const real = improvementProofCopy("en");
+    const row = (text: string, page: string, note = "broken_link") => ({ text, note, values: { page, target: "/es/contact/" } });
+    const lines = (...rows: ReturnType<typeof row>[]) => proofText(proofOf("measured_kind" as never, { rows })!, real, "en");
+    expect(lines(row("Consultas de proyectos →", "/es/ia/"), row("publicidad", "/es/ia/", "broken_link_more"))).toEqual(["“Consultas de proyectos” leads to /es/contact/", "“publicidad” leads to /es/contact/"]);
+    expect(lines(row("Contacto", "/es/ia/"), row("Contacto", "/es/"))).toEqual(["“Contacto” on /es/ia/ leads to /es/contact/", "“Contacto” on /es/ leads to /es/contact/"]);
+    expect(factsEvidence({ rows: [{ text: "Project enquiries →" }, { text: "→" }, { text: "A → B" }], confirm: false }).rows.map((item) => item.text)).toEqual(["Project enquiries", "→", "A → B"]);
+  });
 });

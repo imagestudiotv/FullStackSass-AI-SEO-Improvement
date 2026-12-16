@@ -48,6 +48,8 @@ export type PitchInput = {
   findings: Finding[];
   /** The website's own pages (rules.ts sitePages): whether a service really has none is checked against them. */
   pages?: { path: string; title: string | null }[];
+  /** Everything the homepage says (homepage.ts homepageWords): the findings are checked against it. */
+  homepageText?: string | null;
   /** The most problems written about; default MAX_PROBLEMS. A test scan shows more. */
   maxProblems?: number;
   /** Kinds an administrator switched off are not offered to the model. */
@@ -233,7 +235,7 @@ const TEMPLATE_NOTES = `Template entries ("items") per kind:
 - no_contact: the form's fields as placeholders (title), e.g. Name, Email, Phone, Message; text empty. Button: the send button.
 - no_lead_capture: two or three fields (title); button: the subscribe/get-offer button.
 - no_booking: two short reasons to book online (title + text), then a third item whose title is the booking card's heading. Button: the confirm button.
-- no_testimonials: three EXAMPLE reviews: title = a first name and city, text = a short realistic quote about the services the site really offers. They are a preview placeholder; never present them as real.
+- no_testimonials: three EXAMPLE reviews: title = the kind of customer, never a person's name ("A homeowner", "A salon owner"), text = a short realistic quote about the services the site really offers. They are a placeholder for the customer's own reviews: the heading and the line under it promise nothing about real people.
 - no_faq: four or five questions their customers likely ask (title) with short answers (text) based only on the site.
 - single_language: the language names to offer, the site's current language first (title); text empty.
 - mobile_issues: the phone menu's entries (title), from the site's real navigation; button: the main action.
@@ -244,12 +246,13 @@ const TEMPLATE_NOTES = `Template entries ("items") per kind:
 const SYSTEM = `You are RepGet's website consultant. You look at a small business's website - screenshots of its homepage on a desktop and on a phone, what our checks found, and its profile - and write, for EACH problem found, the words its owner will read in their RepGet dashboard and in an email: what is wrong, shown next to the proof, and how RepGet's team fixes it.
 
 Rules:
-- One entry for every finding in the list, with its "kind". Leave a finding out only when the screenshots clearly contradict it (for example a contact form that is plainly there). Those marked FELT were measured and are never left out for being minor.
+- One entry for every finding in the list, with its "kind". Leave a finding out only when the screenshots or the homepage's words contradict it: the checks look for certain words and can miss a section that is there under another name. Read the homepage's words before writing that something is missing (reviews, questions and answers, a way to get in touch, a newsletter, a blog, booking); when it is there, leave the finding out. Those marked FELT are never left out for being minor.
 - missing_service_pages was found by comparing words, so check it by meaning before anything else: read the website's list of pages, and keep a service in "services_without_page" only when no page there is about it, under any name and in any language ("Music videos" has its page at /music-video; "AI visibility" may be at /rank-on-chatgpt). In doubt, the service has a page. Write that entry, its preview's items included, about the services you kept and no others; leave the entry out when fewer than two are left.
 - A finding marked CHECK was found by comparing words or sizes and may be wrong. Before writing, decide row by row (its "row" number) whether it really is a problem for this business, following the note given for that kind, and answer in "rows_that_hold". In doubt, leave the row out: telling an owner something untrue about their own website costs more than missing a problem. Write that entry only about the rows you kept; leave the entry out when none is left.
 - Add "no_cta" when it is allowed and the desktop screenshot shows no clear call to action (a button or a contact action) visible without scrolling. Never add any other kind.
 - The entries must not repeat each other: each has its own headline, problem and fix. Every one is read on its own, so it must be understood without the others.
 - The headline names the problem in plain words an owner recognises ("Your homepage takes 8.4 seconds to show on a phone"), not a slogan.
+- Say only what was looked at. no_testimonials, no_lead_capture and no_contact are about the homepage: write "your homepage", never "your website" or "nowhere". In no_faq, "otherPagesRead" says how many other pages were read too; with 0, write about the homepage only. Never say how a visitor reaches a page ("only by digging") unless the finding says it.
 - Be concrete and specific to this website: name its services, its audience, what a visitor sees. Never generic.
 - No audits, scores, grades, percentages of performance or lengthy reports. A real problem, its cost to the business and a clear fix.
 - Facts only from the input. Never invent figures, clients, awards or results, and never promise a time or a speed after the fix. Benefits describe what the change does, not guaranteed outcomes.
@@ -296,6 +299,7 @@ export function buildPitchPrompt(input: PitchInput): string {
       ? ["", "The website's pages (address, then title where it was read):", dataBlock("website_page", (input.pages ?? []).map((page) => [page.path, page.title].filter(Boolean).join(" | ")).join("\n") || "(none known)")]
       : []),
     "",
+    ...(input.homepageText ? ["The homepage's words, menu and footer included (cut in the middle when long):", dataBlock("website_page", input.homepageText), ""] : []),
     "The first picture is the homepage on a desktop (1440x900), the second on a phone (390x844).",
   ].join("\n");
 }
@@ -322,8 +326,8 @@ export async function writePitch(input: PitchInput): Promise<PitchOutcome> {
         output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: schemaFor(allowed, { checked: input.findings.filter(needsCheck).map((finding) => finding.kind), maxProblems: input.maxProblems }) } },
         messages: [{ role: "user", content }],
       },
-      // The whole scan is one job step of at most 800 s: up to 110 s reading the site, 60 s per round of pictures, and this.
-      { timeout: 180_000, maxRetries: 1 },
+      // The whole scan is one job step of at most 800 s: up to 110 s reading the site, 150 s for the deeper checks, 75 s per round of pictures, and this, a second try included.
+      { timeout: 180_000, maxRetries: 1, signal: AbortSignal.timeout(240_000) },
     )
     .catch((error: unknown) => {
       if ((error as { status?: unknown } | null)?.status !== 400) throw error;

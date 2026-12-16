@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { SEAL_SCRIPT } from "@/lib/site-intel/seal-script";
+
 import { DEFAULT_BRAND, normalizeHex, readableOn, type Brand } from "./detect/brand";
 import { TEMPLATE_IDS, type TemplateId } from "./shared";
 
@@ -21,8 +23,16 @@ import { TEMPLATE_IDS, type TemplateId } from "./shared";
  * EVERYTHING IS ESCAPED. The words come from a model that read a stranger's
  * website; colours pass normalizeHex and fonts cleanFontName before they
  * reach CSS. A "Preview" ribbon marks every section as a suggestion, never as
- * the customer's real content.
+ * the customer's real content; example reviews say so in so many words.
  */
+
+/** The words RepGet adds around a preview, in the customer's language. */
+export type PreviewLabels = {
+  /** "Preview", on every section. */
+  ribbon: string;
+  /** Above example reviews: nobody wrote them, so they are never shown without it. */
+  exampleReviews: string;
+};
 
 export const PLACEMENTS = ["after_hero", "before_footer", "hero", "overlay"] as const;
 export type Placement = (typeof PLACEMENTS)[number];
@@ -96,6 +106,7 @@ export function sectionCss(spec: PreviewSpec, brand: Brand): string {
 .rgp .rgp-thumb{height:120px;border-radius:10px;margin:-4px -4px 16px;background:linear-gradient(135deg,${c.primary},${c.accent});opacity:.9;}
 .rgp .rgp-btn{display:inline-block;margin-top:24px;background:${c.primary};color:${c.onPrimary};font-weight:700;font-size:16px;padding:14px 26px;border-radius:10px;text-decoration:none;}
 .rgp .rgp-quote{font-size:16px;line-height:1.6;color:#374151;margin-bottom:12px;}
+.rgp .rgp-note{display:inline-block;background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:8px;font-size:14px;line-height:1.4;font-weight:600;padding:8px 12px;margin-bottom:18px;}
 .rgp .rgp-stars{color:#f59e0b;font-size:18px;letter-spacing:2px;margin-bottom:10px;}
 .rgp .rgp-field{display:block;width:100%;border:1px solid #d1d5db;border-radius:10px;padding:13px 14px;font-size:15px;color:#9ca3af;background:#f9fafb;margin-bottom:12px;}
 .rgp .rgp-split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start;}
@@ -128,13 +139,13 @@ function items(spec: PreviewSpec, fallback: { title: string; text?: string }[]):
   return list.map((item) => ({ title: escapeHtml(item.title), text: escapeHtml(item.text ?? "") }));
 }
 
-/** The section's markup. `ribbon` is the word "Preview" in the customer's language. */
-export function sectionHtml(spec: PreviewSpec, brand: Brand, ribbon: string): string {
+/** The section's markup. */
+export function sectionHtml(spec: PreviewSpec, brand: Brand, labels: PreviewLabels): string {
   const title = escapeHtml(spec.title);
   const sub = spec.subtitle ? `<p class="rgp-sub">${escapeHtml(spec.subtitle)}</p>` : "";
   const button = spec.button ? `<span class="rgp-btn">${escapeHtml(spec.button)}</span>` : "";
   const head = `<h2>${title}</h2>${sub}`;
-  const tag = `<span class="rgp-ribbon">${escapeHtml(ribbon)}</span>`;
+  const tag = `<span class="rgp-ribbon">${escapeHtml(labels.ribbon)}</span>`;
   const cards = (list: { title: string; text: string }[], thumb = false) =>
     `<div class="rgp-grid">${list.map((item) => `<div class="rgp-card">${thumb ? '<div class="rgp-thumb"></div>' : ""}<h3>${item.title}</h3>${item.text ? `<p>${item.text}</p>` : ""}</div>`).join("")}</div>`;
 
@@ -144,7 +155,7 @@ export function sectionHtml(spec: PreviewSpec, brand: Brand, ribbon: string): st
       inner = `${head}${cards(items(spec, []).slice(0, 3), true)}${button}`;
       break;
     case "testimonials_strip":
-      inner = `${head}<div class="rgp-grid">${items(spec, [])
+      inner = `${head}<p class="rgp-note">${escapeHtml(labels.exampleReviews)}</p><div class="rgp-grid">${items(spec, [])
         .slice(0, 3)
         .map((item) => `<div class="rgp-card"><div class="rgp-stars">&#9733;&#9733;&#9733;&#9733;&#9733;</div><p class="rgp-quote">${item.text || item.title}</p><h3>${item.text ? item.title : ""}</h3></div>`)
         .join("")}</div>`;
@@ -198,12 +209,20 @@ export function sectionHtml(spec: PreviewSpec, brand: Brand, ribbon: string): st
 }
 
 /** A whole page around the section: the site's bar (logo or name), the section, a footer stub. */
-export function standalonePage(spec: PreviewSpec, brand: Brand, ribbon: string, lang = "en"): string {
+export function standalonePage(spec: PreviewSpec, brand: Brand, labels: PreviewLabels, lang = "en"): string {
   const c = palette(spec, brand);
   const logo = brand.logoUrl ? `<img src="${escapeHtml(brand.logoUrl)}" alt="" style="height:34px;max-width:200px;object-fit:contain">` : "";
   const name = brand.name ? `<strong style="font:700 18px ${fontStack(brand.headingFont)};color:${c.accent}">${escapeHtml(brand.name)}</strong>` : "";
-  return `<!DOCTYPE html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(spec.title)}</title><style>body{margin:0;background:#f8fafc;font-family:${fontStack(brand.font)}}${sectionCss(spec, brand)}</style></head><body><header style="display:flex;align-items:center;gap:12px;padding:18px 28px;background:#fff;border-bottom:1px solid #e5e7eb">${logo}${name}</header><main style="padding:28px 0">${sectionHtml(spec, brand, ribbon)}</main><footer style="height:80px;background:${c.accent};opacity:.95"></footer></body></html>`;
+  return `<!DOCTYPE html><html lang="${escapeHtml(lang)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${escapeHtml(spec.title)}</title><style>body{margin:0;background:#f8fafc;font-family:${fontStack(brand.font)}}${sectionCss(spec, brand)}</style></head><body><header style="display:flex;align-items:center;gap:12px;padding:18px 28px;background:#fff;border-bottom:1px solid #e5e7eb">${logo}${name}</header><main style="padding:28px 0">${sectionHtml(spec, brand, labels)}</main><footer style="height:80px;background:${c.accent};opacity:.95"></footer></body></html>`;
 }
+
+/**
+ * Two ways a page loses our section a moment after it was put there. It
+ * reloads itself on a first visit, once its service worker is installed
+ * (a live test, 15 Dec 2026): it is not let go. Or it draws itself again: the section is put back, for as long as a capture can take.
+ */
+const KEEP_MS = 100;
+const KEEP_TICKS = 600;
 
 /** Where on the live page a section goes, as a browser script (no customer data inside). */
 const FIND_SPOT = `
@@ -224,6 +243,12 @@ function rgpShow(el){
   try{document.documentElement.style.scrollBehavior='auto';}catch(e){}
   window.scrollTo({top:top,left:0,behavior:'instant'});
   if(Math.abs((window.pageYOffset||0)-top)>40){el.scrollIntoView({block:tall?'start':'center',behavior:'instant'});}
+}
+${SEAL_SCRIPT}
+function rgpKeep(el,put){
+  try{window.navigation.addEventListener('navigate',function(event){if(event.cancelable){event.preventDefault();}});}catch(e){}
+  rgpSeal(el);put();var n=0;
+  var timer=setInterval(function(){try{n+=1;if(!el.isConnected){put();}else{var r=el.getBoundingClientRect();if(r.bottom<40||r.top>(window.innerHeight||800)-40){rgpShow(el);}}if(n>=${KEEP_TICKS}){clearInterval(timer);}}catch(e){}},${KEEP_MS});
 }`;
 
 /**
@@ -232,17 +257,16 @@ function rgpShow(el){
  * page instead. The markup and its CSS are passed as JSON strings, never
  * concatenated.
  */
-export function injectionScript(spec: PreviewSpec, brand: Brand, ribbon: string): string {
+export function injectionScript(spec: PreviewSpec, brand: Brand, labels: PreviewLabels): string {
   const placement = spec.placement ?? DEFAULT_PLACEMENT[spec.template];
-  const html = JSON.stringify(sectionHtml(spec, brand, ribbon));
+  const html = JSON.stringify(sectionHtml(spec, brand, labels));
   // The section's own CSS (scoped under .rgp) goes in with it: without it the live page shows bare text.
   const css = JSON.stringify(sectionCss(spec, brand));
   return `(function(){try{${FIND_SPOT}
 var css=document.createElement('style');css.setAttribute('data-repget-preview','');css.textContent=${css};(document.head||document.documentElement).appendChild(css);
 var wrap=document.createElement('div');wrap.innerHTML=${html};var el=wrap.firstElementChild;
-if(${JSON.stringify(placement)}==='overlay'){var veil=document.createElement('div');veil.setAttribute('style','position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.55);display:flex;padding:min(24px,4vw);overflow:auto');el.style.maxWidth='980px';el.style.width='100%';el.style.margin='auto';el.style.borderRadius='18px';veil.appendChild(el);document.body.appendChild(veil);return;}
-var spot=rgpSpot(${JSON.stringify(placement)});spot.parent.insertBefore(el,spot.before);
-rgpShow(el);}catch(e){}})();`;
+if(${JSON.stringify(placement)}==='overlay'){var veil=document.createElement('div');veil.setAttribute('style','position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.55);display:flex;padding:min(24px,4vw);overflow:auto');el.style.maxWidth='980px';el.style.width='100%';el.style.margin='auto';el.style.borderRadius='18px';veil.appendChild(el);rgpKeep(el,function(){document.body.appendChild(veil);});return;}
+rgpKeep(el,function(){if(!css.isConnected){(document.head||document.documentElement).appendChild(css);}var spot=rgpSpot(${JSON.stringify(placement)});spot.parent.insertBefore(el,spot.before);rgpShow(el);});}catch(e){}})();`;
 }
 
 /**
@@ -255,8 +279,8 @@ export function markerScript(spec: PreviewSpec, label: string, colour: string): 
   const text = JSON.stringify(label);
   return `(function(){try{${FIND_SPOT}
 var p=${JSON.stringify(placement)};var box=document.createElement('div');
-box.setAttribute('style','all:initial;display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:16px auto;width:calc(100% - 24px);max-width:1120px;min-height:${placement === "hero" ? 120 : 220}px;border:4px dashed ${hex};border-radius:16px;background:rgba(255,255,255,.65);font:700 clamp(17px,4.6vw,22px) system-ui,sans-serif;color:${hex};text-align:center;padding:20px');
+box.setAttribute('style','all:initial;display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:16px auto;width:calc(100% - 24px);max-width:1120px;min-height:${placement === "hero" ? 120 : 220}px;border:4px dashed ${hex};border-radius:16px;background:rgba(255,255,255,.65);font:700 clamp(17px,4.6vw,22px) system-ui,sans-serif;color:${hex};text-align:center;padding:20px;position:relative');
 box.textContent=${text};
-if(p==='overlay'){box.style.position='fixed';box.style.width='auto';box.style.margin='0';box.style.left='24px';box.style.right='24px';box.style.top='30%';box.style.zIndex='2147483646';document.body.appendChild(box);return;}
-var spot=rgpSpot(p);spot.parent.insertBefore(box,spot.before);rgpShow(box);}catch(e){}})();`;
+if(p==='overlay'){box.style.position='fixed';box.style.width='auto';box.style.margin='0';box.style.left='24px';box.style.right='24px';box.style.top='30%';box.style.zIndex='2147483646';rgpKeep(box,function(){document.body.appendChild(box);});return;}
+rgpKeep(box,function(){var spot=rgpSpot(p);spot.parent.insertBefore(box,spot.before);rgpShow(box);});}catch(e){}})();`;
 }

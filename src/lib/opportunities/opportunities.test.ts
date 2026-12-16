@@ -10,6 +10,9 @@ vi.mock("@/lib/ai/client", () => ({
 }));
 vi.mock("@/lib/usage", () => ({ llmCostUsd: () => 0.0612 }));
 
+import { LOCALES } from "@/lib/i18n/config";
+import { improvementsCopy } from "@/lib/i18n/dec12-s4";
+
 import { DEFAULT_BRAND } from "./detect/brand";
 import { eligibility, nextEmail, pickToday, whyNone, type Candidate, type EmailRow } from "./eligibility";
 import { buildPitchPrompt, confirmedServices, parsePitch, parsePitches, schemaFor, writePitch, type PitchInput } from "./ai";
@@ -190,6 +193,8 @@ describe("tokens", () => {
   });
 });
 
+const LABELS = { ribbon: "Preview", exampleReviews: "Example reviews" };
+
 describe("templates", () => {
   const hostile = '<script>alert(1)</script>"onload="x';
   const spec = previewSpecSchema.parse({
@@ -203,12 +208,12 @@ describe("templates", () => {
 
   it("escapes every word and refuses a colour that is not a hex", () => {
     expect(escapeHtml(`<a href="x">'&'</a>`)).toBe("&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;&lt;/a&gt;");
-    const html = sectionHtml(spec, DEFAULT_BRAND, "Preview");
+    const html = sectionHtml(spec, DEFAULT_BRAND, LABELS);
     expect(html).not.toContain("<script>");
     expect(html).not.toContain("<img");
     expect(html).toContain("&lt;script&gt;");
     expect(html).toContain("Preview");
-    const page = standalonePage(spec, DEFAULT_BRAND, "Preview", "en");
+    const page = standalonePage(spec, DEFAULT_BRAND, LABELS, "en");
     expect(page).not.toContain("javascript:");
     expect(page).not.toContain("<script>alert");
   });
@@ -216,21 +221,37 @@ describe("templates", () => {
   it("draws every kind's template", () => {
     for (const kind of OPPORTUNITY_KINDS) {
       const one = previewSpecSchema.parse({ template: KIND_TEMPLATE[kind], title: "A new section", items: [{ title: "One", text: "First" }], button: "Go" });
-      const html = sectionHtml(one, DEFAULT_BRAND, "Preview");
+      const html = sectionHtml(one, DEFAULT_BRAND, LABELS);
       expect(html, kind).toContain("data-repget-preview");
       // The phone menu shows the entries, not a heading; every other kind shows its heading.
       expect(html, kind).toContain(KIND_TEMPLATE[kind] === "mobile_menu" ? "One" : "A new section");
     }
   });
 
+  it("never shows example reviews without saying that they are examples", () => {
+    const reviews = previewSpecSchema.parse({ template: "testimonials_strip", title: "What our homeowners say", items: [{ title: "A homeowner", text: "Kept us informed." }] });
+    expect(sectionHtml(reviews, DEFAULT_BRAND, LABELS)).toContain("Example reviews");
+    expect(standalonePage(reviews, DEFAULT_BRAND, LABELS)).toContain("Example reviews");
+    expect(sectionHtml(spec, DEFAULT_BRAND, LABELS)).not.toContain("Example reviews");
+    for (const locale of LOCALES) expect(improvementsCopy(locale).page.exampleReviews.length, locale).toBeGreaterThan(20);
+  });
+
+  it("puts the section back when the page throws it away, and seals the picture only while it shows", () => {
+    for (const script of [injectionScript(spec, DEFAULT_BRAND, LABELS), markerScript(spec, "Missing here", "#0f766e")]) {
+      expect(script).toContain("if(!el.isConnected){put();}");
+      expect(script).toContain("rgpSeal(el)");
+      expect(script).toContain("window.navigation.addEventListener('navigate'");
+    }
+  });
+
   it("injects the section as data, never as code from the words", () => {
-    const script = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    const script = injectionScript(spec, DEFAULT_BRAND, LABELS);
     expect(script).not.toContain("<script>alert(1)</script>");
     expect(() => new Function(script)).not.toThrow();
   });
 
   it("brings the section's own CSS into the live page, so the after picture is styled", () => {
-    const script = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    const script = injectionScript(spec, DEFAULT_BRAND, LABELS);
     expect(script).toContain("createElement('style')");
     expect(script).toContain(".rgp{all:initial");
     expect(script).toContain(".rgp .rgp-faq");
@@ -334,6 +355,9 @@ describe("the AI pitch", () => {
     const prompt = buildPitchPrompt({ ...input, findings: [services], pages: [{ path: "/rank-on-chatgpt", title: "Rank on ChatGPT" }, { path: "/team", title: null }] });
     expect(prompt).toContain("/rank-on-chatgpt | Rank on ChatGPT\n/team");
     expect(buildPitchPrompt({ ...input, pages: [{ path: "/team", title: null }] })).not.toContain("/team");
+    // The findings are checked against what the homepage says.
+    expect(buildPitchPrompt({ ...input, homepageText: "Testimonials Now I can run again" })).toContain("Now I can run again");
+    expect(buildPitchPrompt(input)).not.toContain("The homepage's words");
     expect(schemaFor(["missing_service_pages", "no_cta"]).required).toEqual(["services_without_page", "problems"]);
     expect(schemaFor(["no_cta"]).required).toEqual(["problems"]);
     expect(confirmedServices(services.evidence.services, ["podcasts ", "Crowns", "Invented"])).toEqual(["Podcasts", "Crowns"]);
@@ -463,7 +487,7 @@ describe("the injected section on a phone (15 Dec)", () => {
   });
 
   it("scrolls a tall section to its top, and the marker box fits a phone", () => {
-    const inject = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    const inject = injectionScript(spec, DEFAULT_BRAND, LABELS);
     const mark = markerScript(spec, "A page for each service goes here", "#0f766e");
     expect(inject).toContain("rgpShow(el)");
     expect(mark).toContain("rgpShow(box)");
@@ -473,7 +497,7 @@ describe("the injected section on a phone (15 Dec)", () => {
   });
 
   it("scrolls once, instantly: a smooth-scrolling site kept the phone picture at the top (imagestudio, 15 Dec)", () => {
-    const inject = injectionScript(spec, DEFAULT_BRAND, "Preview");
+    const inject = injectionScript(spec, DEFAULT_BRAND, LABELS);
     expect(inject).toContain("behavior:'instant'");
     expect(inject).toContain("scrollBehavior='auto'");
     expect(inject).not.toContain("scrollBy(");

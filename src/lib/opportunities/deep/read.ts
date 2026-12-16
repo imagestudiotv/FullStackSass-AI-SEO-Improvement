@@ -9,7 +9,7 @@ import type { PageFacts } from "./types";
 /** The most main pages read per website. */
 export const DEEP_PAGES = 60;
 /** The whole reading's time limit. What was read by then is used. */
-export const DEEP_READ_MS = 90_000;
+export const DEEP_READ_MS = 60_000;
 const AT_ONCE = 3;
 /** The most pages read of one folder: products, profiles and the like are made from one template, and would leave no room for the rest. */
 export const FOLDER_PAGES = 15;
