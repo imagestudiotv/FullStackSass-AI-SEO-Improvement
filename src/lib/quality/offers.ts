@@ -397,7 +397,10 @@ function offersInText({ lines, span }: Text): PageOffer[] {
 type Data = Record<string, unknown>;
 const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : value === undefined || value === null ? [] : [value]);
 const asData = (value: unknown): Data | null => (value && typeof value === "object" && !Array.isArray(value) ? (value as Data) : null);
-const dataList = (value: unknown): Data[] => asList(value).flatMap((item) => asData(item) ?? []);
+const dataList = (value: unknown): Data[] => asList(value).flatMap((item): Data[] => {
+  const data = asData(item);
+  return data ? [data] : [];
+});
 const typesOf = (data: Data) => asList(data["@type"]).map((type) => String(type).replace(/^.*[/:]/, ""));
 const SOLD = new Set(["Product", "ProductGroup", "IndividualProduct", "ProductModel", "Service", "MenuItem"]);
 const POST_TYPES = new Set(["BlogPosting", "NewsArticle"]);
