@@ -123,11 +123,12 @@ Public (marketing roots, all 6 languages, `force-dynamic`, nonce CSP via `src/pr
 
 | address | page | notes |
 | --- | --- | --- |
-| `/network`, `/<l>/network` | feed (the design's landing) | composer, posts, AdSense every 5 posts, right rail, left join panel for visitors; `?filter=businesses` / `opportunity` / `growth` / `poll` (the feed's buttons; `?q=` and `?type=` with `businesses`), `?compose=<format>` opens the post window (`lib/club/compose-fields.ts`) |
+| `/network`, `/<l>/network` | feed (the design's landing) | composer, posts, AdSense every 5 posts, right rail, left join panel for visitors |
 | `/network/explore`, `/<l>/network/explore` | directory | Image Studio pinned, then Business, then Website, each by reputation; `?q=` search, `?category=` filter; AdSense in-list; the "Invite a business" banner (`invite-banner.tsx`, `?invite=1` opens its dialog); an administrator's X per card |
 | `/@<handle>`, `/<l>/@<handle>` | public profile | **rewrite** (next.config.ts `beforeFiles`) to `/network/u/<handle>` - `@` folders are parallel-route slots. Falls back to the old customer-story showcase when only a Customer Stories profile has that slug |
 | `/network/hide/<token>` | one-click hide page | GET shows a button (mail scanners must not hide anything); the POST hides every profile of the workspace |
 | `/network/signed-out?to=<page>` | route handler | a public Network page reached with a dead session cookie: clears the Better Auth cookies, sets `rgn_public` (60 s: the proxy does not rewrite meanwhile) and returns to the public page (`lib/club/member-view.ts`) |
+| `/network?filter=` | the feed's buttons | `businesses` (with `?q=` and `?type=`), `opportunity`, `growth` or `poll`, with the same sort, topic, paging and ads; the sponsored placement and the businesses' carousel only in the whole feed; `?compose=<format>` opens the post window (`lib/club/compose-fields.ts`) |
 | `/network/opportunities`, `/<l>/network/opportunities` | Business Opportunities | open opportunities (posts of kind `opportunity`, `lib/club/opportunities.ts`): `?category=`, `?q=`, `?view=saved` / `mine` for a member, `?limit=`; "For You" puts what fits the member's profile first (the rule is in that file), a visitor sees the newest; answers are messages with the post attached; `?compose=opportunity` opens the post window |
 
 Redirects (permanent, all languages, `lib/seo/network-routes.ts` `networkRedirects`; rewrites `networkRewrites`):
