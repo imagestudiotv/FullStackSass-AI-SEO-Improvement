@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 
 import { reviewHashSql, twoStepOffSql } from "@/lib/articles/review";
 import { articles } from "@/lib/db/schema";
@@ -18,6 +18,12 @@ export const inReviewQueueSql: SQL = or(
     approval, or the customer's Update would wait for ever.
   */
   and(eq(articles.reviewStatus, "pending"), sql`not ${twoStepOffSql}`),
+  /*
+    With the flow off, a rewrite of a post already on the site that carries
+    automatic checks (articles.assessment): when they hold it, only the team's
+    decision lets it go, so it has to be listed for them.
+  */
+  and(eq(articles.reviewStatus, "pending"), inArray(articles.status, ["draft", "published"]), isNotNull(articles.assessment)),
 )!;
 
 /** Approved, and still exactly what was approved. */

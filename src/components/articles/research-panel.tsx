@@ -2,9 +2,11 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { articles } from "@/lib/db/schema";
 import { requireWebsite } from "@/lib/tenant";
+import { heldByChecks } from "@/lib/articles/approval-policy";
 import { readResearch } from "@/lib/articles/research-types";
 import { heldFromCustomer, reviewHash, twoStepArticles } from "@/lib/articles/review";
 import { CONTENT_COPY } from "@/lib/i18n/content-improvements";
+import { ARTICLES_APPROVAL_COPY } from "@/lib/i18n/dec17-articles-approval";
 import type { Locale } from "@/lib/i18n/config";
 import { ResearchApproval } from "./research-approval";
 
@@ -13,10 +15,24 @@ export async function ResearchPanel({ websiteId, articleId, locale }: { websiteI
   const [article] = await db.select().from(articles)
     .where(and(eq(articles.websiteId, site.id), eq(articles.id, articleId))).limit(1);
   if (!article) return null;
-  const research = readResearch(article.research);
-  if (!research && !article.researchReviewRequired) return null;
   const t = CONTENT_COPY[locale];
   const revision = reviewHash(article);
+  const twoStep = await twoStepArticles();
+  /*
+    Held by the automatic checks: the team decides, not the customer
+    (approveArticleResearch refuses it too). They read who has it, or that the
+    team has checked it - never what was found, before or after.
+  */
+  const teamHasIt = heldByChecks(article) || (article.assessment !== null && article.reviewStatus === "pending");
+  if (!twoStep && teamHasIt) {
+    if (["queued", "generating"].includes(article.status)) return null;
+    const approved = article.reviewStatus === "approved" && article.reviewApprovedHash === revision;
+    return <section className="mb-6 rounded-xl border bg-card p-5 text-card-foreground" aria-label={t.sources}>
+      <p className="text-sm font-medium">{approved ? t.teamChecked : ARTICLES_APPROVAL_COPY[locale].teamHasIt}</p>
+    </section>;
+  }
+  const research = readResearch(article.research);
+  if (!research && !article.researchReviewRequired) return null;
   const held = article.researchReviewRequired && article.researchApprovedHash !== revision;
   /*
     The two-step flow (lib/publishing/controls.ts): the sources, claims and
@@ -25,7 +41,6 @@ export async function ResearchPanel({ websiteId, articleId, locale }: { websiteI
     finished article says only that it was checked. A live article from before
     the flow keeps its record, without the approval it no longer takes.
   */
-  const twoStep = await twoStepArticles();
   if (twoStep) {
     if (held || heldFromCustomer(article) || ["queued", "generating"].includes(article.status)) return null;
     if (article.reviewStatus !== null) {

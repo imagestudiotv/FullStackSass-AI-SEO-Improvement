@@ -46,8 +46,11 @@ const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_s
  * `options.qualityV2`: the website is on the quality switch, so the reasoning
  * and writing steps default to QUALITY_WRITER_MODEL. An ARTICLE_MODEL_* value
  * still wins.
+ *
+ * `options.guarded`: the safer writer's prompts (lib/articles/article-guard.ts).
+ * Same models and limits; its measurements are told apart by the prompt version.
  */
-export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean } = {}) {
+export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean; guarded?: boolean } = {}) {
   void researched;
   const writer = options.qualityV2 === true ? QUALITY_WRITER_MODEL : MODELS.GENERATION;
   const defaults = {
@@ -80,7 +83,7 @@ export function articleTask(task: ArticleTask, researched = false, options: { qu
     maxTokens: answerTokens + (quick ? THINKING_ROOM : 0),
     /** QUICK_EFFORT for the short steps; otherwise the model's default. Sent as output_config.effort. */
     effort: quick ? QUICK_EFFORT : undefined,
-    promptVersion: `article-${task}-${task === "body" ? "v10" : task === "evidence_check" || task === "outline" ? "v9" : task === "evidence_correction" ? "v7" : task === "research" || task === "research_plan" ? "v4" : task === "source_selection" ? "v2" : "v1"}`,
+    promptVersion: `article-${task}-${task === "body" ? "v10" : task === "evidence_check" || task === "outline" ? "v9" : task === "evidence_correction" ? "v7" : task === "research" || task === "research_plan" ? "v4" : task === "source_selection" ? "v2" : "v1"}${options.guarded ? "-safe1" : ""}`,
   };
 }
 

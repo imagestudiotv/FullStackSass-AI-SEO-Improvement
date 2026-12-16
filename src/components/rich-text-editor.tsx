@@ -44,7 +44,7 @@ import { BannerTextDialog, DesignedBlock, HtmlBlock, HtmlBlockDialog, looksLikeD
 import { withBannerFields, type BannerFields } from "@/lib/articles/blocks/banner-fields";
 import { ImagePicker, type PickerImage, type PickerScopes } from "@/components/image-picker";
 import { cn } from "@/lib/utils";
-import { LINK_REL_ATTRIBUTE, LINK_REL_CHOICES, linkRelChoice } from "@/lib/articles/link-rel";
+import { copiedSectionLink, LINK_REL_ATTRIBUTE, LINK_REL_CHOICES, linkRelChoice, sectionLinksInPaste } from "@/lib/articles/link-rel";
 import { getMessages, type Messages } from "@/lib/i18n/messages";
 
 /**
@@ -120,7 +120,7 @@ function promptForLink(editor: Editor) {
     .chain()
     .focus()
     .extendMarkRange("link")
-    .setLink({ href: url })
+    .setLink({ href: copiedSectionLink(url, [window.location.origin]) ?? url })
     .run();
 }
 
@@ -812,7 +812,9 @@ function LinkDialog({
 
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const href = linkHref(value);
+    const typed = linkHref(value);
+    // A contents link's address copied from this app is that section of the article.
+    const href = typed ? (copiedSectionLink(typed, [window.location.origin]) ?? typed) : typed;
     if (href === "") {
       if (hasLink) onRemove();
       else onClose();
@@ -1249,6 +1251,15 @@ export function RichTextEditor({
         openPickerRef.current?.((node.attrs.src as string) ?? undefined, (node.attrs.alt as string | null) ?? null);
         return true;
       },
+      /*
+        An article copied from a page that shows it (the review, the article
+        page) arrives with every address written out by the browser, its
+        contents links as "https://<this app>/...#section": "#section" again.
+        Dropped text too. The editor's own copies never change. Not in the
+        compact editor: no article is written there, and an email may link to
+        the app on purpose.
+      */
+      ...(compact ? {} : { transformPastedHTML: (html: string) => sectionLinksInPaste(html, [window.location.origin]) }),
       handlePaste(view, event) {
         const files = Array.from(event.clipboardData?.files ?? []);
         const image = files.find((file) => file.type.startsWith("image/"));

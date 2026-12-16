@@ -1,7 +1,9 @@
 import * as cheerio from "cheerio";
 import type { Element } from "domhandler";
 
+import type { ExcludedSeller, SellerContext } from "@/lib/articles/guard-types";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
+import { hostRole, sellersNamedIn } from "@/lib/articles/source-policy";
 import { writingEvidence } from "@/lib/articles/writing-evidence";
 import type { ResearchBrief, ResearchSource } from "@/lib/articles/research-types";
 
@@ -331,6 +333,21 @@ function namedIn(text: string, name: string): boolean {
 }
 
 /**
+ * The customer with the sellers research refused added to its competitors, for
+ * judging an address (source-policy.ts hostRole). By host only: a marketplace
+ * that came up in a search condemns nobody's page on it.
+ */
+export function withExcludedSellers(seller: SellerContext, excluded: readonly ExcludedSeller[]): SellerContext {
+  return { ...seller, competitors: [...seller.competitors, ...excluded.map(({ host }) => ({ name: null, host }))] };
+}
+
+/** Nobody's context: for refusing the excluded sellers when the customer's own is not given. */
+const NO_SELLER: SellerContext = {
+  ownNames: [], ownHosts: [], industry: null, services: [], country: null, language: null, area: null, places: [],
+  servesWidely: false, competitors: [], allowedCompetitors: [],
+};
+
+/**
  * The outside pages the article ACTUALLY cites, in the order of the
  * research: only sources the writer was given as evidence (an evidence card
  * with a checked quotation, lib/articles/writing-evidence.ts), and of those
@@ -339,17 +356,29 @@ function namedIn(text: string, name: string): boolean {
  * told to name each source it uses in plain text, next to the claim
  * (generate.ts, writing-evidence.ts); a source it never names was not used.
  * No research, or research that was not ready: none.
+ *
+ * With `seller` or `excluded` (the safer article writer), never a competitor:
+ * neither its own address nor a page whose title or publisher names it, since
+ * the list would print that name. Without them the list is as it always was.
  */
-export function citedSources(html: string, research: ResearchBrief | null | undefined): SourceLink[] {
+export function citedSources(
+  html: string,
+  research: ResearchBrief | null | undefined,
+  options: { seller?: SellerContext; excluded?: ExcludedSeller[] } = {},
+): SourceLink[] {
   if (!research || research.status !== "ready" || !html) return [];
   const given = new Set(writingEvidence(research).evidence.map((card) => card.sourceId));
   const text = plainText(html);
   const compact = letters(text);
   const seen = new Set<string>();
   const cited: SourceLink[] = [];
+  const guarded = options.seller !== undefined || options.excluded !== undefined;
+  const excluded = options.excluded ?? [];
+  const rivals = withExcludedSellers(options.seller ?? NO_SELLER, excluded);
   for (const source of research.sources) {
     if (!given.has(source.id) || seen.has(source.url)) continue;
     const link = sourceLink(source);
+    if (guarded && (hostRole(source.url, rivals) === "competitor" || sellersNamedIn(`${link.title} | ${link.publisher}`, options.seller ?? NO_SELLER, excluded).length > 0)) continue;
     const host = hostOf(source.url);
     const label = host.split(".").slice(0, -1).filter((part) => part !== "www").join("");
     const named =

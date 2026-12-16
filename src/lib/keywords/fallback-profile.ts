@@ -1,7 +1,9 @@
+import { createHash } from "node:crypto";
+
 import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { gscMetrics, websites } from "@/lib/db/schema";
+import { businessSheets, gscMetrics, websites } from "@/lib/db/schema";
 import { type PageSnapshot } from "@/lib/websites/crawl";
 import { fetchHomepageOrPublic } from "@/lib/websites/public-read";
 import { extractProfile, type ExtractedProfile } from "@/lib/websites/extract";
@@ -29,6 +31,11 @@ import type { SeedInput, SeedKeyword } from "@/lib/keywords/seeds";
  * so articles are written with the same context, and the customer can correct
  * them on the website page as always. If seeds still come back empty, the top
  * Search Console searches are the seeds: they are what real people typed.
+ *
+ * A GUESS SAYS SO. A profile made from the address and the searches is not
+ * what the business said about itself, so it is marked as a guess on the
+ * website's sheet (guessMark) until the customer corrects or confirms it,
+ * or the website is read. profileIsGuess tells every later step.
  */
 
 export function isEmptyProfile(profile: { industry: string | null; description: string | null; services: unknown }): boolean {
@@ -102,8 +109,50 @@ export async function readSiteProfile(url: string): Promise<{ profile: Extracted
   return { profile: await extractProfile(snapshot), textLength: snapshot.text.length };
 }
 
-export async function profileFromSignals(input: { url: string; domain: string; queries: string[] }): Promise<ExtractedProfile> {
-  return extractProfile(signalsSnapshot(input));
+/** A profile nobody stated: made from the address and the searches. saveInferredProfile records that. */
+export type GuessedProfile = ExtractedProfile & { guessed: true };
+
+export async function profileFromSignals(input: { url: string; domain: string; queries: string[] }): Promise<GuessedProfile> {
+  return { ...(await extractProfile(signalsSnapshot(input))), guessed: true };
+}
+
+type GuessedFields = Pick<typeof websites.$inferSelect, "industry" | "country" | "description" | "services">;
+
+const GUESS_PREFIX = "guess:";
+
+/**
+ * The mark itself, kept in business_sheets.profile_model: instead of the
+ * model that read the site, "guess:" and a fingerprint of what was guessed
+ * about the business and its market. Any later change to those fields, by the
+ * customer, the two sign-up questions or a successful analysis, no longer
+ * matches, so nothing has to remember to clear the mark.
+ */
+export function guessMark(profile: GuessedFields): string {
+  const services = Array.isArray(profile.services) ? profile.services : [];
+  const values = [profile.industry, profile.country, profile.description, ...services].map((value) => String(value ?? "").trim());
+  return `${GUESS_PREFIX}${createHash("sha256").update(JSON.stringify(values)).digest("hex").slice(0, 32)}`;
+}
+
+const guessedFields = {
+  industry: websites.industry,
+  country: websites.country,
+  description: websites.description,
+  services: websites.services,
+};
+
+/**
+ * True while this website's profile is only a guess from its address and
+ * searches: nobody read it on the site, and the customer has neither changed
+ * nor confirmed it. No commercial topic or claim should rest on it alone.
+ */
+export async function profileIsGuess(websiteId: string): Promise<boolean> {
+  const [row] = await db
+    .select({ ...guessedFields, mark: businessSheets.profileModel })
+    .from(websites)
+    .innerJoin(businessSheets, eq(businessSheets.websiteId, websites.id))
+    .where(eq(websites.id, websiteId))
+    .limit(1);
+  return Boolean(row?.mark?.startsWith(GUESS_PREFIX)) && row.mark === guessMark(row);
 }
 
 /** The profile with the inferred fields filling only what was empty: anything the customer or the analysis wrote wins. */
@@ -121,9 +170,9 @@ export function mergeProfile<T extends SeedInput>(current: T, inferred: Extracte
   };
 }
 
-/** Saves the inferred fields on the website, only where the column is still empty. */
-export async function saveInferredProfile(websiteId: string, inferred: ExtractedProfile): Promise<void> {
-  await db
+/** Saves the inferred fields on the website, only where the column is still empty. A guessed profile is marked as one. */
+export async function saveInferredProfile(websiteId: string, inferred: ExtractedProfile | GuessedProfile): Promise<void> {
+  const [saved] = await db
     .update(websites)
     .set({
       brandName: sql`coalesce(${websites.brandName}, ${inferred.brandName})`,
@@ -137,7 +186,14 @@ export async function saveInferredProfile(websiteId: string, inferred: Extracted
         : websites.services,
       updatedAt: new Date(),
     })
-    .where(eq(websites.id, websiteId));
+    .where(eq(websites.id, websiteId))
+    .returning(guessedFields);
+  if (!saved || !("guessed" in inferred)) return;
+  const profileModel = guessMark(saved);
+  await db
+    .insert(businessSheets)
+    .values({ websiteId, profileModel })
+    .onConflictDoUpdate({ target: businessSheets.websiteId, set: { profileModel, updatedAt: new Date() } });
 }
 
 /** The searches themselves as seeds, when the model gave none: real phrases people typed. */

@@ -5,11 +5,20 @@ import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
 import { articleTask, articleModelExperiment, estimatedAiCost, type MeasureAi } from "@/lib/ai/article-tasks";
-import { planResearchSearch, rankResearchSources, collectResearchSources, synthesizeResearch, checkResearchEvidence } from "@/lib/articles/research";
+import { planResearchSearch, rankResearchSources, collectResearchSources, synthesizeResearch } from "@/lib/articles/research";
+import { articleGuardOn } from "@/lib/articles/article-guard";
+import { fallbackFormat } from "@/lib/articles/format-plan";
+import type { ExcludedSeller } from "@/lib/articles/guard-types";
+import { assessmentBasis, checkDraft, finalAssessment, openChecks, ownWordsOnPage, readFoundSources, runEvents, type FoundSources } from "@/lib/articles/guarded-run";
+import { researchTally } from "@/lib/articles/research-diagnostics";
+import { sellerContextFor } from "@/lib/articles/seller-context";
+import { voicePlanFor } from "@/lib/articles/voice-plan";
+import { offersForTopic } from "@/lib/quality/offers";
+import { recordPipelineEvent } from "@/lib/pipeline-events";
 import { correctResearchDraft, needsEvidenceCorrection } from "@/lib/articles/evidence-correction";
 import { articleSearch, isDataForSeoConfigured } from "@/lib/providers/dataforseo";
 import { checkArticleFormat, classifyArticleFormat, correctArticleFormat, formatHoldWarning, formatOutcome, formatSearchMarket, needsFormatCheck, type SerpResult } from "@/lib/articles/format";
-import { researchMode, researchNeedsReview, type ResearchBrief } from "@/lib/articles/research-types";
+import { researchMode, researchNeedsReview, type ResearchBrief, type ResearchSource } from "@/lib/articles/research-types";
 import { db } from "@/lib/db";
 import type { Executor } from "@/lib/billing/spend-quota";
 import { utcDayStart } from "@/lib/keywords/cadence";
@@ -87,7 +96,7 @@ import { blocksContext, coverLocalFor } from "@/lib/articles/blocks/context";
 import { placeBanners } from "@/lib/articles/blocks/banner";
 import { articleBanners } from "@/lib/articles/blocks/banner-context";
 import { makeArticleGraphic } from "@/lib/articles/blocks/make-graphic";
-import { businessFactsFor } from "@/lib/quality/facts";
+import { businessFactsFor, EMPTY_SHEET, type BusinessSheet } from "@/lib/quality/facts";
 import { ownerConfirmedFacts } from "@/lib/quality/voice-prefill";
 import { factsForTopic, factsMentioned, type BriefFact } from "@/lib/articles/business-facts";
 import { siteVoiceExamples } from "@/lib/articles/site-voice";
@@ -284,14 +293,18 @@ export const generateArticle = inngest.createFunction(
         Off: nothing below runs and the brief is the one before the switch.
       */
       const qualityV2 = isQualityV2(site);
+      // The "Safer articles" switch (lib/articles/article-guard.ts), decided once here the same way.
+      const guarded = await articleGuardOn(article.websiteId);
+      let sheet: BusinessSheet = EMPTY_SHEET;
       let siteFacts: BriefFact[] = [];
-      if (qualityV2) {
+      if (qualityV2 || guarded) {
         try {
-          siteFacts = factsForTopic(await businessFactsFor(article.websiteId), {
-            title: article.title, targetKeyword: article.targetKeyword ?? article.title, relatedKeywords,
-          });
+          sheet = await businessFactsFor(article.websiteId);
+          const topic = { title: article.title, targetKeyword: article.targetKeyword ?? article.title, relatedKeywords };
+          siteFacts = guarded ? factsForTopic(sheet, topic, undefined, { guarded }) : factsForTopic(sheet, topic);
         } catch (error) {
           logger.warn({ step: "build-brief", articleId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Business facts sheet unavailable; writing without it");
+          await recordPipelineEvent({ stage: "writing", code: "facts_unavailable", level: "warning", websiteId: article.websiteId, articleId });
         }
       }
 
@@ -304,6 +317,8 @@ export const generateArticle = inngest.createFunction(
           .limit(1);
         customInstructions = item?.instructions ?? null;
       }
+      // Who the business is and who sells the same: research, the writer and the checks keep other sellers out by it.
+      const seller = guarded ? await sellerContextFor(site, sheet, customInstructions) : null;
 
       /**
        * A backlink waiting on this site. Taken at brief time so the same
@@ -386,6 +401,7 @@ export const generateArticle = inngest.createFunction(
         qualityV2,
         brief: {
           ...(qualityV2 ? { qualityV2: true, siteFacts } : {}),
+          ...(seller ? { guarded: true, seller, siteFacts } : {}),
           title: article.title,
           targetKeyword: article.targetKeyword ?? article.title,
           intent,
@@ -453,10 +469,15 @@ export const generateArticle = inngest.createFunction(
         pictureSource: site.pictureSource === "library" ? ("library" as const) : ("generate" as const),
         placementId: pending?.placementId ?? null,
         carriedLinks: carried,
+        ...(guarded ? { ownWords: ownWordsOnPage(sheet.facts, site.articleBanner) } : {}),
       };
     });
     // A run that built its brief before this existed has none.
     const carried = brief.carriedLinks ?? [];
+    // On the "Safer articles" switch (lib/articles/guarded-run.ts); a run that built its brief before that existed is not.
+    const guarded = brief.brief.guarded === true;
+    // What a step could not do, counted for Admin (lib/pipeline-events.ts). Called only inside steps.
+    const note = runEvents({ key: generationRunOf({ reservations }) ?? `article-generate:${event.id ?? articleId}`, articleId, websiteId: brief.websiteId });
 
     /*
       Every paid call below pays through this, within the reservations the run
@@ -471,7 +492,7 @@ export const generateArticle = inngest.createFunction(
         kind: "llm", websiteId: brief.websiteId, provider: "anthropic", model: measurement.model,
         quantity: measurement.inputTokens + measurement.outputTokens + measurement.cacheReadTokens + measurement.cacheWriteTokens,
         costUsd: estimatedAiCost(measurement, PRICING.llm),
-        metadata: { ...measurement, purpose: `article_${measurement.task}`, articleId, runId: event.id ?? null,
+        metadata: { ...measurement, ...(guarded && !measurement.promptVersion.endsWith("-safe1") ? { promptVersion: `${measurement.promptVersion}-safe1` } : {}), purpose: `article_${measurement.task}`, articleId, runId: event.id ?? null,
           costBasis: measurement.usageKnown === false ? "unknown" : "usage_estimate", priceVersion: "2026-10-20" },
       });
     };
@@ -485,43 +506,54 @@ export const generateArticle = inngest.createFunction(
         return await spending.withinLimits(() => planResearchSearch(brief.brief, meter));
       } catch {
         logger.warn({ articleId, step: "research-search-plan" }, "Research planning unavailable; using the original query");
+        await note("research", "search_plan_failed");
         return null;
       }
     });
-    const sources = await step.run("research-sources", async () => {
+    // A run that took this step before the switch existed stored the sources alone (readFoundSources).
+    const found = readFoundSources(await step.run("research-sources", async (): Promise<ResearchSource[] | FoundSources> => {
       if (mode === "off") return [];
       await db.update(articles).set({ generationStep: "research", updatedAt: new Date() }).where(eq(articles.id, articleId));
       await spending.requireEntitled();
+      // Why a page was not used, counted inside the step: a replay keeps only what it returns.
+      const tally = researchTally();
+      let sources: ResearchSource[] = [];
       try {
-        return await collectResearchSources(brief.brief, costUsd =>
+        sources = await collectResearchSources(brief.brief, costUsd =>
           track(organizationId, {
             kind: "seo_api", provider: "dataforseo", websiteId: brief.websiteId, costUsd,
             metadata: { purpose: "article_research_search", articleId, costBasis: costUsd === undefined ? "unknown" : "provider_reported" },
-          }), undefined, {
+          }), tally.onSource, {
+          onExcluded: tally.onExcluded,
           primaryQuery: searchPlan?.primaryQuery,
           primaryDomain: searchPlan?.primaryDomain,
           primaryPath: searchPlan?.primaryPath,
           supportingQuery: searchPlan?.supportingQuery,
-          rank: candidates => spending.withinLimits(() => rankResearchSources(brief.brief, candidates, meter)),
+          rank: candidates => spending.withinLimits(() => rankResearchSources(brief.brief, candidates, meter, tally.onExcluded)),
           // Each search rechecks entitlement and records spend independently.
           search: (...args) => spending.withinLimits(() => articleSearch(...args)),
         });
       } catch {
         logger.warn({ articleId, step: "research-sources" }, "Research unavailable; article will require review");
-        return [];
+        await note("research", "sources_failed");
       }
-    });
+      return guarded ? { sources, diagnostics: tally.result(sources.length), excluded: tally.excluded() } : sources;
+    }));
+    const { sources } = found;
     const research = await step.run("research-brief", async (): Promise<ResearchBrief | null> => {
       if (mode === "off") return null;
       await spending.requireEntitled();
       let result: ResearchBrief;
+      const late: ExcludedSeller[] = [];
       try {
-        result = await spending.withinLimits(() => synthesizeResearch(brief.brief, sources, mode, meter));
+        result = await spending.withinLimits(() => synthesizeResearch(brief.brief, sources, mode, meter, (seller) => late.push(seller)));
       } catch {
         result = { version: 1, mode, status: "unavailable", question: brief.brief.title,
           intent: brief.brief.intent ?? "informational", businessAngle: "", subquestions: [], claims: [],
           sources, checkedAt: new Date().toISOString(), warnings: ["Research could not be completed. Check the facts before publishing."] };
       }
+      if (guarded) result = { ...result, excludedSellers: [...found.excluded, ...late], ...(found.diagnostics ? { diagnostics: found.diagnostics } : {}) };
+      if (result.status !== "ready") await note("research", `research_${result.status}`, "warning", { sources: sources.length, sellersExcluded: found.excluded.length + late.length });
       await db.update(articles).set({ research: result, researchReviewRequired: true, researchApprovedHash: null,
         researchApprovedAt: null, researchApprovedBy: null, generationStep: "outline", updatedAt: new Date() })
         .where(eq(articles.id, articleId));
@@ -565,7 +597,8 @@ export const generateArticle = inngest.createFunction(
       } catch (error) {
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "article-format", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Article format could not be chosen; writing without one");
-        return null;
+        await note("writing", "format_not_chosen");
+        return guarded ? fallbackFormat(brief.brief) : null;
       }
     });
     /*
@@ -575,7 +608,7 @@ export const generateArticle = inngest.createFunction(
       Memoized, so a retry does not read them again.
     */
     const styleExamples = await step.run("site-voice", async () => {
-      if (!brief.qualityV2) return [];
+      if (!brief.qualityV2 && !guarded) return [];
       const examples = await siteVoiceExamples(brief.websiteId);
       logger.info({ step: "site-voice", articleId, examples: examples.length }, "Site voice examples read");
       return examples;
@@ -607,14 +640,48 @@ export const generateArticle = inngest.createFunction(
         return found;
       } catch (error) {
         logger.warn({ step: "site-pages", articleId, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Website pages unavailable; writing without them");
+        await note("links", "site_pages_unavailable");
         return [];
       }
     });
+    /*
+      What the business itself sells on this subject, read from its own pages
+      (lib/quality/offers.ts): names, quantities and prices in their words.
+      Only on the "Safer articles" switch; never paid, never failing.
+    */
+    const own = guarded
+      ? await step.run("own-offers", async () => {
+          const [site] = await db.select({ id: websites.id, url: websites.url, domain: websites.domain }).from(websites).where(eq(websites.id, brief.websiteId)).limit(1);
+          if (!site) return null;
+          const result = await offersForTopic({
+            website: site, language: brief.brief.language, sheet: await businessFactsFor(brief.websiteId).catch(() => EMPTY_SHEET),
+            topic: { title: brief.brief.title, targetKeyword: brief.brief.targetKeyword, relatedKeywords: brief.brief.relatedKeywords },
+          });
+          logger.info({ step: "own-offers", articleId, offers: result.offers.length, pages: result.pages.length, outcome: result.outcome }, "The business's own offers read");
+          if (result.outcome !== "found") await note("writing", `own_offers_${result.outcome}`, "info");
+          return result;
+        })
+      : null;
+    // The offers' pages first: the writer is shown the first few. None where the website wants no links of its own.
+    const writerPages = own && (brief.brief.internalLinkTarget ?? 0) > 0
+      ? [...own.pages, ...sitePages].filter((page, index, all) => all.findIndex((other) => other.url === page.url) === index)
+      : sitePages;
     const writingBrief: ArticleBrief = {
       ...brief.brief, research, intent: brief.brief.intent ?? research?.intent ?? null, format: formatPlan,
       ...(styleExamples.length ? { styleExamples } : {}),
-      ...(sitePages.length ? { sitePages } : {}),
+      ...(writerPages.length ? { sitePages: writerPages } : {}),
+      ...(guarded
+        ? {
+            offers: own?.offers ?? [],
+            voice: voicePlanFor({
+              authorPerspective: brief.brief.authorPerspective, examples: styleExamples, language: brief.brief.language,
+              brandName: brief.brief.brandName, about: [brief.brief.description],
+            }),
+          }
+        : {}),
     };
+    // What the draft and the finished article are compared with; null off the switch (lib/articles/guarded-run.ts).
+    const basis = assessmentBasis(writingBrief, { carriedUrls: carried.map((link) => link.url), excludedSellers: research?.excludedSellers ?? found.excluded, own: brief.ownWords });
     const writerModels = {
       outline: articleTask("outline", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
       body: articleTask("body", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
@@ -698,6 +765,7 @@ export const generateArticle = inngest.createFunction(
       } catch (error) {
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "check-format" }, "Format check unavailable; keeping the draft");
+        await note("checks", "format_check_failed");
         return null;
       }
     });
@@ -742,9 +810,10 @@ export const generateArticle = inngest.createFunction(
       if (!research) return null;
       await spending.requireEntitled();
       try {
-        const quality = await spending.withinLimits(() => checkResearchEvidence(draft.bodyHtml, writingBrief, research, meter));
+        const quality = await spending.withinLimits(() => checkDraft(draft.bodyHtml, writingBrief, research, basis, meter));
         return { ...research, quality };
       } catch {
+        await note("checks", "evidence_check_failed");
         return { ...research, quality: { checked: false, issues: ["The evidence check could not finish. Review before publishing."] } };
       }
     });
@@ -753,7 +822,7 @@ export const generateArticle = inngest.createFunction(
     // correction. At most two edits, each independently checked; never an
     // unbounded loop until "pass". A failed call or check keeps the review hold.
     const correction = await step.run("correct-evidence", async () => {
-      if (!checkedResearch || !needsEvidenceCorrection(draft.bodyHtml, checkedResearch)) return null;
+      if (!checkedResearch || !needsEvidenceCorrection(draft.bodyHtml, checkedResearch, { guarded })) return null;
       const modelExperiment = articleModelExperiment();
       await spending.requireEntitled();
       try {
@@ -776,7 +845,7 @@ export const generateArticle = inngest.createFunction(
       if (!correction.result) return correctedResearch;
       await spending.requireEntitled();
       try {
-        const quality = await spending.withinLimits(() => checkResearchEvidence(firstRevision.bodyHtml, writingBrief, research!, meter));
+        const quality = await spending.withinLimits(() => checkDraft(firstRevision.bodyHtml, writingBrief, research!, basis, meter));
         return { ...correctedResearch, quality };
       } catch {
         return { ...correctedResearch, quality: { checked: false,
@@ -787,7 +856,7 @@ export const generateArticle = inngest.createFunction(
     // The independent recheck can find a problem missed by the first check.
     // Give those concrete findings one final edit, without retrying a failure.
     const followUp = await step.run("correct-remaining-evidence", async () => {
-      if (!correction?.result || !firstReview || !needsEvidenceCorrection(firstRevision.bodyHtml, firstReview)) return null;
+      if (!correction?.result || !firstReview || !needsEvidenceCorrection(firstRevision.bodyHtml, firstReview, { guarded })) return null;
       const modelExperiment = articleModelExperiment();
       await spending.requireEntitled();
       try {
@@ -806,7 +875,7 @@ export const generateArticle = inngest.createFunction(
       if (!followUp.result) return correctedResearch;
       await spending.requireEntitled();
       try {
-        const quality = await spending.withinLimits(() => checkResearchEvidence(written.bodyHtml, writingBrief, research!, meter));
+        const quality = await spending.withinLimits(() => checkDraft(written.bodyHtml, writingBrief, research!, basis, meter));
         return { ...correctedResearch, quality };
       } catch {
         return { ...correctedResearch, quality: { checked: false,
@@ -853,6 +922,7 @@ export const generateArticle = inngest.createFunction(
             sections: slots.map((slot) => ({ h2: slot.h2, heading: slot.heading, text: slot.text })),
             // Pictures earlier articles of the website used are left out (lib/sites/pictures.ts); this one's own are not "earlier".
             articleId,
+            ...(guarded ? { guarded } : {}),
           },
           meter,
         );
@@ -921,6 +991,7 @@ export const generateArticle = inngest.createFunction(
               country: brief.brief.country,
               bodyHtml: written.bodyHtml,
               ...(local?.place ? { place: local.place } : {}),
+              ...(guarded ? { guarded, language: brief.brief.language } : {}),
             }, meter),
         );
 
@@ -933,6 +1004,7 @@ export const generateArticle = inngest.createFunction(
               scene: scene?.scene,
               alt: scene?.alt,
               ...(local ? { local } : {}),
+              ...(guarded ? { guarded } : {}),
             }),
         );
 
@@ -982,6 +1054,7 @@ export const generateArticle = inngest.createFunction(
           },
           "Header image failed - continuing without one",
         );
+        await note("media", "cover_failed");
         return null;
       }
     });
@@ -1013,6 +1086,7 @@ export const generateArticle = inngest.createFunction(
               industry: brief.brief.industry,
               country: brief.brief.country,
               coverScene: image?.scene ?? null,
+              ...(guarded ? { guarded, language: brief.brief.language } : {}),
               sections: slots.map((slot) => ({ heading: slot.heading, text: slot.text })),
             }, meter),
         );
@@ -1047,6 +1121,7 @@ export const generateArticle = inngest.createFunction(
                 instructions: brief.brief.imageInstructions,
                 scene: planned.scene,
                 alt: planned.alt,
+                ...(guarded ? { guarded } : {}),
               }),
           );
           const url = await storeArticleImage(brief.websiteId, articleId, generated.data, generated.contentType);
@@ -1133,6 +1208,8 @@ export const generateArticle = inngest.createFunction(
           backlinkUrl: brief.brief.backlink?.url ?? null,
           // No links to other websites but these (lib/articles/outside-links.ts).
           socialUrls: brief.brief.socialLinks.map((link) => link.url),
+          // The business's own offer pages first, on words of the article's language.
+          ...(guarded ? { preferUrls: (own?.offers ?? []).flatMap((offer) => offer.url ?? []), language: brief.brief.language } : {}),
         });
         html = result.html;
         linked = result.inserted;
@@ -1162,6 +1239,7 @@ export const generateArticle = inngest.createFunction(
           },
           "Link checking failed - unverified internal links removed, none added",
         );
+        await note("links", "link_check_failed");
       }
 
       /*
@@ -1173,7 +1251,7 @@ export const generateArticle = inngest.createFunction(
         PART E: the contact card joins this list as { kind: "contactCard", html }.
       */
       const endBlocks = [
-        brief.brief.articleSources ? sourcesBlock(citedSources(written.bodyHtml, reviewedResearch ?? research), brief.brief.language) : null,
+        brief.brief.articleSources ? sourcesBlock(citedSources(written.bodyHtml, reviewedResearch ?? research, basis ? { seller: basis.seller, excluded: basis.excludedSellers } : {}), brief.brief.language) : null,
         brief.brief.articleRecommended ? recommendedBlock(recommended, brief.brief.language) : null,
       ];
       if (endBlocks.some(Boolean)) {
@@ -1297,10 +1375,12 @@ export const generateArticle = inngest.createFunction(
           {
             measure: meter,
             paid: spending.withinLimits,
+            ...(basis ? { guarded, offers: basis.offers, seller: basis.seller, voice: basis.voice, excludedSellers: basis.excludedSellers, ownStatements: [...brief.brief.usps, ...brief.brief.facts] } : {}),
           },
         );
       } catch (error) {
         logger.warn({ step: "plan-visual-blocks", articleId, websiteId: brief.websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Visual blocks could not be planned - article continues without them");
+        await note("media", "blocks_failed");
         return null;
       }
     });
@@ -1349,7 +1429,8 @@ export const generateArticle = inngest.createFunction(
             targetKeyword: brief.brief.targetKeyword ?? null,
             language: brief.brief.language ?? null,
             points: [...brief.brief.usps, ...brief.brief.facts],
-            factsSheet: brief.qualityV2,
+            factsSheet: brief.qualityV2 || guarded,
+            ...(basis ? { guarded, offers: basis.offers, seller: basis.seller, voice: basis.voice, excludedSellers: basis.excludedSellers } : {}),
           },
           {
             measure: meter,
@@ -1359,6 +1440,7 @@ export const generateArticle = inngest.createFunction(
         );
       } catch (error) {
         logger.warn({ step: "write-banners", articleId, websiteId: brief.websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Banners could not be made - article continues without them");
+        await note("media", "banners_failed");
         return null;
       }
     });
@@ -1368,7 +1450,7 @@ export const generateArticle = inngest.createFunction(
       logger.info({ step: "write-banners", articleId, websiteId: brief.websiteId, header: Boolean(banners.header), footer: Boolean(banners.footer) }, "Banners added");
     }
 
-    await step.run("save-article", async () => {
+    const saved = await step.run("save-article", async () => {
       /*
         No check that the research sources are still linked: client articles
         name their sources in plain text and link no other website (Daniel,
@@ -1421,16 +1503,29 @@ export const generateArticle = inngest.createFunction(
         meanwhile is re-taken, or the save refused when the month has filled.
       */
       await spending.holdSlots();
+      /*
+        On the "Safer articles" switch: the whole article as it is saved,
+        banners and pictures included, compared by code with what the business
+        states (lib/articles/final-check.ts). Anything but a clear result holds
+        it for the team, also for a website outside the managed review.
+      */
+      const [named] = basis ? await db.select({ title: articles.title }).from(articles).where(eq(articles.id, articleId)).limit(1) : [];
+      const { assessment, held: heldByChecks } = finalAssessment({
+        basis, research: finalResearch, researchMode: mode, formatCheck,
+        article: { title: named?.title ?? brief.brief.title, slug: written.slug, metaDescription: written.metaDescription, bodyHtml: articleHtml, imageUrl: image?.url ?? null, imageAlt: image?.alt ?? null },
+      });
       await db.transaction(async (tx) => {
         // Decided in this transaction, under the managed-review lock: see reviewStatusForNewDraft.
-        const reviewStatus = await reviewStatusForNewDraft(tx, brief.websiteId);
+        const reviewStatus = (await reviewStatusForNewDraft(tx, brief.websiteId)) ?? (heldByChecks ? "pending" : null);
         await tx
           .update(articles)
           .set({
             reviewStatus,
             research: finalResearch,
             formatCheck,
-            researchReviewRequired: formatResult.held || researchNeedsReview(finalResearch) || outline.modelExperiment || written.modelExperiment || articleModelExperiment(),
+            // Always written: a rewrite never keeps the checks of the text it replaces.
+            assessment,
+            researchReviewRequired: heldByChecks || formatResult.held || researchNeedsReview(finalResearch) || outline.modelExperiment || written.modelExperiment || articleModelExperiment(),
             researchApprovedHash: null,
             researchApprovedAt: null,
             researchApprovedBy: null,
@@ -1470,6 +1565,7 @@ export const generateArticle = inngest.createFunction(
 
         await spending.deliver(tx);
       });
+      if (assessment) await note("checks", heldByChecks ? "article_held" : "article_clear", "info", openChecks(assessment));
 
       if (brief.calendarItemId) {
         await db
@@ -1542,6 +1638,7 @@ export const generateArticle = inngest.createFunction(
         },
         "Article saved as draft",
       );
+      return { heldByChecks };
     });
 
     /*
@@ -1783,6 +1880,8 @@ export const generateArticle = inngest.createFunction(
         team has approved it (notifyReady, lib/articles/release.ts), once.
       */
       if (await twoStepArticles()) return;
+      // Held by its own checks: the same, whatever the flow (an older run's save step returned nothing).
+      if (saved?.heldByChecks) return;
       // notify() answers false rather than throwing: here that is the notice not sent, retried and then recovered by onFailure.
       const sent = await notify({
         organizationId,

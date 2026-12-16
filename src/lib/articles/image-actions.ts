@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/lib/db";
-import { articles, websites } from "@/lib/db/schema";
+import { articles, articleVersions, websites } from "@/lib/db/schema";
 import {
   generateArticleImage,
   isImageGenerationConfigured,
@@ -28,6 +28,7 @@ import {
   releaseUnspent,
   reserveAll,
 } from "@/lib/billing/spend-quota";
+import { articleGuardOn } from "@/lib/articles/article-guard";
 import { afterArticleEdit, heldFromCustomerSql, PREPARING_MESSAGE } from "@/lib/articles/review";
 import { ArticleInFlightError, editArticle, isInFlight } from "@/lib/publishing/dispatch";
 
@@ -180,6 +181,7 @@ export async function regenerateArticleImage(
     .select({
       industry: websites.industry,
       country: websites.country,
+      language: websites.language,
       imageStyle: websites.imageStyle,
       imageBrief: websites.imageBrief,
       imageInstructions: websites.imageInstructions,
@@ -187,6 +189,9 @@ export async function regenerateArticleImage(
     .from(websites)
     .where(eq(websites.id, site.id))
     .limit(1);
+
+  // The safer article writer's rules for made pictures (lib/images/scene.ts). A switch that cannot be read counts as on: it only makes the picture plainer.
+  const guarded = await articleGuardOn(site.id).catch(() => true);
 
   let stored: string;
   let alt: string = article.title;
@@ -204,6 +209,7 @@ export async function regenerateArticleImage(
           industry: website?.industry ?? null,
           country: website?.country ?? null,
           bodyHtml: article.bodyHtml,
+          ...(guarded ? { guarded, language: website?.language ?? null } : {}),
         }));
     const generated = await paidCall(slot.reservations, () => generateArticleImage(
       article.title,
@@ -215,6 +221,7 @@ export async function regenerateArticleImage(
         instructions: website?.imageInstructions,
         scene: scene?.scene,
         alt: scene?.alt,
+        ...(guarded ? { guarded } : {}),
       },
     ));
     alt = generated.alt;
@@ -269,7 +276,7 @@ export async function regenerateArticleImage(
   // After the row is updated: losing the old file matters less than losing
   // the new one, and this way a delete failure cannot strand the article
   // pointing at a picture that no longer exists.
-  if (previous) await deleteArticleImage(previous);
+  if (previous) await deleteUnusedImage(site.id, article.id, previous);
   revalidatePath(`/websites/${site.id}/articles/${articleId}`);
   return { ok: true, data: { imageUrl: stored } };
 }
@@ -322,7 +329,7 @@ export async function uploadArticleImage(
     return { ok: false, error: refused };
   }
 
-  if (previous) await deleteArticleImage(previous);
+  if (previous) await deleteUnusedImage(site.id, article.id, previous);
   revalidatePath(`/websites/${site.id}/articles/${articleId}`);
   return { ok: true, data: { imageUrl: stored } };
 }
@@ -418,6 +425,34 @@ export async function listReusableImages(
 }
 
 /**
+ * Deletes a replaced cover's file, unless something still shows it: the
+ * revision the team approved, which the customer keeps reading and sending
+ * while the change waits for them (StoredRevision, lib/articles/review.ts), a
+ * translation made with the same cover, an article it was inserted into, or an
+ * earlier version that can be restored with it (article_versions.fields).
+ * A check that fails keeps the file: it costs a little storage.
+ */
+async function deleteUnusedImage(websiteId: string, articleId: string, url: string): Promise<void> {
+  const shown = await db
+    .select({ id: articles.id })
+    .from(articles)
+    .where(
+      and(
+        eq(articles.websiteId, websiteId),
+        or(
+          and(ne(articles.id, articleId), eq(articles.imageUrl, url)),
+          sql`position(${url} in coalesce(${articles.bodyHtml}, '')) > 0`,
+          sql`position(${url} in coalesce(${articles.approvedRevision}::text, '')) > 0`,
+          sql`exists (select 1 from ${articleVersions} v where v.article_id = ${articles.id} and v.fields ->> 'imageUrl' = ${url})`,
+        ),
+      ),
+    )
+    .limit(1)
+    .catch(() => null);
+  if (shown && shown.length === 0) await deleteArticleImage(url);
+}
+
+/**
  * Writes an image change under the article's row lock, and returns it to
  * the review queue when it changes an approved article. Refused while the
  * article is being sent to the website (lib/publishing/dispatch.ts).
@@ -449,7 +484,7 @@ export async function removeArticleImage(
   const refused = await writeImage(article.id, { imageUrl: null, imageAlt: null, updatedAt: new Date() });
   if (refused) return { ok: false, error: refused };
 
-  if (previous) await deleteArticleImage(previous);
+  if (previous) await deleteUnusedImage(site.id, article.id, previous);
   revalidatePath(`/websites/${site.id}/articles/${articleId}`);
   return { ok: true, data: null };
 }

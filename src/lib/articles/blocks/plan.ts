@@ -1,8 +1,11 @@
 import { anthropic, isAiConfigured } from "@/lib/ai/client";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
+import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { voiceRule } from "@/lib/articles/voice-plan";
 import type { BusinessFactKind } from "@/lib/quality/facts";
 
 import { comparable, groundGraphic, numbersGrounded, type GraphicCandidate, type GraphicSpec } from "./graphic";
+import { ownGraphic, ownWordsProblem, type OwnWords } from "./own-words";
 
 /**
  * One small model call for the article's visual blocks, after the body is
@@ -20,6 +23,10 @@ import { comparable, groundGraphic, numbersGrounded, type GraphicCandidate, type
  * Asked only for the blocks the website has switched on. Null on any
  * failure: the article goes out without the graphic, and cards fall back to
  * what needs no model.
+ *
+ * In a guarded article (input.own, lib/articles/article-guard.ts) the facts
+ * start with the customer's own offers, and every word that would be drawn or
+ * printed goes through own-words.ts as well.
  */
 
 export type PlanFact = { kind: BusinessFactKind; text: string };
@@ -35,6 +42,8 @@ export type BlocksPlanInput = {
   /** City or area of the business, when known: allowed in the card's words. */
   area: string | null;
   wants: { graphic: boolean; map: boolean; contact: boolean };
+  /** Guarded articles only: what the texts are checked against. Absent: the request and the checks as they were. */
+  own?: OwnWords;
 };
 
 export type BlocksPlan = {
@@ -119,14 +128,26 @@ that are not in the facts.
   characters): an invitation to get in touch about the article's subject.
 Write empty strings for any part you are told is not needed.`;
 
+/** Added for a guarded article. */
+const GUARDED_RULES = `
+
+${dataRule("business_profile")}
+- The article's title and sections only say what the reader is interested in. A price, an offer
+  or a condition that stands there and not in the facts may be another seller's: never use it.
+- Keep a value's "from", its range, its unit and its currency, all of it in "value". When the
+  fact gives a quantity for a price, the label states that quantity.
+- A label uses the fact's own words. Name no other business. No delivery, "free", discount,
+  guarantee, stock, deadline or holiday that the fact itself does not state.`;
+
 function prompt(input: BlocksPlanInput): string {
   const facts = input.facts.slice(0, MAX_PLAN_FACTS);
+  const factList = facts.length ? facts.map((fact, i) => `${i}. [${fact.kind}] ${fact.text.slice(0, 300)}`).join("\n") : "(none)";
   return [
     `Article title: ${input.title}`,
     `Article language: ${input.language ?? "English"}`,
     `Business: ${input.brandName}${input.area ? ` (${input.area})` : ""}`,
     `Sections:\n${input.sections.map((heading, i) => `${i}. ${heading}${input.faq && i === input.sections.length - 1 ? " (FAQ)" : ""}`).join("\n")}`,
-    `Facts:\n${facts.length ? facts.map((fact, i) => `${i}. [${fact.kind}] ${fact.text.slice(0, 300)}`).join("\n") : "(none)"}`,
+    `Facts:\n${input.own ? dataBlock("business_profile", factList) : factList}`,
     `Needed: ${[
       input.wants.graphic ? "graphic" : null,
       input.wants.map ? "address, mapSection, mapHeading, mapLine" : null,
@@ -138,11 +159,13 @@ function prompt(input: BlocksPlanInput): string {
 }
 
 /** A card's words, or null: plain, short, no link or address, and no number outside the facts, title and area. */
-function cardText(value: unknown, max: number, grounding: string): string | null {
+function cardText(value: unknown, max: number, grounding: string, own?: OwnWords): string | null {
   if (typeof value !== "string") return null;
   const text = value.replace(/\s+/g, " ").trim();
   if (!text || text.length > max) return null;
   if (/https?:|www\.|@|<|>/i.test(text)) return null;
+  // Guarded: the business's own statements only, so a number in the title proves nothing.
+  if (own) return ownWordsProblem(text, own) === null ? text : null;
   return numbersGrounded(text, grounding) ? text : null;
 }
 
@@ -168,7 +191,7 @@ export function parseBlocksPlan(text: string, input: BlocksPlanInput): BlocksPla
   let graphic: BlocksPlan["graphic"] = null;
   const g = raw.graphic as (GraphicCandidate & { use?: unknown; section?: unknown }) | undefined;
   if (input.wants.graphic && g && g.use === true) {
-    const spec = groundGraphic(g, factTexts);
+    const spec = input.own ? ownGraphic(g, factTexts, input.own) : groundGraphic(g, factTexts);
     const h2 = usableSection(g.section, input);
     if (spec && h2 !== null) graphic = { spec, h2 };
   }
@@ -187,17 +210,18 @@ export function parseBlocksPlan(text: string, input: BlocksPlanInput): BlocksPla
     graphic,
     address,
     mapH2: input.wants.map ? usableSection(raw.mapSection, input) : null,
-    mapHeading: input.wants.map ? cardText(raw.mapHeading, 70, grounding) : null,
-    mapLine: input.wants.map ? cardText(raw.mapLine, 200, grounding) : null,
-    contactHeading: input.wants.contact ? cardText(raw.contactHeading, 70, grounding) : null,
-    contactLine: input.wants.contact ? cardText(raw.contactLine, 200, grounding) : null,
+    mapHeading: input.wants.map ? cardText(raw.mapHeading, 70, grounding, input.own) : null,
+    mapLine: input.wants.map ? cardText(raw.mapLine, 200, grounding, input.own) : null,
+    contactHeading: input.wants.contact ? cardText(raw.contactHeading, 70, grounding, input.own) : null,
+    contactLine: input.wants.contact ? cardText(raw.contactLine, 200, grounding, input.own) : null,
   };
 }
 
 export async function planVisualBlocks(input: BlocksPlanInput, measure?: MeasureAi): Promise<BlocksPlan | null> {
   if (!isAiConfigured()) return null;
   if (!input.wants.graphic && !input.wants.map && !input.wants.contact) return null;
-  const task = articleTask("visual_blocks");
+  const { own } = input;
+  const task = articleTask("visual_blocks", false, { guarded: Boolean(own) });
   try {
     const response = await measuredRequest(
       "visual_blocks",
@@ -206,7 +230,7 @@ export async function planVisualBlocks(input: BlocksPlanInput, measure?: Measure
           {
             model: task.model,
             max_tokens: task.maxTokens,
-            system: SYSTEM,
+            system: own ? `${SYSTEM}${GUARDED_RULES}${own.voice ? `\n\n${voiceRule(own.voice)}` : ""}` : SYSTEM,
             output_config: { effort: task.effort, format: { type: "json_schema", schema: SCHEMA } },
             messages: [{ role: "user", content: prompt(input) }],
           },

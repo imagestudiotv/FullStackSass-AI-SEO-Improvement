@@ -87,6 +87,17 @@ export function styleHint(id: string): string {
 }
 
 /**
+ * The same register for the safer writer (lib/articles/article-guard.ts),
+ * whose rules decide when a source is named: "attributes claims" put an
+ * "According to..." in front of everyday facts.
+ */
+export function guardedStyleHint(id: string): string {
+  return id === "journalistic"
+    ? "Leads with the finding, names a source where its authority matters, no marketing language."
+    : styleHint(id);
+}
+
+/**
  * The image-model wording each style stands for.
  *
  * SEPARATE FROM the hint shown in the UI. The hint tells a customer what they

@@ -4,7 +4,9 @@ import { anthropic } from "@/lib/ai/client";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
+import { factsInstruction } from "./business-facts";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
+import { guardedEditRules, offersInstruction, withoutBasisLabels } from "./guarded-prompts";
 import {
   ARTICLE_FORMATS,
   articleText,
@@ -63,17 +65,21 @@ Formats:
 Judge by what the ranking pages ARE (their titles and snippets), then by the search's own words. When there are no results, judge by the words alone. A search asking for examples "in your own words" still wants the examples.
 ${dataRule("website_page")} ${dataRule("site_data")}`;
 
+/** The safer writer's articles (lib/articles/article-guard.ts) are one business's own: a list of companies is never their format. */
+const GUARDED_CLASSIFY_RULE =
+  "The article will be published by one business and never lists, ranks or recommends other companies. So comparison means choosing between kinds, sizes, types or ways of doing something. When the ranking pages are shops, providers, directories or lists of companies, choose local_service.";
+
 export async function classifyArticleFormat(
-  brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language">,
+  brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language" | "guarded">,
   results: SerpResult[],
   measure?: MeasureAi,
 ): Promise<FormatPlan> {
   const digest = serpDigest(results);
-  const route = articleTask("format_classify");
+  const route = articleTask("format_classify", false, { guarded: brief.guarded });
   const response = await measuredRequest("format_classify", () => anthropic.messages.create({
     model: route.model,
     max_tokens: route.maxTokens,
-    system: CLASSIFY_SYSTEM,
+    system: brief.guarded ? `${CLASSIFY_SYSTEM}\n${GUARDED_CLASSIFY_RULE}` : CLASSIFY_SYSTEM,
     output_config: { effort: route.effort, format: { type: "json_schema", schema: CLASSIFY_SCHEMA } },
     messages: [{
       role: "user",
@@ -100,18 +106,22 @@ const CHECK_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/** What the safer writer leaves out on purpose must not come back as a "missing" part of the format. */
+const GUARDED_CHECK_RULE =
+  "The article is published by one business. Never report as a problem that other companies, shops or providers, their prices or a ranking of them are missing, that the business gives no price or delivery term, or that the search phrase is not repeated word for word.";
+
 /** Does the written article deliver its format? Haiku; reads the text, not the markup. */
-export async function checkArticleFormat(html: string, brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language">, plan: FormatPlan, measure?: MeasureAi): Promise<FormatReview> {
-  const route = articleTask("format_check");
+export async function checkArticleFormat(html: string, brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language" | "guarded">, plan: FormatPlan, measure?: MeasureAi): Promise<FormatReview> {
+  const route = articleTask("format_check", false, { guarded: brief.guarded });
   const response = await measuredRequest("format_check", () => anthropic.messages.create({
     model: route.model,
     max_tokens: route.maxTokens,
-    system: `You check whether an article gives the person searching what they came for, in the format required. Count strictly: an example counts only when it is written out in full, ready to use; advice about what an example could contain does not count. Answer in JSON. ${dataRule("website_page")} ${dataRule("site_data")}`,
+    system: `You check whether an article gives the person searching what they came for, in the format required. Count strictly: an example counts only when it is written out in full, ready to use; advice about what an example could contain does not count. Answer in JSON. ${brief.guarded ? `${GUARDED_CHECK_RULE} ` : ""}${dataRule("website_page")} ${dataRule("site_data")}`,
     output_config: { effort: route.effort, format: { type: "json_schema", schema: CHECK_SCHEMA } },
     messages: [{
       role: "user",
       content: [
-        dataBlock("site_data", JSON.stringify({ search: brief.targetKeyword, title: brief.title, language: brief.language, requiredFormat: formatInstruction(plan) })),
+        dataBlock("site_data", JSON.stringify({ search: brief.targetKeyword, title: brief.title, language: brief.language, requiredFormat: formatInstruction(plan, { guarded: brief.guarded }) })),
         dataBlock("website_page", articleText(html)),
       ].join("\n"),
     }],
@@ -135,7 +145,7 @@ export async function correctArticleFormat(
   measure?: MeasureAi,
 ): Promise<{ bodyHtml: string; wordCount: number }> {
   const researched = brief.research?.status === "ready";
-  const route = articleTask("format_correction", researched, { qualityV2: brief.qualityV2 });
+  const route = articleTask("format_correction", researched, { qualityV2: brief.qualityV2, guarded: brief.guarded });
   const response = await measuredRequest("format_correction", () => anthropic.messages.create({
     model: route.model,
     max_tokens: route.maxTokens,
@@ -147,16 +157,19 @@ Fix the listed problems: add what the format needs and move it where the format 
 Do not invent facts, statistics, prices, dates, studies, quotes, customers or claims about the business. Examples, wishes and templates are original writing and may be added freely; factual statements may not.
 Keep every existing link exactly as it is and add no new links: none to other websites and no web addresses in the text.
 Retain only allowed article HTML (<h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <a> and tables), no <h1>, Markdown, scripts or wrapper.
-${[NO_DASH_RULE, dashRuleFor(brief.language)].filter(Boolean).join("\n")}
+${[NO_DASH_RULE, dashRuleFor(brief.language), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")}`,
     messages: [{
       role: "user",
       content: [
-        `Required format: ${formatInstruction(plan) ?? plan.format}`,
+        `Required format: ${formatInstruction(plan, { guarded: brief.guarded }) ?? plan.format}`,
         dataBlock("business_profile", JSON.stringify({
           title: brief.title, keyword: brief.targetKeyword, language: brief.language, business: brief.brandName,
           description: brief.description, services: brief.services, audience: brief.targetAudience,
+          ...(brief.guarded ? { differentiators: brief.usps, confirmedFacts: brief.facts } : {}),
         })),
+        // The business's own offers and facts, so the rewrite keeps them as they are.
+        ...(brief.guarded ? [offersInstruction(brief.offers), factsInstruction(brief.siteFacts)].filter((part): part is string => part !== null) : []),
         dataBlock("website_page", JSON.stringify({ problems: review.problems, draft: html })),
       ].join("\n"),
     }],
@@ -164,7 +177,7 @@ ${dataRule("business_profile")} ${dataRule("website_page")}`,
   if (response.stop_reason !== "end_turn") throw new Error("Format correction did not finish");
   const parsed = JSON.parse(response.content.find((block) => block.type === "text")?.text ?? "") as { bodyHtml?: unknown };
   if (typeof parsed.bodyHtml !== "string") throw new Error("Format correction returned no HTML");
-  const bodyHtml = cleanDashesHtml(sanitizeHtml(parsed.bodyHtml), { language: brief.language });
+  const bodyHtml = cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(parsed.bodyHtml) : parsed.bodyHtml), { language: brief.language });
   const $ = load(bodyHtml, null, false);
   const looseText = $.root().contents().toArray().some((node) => node.type === "text" && node.data.trim());
   const wordCount = countWords(bodyHtml);

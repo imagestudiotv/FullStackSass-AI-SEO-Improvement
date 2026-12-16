@@ -36,7 +36,8 @@ vi.mock("@/lib/notifications/create", () => ({ notify: vi.fn() }));
 
 import { planFirstIfDue } from "@/lib/keywords/first-plan";
 import { businessFactsFor, EMPTY_SHEET } from "./facts";
-import { addBusinessFact, deleteBusinessFact, updateBusinessFact } from "./facts-actions";
+import { profileIsGuess, saveInferredProfile } from "@/lib/keywords/fallback-profile";
+import { addBusinessFact, deleteBusinessFact, saveMainOffers, updateBusinessFact } from "./facts-actions";
 import { openQuestions, QUESTIONS_WAIT_MS } from "./questions";
 import { answerBusinessQuestions, skipBusinessQuestions } from "./questions-actions";
 import { saveSiteSheet } from "./sheet-store";
@@ -132,6 +133,53 @@ describe("the facts sheet", () => {
       "customer: Packages from €2,100",
       "site: Studio in Milan",
     ]);
+  });
+
+  it("a failed or partial re-read erases neither the customer's facts nor the last good ones", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const fact = (text: string, page: string) => ({ kind: "price" as const, text, sourceUrl: `https://s.example/${page}`, origin: "site" as const });
+    const pages = ["", "prices", "platters"].map((page) => `https://s.example/${page}`);
+    const texts = async () => (await businessFactsFor(websiteId)).facts.map((f) => `${f.origin}: ${f.text}`).sort();
+    const full = {
+      ...SHEET,
+      facts: [fact("Cake for 10, 120 lei", "prices"), fact("Platter for 6, 180 lei", "platters")],
+      market: { country: "Romania", area: "Cluj", language: "Romanian", servesWidely: false },
+      competitors: [{ name: "Rival", url: "https://rival.example/" }],
+      pagesRead: pages,
+      askQuestions: false,
+    };
+    await saveSiteSheet(websiteId, full);
+    await addBusinessFact(websiteId, { kind: "price", text: "Platter for 12, 340 lei" });
+    const before = await texts();
+
+    // The pages could not be turned into a sheet: only the homepage's country is known.
+    await saveSiteSheet(websiteId, { ...SHEET, incomplete: true, market: { country: "Romania", area: null, language: null, servesWidely: false }, pagesRead: pages.slice(0, 1), askQuestions: false });
+    expect(await texts()).toEqual(before);
+    const sheet = await businessFactsFor(websiteId);
+    expect([sheet.market?.area, sheet.competitors]).toEqual(["Cluj", full.competitors]);
+
+    // One page did not answer: its fact stays, the page that did answer has the new price.
+    await saveSiteSheet(websiteId, { ...full, facts: [fact("Cake for 10, 130 lei", "prices")], pagesRead: pages.slice(0, 2) });
+    expect(await texts()).toEqual(["customer: Platter for 12, 340 lei", "site: Cake for 10, 130 lei", "site: Platter for 6, 180 lei"]);
+
+    // A full read replaces what the site no longer says, never the customer's word.
+    await saveSiteSheet(websiteId, { ...full, facts: [fact("Cake for 10, 130 lei", "prices")] });
+    expect(await texts()).toEqual(["customer: Platter for 12, 340 lei", "site: Cake for 10, 130 lei"]);
+  });
+
+  it("saving what the business sells confirms a guessed profile, also without a change; a viewer cannot", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const guess = { brandName: "Demo", industry: "catering", country: "Romania", language: "Romanian", description: "Catering.", targetAudience: null, services: ["Platters"], competitors: [], guessed: true as const };
+    await saveInferredProfile(websiteId, guess);
+    state.access = "viewer";
+    expect((await saveMainOffers(websiteId, ["Hijacked"])).ok).toBe(false);
+    expect(await profileIsGuess(websiteId)).toBe(true);
+    state.access = "owner";
+    expect(await saveMainOffers(websiteId, ["  "])).toEqual({ ok: false, error: "empty" });
+    expect(await saveMainOffers(websiteId, [" Platters ", "platters", ""])).toEqual({ ok: true, data: null });
+    expect(await profileIsGuess(websiteId)).toBe(false);
+    const [site] = await test.db.select({ services: websites.services }).from(websites).where(eq(websites.id, websiteId));
+    expect(site.services).toEqual(["Platters"]);
   });
 
   it("never edits another website's fact, and refuses a viewer and an empty fact", async () => {

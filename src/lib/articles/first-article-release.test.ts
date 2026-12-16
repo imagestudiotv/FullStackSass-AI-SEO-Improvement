@@ -40,6 +40,10 @@ afterEach(async () => {
   await test.db.delete(platformControls);
 });
 
+/** failedChecks of a row with only these fields set. */
+const failed = (row: { research: unknown; formatCheck?: unknown; assessment?: unknown }) =>
+  failedChecks({ title: "Best wedding venues", slug: null, metaDescription: null, bodyHtml: "<p>Written.</p>", imageUrl: null, imageAlt: null, ...row });
+
 const READY_RESEARCH = {
   version: 1, status: "ready", mode: "on", question: "q", intent: "i", businessAngle: "b", subquestions: [],
   sources: [], claims: [], warnings: [], checkedAt: new Date().toISOString(), quality: { issues: [], checked: true },
@@ -139,9 +143,22 @@ describe("releaseFirstArticleIfChecked, switched on by an administrator", () => 
     expect((await read(article.id)).reviewStatus).toBe("pending");
     expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "pending_review" });
 
-    // Format held with no research: still named.
-    expect(failedChecks({ researchReviewRequired: true, research: null })).toHaveLength(1);
-    expect(failedChecks({ researchReviewRequired: false, research: null })).toEqual([]);
+  });
+
+  it("never releases an article nothing checked, whatever its review flag says", async () => {
+    for (const research of [null, { status: "ready" }]) {
+      const { article } = await heldFirst({ research, researchReviewRequired: false });
+      expect(await releaseFirstArticleIfChecked(article.id)).toMatchObject({
+        released: false,
+        reason: "checks_failed",
+        failed: ["No research is saved with this article, so its facts were not checked."],
+      });
+      expect((await read(article.id)).reviewStatus).toBe("pending");
+    }
+    // The flag does not hide an issue the evidence check found either.
+    const flagged = { ...READY_RESEARCH, quality: { issues: ["Two figures could not be checked."], checked: true } };
+    const { article } = await heldFirst({ research: flagged, researchReviewRequired: false });
+    expect(failedChecks(article)).toEqual(["Two figures could not be checked."]);
   });
 
   it("releases a researched first article whose only flags are the research notes, covering its research too", async () => {
@@ -162,23 +179,24 @@ describe("releaseFirstArticleIfChecked, switched on by an administrator", () => 
   it("still holds a first article for a format hold, an unfinished evidence check, or a model under test", async () => {
     const formatNote = "The article does not deliver its format (listicle) after one automatic correction: Only 3 items. Review before publishing.";
     const heldFormat = { ...READY_RESEARCH, warnings: ["Prices change often.", formatNote] };
-    expect(failedChecks({ researchReviewRequired: true, research: heldFormat })).toEqual([formatNote]);
+    expect(failed({ research: heldFormat })).toEqual([formatNote]);
 
     // Not researched: the format record says it.
     const formatCheck = { version: 1, verdict: "held", problems: ["Only 3 items."] };
-    expect(failedChecks({ researchReviewRequired: true, research: null, formatCheck })).toEqual([
+    expect(failed({ research: null, formatCheck })).toEqual([
+      "No research is saved with this article, so its facts were not checked.",
       "The article does not deliver its format after one automatic correction: Only 3 items.",
     ]);
 
     const unchecked = { ...READY_RESEARCH, warnings: ["A note."], quality: { issues: [], checked: false } };
-    expect(failedChecks({ researchReviewRequired: true, research: unchecked })).toEqual(["The evidence check did not run to the end."]);
+    expect(failed({ research: unchecked })).toEqual(["The evidence check did not run to the end."]);
     const incomplete = { ...READY_RESEARCH, status: "incomplete" };
-    expect(failedChecks({ researchReviewRequired: true, research: incomplete })).toEqual([
+    expect(failed({ research: incomplete })).toEqual([
       "The research is incomplete: not enough sources were found.",
     ]);
 
     vi.stubEnv("ARTICLE_MODEL_BODY", "some-model-under-test");
-    expect(failedChecks({ researchReviewRequired: true, research: READY_RESEARCH })).toEqual(["A model under test wrote part of this article."]);
+    expect(failed({ research: READY_RESEARCH })).toEqual(["A model under test wrote part of this article."]);
     const { article } = await heldFirst({ research: READY_RESEARCH, researchReviewRequired: true });
     expect(await releaseFirstArticleIfChecked(article.id)).toMatchObject({ released: false, reason: "checks_failed" });
     expect((await read(article.id)).reviewStatus).toBe("pending");

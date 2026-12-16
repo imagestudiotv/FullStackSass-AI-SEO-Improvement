@@ -135,8 +135,13 @@ export const DIFFICULTY_COVERAGE = 0.5;
  */
 export function difficultyTrust(keywords: Pick<ScoreInput, "difficulty">[]): number {
   if (keywords.length === 0) return 1;
-  const known = keywords.filter((keyword) => knownDifficulty(keyword.difficulty) !== null).length;
-  return Math.min(known / keywords.length / DIFFICULTY_COVERAGE, 1);
+  return Math.min(difficultyCoverage(keywords).measured / keywords.length / DIFFICULTY_COVERAGE, 1);
+}
+
+/** How many of the keywords have a difficulty the provider measured, and how many it knows nothing of. */
+export function difficultyCoverage(keywords: Pick<ScoreInput, "difficulty">[]): { measured: number; unknown: number } {
+  const measured = keywords.filter((keyword) => knownDifficulty(keyword.difficulty) !== null).length;
+  return { measured, unknown: keywords.length - measured };
 }
 
 /**

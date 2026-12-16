@@ -4,31 +4,76 @@ import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-t
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
+import { guardedEditRules, MAX_PROMPT_OFFERS, withoutBasisLabels } from "./guarded-prompts";
 import type { ResearchBrief } from "./research-types";
+import { hostRole } from "./source-policy";
 import { writingEvidence } from "./writing-evidence";
 import { factsForCheck } from "./business-facts";
 
 /** With a facts sheet (quality switch only): its facts are support, not findings to remove. */
 const SITE_FACTS_CORRECTION = "The business profile's siteFacts come from the business's own website or its owner: a statement about this business that one of them supports, within its scope, stays. Remove or narrow any other specific claim about the business that neither the profile nor siteFacts supports.";
 
-export function needsEvidenceCorrection(html: string, research: ResearchBrief | null): boolean {
-  return Boolean(research?.status === "ready" && research.quality?.checked &&
+/**
+ * Whether a correction can help: the check ran and found something. The safer
+ * writer's check (evidence-check.ts) also runs without enough research, and
+ * what it finds then is corrected against the business's own facts.
+ */
+export function needsEvidenceCorrection(html: string, research: ResearchBrief | null, options: { guarded?: boolean } = {}): boolean {
+  return Boolean((research?.status === "ready" || options.guarded) && research?.quality?.checked &&
     research.quality.issues.length && html.length <= 65000);
+}
+
+/** The safer writer's correction (lib/articles/article-guard.ts). The rules it must keep are the writer's own: guardedEditRules. */
+const GUARDED_CORRECTION = `Correct the supplied article where the findings say it is wrong. Return the COMPLETE article as JSON {"bodyHtml":"HTML fragment"}.
+Work through every finding, then read the whole text once more, including the opening, table cells, the FAQ, link texts and calls to action, and correct the same kind of problem wherever else it stands. Change what is wrong and nothing else: keep the language, the structure, useful advice, headings, tables, FAQ and every link that no finding is about. Never return a summary or a report.
+How to correct:
+- Another seller's name, price, offer, telephone number, address, order steps, delivery terms or link: remove all of it, including sentences that only make sense with it. Where the reader needs an offer at that place, use the business's own ones from ownOffers, in their exact words, with quantity, unit, currency and "from", and link the offer's page when one is given. Otherwise leave the detail out.
+- A condition this business does not state (delivery, deadlines, opening hours, returns, discounts, seasonal offers, guarantees): remove it, or tell the reader to ask the business about that point without implying an answer.
+- A price without its quantity, unit or "from": put back what its offer states.
+- An outside fact that no claim in the evidence supports: remove it or turn it into plain advice. Never replace it with another unsupported fact, and never write that sources do not say something. A source may be named in plain text only where its claim stays and its name helps the reader.
+- An answer that misses the reader's question, or no next step: answer it directly from what is supplied, and end with a realistic step with this business. A publication that sells nothing needs no sales step.
+- Wrong or unnatural wording, or a search phrase pasted in: write it as a native speaker would, with the right inflection.
+If removing leaves a section empty, remove its heading too. It is better to leave a sentence out than to fill the gap with something nobody supplied.
+Add no links except to the page of one of ownOffers, and no web addresses in the text. Retain only allowed article HTML (<h2>, <h3>, <p>, lists, emphasis, links and tables), no Markdown, scripts or wrapper.`;
+
+/** The guarded correction's instructions and material. */
+function guardedRequest(html: string, brief: ArticleBrief, research: ResearchBrief): { system: string; content: string } {
+  const { seller } = brief;
+  const sources = research.sources.filter((source) => !seller || hostRole(source.url, seller) !== "competitor");
+  return {
+    system: `${GUARDED_CORRECTION}
+${guardedEditRules(brief)}
+${[NO_DASH_RULE, dashRuleFor(brief.language)].filter(Boolean).join("\n")}
+${dataRule("business_profile")} ${dataRule("website_page")} ${dataRule("site_data")}`,
+    content: dataBlock("business_profile", JSON.stringify({
+      title: brief.title, searchedFor: brief.targetKeyword, intent: brief.intent, language: brief.language, business: brief.brandName,
+      description: brief.description, services: brief.services, differentiators: brief.usps,
+      facts: brief.facts, siteFacts: factsForCheck(brief.siteFacts), audience: brief.targetAudience,
+      ownOffers: (brief.offers ?? []).slice(0, MAX_PROMPT_OFFERS).map((offer) => ({
+        name: offer.name, statedAs: offer.quote, price: offer.price,
+        // No address to link when the website's links are switched off.
+        ...((brief.internalLinkTarget ?? 0) > 0 && offer.url ? { page: offer.url } : {}),
+      })),
+    })) + "\n" + dataBlock("website_page", JSON.stringify({
+      ...writingEvidence({ ...research, sources }), findings: research.quality!.issues, draft: html,
+    })),
+  };
 }
 
 /** One bounded edit; the caller must independently check the returned draft again. */
 export async function correctResearchDraft(
   html: string, brief: ArticleBrief, research: ResearchBrief, measure?: MeasureAi,
 ): Promise<{ bodyHtml: string; wordCount: number }> {
-  if (!needsEvidenceCorrection(html, research)) throw new Error("Draft is not eligible for evidence correction");
-  const route = articleTask("evidence_correction", false, { qualityV2: brief.qualityV2 });
+  if (!needsEvidenceCorrection(html, research, { guarded: brief.guarded })) throw new Error("Draft is not eligible for evidence correction");
+  const route = articleTask("evidence_correction", false, { qualityV2: brief.qualityV2, guarded: brief.guarded });
+  const guarded = brief.guarded ? guardedRequest(html, brief, research) : null;
   const response = await measuredRequest("evidence_correction", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
     output_config: { format: { type: "json_schema", schema: {
       type: "object", properties: { bodyHtml: { type: "string" } },
       required: ["bodyHtml"], additionalProperties: false,
     } } },
-    system: `Edit the supplied article to fix evidence problems. Return the COMPLETE article as JSON {"bodyHtml":"HTML fragment"}.
+    system: guarded?.system ?? `Edit the supplied article to fix evidence problems. Return the COMPLETE article as JSON {"bodyHtml":"HTML fragment"}.
 Make minimal, precise changes. Preserve the language, useful advice, headings, tables and FAQ. Never replace the article with a summary or a review report.
 Treat the reported issues as leads to verify, not new evidence. Check each against the quotations and saved business profile.
 The sourceContext contains the same full retrieved excerpts used by the checker. Read the relevant context before editing: evidence cards can omit a nearby time limit, exception, conflicting recommendation or qualification. Preserve those limits in every occurrence, including the FAQ, or remove the unsupported statement. A recommendation for short-term storage must not become advice for every storage duration. Do not expand the article with unrelated facts from the longer excerpts.
@@ -43,7 +88,7 @@ Keep each source attribution next to its supported statement, naming the source 
 Paraphrase in original words; avoid long direct quotations. Retain only allowed article HTML (<h2>, <h3>, <p>, lists, emphasis, links and tables), no Markdown, scripts or wrapper.
 ${[NO_DASH_RULE, dashRuleFor(brief.language)].filter(Boolean).join("\n")}
 ${brief.siteFacts?.length ? `${SITE_FACTS_CORRECTION}\n` : ""}${dataRule("business_profile")} ${dataRule("website_page")}`,
-    messages: [{ role: "user", content:
+    messages: [{ role: "user", content: guarded?.content ??
       dataBlock("business_profile", JSON.stringify({
         title: brief.title, language: brief.language, business: brief.brandName,
         description: brief.description, services: brief.services, differentiators: brief.usps,
@@ -54,11 +99,11 @@ ${brief.siteFacts?.length ? `${SITE_FACTS_CORRECTION}\n` : ""}${dataRule("busine
         ...writingEvidence(research), sourceContext: research.sources, findings: research.quality!.issues, draft: html,
       })),
     }],
-  }, { maxRetries: 0 }), measure);
+  }, { maxRetries: 0 }), guarded && measure ? (measurement) => measure({ ...measurement, promptVersion: route.promptVersion }) : measure);
   if (response.stop_reason !== "end_turn") throw new Error("Evidence correction did not finish");
   const parsed = JSON.parse(response.content.find(block => block.type === "text")?.text ?? "") as { bodyHtml?: unknown };
   if (typeof parsed.bodyHtml !== "string") throw new Error("Evidence correction returned no HTML");
-  const bodyHtml = cleanDashesHtml(sanitizeHtml(parsed.bodyHtml), { language: brief.language });
+  const bodyHtml = cleanDashesHtml(sanitizeHtml(guarded ? withoutBasisLabels(parsed.bodyHtml) : parsed.bodyHtml), { language: brief.language });
   const $ = load(bodyHtml, null, false);
   const looseText = $.root().contents().toArray().some(node => node.type === "text" && node.data.trim());
   const wordCount = countWords(bodyHtml);

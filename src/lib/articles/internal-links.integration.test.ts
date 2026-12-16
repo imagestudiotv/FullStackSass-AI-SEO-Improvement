@@ -76,7 +76,7 @@ import { publishArticleJob } from "@/inngest/functions/publish-article";
 import { GET as pluginArticles } from "@/app/api/plugin/articles/route";
 
 import { poweredByHtml } from "./delivery";
-import { auditArticleLinks, prepareStoredArticle } from "./internal-links";
+import { auditArticleLinks, linkGeneratedArticle, prepareStoredArticle } from "./internal-links";
 
 const ORIGIN = "https://imagestudio.com";
 const HTML = { "content-type": "text/html; charset=utf-8" };
@@ -246,6 +246,16 @@ describe("a new article, from the writer to WordPress", () => {
     const payload = await pluginPayload();
     expect(payload.articles.find((a) => a.id === articleId)?.html).toBe(`${stored}
 ${poweredByHtml()}`);
+  });
+
+  it("links a page with the customer's offer first when given one, and only one that answers", async () => {
+    const { websiteId } = await imagestudio({ internalLinkTarget: 1 });
+    const input = { websiteId, title: "Light in Tuscany", targetKeyword: null, html: "<p>Every engagement photography session differs.</p><p>Ask about wedding photography early.</p>", internalLinkTarget: 1 };
+    const offers = [`${ORIGIN}/engagement-photography-sessions/`, `${ORIGIN}/wedding-photography/#prices`, "https://elsewhere.example/wedding-photography/"];
+    const result = await linkGeneratedArticle({ ...input, preferUrls: offers });
+    expect(result.html).toContain(`<p>Ask about <a href="${ORIGIN}/wedding-photography/">wedding photography</a> early.</p>`);
+    expect(result.html.match(/<a /g)).toHaveLength(1);
+    expect((await linkGeneratedArticle({ ...input, internalLinkTarget: 0, preferUrls: offers })).html).toBe(input.html);
   });
 
   it("with internalLinkTarget 0, adds no links and removes the writer's own", async () => {

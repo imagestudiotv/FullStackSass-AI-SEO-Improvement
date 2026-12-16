@@ -8,6 +8,10 @@ const state = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("@/lib/admin/content-performance", () => ({
   getContentPerformance: state.load, CONTENT_TASKS: { body: "Article writing" },
 }));
+vi.mock("@/lib/admin/article-guard", () => ({
+  getArticleGuardControl: async () => ({ mode: "off", websites: [], updatedBy: null, updatedAt: null }),
+  setArticleGuardMode: vi.fn(), addArticleGuardWebsite: vi.fn(), removeArticleGuardWebsite: vi.fn(),
+}));
 import ContentPerformancePage from "./page";
 
 const sample = () => ({
@@ -32,6 +36,10 @@ describe("content rollout UI", () => {
     expect(html).toContain("Review required");
     expect(html).toContain("example.test");
     expect(html).toContain("With ready research: researched-writer");
+    // The "Safer articles" setting: after the figures, before the rest, off until somebody changes it.
+    expect(html).toContain("Never changed: off by default");
+    expect(html.indexOf("Recorded requests")).toBeLessThan(html.indexOf('id="safer-articles"'));
+    expect(html.indexOf('id="safer-articles"')).toBeLessThan(html.indexOf('id="research-rollout"'));
     expect(html).toContain('href="/admin/articles/article"');
     if (process.env.REPGET_RENDER_CONTENT_PREVIEW === "1") {
       mkdirSync("test-results/content-rollout", { recursive: true });

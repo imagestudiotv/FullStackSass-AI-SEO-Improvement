@@ -1,6 +1,6 @@
 import sanitize from "sanitize-html";
 
-import { LINK_REL_ATTRIBUTE, linkRelChoice } from "./link-rel";
+import { LINK_REL_ATTRIBUTE, linkRelChoice, repGetAppLink } from "./link-rel";
 import { HTML_BLOCK_ATTRIBUTE, HTML_BLOCK_ATTRIBUTES, HTML_BLOCK_KIND, HTML_BLOCK_TAGS, filterBlockStyle, splitDeclarations } from "./html-block";
 
 /** Shared by server saves, previews and delivery. Browsers repair malformed
@@ -92,6 +92,11 @@ const ROOT_TAGS: ReadonlySet<string> = new Set(["div", "figure", "aside"]);
 /** Whether a data-repget-block value marks a block's root. */
 export function isBlockRoot(tag: string, value: string | undefined): boolean {
   return ROOT_TAGS.has(tag) && BLOCK_ROOT.test(value ?? "");
+}
+
+/** Whether the text being cleaned has an element with this id (SAFE_ID characters only, so it needs no escaping). */
+function hasId(html: string, id: string): boolean {
+  return new RegExp(String.raw`\sid\s*=\s*["']?${id}["'\s>]`).test(html);
 }
 
 function isSiteLink(href: string, hosts?: ReadonlySet<string>): boolean {
@@ -287,6 +292,17 @@ export function sanitizeHtml(html: string, options: SanitizeOptions = {}): strin
           delete attribs.target;
           delete attribs.rel;
           delete attribs[LINK_REL_ATTRIBUTE];
+          /*
+            A customer's article never links into RepGet's app: a section
+            link copied from one of its pages (link-rel.ts) is "#section"
+            again, and any other such address goes, its words stay. toc.ts
+            fixSectionLinks does more, where a whole article is saved.
+          */
+          const app = options.followAllLinks ? null : repGetAppLink(attribs.href);
+          if (app) {
+            if (app.fragment && SAFE_ID.test(app.fragment) && hasId(input, app.fragment)) attribs.href = `#${app.fragment}`;
+            else delete attribs.href;
+          }
           const outside = /^(?:https?:)?\/\//i.test(attribs.href ?? "") && !isSiteLink(attribs.href, options.siteHosts);
           if (!options.followAllLinks) {
             if (outside) {

@@ -111,6 +111,60 @@ describe("article banners for a new article", () => {
     expect(await saveArticleSettings(websiteId, { bannerButtonUrl: "javascript:alert(1)" })).toMatchObject({ ok: false });
   });
 
+  describe("in a guarded article", () => {
+    const page = "https://shop.example/platter-6";
+    const offer = { id: "O1", name: "Platou pentru 6 persoane", quote: "Platou pentru 6 persoane, de la 180 lei", price: "de la 180 lei", url: page, pageTitle: null, origin: "page" as const, observedAt: "2026-12-16T00:00:00Z" };
+    const seller = {
+      ownNames: ["Platouri Demo"], ownHosts: ["shop.example", "www.shop.example"], industry: "Catering", services: ["Platouri"], country: "Romania", language: "Romanian", area: null, places: [], servesWidely: false,
+      competitors: [{ name: "Zentrova", host: "rival.example" }], allowedCompetitors: [],
+    };
+    const shop = () => studio({ brandName: "Platouri Demo", url: "https://shop.example/", domain: "shop.example", description: null, services: [] });
+    const guarded = (websiteId: string) => ({
+      websiteId, articleId: "article-1", title: "Platouri cu livrare gratuită de Crăciun la 149 lei", targetKeyword: "platouri livrare gratuita", language: "Romanian",
+      points: [] as string[], guarded: true, offers: [offer], seller, voice: { person: "neutral" as const, basis: "default" as const },
+    });
+    const read = (html: string | null) => {
+      const $ = cheerio.load(html!, null, false);
+      return { marker: $("aside").attr("data-repget-block"), lines: $("p").toArray().map((p) => $(p).text()), button: $("a").text(), href: $("a").attr("href") };
+    };
+    const written = { headerLine: "Platou pentru 6 persoane de la Platouri Demo, de la 180 lei.", footerHeadline: "Platou pentru 6 persoane", footerLine: "Platoul pentru 6 persoane este pe site.", buttonText: "Vezi platoul" };
+
+    it("keep the offer's quantity and 'from', and open its page unless the customer set an address", async () => {
+      const websiteId = await shop();
+      const banners = await articleBanners(guarded(websiteId), { write: async () => written, fetchImage: async () => null });
+      expect(read(banners!.header)).toEqual({ marker: "banner-header", lines: [written.headerLine], button: "Vezi platoul", href: page });
+      await saveArticleSettings(websiteId, { bannerButtonUrl: "https://shop.example/contact", bannerButtonText: "Contact" });
+      const own = await articleBanners(guarded(websiteId), { write: async () => written, fetchImage: async () => null });
+      expect(read(own!.footer)).toMatchObject({ button: "Contact", href: "https://shop.example/contact" });
+      // Never a page on another host.
+      await saveArticleSettings(websiteId, { bannerButtonUrl: "" });
+      const elsewhere = await articleBanners({ ...guarded(websiteId), offers: [{ ...offer, url: "https://rival.example/platter" }] }, { write: async () => written, fetchImage: async () => null });
+      expect(read(elsewhere!.footer).href).toBe("https://shop.example/");
+    });
+
+    it.each([
+      ["a promise from the title", "Livrare gratuită de Crăciun la Platouri Demo."],
+      ["another seller's price", "Platou pentru 6 persoane la 149 lei."],
+      ["a price without its 'from'", "Platou pentru 6 persoane la doar 180 lei."],
+      ["a price without its quantity", "Platouri Demo: platouri de la 180 lei."],
+      ["another seller", "Platouri mai bune decât Zentrova."],
+      ["a second voice", "Platourile noastre pentru 6 persoane."],
+    ])("replace %s with the offer itself", async (_case, line) => {
+      const websiteId = await shop();
+      const banners = await articleBanners(guarded(websiteId), { write: async () => ({ headerLine: line, footerHeadline: line, footerLine: line, buttonText: "Livrare gratuită" }), fetchImage: async () => null });
+      expect(read(banners!.header)).toMatchObject({ lines: ["Platou pentru 6 persoane la Platouri Demo: de la 180 lei."], button: "Vedeți detaliile", href: page });
+      expect(read(banners!.footer).lines).toEqual(["Platou pentru 6 persoane", "Platou pentru 6 persoane: de la 180 lei. Detaliile sunt pe site-ul Platouri Demo."]);
+    });
+
+    it("are the neutral ones, with no model call, when there is nothing of its own to promote", async () => {
+      const websiteId = await shop();
+      const write = vi.fn(async () => written);
+      const banners = await articleBanners({ ...guarded(websiteId), offers: [] }, { write, fetchImage: async () => null });
+      expect(write).not.toHaveBeenCalled();
+      expect(read(banners!.header)).toMatchObject({ button: "Vizitați Platouri Demo", href: "https://shop.example/" });
+    });
+  });
+
   it("are none when switched off", async () => {
     const websiteId = await studio({ articleBanners: false });
     const write = vi.fn(async () => WORDS);
