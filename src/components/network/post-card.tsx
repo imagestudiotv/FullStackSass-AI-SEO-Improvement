@@ -2,12 +2,17 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import type { FeedPost } from "@/lib/club/feed";
+import { editStart } from "@/lib/club/compose-fields";
+import { NOT_CONNECTED } from "@/lib/club/connection-rules";
 import { displayHost } from "@/lib/club/handles";
 import { profilePath } from "@/lib/club/links";
+import { readGrowthDetails, readIntroDetails } from "@/lib/club/post-kinds";
 import { backgroundCss, postPath, postTopics, previewCut, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
 import { videoStill } from "@/lib/club/post-video";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
+import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
 import { format } from "@/lib/i18n/format";
 import { NETWORK_PAY_COPY, type NetworkCopy } from "@/lib/i18n/network";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -16,9 +21,12 @@ import { Avatar } from "./avatar";
 import { FollowButton, PostUpvoteButton } from "./buttons";
 import { PostEngage } from "./comments";
 import { ComposerIcon } from "./composer-icon";
+import { ConnectButton } from "./connect-button";
 import { Icon } from "./icon";
 import { MessageButton } from "./message-modal";
+import { OpportunityStatusButton, RespondButton } from "./opportunity-respond";
 import { PollCard } from "./poll";
+import { GrowthFeature, IntroFeature, LaunchFeature, OpportunityFeature } from "./post-feature";
 import { PostGallery } from "./post-gallery";
 import type { PostEngageProps } from "./post-engage";
 import { PostFrame, PostMenu, PostSaveButton, type PostEditData } from "./post-menu";
@@ -31,7 +39,10 @@ import { ShareMenu } from "./share-menu";
  * Follow, Message and the "..." menu; the text with "See more" (whole on the
  * discussion page), the poll, the topic chips, the photo / video /
  * background card and the link card; the footer's Upvote, Comments, Views,
- * Visit, Share and Save. A sponsored post's links are rel "sponsored".
+ * Visit, Share and Save. A sponsored post's links are rel "sponsored". An
+ * introduction, an opportunity, a launch and a growth story (16 Dec 2026)
+ * show their own card instead of the text and the link card
+ * (post-feature.tsx).
  */
 
 /** The design's extLink rel: nofollow always, "sponsored" on a paid placement, else "ugc". */
@@ -96,22 +107,12 @@ export function PostCard({
   const still = videoStill(post.videoUrl);
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
-  const edit: PostEditData | null = own
-    ? {
-        mode: engage?.poll ? "poll" : background ? "background" : "normal",
-        text: post.body,
-        background: post.background ?? "",
-        imageUrl: post.imageUrl ?? null,
-        images: post.images ?? [],
-        videoUrl: post.videoUrl ?? null,
-        videoName: post.videoName ?? null,
-        pollOptions: engage?.poll ? [...engage.poll.options] : ["", ""],
-        votes: engage?.poll?.total ?? 0,
-      }
-    : null;
+  const edit: PostEditData | null = own ? { ...editStart(post, images, engage?.poll ? { options: [...engage.poll.options] } : null), votes: engage?.poll?.total ?? 0 } : null;
+  const mine = own && !signIn;
+  const special = post.kind === "intro" || post.kind === "opportunity" || post.kind === "launch" || post.kind === "growth";
   const topAction = paid
     ? (badge ?? <span className="chip amber">{NETWORK_PAY_COPY[locale].common.sponsored}</span>)
-    : own && !signIn
+    : mine
       ? <span className="chip neutral">{feed.card.you}</span>
       : (
         <FollowButton
@@ -122,12 +123,12 @@ export function PostCard({
           toasts={{ on: format(feed.menu.following, { name: post.author.businessName }), off: format(feed.menu.unfollowed, { name: post.author.businessName }) }}
         />
       );
-  const visit = post.linkUrl ? (
+  const visit = post.linkUrl && !special ? (
     <a href={post.linkUrl} target="_blank" rel={rel} className="post-action">
       {copy.visit} <Icon name="external" className="sm" />
     </a>
   ) : null;
-  const share = <ShareMenu url={shareUrl} title={post.body.slice(0, 200)} text={post.body} kind="post" name={post.author.businessName} handle={post.author.handle} locale={locale} />;
+  const share = <ShareMenu url={shareUrl} title={(post.title || post.body).slice(0, 200)} text={post.title ? `${post.title}\n\n${post.body}` : post.body} kind="post" name={post.author.businessName} handle={post.author.handle} locale={locale} />;
   return (
     <PostFrame postId={post.id} id={`${paid ? "sponsored" : "post"}-${post.id}`} className="panel post">
       <div className="post-body">
@@ -146,10 +147,10 @@ export function PostCard({
             </div>
           </div>
           {topAction}
-          {own && !signIn ? null : <MessageButton handle={post.author.handle} name={post.author.businessName} logoUrl={post.author.logoUrl} locale={locale} />}
+          {mine ? null : <MessageButton handle={post.author.handle} name={post.author.businessName} logoUrl={post.author.logoUrl} locale={locale} />}
           <PostMenu
             postId={post.id}
-            own={own && !signIn}
+            own={mine}
             locale={locale}
             signIn={signIn}
             shareUrl={shareUrl}
@@ -158,8 +159,9 @@ export function PostCard({
             author={{ id: post.author.id, name: post.author.businessName, handle: post.author.handle, logoUrl: post.author.logoUrl }}
           />
         </div>
-        {background || !post.body ? null : <PostText text={post.body} locale={locale} full={full} />}
-        {engage?.poll ? <PollCard postId={post.id} initial={engage.poll} signIn={signIn} locale={locale} copy={engage.copy.polls} /> : null}
+        {background || !post.body || engage?.poll || (special && post.kind !== "growth") ? null : <PostText text={post.body} locale={locale} full={full} />}
+        {special ? <KindCard post={post} locale={locale} full={full} mine={mine} signIn={signIn} connection={engage?.connection ?? null} rel={rel} /> : null}
+        {engage?.poll ? <PollCard postId={post.id} question={<LinkedText text={post.body} locale={locale} />} initial={engage.poll} signIn={signIn} locale={locale} copy={engage.copy.polls} /> : null}
         {topics.length > 0 ? (
           <div className="post-tags">
             {topics.map((topic) => (
@@ -177,7 +179,7 @@ export function PostCard({
               </div>
             </div>
           </div>
-        ) : images.length ? (
+        ) : special ? null : images.length ? (
           <PostGallery images={images} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={feed.card.attachedImage} />
         ) : post.videoUrl ? (
           <div className="post-visual">
@@ -203,7 +205,7 @@ export function PostCard({
             </div>
           </div>
         ) : null}
-        {post.linkUrl ? (
+        {post.linkUrl && !special ? (
           <div className="linkpreview">
             <Icon name="link" className="lg" />
             <div className="grow">
@@ -242,4 +244,50 @@ export function PostCard({
       )}
     </PostFrame>
   );
+}
+
+/** The card of a post with its own fields: Connect on an introduction, "I'm interested" (or the author's close and reopen) on an opportunity. */
+function KindCard({ post, locale, full, mine, signIn, connection, rel }: { post: FeedPost; locale: Locale; full: boolean; mine: boolean; signIn: string | null; connection: PostEngageProps["connection"]; rel: string }) {
+  const title = post.title ?? "";
+  const text = <PostText text={post.body} locale={locale} full={full} />;
+  if (post.kind === "growth") return <GrowthFeature locale={locale} title={title} details={readGrowthDetails(post.details)} link={post.linkUrl} rel={rel} />;
+  if (post.kind === "launch") return <LaunchFeature locale={locale} title={title} text={text} link={post.linkUrl} rel={rel} />;
+  if (post.kind === "intro") {
+    return (
+      <IntroFeature
+        locale={locale}
+        title={title}
+        text={text}
+        openTo={readIntroDetails(post.details).openTo}
+        profileHref={profilePath(locale, post.author.handle)}
+        connect={mine ? null : <ConnectButton profileId={post.author.id} name={post.author.businessName} initial={connection ?? NOT_CONNECTED} copy={DEC17_NETWORK_COPY[locale].connect} signInHref={signIn} className="btn" />}
+      />
+    );
+  }
+  const { opportunity } = post;
+  if (!opportunity) return text;
+  const closed = opportunity.status === "closed";
+  const card = (actions: ReactNode, words: ReactNode) => (
+    <OpportunityFeature
+      locale={locale}
+      title={title}
+      text={words}
+      category={DEC17_OPPORTUNITIES_COPY[locale].categories[opportunity.category]}
+      theme={opportunity.theme}
+      location={opportunity.location}
+      image={post.images?.[0] ?? (post.imageUrl ? { url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null } : null)}
+      closed={closed}
+      actions={actions}
+    />
+  );
+  const actions = mine ? (
+    <OpportunityStatusButton postId={post.id} closed={closed} locale={locale} />
+  ) : closed ? (
+    <span className="muted small">{DEC17_OPPORTUNITIES_COPY[locale].card.isClosed}</span>
+  ) : (
+    <RespondButton postId={post.id} author={{ handle: post.author.handle, name: post.author.businessName }} signIn={signIn} locale={locale}>
+      {card(null, text)}
+    </RespondButton>
+  );
+  return card(actions, text);
 }

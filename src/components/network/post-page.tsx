@@ -50,7 +50,8 @@ export async function postPageMetadata(locale: Locale, id: string): Promise<Meta
   const copy = FEED_COPY[locale].post;
   const post = await findPost(id);
   if (!post) return { title: { absolute: copy.metaTitle }, robots: { index: false, follow: true } };
-  const excerpt = post.body.replace(/\s+/g, " ").trim().slice(0, 155);
+  // An introduction, an opportunity, a launch and a growth story have a headline.
+  const excerpt = `${post.title ? `${post.title}. ` : ""}${post.body}`.replace(/\s+/g, " ").trim().slice(0, 155);
   return {
     title: { absolute: copy.metaTitle },
     description: excerpt ? `${post.author.businessName}: ${excerpt}` : copy.metaDescription,
