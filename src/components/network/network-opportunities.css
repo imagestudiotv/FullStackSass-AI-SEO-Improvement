@@ -1,0 +1,27 @@
+/*
+ * Business Opportunities (/network/opportunities; 16 Dec 2026 design
+ * #opportunities): the categories, the search, the result line. The cards,
+ * the search box and the post window are in network-feed17.css, the page's
+ * head and the empty state in network-dec17.css.
+ */
+.rgn.rgn .n17-opp-categories{padding:12px 14px;margin:0 0 8px}
+.rgn.rgn .n17-opp-categories h2{font-size:13px;font-weight:750;line-height:1.4;margin:0 0 8px}
+.rgn.rgn .n17-opp-chips{display:flex;flex-wrap:wrap;gap:6px}
+.rgn.rgn .n17-opp-chip{display:inline-flex;align-items:center;padding:7px 10px;border:1px solid var(--n17-line);border-radius:7px;background:var(--paper);color:var(--ink);font-size:12px;font-weight:600;line-height:1.2;white-space:nowrap;transition:background .15s,border-color .15s}
+.rgn.rgn .n17-opp-chip:hover{border-color:var(--muted)}
+.rgn.rgn .n17-opp-chip[aria-current="true"]{background:var(--n17-strong);border-color:var(--n17-strong);color:var(--n17-on-strong)}
+.rgn.rgn .n17-opp-find{padding:10px 14px;margin:0}
+.rgn.rgn .n17-opp-lists{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:9px;font-size:12px}
+.rgn.rgn .n17-opp-lists a{padding:3px 0;color:var(--muted);font-weight:600;border-bottom:2px solid transparent}
+.rgn.rgn .n17-opp-lists a:hover{color:var(--ink)}
+.rgn.rgn .n17-opp-lists a[aria-current="true"]{color:var(--ink);border-bottom-color:var(--n17-link)}
+.rgn.rgn .n17-opp-result{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 12px;margin:13px 0 10px;padding:0 3px}
+.rgn.rgn .n17-opp-result strong{font-size:13px;font-weight:750}
+.rgn.rgn .n17-opp-note{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 12px;font-size:11px;color:var(--muted)}
+@media(max-width:740px){.rgn.rgn .n17-head>.btn{min-height:38px;font-size:12px}}
+@media(max-width:600px){
+  .rgn.rgn .n17-opp-categories{padding:10px}
+  .rgn.rgn .n17-opp-chips{flex-wrap:nowrap;overflow-x:auto;padding-bottom:5px;scrollbar-width:thin}
+  .rgn.rgn .n17-opp-chip{flex:none}
+}
+@media(prefers-reduced-motion:reduce){.rgn.rgn .n17-opp-chip{transition:none}}

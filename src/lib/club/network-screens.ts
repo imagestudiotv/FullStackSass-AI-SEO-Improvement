@@ -9,7 +9,7 @@
  */
 export const NETWORK_SCREENS = {
   meet: false,
-  opportunities: false,
+  opportunities: true,
   search: false,
   rankings: false,
   discovery: false,
