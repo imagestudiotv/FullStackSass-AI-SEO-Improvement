@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, ExternalLink, Save, Send, SkipForward } from "lucide-react";
+import { Clock, ExternalLink, Rocket, Save, Send, SkipForward } from "lucide-react";
 import Link from "next/link";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -12,13 +12,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Notice } from "@/components/workspace/notice";
 import type { Locale } from "@/lib/i18n/config";
 import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
 import { format, formatDate } from "@/lib/i18n/format";
 import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import {
   editScheduledPost,
   postScheduledNow,
+  publishPinNow,
   saveSocialAltText,
   saveSocialDraft,
+  saveTypedPinBoard,
   setPinterestBoard,
   skipSocialSuggestion,
 } from "@/lib/social/actions";
@@ -27,7 +30,7 @@ import { communityOf } from "@/lib/social/mention";
 import { isSocialPlatform, PLATFORMS } from "@/lib/social/platforms";
 
 import { discussionUrl, latest, pasteText, platformName, postedLink, stageOf, whereOf, type AccountView, type SuggestionView } from "./opportunities";
-import { PinAltField, PinBoardPicker } from "../videos/social-formats";
+import { BoardReminder, PinAltField, PinBoardField, PinBoardPicker } from "../videos/social-formats";
 import { Ago, atTime, CopyTextButton, PlatformTile, postLabel, useOneClickPost, useSocialAction, type T } from "./social-shared";
 
 /** A row's headline: the discussion it answers, or the own post's title. */
@@ -62,6 +65,10 @@ export function ReviewSheet({
   formats?: SocialFormatSwitches;
   /** The connected Pinterest account's boards, as the page read them. */
   boards?: string[];
+  /** The board typed for posting Pins by hand, without a connected account. */
+  pinBoard?: string | null;
+  /** RepGet publishes nothing for this website: no "Publish with RepGet". */
+  manualOnly?: boolean;
   locale: Locale;
   t: T;
 }) {
@@ -89,6 +96,8 @@ function Review({
   priceLabel,
   formats,
   boards = [],
+  pinBoard = null,
+  manualOnly = false,
   locale,
   t,
 }: {
@@ -101,6 +110,8 @@ function Review({
   priceLabel: string;
   formats?: SocialFormatSwitches;
   boards?: string[];
+  pinBoard?: string | null;
+  manualOnly?: boolean;
   locale: Locale;
   t: T;
 }) {
@@ -140,7 +151,10 @@ function Review({
   const [alt, setAlt] = useState(suggestion.altText ?? fallbackAlt);
   const [savedAlt, setSavedAlt] = useState<string | null>(suggestion.altText ?? null);
   async function saveAlt() {
-    if (!pinExtras || !writable || altTextProblem(alt)) return;
+    if (!pinExtras || !writable) return;
+    // Emptied: the text that would be sent comes back, so what is shown is what is sent.
+    if (altTextProblem(alt) === "empty") setAlt(savedAlt ?? fallbackAlt);
+    if (altTextProblem(alt)) return;
     const clean = cleanAltText(alt);
     if (clean === savedAlt || (savedAlt === null && clean === fallbackAlt)) return;
     setSavedAlt(clean);
@@ -148,6 +162,23 @@ function Review({
     if (result?.ok) toast.success(formatsCopy.alt.saved);
     else toast.error(formatsCopy.failed);
   }
+
+  // The board (2026-12-16): the connected account's, else the name typed for posting by hand. RepGet posts straight to the first; the second is a reminder.
+  const ready = SOCIAL_READY_COPY[locale];
+  const connected = Boolean(account?.connected);
+  const [board, setBoard] = useState<string | null>(connected ? (account?.target ?? null) : pinBoard);
+  const byHand = pinExtras && writable && oneClick;
+  const canPublishPin = byHand && connected && !manualOnly && !suggestion.tried && stage !== "failed" && Boolean(account?.autoPost && account.autoPostable && !account.paused && suggestion.imageUrl);
+  const altWrong = pinExtras && ["too_long", "has_link"].includes(altTextProblem(alt) ?? "");
+  const publishPin = () =>
+    run(
+      async () => {
+        await saveAlt();
+        return publishPinNow(websiteId, suggestion.id, edit);
+      },
+      { success: format(ready.publish.sent, { board: board ?? "" }), then: onDone },
+    );
+  const copyPart = (value: string, label: string) => (byHand ? <CopyTextButton text={value} label={label} variant="ghost" t={t} /> : null);
 
   // A scheduled own post moves to Drafts rather than going away (client, 2026-11-03).
   const skip = () =>
@@ -185,7 +216,9 @@ function Review({
           >
             {suggestion.error === "not_enough_credits"
               ? t.failedCredits
-              : t.errors.free_posts_used}
+              : suggestion.error === "unconfirmed"
+                ? ready.notes.unconfirmed
+                : t.errors.free_posts_used}
           </Notice>
         ) : null}
         {!canEdit ? <Notice>{t.errors.view_only}</Notice> : !editable ? <Notice>{t.errors.not_included}</Notice> : null}
@@ -247,9 +280,12 @@ function Review({
 
         {hasTitle ? (
           <div className="grid gap-1.5">
-            <label htmlFor={`${id}-title`} className="text-xs font-semibold">
-              {t.titleLabel}
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor={`${id}-title`} className="text-xs font-semibold">
+                {t.titleLabel}
+              </label>
+              {copyPart(title, ready.pin.copyTitle)}
+            </div>
             {writable ? (
               <Input id={`${id}-title`} value={title} onChange={(event) => setTitle(event.target.value)} maxLength={spec?.titleMax} />
             ) : (
@@ -261,9 +297,12 @@ function Review({
         ) : null}
 
         <div className="grid gap-1.5">
-          <label htmlFor={`${id}-body`} className="text-xs font-semibold">
-            {suggestion.kind === "reply" ? t.replyField : t.postField}
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label htmlFor={`${id}-body`} className="text-xs font-semibold">
+              {suggestion.kind === "reply" ? t.replyField : t.postField}
+            </label>
+            {copyPart(body, ready.pin.copyDescription)}
+          </div>
           {writable ? (
             <>
               <Textarea
@@ -295,14 +334,28 @@ function Review({
 
         {pinExtras ? (
           <div className="space-y-3 rounded-lg border bg-muted/40 p-3">
-            {writable && account?.connected ? (
+            {byHand && suggestion.link ? (
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor={`${id}-link`} className="text-xs font-medium text-muted-foreground">
+                    {ready.pin.link}
+                  </label>
+                  {copyPart(suggestion.link, ready.pin.copyLink)}
+                </div>
+                <Input id={`${id}-link`} value={suggestion.link} readOnly />
+              </div>
+            ) : null}
+            {!writable ? null : connected ? (
               <PinBoardPicker
                 websiteId={websiteId}
                 canEdit={writable}
                 copy={formatsCopy}
-                source={{ boards, current: account.target, save: (board) => setPinterestBoard(websiteId, board) }}
+                source={{ boards, current: account?.target ?? null, save: (name) => setPinterestBoard(websiteId, name) }}
+                onBoard={setBoard}
               />
-            ) : null}
+            ) : (
+              <PinBoardField value={pinBoard} canEdit={writable} copy={formatsCopy} ready={ready} save={(name) => saveTypedPinBoard(websiteId, name)} onBoard={setBoard} />
+            )}
             <PinAltField
               value={alt}
               onChange={setAlt}
@@ -310,6 +363,7 @@ function Review({
               suggested={savedAlt === null && alt === fallbackAlt}
               canEdit={writable}
               copy={formatsCopy}
+              action={copyPart(cleanAltText(alt), ready.pin.copyAlt)}
             />
           </div>
         ) : null}
@@ -349,6 +403,7 @@ function Review({
       {/* A viewer's scheduled post has nothing here: its Copy is in the schedule box above. */}
       {stage === "scheduled" && !writable ? null : (
         <SheetFooter className="mt-0 flex-row flex-wrap items-center justify-end gap-2 border-t px-5 py-4 sm:px-6">
+          {byHand ? <BoardReminder board={board} ready={ready} className="basis-full" /> : null}
           {writable && oneClick ? (
             <>
               <Button size="sm" variant="ghost" className="mr-auto" disabled={pending} onClick={skip}>
@@ -367,10 +422,17 @@ function Review({
                   {t.saveDraft}
                 </Button>
               ) : null}
-              <Button size="sm" disabled={pending || invalid} onClick={postNow}>
+              <Button size="sm" variant={canPublishPin && board ? "outline" : "default"} disabled={pending || invalid} onClick={postNow}>
                 <Send aria-hidden="true" />
                 {pending ? t.posting : postLabel(t, priceLabel)}
               </Button>
+              {/* The connected account: the Pin goes straight to the chosen board, so this is the first choice. */}
+              {canPublishPin && board ? (
+                <Button size="sm" disabled={pending || invalid || altWrong} onClick={publishPin}>
+                  <Rocket aria-hidden="true" />
+                  {format(ready.publish.toBoard, { board })}
+                </Button>
+              ) : null}
             </>
           ) : writable && stage === "scheduled" ? (
             <Button

@@ -30,10 +30,15 @@ vi.mock("@/lib/video/publish-actions", () => ({
   videoPinterestBoards: vi.fn(),
   chooseVideoPinterestBoard: vi.fn(),
   makeVideoSlideshow: vi.fn(),
+  saveVideoPinBoard: vi.fn(),
 }));
 vi.mock("./preview", () => ({ reelFrames: () => 300 }));
 
-import { PublishPopup } from "./publish-popup";
+import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
+import { format } from "@/lib/i18n/format";
+
+import { ActionBar, AutoPane, FormatExtras, PublishPopup } from "./publish-popup";
 import type { IdeaView } from "./shared";
 
 const idea = {
@@ -69,7 +74,7 @@ const render = (locale: (typeof LOCALES)[number], view: IdeaView = idea, formats
       canEdit: true,
       accounts: [],
       bundle: false,
-      settings: { platforms: [], priorityTopics: null },
+      settings: { platforms: [], slidePlatforms: [], pinBoard: null, priorityTopics: null },
       publishing: { x: { available: false, reason: "disabled" }, instagramAudio: { available: false, reason: "not_configured" }, linkedin: { connected: false, target: null }, ...(formats ? { formats } : {}) },
       priceLabel: "1 credit",
       run: vi.fn(),
@@ -160,5 +165,133 @@ describe("the publishing window's platforms for slides", () => {
   it("offers Threads and Bluesky for a video only with the switch on", () => {
     expect(tabs(render("en", idea))).not.toContain("Bluesky");
     expect(tabs(render("en", idea, { formatsV2: true, pinterestAlt: false }))).toEqual(["Instagram", "TikTok", "YouTube Shorts", "Facebook", "Pinterest", "LinkedIn", "X", "Threads", "Bluesky"]);
+  });
+});
+
+/**
+ * A Pin posted by hand (Daniel, 2026-12-16): the link and the alt text with
+ * their own Copy, the board - the account's, or a name typed without one -
+ * reminded beside "Open Pinterest", Pinterest's normal page for a video, and
+ * "Publish with RepGet" where the account is connected.
+ */
+const escaped = (text: string) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#x27;");
+const ON = { formatsV2: true, pinterestAlt: true };
+const account = (platform: string, over: Record<string, unknown> = {}) => ({ platform, username: platform, connected: true, paused: false, resumable: false, board: null, ...over });
+const pin = (over: Record<string, unknown> = {}) => ({ alt: "A bright kitchen", onAlt: vi.fn(), onAltDone: vi.fn(async () => undefined), suggested: false, board: null, onBoard: vi.fn(), connected: false, onPublish: null, ...over });
+const pane = (locale: (typeof LOCALES)[number], over: Record<string, unknown> = {}) =>
+  ({
+    idea: { ...idea, pinLink: "https://example.com/blog/light" },
+    websiteId: "w",
+    canEdit: true,
+    accounts: [],
+    bundle: true,
+    settings: { platforms: [], slidePlatforms: [], pinBoard: null, priorityTopics: null },
+    publishing: { x: { available: false, reason: "disabled" }, instagramAudio: { available: false, reason: "not_configured" }, linkedin: { connected: false, target: null }, formats: ON },
+    priceLabel: "1 credit",
+    run: vi.fn(),
+    pending: false,
+    locale,
+    t: VIDEOS_COPY[locale],
+    onClose: vi.fn(),
+    onConnect: vi.fn(),
+    making: false,
+    files: true,
+    pin: pin(),
+    ...over,
+  }) as never;
+
+describe("a Pin posted by hand", () => {
+  const extras = (locale: (typeof LOCALES)[number], over: Record<string, unknown> = {}) => renderToStaticMarkup(createElement(FormatExtras, pane(locale, { platform: "pinterest", ...over })));
+
+  it.each(LOCALES)("has its link and alt text to copy, and a board to type without an account, in %s", (locale) => {
+    const ready = SOCIAL_READY_COPY[locale];
+    const html = extras(locale, { pin: pin({ board: "Social" }) });
+    expect(html).toContain(escaped(ready.pin.copyAlt));
+    expect(html).toContain(escaped(ready.pin.copyLink));
+    expect(html).toContain('value="https://example.com/blog/light"');
+    expect(html).toContain(">A bright kitchen</textarea>");
+    expect(html).toContain(escaped(SOCIAL_FORMATS_COPY[locale].board.label));
+    expect(html).toContain('value="Social"');
+    expect(html).toContain(escaped(ready.board.typedHelp));
+    expect(html).not.toContain(escaped(ready.publish.action));
+    expect(html).not.toMatch(/\{[a-z]+\}|undefined/i);
+  });
+
+  it("with the account connected: its own boards, and Publish with RepGet straight to the chosen one", () => {
+    const ready = SOCIAL_READY_COPY.en;
+    const html = extras("en", { pin: pin({ connected: true, board: "Social", onPublish: vi.fn() }) });
+    expect(html).toContain(escaped(SOCIAL_FORMATS_COPY.en.board.loading));
+    expect(html).not.toContain(escaped(ready.board.typedHelp));
+    expect(html).toContain(escaped(ready.publish.action));
+    expect(html).toContain(escaped(format(ready.publish.body, { board: "Social" })));
+    // No board yet: said, and the button waits for it.
+    const none = extras("en", { pin: pin({ connected: true, onPublish: vi.fn() }) });
+    expect(none).toContain(escaped(ready.publish.bodyNoBoard));
+    expect(none).toMatch(/<button[^>]* disabled=""[^>]*>(?:(?!<\/button>).)*Publish with RepGet/);
+  });
+
+  const foot = (over: Record<string, unknown> = {}) =>
+    renderToStaticMarkup(createElement(ActionBar, pane("en", { mode: "manual", active: "pinterest", text: { title: "Light", caption: "Soft light sells" }, board: null, ...over })));
+
+  it("reminds of the board beside Open, only for Pinterest and only with the switch on", () => {
+    const ready = SOCIAL_READY_COPY.en;
+    expect(foot({ board: "Social" })).toContain("On Pinterest, choose the board: Social");
+    expect(foot()).toContain(ready.board.remindNone);
+    expect(foot({ active: "instagram", board: "Social" })).not.toContain("choose the board");
+    const off = pane("en", { mode: "manual", active: "pinterest", text: { title: null, caption: "x" }, board: "Social" }) as unknown as { publishing: object };
+    expect(renderToStaticMarkup(createElement(ActionBar, { ...off, publishing: { ...off.publishing, formats: undefined } } as never))).not.toContain("choose the board");
+  });
+
+  it("opens Pinterest's normal page for a video, and the builder with the picture filled in for a picture", () => {
+    const video = foot({ idea: { ...idea, coverUrl: "https://files.example/cover.jpg", pinLink: "https://example.com/blog/light" } });
+    expect(video).toContain('href="https://www.pinterest.com/pin-creation-tool/"');
+    expect(video).not.toContain("/pin/create/button/");
+    const picture = foot({ idea: { ...idea, videoUrl: null, slideUrls: ["https://files.example/s1.png"], pinLink: "https://example.com/blog/light" } });
+    expect(picture).toContain("https://www.pinterest.com/pin/create/button/?url=https%3A%2F%2Fexample.com%2Fblog%2Flight");
+  });
+});
+
+describe("what is ticked under Auto publish", () => {
+  const auto = (over: Record<string, unknown>) => renderToStaticMarkup(createElement(AutoPane, pane("en", { only: null, ...over })));
+  const ticked = (html: string) => [...html.matchAll(/<input type="checkbox"([^>]*)\/>(?:<[^>]+>)*([^<]+)</g)].filter((match) => match[1].includes("checked")).map((match) => match[2]);
+  const carousel = { ...idea, format: "carousel", videoUrl: null, slideUrls: ["https://files.example/s1.png"], platforms: ["instagram", "youtube", "linkedin", "tiktok"] };
+  const accounts = ["instagram", "youtube", "linkedin", "threads", "tiktok"].map((platform) => account(platform));
+  const linkedin = { x: { available: false, reason: "disabled" }, instagramAudio: { available: false, reason: "not_configured" }, linkedin: { connected: true, target: "profile" }, formats: ON };
+
+  it("slides: only the networks ticked for slides, though the post carries the ones ticked for videos", () => {
+    const settings = { platforms: ["instagram", "youtube", "linkedin", "tiktok"], slidePlatforms: [] as string[], pinBoard: null, priorityTopics: null };
+    const html = auto({ idea: carousel, accounts, settings, publishing: linkedin });
+    expect(ticked(html)).toEqual(["Instagram"]);
+    // The others are offered, and TikTok's absence is said.
+    for (const name of ["YouTube Shorts", "LinkedIn", "Threads"]) expect(html).toContain(name);
+    expect(html).toContain(SOCIAL_READY_COPY.en.slides.tiktok);
+    expect(ticked(auto({ idea: carousel, accounts, settings: { ...settings, slidePlatforms: ["youtube", "threads"] }, publishing: linkedin }))).toEqual(["Instagram", "YouTube Shorts", "Threads"]);
+  });
+
+  it("nothing at all when none of the chosen networks is connected: a network nobody chose is never ticked", () => {
+    const html = auto({ accounts: [account("facebook"), account("bluesky")], settings: { platforms: ["instagram"], slidePlatforms: [], pinBoard: null, priorityTopics: null } });
+    expect(ticked(html)).toEqual([]);
+    expect(html).toContain(SOCIAL_READY_COPY.en.pick);
+  });
+
+  it("Pinterest alone when the Pin is published from its tab", () => {
+    const html = auto({ only: "pinterest", accounts: [account("instagram"), account("pinterest", { board: "Social" })], settings: { platforms: ["instagram"], slidePlatforms: [], pinBoard: null, priorityTopics: null }, pin: pin({ connected: true, board: "Social" }) });
+    expect(ticked(html)).toEqual(["Pinterest"]);
+    expect(html).not.toContain(SOCIAL_READY_COPY.en.pick);
+  });
+
+  it("holds Publish while the alt text has a link in it", () => {
+    const view = (alt: string) => auto({ only: "pinterest", accounts: [account("pinterest", { board: "Social" })], pin: pin({ connected: true, board: "Social", alt }) });
+    const publish = /<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Publish now/;
+    expect(view("see https://example.com")).toMatch(publish);
+    expect(view("A bright kitchen")).not.toMatch(publish);
+  });
+});
+
+describe("why slides came back", () => {
+  it.each(LOCALES)("is said in the window, whatever way to publish is open, in %s", (locale) => {
+    for (const code of ["slides_no_tiktok", "slides_no_network", "unconfirmed"] as const) {
+      expect(render(locale, { ...idea, error: code } as IdeaView)).toContain(escaped(SOCIAL_READY_COPY[locale].notes[code]));
+    }
   });
 });

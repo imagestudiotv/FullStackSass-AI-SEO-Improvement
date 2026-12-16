@@ -24,6 +24,8 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/lib/social/actions", () => ({
   connectSocialUsername: vi.fn(),
+  publishPinNow: vi.fn(),
+  saveTypedPinBoard: vi.fn(),
   disconnectSocial: vi.fn(),
   editScheduledPost: vi.fn(),
   findSocialSuggestions: vi.fn(),

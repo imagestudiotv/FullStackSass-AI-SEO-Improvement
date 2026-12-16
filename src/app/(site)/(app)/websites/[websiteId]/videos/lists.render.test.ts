@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { LOCALES } from "@/lib/i18n/config";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
 import { VIDEOS_COPY } from "@/lib/i18n/videos";
 
 /**
@@ -106,6 +107,14 @@ describe("the lists", () => {
     expect(cards[1].indexOf("Scheduled")).toBeLessThan(cards[1].indexOf("Preview"));
     for (const card of cards) expect(card).toMatch(/class="mt-auto grid grid-cols-2/);
     expect(cards[0]).toContain("v.mp4?download=video-");
+  });
+
+  it.each(LOCALES)("say in plain words (%s) why slides came back unpublished, or that a post may be online already", (locale) => {
+    const notes = SOCIAL_READY_COPY[locale].notes;
+    const plain = (text: string) => text.replaceAll("&", "&amp;").replaceAll("'", "&#x27;").replaceAll('"', "&quot;");
+    for (const code of ["slides_no_tiktok", "slides_no_network", "unconfirmed"] as const) expect(made(locale, [view({ error: code })])).toContain(plain(notes[code]));
+    // Anything else a network answered stays RepGet's own.
+    expect(made(locale, [view({ error: null })])).not.toContain(plain(notes.unconfirmed));
   });
 
   it("offer no deleting to a viewer", () => {

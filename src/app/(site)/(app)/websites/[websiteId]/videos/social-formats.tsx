@@ -1,16 +1,19 @@
 "use client";
 
-import { Download, Film, Loader2 } from "lucide-react";
-import { useEffect, useId, useState, useTransition } from "react";
+import { Download, Film, Loader2, MapPin } from "lucide-react";
+import { useEffect, useId, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { NativeLikeSelect } from "@/components/ui/native-like-select";
 import { Textarea } from "@/components/ui/textarea";
 import { ALT_TEXT_MAX, altTextProblem, CAPABILITIES, SLIDESHOW, type CapabilityPlatform } from "@/lib/social/capabilities";
 import type { SocialFormatsCopy } from "@/lib/i18n/dec12-s5";
+import type { SocialReadyCopy } from "@/lib/i18n/dec16-social";
 import { format } from "@/lib/i18n/format";
 import { chooseVideoPinterestBoard, makeVideoSlideshow, videoPinterestBoards } from "@/lib/video/publish-actions";
+import { BOARD_NAME_MAX } from "@/lib/video/setting-marks";
 
 import { downloadUrl } from "./logic";
 
@@ -50,6 +53,8 @@ export function PinAltField(props: {
   copy: SocialFormatsCopy;
   /** Shown on a Bluesky video's tab: its help says the text goes with that video too. */
   bluesky?: boolean;
+  /** A button beside the label: Copy, where the Pin is posted by hand. */
+  action?: ReactNode;
 }) {
   const { copy, value } = props;
   const id = useId();
@@ -58,9 +63,12 @@ export function PinAltField(props: {
   const shown = problem && (problem !== "empty" || length > 0) ? copy.alt.problems[problem] : null;
   return (
     <div className="space-y-1">
-      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
-        {copy.alt.label}
-      </label>
+      <div className="flex items-center justify-between gap-2">
+        <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+          {copy.alt.label}
+        </label>
+        {props.action}
+      </div>
       <Textarea
         id={id}
         rows={3}
@@ -159,6 +167,77 @@ export function PinBoardPicker(props: { websiteId: string; canEdit: boolean; cop
       )}
       <p className="text-xs text-muted-foreground">{copy.board.help}</p>
     </div>
+  );
+}
+
+/**
+ * The board for a customer who has not connected Pinterest (Daniel,
+ * 2026-12-16): its name, typed once and remembered for the website, for the
+ * reminder beside the Open button. RepGet cannot list the boards without a
+ * connected account, nor choose one on Pinterest's page.
+ */
+export function PinBoardField(props: {
+  value: string | null;
+  canEdit: boolean;
+  copy: SocialFormatsCopy;
+  ready: SocialReadyCopy;
+  save: (board: string) => Promise<{ ok: boolean; error?: string }>;
+  onBoard?: (board: string | null) => void;
+}) {
+  const { copy, ready } = props;
+  const id = useId();
+  const [text, setText] = useState(props.value ?? "");
+  const [saved, setSaved] = useState(props.value ?? "");
+  const [pending, start] = useTransition();
+  function keep() {
+    const name = text.replace(/\s+/g, " ").trim();
+    setText(name);
+    if (!props.canEdit || name === saved) return;
+    const before = saved;
+    setSaved(name);
+    props.onBoard?.(name || null);
+    start(async () => {
+      const result = await props.save(name).catch(() => null);
+      if (result?.ok) return void toast.success(name ? copy.board.saved : ready.board.cleared, IN_WINDOW);
+      setSaved(before);
+      props.onBoard?.(before || null);
+      toast.error(formatsErrorText(copy, result, copy.board.failed), IN_WINDOW);
+    });
+  }
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className="text-xs font-medium text-muted-foreground">
+        {copy.board.label}
+      </label>
+      <Input
+        id={id}
+        value={text}
+        maxLength={BOARD_NAME_MAX}
+        placeholder={ready.board.typedPlaceholder}
+        disabled={!props.canEdit}
+        aria-busy={pending || undefined}
+        aria-describedby={`${id}-help`}
+        autoComplete="off"
+        onChange={(event) => setText(event.target.value)}
+        onBlur={keep}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+      />
+      <p id={`${id}-help`} className="text-xs text-muted-foreground">
+        {ready.board.typedHelp}
+      </p>
+    </div>
+  );
+}
+
+/** Beside the button that opens Pinterest: which board to choose there - Pinterest's page cannot be told. */
+export function BoardReminder({ board, ready, className }: { board: string | null; ready: SocialReadyCopy; className?: string }) {
+  return (
+    <p role="note" className={`flex items-center gap-1.5 text-sm font-medium break-words ${className ?? ""}`}>
+      <MapPin className="size-4 shrink-0 text-primary" aria-hidden="true" />
+      <span>{board ? format(ready.board.remind, { board }) : ready.board.remindNone}</span>
+    </p>
   );
 }
 

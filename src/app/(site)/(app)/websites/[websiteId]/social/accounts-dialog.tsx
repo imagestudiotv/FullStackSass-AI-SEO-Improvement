@@ -10,6 +10,7 @@ import { NativeLikeSelect } from "@/components/ui/native-like-select";
 import { Switch } from "@/components/ui/switch";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate } from "@/lib/i18n/format";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
 import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import type { SocialConnectionsCopy } from "@/lib/i18n/social-connections";
 import { setPinterestBoard, setSocialAutoPost, type SocialResult } from "@/lib/social/actions";
@@ -184,6 +185,8 @@ function AccountRow({
                 {t.boardSave}
               </Button>
             ) : null}
+            {/* One board for the website's Pins, said plainly (2026-12-16): the review window's picker changes this same one. */}
+            <p className="basis-full text-xs text-muted-foreground">{SOCIAL_READY_COPY[locale].board.settingsHelp}</p>
           </div>
         ) : null}
         {platform === "quora" ? <p className="text-xs text-muted-foreground">{t.quoraNote}</p> : null}
