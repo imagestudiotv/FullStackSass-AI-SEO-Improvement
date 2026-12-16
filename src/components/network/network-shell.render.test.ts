@@ -186,7 +186,7 @@ describe("the rail", () => {
     expect(screen).not.toContain("Trending now");
     expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "plain", engage: null, topics: [], boxes: BOXES }))).toBe("");
     // Nobody earned anything yet: no invented names or points.
-    expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "screen", engage: null, topics: [], boxes: { discover: [], top: [] } }))).not.toMatch(/ points|n17-discover-list/);
+    expect(html(createElement(RightExtras, { locale: "en", viewer: VISITOR, rail: null, mode: "screen", engage: null, topics: [], boxes: { discover: [], top: [] } }))).not.toMatch(/\d points|n17-discover-list/);
   });
 });
 

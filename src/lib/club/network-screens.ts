@@ -10,9 +10,9 @@
 export const NETWORK_SCREENS = {
   meet: false,
   opportunities: false,
-  search: false,
-  rankings: false,
-  discovery: false,
+  search: true,
+  rankings: true,
+  discovery: true,
 } as const satisfies Record<string, boolean>;
 
 export type NetworkScreen = keyof typeof NETWORK_SCREENS;
