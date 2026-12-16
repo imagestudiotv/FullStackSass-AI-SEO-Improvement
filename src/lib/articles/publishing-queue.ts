@@ -42,6 +42,8 @@ async function readPublishingQueue(websiteId: string): Promise<PublishingQueue> 
         title: articles.title,
         status: articles.status,
         reviewStatus: articles.reviewStatus,
+        approvedAt: articles.reviewApprovedAt,
+        createdAt: articles.createdAt,
         publishedUrl: articles.publishedUrl,
         firstLiveAt: articles.firstLiveAt,
         takenOffline: takenOfflineSql,
@@ -86,6 +88,7 @@ async function readPublishingQueue(websiteId: string): Promise<PublishingQueue> 
         state,
         plannedDay: row.plannedFor ? row.plannedFor.toISOString().slice(0, 10) : null,
         volume: row.volume ?? null,
+        readyAt: (row.approvedAt ?? row.createdAt).toISOString(),
       });
     }
   }

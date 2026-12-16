@@ -12,7 +12,7 @@ vi.mock("@/lib/websites/require-editor", () => ({
 }));
 
 import { dismissPublishingNudge, snoozePublishingNudge } from "./publishing-nudge-actions";
-import { nudgeDismissKey, nudgeSignature, NUDGE_KEY_PREFIX, publishingNudgeHidden, snoozeUntil } from "./publishing-nudge-state";
+import { nudgeCloseKey, nudgeDismissKey, nudgeSignature, NUDGE_KEY_PREFIX, publishingNudgeHidden, snoozeUntil } from "./publishing-nudge-state";
 import { restoreNextActions } from "./next-action-actions";
 
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
@@ -73,20 +73,26 @@ describe("the publishing reminder's server state (client, 2026-12-12: 'saying th
     expect(await publishingNudgeHidden(websiteId, "user-a", [a1], new Date(Date.now() + 4 * 3600_000))).toBe(false);
   });
 
-  it("hides it after the X until the ready articles change, keeping one dismissal per person", async () => {
+  it("hides it for a week after the X, whatever is written meanwhile, and after that while the same articles are ready", async () => {
     const websiteId = await site();
     state.userId = "user-a";
     await dismissPublishingNudge(websiteId, [a2, a1]);
     expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2])).toBe(true);
-    // A new article is written: back.
-    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2, a3])).toBe(false);
-    // One published: back too.
-    expect(await publishingNudgeHidden(websiteId, "user-a", [a1])).toBe(false);
+    const sixDays = new Date(Date.now() + 6.9 * 86400_000);
+    const eightDays = new Date(Date.now() + 8 * 86400_000);
+    // A new article is written, or one is published: still hidden, for a week.
+    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2, a3], sixDays)).toBe(true);
+    expect(await publishingNudgeHidden(websiteId, "user-a", [a1], sixDays)).toBe(true);
+    expect(await publishingNudgeHidden(websiteId, "user-b", [a1, a2])).toBe(false);
+    // Then back when there is something new to say.
+    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2, a3], eightDays)).toBe(false);
+    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2], eightDays)).toBe(true);
     await dismissPublishingNudge(websiteId, [a1, a2, a3]);
-    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2, a3])).toBe(true);
-    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2])).toBe(false);
+    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2, a3], eightDays)).toBe(true);
+    expect(await publishingNudgeHidden(websiteId, "user-a", [a1, a2], eightDays)).toBe(false);
     const rows = await test.db.select().from(nextActionPreferences);
-    expect(rows.filter((row) => row.websiteId === websiteId)).toHaveLength(1);
+    // One week and one dismissal per person, however often it is closed.
+    expect(rows.filter((row) => row.websiteId === websiteId)).toHaveLength(2);
   });
 
   it("is not undone by restoring Home's postponed next actions", async () => {
@@ -98,7 +104,7 @@ describe("the publishing reminder's server state (client, 2026-12-12: 'saying th
       .values({ websiteId, taskKey: "draft:abc", actorId: "user-a", snoozedUntil: new Date(Date.now() + 86400_000) });
     await restoreNextActions(websiteId);
     const keys = (await test.db.select().from(nextActionPreferences)).filter((r) => r.websiteId === websiteId).map((r) => r.taskKey);
-    expect(keys).toEqual([nudgeDismissKey("user-a", [a1])]);
+    expect(keys.sort()).toEqual([nudgeCloseKey("user-a"), nudgeDismissKey("user-a", [a1])].sort());
   });
 
   it("refuses anything but article ids", async () => {

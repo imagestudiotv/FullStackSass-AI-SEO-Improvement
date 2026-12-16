@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { PublishingQueue, QueueArticle } from "@/lib/articles/publishing-queue-state";
 import { emptyCounts } from "@/lib/articles/publishing-queue-state";
+import type { Locale } from "@/lib/i18n/config";
+import { NUDGE_NEWEST_COPY } from "@/lib/i18n/dec16-live";
 import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 
 vi.stubGlobal("React", React);
@@ -13,8 +15,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), refresh: 
 // The reminder's server actions (its state is kept per person on the server).
 vi.mock("@/lib/dashboard/publishing-nudge-actions", () => ({ dismissPublishingNudge: vi.fn(), snoozePublishingNudge: vi.fn() }));
 
-import { PublishingCard, PublishingProgressCard, PublishingReminder } from "./publishing-center";
-import { localDay, nextLocalMidnight, nudgeBottom, nudgeVisible, PublishingNudge, readySignature } from "./publishing-nudge";
+import { PublishingCard, PublishingProgressCard, PublishingReminder, shortTitle } from "./publishing-center";
+import { closedUntil, localDay, nextLocalMidnight, nudgeBottom, nudgeVisible, PublishingNudge, readySignature } from "./publishing-nudge";
 
 const copy = PUBLISHING_CENTER.en;
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/'/g, "&#x27;").replace(/"/g, "&quot;");
@@ -106,21 +108,40 @@ describe("the publishing reminder", () => {
   const ready = queueOf([{ id: "a1", title: "T", state: "approved", plannedDay: null, volume: null }]);
 
   it("is never drawn for a viewer", () => {
-    expect(PublishingReminder({ websiteId: "site", queue: ready, copy, canAct: false })).toBeNull();
+    expect(PublishingReminder({ websiteId: "site", queue: ready, copy, locale: "en", canAct: false })).toBeNull();
   });
 
   it("is not drawn when nothing is ready", () => {
-    expect(PublishingReminder({ websiteId: "site", queue: queueOf([]), copy, canAct: true })).toBeNull();
+    expect(PublishingReminder({ websiteId: "site", queue: queueOf([]), copy, locale: "en", canAct: true })).toBeNull();
+  });
+
+  it("names the article that became ready last, and opens it, in every language", () => {
+    const article = (id: string, title: string, state: QueueArticle["state"], readyAt: string): QueueArticle => ({ id, title, state, plannedDay: null, volume: null, readyAt });
+    const queue = queueOf([
+      article("a1", "Older one", "approved", "2026-12-10T09:00:00Z"),
+      article("a2", "Newest approved", "approved", "2026-12-15T09:00:00Z"),
+      article("a3", "To review, newer still", "review", "2026-12-16T09:00:00Z"),
+    ]);
+    for (const [locale] of Object.entries(NUDGE_NEWEST_COPY) as [Locale, unknown][]) {
+      const props = PublishingReminder({ websiteId: "site", queue, copy, locale, canAct: true })?.props as { body: string; href: string };
+      expect(props.body).toContain("Newest approved");
+      expect(props.body).not.toMatch(/[{}]/);
+      expect(props.href).toBe("/websites/site/articles/a2");
+    }
+    const review = PublishingReminder({ websiteId: "site", queue: queueOf([article("a3", "To review", "review", "2026-12-16T09:00:00Z")]), copy, locale: "en", canAct: true });
+    expect((review?.props as { body: string }).body).toBe("“To review” is written. Read it, and publish it when you are happy with it.");
+    expect(shortTitle("word ".repeat(40)).length).toBeLessThanOrEqual(81);
+    expect(shortTitle("word ".repeat(40))).toMatch(/word…$/);
   });
 
   it("is drawn for someone who can act, pointing at the top article", () => {
-    const element = PublishingReminder({ websiteId: "site", queue: ready, copy, canAct: true });
+    const element = PublishingReminder({ websiteId: "site", queue: ready, copy, locale: "en", canAct: true });
     expect(element?.type).toBe(PublishingNudge);
     expect(element?.props).toMatchObject({ readyIds: ["a1"], approved: 1, review: 0, href: "/websites/site/articles/a1", serverHidden: false });
   });
 
   it("passes on that the person hid it on another device", () => {
-    const element = PublishingReminder({ websiteId: "site", queue: ready, copy, canAct: true, serverHidden: true });
+    const element = PublishingReminder({ websiteId: "site", queue: ready, copy, locale: "en", canAct: true, serverHidden: true });
     expect(element?.props).toMatchObject({ serverHidden: true });
   });
 
@@ -133,18 +154,24 @@ describe("the publishing reminder", () => {
 
   it("renders nothing on the server, so the first paint matches the client's", () => {
     const html = renderToStaticMarkup(
-      React.createElement(PublishingNudge, { websiteId: "site", readyIds: ["a1"], approved: 1, review: 0, href: "/x", copy }),
+      React.createElement(PublishingNudge, { websiteId: "site", readyIds: ["a1"], approved: 1, review: 0, href: "/x", body: "b", copy }),
     );
     expect(html).toBe("");
   });
 
-  it("hides for the rest of the day when snoozed, and until the ready set changes when closed", () => {
+  it("hides for the rest of the day when snoozed; when closed, for a week and then until the ready set changes", () => {
     const sig = readySignature(["b", "a"]);
     expect(nudgeVisible({}, sig, "2026-12-04")).toBe(true);
     expect(nudgeVisible({ snoozedOn: "2026-12-04" }, sig, "2026-12-04")).toBe(false);
     expect(nudgeVisible({ snoozedOn: "2026-12-04" }, sig, "2026-12-05")).toBe(true);
     expect(nudgeVisible({ dismissed: readySignature(["a", "b"]) }, sig, "2026-12-04")).toBe(false);
     expect(nudgeVisible({ dismissed: readySignature(["a"]) }, sig, "2026-12-04")).toBe(true);
+    const until = closedUntil(new Date(2026, 11, 4, 23, 30));
+    expect(until).toBe("2026-12-12");
+    const closed = { dismissed: readySignature(["a"]), closedUntil: until };
+    expect(nudgeVisible(closed, sig, "2026-12-11")).toBe(false);
+    expect(nudgeVisible(closed, sig, "2026-12-12")).toBe(true);
+    expect(nudgeVisible(closed, readySignature(["a"]), "2026-12-12")).toBe(false);
   });
 });
 

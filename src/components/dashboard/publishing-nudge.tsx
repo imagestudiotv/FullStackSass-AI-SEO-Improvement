@@ -19,8 +19,9 @@ import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
  * on every device (client, 2026-12-12: "It's saying the same thing each
  * day"; lib/dashboard/publishing-nudge-state.ts):
  *  - "Remind me tomorrow": hidden until their next midnight.
- *  - the X: hidden until the set of ready articles changes (a new one is
- *    written, or one is published), so a new article brings it back.
+ *  - the X: hidden for a week, whatever is written meanwhile (client,
+ *    2026-12-16: a new article every day brought it back every day), and after
+ *    that for as long as the same articles are ready.
  * The page passes what the server knows (serverHidden). This browser's
  * localStorage is only an instant cache of a click, so the reminder goes at
  * once and stays gone while the server write is on its way.
@@ -31,7 +32,15 @@ import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
 
 const PREFIX = "repget:publishing-nudge:";
 
-type Stored = { snoozedOn?: string; dismissed?: string };
+type Stored = {
+  snoozedOn?: string;
+  dismissed?: string;
+  /** The first day after the X's week, YYYY-MM-DD. */
+  closedUntil?: string;
+};
+
+/** Days the X hides it, whatever changes. The server's is CLOSE_DAYS (lib/dashboard/publishing-nudge-state.ts). */
+const CLOSED_DAYS = 7;
 
 /** Today in the viewer's own time zone, YYYY-MM-DD. */
 export function localDay(now: Date = new Date()): string {
@@ -42,6 +51,11 @@ export function localDay(now: Date = new Date()): string {
 /** The viewer's next midnight, as an instant: when "Remind me tomorrow" ends. */
 export function nextLocalMidnight(now: Date = new Date()): Date {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+}
+
+/** The day the X's week ends: seven full days from today. */
+export function closedUntil(now: Date = new Date()): string {
+  return localDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + CLOSED_DAYS + 1));
 }
 
 /** The ready set, order-free. */
@@ -62,6 +76,7 @@ function readStored(websiteId: string): Stored {
 /** Whether the reminder shows, given what this browser stored. Pure, for tests. */
 export function nudgeVisible(stored: Stored, signature: string, day: string): boolean {
   if (stored.snoozedOn && stored.snoozedOn >= day) return false;
+  if (stored.closedUntil && stored.closedUntil > day) return false;
   if (stored.dismissed !== undefined && stored.dismissed === signature) return false;
   return true;
 }
@@ -101,18 +116,21 @@ export function PublishingNudge({
   approved,
   review,
   href,
+  body,
   copy,
   serverHidden = false,
 }: {
   websiteId: string;
-  /** This person already hid it on some device (snoozed today, or closed this ready set). */
+  /** This person already hid it on some device (snoozed today, or closed it this week or with these articles). */
   serverHidden?: boolean;
   /** The ready (approved + review) article ids. */
   readyIds: string[];
   approved: number;
   review: number;
-  /** The top article's page. */
+  /** The newest ready article's page. */
   href: string;
+  /** Names that article (lib/i18n/dec16-live.ts). */
+  body: string;
   copy: PublishingCenterCopy;
 }) {
   const signature = readySignature(readyIds);
@@ -150,13 +168,13 @@ export function PublishingNudge({
         </div>
         <div className="min-w-0 flex-1">
           <h3 className="mb-1 text-sm font-semibold leading-[1.38]">{title}</h3>
-          <p className="text-xs text-muted-foreground">{approved ? copy.nudgeBodyApproved : copy.nudgeBodyReview}</p>
+          <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{body}</p>
         </div>
         <button
           type="button"
           aria-label={copy.nudgeDismiss}
           onClick={() => {
-            write(websiteId, { dismissed: signature });
+            write(websiteId, { dismissed: signature, closedUntil: closedUntil() });
             // The cache already hid it here; a failed save only means another device still shows it.
             dismissPublishingNudge(websiteId, readyIds).catch(() => {});
           }}

@@ -95,6 +95,8 @@ export type QueueArticle = {
   /** YYYY-MM-DD (UTC) of the planned day, or null. */
   plannedDay: string | null;
   volume: number | null;
+  /** ISO time it became the customer's to publish: approved by the team, else written. */
+  readyAt?: string | null;
 };
 
 export type PublishingQueue = {
