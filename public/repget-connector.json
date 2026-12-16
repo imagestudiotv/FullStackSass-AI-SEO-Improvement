@@ -1,9 +1,9 @@
 {
-  "version": "1.10.1",
+  "version": "1.11.0",
   "package": "/repget-connector.zip",
-  "sha256": "df9da6e0ef5d0aaa45539e8394394dca88f620284be02a06a78ab35257ec78a2",
+  "sha256": "8711c64741e13093f721ed770b7610c763a695528485e40b982adbbce752c92d",
   "requires": "5.6",
   "requires_php": "7.4",
   "tested": "6.8",
-  "changelog": "* Translations (\"Also publish in\") now work on sites that use Polylang, as\n  they do with WPML. Each translation is published under its language, linked\n  to its article in Polylang, with the article's categories in that language.\n  RepGet sees the site's Polylang languages to offer them.\n* With Polylang, an article RepGet publishes with no language gets the site's\n  default one, so it shows in the site's lists."
+  "changelog": "* When you publish an article RepGet delivered as a draft, RepGet now shows it\n  as published shortly after, without waiting for its own daily look at your\n  site. The same when you take an article back to draft, delete it, or change\n  its address. Only articles RepGet created are reported, and saving a post\n  never waits for it."
 }

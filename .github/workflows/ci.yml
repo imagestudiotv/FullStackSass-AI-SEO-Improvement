@@ -202,6 +202,11 @@ jobs:
       - name: Plugin Publish press on a draft against real WordPress + MySQL
         run: php wordpress-plugin/tests/real-wordpress-draft-publish.php "$RUNNER_TEMP/wordpress" wordpress-plugin/repget-connector/repget-connector.php
 
+      # 1.11.0: a person publishing, unpublishing, moving or deleting a post
+      # RepGet delivered is reported from WordPress's cron, never from the save.
+      - name: Plugin reports of changes made on the site against real WordPress + MySQL
+        run: php wordpress-plugin/tests/real-wordpress-post-status.php "$RUNNER_TEMP/wordpress" wordpress-plugin/repget-connector/repget-connector.php
+
       # The free Rank Math, at a fixed version: the tags it prints itself.
       - name: Plugin Rank Math social fields against real WordPress + MySQL
         run: |
