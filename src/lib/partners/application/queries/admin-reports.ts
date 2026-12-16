@@ -7,7 +7,8 @@ import { Money } from "../../domain/value-objects/money";
 import type { AdminContext } from "../contracts/commands";
 import type { PartnerRecord, ReviewCaseKind, ReviewCaseRecord } from "../ports/repositories";
 import type { PartnerDeps } from "../use-cases/deps";
-import { previewSettlement } from "../use-cases/prepare-settlement";
+import { manualSendProblem } from "../use-cases/paypal-payouts";
+import { payoutDestination, previewSettlement, sentByAPerson } from "../use-cases/prepare-settlement";
 import { ADMIN_PAGE_SIZE } from "./admin-overview";
 import { partnerBalances } from "./partner-dashboard";
 
@@ -130,7 +131,7 @@ export async function adminSettlementDetail(deps: PartnerDeps, admin: AdminConte
   // Paid through PayPal (use-cases/paypal-payouts.ts): its attempts, the address it pays, and the mode.
   const paypalAttempts = await repos.paypalPayouts.attempts(settlement.id);
   const paypalAccount = settlement.paypalAccountId ? await repos.paypalPayouts.findAccountById(settlement.paypalAccountId) : null;
-  const paypalMode = deps.settings.paypalPayoutMode?.() ?? "off";
+  const manualPayPal = sentByAPerson(settlement);
   const manualPending = paypalAttempts.find((attempt) => attempt.mode === "manual" && attempt.status === "pending") ?? null;
   const latestTransfer = [...transfers].sort((a, b) => b.attemptNumber - a.attemptNumber)[0] ?? null;
   const latestPayout = [...payouts].sort((a, b) => b.attemptNumber - a.attemptNumber)[0] ?? null;
@@ -148,9 +149,12 @@ export async function adminSettlementDetail(deps: PartnerDeps, admin: AdminConte
     bank: bankDisplayState(latestPayout?.status ?? null),
     paypalAttempts,
     paypalAccount,
-    paypalMode,
+    /** Prepared for a person to send: it may have been sent already, whatever the settings say now. */
+    manualPayPal,
+    /** Why a person must not send it (any more); null when they may (manualSendProblem). */
+    manualSendProblem: manualPayPal && settlement.state === "reserved" ? await manualSendProblem(deps, settlement) : null,
     /** Manual PayPal: record what was sent (step 1), or confirm/void what was recorded (step 2). */
-    canRecordManualPayPal: settlement.payoutMethod === "paypal" && paypalMode === "manual" && settlement.state === "reserved",
+    canRecordManualPayPal: manualPayPal && settlement.state === "reserved",
     manualPending,
     /** Cancel is offered only before anything may have reached Stripe or PayPal. */
     cancellable:
@@ -195,9 +199,9 @@ export async function adminPayoutPreview(deps: PartnerDeps, admin: AdminContext,
   const rows = [];
   for (const pair of slice) {
     const partner = partners.get(pair.partnerId);
-    const [plan, account, recent] = await Promise.all([
+    const [plan, destination, recent] = await Promise.all([
       previewSettlement(deps, pair.partnerId, pair.currency),
-      repos.stripeAccounts.find(pair.partnerId, environment),
+      partner ? payoutDestination(deps, partner, environment) : Promise.resolve(null),
       repos.reporting.settlements({ environment, partnerId: pair.partnerId, offset: 0, limit: 24 }),
     ]);
     // One settlement per partner, currency and month (unique run key, even once cancelled).
@@ -205,7 +209,7 @@ export async function adminPayoutPreview(deps: PartnerDeps, admin: AdminContext,
     const blockers: string[] = [];
     if (!partner) blockers.push("partner_missing");
     else if (!canReceiveAutomaticPayout(partner)) blockers.push(partner.status === "active" ? "payout_hold" : "partner_suspended");
-    if (!account?.stripeAccountId || account.status !== "ready") blockers.push("onboarding_incomplete");
+    if (destination && !destination.ok) blockers.push(destination.reason);
     const threshold = payoutThreshold(version.policy, pair.currency);
     rows.push({
       partner: partnerSummary(partner),

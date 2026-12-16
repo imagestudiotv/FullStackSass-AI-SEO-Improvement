@@ -32,7 +32,7 @@ export default async function PartnerPayoutsPage({ searchParams }: PageProps<"/p
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">{t.payouts.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">{status.form === "credits" ? payoutCopy.payouts.introCredits : stripeOnly ? t.payouts.intro : payoutCopy.payouts.introCash}</p>
-        {status.form === "cash" ? <p className="mt-1 text-sm text-muted-foreground">{t.payouts.schedule}</p> : null}
+        {status.form === "cash" && !status.paused ? <p className="mt-1 text-sm text-muted-foreground">{t.payouts.schedule}</p> : null}
       </div>
       <PayoutStatus view={payoutStatusView(status, payoutCopy, locale)} contactHref={localePath(locale, "/contact")} />
       <div className="rounded-xl border bg-card p-4 sm:p-6">

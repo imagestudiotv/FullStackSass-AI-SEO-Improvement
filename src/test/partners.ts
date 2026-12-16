@@ -150,8 +150,13 @@ export function partnerTestDeps(db: Database, overrides: Partial<PartnerDeps> = 
         mail.push({ to: input.to, kind: "welcome", link: input.referralUrl });
         return { ok: true };
       },
+      async sendCashNotice(input) {
+        if (mailFails) return { ok: false, error: "mail down" };
+        mail.push({ to: input.to, kind: `cash:${input.setup}:${input.locale ?? "en"}`, link: input.settingsUrl });
+        return { ok: true };
+      },
       async sendPartnerNotice(input) {
-        mail.push({ to: input.to, kind: input.subject });
+        mail.push({ to: input.to, kind: input.subject, link: input.portalUrl });
         return { ok: true };
       },
     },

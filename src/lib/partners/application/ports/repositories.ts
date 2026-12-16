@@ -85,6 +85,7 @@ export type PartnerRecord = {
   suspendedReason: string | null;
   payoutHoldReason: string | null;
   welcomeEmailSentAt: Date | null;
+  cashNoticeSentAt: Date | null;
 };
 
 export type ReferralCodeRecord = {
@@ -136,6 +137,13 @@ export interface PartnerRepository {
   /** Claims the one welcome email: true only for the first caller. */
   claimWelcomeEmail(id: string, at: Date): Promise<boolean>;
   releaseWelcomeEmail(id: string): Promise<void>;
+  /** The country the partner is paid in (administrators only, use-cases/partner-country.ts). Call under lock(). */
+  setCountry(id: string, country: string, at: Date): Promise<void>;
+  /** Claims the one "you are now paid in money" email, for an active partner: true only for the first caller. */
+  claimCashNotice(id: string, at: Date): Promise<boolean>;
+  releaseCashNotice(id: string): Promise<void>;
+  /** Active partners not told yet, oldest first. */
+  withoutCashNotice(): Promise<{ id: string; country: string | null }[]>;
   list(filter: { status?: PartnerStatus; search?: string; offset: number; limit: number }): Promise<{ rows: PartnerRecord[]; total: number }>;
   listActiveIds(): Promise<string[]>;
 };
@@ -382,6 +390,10 @@ export type SettlementRecord = {
   stripeAccountId: string | null;
   /** Set for "paypal" only: partner_paypal_accounts.id. */
   paypalAccountId: string | null;
+  /** "paypal" only: who sends it, fixed when it was prepared. Anything but "automated" may have been sent by a person. */
+  paypalPayoutMode: "automated" | "manual" | null;
+  /** "paypal" only: the address it was prepared for. */
+  paypalReceiver: string | null;
   transferGroup: string;
   attempts: number;
   nextAttemptAt: Date;
@@ -417,13 +429,22 @@ export interface PartnerCreditRepository {
   /** The workspaces this user OWNS (member role owner), with their names. */
   ownedWorkspaces(userId: string): Promise<{ id: string; name: string }[]>;
   smallestPack(): Promise<CreditPack | null>;
-  /** What was converted and granted so far at this rate, for the exact running total. */
+  /** What was converted and granted so far at this rate, rounding included, for the exact running total. */
   grantedAtRate(partnerId: string, environment: Environment, currency: string, packCents: number, packCredits: number): Promise<{ amount: bigint; credits: number }>;
   recordGrant(input: Omit<CreditGrantRecord, "id" | "createdAt"> & { partnerId: string; environment: Environment; ledgerKey: string; now: Date }): Promise<boolean>;
   /** Adds the credits to the workspace's credit ledger, once (keyed). */
   grantCredits(input: { organizationId: string; credits: number; ledgerKey: string; settlementId: string; note: string }): Promise<boolean>;
   grants(partnerId: string, environment: Environment, limit: number): Promise<CreditGrantRecord[]>;
+  /** Rates at which an active partner's conversions still hold a fraction of a credit nobody granted. */
+  openFractions(environment: Environment): Promise<{ partnerId: string; currency: string; packCents: number; packCredits: number }[]>;
+  /** Records the rounding up, once per key: false when it was recorded before. */
+  recordTopUp(input: { partnerId: string; environment: Environment; organizationId: string; currency: string; credits: number; packCents: number; packCredits: number; ledgerKey: string; now: Date }): Promise<boolean>;
+  /** Everything the partner received as credits, newest first, with the workspace's name now (null: it no longer exists). */
+  received(partnerId: string, environment: Environment, limit: number): Promise<CreditReceipt[]>;
 }
+
+/** Credits a partner received: a conversion (`amount` of commission), or the final rounding up (no amount). */
+export type CreditReceipt = { id: string; createdAt: Date; currency: string; amount: bigint | null; credits: number; organizationId: string; workspace: string | null };
 
 /* --------------------------------------------------------- PayPal payouts */
 
@@ -548,10 +569,12 @@ export interface SettlementRepository {
   reservedInFlight(partnerId: string, environment: Environment, currency: string): Promise<bigint>;
   bankPaidTotal(partnerId: string, environment: Environment, currency: string): Promise<bigint>;
   /** Null when this run already has a settlement, or another is still pre-transfer (unique indexes). */
-  create(input: Omit<SettlementRecord, "id" | "state" | "attempts" | "nextAttemptAt" | "lastError" | "createdAt" | "transferredAt" | "paidAt" | "resumedAt" | "payoutMethod" | "paypalAccountId"> & {
+  create(input: Omit<SettlementRecord, "id" | "state" | "attempts" | "nextAttemptAt" | "lastError" | "createdAt" | "transferredAt" | "paidAt" | "resumedAt" | "payoutMethod" | "paypalAccountId" | "paypalPayoutMode" | "paypalReceiver"> & {
     /** "stripe" when omitted. */
     payoutMethod?: "stripe" | "paypal" | "credits";
     paypalAccountId?: string | null;
+    paypalPayoutMode?: "automated" | "manual" | null;
+    paypalReceiver?: string | null;
     createdBy: string;
     items: { commissionId: string; amount: bigint }[];
     now: Date;
@@ -663,6 +686,12 @@ export interface StripeAccountRepository {
   /** Reserves the partner's one account row for this environment (ON CONFLICT DO NOTHING). */
   reserve(partnerId: string, environment: Environment, creationKey: string, country: string | null, now: Date): Promise<StripeAccountRecord>;
   attach(id: string, stripeAccountId: string): Promise<void>;
+  /** A creation request is about to be sent with the reservation's key. */
+  requestStarted(id: string): Promise<void>;
+  /** Stripe refused one: it made nothing. Returns how many others may still have made the account. */
+  requestRefused(id: string): Promise<number>;
+  /** Forgets a reservation that never got an account. One that has an account is never deleted. */
+  release(id: string): Promise<boolean>;
   updateReadiness(id: string, values: AccountReadinessValues & { syncedAt: Date }): Promise<void>;
   list(environment: Environment): Promise<StripeAccountRecord[]>;
 }
@@ -897,6 +926,8 @@ export interface ReportingRepository {
   /** `from` inclusive, `to` exclusive (UTC), on the payment date. */
   commissions(filter: { environment: Environment; partnerId?: string; status?: string; review?: string; held?: boolean; from?: Date; to?: Date; offset: number; limit: number }): Promise<{ rows: CommissionView[]; total: number }>;
   /** `from` inclusive, `to` exclusive (UTC), on the creation date. */
+  /** How this partner has been paid so far: the methods of their payouts that arrived. */
+  paidMethods(partnerId: string, environment: Environment): Promise<("stripe" | "paypal" | "credits")[]>;
   settlements(filter: { environment: Environment; partnerId?: string; state?: string; excludeStates?: string[]; from?: Date; to?: Date; offset: number; limit: number }): Promise<{ rows: SettlementView[]; total: number }>;
   referrals(filter: { partnerId?: string; status?: string; offset: number; limit: number }): Promise<{ rows: (ReferralView & { partnerId: string })[]; total: number }>;
   /** The immutable ledger, newest first: the transaction history behind every balance. */

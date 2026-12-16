@@ -10,7 +10,10 @@ import { adminSettlementDetail } from "../application/queries/admin-reports";
 import { adjustPartnerBalance, approveCommission, holdCommission, rejectCommission } from "../application/use-cases/manage-commission";
 import { createPartnerCoupon, deactivatePartnerCoupon } from "../application/use-cases/manage-coupon";
 import { confirmAttribution, disqualifyAttribution, resolveReviewCase } from "../application/use-cases/manage-fraud-case";
+import { startCashNotice } from "../application/use-cases/cash-notice";
 import { setProgramControl } from "../application/use-cases/manage-program";
+import { clearUnconfirmedAccount } from "../application/use-cases/manage-payout-account";
+import { changePartnerCountry } from "../application/use-cases/partner-country";
 import { prepareSettlementNow, reconcileNow, resumeSettlement, retrySettlement, runMonthlySettlementsNow } from "../application/use-cases/manage-settlement";
 import { confirmManualPayPalPayout, recordManualPayPalPayout, voidManualPayPalPayout } from "../application/use-cases/paypal-payouts";
 import { cancelSettlement } from "../application/use-cases/prepare-settlement";
@@ -63,19 +66,27 @@ const MESSAGES: Record<string, string> = {
   held_by_dispute: "This commission is already held by an open dispute; that hold stays until the dispute ends.",
   reversal_pending: "A reversal of this transfer is still being confirmed by Stripe. Wait for it before requesting another.",
   transfer_confirmed: "The transfer is confirmed; resume the payout instead.",
+  stripe_account_other_country: "This partner already has a Stripe account for another country, and Stripe never changes it. Their country must stay as it is.",
+  stripe_account_unconfirmed: "A Stripe account was being created for this partner and Stripe never confirmed it. The partner can try payout setup again; after a day you can clear it on this page, once you have checked Stripe.",
+  no_unconfirmed_account: "There is no unconfirmed Stripe account to clear for this partner.",
+  account_may_be_created: "The account may still be created: the partner can try again for a day. Clear it after that.",
+  cash_not_live: "This deployment uses a Stripe TEST key: no real money is paid here, so this email would not be true.",
+  payout_open: "A payout to this partner is still open. Finish or cancel it first.",
+  country_unknown: "Choose a country from the list.",
+  cash_not_running: "Payouts in money are not running, so this email would not be true.",
+  nobody_to_tell: "Every active partner has been told already.",
+  count_changed: "The number of partners to tell has changed. Reload the page and check it again.",
   status_reserved: "This commission is in a payout being sent. Cancel or finish that payout first.",
   status_paid: "This commission is paid. Correct it with a balance adjustment instead.",
   disqualified: "This referral was disqualified.",
   transfer_may_exist: "A transfer may already exist at Stripe. Retry to reconcile it instead of cancelling.",
   paypal_payout_may_exist: "A PayPal payout may already exist for this. Retry to reconcile it, or void the recorded manual payment first.",
-  not_manual_mode: "PayPal payouts are not in manual mode on this deployment (PARTNER_PAYPAL_PAYOUTS).",
+  not_manual_mode: "This payout was prepared for PayPal's automatic payouts, not for a person to send.",
   transaction_id: "Enter PayPal's 17-character transaction id, from the payment in PayPal's activity.",
   transaction_id_mismatch: "That is not the transaction id that was recorded. Check the payment in PayPal.",
   same_person: "The person who recorded a manual payment cannot also confirm it. Ask another administrator.",
   nothing_recorded: "No manual PayPal payment is recorded for this payout.",
   attempt_exists: "A PayPal payment is already recorded for this payout.",
-  allocations_changed: "A commission in this payout changed (refund, hold or review). Cancel it; the next run pays what is due.",
-  paypal_account_not_verified: "The partner's PayPal address changed or is not confirmed: this payout cannot be sent to it.",
   fee_policy_undecided: "Who pays PayPal's payout fee is not set (PARTNER_PAYPAL_FEE_BEARER).",
   no_confirmed_transfer: "No confirmed transfer to reverse.",
   more_than_owed: "That is more than the partner owes back.",
@@ -109,6 +120,14 @@ const SETTLEMENT_REASONS: Record<string, string> = {
   negative_position: "Corrections still to deduct exceed what is payable.",
   no_threshold: "Automatic payouts are not offered in this currency.",
   below_threshold: "The payable amount is below the payout threshold.",
+  cash_payouts_off: "Partners are paid in RepGet credits (PARTNER_PAYOUT_FORM is not 'cash').",
+  paypal_not_verified: "The partner has not confirmed a PayPal address.",
+  paypal_payouts_off: "PayPal payouts are off (PARTNER_PAYPAL_PAYOUTS).",
+  fee_policy_undecided: "PARTNER_PAYPAL_FEE_BEARER is not set.",
+  partner_fee_not_built: "PARTNER_PAYPAL_FEE_BEARER must be 'repget'.",
+  country_not_supported: "PayPal payouts do not cover the partner's country.",
+  paypal_not_configured: "PayPal is not configured on this deployment.",
+  paypal_wrong_environment: "PayPal and Stripe are not in the same mode (test or live).",
 };
 
 async function admin(): Promise<AdminContext> {
@@ -184,6 +203,37 @@ export async function setPartnerStatusAction(partnerId: string, status: "active"
   const result = await setPartnerStatus(partnerDeps(), who, partnerId, status, reason);
   refresh();
   return answer(result);
+}
+
+/** Corrects the country a partner is paid in (use-cases/partner-country.ts). */
+export async function changePartnerCountryAction(partnerId: string, reason: string, country: string): Promise<AdminAnswer<{ message: string }>> {
+  const who = await admin();
+  if (!idSchema.safeParse(partnerId).success || typeof country !== "string" || country.length > 4) return invalid();
+  if (!reasonSchema.safeParse(reason).success) return invalid("reason");
+  const result = await changePartnerCountry(partnerDeps(), who, partnerId, country, reason);
+  refresh();
+  if (!result.ok) return answer(result);
+  return { ok: true, data: { message: result.value.changed ? `Country changed to ${result.value.country}` : "That is already this partner's country" } };
+}
+
+/** Forgets a Stripe account creation that was never confirmed (use-cases/manage-payout-account.ts). */
+export async function clearUnconfirmedAccountAction(partnerId: string, reason: string): Promise<AdminAnswer> {
+  const who = await admin();
+  if (!idSchema.safeParse(partnerId).success) return invalid();
+  if (!reasonSchema.safeParse(reason).success) return invalid("reason");
+  const result = await clearUnconfirmedAccount(partnerDeps(), who, partnerId, reason);
+  refresh();
+  return answer(result);
+}
+
+/** Starts the one email telling partners that they are paid in money. `expected`: the number the administrator was shown. */
+export async function startCashNoticeAction(expected: number, note: string): Promise<AdminAnswer<{ message: string }>> {
+  const who = await admin();
+  if (!Number.isInteger(expected) || expected < 1 || typeof note !== "string" || note.length > 500) return invalid();
+  const result = await startCashNotice(partnerDeps(), who, expected, note.trim() || null);
+  refresh();
+  if (!result.ok) return answer(result);
+  return { ok: true, data: { message: `The email is being sent to ${result.value.partners} ${result.value.partners === 1 ? "partner" : "partners"}` } };
 }
 
 export async function setPartnerPayoutHoldAction(partnerId: string, hold: boolean, reason: string): Promise<AdminAnswer> {

@@ -41,8 +41,11 @@ export const partnerCommissionsSweep = inngest.createFunction(
     const matured = await step.run("mature", () => matureCommissions(partnerDeps()));
     // Partners paid in credits (owner's decision 2026-11-07): each commission once matured, no minimum.
     const credits = await step.run("convert-to-credits", async () => {
-      const { convertMaturedCommissions } = await import("@/lib/partners/application/use-cases/partner-credits");
-      return convertMaturedCommissions(partnerDeps());
+      const { convertMaturedCommissions, topUpCreditFractions } = await import("@/lib/partners/application/use-cases/partner-credits");
+      const converted = await convertMaturedCommissions(partnerDeps());
+      // Partners paid in money instead: the last fraction of a credit is rounded up, once. Does nothing otherwise.
+      const rounded = await topUpCreditFractions(partnerDeps());
+      return { ...converted, rounded: rounded.partners };
     });
     const coupons = await step.run("activate-coupons", () => activateDueCoupons(partnerDeps()));
     return { events, matured: matured.matured, creditConversions: credits.converted, couponsActivated: coupons.activated };

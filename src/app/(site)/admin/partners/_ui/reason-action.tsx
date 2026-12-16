@@ -36,8 +36,9 @@ const DANGER_CONFIRM = "bg-danger text-background hover:bg-danger/90";
  * server action bound to its target on the server; it re-checks admin
  * access and validates everything itself.
  *
- * `field` adds one text input before the reason (a partner's link name),
- * passed to the action as its second argument.
+ * `field` adds one text input before the reason (a partner's link name), or
+ * a list when it has `options` (their country), passed to the action as its
+ * second argument.
  */
 export function ReasonAction({
   action,
@@ -60,7 +61,7 @@ export function ReasonAction({
   tone?: "default" | "danger";
   size?: "sm" | "default";
   reasonRequired?: boolean;
-  field?: { label: string; hint: string; initial: string; prefix?: string; required?: boolean; maxLength?: number };
+  field?: { label: string; hint: string; initial: string; prefix?: string; required?: boolean; maxLength?: number; options?: { value: string; label: string }[] };
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
@@ -113,6 +114,23 @@ export function ReasonAction({
               <Label htmlFor="partner-field">{field.label}</Label>
               <div className="flex min-w-0 items-center gap-1.5">
                 {field.prefix ? <span className="shrink-0 text-sm text-muted-foreground">{field.prefix}</span> : null}
+                {field.options ? (
+                  <select
+                    id="partner-field"
+                    value={value}
+                    onChange={(event) => setValue(event.target.value)}
+                    disabled={pending}
+                    aria-describedby="partner-field-hint"
+                    className="h-9 w-full min-w-0 rounded-md border bg-background px-3 text-sm"
+                  >
+                    {field.initial === "" ? <option value="">Choose…</option> : null}
+                    {field.options.map((option) => (
+                      <option key={option.value} value={option.value}>
+                        {option.label}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
                 <Input
                   id="partner-field"
                   value={value}
@@ -124,6 +142,7 @@ export function ReasonAction({
                   aria-describedby="partner-field-hint"
                   className="min-w-0"
                 />
+                )}
               </div>
               <p id="partner-field-hint" className="text-xs text-muted-foreground">
                 {field.hint}

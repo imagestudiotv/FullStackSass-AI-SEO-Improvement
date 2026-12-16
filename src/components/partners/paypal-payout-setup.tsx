@@ -22,6 +22,7 @@ export function PayPalPayoutSetup({
   method,
   manual,
   canChooseStripe,
+  noMethodYet,
 }: {
   copy: PartnerPayPalCopy;
   account: { receiver: string; status: "pending_verification" | "verified" | "disabled" } | null;
@@ -29,6 +30,8 @@ export function PayPalPayoutSetup({
   manual: boolean;
   /** The partner's Stripe payouts are set up, so switching back is possible. */
   canChooseStripe: boolean;
+  /** Said instead of "your payouts go to your bank" while neither method is set up. */
+  noMethodYet: string;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -80,7 +83,7 @@ export function PayPalPayoutSetup({
       </div>
 
       <p className="mt-4 text-sm" role="status">
-        {method === "paypal" && account?.status === "verified" ? fill(copy.currentPayPal, { email: account.receiver }) : copy.currentStripe}
+        {method === "paypal" && account?.status === "verified" ? fill(copy.currentPayPal, { email: account.receiver }) : method === "stripe" && canChooseStripe ? copy.currentStripe : noMethodYet}
       </p>
 
       {error ? (

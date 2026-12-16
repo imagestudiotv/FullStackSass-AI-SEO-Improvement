@@ -140,7 +140,11 @@ export function connectAccountGateway(stripe: Stripe, environment: Environment):
         }
         return { kind: "succeeded", value: { accountId: account.id } };
       } catch (error) {
-        return classifyStripeError(error);
+        const { type } = (error ?? {}) as { type?: string };
+        const outcome = classifyStripeError(error);
+        // The key was used before with other details: that request may have made the account.
+        if (type === "StripeIdempotencyError" || type === "idempotency_error") return { kind: "unknown", message: outcome.message };
+        return outcome;
       }
     },
     async ensureManualPayouts(accountId) {

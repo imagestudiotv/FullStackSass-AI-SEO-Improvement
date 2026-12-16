@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import { PARTNER_CASH_COPY } from "@/lib/i18n/dec16-partner-cash";
 import { formatDate, intlTag } from "@/lib/i18n/format";
 
 import type { PlanSummary } from "../application/ports/directory";
@@ -110,15 +111,44 @@ const STEP_TONE: Record<PayoutStep, "ready" | "todo" | "waiting" | "info"> = {
   unavailable: "info",
 };
 
+/** "Austria, Belgium, ... and Switzerland", in the reader's language and order. */
+function countryList(codes: string[], locale: Locale): string {
+  const names = new Intl.DisplayNames([intlTag(locale)], { type: "region" });
+  const sorted = codes.map((code) => names.of(code) ?? code).sort((a, b) => a.localeCompare(b, intlTag(locale)));
+  return new Intl.ListFormat(intlTag(locale), { style: "long", type: "conjunction" }).format(sorted);
+}
+
+/**
+ * No payout runs at the moment, in the words that are true for this partner:
+ * one who was already paid never reads that payouts have not started, and
+ * one waiting for the first payout in money reads that it starts soon.
+ */
+function pausedLine(status: PartnerPayoutStatus, copy: PayoutStatusCopy, locale: Locale): string | null {
+  if (!status.paused) return null;
+  const cash = PARTNER_CASH_COPY[locale].portal;
+  if (status.form === "cash") return status.received.cash ? cash.pausedAgain : cash.startSoon;
+  return status.received.credits || status.received.cash ? cash.pausedAgain : copy.paused;
+}
+
 /** "How and when you are paid", in words (application/queries/payout-status.ts). */
 export function payoutStatusView(status: PartnerPayoutStatus, copy: PayoutStatusCopy, locale: Locale) {
   const step = copy.steps[status.step];
   const f = copy.facts;
   const byPayPal = status.step.startsWith("paypal");
+  const cash = PARTNER_CASH_COPY[locale].portal;
+  // No method pays them where they are: where payouts do reach, and that the balance waits for them.
+  const covered = status.covered
+    ? [
+        ...(status.covered.bank.length > 0 ? [fill(cash.coveredBank, { countries: countryList(status.covered.bank, locale) })] : []),
+        ...(status.covered.paypal.length > 0 ? [fill(cash.coveredPayPal, { countries: countryList(status.covered.paypal, locale) })] : []),
+        cash.nothingLost,
+      ]
+    : [];
   const facts =
     status.form === "credits"
       ? [fill(f.creditsWhen, { days: status.maturityDays }), f.other]
       : [
+          ...covered,
           fill(f.cashWhen, { days: status.maturityDays }),
           ...(status.minimum ? [fill(f.minimum, { amount: moneyView(status.minimum.amount, status.minimum.currency, locale).display })] : []),
           ...(status.nextRunAt && !status.paused ? [fill(f.nextRun, { date: day(status.nextRunAt, locale) })] : []),
@@ -131,7 +161,7 @@ export function payoutStatusView(status: PartnerPayoutStatus, copy: PayoutStatus
     heading: copy.title,
     title: step.title,
     body: step.body,
-    paused: status.paused ? copy.paused : null,
+    paused: pausedLine(status, copy, locale),
     factsTitle: copy.factsTitle,
     facts,
     action: step.action,

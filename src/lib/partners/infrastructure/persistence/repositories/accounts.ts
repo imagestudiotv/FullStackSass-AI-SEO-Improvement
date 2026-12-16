@@ -70,7 +70,7 @@ export function stripeAccountRepository(db: Executor): StripeAccountRepository {
     async reserve(partnerId, environment, creationKey, country, now) {
       await db
         .insert(partnerStripeAccounts)
-        .values({ partnerId, environment, creationKey, country, status: "creating", createdAt: now, updatedAt: now })
+        .values({ partnerId, environment, creationKey, openRequests: 0, country, status: "creating", createdAt: now, updatedAt: now })
         .onConflictDoNothing({ target: [partnerStripeAccounts.partnerId, partnerStripeAccounts.environment] });
       const found = await this.find(partnerId, environment);
       if (!found) throw new Error("Stripe account reservation vanished");
@@ -81,6 +81,24 @@ export function stripeAccountRepository(db: Executor): StripeAccountRepository {
         .update(partnerStripeAccounts)
         .set({ stripeAccountId, status: "onboarding", updatedAt: new Date() })
         .where(and(eq(partnerStripeAccounts.id, id), isNull(partnerStripeAccounts.stripeAccountId)));
+    },
+    async requestStarted(id) {
+      await db.update(partnerStripeAccounts).set({ openRequests: sql`${partnerStripeAccounts.openRequests} + 1` }).where(eq(partnerStripeAccounts.id, id));
+    },
+    async requestRefused(id) {
+      const [row] = await db
+        .update(partnerStripeAccounts)
+        .set({ openRequests: sql`${partnerStripeAccounts.openRequests} - 1` })
+        .where(eq(partnerStripeAccounts.id, id))
+        .returning({ open: partnerStripeAccounts.openRequests });
+      return row?.open ?? 0;
+    },
+    async release(id) {
+      const rows = await db
+        .delete(partnerStripeAccounts)
+        .where(and(eq(partnerStripeAccounts.id, id), isNull(partnerStripeAccounts.stripeAccountId)))
+        .returning({ id: partnerStripeAccounts.id });
+      return rows.length > 0;
     },
     async updateReadiness(id, values) {
       await db
