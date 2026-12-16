@@ -21,12 +21,11 @@ vi.mock("@/lib/db", () => ({
 
 import { MESSAGE_MAX, POSTS_PER_DAY } from "./config";
 import { createPost, getPost, listFeed, setPostRemoved, updatePost } from "./feed";
-import { feedBusinesses } from "./feed-businesses";
 import { createKindPost, updateKindPost } from "./kind-posts";
-import { listOpportunities, messagePosts, openCategories, respondToOpportunity, setOpportunityStatus, type OpportunityQuery } from "./opportunities";
+import { listOpportunities, messagePosts, openCategories, opportunityPosts, respondToOpportunity, setOpportunityStatus, type OpportunityQuery } from "./opportunities";
 import { createPollPost, pollsFor, votePoll } from "./polls";
 import type { KindInput, OpportunityCategory } from "./post-kinds";
-import { ensureClubProfileForWebsite } from "./profiles";
+import { ensureClubProfileForWebsite, listDirectory } from "./profiles";
 
 let test: TestDb;
 const tag = () => randomUUID().slice(0, 8);
@@ -111,7 +110,40 @@ describe("a post with its own fields", () => {
   });
 });
 
+describe("an introduction's \"open to\"", () => {
+  const openTo = async (one: Business) => (await test.db.select({ openTo: clubProfiles.openTo }).from(clubProfiles).where(eq(clubProfiles.id, one.id)))[0].openTo;
+  const intro = (keys: string[]): KindInput => ({ kind: "intro", title: "Meet us", body: "We make things.", openTo: keys });
+
+  it("is added to the profile when it is published and when it is edited", async () => {
+    const one = await business({ openTo: ["partnerships"] });
+    const id = await publish(one, intro(["new_clients"]));
+    expect(await openTo(one)).toEqual(["new_clients", "partnerships"]);
+    expect(await updateKindPost({ userId: one.userId, postId: id, post: intro(["networking"]) })).toEqual({ ok: true });
+    expect([...((await openTo(one)) as string[])].sort()).toEqual(["networking", "new_clients", "partnerships"]);
+    expect(await getPost(id)).toMatchObject({ details: { openTo: ["networking"] } });
+  });
+
+  it("stays as it was with a refused introduction or another kind of post", async () => {
+    const one = await business({ openTo: ["partnerships"] });
+    expect(await createKindPost({ userId: one.userId, profileId: one.id, post: { ...intro(["new_clients"]), title: "" }, now: NOW })).toMatchObject({ ok: false });
+    await publish(one);
+    expect(await openTo(one)).toEqual(["partnerships"]);
+  });
+});
+
 describe("Business Opportunities", () => {
+  it("are drawn by id for the search, in its order, without closed, removed or hidden ones", async () => {
+    const [one, hidden] = [await business(), await business()];
+    const [first, second, closed, gone] = [await publish(one), await publish(one), await publish(one), await publish(one)];
+    const away = await publish(hidden);
+    await setOpportunityStatus({ userId: one.userId, postId: closed, status: "closed" });
+    await setPostRemoved(gone, true, "admin@mail.test");
+    await test.db.update(clubProfiles).set({ visibility: "hidden" }).where(eq(clubProfiles.id, hidden.id));
+    const posts = await opportunityPosts([second, away, gone, closed, first]);
+    expect(posts.map((post) => [post.id, post.opportunity?.status])).toEqual([[second, "open"], [first, "open"]]);
+    expect(await opportunityPosts([])).toEqual([]);
+  });
+
   it("lists the open ones, newest first, by category and by words", async () => {
     const [one, two] = [await business(), await business({ businessName: "Brightframe Studio" })];
     const first = await publish(one, wanted("services"), at(0));
@@ -266,12 +298,12 @@ describe("the feed's buttons", () => {
     const hidden = await business({ businessName: "Oak Hidden" });
     await test.db.update(clubProfiles).set({ visibility: "hidden" }).where(eq(clubProfiles.id, hidden.id));
     await business({ businessName: "Brightframe Studio" });
-    const names = async (q: string, type: "all" | "business" | "web") => (await feedBusinesses({ q, type, limit: 9 })).map((entry) => entry.businessName);
+    const names = async (q: string, type: "all" | "business" | "web") => (await listDirectory({ q, type, limit: 9 })).entries.map((entry) => entry.businessName);
     expect(await names("oak", "all")).toEqual(["Oak Cabins"]);
     expect(await names("oak travel", "web")).toEqual(["Oak Cabins"]);
     expect(await names("", "business")).toEqual([]);
     expect(await names("", "web")).toEqual(["Brightframe Studio", "Oak Cabins"]);
-    expect((await feedBusinesses({ q: "", type: "all", limit: 1 })).length).toBe(1);
+    expect((await listDirectory({ q: "", type: "all", limit: 1 })).entries.length).toBe(1);
     expect(free.name).toBe("Oak Cabins");
   });
 });

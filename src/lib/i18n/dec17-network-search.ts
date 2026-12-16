@@ -1,12 +1,16 @@
 import type { ResultScope, SearchScope } from "@/lib/club/network-search-rules";
 import type { OpenToKey, OpportunityCategory } from "@/lib/club/post-kinds";
-import type { Locale } from "@/lib/i18n/config";
+import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { intlTag } from "@/lib/i18n/format";
+
+import { DEC17_FEED_COPY } from "./dec17-network-feed";
+import { DEC17_OPPORTUNITIES_COPY } from "./dec17-network-opportunities";
 
 /**
  * Search Network's words (16 Dec 2026 ticket; components/network/search-page.tsx
- * and search-box.tsx). `intents` and `categories` name the stored keys; a
- * search for one of these words finds what carries it (lib/club/network-search.ts).
+ * and search-box.tsx). `intents` and `categories` name the stored keys in
+ * the words of the post window and of Business Opportunities; a search for
+ * one of them finds what carries it (lib/club/network-search.ts).
  */
 
 /** A counted phrase; Romanian has a third form (2-19). */
@@ -57,7 +61,7 @@ export function counted(words: Counted, count: number, locale: Locale): string {
   return rule === "one" ? words.one : rule === "few" ? words.few : words.other;
 }
 
-export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
+const COPY: Record<Locale, Omit<NetworkSearchCopy, "intents" | "categories">> = {
   en: {
     eyebrow: "RepGet Network",
     title: "Search Network",
@@ -86,20 +90,6 @@ export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
       clear: "Clear filters",
     },
     formats: { post: "Regular & media posts", intro: "Business introductions", launch: "Product announcements" },
-    intents: { new_clients: "New clients", partnerships: "Partnerships", collaborations: "Collaborations", affiliates: "Affiliates", networking: "Networking" },
-    categories: {
-      partnerships: "Partnerships",
-      collaborations: "Collaborations",
-      services: "Services",
-      new_clients: "New clients",
-      affiliates: "Affiliates",
-      backlink_exchange: "Backlink exchange",
-      hiring: "Hiring",
-      media_exposure: "Media exposure",
-      business_acquisitions: "Business acquisitions",
-      founder_connections: "Founder connections",
-      other: "Other",
-    },
     tags: { intro: "Business introduction", launch: "Product announcement", growth: "Growth story", poll: "Poll", service: "Product / service" },
     suggestionsLabel: "Try searching",
     suggestions: ["Photography", "SEO", "Partnerships", "Growth"],
@@ -149,20 +139,6 @@ export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
       clear: "Quitar filtros",
     },
     formats: { post: "Publicaciones normales y multimedia", intro: "Presentaciones de empresas", launch: "Anuncios de productos" },
-    intents: { new_clients: "Nuevos clientes", partnerships: "Alianzas", collaborations: "Colaboraciones", affiliates: "Afiliados", networking: "Contactos profesionales" },
-    categories: {
-      partnerships: "Alianzas",
-      collaborations: "Colaboraciones",
-      services: "Servicios",
-      new_clients: "Nuevos clientes",
-      affiliates: "Afiliados",
-      backlink_exchange: "Intercambio de enlaces",
-      hiring: "Contratación",
-      media_exposure: "Presencia en medios",
-      business_acquisitions: "Compraventa de empresas",
-      founder_connections: "Contactos entre fundadores",
-      other: "Otros",
-    },
     tags: { intro: "Presentación de empresa", launch: "Anuncio de producto", growth: "Historia de crecimiento", poll: "Encuesta", service: "Producto / servicio" },
     suggestionsLabel: "Pruebe a buscar",
     suggestions: ["Fotografía", "SEO", "Alianzas", "Crecimiento"],
@@ -212,20 +188,6 @@ export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
       clear: "Effacer les filtres",
     },
     formats: { post: "Publications classiques et médias", intro: "Présentations d'entreprises", launch: "Annonces de produits" },
-    intents: { new_clients: "Nouveaux clients", partnerships: "Partenariats", collaborations: "Collaborations", affiliates: "Affiliation", networking: "Réseautage" },
-    categories: {
-      partnerships: "Partenariats",
-      collaborations: "Collaborations",
-      services: "Services",
-      new_clients: "Nouveaux clients",
-      affiliates: "Affiliation",
-      backlink_exchange: "Échange de liens",
-      hiring: "Recrutement",
-      media_exposure: "Visibilité dans les médias",
-      business_acquisitions: "Rachat d'entreprises",
-      founder_connections: "Rencontres entre fondateurs",
-      other: "Autre",
-    },
     tags: { intro: "Présentation d'entreprise", launch: "Annonce de produit", growth: "Histoire de croissance", poll: "Sondage", service: "Produit / service" },
     suggestionsLabel: "Essayez",
     suggestions: ["Photographie", "SEO", "Partenariats", "Croissance"],
@@ -275,20 +237,6 @@ export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
       clear: "Rimuovi i filtri",
     },
     formats: { post: "Post normali e multimediali", intro: "Presentazioni di aziende", launch: "Annunci di prodotti" },
-    intents: { new_clients: "Nuovi clienti", partnerships: "Partnership", collaborations: "Collaborazioni", affiliates: "Affiliazioni", networking: "Contatti professionali" },
-    categories: {
-      partnerships: "Partnership",
-      collaborations: "Collaborazioni",
-      services: "Servizi",
-      new_clients: "Nuovi clienti",
-      affiliates: "Affiliazioni",
-      backlink_exchange: "Scambio di link",
-      hiring: "Assunzioni",
-      media_exposure: "Visibilità sui media",
-      business_acquisitions: "Acquisizioni di aziende",
-      founder_connections: "Contatti tra fondatori",
-      other: "Altro",
-    },
     tags: { intro: "Presentazione aziendale", launch: "Annuncio di prodotto", growth: "Storia di crescita", poll: "Sondaggio", service: "Prodotto / servizio" },
     suggestionsLabel: "Provi a cercare",
     suggestions: ["Fotografia", "SEO", "Partnership", "Crescita"],
@@ -338,20 +286,6 @@ export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
       clear: "Filter löschen",
     },
     formats: { post: "Normale Beiträge und Medien", intro: "Unternehmensvorstellungen", launch: "Produktankündigungen" },
-    intents: { new_clients: "Neue Kunden", partnerships: "Partnerschaften", collaborations: "Kooperationen", affiliates: "Affiliates", networking: "Geschäftskontakte" },
-    categories: {
-      partnerships: "Partnerschaften",
-      collaborations: "Kooperationen",
-      services: "Dienstleistungen",
-      new_clients: "Neue Kunden",
-      affiliates: "Affiliates",
-      backlink_exchange: "Backlink-Tausch",
-      hiring: "Stellenangebote",
-      media_exposure: "Medienpräsenz",
-      business_acquisitions: "Unternehmenskäufe",
-      founder_connections: "Kontakte unter Gründern",
-      other: "Sonstiges",
-    },
     tags: { intro: "Unternehmensvorstellung", launch: "Produktankündigung", growth: "Wachstumsgeschichte", poll: "Umfrage", service: "Produkt / Leistung" },
     suggestionsLabel: "Suchen Sie zum Beispiel",
     suggestions: ["Fotografie", "SEO", "Partnerschaften", "Wachstum"],
@@ -401,20 +335,6 @@ export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
       clear: "Ștergeți filtrele",
     },
     formats: { post: "Postări obișnuite și media", intro: "Prezentări de afaceri", launch: "Anunțuri de produse" },
-    intents: { new_clients: "Clienți noi", partnerships: "Parteneriate", collaborations: "Colaborări", affiliates: "Afiliați", networking: "Contacte profesionale" },
-    categories: {
-      partnerships: "Parteneriate",
-      collaborations: "Colaborări",
-      services: "Servicii",
-      new_clients: "Clienți noi",
-      affiliates: "Afiliați",
-      backlink_exchange: "Schimb de linkuri",
-      hiring: "Angajări",
-      media_exposure: "Prezență în media",
-      business_acquisitions: "Achiziții de afaceri",
-      founder_connections: "Contacte între fondatori",
-      other: "Altele",
-    },
     tags: { intro: "Prezentare de afacere", launch: "Anunț de produs", growth: "Poveste de creștere", poll: "Sondaj", service: "Produs / serviciu" },
     suggestionsLabel: "Încercați să căutați",
     suggestions: ["Fotografie", "SEO", "Parteneriate", "Creștere"],
@@ -437,3 +357,7 @@ export const NETWORK_SEARCH_COPY: Record<Locale, NetworkSearchCopy> = {
     failed: { title: "Căutarea nu este disponibilă acum", body: "Nu s-a pierdut nimic. Încercați din nou peste câteva momente.", retry: "Încercați din nou" },
   },
 };
+
+export const NETWORK_SEARCH_COPY = Object.fromEntries(
+  LOCALES.map((locale) => [locale, { ...COPY[locale], intents: DEC17_FEED_COPY[locale].openTo, categories: DEC17_OPPORTUNITIES_COPY[locale].categories }]),
+) as Record<Locale, NetworkSearchCopy>;

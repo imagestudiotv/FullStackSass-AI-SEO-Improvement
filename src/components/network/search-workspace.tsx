@@ -12,6 +12,7 @@ import { format } from "@/lib/i18n/format";
 
 import { SEARCH_INPUT_ID, takeSearchFocus } from "./search-focus";
 import { SCOPE_ICONS } from "./search-icons";
+import { leaveSearch } from "./search-return";
 import { ShellIcon, type ShellIconName } from "./shell-icon";
 
 /**
@@ -101,6 +102,12 @@ export function SearchWorkspace({
     // With what is in the field now, not what the page was drawn for.
     event.preventDefault();
     go({ scope, filters: {} });
+  };
+
+  // A profile opened from the results offers "Back to search".
+  const opened = (event: MouseEvent) => {
+    const link = (event.target as HTMLElement).closest("a[href]");
+    if (link) leaveSearch(searchHref(locale, state), link.getAttribute("href") ?? "");
   };
 
   const filters = SCOPE_FILTERS[state.scope];
@@ -209,7 +216,7 @@ export function SearchWorkspace({
           </div>
         ) : null}
       </section>
-      <div className={pending ? "ns-output waiting" : "ns-output"} aria-busy={pending}>
+      <div className={pending ? "ns-output waiting" : "ns-output"} aria-busy={pending} onClickCapture={opened}>
         {children}
       </div>
     </>

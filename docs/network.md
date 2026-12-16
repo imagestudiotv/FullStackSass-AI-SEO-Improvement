@@ -492,15 +492,26 @@ only when `network-screens.ts` says it is finished and `screen-index.ts` finds s
 | address (public, 6 languages) | page | code |
 | --- | --- | --- |
 | `/network/meet` | one business at a time | `meet-page.tsx`, `meet-deck.tsx`, `lib/club/meet.ts` |
-| `/network/explore` | the directory | `explore-page.tsx`, `directory-cards.tsx` (also the search's Businesses tab) |
-| `/network/rankings` | reputation earned this month or in all (`?period=all`), "Trending" = the last 7 days (`?tab=trending`) | `rankings-page.tsx`, `lib/club/rankings.ts` |
-| `/network/search` | one search over businesses, posts, opportunities, stories, polls and products (`?q`, `?type`, filters); "/" opens it; never indexed; a limit per visitor (`search-limit.ts`) | `search-page.tsx`, `search-workspace.tsx`, `lib/club/network-search.ts` |
+| `/network/explore` | the directory | `explore-page.tsx`, `directory-cards.tsx` (also the search's Businesses tab and the feed's "Explore businesses") |
+| `/network/opportunities` | Business Opportunities: categories, search, "Saved" and "Yours" for a member | `opportunities-page.tsx`, `opportunity-cards.tsx` (also the search's Opportunities tab), `lib/club/opportunities.ts` |
+| `/network/rankings` | reputation earned this month or in all (`?period=all`), "Trending" = the last 7 days (`?tab=trending`) or the last 30 (`&period=30`), both rolling | `rankings-page.tsx`, `lib/club/rankings.ts` |
+| `/network/search` | one search over businesses, posts, opportunities, stories, polls and products (`?q`, `?type`, filters); "/" opens it, on phones also the magnifier beside "Menu"; a profile opened from it says "Back to search" (`search-return.ts`); never indexed; a limit per visitor (`search-limit.ts`) | `search-page.tsx`, `search-workspace.tsx`, `lib/club/network-search.ts` |
 | `/network/discovery` | Business of the week, Business Match, collections, connections | `discovery-page.tsx`, `lib/club/matching.ts`, `collections.ts`, `business-connections.ts` |
 | `/@<handle>` | the dark Business Passport header, its download, Business in focus with Connect | `profile-page.tsx`, `passport-button.tsx`, `profile-focus.tsx` |
 
 **Business Match** (`matching-rules.ts`, pure): categories whose fields complement each other, the same
 "open to" (never "new clients" alone), the same country and website language; the page states the
-reasons. No AI. **Rankings** use `club_rp_events` only: a business that earned nothing is not listed.
+reasons. No AI. **Rankings** use `club_rp_events` only: a business that earned nothing in the period has
+no position; the website listings among them follow the ranking with "—" (`rankings.ts` `unrankedListings`),
+within the same "Show more" pages.
+
+**The post window** (`composer.tsx`, `compose-modal.tsx`, `compose-form.tsx`, `compose-preview.tsx`): nine
+formats beside a live preview, opened by the composer's tools, `?compose=<format>` or `compose-open.tsx`;
+the fields and their checks are in `compose-fields.ts` and `post-kinds.ts`. The kinds with fields of their
+own are saved by `kind-posts.ts` and drawn by `post-feature.tsx`, the same card in the feed, on the post's
+page and in the preview. A growth story's numbers are the member's own and say so. An answer to an
+opportunity is a private message with the post attached (`opportunities.ts` `respondToOpportunity`).
+Opportunities start empty: none are made up.
 
 **Admin** -> Growth Club: Business of the week (`weekly-picks.ts`), reported and newest collections with
 remove and restore (`lib/admin/growth-club-collections.ts`). Saved collections are on Business

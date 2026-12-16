@@ -14,7 +14,7 @@ export type Dec17FeedCopy = {
   filters: { heading: string; label: string } & Record<FeedFilter, string>;
   panel: { title: string; text: string; browse: string; post: string };
   empty: Record<"opportunity" | "growth" | "poll", { title: string; text: string; action: string }>;
-  businesses: { title: string; text: string; search: string; searchLabel: string; searchButton: string; scope: string; all: string; business: string; web: string; count: string; view: string; none: string; viewListing: string };
+  businesses: { title: string; text: string; search: string; searchLabel: string; searchButton: string; count: string; view: string; none: string };
   window: {
     kicker: string;
     title: string;
@@ -177,14 +177,9 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       search: "Search businesses, industries or founders",
       searchLabel: "Search businesses in the community",
       searchButton: "Search",
-      scope: "Which profiles to show",
-      all: "All profiles",
-      business: "Network businesses",
-      web: "Website listings",
       count: "{count} profile shown|{count} profiles shown",
       view: "View all businesses",
       none: "No matching profiles. Try a different name, industry or location.",
-      viewListing: "View listing",
     },
     window: {
       kicker: "RepGet Network / Create",
@@ -353,14 +348,9 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       search: "Busque empresas, sectores o fundadores",
       searchLabel: "Buscar empresas en la comunidad",
       searchButton: "Buscar",
-      scope: "Qué perfiles mostrar",
-      all: "Todos los perfiles",
-      business: "Empresas de la red",
-      web: "Sitios web",
       count: "{count} perfil mostrado|{count} perfiles mostrados",
       view: "Ver todas las empresas",
       none: "Ningún perfil coincide. Pruebe otro nombre, sector o lugar.",
-      viewListing: "Ver ficha",
     },
     window: {
       kicker: "Red RepGet / Crear",
@@ -529,14 +519,9 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       search: "Rechercher entreprises, secteurs ou fondateurs",
       searchLabel: "Rechercher des entreprises dans la communauté",
       searchButton: "Rechercher",
-      scope: "Profils à afficher",
-      all: "Tous les profils",
-      business: "Entreprises du réseau",
-      web: "Sites web",
       count: "{count} profil affiché|{count} profils affichés",
       view: "Voir toutes les entreprises",
       none: "Aucun profil correspondant. Essayez un autre nom, secteur ou lieu.",
-      viewListing: "Voir la fiche",
     },
     window: {
       kicker: "Réseau RepGet / Créer",
@@ -705,14 +690,9 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       search: "Cerchi aziende, settori o fondatori",
       searchLabel: "Cerca aziende nella community",
       searchButton: "Cerca",
-      scope: "Quali profili mostrare",
-      all: "Tutti i profili",
-      business: "Aziende del Network",
-      web: "Siti web",
       count: "{count} profilo mostrato|{count} profili mostrati",
       view: "Veda tutte le aziende",
       none: "Nessun profilo corrispondente. Provi un altro nome, settore o luogo.",
-      viewListing: "Veda la scheda",
     },
     window: {
       kicker: "RepGet Network / Crea",
@@ -881,14 +861,9 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       search: "Unternehmen, Branchen oder Gründer suchen",
       searchLabel: "Unternehmen in der Community suchen",
       searchButton: "Suchen",
-      scope: "Welche Profile angezeigt werden",
-      all: "Alle Profile",
-      business: "Unternehmen im Netzwerk",
-      web: "Websites",
       count: "{count} Profil angezeigt|{count} Profile angezeigt",
       view: "Alle Unternehmen ansehen",
       none: "Keine passenden Profile. Versuchen Sie einen anderen Namen, eine andere Branche oder einen anderen Ort.",
-      viewListing: "Eintrag ansehen",
     },
     window: {
       kicker: "RepGet Network / Erstellen",
@@ -1057,14 +1032,9 @@ export const DEC17_FEED_COPY: Record<Locale, Dec17FeedCopy> = {
       search: "Căutați firme, domenii sau fondatori",
       searchLabel: "Căutați firme în comunitate",
       searchButton: "Căutați",
-      scope: "Ce profiluri se arată",
-      all: "Toate profilurile",
-      business: "Firme din rețea",
-      web: "Site-uri web",
       count: "{count} profil afișat|{count} profiluri afișate|{count} de profiluri afișate",
       view: "Vedeți toate firmele",
       none: "Niciun profil potrivit. Încercați alt nume, alt domeniu sau alt loc.",
-      viewListing: "Vedeți fișa",
     },
     window: {
       kicker: "Rețeaua RepGet / Creare",

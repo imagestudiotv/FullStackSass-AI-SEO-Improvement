@@ -72,7 +72,7 @@ export function SearchNotice({ title, body, children }: { title: string; body: s
   );
 }
 
-export type RowContext = { locale: Locale; copy: NetworkSearchCopy; words: readonly string[]; now: Date; saved: ReadonlySet<string>; signIn: string | null };
+export type RowContext = { locale: Locale; copy: NetworkSearchCopy; words: readonly string[]; now: Date; saved: ReadonlySet<string>; signIn: string | null; /** "View & respond" of the opportunities the reader can answer, by post id. */ answers: ReadonlyMap<string, ReactNode> };
 
 function Row({ author, context, meta, title, body, tags, side }: { author: SearchAuthor; context: RowContext; meta: ReactNode; title: ReactNode; body: string; tags: ReactNode; side: ReactNode }) {
   const { locale, copy, words } = context;
@@ -127,7 +127,7 @@ function BusinessRow({ business, context }: { business: ClubCard; context: RowCo
   );
 }
 
-const POST_ACTION = { post: "post", intro: "post", launch: "post", growth: "story", poll: "poll", opportunity: "respond" } as const;
+const POST_ACTION = { post: "post", intro: "post", launch: "post", growth: "story", poll: "poll", opportunity: "post" } as const;
 
 function PostRow({ post, context }: { post: PostResult; context: RowContext }) {
   const { locale, copy, words, now, saved, signIn } = context;
@@ -162,9 +162,11 @@ function PostRow({ post, context }: { post: PostResult; context: RowContext }) {
       }
       side={
         <>
-          <Link className={opportunity ? "btn n17-dark" : "btn"} href={href}>
-            {copy.actions[POST_ACTION[post.kind]]} {opportunity ? null : <Icon name="arrow" />}
-          </Link>
+          {context.answers.get(post.id) ?? (
+            <Link className={opportunity ? "btn n17-dark" : "btn"} href={href}>
+              {copy.actions[POST_ACTION[post.kind]]} <Icon name="arrow" />
+            </Link>
+          )}
           {opportunity ? <SaveIconButton profileId={post.id} target="post" initialOn={saved.has(post.id)} labels={{ save: copy.actions.save, saved: copy.actions.saved }} signInHref={signIn} /> : null}
         </>
       }
@@ -202,8 +204,8 @@ function rowsOf(scope: ResultScope, found: SearchFound, context: RowContext): Re
   return found[scope].map((post) => <PostRow key={post.id} post={post} context={context} />);
 }
 
-/** The groups of "All", or the one of the tab (whose businesses are `businessCards`, as on Explore). */
-export function ResultGroups({ found, state, context, businessCards }: { found: SearchFound; state: SearchState; context: RowContext; businessCards: ReactNode }) {
+/** The groups of "All", or the one of the tab (whose businesses and opportunities are `cards`, as on Explore and on Business Opportunities). */
+export function ResultGroups({ found, state, context, cards }: { found: SearchFound; state: SearchState; context: RowContext; cards: ReactNode }) {
   const { locale, copy } = context;
   const all = state.scope === "all";
   const groups = all ? RESULT_SCOPES.filter((scope) => found.counts[scope] > 0) : [state.scope as ResultScope];
@@ -224,7 +226,7 @@ export function ResultGroups({ found, state, context, businessCards }: { found: 
                 </Link>
               ) : null}
             </div>
-            {!all && scope === "businesses" ? businessCards : <div className="panel ns-list">{rowsOf(scope, found, context)}</div>}
+            {cards ?? <div className="panel ns-list">{rowsOf(scope, found, context)}</div>}
           </section>
         );
       })}

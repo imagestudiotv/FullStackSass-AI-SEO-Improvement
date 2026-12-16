@@ -24,9 +24,10 @@ import { askToJoin } from "./shell-events";
  * opp-response-dialog): the opportunity again, "Introduce yourself" and the
  * message, which goes to its author's inbox with the opportunity attached,
  * under the Network's daily message limit (lib/club/opportunities.ts). A
- * visitor can write and copy the text, and joins to send it.
+ * visitor can write and copy the text, and joins to send it. `trigger`:
+ * the button's own words ("View & respond" in Search Network).
  */
-export function RespondButton({ postId, author, signIn, locale, children }: { postId: string; author: { handle: string; name: string }; /** Null when signed in. */ signIn: string | null; locale: Locale; /** The opportunity as the dialog shows it, without buttons. */ children: ReactNode }) {
+export function RespondButton({ postId, author, signIn, locale, trigger, children }: { postId: string; author: { handle: string; name: string }; /** Null when signed in. */ signIn: string | null; locale: Locale; trigger?: string; /** The opportunity as the dialog shows it, without buttons. */ children: ReactNode }) {
   const copy = DEC17_OPPORTUNITIES_COPY[locale];
   const words = MESSAGE_MODAL_COPY[locale];
   const id = useId();
@@ -101,8 +102,8 @@ export function RespondButton({ postId, author, signIn, locale, children }: { po
 
   return (
     <>
-      <button ref={opener} type="button" className="btn primary" onClick={show}>
-        {copy.card.interested} <Icon name="arrow" className="sm" />
+      <button ref={opener} type="button" className={trigger ? "btn n17-dark" : "btn primary"} onClick={show}>
+        {trigger ?? copy.card.interested} {trigger ? null : <Icon name="arrow" className="sm" />}
       </button>
       {sent ? (
         <Link className="btn" href={messagesPath(author.handle)}>

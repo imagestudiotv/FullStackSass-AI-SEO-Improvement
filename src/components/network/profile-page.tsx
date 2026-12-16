@@ -60,6 +60,7 @@ import { MessageButton } from "./message-modal";
 import { PassportButton } from "./passport-button";
 // The paid side (docs/network.md "Monetisation"): the view count and the owner's link boost.
 import { ProfileExtras } from "./pay/profile-extras";
+import { ProfileBack } from "./profile-back";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
 import { ProfileFocus } from "./profile-focus";
@@ -388,9 +389,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           <Icon name="checkcircle" /> {pcopy.showcase.checkout.paid}
         </div>
       ) : null}
-      <Link className="n17-profile-back" href={explorePath(locale)}>
-        <Icon name="arrowleft" className="sm" /> {d17.back}
-      </Link>
+      <ProfileBack href={explorePath(locale)} label={d17.back} searchLabel={d17.backToSearch} />
       <div className="panel profile-header member-profile-header n17-passport">
         <div className={`profile-cover cover${color}`}>
           {coverPicture}

@@ -7,17 +7,19 @@ import { clubProfiles, clubProfileUpvotes, clubRpEvents } from "@/lib/db/schema"
 import type { Executor } from "@/lib/db/types";
 
 import { listedProfileSql } from "./listing";
+import { businessProfileSql } from "./pro";
 import { isMissingClubSchema } from "./profiles";
 
 /**
  * Business rankings from real reputation (club_rp_events, with dates): the
- * points a business earned this month (UTC, from the 1st), in the last 7 days
- * ("Trending") or in all, over visible, listed profiles. A business that
- * earned nothing in the period is not in the ranking - no invented points.
- * Ties: profile upvotes, then name.
+ * points a business earned this month (UTC, from the 1st), in the last 7 or 30
+ * days ("Trending") or in all, over visible, listed profiles. A business that
+ * earned nothing in the period is not in the ranking - no invented points;
+ * the website listings among them can be shown after it, without a position
+ * (unrankedListings). Ties: profile upvotes, then name.
  */
 
-export type RankingPeriod = "month" | "week" | "all";
+export type RankingPeriod = "month" | "week" | "days30" | "all";
 
 export type RankedBusiness = {
   id: string;
@@ -29,6 +31,8 @@ export type RankedBusiness = {
   /** Reputation earned in the period. */
   points: number;
   upvotes: number;
+  /** A Network business; else a website listing (pro.ts businessProfileSql). */
+  business: boolean;
   /** 1 for the first. */
   position: number;
 };
@@ -38,16 +42,23 @@ export function monthStartDay(now: Date): string {
   return `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}-01`;
 }
 
-/** The first of the last 7 UTC days, today included, as YYYY-MM-DD. */
-export function weekStartDay(now: Date): string {
-  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - 6)).toISOString().slice(0, 10);
+/** The first of the last `days` UTC days, today included, as YYYY-MM-DD. */
+export function rollingStartDay(now: Date, days: number): string {
+  return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - (days - 1))).toISOString().slice(0, 10);
 }
 
 const upvotesOf = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id")`;
 
+/** The period's first day; null: from the beginning. */
+function startDay(period: RankingPeriod, now: Date): string | null {
+  if (period === "all") return null;
+  return period === "month" ? monthStartDay(now) : rollingStartDay(now, period === "week" ? 7 : 30);
+}
+
 function pointsOf(period: RankingPeriod, now: Date) {
-  return period !== "all"
-    ? sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id" and e.day >= ${period === "week" ? weekStartDay(now) : monthStartDay(now)}::date), 0)::int`
+  const from = startDay(period, now);
+  return from
+    ? sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id" and e.day >= ${from}::date), 0)::int`
     : sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id"), 0)::int`;
 }
 
@@ -69,6 +80,7 @@ export async function reputationRanking(
       country: clubProfiles.country,
       points,
       upvotes: upvotesOf,
+      business: sql<boolean>`${businessProfileSql}`,
     })
     .from(clubProfiles)
     .where(where)
@@ -77,8 +89,27 @@ export async function reputationRanking(
     .offset(offset);
   return {
     total: Number(count?.n ?? 0),
-    entries: rows.map((row, index) => ({ ...row, points: Number(row.points), upvotes: Number(row.upvotes), position: offset + index + 1 })),
+    entries: rows.map((row, index) => ({ ...row, points: Number(row.points), upvotes: Number(row.upvotes), business: Boolean(row.business), position: offset + index + 1 })),
   };
+}
+
+/**
+ * The website listings (profiles that are not a Network business) without a
+ * point in the period: the design's rows after the ranking, "—" instead of a
+ * position. Most upvoted first, then by name. `limit` 0 only counts them.
+ */
+export async function unrankedListings(options: { period: RankingPeriod; limit: number; now?: Date }, executor: Executor = db): Promise<{ total: number; entries: SideBusiness[] }> {
+  const where = and(eq(clubProfiles.visibility, "visible"), listedProfileSql, sql`not ${businessProfileSql}`, sql`${pointsOf(options.period, options.now ?? new Date())} <= 0`);
+  const [count] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubProfiles).where(where);
+  const total = Number(count?.n ?? 0);
+  if (options.limit <= 0 || total === 0) return { total, entries: [] };
+  const entries = await executor
+    .select({ id: clubProfiles.id, handle: clubProfiles.handle, businessName: clubProfiles.businessName, logoUrl: clubProfiles.logoUrl, category: clubProfiles.category })
+    .from(clubProfiles)
+    .where(where)
+    .orderBy(desc(upvotesOf), sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id))
+    .limit(options.limit);
+  return { total, entries };
 }
 
 export type SideBusiness = { id: string; handle: string; businessName: string; logoUrl: string | null; category: string | null };

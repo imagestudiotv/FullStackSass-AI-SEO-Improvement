@@ -65,9 +65,9 @@
 .rgn.rgn .ns-tag.growth{background:#eaf5ee;color:#267347}
 :root.dark .rgn.rgn .ns-tag.growth{background:#20392b;color:#8fd9ac}
 .rgn.rgn .ns-row-side{display:flex;align-self:center;gap:6px;align-items:center;flex:none}
-.rgn.rgn .ns-row-side .btn{font-size:11px;min-height:32px;white-space:nowrap;padding:6px 9px}
-.rgn.rgn .ns-row-side .btn .icon{width:13px;height:13px}
-.rgn.rgn .ns-row-side .iconbtn{width:32px;height:32px}
+.rgn.rgn .ns-row-side>.btn{font-size:11px;min-height:32px;white-space:nowrap;padding:6px 9px}
+.rgn.rgn .ns-row-side>.btn .icon{width:13px;height:13px}
+.rgn.rgn .ns-row-side>.iconbtn{width:32px;height:32px}
 .rgn.rgn .ns-empty{padding:30px 18px;text-align:center}
 .rgn.rgn .ns-empty-symbol{background:var(--n17-soft);color:var(--muted);width:46px;height:46px;border-radius:13px;display:grid;place-items:center;margin:0 auto 12px}
 .rgn.rgn .ns-empty-symbol .icon{width:22px;height:22px}

@@ -27,7 +27,7 @@ import { BrandRankingCard, RightNote, RpSummaryCard, TrendingCard, YourVisibilit
 import { DailyProgressPanel, InviteFriendsPanel } from "./rewards-panel";
 import { NetworkOverlays, type OverlayProps } from "./shell-modals";
 import { SideBoxesColumn } from "./side-boxes";
-import { BackToTop, MobileNav, OpenModalButton } from "./shell-widgets";
+import { BackToTop, MobileNav, OpenModalButton, PhoneSearchLink } from "./shell-widgets";
 
 import "./engage.css";
 import "./network.css";
@@ -343,11 +343,12 @@ export function ShellFixtures({ locale, viewer, rail, here, overlays = true }: {
   );
 }
 
-/** The "Menu" button above the page (the menu is a drawer at 1050px and narrower). */
+/** The "Menu" button above the page (the menu is a drawer at 1050px and narrower), the search before it. */
 export function MenuRow({ locale }: { locale: Locale }) {
   const copy = NETWORK_COPY[locale];
   return (
     <div className="row rgn-menu-row" style={{ justifyContent: "flex-end" }}>
+      {screenReady("search") ? <PhoneSearchLink href={networkSearchPath(locale)} label={DEC17_NETWORK_COPY[locale].menu.search} /> : null}
       <MenuTrigger label={copy.menu.open} ariaLabel={copy.menu.openLabel} />
     </div>
   );

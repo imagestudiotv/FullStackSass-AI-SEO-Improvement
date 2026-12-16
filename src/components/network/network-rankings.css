@@ -7,7 +7,6 @@
 .rgn.rgn .rk-head h1{font-size:30px;line-height:1.15;letter-spacing:-1.3px;margin:0}
 .rgn.rgn .rk-head p{margin:4px 0;color:var(--muted)}
 .rgn.rgn .rk-period{flex:none;border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;min-height:40px}
-.rgn.rgn span.rk-period{display:inline-flex;align-items:center}
 .rgn.rgn .rk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .rgn.rgn .rk-tabs a{border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
 .rgn.rgn .rk-tabs a:hover{border-color:var(--muted)}
@@ -41,7 +40,7 @@
 .rgn.rgn .rk-list{margin-top:14px;padding:18px}
 .rgn.rgn .rk-list h3{margin:0 0 4px;font-size:16px}
 .rgn.rgn .rk-rule{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 12px}
-.rgn.rgn .rk-list ol{list-style:none;margin:0;padding:0}
+.rgn.rgn .rk-list ol,.rgn.rgn .rk-list ul{list-style:none;margin:0;padding:0}
 .rgn.rgn .rk-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--n17-line);color:inherit}
 .rgn.rgn .rk-row:hover{background:var(--n17-lit)}
 .rgn.rgn .rk-row>strong{flex:none;min-width:20px;font-variant-numeric:tabular-nums}

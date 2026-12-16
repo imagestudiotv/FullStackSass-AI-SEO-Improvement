@@ -264,30 +264,35 @@ function KindCard({ post, locale, full, mine, signIn, connection, rel }: { post:
       />
     );
   }
-  const { opportunity } = post;
-  if (!opportunity) return text;
-  const closed = opportunity.status === "closed";
-  const card = (actions: ReactNode, words: ReactNode) => (
-    <OpportunityFeature
-      locale={locale}
-      title={title}
-      text={words}
-      category={DEC17_OPPORTUNITIES_COPY[locale].categories[opportunity.category]}
-      theme={opportunity.theme}
-      location={opportunity.location}
-      image={post.images?.[0] ?? (post.imageUrl ? { url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null } : null)}
-      closed={closed}
-      actions={actions}
-    />
-  );
+  if (!post.opportunity) return text;
+  const closed = post.opportunity.status === "closed";
   const actions = mine ? (
     <OpportunityStatusButton postId={post.id} closed={closed} locale={locale} />
   ) : closed ? (
     <span className="muted small">{DEC17_OPPORTUNITIES_COPY[locale].card.isClosed}</span>
   ) : (
     <RespondButton postId={post.id} author={{ handle: post.author.handle, name: post.author.businessName }} signIn={signIn} locale={locale}>
-      {card(null, text)}
+      <OpportunityOf post={post} locale={locale} text={text} />
     </RespondButton>
   );
-  return card(actions, text);
+  return <OpportunityOf post={post} locale={locale} text={text} actions={actions} />;
+}
+
+/** A post's opportunity as its card, in the post and in the dialog that answers it. */
+export function OpportunityOf({ post, locale, text, actions }: { post: FeedPost; locale: Locale; text: ReactNode; actions?: ReactNode }) {
+  const { opportunity } = post;
+  if (!opportunity) return null;
+  return (
+    <OpportunityFeature
+      locale={locale}
+      title={post.title ?? ""}
+      text={text}
+      category={DEC17_OPPORTUNITIES_COPY[locale].categories[opportunity.category]}
+      theme={opportunity.theme}
+      location={opportunity.location}
+      image={post.images?.[0] ?? (post.imageUrl ? { url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null } : null)}
+      closed={opportunity.status === "closed"}
+      actions={actions}
+    />
+  );
 }

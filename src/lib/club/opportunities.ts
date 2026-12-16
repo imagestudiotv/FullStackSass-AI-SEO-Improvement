@@ -139,6 +139,19 @@ export async function listOpportunities(query: OpportunityQuery, executor: Execu
   return { total: Number(count?.n ?? 0), posts: rows.map(toFeedPost), matched: score !== null };
 }
 
+/** These opportunities as the feed's posts, in the order of `ids`; one that is closed, gone or hidden since is left out (Search Network's tab). */
+export async function opportunityPosts(ids: string[], executor: Executor = db): Promise<FeedPost[]> {
+  if (ids.length === 0) return [];
+  const rows = await executor
+    .select(feedPostColumns)
+    .from(clubPosts)
+    .innerJoin(clubOpportunities, eq(clubOpportunities.postId, clubPosts.id))
+    .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
+    .where(and(inArray(clubPosts.id, ids), live, open));
+  const posts = new Map(rows.map((row) => [row.id, toFeedPost(row)]));
+  return ids.map((id) => posts.get(id)).filter((post): post is FeedPost => post !== undefined);
+}
+
 /** The categories somebody has an open opportunity in (the page's extra buttons), in the list's order. */
 export async function openCategories(executor: Executor = db): Promise<OpportunityCategory[]> {
   const rows = await executor

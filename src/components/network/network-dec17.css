@@ -83,6 +83,13 @@
 .rgn.rgn .n17-note{font-size:12px;color:var(--muted);margin-top:6px}
 .rgn.rgn .n17-more{display:flex;align-items:center;gap:6px;margin-top:12px;color:var(--n17-link);font-size:12px;font-weight:650}
 
+/* The search beside the phone's "Menu" button; shown while that one is (network.css). */
+.rgn.rgn .n17-phone-search{display:none;align-items:center;justify-content:center;width:40px;min-height:32px;margin-left:auto;border-radius:8px;color:var(--muted)}
+.rgn.rgn .n17-phone-search:hover{color:var(--ink)}
+.rgn.rgn .n17-phone-search .icon{width:20px;height:20px}
+.rgn.rgn .n17-phone-search+.network-drawer-trigger{margin-left:0}
+@media(max-width:1050px){.rgn.rgn .n17-phone-search{display:inline-flex}}
+
 /* Shared parts of the screens. */
 .rgn.rgn .n17-head{align-items:center}
 .rgn.rgn .n17-head h1{font-size:30px;letter-spacing:-1px}

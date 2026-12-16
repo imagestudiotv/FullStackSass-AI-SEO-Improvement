@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
-import { clubCollections, clubConnections, clubOpportunities, clubPolls, clubPosts, clubProfiles, clubPurchases, clubReports, clubRpEvents, clubSaves, clubShowcaseItems, websites } from "@/lib/db/schema";
+import { clubCollections, clubConnections, clubMemberships, clubOpportunities, clubPolls, clubPosts, clubProfiles, clubPurchases, clubReports, clubRpEvents, clubSaves, clubShowcaseItems, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -42,7 +42,7 @@ import { readSearch, type SearchParams } from "./network-search-rules";
 import { OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES } from "./post-kinds";
 import { profileMedia } from "./profile-data";
 import { addProfileOpenTo, ensureClubProfileForWebsite, updateClubProfile } from "./profiles";
-import { reputationRanking, weekStartDay } from "./rankings";
+import { reputationRanking, rollingStartDay, unrankedListings } from "./rankings";
 
 let test: TestDb;
 const tag = () => randomUUID().slice(0, 8);
@@ -177,10 +177,32 @@ describe("Trending", () => {
     await points(a, 10, "2026-12-16");
     await points(b, 20, "2026-12-10");
     await points(c, 500, "2026-12-09");
-    expect(weekStartDay(NOW)).toBe("2026-12-10");
-    expect(weekStartDay(new Date("2027-01-02T00:00:00Z"))).toBe("2026-12-27");
+    expect(rollingStartDay(NOW, 7)).toBe("2026-12-10");
+    expect(rollingStartDay(NOW, 30)).toBe("2026-11-17");
+    expect(rollingStartDay(new Date("2027-01-02T00:00:00Z"), 7)).toBe("2026-12-27");
     const { total, entries } = await reputationRanking({ period: "week", limit: 10, now: NOW });
     expect([total, entries.map((one) => [one.id, one.points, one.position])]).toEqual([2, [[b.id, 20, 1], [a.id, 10, 2]]]);
+    await points(a, 900, "2026-11-17");
+    await points(b, 900, "2026-11-16");
+    const month = await reputationRanking({ period: "days30", limit: 10, now: NOW });
+    expect(month.entries.map((one) => [one.id, one.points])).toEqual([[a.id, 910], [c.id, 500], [b.id, 20]]);
+  });
+
+  it("leaves the website listings without points for after the ranking; a Network business is not one", async () => {
+    const [ranked, earlier, zeta, alder, pro, hidden] = [await business(), await business({ name: "Earlier" }), await business({ name: "Zeta" }), await business({ name: "alder" }), await business(), await business()];
+    const points = (one: Business, day: string) => test.db.insert(clubRpEvents).values({ profileId: one.id, amount: 5, day, eventKey: randomUUID(), kind: "vote", reason: "post_upvote" });
+    await points(ranked, "2026-12-16");
+    await points(earlier, "2026-01-05");
+    await test.db.insert(clubMemberships).values({ profileId: pro.id, product: "pro", provider: "stripe", status: "active", interval: "month" });
+    await hide(hidden);
+    const listed = async (period: "week" | "all", limit = 10) => {
+      const { total, entries } = await unrankedListings({ period, limit, now: NOW });
+      return [total, entries.map((one) => one.id)];
+    };
+    expect(await listed("week")).toEqual([3, [alder.id, earlier.id, zeta.id]]);
+    expect(await listed("all")).toEqual([2, [alder.id, zeta.id]]);
+    expect(await listed("all", 0)).toEqual([2, []]);
+    expect((await reputationRanking({ period: "all", limit: 10, now: NOW })).entries.map((one) => one.business)).toEqual([false, false]);
   });
 });
 

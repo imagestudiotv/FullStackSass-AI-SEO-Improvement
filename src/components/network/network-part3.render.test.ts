@@ -74,13 +74,6 @@ vi.mock("@/lib/club/opportunities", () => ({
   },
   openCategories: async () => data.used,
 }));
-vi.mock("@/lib/club/feed-businesses", async (original) => ({
-  ...(await original<object>()),
-  feedBusinesses: async (query: Record<string, unknown>) => {
-    data.searched.push(query);
-    return data.businesses;
-  },
-}));
 vi.mock("@/lib/club/promotions", () => ({
   sponsoredPosts: async () => {
     data.sponsored++;
@@ -90,7 +83,15 @@ vi.mock("@/lib/club/promotions", () => ({
 vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => [] }));
 vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null }));
 vi.mock("@/lib/club/rankings", () => ({ NO_SIDE_BOXES: { discover: [], top: [] }, loadSideBoxes: async () => ({ discover: [], top: [] }) }));
-vi.mock("@/lib/club/profiles", () => ({ isMissingClubSchema: () => false, miniRanking: async () => [] }));
+vi.mock("@/lib/club/profiles", () => ({
+  isMissingClubSchema: () => false,
+  miniRanking: async () => [],
+  listDirectory: async (query: Record<string, unknown>) => {
+    data.searched.push(query);
+    return { total: data.businesses.length, entries: data.businesses };
+  },
+}));
+vi.mock("@/lib/admin/growth-club", () => ({}));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => false }));
 vi.mock("@/lib/club/profile-data", () => ({ profileTotals: async () => new Map() }));
 vi.mock("@/lib/club/feedback", () => ({ feedbackCounts: async () => new Map() }));

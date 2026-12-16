@@ -8,8 +8,9 @@ import type { Executor } from "@/lib/db/types";
 
 import { dailyLimitReached, publishProblem, savePostImages } from "./feed";
 import { canActAs } from "./ownership";
-import { checkKindPost, type KindContent, type KindError, type KindInput } from "./post-kinds";
+import { checkKindPost, readIntroDetails, type KindContent, type KindError, type KindInput } from "./post-kinds";
 import { cleanPostImages, type PostImage } from "./post-rules";
+import { addProfileOpenTo } from "./profiles";
 
 /**
  * The posts with fields of their own (16 Dec 2026 ticket: a business
@@ -17,7 +18,9 @@ import { cleanPostImages, type PostImage } from "./post-rules";
  * post-kinds.ts checkKindPost, live at once, and counted with every other
  * post of the day. An opportunity may carry one picture; the caller has
  * checked that its address is one of ours, uploaded for this profile.
- * A post never changes its kind: an edit keeps it.
+ * A post never changes its kind: an edit keeps it. What an introduction says
+ * the business is open to is added to its profile (profiles.ts
+ * addProfileOpenTo), on publishing and on an edit.
  */
 
 export type KindPostError = "no_profile" | "hidden" | "rate" | "media" | KindError;
@@ -29,6 +32,11 @@ function pictureOf(kind: KindInput["kind"], images: PostImage[] | null | undefin
 
 function row(content: KindContent, images: PostImage[]) {
   return { title: content.title, body: content.body, linkUrl: content.link, details: content.details, imageUrl: images[0]?.url ?? null };
+}
+
+/** An introduction's "open to", written to the profile too. */
+async function keepOpenTo(profileId: string, content: KindContent, executor: Executor): Promise<void> {
+  if (content.kind === "intro") await addProfileOpenTo(profileId, readIntroDetails(content.details).openTo, executor);
 }
 
 export async function createKindPost(
@@ -51,6 +59,7 @@ export async function createKindPost(
       .returning({ id: clubPosts.id });
     if (content.opportunity) await tx.insert(clubOpportunities).values({ postId: post.id, ...content.opportunity, createdAt: now });
     if (images.length) await savePostImages(post.id, images, tx);
+    await keepOpenTo(input.profileId, content, tx);
     return post.id;
   });
   return { ok: true, id };
@@ -76,6 +85,7 @@ export async function updateKindPost(
     await tx.update(clubPosts).set({ ...row(content, images), editedAt: input.now ?? new Date() }).where(eq(clubPosts.id, post.id));
     if (content.opportunity) await tx.update(clubOpportunities).set(content.opportunity).where(eq(clubOpportunities.postId, post.id));
     await savePostImages(post.id, images, tx);
+    await keepOpenTo(post.profileId, content, tx);
   });
   return { ok: true };
 }

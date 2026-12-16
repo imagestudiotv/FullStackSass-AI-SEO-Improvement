@@ -49,6 +49,7 @@
 .rgn.rgn .n17-live-search input::placeholder{color:var(--muted);opacity:1}
 .rgn.rgn .n17-count{font-size:11px;color:var(--muted);margin:0;padding:0 3px}
 .rgn.rgn .n17-feed-businesses .explore-list{gap:11px}
+.rgn.rgn .n17-feed-businesses .n17-directory-filters{margin:0}
 .rgn.rgn .n17-feed-businesses-none{padding:26px 16px;text-align:center;color:var(--muted);font-size:13px;margin:0}
 .rgn.rgn .n17-view-all{display:flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;border:1px solid var(--n17-line);border-radius:10px;background:var(--paper);color:var(--n17-link);font-size:12px;font-weight:700;text-align:center}
 .rgn.rgn .n17-view-all:hover{border-color:var(--n17-link)}

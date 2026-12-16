@@ -2,10 +2,12 @@ import "server-only";
 
 import { headers } from "next/headers";
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import { foldedWords, readSearch, SCOPE_FILTERS, SEARCH_MAX, SEARCH_PAGE, searchHref, type SearchParams, type SearchScope } from "@/lib/club/network-search-rules";
 import { searchEverything, type SearchFound, type SearchLabels } from "@/lib/club/network-search";
 import { OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES, type OpenToKey, type OpportunityCategory } from "@/lib/club/post-kinds";
+import { opportunityPosts } from "@/lib/club/opportunities";
 import { isMissingClubSchema } from "@/lib/club/profiles";
 import { savedIds } from "@/lib/club/saves";
 import { takeSearch } from "@/lib/club/search-limit";
@@ -16,6 +18,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { visitorKey } from "@/lib/visitor-key";
 
 import { DirectoryCards } from "./directory-cards";
+import { OpportunityCards, ViewAndRespond } from "./opportunity-cards";
 import { ScreenFrame } from "./screen-page";
 import { ResultGroups, ResultsLine, SearchNotice } from "./search-results";
 import { SearchWorkspace, type FilterOptions, type WorkspaceCopy } from "./search-workspace";
@@ -104,19 +107,29 @@ export async function SearchPage({ locale, search }: { locale: Locale; search: N
     }
   } else problem = "slow";
 
-  const saved = found?.opportunities.length
-    ? await savedIds(
-        viewer.userId,
-        "post",
-        found.opportunities.map((post) => post.id),
-      ).catch(() => new Set<string>())
-    : new Set<string>();
+  const saved =
+    found?.opportunities.length && state.scope === "all"
+      ? await savedIds(
+          viewer.userId,
+          "post",
+          found.opportunities.map((post) => post.id),
+        ).catch(() => new Set<string>())
+      : new Set<string>();
   const words = foldedWords(state.q);
-  // Explore's cards (the design's directoryCard), without sponsored ones or ads among results.
-  const businessCards =
-    found && state.scope === "businesses" && found.businesses.length
-      ? await DirectoryCards({ locale, viewer, entries: found.businesses.map((item) => ({ item, label: null })), signIn, words })
-      : null;
+  // On its own tab a business is Explore's card (the design's directoryCard), without sponsored
+  // ones or ads among results, and an opportunity is Business Opportunities' (its oppCard).
+  let cards: ReactNode = null;
+  const answers = new Map<string, ReactNode>();
+  const opportunities = found?.opportunities.length ? await opportunityPosts(found.opportunities.map((post) => post.id)) : [];
+  if (found && state.scope === "businesses" && found.businesses.length) {
+    cards = await DirectoryCards({ locale, viewer, entries: found.businesses.map((item) => ({ item, label: null })), signIn, words });
+  } else if (state.scope === "opportunities" && opportunities.length) {
+    cards = await OpportunityCards({ locale, viewer, posts: opportunities, here });
+  } else {
+    // A row's "View & respond"; one's own opens its page instead.
+    const own = new Set(viewer.profiles.map((profile) => profile.id));
+    for (const post of opportunities) if (!own.has(post.author.id)) answers.set(post.id, <ViewAndRespond post={post} locale={locale} signIn={signIn} label={copy.actions.respond} />);
+  }
   const filtered = SCOPE_FILTERS[state.scope].some((name) => state.filters[name]);
   const counts = found && state.q ? (Object.fromEntries(Object.entries(found.counts).map(([scope, count]) => [scope, formatNumber(count, locale)])) as Record<SearchScope, string>) : null;
   const shown = state.scope === "all" ? 0 : state.limit;
@@ -143,8 +156,8 @@ export async function SearchPage({ locale, search }: { locale: Locale; search: N
                 <ResultGroups
                   found={found}
                   state={state}
-                  context={{ locale, copy, words, now: new Date(), saved, signIn }}
-                  businessCards={businessCards}
+                  context={{ locale, copy, words, now: new Date(), saved, signIn, answers }}
+                  cards={cards}
                 />
               )}
               {shown > 0 && found.total > shown && shown < SEARCH_MAX ? (

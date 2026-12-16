@@ -25,7 +25,7 @@ vi.mock("@/lib/club/pay-actions", () => ({ startClubCheckoutAction: vi.fn() }));
 vi.mock("@/lib/club/engage-actions", () => ({}));
 vi.mock("@/lib/club/rankings", () => ({}));
 
-import { MemberProPanel, NetworkRightColumn, RightExtras, ShellFixtures } from "./network-frame";
+import { MemberProPanel, MenuRow, NetworkRightColumn, RightExtras, ShellFixtures } from "./network-frame";
 
 const OWNED = { id: "11111111-1111-4111-8111-111111111111", handle: "my-shop", businessName: "My Shop", logoUrl: null, visibility: "visible" as const, websiteId: "w1", organizationId: "o1" };
 const MEMBER: ClubViewer = { signedIn: true, userId: "u1", profiles: [OWNED], acting: OWNED, unread: 2 };
@@ -35,7 +35,7 @@ const BOXES: SideBoxes = {
     { id: "a", handle: "alpha", businessName: "Alpha", logoUrl: null, category: "Design agency" },
     { id: "b", handle: "beta", businessName: "Beta", logoUrl: null, category: null },
   ],
-  top: [{ id: "a", handle: "alpha", businessName: "Alpha", logoUrl: null, category: null, country: null, points: 1250, upvotes: 3, position: 1 }],
+  top: [{ id: "a", handle: "alpha", businessName: "Alpha", logoUrl: null, category: null, country: null, points: 1250, upvotes: 3, business: true, position: 1 }],
 };
 const NO = { card: false, paypal: false, credits: false };
 
@@ -100,6 +100,10 @@ describe("the Network menu", () => {
     expect(out).toContain('href="/sign-in?source=network&amp;next=%2Fnetwork%2Freputation"');
     expect(out).toContain("Unlock your personal tools.");
     expect(out).not.toContain("member-pro-panel");
+  });
+
+  it("has the search beside the phone's Menu button", () => {
+    expect(html(createElement(MenuRow, { locale: "de" }))).toMatch(/<a [^>]*href="\/de\/network\/search"[^>]*aria-label="[^"]+"[^>]*>.*<\/a><button type="button" class="network-drawer-trigger"/);
   });
 
   it("is in the member's language", () => {

@@ -7,8 +7,9 @@ export type RankingsCopy = {
   periodLabel: string;
   month: string;
   all: string;
-  /** What "Trending" covers, where the period is named. */
+  /** What "Trending" covers: its select, and where the period is named. */
   week: string;
+  days30: string;
   tabsLabel: string;
   top: string;
   trending: string;
@@ -22,10 +23,10 @@ export type RankingsCopy = {
   boardTop: string;
   boardTrending: string;
   /** How each list is made, in one line under its heading. */
-  rules: { month: string; all: string; week: string };
+  rules: { month: string; all: string; week: string; days30: string };
   viewProfile: string;
   showMore: string;
-  empty: { month: string; all: string; week: string };
+  empty: { month: string; all: string; week: string; days30: string };
   emptyBody: string;
   emptyCta: string;
 };
@@ -38,6 +39,7 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
     month: "This month",
     all: "All time",
     week: "Last 7 days",
+    days30: "Last 30 days",
     tabsLabel: "Rankings",
     top: "Top contributors",
     trending: "Trending",
@@ -52,10 +54,11 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
       month: "Reputation earned since the 1st of this month.",
       all: "All the Reputation earned since joining the Network.",
       week: "Trending: the businesses that earned the most Reputation in the last 7 days.",
+      days30: "Trending: the businesses that earned the most Reputation in the last 30 days.",
     },
     viewProfile: "View profile",
     showMore: "Show more",
-    empty: { month: "No Reputation earned yet this month.", all: "No Reputation earned yet.", week: "No Reputation earned in the last 7 days." },
+    empty: { month: "No Reputation earned yet this month.", all: "No Reputation earned yet.", week: "No Reputation earned in the last 7 days.", days30: "No Reputation earned in the last 30 days." },
     emptyBody: "Members earn Reputation by taking part, for example with a first post, upvotes from others and helpful comments.",
     emptyCta: "Open the community feed",
   },
@@ -66,6 +69,7 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
     month: "Este mes",
     all: "Desde siempre",
     week: "Últimos 7 días",
+    days30: "Últimos 30 días",
     tabsLabel: "Clasificaciones",
     top: "Principales colaboradores",
     trending: "Tendencias",
@@ -80,10 +84,11 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
       month: "Reputación ganada desde el día 1 de este mes.",
       all: "Toda la Reputación ganada desde la entrada en la Red.",
       week: "Tendencias: las empresas que más Reputación han ganado en los últimos 7 días.",
+      days30: "Tendencias: las empresas que más Reputación han ganado en los últimos 30 días.",
     },
     viewProfile: "Ver perfil",
     showMore: "Mostrar más",
-    empty: { month: "Todavía no se ha ganado Reputación este mes.", all: "Todavía no se ha ganado Reputación.", week: "No se ha ganado Reputación en los últimos 7 días." },
+    empty: { month: "Todavía no se ha ganado Reputación este mes.", all: "Todavía no se ha ganado Reputación.", week: "No se ha ganado Reputación en los últimos 7 días.", days30: "No se ha ganado Reputación en los últimos 30 días." },
     emptyBody: "Los miembros ganan Reputación participando, por ejemplo con su primera publicación, los votos de otros y comentarios útiles.",
     emptyCta: "Abrir el inicio de la comunidad",
   },
@@ -94,6 +99,7 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
     month: "Ce mois-ci",
     all: "Depuis le début",
     week: "7 derniers jours",
+    days30: "30 derniers jours",
     tabsLabel: "Classements",
     top: "Meilleurs contributeurs",
     trending: "Tendances",
@@ -108,10 +114,11 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
       month: "Réputation gagnée depuis le 1er de ce mois.",
       all: "Toute la Réputation gagnée depuis l'arrivée dans le Réseau.",
       week: "Tendances : les entreprises qui ont gagné le plus de Réputation ces 7 derniers jours.",
+      days30: "Tendances : les entreprises qui ont gagné le plus de Réputation ces 30 derniers jours.",
     },
     viewProfile: "Voir le profil",
     showMore: "Afficher plus",
-    empty: { month: "Aucune Réputation gagnée pour l'instant ce mois-ci.", all: "Aucune Réputation gagnée pour l'instant.", week: "Aucune Réputation gagnée ces 7 derniers jours." },
+    empty: { month: "Aucune Réputation gagnée pour l'instant ce mois-ci.", all: "Aucune Réputation gagnée pour l'instant.", week: "Aucune Réputation gagnée ces 7 derniers jours.", days30: "Aucune Réputation gagnée ces 30 derniers jours." },
     emptyBody: "Les membres gagnent de la Réputation en participant, par exemple avec une première publication, les votes des autres et des commentaires utiles.",
     emptyCta: "Ouvrir le fil de la communauté",
   },
@@ -122,6 +129,7 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
     month: "Questo mese",
     all: "Di sempre",
     week: "Ultimi 7 giorni",
+    days30: "Ultimi 30 giorni",
     tabsLabel: "Classifiche",
     top: "Migliori contributori",
     trending: "Di tendenza",
@@ -136,10 +144,11 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
       month: "Reputazione guadagnata dal 1° di questo mese.",
       all: "Tutta la Reputazione guadagnata dall'ingresso nel Network.",
       week: "Di tendenza: le aziende che hanno guadagnato più Reputazione negli ultimi 7 giorni.",
+      days30: "Di tendenza: le aziende che hanno guadagnato più Reputazione negli ultimi 30 giorni.",
     },
     viewProfile: "Vedi il profilo",
     showMore: "Mostra altre",
-    empty: { month: "Nessuna Reputazione guadagnata finora questo mese.", all: "Nessuna Reputazione guadagnata finora.", week: "Nessuna Reputazione guadagnata negli ultimi 7 giorni." },
+    empty: { month: "Nessuna Reputazione guadagnata finora questo mese.", all: "Nessuna Reputazione guadagnata finora.", week: "Nessuna Reputazione guadagnata negli ultimi 7 giorni.", days30: "Nessuna Reputazione guadagnata negli ultimi 30 giorni." },
     emptyBody: "I membri guadagnano Reputazione partecipando, per esempio con il primo post, i voti degli altri e commenti utili.",
     emptyCta: "Apri il feed della community",
   },
@@ -150,6 +159,7 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
     month: "Dieser Monat",
     all: "Gesamt",
     week: "Letzte 7 Tage",
+    days30: "Letzte 30 Tage",
     tabsLabel: "Ranglisten",
     top: "Aktivste Mitglieder",
     trending: "Im Trend",
@@ -164,10 +174,11 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
       month: "Reputation, die seit dem 1. dieses Monats verdient wurde.",
       all: "Die gesamte Reputation seit dem Beitritt zum Netzwerk.",
       week: "Im Trend: die Unternehmen mit der meisten verdienten Reputation der letzten 7 Tage.",
+      days30: "Im Trend: die Unternehmen mit der meisten verdienten Reputation der letzten 30 Tage.",
     },
     viewProfile: "Profil ansehen",
     showMore: "Mehr anzeigen",
-    empty: { month: "Diesen Monat wurde noch keine Reputation verdient.", all: "Es wurde noch keine Reputation verdient.", week: "In den letzten 7 Tagen wurde keine Reputation verdient." },
+    empty: { month: "Diesen Monat wurde noch keine Reputation verdient.", all: "Es wurde noch keine Reputation verdient.", week: "In den letzten 7 Tagen wurde keine Reputation verdient.", days30: "In den letzten 30 Tagen wurde keine Reputation verdient." },
     emptyBody: "Mitglieder verdienen Reputation durch Mitmachen, zum Beispiel mit einem ersten Beitrag, Upvotes von anderen und hilfreichen Kommentaren.",
     emptyCta: "Community-Feed öffnen",
   },
@@ -178,6 +189,7 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
     month: "Luna aceasta",
     all: "Dintotdeauna",
     week: "Ultimele 7 zile",
+    days30: "Ultimele 30 de zile",
     tabsLabel: "Clasamente",
     top: "Cei mai activi membri",
     trending: "În tendințe",
@@ -192,10 +204,11 @@ export const RANKINGS_COPY: Record<Locale, RankingsCopy> = {
       month: "Reputația câștigată de la data de 1 a acestei luni.",
       all: "Toată Reputația câștigată de la intrarea în Rețea.",
       week: "În tendințe: afacerile care au câștigat cea mai multă Reputație în ultimele 7 zile.",
+      days30: "În tendințe: afacerile care au câștigat cea mai multă Reputație în ultimele 30 de zile.",
     },
     viewProfile: "Vedeți profilul",
     showMore: "Afișați mai multe",
-    empty: { month: "Nicio Reputație câștigată încă luna aceasta.", all: "Nicio Reputație câștigată încă.", week: "Nicio Reputație câștigată în ultimele 7 zile." },
+    empty: { month: "Nicio Reputație câștigată încă luna aceasta.", all: "Nicio Reputație câștigată încă.", week: "Nicio Reputație câștigată în ultimele 7 zile.", days30: "Nicio Reputație câștigată în ultimele 30 de zile." },
     emptyBody: "Membrii câștigă Reputație participând, de exemplu cu prima postare, voturile celorlalți și comentarii utile.",
     emptyCta: "Deschideți fluxul comunității",
   },

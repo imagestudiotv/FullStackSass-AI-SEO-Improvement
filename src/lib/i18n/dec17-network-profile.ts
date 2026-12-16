@@ -8,6 +8,8 @@ import type { Locale } from "@/lib/i18n/config";
  */
 export type NetworkProfileDec17Copy = {
   back: string;
+  /** Instead of `back`, on a profile opened from Search Network. */
+  backToSearch: string;
   passport: { label: string; button: string; title: string; done: string; failed: string; identity: string; foot: string };
   focus: {
     title: string;
@@ -24,6 +26,7 @@ export type NetworkProfileDec17Copy = {
 export const NETWORK_PROFILE_DEC17_COPY: Record<Locale, NetworkProfileDec17Copy> = {
   en: {
     back: "Back to businesses",
+    backToSearch: "Back to search",
     passport: {
       label: "RepGet Business Passport",
       button: "Passport",
@@ -44,6 +47,7 @@ export const NETWORK_PROFILE_DEC17_COPY: Record<Locale, NetworkProfileDec17Copy>
   },
   es: {
     back: "Volver a las empresas",
+    backToSearch: "Volver a la búsqueda",
     passport: {
       label: "Pasaporte de empresa RepGet",
       button: "Pasaporte",
@@ -64,6 +68,7 @@ export const NETWORK_PROFILE_DEC17_COPY: Record<Locale, NetworkProfileDec17Copy>
   },
   fr: {
     back: "Retour aux entreprises",
+    backToSearch: "Retour à la recherche",
     passport: {
       label: "Passeport d’entreprise RepGet",
       button: "Passeport",
@@ -84,6 +89,7 @@ export const NETWORK_PROFILE_DEC17_COPY: Record<Locale, NetworkProfileDec17Copy>
   },
   it: {
     back: "Torna alle aziende",
+    backToSearch: "Torna alla ricerca",
     passport: {
       label: "Passaporto aziendale RepGet",
       button: "Passaporto",
@@ -104,6 +110,7 @@ export const NETWORK_PROFILE_DEC17_COPY: Record<Locale, NetworkProfileDec17Copy>
   },
   de: {
     back: "Zurück zu den Unternehmen",
+    backToSearch: "Zurück zur Suche",
     passport: {
       label: "RepGet Unternehmenspass",
       button: "Pass",
@@ -124,6 +131,7 @@ export const NETWORK_PROFILE_DEC17_COPY: Record<Locale, NetworkProfileDec17Copy>
   },
   ro: {
     back: "Înapoi la afaceri",
+    backToSearch: "Înapoi la căutare",
     passport: {
       label: "Pașaport de afaceri RepGet",
       button: "Pașaport",

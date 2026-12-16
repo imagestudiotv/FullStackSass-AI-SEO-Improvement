@@ -19,6 +19,7 @@ const data = vi.hoisted(() => ({
   viewer: null as unknown,
   ranking: { total: 0, entries: [] as unknown[] },
   asked: [] as unknown[],
+  listings: [] as unknown[],
   found: null as unknown,
   pick: null as unknown,
   matches: { facts: true, matches: [] as unknown[] },
@@ -41,6 +42,8 @@ vi.mock("./shell", () => ({ SIGN_UP_HREF: "/sign-up?source=network", signInHref:
 vi.mock("./directory-cards", () => ({
   DirectoryCards: async (props: { entries: { item: { businessName: string } }[]; words: string[] }) => `CARDS:${props.entries.map(({ item }) => item.businessName).join()}:${props.words.join()}`,
 }));
+vi.mock("./opportunity-cards", () => ({ OpportunityCards: async (props: { posts: { title: string }[]; here: string }) => `OPPORTUNITIES:${props.posts.map((post) => post.title).join()}:${props.here}`, ViewAndRespond: ({ post, label }: { post: { title: string }; label: string }) => `${label} (${post.title})` }));
+vi.mock("@/lib/club/opportunities", () => ({ opportunityPosts: async (ids: string[]) => ids.map((id) => ({ id, title: `Card ${id}`, author: { id: "a" } })) }));
 vi.mock("@/lib/club/profiles", () => ({ isMissingClubSchema: () => false }));
 vi.mock("@/lib/club/viewer", () => ({ loadViewer: async () => data.viewer }));
 vi.mock("@/lib/club/saves", () => ({ savedIds: async () => new Set() }));
@@ -49,6 +52,7 @@ vi.mock("@/lib/club/rankings", () => ({
     data.asked.push(options);
     return data.ranking;
   },
+  unrankedListings: async ({ limit }: { limit: number }) => ({ total: data.listings.length, entries: data.listings.slice(0, limit) }),
 }));
 vi.mock("@/lib/club/network-search", () => ({
   searchEverything: async () => {
@@ -82,12 +86,14 @@ const html = async (page: Promise<ReactNode>) => {
   const { prelude } = await prerender(createElement("div", null, await page));
   return (await new Response(prelude).text()).replace(/<!-- -->/g, "");
 };
-const ranked = (n: number, points = 1250): RankedBusiness => ({ id: `r${n}`, handle: `shop-${n}`, businessName: `Shop ${n}`, logoUrl: null, category: n === 2 ? null : "Crafts", country: null, points: points - n, upvotes: 0, position: n });
+const ranked = (n: number, points = 1250): RankedBusiness => ({ id: `r${n}`, handle: `shop-${n}`, businessName: `Shop ${n}`, logoUrl: null, category: n === 2 ? null : "Crafts", country: null, points: points - n, upvotes: 0, business: n === 1, position: n });
+const listing = (n: number) => ({ id: `l${n}`, handle: `site-${n}`, businessName: `Site ${n}`, logoUrl: null, category: null });
 const rank = (count: number, total = count) => (data.ranking = { total, entries: Array.from({ length: count }, (_, i) => ranked(i + 1)) });
 
 beforeEach(() => {
   data.viewer = VISITOR;
   data.asked = [];
+  data.listings = [];
   data.pick = null;
   data.matches = { facts: true, matches: [] };
   data.open = [];
@@ -133,8 +139,36 @@ describe("Business Rankings", () => {
       { period: "week", limit: 25 },
       { period: "all", limit: 100 },
     ]);
+    // Its own two periods, never the calendar month's list.
+    expect([...trending.matchAll(/<option[^>]*>([^<]+)/g)].map((match) => match[1])).toEqual(["Last 7 days", "Last 30 days"]);
+    expect(trending).toContain("The RepGet selection / Last 7 days");
+    rank(25, 60);
+    const long = await html(RankingsPage({ locale: "en", search: { tab: "trending", period: "30" } }));
+    expect(data.asked.at(-1)).toEqual({ period: "days30", limit: 25 });
+    expect(long).toContain("in the last 30 days");
+    expect(long).toContain('href="/network/rankings?tab=trending&amp;period=30&amp;limit=50"');
     expect(trending).toContain("the businesses that earned the most Reputation in the last 7 days");
-    expect(trending).not.toContain("<select");
+  });
+
+  it("lists the website listings without points after the ranking, within the page's limit", async () => {
+    rank(2);
+    data.listings = [listing(1), listing(2)];
+    const out = await html(RankingsPage({ locale: "en", search: {} }));
+    expect(out.indexOf("Site 1")).toBeGreaterThan(out.indexOf('href="/@shop-2"'));
+    expect(out.match(/class="rk-row rk-website"/g)).toHaveLength(2);
+    expect(out.match(/<strong aria-hidden="true">—<\/strong>/g)).toHaveLength(2);
+    expect(out.match(/View listing/g)).toHaveLength(3);
+    expect(out.match(/View profile/g)).toHaveLength(1);
+    expect(out).not.toContain("Show more");
+    data.listings = Array.from({ length: 40 }, (_, n) => listing(n));
+    const more = await html(RankingsPage({ locale: "en", search: {} }));
+    expect(more.match(/rk-website/g)).toHaveLength(23);
+    expect(more).toContain('href="/network/rankings?limit=50"');
+    // Nobody earned anything yet: the reason first, then the listings under their own name.
+    rank(0);
+    const none = await html(RankingsPage({ locale: "en", search: {} }));
+    expect(none).toContain("No Reputation earned yet this month.");
+    expect(none).toContain('<h3 id="rk-list-title">Website listings</h3>');
   });
 });
 
@@ -167,7 +201,7 @@ describe("Search Network", () => {
     expect(out).toContain("<strong>5 results</strong> for “lantern”");
     expect(out).toMatch(/href="\/network\/search\?q=lantern&amp;type=posts"[^>]*aria-label="View all: Posts"/);
     expect(out).not.toContain("View all: Opportunities");
-    expect(out).toContain("View &amp; respond");
+    expect(out).toContain("View &amp; respond (Card p2)");
     expect(out).toContain('aria-label="Save opportunity"');
     expect(out).toContain('href="/@brightframe?tab=services"');
     expect(out).toContain("Business introduction");
@@ -194,6 +228,13 @@ describe("Search Network", () => {
     data.found = found({ counts: { ...found().counts, all: 2, businesses: 2 }, total: 2, businesses: [{ businessName: "Lantern House" }, { businessName: "Lantern Co" }] as SearchFound["businesses"] });
     const out = await html(SearchPage({ locale: "en", search: { q: "Lantérn", type: "businesses" } }));
     expect(out).toContain("CARDS:Lantern House,Lantern Co:lantern");
+    expect(out).not.toContain("ns-row");
+  });
+
+  it("shows the opportunity cards on the Opportunities tab", async () => {
+    data.found = found({ counts: { ...found().counts, all: 1, opportunities: 1 }, total: 1, opportunities: [{ ...result, id: "p2", kind: "opportunity", title: "Lantern partner", category: "partnerships", location: null }] });
+    const out = await html(SearchPage({ locale: "en", search: { q: "lantern", type: "opportunities" } }));
+    expect(out).toContain("OPPORTUNITIES:Card p2:/network/search?q=lantern&amp;type=opportunities");
     expect(out).not.toContain("ns-row");
   });
 
@@ -246,7 +287,7 @@ describe("Business Discovery", () => {
     };
     const out = await html(DiscoveryPage({ locale: "en", search: { tab: "match" } }));
     expect(out).toContain("You work in Photography and they work in Hotel");
-    expect(out).toContain("You are both open to: Partnerships and Networking.");
+    expect(out).toContain("You are both open to: Partnerships and General networking.");
     expect(out).toContain("Your websites are both in Italian.");
     expect(out).toContain('href="/network/discovery?tab=match&amp;match=1"');
     expect(out).toContain("Connect");

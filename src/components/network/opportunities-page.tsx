@@ -3,14 +3,11 @@ import "server-only";
 import Link from "next/link";
 
 import { isComposeFormat } from "@/lib/club/compose-fields";
-import { postExtras } from "@/lib/club/engage-data";
-import type { FeedPost } from "@/lib/club/feed";
 import { EDIT_PROFILE_PATH, opportunitiesPath } from "@/lib/club/links";
 import { listOpportunities, openCategories, OPPORTUNITIES_MAX, OPPORTUNITIES_PAGE, type OpportunityList } from "@/lib/club/opportunities";
 import { isOpportunityCategory, OPPORTUNITY_CATEGORIES, OPPORTUNITY_CHIPS, type OpportunityCategory } from "@/lib/club/post-kinds";
 import { isMissingClubSchema } from "@/lib/club/profiles";
-import { timeAgo } from "@/lib/club/time";
-import { loadViewer, viewerMarks, type ClubViewer } from "@/lib/club/viewer";
+import { loadViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
 import { format, plural } from "@/lib/i18n/format";
@@ -20,11 +17,9 @@ import { FEED_COPY } from "@/lib/i18n/network-feed";
 import { ComposeLink } from "./compose-open";
 import { Composer } from "./composer";
 import { EngageIcon } from "./engage-icon";
-import { countImpressions } from "./feed-items";
 import { Icon } from "./icon";
 import { LiveSearch } from "./live-search";
-import { PostCard } from "./post-card";
-import { postEngageCopy, postEngageProps } from "./post-engage";
+import { OpportunityCards } from "./opportunity-cards";
 import { ScreenFrame } from "./screen-page";
 import { SIGN_UP_HREF, signInHref } from "./shell";
 
@@ -150,35 +145,6 @@ export async function OpportunitiesPage({ locale, search }: { locale: Locale; se
         </div>
       ) : null}
     </ScreenFrame>
-  );
-}
-
-async function OpportunityCards({ locale, viewer, posts, here }: { locale: Locale; viewer: ClubViewer; posts: FeedPost[]; here: string }) {
-  const [marks, extras] = await Promise.all([
-    viewerMarks(viewer, { postIds: posts.map((post) => post.id), profileIds: [...new Set(posts.map((post) => post.author.id))] }),
-    postExtras(posts, viewer),
-  ]);
-  await countImpressions(posts, viewer);
-  const copy = NETWORK_COPY[locale].feed;
-  const engageCopy = postEngageCopy(locale);
-  const now = new Date();
-  return (
-    <div className="paged-feed">
-      {posts.map((post) => (
-        <PostCard
-          key={post.id}
-          post={post}
-          locale={locale}
-          copy={copy}
-          when={timeAgo(post.createdAt, now, copy)}
-          upvoted={marks.upvotedPosts.has(post.id)}
-          following={marks.following.has(post.author.id)}
-          own={marks.own.has(post.author.id)}
-          signIn={viewer.signedIn ? null : signInHref(here)}
-          engage={postEngageProps(post, extras, locale, now, engageCopy)}
-        />
-      ))}
-    </div>
   );
 }
 
