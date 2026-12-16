@@ -1,17 +1,35 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 
 import { Icon } from "./icon";
+
+/** The modals open now, the one on top last. */
+const openModals: symbol[] = [];
 
 /**
  * The design's modal (openModal: .overlay > section.modal with .modal-head
  * and .modal-body), rendered in place inside the .rgn tree so its scoped
  * styles apply. Closes on Escape, the close button and a click outside.
+ * With one open over another (the crop editor over Edit your profile),
+ * Escape closes the one on top only.
  */
 export function Modal({ title, sub, size = "", closeLabel, onClose, children }: { title: string; sub?: string; size?: "" | "wide" | "narrow" | "pro-split-modal"; closeLabel: string; onClose: () => void; children: ReactNode }) {
+  const self = useRef<symbol | null>(null);
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && onClose();
+    const me = Symbol("modal");
+    self.current = me;
+    openModals.push(me);
+    return () => {
+      openModals.splice(openModals.indexOf(me), 1);
+    };
+  }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || openModals.at(-1) !== self.current) return;
+      event.preventDefault();
+      onClose();
+    };
     window.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";

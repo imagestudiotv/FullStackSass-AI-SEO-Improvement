@@ -109,3 +109,19 @@ export function isRepGetUrl(url: string | null | undefined): boolean {
 }
 
 export const UGC_REL = "nofollow ugc noopener";
+
+/** A member's social networks and showcase offers, as they are marked for every member. Here, not in their client components: the server page reads them too. */
+export const SOCIAL_REL = "noopener noreferrer nofollow ugc";
+export const OFFER_REL = "sponsored noopener";
+
+/**
+ * The rel of the other links a profile shows (its social networks, its
+ * pages on other sites, its contact and booking pages, its offers):
+ * `usual`, the mark they carry for every member, except on one of RepGet's
+ * own (team) profiles, whose links are followed (Daniel, 16 Dec 2026). Who
+ * is a team profile is the stored blog_profile_id, as for the website link,
+ * never a name; Admin's Force-nofollow switch wins here too.
+ */
+export function profileOtherLinkRel(usual: string, team: boolean, forced: boolean): string {
+  return team && !forced ? "noopener" : usual;
+}

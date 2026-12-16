@@ -17,10 +17,10 @@ import { listFeed, type FeedPost } from "@/lib/club/feed";
 import { feedbackCounts, listFeedback } from "@/lib/club/feedback";
 import { countLive, feedbackThreads, type FeedbackNode } from "@/lib/club/feedback-rules";
 import { displayHost } from "@/lib/club/handles";
-import { EDIT_PROFILE_PATH, feedPath, isDofollow, linkFollowed, profileLinkRel, profilePath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, feedPath, isDofollow, linkFollowed, OFFER_REL, profileLinkRel, profileOtherLinkRel, profilePath, SOCIAL_REL, UGC_REL } from "@/lib/club/links";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { payMethodsFor, type PayMethods } from "@/lib/club/pay-prices";
-import { proState } from "@/lib/club/pro";
+import { NOT_PRO, proState } from "@/lib/club/pro";
 import { reframeSource } from "@/lib/club/profile-crop";
 import { profileMedia, profileTotals, type ProfileMedia } from "@/lib/club/profile-data";
 import { linkSpotlight, profileColor, profileType } from "@/lib/club/profile-look";
@@ -63,9 +63,10 @@ import { CompletionPanel, InsightsPanel, ProfileRpSummary } from "./profile-part
 import { EditProfileModal } from "./profile-form";
 import { RankTag } from "./rank";
 import { RankButton } from "./rank-button";
+import { CoverPicture } from "./remote-picture";
 import { ShareMenu } from "./share-menu";
 import { ShowcasePanel, type ShowcaseCopy } from "./showcase-panel";
-import { JoinCard, NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
+import { NetworkShell, SIGN_UP_HREF, signInHref } from "./shell";
 import { SocialCard } from "./socials";
 import { WebsiteLink } from "./website-link";
 
@@ -189,7 +190,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
     tolerant(() => listFeedback(profile.id, { userId: viewer.userId, profileIds: viewer.profiles.map((own) => own.id) }), []),
     tolerant(async () => (await feedbackCounts([profile.id])).get(profile.id) ?? 0, 0),
     tolerant(async () => ({ active: await showcaseActive(profile.id), items: await listShowcase(profile.id) }), { active: false, items: [] as ShowcaseItem[] }),
-    tolerant(async () => (await proState(profile.id)).pro, false),
+    tolerant(() => proState(profile.id), NOT_PRO),
   ]);
   const [completion, rewardEarned, methods]: [Completion | null, boolean, PayMethods] = owner
     ? await Promise.all([
@@ -209,6 +210,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   const linkState = { source: profile.dofollowSource, until: profile.dofollowUntil };
   const dofollow = isDofollow(linkState, forced, now);
   const rel = profileLinkRel(dofollow, profile.websiteUrl, profile.team, forced);
+  // RepGet's own profiles: every link they show is followed (16 Dec 2026), not only the website's.
+  const otherRel = (usual: string) => profileOtherLinkRel(usual, profile.team, forced);
   const spotlight = linkSpotlight(linkState, forced, now);
   const spotlightCopy = { paidTitle: pcopy.header.spotlightPaid, badgeTitle: pcopy.header.spotlightBadge, sponsored: pcopy.showcase.sponsored };
   const website = profile.websiteUrl;
@@ -226,7 +229,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
 
   const websiteRow: ReactNode = website ? <WebsiteLink href={website} label={displayHost(website)} className="textlink" rel={rel} profileId={profile.id} spotlight={spotlight} copy={spotlightCopy} /> : null;
   const contactCopy: ContactCopy = { ...pcopy.contact, close: pcopy.common.close, generic: pcopy.common.generic };
-  const contactDetails = { email: contacts?.email ?? null, phone: contacts?.phone ?? null, contactUrl: contacts?.contactUrl ?? null, bookingUrl: contacts?.bookingUrl ?? null };
+  const contactDetails = { email: contacts?.email ?? null, phone: contacts?.phone ?? null, contactUrl: contacts?.contactUrl ?? null, bookingUrl: contacts?.bookingUrl ?? null, linkRel: otherRel(UGC_REL) };
   const connectionsCopy: ConnectionsCopy = {
     ...pcopy.connections,
     close: pcopy.common.close,
@@ -245,23 +248,27 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   const logoSource = reframeSource(profile.id, { shown: profile.logoUrl, kept: media.logoSourceUrl, crop: media.logoCrop }, storedImagePath);
   const feedbackCopy = { ...pcopy.feedback, generic: pcopy.common.generic, signin: pcopy.common.signin, close: pcopy.common.close };
   const me = viewer.acting ? { name: viewer.acting.businessName, handle: viewer.acting.handle, logoUrl: viewer.acting.logoUrl } : null;
-  const showcaseMember = { id: profile.id, ...member, rp: mine.rp, href: here };
+  const showcaseMember = { id: profile.id, ...member, rp: mine.rp, href: here, offerRel: otherRel(OFFER_REL) };
   const showcaseItems = showcase.items.map((item) => ({ ...item }));
   const price = formatEuro(CLUB_PRODUCTS.showcase.cents, locale);
   // The rail's "Your reputation" is the acting profile's: the same card when the owner looks at that profile.
   const railHasReputation = owner && viewer.acting?.id === profile.id;
 
+  const plainCover = (
+    <>
+      <div className="cover-shape" />
+      <span className="cover-brand">{profile.businessName}</span>
+    </>
+  );
+  // At the top of the page, so never lazy; a website's own picture that does not load leaves the plain cover.
+  const coverPicture = media.coverUrl ? (
+    <CoverPicture key={media.coverUrl} className="member-cover-image" src={media.coverUrl} alt={format(pcopy.image.coverAlt, { name: profile.businessName })} fallback={plainCover} />
+  ) : (
+    plainCover
+  );
   const coverView = (
     <div className={`profile-cover cover${color}`}>
-      {media.coverUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element -- the member's uploaded cover in our image bucket.
-        <img className="member-cover-image" src={media.coverUrl} alt={format(pcopy.image.coverAlt, { name: profile.businessName })} />
-      ) : (
-        <>
-          <div className="cover-shape" />
-          <span className="cover-brand">{profile.businessName}</span>
-        </>
-      )}
+      {coverPicture}
     </div>
   );
   const postCard = (post: FeedPost) => (
@@ -350,7 +357,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           }}
           links={media.links}
           socials={media.socials}
-          pro={pro}
+          pro={pro.pro}
+          images={{ logoUrl: profile.logoUrl ?? null, coverUrl: media.coverUrl, logoSource, coverSource }}
           extra={DEC12_NETWORK_COPY[locale]}
           copy={{
             ...pcopy.edit,
@@ -371,15 +379,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
       ) : null}
       <div className="panel profile-header member-profile-header">
         <div className={`profile-cover cover${color}`}>
-          {media.coverUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element -- the member's uploaded cover in our image bucket.
-            <img className="member-cover-image" src={media.coverUrl} alt={format(pcopy.image.coverAlt, { name: profile.businessName })} />
-          ) : (
-            <>
-              <div className="cover-shape" />
-              <span className="cover-brand">{profile.businessName}</span>
-            </>
-          )}
+          {coverPicture}
           {owner ? <ImagePencil profileId={profile.id} kind="cover" hasImage={Boolean(media.coverUrl)} source={coverSource} preview={coverView} copy={{ ...imageCopy, pencil: pcopy.header.editCover }} /> : null}
         </div>
         <div className="profile-header-body">
@@ -423,7 +423,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           </div>
           <h1>
             {profile.businessName} <RankButton name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} total={mine.rp} locale={locale} copy={rankCopy} outline />{" "}
-            {owner && pro ? <span className="chip purple">{pcopy.header.pro}</span> : null}
+            {/* Paid only: the free 7-day reward keeps its benefits without the mark (16 Dec 2026). */}
+            {owner && pro.business ? <span className="chip purple">{pcopy.header.pro}</span> : null}
             {mine.verified ? (
               <span className="verified" title={engageCopy.verify.chipTitle}>
                 <Icon name="badge" />
@@ -518,12 +519,6 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           ))}
         </div>
       </div>
-      {/* Phones, visitors: the join card right under the profile card (Daniel's v3 design; the left column is hidden there). */}
-      {viewer.signedIn ? null : (
-        <div className="rgn-profile-join-mobile">
-          <JoinCard copy={DEC12_NETWORK_COPY[locale].join} next={here} titleId="rg-join-title-mobile" />
-        </div>
-      )}
       {owner && tab === "overview" && completion ? <CompletionPanel completion={completion} rewardEarned={rewardEarned} editHref={editHref} copy={pcopy.completion} /> : null}
       <div className="profile-grid member-profile-grid">
         <section className="stack">
@@ -558,7 +553,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                 {/* 12 Dec 2026: the page's name is the link, its short path beside it; a page on the profile's own website follows the website's dofollow state. */}
                 {media.links.map((link) => (
                   <div className="row between flexwrap rgn-profile-page-link" key={`${link.label}-${link.url}`} style={{ marginTop: 8 }}>
-                    <a className="textlink" href={link.url} target="_blank" rel={onWebsite(link.url, website) ? (rel ?? "noopener") : "nofollow ugc noopener"}>
+                    <a className="textlink" href={link.url} target="_blank" rel={onWebsite(link.url, website) ? (rel ?? "noopener") : otherRel(UGC_REL)}>
                       {link.label || displayHost(link.url)} <Icon name="external" className="sm" />
                     </a>
                     <span className="muted small">{shortLinkPath(link.url, website)}</span>
@@ -657,7 +652,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
         <aside className="rightcol">
           {/* The owner's own card is the rail's "Your reputation" already (network-frame.tsx RpSummaryCard): not twice (15 Dec 2026). */}
           {railHasReputation ? null : <ProfileRpSummary member={member} total={mine.rp} achievements={achievements} owner={owner} locale={locale} copy={pcopy.rp} engage={engageCopy} rankCopy={rankCopy} />}
-          <SocialCard profileId={profile.id} socials={media.socials} owner={owner} copy={{ ...pcopy.socials, close: pcopy.common.close, cancel: pcopy.common.cancel, generic: pcopy.common.generic }} />
+          <SocialCard profileId={profile.id} socials={media.socials} owner={owner} rel={otherRel(SOCIAL_REL)} copy={{ ...pcopy.socials, close: pcopy.common.close, cancel: pcopy.common.cancel, generic: pcopy.common.generic }} />
         </aside>
       </div>
     </NetworkShell>

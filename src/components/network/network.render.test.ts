@@ -7,6 +7,7 @@ import type { ClubCard, ClubProfilePage } from "@/lib/club/profiles";
 import type { ClubViewer } from "@/lib/club/viewer";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { NETWORK_COPY } from "@/lib/i18n/network";
+import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 
 /**
  * The Network's pages as each viewer sees them (design:
@@ -29,6 +30,12 @@ const data = vi.hoisted(() => ({
   sponsored: [] as unknown[],
   post: null as unknown,
   links: [] as { label: string; url: string }[],
+  // 16 Dec 2026: the rest of what a profile links to, and its Pro state (null: not Pro).
+  socials: {} as Record<string, string>,
+  contacts: null as unknown,
+  showcase: [] as unknown[],
+  pro: null as unknown,
+  editForm: null as unknown,
 }));
 
 vi.mock("next/link", async () => {
@@ -92,10 +99,13 @@ vi.mock("./pay/profile-extras", () => ({ ProfileExtras: () => null }));
 // The profile stream's actions and reads (lib/club/profile-rules.test.ts and club.test.ts test them): empty here.
 vi.mock("@/lib/club/profile-actions", () => ({}));
 vi.mock("@/lib/club/pay-actions", () => ({}));
-vi.mock("@/lib/club/profile-data", () => ({ profileMedia: async () => ({ coverUrl: null, socials: {}, links: data.links }), profileTotals: async () => new Map() }));
+vi.mock("@/lib/club/profile-data", () => ({ profileMedia: async () => ({ coverUrl: null, socials: data.socials, links: data.links }), profileTotals: async () => new Map() }));
 vi.mock("@/lib/club/feedback", () => ({ listFeedback: async () => [], feedbackCounts: async () => new Map() }));
-vi.mock("@/lib/club/showcase", () => ({ getContacts: async () => null, listShowcase: async () => [], showcaseActive: async () => false }));
-vi.mock("@/lib/club/pro", () => ({ proState: async () => ({ pro: false, source: null, until: null }) }));
+vi.mock("@/lib/club/showcase", () => ({ getContacts: async () => data.contacts, listShowcase: async () => data.showcase, showcaseActive: async () => data.showcase.length > 0 }));
+vi.mock("@/lib/club/pro", () => {
+  const NOT_PRO = { pro: false, source: null, until: null, business: false };
+  return { NOT_PRO, proState: async () => data.pro ?? NOT_PRO };
+});
 vi.mock("@/lib/club/completion", async () => {
   const { profileCompletion } = await import("@/lib/club/completion-rules");
   return {
@@ -103,6 +113,14 @@ vi.mock("@/lib/club/completion", async () => {
       profileCompletion({ businessName: "B", handle: "b", category: "C", country: "Italy", description: null, about: null, logoUrl: null, coverUrl: null, email: null, socials: null, websiteUrl: null, contactUrl: null }),
   };
 });
+// The Edit your profile pop-up opens in the browser only (the address's #edit-profile): what it is given is kept here.
+vi.mock("./profile-form", async (original) => ({
+  ...(await original<object>()),
+  EditProfileModal: (props: unknown) => {
+    data.editForm = props;
+    return null;
+  },
+}));
 vi.mock("@/lib/club/reputation", () => ({ earnedKeys: async () => new Set() }));
 vi.mock("@/lib/club/saves", () => ({ savedIds: async () => new Set() }));
 vi.mock("@/lib/club/pay-prices", () => ({ payMethodsFor: () => ({ card: false, paypal: false, credits: false }) }));
@@ -116,6 +134,7 @@ vi.mock("@/app/(marketing)/discover/[slug]/profile-view", () => ({
 import { ExplorePage } from "./explore-page";
 import { FeedPage } from "./feed-page";
 import { PostPage } from "./post-page";
+import { ProfileForm } from "./profile-form";
 import { ProfilePage } from "./profile-page";
 
 const VISITOR: ClubViewer = { signedIn: false, userId: null, profiles: [], acting: null, unread: 0 };
@@ -165,6 +184,11 @@ beforeEach(() => {
   data.admin = false;
   data.sponsored = [];
   data.post = null;
+  data.links = [];
+  data.socials = {};
+  data.contacts = null;
+  data.showcase = [];
+  data.pro = null;
 });
 
 describe("the feed", () => {
@@ -405,6 +429,80 @@ describe("a profile", () => {
     expect(html).toContain("/film-production</span>");
     expect(html).toMatch(/<a class="textlink" href="https:\/\/partner\.example\/about" target="_blank" rel="nofollow ugc noopener">Partner/);
     expect(html).toContain("partner.example/about</span>");
+  });
+
+  /** Every link of the page to another site: its address and its rel. */
+  const outside = (html: string) =>
+    Object.fromEntries([...html.matchAll(/<a [^>]*>/g)].map(([tag]) => [/href="(https?:[^"]*)"/.exec(tag)?.[1], /rel="([^"]*)"/.exec(tag)?.[1] ?? null] as const).filter(([href]) => href));
+  const everyLink = () => {
+    data.links = [{ label: "Partner", url: "https://partner.example/about" }];
+    data.socials = { linkedin: "https://www.linkedin.com/company/brightframe", youtube: "https://www.youtube.com/@brightframe" };
+    data.contacts = { email: null, phone: null, contactUrl: "https://contact.example/form", bookingUrl: "https://booking.example/slot" };
+    data.showcase = [{ position: 0, title: "Audit", description: null, url: "https://offer.example/audit", imageUrl: null, icon: "star" }];
+  };
+
+  it("follows every link of RepGet's own profile - social networks, pages, contact, offers (16 Dec 2026)", async () => {
+    everyLink();
+    data.profile = page({ team: true });
+    const links = outside(await render(ProfilePage({ locale: "en", handle: "biz-3" })));
+    for (const url of ["https://www.linkedin.com/company/brightframe", "https://www.youtube.com/@brightframe", "https://partner.example/about", "https://contact.example/form", "https://booking.example/slot", "https://offer.example/audit"]) {
+      expect(links[url], url).toBe("noopener");
+    }
+  });
+
+  it("keeps every other member's marks, also a member who named itself RepGet, and everyone's while Admin forces nofollow", async () => {
+    const usual = {
+      "https://www.linkedin.com/company/brightframe": "noopener noreferrer nofollow ugc",
+      "https://www.youtube.com/@brightframe": "noopener noreferrer nofollow ugc",
+      "https://partner.example/about": "nofollow ugc noopener",
+      "https://contact.example/form": "nofollow ugc noopener",
+      "https://booking.example/slot": "nofollow ugc noopener",
+      "https://offer.example/audit": "sponsored noopener",
+    };
+    everyLink();
+    data.profile = page({ team: false, businessName: "RepGet", dofollowSource: "plan" });
+    expect(outside(await render(ProfilePage({ locale: "en", handle: "biz-3" })))).toMatchObject(usual);
+    data.forced = true;
+    data.profile = page({ team: true });
+    expect(outside(await render(ProfilePage({ locale: "en", handle: "biz-3" })))).toMatchObject(usual);
+  });
+
+  it("opens its owner's whole form from Edit profile, the logo and cover included (16 Dec 2026)", async () => {
+    data.viewer = MEMBER;
+    data.profile = page({ id: OWNED.id, logoUrl: "https://cdn.example/logo.webp" });
+    data.editForm = null;
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    expect(html).toContain('<a class="btn" href="#edit-profile">');
+    const form = renderToStaticMarkup(createElement(ProfileForm, data.editForm as Parameters<typeof ProfileForm>[0]));
+    expect(form).toContain('<fieldset class="rgn-profile-images">');
+    expect(form).toContain('src="https://cdn.example/logo.webp"');
+    expect(form).toContain('<input id="f-name"');
+    data.viewer = VISITOR;
+    data.editForm = null;
+    expect(await render(ProfilePage({ locale: "en", handle: "biz-3" }))).not.toContain("#edit-profile");
+    expect(data.editForm).toBeNull();
+  });
+
+  it("shows no Pro mark for the free reward days, only for a paid Pro (16 Dec 2026)", async () => {
+    data.viewer = MEMBER;
+    data.profile = page({ id: OWNED.id });
+    const mark = `<span class="chip purple">${PROFILE_COPY.en.header.pro}</span>`;
+    data.pro = { pro: true, source: "membership", until: new Date(Date.now() + 86_400_000), business: false };
+    expect(await render(ProfilePage({ locale: "en", handle: "biz-3" }))).not.toContain(mark);
+    data.pro = { pro: true, source: "membership", until: new Date(Date.now() + 86_400_000), business: true };
+    expect(await render(ProfilePage({ locale: "en", handle: "biz-3" }))).toContain(mark);
+  });
+
+  it("has no join card under the profile on phones; a visitor still joins from the bottom bar (16 Dec 2026)", async () => {
+    data.profile = page();
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    expect(html).not.toContain("rgn-profile-join-mobile");
+    // The one left is the computer's left column.
+    expect(html.match(/class="rg-join"/g)).toHaveLength(1);
+    const bar = /<nav class="mobile-nav guest-mobile-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
+    expect(bar).toContain("Join free");
+    expect(bar).toContain("/sign-up?source=network");
+    expect(bar).toContain("Sign in");
   });
 
   it("is a 404 for a profile the Network no longer lists (its workspace has no one left)", async () => {

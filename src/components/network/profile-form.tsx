@@ -343,7 +343,8 @@ function subscribeHash(onChange: () => void) {
 /**
  * The design's "Edit your profile" modal (profileModal, "Update your public presence.") on the
  * owner's public profile: every Edit profile link there points to #edit-profile, which opens it in
- * place. The same form is also a page (/network/profile) for the menu and the dashboard.
+ * place, ready to edit - the logo and cover too (`images`, 16 Dec 2026: it only named the pencils).
+ * The same form is also a page (/network/profile) for the menu and the dashboard.
  */
 export function EditProfileModal({
   title,
