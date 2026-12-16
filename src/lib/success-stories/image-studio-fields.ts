@@ -1,4 +1,5 @@
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
+import type { CaseStudyReportNumbers } from "@/lib/marketing/case-study-image-studio";
 
 import type { CaseStudyCopyChanges } from "./image-studio-copy";
 
@@ -220,6 +221,8 @@ export type ImageStudioStory = {
   updates: MonthlyUpdate[];
   /** The page text changed in the admin (image-studio-copy.ts); none: the text written in code. */
   copy?: CaseStudyCopyChanges;
+  /** The latest search report's numbers (image-studio-report.ts); none: the ones written in code. */
+  report?: CaseStudyReportNumbers;
 };
 
 /** `lang="en"` for a text shown in English on a page in another language (its own language was left empty). */
