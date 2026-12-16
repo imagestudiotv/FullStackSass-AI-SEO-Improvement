@@ -6,6 +6,7 @@ import type { FeedPost } from "@/lib/club/feed";
 import type { ClubCard, ClubProfilePage } from "@/lib/club/profiles";
 import type { ClubViewer } from "@/lib/club/viewer";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
+import { NETWORK_MEET_COPY } from "@/lib/i18n/dec17-network-meet";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 
@@ -36,6 +37,7 @@ const data = vi.hoisted(() => ({
   showcase: [] as unknown[],
   pro: null as unknown,
   editForm: null as unknown,
+  connections: new Map<string, unknown>(),
 }));
 
 vi.mock("next/link", async () => {
@@ -81,6 +83,9 @@ vi.mock("@/lib/admin/guard", () => ({ isAdmin: async () => data.admin }));
 vi.mock("@/lib/admin/growth-club", () => ({}));
 // The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.
 vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null }));
+// Business connections (16 Dec 2026; lib/club/dec17-network.test.ts tests them).
+vi.mock("@/lib/club/business-connections", () => ({ connectionMarks: async () => data.connections }));
+vi.mock("@/lib/club/connection-actions", () => ({}));
 vi.mock("@/lib/club/rankings", () => ({ NO_SIDE_BOXES: { discover: [], top: [] }, loadSideBoxes: async () => ({ discover: [], top: [] }) }));
 vi.mock("@/lib/club/profiles", () => ({
   isMissingClubSchema: () => false,
@@ -190,6 +195,7 @@ beforeEach(() => {
   data.contacts = null;
   data.showcase = [];
   data.pro = null;
+  data.connections = new Map();
 });
 
 describe("the feed", () => {
@@ -346,8 +352,23 @@ describe("the directory", () => {
   it("labels Business (Network Pro) and Website profiles", async () => {
     data.directory = { total: 2, entries: [card(1, { pro: true }), card(2)] };
     const html = await render(ExplorePage({ locale: "en", search: {} }));
-    expect(html).toContain('<span class="chip neutral">Business</span>');
-    expect(html).toContain('<span class="chip neutral">Website</span>');
+    expect(html).toContain('<span class="n17-kind member">Business</span>');
+    expect(html).toContain('<span class="n17-kind">Website</span>');
+    // A website listing has no passport: its button says so.
+    expect(html).toMatch(/<a href="\/@biz-1" class="btn sm n17-dark">[^\n]{0,200}View profile/);
+    expect(html).toMatch(/<a href="\/@biz-2" class="btn sm">[^\n]{0,200}View listing/);
+  });
+
+  it("filters All / Network businesses / Website listings and keeps the filter, the category and the words together (16 Dec 2026 design)", async () => {
+    const html = await render(ExplorePage({ locale: "fr", search: { type: "web", q: "photo", category: "Studio" } }));
+    expect(html).toMatch(/<a href="\/fr\/network\/explore\?[^"]*type=web[^"]*" class="n17-filter" aria-current="true">/);
+    expect(html).toMatch(/<a href="\/fr\/network\/explore\?[^"]*type=business[^"]*" class="n17-filter">/);
+    expect(html.match(/aria-current="true"/g)).toHaveLength(1);
+    const form = /<form (?=[^>]*action="\/fr\/network\/explore")[^>]*class="n17-directory-search"[\s\S]*?<\/form>/.exec(html)?.[0] ?? "";
+    const sent = Object.fromEntries([...form.matchAll(/<input [^>]*>/g)].map(([tag]) => [/name="([^"]*)"/.exec(tag)?.[1], /value="([^"]*)"/.exec(tag)?.[1]]));
+    expect(sent).toEqual({ q: "photo", category: "Studio", type: "web" });
+    // An unknown type shows everybody.
+    expect(await render(ExplorePage({ locale: "en", search: { type: "nonsense" } }))).toContain('<a href="/network/explore" class="n17-filter" aria-current="true">');
   });
 
   it("lists the rows in the order given, dofollow without rel and nofollow otherwise", async () => {
@@ -357,7 +378,8 @@ describe("the directory", () => {
     expect(html).toContain('<a class="btn sm" href="https://biz1.com/" target="_blank" data-club-click="00000000-0000-4000-8000-000000000001">');
     expect(html).toContain('<a class="btn sm" href="https://biz2.com/" target="_blank" rel="nofollow ugc noopener" data-club-click="00000000-0000-4000-8000-000000000002">');
     expect(html).toContain('href="/@biz-1"');
-    expect(html).not.toContain('name="q"'); // no inline search form (design: the Search Network modal)
+    // The search box is back above the cards (16 Dec 2026 design), with the words it was asked for.
+    expect(html).toMatch(/<input (?=[^>]*type="search")(?=[^>]*name="q")[^>]*value="biz"/);
     expect(html).toContain("2</b> profiles found");
     expect(html).toContain("Results for");
   });
@@ -374,7 +396,7 @@ describe("the directory", () => {
     const html = await render(ExplorePage({ locale: "en", search: {} }));
     expect(html).toContain("New member of the Network.");
     expect(html).toContain("Worldwide");
-    expect(html).toContain('<span class="chip neutral">Website</span>');
+    expect(html).toContain('<span class="n17-kind">Website</span>');
     expect(html).toContain("profile-view-count");
     expect(html).toContain("profile-feedback-link");
     expect(html).toContain('title="Save profile"');
@@ -386,7 +408,7 @@ describe("the directory", () => {
     data.directory = { total: 1, entries: [card(1, { dofollowSource: "plan", dofollowUntil: null })] };
     const html = await render(ExplorePage({ locale: "de", search: {} }));
     expect(html).toContain('href="https://biz1.com/" target="_blank" rel="nofollow ugc noopener"');
-    expect(html).toContain(NETWORK_COPY.de.explore.title);
+    expect(html).toContain(`<h1>${NETWORK_MEET_COPY.de.explore.title}</h1>`);
   });
 });
 
@@ -418,6 +440,34 @@ describe("a profile", () => {
     // The badge's dofollow is a link spotlight (a sparkle mark).
     expect(html).toContain("link-spotlight");
     expect(html).toContain('class="spotlight-mini" title="Network badge link spotlight"');
+  });
+
+  it("wears the dark passport, with the way back, the download and Business in focus (16 Dec 2026 design)", async () => {
+    data.profile = page();
+    const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    expect(html).toContain('<a href="/network/explore" class="n17-profile-back">');
+    expect(html).toContain("member-profile-header n17-passport");
+    expect(html).toContain("RepGet Business Passport");
+    expect(html).toContain('title="Download business passport"');
+    expect(html).toContain("Business in focus");
+    // No products shown: "Discover what we do" goes to its About. A visitor's third card connects.
+    expect(html).toContain('href="/@biz-3#profile-about"');
+    expect(html).toContain('href="/@biz-3?tab=achievements"');
+    expect(html).toContain('id="connect"');
+    // Only on the Overview.
+    expect(await render(ProfilePage({ locale: "en", handle: "biz-3", tab: "achievements" }))).not.toContain("Business in focus");
+  });
+
+  it("lets a member answer a connection request in the focus section, and sends the owner to Meet Businesses", async () => {
+    data.viewer = MEMBER;
+    data.profile = page();
+    data.connections = new Map([[page().id, { id: "40000000-0000-4000-8000-000000000001", state: "received" }]]);
+    const copy = DEC17_NETWORK_COPY.en.connect;
+    expect(await render(ProfilePage({ locale: "en", handle: "biz-3" }))).toContain(copy.accept);
+    data.profile = page({ id: OWNED.id });
+    const own = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
+    expect(own).not.toContain('id="connect"');
+    expect(own).toContain('<a href="/network/meet" class="n17-focus-item">');
   });
 
   it("names each extra website page, with its short path; pages on the profile's site follow its link state (12 Dec 2026)", async () => {

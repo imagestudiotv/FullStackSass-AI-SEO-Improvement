@@ -103,6 +103,11 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | `email-copy.ts` | their words in six languages, merged into `LIFECYCLE_COPY` |
 | `hide-token.ts` | signed one-click "hide my profile" token (HMAC, purpose-prefixed, per workspace) |
 | `actions.ts` | `"use server"` actions the pages call (upvote, follow, post, report, message, edit, hide/show, hide-by-token) |
+| `business-connections.ts`, `connection-rules.ts`, `connection-actions.ts` | business connections: ask, accept, decline, end (16 Dec 2026, migration 0125) |
+| `meet.ts`, `meet-rules.ts`, `meet-actions.ts` | Meet Businesses: visible, listed businesses in an order that stays the same for a UTC day, 20 at a time, never the member's own |
+| `passport.ts` | `passportSvg`: the business passport a profile downloads (pure) |
+| `rankings.ts`, `weekly-picks.ts` | reputation earned this month or in all, the side boxes; Business of the week, chosen in Admin |
+| `network-screens.ts`, `screen-index.ts` | which of the redesign's screens are finished (menu, side boxes, sitemap), and when one may be indexed |
 | `viewer.ts` | the signed-in viewer's state for a page (`loadViewer`: owned profiles, acting profile, unread; `viewerMarks`: upvoted/following/own ids) |
 
 UI: `src/components/network/` - `network.css` (the design's CSS, generated and scoped under `.rgn`),
@@ -124,7 +129,8 @@ Public (marketing roots, all 6 languages, `force-dynamic`, nonce CSP via `src/pr
 | address | page | notes |
 | --- | --- | --- |
 | `/network`, `/<l>/network` | feed (the design's landing) | composer, posts, AdSense every 5 posts, right rail, left join panel for visitors |
-| `/network/explore`, `/<l>/network/explore` | directory | Image Studio pinned, then Business, then Website, each by reputation; `?q=` search, `?category=` filter; AdSense in-list; the "Invite a business" banner (`invite-banner.tsx`, `?invite=1` opens its dialog); an administrator's X per card |
+| `/network/explore`, `/<l>/network/explore` | directory | Image Studio pinned, then Business, then Website, each by reputation; `?q=` search, `?type=` (`business` / `web`) and `?category=` filters; AdSense in-list; an administrator's X per card; the cards are `directory-cards.tsx`, shared with the feed |
+| `/network/meet`, `/<l>/network/meet` | Meet Businesses | one business at a time (`meet-deck.tsx`): Previous, Message, Follow, Save, Skip, Next and the arrow keys; `?type=` as in the directory |
 | `/@<handle>`, `/<l>/@<handle>` | public profile | **rewrite** (next.config.ts `beforeFiles`) to `/network/u/<handle>` - `@` folders are parallel-route slots. Falls back to the old customer-story showcase when only a Customer Stories profile has that slug |
 | `/network/hide/<token>` | one-click hide page | GET shows a button (mail scanners must not hide anything); the POST hides every profile of the workspace |
 | `/network/signed-out?to=<page>` | route handler | a public Network page reached with a dead session cookie: clears the Better Auth cookies, sets `rgn_public` (60 s: the proxy does not rewrite meanwhile) and returns to the public page (`lib/club/member-view.ts`) |

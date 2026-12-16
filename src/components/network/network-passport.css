@@ -1,0 +1,81 @@
+/*
+ * The public profile since 16 Dec 2026: the dark "Business Passport" header
+ * (design #business-profile .profile-shell, its last styles) and "Business in
+ * focus". The header is dark in both modes. Its modals and menus open inside
+ * it, so only its own parts take the dark colours, never ".btn" in general.
+ */
+.rgn.rgn .n17-profile-back{display:inline-flex;align-items:center;gap:6px;margin:0 0 11px 2px;color:var(--muted);font-size:11px;font-weight:650}
+.rgn.rgn .n17-profile-back:hover{color:var(--n17-link)}
+.rgn.rgn .member-profile-header.n17-passport{background:#15181e;border-color:#292d35;border-radius:16px;box-shadow:0 5px 18px #11131815}
+.rgn.rgn .member-profile-header.n17-passport .profile-header-body{padding:0 25px;background:radial-gradient(ellipse at 100% 0%,#3b2921 0%,transparent 55%),#15181e;color:#f8fafc}
+.rgn.rgn .n17-passport .overlay,.rgn.rgn .n17-passport .popup{color:var(--ink)}
+.rgn.rgn .member-profile-header.n17-passport .avatar.xlarge{width:104px;height:104px;margin-top:-38px;border:6px solid #fff;border-radius:24px;box-shadow:0 4px 14px #00000012}
+.rgn.rgn .member-profile-header.n17-passport .avatar.xlarge.has-logo{background:#fff}
+.rgn.rgn .member-profile-header.n17-passport .modal .avatar.xlarge{margin-top:0;border:0}
+.rgn.rgn .member-profile-header.n17-passport .profile-actions>.btn,.rgn.rgn .member-profile-header.n17-passport .profile-actions>span>.btn,.rgn.rgn .member-profile-header.n17-passport .profile-actions>div>.btn{background:#23272e;border-color:#424750;color:#f5f6f8}
+.rgn.rgn .member-profile-header.n17-passport .profile-actions>.btn:hover,.rgn.rgn .member-profile-header.n17-passport .profile-actions>span>.btn:hover,.rgn.rgn .member-profile-header.n17-passport .profile-actions>div>.btn:hover{background:#353a43;border-color:#5a606a}
+.rgn.rgn .member-profile-header.n17-passport .profile-actions>.btn.primary{background:#ff8540;border-color:#ff8540;color:#15181e}
+.rgn.rgn .n17-passport-label{display:flex;align-items:center;gap:7px;margin:12px 0 7px;color:#ffad77;font-size:10px;font-weight:750;letter-spacing:1.6px;line-height:1.5;text-transform:uppercase}
+.rgn.rgn .n17-passport-label svg{width:14px;height:14px;flex:none;color:inherit}
+.rgn.rgn .member-profile-header.n17-passport h1{font-size:34px;line-height:1.18;letter-spacing:-1.3px;margin:15px 0 5px;color:#fff}
+.rgn.rgn .member-profile-header.n17-passport h1 .post-rank{color:#8491a1}
+.rgn.rgn .member-profile-header.n17-passport .profile-sub,
+.rgn.rgn .member-profile-header.n17-passport .profile-bio,
+.rgn.rgn .member-profile-header.n17-passport .rp-profile-level .rank-label,
+.rgn.rgn .member-profile-header.n17-passport .profile-statline,
+.rgn.rgn .member-profile-header.n17-passport .profile-stat-button,
+.rgn.rgn .member-profile-header.n17-passport .profile-metrics-line,
+.rgn.rgn .member-profile-header.n17-passport .profile-view-count,
+.rgn.rgn .member-profile-header.n17-passport .profile-feedback-link{color:#c3c9d2}
+.rgn.rgn .member-profile-header.n17-passport .profile-bio{max-width:680px;margin:15px 0;font-size:14px;line-height:1.65}
+.rgn.rgn .member-profile-header.n17-passport .profile-statline>span b,.rgn.rgn .member-profile-header.n17-passport .profile-stat-button b{color:#fff}
+.rgn.rgn .member-profile-header.n17-passport .profile-stat-button:hover,.rgn.rgn .member-profile-header.n17-passport .profile-feedback-link:hover{color:#ffad77}
+.rgn.rgn .member-profile-header.n17-passport .profile-statline{gap:14px 20px;margin:0;padding:12px 0 16px}
+.rgn.rgn .member-profile-header.n17-passport .profile-statline>.btn.primary{margin-left:auto;background:#ff8540;border-color:#ff8540;color:#15181e}
+.rgn.rgn .member-profile-header.n17-passport .profile-statline>.btn.primary:hover{background:#ff9a60;border-color:#ff9a60}
+.rgn.rgn .member-profile-header.n17-passport .profile-metrics-line{margin:0;padding:14px 0;border-top:1px solid #353941}
+.rgn.rgn .member-profile-header.n17-passport .profile-metrics-line .profile-upvote{background:#23272e;border-color:#424750;color:#f5f6f8}
+.rgn.rgn .member-profile-header.n17-passport .profile-metrics-line .profile-upvote:hover:not(:disabled),.rgn.rgn .member-profile-header.n17-passport .profile-metrics-line .profile-upvote.active{background:#3a2b22;border-color:#ff8540;color:#ffad77}
+.rgn.rgn .member-profile-header.n17-passport>.tabs{gap:24px;padding:3px 25px 0;background:#15181e;border-top:1px solid #353941}
+.rgn.rgn .member-profile-header.n17-passport>.tabs a{padding:14px 0 15px;color:#c3c9d2}
+.rgn.rgn .member-profile-header.n17-passport>.tabs a:hover,.rgn.rgn .member-profile-header.n17-passport>.tabs a.active{color:#ffad77}
+.rgn.rgn .member-profile-header.n17-passport>.tabs a.active{font-weight:750}
+.rgn.rgn .member-profile-header.n17-passport>.tabs a.active::after{background:#ff8540}
+.rgn.rgn .member-profile-header.n17-passport>.tabs a:focus-visible{outline:2px solid #ff8540;outline-offset:-2px}
+.rgn.rgn .member-profile-header.n17-passport>.tabs .profile-tab-count{background:#353a43;color:#f5f6f8}
+
+.rgn.rgn .n17-focus{padding:18px 19px}
+.rgn.rgn .n17-focus-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:13px}
+.rgn.rgn .n17-focus-head h2{font-size:17px;letter-spacing:-.4px;margin:0 0 2px}
+.rgn.rgn .n17-focus-head p{font-size:11px;color:var(--muted)}
+.rgn.rgn .n17-focus-head svg{width:17px;height:17px;flex:none}
+.rgn.rgn .n17-focus-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.rgn.rgn .n17-focus-item{display:flex;flex-direction:column;align-items:flex-start;gap:7px;min-width:0;padding:12px;border:1px solid var(--n17-line);border-radius:10px;background:var(--n17-soft);text-align:left;transition:background .15s,border-color .15s}
+.rgn.rgn .n17-focus-item:hover{background:var(--tint);border-color:#f3c7ac}
+:root.dark .rgn.rgn .n17-focus-item:hover{border-color:#8a5a3c}
+.rgn.rgn .n17-focus-item>.icon{width:20px;height:20px;color:var(--n17-link)}
+.rgn.rgn .n17-focus-item strong{font-size:12px;line-height:1.35}
+.rgn.rgn .n17-focus-item small{font-size:11px;line-height:1.4;color:var(--muted)}
+.rgn.rgn .n17-focus-link{display:inline-flex;align-items:center;gap:5px;margin-top:auto;padding:0;border:0;background:none;color:var(--n17-link);font-size:11px;font-weight:750;line-height:1.5;text-align:left}
+.rgn.rgn button.n17-focus-link:hover{text-decoration:underline}
+.rgn.rgn button.n17-focus-link.on{color:var(--green)}
+@media(max-width:680px){
+.rgn.rgn .member-profile-header.n17-passport .profile-header-body{padding:0 15px}
+.rgn.rgn .member-profile-header.n17-passport .profile-topline{flex-wrap:wrap;gap:0;min-height:0}
+.rgn.rgn .member-profile-header.n17-passport .avatar.xlarge{width:76px;height:76px;margin-top:-22px;border-width:4px;border-radius:17px}
+.rgn.rgn .member-profile-header.n17-passport .profile-actions{flex-wrap:wrap;width:100%;max-width:100%;justify-content:flex-start;gap:5px;margin-top:7px}
+.rgn.rgn .member-profile-header.n17-passport .profile-actions .btn{gap:5px;min-width:0;min-height:31px;padding:6px 8px;font-size:11px}
+.rgn.rgn .member-profile-header.n17-passport .profile-actions .btn svg{width:14px;height:14px}
+.rgn.rgn .member-profile-header.n17-passport .profile-actions .profile-copy-btn{display:inline-flex}
+.rgn.rgn .member-profile-header.n17-passport h1{font-size:28px}
+.rgn.rgn .member-profile-header.n17-passport .profile-statline{gap:9px 12px}
+.rgn.rgn .member-profile-header.n17-passport .profile-statline>.btn.primary{margin-left:0}
+.rgn.rgn .member-profile-header.n17-passport>.tabs{gap:17px;padding:3px 15px 0}
+.rgn.rgn .n17-focus{padding:14px}
+.rgn.rgn .n17-focus-grid{grid-template-columns:1fr}
+.rgn.rgn .n17-focus-item{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:4px 9px}
+.rgn.rgn .n17-focus-item small{grid-column:2}
+.rgn.rgn .n17-focus-item>.n17-focus-link,.rgn.rgn .n17-focus-item>.n17-connect-answer{grid-column:3;grid-row:1/3;align-self:center;margin-top:0}
+}
+@media(max-width:355px){.rgn.rgn .n17-focus-item{grid-template-columns:20px minmax(0,1fr)}.rgn.rgn .n17-focus-item>.n17-focus-link,.rgn.rgn .n17-focus-item>.n17-connect-answer{grid-column:2;grid-row:auto}}
+@media(prefers-reduced-motion:reduce){.rgn.rgn .n17-focus-item{transition:none}}

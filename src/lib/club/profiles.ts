@@ -13,6 +13,7 @@ import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWeb
 import type { DofollowSource } from "./links";
 import { listedProfileSql } from "./listing";
 import { businessProfileSql } from "./pro";
+import type { ListingType } from "./profile-look";
 import { cleanProfileLinks, cleanSocials, parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
 /**
@@ -378,7 +379,7 @@ function directoryOrder(): SQL[] {
   return [pinned, sql`case when ${businessProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
 }
 
-export type DirectoryQuery = { q?: string; category?: string; limit: number; offset?: number };
+export type DirectoryQuery = { q?: string; category?: string; type?: ListingType; limit: number; offset?: number };
 
 /** Visible profiles in the directory's order, filtered by a search and a category; with the total matching. */
 export async function listDirectory(query: DirectoryQuery, executor: Executor = db): Promise<{ total: number; entries: ClubCard[] }> {
@@ -403,6 +404,8 @@ export async function listDirectory(query: DirectoryQuery, executor: Executor = 
     );
   }
   if (query.category) conditions.push(eq(clubProfiles.category, query.category));
+  if (query.type === "business") conditions.push(businessProfileSql);
+  if (query.type === "web") conditions.push(sql`not ${businessProfileSql}`);
   const where = and(...conditions);
   const [countRow] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubProfiles).where(where);
   const rows = await executor

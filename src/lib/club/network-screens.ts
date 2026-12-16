@@ -8,7 +8,7 @@
  * same line.
  */
 export const NETWORK_SCREENS = {
-  meet: false,
+  meet: true,
   opportunities: false,
   search: false,
   rankings: false,
