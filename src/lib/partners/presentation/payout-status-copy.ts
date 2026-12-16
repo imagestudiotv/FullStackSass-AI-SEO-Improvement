@@ -30,8 +30,9 @@ export type PayoutStatusCopy = {
   paidDefinition: { credits: string; cash: string };
   /** The payouts page. */
   payouts: { introCredits: string; introCash: string; sent: string; received: string; viaPayPal: string; viaCredits: string };
-  /** /partners metadata and the address check while partners are paid in credits. */
+  /** /partners metadata while partners are paid in credits. */
   creditsMetaDescription: string;
+  /** The address check, promising no money: in credits, and while cash payouts cannot run yet. */
   creditsVerifyBody: string;
   /** Stripe refused to make an account (its own rules for the country or the platform). */
   setupRefused: string;

@@ -61,7 +61,7 @@ import type { FootagePicker } from "./footage/scene-picks-io";
 import { POV_OFFER_SPARE } from "./strategy/pov";
 import { maxTokensFor } from "./strategy/prompt";
 import { contentHash, reviewBlocksAutoPublish } from "./review";
-import { readVideoSettings } from "./settings";
+import { readVideoSettings, savePinBoard } from "./settings";
 
 let test: TestDb;
 beforeAll(async () => {
@@ -510,6 +510,24 @@ describe("settings", () => {
     await saveVideoSettingsAction(websiteId, { viralMix: 100, humor: "bold", requireFactReview: false, platforms: ["instagram"], publishMode: "manual", frequency: null });
     const reset = await resetVideoSettingsAction(websiteId);
     expect(reset).toMatchObject({ ok: true, data: { viralMix: 40, humor: "light", requireFactReview: true, platforms: ["instagram"], publishMode: "manual", frequency: null } });
+  });
+
+  it("keep the networks ticked for slides and the board typed by hand, each saved without touching the other (2026-12-16)", async () => {
+    const { websiteId } = await site();
+    const before = await readVideoSettings(websiteId);
+    expect(before).toMatchObject({ slidePlatforms: [], pinBoard: null });
+    // Before any settings were saved, the board alone changes nothing else.
+    expect(await savePinBoard(websiteId, " Wedding  ideas ")).toBe("Wedding ideas");
+    expect(await readVideoSettings(websiteId)).toEqual({ ...before, pinBoard: "Wedding ideas" });
+    expect(await saveVideoSettingsAction(websiteId, { platforms: ["instagram"], slidePlatforms: ["threads", "linkedin"] })).toEqual({ ok: true, data: null });
+    expect(await readVideoSettings(websiteId)).toMatchObject({ platforms: ["instagram"], slidePlatforms: ["threads", "linkedin"], pinBoard: "Wedding ideas" });
+    await savePinBoard(websiteId, "Portraits");
+    await resetVideoSettingsAction(websiteId);
+    expect(await readVideoSettings(websiteId)).toMatchObject({ platforms: ["instagram"], slidePlatforms: ["threads", "linkedin"], pinBoard: "Portraits" });
+    expect(await savePinBoard(websiteId, "")).toBeNull();
+    for (const wrong of ["tiktok", "instagram", "nowhere"]) {
+      expect(await saveVideoSettingsAction(websiteId, { slidePlatforms: [wrong] })).toEqual({ ok: false, error: "bad_settings", field: "slidePlatforms" });
+    }
   });
 
   it("keep audience, language and tone in the profile and Brand Voice", async () => {

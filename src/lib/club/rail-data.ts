@@ -17,7 +17,7 @@ import { profileLinkFollowed, type DofollowSource } from "./links";
 import { listedProfileSql } from "./listing";
 import { allPayMethods, type PayMethods } from "./pay-prices";
 import { card, cardColumns, isMissingClubSchema, type ClubCard } from "./profiles";
-import { proState } from "./pro";
+import { NOT_PRO, proState } from "./pro";
 import { referralCounts } from "./referrals";
 import { brandRankingRows, proPanelState, type ProPanelState, type RankedBrand } from "./shell-rules";
 import { isProfileVerified } from "./verification";
@@ -128,7 +128,7 @@ export async function loadMemberRail(viewer: ClubViewer, now: Date = new Date())
     tolerant("reputation", () => profileStats(id), null),
     tolerant("ranking", () => brandRanking(id), [] as MemberRail["ranking"]),
     tolerant("referrals", () => referralCounts(id), { validated: 0, pending: 0 }),
-    tolerant("pro", () => proState(id, db, now), { pro: false, source: null, until: null } as Awaited<ReturnType<typeof proState>>),
+    tolerant("pro", () => proState(id, db, now), NOT_PRO),
     tolerant("membership", () => currentMembership(id, "pro"), null),
   ]);
   const methods = allPayMethods();

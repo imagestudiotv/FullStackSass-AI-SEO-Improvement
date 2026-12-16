@@ -1,21 +1,24 @@
 import "server-only";
 
-import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, inArray, isNull, like, or, sql } from "drizzle-orm";
 
-import { customerTitleSql, heldFromCustomerSql } from "@/lib/articles/review";
+import { customerTitleSql, heldFromCustomerSql, liveOnSiteSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
-import { articles, emailPreferences, member, notifications, user, websites } from "@/lib/db/schema";
+import { articles, emailPreferences, lifecycleEmails, member, notifications, user, websites } from "@/lib/db/schema";
 import { sendLifecycleEmail, type LifecycleOutcome } from "@/lib/email/lifecycle";
 import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { DEFAULT_LOCALE, isLocale, type Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
-import { checkSites, type LiveSite } from "@/lib/indexing/live-check";
+import { checkSites, deliveredPostIdSql, type LiveSite } from "@/lib/indexing/live-check";
 import { notify } from "@/lib/notifications/create";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
 import {
   liveCheckDue,
+  lockedBellDue,
   lockedEmailDue,
   lockedSince,
+  remindFrom,
   SLOW_CHECK_DAYS,
   utcDay,
   waitingStepDue,
@@ -36,11 +39,20 @@ import { lockedTopicCount, nextLockedTopic, readFreeFlow, type FreeFlowSnapshot 
  *     live, the flow moves on by itself: the next article the day after.
  *  2. "READY TO PUBLISH" REMINDERS while an article waits: an email and a bell
  *     on days 0, 1, 3 and 7 (essential: nothing more is written until it is
- *     live). Deduplicated per article and day. The first article's day 0 has
- *     its own email already (first_article_ready), so only its bell.
- *  3. AFTER THE THIRD ARTICLE: a bell a day, "Tomorrow's article: <title>.
- *     Unlock to publish", and an email every 3 days for 14 days, then weekly
- *     (tips: the unsubscribe and email preferences apply).
+ *     live), counted from the day the customer can publish it (remindFrom:
+ *     the RepGet team's approval), not from the writing. About ONE article,
+ *     the oldest, even for a website that had two waiting before the switch.
+ *     Deduplicated per article and day. The first article's day 0 has its own
+ *     email already (first_article_ready), so only its bell.
+ *  3. AFTER THE THIRD ARTICLE: a bell a day for 30 days, then weekly to day
+ *     84, "Tomorrow's article: <title>. Unlock to publish", a different topic
+ *     each day; and an email every 3 days for 14 days, then weekly (tips: the
+ *     unsubscribe and email preferences apply).
+ *
+ * AT MOST ONE OF THESE EMAILS PER WEBSITE AND UTC DAY, "ready" before
+ * "unlock" (one held back goes the next day), and one unread bell of each
+ * kind at a time: an unread one is brought up to date instead of a second
+ * being added.
  *
  * Emails go through sendLifecycleEmail, so the lifecycle kill switch (Admin
  * -> Emails) still decides whether any is sent.
@@ -96,14 +108,70 @@ async function belled(organizationId: string, type: "free_flow.article_waiting" 
   return Boolean(row);
 }
 
+/**
+ * Rings one of the flow's bells: the unread one of the same kind about the
+ * same website is brought up to date and back to the top, so a customer who
+ * was away finds one line and not a month of them. `about` is the href's
+ * beginning that tells this website's bells from another's.
+ */
+async function ring(bell: { organizationId: string; type: "free_flow.article_waiting" | "free_flow.unlock_next"; title: string; body: string; href: string }, about: string): Promise<boolean> {
+  const [unread] = await db
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.organizationId, bell.organizationId),
+        eq(notifications.type, bell.type),
+        isNull(notifications.readAt),
+        like(notifications.href, `${about}%`),
+      ),
+    )
+    .orderBy(desc(notifications.createdAt))
+    .limit(1);
+  if (unread) {
+    // Read in the meantime: nothing is changed, and a new one is added below.
+    const updated = await db
+      .update(notifications)
+      .set({ title: bell.title, body: bell.body, href: bell.href, createdAt: new Date() })
+      .where(and(eq(notifications.id, unread.id), isNull(notifications.readAt)))
+      .returning({ id: notifications.id });
+    if (updated.length > 0) return true;
+  }
+  return notify(bell);
+}
+
+/**
+ * One of the website's emails about its free articles already went today
+ * (UTC), the "first article is ready" one included: the next waits for
+ * tomorrow. A failed one does not count, so it is tried again.
+ */
+async function emailedToday(site: FreeFlowSite, snapshot: FreeFlowSnapshot, now: Date): Promise<boolean> {
+  const about = [like(lifecycleEmails.dedupeKey, `${site.websiteId}%`), ...snapshot.articles.map((article) => like(lifecycleEmails.dedupeKey, `${article.id}:%`))];
+  const [row] = await db
+    .select({ id: lifecycleEmails.id })
+    .from(lifecycleEmails)
+    .where(
+      and(
+        eq(lifecycleEmails.scope, `org:${site.organizationId}`),
+        inArray(lifecycleEmails.kind, ["free_flow_ready", "free_flow_unlock", "first_article_ready"]),
+        inArray(lifecycleEmails.status, ["sent", "sending"]),
+        gte(lifecycleEmails.updatedAt, utcDay(now)),
+        or(...about),
+      ),
+    )
+    .limit(1);
+  return Boolean(row);
+}
+
 const bare = (domain: string) => domain.replace(/^www\./i, "");
 
 /** The articles of a snapshot the live check should look for in this run. */
 export function articlesToCheck(snapshot: FreeFlowSnapshot, now: Date): string[] {
   return snapshot.articles
-    .filter((article) => !article.live && !article.held && now.getTime() - article.createdAt.getTime() <= SLOW_CHECK_DAYS * 86_400_000)
-    .filter((article) => liveCheckDue(article.createdAt, now))
-    .map((article) => article.id);
+    .filter((article) => !article.live && !article.held)
+    .map((article) => ({ id: article.id, since: remindFrom(article, snapshot.articles, snapshot.startedAt) }))
+    .filter(({ since }) => now.getTime() - since.getTime() <= SLOW_CHECK_DAYS * 86_400_000 && liveCheckDue(since, now))
+    .map(({ id }) => id);
 }
 
 /** The live check's view of these articles (title as the customer reads it, slug, any known address). */
@@ -115,6 +183,7 @@ async function liveSiteFor(site: FreeFlowSite, articleIds: string[]): Promise<Li
       slug: sql<string | null>`(case when ${heldFromCustomerSql} then ${articles.approvedRevision} ->> 'slug' else ${articles.slug} end)`,
       publishedUrl: articles.publishedUrl,
       createdAt: articles.createdAt,
+      postId: deliveredPostIdSql,
     })
     .from(articles)
     .where(inArray(articles.id, articleIds));
@@ -123,7 +192,7 @@ async function liveSiteFor(site: FreeFlowSite, articleIds: string[]): Promise<Li
     url: site.url,
     domain: site.domain,
     sitemapUrl: site.sitemapUrl,
-    articles: rows.map((row) => ({ id: row.id, title: row.title, slug: row.slug, publishedUrl: row.publishedUrl, createdAt: row.createdAt.toISOString() })),
+    articles: rows.map((row) => ({ id: row.id, title: row.title, slug: row.slug, publishedUrl: row.publishedUrl, createdAt: row.createdAt.toISOString(), postId: row.postId })),
   };
 }
 
@@ -156,56 +225,48 @@ export async function runFreeFlowSite(site: FreeFlowSite, now: Date = new Date()
 
     const locale = await ownerLocale(site.organizationId);
     const t = DEC12_S2_COPY[locale].bell;
+    const { state, startedAt } = snapshot;
+    // One email a day for the website: whatever is due after it waits for tomorrow's run.
+    let mayEmail = !(await emailedToday(site, snapshot, now));
     const sent = (result: LifecycleOutcome) => {
-      if (result.status === "sent") outcome.emails += 1;
+      if (result.status !== "sent") return;
+      outcome.emails += 1;
+      mayEmail = false;
     };
 
-    // 2. An article waits: its reminders.
+    // 2. An article waits: its reminders. The oldest one only, the one the page and the dashboard name too.
     const firstId = snapshot.articles[0]?.id;
-    for (const article of snapshot.articles) {
-      if (article.live || article.held) continue;
-      const step = waitingStepDue(article.createdAt, now);
-      if (step === null) continue;
-      const path = `/websites/${site.websiteId}/articles/${article.id}`;
-      const href = `${path}?reminder=${step}`;
-      if (!(await belled(site.organizationId, "free_flow.article_waiting", href, article.createdAt))) {
-        if (
-          await notify({
-            organizationId: site.organizationId,
-            type: "free_flow.article_waiting",
-            title: format(t.waitingTitle, { title: article.title }),
-            body: t.waitingBody,
-            href,
-          })
-        )
-          outcome.bells += 1;
+    const article = state.kind === "used_up" ? state.waiting : state.kind === "waiting" ? state.article : null;
+    const readySince = article ? remindFrom(article, snapshot.articles, startedAt) : null;
+    const step = readySince ? waitingStepDue(readySince, now) : null;
+    if (article && readySince && step !== null) {
+      // The last free article: what comes after it needs a plan, so no "next free article" is promised.
+      const last = state.kind === "used_up";
+      const about = `/websites/${site.websiteId}/articles/`;
+      const href = `${about}${article.id}?reminder=${step}`;
+      if (!(await belled(site.organizationId, "free_flow.article_waiting", href, readySince))) {
+        const title = format(t.waitingTitle, { title: article.title });
+        const body = last ? DEC16_FREE_FLOW[locale].bellWaitingLast : t.waitingBody;
+        if (await ring({ organizationId: site.organizationId, type: "free_flow.article_waiting", title, body, href }, about)) outcome.bells += 1;
       }
       // The first article's day 0 is first_article_ready's (lib/email/lifecycle-triggers.ts).
-      if (step === 0 && article.id === firstId) continue;
-      sent(await emailReady(site, article, step));
+      if (mayEmail && !(step === 0 && article.id === firstId)) sent(await emailReady(site, article, step, last));
     }
 
-    // 3. The free articles are used: tomorrow's locked article.
-    const since = lockedSince(snapshot.state);
+    // 3. The free articles are used: tomorrow's locked article, another one each day.
+    const since = lockedSince(state, snapshot.articles, startedAt);
     if (since && since.getTime() <= now.getTime()) {
-      const topic = await nextLockedTopic(site.websiteId, snapshot.state.written);
+      const topic = await nextLockedTopic(site.websiteId, state.written, since, now);
       if (topic) {
-        const href = `/billing?site=${encodeURIComponent(site.websiteId)}#plan`;
-        if (!(await belled(site.organizationId, "free_flow.unlock_next", href, utcDay(now)))) {
-          if (
-            await notify({
-              organizationId: site.organizationId,
-              type: "free_flow.unlock_next",
-              title: format(t.lockedTitle, { title: topic.title }),
-              body: t.lockedBody,
-              href,
-            })
-          )
-            outcome.bells += 1;
+        const about = `/billing?site=${encodeURIComponent(site.websiteId)}#`;
+        const href = `${about}plan`;
+        if (lockedBellDue(since, now) && !(await belled(site.organizationId, "free_flow.unlock_next", href, utcDay(now)))) {
+          const bell = { organizationId: site.organizationId, type: "free_flow.unlock_next" as const, title: format(t.lockedTitle, { title: topic.title }), body: t.lockedBody, href };
+          if (await ring(bell, about)) outcome.bells += 1;
         }
-        const number = lockedEmailDue(since, now);
+        const number = mayEmail ? lockedEmailDue(since, now) : null;
         if (number !== null) {
-          const more = Math.max(0, (await lockedTopicCount(site.websiteId, snapshot.state.written)) - 1);
+          const more = Math.max(0, (await lockedTopicCount(site.websiteId, state.written)) - 1);
           sent(
             await sendLifecycleEmail({
               organizationId: site.organizationId,
@@ -224,7 +285,7 @@ export async function runFreeFlowSite(site: FreeFlowSite, now: Date = new Date()
 }
 
 /** The "ready to publish" email of one step, once per article and step; checked again at send time. */
-async function emailReady(site: FreeFlowSite, article: { id: string; title: string }, step: WaitingStep): Promise<LifecycleOutcome> {
+async function emailReady(site: FreeFlowSite, article: { id: string; title: string }, step: WaitingStep, last: boolean): Promise<LifecycleOutcome> {
   return sendLifecycleEmail({
     organizationId: site.organizationId,
     kind: "free_flow_ready",
@@ -232,12 +293,12 @@ async function emailReady(site: FreeFlowSite, article: { id: string; title: stri
     build: async () => {
       // Published in the meantime (or deleted): nothing to remind.
       const [row] = await db
-        .select({ live: sql<boolean>`(${articles.status} = 'published' or (${articles.publishedUrl} is not null and ${articles.firstLiveAt} is not null))` })
+        .select({ live: liveOnSiteSql })
         .from(articles)
         .where(eq(articles.id, article.id))
         .limit(1);
       if (!row || row.live) return null;
-      return { kind: "free_flow_ready", websiteId: site.websiteId, articleId: article.id, domain: bare(site.domain), title: article.title, step };
+      return { kind: "free_flow_ready", websiteId: site.websiteId, articleId: article.id, domain: bare(site.domain), title: article.title, step, last };
     },
   });
 }

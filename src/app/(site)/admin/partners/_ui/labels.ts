@@ -87,4 +87,11 @@ export const BLOCKER_LABEL: Record<string, string> = {
   payout_hold: "Payouts held",
   partner_suspended: "Partner suspended",
   onboarding_incomplete: "Stripe account not ready",
+  paypal_not_verified: "PayPal address not confirmed",
+  paypal_payouts_off: "PayPal payouts are off",
+  fee_policy_undecided: "PayPal fee policy not set",
+  partner_fee_not_built: "PayPal fee policy not supported",
+  country_not_supported: "Country not covered by PayPal payouts",
+  paypal_not_configured: "PayPal is not configured",
+  paypal_wrong_environment: "PayPal is in the other mode (test or live)",
 };

@@ -4,14 +4,13 @@ import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { siteScope } from "@/lib/articles/link-guard";
-import { customerTitleSql, heldFromCustomerSql } from "@/lib/articles/review";
+import { customerTitleSql, heldFromCustomerSql, takenOfflineSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
-import { inFreeFlow } from "@/lib/plans/free-flow-server";
 import { articles } from "@/lib/db/schema";
 import { WebsiteNotFoundError } from "@/lib/tenant";
 import { requireEditor } from "@/lib/websites/require-editor";
 
-import { articleHeadings, confirmLive, LIVE_CHECK_STATUSES, markLive } from "./live-check";
+import { articleHeadings, confirmLive, deliveredPostIdSql, LIVE_CHECK_STATUSES, markLive } from "./live-check";
 import { fingerprint } from "./live-discovery";
 import type { LiveLinkError } from "./live-link-errors";
 import { sendsToGoogle } from "./run";
@@ -22,7 +21,8 @@ import { sendsToGoogle } from "./run";
  * WordPress after a draft delivery, or on a site that is not connected. The
  * address must be on the website's own host (or its www twin); the page is
  * fetched (SSRF-safe, within the site only) and must be the article - its
- * title or its headings - and not a preview or noindex page. Then the
+ * title, its headings, its opening paragraphs, or the WordPress post it was
+ * delivered as - and not a preview or noindex page. Then the
  * article is live from now: the indexing job sends it to Google when the
  * website's plan (or the administrators' switch) allows.
  *
@@ -60,6 +60,8 @@ export async function confirmPublishedLink(
       id: articles.id,
       status: articles.status,
       firstLiveAt: articles.firstLiveAt,
+      takenOffline: takenOfflineSql,
+      postId: deliveredPostIdSql,
       title: sql<string>`${customerTitleSql}`,
       body: sql<string | null>`(case when ${heldFromCustomerSql} then ${articles.approvedRevision} ->> 'bodyHtml' else ${articles.bodyHtml} end)`,
       held: heldFromCustomerSql,
@@ -68,14 +70,15 @@ export async function confirmPublishedLink(
     .where(and(eq(articles.id, articleId), eq(articles.websiteId, site.id)))
     .limit(1);
   if (!article || (article.held && article.body === null)) return { ok: false, error: "not_found" };
-  if (article.firstLiveAt) return { ok: false, error: "already_live" };
+  if (article.firstLiveAt && !article.takenOffline) return { ok: false, error: "already_live" };
   if (!LIVE_CHECK_STATUSES.includes(article.status) || article.body === null) return { ok: false, error: "not_ready" };
 
   const verdict = await confirmLive(url.toString(), siteScope({ url: site.url, domain: site.domain }), {
     title: article.title,
     headings: articleHeadings(article.body),
-    // Its opening paragraphs too, in the Free 3-article flow (its Admin switch): a page that renamed the title and headings is still found (live-discovery.ts).
-    ...((await inFreeFlow(site.id)) ? { fingerprint: fingerprint(article.body) } : {}),
+    // Its opening paragraphs too: a page that renamed the title and headings is still found (live-discovery.ts).
+    fingerprint: fingerprint(article.body),
+    postId: article.postId,
   });
   if (verdict.status !== "live") return { ok: false, error: verdict.status };
 

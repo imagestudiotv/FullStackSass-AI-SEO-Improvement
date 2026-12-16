@@ -56,6 +56,12 @@ describe("planPublishing", () => {
     expect(planPublishing({ ...BASE, facts: { ...FACTS, destination: { kind: "none" } } })).toEqual({ mode: "connect" });
   });
 
+  it("a page its owner made themselves: nothing to send, whatever the connection", () => {
+    for (const destination of [FACTS.destination, { kind: "plugin" as const }, { kind: "none" as const }]) {
+      expect(planPublishing({ ...BASE, publishedUrl: "https://example.com/mine/", facts: { ...FACTS, destination, liveOnSite: true, ownPage: true } })).toEqual({ mode: "ownPage" });
+    }
+  });
+
   it("follows the WordPress plugin: waiting for it, or already created by it (which it cannot update)", () => {
     const plugin = { ...FACTS, destination: { kind: "plugin" as const } };
     expect(planPublishing({ ...BASE, facts: plugin, publishRequested: "draft" })).toEqual({ mode: "pluginWaiting", as: "draft" });

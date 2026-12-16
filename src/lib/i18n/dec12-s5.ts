@@ -61,7 +61,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     },
     board: {
       label: "Board",
-      help: "Your Pins go to this board. RepGet remembers it for the next Pin.",
+      help: "Every Pin RepGet posts goes to this board, until you choose another one.",
       loading: "Loading your boards…",
       none: "No boards found. Create one on Pinterest, then open this window again.",
       saved: "Board saved",
@@ -80,7 +80,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       bluesky: "Bluesky takes 4 pictures a post. Slides 1–4 go in the post; add slides 5–{count} yourself in a reply.",
       threads: "Threads takes up to 10 pictures in one post.",
       linkedin: "LinkedIn shows the slides as one post with several pictures (up to 10).",
-      youtube: "YouTube gets the slides as a slideshow Short.",
+      youtube: "YouTube takes no picture posts from apps, so it gets the slides as a short slideshow video.",
     },
     failed: "This did not work. Try again.",
     errors: {
@@ -105,7 +105,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     },
     board: {
       label: "Tablero",
-      help: "Tus Pines se publican en este tablero. RepGet lo recuerda para el próximo Pin.",
+      help: "Todos los Pines que publica RepGet van a este tablero, hasta que elijas otro.",
       loading: "Cargando tus tableros…",
       none: "No se encontraron tableros. Crea uno en Pinterest y vuelve a abrir esta ventana.",
       saved: "Tablero guardado",
@@ -124,7 +124,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       bluesky: "Bluesky admite 4 imágenes por publicación. Las diapositivas 1–4 van en la publicación; añade tú las diapositivas 5–{count} en una respuesta.",
       threads: "Threads admite hasta 10 imágenes en una publicación.",
       linkedin: "LinkedIn muestra las diapositivas como una publicación con varias imágenes (hasta 10).",
-      youtube: "YouTube recibe las diapositivas como un Short de presentación.",
+      youtube: "YouTube no admite publicaciones de imágenes desde aplicaciones, así que recibe las diapositivas como un vídeo corto.",
     },
     failed: "No ha funcionado. Inténtalo de nuevo.",
     errors: {
@@ -149,7 +149,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     },
     board: {
       label: "Tableau",
-      help: "Vos Épingles sont publiées sur ce tableau. RepGet s'en souvient pour la prochaine Épingle.",
+      help: "Toutes les Épingles que RepGet publie vont sur ce tableau, jusqu'à ce que vous en choisissiez un autre.",
       loading: "Chargement de vos tableaux…",
       none: "Aucun tableau trouvé. Créez-en un sur Pinterest, puis rouvrez cette fenêtre.",
       saved: "Tableau enregistré",
@@ -168,7 +168,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       bluesky: "Bluesky accepte 4 images par publication. Les diapositives 1 à 4 vont dans la publication ; ajoutez vous-même les diapositives 5 à {count} dans une réponse.",
       threads: "Threads accepte jusqu'à 10 images dans une publication.",
       linkedin: "LinkedIn affiche les diapositives comme une publication avec plusieurs images (10 au maximum).",
-      youtube: "YouTube reçoit les diapositives sous forme de Short diaporama.",
+      youtube: "YouTube n'accepte pas les publications d'images depuis des applications : il reçoit les diapositives sous forme de courte vidéo.",
     },
     failed: "Cela n'a pas fonctionné. Réessayez.",
     errors: {
@@ -193,7 +193,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     },
     board: {
       label: "Bacheca",
-      help: "I tuoi Pin vanno in questa bacheca. RepGet la ricorda per il prossimo Pin.",
+      help: "Tutti i Pin che RepGet pubblica vanno in questa bacheca, finché non ne scegli un'altra.",
       loading: "Caricamento delle tue bacheche…",
       none: "Nessuna bacheca trovata. Creane una su Pinterest, poi riapri questa finestra.",
       saved: "Bacheca salvata",
@@ -212,7 +212,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       bluesky: "Bluesky accetta 4 immagini per post. Le slide 1–4 vanno nel post; aggiungi tu le slide 5–{count} in una risposta.",
       threads: "Threads accetta fino a 10 immagini in un post.",
       linkedin: "LinkedIn mostra le slide come un unico post con più immagini (fino a 10).",
-      youtube: "YouTube riceve le slide come uno Short slideshow.",
+      youtube: "YouTube non accetta post di immagini dalle app, quindi riceve le slide come un breve video.",
     },
     failed: "Non ha funzionato. Riprova.",
     errors: {
@@ -237,7 +237,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     },
     board: {
       label: "Pinnwand",
-      help: "Deine Pins landen auf dieser Pinnwand. RepGet merkt sie sich für den nächsten Pin.",
+      help: "Jeder Pin, den RepGet postet, landet auf dieser Pinnwand, bis du eine andere wählst.",
       loading: "Deine Pinnwände werden geladen…",
       none: "Keine Pinnwände gefunden. Lege auf Pinterest eine an und öffne dieses Fenster dann erneut.",
       saved: "Pinnwand gespeichert",
@@ -256,7 +256,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       bluesky: "Bluesky nimmt 4 Bilder pro Beitrag. Die Folien 1–4 kommen in den Beitrag; die Folien 5–{count} fügst du selbst in einer Antwort hinzu.",
       threads: "Threads nimmt bis zu 10 Bilder in einem Beitrag.",
       linkedin: "LinkedIn zeigt die Folien als einen Beitrag mit mehreren Bildern (bis zu 10).",
-      youtube: "YouTube erhält die Folien als Diashow-Short.",
+      youtube: "YouTube nimmt von Apps keine Bildbeiträge an und erhält die Folien daher als kurzes Diashow-Video.",
     },
     failed: "Das hat nicht funktioniert. Versuche es noch einmal.",
     errors: {
@@ -281,7 +281,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
     },
     board: {
       label: "Panou",
-      help: "Pinurile tale ajung pe acest panou. RepGet îl ține minte pentru următorul Pin.",
+      help: "Toate Pinurile pe care le postează RepGet ajung pe acest panou, până când alegi altul.",
       loading: "Se încarcă panourile tale…",
       none: "Nu am găsit niciun panou. Creează unul pe Pinterest, apoi redeschide această fereastră.",
       saved: "Panoul a fost salvat",
@@ -300,7 +300,7 @@ export const SOCIAL_FORMATS_COPY: Record<Locale, SocialFormatsCopy> = {
       bluesky: "Bluesky acceptă 4 imagini pe postare. Slide-urile 1–4 intră în postare; adaugă tu slide-urile 5–{count} într-un răspuns.",
       threads: "Threads acceptă până la 10 imagini într-o postare.",
       linkedin: "LinkedIn afișează slide-urile ca o singură postare cu mai multe imagini (până la 10).",
-      youtube: "YouTube primește slide-urile ca un Short de prezentare.",
+      youtube: "YouTube nu acceptă postări cu imagini din aplicații, așa că primește slide-urile ca un videoclip scurt.",
     },
     failed: "Nu a funcționat. Încearcă din nou.",
     errors: {

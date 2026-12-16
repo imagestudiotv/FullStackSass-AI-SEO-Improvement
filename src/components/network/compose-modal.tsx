@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { postImageLimitAction, preparePostVideoAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
+import { postImageLimitAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
 import {
   BACKGROUND_SWATCHES,
   backgroundCss,
@@ -26,6 +26,7 @@ import { droppedPhotos, PhotoTray, tooManyPhotos, usePhotoDraft, type PhotoProbl
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
+import { uploadPostVideo } from "./post-video-upload";
 
 /**
  * The composer modal (design composeModal): an identity row, the text, and
@@ -34,7 +35,7 @@ import { Modal } from "./modal";
  * saveComposerFields). Limits 3,000 / 500 with a background / 300 for a
  * poll; photos (up to 10 since 12 Dec 2026 with Admin's switch on, each up
  * to 20 MB, shrunk in the browser - compose-photos.tsx) or one video
- * (50 MB), uploaded as soon as chosen; photos can also be dropped on it.
+ * (50 MB, with a still of it - post-video-upload.ts), uploaded as soon as chosen; photos can also be dropped on it.
  * A visitor writes too: "Join to post" keeps the draft in this browser and
  * opens the join prompt; back from sign-up or sign-in with ?compose=1 the
  * draft is restored. The same modal edits a post ("Edit post" / "Save").
@@ -215,12 +216,9 @@ export function ComposeModal({
     if (visitor || !author) return;
     setUploading(true);
     try {
-      const prepared = await preparePostVideoAction({ type: file.type, size: file.size }, author.id);
-      if (!prepared.ok) throw new Error(prepared.error);
-      const sent = await fetch(prepared.signedUrl, { method: "PUT", headers: { "content-type": file.type }, body: file });
-      if (!sent.ok) throw new Error("generic");
+      const videoUrl = await uploadPostVideo(file, author.id);
       if (upload.current !== ticket) return;
-      setDraft((current) => ({ ...current, videoUrl: prepared.publicUrl }));
+      setDraft((current) => ({ ...current, videoUrl }));
     } catch (error) {
       if (upload.current !== ticket) return;
       const code = error instanceof Error ? error.message : "generic";

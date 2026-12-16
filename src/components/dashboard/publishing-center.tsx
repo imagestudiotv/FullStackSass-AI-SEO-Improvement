@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import type { PublishingQueue, QueueArticle } from "@/lib/articles/publishing-queue-state";
 import { articleTitleText } from "@/lib/i18n/article-delivery";
 import type { Locale } from "@/lib/i18n/config";
+import { NUDGE_NEWEST_COPY } from "@/lib/i18n/dec16-live";
 import { format, formatDate, formatNumber, plural } from "@/lib/i18n/format";
 import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
 import { cn } from "@/lib/utils";
@@ -22,6 +23,13 @@ import { PublishingNudge } from "./publishing-nudge";
  *  - PublishingProgressCard: published / ready / scheduled, next to Backlinks.
  *  - PublishingReminder: the bottom-right reminder, for people who can act.
  */
+
+/** A title for the small reminder: cut between words. */
+export function shortTitle(title: string, max = 80): string {
+  if (title.length <= max) return title;
+  const cut = title.slice(0, max);
+  return `${cut.slice(0, cut.lastIndexOf(" ") > max / 2 ? cut.lastIndexOf(" ") : max).trimEnd()}…`;
+}
 
 /** Today as the queue's days are kept: YYYY-MM-DD, UTC. */
 export function utcToday(now: Date = new Date()): string {
@@ -284,32 +292,43 @@ export function PublishingProgressCard({
 /**
  * The bottom-right reminder, for the people who can act on it (never a
  * viewer) and only while something is ready. What it hides behind (tomorrow,
- * or until the ready set changes) is the person's, on the server
+ * or a week) is the person's, on the server
  * (lib/dashboard/publishing-nudge-state.ts): the page passes serverHidden.
+ *
+ * It names the article that became ready last, and its button opens that one:
+ * the same sentence every day stops being read (client, 2026-12-16).
  */
 export function PublishingReminder({
   websiteId,
   queue,
   copy,
+  locale,
   canAct,
   serverHidden = false,
 }: {
   websiteId: string;
   queue: PublishingQueue;
   copy: PublishingCenterCopy;
+  locale: Locale;
   canAct: boolean;
   /** This person hid it already, on any device (publishingNudgeHidden). */
   serverHidden?: boolean;
 }) {
-  const top = queue.next[0];
-  if (!canAct || queue.ready === 0 || !top) return null;
+  if (!canAct || queue.ready === 0 || queue.next.length === 0) return null;
+  // The reminder speaks of the approved ones, or of those to review when none is approved: so does its name.
+  const approved = queue.counts.approved > 0;
+  const named = queue.next.filter((article) => article.state === (approved ? "approved" : "review"));
+  const newest = (named.length > 0 ? named : queue.next).reduce((a, b) => ((b.readyAt ?? "") > (a.readyAt ?? "") ? b : a));
+  const words = NUDGE_NEWEST_COPY[locale];
+  const body = named.length > 1 ? (approved ? words.approvedMany : words.reviewMany) : approved ? words.approvedOne : words.reviewOne;
   return (
     <PublishingNudge
       websiteId={websiteId}
       readyIds={queue.next.map((article) => article.id)}
       approved={queue.counts.approved}
       review={queue.counts.review}
-      href={articleHref(websiteId, top.id)}
+      href={articleHref(websiteId, newest.id)}
+      body={format(body, { title: shortTitle(articleTitleText(newest.title, locale)) })}
       copy={copy}
       serverHidden={serverHidden}
     />

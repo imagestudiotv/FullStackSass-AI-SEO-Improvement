@@ -435,7 +435,7 @@ export default async function DashboardPage({
 
       <SearchPanels overview={overview} t={r} locale={locale} />
 
-      {queue ? <PublishingReminder websiteId={ctx.site.id} queue={queue} copy={pc} canAct={canAct} serverHidden={nudgeHidden} /> : null}
+      {queue ? <PublishingReminder websiteId={ctx.site.id} queue={queue} copy={pc} locale={locale} canAct={canAct} serverHidden={nudgeHidden} /> : null}
     </PageShell>
   );
 }

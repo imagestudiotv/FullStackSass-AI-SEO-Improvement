@@ -1,5 +1,6 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
+import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 
 /**
  * Groups keywords into topics, one article per topic.
@@ -26,6 +27,12 @@ export type KeywordCluster = {
   pillarKeyword: string;
   /** Every keyword in this group, including the pillar. */
   terms: string[];
+  /**
+   * Terms of this group the model named as what the business sells. Asked only
+   * for a website's first articles (clusterKeywords `business`), and only ever
+   * a hint for lib/keywords/first-topics.ts.
+   */
+  offers?: string[];
 };
 
 const SCHEMA = {
@@ -60,6 +67,25 @@ const SCHEMA = {
   required: ["clusters"],
   additionalProperties: false,
 } as const;
+
+/** The same answer plus the business's own offer, for a website's first articles. */
+const SCHEMA_WITH_OFFERS = {
+  ...SCHEMA,
+  properties: {
+    ...SCHEMA.properties,
+    offers: {
+      type: "array",
+      items: { type: "string" },
+      description: "Up to 6 supplied terms, verbatim, that a customer types to buy what this business sells. Empty when none does.",
+    },
+  },
+  required: ["clusters", "offers"],
+} as const;
+
+/** The most terms taken from `offers`, whatever the model returns. */
+const MAX_OFFERS = 8;
+
+const OFFERS_RULE = `Also return "offers": up to 6 of the supplied terms that name most directly something the business in <business_profile> sells, as a customer would search for it - a product or service, with its town when the business is local. Never a term it only shares a word with, a recipe or a definition, the bare name of a dish, product or subject its profile does not say it sells, or another town. Fewer is fine, and an empty list when none fits. ${dataRule("business_profile")}`;
 
 /**
  * `target` is how many topics the plan would like, so the instruction can ask
@@ -99,6 +125,13 @@ export async function clusterKeywords(
   target = 12,
   /** MODELS.GENERATION; Opus 5.5 for a website on the quality switch (QUALITY_WRITER_MODEL). */
   model: string = MODELS.GENERATION,
+  /**
+   * The business's profile as text (topic-fit.ts scopeFacts), only for a
+   * website whose first articles are still to be planned: the same call then
+   * also names the terms it sells (KeywordCluster.offers). Without it the
+   * request is exactly what it always was.
+   */
+  business?: string | null,
 ): Promise<KeywordCluster[]> {
   if (!isAiConfigured()) {
     throw new Error("ANTHROPIC_API_KEY is not set");
@@ -163,9 +196,9 @@ export async function clusterKeywords(
         tries gets a 400 - so it runs at the lowest effort, which keeps the
         thinking short, with THINKING_ROOM added to the budget.
       */
-      system: system(target),
-      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
-      messages: [{ role: "user", content: `Keywords:\n${list}` }],
+      system: business ? `${system(target)}\n\n${OFFERS_RULE}` : system(target),
+      output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: business ? SCHEMA_WITH_OFFERS : SCHEMA } },
+      messages: [{ role: "user", content: business ? `${dataBlock("business_profile", business)}\n\nKeywords:\n${list}` : `Keywords:\n${list}` }],
     })
     .finalMessage();
 
@@ -185,7 +218,7 @@ export async function clusterKeywords(
     throw new Error("No content returned from clustering");
   }
 
-  const parsed = JSON.parse(block.text) as { clusters?: unknown };
+  const parsed = JSON.parse(block.text) as { clusters?: unknown; offers?: unknown };
   if (!Array.isArray(parsed.clusters)) return [];
 
   /**
@@ -236,6 +269,19 @@ export async function clusterKeywords(
       name: "Other keywords",
       pillarKeyword: orphans[0],
       terms: orphans,
+    });
+  }
+
+  if (business && Array.isArray(parsed.offers)) {
+    const offered = new Set(
+      parsed.offers
+        .slice(0, MAX_OFFERS)
+        .flatMap((term) => (typeof term === "string" ? [valid.get(term.trim().toLowerCase())] : []))
+        .filter((term): term is string => Boolean(term)),
+    );
+    return clusters.map((cluster) => {
+      const offers = cluster.terms.filter((term) => offered.has(term));
+      return offers.length > 0 ? { ...cluster, offers } : cluster;
     });
   }
 

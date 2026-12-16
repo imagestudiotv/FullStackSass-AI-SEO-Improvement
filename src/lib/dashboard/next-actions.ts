@@ -5,7 +5,7 @@ import { db } from "@/lib/db";
 import { nextActionPreferences, websites } from "@/lib/db/schema";
 import { findTrafficChanges } from "@/lib/articles/decay";
 import { PUBLISHING_KINDS } from "@/lib/publishing/kinds";
-import { customerTitleSql, heldFromCustomerSql, reviewHashSql, releasableSql, twoStepOffSql } from "@/lib/articles/review";
+import { customerTitleSql, heldFromCustomerSql, liveOnSiteSql, reviewHashSql, releasableSql, twoStepOffSql } from "@/lib/articles/review";
 
 export type NextActionKind = "publishing" | "publishFailed" | "failed" | "draft" | "readyToPublish" | "audit" | "google" | "traffic" | "searchData" | "snippet" | "research";
 export type NextAction = {
@@ -66,7 +66,7 @@ export async function listNextActions(
       order by articles.updated_at desc, articles.id limit 1)`,
     twoStep: sql<boolean>`not ${twoStepOffSql}`,
     draft: sql<ArticleTask>`(select json_build_object('id', articles.id, 'title', ${customerTitleSql}) from articles
-      where articles.website_id = ${websiteId} and articles.status = 'draft' and ${releasableSql} and not ${heldFromCustomerSql}
+      where articles.website_id = ${websiteId} and articles.status = 'draft' and not ${liveOnSiteSql} and ${releasableSql} and not ${heldFromCustomerSql}
       and not websites.auto_publish order by articles.updated_at desc, articles.id limit 1)`,
     audit: sql<string | null>`(select a.id::text from audits a where a.website_id = ${websiteId}
       and a.id = (select latest.id from audits latest where latest.website_id = ${websiteId} order by latest.created_at desc, latest.id desc limit 1)

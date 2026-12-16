@@ -1,14 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  flowDates,
   FREE_FLOW_MAX_ARTICLES,
   freeFlowState,
   isFlowHold,
   liveCheckDue,
+  lockedBellDue,
   lockedEmailDays,
   lockedEmailDue,
   lockedSince,
   openTopicIds,
+  remindFrom,
+  rotateLocked,
   utcDaysBetween,
   waitingStepDue,
   type FlowArticle,
@@ -215,5 +219,86 @@ describe("openTopicIds: the free slots on the calendar", () => {
     expect([...openTopicIds(planned, 1)]).toEqual(["t1", "t2"]);
     expect([...openTopicIds(planned, 3)]).toEqual([]);
     expect([...openTopicIds(planned, 5)]).toEqual([]);
+  });
+});
+
+/* The rules of 16 Dec 2026: the clock, the rotation, the calendar's days. */
+
+describe("remindFrom: the day an article's reminders count from", () => {
+  const waiting = { ...article("b", "2026-12-01T08:00:00Z"), readySince: at("2026-12-06T09:00:00Z") };
+
+  it("is the RepGet team's approval, not the writing", () => {
+    expect(remindFrom(waiting, [waiting])).toEqual(at("2026-12-06T09:00:00Z"));
+    // Approved five days after the writing: day 0 of the reminders is the approval's day, and so on.
+    expect(waitingStepDue(remindFrom(waiting, [waiting]), at("2026-12-06T12:00:00Z"))).toBe(0);
+    expect(waitingStepDue(remindFrom(waiting, [waiting]), at("2026-12-07T12:00:00Z"))).toBe(1);
+    expect(remindFrom(article("a", "2026-12-01T08:00:00Z"), [])).toEqual(at("2026-12-01T08:00:00Z"));
+  });
+
+  it("is the day the article before it went live, for a website that had two waiting", () => {
+    const before = article("a", "2026-11-20T08:00:00Z", "2026-12-10T08:00:00Z");
+    expect(remindFrom(waiting, [before, waiting])).toEqual(at("2026-12-10T08:00:00Z"));
+  });
+
+  it("is never before the switch, so an old article starts at day 0 on that day", () => {
+    const old = article("a", "2026-09-01T08:00:00Z");
+    const switched = at("2026-12-16T10:00:00Z");
+    expect(remindFrom(old, [old], switched)).toEqual(switched);
+    expect(waitingStepDue(remindFrom(old, [old], switched), at("2026-12-16T12:15:00Z"))).toBe(0);
+    expect(liveCheckDue(remindFrom(old, [old], switched), at("2026-12-16T12:15:00Z"))).toBe(true);
+  });
+
+  it("moves the unlock reminders with it", () => {
+    const three = [article("a", "2026-09-01T08:00:00Z", "2026-09-02T08:00:00Z"), article("b", "2026-09-03T08:00:00Z", "2026-09-04T08:00:00Z"), article("c", "2026-09-05T08:00:00Z", "2026-09-06T08:00:00Z")];
+    const switched = at("2026-12-16T10:00:00Z");
+    expect(lockedSince(freeFlowState(three, 0, switched), three, switched)).toEqual(switched);
+    // The last one never published: a week after it was ready, when its own reminders are over.
+    const left = [three[0], three[1], { ...article("c", "2026-12-17T08:00:00Z"), readySince: at("2026-12-19T08:00:00Z") }];
+    expect(lockedSince(freeFlowState(left, 0, at("2026-12-20T08:00:00Z")), left, switched)).toEqual(at("2026-12-26T08:00:00Z"));
+  });
+});
+
+describe("the unlock bell: another topic each day, and an end", () => {
+  const since = at("2026-12-01T10:00:00Z");
+  const plus = (days: number) => new Date(since.getTime() + days * 86_400_000);
+
+  it("rings every day for 30 days, then weekly until day 84, then never", () => {
+    for (let day = 0; day <= 30; day++) expect(lockedBellDue(since, plus(day)), String(day)).toBe(true);
+    const later: number[] = [];
+    for (let day = 31; day <= 200; day++) if (lockedBellDue(since, plus(day))) later.push(day);
+    expect(later).toEqual([37, 44, 51, 58, 65, 72, 79]);
+    expect(lockedBellDue(since, at("2026-11-30T10:00:00Z"))).toBe(false);
+  });
+
+  it("names the next locked topic each day, and starts again after the last", () => {
+    const topics = ["a", "b", "c"];
+    expect([0, 1, 2, 3, 4].map((day) => rotateLocked(topics, since, plus(day))[0])).toEqual(["a", "b", "c", "a", "b"]);
+    expect(rotateLocked(topics, since, plus(1))).toEqual(["b", "c", "a"]);
+    expect(rotateLocked(topics, null)).toEqual(topics);
+    expect(rotateLocked([], since)).toEqual([]);
+  });
+});
+
+describe("flowDates: the days the calendar shows", () => {
+  const planned = ["t1", "t2", "t3", "t4", "t5"].map((id, i) => ({ id, scheduledFor: at(`2026-11-0${i + 1}T09:00:00Z`) }));
+  const days = (map: Map<string, Date>) => Object.fromEntries([...map].map(([id, day]) => [id, day.toISOString().slice(0, 10)]));
+
+  it("puts the next free article on tomorrow while one waits or just went live, then one a day", () => {
+    const now = at("2026-12-16T08:00:00Z");
+    for (const hold of ["waiting", "tomorrow"] as const) {
+      expect(days(flowDates(planned, 1, hold, null, now))).toEqual({ t1: "2026-12-17", t2: "2026-12-18", t3: "2026-12-19", t4: "2026-12-20", t5: "2026-12-21" });
+    }
+  });
+
+  it("puts it on today only while it may still be written today", () => {
+    expect(days(flowDates(planned, 1, null, null, at("2026-12-16T08:00:00Z"))).t1).toBe("2026-12-16");
+    expect(days(flowDates(planned, 1, null, null, at("2026-12-16T15:00:00Z"))).t1).toBe("2026-12-17");
+  });
+
+  it("gives tomorrow to the locked topic the bell names, once the free ones are written", () => {
+    const since = at("2026-12-14T08:00:00Z");
+    const now = at("2026-12-16T08:00:00Z");
+    expect(rotateLocked(planned, since, now)[0].id).toBe("t3");
+    expect(days(flowDates(planned, 3, "used_up", since, now))).toEqual({ t3: "2026-12-17", t4: "2026-12-18", t5: "2026-12-19", t1: "2026-12-20", t2: "2026-12-21" });
   });
 });

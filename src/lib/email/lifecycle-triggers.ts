@@ -3,7 +3,7 @@ import "server-only";
 import { and, asc, count, eq, gt, gte, inArray, isNotNull, isNull, lte, sql, type SQL } from "drizzle-orm";
 
 import { deletedArticleSql } from "@/lib/articles/pace";
-import { customerTitleSql, heldFromCustomer, twoStepArticles } from "@/lib/articles/review";
+import { customerTitleSql, heldFromCustomer, liveOnSiteSql, twoStepArticles } from "@/lib/articles/review";
 
 import { WINBACK_BONUS_CREDITS, WINBACK_PERCENT_OFF, winbackOfferEnabled } from "@/lib/billing/winback-offer";
 import { db } from "@/lib/db";
@@ -514,7 +514,7 @@ export async function trialProgress(websiteId: string, executor: Executor = db) 
   const [live] = await executor
     .select({ n: count() })
     .from(articles)
-    .where(and(site, eq(articles.status, "published")));
+    .where(and(site, liveOnSiteSql));
   const [planned] = await executor
     .select({ n: count() })
     .from(calendarItems)
@@ -844,7 +844,7 @@ export async function weeklySummary(organizationId: string, now: Date, executor:
     .select({ n: count() })
     .from(articles)
     .innerJoin(websites, eq(websites.id, articles.websiteId))
-    .where(and(own, eq(articles.status, "published")));
+    .where(and(own, liveOnSiteSql));
   const [social] = await executor
     .select({ n: count() })
     .from(socialSuggestions)

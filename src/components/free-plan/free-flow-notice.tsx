@@ -3,17 +3,19 @@ import Link from "next/link";
 
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_S2_COPY, type Dec12S2Copy } from "@/lib/i18n/dec12-s2";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { format } from "@/lib/i18n/format";
+import { lockedSince } from "@/lib/plans/free-flow";
 import { nextLockedTopic, readFreeFlow } from "@/lib/plans/free-flow-server";
 
 import { UpgradeLink } from "./upgrade-link";
 
 export type FreeFlowNoticeState =
   /** A written article is not live yet: publish it (or paste its link). */
-  | { kind: "waiting"; title: string; articleId: string }
+  | { kind: "waiting"; title: string; articleId: string; /** The last free one: no "next free article" is promised. */ last?: boolean }
   /** The last one went live today: the next is written tomorrow. */
   | { kind: "tomorrow"; title: string }
-  /** The free articles are written: the next planned topic is locked. */
+  /** The free articles are written: the planned topic of the day is locked (another one each day). */
   | { kind: "locked"; title: string };
 
 /**
@@ -48,17 +50,17 @@ export function FreeFlowNoticeView({ state, websiteId, copy }: { state: FreeFlow
 }
 
 /** What the notice says for a website, or null: not in the flow, nothing to say, or a failed read. */
-export async function freeFlowNoticeState(websiteId: string): Promise<FreeFlowNoticeState | null> {
-  const flow = await readFreeFlow(websiteId);
+export async function freeFlowNoticeState(websiteId: string, now: Date = new Date()): Promise<FreeFlowNoticeState | null> {
+  const flow = await readFreeFlow(websiteId, now);
   if (!flow) return null;
   const { state } = flow;
   // Still being written, or still with the RepGet team: nothing to publish yet, so nothing to say.
   if (state.kind === "waiting") return state.article ? { kind: "waiting", title: state.article.title, articleId: state.article.id } : null;
   if (state.kind === "tomorrow") return { kind: "tomorrow", title: state.article.title };
   if (state.kind !== "used_up") return null;
-  if (state.waiting) return { kind: "waiting", title: state.waiting.title, articleId: state.waiting.id };
+  if (state.waiting) return { kind: "waiting", title: state.waiting.title, articleId: state.waiting.id, last: true };
   if (state.inProgress > 0) return null;
-  const topic = await nextLockedTopic(websiteId, state.written);
+  const topic = await nextLockedTopic(websiteId, state.written, lockedSince(state, flow.articles, flow.startedAt), now);
   return topic ? { kind: "locked", title: topic.title } : null;
 }
 
@@ -71,5 +73,7 @@ export async function FreeFlowNotice({ websiteId, locale }: { websiteId: string;
     console.error("[free-flow] dashboard notice read failed", { websiteId, error });
     return null;
   }
-  return state ? <FreeFlowNoticeView state={state} websiteId={websiteId} copy={DEC12_S2_COPY[locale].notice} /> : null;
+  const copy = DEC12_S2_COPY[locale].notice;
+  const last = state?.kind === "waiting" && state.last;
+  return state ? <FreeFlowNoticeView state={state} websiteId={websiteId} copy={last ? { ...copy, waitingBody: DEC16_FREE_FLOW[locale].noticeWaitingLast } : copy} /> : null;
 }

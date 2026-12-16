@@ -109,6 +109,13 @@ describe("PageSpeed Insights", () => {
     expect(url.searchParams.get("url")).toBe("https://example.test/");
   });
 
+  it("asks for the same test on a computer when told to", async () => {
+    expect(new URL(buildPageSpeedUrl("https://example.test/", "k", "desktop")).searchParams.get("strategy")).toBe("desktop");
+    const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify(LAB), { headers: { "content-type": "application/json" } }));
+    await runPageSpeed("https://example.test/", { env: { PAGESPEED_API_KEY: "k" } as unknown as NodeJS.ProcessEnv, fetchImpl, cache: null, strategy: "desktop" });
+    expect(String(fetchImpl.mock.calls[0][0])).toContain("strategy=desktop");
+  });
+
   it("reads the lab metrics", () => {
     expect(parsePageSpeed(LAB)).toEqual({ fcpMs: 3200, lcpMs: 6400, cls: 0.12, tbtMs: 380, speedIndexMs: 5100, performance: 42 });
     expect(parsePageSpeed({})).toBeNull();

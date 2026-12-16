@@ -43,6 +43,8 @@ import { hasOnlySharedWork, listAccessibleWebsites } from "@/lib/websites/access
 import { readSelectedWebsite, resolveWebsiteId } from "@/lib/websites/selected";
 import { format } from "@/lib/i18n/format";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
+import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
 import { freePlanValues } from "@/lib/plans/free-plan";
 import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 
@@ -215,6 +217,8 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
   // An add-on for one country only (USA Local Citations) is offered to a website in that market, or with none set (lib/addons/market.ts).
   const market = await websiteMarket(websiteId);
   const freeWords = freePlanCopy(locale).app;
+  // The Free 3-article flow (lib/plans/free-flow.ts): three articles in all, not so many a month.
+  const freeFlow = await freeFlowEnabled();
 
   /*
     A plan change - rather than a new checkout - takes no new discount: it
@@ -286,7 +290,7 @@ export default async function BillingPage({ searchParams }: PageProps<"/billing"
       {/* The Free plan (lib/plans/free-plan.ts): what this website has, above the plans to upgrade to. No button: the plans are right below. */}
       {freeHere ? (
         <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3 text-sm">
-          <p className="font-medium text-foreground">{format(freeWords.onFree, freePlanValues(locale))}</p>
+          <p className="font-medium text-foreground">{format(freeFlow ? DEC16_FREE_FLOW[locale].onFree : freeWords.onFree, freePlanValues(locale, freeFlow))}</p>
           <p className="text-xs text-muted-foreground">{format(freeWords.trialHint, freePlanValues(locale))}</p>
         </div>
       ) : null}

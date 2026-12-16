@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 
+import { SOCIAL_REL } from "@/lib/club/links";
 import { saveSocialsAction } from "@/lib/club/profile-actions";
 import { SOCIAL_PLATFORMS, type SocialKey, type Socials } from "@/lib/club/socials";
 import { format } from "@/lib/i18n/format";
@@ -15,7 +16,8 @@ import { showToast } from "./profile-toast";
 /**
  * The profile's Socials card and "Edit social profiles" modal (the design's
  * profileSocialCard, socialLogo, editSocials): branded buttons for the nine
- * platforms, links marked "noopener noreferrer nofollow ugc".
+ * platforms, links marked SOCIAL_REL - followed on RepGet's own profiles
+ * (lib/club/links.ts profileOtherLinkRel; the page passes `rel`).
  */
 
 // The design's socialLogo marks: static markup, never user input.
@@ -37,7 +39,7 @@ function SocialLogo({ platform }: { platform: SocialKey }) {
 
 export type SocialsCopy = ProfileCopy["socials"] & { close: string; cancel: string; generic: string };
 
-export function SocialCard({ profileId, socials, owner, copy }: { profileId: string; socials: Socials; owner: boolean; copy: SocialsCopy }) {
+export function SocialCard({ profileId, socials, owner, copy, rel = SOCIAL_REL }: { profileId: string; socials: Socials; owner: boolean; copy: SocialsCopy; rel?: string }) {
   const [editing, setEditing] = useState(false);
   const links = SOCIAL_PLATFORMS.filter((platform) => socials[platform.key]);
   return (
@@ -58,7 +60,7 @@ export function SocialCard({ profileId, socials, owner, copy }: { profileId: str
               className={`profile-social-btn social-${platform.key}`}
               href={socials[platform.key]}
               target="_blank"
-              rel="noopener noreferrer nofollow ugc"
+              rel={rel}
               aria-label={format(copy.profileAria, { label: platform.label })}
             >
               <SocialLogo platform={platform.key} />

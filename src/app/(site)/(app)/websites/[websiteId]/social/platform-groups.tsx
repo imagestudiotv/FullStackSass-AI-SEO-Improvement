@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { copyTextNow } from "@/lib/copy-text";
 import type { Locale } from "@/lib/i18n/config";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
 import { format, plural } from "@/lib/i18n/format";
 import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import { SOCIAL_CONNECTIONS_COPY } from "@/lib/i18n/social-connections";
@@ -292,7 +293,7 @@ function Opportunity({ row, websiteId, editable, pending, onReview, onSkip, pric
             {summary}
           </p>
           {stage === "failed" ? (
-            <p className="mt-1 text-xs text-foreground/80">{row.error === "free_posts_used" ? t.errors.free_posts_used : t.failedCredits}</p>
+            <p className="mt-1 text-xs text-foreground/80">{row.error === "unconfirmed" ? SOCIAL_READY_COPY[locale].notes.unconfirmed : row.error === "free_posts_used" ? t.errors.free_posts_used : t.failedCredits}</p>
           ) : null}
         </div>
       </div>

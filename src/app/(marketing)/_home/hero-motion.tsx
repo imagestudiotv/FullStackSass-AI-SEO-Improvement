@@ -85,8 +85,8 @@ const FIRST_WIRES = heroWires(null);
  *    risen to about the middle of the window (`--pin-top`), and adds the
  *    scroll the flight and the hold need (`--hold-distance`);
  *  - over that scroll the six tiles fly in through depth and dock three on
- *    each side of the field (above it on a phone), the hero gets
- *    `data-docked`;
+ *    each side of the field (on a phone, with no room beside it, they fade
+ *    out on the way instead), the hero gets `data-docked`;
  *  - then, while the scene `data-holding`, the field rings orange, a
  *    spotlight sits behind it and the wires light up with travelling dots;
  *  - scrolling back up plays it backwards.
@@ -181,6 +181,7 @@ export function HeroMotion() {
         tile.style.setProperty("--dy", `${pose.dy.toFixed(1)}px`);
         tile.style.setProperty("--sc", pose.scale.toFixed(4));
         tile.style.setProperty("--bob", `${pose.bob.toFixed(2)}px`);
+        tile.style.opacity = pose.opacity === 1 ? "" : pose.opacity.toFixed(3);
         tile.style.transform = tileTransform(pose);
       });
       if (state.docked) hero.dataset.docked = "";

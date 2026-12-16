@@ -6,8 +6,10 @@ import { revalidatePath } from "next/cache";
 import { recordAdminAction } from "@/lib/admin/audit";
 import { countSupportRequests } from "@/lib/admin/free-plan-support";
 import { requireAdmin } from "@/lib/admin/guard";
+import { deletedArticlesSql } from "@/lib/articles/pace";
 import { db } from "@/lib/db";
 import { creditSettings, usageEvents } from "@/lib/db/schema";
+import { AI_BLOG_WRITER_PATH } from "@/lib/i18n/ai-blog-writer";
 import { LOCALES, localePath } from "@/lib/i18n/config";
 import { FREE_FLOW_SWITCH_KEY } from "@/lib/plans/free-flow";
 import { FREE_PLAN_OBSERVATION_DAYS } from "@/lib/plans/free-plan";
@@ -49,6 +51,9 @@ export type FreePlanAccountRow = {
   firstArticleAt: Date | null;
   firstPublishedAt: Date | null;
   articles: number;
+  /** Written and deleted since (article-state.ts deletedLine). */
+  articlesWritten: number;
+  articlesDeleted: number;
   socialScheduled: number;
   upgradeClicks: number;
   checkoutsStarted: number;
@@ -110,6 +115,8 @@ export async function getFreePlanLaunch(now: Date = new Date()): Promise<FreePla
         (select min(a.created_at) from articles a where a.website_id = f.website_id) as first_article_at,
         (select min(a.first_live_at) from articles a where a.website_id = f.website_id) as first_published_at,
         (select count(*)::int from articles a where a.website_id = f.website_id) as articles,
+        (select count(*)::int from articles a where a.website_id = f.website_id and a.translation_of is null and a.body_html is not null) as articles_written,
+        ${deletedArticlesSql(sql`f.website_id`)} as articles_deleted,
         (select count(*)::int from social_suggestions s
           where s.website_id = f.website_id and (s.scheduled_for is not null or s.status in ('scheduled', 'posting', 'posted'))) as social_scheduled,
         (select count(*)::int from free_plan_events e
@@ -149,6 +156,8 @@ export async function getFreePlanLaunch(now: Date = new Date()): Promise<FreePla
     firstArticleAt: date(row.first_article_at),
     firstPublishedAt: date(row.first_published_at),
     articles: Number(row.articles ?? 0),
+    articlesWritten: Number(row.articles_written ?? 0),
+    articlesDeleted: Number(row.articles_deleted ?? 0),
     socialScheduled: Number(row.social_scheduled ?? 0),
     upgradeClicks: Number(row.upgrade_clicks ?? 0),
     checkoutsStarted: Number(row.checkouts_started ?? 0),
@@ -274,5 +283,15 @@ export async function setFreeFlowEnabled(enabled: boolean): Promise<{ ok: true }
     detail: { before, after: enabled },
   });
   revalidatePath("/admin/free-plan");
+  /*
+    What Free includes is said on the homepage, /pricing and /ai-blog-writer
+    ("3 in total" or "4 a month"), in every language. The homepage and the
+    blog writer page are built ahead for up to an hour: rebuilt here, so the
+    next visitor already reads the new sentence. /pricing, /growth-plan, the
+    onboarding and billing are drawn per request.
+  */
+  for (const locale of LOCALES) {
+    for (const path of ["/", "/pricing", AI_BLOG_WRITER_PATH]) revalidatePath(localePath(locale, path));
+  }
   return { ok: true };
 }

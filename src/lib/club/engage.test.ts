@@ -40,10 +40,11 @@ import { setChallenge, challengeProgress } from "./challenges";
 import { addComment, reportComment, toggleCommentUpvote } from "./comments";
 import { onPostPublished, onPostRemoved, onPostUpvoteToggled, syncProfileMilestones } from "./engage-hooks";
 import { createPost, togglePostUpvote } from "./feed";
+import { businessesYouMightLike } from "./businesses";
 import { createPollPost, pollsFor, votePoll } from "./polls";
 import { proState } from "./pro";
 import { grantProfileBoost, grantProTrialDays } from "./pro-grants";
-import { ensureClubProfileForWebsite } from "./profiles";
+import { cardColumns, ensureClubProfileForWebsite } from "./profiles";
 import { promoBalance } from "./promo-credits";
 import { recordClubReferral, validateClubReferrals } from "./referrals";
 import { awardRp, rpTotal } from "./reputation";
@@ -366,6 +367,18 @@ describe("reward grants", () => {
     expect(days).toBeLessThan(7.1);
     const state = await proState(a.profileId);
     expect(state).toMatchObject({ pro: true, source: "membership" });
+    // Pro's benefits, not the Business mark (Daniel, 16 Dec 2026): not on its card, not in the businesses carousel.
+    expect(state.business).toBe(false);
+    const label = async () => (await test.db.select({ pro: cardColumns.pro }).from(clubProfiles).where(eq(clubProfiles.id, a.profileId)))[0].pro;
+    const carousel = async () => (await businessesYouMightLike({ ownIds: [], actingId: null }, { limit: 500 })).map((row) => row.id);
+    expect(await label()).toBe(false);
+    expect(await carousel()).not.toContain(a.profileId);
+    // The same profile paying for Pro is a Business.
+    await test.db.update(clubMemberships).set({ provider: "stripe" }).where(eq(clubMemberships.profileId, a.profileId));
+    expect((await proState(a.profileId)).business).toBe(true);
+    expect(await label()).toBe(true);
+    expect(await carousel()).toContain(a.profileId);
+    await test.db.update(clubMemberships).set({ provider: "reward" }).where(eq(clubMemberships.profileId, a.profileId));
     const purchases = await test.db.select().from(clubPurchases).where(eq(clubPurchases.profileId, a.profileId));
     expect(purchases).toEqual([expect.objectContaining({ provider: "reward", status: "paid", amountCents: 0, product: "pro_month" })]);
     const [grant] = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.idempotencyKey, key));

@@ -15,10 +15,10 @@ import {
   websitesAwaitingFirstArticle,
 } from "@/lib/publishing/policy";
 import { deletedArticleSql, nextStartDay, startsLeft } from "@/lib/articles/pace";
-import { lastDeliveryRefusedSql, releasableSql } from "@/lib/articles/review";
+import { deliveredSql, lastDeliveryRefusedSql, liveOnSiteSql, ownerPublishedSql, releasableSql } from "@/lib/articles/review";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
-import { inFreeFlow } from "@/lib/plans/free-flow-server";
+import { flowFinishedSql, freeFlowEnabled, inFreeFlow } from "@/lib/plans/free-flow-server";
 import { emailFreePublishHold } from "@/lib/email/lifecycle-triggers";
 import { isControlEnabled } from "@/lib/publishing/controls";
 import { bringTopicsToDailyPace, moveMissedTopicsForward, spaceTopics } from "@/lib/publishing/missed-days";
@@ -147,6 +147,12 @@ export async function publishDueDrafts(): Promise<number> {
         releasableSql,
         // Refused because the post on the website changed: stopped and explained, not tried again tomorrow.
         raw`not ${lastDeliveryRefusedSql}`,
+        /*
+          Published on the website by its owner: the claim would refuse it
+          (owner_published), every day. A draft RepGet delivered may still go
+          out as an update on a website that publishes live.
+        */
+        raw`not (${ownerPublishedSql} and (not ${deliveredSql} or ${websites.publishAs} = 'draft'))`,
         raw`exists (
           select 1 from integrations i
           where i.website_id = ${articles.websiteId}
@@ -261,11 +267,26 @@ export const scheduledArticles = inngest.createFunction(
        * every website and filtering in code: a site with an empty calendar
        * never reaches the loop below.
        */
+      /*
+        The Free 3-article flow (lib/plans/free-flow.ts). A Free website that
+        used its three articles is never written for again, yet its thirty
+        planned topics are due for ever: left in, such websites would fill the
+        batch and crowd out the paying ones. One whose article still waits to
+        be published has nothing to start either, and comes last.
+      */
+      const flowOn = await freeFlowEnabled();
+      const onFree = onFreePlan(websites.id);
+      const flowWaiting = raw`(${onFree} and exists (
+        select 1 from ${articles} where ${articles.websiteId} = ${websites.id}
+          and ${articles.bodyHtml} is not null and ${articles.translationOf} is null and not ${liveOnSiteSql}
+      ))`;
       const rows = await db
         .select({
           websiteId: websites.id,
           organizationId: websites.organizationId,
           publishingDays: websites.publishingDays,
+          // In the flow the next article comes the day after the last went live, whatever weekdays were chosen.
+          inFlow: flowOn ? raw<boolean>`${onFreePlan(raw`websites.id`)}` : raw<boolean>`false`,
           // The first article is written at once, whatever weekdays were chosen for the rest.
           // (Written out, not ${websites.id}: drizzle drops the table's name in a one-table select.)
           // One written and deleted since is still its first: the ledger keeps it.
@@ -297,8 +318,9 @@ export const scheduledArticles = inngest.createFunction(
                 where s.website_id = ${websites.id} and s.status in ('active', 'trialing', 'past_due')
               )`,
               raw`exists (select 1 from ${agencyWorkspaces} aw where aw.organization_id = ${websites.organizationId})`,
-              onFreePlan(websites.id),
+              onFree,
             ),
+            flowOn ? raw`not (${onFree} and ${flowFinishedSql(websites.id)})` : undefined,
             /**
              * Due inside the look-ahead window, or undated. An item with no
              * date is one the customer added by hand; leaving those unwritten
@@ -320,7 +342,7 @@ export const scheduledArticles = inngest.createFunction(
           ),
         )
         // Nothing started yet first, then whoever has waited longest: a full batch never leaves the same websites out.
-        .orderBy(raw`(select max(la.created_at) from articles la where la.website_id = ${websites.id}) asc nulls first`)
+        .orderBy(...(flowOn ? [raw`case when ${flowWaiting} then 1 else 0 end`] : []), raw`(select max(la.created_at) from articles la where la.website_id = ${websites.id}) asc nulls first`)
         .limit(WEBSITE_BATCH);
 
       logger.info(
@@ -365,7 +387,7 @@ export const scheduledArticles = inngest.createFunction(
     const publishHolds: { websiteId: string; organizationId: string; articleId: string }[] = [];
 
     for (const site of due) {
-      if (site.hasArticle && !isPublishingDay(site.publishingDays, today)) {
+      if (site.hasArticle && !site.inFlow && !isPublishingDay(site.publishingDays, today)) {
         /*
           Skipped by the customer's own weekday preference, not a fault. It is
           logged because "my articles stopped on Tuesdays" is otherwise

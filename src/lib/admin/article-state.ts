@@ -15,6 +15,17 @@ export type ArticleStateInput = {
   cms: string;
 };
 
+/**
+ * "1 written, 1 deleted": said only where articles were deleted, as the count
+ * beside it has them no more and a website whose only article was deleted
+ * read as one RepGet never wrote for (December 2026). `written` counts the
+ * deleted ones too.
+ */
+export function deletedLine(input: { articlesWritten: number; articlesDeleted: number }): string | null {
+  if (input.articlesDeleted <= 0) return null;
+  return `${input.articlesWritten + input.articlesDeleted} written, ${input.articlesDeleted} deleted`;
+}
+
 /** "10 min", "3 h", "2 days": how long from a website's sign-up to its first ready article. */
 export function waitText(ms: number): string {
   const minutes = Math.max(1, Math.round(ms / 60_000));

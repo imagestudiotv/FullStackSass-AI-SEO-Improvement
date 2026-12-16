@@ -81,6 +81,8 @@ export function SocialPanel(props: {
   boards: string[];
   /** The Admin switches of 2026-12-12 (lib/social/format-switches.ts); off when not given. */
   formats?: SocialFormatSwitches;
+  /** The Pinterest board typed for posting by hand, without a connected account (2026-12-16). */
+  pinBoard?: string | null;
   notice: { kind: ConnectNotice; platform: string | null } | null;
   locale: Locale;
   t: T;
@@ -158,6 +160,7 @@ export function SocialPanel(props: {
         priceLabel={props.priceLabel}
         notice={props.notice}
         onSettings={() => setManage(true)}
+        formats={props.formats}
         locale={locale}
         t={t}
         copy={copy}
@@ -300,6 +303,7 @@ export function SocialPanel(props: {
         platforms={props.platforms}
         manualOnly={props.manualOnly}
         boards={props.boards}
+        formats={props.formats}
         canEdit={canEdit}
         pending={pending}
         run={run}
@@ -319,6 +323,8 @@ export function SocialPanel(props: {
         priceLabel={props.priceLabel}
         formats={props.formats}
         boards={props.boards}
+        pinBoard={props.pinBoard ?? null}
+        manualOnly={props.manualOnly}
         locale={locale}
         t={t}
       />

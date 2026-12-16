@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminAuditLog, articles, creditSettings, platformControls, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
@@ -69,7 +69,30 @@ const after = (later: string, earlier: string) =>
   test.client.query("update articles set created_at = (select created_at from articles where id = $2) + interval '1 minute' where id = $1", [later, earlier]);
 const read = async (id: string) => (await test.db.select().from(articles).where(eq(articles.id, id)))[0];
 
-describe("releaseFirstArticleIfChecked", () => {
+/** The administrators' switch: 1 approves first articles automatically. */
+const autoRelease = async (value: 0 | 1) => {
+  await test.db.delete(creditSettings).where(eq(creditSettings.key, "first_article:auto_release"));
+  await test.db.insert(creditSettings).values({ key: "first_article:auto_release", value });
+};
+
+describe("without a saved setting", () => {
+  it("never approves an article by itself, whatever the environment says (Daniel, 2026-12-15: all manual)", async () => {
+    const { article } = await heldFirst();
+    expect(failedChecks(article)).toEqual([]);
+    for (const value of [undefined, "on", "1", "true"]) {
+      if (value) vi.stubEnv("FIRST_ARTICLE_AUTO_RELEASE", value);
+      expect(await releaseFirstArticleIfChecked(article.id)).toMatchObject({ released: false, reason: "off" });
+    }
+    const row = await read(article.id);
+    expect(row.reviewStatus).toBe("pending");
+    expect(row.reviewApprovedBy).toBeNull();
+    expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "pending_review" });
+  });
+});
+
+describe("releaseFirstArticleIfChecked, switched on by an administrator", () => {
+  beforeEach(() => autoRelease(1));
+
   it("approves a first article that passed every check, for exactly its revision", async () => {
     const { article } = await heldFirst();
     expect(await checkReleasable(article.id)).toEqual({ ok: false, reason: "pending_review" });
@@ -181,19 +204,14 @@ describe("releaseFirstArticleIfChecked", () => {
     expect(await releaseFirstArticleIfChecked(randomUUID())).toMatchObject({ released: false, reason: "not_found" });
 
     const off = await heldFirst();
-    await test.db.insert(creditSettings).values({ key: "first_article:auto_release", value: 0 });
+    await autoRelease(0);
     expect(await releaseFirstArticleIfChecked(off.article.id)).toMatchObject({ released: false, reason: "off" });
     expect((await read(off.article.id)).reviewStatus).toBe("pending");
-
-    // The environment switches it off when no admin setting is saved.
-    await test.db.delete(creditSettings);
-    vi.stubEnv("FIRST_ARTICLE_AUTO_RELEASE", "off");
-    expect(await releaseFirstArticleIfChecked(off.article.id)).toMatchObject({ released: false, reason: "off" });
   });
 
   it("manual review for every article (client, 2026-12-12): two-step on and auto-release off, even a first article that passed every check waits for a person", async () => {
     await test.db.insert(platformControls).values({ key: "two_step_articles", enabled: true });
-    await test.db.insert(creditSettings).values({ key: "first_article:auto_release", value: 0 });
+    await autoRelease(0);
     const { websiteId, article } = await heldFirst();
     expect(failedChecks(article)).toEqual([]);
 

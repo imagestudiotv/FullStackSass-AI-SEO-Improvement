@@ -32,6 +32,7 @@ import { requireOrg } from "@/lib/tenant";
 import { format } from "@/lib/i18n/format";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
 import { FREE_TIER, freePlanDisplay } from "@/lib/plans/free-plan";
+import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
 import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
 import { autoStartedFree } from "@/lib/plans/auto-free";
 import { OnboardingQuestions } from "@/components/onboarding/onboarding-questions";
@@ -187,7 +188,7 @@ export default async function OnboardingPlanPage({
       });
     }
     const counter = await getFreePlanCounter();
-    const freeCard = freePlanDisplay(locale, counter);
+    const freeCard = freePlanDisplay(locale, counter, await freeFlowEnabled());
     const offer = await planScreenOffer(db, orgId);
     const unfinished = await hasUnfinishedPayPalApproval(db, { organizationId: orgId, websiteId: state.websiteId });
     const siteQuery = `site=${encodeURIComponent(state.websiteId)}`;
@@ -251,7 +252,7 @@ export default async function OnboardingPlanPage({
     are left. The paid plans keep their free trial.
   */
   const freeCounter = await getFreePlanCounter();
-  const freeCard = freePlanDisplay(locale, freeCounter);
+  const freeCard = freePlanDisplay(locale, freeCounter, await freeFlowEnabled());
   const freeWords = freePlanCopy(locale).app;
   const sitePart = siteParam ? `site=${encodeURIComponent(siteParam)}&` : "";
   const showFree = chosenTier === FREE_TIER && !direct;

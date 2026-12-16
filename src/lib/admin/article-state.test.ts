@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { articleStateLines, waitText } from "./article-state";
+import { articleStateLines, deletedLine, waitText } from "./article-state";
 
 const added = new Date("2026-12-05T04:47:57Z");
 const base = { articleCount: 1, articlesLive: 0, articlesHeld: 0, firstReadyAt: null, createdAt: added, cms: "none" };
@@ -26,6 +26,14 @@ describe("articleStateLines", () => {
 
   it("no articles: nothing (the 'No article yet' reason covers it)", () => {
     expect(articleStateLines({ ...base, articleCount: 0 })).toEqual([]);
+  });
+});
+
+describe("deletedLine", () => {
+  it("says what was written where articles were deleted, and nothing elsewhere", () => {
+    expect(deletedLine({ articlesWritten: 0, articlesDeleted: 1 })).toBe("1 written, 1 deleted");
+    expect(deletedLine({ articlesWritten: 4, articlesDeleted: 2 })).toBe("6 written, 2 deleted");
+    expect(deletedLine({ articlesWritten: 4, articlesDeleted: 0 })).toBeNull();
   });
 });
 

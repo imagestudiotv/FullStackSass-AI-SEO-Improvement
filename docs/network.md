@@ -27,8 +27,8 @@ because "network" is already taken by the **Partner Network** (the managed backl
   job `club-first-upvote`, Daniel 2026-12-08), and the team profiles never receive these
   automatic upvotes themselves. Every upvote emails the owner (at most one upvote email per
   profile per UTC day, respecting "tips and reports" preferences).
-- **Business / Website** (Daniel 2026-12-08): a Network Pro profile (team, Grow/Scale plan, Pro
-  membership; `proProfileSql` in `lib/club/pro.ts`) is labelled **Business**, every other one
+- **Business / Website** (Daniel 2026-12-08): a paid Network Pro profile (team, Grow/Scale plan, Pro
+  membership - not the free 7-day referral reward; `businessProfileSql` in `lib/club/pro.ts`) is labelled **Business**, every other one
   **Website**. The product is called **Business Pro** in every language (code names stay `pro`).
 - **Spam profiles**: an administrator removes one with the X on its Explore card (state
   `removed`, Restore in Admin -> Growth Club). Social networks and platforms
@@ -86,7 +86,9 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | --- | --- |
 | `config.ts` | every number and key: limits (10/30 messages), paid statuses, grace days, page sizes, control keys, reserved handles, pinned handles. Change behaviour here. |
 | `handles.ts` | `handleFromName`, `isValidHandle`, `allocateHandle`, `isListableWebsite` (pure) |
-| `links.ts` | `profilePath(locale, handle)` (`/@x`, `/it/@x`), `profileLinkRel` (dofollow -> no rel; else `nofollow ugc noopener`) (pure) |
+| `links.ts` | `profilePath(locale, handle)` (`/@x`, `/it/@x`), `profileLinkRel` (dofollow -> no rel; else `nofollow ugc noopener`); `profileOtherLinkRel`: the other links of a RepGet team profile (social, pages, contact, offers) are followed, everyone else's keep `nofollow ugc` / `sponsored` (pure) |
+| `post-files.ts` | `deletePostFiles`: a post's photos, video and still go when its author deletes it; kept when it was reported or removed (evidence) or another post shows them |
+| `post-video.ts`, `lib/images/small-copy.ts` | smaller copies told from the file name, no column: `<base>-v1080.webp` has `<base>-w1080.webp` beside it, `<base>-p1080x1920.mp4` has the still `<base>-p1080x1920.jpg` (pure) |
 | `dofollow-rules.ts` | `resolveDofollow` (pure: plan > purchase > badge > none, each with its end) |
 | `dofollow.ts` | `syncDofollow` (stores the resolved state), `forceNofollowEnabled`, `paidWebsiteIds`/`paidWebsiteSql` |
 | `ownership.ts` | `ownedProfiles(userId)`, `canActAs(userId, profileId)` |

@@ -4,7 +4,9 @@ import { X } from "lucide-react";
 import { toast } from "sonner";
 
 import { BrandIcon } from "@/components/brand-icons";
+import type { Locale } from "@/lib/i18n/config";
 import type { SocialFormatsCopy } from "@/lib/i18n/dec12-s5";
+import { SOCIAL_READY_COPY, type SocialReadyCopy } from "@/lib/i18n/dec16-social";
 import { format } from "@/lib/i18n/format";
 import type { VideosCopy } from "@/lib/i18n/videos";
 import { prepareVideoUpload, type VideoError, type VideoResult } from "@/lib/video/actions";
@@ -56,7 +58,7 @@ export type IdeaView = {
   stats: Record<string, { views: number; likes: number; comments: number; shares: number }>;
   statsAt: string | null;
   views: number;
-  /** A note that asks the customer for something (review_required); never a failure (lib/video/customer-view.ts). */
+  /** A note that asks the customer for something (review_required, slides_no_tiktok...); never a platform's refusal (lib/video/customer-view.ts). */
   error: string | null;
   /** A YouTube Short's saved tags; null when none were saved yet (lib/video/youtube-tags.ts). */
   youtubeTags: string | null;
@@ -93,6 +95,8 @@ export type VideoAccountView = {
   paused: boolean;
   /** Paused after the platform refused a post: the customer may resume it. */
   resumable: boolean;
+  /** Paused after three refusals in a row nobody could read: the customer is asked to check the account (lib/social/streak.ts). */
+  check?: boolean;
   /** Pinterest's board (social_accounts.target, chosen on Opportunities); null for the others. */
   board: string | null;
 };
@@ -125,7 +129,8 @@ type ErrorCopyKey =
   | keyof T["viral"]["errors"]
   | keyof T["flow"]["errors"]
   | keyof SocialFormatsCopy["alt"]["problems"]
-  | keyof SocialFormatsCopy["errors"];
+  | keyof SocialFormatsCopy["errors"]
+  | keyof SocialReadyCopy["notes"];
 type MissingErrorCopy = Exclude<VideoError | PublishError | DestinationCode | MakeErrorCode, ErrorCopyKey>;
 export const ERROR_COPY_COMPLETE: [MissingErrorCopy] extends [never] ? true : MissingErrorCopy = true;
 
@@ -141,9 +146,13 @@ export function errorText(t: T, result: { ok: false; error: string; available?: 
 }
 
 /** A video's note in the reader's language; null for anything that is not one of our own codes - a raw refusal is never shown. */
-export function noteText(t: T, code: string | null): string | null {
-  return code ? (errorWords(t)[code] ?? null) : null;
+export function noteText(t: T, code: string | null, locale: Locale): string | null {
+  if (!code) return null;
+  return (SOCIAL_READY_COPY[locale].notes as Record<string, string | undefined>)[code] ?? errorWords(t)[code] ?? null;
 }
+
+/** The notes of 2026-12-16, shown on the video wherever it is listed: its slides had nowhere to go, or it may be online already. */
+export const isPostingNote = (code: string | null): boolean => code !== null && code in SOCIAL_READY_COPY.en.notes;
 
 export function Field({ label, children, hint }: { label: string; children: React.ReactNode; hint?: string }) {
   return (

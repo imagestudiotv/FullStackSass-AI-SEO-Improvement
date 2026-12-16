@@ -1,8 +1,8 @@
 import "server-only";
 
-import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, asc, eq, isNotNull, isNull, sql, type SQL, type SQLWrapper } from "drizzle-orm";
 
-import { customerTitleSql, nothingToShowSql } from "@/lib/articles/review";
+import { customerTitleSql, liveOnSiteSql, nothingToShowSql, twoStepOffSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articles, calendarItems, creditSettings } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
@@ -12,6 +12,7 @@ import {
   FREE_FLOW_SWITCH_KEY,
   freeFlowState,
   openTopicIds,
+  rotateLocked,
   type FlowArticle,
   type FreeFlowState,
 } from "@/lib/plans/free-flow";
@@ -26,26 +27,43 @@ import {
 
 type Reader = Pick<Executor, "select">;
 
-/** Whether the Admin switch "Free 3-article flow" is on (credit_settings, 1 = on). A missing row is off. */
-export async function freeFlowEnabled(executor: Reader = db): Promise<boolean> {
+/** Since when the Admin switch is on, or null while it is off. The flow's reminders never count from before it (remindFrom). */
+export async function freeFlowSince(executor: Reader = db): Promise<Date | null> {
   try {
     const [row] = await executor
-      .select({ value: creditSettings.value })
+      .select({ value: creditSettings.value, since: creditSettings.updatedAt })
       .from(creditSettings)
       .where(eq(creditSettings.key, FREE_FLOW_SWITCH_KEY))
       .limit(1);
-    return (row?.value ?? 0) > 0;
+    return row && row.value > 0 ? row.since : null;
   } catch (error) {
     // A read that fails leaves Free as it was: the old rules, never a stop.
     console.error("[free-flow] could not read the switch", error);
-    return false;
+    return null;
   }
+}
+
+/** Whether the Admin switch "Free 3-article flow" is on (credit_settings, 1 = on). A missing row is off. */
+export async function freeFlowEnabled(executor: Reader = db): Promise<boolean> {
+  return (await freeFlowSince(executor)) !== null;
 }
 
 /** Whether this website follows the flow now: the switch is on and it is on Free. */
 export async function inFreeFlow(websiteId: string, executor: Reader = db): Promise<boolean> {
   if (!(await freeFlowEnabled(executor))) return false;
   return isFreePlanWebsite(websiteId, executor);
+}
+
+/**
+ * The website (its id in the query around it) has used its three free
+ * articles for life: nothing is ever written for it again while it is on
+ * Free. Written ones, the customer's own, and those deleted since (the same
+ * count as readFreeFlow). Only meaningful while the switch is on.
+ */
+export function flowFinishedSql(websiteId: SQLWrapper): SQL<boolean> {
+  return sql<boolean>`((select count(*) from articles ffa where ffa.website_id = ${websiteId} and ffa.body_html is not null and ffa.translation_of is null)
+    + (select count(*) from spend_reservations ffr where ffr.key = 'articles:' || ${websiteId}::text and ffr.state = 'consumed' and ffr.subject_id is not null
+        and not exists (select 1 from articles ffd where ffd.id::text = ffr.subject_id)) >= ${FREE_FLOW_MAX_ARTICLES})`;
 }
 
 /** A written article of the flow, with what the reminders need on top. */
@@ -65,7 +83,7 @@ export async function flowArticles(websiteId: string, executor: Reader = db): Pr
       title: customerTitleSql,
       createdAt: articles.createdAt,
       calendarItemId: articles.calendarItemId,
-      live: sql<boolean>`(${articles.status} = 'published' or (${articles.publishedUrl} is not null and ${articles.firstLiveAt} is not null))`,
+      live: liveOnSiteSql,
       /*
         When it was first seen live, else when RepGet delivered it (its
         publish log). Never updated_at: a later edit would move it to today
@@ -74,7 +92,15 @@ export async function flowArticles(websiteId: string, executor: Reader = db): Pr
       */
       // articles.id written out: drizzle drops the table name in a one-table select, and a bare "id" here would be pl.id.
       liveAt: sql<string | null>`to_char(coalesce(${articles.firstLiveAt}, case when ${articles.status} = 'published' then (select min(pl.created_at) from publish_logs pl where pl.article_id = articles.id and pl.status = 'published') end), 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`,
-      held: nothingToShowSql,
+      /*
+        With the RepGet team, so nothing to publish yet: no text the customer
+        may read (two-step flow), or - with the managed review alone, where
+        the customer can open it - a review still pending, which refuses
+        every publish press.
+      */
+      held: sql<boolean>`(${nothingToShowSql} or (${twoStepOffSql} and ${articles.reviewStatus} = 'pending'))`,
+      reviewStatus: articles.reviewStatus,
+      approvedAt: articles.reviewApprovedAt,
     })
     .from(articles)
     .where(and(eq(articles.websiteId, websiteId), isNotNull(articles.bodyHtml), isNull(articles.translationOf)))
@@ -88,6 +114,8 @@ export async function flowArticles(websiteId: string, executor: Reader = db): Pr
     live: Boolean(row.live),
     liveAt: row.liveAt ? new Date(row.liveAt) : null,
     held: Boolean(row.held),
+    // Approved by the team: ready from then. Nobody had to approve it: from the writing.
+    readySince: row.reviewStatus === "approved" && row.approvedAt && row.approvedAt > row.createdAt ? row.approvedAt : row.createdAt,
   }));
 }
 
@@ -107,6 +135,8 @@ export async function deletedWrittenCount(websiteId: string, executor: Pick<Exec
 export type FreeFlowSnapshot = {
   state: FreeFlowState;
   articles: FlowArticleRow[];
+  /** When the switch was turned on: no reminder counts from before it. */
+  startedAt: Date;
 };
 
 /**
@@ -114,13 +144,14 @@ export type FreeFlowSnapshot = {
  * flow (the switch is off, or it is not on Free).
  */
 export async function readFreeFlow(websiteId: string, now: Date = new Date(), executor: Executor = db): Promise<FreeFlowSnapshot | null> {
-  if (!(await inFreeFlow(websiteId, executor))) return null;
+  const startedAt = await freeFlowSince(executor);
+  if (!startedAt || !(await isFreePlanWebsite(websiteId, executor))) return null;
   const [rows, deleted, writing] = await Promise.all([
     flowArticles(websiteId, executor),
     deletedWrittenCount(websiteId, executor),
     inProgressCount(websiteId, now, executor),
   ]);
-  return { state: freeFlowState(rows, deleted, now, writing), articles: rows };
+  return { state: freeFlowState(rows, deleted, now, writing), articles: rows, startedAt };
 }
 
 /** An article "queued" or "generating" for longer than this has no job behind it (scheduled-articles.ts DEAD_JOB_MS). */
@@ -144,10 +175,18 @@ export async function inProgressCount(websiteId: string, now: Date = new Date(),
 }
 
 /**
- * The next locked topic's title: "Tomorrow's article: <title> - unlock to
- * publish". The first planned topic past the free slots, by date.
+ * The locked topic of the day: "Tomorrow's article: <title> - unlock to
+ * publish". The planned topics past the free slots by date, one further each
+ * day since the free articles ran out (`since`, lockedSince), so the bell and
+ * the dashboard do not say the same thing every day.
  */
-export async function nextLockedTopic(websiteId: string, written: number, executor: Reader = db): Promise<{ id: string; title: string; scheduledFor: Date | null } | null> {
+export async function nextLockedTopic(
+  websiteId: string,
+  written: number,
+  since: Date | null = null,
+  now: Date = new Date(),
+  executor: Reader = db,
+): Promise<{ id: string; title: string; scheduledFor: Date | null } | null> {
   const planned = await executor
     .select({ id: calendarItems.id, title: calendarItems.title, scheduledFor: calendarItems.scheduledFor })
     .from(calendarItems)
@@ -158,10 +197,10 @@ export async function nextLockedTopic(websiteId: string, written: number, execut
         sql`not exists (select 1 from ${articles} a where a.calendar_item_id = ${calendarItems.id})`,
       ),
     )
-    .orderBy(sql`${calendarItems.scheduledFor} asc nulls last`)
-    .limit(FREE_FLOW_MAX_ARTICLES + 1);
+    .orderBy(sql`${calendarItems.scheduledFor} asc nulls last`, asc(calendarItems.createdAt))
+    .limit(200);
   const open = openTopicIds(planned, written);
-  return planned.find((topic) => !open.has(topic.id)) ?? null;
+  return rotateLocked(planned.filter((topic) => !open.has(topic.id)), since, now)[0] ?? null;
 }
 
 /** How many planned topics are locked for this website (for the upgrade dialog's "N additional topics"). */

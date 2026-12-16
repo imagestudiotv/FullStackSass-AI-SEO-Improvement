@@ -102,10 +102,41 @@ function volumeScore(volume: number | null): number {
  * An unknown difficulty (null, or the provider's 0) is treated as 50. Assuming
  * a missing value is easy would promote exactly the keywords we know least
  * about.
+ *
+ * `trust` (difficultyTrust) is how much of the lead an EASY measurement gives
+ * over that unknown value counts. A measured hard keyword keeps its full
+ * penalty: that it is hard is known, whatever is not known about the others.
  */
-function difficultyScore(difficulty: number | null): number {
-  const value = knownDifficulty(difficulty) ?? 50;
-  return Math.pow(1 - value / 100, 2);
+function difficultyScore(difficulty: number | null, trust: number): number {
+  const curve = (value: number) => Math.pow(1 - value / 100, 2);
+  const unknown = curve(50);
+  const known = knownDifficulty(difficulty);
+  if (known === null) return unknown;
+  const own = curve(known);
+  return own <= unknown ? own : unknown + (own - unknown) * trust;
+}
+
+/** From this share of keywords with a measured difficulty on, it counts in full. */
+export const DIFFICULTY_COVERAGE = 0.5;
+
+/**
+ * How far "easy to rank for" can be trusted to ORDER a website's keywords:
+ * 1 when at least half of them were measured, less in proportion below that.
+ *
+ * Being easy only means something next to the other keywords. In a market the
+ * provider hardly measures, 4 of 151 terms had a difficulty; one of them, the
+ * bare name of a dish at difficulty 10, gained 19.6 points on every term
+ * nobody had measured, went from 50th to 1st and became a customer's first
+ * article (December 2026). It was not easier than the others, only measured.
+ *
+ * Why by coverage, and not by comparing the unmeasured terms with the median
+ * of the measured ones: with four values the median is as accidental as the
+ * values, and the dish would still have led by about 16 points.
+ */
+export function difficultyTrust(keywords: Pick<ScoreInput, "difficulty">[]): number {
+  if (keywords.length === 0) return 1;
+  const known = keywords.filter((keyword) => knownDifficulty(keyword.difficulty) !== null).length;
+  return Math.min(known / keywords.length / DIFFICULTY_COVERAGE, 1);
 }
 
 /**
@@ -130,7 +161,12 @@ const WEIGHTS = {
   cpc: 0.1,
 } as const;
 
-export function scoreKeyword(input: ScoreInput, siteType: SiteType = "business"): number {
+export function scoreKeyword(
+  input: ScoreInput,
+  siteType: SiteType = "business",
+  /** difficultyTrust of the keywords this one is ranked against. */
+  trust = 1,
+): number {
   /**
    * Intent is weighted as heavily as difficulty, and volume deliberately less.
    * For a business, a high-volume, low-difficulty encyclopaedia term ("what is
@@ -143,7 +179,7 @@ export function scoreKeyword(input: ScoreInput, siteType: SiteType = "business")
   const intent = input.intent ? weights[input.intent] : weights.informational;
 
   const raw =
-    difficultyScore(input.difficulty) * WEIGHTS.difficulty +
+    difficultyScore(input.difficulty, trust) * WEIGHTS.difficulty +
     volumeScore(input.volume) * WEIGHTS.volume +
     intent * WEIGHTS.intent +
     cpcScore(input.cpc) * WEIGHTS.cpc;
@@ -165,7 +201,8 @@ export function rankKeywords<T extends ScoreInput>(
   keywords: T[],
   siteType: SiteType = "business",
 ): (T & { priorityScore: number })[] {
+  const trust = difficultyTrust(keywords);
   return keywords
-    .map((keyword) => ({ ...keyword, priorityScore: scoreKeyword(keyword, siteType) }))
+    .map((keyword) => ({ ...keyword, priorityScore: scoreKeyword(keyword, siteType, trust) }))
     .sort((a, b) => b.priorityScore - a.priorityScore);
 }

@@ -9,7 +9,7 @@ import { MODELS } from "@/lib/ai/client";
 import { designedBlockLinks, endBlockLinks } from "@/lib/articles/article-blocks";
 import { siteScope } from "@/lib/articles/link-guard";
 import { unwrapOutsideLinks } from "@/lib/articles/outside-links";
-import { heldFromCustomer, reviewStatusForNewDraft, storedRevision, twoStepArticles } from "@/lib/articles/review";
+import { heldFromCustomer, liveOnSiteAs, reviewStatusForNewDraft, storedRevision, twoStepArticles } from "@/lib/articles/review";
 import { placementUrlsForArticle } from "@/lib/backlinks/placements";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { db } from "@/lib/db";
@@ -67,7 +67,8 @@ export async function translationsDue(limit = TRANSLATIONS_PER_RUN, now: Date = 
     join ${websites} w on w.id = a.website_id
     cross join lateral jsonb_array_elements_text(w.extra_languages) as l(code)
     where a.translation_of is null
-      and a.status = 'published'
+      and a.status not in ('queued', 'generating', 'failed')
+      and ${liveOnSiteAs("a")}
       and a.published_url is not null
       and a.body_html is not null
       and a.first_live_at is not null

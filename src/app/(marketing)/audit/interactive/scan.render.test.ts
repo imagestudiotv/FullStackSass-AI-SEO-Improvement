@@ -6,6 +6,7 @@ import { SCAN_STEPS, type ScanEvent } from "@/lib/audit/interactive/types";
 import { auditLandingCopy } from "@/lib/i18n/audit-landing";
 import { LOCALES } from "@/lib/i18n/config";
 import { DEC12_S7_EN, interactiveAuditCopy } from "@/lib/i18n/dec12-s7";
+import { dec16AuditCopy } from "@/lib/i18n/dec16-audit";
 
 /**
  * The interactive audit's live scan (Dec 12 ticket): the steps are driven by
@@ -54,6 +55,7 @@ describe("the scan screen", () => {
         domain: "example.com",
         locale,
         copy: interactiveAuditCopy(locale).scan,
+        tips: dec16AuditCopy(locale).scan,
         form: auditLandingCopy(locale).form,
         formAction: "/audit",
         reportBase: "/audit/report",
@@ -84,7 +86,6 @@ describe("the copy", () => {
         expect(typeof other, path).toBe("string");
         expect((other as string).trim().length, path).toBeGreaterThan(0);
         for (const token of en.match(/\{\w+\}/g) ?? []) {
-          if (path.endsWith("lockedSummary")) continue; // Italian's singular says "Un altro" instead of the number.
           expect(other as string, `${path} ${token}`).toContain(token);
         }
         return;

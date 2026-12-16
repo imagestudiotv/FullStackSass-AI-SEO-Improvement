@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { getMessages } from "@/lib/i18n/messages";
 import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 
@@ -82,7 +83,7 @@ function render(initialTab?: "calendar" | "articles" | "keywords", initialFilter
       tCommon: t.common,
       tStatus: t.status,
       locale: "en",
-      v3: { free: null, copy: DEC12_S2_COPY.en, research: true },
+      v3: { free: null, copy: DEC12_S2_COPY.en, last: DEC16_FREE_FLOW.en, research: true },
     }),
   );
 }

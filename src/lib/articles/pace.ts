@@ -87,6 +87,15 @@ export async function articlesStartedToday(websiteId: string, now: Date = new Da
   return (await articleStarts(websiteId, utcDayStart(now), now, executor)).count;
 }
 
+/**
+ * Articles ever started on a website, deleted ones included and failed ones
+ * not: its first articles are behind it once they have been written, whatever
+ * the customer did with them (lib/keywords/first-topics.ts).
+ */
+export async function articlesStartedEver(websiteId: string, now: Date = new Date(), executor: Executor = db): Promise<number> {
+  return (await articleStarts(websiteId, new Date(0), now, executor)).count;
+}
+
 /** The website's plan pace today, or null when it has no plan (nothing may be written). */
 export async function paceFor(websiteId: string, now: Date = new Date(), executor: Executor = db): Promise<(ArticlePace & { free: boolean }) | null> {
   const allowance = await articleAllowanceRule(websiteId, executor);
@@ -125,6 +134,19 @@ export async function nextStartDay(websiteId: string, pace: ArticlePace, now: Da
   if (pace.days === 1) return today;
   const { last } = await articleStarts(websiteId, paceWindowStart(pace, now), now, executor);
   return last ? new Date(utcDayStart(last).getTime() + pace.days * DAY_MS) : today;
+}
+
+/**
+ * How many articles of this website were paid for and have been deleted
+ * since: the allowance ledger keeps them (lib/usage.ts). Translations are not
+ * in it as consumed, so not counted.
+ */
+export function deletedArticlesSql(websiteId: AnyColumn | SQL): SQL<number> {
+  return sql<number>`(
+    select count(distinct dr.subject_id) from ${spendReservations} dr
+    where dr.key = 'articles:' || ${websiteId}::text and dr.state = 'consumed' and dr.subject_id is not null
+      and not exists (select 1 from articles da where da.id::text = dr.subject_id)
+  )::int`;
 }
 
 /** Whether an article of this website was paid for and has been deleted since: it is not a new website any more. */

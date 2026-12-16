@@ -2,7 +2,7 @@ import "server-only";
 
 import sharp from "sharp";
 
-import { deleteArticleImage, isImageStorageConfigured, readStoredFile, storeArticleImage, storedImagePath } from "@/lib/images/storage";
+import { deleteArticleImage, isImageStorageConfigured, readStoredFile, storeArticleImage, storedImagePath, storePictureWithSmall } from "@/lib/images/storage";
 
 import { cleanCrop, CROP_ASPECT, defaultCrop, PROFILE_SOURCE_MAX_WIDTH, type CropRect } from "./profile-crop";
 
@@ -23,6 +23,28 @@ export const PROFILE_IMAGE_SIZES: Record<ProfileImageKind, { width: number; heig
   cover: { width: 1440, height: 320, fit: "cover" },
   showcase: { width: 1200, height: 900, fit: "inside" },
 };
+
+/**
+ * The smaller copy stored beside each (16 Dec 2026: a 512 px logo was sent
+ * for a 33 px circle), at most this many pixels on its longest side
+ * (lib/images/small-copy.ts): a logo in lists, a cover on the "Businesses
+ * you might like" cards, a showcase card.
+ */
+export const PROFILE_IMAGE_SMALL_EDGE: Record<ProfileImageKind, number> = { logo: 160, cover: 720, showcase: 640 };
+
+/** Stores a shown picture with its smaller copy under network/<profile id>/: a new name each time, cached for a year. */
+async function storeShown(profileId: string, kind: ProfileImageKind, webp: Buffer): Promise<string> {
+  const edge = PROFILE_IMAGE_SMALL_EDGE[kind];
+  let small: { data: Buffer; edge: number } | null = null;
+  try {
+    const { width = 0, height = 0 } = await sharp(webp).metadata();
+    // A picture already that small needs no copy.
+    if (Math.max(width, height) > edge) small = { data: await sharp(webp).resize({ width: edge, height: edge, fit: "inside" }).webp({ quality: 84, alphaQuality: 100 }).toBuffer(), edge };
+  } catch (error) {
+    console.error("[club] a profile picture's smaller copy was not made", error);
+  }
+  return storePictureWithSmall(`network/${profileId}`, kind, webp, small);
+}
 
 /** The original file's limit (the design: "up to 10 MB"); the browser checks it before shrinking. */
 export const PROFILE_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
@@ -50,7 +72,7 @@ export async function storeProfileImage(profileId: string, kind: ProfileImageKin
   } catch {
     return { ok: false, error: "read" };
   }
-  const url = await storeArticleImage("network", profileId, webp, "image/webp", kind);
+  const url = await storeShown(profileId, kind, webp);
   return { ok: true, url };
 }
 
@@ -128,7 +150,7 @@ export async function storeFramedProfileImage(profileId: string, kind: "logo" | 
   }
   const options = { cacheControl: String(365 * 24 * 60 * 60) };
   const sourceUrl = await storeArticleImage("network", profileId, source.data, "image/webp", `${kind}-original`, options);
-  const url = await storeArticleImage("network", profileId, shown, "image/webp", kind, options);
+  const url = await storeShown(profileId, kind, shown);
   return { ok: true, image: { url, sourceUrl, crop } };
 }
 
@@ -150,6 +172,6 @@ export async function reframeProfileImage(profileId: string, kind: "logo" | "cov
   } catch {
     return { ok: false, error: "read" };
   }
-  const url = await storeArticleImage("network", profileId, shown, "image/webp", kind, { cacheControl: String(365 * 24 * 60 * 60) });
+  const url = await storeShown(profileId, kind, shown);
   return { ok: true, url, crop };
 }

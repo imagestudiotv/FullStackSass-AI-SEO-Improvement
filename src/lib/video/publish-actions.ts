@@ -18,7 +18,7 @@ import { compatibility, postedPlatforms, readDestinations, type DestinationProbl
 import { DURATION_RANGES, isVideoFormat, isVideoPlatform, VIDEO_PLATFORM_SPECS, type DurationRange, type NativeAudioSelection, type VideoPlatform } from "./formats";
 import { cleanNativeAudio, instagramAudioEligibility, searchNativeAudio, type NativeAudioUnavailable } from "./native-audio";
 import { claimScheduleSlot, nextPublishTime, releaseScheduleSlot } from "./schedule";
-import { videoAccess } from "./settings";
+import { savePinBoard, videoAccess } from "./settings";
 import { xVideoStatus, type XUnavailable } from "./x-spend";
 
 /**
@@ -465,6 +465,21 @@ export async function chooseVideoPinterestBoard(websiteId: string, board: string
   if (saved.length === 0) return fail("no_accounts");
   revalidatePath(pagePath(websiteId));
   return { ok: true, data: { board: name } };
+}
+
+/**
+ * The board this website's Pins are posted to by hand, typed by the customer
+ * while Pinterest is not connected (Daniel, 2026-12-16): kept with the
+ * website's video settings and shown beside "Open Pinterest". Empty forgets
+ * it. (The Social page saves the same one: lib/social/actions.ts.)
+ */
+export async function saveVideoPinBoard(websiteId: string, board: string): Promise<PublishResult<{ board: string | null }>> {
+  const checked = await guard(websiteId);
+  if (!checked.ok) return fail(checked.error);
+  if (!(await readSocialFormatSwitches()).pinterestAlt) return fail("not_available");
+  const saved = await savePinBoard(websiteId, board);
+  revalidatePath(pagePath(websiteId));
+  return { ok: true, data: { board: saved } };
 }
 
 /**

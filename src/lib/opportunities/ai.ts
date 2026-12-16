@@ -190,7 +190,7 @@ export function schemaFor(kinds: readonly string[], options: { checked?: readonl
             properties: { primary: TEXT, accent: TEXT },
             required: ["primary", "accent"],
             additionalProperties: false,
-            description: "Hex colours from the website's own palette.",
+            description: "Hex colours of the website itself, as the pictures show them: its buttons (primary) and its headings or darkest band (accent). The brand colours given are a guess from the code: correct them when the pictures differ.",
           },
         },
         required: ["title", "subtitle", "items", "button", "placement", "colors"],
@@ -295,7 +295,7 @@ export function buildPitchPrompt(input: PitchInput): string {
     ...(notes.length > 0 ? ["", "Notes on these kinds:", ...notes] : []),
     "",
     dataBlock("website_page", profile),
-    ...(input.findings.some((finding) => finding.kind === "missing_service_pages")
+    ...(input.findings.some((finding) => finding.kind === "missing_service_pages" || finding.kind === "unanswered_searches")
       ? ["", "The website's pages (address, then title where it was read):", dataBlock("website_page", (input.pages ?? []).map((page) => [page.path, page.title].filter(Boolean).join(" | ")).join("\n") || "(none known)")]
       : []),
     "",

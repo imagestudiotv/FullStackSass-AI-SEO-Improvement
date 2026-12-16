@@ -22,12 +22,15 @@ import {
   heldFromCustomerSql,
   PREPARING_MESSAGE,
   servedStatus,
+  takenOfflineSql,
   storedRevision,
   twoStepArticles,
   twoStepOffSql,
 } from "@/lib/articles/review";
+import { shownStatus } from "@/lib/articles/live-state";
 import { ArticleInFlightError, editArticle } from "@/lib/publishing/dispatch";
-import { freeHoldMessage } from "@/lib/plans/free-plan";
+import { inFreeFlow } from "@/lib/plans/free-flow-server";
+import { freeFlowMessage, freeHoldMessage, freePlanMessage } from "@/lib/plans/free-plan";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 
 /**
@@ -80,6 +83,7 @@ export async function listArticles(websiteId: string): Promise<ArticleRow[]> {
       reviewStatus: articles.reviewStatus,
       publishedUrl: articles.publishedUrl,
       firstLiveAt: articles.firstLiveAt,
+      takenOffline: takenOfflineSql,
       // What the customer gets of a held article; not its stored title, nor the body here.
       stored: sql<Record<string, unknown> | null>`${articles.approvedRevision} - 'bodyHtml'`,
       plannedTitle: calendarItems.title,
@@ -92,9 +96,10 @@ export async function listArticles(websiteId: string): Promise<ArticleRow[]> {
     .orderBy(desc(articles.updatedAt));
 
   // Built field by field below: what the two-step flow's reads leave out never reaches the page.
-  return rows.map(({ reviewStatus, publishedUrl, firstLiveAt, stored, plannedTitle, twoStep, held, ...row }) => {
+  return rows.map(({ reviewStatus, publishedUrl, firstLiveAt, takenOffline, stored, plannedTitle, twoStep, held, ...row }) => {
+    const facts = { publishedUrl, firstLiveAt, takenOffline, status: row.status };
+    const live = servedStatus(facts) === "published";
     if (held && stored) {
-      const live = servedStatus({ publishedUrl, firstLiveAt, status: row.status }) === "published";
       return {
         ...row,
         title: stored.title as string,
@@ -105,7 +110,6 @@ export async function listArticles(websiteId: string): Promise<ArticleRow[]> {
       };
     }
     if (held) {
-      const live = servedStatus({ publishedUrl, firstLiveAt, status: row.status }) === "published";
       return {
         ...row,
         // Never the stored title: it is generation's and the team's. This one is the customer's own plan row.
@@ -116,7 +120,9 @@ export async function listArticles(websiteId: string): Promise<ArticleRow[]> {
         status: WORKING.includes(row.status) || row.status === "failed" ? row.status : live ? "published" : "preparing",
       };
     }
-    return twoStep && reviewStatus === "approved" && row.status === "draft" && !publishedUrl ? { ...row, status: "ready" } : row;
+    // On the website however it got there (live-state.ts): a draft the owner published by hand is not a draft any more.
+    if (!live && twoStep && reviewStatus === "approved" && row.status === "draft" && !publishedUrl) return { ...row, status: "ready" };
+    return { ...row, status: shownStatus(facts) };
   });
 }
 
@@ -160,12 +166,13 @@ export async function getArticle(
   articleId: string,
 ): Promise<ArticleDetail | null> {
   const { site } = await requireWebsite(websiteId);
-  const [row] = await db
-    .select()
+  const [found] = await db
+    .select({ article: articles, takenOffline: takenOfflineSql })
     .from(articles)
     .where(and(eq(articles.id, articleId), eq(articles.websiteId, site.id)))
     .limit(1);
-  if (!row) return null;
+  if (!found) return null;
+  const row = { ...found.article, takenOffline: found.takenOffline };
 
   const twoStep = await twoStepArticles();
   const working = WORKING.includes(row.status);
@@ -233,7 +240,7 @@ export async function getArticle(
     slug: row.slug,
     targetKeyword: row.targetKeyword,
     wordCount: row.wordCount,
-    status: row.status,
+    status: shownStatus(row),
     generationStep: row.generationStep,
     error: row.error,
     updatedAt: row.updatedAt,
@@ -248,6 +255,16 @@ export async function getArticle(
     preparing: twoStep && working && !row.bodyHtml ? "writing" : null,
     withTeam: false,
   };
+}
+
+/**
+ * A refused start in the reader's plan's words: "the {n} free articles of
+ * this month" is not what Free includes while the Free 3-article flow is on.
+ * The flow's own hold comes first, so this is only an allowance spent by
+ * articles whose writing failed.
+ */
+async function startRefusal(websiteId: string, error: string): Promise<string> {
+  return error === freePlanMessage("articlesUsed") && (await inFreeFlow(websiteId)) ? freeFlowMessage("used_up") : error;
 }
 
 /** Queues generation for a planned calendar item. */
@@ -266,7 +283,7 @@ export async function generateFromCalendarItem(
 
   // Billed to the website's owner, whoever pressed the button.
   const result = await queueArticleForCalendarItem(site.id, calendarItemId);
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return { ok: false, error: await startRefusal(site.id, result.error) };
 
   revalidatePath(`/websites/${site.id}/content`);
   return { ok: true, data: { articleId: result.articleId } };
@@ -301,7 +318,7 @@ export async function regenerateArticle(
     articleId: article.id,
     status: "queued",
   });
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return { ok: false, error: await startRefusal(site.id, result.error) };
 
   revalidatePath(`/websites/${site.id}/articles/${articleId}`);
   return { ok: true, data: null };

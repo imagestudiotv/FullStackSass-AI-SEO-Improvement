@@ -32,8 +32,8 @@ import {
   type VideoFormat,
   type VideoPlatform,
 } from "@/lib/video/formats";
-import { pinBuilderUrl, slidePlatforms, videoPlatformOffered } from "@/lib/social/capabilities";
-import { fitCaption } from "@/lib/video/destinations";
+import { pinBuilderUrl, slidePlatforms, TICKED_SLIDE_PLATFORMS, videoPlatformOffered } from "@/lib/social/capabilities";
+import { captionFor } from "@/lib/video/destinations";
 import type { VideoSettings } from "@/lib/video/settings";
 
 // ---------------------------------------------------------------- filters
@@ -171,19 +171,20 @@ export const PLATFORM_POST_URLS: Record<VideoPlatform, string> = {
 
 /**
  * Where "Open <platform>" goes for this video: the platform's posting page,
- * and for Pinterest its pin builder with the Pin filled in - the cover (or
- * the first slide), where it leads and its description (2026-12-12; Daniel:
- * the builder opened empty). A video Pin's own file cannot be passed in a link:
- * the builder starts from its cover, the video is uploaded there.
+ * and for a PICTURE on Pinterest its pin builder with the Pin filled in - the
+ * picture, where it leads and its description (2026-12-12; Daniel: the
+ * builder opened empty). A video always gets Pinterest's normal creation
+ * page (2026-12-16): the filled-in builder takes pictures only, so it would
+ * save the cover as a Pin and leave the video out.
  */
 export function openPlatformUrl(
   platform: VideoPlatform,
-  idea: { coverUrl: string | null; slideUrls: string[]; pinLink?: string | null },
+  idea: { videoUrl?: string | null; coverUrl: string | null; slideUrls: string[]; pinLink?: string | null },
   text: { title: string | null; caption: string },
   /** The Admin switch pinterest_alt_text: off, Pinterest's own page opens, as before. */
   prefillPin = false,
 ): string {
-  if (platform !== "pinterest" || !prefillPin) return PLATFORM_POST_URLS[platform];
+  if (platform !== "pinterest" || !prefillPin || idea.videoUrl) return PLATFORM_POST_URLS[platform];
   const description = [text.title, text.caption].filter(Boolean).join(" - ");
   return pinBuilderUrl({ media: idea.coverUrl ?? idea.slideUrls[0] ?? null, link: idea.pinLink ?? null, description });
 }
@@ -237,7 +238,7 @@ export function platformText(idea: { title: string; caption: string }, platform:
   const spec = VIDEO_PLATFORM_SPECS[platform];
   const title = spec.titleMax ? [...idea.title.trim()].slice(0, spec.titleMax).join("") : null;
   const source = platform === "x" ? stripLinks(idea.caption) : idea.caption.trim();
-  return { title, caption: fitCaption(source, spec.captionMax) };
+  return { title, caption: captionFor(platform, source) };
 }
 
 /** The platforms a video is on (by RepGet or marked by hand), among those offered. */
@@ -308,7 +309,8 @@ export function settingsProblems(form: VideoSettings, profile: ProfileForm | nul
     (form.frequency !== null && !isOneOf(POSTING_FREQUENCIES, form.frequency)) ||
     form.techniques.some((value) => !isOneOf(VIRAL_TECHNIQUES, value)) ||
     form.formats.some((value) => !isVideoFormat(value)) ||
-    form.platforms.some((value) => !isVideoPlatform(value))
+    form.platforms.some((value) => !isVideoPlatform(value)) ||
+    form.slidePlatforms.some((value) => !(TICKED_SLIDE_PLATFORMS as readonly string[]).includes(value))
   ) {
     problems.push("bad_value");
   }
@@ -326,6 +328,7 @@ const FORM_KEYS = [
   "captions",
   "publishMode",
   "platforms",
+  "slidePlatforms",
   "viralMix",
   "goal",
   "techniques",

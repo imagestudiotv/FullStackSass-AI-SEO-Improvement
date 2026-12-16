@@ -14,7 +14,12 @@
  *
  * NO KEY, NO CALL: answers { status: "unavailable" }. One answer per URL is
  * kept for seven days (provider_cache), so a re-check in the same week is free.
+ *
+ * On a phone unless asked otherwise: the free audit also asks for the same
+ * test on a computer (strategy "desktop"), kept apart in the cache.
  */
+
+export type PageSpeedStrategy = "mobile" | "desktop";
 
 export type PageSpeedMetrics = {
   /** First Contentful Paint: when the page starts to appear. */
@@ -48,8 +53,8 @@ export function pageSpeedKey(env: Env = process.env): string | null {
   return env.PAGESPEED_API_KEY?.trim() || null;
 }
 
-export function buildPageSpeedUrl(url: string, key: string): string {
-  const params = new URLSearchParams({ url, strategy: "mobile", category: "performance", key });
+export function buildPageSpeedUrl(url: string, key: string, strategy: PageSpeedStrategy = "mobile"): string {
+  const params = new URLSearchParams({ url, strategy, category: "performance", key });
   return `${PAGESPEED_ENDPOINT}?${params.toString()}`;
 }
 
@@ -75,26 +80,27 @@ export function parsePageSpeed(json: unknown): PageSpeedMetrics | null {
 }
 
 /** The default cache: provider_cache, global (a page's speed is a fact about the page, not a tenant). */
-async function defaultCache(): Promise<PageSpeedCache> {
+async function defaultCache(strategy: PageSpeedStrategy): Promise<PageSpeedCache> {
   const { readCache, writeCache } = await import("@/lib/providers/cache");
   return {
-    read: (url) => readCache("pagespeed", "runPagespeed:mobile", { url }),
-    write: (url, value) => writeCache("pagespeed", "runPagespeed:mobile", { url }, value, PAGESPEED_CACHE_DAYS),
+    read: (url) => readCache("pagespeed", `runPagespeed:${strategy}`, { url }),
+    write: (url, value) => writeCache("pagespeed", `runPagespeed:${strategy}`, { url }, value, PAGESPEED_CACHE_DAYS),
   };
 }
 
 export async function runPageSpeed(
   url: string,
-  options: { env?: Env; fetchImpl?: typeof fetch; cache?: PageSpeedCache | null; now?: () => Date } = {},
+  options: { env?: Env; fetchImpl?: typeof fetch; cache?: PageSpeedCache | null; now?: () => Date; strategy?: PageSpeedStrategy } = {},
 ): Promise<PageSpeedResult> {
   const env = options.env ?? process.env;
+  const strategy = options.strategy ?? "mobile";
   const key = pageSpeedKey(env);
   if (!key) return { status: "unavailable" };
-  const cache = options.cache === undefined ? await defaultCache().catch(() => null) : options.cache;
+  const cache = options.cache === undefined ? await defaultCache(strategy).catch(() => null) : options.cache;
   const cached = cache ? await cache.read(url).catch(() => null) : null;
   if (cached) return { status: "ok", url, metrics: cached.metrics, fetchedAt: cached.fetchedAt, cached: true };
   try {
-    const response = await (options.fetchImpl ?? fetch)(buildPageSpeedUrl(url, key), { signal: AbortSignal.timeout(90_000) });
+    const response = await (options.fetchImpl ?? fetch)(buildPageSpeedUrl(url, key, strategy), { signal: AbortSignal.timeout(90_000) });
     if (!response.ok) return { status: "failed", error: `PageSpeed ${response.status}` };
     const metrics = parsePageSpeed(await response.json());
     if (!metrics) return { status: "failed", error: "PageSpeed answered without lab data" };

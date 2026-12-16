@@ -28,6 +28,18 @@ export type ReportFinding = {
   urls: string[];
   /** How many pages it affects (1 for a site-wide finding). */
   pageCount: number;
+  /** How many things were counted over all those pages (pictures without a description). Reports from 16 Dec on. */
+  total?: number;
+};
+
+/** The homepage as Google and a shared link show it, read from its own tags. */
+export type HomePreview = {
+  url: string;
+  title: string | null;
+  description: string | null;
+  faviconUrl: string | null;
+  og: { title: string | null; description: string | null; image: string | null };
+  x: { card: string | null; title: string | null; description: string | null; image: string | null };
 };
 
 export type CategoryResult = {
@@ -62,6 +74,14 @@ export type InteractiveReport = {
   speed: SpeedResult;
   /** schema.org types seen on any page, for the AI search card. */
   schemaTypes: string[];
+  /*
+    Added on 16 Dec 2026. Optional, and the version stays 1: a report stored
+    before them still opens, and the parts that need them are simply not shown.
+  */
+  /** The homepage's own title, description and sharing tags. */
+  home?: HomePreview;
+  /** The same speed test on a computer, when it finished without holding the report. `speed` is the phone. */
+  speedDesktop?: SpeedResult;
 };
 
 /** The steps the live scan shows, in order (the stream's "step" events). */
@@ -83,5 +103,10 @@ export type ScanEvent =
  */
 export type AuditViewer =
   | { kind: "anonymous" }
-  | { kind: "free"; websiteId: string | null }
+  /**
+   * `hasWebsite`: the account owns a website, whatever its domain (absent
+   * reads as yes). `trialUsed`: it has had a subscription before, so the free
+   * trial is not offered to it again (lib/billing/checkouts.ts isTrialEligible).
+   */
+  | { kind: "free"; websiteId: string | null; hasWebsite?: boolean; trialUsed?: boolean }
   | { kind: "paid"; websiteId: string | null };

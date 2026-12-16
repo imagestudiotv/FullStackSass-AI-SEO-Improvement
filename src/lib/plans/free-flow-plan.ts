@@ -8,9 +8,15 @@ import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { db } from "@/lib/db";
 import { articles, calendarItems, clusters, freePlanEvents, keywords, websites } from "@/lib/db/schema";
 import { DAYS_PER_MONTH } from "@/lib/keywords/cadence";
-import { planCalendar, scheduleDates } from "@/lib/keywords/calendar";
+import { planCalendar, scheduleDates, type TitleCheck } from "@/lib/keywords/calendar";
 import type { KeywordCluster } from "@/lib/keywords/cluster";
+import { LEAD_TOPICS, leadWithOffers, type TermFacts } from "@/lib/keywords/first-topics";
 import { articlesToPlan, planSchedule } from "@/lib/keywords/replan";
+import { inferSiteType } from "@/lib/keywords/site-type";
+import { trackTitleRetry } from "@/lib/keywords/title-retry-cost";
+import { businessScope } from "@/lib/keywords/topic-fit";
+import { normalizeTerm } from "@/lib/keywords/variants";
+import { businessFactsFor } from "@/lib/quality/facts";
 import { isQualityV2 } from "@/lib/quality/switch";
 import { coveredTopics } from "@/lib/sites/covered";
 import { PRICING, track } from "@/lib/usage";
@@ -89,7 +95,7 @@ export async function extendFlowPlan(site: { websiteId: string; organizationId: 
   if (wanted <= 0) return { status: "extended", redated: kept.length, added: 0 };
 
   const stored = await db
-    .select({ term: keywords.term, intent: keywords.intent, cluster: clusters.name, pillar: clusters.pillarKeyword })
+    .select({ term: keywords.term, intent: keywords.intent, score: keywords.priorityScore, source: keywords.source, cluster: clusters.name, pillar: clusters.pillarKeyword })
     .from(keywords)
     .innerJoin(clusters, eq(clusters.id, keywords.clusterId))
     .where(eq(keywords.websiteId, websiteId))
@@ -104,13 +110,27 @@ export async function extendFlowPlan(site: { websiteId: string; organizationId: 
   if (grouped.length === 0) return { status: "skipped", reason: "no_keywords" };
   const intents = new Map(stored.filter((row) => row.intent).map((row) => [row.term, row.intent as string]));
 
-  const [website] = await db.select({ language: websites.language, createdAt: websites.createdAt }).from(websites).where(eq(websites.id, websiteId)).limit(1);
+  const [website] = await db.select().from(websites).where(eq(websites.id, websiteId)).limit(1);
   const model = isQualityV2({ id: websiteId, createdAt: website?.createdAt ?? null }) ? QUALITY_WRITER_MODEL : MODELS.GENERATION;
   const covered = await coveredTopics(websiteId);
   const planTitles = await db.select({ title: calendarItems.title }).from(calendarItems).where(eq(calendarItems.websiteId, websiteId));
   const written = await db.select({ title: articles.title }).from(articles).where(eq(articles.websiteId, websiteId));
 
-  const planned = await planCalendar(grouped, wanted, intents, {
+  /*
+    The topics already planned come first and stay as the customer sees them,
+    so only where there are fewer than three do the new ones still begin with
+    what the business sells (lib/keywords/first-topics.ts).
+  */
+  const firstLeft = LEAD_TOPICS - Number(topics);
+  let leading = grouped;
+  if (website && firstLeft > 0) {
+    const scope = businessScope(website, await businessFactsFor(websiteId));
+    const facts: TermFacts = new Map(stored.map((row) => [normalizeTerm(row.term), { intent: row.intent, score: row.score, manual: row.source === "manual" }]));
+    leading = leadWithOffers(grouped, firstLeft, { scope, siteType: inferSiteType(scope), facts });
+  }
+
+  const titleChecks: TitleCheck[] = [];
+  const planned = await planCalendar(leading, wanted, intents, {
     ...layout,
     perMonth: DAYS_PER_MONTH,
     everyDays: 1,
@@ -118,8 +138,11 @@ export async function extendFlowPlan(site: { websiteId: string; organizationId: 
     repeatKeywords: true,
     existingTitles: [...covered.siteTitles, ...covered.writtenTitles, ...planTitles.map((row) => row.title), ...written.map((row) => row.title)],
     language: website?.language ?? null,
+    brandName: website?.brandName ?? null,
+    onTitleCheck: (check) => titleChecks.push(check),
     model,
   });
+  await trackTitleRetry(organizationId, websiteId, model, titleChecks[0] ?? null);
 
   const price = PRICING.llm[model as keyof typeof PRICING.llm];
   if (price) {

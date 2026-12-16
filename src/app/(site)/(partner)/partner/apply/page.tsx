@@ -9,7 +9,8 @@ import { applicationStatus } from "@/lib/partners/application/use-cases/submit-a
 import { APPLICATION_LIMITS } from "@/lib/partners/domain/entities/application";
 import { fill } from "@/lib/partners/presentation/copy";
 import { PAYOUT_STATUS_COPY } from "@/lib/partners/presentation/payout-status-copy";
-import { publicPayoutTerms } from "@/lib/partners/presentation/payout-terms";
+import { countryHint, publicPayoutTerms } from "@/lib/partners/presentation/payout-terms";
+import { payoutMode } from "@/lib/partners/application/use-cases/payout-mode";
 import { partnerDeps } from "@/lib/partners/server";
 
 import { countryNames, portalContext } from "../portal";
@@ -34,7 +35,7 @@ export default async function PartnerApplyPage() {
   if (viewer.state === "signed_out") redirect("/sign-in?next=/partner/apply");
   const program = localePath(isLocale(locale) ? locale : "en", "/partners");
   // "Pays real money" is said only while it does.
-  const credits = (partnerDeps().settings.payoutForm?.() ?? "cash") === "credits";
+  const realMoney = (await payoutMode(partnerDeps())) === "cash";
 
   return (
     <div className="mx-auto max-w-[620px] pt-10 sm:pt-16">
@@ -46,7 +47,7 @@ export default async function PartnerApplyPage() {
         <p className="mx-auto max-w-[520px] text-[13.5px] leading-relaxed text-muted-foreground sm:text-[15px]">{t.apply.intro}</p>
       </section>
       {viewer.state === "unverified" ? (
-        <VerifyEmail email={viewer.email} copy={credits ? { ...t.verify, body: PAYOUT_STATUS_COPY[locale].creditsVerifyBody } : t.verify} />
+        <VerifyEmail email={viewer.email} copy={realMoney ? t.verify : { ...t.verify, body: PAYOUT_STATUS_COPY[locale].creditsVerifyBody }} />
       ) : (
         <ApplicationState applicant={viewer.applicant} locale={locale} program={program} copy={t} />
       )}
@@ -87,7 +88,7 @@ async function ApplicationState({
       {status.latest?.status === "rejected" ? <Notice icon={XCircle} title={copy.apply.rejectedTitle} body={copy.apply.rejectedBody} /> : null}
       {/* The countries the server accepts (every country while paid in credits; otherwise Stripe's, plus PayPal's while PayPal payouts run), and the hint for how partners are paid now. */}
       <ApplicationForm
-        copy={payout.form === "credits" ? { ...copy.apply, countryHint: copy.apply.countryHintCredits } : copy.apply}
+        copy={{ ...copy.apply, countryHint: countryHint(payout, language) }}
         countries={countryNames(payout.countries, locale)}
         termsHref={program}
         limits={APPLICATION_LIMITS}

@@ -21,7 +21,7 @@ export async function NetworkProfileCard({ websiteId, locale }: { websiteId: str
     const facts = await reviewCardFacts(websiteId);
     const reviewed = (await cookies()).get(REVIEWED_COOKIE)?.value ?? null;
     if (!offersReview(facts, reviewed) || !facts?.profileId) return null;
-    business = (await proState(facts.profileId)).pro;
+    business = (await proState(facts.profileId)).business;
   } catch (error) {
     console.error("dashboard: network profile card failed", error);
     return null;

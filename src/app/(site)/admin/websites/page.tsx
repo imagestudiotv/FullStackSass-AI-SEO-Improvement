@@ -12,7 +12,7 @@ import { listWebsites, type AdminWebsite } from "@/lib/admin/actions";
 import { getBadgeNotice } from "@/lib/admin/badges";
 import { dismissedFailures, FAILED_ANALYSIS_WHAT, openFailedAnalyses } from "@/lib/admin/failed-analysis";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
-import { articleStateLines } from "@/lib/admin/article-state";
+import { articleStateLines, deletedLine } from "@/lib/admin/article-state";
 import { firstArticleStatus } from "@/lib/articles/first-article-status";
 import { cmsBadge } from "@/lib/admin/website-cms";
 import { readFirstArticleSettings } from "@/lib/onboarding/first-article-settings";
@@ -356,7 +356,7 @@ export default async function AdminWebsitesPage({
                             <p className="[overflow-wrap:anywhere] text-xs text-muted-foreground md:hidden">{row.organizationName}</p>
                           ) : null}
                           {indexedIds.has(row.id) ? <p className="mt-0.5 text-xs text-muted-foreground">Indexed with SpeedyIndex (admin switch)</p> : null}
-                          {whyOf.get(row.id) ? <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">No article yet: {whyOf.get(row.id)!.message}</p> : null}
+                          {whyOf.get(row.id) ? <p className="mt-0.5 whitespace-normal text-xs text-muted-foreground">{row.articlesDeleted > 0 ? "No article now" : "No article yet"}: {whyOf.get(row.id)!.message}</p> : null}
                           {/* Owner's email not confirmed: start Free for them (owner + Daniel, 2026-12-10). */}
                           {whyOf.get(row.id)?.code === "email_unconfirmed" ? <StartFreeButton websiteId={row.id} domain={row.domain} /> : null}
                           {row.sameDomainElsewhere > 0 ? (
@@ -408,6 +408,8 @@ export default async function AdminWebsitesPage({
                           <span className="text-muted-foreground">0</span>
                         )}
                         {row.articleCount > 0 ? <ArticleState row={row} /> : null}
+                        {/* A deleted article is in no count above, but it was written. */}
+                        {deletedLine(row) ? <p className="mt-0.5 text-xs whitespace-nowrap text-muted-foreground">{deletedLine(row)}</p> : null}
                       </TableCell>
                       <TableCell className="hidden xl:table-cell">
                         {/*

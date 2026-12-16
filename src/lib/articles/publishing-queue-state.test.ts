@@ -70,6 +70,12 @@ describe("queueStateOf", () => {
     expect(queueStateOf(facts({ status: "failed", twoStep: true }))).toBe("warning");
   });
 
+  it("a draft its owner published on the website is published; one RepGet's later delivery took offline is not", () => {
+    expect(queueStateOf(facts({ publishedUrl: LIVE_URL, firstLiveAt: WENT_LIVE }))).toBe("published");
+    expect(queueStateOf(facts({ publishedUrl: LIVE_URL, firstLiveAt: WENT_LIVE, takenOffline: true }))).not.toBe("published");
+    expect(queueStateOf(facts({ publishedUrl: LIVE_URL }))).not.toBe("published");
+  });
+
   it("being written: writing", () => {
     expect(queueStateOf(facts({ status: "generating" }))).toBe("writing");
     expect(queueStateOf(facts({ status: "queued" }))).toBe("writing");

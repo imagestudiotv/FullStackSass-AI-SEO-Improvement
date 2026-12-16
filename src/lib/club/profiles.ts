@@ -12,7 +12,7 @@ import { notify } from "./notifications";
 import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl } from "./handles";
 import type { DofollowSource } from "./links";
 import { listedProfileSql } from "./listing";
-import { proProfileSql } from "./pro";
+import { businessProfileSql } from "./pro";
 import { cleanProfileLinks, cleanSocials, parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
 /**
@@ -300,7 +300,7 @@ export const cardColumns = {
   createdAt: clubProfiles.createdAt,
   upvotes: upvoteCount,
   followers: followerCount,
-  pro: proProfileSql,
+  pro: businessProfileSql,
   following: followingCount,
   rp: rpCount,
 };
@@ -318,7 +318,7 @@ export type ClubCard = {
   dofollowUntil: Date | null;
   /** RepGet's own profile. */
   team: boolean;
-  /** Network Pro now (lib/club/pro.ts proProfileSql): labelled "Business" and listed before the free "Website" profiles. */
+  /** A Business now (lib/club/pro.ts businessProfileSql; not the free reward days): labelled "Business" and listed before the free "Website" profiles. */
   pro: boolean;
   createdAt: Date;
   upvotes: number;
@@ -375,7 +375,7 @@ function directoryOrder(): SQL[] {
         sql`, `,
       )}) then 0 else 1 end`
     : sql`1`;
-  return [pinned, sql`case when ${proProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
+  return [pinned, sql`case when ${businessProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
 }
 
 export type DirectoryQuery = { q?: string; category?: string; limit: number; offset?: number };

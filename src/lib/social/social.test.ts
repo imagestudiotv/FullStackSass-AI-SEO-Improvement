@@ -8,6 +8,7 @@ import {
   creditSpends,
   freePlanAccounts,
   keywords,
+  platformControls,
   socialAccounts,
   socialSuggestions,
   socialTeams,
@@ -61,15 +62,20 @@ vi.mock("@/lib/providers/dataforseo", () => ({ isDataForSeoConfigured: () => tru
 
 import { recordCredit } from "@/lib/backlinks/credits";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
-import { connectSocialUsername, editScheduledPost, postSocialSuggestion, saveSocialDraft, skipSocialSuggestion } from "./actions";
+import { syncBundleAccounts } from "./accounts";
+import { connectSocialUsername, editScheduledPost, postSocialSuggestion, publishPinNow, saveSocialDraft, saveTypedPinBoard, setSocialAutoPost, skipSocialSuggestion } from "./actions";
 import type { SocialPlatform } from "./platforms";
 import { postTarget, postText } from "./post-target";
 import { dailySuggestionWebsites } from "./daily";
 import { BundleError } from "./bundle";
-import { checkPublished, publishSuggestion, withPicture } from "./publish";
+import { PINTEREST_ALT_CONTROL_KEY } from "./capabilities";
+import type { Delivery } from "./deliver";
+import { abandonPublishing, checkPublished, latePosts, publishSuggestion, withPicture } from "./publish";
+import { asksToCheck } from "./streak";
 import { resumeQuotaPauses } from "./recover";
 import { suggestForWebsite, type SuggestDeps } from "./suggest";
 import type { Drafts } from "./write";
+import { readVideoSettings } from "@/lib/video/settings";
 
 let test: TestDb;
 beforeAll(async () => {
@@ -1158,22 +1164,42 @@ describe("publishing own posts", () => {
     expect(await test.db.select().from(creditSpends).where(eq(creditSpends.organizationId, orgId))).toHaveLength(1);
   });
 
-  it("gives the credit back and pauses the account when the platform refuses", async () => {
+  it("gives the credit back and fails only that post when the platform refuses its content", async () => {
     const { orgId, websiteId, row } = await scheduled();
     bundleReplies(
       { id: "post_2", status: "SCHEDULED", error: null, errors: null, externalData: null },
       { id: "post_2", status: "ERROR", error: null, errors: { TWITTER: "Duplicate content" }, externalData: null },
+      { id: "post_3", status: "SCHEDULED", error: null, errors: null, externalData: null },
+    );
+    const next = await suggestion(websiteId, { kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: "Another tip." });
+    await publishSuggestion(row.id, NOW);
+    expect(await checkPublished(row.id, NOW)).toBe("failed");
+    const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+    expect(saved).toMatchObject({ status: "failed", error: "Duplicate content" });
+    const [open] = await test.db.select().from(socialAccounts).where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "x")));
+    expect(open).toMatchObject({ pausedAt: null, pausedReason: null });
+    const ledger = await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId));
+    expect(ledger.reduce((sum, entry) => sum + entry.amount, 0)).toBe(5);
+    // The next one still goes out by itself.
+    expect(await publishSuggestion(next.id, NOW)).toBe("posting");
+  });
+
+  it("gives the credit back and pauses the account when the account itself is refused", async () => {
+    const { orgId, websiteId, row } = await scheduled();
+    bundleReplies(
+      { id: "post_2", status: "SCHEDULED", error: null, errors: null, externalData: null },
+      { id: "post_2", status: "ERROR", error: null, errors: { TWITTER: "Your account is suspended" }, externalData: null },
     );
     expect(await publishSuggestion(row.id, NOW)).toBe("posting");
     expect(await checkPublished(row.id, NOW)).toBe("failed");
 
     const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
-    expect(saved).toMatchObject({ status: "failed", error: "Duplicate content" });
+    expect(saved).toMatchObject({ status: "failed", error: "Your account is suspended" });
     const [paused] = await test.db
       .select()
       .from(socialAccounts)
       .where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "x")));
-    expect(paused.pausedReason).toBe("Duplicate content");
+    expect(paused.pausedReason).toBe("Your account is suspended");
     const ledger = await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId));
     expect(ledger.reduce((sum, entry) => sum + entry.amount, 0)).toBe(5);
 
@@ -1182,6 +1208,241 @@ describe("publishing own posts", () => {
     expect(await publishSuggestion(next.id, NOW)).toBe("skipped");
     const [fallback] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, next.id));
     expect(fallback.status).toBe("new");
+  });
+
+  /** One own post sent and answered by the platform: refused with the reason, or published (null). */
+  async function answered(websiteId: string, n: number, refusal: string | null) {
+    const row = await suggestion(websiteId, { kind: "post", threadUrl: null, status: "scheduled", scheduledFor: NOW, body: `Tip number ${n}.` });
+    bundleReplies(
+      { id: `p_${n}`, status: "SCHEDULED", error: null, errors: null, externalData: null },
+      { id: `p_${n}`, status: refusal ? "ERROR" : "POSTED", error: null, errors: refusal ? { TWITTER: refusal } : null, externalData: refusal ? null : { TWITTER: { id: "9", permalink: "https://x.com/x_user/status/9" } } },
+    );
+    expect(await publishSuggestion(row.id, NOW)).toBe("posting");
+    expect(await checkPublished(row.id, NOW)).toBe(refusal ? "failed" : "posted");
+    return row;
+  }
+  const xAccount = async (websiteId: string) => (await test.db.select().from(socialAccounts).where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "x"))))[0];
+
+  it("three refusals nobody can read, in a row, pause the account and ask the customer to check it", async () => {
+    const { websiteId, row } = await scheduled();
+    await test.db.update(socialSuggestions).set({ status: "draft" }).where(eq(socialSuggestions.id, row.id));
+    const first = await answered(websiteId, 1, "Something odd");
+    // Posting the refused one by hand does not make it a success.
+    await postSocialSuggestion(websiteId, first.id, { body: "Tip number 1." });
+    await answered(websiteId, 2, "Something odd");
+    // A refusal of the content in between neither counts nor starts the count again.
+    await answered(websiteId, 3, "Duplicate content");
+    expect((await xAccount(websiteId)).pausedAt).toBeNull();
+    const waiting = await suggestion(websiteId, { kind: "post", threadUrl: null, status: "scheduled", scheduledFor: new Date(NOW.getTime() + DAY), body: "Tomorrow's tip." });
+    await answered(websiteId, 4, "Another odd answer");
+    const paused = await xAccount(websiteId);
+    expect(paused.pausedAt).not.toBeNull();
+    expect(asksToCheck(paused.pausedReason)).toBe(true);
+    expect(paused.pausedReason).toContain("Another odd answer");
+    const [back] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, waiting.id));
+    expect(back).toMatchObject({ status: "new", scheduledFor: null });
+    // Not RepGet's to resume: the customer checks the account first.
+    await resumeQuotaPauses(new Date(NOW.getTime() + 60 * DAY));
+    expect((await xAccount(websiteId)).pausedAt).not.toBeNull();
+  });
+
+  it("a post that goes out starts the count again, and so does turning automatic posting on again", async () => {
+    const { websiteId, row } = await scheduled();
+    await test.db.update(socialSuggestions).set({ status: "draft" }).where(eq(socialSuggestions.id, row.id));
+    await answered(websiteId, 1, "Something odd");
+    await answered(websiteId, 2, "Something odd");
+    await answered(websiteId, 3, null);
+    await answered(websiteId, 4, "Something odd");
+    await answered(websiteId, 5, "Something odd");
+    expect((await xAccount(websiteId)).pausedAt).toBeNull();
+    await setSocialAutoPost(websiteId, "x", true);
+    await answered(websiteId, 6, "Something odd");
+    await answered(websiteId, 7, "Something odd");
+    expect((await xAccount(websiteId)).pausedAt).toBeNull();
+    await answered(websiteId, 8, "Something odd");
+    expect((await xAccount(websiteId)).pausedAt).not.toBeNull();
+  });
+
+  it("the platform's own sentence counts too: a blocked account is paused at once", async () => {
+    const { websiteId, row } = await scheduled();
+    bundleReplies(
+      { id: "post_u", status: "SCHEDULED", error: null, errors: null, externalData: null },
+      { id: "post_u", status: "ERROR", error: null, errors: { TWITTER: "Error 4711" }, errorsVerbose: { TWITTER: { code: null, errorMessage: "Error 4711", userFacingMessage: "This account has been blocked" } }, externalData: null },
+    );
+    await publishSuggestion(row.id, NOW);
+    await checkPublished(row.id, NOW);
+    expect((await xAccount(websiteId)).pausedAt).not.toBeNull();
+  });
+
+  it("a run that died after taking the post is followed by the next one: looked up, never sent again, never left publishing", async () => {
+    const { orgId, row } = await scheduled();
+    // Died before it was handed over: charged, "posting", no post.
+    await test.db.update(socialSuggestions).set({ status: "posting" }).where(eq(socialSuggestions.id, row.id));
+    const calls = silentBundle(null);
+    expect(await publishSuggestion(row.id, NOW)).toBe("posting");
+    expect(calls.created).toBe(0);
+    expect(await checkPublished(row.id, NOW)).toBe("failed");
+    const ledger = await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId));
+    expect(ledger.reduce((sum, entry) => sum + entry.amount, 0)).toBe(5);
+  });
+
+  it("a fault after the platform took the post never calls it failed, and never gives the credit back", async () => {
+    const { orgId, row } = await scheduled();
+    const taken = { id: "post_ok", status: "POSTED", error: null, errors: null, externalData: { TWITTER: { id: "9", permalink: "https://x.com/x_user/status/9" } } };
+    bundleReplies(taken);
+    // The database fails once, as the accepted post is being saved.
+    const real = state.db as TestDb["db"];
+    let broken = false;
+    state.db = new Proxy(real, {
+      get(target, key) {
+        const value = Reflect.get(target, key);
+        if (key !== "update") return typeof value === "function" ? value.bind(target) : value;
+        return (table: unknown) => {
+          const query = (value as (t: unknown) => { set: (v: Record<string, unknown>) => unknown }).call(target, table);
+          return {
+            set(values: Record<string, unknown>) {
+              if (table === socialSuggestions && "bundlePostId" in values && !broken) {
+                broken = true;
+                throw new Error("connection lost");
+              }
+              return query.set(values);
+            },
+          };
+        };
+      },
+    });
+    let outcome: string;
+    try {
+      outcome = await publishSuggestion(row.id, NOW);
+    } finally {
+      state.db = real;
+    }
+    expect(broken).toBe(true);
+    expect(outcome).toBe("posting");
+    const ledger = await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId));
+    expect(ledger.reduce((sum, entry) => sum + entry.amount, 0)).toBe(4);
+    silentBundle(taken);
+    expect(await checkPublished(row.id, NOW)).toBe("posted");
+  });
+
+  it("a post still on its way when its job stopped asking is found by the daily job", async () => {
+    const { row } = await scheduled();
+    await test.db.update(socialSuggestions).set({ status: "posting", updatedAt: new Date(NOW.getTime() - 2 * 60 * 60 * 1000) }).where(eq(socialSuggestions.id, row.id));
+    expect(await latePosts(NOW)).toContain(row.id);
+    expect(await latePosts(new Date(NOW.getTime() - 90 * 60 * 1000))).not.toContain(row.id);
+  });
+
+  /** bundle.social that never answers a new post, and knows (or not) the one it is asked for by its reference key. */
+  function silentBundle(found: Record<string, unknown> | null) {
+    const calls = { created: 0 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "POST") {
+          calls.created += 1;
+          throw new DOMException("The operation timed out", "TimeoutError");
+        }
+        expect(String(url)).toContain("/post/reference-key/");
+        return found ? new Response(JSON.stringify(found), { status: 200 }) : new Response(JSON.stringify({ message: "Not found" }), { status: 404 });
+      }),
+    );
+    return calls;
+  }
+
+  it("a post whose answer was lost is found by its reference key and followed, not published twice", async () => {
+    const { orgId, websiteId, row } = await scheduled();
+    silentBundle({ id: "post_late", status: "POSTED", error: null, errors: null, externalData: { TWITTER: { id: "9", permalink: "https://x.com/x_user/status/9" } } });
+    expect(await publishSuggestion(row.id, NOW)).toBe("posted");
+    const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+    expect(saved).toMatchObject({ status: "posted", bundlePostId: "post_late" });
+    expect(await publishSuggestion(row.id, NOW)).toBe("skipped");
+    expect(await test.db.select().from(creditSpends).where(eq(creditSpends.organizationId, orgId))).toHaveLength(1);
+    const [open] = await test.db.select().from(socialAccounts).where(eq(socialAccounts.websiteId, websiteId));
+    expect(open.pausedAt).toBeNull();
+  });
+
+  it("a post that never reached bundle.social stays on its way until the check, then fails with its credit back", async () => {
+    const { orgId, websiteId, row } = await scheduled();
+    silentBundle(null);
+    expect(await publishSuggestion(row.id, NOW)).toBe("posting");
+    expect(await checkPublished(row.id, NOW)).toBe("failed");
+    const ledger = await test.db.select().from(creditLedger).where(eq(creditLedger.organizationId, orgId));
+    expect(ledger.reduce((sum, entry) => sum + entry.amount, 0)).toBe(5);
+    const [open] = await test.db.select().from(socialAccounts).where(eq(socialAccounts.websiteId, websiteId));
+    expect(open.pausedAt).toBeNull();
+  });
+
+  it("an abandoned post that bundle.social has after all is settled as it is", async () => {
+    const { row } = await scheduled();
+    await test.db.update(socialSuggestions).set({ status: "posting" }).where(eq(socialSuggestions.id, row.id));
+    silentBundle({ id: "post_late", status: "POSTED", error: null, errors: null, externalData: null });
+    await abandonPublishing(row.id, NOW);
+    const [saved] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+    expect(saved.status).toBe("posted");
+  });
+
+  describe("a Pin and its board (2026-12-16)", () => {
+    beforeEach(async () => {
+      await test.db.delete(platformControls);
+      await test.db.insert(platformControls).values({ key: PINTEREST_ALT_CONTROL_KEY, enabled: true, updatedBy: "admin@example.test" });
+    });
+    afterEach(async () => {
+      await test.db.delete(platformControls);
+    });
+    async function pin(board: string | null) {
+      const { orgId, websiteId } = await site();
+      await account(websiteId, "pinterest", { bundle: true });
+      await test.db.update(socialAccounts).set({ target: board }).where(eq(socialAccounts.websiteId, websiteId));
+      await test.db.insert(socialTeams).values({ websiteId, teamId: `team_${websiteId.slice(0, 8)}` });
+      await recordCredit(orgId, { type: "adjustment", amount: 5, note: "test" });
+      const [{ domain }] = await test.db.select({ domain: websites.domain }).from(websites).where(eq(websites.id, websiteId));
+      const link = `https://${domain}/poses`;
+      const row = await suggestion(websiteId, { platform: "pinterest", kind: "post", threadUrl: null, title: "Five poses", body: "Poses that work.", altText: "A couple under a tree", imageUrl: "https://cdn.example/pin.jpg", link });
+      return { websiteId, row, link };
+    }
+
+    it("goes to the chosen board, with its alt text, when the customer publishes it with RepGet", async () => {
+      const { websiteId, row, link } = await pin("Wedding ideas");
+      expect(await publishPinNow(websiteId, row.id, { body: "Poses that work.", title: "Five poses" })).toEqual({ ok: true, data: null });
+      expect(queue.queueJob).toHaveBeenCalledWith(expect.objectContaining({ name: "social/post.scheduled", data: expect.objectContaining({ suggestionId: row.id }) }));
+      const fetch = bundleReplies({ id: "upl_1" }, { id: "pin_1", status: "SCHEDULED", error: null, errors: null, externalData: null });
+      const [scheduledRow] = await test.db.select().from(socialSuggestions).where(eq(socialSuggestions.id, row.id));
+      expect(await publishSuggestion(row.id, scheduledRow.scheduledFor!)).toBe("posting");
+      const calls = fetch.mock.calls as unknown as [string, RequestInit][];
+      expect(JSON.parse(String(calls[1][1].body)).data.PINTEREST).toMatchObject({ boardName: "Wedding ideas", altText: "A couple under a tree", link });
+      // Once: on its way, it is no longer the customer's to send.
+      expect(await publishPinNow(websiteId, row.id, { body: "Poses that work.", title: "Five poses" })).toMatchObject({ ok: false, error: "already_handled" });
+    });
+
+    it("is not sent without a board, with the switch off, by a viewer, or from another website", async () => {
+      const { websiteId, row } = await pin(null);
+      const edit = { body: "Poses that work.", title: "Five poses" };
+      expect(await publishPinNow(websiteId, row.id, edit)).toMatchObject({ ok: false, error: "no_board" });
+      const other = await pin("Ideas");
+      expect(await publishPinNow(other.websiteId, row.id, edit)).toMatchObject({ ok: false, error: "not_found" });
+      state.access = "viewer";
+      expect(await publishPinNow(other.websiteId, other.row.id, edit)).toMatchObject({ ok: false, error: "view_only" });
+      state.access = "owner";
+      await test.db.delete(platformControls);
+      expect(await publishPinNow(other.websiteId, other.row.id, edit)).toMatchObject({ ok: false });
+    });
+
+    it("the board typed without a connected account is remembered for the website, and used once Pinterest is connected", async () => {
+      const { websiteId } = await site();
+      expect(await saveTypedPinBoard(websiteId, "  wedding   IDEAS ")).toEqual({ ok: true, data: { board: "wedding IDEAS" } });
+      expect((await readVideoSettings(websiteId)).pinBoard).toBe("wedding IDEAS");
+      await test.db.insert(socialTeams).values({ websiteId, teamId: `team_${websiteId.slice(0, 8)}` });
+      const remote = { socialAccounts: [{ id: "acc_pin", type: "PINTEREST", username: "brand", channels: [{ id: "1", name: "All" }, { id: "2", name: "Wedding Ideas" }] }] };
+      vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(remote), { status: 200 })));
+      expect(await syncBundleAccounts(websiteId, NOW)).toEqual([expect.objectContaining({ platform: "pinterest", target: "Wedding Ideas" })]);
+      state.access = "viewer";
+      expect(await saveTypedPinBoard(websiteId, "Other")).toMatchObject({ ok: false, error: "view_only" });
+      state.access = "owner";
+      expect(await saveTypedPinBoard(websiteId, "")).toEqual({ ok: true, data: { board: null } });
+      await test.db.delete(platformControls);
+      expect(await saveTypedPinBoard(websiteId, "Other")).toMatchObject({ ok: false, error: "not_included" });
+      expect((await readVideoSettings(websiteId)).pinBoard).toBeNull();
+    });
   });
 
   it("publishes a LinkedIn post through bundle.social to the profile or page chosen when connecting (opted in)", async () => {
@@ -1231,19 +1492,19 @@ describe("publishing own posts", () => {
   });
 
   it("falls back to a text-only LinkedIn post when the picture fails, never posting twice", async () => {
-    const accepted = { id: "p", status: "SCHEDULED", error: null, errors: null, externalData: null } as const;
+    const accepted: Delivery = { kind: "accepted", post: { id: "p", status: "SCHEDULED", error: null, errors: null, externalData: null } };
     const text = { text: "One lesson.", privacy: "PUBLIC" };
     // The upload fails: text only.
     const send = vi.fn(async () => accepted);
     await withPicture("team", "https://cdn.example/a.jpg", text, send, async () => Promise.reject(new Error("download failed")));
     expect(send.mock.calls).toEqual([[text]]);
     // The post with the picture is refused (nothing created): once more, text only.
-    const refused = vi.fn().mockRejectedValueOnce(new BundleError("media not supported", 400)).mockResolvedValueOnce(accepted);
+    const refused = vi.fn().mockResolvedValueOnce({ kind: "refused", error: new BundleError("media not supported", 400) }).mockResolvedValueOnce(accepted);
     await withPicture("team", "https://cdn.example/a.jpg", text, refused, async () => "upl");
     expect(refused.mock.calls).toEqual([[{ ...text, uploadIds: ["upl"] }], [text]]);
-    // An outage is the post's own failure: not retried, so it can never go out twice.
-    const outage = vi.fn().mockRejectedValue(new BundleError("bad gateway", 502));
-    await expect(withPicture("team", "https://cdn.example/a.jpg", text, outage, async () => "upl")).rejects.toThrow(/bad gateway/);
+    // No answer: the post with the picture may exist. Not retried, so it can never go out twice.
+    const outage = vi.fn().mockResolvedValue({ kind: "unknown", reason: "bad gateway" });
+    expect(await withPicture("team", "https://cdn.example/a.jpg", text, outage, async () => "upl")).toEqual({ kind: "unknown", reason: "bad gateway" });
     expect(outage).toHaveBeenCalledTimes(1);
     // Never a picture that is not https.
     const plain = vi.fn(async () => accepted);

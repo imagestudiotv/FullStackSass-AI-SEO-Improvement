@@ -14,7 +14,7 @@ import { format } from "@/lib/i18n/format";
  */
 
 vi.mock("sonner", () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }));
-vi.mock("@/lib/video/publish-actions", () => ({ chooseVideoPinterestBoard: vi.fn(), makeVideoSlideshow: vi.fn(), videoPinterestBoards: vi.fn() }));
+vi.mock("@/lib/video/publish-actions", () => ({ chooseVideoPinterestBoard: vi.fn(), makeVideoSlideshow: vi.fn(), videoPinterestBoards: vi.fn(), saveVideoPinBoard: vi.fn() }));
 
 import { formatsErrorText, PinAltField, PinBoardPicker, SlideshowDownload, slidesNote } from "./social-formats";
 

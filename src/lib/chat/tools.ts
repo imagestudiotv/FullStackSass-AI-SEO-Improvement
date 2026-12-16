@@ -22,6 +22,7 @@ import { ideaAllowance } from "@/lib/video/batches";
 import { customerStatus } from "@/lib/video/customer-view";
 import { savedVideosWhere, todaysIdeasWhere } from "@/lib/video/lists";
 import { DAILY_BATCH_SIZE, EXTRA_BATCH_SIZE, MAX_IDEAS_PER_DAY } from "@/lib/video/formats";
+import { FREE_FLOW_MAX_ARTICLES } from "@/lib/plans/free-flow";
 
 import type { ChatPage } from "./config";
 
@@ -44,10 +45,15 @@ export type ChatContext = {
   locale: string;
   /** "free": the Free plan (lib/plans/free-plan.ts), which is not a trial - it does not end. */
   level: "paid" | "trial" | "free";
+  /** On Free with the Free 3-article flow on (lib/plans/free-flow.ts): three articles in all. */
+  freeFlow?: boolean;
 };
 
 /** The plan in the model's words. */
-export function planWords(level: ChatContext["level"]): string {
+export function planWords({ level, freeFlow }: Pick<ChatContext, "level" | "freeFlow">): string {
+  if (level === "free" && freeFlow) {
+    return `Free plan (${FREE_FLOW_MAX_ARTICLES} articles in total, not per month: each next one is written the day after the one before it is live on the website; after the last one a paid plan is needed)`;
+  }
   return level === "free" ? "Free plan" : level === "trial" ? "free trial" : "paid plan";
 }
 
@@ -85,7 +91,7 @@ export const READ_TOOLS: ReadTool[] = [
         getTasks(ctx.websiteId, ctx.ownerOrgId, ctx.access === "owner"),
       ]);
       return {
-        website: { domain: ctx.domain, brand: ctx.brandName, plan: planWords(ctx.level) },
+        website: { domain: ctx.domain, brand: ctx.brandName, plan: planWords(ctx) },
         // A held article's title marker, in words (lib/i18n/article-delivery.ts).
         todaysArticle: overview?.todaysArticle.ok && overview.todaysArticle.data
           ? { ...overview.todaysArticle, data: { ...overview.todaysArticle.data, title: titleFor(ctx, overview.todaysArticle.data.title) } }

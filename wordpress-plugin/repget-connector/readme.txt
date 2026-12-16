@@ -2,7 +2,7 @@
 Requires at least: 5.6
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 1.10.1
+Stable tag: 1.11.0
 License: GPLv2 or later
 
 Publishes articles written by RepGet straight to your WordPress site.
@@ -90,9 +90,18 @@ can help when something goes wrong, and the address of your site's admin-ajax.ph
 so RepGet can ask the plugin to check for articles when you press Publish.
 When you press Connect to RepGet it also sends the address of this RepGet
 screen, so RepGet can bring you back to it. Nothing else is sent. The plugin
-only fetches articles and reports whether each one published.
+only fetches articles and reports whether each one published, and whether an
+article it created was later published, unpublished or given another address
+here. Your other posts are never reported.
 
 == Changelog ==
+
+= 1.11.0 =
+* When you publish an article RepGet delivered as a draft, RepGet now shows it
+  as published shortly after, without waiting for its own daily look at your
+  site. The same when you take an article back to draft, delete it, or change
+  its address. Only articles RepGet created are reported, and saving a post
+  never waits for it.
 
 = 1.10.1 =
 * Translations ("Also publish in") now work on sites that use Polylang, as

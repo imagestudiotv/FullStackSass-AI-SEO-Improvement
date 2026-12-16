@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import { eq } from "drizzle-orm";
+import { revalidatePath } from "next/cache";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminAuditLog, articles, audits, creditLedger, creditSettings, freePlanAccounts, freePlanEvents, plans, subscriptions, usageEvents, websites } from "@/lib/db/schema";
@@ -57,6 +58,9 @@ import { listPlans } from "@/lib/billing";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { startAudit } from "@/lib/audit/actions";
 import { freePerDayFor } from "@/lib/chat/quota";
+import { setFreeFlowEnabled } from "@/lib/admin/free-plan";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
+import { freeFlowSince } from "@/lib/plans/free-flow-server";
 import { runGeoCheck } from "@/lib/geo/actions";
 import { socialAccess } from "@/lib/social/accounts";
 import { checkLimit } from "@/lib/usage";
@@ -418,6 +422,18 @@ describe("rewriting an article on Free", () => {
   });
 });
 
+describe("the Admin switch \"Free 3-article flow\"", () => {
+  it("rebuilds the pages that say what Free includes, in every language, and keeps when it was turned", async () => {
+    vi.mocked(revalidatePath).mockClear();
+    expect(await setFreeFlowEnabled(true)).toEqual({ ok: true });
+    const paths = vi.mocked(revalidatePath).mock.calls.map(([path]) => path);
+    for (const path of ["/", "/pricing", "/ai-blog-writer", "/it", "/it/pricing", "/it/ai-blog-writer", "/de", "/ro/pricing"]) expect(paths).toContain(path);
+    expect((await freeFlowSince())!.getTime()).toBeGreaterThan(Date.now() - 60_000);
+    expect(await setFreeFlowEnabled(false)).toEqual({ ok: true });
+    expect(await freeFlowSince()).toBeNull();
+  });
+});
+
 describe("Launch, retired from sale", () => {
   it("leaves the plans on sale, while its subscribers may still switch billing period on it", async () => {
     const tag = randomUUID().slice(0, 6);
@@ -450,6 +466,21 @@ describe("the Free card's data (shared by every surface)", () => {
       expect(freePlanDisplay(locale).features).toHaveLength(7);
       expect(freePlanDisplay(locale).features.join(" ")).not.toContain("{");
     }
+  });
+
+  it("says three articles in all while the Free 3-article flow is on, and today's words while it is off", () => {
+    for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
+      const off = freePlanDisplay(locale);
+      const on = freePlanDisplay(locale, null, true);
+      expect(off.articles).toEqual({ count: 4, caption: null });
+      expect(freePlanDisplay(locale, null, false)).toEqual(off);
+      expect(on.articles).toEqual({ count: 3, caption: DEC16_FREE_FLOW[locale].homeArticles });
+      expect(on.features[0]).toMatch(/^\*\*3 /);
+      expect(on.features[0]).not.toBe(off.features[0]);
+      expect(on.features.slice(1)).toEqual(off.features.slice(1));
+      expect(on.features.join(" ")).not.toContain("{");
+    }
+    expect(freePlanDisplay("en", null, true).features[0]).toBe("**3 AI SEO articles** in total");
   });
 
   it("says the spots are taken at the cap and sends the button to the paid plans' free trial", () => {

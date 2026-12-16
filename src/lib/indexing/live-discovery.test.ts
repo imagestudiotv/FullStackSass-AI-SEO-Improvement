@@ -16,7 +16,7 @@ import { seedWebsite } from "@/test/fixtures";
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }) }));
 
-import { checkSite, confirmLive, LIVE_DISCOVERY_LIMITS, pageIsArticle, pendingLiveChecks, readPage, type LiveCheckDeps } from "./live-check";
+import { checkSite, confirmLive, LIVE_DISCOVER_DAYS, LIVE_DISCOVERY_DAILY, LIVE_DISCOVERY_LIMITS, pageIsArticle, pendingLiveChecks, readPage, type LiveCheckDeps } from "./live-check";
 import { blogIndexLinks, feedLinks, fingerprint, fingerprintMatches, internalLinks, parseFeed } from "./live-discovery";
 
 let test: TestDb;
@@ -158,7 +158,7 @@ describe("checkSite with discovery", () => {
     return { listed, rows };
   }
 
-  it("finds one article in the feed and an edited one by its opening paragraphs, within the request cap; the daily run makes no extra request", async () => {
+  it("finds one article in the feed and an edited one by its opening paragraphs, within the request cap", async () => {
     const { listed, rows } = await siteWith("Five engagement shoot locations", "Wedding photography prices in Rome");
     const [feedArticle, editedArticle] = rows;
     const net = fakeWeb({
@@ -175,9 +175,9 @@ describe("checkSite with discovery", () => {
       [`${ORIGIN}/old-news-item/`]: { body: page("An old post", ["Nothing to do with it, an older text about something else entirely."]) },
     });
 
-    // The daily run: sitemaps only (none here), no home page, no feed.
+    // Without discovery: sitemaps only (none here), no home page, no feed.
     const daily = fakeWeb({});
-    const plain = await checkSite(listed, { fetch: daily.fetch });
+    const plain = await checkSite(listed, { fetch: daily.fetch }, undefined, { discover: false });
     expect(plain.found).toEqual([]);
     expect(daily.calls.some((url) => url === `${ORIGIN}/` || url.includes("feed"))).toBe(false);
 
@@ -206,12 +206,38 @@ describe("checkSite with discovery", () => {
     for (let i = 0; i < 60; i++) pages[`${ORIGIN}/post-number-${i}-about-things/`] = { body: page(`Post ${i}`, ["Unrelated text for this test page, nothing shared at all."]) };
     const net = fakeWeb(pages);
     const daily = fakeWeb({});
-    await checkSite(listed, { fetch: daily.fetch });
+    await checkSite(listed, { fetch: daily.fetch }, undefined, { discover: false });
 
     const outcome = await checkSite(listed, { fetch: net.fetch }, undefined, { discover: true });
     expect(outcome.found).toEqual([]);
     expect(net.calls.length - daily.calls.length).toBeLessThanOrEqual(LIVE_DISCOVERY_LIMITS.requests);
     expect(net.calls).toContain(`${ORIGIN}/news/`);
+
+    // The daily run makes fewer.
+    const everyday = fakeWeb(pages);
+    await checkSite(listed, { fetch: everyday.fetch });
+    expect(everyday.calls.length - daily.calls.length).toBeLessThanOrEqual(LIVE_DISCOVERY_DAILY);
+  });
+
+  it("the daily run looks there too, on any plan, for a website with a recent article; not for one whose articles are all old", async () => {
+    const { listed, rows } = await siteWith("Five engagement shoot locations");
+    const pages = {
+      [`${ORIGIN}/`]: { body: `<html><head><link rel="alternate" type="application/rss+xml" href="/feed/"></head><body></body></html>` },
+      [`${ORIGIN}/feed/`]: {
+        type: "application/rss+xml",
+        body: `<rss version="2.0"><channel><item><title>Five engagement shoot locations</title><link>${ORIGIN}/engagement-locations/</link></item></channel></rss>`,
+      },
+      [`${ORIGIN}/engagement-locations/`]: { body: page("Five engagement shoot locations", ["Some text about locations in the city centre for everyone."]) },
+    };
+    expect(listed.discover).toBe(true);
+    expect((await checkSite(listed, { fetch: fakeWeb(pages).fetch })).found).toEqual([{ articleId: rows[0].id, url: `${ORIGIN}/engagement-locations/`, via: "feed" }]);
+
+    await test.db.update(articles).set({ createdAt: new Date(Date.now() - (LIVE_DISCOVER_DAYS + 5) * 24 * 3_600_000) });
+    const [older] = await pendingLiveChecks();
+    expect(older.discover).toBe(false);
+    const net = fakeWeb(pages);
+    expect((await checkSite(older, { fetch: net.fetch })).found).toEqual([]);
+    expect(net.calls).not.toContain(`${ORIGIN}/`);
   });
 });
 
@@ -248,7 +274,25 @@ describe("lists of posts and the fingerprint's limits (review, 12 Dec 2026)", ()
     expect(await confirmLive(`${ORIGIN}/copy-of-prices/`, scope, facts, { fetch: net.fetch })).toEqual({ status: "mismatch" });
   });
 
-  it("leaves the fingerprint out of the daily check: only the Free flow's discovery uses it", async () => {
+  it("a page of three linked headings under the article's own title is the article with its related posts, not a list", async () => {
+    const linked = ["first", "second", "third"].map((slug) => `<h2><a href="/${slug}/">The ${slug} other post</a></h2>`).join("");
+    const shell = (h1: string) => `<html><head><title>Studio</title></head><body><main><h1>${h1}</h1><p>${INTRO[0]}</p>${linked}</main></body></html>`;
+    const net = fakeWeb({
+      [`${ORIGIN}/prices/`]: { body: shell("Wedding photography prices in Rome") },
+      [`${ORIGIN}/journal/`]: { body: shell("Journal") },
+      // The article's own title is one of the linked ones: a list showing it first.
+      [`${ORIGIN}/latest/`]: { body: shell(`<a href="/prices/">Wedding photography prices in Rome</a>`) },
+    });
+    expect(await confirmLive(`${ORIGIN}/prices/`, scope, facts, { fetch: net.fetch })).toEqual({ status: "live", url: `${ORIGIN}/prices/` });
+    expect(await confirmLive(`${ORIGIN}/journal/`, scope, facts, { fetch: net.fetch })).toEqual({ status: "not_article" });
+    expect(await confirmLive(`${ORIGIN}/latest/`, scope, facts, { fetch: net.fetch })).toEqual({ status: "not_article" });
+    // An archive's body class still settles it, whatever its heading says.
+    expect(await confirmLive(`${ORIGIN}/tag/`, scope, facts, { fetch: fakeWeb({ [`${ORIGIN}/tag/`]: { body: shell("Wedding photography prices in Rome").replace("<body>", `<body class="archive tag">`) } }).fetch })).toEqual({
+      status: "not_article",
+    });
+  });
+
+  it("finds an article with a rewritten title by its opening text in the daily check too", async () => {
     const seeded = await seedWebsite(test, { status: "active" });
     await test.db.update(websites).set({ url: ORIGIN, domain: "studio.test", sitemapUrl: null }).where(eq(websites.id, seeded.websiteId));
     const [row] = await test.db
@@ -261,8 +305,7 @@ describe("lists of posts and the fingerprint's limits (review, 12 Dec 2026)", ()
       [`${ORIGIN}/sitemap.xml`]: { type: "application/xml", body: `<?xml version="1.0"?><urlset><url><loc>${ORIGIN}/wedding-photography-prices-in-rome/</loc></url></urlset>` },
       [`${ORIGIN}/wedding-photography-prices-in-rome/`]: { body: page("Our prices for your big day", INTRO) },
     };
-    expect((await checkSite(listed, { fetch: fakeWeb(pages).fetch })).found).toEqual([]);
-    const found = (await checkSite(listed, { fetch: fakeWeb(pages).fetch }, undefined, { discover: true })).found;
+    const found = (await checkSite(listed, { fetch: fakeWeb(pages).fetch }, undefined, { discover: false })).found;
     expect(found.map((entry) => entry.articleId)).toEqual([row.id]);
   });
 });

@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { nextActionPreferences } from "@/lib/db/schema";
 import { requireEditor } from "@/lib/websites/require-editor";
 
-import { dismissUntil, nudgeDismissKey, nudgeDismissPrefix, nudgeSnoozeKey, snoozeUntil } from "./publishing-nudge-state";
+import { closeUntil, dismissUntil, nudgeCloseKey, nudgeDismissKey, nudgeDismissPrefix, nudgeSnoozeKey, snoozeUntil } from "./publishing-nudge-state";
 
 /**
  * The Home publishing reminder's two buttons, kept on the server so the
@@ -34,7 +34,7 @@ export async function snoozePublishingNudge(websiteId: string, localMidnight: st
     });
 }
 
-/** The X: hidden until the set of ready articles is no longer `readyIds`. */
+/** The X: hidden for a week, and after it until the set of ready articles is no longer `readyIds`. */
 export async function dismissPublishingNudge(websiteId: string, readyIds: string[]): Promise<void> {
   const guard = await requireEditor(websiteIdSchema.parse(websiteId));
   if (!guard.ok) throw new Error(guard.error);
@@ -53,6 +53,14 @@ export async function dismissPublishingNudge(websiteId: string, readyIds: string
       .onConflictDoUpdate({
         target: [nextActionPreferences.websiteId, nextActionPreferences.taskKey],
         set: { snoozedUntil: until, actorId: userId },
+      });
+    const week = closeUntil();
+    await tx
+      .insert(nextActionPreferences)
+      .values({ websiteId, taskKey: nudgeCloseKey(userId), actorId: userId, snoozedUntil: week })
+      .onConflictDoUpdate({
+        target: [nextActionPreferences.websiteId, nextActionPreferences.taskKey],
+        set: { snoozedUntil: week, actorId: userId },
       });
   });
 }

@@ -39,6 +39,9 @@ describe("tasks page", () => {
       { websiteId: a.id, title: "Failed 1", status: "failed" },
       { websiteId: a.id, title: "Failed 2", status: "failed" },
       { websiteId: a.id, title: "Draft", status: "draft" },
+      // Published on the website by its owner: nothing left to publish. An address alone is still a draft.
+      { websiteId: a.id, title: "Published by hand", status: "draft", publishedUrl: "https://example.test/by-hand/", firstLiveAt: new Date() },
+      { websiteId: a.id, title: "Delivered as a draft", status: "draft", publishedUrl: "https://example.test/?p=4" },
       { websiteId: b.id, title: "Someone else's", status: "failed" },
     ]);
     await test.db.insert(socialSuggestions).values([
@@ -51,7 +54,7 @@ describe("tasks page", () => {
     await test.db.insert(videoIdeas).values([idea(a.id, "2026-11-03"), idea(a.id, "2026-11-02"), idea(a.id, "2026-11-03", "approved")]);
 
     const tasks = await getTasks(a.id, a.orgId, true, NOW);
-    expect(Object.fromEntries(tasks!.work.map((w) => [w.id, w.count]))).toEqual({ failed: 2, drafts: 1, social: 2, videos: 1 });
+    expect(Object.fromEntries(tasks!.work.map((w) => [w.id, w.count]))).toEqual({ failed: 2, drafts: 2, social: 2, videos: 1 });
     expect(tasks!.work.find((w) => w.id === "failed")!.href).toBe(`/websites/${a.id}/content`);
     // Another workspace's id never opens this website's tasks.
     expect(await getTasks(a.id, b.orgId, true, NOW)).toBeNull();

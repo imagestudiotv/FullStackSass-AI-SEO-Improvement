@@ -3,26 +3,30 @@
 import { useCallback, useEffect, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 
-import { fitWithin, galleryLayout, POST_IMAGE_THUMB_EDGE, singleRatio, type PostImage } from "@/lib/club/post-rules";
+import { fitWithin, galleryLayout, photoSizes, POST_IMAGE_MAX_WIDTH, POST_IMAGE_THUMB_EDGE, singleRatio, type PostImage } from "@/lib/club/post-rules";
 import type { Dec12NetworkCopy } from "@/lib/i18n/dec12-s3";
 import { format } from "@/lib/i18n/format";
+import { smallCopy } from "@/lib/images/small-copy";
 
 /**
- * A post's photos in the feed and on its page (Daniel, 12 Dec 2026: "the
- * photo is cropped"): one photo at its own shape (its ratio kept between 4:5
- * and 1.91:1 - nothing cut inside that range - with its width and height so
- * the page does not jump), two side by side, three as one large and two
- * small, four or more as a 2 x 2 grid with "+N" on the last tile. The feed
- * loads the 640 px thumbnails (srcset offers the 1600 px photo to wide
- * screens). A click opens the lightbox: the photo whole, "3 / 7", arrows,
- * the arrow keys, a swipe on phones, Escape to close, the alt text read out.
+ * A post's photos in the feed and on its page (Daniel, 12 and 16 Dec 2026:
+ * "the photo is cropped"): one photo whole at its own proportions (its
+ * width and height reserve its place, so the page does not jump; a tall one
+ * stops at SINGLE_MAX_HEIGHT), two side by side, three as one large and two
+ * small, four or more as a 2 x 2 grid with "+N" on the last tile. srcset
+ * offers the 640 px thumbnail, the 1080 px copy of photos uploaded since
+ * 16 Dec 2026 and the 1600 px photo. A click opens the lightbox: the photo
+ * whole, "3 / 7", arrows, the arrow keys, a swipe on phones, Escape to
+ * close, the alt text read out.
  */
 
-function sources(image: PostImage): { src: string; srcSet?: string } {
+export function photoSources(image: PostImage): { src: string; srcSet?: string } {
   if (!image.thumbUrl) return { src: image.url };
-  const full = image.width && image.height ? image.width : 1600;
-  const thumb = image.width && image.height ? fitWithin(image.width, image.height, POST_IMAGE_THUMB_EDGE).width : POST_IMAGE_THUMB_EDGE;
-  return { src: image.thumbUrl, srcSet: `${image.thumbUrl} ${thumb}w, ${image.url} ${full}w` };
+  const { width, height } = image;
+  const widthAt = (edge: number) => (width && height ? fitWithin(width, height, edge).width : edge);
+  const middle = smallCopy(image.url);
+  const files = [`${image.thumbUrl} ${widthAt(POST_IMAGE_THUMB_EDGE)}w`, ...(middle ? [`${middle.url} ${widthAt(middle.edge)}w`] : []), `${image.url} ${widthAt(POST_IMAGE_MAX_WIDTH)}w`];
+  return { src: image.thumbUrl, srcSet: files.join(", ") };
 }
 
 export function PostGallery({ images, copy, fallbackAlt }: { images: PostImage[]; copy: Dec12NetworkCopy["gallery"]; fallbackAlt: string }) {
@@ -43,7 +47,9 @@ export function PostGallery({ images, copy, fallbackAlt }: { images: PostImage[]
   }, [unknownSize]);
 
   if (layout.kind === "none") return null;
+  const kind = layout.kind;
   const total = images.length;
+  const ratio = singleRatio(first.width ?? measured?.width, first.height ?? measured?.height);
   const alt = (image: PostImage, index: number) => image.alt || (total > 1 ? format(copy.photo, { n: index + 1 }) : fallbackAlt);
   const show = (index: number) => (event: ReactMouseEvent<HTMLButtonElement>) => {
     opener.current = event.currentTarget;
@@ -53,7 +59,7 @@ export function PostGallery({ images, copy, fallbackAlt }: { images: PostImage[]
   // The button's name carries the photo's alt text (the image inside a named button is not read out).
   const tiles = images.slice(0, layout.shown).map((image, index) => {
     const more = layout.more > 0 && index === layout.shown - 1;
-    const single = layout.kind === "single";
+    const single = kind === "single";
     const width = single ? (image.width ?? measured?.width ?? undefined) : undefined;
     const height = single ? (image.height ?? measured?.height ?? undefined) : undefined;
     return (
@@ -64,12 +70,12 @@ export function PostGallery({ images, copy, fallbackAlt }: { images: PostImage[]
         aria-label={[format(copy.open, { n: index + 1, total }) + (image.alt ? `: ${image.alt}` : ""), more ? format(copy.more, { n: layout.more }) : ""].filter(Boolean).join(" · ")}
         onClick={show(index)}
       >
-        {/* Our stored WebP photos (thumbnail with the full size in srcset). */}
+        {/* Our stored WebP photos (the thumbnail, with the larger ones in srcset). */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           ref={index === 0 ? firstImg : undefined}
-          {...sources(image)}
-          sizes={single ? "(max-width: 740px) 100vw, 680px" : "(max-width: 740px) 50vw, 340px"}
+          {...photoSources(image)}
+          sizes={photoSizes(kind, index, ratio)}
           width={width}
           height={height}
           alt={alt(image, index)}
@@ -93,14 +99,13 @@ export function PostGallery({ images, copy, fallbackAlt }: { images: PostImage[]
     );
   });
 
-  const ratio = layout.kind === "single" ? singleRatio(first.width ?? measured?.width, first.height ?? measured?.height) : null;
   return (
     <>
       <div
-        className={`post-visual rgn-gallery rgn-gallery-${layout.kind}`}
+        className={`post-visual rgn-gallery rgn-gallery-${kind}`}
         role={total > 1 ? "group" : undefined}
         aria-label={total > 1 ? `${copy.label} (${total})` : undefined}
-        style={ratio ? { aspectRatio: String(ratio) } : undefined}
+        style={kind === "single" ? { aspectRatio: String(ratio) } : undefined}
       >
         {tiles}
       </div>

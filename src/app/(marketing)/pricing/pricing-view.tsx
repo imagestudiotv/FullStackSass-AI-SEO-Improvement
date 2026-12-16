@@ -3,6 +3,7 @@ import { Fragment, type ReactNode } from "react";
 
 import { formatPrice, type PlanRow } from "@/lib/billing-shared";
 import { localePath, type Locale } from "@/lib/i18n/config";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { assistantWords, notCheckedWords } from "@/lib/geo/engine-words";
 import { format } from "@/lib/i18n/format";
 import { pricingPageCopy, type PricingTierId } from "@/lib/i18n/pricing-page";
@@ -100,6 +101,7 @@ export function PricingView({
   testimonials,
   offer,
   freeCounter = null,
+  freeFlow = false,
 }: {
   locale: Locale;
   /** The plans on sale (lib/billing.ts listPlans). */
@@ -110,6 +112,8 @@ export function PricingView({
   offer: boolean;
   /** The Free plan's launch counter (lib/plans/free-plan-server.ts getFreePlanCounter), or null to leave it out. */
   freeCounter?: FreePlanCounter | null;
+  /** The Free 3-article flow is on (freeFlowEnabled): the card, the table and the answer say three articles in all. */
+  freeFlow?: boolean;
 }) {
   const t = pricingPageCopy(locale);
   // The assistants the AI visibility check asks on this deployment, for the FAQ (lib/geo/engine-words.ts).
@@ -132,7 +136,9 @@ export function PricingView({
   });
 
   // The questions about the bundle, and answers that name it, only while it is on sale.
+  const freeAnswer = freeFlow ? format(DEC16_FREE_FLOW[locale].pricingAnswer, freePlanValues(locale, true)) : null;
   const groups = t.faq.groups
+    .map((group) => ({ ...group, items: group.items.map((item) => (freeAnswer && item.free ? { ...item, a: freeAnswer } : item)) }))
     .map((group) => ({ ...group, items: group.items.filter((item) => bundle || !`${item.q} ${item.a}`.includes("Grow + Visibility")) }))
     .filter((group) => group.items.length > 0);
   const questions = groups.reduce((sum, group) => sum + group.items.length, 0);
@@ -270,7 +276,7 @@ export function PricingView({
           saving={offer ? t.billing.saving : t.billing.savingPlain}
         >
           <div className={c("plans")}>
-            <FreeCard locale={locale} counter={freeCounter} />
+            <FreeCard locale={locale} counter={freeCounter} flow={freeFlow} />
             {tiers.map((tier) => {
               const plan = monthly.get(tier)!;
               const yearRow = annual.get(tier) ?? null;
@@ -392,7 +398,7 @@ export function PricingView({
                 </tr>
               </thead>
               <tbody>
-                {compareRows(t.compare, freePlanCopy(locale).compare, freePlanValues(locale)).map((row) => (
+                {compareRows(t.compare, freePlanCopy(locale).compare, freePlanValues(locale, freeFlow), freeFlow ? DEC16_FREE_FLOW[locale].compareArticles : null).map((row) => (
                   <tr key={row.key}>
                     <td>
                       {row.sub ? (
@@ -573,10 +579,12 @@ function compareRows(
   t: CompareCopy,
   f: ReturnType<typeof freePlanCopy>["compare"],
   values: ReturnType<typeof freePlanValues>,
+  /** The Free column's articles as words ("3 in total") while the Free 3-article flow is on; null: the month's figure. */
+  freeArticles: string | null,
 ): { key: string; label: string; sub?: string; free: CellValue; value: (tier: PricingTierId, plan: PlanRow) => CellValue }[] {
   const text = (words: string): CellValue => ({ kind: "text", text: format(words, values) });
   return [
-    { key: "articles", label: t.articles, free: count(FREE_PLAN.articlesPerMonth), value: (_tier, plan) => count(plan.articleLimit) },
+    { key: "articles", label: t.articles, free: freeArticles ? text(freeArticles) : count(FREE_PLAN.articlesPerMonth), value: (_tier, plan) => count(plan.articleLimit) },
     { key: "posts", label: t.posts, free: count(FREE_PLAN.socialPostsPerMonth), value: (_tier, plan) => count(plan.socialPostLimit) },
     { key: "terms", label: t.terms, free: count(FREE_PLAN.searchTerms), value: (_tier, plan) => count(plan.keywordLimit) },
     // One website per subscription, on every plan (lib/plans/features.ts ONE_WEBSITE).
@@ -628,8 +636,8 @@ const ASTERISK = (
  * leads to Grow's free trial instead. The price is the same monthly and
  * yearly, so the billing switch leaves it alone.
  */
-function FreeCard({ locale, counter }: { locale: Locale; counter: FreePlanCounter | null }) {
-  const card = freePlanDisplay(locale, counter);
+function FreeCard({ locale, counter, flow }: { locale: Locale; counter: FreePlanCounter | null; flow: boolean }) {
+  const card = freePlanDisplay(locale, counter, flow);
   return (
     <article className={c("plan free-plan")}>
       <div className={c("plan-top")}>

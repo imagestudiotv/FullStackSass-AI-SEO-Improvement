@@ -1,6 +1,6 @@
 import type { QueueState } from "@/lib/articles/publishing-queue-state";
 import { QUEUE_PRIORITY } from "@/lib/articles/publishing-queue-state";
-import { FREE_FLOW_MAX_ARTICLES, openTopicIds } from "@/lib/plans/free-flow";
+import { FREE_FLOW_MAX_ARTICLES, flowDates, openTopicIds, type FlowHold } from "@/lib/plans/free-flow";
 
 import { itemState } from "../content-calendar-shared";
 
@@ -95,6 +95,36 @@ export function buildEntries<Item extends CalendarLike>(
   });
 }
 
+/**
+ * A Free website's calendar with the days the flow will really follow, in
+ * place of the stored ones (lib/plans/free-flow.ts flowDates): the next free
+ * article tomorrow, then one a day, then the locked ones, from "tomorrow's
+ * article" of the bell and the dashboard on. An article written before its
+ * topic's day stands on the day it was written. A topic whose article was
+ * deleted is gone: it is never written again.
+ *
+ * Only what the page shows: nothing is stored.
+ */
+export function flowCalendar<Item extends CalendarLike>(
+  calendar: readonly Item[],
+  articles: readonly ArticleLike[],
+  free: { written: number; hold: FlowHold | null; since: Date | null; writtenOn: Record<string, Date> },
+  now: Date = new Date(),
+): Item[] {
+  const withArticle = new Set(articles.map((article) => article.calendarItemId).filter(Boolean));
+  const unwritten = calendar.filter((item) => !withArticle.has(item.id) && item.status === "planned");
+  const days = flowDates(unwritten, free.written, free.hold, free.since, now);
+  return calendar.flatMap((item) => {
+    if (withArticle.has(item.id)) {
+      const on = free.writtenOn[item.id];
+      const early = on && (!item.scheduledFor || new Date(item.scheduledFor).getTime() > now.getTime());
+      return [early ? { ...item, scheduledFor: on } : item];
+    }
+    const day = days.get(item.id);
+    return day ? [{ ...item, scheduledFor: day }] : [];
+  });
+}
+
 /** What the overview counts: the entries the customer has (not the locked ones). */
 export function overviewCounts(entries: readonly Entry<unknown>[]) {
   const open = entries.filter((entry) => entry.look !== "locked");
@@ -107,13 +137,17 @@ export function overviewCounts(entries: readonly Entry<unknown>[]) {
 
 /**
  * The Free quota bar's segments: one per free slot, coloured by what is in it
- * (published, ready, planned), grey while the slot is still empty.
+ * (published, ready, planned), grey while the slot is still empty. `written`:
+ * the free articles used; one deleted since has no entry but its slot stays
+ * taken.
  */
-export function quotaSegments(entries: readonly Entry<unknown>[], slots = FREE_FLOW_MAX_ARTICLES): ("done" | "ready" | "planned" | "empty")[] {
+export function quotaSegments(entries: readonly Entry<unknown>[], slots = FREE_FLOW_MAX_ARTICLES, written = 0): ("done" | "ready" | "planned" | "empty")[] {
   const open = entries.filter((entry) => entry.look !== "locked").slice(0, slots);
   const out: ("done" | "ready" | "planned" | "empty")[] = open.map((entry) =>
     entry.look === "published" ? "done" : entry.look === "ready" ? "ready" : "planned",
   );
+  const gone = Math.max(0, written - open.filter((entry) => entry.started).length);
+  for (let i = 0; i < gone && out.length < slots; i += 1) out.push("planned");
   while (out.length < slots) out.push("empty");
   return out;
 }

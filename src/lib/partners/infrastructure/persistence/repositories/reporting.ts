@@ -147,6 +147,14 @@ export function reportingRepository(db: Executor): ReportingRepository {
       };
     },
 
+    async paidMethods(partnerId, environment) {
+      const rows = await db
+        .selectDistinct({ method: partnerSettlements.payoutMethod })
+        .from(partnerSettlements)
+        .where(and(eq(partnerSettlements.partnerId, partnerId), eq(partnerSettlements.environment, environment), eq(partnerSettlements.state, "paid")));
+      return rows.map((row) => row.method as "stripe" | "paypal" | "credits");
+    },
+
     async settlements(filter) {
       const conditions: SQL[] = [eq(partnerSettlements.environment, filter.environment)];
       if (filter.partnerId) conditions.push(eq(partnerSettlements.partnerId, filter.partnerId));
@@ -184,8 +192,10 @@ export function reportingRepository(db: Executor): ReportingRepository {
           offsetAmount: row.offsetAmount,
           transferAmount: row.transferAmount,
           payoutMethod: row.payoutMethod as "stripe" | "paypal" | "credits",
-        stripeAccountId: row.stripeAccountId,
-        paypalAccountId: row.paypalAccountId,
+          stripeAccountId: row.stripeAccountId,
+          paypalAccountId: row.paypalAccountId,
+          paypalPayoutMode: row.paypalPayoutMode as "automated" | "manual" | null,
+          paypalReceiver: row.paypalReceiver,
           transferGroup: row.transferGroup,
           attempts: row.attempts,
           nextAttemptAt: row.nextAttemptAt,
@@ -219,7 +229,8 @@ export function reportingRepository(db: Executor): ReportingRepository {
             status: partnerAttributions.status,
             lockedAt: partnerAttributions.lockedAt,
             windowEndsAt: partnerAttributions.windowEndsAt,
-            payments: sql<number>`(select count(*)::int from ${partnerPaymentFacts} f where f.attribution_id = ${partnerAttributions.id} and f.outcome = 'commissioned')`,
+            // The table is named by hand: in a select from one table Drizzle writes a selected column as a bare "id", which here would be the payment's own.
+            payments: sql<number>`(select count(*)::int from ${partnerPaymentFacts} f where f.attribution_id = ${partnerAttributions}.id and f.outcome = 'commissioned')`,
           })
           .from(partnerAttributions)
           .where(where)

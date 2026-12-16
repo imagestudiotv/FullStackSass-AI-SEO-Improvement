@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { partnerStripeAccounts } from "@/lib/db/schema";
 import { PayoutStatus } from "@/components/partners/payout-status";
 import { LOCALES } from "@/lib/i18n/config";
+import { PARTNER_CASH_COPY } from "@/lib/i18n/dec16-partner-cash";
 import { settingsFromEnv } from "@/lib/partners/infrastructure/settings";
 import { PAYOUT_STATUS_COPY } from "@/lib/partners/presentation/payout-status-copy";
 import { partnerCopy } from "@/lib/partners/presentation/copy";
@@ -56,6 +57,8 @@ describe("what a partner needs to do to be paid", () => {
       step: "stripe_not_started",
       paused: false,
       maturityDays: 30,
+      received: { credits: false, cash: false },
+      covered: null,
       minimum: { amount: BigInt(2500), currency: "eur" },
       nextRunAt: new Date("2026-11-01T00:00:00Z"),
     });
@@ -101,7 +104,7 @@ describe("what a partner needs to do to be paid", () => {
 });
 
 describe("in words", () => {
-  const base = { paused: false, maturityDays: 30, minimum: { amount: BigInt(2500), currency: "eur" }, nextRunAt: new Date("2026-12-01T00:00:00Z") };
+  const base = { paused: false, received: { credits: false, cash: false }, covered: null, maturityDays: 30, minimum: { amount: BigInt(2500), currency: "eur" }, nextRunAt: new Date("2026-12-01T00:00:00Z") };
 
   it.each([...LOCALES])("every status in %s is complete, with its figures filled in and no dash", (locale) => {
     const copy = PAYOUT_STATUS_COPY[locale];
@@ -123,7 +126,30 @@ describe("in words", () => {
     const off = payoutStatusView({ ...base, form: "cash", step: "stripe_ready", paused: true }, copy, "en");
     expect(on.facts.some((fact) => fact.startsWith("Next payout run"))).toBe(true);
     expect(off.facts.some((fact) => fact.startsWith("Next payout run"))).toBe(false);
-    expect(off.paused).toBe(copy.paused);
+    expect(off.paused).toBe(PARTNER_CASH_COPY.en.portal.startSoon);
+  });
+
+  it.each([...LOCALES])("in %s: nobody who was paid before reads that payouts have not started", (locale) => {
+    const copy = PAYOUT_STATUS_COPY[locale];
+    const cash = PARTNER_CASH_COPY[locale].portal;
+    const paused = (form: "credits" | "cash", received: { credits: boolean; cash: boolean }) =>
+      payoutStatusView({ ...base, form, step: form === "cash" ? "stripe_ready" : "credits_ready", paused: true, received }, copy, locale).paused;
+    const never = { credits: false, cash: false };
+    expect(paused("credits", never)).toBe(copy.paused);
+    expect(paused("credits", { credits: true, cash: false })).toBe(cash.pausedAgain);
+    expect(paused("cash", never)).toBe(cash.startSoon);
+    // Paid in credits so far: payouts in money start soon, and it is never said that nothing was paid.
+    expect(paused("cash", { credits: true, cash: false })).toBe(cash.startSoon);
+    expect(paused("cash", { credits: true, cash: true })).toBe(cash.pausedAgain);
+  });
+
+  it.each([...LOCALES])("in %s: a country no method covers is told where payouts reach, and that nothing is lost", (locale) => {
+    const facts = payoutStatusView({ ...base, form: "cash", step: "country", covered: { bank: ["IT", "FR"], paypal: ["IN"] } }, PAYOUT_STATUS_COPY[locale], locale).facts.join(" ");
+    const name = (code: string) => new Intl.DisplayNames([locale], { type: "region" }).of(code)!;
+    for (const code of ["IT", "FR", "IN"]) expect(facts).toContain(name(code));
+    expect(facts).toContain(PARTNER_CASH_COPY[locale].portal.nothingLost);
+    const bankOnly = payoutStatusView({ ...base, form: "cash", step: "country", covered: { bank: ["IT"], paypal: [] } }, PAYOUT_STATUS_COPY[locale], locale).facts.join(" ");
+    expect(bankOnly).not.toContain("PayPal");
   });
 
   it("shows no minimum, bank or Stripe for credits, and PayPal's one step for PayPal", () => {

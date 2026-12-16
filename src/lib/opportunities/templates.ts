@@ -2,7 +2,7 @@ import { z } from "zod";
 
 import { SEAL_SCRIPT } from "@/lib/site-intel/seal-script";
 
-import { DEFAULT_BRAND, normalizeHex, readableOn, type Brand } from "./detect/brand";
+import { DEFAULT_BRAND, luminance, normalizeHex, readableOn, type Brand } from "./detect/brand";
 import { TEMPLATE_IDS, type TemplateId } from "./shared";
 
 /**
@@ -75,10 +75,16 @@ export function escapeHtml(value: string): string {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }
 
+const DARK_TEXT = "#111827";
+/** At least 3:1 on white (WCAG, large text). */
+const readsOnWhite = (hex: string) => 1.05 / (luminance(hex) + 0.05) >= 3;
+
 /** The colours the section uses: the spec's (if valid), else the website's. */
 function palette(spec: PreviewSpec, brand: Brand) {
   const primary = normalizeHex(spec.colors?.primary) ?? normalizeHex(brand.primary) ?? DEFAULT_BRAND.primary;
-  const accent = normalizeHex(spec.colors?.accent) ?? normalizeHex(brand.accent) ?? DEFAULT_BRAND.accent;
+  const chosen = normalizeHex(spec.colors?.accent) ?? normalizeHex(brand.accent) ?? DEFAULT_BRAND.accent;
+  // The accent is also the heading's colour, on white: a pale one cannot be read.
+  const accent = readsOnWhite(chosen) ? chosen : DARK_TEXT;
   return { primary, accent, onPrimary: readableOn(primary), onAccent: readableOn(accent) };
 }
 
@@ -89,9 +95,11 @@ function fontStack(value: string): string {
 
 /** The section's CSS, scoped under .rgp so it cannot touch the page around it. */
 export function sectionCss(spec: PreviewSpec, brand: Brand): string {
-  const c = palette(spec, brand);
-  const body = fontStack(brand.font);
-  const heading = fontStack(brand.headingFont);
+  const own = palette(spec, brand);
+  // Variables, so a live page can put its real look in their place (LIVE_LOOK); elsewhere the values read from its HTML apply.
+  const c = { primary: `var(--rgp-p,${own.primary})`, accent: `var(--rgp-a,${own.accent})`, onPrimary: `var(--rgp-on-p,${own.onPrimary})`, onAccent: `var(--rgp-on-a,${own.onAccent})` };
+  const body = `var(--rgp-font,${fontStack(brand.font)})`;
+  const heading = `var(--rgp-head,${fontStack(brand.headingFont)})`;
   return `
 .rgp{all:initial;display:block;box-sizing:border-box;position:relative;width:100%;max-width:100%;overflow-wrap:break-word;word-break:normal;font-family:${body};color:#1f2937;background:#fff;padding:56px 24px;border-top:4px solid ${c.primary};}
 .rgp *{box-sizing:border-box;font-family:inherit;margin:0;padding:0;}
@@ -237,6 +245,18 @@ function rgpSpot(placement){
   if(hero&&hero.parentNode){return {parent:hero.parentNode,before:hero.nextSibling};}
   return {parent:main,before:main.firstElementChild?main.firstElementChild.nextSibling:null};
 }
+function rgpPut(el,placement){
+  var spot=rgpSpot(placement);var parent=spot.parent;var before=spot.before;
+  el.style.setProperty('grid-column','1 / -1');el.style.setProperty('column-span','all');
+  for(var i=0;i<12;i++){
+    parent.insertBefore(el,before);
+    if(parent===document.body||!parent.parentNode||parent.parentNode===document.documentElement){return;}
+    var look=getComputedStyle(parent);var row=look.display.indexOf('flex')>=0&&look.flexDirection.indexOf('row')===0;
+    var r=el.getBoundingClientRect();var vw=document.documentElement.clientWidth||window.innerWidth;
+    if(!row&&r.width>=vw*0.6&&r.left>=-4&&r.right<=vw+4){return;}
+    before=parent.nextSibling;parent=parent.parentNode;
+  }
+}
 function rgpShow(el){
   var vh=window.innerHeight||800;var r=el.getBoundingClientRect();var tall=r.height>=vh*0.75;
   var top=Math.max(0,Math.round((window.pageYOffset||0)+r.top-(tall?vh*0.1:(vh-r.height)/2)));
@@ -252,6 +272,51 @@ function rgpKeep(el,put){
 }`;
 
 /**
+ * The website's real look, read from the page in front of the camera: the
+ * colour of its buttons, of its headings on a light background, and its
+ * fonts. The HTML alone often does not hold them (they are in a separate
+ * style file), so a teal website got a black section and another a framework's
+ * default blue (a test on real websites, 16 Dec 2026). Only what is plainly
+ * there is used: otherwise the values the scan read stay.
+ */
+const LIVE_LOOK = `
+function rgpLook(){
+  var out={primary:null,heading:null,font:null,headFont:null};
+  function rgb(v){var m=/^rgba?[(]([0-9.]+)[, ]+([0-9.]+)[, ]+([0-9.]+)(?:[, /]+([0-9.]+))?[)]$/.exec(v||'');return m&&(m[4]===undefined||+m[4]>0.85)?[+m[1],+m[2],+m[3]]:null;}
+  function lum(c){var p=c.map(function(x){x=x/255;return x<=0.03928?x/12.92:Math.pow((x+0.055)/1.055,2.4);});return 0.2126*p[0]+0.7152*p[1]+0.0722*p[2];}
+  function grey(c){var hi=Math.max(c[0],c[1],c[2]),lo=Math.min(c[0],c[1],c[2]);return hi-lo<24||hi<30||lo>235;}
+  function hex(c){return '#'+c.map(function(x){return ('0'+Math.round(x).toString(16)).slice(-2);}).join('');}
+  function foreign(el){return !!el.closest('[class*=cookie i],[id*=cookie i],[class*=consent i],[id*=consent i],[class*=cky-],[id*=onetrust i],[class*=gdpr i],[class*=whatsapp i],[href*="wa.me"],[class*=chat i],[id*=chat i],[class*=recaptcha i],[data-repget-preview]');}
+  function seen(el){var r=el.getBoundingClientRect();var st=getComputedStyle(el);return r.width>0&&r.height>0&&st.visibility!=='hidden'&&+st.opacity>0.5?r:null;}
+  function under(el){for(var n=el;n;n=n.parentElement){var st=getComputedStyle(n);if(st.backgroundImage!=='none'){return null;}var c=rgb(st.backgroundColor);if(c){return c;}}return [255,255,255];}
+  function best(votes){var top=null;for(var k in votes){if(!top||votes[k]>votes[top]){top=k;}}return top;}
+  try{
+    var votes={};var i,el,r,c,list=document.querySelectorAll('a,button,input[type=submit],[role=button]');
+    for(i=0;i<list.length&&i<600;i++){el=list[i];c=rgb(getComputedStyle(el).backgroundColor);if(!c||grey(c)||foreign(el)){continue;}
+      r=seen(el);if(!r||r.width<70||r.width>460||r.height<28||r.height>96||!(el.value||el.textContent||'').trim()){continue;}
+      votes[hex(c)]=(votes[hex(c)]||0)+(el.closest('header')?3:1);}
+    out.primary=best(votes);
+    var tints={},heads={};list=document.querySelectorAll('h1,h2,h3');
+    for(i=0;i<list.length&&i<200;i++){el=list[i];if(foreign(el)||!(el.textContent||'').trim()||!seen(el)){continue;}
+      var st=getComputedStyle(el);var w=el.tagName==='H3'?1:3;heads[st.fontFamily]=(heads[st.fontFamily]||0)+w;
+      c=rgb(st.color);var bg=under(el);if(c&&bg&&lum(bg)>0.6&&1.05/(lum(c)+0.05)>=4){tints[hex(c)]=(tints[hex(c)]||0)+w;}}
+    out.heading=best(tints);out.headFont=best(heads);
+    var texts={};list=document.querySelectorAll('p');
+    for(i=0;i<list.length&&i<200;i++){el=list[i];if(foreign(el)||!seen(el)){continue;}var f=getComputedStyle(el).fontFamily;texts[f]=(texts[f]||0)+(el.textContent||'').trim().length;}
+    out.font=best(texts)||getComputedStyle(document.body).fontFamily||null;
+  }catch(e){}
+  out.on=function(h){return lum([1,3,5].map(function(n){return parseInt(h.substr(n,2),16);}))>0.45?'#111827':'#ffffff';};
+  out.clear=function(h){return 1.05/(lum([1,3,5].map(function(n){return parseInt(h.substr(n,2),16);}))+0.05)>=3;};
+  return out;
+}
+function rgpDress(el){
+  var look=rgpLook();var set=function(name,value){if(value){el.style.setProperty(name,value);}};
+  if(look.primary){set('--rgp-p',look.primary);set('--rgp-on-p',look.on(look.primary));}
+  if(look.heading){set('--rgp-a',look.heading);set('--rgp-on-a',look.on(look.heading));}
+  set('--rgp-font',look.font);set('--rgp-head',look.headFont);
+}`;
+
+/**
  * Inserts the section into the live page and scrolls to it: the "after"
  * picture. An overlay (a phone menu, a speed card) is shown fixed over the
  * page instead. The markup and its CSS are passed as JSON strings, never
@@ -262,11 +327,11 @@ export function injectionScript(spec: PreviewSpec, brand: Brand, labels: Preview
   const html = JSON.stringify(sectionHtml(spec, brand, labels));
   // The section's own CSS (scoped under .rgp) goes in with it: without it the live page shows bare text.
   const css = JSON.stringify(sectionCss(spec, brand));
-  return `(function(){try{${FIND_SPOT}
+  return `(function(){try{${FIND_SPOT}${LIVE_LOOK}
 var css=document.createElement('style');css.setAttribute('data-repget-preview','');css.textContent=${css};(document.head||document.documentElement).appendChild(css);
-var wrap=document.createElement('div');wrap.innerHTML=${html};var el=wrap.firstElementChild;
+var wrap=document.createElement('div');wrap.innerHTML=${html};var el=wrap.firstElementChild;rgpDress(el);
 if(${JSON.stringify(placement)}==='overlay'){var veil=document.createElement('div');veil.setAttribute('style','position:fixed;inset:0;z-index:2147483646;background:rgba(15,23,42,.55);display:flex;padding:min(24px,4vw);overflow:auto');el.style.maxWidth='980px';el.style.width='100%';el.style.margin='auto';el.style.borderRadius='18px';veil.appendChild(el);rgpKeep(el,function(){document.body.appendChild(veil);});return;}
-rgpKeep(el,function(){if(!css.isConnected){(document.head||document.documentElement).appendChild(css);}var spot=rgpSpot(${JSON.stringify(placement)});spot.parent.insertBefore(el,spot.before);rgpShow(el);});}catch(e){}})();`;
+rgpKeep(el,function(){if(!css.isConnected){(document.head||document.documentElement).appendChild(css);}rgpPut(el,${JSON.stringify(placement)});rgpShow(el);});}catch(e){}})();`;
 }
 
 /**
@@ -277,10 +342,11 @@ export function markerScript(spec: PreviewSpec, label: string, colour: string): 
   const placement = spec.placement ?? DEFAULT_PLACEMENT[spec.template];
   const hex = normalizeHex(colour) ?? DEFAULT_BRAND.primary;
   const text = JSON.stringify(label);
-  return `(function(){try{${FIND_SPOT}
+  return `(function(){try{${FIND_SPOT}${LIVE_LOOK}
 var p=${JSON.stringify(placement)};var box=document.createElement('div');
 box.setAttribute('style','all:initial;display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:16px auto;width:calc(100% - 24px);max-width:1120px;min-height:${placement === "hero" ? 120 : 220}px;border:4px dashed ${hex};border-radius:16px;background:rgba(255,255,255,.65);font:700 clamp(17px,4.6vw,22px) system-ui,sans-serif;color:${hex};text-align:center;padding:20px;position:relative');
 box.textContent=${text};
+var look=rgpLook();var edge=look.primary||${JSON.stringify(hex)};box.style.borderColor=edge;box.style.color=look.clear(edge)?edge:(look.heading||'#111827');
 if(p==='overlay'){box.style.position='fixed';box.style.width='auto';box.style.margin='0';box.style.left='24px';box.style.right='24px';box.style.top='30%';box.style.zIndex='2147483646';rgpKeep(box,function(){document.body.appendChild(box);});return;}
-rgpKeep(box,function(){var spot=rgpSpot(p);spot.parent.insertBefore(box,spot.before);rgpShow(box);});}catch(e){}})();`;
+rgpKeep(box,function(){rgpPut(box,p);rgpShow(box);});}catch(e){}})();`;
 }

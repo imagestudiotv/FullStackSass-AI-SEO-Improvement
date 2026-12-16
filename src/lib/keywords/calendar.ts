@@ -3,6 +3,7 @@ import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { cleanDashes, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
 import { articlesOnDay, DAY_MS } from "@/lib/keywords/cadence";
 import type { KeywordCluster } from "@/lib/keywords/cluster";
+import { safeTitle, titleLanguage, titleVerdict, type TitleVerdict } from "@/lib/keywords/title-language";
 import { normalizeTerm } from "@/lib/keywords/variants";
 
 /**
@@ -101,6 +102,134 @@ Rules:
  * not come back as the same article.
  */
 const REPEAT_NOTE = `Some keywords are listed more than once. Return one article per listing, in the order given, with the same targetKeyword each time - and give every listing of a keyword a clearly different angle (a how-to, a cost guide, a comparison, mistakes to avoid, a checklist...). Two listings of one keyword must never produce the same article.`;
+
+/**
+ * The language the titles are written in, said in so many words.
+ *
+ * It never was: the planner saw the keywords and guessed, and 5 of 84 titles
+ * on websites in other languages came back in English (December 2026). The
+ * website's CONTENT language decides, not its country: an English shop in
+ * Germany gets English titles, whatever language a keyword is in.
+ */
+export function languageRule(language: string | null | undefined): string {
+  const name = titleLanguage(language);
+  if (!name) return "Language: write each title in the language its keyword is written in.";
+  return `Language: write every title in ${name}. The website and its articles are in ${name}, whatever country it is in and even where a keyword holds words of another language: keep such a keyword recognisable, and write the rest of the title in ${name}. targetKeyword stays exactly as supplied.`;
+}
+
+/** What the language check did with a plan's titles, for the caller's log and cost record. */
+export type TitleCheck = {
+  language: string;
+  titles: number;
+  /** Titles asked for again, in one extra call. */
+  retried: number;
+  /** Titles made from the keyword instead, as none came back in the right language. */
+  replaced: number;
+  usage: { inputTokens: number; outputTokens: number };
+};
+
+type DraftTitle = { keyword: string; title: string };
+
+const RETRY_SCHEMA = {
+  type: "object",
+  properties: {
+    titles: {
+      type: "array",
+      items: {
+        type: "object",
+        properties: { n: { type: "integer", description: "The title's number." }, title: { type: "string" } },
+        required: ["n", "title"],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ["titles"],
+  additionalProperties: false,
+} as const;
+
+/** One call for the few titles in doubt. Null when it fails: the plan never does because of it. */
+async function askAgain(titles: DraftTitle[], language: string, model: string) {
+  try {
+    const response = await anthropic.messages
+      .stream({
+        model,
+        max_tokens: 500 + titles.length * 250 + THINKING_ROOM,
+        system: `You check the language of article titles for a website written in ${language}. Every title must read as natural ${language}.
+
+- A title that is in another language: write it again in ${language}, with the same angle and its search keyword recognisable in it, 50-65 characters where possible.
+- A title that is already in ${language}: return it exactly as it is. Names of places, brands and dishes, and borrowed words ${language} speakers use, do not make it another language.
+- Return every title by its number.
+- ${NO_DASH_RULE}`,
+        output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: RETRY_SCHEMA } },
+        messages: [
+          {
+            role: "user",
+            content: [titles.map((item, index) => `${index + 1}. ${item.title} (search keyword: ${item.keyword})`).join("\n"), dashRuleFor(language)].filter(Boolean).join("\n\n"),
+          },
+        ],
+      })
+      .finalMessage();
+    const usage = { inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
+    const block = response.content.find((item) => item.type === "text");
+    const answers = new Map<number, string>();
+    if (response.stop_reason === "end_turn" && block?.type === "text") {
+      const parsed = JSON.parse(block.text) as { titles?: unknown };
+      for (const item of Array.isArray(parsed.titles) ? parsed.titles : []) {
+        const { n, title } = (item ?? {}) as { n?: unknown; title?: unknown };
+        if (typeof n === "number" && typeof title === "string" && title.trim()) answers.set(n - 1, title);
+      }
+    }
+    return { answers, usage };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The title kept, of the planner's first answer and its second.
+ *
+ * A false alarm must not cost a good title, so the second answer is a vote
+ * too: returned unchanged, the title stays, unless the words leave no doubt.
+ * With no second answer only a doubt is given the benefit of it.
+ */
+export function settledTitle(
+  first: { title: string; verdict: TitleVerdict },
+  second: { title: string; verdict: TitleVerdict } | null,
+): string | null {
+  if (!second) return first.verdict === "doubt" || first.verdict === "ok" ? first.title : null;
+  if (second.verdict === "ok" || second.verdict === "doubt") return second.title;
+  return second.verdict === "likely" && second.title === first.title ? first.title : null;
+}
+
+/**
+ * The plan's titles, every one in the website's language (title-language.ts):
+ * the ones in doubt asked for once more, together, and what still is in
+ * another language made from its keyword instead. Nothing is asked when all
+ * of them pass, which is nearly always.
+ */
+async function inLanguage(drafts: DraftTitle[], options: { language?: string | null; brandName?: string | null; model: string }): Promise<{ titles: string[]; check: TitleCheck | null }> {
+  const titles = drafts.map((draft) => draft.title);
+  const language = titleLanguage(options.language);
+  if (!language) return { titles, check: null };
+  const verdictOf = (draft: DraftTitle) => titleVerdict(draft.title, language, { keyword: draft.keyword, brandName: options.brandName });
+
+  const verdicts = drafts.map(verdictOf);
+  const open = drafts.map((_, index) => index).filter((index) => verdicts[index] !== "ok");
+  const check: TitleCheck = { language, titles: drafts.length, retried: open.length, replaced: 0, usage: { inputTokens: 0, outputTokens: 0 } };
+  if (open.length === 0) return { titles, check };
+
+  const again = await askAgain(open.map((index) => drafts[index]), language, options.model);
+  if (again) check.usage = again.usage;
+  for (const [position, index] of open.entries()) {
+    const answer = again?.answers.get(position);
+    const title = answer === undefined ? null : cleanDashes(answer.trim(), { kind: "title", language: options.language }).slice(0, 200);
+    const second = title ? { title, verdict: verdictOf({ ...drafts[index], title }) } : null;
+    const kept = settledTitle({ title: drafts[index].title, verdict: verdicts[index] }, second);
+    if (kept === null) check.replaced += 1;
+    titles[index] = kept ?? safeTitle(drafts[index].keyword, language);
+  }
+  return { titles, check };
+}
 
 /**
  * Fills consecutive days, several per day where the plan allows it.
@@ -374,8 +503,16 @@ export async function planCalendar(
    */
   schedule: ScheduleOptions & {
     existingTitles?: string[];
-    /** The website's language: its grammatical dashes stay in the titles (lib/articles/dashes.ts). */
+    /**
+     * The website's content language: every title is written in it (languageRule)
+     * and checked (title-language.ts), and its grammatical dashes stay
+     * (lib/articles/dashes.ts).
+     */
     language?: string | null;
+    /** Left out of the language check: a brand's words belong to no language. */
+    brandName?: string | null;
+    /** Told what the language check did, when the language is known. */
+    onTitleCheck?: (check: TitleCheck) => void;
     /** MODELS.GENERATION unless given: Opus 5.5 for a website on the quality switch (QUALITY_WRITER_MODEL). */
     model?: string;
     /** Quality v2: normalised keywords for professionals, planned at most one in PROFESSIONAL_EVERY (dealSlots). */
@@ -481,6 +618,7 @@ export async function planCalendar(
             slots.map((slot) => `${slot.keyword} (topic: ${slot.cluster.name})`).join("\n"),
             repeated ? REPEAT_NOTE : "",
             existingSection(schedule.existingTitles ?? []),
+            languageRule(schedule.language),
             dashRuleFor(schedule.language),
           ]
             .filter(Boolean)
@@ -517,6 +655,7 @@ export async function planCalendar(
   const parsed = JSON.parse(block.text) as { articles?: unknown };
   const raw = Array.isArray(parsed.articles) ? parsed.articles : [];
 
+  const drafts: DraftTitle[] = [];
   const byKeyword = new Map<string, string>();
   /** With repeated keywords: every title the model gave a keyword, in its order, one per listing. */
   const angles = new Map<string, string[]>();
@@ -527,12 +666,18 @@ export async function planCalendar(
       continue;
     // Of the model's titles only: a search term keeps its own hyphens.
     const cleaned = cleanDashes(title.trim(), { kind: "title", language: schedule.language }).slice(0, 200);
-    byKeyword.set(targetKeyword.trim().toLowerCase(), cleaned);
-    if (repeated) {
-      const key = targetKeyword.trim().toLowerCase();
-      angles.set(key, [...(angles.get(key) ?? []), cleaned]);
-    }
+    if (cleaned) drafts.push({ keyword: targetKeyword.trim(), title: cleaned });
   }
+
+  const checked = await inLanguage(drafts, { language: schedule.language, brandName: schedule.brandName, model: schedule.model ?? MODELS.GENERATION });
+  if (checked.check) schedule.onTitleCheck?.(checked.check);
+  drafts.forEach(({ keyword }, index) => {
+    const key = keyword.toLowerCase();
+    const title = checked.titles[index];
+    byKeyword.set(key, title);
+    // Two listings whose titles were both made from the keyword are one title: withAngles leaves the second out.
+    if (repeated && !angles.get(key)?.includes(title)) angles.set(key, [...(angles.get(key) ?? []), title]);
+  });
 
   const dates = scheduleDates(slots.length, new Date(), schedule);
 
@@ -549,12 +694,18 @@ export async function planCalendar(
   if (repeated) return withAngles(slots, dealt.length, angles, intentByTerm, schedule);
 
   return slots.map((slot, index) => ({
-    title: byKeyword.get(slot.keyword.toLowerCase()) ?? slot.keyword,
+    title: byKeyword.get(slot.keyword.toLowerCase()) ?? untitled(slot.keyword, schedule.language),
     targetKeyword: slot.keyword,
     intent: intentByTerm.get(slot.keyword) ?? null,
     clusterName: slot.cluster.name,
     scheduledFor: dates[index],
   }));
+}
+
+/** The title of an article the planner named none for: its keyword, unless that is itself in another language. */
+function untitled(keyword: string, language: string | null | undefined): string {
+  const verdict = titleVerdict(keyword, language);
+  return verdict === "likely" || verdict === "sure" ? safeTitle(keyword, language) : keyword;
 }
 
 /**
@@ -569,7 +720,7 @@ export function withAngles(
   firstPass: number,
   angles: Map<string, string[]>,
   intentByTerm: Map<string, string>,
-  schedule: ScheduleOptions,
+  schedule: ScheduleOptions & { language?: string | null },
   from: Date = new Date(),
 ): PlannedArticle[] {
   const taken = new Map<string, number>();
@@ -580,7 +731,7 @@ export function withAngles(
     taken.set(key, turn + 1);
     const title = angles.get(key)?.[turn];
     if (title) kept.push({ slot, title });
-    else if (index < firstPass) kept.push({ slot, title: slot.keyword });
+    else if (index < firstPass) kept.push({ slot, title: untitled(slot.keyword, schedule.language) });
   });
   const dates = scheduleDates(kept.length, from, schedule);
   return kept.map(({ slot, title }, index) => ({

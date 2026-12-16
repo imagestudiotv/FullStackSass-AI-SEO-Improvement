@@ -15,7 +15,9 @@ import { isBundleConfigured } from "@/lib/social/bundle";
 import { isConnectNotice } from "@/lib/social/connect-return";
 import { readSocialFormatSwitches } from "@/lib/social/format-switches";
 import { isSocialPlatform, SUGGESTIONS_PER_DAY } from "@/lib/social/platforms";
+import { asksToCheck } from "@/lib/social/streak";
 import { requireWebsitePage } from "@/lib/tenant";
+import { readVideoSettings } from "@/lib/video/settings";
 
 import { customerStatus, type AccountView, type SuggestionView } from "./opportunities";
 import { SocialPanel } from "./social-panel";
@@ -80,6 +82,8 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
     searchParams,
   ]);
   const formats = await readSocialFormatSwitches();
+  // The board typed for posting Pins by hand (2026-12-16), kept with the website's video settings.
+  const { pinBoard } = await readVideoSettings(site.id);
 
   const bundle = isBundleConfigured();
   const pinterest = accounts.find((account) => account.platform === "pinterest" && account.bundleAccountId);
@@ -116,6 +120,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
     warmupEndsAt: account.warmupEndsAt.toISOString(),
     inWarmup: inWarmup(account, now),
     paused: account.pausedAt !== null,
+    check: account.pausedAt !== null && asksToCheck(account.pausedReason),
     target: account.target,
   }));
   const pausedPlatforms = new Set(accounts.filter((account) => account.pausedAt).map((account) => account.platform));
@@ -138,6 +143,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
     ...(row.status === "scheduled" && pausedPlatforms.has(row.platform) ? { status: "new", scheduledFor: null } : {}),
     postedAt: row.postedAt?.toISOString() ?? null,
     postedUrl: row.postedUrl,
+    tried: row.status === "failed" || row.bundlePostId !== null || row.error !== null,
     createdAt: row.createdAt.toISOString(),
   });
 
@@ -165,6 +171,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
       priceLabel={price > 0 ? plural(t.app.credits.creditsCount, price) : t.app.social.free}
       boards={boards}
       formats={formats}
+      pinBoard={pinBoard}
       notice={isConnectNotice(notice) ? { kind: notice, platform: noticePlatform } : null}
       locale={locale}
       t={t.app.social}

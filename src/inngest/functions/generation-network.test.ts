@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { articles, calendarItems, integrations, networkSites, platformControls, websites } from "@/lib/db/schema";
+import { articles, calendarItems, creditSettings, integrations, networkSites, platformControls, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 import { NEW_SITE_DEFAULTS } from "@/lib/websites/new-site-defaults";
@@ -134,12 +134,11 @@ const publishes = () =>
   inngestMock.send.mock.calls.flat().filter((e) => (e as { name?: string }).name === "article/publish.requested");
 
 describe("a new article on a Partner Network website", () => {
-  afterEach(() => {
-    delete process.env.FIRST_ARTICLE_AUTO_RELEASE;
+  afterEach(async () => {
+    await test.db.delete(creditSettings).where(eq(creditSettings.key, "first_article:auto_release"));
   });
 
-  it("is held for review - not published, the first-article exception included (first-article auto-release off)", async () => {
-    process.env.FIRST_ARTICLE_AUTO_RELEASE = "off";
+  it("is held for review - not published, the first-article exception included", async () => {
     const { row } = await generate(true);
     expect(row.reviewStatus).toBe("pending");
     expect(publishes()).toEqual([]);
@@ -148,7 +147,8 @@ describe("a new article on a Partner Network website", () => {
     expect(row.bodyHtml).toContain('<h2 id="planning-the-day">');
   });
 
-  it("with first-article auto-release on (the default), a first article that passed every check is approved by the automatic checks", async () => {
+  it("with first-article auto-release switched on by an administrator, a first article that passed every check is approved by the automatic checks", async () => {
+    await test.db.insert(creditSettings).values({ key: "first_article:auto_release", value: 1 });
     const { row } = await generate(true);
     expect(row.reviewStatus).toBe("approved");
     expect(row.reviewApprovedBy).toBe("RepGet (automatic checks)");
@@ -173,13 +173,11 @@ describe("a website outside the network", () => {
 
 describe("the two-step flow (docs/two-step-articles.md)", () => {
   afterEach(async () => {
-    delete process.env.FIRST_ARTICLE_AUTO_RELEASE;
     await test.db.delete(platformControls).where(eq(platformControls.key, "two_step_articles"));
     bell.mockClear();
   });
 
-  it("a new customer's first article goes straight to the team on the ordinary path: not published, nothing to approve, no 'ready' message (first-article auto-release off)", async () => {
-    process.env.FIRST_ARTICLE_AUTO_RELEASE = "off";
+  it("a new customer's first article goes straight to the team on the ordinary path: not published, nothing to approve, no 'ready' message", async () => {
     await test.db.insert(platformControls).values({ key: "two_step_articles", enabled: true, updatedBy: "test" });
     bell.mockClear();
     const { row } = await generate(false);

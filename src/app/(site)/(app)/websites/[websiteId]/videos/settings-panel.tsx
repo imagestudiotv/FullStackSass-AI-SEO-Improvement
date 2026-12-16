@@ -15,9 +15,11 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { Notice } from "@/components/workspace/notice";
 import type { Locale } from "@/lib/i18n/config";
+import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
 import { format } from "@/lib/i18n/format";
 import { addVideoMedia, removeVideoMedia, resetVideoSettingsAction, saveVideoProfileAction, saveVideoSettingsAction } from "@/lib/video/actions";
-import { videoPlatformOffered } from "@/lib/social/capabilities";
+import { SWITCHES_OFF, TICKED_SLIDE_PLATFORMS, videoPlatformOffered } from "@/lib/social/capabilities";
 import {
   AUDIO_MODES,
   CAPTION_STYLES,
@@ -40,12 +42,13 @@ import {
   type PostingFrequency,
   type VideoPlatform,
 } from "@/lib/video/formats";
-import { connectVideoPlatform, disconnectVideoPlatform, resumeVideoPlatform, type VideoPublishingStatus } from "@/lib/video/publish-actions";
+import { connectVideoPlatform, disconnectVideoPlatform, resumeVideoPlatform, saveVideoPinBoard, type VideoPublishingStatus } from "@/lib/video/publish-actions";
 import type { VideoSettings } from "@/lib/video/settings";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
 import { MARKET_GLOBAL, MARKETS } from "@/lib/websites/markets";
 
 import { profileChanged, profileChanges, settingsChanges, settingsProblems, viralSplit, type ProfileForm } from "./logic";
+import { PinBoardField, PinBoardPicker } from "./social-formats";
 import { errorText, Field, MediaThumb, opportunitiesHref, selectClass, upload, type MediaView, type Run, type T, type VideoAccountView, xWords } from "./shared";
 
 export const SETTINGS_PANES = ["strategy", "audience", "video", "publishing", "safety", "brand"] as const;
@@ -608,7 +611,10 @@ function PublishingPane(props: {
   const xMessage = props.publishing.x.available || props.publishing.x.reason === "limit_reached" ? null : xWords(t, props.publishing);
   const linkedinNoTarget = props.publishing.linkedin.connected && !props.publishing.linkedin.target;
   // Bluesky and Threads only with the Admin switch social_formats_v2 (2026-12-12; lib/social/capabilities.ts).
-  const offered = VIDEO_PLATFORMS.filter((platform) => videoPlatformOffered(platform, Boolean(props.publishing.formats?.formatsV2)));
+  const formats = props.publishing.formats ?? SWITCHES_OFF;
+  const offered = VIDEO_PLATFORMS.filter((platform) => videoPlatformOffered(platform, formats.formatsV2));
+  const formatsCopy = SOCIAL_FORMATS_COPY[props.locale];
+  const ready = SOCIAL_READY_COPY[props.locale];
   // Frequency: a customer on automatic posting from before 2026-11-12 keeps "as videos are made" until they choose.
   const legacy = props.settings.frequency === null;
 
@@ -635,8 +641,20 @@ function PublishingPane(props: {
                         {t.connected} · {account.username}
                       </p>
                     ) : null}
+                    {account?.check ? (
+                      <p className="text-xs text-amber-700 dark:text-amber-400">{format(ready.checkAccount, { platform: VIDEO_PLATFORM_SPECS[platform].name })}</p>
+                    ) : null}
                     {x && xMessage ? <p className="text-xs text-amber-700 dark:text-amber-400">{xMessage}</p> : null}
-                    {board && account?.connected ? (
+                    {/* The board is chosen right here (2026-12-16): the account's boards, or a name to be reminded of when posting by hand. */}
+                    {board && formats.pinterestAlt ? (
+                      <div className="mt-2 max-w-sm">
+                        {account?.connected && props.bundle ? (
+                          <PinBoardPicker websiteId={websiteId} canEdit={props.canEdit} copy={formatsCopy} />
+                        ) : (
+                          <PinBoardField value={props.settings.pinBoard} canEdit={props.canEdit} copy={formatsCopy} ready={ready} save={(name) => saveVideoPinBoard(websiteId, name)} />
+                        )}
+                      </div>
+                    ) : board && account?.connected ? (
                       account.board ? (
                         <p className="text-xs text-muted-foreground">
                           {format(t.pinterest.board, { board: account.board })} ·{" "}
@@ -706,8 +724,24 @@ function PublishingPane(props: {
           // X can be unticked, never ticked before it is set up.
           disabled={(platform) => props.disabled || (platform === "x" && !xReady && !form.platforms.includes("x"))}
         />
-        <p className="text-xs text-muted-foreground">{t.carouselNote}</p>
+        <p className="text-xs text-muted-foreground">{formats.formatsV2 ? ready.newNetworks : t.carouselNote}</p>
       </Block>
+
+      {/* Slides go to these only once ticked here (2026-12-16; lib/video/setting-marks.ts chosenFor): none is ticked for anyone. */}
+      {formats.formatsV2 ? (
+        <Block title={ready.slides.title} body={ready.slides.body}>
+          <Checks<VideoPlatform>
+            legend={ready.slides.title}
+            options={[...TICKED_SLIDE_PLATFORMS]}
+            checked={form.slidePlatforms}
+            label={(platform) => (platform === "youtube" ? ready.slides.youtubeLabel : VIDEO_PLATFORM_SPECS[platform].name)}
+            onChange={(platform, on) => set("slidePlatforms", props.toggle(form.slidePlatforms, platform, on))}
+            disabled={(platform) => props.disabled || (platform === "x" && !xReady && !form.slidePlatforms.includes("x"))}
+          />
+          <p className="text-xs text-muted-foreground">{ready.slides.youtubeHelp}</p>
+          <p className="text-xs text-muted-foreground">{ready.slides.tiktok}</p>
+        </Block>
+      ) : null}
 
       <Block title={t.publishMode}>
         <fieldset className="space-y-2">
@@ -898,6 +932,7 @@ export function fieldPlace(t: T, field: string): { pane: SettingsPane; label: st
     avoid: ["audience", s.audience.avoid],
     publishMode: ["publishing", t.publishMode],
     platforms: ["publishing", t.platforms],
+    slidePlatforms: ["publishing", t.platforms],
     frequency: ["publishing", s.publishing.frequency],
     humor: ["safety", s.safety.creative],
     allowControversial: ["safety", s.safety.controversial],

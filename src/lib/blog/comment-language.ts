@@ -20,7 +20,8 @@
  * Pure: no database, no "server-only", so the script loads it as it is.
  */
 
-const ENGLISH = new Set([
+/** Also the base of the content plan's title check (lib/keywords/title-language.ts). */
+export const ENGLISH = new Set([
   "the", "and", "of", "to", "is", "are", "be", "been", "you", "your", "yours", "it", "its", "that", "this", "these", "those",
   "for", "with", "what", "when", "where", "which", "who", "why", "how", "if", "about", "from", "they", "their", "them", "not", "but",
   "can", "could", "would", "should", "have", "has", "had", "than", "then", "at", "by", "or", "just", "because", "most", "more", "much",

@@ -6,6 +6,7 @@ import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { db } from "@/lib/db";
 import { videoSettings, websites } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
+import { TICKED_SLIDE_PLATFORMS } from "@/lib/social/capabilities";
 
 import {
   AUDIO_MODES,
@@ -16,7 +17,6 @@ import {
   DURATION_RANGES,
   HUMOR_LEVELS,
   isVideoFormat,
-  isVideoPlatform,
   isVideoStyle,
   isVoice,
   MUSIC_DIRECTIONS,
@@ -46,6 +46,7 @@ import {
   type ViralTechnique,
   type Voice,
 } from "./formats";
+import { cleanBoardName, readPlatformMarks, storePlatformMarks } from "./setting-marks";
 import { savedTechniques } from "./strategy/hooks";
 
 /**
@@ -90,6 +91,11 @@ export type VideoSettings = {
   defaultCta: string | null;
   /* Publishing: null = as before 2026-11-12, each made video at the next best hour. */
   frequency: PostingFrequency | null;
+  /* 2026-12-16, kept beside the platforms (setting-marks.ts). */
+  /** The networks slides go to automatically besides Instagram and Facebook: only the ones the customer ticked. */
+  slidePlatforms: VideoPlatform[];
+  /** The Pinterest board the customer posts to by hand, by its name; a connected account has its real one (social_accounts.target). */
+  pinBoard: string | null;
 };
 
 export const DEFAULT_SETTINGS: VideoSettings = {
@@ -122,6 +128,8 @@ export const DEFAULT_SETTINGS: VideoSettings = {
   includeCta: true,
   defaultCta: null,
   frequency: "5_week",
+  slidePlatforms: [],
+  pinBoard: null,
 };
 
 const oneOf = <T extends string>(list: readonly T[], value: unknown, fallback: T): T =>
@@ -136,7 +144,7 @@ export function normalMix(value: unknown, fallback = DEFAULT_SETTINGS.viralMix):
 
 export async function readVideoSettings(websiteId: string, executor: Executor = db): Promise<VideoSettings> {
   const [row] = await executor.select().from(videoSettings).where(eq(videoSettings.websiteId, websiteId));
-  if (!row) return { ...DEFAULT_SETTINGS, platforms: [...DEFAULT_SETTINGS.platforms], techniques: [...DEFAULT_SETTINGS.techniques], formats: [...DEFAULT_SETTINGS.formats] };
+  if (!row) return { ...DEFAULT_SETTINGS, platforms: [...DEFAULT_SETTINGS.platforms], slidePlatforms: [], techniques: [...DEFAULT_SETTINGS.techniques], formats: [...DEFAULT_SETTINGS.formats] };
   const d = DEFAULT_SETTINGS;
   const formats = row.formats.filter(isVideoFormat);
   return {
@@ -145,7 +153,7 @@ export async function readVideoSettings(websiteId: string, executor: Executor = 
     music: row.music,
     captions: row.captions,
     publishMode: oneOf(PUBLISH_MODES, row.publishMode, "manual"),
-    platforms: row.platforms.filter(isVideoPlatform),
+    ...readPlatformMarks(row.platforms),
     logoUrl: row.logoUrl,
     viralMix: normalMix(row.viralMix),
     goal: oneOf(CONTENT_GOALS, row.goal, d.goal),
@@ -190,7 +198,7 @@ export const MAX_PRIORITY_TOPICS = 500;
  * choices, so older readers see the same thing.
  */
 export function validateVideoSettings(input: SettingsInput, current: VideoSettings, options: { logoAllowed: (url: string) => boolean }): SettingsCheck {
-  const next: VideoSettings = { ...current, platforms: [...current.platforms], techniques: [...current.techniques], formats: [...current.formats] };
+  const next: VideoSettings = { ...current, platforms: [...current.platforms], slidePlatforms: [...current.slidePlatforms], techniques: [...current.techniques], formats: [...current.formats] };
   const errors: (keyof VideoSettings)[] = [];
   const has = (key: keyof VideoSettings) => input[key] !== undefined;
   const flag = (key: "music" | "captions" | "trendInspired" | "allowControversial" | "strongLanguage" | "requireFactReview" | "requireControversyReview" | "showHook" | "includeCta") => {
@@ -215,7 +223,7 @@ export function validateVideoSettings(input: SettingsInput, current: VideoSettin
     if (trimmed.length > max) return void (errors.push(key));
     next[key] = trimmed || null;
   };
-  const subset = <T extends string>(key: "techniques" | "formats" | "platforms", list: readonly T[], nonEmpty: boolean): T[] | undefined => {
+  const subset = <T extends string>(key: "techniques" | "formats" | "platforms" | "slidePlatforms", list: readonly T[], nonEmpty: boolean): T[] | undefined => {
     if (!has(key)) return undefined;
     const value = input[key];
     if (!Array.isArray(value) || value.some((item) => typeof item !== "string" || !(list as readonly string[]).includes(item))) {
@@ -239,6 +247,8 @@ export function validateVideoSettings(input: SettingsInput, current: VideoSettin
   if (publishMode) next.publishMode = publishMode;
   const platforms = subset("platforms", VIDEO_PLATFORMS_LIST, false);
   if (platforms) next.platforms = platforms;
+  const slides = subset<VideoPlatform>("slidePlatforms", TICKED_SLIDE_PLATFORMS, false);
+  if (slides) next.slidePlatforms = slides;
   if (has("logoUrl") || input.logoUrl === null) {
     next.logoUrl = typeof input.logoUrl === "string" && input.logoUrl && options.logoAllowed(input.logoUrl) ? input.logoUrl : null;
   }
@@ -314,6 +324,8 @@ export function resetVideoSettings(current: VideoSettings): VideoSettings {
     techniques: [...DEFAULT_SETTINGS.techniques],
     formats: [...DEFAULT_SETTINGS.formats],
     platforms: [...current.platforms],
+    slidePlatforms: [...current.slidePlatforms],
+    pinBoard: current.pinBoard,
     publishMode: current.publishMode,
     frequency: current.frequency,
     logoUrl: current.logoUrl,
@@ -324,11 +336,32 @@ export function resetVideoSettings(current: VideoSettings): VideoSettings {
 }
 
 export async function saveVideoSettings(websiteId: string, settings: VideoSettings): Promise<void> {
-  const values = { ...settings, updatedAt: new Date() };
+  const { slidePlatforms, pinBoard, platforms, ...rest } = settings;
+  const values = { ...rest, platforms: storePlatformMarks({ platforms, slidePlatforms, pinBoard }), updatedAt: new Date() };
   await db
     .insert(videoSettings)
     .values({ websiteId, ...values })
     .onConflictDoUpdate({ target: videoSettings.websiteId, set: values });
+}
+
+/**
+ * Remembers (or, with an empty name, forgets) the board a website's Pins are
+ * posted to by hand. Returns the name as kept.
+ */
+export async function savePinBoard(websiteId: string, name: unknown): Promise<string | null> {
+  const pinBoard = cleanBoardName(name);
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.select({ platforms: videoSettings.platforms }).from(videoSettings).where(eq(videoSettings.websiteId, websiteId)).for("update");
+    if (!row) return false;
+    // updatedAt stays: the other settings were not saved now (savedTechniques reads it).
+    await tx
+      .update(videoSettings)
+      .set({ platforms: storePlatformMarks({ ...readPlatformMarks(row.platforms), pinBoard }) })
+      .where(eq(videoSettings.websiteId, websiteId));
+    return true;
+  });
+  if (!updated) await saveVideoSettings(websiteId, { ...(await readVideoSettings(websiteId)), pinBoard });
+  return pinBoard;
 }
 
 /**

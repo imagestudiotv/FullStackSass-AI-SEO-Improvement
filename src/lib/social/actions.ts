@@ -10,6 +10,7 @@ import { creditSpends, socialAccounts, socialSuggestions, socialTeams, websites 
 import type { Executor } from "@/lib/db/types";
 import { isFreePlanWebsite, takeFreePlanPost } from "@/lib/plans/free-plan-server";
 import { siteUrl } from "@/lib/site-url";
+import { savePinBoard } from "@/lib/video/settings";
 import { requireEditor } from "@/lib/websites/require-editor";
 
 import { connectUsername, ensureTeam, inWarmup, removeAccount, socialAccess } from "./accounts";
@@ -166,6 +167,21 @@ export async function setPinterestBoard(websiteId: string, board: string): Promi
     .where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "pinterest")));
   revalidatePath(pagePath(websiteId));
   return { ok: true, data: null };
+}
+
+/**
+ * The board a website's Pins are posted to by hand, typed by the customer
+ * (Daniel, 2026-12-16: choose the board without a connected account): kept
+ * with its video settings (lib/video/setting-marks.ts) and shown beside the
+ * Post button. Empty forgets it.
+ */
+export async function saveTypedPinBoard(websiteId: string, board: string): Promise<SocialResult<{ board: string | null }>> {
+  const checked = await guard(websiteId, "pinterest");
+  if (!checked.ok) return fail(checked.error);
+  if (!(await readSocialFormatSwitches()).pinterestAlt) return fail("not_included");
+  const saved = await savePinBoard(websiteId, board);
+  revalidatePath(pagePath(websiteId));
+  return { ok: true, data: { board: saved } };
 }
 
 /** Writes today's suggestions now, up to the day's ten. */
@@ -448,6 +464,46 @@ export async function saveSocialAltText(websiteId: string, id: string, altText: 
     .update(socialSuggestions)
     .set({ altText: text || null, updatedAt: new Date() })
     .where(and(eq(socialSuggestions.id, id), eq(socialSuggestions.websiteId, websiteId), inArray(socialSuggestions.status, [...DRAFTABLE, "scheduled"])));
+  return { ok: true, data: null };
+}
+
+/** A Pin RepGet can still publish itself: never tried before. */
+const PIN_NOW = ["new", "draft"];
+
+/**
+ * Publishes a waiting Pin through the connected account, straight to its
+ * board (Daniel, 2026-12-16: "choose the board where the content is
+ * posting"; Pinterest decides nothing about a Pin posted by hand). The edit
+ * is checked and saved, the Pin scheduled for now, and the publishing job
+ * takes it from there with its credit, as for a scheduled post (publish.ts).
+ *
+ * Not a Pin RepGet already tried: bundle.social keeps one post per suggestion
+ * (its reference key), and its credit was given back. That one is by hand.
+ */
+export async function publishPinNow(websiteId: string, id: string, edit: Edit): Promise<SocialResult> {
+  const row = await suggestionFor(websiteId, id);
+  if (!row || row.platform !== "pinterest" || row.kind !== "post") return fail("not_found");
+  const checked = await guard(websiteId, "pinterest");
+  if (!checked.ok) return fail(checked.error);
+  if (checked.access.manualOnly || !(await readSocialFormatSwitches()).pinterestAlt) return fail("not_included");
+  if (!PIN_NOW.includes(row.status) || row.bundlePostId || (await handSpendKey(db, id)) !== `social:${id}`) return fail("already_handled");
+  const [account] = await db
+    .select()
+    .from(socialAccounts)
+    .where(and(eq(socialAccounts.websiteId, websiteId), eq(socialAccounts.platform, "pinterest")));
+  if (!isBundleConfigured() || !account?.bundleAccountId || !account.autoPost || account.pausedAt) return fail("not_configured");
+  if (!account.target?.trim()) return fail("no_board");
+  const text = await checkEdit(websiteId, row, edit);
+  if (!text.ok) return text;
+  const now = new Date();
+  const saved = await db
+    .update(socialSuggestions)
+    .set({ status: "scheduled", scheduledFor: now, body: text.data.body, title: text.data.title, updatedAt: now })
+    .where(and(eq(socialSuggestions.id, id), eq(socialSuggestions.websiteId, websiteId), inArray(socialSuggestions.status, PIN_NOW)))
+    .returning({ id: socialSuggestions.id });
+  if (saved.length === 0) return fail("already_handled");
+  await queueJob({ name: "social/post.scheduled", data: { suggestionId: id, at: now.toISOString() } });
+  revalidatePath(pagePath(websiteId));
   return { ok: true, data: null };
 }
 

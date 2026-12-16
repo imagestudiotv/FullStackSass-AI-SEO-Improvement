@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 
 import { and, desc, eq, gt, inArray, isNull, or, sql } from "drizzle-orm";
 
-import { liveOnSiteSql, plannedDayHasCome, releaseCheckFor, reviewHash, sendableRevision, type ReviewFields } from "@/lib/articles/review";
+import { deliveredSql, liveOnSiteSql, ownerPublishedSql, plannedDayHasCome, releaseCheckFor, reviewHash, sendableRevision, type ReviewFields } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { linksTo } from "@/lib/articles/link-guard";
 import { articles, backlinkRequests, calendarItems, placements, publicationDispatches, websites } from "@/lib/db/schema";
@@ -119,7 +119,9 @@ export type HoldReason =
   | "already_sent"
   | "uncertain_previous"
   | "awaiting_plugin"
-  | "translation_needs_plugin";
+  | "translation_needs_plugin"
+  /** The page on the website is the owner's own work: sending this would copy it, or take it offline. */
+  | "owner_published";
 
 export type ClaimedArticle = {
   id: string;
@@ -399,6 +401,8 @@ export async function claimDispatch(input: {
         publishRequested: articles.publishRequested,
         publishedUrl: articles.publishedUrl,
         live: liveOnSiteSql,
+        ownerPublished: ownerPublishedSql,
+        delivered: deliveredSql,
         translationOf: articles.translationOf,
         autoPublish: websites.autoPublish,
         publishAs: websites.publishAs,
@@ -505,6 +509,17 @@ export async function claimDispatch(input: {
         .orderBy(desc(publicationDispatches.claimedAt))
         .limit(1);
       if (last?.status === "uncertain") return { ok: false, reason: "uncertain_previous" } as const;
+    }
+
+    /*
+      The owner published this article on the website themselves
+      (ownerPublishedSql). A copy RepGet never delivered has no post RepGet
+      knows, so ANY send, a press included, would make a second one. A draft
+      RepGet delivered is that post: a press updates it, but nothing automatic
+      may send it as a draft again, which takes the live page offline.
+    */
+    if (row.ownerPublished && (!row.delivered || (!pressed && status === "draft"))) {
+      return { ok: false, reason: "owner_published" } as const;
     }
 
     const article: ClaimedArticle = {
@@ -775,6 +790,10 @@ export const notInFlightSql = sql`not exists (
 )`;
 
 /** Plain-language reason for a hold, for logs and the article page. */
+/** Copied onto the website by its owner: no post of RepGet's to update. Translated by the article page (failure-copy.ts). */
+export const OWN_PAGE_MESSAGE =
+  "You published this article on your website yourself, so RepGet cannot update that page. Make further changes directly on your website.";
+
 export const HOLD_MESSAGES: Record<HoldReason, string> = {
   not_found: "The article no longer exists.",
   no_content: "The article has no content.",
@@ -790,6 +809,7 @@ export const HOLD_MESSAGES: Record<HoldReason, string> = {
     "An earlier attempt got no answer from the site, so the post may already exist. Check the site before publishing again.",
   awaiting_plugin:
     "The WordPress plugin has not reported the previous delivery yet. Updating the plugin to 1.6.0 or later removes this wait.",
+  owner_published: OWN_PAGE_MESSAGE,
   translation_needs_plugin:
     "A translation is published by the RepGet plugin for WordPress (1.9.0 or later), which links it to the original article in WPML.",
 };

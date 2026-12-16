@@ -49,10 +49,12 @@ beforeEach(() => {
 });
 
 describe("the cover sent with a video", () => {
-  it("goes as the picture to Instagram, Facebook, Pinterest and LinkedIn", async () => {
-    for (const platform of ["instagram", "facebook", "pinterest", "linkedin"] as const) {
+  it("goes as the picture to Instagram, Facebook and Pinterest, and to LinkedIn as the uploaded file when there is one", async () => {
+    for (const platform of ["instagram", "facebook", "pinterest"] as const) {
       expect(await platformData(platform, input()), platform).toMatchObject({ thumbnail: COVER_URL });
     }
+    expect(await platformData("linkedin", input())).toMatchObject({ thumbnail: cover.hosted });
+    expect(await platformData("linkedin", input({ cover: { url: COVER_URL, hosted: null } }))).toMatchObject({ thumbnail: COVER_URL });
   });
 
   it("goes to TikTok only as the file uploaded to bundle.social (any other address is refused)", async () => {
@@ -74,12 +76,13 @@ describe("the cover sent with a video", () => {
     expect(await platformData("tiktok", input({ format: "carousel" }))).toMatchObject({ type: "IMAGE", photoCoverIndex: 0 });
   });
 
-  it("is the stored still, uploaded to bundle.social only when TikTok is among the platforms", async () => {
+  it("is the stored still, uploaded to bundle.social only when TikTok or LinkedIn is among the platforms", async () => {
     const row = { id: "idea-1", coverUrl: COVER_URL };
     expect(await videoCover("team_1", row, "reel", [{ platform: "instagram" }])).toEqual({ url: COVER_URL, hosted: null });
     expect(bundle.uploadMediaFromUrl).not.toHaveBeenCalled();
     expect(await videoCover("team_1", row, "reel", [{ platform: "instagram" }, { platform: "tiktok" }])).toEqual(cover);
     expect(bundle.uploadMediaFromUrl).toHaveBeenCalledWith("team_1", COVER_URL);
+    expect(await videoCover("team_1", row, "reel", [{ platform: "linkedin" }])).toEqual(cover);
   });
 
   it("is none for a carousel or a video made before covers, and a failed upload only costs TikTok its cover", async () => {

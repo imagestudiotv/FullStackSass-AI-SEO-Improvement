@@ -11,6 +11,8 @@ import { createClient } from "@supabase/supabase-js";
 
 import { imageFileName } from "@/lib/publishing/image-names";
 
+import { smallCopy } from "./small-copy";
+
 /**
  * Where an article's image lives before it is published.
  *
@@ -131,6 +133,32 @@ export async function storeArticleImage(
     throw new Error(`Could not store the image: ${error.message}`);
   }
   return published(file);
+}
+
+/** A year, in seconds: for files whose name is new at every upload, so they never change. */
+const UNCHANGING_SECONDS = String(365 * 24 * 60 * 60);
+
+/**
+ * Stores a Network picture (WebP) and its smaller copy under one new name,
+ * cached for a year, and returns the picture's public URL. The small copy
+ * goes first and the picture's name says it is there (small-copy.ts); when
+ * the copy could not be stored, the picture gets a plain name and is used
+ * alone. `folder` is the whole folder ("network/<profile id>"), `word` an
+ * optional first part of the name ("logo").
+ */
+export async function storePictureWithSmall(folder: string, word: string | null, picture: Buffer, small: { data: Buffer; edge: number } | null): Promise<string> {
+  const bucket = client().storage.from(BUCKET);
+  const base = `${folder}/${word ? `${word}-` : ""}${Date.now()}-${Math.random().toString(36).slice(2, 8).padEnd(6, "0")}`;
+  const upload = async (path: string, data: Buffer) => (await bucket.upload(path, data, { contentType: "image/webp", upsert: false, cacheControl: UNCHANGING_SECONDS })).error;
+  let path = `${base}.webp`;
+  if (small) {
+    const error = await upload(`${base}-w${small.edge}.webp`, small.data).catch((reason: unknown) => reason ?? new Error("not stored"));
+    if (error) console.error("[images] a smaller copy was not stored", error);
+    else path = `${base}-v${small.edge}.webp`;
+  }
+  const error = await upload(path, picture);
+  if (error) throw new Error(`Could not store the image: ${error.message}`);
+  return bucket.getPublicUrl(path).data.publicUrl;
 }
 
 /**
@@ -319,9 +347,11 @@ export async function deleteArticleImage(url: string): Promise<void> {
 
   const path = url.slice(index + marker.length);
   if (!path) return;
+  // A Network picture's smaller copy goes with it (small-copy.ts).
+  const small = smallCopy(decodeURIComponent(path));
 
   await client()
     .storage.from(BUCKET)
-    .remove([decodeURIComponent(path)])
+    .remove([decodeURIComponent(path), ...(small ? [small.url] : [])])
     .catch(() => undefined);
 }

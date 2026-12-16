@@ -58,12 +58,13 @@ export function Pricing({
   plans,
   freeCounter = null,
   offer = false,
-}: SectionProps & { plans: PlanRow[]; freeCounter?: FreePlanCounter | null; offer?: boolean }) {
+  freeFlow = false,
+}: SectionProps & { plans: PlanRow[]; freeCounter?: FreePlanCounter | null; offer?: boolean; /** The Free 3-article flow is on: Free is three articles in all. */ freeFlow?: boolean }) {
   const t = pricingCopy(locale);
   const card = pricingPageCopy(locale).card;
   const { tools } = featuresPageCopy(locale);
   const packages = plans.filter((plan) => plan.interval === "month" && plan.tier in t.packages && !isRetiredFromSale(plan.tier));
-  const free = freePlanDisplay(locale, freeCounter);
+  const free = freePlanDisplay(locale, freeCounter, freeFlow);
   const bundle = plans.find((plan) => plan.interval === "month" && plan.tier === GROW_VISIBILITY_TIER) ?? null;
   const number = (n: number) => n.toLocaleString(locale === "en" ? "en-IE" : locale);
   const plain = (text: string) => text.replaceAll("**", "");
@@ -100,8 +101,8 @@ export function Pricing({
               <p className={c("rgp-free-caption")}>{free.caption}</p>
               <div className={c("rgp-capacity")}>
                 <div>
-                  <strong>{free.limits.articlesPerMonth}</strong>
-                  <small>{t.articles}</small>
+                  <strong>{free.articles.count}</strong>
+                  <small>{free.articles.caption ?? t.articles}</small>
                 </div>
                 <div>
                   <strong>{free.limits.socialPostsPerMonth}</strong>

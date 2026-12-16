@@ -145,6 +145,8 @@ export const partnerProfiles = pgTable(
      * financial row here. Null: nothing is converted until they choose.
      */
     creditOrganizationId: text("credit_organization_id"),
+    /** When the partner was told, once, that they are now paid in money (use-cases/cash-notice.ts). Null: not told. */
+    cashNoticeSentAt: timestamp("cash_notice_sent_at"),
     ...timestamps,
   },
   (table) => [
@@ -594,6 +596,14 @@ export const partnerSettlements = pgTable(
     payoutMethod: text("payout_method").default("stripe").notNull(),
     stripeAccountId: text("stripe_account_id"),
     paypalAccountId: uuid("paypal_account_id"),
+    /**
+     * PayPal only, fixed when it is prepared: "automated" (RepGet sends it
+     * through PayPal's API) or "manual" (a person sends it, and may have done
+     * so without RepGet knowing). Null counts as manual.
+     */
+    paypalPayoutMode: text("paypal_payout_mode"),
+    /** PayPal only: the confirmed address it was prepared for. The partner may set another later. */
+    paypalReceiver: text("paypal_receiver"),
     /** Stripe transfer_group: durable evidence that outlives idempotency keys. */
     transferGroup: text("transfer_group").notNull(),
     claimToken: uuid("claim_token"),
@@ -685,6 +695,8 @@ export const partnerStripeAccounts = pgTable(
     currentDeadline: timestamp("current_deadline"),
     payoutInterval: text("payout_interval"),
     creationKey: text("creation_key").notNull(),
+    /** Creation requests sent with creation_key that Stripe has not refused: any of them may have made the account. 1 when unknown. */
+    openRequests: integer("open_requests").default(1).notNull(),
     lastSyncedAt: timestamp("last_synced_at"),
     ...timestamps,
   },
@@ -732,6 +744,40 @@ export const partnerCreditGrants = pgTable(
     uniqueIndex("partner_credit_grants_ledger_uidx").on(table.ledgerKey),
     index("partner_credit_grants_partner_idx").on(table.partnerId, table.environment, table.currency),
     check("partner_credit_grants_amounts_check", sql`${table.amount} > 0 and ${table.credits} >= 0 and ${table.packCents} > 0 and ${table.packCredits} > 0`),
+  ],
+);
+
+/**
+ * The last fraction of a credit, rounded UP once partners are paid in money
+ * (use-cases/partner-credits.ts topUpCreditFractions): the commission it
+ * belongs to was settled in full as credits, and no later conversion would
+ * complete it. Counted with the grants at the same rate, so going back to
+ * credits never grants the fraction twice. No commission and no partner
+ * ledger entry: the liability was already settled.
+ */
+export const partnerCreditTopups = pgTable(
+  "partner_credit_topups",
+  {
+    id: pk(),
+    partnerId: uuid("partner_id")
+      .notNull()
+      .references(() => partnerProfiles.id, { onDelete: "restrict" }),
+    environment: text("environment").notNull(),
+    /** The workspace credited (text id, as elsewhere in financial history). */
+    organizationId: text("organization_id").notNull(),
+    currency: text("currency").notNull(),
+    credits: integer("credits").notNull(),
+    /** The rate whose fraction this completes: pack_credits for pack_cents. */
+    packCents: integer("pack_cents").notNull(),
+    packCredits: integer("pack_credits").notNull(),
+    /** credit_ledger's idempotency key for the grant. */
+    ledgerKey: text("ledger_key").notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("partner_credit_topups_ledger_uidx").on(table.ledgerKey),
+    index("partner_credit_topups_partner_idx").on(table.partnerId, table.environment, table.currency),
+    check("partner_credit_topups_amounts_check", sql`${table.credits} > 0 and ${table.packCents} > 0 and ${table.packCredits} > 0`),
   ],
 );
 

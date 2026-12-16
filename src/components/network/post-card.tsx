@@ -5,6 +5,7 @@ import type { FeedPost } from "@/lib/club/feed";
 import { displayHost } from "@/lib/club/handles";
 import { profilePath } from "@/lib/club/links";
 import { backgroundCss, postPath, postTopics, previewCut, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
+import { videoStill } from "@/lib/club/post-video";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { format } from "@/lib/i18n/format";
@@ -21,7 +22,7 @@ import { PollCard } from "./poll";
 import { PostGallery } from "./post-gallery";
 import type { PostEngageProps } from "./post-engage";
 import { PostFrame, PostMenu, PostSaveButton, type PostEditData } from "./post-menu";
-import { PostText } from "./post-text";
+import { LinkedText, PostText } from "./post-text";
 import { RankButton } from "./rank-button";
 import { ShareMenu } from "./share-menu";
 
@@ -40,7 +41,7 @@ export function postLinkRel(sponsored: boolean): string {
 
 /**
  * The topic chips under the text: the hashtags the reader does not already see as links in it -
- * all of them under a background card (its text has no links), those after "See more" on a cut
+ * all of them beside a background card (its text links only web addresses), those after "See more" on a cut
  * card, none when the whole text shows (15 Dec 2026: a post ending in a hashtag line showed the
  * same line twice).
  */
@@ -92,6 +93,7 @@ export function PostCard({
   const full = engage?.open ?? false;
   const topics = chipTopics(post.body, { background: Boolean(background), full });
   const images = post.images?.length ? post.images : post.imageUrl ? [{ url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
+  const still = videoStill(post.videoUrl);
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
   const edit: PostEditData | null = own
@@ -170,14 +172,25 @@ export function PostCard({
         {background ? (
           <div className="post-visual">
             <div className="post-background-card social-bg-post" style={{ background }}>
-              <div className="bg-copy">{post.body}</div>
+              <div className="bg-copy">
+                <LinkedText text={post.body} locale={locale} hashtags={false} />
+              </div>
             </div>
           </div>
         ) : images.length ? (
           <PostGallery images={images} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={feed.card.attachedImage} />
         ) : post.videoUrl ? (
           <div className="post-visual">
-            <video className="feed-video" src={post.videoUrl} controls playsInline preload="metadata" />
+            {/* With its still (videos since 16 Dec 2026), nothing of the video is loaded before Play, and its place is kept; an older one loads its first picture. */}
+            <video
+              className="feed-video"
+              src={post.videoUrl}
+              poster={still?.url}
+              style={still ? { aspectRatio: `${still.width} / ${still.height}` } : undefined}
+              controls
+              playsInline
+              preload={still ? "none" : "metadata"}
+            />
           </div>
         ) : post.videoName ? (
           <div className="post-visual">

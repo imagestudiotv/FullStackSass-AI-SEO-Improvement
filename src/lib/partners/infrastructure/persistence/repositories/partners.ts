@@ -58,6 +58,7 @@ export function toPartner(row: PartnerRow): PartnerRecord {
     suspendedReason: row.suspendedReason,
     payoutHoldReason: row.payoutHoldReason,
     welcomeEmailSentAt: row.welcomeEmailSentAt,
+    cashNoticeSentAt: row.cashNoticeSentAt,
   };
 }
 
@@ -318,6 +319,27 @@ export function partnerRepository(db: Executor): PartnerRepository {
     },
     async releaseWelcomeEmail(id) {
       await db.update(partnerProfiles).set({ welcomeEmailSentAt: null }).where(eq(partnerProfiles.id, id));
+    },
+    async setCountry(id, country, at) {
+      await db.update(partnerProfiles).set({ country, updatedAt: at }).where(eq(partnerProfiles.id, id));
+    },
+    async claimCashNotice(id, at) {
+      const rows = await db
+        .update(partnerProfiles)
+        .set({ cashNoticeSentAt: at })
+        .where(and(eq(partnerProfiles.id, id), eq(partnerProfiles.status, "active"), isNull(partnerProfiles.cashNoticeSentAt)))
+        .returning({ id: partnerProfiles.id });
+      return rows.length > 0;
+    },
+    async releaseCashNotice(id) {
+      await db.update(partnerProfiles).set({ cashNoticeSentAt: null }).where(eq(partnerProfiles.id, id));
+    },
+    async withoutCashNotice() {
+      return db
+        .select({ id: partnerProfiles.id, country: partnerProfiles.country })
+        .from(partnerProfiles)
+        .where(and(eq(partnerProfiles.status, "active"), isNull(partnerProfiles.cashNoticeSentAt)))
+        .orderBy(asc(partnerProfiles.approvedAt), asc(partnerProfiles.id));
     },
     async list(filter) {
       const conditions: SQL[] = [];

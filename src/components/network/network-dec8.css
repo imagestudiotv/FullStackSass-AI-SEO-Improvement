@@ -26,7 +26,7 @@
 .rgn .popup button.acting-switcher-item .avatar{width:28px;height:28px;flex-shrink:0;font-size:11px}
 
 /* "Businesses you might like" after the feed's 5th post (businesses-carousel.tsx; Daniel's reference picture). */
-.rgn .biz-band{position:relative;overflow:hidden;padding:20px 20px 18px;border:0;border-radius:14px;background:linear-gradient(112deg,#28222f 0%,#392a30 43%,#654036 100%);color:#fff;box-shadow:none}
+.rgn .panel.biz-band{position:relative;overflow:hidden;padding:20px 20px 18px;border:0;border-radius:14px;background:linear-gradient(112deg,#28222f 0%,#392a30 43%,#654036 100%);color:#fff;box-shadow:none}
 .rgn .biz-band:after{content:"";position:absolute;right:-90px;top:-120px;width:300px;height:300px;border-radius:50%;background:radial-gradient(closest-side,#ff793e2e,transparent);pointer-events:none}
 .rgn .biz-band-head{position:relative;z-index:1;display:flex;align-items:center;gap:14px;margin-bottom:16px}
 .rgn .biz-band-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#ffffff14;border:1px solid #ffffff10;color:#ffa36d}
@@ -59,15 +59,16 @@
 .rgn .biz-card-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .rgn .biz-card-chips span{display:inline-flex;align-items:center;gap:5px;max-width:100%;padding:4px 8px;border-radius:7px;background:var(--soft);color:var(--sub);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .rgn .biz-card-chips .icon{width:12px;height:12px;color:var(--muted);flex-shrink:0}
-.rgn .biz-card-actions{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:auto}
-.rgn .biz-card-actions .btn{justify-content:center;min-width:0;padding-left:8px;padding-right:8px}
+.rgn .biz-card-actions{display:grid;grid-template-columns:auto minmax(0,1fr);gap:7px;margin-top:auto}
+.rgn .biz-card-actions .btn{justify-content:center;min-width:0;gap:5px;font-size:12px;padding-left:8px;padding-right:8px}
+.rgn .biz-card-actions .btn .icon{width:14px;height:14px;flex-shrink:0}
 .rgn .biz-card-actions .btn:first-child:not(.soft){background:#1d1b22;border-color:#1d1b22;color:#fff}
 .rgn .biz-card-actions .btn:first-child:not(.soft) .icon{color:#ff8a4c}
 .rgn .biz-card-actions .btn:first-child:not(.soft):hover{background:#000}
 :root.dark .rgn .biz-card-actions .btn:first-child:not(.soft){background:#f3eff6;border-color:#f3eff6;color:#1d1b22}
 :root.dark .rgn .biz-card{box-shadow:0 8px 24px #00000059}
 @media(max-width:670px){
-  .rgn .biz-band{padding:16px 14px 14px;border-radius:12px}
+  .rgn .panel.biz-band{padding:16px 14px 14px;border-radius:12px}
   .rgn .biz-band-head{flex-wrap:wrap;gap:10px}
   .rgn .biz-band-icon{flex-basis:40px;width:40px;height:40px;border-radius:11px}
   .rgn .biz-band-head h2{font-size:17px}

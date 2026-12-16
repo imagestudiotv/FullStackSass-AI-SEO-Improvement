@@ -138,7 +138,7 @@ export const ro: AuditLandingCopy = {
     ],
   },
   offer: {
-    kicker: "Când vă creați un cont",
+    kicker: "Când începeți perioada de probă gratuită",
     title: ["Prima zi este gratuită", "Primele {count} zile sunt gratuite"],
     body: "Confirmați adresa de e-mail, alegeți un plan și adăugați un card sau PayPal. Astăzi nu se percepe nimic: timp de {days} zile primiți serviciul complet al planului, cu toate funcțiile incluse. Apoi planul începe și este facturat, cu excepția cazului în care anulați înainte de încheierea perioadei de probă.",
     link: "Începeți auditul",
@@ -229,8 +229,8 @@ export const ro: AuditLandingCopy = {
       {
         q: "Ce se întâmplă după ce termin auditul?",
         a: [
-          "Puteți folosi constatările pe cont propriu. Dacă vreți ajutor, creați un cont: prima zi este gratuită, cu serviciul complet al planurilor RepGet: conținut SEO, backlinkuri, monitorizarea vizibilității în AI și publicare pe rețelele sociale.",
-          "Puteți folosi constatările pe cont propriu. Dacă vreți ajutor, creați un cont: primele {count} zile sunt gratuite, cu serviciul complet al planurilor RepGet: conținut SEO, backlinkuri, monitorizarea vizibilității în AI și publicare pe rețelele sociale.",
+          "Puteți folosi constatările pe cont propriu. Dacă vreți ajutor, începeți perioada de probă gratuită: prima zi este gratuită, cu serviciul complet al planurilor RepGet: conținut SEO, backlinkuri, monitorizarea vizibilității în AI și publicare pe rețelele sociale.",
+          "Puteți folosi constatările pe cont propriu. Dacă vreți ajutor, începeți perioada de probă gratuită: primele {count} zile sunt gratuite, cu serviciul complet al planurilor RepGet: conținut SEO, backlinkuri, monitorizarea vizibilității în AI și publicare pe rețelele sociale.",
         ],
       },
     ],

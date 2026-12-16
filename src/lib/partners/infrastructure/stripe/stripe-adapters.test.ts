@@ -229,6 +229,9 @@ describe("connectAccountGateway (Accounts v2)", () => {
     });
     expect(await connectAccountGateway(refused.stripe, "test").createConnectedAccount(input)).toMatchObject({ kind: "refused", code: "parameter_invalid" });
     expect(refused.calls.map((c) => c.method)).toEqual(["v2.core.accounts.create"]);
+    // The key was used with other details before: that request may have made the account.
+    const failing = (error: object) => connectStripe({ create: async () => { throw Object.assign(new Error("no"), error); } }).stripe;
+    expect(await connectAccountGateway(failing({ type: "StripeIdempotencyError", statusCode: 400 }), "test").createConnectedAccount(input)).toMatchObject({ kind: "unknown" });
     const lost = connectStripe({
       create: async () => {
         throw Object.assign(new Error("socket hang up"), { type: "StripeConnectionError" });
@@ -270,6 +273,7 @@ describe("classifyStripeError", () => {
   it("treats only a 4xx as a definite refusal; timeouts, 5xx and idempotency conflicts are unknown", () => {
     expect(classifyStripeError({ type: "StripeInvalidRequestError", statusCode: 400, code: "balance_insufficient", message: "x" })).toMatchObject({ kind: "refused", code: "balance_insufficient" });
     expect(classifyStripeError({ type: "StripeRateLimitError", statusCode: 429, message: "x" })).toMatchObject({ kind: "refused", code: "rate_limited" });
+    for (const code of ["rate_limit", "lock_timeout"]) expect(classifyStripeError({ statusCode: 429, code })).toMatchObject({ kind: "refused", code: "rate_limited" });
     expect(classifyStripeError({ type: "StripeConnectionError", message: "ETIMEDOUT" })).toMatchObject({ kind: "unknown" });
     expect(classifyStripeError({ type: "StripeAPIError", statusCode: 500, message: "x" })).toMatchObject({ kind: "unknown" });
     expect(classifyStripeError({ type: "StripeIdempotencyError", statusCode: 409, message: "x" })).toMatchObject({ kind: "unknown" });

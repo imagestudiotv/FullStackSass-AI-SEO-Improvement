@@ -8,18 +8,19 @@ import type { AuditViewer, InteractiveReport } from "@/lib/audit/interactive/typ
 import { startingOffer } from "@/lib/billing";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { interactiveAuditCopy } from "@/lib/i18n/dec12-s7";
+import { dec16AuditCopy, type AuditReportExtraCopy } from "@/lib/i18n/dec16-audit";
 import { format } from "@/lib/i18n/format";
 import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
 
 import { AuditEnding } from "../audit-ending";
-import { buildReportView, reportPath } from "./report-model";
+import { buildReportView, reportPath, unlockHref } from "./report-model";
 import { InteractiveReportView } from "./report-view";
 
 /**
  * An interactive audit report's own page, /audit/report/<id> and
  * /<locale>/audit/report/<id> (Dec 12 ticket). Its address is the share
  * link: anyone with it sees the same free/locked view a visitor would, a
- * signed-in account sees its own (a paid plan: everything, and the PDF).
+ * signed-in account sees its own (the trial or a paid plan: everything).
  *
  * Never indexed (noindex, nofollow): a report is about one business and is
  * found only through its link. Shown whatever the "Interactive audit" switch
@@ -57,6 +58,13 @@ export async function reportMetadata(locale: Locale, id: string): Promise<Metada
   };
 }
 
+/** The new words for the browser, without the teasers' list: it names checks, and the model has filled in the ones shown. */
+function clientCopy(locale: Locale): Omit<AuditReportExtraCopy, "counted"> {
+  const { counted: _counted, ...rest } = dec16AuditCopy(locale).report;
+  void _counted;
+  return rest;
+}
+
 /** The page's body for a report and a viewer: separated from the loading so render tests need no database. */
 export function ReportBody({
   report,
@@ -70,15 +78,15 @@ export function ReportBody({
   offer: { price: string | null; trialDays: number };
 }) {
   const copy = interactiveAuditCopy(locale);
-  const view = buildReportView({ report, viewer, locale, freeLimit: PUBLIC_ISSUE_LIMIT });
+  const view = buildReportView({ report, viewer, locale, freeLimit: PUBLIC_ISSUE_LIMIT, trialDays: offer.trialDays });
   return (
     <div className="mx-auto max-w-5xl px-4 py-12 sm:py-16">
       <h1 className="sr-only">{format(copy.report.metaTitle, { domain: report.domain, score: report.overall })}</h1>
-      <InteractiveReportView view={view} t={copy.report} />
-      {/* The classic report's ending, for anyone not on a paid plan: the same offer, the real locked count. */}
-      {viewer.kind !== "paid" ? (
+      <InteractiveReportView view={view} t={copy.report} x={clientCopy(locale)} />
+      {/* The classic report's ending, for anyone who can still have the trial it offers: the real locked count. */}
+      {viewer.kind === "anonymous" || (viewer.kind === "free" && !viewer.trialUsed) ? (
         <div className="mt-10 print:hidden">
-          <AuditEnding domain={report.domain} hiddenIssues={view.lockedTotal} offer={offer} locale={locale} />
+          <AuditEnding domain={report.domain} hiddenIssues={view.lockedTotal} offer={offer} locale={locale} href={unlockHref(viewer, report.domain, locale)} />
         </div>
       ) : null}
     </div>

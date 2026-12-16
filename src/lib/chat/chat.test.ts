@@ -60,7 +60,7 @@ import { aiVisibilityWords } from "@/lib/geo/engines";
 import { cancelChatAction, confirmChatAction, deleteChatThread, listChatThreads, loadChatThread, sendChatMessage } from "./actions";
 import { CHAT_FREE_PER_DAY } from "./config";
 import { keepOwnLinks, modelHistory, runAssistant, systemPrompt } from "./engine";
-import { readTool } from "./tools";
+import { planWords, readTool } from "./tools";
 import { deleteOldThreads } from "./store";
 import type { ChatContext } from "./tools";
 
@@ -184,6 +184,14 @@ describe("answers", () => {
     expect(create).toHaveBeenCalledTimes(8);
     expect(result.text).toBe("Genug.");
     expect(create.mock.calls[0][0].system[0].text).toContain("Always write in German");
+  });
+
+  it("tells a Free website what Free gives: three articles in all while the Free 3-article flow is on", () => {
+    expect(planWords({ level: "free" })).toBe("Free plan");
+    expect(planWords({ level: "free", freeFlow: true })).toContain("3 articles in total, not per month");
+    // Never said to a paying website or in the free trial.
+    expect(planWords({ level: "paid", freeFlow: true })).toBe("paid plan");
+    expect(planWords({ level: "trial", freeFlow: true })).toBe("free trial");
   });
 
   it("names only the assistants RepGet's AI visibility check really asks (owner review, 2026-11-27)", () => {

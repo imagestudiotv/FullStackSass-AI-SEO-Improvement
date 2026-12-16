@@ -23,6 +23,8 @@ export function classifyStripeError(error: unknown): ClassifiedError {
   const status = typeof e.statusCode === "number" ? e.statusCode : null;
   if (e.type === "StripeConnectionError" || status === null) return { kind: "unknown", message };
   if (status === 409) return { kind: "unknown", message };
-  if (status >= 400 && status < 500) return { kind: "refused", code: e.code ?? (status === 429 ? "rate_limited" : null), message };
+  // By status: Stripe names a 429 "rate_limit", "lock_timeout" or nothing at all.
+  if (status === 429) return { kind: "refused", code: "rate_limited", message };
+  if (status >= 400 && status < 500) return { kind: "refused", code: e.code ?? null, message };
   return { kind: "unknown", message };
 }

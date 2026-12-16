@@ -7,11 +7,11 @@ import { clubFollows, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { listedProfileSql } from "./listing";
-import { proProfileSql } from "./pro";
+import { businessProfileSql } from "./pro";
 
 /**
  * "Businesses you might like" (Daniel, 2026-12-08, after the 5th post of
- * the feed): a few Business profiles (Network Pro, lib/club/pro.ts) that
+ * the feed): a few Business profiles (lib/club/pro.ts businessProfileSql) that
  * are visible, not the viewer's own and not already followed by the
  * profile they act as. The order changes every UTC day (md5 of id + day),
  * so the same few do not always lead.
@@ -36,7 +36,7 @@ export async function businessesYouMightLike(
   executor: Executor = db,
 ): Promise<BusinessCard[]> {
   const day = (options.now ?? new Date()).toISOString().slice(0, 10);
-  const conditions = [eq(clubProfiles.visibility, "visible"), proProfileSql, listedProfileSql];
+  const conditions = [eq(clubProfiles.visibility, "visible"), businessProfileSql, listedProfileSql];
   if (viewer.ownIds.length > 0) conditions.push(notInArray(clubProfiles.id, viewer.ownIds));
   if (viewer.actingId) {
     conditions.push(sql`not exists (select 1 from ${clubFollows} f where f.follower_profile_id = ${viewer.actingId} and f.followed_profile_id = "club_profiles"."id")`);

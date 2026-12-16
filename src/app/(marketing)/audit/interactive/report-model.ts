@@ -1,18 +1,23 @@
 import {
-  effortText,
   issueText,
   notAssessed as localisedNotAssessed,
   pathOf,
   rowDetail,
 } from "@/app/(site)/(app)/websites/[websiteId]/health-model";
-import { freeFindingIndexes } from "@/lib/audit/interactive/categories";
-import type { AuditCategory, AuditViewer, InteractiveReport, ReportFinding } from "@/lib/audit/interactive/types";
+import { findingPenalty, freeFindingIndexes } from "@/lib/audit/interactive/categories";
+import { bandOf, bucketOf, effortOf, PLAN_BUCKETS, scoreBase, type Band, type PlanBucket, type ScoreBase } from "@/lib/audit/interactive/plan";
+import type { SpeedMeasurement } from "@/lib/audit/interactive/speed-source";
+import type { AuditCategory, AuditViewer, HomePreview, InteractiveReport, ReportFinding } from "@/lib/audit/interactive/types";
 import { fixFor } from "@/lib/audit/fixes";
+import { ACCOUNT_AUDIT_MAX_PAGES } from "@/lib/audit/limits";
 import { ISSUE_LABELS, type AuditSummary, type Severity } from "@/lib/audit/rules";
 import { localePath, type Locale } from "@/lib/i18n/config";
 import { interactiveAuditCopy, type InteractiveAuditCopy } from "@/lib/i18n/dec12-s7";
+import { dec16AuditCopy, type AuditReportExtraCopy } from "@/lib/i18n/dec16-audit";
+import { fixSteps } from "@/lib/i18n/dec16-audit-steps";
 import { format, formatDate, formatNumber, intlTag, plural, pluralForm } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
+import { FREE_PLAN } from "@/lib/plans/free-plan";
 
 import { signUpWithWebsite } from "../../_home/start-field";
 
@@ -25,17 +30,25 @@ import { signUpWithWebsite } from "../../_home/start-field";
  * name, text, pages and fix never reach the browser - a blur over real text
  * would leak it to anyone who opens the page source. The client component
  * (report-view.tsx) receives only this object.
+ *
+ * Since 16 Dec two things about locked findings are told on purpose, and only
+ * these: how many wait in each part of the plan (lockedPlan), and up to
+ * TEASERS counted facts ("14 pictures without a description") - a number from
+ * the report and the kind of problem, never its pages, its text or its fix.
  */
 
-export type Band = "good" | "fair" | "poor";
-
-export function bandOf(score: number): Band {
-  return score >= 80 ? "good" : score >= 50 ? "fair" : "poor";
-}
-
 export type ViewFinding = {
+  /** The check's type: one finding per type, so a finding set aside is recognised on the site's next report. */
   key: string;
+  category: AuditCategory;
   severity: Severity;
+  /** When to do it (the fix-first plan). */
+  bucket: PlanBucket;
+  /** The points it takes off its area, for the estimated score. */
+  cost: number;
+  steps: string[];
+  /** How to see that the fix worked. */
+  check: string | null;
   label: string;
   detail: string | null;
   fix: string | null;
@@ -62,9 +75,23 @@ export type ViewCategory = {
   locked: ViewLocked[];
 };
 
-export type ViewSpeed =
-  | { available: false }
-  | { available: true; metrics: { label: string; value: string }[]; measured: string };
+/** One device's test, its figures in the order of `rows`. */
+export type ViewSpeedColumn = { device: "phone" | "computer"; score: number; band: Band; values: (string | null)[] };
+
+export type ViewSpeed = { available: false } | { available: true; rows: string[]; columns: ViewSpeedColumn[]; measured: string };
+
+/** A counted fact about the site whose finding is still locked. */
+export type ViewTeaser = { count: string; label: string; severity: Severity };
+
+/** What the unlock dialog says and where it leads, for this viewer. */
+export type ViewUnlock = {
+  body: string;
+  /** Whether this reader can still start the free trial. */
+  canTry: boolean;
+  /** What a free account gives: for visitors only, a free account already has it. */
+  account: { points: string[]; href: string } | null;
+  trial: { points: string[]; href: string };
+};
 
 export type ReportView = {
   id: string;
@@ -79,11 +106,16 @@ export type ReportView = {
   lockedTotal: number;
   /** Everything visible (a paid plan). */
   unlocked: boolean;
-  /** The branded print/PDF view is offered (a paid plan). */
-  canPrint: boolean;
   viewer: AuditViewer["kind"];
-  /** Where "Unlock" leads: sign-up with the website carried, or the plans. */
-  unlockHref: string;
+  /** Null when nothing is locked. */
+  unlock: ViewUnlock | null;
+  /** How many locked findings wait in each part of the plan. */
+  lockedPlan: Record<PlanBucket, number>;
+  teasers: ViewTeaser[];
+  /** The report's scoring, to work out the estimate; null when it cannot be trusted (plan.ts). */
+  scoreBase: ScoreBase[] | null;
+  /** The homepage as Google and a shared link show it; null on a report stored before 16 Dec. */
+  home: HomePreview | null;
   /** The report's own path, the share link. */
   path: string;
   notAssessed: string | null;
@@ -114,10 +146,18 @@ export function fixHref(category: AuditCategory, viewer: AuditViewer, domain: st
   return site;
 }
 
+/**
+ * Where "Unlock" leads: for a visitor, sign-up with the website carried to
+ * setup, which ends at the plans. For a free account, Billing for its website;
+ * with no website yet there is nothing to buy a plan for, so it adds this one
+ * first (next=1: the form opens whatever the account was invited to) and
+ * setup ends at the plans too.
+ */
 export function unlockHref(viewer: AuditViewer, domain: string, locale: Locale): string {
   if (viewer.kind === "anonymous") {
     return signUpWithWebsite(localePath(locale, "/sign-up"), localePath(locale, "/onboarding/website"), domain);
   }
+  if (viewer.kind === "free" && viewer.hasWebsite === false) return `/onboarding/website?next=1&domain=${encodeURIComponent(domain)}`;
   return viewer.websiteId ? `/billing?site=${encodeURIComponent(viewer.websiteId)}#plan` : "/billing#plan";
 }
 
@@ -160,9 +200,10 @@ export function countLabel(template: string, count: number, locale: Locale): str
 
 /** One finding's words in the reader's language. */
 function findingText(finding: ReportFinding, locale: Locale, copy: InteractiveAuditCopy) {
+  const effort = dec16AuditCopy(locale).report.effort[effortOf(finding.type)];
   const own = copy.findings[finding.type];
   if (own) {
-    return { label: own.label, detail: format(own.detail, localiseParams(finding.params ?? {}, locale)), fix: own.fix, effort: null };
+    return { label: own.label, detail: format(own.detail, localiseParams(finding.params ?? {}, locale)), fix: own.fix, effort };
   }
   const health = getMessages(locale).app.health;
   const known = issueText(finding.type, health);
@@ -172,7 +213,48 @@ function findingText(finding: ReportFinding, locale: Locale, copy: InteractiveAu
     label: english ? (ISSUE_LABELS[finding.type] ?? known.label) : known.label,
     detail: english ? finding.detail : rowDetail(finding.type, finding.detail, health, locale),
     fix: english ? (classicFix?.fix ?? known.fix) : (known.fix ?? classicFix?.fix ?? null),
-    effort: effortText(finding.type, health).effort,
+    effort,
+  };
+}
+
+/** Counted facts shown for locked findings, at most. */
+export const TEASERS = 3;
+
+/** The number a finding counted on the site, or null when it states no number. */
+export function countedNumber(finding: ReportFinding): number | null {
+  if (finding.type === "ai_crawlers_blocked") return typeof finding.params?.count === "number" ? finding.params.count : null;
+  if (finding.type === "images_missing_alt") {
+    if (typeof finding.total === "number") return finding.total;
+    // A report stored before 16 Dec: the first page's own count, true for the site only when it is the only page.
+    const first = finding.pageCount === 1 ? /^(\d+) of \d+ images/.exec(finding.detail) : null;
+    return first ? Number(first[1]) : null;
+  }
+  return finding.scope === "page" ? finding.pageCount : null;
+}
+
+/** The locked findings' biggest numbers; of equal ones, the report's own order (most important first). */
+function teasersOf(locked: ReportFinding[], locale: Locale, x: AuditReportExtraCopy): ViewTeaser[] {
+  return locked
+    .map((finding) => ({ template: x.counted[finding.type], number: countedNumber(finding) ?? 0, severity: finding.severity }))
+    .filter(({ template, number }) => Boolean(template) && number > 0)
+    .sort((a, b) => b.number - a.number)
+    .slice(0, TEASERS)
+    .map(({ template, number, severity }) => ({ count: formatNumber(number, locale), label: pluralForm(template, number).replace("{count}", "").trim(), severity }));
+}
+
+/** One device's figures, in the order of the rows' labels. */
+function speedColumn(speed: SpeedMeasurement, device: ViewSpeedColumn["device"], locale: Locale, reply: "inp" | "tbt"): ViewSpeedColumn {
+  const response = reply === "inp" ? speed.inpMs : speed.tbtMs;
+  const score = Math.round(speed.performance);
+  return {
+    device,
+    score,
+    band: bandOf(score),
+    values: [
+      speed.lcpMs !== null ? `${formatDecimal(speed.lcpMs / 1000, 1, locale)} s` : null,
+      speed.cls !== null ? formatDecimal(speed.cls, 2, locale) : null,
+      response !== null ? `${formatNumber(Math.round(response), locale)} ms` : null,
+    ],
   };
 }
 
@@ -181,18 +263,25 @@ export function buildReportView({
   viewer,
   locale,
   freeLimit,
+  trialDays = 0,
 }: {
   report: InteractiveReport;
   viewer: AuditViewer;
   locale: Locale;
   freeLimit: number;
+  trialDays?: number;
 }): ReportView {
   const copy = interactiveAuditCopy(locale);
   const t = copy.report;
+  const x = dec16AuditCopy(locale).report;
   const unlocked = viewer.kind === "paid";
   const free = unlocked ? null : freeFindingIndexes(report.findings, freeLimit);
   const homeLabel = t.homepage;
 
+  const lockedPlan = Object.fromEntries(PLAN_BUCKETS.map((bucket) => [bucket, 0])) as Record<PlanBucket, number>;
+  const lockedFindings = free ? report.findings.filter((_, index) => !free.has(index)) : [];
+  for (const finding of lockedFindings) lockedPlan[bucketOf(finding.severity, effortOf(finding.type))] += 1;
+  const teasers = teasersOf(lockedFindings, locale, x);
   let lockedTotal = 0;
   const categories: ViewCategory[] = report.categories.map((result) => {
     const findings: ViewFinding[] = [];
@@ -205,9 +294,15 @@ export function buildReportView({
         return;
       }
       const text = findingText(finding, locale, copy);
+      const how = fixSteps(finding.type, locale);
       findings.push({
-        key: `${result.category}-${index}`,
+        key: finding.type,
+        category: finding.category,
         severity: finding.severity,
+        bucket: bucketOf(finding.severity, effortOf(finding.type)),
+        cost: findingPenalty(finding, report.pagesChecked),
+        steps: how?.steps ?? [],
+        check: how?.check ?? null,
         label: text.label,
         detail: text.detail,
         fix: text.fix,
@@ -247,19 +342,31 @@ export function buildReportView({
   const speed: ViewSpeed = report.speed.available
     ? {
         available: true,
-        measured: format(t.speedMetrics.measured, { date: formatDate(report.speed.fetchedAt, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) }),
-        metrics: [
-          { label: t.speedMetrics.performance, value: `${Math.round(report.speed.performance)}/100` },
-          ...(report.speed.lcpMs !== null ? [{ label: t.speedMetrics.lcp, value: `${formatDecimal(report.speed.lcpMs / 1000, 1, locale)} s` }] : []),
-          ...(report.speed.cls !== null ? [{ label: t.speedMetrics.cls, value: formatDecimal(report.speed.cls, 2, locale) }] : []),
-          ...(report.speed.inpMs !== null
-            ? [{ label: t.speedMetrics.inp, value: `${formatNumber(Math.round(report.speed.inpMs), locale)} ms` }]
-            : report.speed.tbtMs !== null
-              ? [{ label: t.speedMetrics.tbt, value: `${formatNumber(Math.round(report.speed.tbtMs), locale)} ms` }]
-              : []),
+        measured: format(x.speed.measured, { date: formatDate(report.speed.fetchedAt, locale, { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) }),
+        rows: [t.speedMetrics.lcp, t.speedMetrics.cls, report.speed.inpMs !== null ? t.speedMetrics.inp : t.speedMetrics.tbt],
+        columns: [
+          speedColumn(report.speed, "phone", locale, report.speed.inpMs !== null ? "inp" : "tbt"),
+          ...(report.speedDesktop?.available ? [speedColumn(report.speedDesktop, "computer", locale, report.speed.inpMs !== null ? "inp" : "tbt")] : []),
         ],
       }
     : { available: false };
+
+  const href = unlockHref(viewer, report.domain, locale);
+  const canTry = trialDays > 0 && !(viewer.kind === "free" && viewer.trialUsed);
+  const unlock: ViewUnlock | null =
+    lockedTotal === 0
+      ? null
+      : {
+          body: plural(viewer.kind === "anonymous" ? x.dialog.anonBody : canTry ? x.dialog.freeBody : x.dialog.usedBody, lockedTotal, { domain: report.domain }),
+          canTry,
+          account: viewer.kind === "anonymous" ? { points: x.dialog.accountPoints.map((point) => format(point, { freePages: FREE_PLAN.auditPages })), href } : null,
+          trial: {
+            points: x.dialog.trialPoints
+              .slice(0, canTry ? 3 : 2)
+              .map((point) => format(point, { pages: ACCOUNT_AUDIT_MAX_PAGES, days: plural(x.dialog.days, trialDays) })),
+            href,
+          },
+        };
 
   return {
     id: report.id,
@@ -273,9 +380,12 @@ export function buildReportView({
     categories,
     lockedTotal,
     unlocked,
-    canPrint: unlocked,
     viewer: viewer.kind,
-    unlockHref: unlockHref(viewer, report.domain, locale),
+    unlock,
+    lockedPlan,
+    teasers,
+    scoreBase: scoreBase(report),
+    home: report.home ?? null,
     path: reportPath(locale, report.id),
     notAssessed: skipped,
     ai: {

@@ -38,6 +38,11 @@ Names only. Values belong in the host's settings, never in the repository ([cred
 | `STRIPE_CONNECT_WEBHOOK_SECRET` | new | The Connect endpoint (events on connected accounts) |
 | `PARTNER_LIVE_PAYOUTS` | new | `enabled` allows live transfers and bank payouts. Anything else keeps live money still, whatever the switch says |
 | `PARTNER_PAYOUT_COUNTRIES` | new, optional | ISO countries partners may be paid in. Default: US, CA, GB, CH and the EEA. **See section 3 on currencies before keeping non-EUR countries** |
+| `PARTNER_PAYOUT_FORM` | new | `cash` pays partners in money. Unset or anything else: RepGet credits (today). **Set last**, section 11 |
+| `PARTNER_PAYPAL_PAYOUTS` | new, optional | `automated` (PayPal Payouts, after PayPal has approved it on the business account) or `manual` (one administrator sends it in PayPal and records it, a second confirms). Anything else: no PayPal payouts |
+| `PARTNER_PAYPAL_FEE_BEARER` | new, with PayPal | `repget`. Without it no PayPal payout is made |
+| `PARTNER_PAYPAL_PAYOUT_COUNTRIES` | new, with PayPal | ISO countries paid through PayPal, comma-separated. Empty: none |
+| `PAYPAL_CLIENT_ID`, `PAYPAL_CLIENT_SECRET`, `PAYPAL_ENV` | existing | PayPal checkout's. Automated payouts use them; PayPal and Stripe must both be live (or both test) |
 | `PARTNER_TRACKING_SECRET` | new, optional | Key for pseudonymous visitor hashes; falls back to `BETTER_AUTH_SECRET` |
 | `NEXT_PUBLIC_APP_URL` | existing | The partner links (`/?ref=<name>`) and Stripe return URLs are built from it |
 | `ADMIN_EMAILS` | existing | Who can open `/admin/partners` |
@@ -120,7 +125,7 @@ Record the outcome in `partner-program-progress.md` (2026-10-20: all seven steps
 | Job | When | Does |
 |---|---|---|
 | `partner-provider-event` | on each recorded Stripe event | Processes the affiliate work one event implies (commission, refund, dispute, transfer reversal) |
-| `partner-commissions-sweep` | every 5 minutes | Retries due work, marks matured commissions (Net 30), activates coupons whose start has come |
+| `partner-commissions-sweep` | every 5 minutes | Retries due work, marks matured commissions (Net 30), activates coupons whose start has come; converts matured commissions to credits, or, once money is paid, rounds up the last fraction of a credit |
 | `partner-tiers-daily` | 03:10 | Re-counts qualifying customers per partner; tier changes are effective-dated |
 | `partner-reconciliation` | 03:40 | Recovers missed payments, reports discrepancies as review cases, rebuilds and reports drifted projections, checks settlements against Stripe, deletes old unattributed clicks |
 | `partner-payouts-monthly` | 00:00 on the 1st, again on the 2nd and 3rd | The monthly run: one settlement per partner and currency with enough mature earnings |
@@ -128,6 +133,7 @@ Record the outcome in `partner-program-progress.md` (2026-10-20: all seven steps
 | `partner-payouts-sweep` | every 10 minutes | Executes due settlements: lost jobs, unknown transfers, bank payouts to create or poll |
 | `partner-welcome` | on approval | The welcome email, once |
 | `partner-application-notice` | on an application, and on a rejection | Tells the administrators; tells the applicant |
+| `partner-cash-notice` | when an administrator starts it | Tells every active partner, once, that they are paid in money (section 11) |
 
 ## 7. Money: funding, transfers and bank payouts
 
@@ -181,3 +187,38 @@ Record the outcome in `partner-program-progress.md` (2026-10-20: all seven steps
 8. Only then: the switches in order, and `PARTNER_LIVE_PAYOUTS=enabled` for live money.
 
 Optional: run the browser end-to-end suite in CI ([e2e/partners/README.md](../e2e/partners/README.md)); it needs a database, an app copy and Chrome on the runner.
+
+## 11. Switching partners from credits to money
+
+Partners are paid in RepGet credits until `PARTNER_PAYOUT_FORM=cash`. Deploying the code changes nothing for them. `/admin/partners`, "Paying partners in money", shows what is in place and what is missing at every step (whether a secret is set, never the secret).
+
+**Before** (any day; nothing here changes what partners see or get):
+
+1. Migration 0123 applied BEFORE the code is released (the new code reads its columns on every partner and payout, also while partners are paid in credits), then the code deployed, then Inngest synced (the new job is `partner-cash-notice`).
+2. Stripe: Connect live, the countries confirmed (section 3), the Connect webhook (section 4) and its secret in `STRIPE_CONNECT_WEBHOOK_SECRET`, enough available balance (section 7).
+3. `PARTNER_PAYOUT_COUNTRIES` = the countries Stripe accepts.
+4. PayPal for other countries, when wanted: `PARTNER_PAYPAL_FEE_BEARER=repget`, `PARTNER_PAYPAL_PAYOUT_COUNTRIES=...`, and `PARTNER_PAYPAL_PAYOUTS=automated` after PayPal's approval, or `manual`. It can also be added after the switch: partners in those countries are offered it at once.
+5. `PARTNER_LIVE_PAYOUTS=enabled`.
+6. Deploy again, so the variables are in use. The checklist shows nothing "Missing" and still says credits.
+
+**The switch:**
+
+7. `PARTNER_PAYOUT_FORM=cash`, and deploy. The `partner_payouts` switch is the one that already lets credits be converted, so if it is on, money is on from this deployment. To look at the pages first, switch Payouts off before this step: partners then read that payouts start soon, and nothing is converted or sent until it is on again.
+8. `/admin/partners` says "Partners are paid in money". Check `/partners` and one partner's Settings.
+9. "Tell partners they are paid in money": shows how many, asks to confirm, sends one email each. Only a deployment with a live Stripe key offers it.
+10. The next monthly run (1st, 00:00 UTC, repeated on the 2nd and 3rd) pays balances of EUR 25.00 or more to partners whose details are ready. `/admin/partners/payouts` previews it. Anyone not ready keeps the balance for a later run.
+
+**Going back to credits:**
+
+1. Leave the Payouts switch ON. Off, a transfer already in a partner's Stripe balance is not paid on to their bank (it waits, `payouts_paused`, until the switch is on again), and no credits are given either.
+2. Remove `PARTNER_PAYOUT_FORM` (or set `credits`), and deploy. From then on no new transfer or PayPal payout starts. Keep `PARTNER_LIVE_PAYOUTS`, the Stripe webhook and the PayPal variables as they are until step 4 is done.
+3. What was open ends by itself, at its next check:
+   - prepared but never sent (Stripe, automated PayPal): released, and its commissions become credits;
+   - sent, or its answer was lost: followed until Stripe or PayPal says what happened, and settled once. A lost PayPal answer is asked again with the same ids, which is the same payout. The bank payout of a transfer already made still goes out.
+4. A **manual PayPal** payout needs a person, because someone may have sent it already. It is never released or sent by RepGet, whatever is switched off or changed; after a week a review case asks for it. In `/admin/partners/payouts`, look in PayPal first: if it was sent, record it and let a second administrator confirm it (both work with payouts off and on credits); if not, cancel it, and its commissions become credits.
+
+To stop everything at once instead (something is wrong), switch Payouts off first. Nothing is lost: what is waiting goes on when the switch is on again. Then follow the steps above with the switch on.
+
+Nothing is paid twice: a commission is in one settlement, whatever its form.
+
+Partners who were told by email about money are not told about the way back; write to them.

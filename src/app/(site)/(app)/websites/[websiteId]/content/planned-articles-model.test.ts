@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildEntries, dayKey, lookOf, monthDays, nextStep, overviewCounts, quotaSegments, weekStart } from "./planned-articles-model";
+import { buildEntries, dayKey, flowCalendar, lookOf, monthDays, nextStep, overviewCounts, quotaSegments, weekStart } from "./planned-articles-model";
 
 /** Planned Articles' pure parts (Daniel's design, 12 Dec 2026). */
 
@@ -82,5 +82,36 @@ describe("the month and the week", () => {
   it("finds the Monday of a week", () => {
     expect(dayKey(weekStart(new Date(2026, 11, 13)))).toBe("2026-12-07");
     expect(dayKey(weekStart(new Date(2026, 11, 7)))).toBe("2026-12-07");
+  });
+});
+
+describe("flowCalendar: a Free website's days are the flow's (16 Dec 2026)", () => {
+  const now = new Date("2026-12-16T09:00:00Z");
+  const at = (rows: { id: string; scheduledFor: Date | string | null }[]) => Object.fromEntries(rows.map((row) => [row.id, new Date(row.scheduledFor!).toISOString().slice(0, 10)]));
+
+  it("puts the next free article on tomorrow, whatever day was stored, then one a day", () => {
+    const stored = [item("c1", "2026-12-10T09:00:00Z"), item("c2", "2026-12-12T09:00:00Z"), item("c3", "2026-12-25T09:00:00Z"), item("c4", "2027-01-08T09:00:00Z")];
+    const rows = flowCalendar(stored, articles, { written: 1, hold: "waiting", since: null, writtenOn: { c1: new Date("2026-12-10T10:00:00Z") } }, now);
+    expect(at(rows)).toEqual({ c1: "2026-12-10", c2: "2026-12-17", c3: "2026-12-18", c4: "2026-12-19" });
+    const looks = Object.fromEntries(buildEntries(rows, articles, { a1: "published" }, { written: 1 }).map((entry) => [entry.id, entry.look]));
+    expect(looks).toEqual({ c1: "published", c2: "planned", c3: "planned", c4: "locked" });
+  });
+
+  it("shows an article written before its topic's day on the day it was written", () => {
+    const rows = flowCalendar([item("c1", "2026-12-28T09:00:00Z")], articles, { written: 1, hold: "tomorrow", since: null, writtenOn: { c1: new Date("2026-12-15T10:00:00Z") } }, now);
+    expect(at(rows)).toEqual({ c1: "2026-12-15" });
+  });
+
+  it("leaves out a topic whose article was deleted: it is never written again", () => {
+    const rows = flowCalendar([item("c1", "2026-12-10T09:00:00Z"), item("gone", "2026-12-11T09:00:00Z", "generated"), item("c3", "2026-12-12T09:00:00Z")], articles, { written: 2, hold: null, since: null, writtenOn: {} }, now);
+    expect(rows.map((row) => row.id)).toEqual(["c1", "c3"]);
+  });
+});
+
+describe("quotaSegments: a deleted article keeps its slot", () => {
+  it("counts it as used", () => {
+    const entries = buildEntries([calendar[0]], articles, { a1: "published" }, { written: 2 });
+    expect(quotaSegments(entries, 3)).toEqual(["done", "empty", "empty"]);
+    expect(quotaSegments(entries, 3, 2)).toEqual(["done", "planned", "empty"]);
   });
 });

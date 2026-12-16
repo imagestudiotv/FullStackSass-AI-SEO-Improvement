@@ -13,7 +13,7 @@ vi.mock("@/lib/usage", () => ({ llmCostUsd: () => 0.0612 }));
 import { LOCALES } from "@/lib/i18n/config";
 import { improvementsCopy } from "@/lib/i18n/dec12-s4";
 
-import { DEFAULT_BRAND } from "./detect/brand";
+import { DEFAULT_BRAND, extractBrand } from "./detect/brand";
 import { eligibility, nextEmail, pickToday, whyNone, type Candidate, type EmailRow } from "./eligibility";
 import { buildPitchPrompt, confirmedServices, parsePitch, parsePitches, schemaFor, writePitch, type PitchInput } from "./ai";
 import { DEFAULT_DAILY_LIMIT, DEFAULT_RUN_CAP_CENTS, settingsFromRows } from "./settings";
@@ -471,6 +471,31 @@ describe("the proof's pictures (15 Dec)", () => {
     expect(proofPictureOf({ ...row, evidence: { proofPicture: "w1/o1/proof.jpg" } })).toBeNull();
     const evidence = { proofPicture: { path: "w1/o1/proof.jpg" }, afterMobilePath: "w1/o1/am.jpg" };
     expect(picturePathsOf({ ...row, evidence, beforeDesktopPath: "w1/o1/b.jpg", beforeMobilePath: null, afterPath: "w1/o1/a.jpg" })).toEqual(["w1/o1/b.jpg", "w1/o1/a.jpg", "w1/o1/am.jpg", "w1/o1/proof.jpg"]);
+  });
+});
+
+describe("the section fits the website it is put in (16 Dec)", () => {
+  const spec = previewSpecSchema.parse({ template: "blog_section", title: "Three articles", items: [{ title: "One" }, { title: "Two" }, { title: "Three" }], button: "Read" });
+
+  it("leaves a narrow column and takes the page's own colours and fonts, in both pictures", () => {
+    for (const script of [injectionScript(spec, DEFAULT_BRAND, LABELS), markerScript(spec, "Missing here", "#0f766e")]) {
+      expect(script).toContain("'grid-column','1 / -1'");
+      expect(script).toContain("rgpPut(");
+      expect(script).toContain("rgpLook()");
+      expect(() => new Function(script)).not.toThrow();
+    }
+  });
+
+  it("keeps the scanned colours as the fallback, and never a heading too pale to read on white", () => {
+    expect(sectionCss({ ...spec, colors: { primary: "#14b8a6", accent: "#312e81" } }, DEFAULT_BRAND)).toContain("var(--rgp-p,#14b8a6)");
+    const pale = sectionCss({ ...spec, colors: { primary: "#ccc4a7", accent: "#f5f5dc" } }, DEFAULT_BRAND);
+    expect(pale).toContain("var(--rgp-a,#111827)");
+    expect(pale).not.toContain("#f5f5dc");
+  });
+
+  it("does not take a framework's default blue for the brand's", () => {
+    const brand = extractBrand("<style>.a{color:#007bff}.b{color:#007bff}.btn{background:#ccc4a7}</style>", "https://example.com/");
+    expect([brand.primary, brand.accent]).toEqual(["#ccc4a7", DEFAULT_BRAND.accent]);
   });
 });
 

@@ -24,7 +24,7 @@ beforeAll(async () => {
   state.db = test.db;
 });
 
-async function article(websiteId: string, values: { title: string; status?: string; publishedUrl?: string | null; translationOf?: string; firstLiveAt?: Date }) {
+async function article(websiteId: string, values: { title: string; status?: string; publishedUrl?: string | null; translationOf?: string; firstLiveAt?: Date | null }) {
   const [row] = await test.db
     .insert(articles)
     .values({
@@ -32,7 +32,7 @@ async function article(websiteId: string, values: { title: string; status?: stri
       title: values.title,
       status: values.status ?? "published",
       publishedUrl: values.publishedUrl ?? null,
-      firstLiveAt: values.firstLiveAt ?? new Date("2026-11-01T00:00:00Z"),
+      firstLiveAt: values.firstLiveAt === undefined ? new Date("2026-11-01T00:00:00Z") : values.firstLiveAt,
       ...(values.translationOf ? { translationOf: values.translationOf, languageCode: "it" } : {}),
     })
     .returning({ id: articles.id });
@@ -48,9 +48,13 @@ describe("the Recommended list", () => {
     const meeting = await article(websiteId, { title: "Business meeting transportation in Toronto", publishedUrl: `${origin}/business-meeting-transportation/` });
     const airport = await article(websiteId, { title: "Corporate airport transfers in Toronto: executive travel", publishedUrl: `${origin}/corporate-airport-transfers/` });
     const moved = await article(websiteId, { title: "Executive chauffeur service in Toronto", publishedUrl: `${origin}/old-address/` });
+    // Delivered as a WordPress draft: an address, but no page behind it yet.
+    await article(websiteId, { title: "Executive travel planning delivered as a draft", status: "draft", publishedUrl: `${origin}/executive-travel-draft/`, firstLiveAt: null });
     const gone = await article(websiteId, { title: "Executive travel checklist for Toronto", publishedUrl: `${origin}/gone/` });
     await article(websiteId, { title: "Executive travel planning draft", status: "draft" });
     await article(websiteId, { title: "Wedding flowers on a budget", publishedUrl: `${origin}/wedding-flowers/` });
+    // Published by hand by the website's owner: listed like any other live article.
+    await test.db.update(articles).set({ status: "draft", firstLiveAt: new Date() }).where(eq(articles.id, meeting));
     await article(websiteId, { title: "Pianificazione viaggi executive Toronto", publishedUrl: `${origin}/it/viaggi/`, translationOf: airport });
     // The article itself, published earlier (a rewrite), is never recommended to itself.
     await test.db.update(articles).set({ publishedUrl: `${origin}/executive-travel-planning/` }).where(eq(articles.id, current));
