@@ -66,6 +66,9 @@ function reset_world(array $queue, $ackFailures = 0) {
     foreach (repget_posts() as $id) wp_delete_post($id, true);
     $wpdb->query($wpdb->prepare("DELETE FROM {$wpdb->options} WHERE option_name = %s", REPGET_LOCK));
     delete_option(REPGET_OPTION_PENDING_ACK);
+    // Deleting the last round's posts is a change on this site, which 1.11.0 reports: not part of this round.
+    delete_option(REPGET_OPTION_STATUS_REPORTS);
+    wp_clear_scheduled_hook('repget_status_event');
     delete_transient('repget_sync_running');
     update_option(REPGET_OPTION_KEY, 'test-key-not-real');
     wp_cache_flush();
