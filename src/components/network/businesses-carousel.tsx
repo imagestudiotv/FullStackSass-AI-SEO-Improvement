@@ -4,10 +4,12 @@ import Link from "next/link";
 import { useRef } from "react";
 
 import type { NetworkDec8Copy } from "@/lib/i18n/network-dec8";
+import { smallest } from "@/lib/images/small-copy";
 
 import { Avatar } from "./avatar";
 import { FollowButton } from "./buttons";
 import { Icon } from "./icon";
+import { CoverPicture } from "./remote-picture";
 
 /**
  * "Businesses you might like" (Daniel, 2026-12-08, his reference picture
@@ -78,8 +80,8 @@ export function BusinessesCarousel({
             <article className="biz-card" key={item.id}>
               <Link className={`biz-card-cover cover${item.color}`} href={item.href} tabIndex={-1} aria-hidden="true">
                 {item.coverUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element -- the member's uploaded cover in our image bucket.
-                  <img src={item.coverUrl} alt="" loading="lazy" decoding="async" />
+                  // The cover's smaller copy; the card's colour shows when a website's own picture does not load.
+                  <CoverPicture key={item.coverUrl} src={smallest(item.coverUrl)} alt="" lazy />
                 ) : null}
               </Link>
               <div className="biz-card-body">

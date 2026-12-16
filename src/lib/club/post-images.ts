@@ -8,15 +8,16 @@ import { platformControls } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { MULTI_PHOTO_CONTROL_KEY } from "./config";
-import { NETWORK_POST_MAX_IMAGES, POST_IMAGE_MAX_WIDTH, POST_IMAGE_THUMB_EDGE } from "./post-rules";
+import { NETWORK_POST_MAX_IMAGES, POST_IMAGE_MAX_WIDTH, POST_IMAGE_MIDDLE_EDGE, POST_IMAGE_THUMB_EDGE } from "./post-rules";
 
 /**
  * A Network post's photos on the server (Daniel, 12 Dec 2026): the Admin
  * switch that allows up to 10 photos per post (Admin -> Growth Club; a
  * missing row is OFF, so one photo per post as before), and the encoding of
  * an uploaded photo - turned upright, metadata dropped (sharp writes none
- * unless asked), the photo at most 1600 px on its longest side (WebP q80)
- * and a 640 px thumbnail (q75) for the feed, with the stored size.
+ * unless asked), the photo at most 1600 px on its longest side (WebP q80),
+ * a 1080 px copy of a larger one (16 Dec 2026) and a 640 px thumbnail (q75)
+ * for the feed, with the stored size.
  */
 
 export { MULTI_PHOTO_CONTROL_KEY };
@@ -37,27 +38,16 @@ export async function postImageLimit(executor: Executor = db): Promise<number> {
   return (await multiPhotoEnabled(executor)) ? NETWORK_POST_MAX_IMAGES : 1;
 }
 
-export type EncodedPostImage = { photo: Buffer; thumb: Buffer; width: number; height: number };
+export type EncodedPostImage = { photo: Buffer; /** Null when the photo itself is no larger. */ middle: Buffer | null; thumb: Buffer; width: number; height: number };
 
-/** The stored photo and its thumbnail, from the (browser-shrunk) upload. Throws when the file is not a readable image. */
+/** The stored photo, its 1080 px copy and its thumbnail, from the (browser-shrunk) upload. Throws when the file is not a readable image. */
 export async function encodePostImage(data: Buffer): Promise<EncodedPostImage> {
-  // One decode, two outputs (clone): each turned upright and shrunk straight from the upload, never re-encoded at full size.
+  // Each output is turned upright and shrunk straight from the upload, never from another output.
   const source = sharp(data, { animated: false, failOn: "error", limitInputPixels: POST_IMAGE_MAX_INPUT_PIXELS });
-  const [{ data: photo, info }, thumb] = await Promise.all([
-    source
-      .clone()
-      .rotate()
-      .resize({ width: POST_IMAGE_MAX_WIDTH, height: POST_IMAGE_MAX_WIDTH, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 80 })
-      .toBuffer({ resolveWithObject: true }),
-    source
-      .clone()
-      .rotate()
-      .resize({ width: POST_IMAGE_THUMB_EDGE, height: POST_IMAGE_THUMB_EDGE, fit: "inside", withoutEnlargement: true })
-      .webp({ quality: 75 })
-      .toBuffer(),
-  ]);
-  return { photo, thumb, width: info.width, height: info.height };
+  const within = (edge: number, quality: number) => source.clone().rotate().resize({ width: edge, height: edge, fit: "inside", withoutEnlargement: true }).webp({ quality });
+  const [{ data: photo, info }, thumb] = await Promise.all([within(POST_IMAGE_MAX_WIDTH, 80).toBuffer({ resolveWithObject: true }), within(POST_IMAGE_THUMB_EDGE, 75).toBuffer()]);
+  const middle = Math.max(info.width, info.height) > POST_IMAGE_MIDDLE_EDGE ? await within(POST_IMAGE_MIDDLE_EDGE, 78).toBuffer() : null;
+  return { photo, middle, thumb, width: info.width, height: info.height };
 }
 
 /** Uploads larger than this many pixels are refused before decoding (a 4 MB file can still claim a huge canvas). */

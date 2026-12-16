@@ -3,8 +3,8 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSession } from "@/lib/auth-guard";
 import { actingProfile } from "@/lib/club/ownership";
 import { encodePostImage, IMMUTABLE_CACHE_SECONDS } from "@/lib/club/post-images";
-import { POST_IMAGE_UPLOAD_MAX_BYTES } from "@/lib/club/post-rules";
-import { isImageStorageConfigured, storeArticleImage } from "@/lib/images/storage";
+import { POST_IMAGE_MIDDLE_EDGE, POST_IMAGE_UPLOAD_MAX_BYTES } from "@/lib/club/post-rules";
+import { isImageStorageConfigured, storeArticleImage, storePictureWithSmall } from "@/lib/images/storage";
 
 /**
  * One photo of a Network post (the composer's Photo tool; up to 10 per post
@@ -13,7 +13,8 @@ import { isImageStorageConfigured, storeArticleImage } from "@/lib/images/storag
  * shrunk the photo (WebP, longest side 2048 px - components/network/
  * photo-compress.ts), so it arrives far under Vercel's 4.5 MB request limit;
  * more than 4 MB is refused. The photo is turned upright, its metadata
- * dropped, stored as a 1600 px WebP and a 640 px thumbnail (lib/club/
+ * dropped, stored as a 1600 px WebP, its 1080 px copy (found from the name,
+ * lib/images/small-copy.ts) and a 640 px thumbnail (lib/club/
  * post-images.ts) in the image bucket under network/posts/<profile id>/ -
  * the folder lib/club/feed-actions.ts accepts for that profile's posts -
  * cached for a year (every upload is a new file).
@@ -58,7 +59,7 @@ export async function POST(request: NextRequest) {
   try {
     const folder = `posts/${acting.id}`;
     const options = { cacheControl: IMMUTABLE_CACHE_SECONDS };
-    const url = await storeArticleImage("network", folder, encoded.photo, "image/webp", null, options);
+    const url = await storePictureWithSmall(`network/${folder}`, null, encoded.photo, encoded.middle ? { data: encoded.middle, edge: POST_IMAGE_MIDDLE_EDGE } : null);
     const thumbUrl = await storeArticleImage("network", folder, encoded.thumb, "image/webp", null, options);
     return NextResponse.json({ url, thumbUrl, width: encoded.width, height: encoded.height });
   } catch (error) {
