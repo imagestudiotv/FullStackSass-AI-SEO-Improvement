@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { ArticleDetail } from "@/lib/articles/actions";
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
+import { OWNER_PUBLISHED_COPY } from "@/lib/i18n/dec16-live";
 import { format } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
 
@@ -341,6 +342,7 @@ describe("the publishing panel after a press", () => {
         t: en.app.editor,
         tCommon: en.app.common,
         delivery: ARTICLE_DELIVERY.en,
+        owner: OWNER_PUBLISHED_COPY.en,
       }),
     );
   }
