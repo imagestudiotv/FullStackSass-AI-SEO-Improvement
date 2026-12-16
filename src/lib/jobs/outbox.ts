@@ -2,9 +2,10 @@ import "server-only";
 
 import { randomUUID } from "node:crypto";
 
-import { and, eq, inArray, isNull, lt, lte, or, sql, TransactionRollbackError } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, lte, notExists, or, sql, TransactionRollbackError, type SQL } from "drizzle-orm";
 
 import { inngest } from "@/inngest/client";
+import { AFTER_DELIVERY_LABELS, afterDeliveryRecord } from "@/lib/articles/after-delivery";
 import {
   releaseUnspent,
   reserveAll,
@@ -14,8 +15,10 @@ import {
 } from "@/lib/billing/spend-quota";
 import { refundSpend } from "@/lib/credits/spend";
 import { db } from "@/lib/db";
-import { articles, blogAutopilotRuns, blogAutopilotTopics, jobOutbox, websites } from "@/lib/db/schema";
+import { articles, blogAutopilotRuns, blogAutopilotTopics, jobOutbox, publicationDispatches, publishLogs, websites } from "@/lib/db/schema";
 import type { Database, Executor } from "@/lib/db/types";
+import { recordNotification } from "@/lib/notifications/create";
+import { recordPipelineEvent } from "@/lib/pipeline-events";
 
 /**
  * Durable job dispatch: a transactional outbox in front of Inngest.
@@ -212,6 +215,10 @@ export async function deliverJobs(
           sendError,
         );
       }
+      if (outcome === "failed" && row.name === PUBLISH_JOB) {
+        // After the commit: a failed insert would have ended the transaction above.
+        await recordPipelineEvent({ stage: "delivery", code: "publish_job_given_up", level: "error", ...publishTarget(row.data), dedupeKey: `${row.id}:delivery:publish_job_given_up` }, database);
+      }
     } catch (recordError) {
       // Nothing committed; the claim expires on its own and the row is retried.
       result.unrecorded.push(row.eventId);
@@ -236,6 +243,47 @@ export async function queueJobDurably(event: Omit<OutboxEvent, "id"> & { id?: st
   const full: OutboxEvent = { ...event, id: event.id ?? `${event.name}:${randomUUID()}` };
   await enqueueJob(db, full);
   return deliverNow(full.id);
+}
+
+/**
+ * What became of a job somebody is told about:
+ *
+ *   sent         - the queue has it;
+ *   waiting      - recorded, and delivered as soon as the queue takes it;
+ *   not_recorded - nothing was written down: no job exists and none will run.
+ */
+export type QueueOutcome = "sent" | "waiting" | "not_recorded";
+
+/**
+ * queueJobDurably for a caller that says what happened. Never throws.
+ *
+ * Asked again for the same id, it is the same job, never a second one: one
+ * already waiting stays, one already sent is reported as sent, and one given
+ * up on is tried again under its own id, which the queue de-duplicates on.
+ */
+export async function queueJobOutcome(event: Omit<OutboxEvent, "id"> & { id?: string }): Promise<QueueOutcome> {
+  const full: OutboxEvent = { ...event, id: event.id ?? `${event.name}:${randomUUID()}` };
+  try {
+    await enqueueJob(db, full);
+    if (event.id) {
+      const now = new Date();
+      await db
+        .update(jobOutbox)
+        .set({ status: "pending", attempts: 0, nextAttemptAt: now, failedAt: null, claimToken: null, claimedUntil: null, updatedAt: now })
+        .where(and(eq(jobOutbox.eventId, full.id), eq(jobOutbox.status, "failed")));
+    }
+  } catch (error) {
+    console.error(`[outbox] could not record "${full.name}" ${full.id}`, error);
+    return "not_recorded";
+  }
+  if (await deliverNow(full.id)) return "sent";
+  try {
+    const [row] = await db.select({ status: jobOutbox.status }).from(jobOutbox).where(eq(jobOutbox.eventId, full.id)).limit(1);
+    return row?.status === "sent" ? "sent" : "waiting";
+  } catch {
+    // Recorded above; only its state could not be read.
+    return "waiting";
+  }
 }
 
 /**
@@ -279,6 +327,62 @@ export async function reserveAndQueue<T = void>(
   if (!outcome.ok) return outcome;
   const delivered = await deliverNow(outcome.eventId);
   return { ok: true, reservations: outcome.reservations, delivered, written: outcome.written };
+}
+
+const PUBLISH_JOB = "article/publish.requested";
+
+/** The article and website a publish job names, for the record of problems. */
+function publishTarget(data: unknown): { articleId: string | null; websiteId: string | null } {
+  const { articleId, websiteId } = (data ?? {}) as Record<string, unknown>;
+  return { articleId: typeof articleId === "string" ? articleId : null, websiteId: typeof websiteId === "string" ? websiteId : null };
+}
+
+/**
+ * A publish request that never reached the queue. Nothing was sent, and
+ * without this nobody heard: the page went on as if it were on its way. Said
+ * like a request that failed after the writing (lib/articles/after-delivery.ts):
+ * in the publish history, on the article, and once to the customer. The
+ * article, its approval and a Publish press stay as they are, and the daily
+ * release still tries what is due by itself.
+ *
+ * Nothing is said when the article was sent some other way since, or a newer
+ * request for it is waiting or sent.
+ */
+async function publishNeverStarted(tx: Executor, row: typeof jobOutbox.$inferSelect, notSuperseded: SQL): Promise<void> {
+  const { articleId, websiteId } = publishTarget(row.data);
+  if (!articleId) return;
+  const [article] = await tx
+    .select({ id: articles.id, status: articles.status, error: articles.error, organizationId: websites.organizationId })
+    .from(articles)
+    .innerJoin(websites, eq(websites.id, articles.websiteId))
+    .where(
+      and(
+        eq(articles.id, articleId),
+        websiteId ? eq(articles.websiteId, websiteId) : undefined,
+        notSuperseded,
+        notExists(
+          tx
+            .select({ id: publicationDispatches.id })
+            .from(publicationDispatches)
+            .where(and(eq(publicationDispatches.articleId, articleId), gte(publicationDispatches.claimedAt, row.createdAt))),
+        ),
+      ),
+    )
+    .limit(1);
+  if (!article) return;
+  const error = afterDeliveryRecord(`${AFTER_DELIVERY_LABELS.publish_request}: the job queue did not accept it`).told;
+  await tx.insert(publishLogs).values({ articleId, status: "failed", error });
+  // A live article's update: the history says it. "Saved, not published" would be wrong on its page.
+  if (article.status === "draft" && article.error === null) {
+    await tx.update(articles).set({ error, updatedAt: new Date() }).where(and(eq(articles.id, articleId), isNull(articles.error)));
+  }
+  await recordNotification(tx, {
+    organizationId: article.organizationId,
+    type: "article.failed",
+    title: "An article could not be published",
+    body: "It is written and saved. Open it to publish it.",
+    href: websiteId ? `/websites/${websiteId}/articles/${articleId}` : null,
+  });
 }
 
 /**
@@ -327,6 +431,9 @@ async function giveUpOn(tx: Executor, row: typeof jobOutbox.$inferSelect): Promi
           newerJobFor("articleId", data.articleId),
         ),
       );
+  }
+  if (row.name === PUBLISH_JOB && typeof data.articleId === "string") {
+    await publishNeverStarted(tx, row, newerJobFor("articleId", data.articleId));
   }
   // Research marks the website "researching" when queued (lib/keywords/actions.ts): a run that will never start ends it.
   if (row.name === "website/research.requested" && typeof data.websiteId === "string") {

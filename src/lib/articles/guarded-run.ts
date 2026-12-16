@@ -8,7 +8,7 @@ import { checkArticleEvidence } from "./evidence-check";
 import { assessArticle, draftFindings } from "./final-check";
 import { assessmentFormat, type ArticleFormatCheck } from "./format-record";
 import type { ArticleBrief } from "./generate";
-import { ASSESSMENT_POLICY, assessmentVerdict, type ArticleAssessment, type AssessmentBasis, type ExcludedSeller, type ResearchDiagnostics, type VoicePlan } from "./guard-types";
+import { ASSESSMENT_POLICY, assessmentVerdict, type ArticleAssessment, type AssessmentBasis, type AssessmentCheck, type ExcludedSeller, type ResearchDiagnostics, type VoicePlan } from "./guard-types";
 import { checkResearchEvidence } from "./research";
 import type { ResearchBrief, ResearchSource } from "./research-types";
 import { reviewHash, type ReviewFields } from "./review";
@@ -78,19 +78,28 @@ export async function checkDraft(
   return quality.checked ? { ...quality, issues: [...new Set([...quality.issues, ...draftFindings(html, basis, research)])] } : quality;
 }
 
-/** The finished article's assessment, and whether a person has to look at it first. */
+/**
+ * The finished article's assessment, and whether a person has to look at it
+ * first. `kept` is what a rewrite took over from the article it replaces
+ * (rewrite-keep.ts): its own links are allowed, and what could not be kept is
+ * a finding like any other.
+ */
 export function finalAssessment(input: {
   basis: AssessmentBasis | null;
   article: ReviewFields;
   research: ResearchBrief | null;
   researchMode: "off" | "pilot" | "on";
   formatCheck: ArticleFormatCheck;
+  kept?: { findings: AssessmentCheck[]; links: string[] } | null;
 }): { assessment: ArticleAssessment | null; held: boolean } {
-  const { basis, article, research, researchMode } = input;
-  if (!basis) return { assessment: null, held: false };
+  const { article, research, researchMode, kept } = input;
+  if (!input.basis) return { assessment: null, held: false };
+  const { links } = input.basis;
+  const basis: AssessmentBasis = kept?.links.length ? { ...input.basis, links: { ...links, allowedUrls: [...new Set([...links.allowedUrls, ...kept.links])] } } : input.basis;
   let assessment: ArticleAssessment;
   try {
     assessment = assessArticle({ article, basis, research, researchMode, format: assessmentFormat(input.formatCheck) });
+    if (kept?.findings.length) assessment = { ...assessment, checks: [...assessment.checks, ...kept.findings] };
   } catch (error) {
     // A written article is never lost to a fault in its checks: it is saved and held, saying so.
     console.error("[articles] the final checks could not run", error instanceof Error ? error.name : "unknown");

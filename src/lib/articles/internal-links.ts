@@ -111,6 +111,8 @@ export type GeneratedLinkInput = {
   preferUrls?: string[];
   /** The article's language; the website's when not given. */
   language?: string | null;
+  /** The safer article writer: an online shop's product categories count as pages to link to (link-inventory.ts). */
+  shop?: boolean;
 };
 
 /** Pages with the customer's offers checked per article: usually cached, since they were read for the offers. */
@@ -192,6 +194,7 @@ export async function linkGeneratedArticle(
             subject: `${input.title} ${input.targetKeyword ?? ""}`,
             excludeUrls: articleUrl ? [articleUrl] : [],
             limit,
+            ...(input.shop ? { shop: true } : {}),
           },
           { ...options, budgetMs: remaining },
         )
@@ -339,6 +342,10 @@ export async function prepareStoredArticle(
       keeps the approval, re-hashed to the repaired text. A repair that puts
       a DIFFERENT page in (a replacement) withdraws it - an administrator
       looks again before anything with new content goes out.
+
+      The approval of its sources (research_approved_hash) goes the same way:
+      left on the old text, it held an article both had approved. After a
+      replacement it stays with the old text, which holds the new one.
     */
     const approvedAndCurrent =
       article.reviewStatus === "approved" && article.reviewApprovedHash === reviewHash(article);
@@ -355,6 +362,10 @@ export async function prepareStoredArticle(
               reviewVersion: sql`${articles.reviewVersion} + 1`,
             }
           : {};
+    const sourcesApproved =
+      article.researchReviewRequired && !substituted && article.researchApprovedHash === reviewHash(article)
+        ? { researchApprovedHash: reviewHash({ ...article, bodyHtml: result.html }) }
+        : {};
     /*
       Under the article's row lock like every edit; while a revision of it is
       being sent (lib/publishing/dispatch.ts) the repair waits for the next
@@ -369,7 +380,7 @@ export async function prepareStoredArticle(
       }
       const updated = await tx
         .update(articles)
-        .set({ bodyHtml: result.html, updatedAt: new Date(), ...review })
+        .set({ bodyHtml: result.html, updatedAt: new Date(), ...review, ...sourcesApproved })
         .where(and(eq(articles.id, articleId), eq(articles.bodyHtml, original)))
         .returning({ id: articles.id });
       if (updated.length === 0) return false;

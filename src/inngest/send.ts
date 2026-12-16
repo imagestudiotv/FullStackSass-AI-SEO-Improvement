@@ -3,6 +3,9 @@ import "server-only";
 import type { inngest } from "@/inngest/client";
 import { queueJobDurably } from "@/lib/jobs/outbox";
 
+/** For a caller that tells somebody what became of ONE job: sent, waiting, or not recorded. Never throws. */
+export { queueJobOutcome } from "@/lib/jobs/outbox";
+
 /**
  * Queues a background job that stands on its own - nothing else needs to
  * commit with it.
@@ -18,6 +21,8 @@ import { queueJobDurably } from "@/lib/jobs/outbox";
  * transaction, then delivered with deliverNow after commit.
  *
  * Returns whether the event went out immediately. Most callers ignore it.
+ * False is two different things - recorded and waiting, or not recorded at
+ * all - so a caller that tells somebody "queued" uses queueJobOutcome.
  */
 export async function queueJob(
   event: Parameters<typeof inngest.send>[0],

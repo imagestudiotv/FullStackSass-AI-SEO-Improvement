@@ -4,6 +4,7 @@ import { cleanDashes, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
 import { articlesOnDay, DAY_MS } from "@/lib/keywords/cadence";
 import type { KeywordCluster } from "@/lib/keywords/cluster";
 import { safeTitle, titleLanguage, titleVerdict, type TitleVerdict } from "@/lib/keywords/title-language";
+import { OTHER_TOPIC } from "@/lib/keywords/topic-fit";
 import { normalizeTerm } from "@/lib/keywords/variants";
 
 /**
@@ -125,6 +126,8 @@ export type TitleCheck = {
   retried: number;
   /** Titles made from the keyword instead, as none came back in the right language. */
   replaced: number;
+  /** Safer rules only (planCalendar `guarded`): topics left out, as no title could be made for them in the language. */
+  dropped?: number;
   usage: { inputTokens: number; outputTokens: number };
 };
 
@@ -517,6 +520,8 @@ export async function planCalendar(
     model?: string;
     /** Quality v2: normalised keywords for professionals, planned at most one in PROFESSIONAL_EVERY (dealSlots). */
     professional?: Set<string>;
+    /** The safer article rules (lib/articles/article-guard.ts): a bare search term is never a title, and a made-up one is checked too (finalTitles). */
+    guarded?: boolean;
   } = {},
 ): Promise<PlannedArticle[]> {
   if (!isAiConfigured()) {
@@ -670,7 +675,7 @@ export async function planCalendar(
   }
 
   const checked = await inLanguage(drafts, { language: schedule.language, brandName: schedule.brandName, model: schedule.model ?? MODELS.GENERATION });
-  if (checked.check) schedule.onTitleCheck?.(checked.check);
+  if (checked.check && !schedule.guarded) schedule.onTitleCheck?.(checked.check);
   drafts.forEach(({ keyword }, index) => {
     const key = keyword.toLowerCase();
     const title = checked.titles[index];
@@ -678,6 +683,21 @@ export async function planCalendar(
     // Two listings whose titles were both made from the keyword are one title: withAngles leaves the second out.
     if (repeated && !angles.get(key)?.includes(title)) angles.set(key, [...(angles.get(key) ?? []), title]);
   });
+
+  if (schedule.guarded) {
+    const taken = new Map<string, number>();
+    const written = slots.map((slot) => {
+      const key = slot.keyword.toLowerCase();
+      if (!repeated) return byKeyword.get(key);
+      const turn = taken.get(key) ?? 0;
+      taken.set(key, turn + 1);
+      return angles.get(key)?.[turn];
+    });
+    const final = finalTitles(slots, written, dealt.length, schedule);
+    if (checked.check) schedule.onTitleCheck?.({ ...checked.check, dropped: final.dropped });
+    const days = scheduleDates(final.kept.length, new Date(), schedule);
+    return final.kept.map(({ slot, title }, index) => planned(slot, title, days[index], intentByTerm));
+  }
 
   const dates = scheduleDates(slots.length, new Date(), schedule);
 
@@ -700,6 +720,59 @@ export async function planCalendar(
     clusterName: slot.cluster.name,
     scheduledFor: dates[index],
   }));
+}
+
+const planned = (slot: Slot, title: string, scheduledFor: Date, intentByTerm: Map<string, string>): PlannedArticle => ({
+  title,
+  targetKeyword: slot.keyword,
+  intent: intentByTerm.get(slot.keyword) ?? null,
+  clusterName: slot.cluster.name,
+  scheduledFor,
+});
+
+/**
+ * Every slot's title under the safer rules. A title the planner wrote stays:
+ * its language was checked, its second answer included. Where there is none -
+ * left out, only the search term again, or made from it because both answers
+ * were in another language - one is made from the topic's name, which is a
+ * phrase rather than a search, else from the keyword, and THAT is checked as
+ * well: "How to choose a caterer: ghid practic" is not a Romanian title. With
+ * neither in the website's language, or no language to make a headline in, the
+ * topic is left out and the plan is shorter; its keyword is there for the
+ * next one.
+ */
+export function finalTitles(
+  slots: readonly Slot[],
+  /** The checked title of each slot. */
+  written: readonly (string | undefined)[],
+  /** Slots from here on repeat a keyword for another angle: with no title of their own there is no angle. */
+  firstPass: number,
+  options: { language?: string | null; brandName?: string | null },
+): { kept: { slot: Slot; title: string }[]; dropped: number } {
+  const { language, brandName } = options;
+  const same = (a: string, b: string) => normalizeTerm(a) === normalizeTerm(b);
+  const foreign = (text: string) => ["likely", "sure"].includes(titleVerdict(text, language, { brandName }));
+  const own = slots.map((slot, index) => {
+    const title = written[index];
+    return title && !same(title, slot.keyword) && !same(title, safeTitle(slot.keyword, language)) ? title : null;
+  });
+  const used = new Set(own.flatMap((title) => (title ? [normalizeTerm(title)] : [])));
+  let dropped = 0;
+  const kept = slots.flatMap((slot, index) => {
+    const title = own[index];
+    if (title) return [{ slot, title }];
+    if (index >= firstPass) return [];
+    const { name } = slot.cluster;
+    const candidates = [...(name === OTHER_TOPIC || same(name, slot.keyword) ? [] : [name]), slot.keyword];
+    const made = candidates.filter((text) => !foreign(text)).map((text) => safeTitle(text, language)).find((text) => !used.has(normalizeTerm(text)) && !same(text, slot.keyword));
+    if (!made) {
+      dropped += 1;
+      return [];
+    }
+    used.add(normalizeTerm(made));
+    return [{ slot, title: made }];
+  });
+  return { kept, dropped };
 }
 
 /** The title of an article the planner named none for: its keyword, unless that is itself in another language. */

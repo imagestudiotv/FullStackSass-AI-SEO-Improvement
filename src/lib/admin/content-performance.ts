@@ -37,9 +37,9 @@ export type ContentTaskUsage = {
 };
 
 /** Administrator-only, read-only reporting. No provider calls, prompts or source excerpts. */
-export async function getContentPerformance(now = new Date()) {
+export async function getContentPerformance(now = new Date(), days = 30) {
   await requireAdmin();
-  const since = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+  const since = new Date(now.getTime() - days * 24 * 60 * 60 * 1000);
   // Legacy article requests recorded purpose but not task. Preserve that
   // purpose instead of incorrectly presenting every legacy call as a search.
   const task = sql<string>`coalesce(${usageEvents.metadata}->>'task', substring(${usageEvents.metadata}->>'purpose' from 9))`;

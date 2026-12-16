@@ -117,6 +117,8 @@ export async function refreshArticle(
     websiteId: site.id,
     articleId,
     status: "generating",
+    // The same article brought up to date, never one written from zero (lib/articles/rewrite-keep.ts).
+    operation: "refresh",
   });
   if (!queued.ok) return { ok: false, error: queued.error };
 

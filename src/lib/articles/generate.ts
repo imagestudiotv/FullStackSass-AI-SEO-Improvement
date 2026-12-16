@@ -30,6 +30,7 @@ import {
   withoutBasisLabels,
 } from "./guarded-prompts";
 import { voiceRule } from "./voice-plan";
+import { rewriteInstruction, type RewriteContext } from "./rewrite-keep";
 import { load } from "cheerio";
 
 /**
@@ -196,6 +197,8 @@ export type ArticleBrief = {
   offers?: VerifiedOffer[];
   /** One grammatical person for the whole article (lib/articles/voice-plan.ts). Only when guarded. */
   voice?: VoicePlan;
+  /** The article this run refreshes or rewrites (lib/articles/rewrite-context.ts). Only when guarded; absent or null: a new article. */
+  rewrite?: RewriteContext | null;
 };
 
 export type ArticleOutline = {
@@ -411,6 +414,8 @@ function guardedContext(brief: ArticleBrief, options: { sitePages?: boolean }): 
     offersInstruction(brief.offers, { links: options.sitePages === true && (brief.internalLinkTarget ?? 0) > 0 }),
     businessInstruction(brief),
     otherSellersRule(brief),
+    // The body writer is the one given the site's pages.
+    brief.rewrite ? rewriteInstruction(brief.rewrite, options.sitePages ? "body" : "outline") : null,
     brief.research?.status === "ready"
       ? dataBlock("website_page", JSON.stringify(writingEvidence(brief.research)))
       : null,

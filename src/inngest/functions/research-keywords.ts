@@ -52,6 +52,8 @@ import {
 import { checkLimit, PRICING, track, UNLIMITED } from "@/lib/usage";
 import { trackTitleRetry } from "@/lib/keywords/title-retry-cost";
 import { notify } from "@/lib/notifications/create";
+import { FIRST_PLAN_ATTEMPTS, researchRuns } from "@/lib/keywords/first-plan";
+import { searchMarket } from "@/lib/keywords/search-market";
 import { coveredTopics } from "@/lib/sites/covered";
 import { withoutCovered } from "@/lib/sites/covered-match";
 import { inventoryDue, refreshSiteInventory } from "@/lib/sites/inventory";
@@ -67,6 +69,9 @@ import { inventoryDue, refreshSiteInventory } from "@/lib/sites/inventory";
  * carry no volume or difficulty. That keeps the feature demonstrable before the
  * account exists and degrades to real metrics the moment it does.
  */
+
+/** The run's error when there is nothing to research from: onFailure tells the customer what to fill in. */
+const NO_SEEDS = "No keyword seeds: this website has no profile yet, so website analysis must succeed first.";
 
 /**
  * The run's error when no keyword could be checked (safer article rules) and
@@ -127,8 +132,18 @@ export const researchKeywords = inngest.createFunction(
        * Without this the status quietly returns to "ready" and the customer is
        * left believing research ran, with no keywords and no explanation.
        */
-      // A first plan RepGet started by itself is tried again by itself (first-plan.ts): nothing for the customer to do.
-      if (event.data.event.data.trigger === "first") return;
+      /*
+        A first plan RepGet started by itself is tried again by itself
+        (first-plan.ts): nothing for the customer to do, until the last try.
+        Then nothing more happens by itself, and they are told once; the
+        team is told by first-plan-alert.ts.
+      */
+      if (event.data.event.data.trigger === "first") {
+        if ((await researchRuns(websiteId)).spent < FIRST_PLAN_ATTEMPTS) return;
+        const reason = error.message.includes(TOPICS_NOT_CHECKED) ? "notChecked" : error.message.includes(NO_SEEDS) ? "thinProfile" : "failed";
+        await notifyNoTopics(event.data.event.data.organizationId as string, websiteId, reason, { once: true });
+        return;
+      }
       if (error.message.includes(TOPICS_NOT_CHECKED)) {
         await notifyNoTopics(event.data.event.data.organizationId as string, websiteId, "notChecked");
         return;
@@ -381,7 +396,7 @@ export const researchKeywords = inngest.createFunction(
         .set({ status: "failed", updatedAt: new Date() })
         .where(eq(websites.id, websiteId));
       throw new NonRetriableError(
-        "No keyword seeds: this website has no profile yet, so website analysis must succeed first.",
+        NO_SEEDS,
       );
     }
 
@@ -437,12 +452,30 @@ export const researchKeywords = inngest.createFunction(
 
       /*
         A pair DataForSEO actually has data for. The website's own pair is
-        used when it can be; see labsMarket for why it sometimes cannot.
+        used when it can be; see labsMarket for why it sometimes cannot. On
+        the safer rules the market read on the site fills what the profile
+        leaves open, another country's figures are recorded as such, and
+        with none in the website's language none are asked for.
       */
-      const market = labsMarket(
-        profiled.country || "United States",
-        profiled.language || "English",
-      );
+      const own = strict ? searchMarket(profiled, (await businessFactsFor(websiteId)).market) : null;
+      if (strict && own?.substituteFor) await note("market_substitute", "warning", "keywords", { issue: own.substituteFor, substitute: own.location });
+      if (strict && !own) {
+        await note("market_without_data", "warning", "keywords", { seeds: seeds.length });
+        return {
+          configured: false,
+          rows: seeds.map((seed) => ({
+            term: seed.term,
+            volume: null,
+            difficulty: null,
+            cpc: null,
+            intent: seed.intent as SearchIntent,
+            source: "ai_seed",
+          })) satisfies KeywordMetrics[],
+        };
+      }
+      const market = own
+        ? { location: own.location, language: own.language, fallback: own.substituteFor ? `${own.substituteFor}; using ${own.location}` : null }
+        : labsMarket(profiled.country || "United States", profiled.language || "English");
       const { location, language } = market;
       if (market.fallback) {
         logger.warn(
@@ -1234,14 +1267,20 @@ export const researchKeywords = inngest.createFunction(
         site whose blog already has an article on each. No plan at all was the
         answer, and a website that never got its first article. Only what
         RepGet itself wrote is then left out; the planner still sees the
-        site's own titles and takes another angle.
+        site's own titles and takes another angle. Not on the safer rules:
+        a covered topic does not come back, and the plan there is stays.
       */
-      if (fresh.clusters.length === 0 && plannable.length > 0) {
+      if (!strict && fresh.clusters.length === 0 && plannable.length > 0) {
         fresh = withoutCovered(plannable, { ...covered, siteTitles: [] });
         logger.warn({ step: "plan-calendar", websiteId, clusters: plannable.length, replanned: fresh.clusters.length }, "The site's own articles cover every keyword - planning other angles on them");
       }
       if (fresh.dropped.length > 0) {
         logger.info({ step: "plan-calendar", websiteId, covered: fresh.dropped.length, examples: fresh.dropped.slice(0, 5) }, "Keywords the site already covers were left out of the plan");
+      }
+      // Nothing to ask the planner, and no call to record.
+      if (strict && fresh.clusters.length === 0) {
+        await note("all_topics_covered", "warning", "plan", { covered: fresh.dropped.length });
+        return [];
       }
 
       // The website's first articles lead with what it sells; everything after them is dealt as before.
@@ -1278,6 +1317,7 @@ export const researchKeywords = inngest.createFunction(
           brandName: profiled.brandName,
           onTitleCheck: (check) => titleChecks.push(check),
           model: plannerModel,
+          ...(strict ? { guarded: true } : {}),
           ...(professional.length > 0 ? { professional: new Set(professional) } : {}),
         }),
       );
@@ -1371,8 +1411,8 @@ export const researchKeywords = inngest.createFunction(
     });
 
     await step.run("notify-ready", async () => {
-      // Safer rules: an empty plan is not "ready". Used-up articles are said below, as always.
-      if (strict && saved.saved === 0 && !saved.usedUp) {
+      // An empty plan is not "ready". Used-up articles are said below.
+      if (saved.saved === 0 && !saved.usedUp) {
         await notifyNoTopics(organizationId, websiteId, "nothingNew", { once: trigger === "first" });
         return;
       }
@@ -1386,7 +1426,7 @@ export const researchKeywords = inngest.createFunction(
           blue, about research the customer never asked for.
         */
         title:
-          trigger === "renewal"
+          trigger === "renewal" && saved.saved > 0
             ? "Your content plan for the new month is ready"
             : "Your search terms are ready",
         body: saved.usedUp

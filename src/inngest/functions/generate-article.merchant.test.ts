@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { and, eq } from "drizzle-orm";
-import { articles, businessFacts, competitors, integrations, pages, platformControls, websites } from "@/lib/db/schema";
+import { articles, articleVersions, businessFacts, competitors, integrations, pages, platformControls, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedCalendarItem, seedWebsite } from "@/test/fixtures";
 
@@ -47,7 +47,7 @@ vi.mock("@/lib/articles/blocks/banner-context", async (original) => {
 });
 vi.mock("@/lib/images/generate", async (original) => ({ ...(await original<object>()), isImageGenerationConfigured: () => false }));
 vi.mock("@/lib/notifications/create", async (original) => ({ ...(await original<object>()), notify: calls.notify, recordNotification: vi.fn() }));
-import { generateArticle, queueArticleForCalendarItem } from "./generate-article";
+import { generateArticle, queueArticleForCalendarItem, requeueArticle } from "./generate-article";
 import { assessmentVerdict, readAssessment } from "@/lib/articles/guard-types";
 import { checkReleasable, reviewHash } from "@/lib/articles/review";
 
@@ -120,22 +120,31 @@ async function setup() {
   const queued = await queueArticleForCalendarItem(f.websiteId, item);
   if (!queued.ok) throw new Error(queued.error);
   await test.db.update(articles).set({ title: "Cum alegi un platou pentru 6 persoane", targetKeyword: "platou 6 persoane" }).where(eq(articles.id, queued.articleId));
-  const data = queue.send.mock.calls.at(-1)![0].data;
-  const done = new Map<string, unknown>();
-  const step = { run: async (id: string, fn: () => Promise<unknown>) => {
-    if (done.has(id)) return done.get(id);
-    const value = JSON.parse(JSON.stringify((await fn()) ?? null)); done.set(id, value); return value;
-  } };
-  const run = () => (generateArticle as unknown as { handler: (context: unknown) => Promise<unknown> }).handler({
-    event: { data, id: "test-run" }, step, logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
-  });
+  /** The job just queued; run again, it is the same run replayed. */
+  const job = () => {
+    const data = queue.send.mock.calls.at(-1)![0].data;
+    const done = new Map<string, unknown>();
+    const step = { run: async (id: string, fn: () => Promise<unknown>) => {
+      if (done.has(id)) return done.get(id);
+      const value = JSON.parse(JSON.stringify((await fn()) ?? null)); done.set(id, value); return value;
+    } };
+    return () => (generateArticle as unknown as { handler: (context: unknown) => Promise<unknown> }).handler({
+      event: { data, id: "test-run" }, step, logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+    });
+  };
+  const run = job();
+  const rewrite = async () => {
+    const again = await requeueArticle({ websiteId: f.websiteId, articleId: queued.articleId, status: "queued", operation: "rewrite" });
+    if (!again.ok) throw new Error(again.error);
+    return job();
+  };
   const saved = async () => {
     const [row] = await test.db.select().from(articles).where(and(eq(articles.id, queued.articleId), eq(articles.websiteId, f.websiteId)));
     const assessment = readAssessment(row.assessment);
     return { row, assessment, verdict: assessmentVerdict(assessment, reviewHash(row)), open: (assessment?.checks ?? []).filter((check) => !["pass", "not_applicable"].includes(check.status)) };
   };
   const sent = () => queue.send.mock.calls.flatMap((call) => call[0]).filter((event: { name: string }) => event.name === "article/publish.requested");
-  return { ...f, run, saved, sent };
+  return { ...f, articleId: queued.articleId, run, rewrite, saved, sent };
 }
 
 describe("an article of a shop whose competitor sells the same", () => {
@@ -217,6 +226,48 @@ describe("an article of a shop whose competitor sells the same", () => {
     } finally {
       SITE["/produse/platouri"] = html;
     }
+  });
+
+  describe("rewritten", () => {
+    const NEW_TEXT = OWN.replace("Începe cu numărul de invitați", "Pornește de la numărul de invitați");
+    const PICTURE = '<figure><img src="https://images.example/platou.webp" alt="Platou cu gustări" width="1200" height="800"></figure>';
+
+    it("keeps its address and its picture, and the writer reads the current text", async () => {
+      const f = await setup();
+      await f.run();
+      const before = (await f.saved()).row;
+      await test.db.update(articles).set({ bodyHtml: before.bodyHtml!.replace("</h2>", `</h2>${PICTURE}`) }).where(eq(articles.id, f.articleId));
+      calls.body.mockResolvedValue({ bodyHtml: NEW_TEXT, metaDescription: "Alt rezumat pentru platouri.", slug: "alta-adresa", wordCount: 60 });
+      const again = await f.rewrite();
+      await again();
+      const { row } = await f.saved();
+      expect(calls.body.mock.calls.at(-1)![0].rewrite).toMatchObject({ mode: "rewrite", text: expect.stringContaining("numărul de invitați") });
+      expect(row.bodyHtml).toContain("Pornește de la numărul");
+      expect(row.bodyHtml).toContain("https://images.example/platou.webp");
+      expect(row.slug).toBe(before.slug);
+    });
+
+    it("leaves a text somebody edited meanwhile, gives nothing up for it, and says so", async () => {
+      const f = await setup();
+      await f.run();
+      const again = await f.rewrite();
+      const theirs = `${(await f.saved()).row.bodyHtml}<p>Scris de noi.</p>`;
+      calls.body.mockImplementation(async () => {
+        await test.db.update(articles).set({ bodyHtml: theirs }).where(eq(articles.id, f.articleId));
+        return { bodyHtml: NEW_TEXT, metaDescription: "Alt rezumat.", slug: "alta-adresa", wordCount: 60 };
+      });
+      calls.notify.mockClear();
+      const sentBefore = f.sent().length;
+      await again();
+      await again();
+      const { row } = await f.saved();
+      expect(row.bodyHtml).toBe(theirs);
+      expect(row.status).toBe("draft");
+      expect(calls.notify).toHaveBeenCalledTimes(1);
+      expect(f.sent()).toHaveLength(sentBefore);
+      const versions = await test.db.select().from(articleVersions).where(eq(articleVersions.articleId, f.articleId));
+      expect(versions.filter((version) => version.generationRun?.endsWith(":kept"))).toHaveLength(1);
+    });
   });
 
   it("is written and sent as before for a website that is not on the switch", async () => {

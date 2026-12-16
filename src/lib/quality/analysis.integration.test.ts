@@ -1,8 +1,8 @@
 import { and, eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { brandVoice, businessFacts, businessSheets, competitors, usageEvents, websites } from "@/lib/db/schema";
-import type { PageSnapshot } from "@/lib/websites/crawl";
+import { brandVoice, businessFacts, businessSheets, competitors, pipelineEvents, platformControls, usageEvents, websites } from "@/lib/db/schema";
+import { CrawlError, type PageSnapshot } from "@/lib/websites/crawl";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -28,6 +28,8 @@ const fakes = vi.hoisted(() => ({
   fetch: vi.fn(),
 }));
 vi.mock("@/lib/websites/crawl", async (importOriginal) => ({ ...(await importOriginal<object>()), fetchHomepage: fakes.fetchHomepage }));
+// The public addresses asked after a refusal (lib/websites/public-read.ts): no network here either.
+vi.mock("@/lib/websites/fetch-page", () => ({ fetchPage: vi.fn(async () => Promise.reject(new Error("no network in tests"))) }));
 vi.mock("@/lib/ai/client", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   isAiConfigured: () => true,
@@ -308,5 +310,37 @@ describe("analyze-website with quality v2 ON", () => {
     const after = await stored(websiteId);
     expect(after.facts.filter((f) => f.origin === "site")).toHaveLength(2);
     expect(after.facts.filter((f) => f.origin === "customer").map((f) => f.text)).toEqual(["Typed by the owner"]);
+  });
+});
+
+describe("what the analysis says about its reading, and whose settings win", () => {
+  const typed = { industry: "party platters", country: "Romania", services: ["Platters for parties"] };
+  const events = async (websiteId: string) =>
+    (await test.db.select().from(pipelineEvents).where(eq(pipelineEvents.websiteId, websiteId))).map((event) => [event.code, event.detail] as const);
+
+  it("records why a site was not read, and says 'failed' only when no other try is coming", async () => {
+    for (const [status, reason, after] of [[503, "server_error", "crawling"], [403, "blocked", "failed"]] as const) {
+      const { websiteId, orgId } = await seedWebsite(test);
+      fakes.fetchHomepage.mockRejectedValue(new CrawlError("no", "http_error", status));
+      await expect(runAnalysis(websiteId, orgId)).rejects.toThrow();
+      expect((await stored(websiteId)).site.status).toBe(after);
+      expect(await events(websiteId)).toEqual([["site_not_read", { reason, status }]]);
+    }
+  });
+
+  it("keeps what the owner typed when the safer writer is on, and replaces it as before when it is off", async () => {
+    for (const on of [false, true]) {
+      const { websiteId, orgId } = await seedWebsite(test);
+      await test.db.update(websites).set(typed).where(eq(websites.id, websiteId));
+      if (on) await test.db.insert(platformControls).values([{ key: "article_guard:chosen", enabled: true }, { key: `article_guard:site:${websiteId}`, enabled: true }]);
+      const { steps } = await runAnalysis(websiteId, orgId);
+      expect(steps).toEqual(TODAY_STEPS);
+      const { site } = await stored(websiteId);
+      expect({ industry: site.industry, country: site.country, services: site.services }).toEqual(
+        on ? typed : { industry: HAIKU_PROFILE.industry, country: HAIKU_PROFILE.country, services: HAIKU_PROFILE.services },
+      );
+      // What the owner left empty is still filled in.
+      expect(site.description).toBe(HAIKU_PROFILE.description);
+    }
   });
 });

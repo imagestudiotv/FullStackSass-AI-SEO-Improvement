@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
 
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { articles, calendarItems, freePlanAccounts, user } from "@/lib/db/schema";
+import { articles, calendarItems, freePlanAccounts, subscriptions, user } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -27,8 +28,14 @@ vi.mock("@/inngest/client", () => ({
 
 import { getAttention } from "@/lib/admin/dashboard";
 import { getReviewArticle, getReviewQueue, nextArticleToReview } from "@/lib/admin/network";
-import { approverLabel, dueMarker, ordinal, sequenceLabel, websitePlanLabel } from "@/lib/admin/review-facts";
+import { ageLabel, approverLabel, dueMarker, ordinal, sequenceLabel, trialMarker, waitingReason, websitePlanLabel } from "@/lib/admin/review-facts";
 import { AUTO_RELEASE_ACTOR } from "@/lib/articles/first-article-release";
+import { MANDATORY_COMPONENTS, type CheckStatus } from "@/lib/articles/guard-types";
+import { reviewHash } from "@/lib/articles/review";
+
+/** One result for every mandatory check: the given ones first, then passes. */
+const checks = (...first: CheckStatus[]) =>
+  MANDATORY_COMPONENTS.map((component, i) => ({ component, status: first[i] ?? "pass", code: "c", field: null, detail: "d", excerpt: null }));
 
 describe("the facts, in words", () => {
   it("counts articles in English ordinals", () => {
@@ -61,6 +68,27 @@ describe("the facts, in words", () => {
     expect(dueMarker(new Date("2026-12-12T10:20:00Z"), now)).toBe("due now");
     expect(dueMarker(new Date("2026-12-12T06:00:00Z"), now)).toBe("overdue 4h");
     expect(dueMarker(null, now)).toBeNull();
+  });
+
+  it("says how old an article is, and when a trial is about to end", () => {
+    const now = new Date("2026-12-12T10:00:00Z");
+    const at = (hours: number) => new Date(now.getTime() + hours * 3600_000);
+    expect([-0.5, -5.5, -24, -300].map((hours) => ageLabel(at(hours), now))).toEqual(["new", "5h old", "1 day old", "12 days old"]);
+    expect([-1, 0.5, 20.5, 49].map((hours) => trialMarker(at(hours), now))).toEqual([null, "trial ends now", "trial ends in 20h", null]);
+    expect(trialMarker(null, now)).toBeNull();
+  });
+
+  it("says why an article with automatic checks waits; nothing about one without them", () => {
+    const reason = (stored: unknown, checksCurrent = true) => waitingReason({ assessed: true, checks: stored, checksCurrent })?.label;
+    expect(waitingReason({ assessed: false, checks: null, checksCurrent: false })).toBeNull();
+    expect(reason(checks("block", "block", "warning"))).toBe("2 serious findings, 1 to check");
+    expect(reason(checks("block"))).toBe("1 serious finding");
+    expect(reason(checks("warning", "unavailable"))).toBe("2 points to check");
+    // A mandatory check with no result is not a pass.
+    expect(reason(checks().slice(1))).toBe("1 point to check");
+    expect(reason(checks())).toBe("Checks passed");
+    expect(reason(checks(), false)).toBe("Changed since the checks");
+    expect(reason({ not: "a list" })).toBe("Checks unreadable");
   });
 });
 
@@ -135,6 +163,42 @@ describe("the review queue, soonest delivery first", () => {
     const listed = (await getReviewQueue()).articles.filter((row) => !row.approvedCurrent);
     expect(listed[0].id).toBe(first.id);
     expect(await nextArticleToReview(randomUUID())).toBe(listed[0].id);
+  });
+
+  it("puts the articles of a trial about to end before all others, the soonest end on top, and Approve & next follows", async () => {
+    const trial = async (endsInHours: number) => {
+      const { websiteId } = await seedWebsite(test, { status: "trialing" });
+      await test.db.update(subscriptions).set({ currentPeriodEnd: new Date(Date.now() + endsInHours * HOUR) }).where(eq(subscriptions.websiteId, websiteId));
+      return waiting(websiteId, 40);
+    };
+    const { websiteId } = await seedWebsite(test);
+    const overdue = await waiting(websiteId, -2);
+    const farTrial = await trial(70);
+    const nearTrial = await trial(30.5);
+    const endingTrial = await trial(5.5);
+
+    const listed = (await getReviewQueue()).articles;
+    expect(listed.map((row) => row.id)).toEqual([endingTrial.id, nearTrial.id, overdue.id, farTrial.id]);
+    expect(listed.map((row) => row.trial)).toEqual(["trial ends in 5h", "trial ends in 30h", null, null]);
+    expect(listed.every((row) => row.waiting === null && row.age === "new")).toBe(true);
+    expect(await nextArticleToReview(endingTrial.id)).toBe(nearTrial.id);
+    expect(await nextArticleToReview(nearTrial.id)).toBe(endingTrial.id);
+  });
+
+  it("lists a waiting rewrite of a live post when it has automatic checks, and says why it waits", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const live = { status: "published", publishedUrl: "https://shop.example/platters" };
+    await waiting(websiteId, null, { ...live, title: "Without checks" });
+    const rewrite = await waiting(websiteId, null, { ...live, title: "With checks" });
+    const save = (revision: string) => test.db.update(articles).set({ assessment: { revision, checks: checks("block") } }).where(eq(articles.id, rewrite.id));
+
+    await save(reviewHash(rewrite));
+    const [only, ...others] = (await getReviewQueue()).articles;
+    expect(others).toEqual([]);
+    expect(only).toMatchObject({ id: rewrite.id, waiting: { label: "1 serious finding" } });
+
+    await save("an earlier text");
+    expect((await getReviewQueue()).articles[0].waiting?.label).toBe("Changed since the checks");
   });
 
   it("answers null when nothing else is waiting", async () => {

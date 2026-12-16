@@ -5,8 +5,8 @@ import { revalidatePath } from "next/cache";
 
 import { requireAdmin } from "@/lib/admin/guard";
 import { approvedCurrentSql, approvedWaitingSql, waitingForReviewSql } from "@/lib/admin/review-queue-sql";
-import { approverLabel, dueMarker, sequenceLabel, websitePlanLabel } from "@/lib/admin/review-facts";
-import { reviewFactColumns } from "@/lib/admin/review-facts-sql";
+import { approverLabel, dueMarker, queueFacts, sequenceLabel, websitePlanLabel, type QueueFacts } from "@/lib/admin/review-facts";
+import { queueFactColumns, reviewFactColumns, trialDeadlineSql } from "@/lib/admin/review-facts-sql";
 import { AUTO_RELEASE_ACTOR } from "@/lib/articles/first-article-release";
 import { checksView } from "@/lib/articles/approval-policy";
 import { hasLinkablePhrase, linksTo, siteScope, type LinkVerdict } from "@/lib/articles/link-guard";
@@ -128,7 +128,7 @@ async function hostedCounts(websiteIds: string[]): Promise<Map<string, HostUsage
   return out;
 }
 
-export type QueueArticle = {
+export type QueueArticle = QueueFacts & {
   id: string;
   title: string;
   websiteId: string;
@@ -195,9 +195,13 @@ const firstArticleSql = sql<boolean>`${articles.publishedUrl} is null and not ex
  * next is the one to review next. An article with no planned moment is due
  * from when it was written, so a first article (written to go out at once)
  * is at the top; a first article breaks a tie.
+ *
+ * Before all of them, the articles of a free trial about to end (16 Dec 2026):
+ * a trial that ends before the customer sees an article is a lost customer.
  */
 function reviewQueueOrder() {
   return [
+    asc(trialDeadlineSql),
     asc(sql`coalesce(${calendarItems.scheduledFor}, ${articles.createdAt})`),
     desc(firstArticleSql),
     asc(articles.createdAt),
@@ -262,6 +266,7 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
     researchHeld: sql<boolean>`${articles.researchReviewRequired} and ${articles.researchApprovedHash} is distinct from ${reviewHashSql}`,
     // Which of its website's articles it is, how many are published, and the website's plan (client, 2026-12-12).
     ...reviewFactColumns(),
+    ...queueFactColumns(),
     createdAt: articles.createdAt,
   };
   const listed = (where: SQL | undefined) =>
@@ -349,6 +354,7 @@ export async function getReviewQueue(options: { page?: number; websiteId?: strin
         sequenceLabel: sequenceLabel(Number(row.sequence), Number(row.sitePublished)),
         planLabel: websitePlanLabel({ subscriptionStatus: row.subscriptionStatus, planName: row.planName, onFree: Boolean(row.onFree) }),
         dueMarker: row.reviewStatus === "approved" && row.approvedCurrent ? null : dueMarker(row.dueAt ?? row.createdAt),
+        ...queueFacts(row),
       })),
     pending: {
       total: sum(waitingBySite),

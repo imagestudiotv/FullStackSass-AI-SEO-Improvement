@@ -46,6 +46,46 @@ export class CrawlError extends Error {
   }
 }
 
+/**
+ * Why a website could not be read, or gave nothing to read: the fixed words
+ * kept with the analysis (pipeline events, stage "analysis") and explained to
+ * the customer (lib/i18n/dec17-articles-reading.ts). Each one needs something
+ * else: a security setting, a password, another try later, a real page.
+ */
+export const READ_PROBLEMS = ["blocked", "password", "not_answering", "server_error", "not_found", "not_a_page", "needs_browser", "too_little_text"] as const;
+export type ReadProblem = (typeof READ_PROBLEMS)[number];
+
+/** The reason behind a failed read. */
+export function readProblemOf(error: unknown): ReadProblem {
+  if (!(error instanceof CrawlError) || error.status === undefined) {
+    return error instanceof CrawlError && error.kind === "not_html" ? "not_a_page" : "not_answering";
+  }
+  if (error.status === 401) return "password";
+  if (error.status === 403 || error.status === 451) return "blocked";
+  if (error.status === 404 || error.status === 410) return "not_found";
+  return "server_error";
+}
+
+/** A site having a moment - no answer, a 5xx, "too many requests" - which another try may get past. Never a refusal. */
+export function isTransient(error: unknown): boolean {
+  if (!(error instanceof CrawlError)) return false;
+  if (error.status === undefined) return error.kind === "timeout" || error.kind === "unreachable";
+  return error.status >= 500 || error.status === 429;
+}
+
+/** Fewer words than this on a homepage describe no business (the same floor as public-read.ts). */
+const MIN_WORDS = 20;
+/** A page that only its scripts fill still often shows a title, a menu word or a cookie line. */
+const SHELL_WORDS = 60;
+const CHALLENGE_TITLE = /^(?:(?:just a|einen) moment|un (?:momento|instant))(?:\.\.\.|…)|^(?:attention required!|access denied|robot check|verifying you are human)/i;
+
+/** What is wrong with a page that did answer: a challenge served as a page, a page only its scripts fill, or almost no text. Null when it can be read. */
+export function snapshotProblem(page: Pick<PageSnapshot, "wordCount" | "title" | "needsScripts">): Extract<ReadProblem, "blocked" | "needs_browser" | "too_little_text"> | null {
+  if (page.wordCount < SHELL_WORDS * 2 && CHALLENGE_TITLE.test(page.title?.trim() ?? "")) return "blocked";
+  if (page.needsScripts) return "needs_browser";
+  return page.wordCount < MIN_WORDS ? "too_little_text" : null;
+}
+
 export type PageSnapshot = {
   /** URL after redirects — the site's real address. */
   finalUrl: string;
@@ -111,6 +151,8 @@ export type PageSnapshot = {
    * Absent for the page itself.
    */
   readFrom?: "wordpress-api" | "feed";
+  /** The page has almost no text of its own: its scripts write it in a browser, and RepGet runs none. Absent otherwise. */
+  needsScripts?: true;
   /**
    * Structured data, phone, address, map and viewport facts for the
    * interactive audit (lib/audit/interactive/page-signals.ts), read before
@@ -157,7 +199,8 @@ async function fetchOnce(url: string): Promise<Response> {
       controller.signal,
     );
   } catch (error) {
-    if (error instanceof Error && error.name === "AbortError") {
+    // safeFetch has deadlines of its own, which end the request under other names.
+    if (error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError" || /^timed out/i.test(error.message))) {
       throw new CrawlError(`Timed out after ${FETCH_TIMEOUT_MS}ms`, "timeout");
     }
     throw new CrawlError(
@@ -367,6 +410,11 @@ export async function fetchHomepage(
   // JSON-LD lives in <script>: read before the strip below (never throws).
   const auditSignals = extractAuditSignals($);
 
+  // An empty mount point or a "please enable JavaScript" note, read before the strip: see needsScripts.
+  const scriptBuilt =
+    $("script").length > 0 &&
+    ($("#root, #app, #__next, #__nuxt, #___gatsby, app-root, [ng-app], [data-reactroot]").length > 0 || /javascript/i.test($("noscript").text()));
+
   // Script, style and template content is markup noise, never page copy.
   $("script, style, noscript, template, svg").remove();
 
@@ -446,6 +494,7 @@ export async function fetchHomepage(
   });
 
   const text = $("body").text().replace(/\s+/g, " ").trim();
+  const wordCount = text ? text.split(/\s+/).length : 0;
 
   const images: { src: string; alt: string | null }[] = [];
   $("img").each((_, element) => {
@@ -478,7 +527,7 @@ export async function fetchHomepage(
     text: text.slice(0, MAX_TEXT_CHARS),
     internalLinks: [...internal],
     externalHosts: [...external],
-    wordCount: text ? text.split(/\s+/).length : 0,
+    wordCount,
     internalUrls: [...internalAbsolute],
     images,
     platformSignals,
@@ -494,5 +543,6 @@ export async function fetchHomepage(
     noindex: robots.includes("noindex"),
     htmlBytes: html.length,
     auditSignals,
+    ...(scriptBuilt && wordCount < SHELL_WORDS ? { needsScripts: true as const } : {}),
   };
 }

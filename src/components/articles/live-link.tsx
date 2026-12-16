@@ -1,5 +1,6 @@
 import { and, desc, eq, sql } from "drizzle-orm";
 
+import { takenOfflineSql } from "@/lib/articles/review";
 import { db } from "@/lib/db";
 import { articleIndexing, articles } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
@@ -45,6 +46,7 @@ export async function ArticleLiveLink({
       status: articles.status,
       firstLiveAt: articles.firstLiveAt,
       publishedUrl: articles.publishedUrl,
+      takenOffline: takenOfflineSql,
       hasBody: sql<boolean>`${articles.bodyHtml} is not null`,
     })
     .from(articles)
@@ -53,7 +55,8 @@ export async function ArticleLiveLink({
   if (!row || !row.hasBody || !LIVE_CHECK_STATUSES.includes(row.status)) return null;
 
   let found: { url: string; sendsToGoogle: boolean } | null = null;
-  if (row.firstLiveAt) {
+  // Taken offline by a later delivery: not live, so the link may be pasted again.
+  if (row.firstLiveAt && !row.takenOffline) {
     const recent = now.getTime() - row.firstLiveAt.getTime() < FOUND_SHOWN_MS;
     const [latest] = await db
       .select({ status: articleIndexing.status })

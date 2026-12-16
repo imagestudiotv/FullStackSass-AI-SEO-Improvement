@@ -6,6 +6,7 @@ import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, MAX_PROMPT_OFFERS, withoutBasisLabels } from "./guarded-prompts";
 import type { ResearchBrief } from "./research-types";
+import { personPassages } from "./rewrite-keep";
 import { hostRole } from "./source-policy";
 import { writingEvidence } from "./writing-evidence";
 import { factsForCheck } from "./business-facts";
@@ -39,11 +40,12 @@ Add no links except to the page of one of ownOffers, and no web addresses in the
 /** The guarded correction's instructions and material. */
 function guardedRequest(html: string, brief: ArticleBrief, research: ResearchBrief): { system: string; content: string } {
   const { seller } = brief;
+  const own = personPassages(brief.rewrite);
   const sources = research.sources.filter((source) => !seller || hostRole(source.url, seller) !== "competitor");
   return {
     system: `${GUARDED_CORRECTION}
 ${guardedEditRules(brief)}
-${[NO_DASH_RULE, dashRuleFor(brief.language)].filter(Boolean).join("\n")}
+${[own?.rule, NO_DASH_RULE, dashRuleFor(brief.language)].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")} ${dataRule("site_data")}`,
     content: dataBlock("business_profile", JSON.stringify({
       title: brief.title, searchedFor: brief.targetKeyword, intent: brief.intent, language: brief.language, business: brief.brandName,
@@ -56,7 +58,7 @@ ${dataRule("business_profile")} ${dataRule("website_page")} ${dataRule("site_dat
       })),
     })) + "\n" + dataBlock("website_page", JSON.stringify({
       ...writingEvidence({ ...research, sources }), findings: research.quality!.issues, draft: html,
-    })),
+    })) + (own ? `\n${own.block}` : ""),
   };
 }
 

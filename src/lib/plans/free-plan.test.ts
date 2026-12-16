@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { adminAuditLog, articles, audits, creditLedger, creditSettings, freePlanAccounts, freePlanEvents, plans, subscriptions, usageEvents, websites } from "@/lib/db/schema";
+import { adminAuditLog, articles, audits, creditLedger, creditSettings, freePlanAccounts, freePlanEvents, pipelineEvents, plans, subscriptions, usageEvents, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -57,6 +57,7 @@ import { ensureMonthlyCredits } from "@/lib/backlinks/credits";
 import { listPlans } from "@/lib/billing";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { startAudit } from "@/lib/audit/actions";
+import { budgetFor, optionalWorkAllowed, websiteCostBreakdown } from "@/lib/articles/article-budget-server";
 import { freePerDayFor } from "@/lib/chat/quota";
 import { setFreeFlowEnabled } from "@/lib/admin/free-plan";
 import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
@@ -70,6 +71,7 @@ import {
   FREE_PLAN_LOCKED,
   FREE_PLAN_PAUSED,
   FREE_PLAN_PAUSED_TODAY,
+  freePauseNotice,
   freePlanCounter,
   freePlanDisplay,
   freePlanMessage,
@@ -262,6 +264,51 @@ describe("what Free may spend on", () => {
     expect(await runGeoCheck(site.websiteId)).toEqual({ ok: true, data: null });
     // The second press this month is refused by the slot even before any result is written.
     expect((await runGeoCheck(site.websiteId)).ok).toBe(false);
+  });
+});
+
+describe("what is left of the budget, for an article being written", () => {
+  const now = new Date(Date.UTC(2031, 2, 10, 22, 0));
+  async function spent(usd: number) {
+    const site = await unpaidSite();
+    await startFree(site);
+    await test.db.insert(usageEvents).values({ organizationId: site.orgId, websiteId: site.websiteId, kind: "llm", costUsd: usd.toFixed(6), createdAt: now, metadata: { purpose: "article_body", articleId: "gone", costBasis: "usage_estimate" } });
+    return site;
+  }
+
+  it("is the smaller of the month's and the day's, with when that one starts again", async () => {
+    vi.stubEnv("FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS", "300");
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "2500");
+    const { websiteId } = await spent(2.8);
+    expect(await budgetFor(websiteId, now)).toEqual({ limited: true, leftUsd: 0.2, limit: "monthly_cap", resetsAt: new Date(Date.UTC(2031, 3, 1)) });
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "290");
+    expect(await budgetFor(websiteId, now)).toEqual({ limited: true, leftUsd: 0.1, limit: "daily_budget", resetsAt: new Date(Date.UTC(2031, 2, 11)) });
+    await grantFreeCapOverride(websiteId, "admin@repget.test", now);
+    expect(await budgetFor(websiteId, now)).toMatchObject({ leftUsd: FREE_CAP_OVERRIDE_EXTRA_CENTS / 100 });
+    expect((await websiteCostBreakdown(websiteId, now)).wasted).toEqual({ measuredUsd: 2.8, estimatedUsd: 0, unknownCalls: 0 });
+  });
+
+  it("leaves optional work out when it does not fit, recorded once a run; a paid website is never asked to", async () => {
+    vi.stubEnv("FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS", "300");
+    vi.stubEnv("FREE_PLAN_DAILY_AI_BUDGET_CENTS", "2500");
+    const free = await spent(2.9);
+    const paid = await seedWebsite(test, { status: "active" });
+    const [article] = await test.db.insert(articles).values({ websiteId: free.websiteId, title: "Choosing a frame" }).returning();
+    const ask = (websiteId: string, work: "body_picture" | "banner_words") => optionalWorkAllowed({ websiteId, articleId: article.id, runKey: `run-${websiteId}`, work }, now);
+    expect(await ask(free.websiteId, "body_picture")).toBe(false);
+    expect(await ask(free.websiteId, "body_picture")).toBe(false);
+    expect(await ask(free.websiteId, "banner_words")).toBe(true);
+    expect(await ask(paid.websiteId, "body_picture")).toBe(true);
+    const events = await test.db.select().from(pipelineEvents).where(eq(pipelineEvents.websiteId, free.websiteId));
+    expect(events.map(({ stage, code, detail }) => ({ stage, code, detail }))).toEqual([{ stage: "budget", code: "optional_work_skipped", detail: { work: "body_picture", leftCents: 10, limit: "monthly_cap" } }]);
+  });
+
+  it("tells the customer which limit stopped an article and from which day to try again", () => {
+    const later = new Date(Date.UTC(2031, 3, 1));
+    expect(freePauseNotice(FREE_PLAN_PAUSED, now, now)?.body).toContain("1 April 2031");
+    expect(freePauseNotice(FREE_PLAN_PAUSED_TODAY, now, now, "de")?.body).toContain("11. März 2031");
+    expect(freePauseNotice(FREE_PLAN_PAUSED, now, later)?.body).toContain("try again now");
+    expect(freePauseNotice("Provider timed out", now, now)).toBeNull();
   });
 });
 

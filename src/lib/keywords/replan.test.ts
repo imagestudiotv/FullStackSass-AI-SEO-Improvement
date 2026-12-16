@@ -1,7 +1,7 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { articles, calendarItems, clusters, freePlanAccounts, keywords, sitePosts, websites } from "@/lib/db/schema";
+import { articles, calendarItems, clusters, freePlanAccounts, keywords, pipelineEvents, sitePosts, spendReservations, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -57,6 +57,7 @@ vi.mock("@/lib/keywords/calendar", async (original) => {
 
 import { researchKeywords } from "@/inngest/functions/research-keywords";
 import { clusterKeywords } from "@/lib/keywords/cluster";
+import { researchSiteKey } from "@/lib/keywords/research-job";
 import { generateSeedKeywords } from "@/lib/keywords/seeds";
 import { articlesToPlan, keptDates, replaceUnstartedPlan } from "./replan";
 
@@ -199,6 +200,48 @@ describe("replaceUnstartedPlan", () => {
     expect((await itemsOf(websiteId)).map((item) => item.id)).toEqual([failed]);
   });
 
+  it.each([
+    ["empty", [], "empty_replacement"],
+    ["without a title, a keyword or a date", [{ ...plan(1)[0], title: " " }, { ...plan(1)[0], targetKeyword: "" }, { ...plan(1)[0], scheduledFor: "soon" }], "unusable_replacement"],
+  ])("keeps the plan there is when the new one is %s, and records it", async (_name, replacement, reason) => {
+    const { websiteId, kept, old } = await midMonthSite();
+    expect(await replaceUnstartedPlan(websiteId, replacement)).toEqual({ saved: 0, usedUp: false, reason });
+    expect((await itemsOf(websiteId)).map((item) => item.id).sort()).toEqual([...kept, ...old].sort());
+    const events = await test.db.select({ code: pipelineEvents.code, detail: pipelineEvents.detail }).from(pipelineEvents).where(eq(pipelineEvents.websiteId, websiteId));
+    expect(events).toEqual([{ code: "plan_kept", detail: { reason, planned: replacement.length, kept: old.length } }]);
+  });
+
+  it("puts a topic planned twice on the calendar once", async () => {
+    const { websiteId } = await seedWebsite(test);
+    expect(await replaceUnstartedPlan(websiteId, [...plan(2), plan(2)[0]])).toMatchObject({ saved: 2 });
+  });
+
+  it("keeps the customer's topics, with their dates and inside the allowance: with instructions, or changed while research ran", async () => {
+    const { websiteId } = await seedWebsite(test, { articleLimit: 4 });
+    await test.db.update(websites).set({ status: "researching" }).where(eq(websites.id, websiteId));
+    const start = new Date(Date.now() - 600_000);
+    await test.db.insert(spendReservations).values({ key: researchSiteKey(websiteId), operation: "research", limitValue: 1, createdAt: start });
+    const before = new Date(start.getTime() - DAY);
+    const moved = new Date(start.getTime() + 120_000);
+    const values = (title: string, extra: Partial<typeof calendarItems.$inferInsert> = {}) => ({ websiteId, title, targetKeyword: title.toLowerCase(), status: "planned", scheduledFor: new Date(Date.now() + 9 * DAY), createdAt: before, updatedAt: before, ...extra });
+    const rows = await test.db
+      .insert(calendarItems)
+      .values([
+        values("Untouched"),
+        values("Instructed", { customInstructions: "Mention our workshop" }),
+        values("New 0", { title: "Edited title", targetKeyword: "new 0", updatedAt: new Date(start.getTime() + 60_000) }),
+        // Moved together by the scheduler: one moment for all of them, not the customer.
+        values("Moved 1", { updatedAt: moved }),
+        values("Moved 2", { updatedAt: moved }),
+      ])
+      .returning();
+    expect(await replaceUnstartedPlan(websiteId, plan(4))).toEqual({ saved: 2, usedUp: false });
+    const items = await itemsOf(websiteId);
+    // "New 0" is the edited topic's keyword: not planned beside it.
+    expect(items.map((item) => item.title).sort()).toEqual(["Edited title", "Instructed", "New 1", "New 2"]);
+    expect(items.find((item) => item.title === "Edited title")?.scheduledFor).toEqual(rows[2].scheduledFor);
+  });
+
   it("trims a plan that no longer fits: an article was started after it was drawn up", async () => {
     const { websiteId } = await midMonthSite();
     // The scheduler starts one of the old plan's items between the two steps.
@@ -245,14 +288,15 @@ describe("re-planning through the research job", () => {
   });
 
   it("plans nothing new once the month is used up, and says why", async () => {
-    const { orgId, websiteId, kept } = await midMonthSite(13);
+    const { orgId, websiteId, kept, old } = await midMonthSite(13);
 
     const result = await runResearch(websiteId, orgId);
 
     expect(result.articles).toBe(0);
     // No model call to plan an empty calendar.
     expect(calendar.planCalendar).not.toHaveBeenCalled();
-    expect((await itemsOf(websiteId)).map((item) => item.id).sort()).toEqual([...kept].sort());
+    // The topics already waiting stay for the next month: there is nothing to put in their place.
+    expect((await itemsOf(websiteId)).map((item) => item.id).sort()).toEqual([...kept, ...old].sort());
     expect(notifications.notify).toHaveBeenCalledWith(
       expect.objectContaining({ body: expect.stringContaining("all been used") }),
     );

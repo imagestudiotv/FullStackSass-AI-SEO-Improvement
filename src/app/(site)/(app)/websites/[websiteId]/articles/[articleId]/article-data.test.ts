@@ -210,6 +210,25 @@ describe("loadPublishing", () => {
     expect((await load(websiteId, row)).facts).toMatchObject({ review: "pending", reviewSource: "team" });
   });
 
+  it("an article the automatic checks hold waits for the team, not for the customer, and its findings are not among the facts", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const row = await seedArticle(websiteId, { researchReviewRequired: true });
+    const assessment = {
+      version: 1, policy: "test", revision: reviewHash(row), assessedAt: "2026-12-16T10:00:00.000Z",
+      checks: [{ component: "competitors", status: "block", code: "competitor_named", field: "body", detail: "Internal finding", excerpt: "Rival Platters" }],
+      basis: {
+        topic: { title: "Party platters", targetKeyword: null, intent: null }, language: "en",
+        seller: { ownNames: [], ownHosts: ["shop.example"], industry: null, services: [], country: null, language: "en", area: null, places: [], servesWidely: false, competitors: [], allowedCompetitors: [] },
+        excludedSellers: [], offers: [], ownStatements: [], voice: { person: "we", basis: "default" },
+        links: { allowedUrls: [], internalLinkTarget: 0, sources: false },
+      },
+    };
+    await test.db.update(articles).set({ assessment }).where(eq(articles.id, row.id));
+    const loaded = await load(websiteId, row);
+    expect(loaded.facts).toMatchObject({ review: "pending", reviewSource: "team" });
+    expect(JSON.stringify(loaded)).not.toContain("Internal finding");
+  });
+
   it("history is newest first, at most ten, failures classified and never quoted", async () => {
     const { websiteId } = await seedWebsite(test);
     const row = await seedArticle(websiteId);

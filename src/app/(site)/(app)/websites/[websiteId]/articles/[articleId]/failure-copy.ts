@@ -148,6 +148,7 @@ export function actionErrorText(
     [/^Already being delivered/i, delivery?.errAlreadyDelivering ?? t.errInFlight],
     [/^Title cannot be empty/i, t.titleRequired],
     [/has not been written yet/i, t.errNotWritten],
+    [/^Publishing could not be started/i, t.savedNotPublished],
     [/^Connect somewhere to publish/i, t.errConnectFirst],
     [/no plan entry to rebuild from/i, t.rewriteNoPlan],
     [/^Article not found/i, t.errNotFound],

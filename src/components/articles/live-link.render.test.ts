@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { articleIndexing, articles } from "@/lib/db/schema";
+import { articleIndexing, articles, publicationDispatches } from "@/lib/db/schema";
 import { LIVE_LINK_COPY } from "@/lib/i18n/live-link";
 import { LIVE_LINK_ERRORS } from "@/lib/indexing/live-link-errors";
 import { LOCALES } from "@/lib/i18n/config";
@@ -51,6 +51,15 @@ describe("Paste the link on an article's page", () => {
     expect(html).toContain('placeholder="https://shop.test/your-article/"');
     expect(html).toContain("Check the link");
     expect(html).toContain('type="url"');
+  });
+
+  it("offers it again once a later delivery took the post offline", async () => {
+    const { websiteId } = await seedWebsite(test);
+    const article = await draft(websiteId, { publishedUrl: "https://shop.test/post/", firstLiveAt: new Date(Date.now() - 5 * 86_400_000) });
+    expect(await render({ websiteId, articleId: article.id })).toBe("");
+    const at = new Date();
+    await test.db.insert(publicationDispatches).values({ articleId: article.id, websiteId, channel: "plugin", trigger: "plugin", revisionHash: "h", requestedStatus: "draft", status: "sent", remoteStatus: "draft", claimedAt: at, completedAt: at });
+    expect(await render({ websiteId, articleId: article.id })).toContain("Check the link");
   });
 
   it("nothing for a viewer, an article being written or failed, or another website's article", async () => {

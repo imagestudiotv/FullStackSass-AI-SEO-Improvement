@@ -108,6 +108,22 @@ async function windows(websiteId: string) {
   return { end, recentStart, priorEnd, priorStart };
 }
 
+/** The two windows, and whether the import covers both completely and recently enough to compare them. */
+async function comparableWindows(websiteId: string, now: Date): Promise<{
+  span: NonNullable<Awaited<ReturnType<typeof windows>>> | null;
+  status: NonNullable<TrafficReport["dataStatus"]>;
+}> {
+  const span = await windows(websiteId);
+  if (!span) return { span: null, status: "none" };
+  const [coverage] = await db.select().from(searchImportCoverage)
+    .where(eq(searchImportCoverage.websiteId, websiteId)).limit(1);
+  const stale = now.getTime() - new Date(`${span.end}T00:00:00Z`).getTime() > 7 * 86400000;
+  if (!coverage || coverage.startDate > span.priorStart || coverage.endDate < span.end || stale) {
+    return { span, status: stale ? "stale" : "incomplete" };
+  }
+  return { span, status: "ready" };
+}
+
 type PageWindow = {
   clicks: number;
   impressions: number;
@@ -157,16 +173,9 @@ export async function findTrafficChanges(
   websiteId: string,
   now: Date = new Date(),
 ): Promise<TrafficReport> {
-  const span = await windows(websiteId);
-  if (!span) {
-    return { losingClicks: [], losingVisibility: [], watch: [], windowEnd: null, dataStatus: "none" };
-  }
-  const [coverage] = await db.select().from(searchImportCoverage)
-    .where(eq(searchImportCoverage.websiteId, websiteId)).limit(1);
-  const stale = now.getTime() - new Date(`${span.end}T00:00:00Z`).getTime() > 7 * 86400000;
-  if (!coverage || coverage.startDate > span.priorStart || coverage.endDate < span.end || stale) {
-    return { losingClicks: [], losingVisibility: [], watch: [], windowEnd: span.end,
-      dataStatus: stale ? "stale" : "incomplete" };
+  const { span, status } = await comparableWindows(websiteId, now);
+  if (!span || status !== "ready") {
+    return { losingClicks: [], losingVisibility: [], watch: [], windowEnd: span?.end ?? null, dataStatus: status };
   }
 
   const [recent, prior, generated] = await Promise.all([
@@ -266,6 +275,46 @@ export async function findTrafficChanges(
     windowEnd: span.end,
     dataStatus: "ready",
   };
+}
+
+/** One page's measured figures in the two windows; a higher position is a worse ranking. */
+export type PagePerformance = {
+  days: number;
+  periodEnd: string;
+  clicksBefore: number;
+  clicksAfter: number;
+  impressionsBefore: number;
+  impressionsAfter: number;
+  positionBefore: number | null;
+  positionAfter: number | null;
+};
+
+/**
+ * The same comparison for one page, for the writer that refreshes it
+ * (lib/articles/rewrite-context.ts). Null unless Google reported the page in
+ * both windows and the import covers them: figures, never a diagnosis.
+ */
+export async function pagePerformance(websiteId: string, pageUrl: string, now: Date = new Date()): Promise<PagePerformance | null> {
+  const { span, status } = await comparableWindows(websiteId, now);
+  if (!span || status !== "ready") return null;
+  const [recent, prior] = await Promise.all([
+    byPage(websiteId, span.recentStart, span.end),
+    byPage(websiteId, span.priorStart, span.priorEnd),
+  ]);
+  // Google reports the address as the site serves it: with or without the slash at the end.
+  const urls = [pageUrl, pageUrl.endsWith("/") ? pageUrl.slice(0, -1) : `${pageUrl}/`];
+  for (const url of urls) {
+    const before = prior.get(url);
+    const after = recent.get(url);
+    if (!before || !after) continue;
+    return {
+      days: WINDOW_DAYS, periodEnd: span.end,
+      clicksBefore: before.clicks, clicksAfter: after.clicks,
+      impressionsBefore: before.impressions, impressionsAfter: after.impressions,
+      positionBefore: before.position, positionAfter: after.position,
+    };
+  }
+  return null;
 }
 
 /** One day's clicks for the whole site. */

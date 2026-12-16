@@ -215,7 +215,8 @@ describe("the every-10-minutes sweep", () => {
     vi.mocked(sendEmail).mockClear();
     await job.handler(ctx);
     await job.handler(ctx);
-    const mine = vi.mocked(sendEmail).mock.calls.filter(([email]) => email.subject.startsWith("No first content plan"));
+    const [{ domain }] = await test.db.select({ domain: websites.domain }).from(websites).where(eq(websites.id, site.websiteId));
+    const mine = vi.mocked(sendEmail).mock.calls.filter(([email]) => email.subject === `No article yet: ${domain}`);
     expect(mine).toHaveLength(1);
     expect(mine[0][0].to).toBe("team@repget.test");
     const audit = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.targetId, site.websiteId));

@@ -25,7 +25,7 @@ vi.mock("@/lib/plugin/keys", async (importOriginal) => ({
 }));
 vi.mock("@/inngest/client", () => ({ inngest: { send: vi.fn(), createFunction: vi.fn() } }));
 type FakePage = { body: string } | { location: string } | { down: true };
-const web = vi.hoisted(() => ({ pages: {} as Record<string, unknown>, calls: [] as string[] }));
+const web = vi.hoisted(() => ({ pages: {} as Record<string, unknown>, calls: [] as string[], during: null as null | (() => Promise<unknown>) }));
 vi.mock("@/lib/articles/link-verify", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/articles/link-verify")>()),
   fetchWithinScope: async (url: string, scope: SiteScope) => {
@@ -33,6 +33,7 @@ vi.mock("@/lib/articles/link-verify", async (importOriginal) => ({
     for (let hop = 0; hop < 3; hop++) {
       if (!inScope(current, scope)) return { ok: false, status: "rejected", reason: "off the website" };
       web.calls.push(current);
+      await web.during?.();
       const page = web.pages[current] as FakePage | undefined;
       if (!page) return { ok: false, status: "missing", reason: "404", httpStatus: 404 };
       if ("down" in page) return { ok: false, status: "unavailable", reason: "timeout" };
@@ -56,6 +57,7 @@ beforeAll(async () => {
 beforeEach(() => {
   web.pages = {};
   web.calls = [];
+  web.during = null;
 });
 
 const ORIGIN = "https://studio.test";
@@ -171,6 +173,25 @@ describe("a live post taken back by its owner", () => {
     const { article } = await scene();
     expect(await report(article.id, { status: "trash", url: null })).toMatchObject({ recorded: "unchanged" });
     expect(web.calls).toEqual([]);
+  });
+});
+
+describe("two reports that cross", () => {
+  it("the one that began looking first is not recorded over the newer one, and is asked again", async () => {
+    const crossing: [Partial<typeof articles.$inferInsert>, { status?: string; url?: string | null }][] = [
+      [{}, {}],
+      [{ firstLiveAt: new Date() }, { status: "draft", url: null }],
+      [{ firstLiveAt: new Date() }, { url: `${ORIGIN}/stories/moved/` }],
+    ];
+    for (const [values, body] of crossing) {
+      const { article } = await scene(values);
+      const before = await read(article.id);
+      web.pages = body.url === null ? {} : { [URL_]: wpPost("40"), [`${ORIGIN}/stories/moved/`]: wpPost("40") };
+      web.during = () => test.db.update(articles).set({ updatedAt: new Date(Date.now() + 1_000) }).where(eq(articles.id, article.id));
+      expect(await report(article.id, body)).toMatchObject({ recorded: "not_confirmed" });
+      expect(await read(article.id)).toEqual(before);
+      web.during = null;
+    }
   });
 });
 

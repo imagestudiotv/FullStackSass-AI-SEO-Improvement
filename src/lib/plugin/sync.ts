@@ -1,6 +1,6 @@
 import crypto from "node:crypto";
 
-import { and, desc, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { integrationKeys, websites } from "@/lib/db/schema";
@@ -82,12 +82,19 @@ export async function recordSyncUrl(
 export type SyncOutcome =
   /** The plugin ran its check; anything due has been created. */
   | "synced"
-  /** A plugin before 1.4.0, or one that has not reported its address yet. */
+  /** No plugin ever connected with a key that still works: nothing will collect it. */
+  | "no-key"
+  /** Connected, but a plugin before 1.4.0, or one that has not reported its address yet: it checks by itself. */
   | "no-endpoint"
   /** The site did not answer, or refused. The article stays queued. */
   | "unreachable";
 
-/** Asks the website's plugin to collect its due articles now. */
+/**
+ * Asks the website's plugin to collect its due articles now.
+ *
+ * Even "synced" only says the plugin ran its check. What is on the website is
+ * what the plugin reports (lib/publishing/acknowledge.ts), never this answer.
+ */
 export async function triggerPluginSync(websiteId: string): Promise<SyncOutcome> {
   const [key] = await db
     .select({ keyHash: integrationKeys.keyHash, syncUrl: integrationKeys.syncUrl })
@@ -98,12 +105,13 @@ export async function triggerPluginSync(websiteId: string): Promise<SyncOutcome>
         eq(integrationKeys.websiteId, websiteId),
         isNull(integrationKeys.revokedAt),
         isNotNull(integrationKeys.lastUsedAt),
-        isNotNull(integrationKeys.syncUrl),
       ),
     )
-    .orderBy(desc(integrationKeys.lastUsedAt))
+    // A key with an address first, then the one used last.
+    .orderBy(asc(isNull(integrationKeys.syncUrl)), desc(integrationKeys.lastUsedAt))
     .limit(1);
-  if (!key?.syncUrl) return "no-endpoint";
+  if (!key) return "no-key";
+  if (!key.syncUrl) return "no-endpoint";
 
   const ts = Math.floor(Date.now() / 1000).toString();
   const sig = crypto.createHmac("sha256", key.keyHash).update(ts).digest("hex");

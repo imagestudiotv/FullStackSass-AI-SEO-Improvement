@@ -775,10 +775,6 @@ export type AdminWebsite = {
   /** Original articles with text it still has, and those written and deleted since (article-state.ts deletedLine). */
   articlesWritten: number;
   articlesDeleted: number;
-  /** Articles on the customer's website (a live address recorded). */
-  articlesLive: number;
-  /** Articles still held for the team's review. */
-  articlesHeld: number;
   /**
    * When the website's first article was ready for the customer: approved (by
    * the team or the automatic checks), or written when nothing held it. Null
@@ -876,8 +872,6 @@ export async function listWebsites(
       articleCount: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id})::int`,
       articlesWritten: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.translation_of is null and a.body_html is not null)::int`,
       articlesDeleted: deletedArticlesSql(websites.id),
-      articlesLive: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.published_url is not null)::int`,
-      articlesHeld: raw<number>`(select count(*) from articles a where a.website_id = ${websites.id} and a.review_status = 'pending')::int`,
       firstReadyAt: raw<Date | null>`(
         select min(coalesce(a.review_approved_at, a.updated_at)) from articles a
         where a.website_id = ${websites.id} and a.translation_of is null and a.body_html is not null

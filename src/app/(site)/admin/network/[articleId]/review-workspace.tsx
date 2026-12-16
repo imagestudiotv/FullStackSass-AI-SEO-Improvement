@@ -22,6 +22,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { copyWithSectionLinks } from "@/components/articles/copy-section-links";
 import { LocalTime } from "@/components/local-time";
 import { PARTNER_LINK_SCOPE, PartnerLinkStyles } from "@/components/partner-link-styles";
 import { RichTextEditor } from "@/components/rich-text-editor";
@@ -49,6 +50,7 @@ import {
   saveReviewEdit,
 } from "@/lib/admin/network";
 import type { getReviewArticle } from "@/lib/admin/network";
+import type { ReleaseOutcome } from "@/lib/articles/release";
 import { ARTICLE_TABLE_CLASSES } from "@/lib/articles/table-styles";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { placeSuggestedLink } from "@/lib/backlinks/v2/admin-actions";
@@ -76,13 +78,23 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 /** The fields an administrator can edit in review - everything delivered except the image. */
 type Draft = { title: string; slug: string; metaDescription: string; bodyHtml: string };
 
-const RELEASE_TEXT: Record<string, string> = {
+const RELEASE_TEXT: Record<ReleaseOutcome, string> = {
   queued: "Approved - queued for publishing now.",
+  not_queued: "Approved, but publishing could not be queued. The daily release tries again.",
   plugin: "Approved - the WordPress plugin was asked to collect it now.",
+  plugin_waiting: "Approved - the plugin could not be asked now; it collects the article at its next check.",
+  plugin_nothing_due: "Approved - the plugin has nothing to collect now. Check the delivery status.",
   waiting_for_day: "Approved - it will be released on its planned day.",
   customer_publishes: "Approved - the customer's mode is review, so they publish it.",
   nothing_connected: "Approved - it goes out once the website is connected.",
 };
+
+/** The approval stands in every case; a warning when nothing is on its way and it should be. */
+function announceRelease(release: ReleaseOutcome, after = ""): void {
+  const text = `${RELEASE_TEXT[release]}${after}`;
+  if (release === "not_queued") toast.warning(text);
+  else toast.success(text);
+}
 
 const PLACEMENT_STATUS: Record<string, { label: string; tone: StatusTone }> = {
   pending: { label: "Pending", tone: "pending" },
@@ -571,6 +583,7 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
                 {/* Sanitised on every save (lib/articles/sanitize.ts). */}
                 <div
                   className={`${PARTNER_LINK_SCOPE} ${ARTICLE_TABLE_CLASSES} prose prose-sm max-w-[72ch] dark:prose-invert wrap-anywhere [&_a]:text-primary [&_a]:underline [&_h2]:mt-6 [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:mt-4 [&_h3]:font-semibold [&_li]:my-1 [&_p]:my-3 [&_ul]:list-disc [&_ul]:pl-6 [&_ol]:list-decimal [&_ol]:pl-6 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg`}
+                  onCopy={copyWithSectionLinks}
                   // The host website's own links are internal links, followed (as delivery sends them), not shown as nofollow.
                   dangerouslySetInnerHTML={{ __html: sanitizeHtml(article.bodyHtml ?? "", { siteHosts: hostsOf(article.domain) }) }}
                 />
@@ -1069,7 +1082,7 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
                   "approve",
                   () => approveForRelease(approval()),
                   (data) => {
-                    toast.success(RELEASE_TEXT[data.release] ?? "Approved");
+                    announceRelease(data.release);
                     setApproveOpen(false);
                     setNote("");
                   },
@@ -1096,7 +1109,7 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
                     return { ok: true as const, data: { release: approved.data.release, next } };
                   },
                   (data) => {
-                    toast.success(`${RELEASE_TEXT[data.release] ?? "Approved"}${data.next ? " Opening the next article." : " Nothing else is waiting for review."}`);
+                    announceRelease(data.release, data.next ? " Opening the next article." : " Nothing else is waiting for review.");
                     setApproveOpen(false);
                     setNote("");
                     router.push(data.next ? `/admin/network/${data.next}` : "/admin/network");

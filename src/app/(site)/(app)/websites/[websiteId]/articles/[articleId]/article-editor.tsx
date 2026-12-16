@@ -100,6 +100,8 @@ export type ArticleEditorProps = {
   historyLimit: number;
   /** Why writing failed, when the article's status is failed. */
   failureKind: GenerationFailureKind | null;
+  /** Stopped by Free's AI budget: which limit, and the day to try again (lib/plans/free-plan.ts freePauseNotice). Shown instead of failureKind's line. */
+  pauseNotice?: string | null;
   /** Saved, then publishing could not be requested or its ready notice not sent (lib/articles/after-delivery.ts). */
   afterDeliveryFailure?: AfterDeliveryOperation | null;
   /** The latest direct send got no answer: the notice with its confirmation. */
@@ -177,6 +179,7 @@ export function ArticleEditor({
   history,
   historyLimit,
   failureKind,
+  pauseNotice = null,
   afterDeliveryFailure = null,
   uncertain,
   downloadable = false,
@@ -197,6 +200,8 @@ export function ArticleEditor({
   const working = article.status === "generating" || article.status === "queued";
   const hasBody = Boolean(article.bodyHtml);
   const delivering = facts.delivering;
+  /** The saved article as a file, where it may leave RepGet. */
+  const downloadHref = downloadable && hasBody && !working && article.status !== "failed" ? `/websites/${websiteId}/articles/${article.id}/download` : null;
   /** The two-step flow: the page shows the last approved revision, and the team has the working copy. */
   const textLocked = article.withTeam;
   /** Edits wait while a rewrite would replace them or a delivery holds the row. */
@@ -555,9 +560,7 @@ export function ArticleEditor({
               <span className="text-xs">{format(t.lastSaved, { date: lastSaved })}</span>
             </div>
           </div>
-          {downloadable && hasBody && !working && article.status !== "failed" ? (
-            <DownloadMenu href={`/websites/${websiteId}/articles/${article.id}/download`} locale={locale} />
-          ) : null}
+          {downloadHref ? <DownloadMenu href={downloadHref} locale={locale} /> : null}
           {liveUrl ? (
             <Button variant="outline" asChild className="shrink-0 self-start">
               <a href={liveUrl} target="_blank" rel="noopener noreferrer">
@@ -598,7 +601,7 @@ export function ArticleEditor({
 
         {article.status === "failed" ? (
           <Notice tone="danger" title={t.couldNotWrite}>
-            <p>{generationFailureText(failureKind ?? "generic", t, locale)}</p>
+            <p>{pauseNotice ?? generationFailureText(failureKind ?? "generic", t, locale)}</p>
             {canEdit ? (
               <div className="mt-3 flex flex-wrap items-center gap-3">
                 {hasBody ? (
@@ -690,6 +693,9 @@ export function ArticleEditor({
             tCommon={tCommon}
             delivery={delivery}
             owner={OWNER_PUBLISHED_COPY[locale]}
+            locale={locale}
+            // Not where RepGet's own post may be on the website already: pasting it would make a second one.
+            manual={downloadHref && !article.publishedUrl && !uncertain && ["none", "failed"].includes(facts.lastOutcome.kind) ? { downloadHref, unsaved: dirty || draft.saving } : null}
           />
 
           <div className="min-w-0 xl:col-start-1 xl:row-span-2 xl:row-start-1">

@@ -3,11 +3,27 @@ import "server-only";
 import { eq, sql } from "drizzle-orm";
 
 import { adminEmails } from "@/lib/admin/guard";
+import { checksView, type ApprovalRow } from "@/lib/articles/approval-policy";
 import { db } from "@/lib/db";
 import { articles, organization, websites } from "@/lib/db/schema";
 import { emailButton, emailLayout, emailNote, emailText, escapeHtml } from "@/lib/email/layout";
 import { sendEmail } from "@/lib/email/send";
 import { siteUrl } from "@/lib/site-url";
+
+const RESULT = { block: "serious", unavailable: "no result", warning: "to check" } as const;
+
+/** The checks that hold an article, by name; null for an article without saved checks, or with all of them passed. */
+function heldChecks(row: ApprovalRow): string[] | null {
+  const view = checksView(row);
+  if (!view || view.verdict === "clear") return null;
+  if (view.verdict === "unreadable") return ["The saved checks could not be read"];
+  const named = new Map<string, string>();
+  // The serious ones come first, so a check is named once, with its worst result.
+  for (const finding of view.findings) if (!named.has(finding.label)) named.set(finding.label, RESULT[finding.status]);
+  for (const label of view.missing) if (!named.has(label)) named.set(label, RESULT.unavailable);
+  const checks = [...named].map(([label, result]) => `${label} (${result})`);
+  return view.stale ? ["The text changed after the checks", ...checks] : checks;
+}
 
 /**
  * "Article is generating on autopilot for the client and We receive a
@@ -24,6 +40,10 @@ import { siteUrl } from "@/lib/site-url";
  * from the team. Never throws - the article is saved either way - and a
  * retried step does not email twice (Resend idempotency key per article
  * version).
+ *
+ * An article with saved checks (articles.assessment) says which of them held
+ * it by name only ("Prices"): what they found, with the article's words and
+ * what it was compared with, is on its review page.
  */
 export async function emailTeamArticleHeld(input: {
   articleId: string;
@@ -41,6 +61,12 @@ export async function emailTeamArticleHeld(input: {
     const [row] = await db
       .select({
         title: articles.title,
+        slug: articles.slug,
+        metaDescription: articles.metaDescription,
+        bodyHtml: articles.bodyHtml,
+        imageUrl: articles.imageUrl,
+        imageAlt: articles.imageAlt,
+        assessment: articles.assessment,
         reviewStatus: articles.reviewStatus,
         reviewVersion: articles.reviewVersion,
         wordCount: articles.wordCount,
@@ -66,8 +92,12 @@ export async function emailTeamArticleHeld(input: {
     const lead = first
       ? `A new client's <strong>first article</strong> is written and waiting for the team.`
       : `A planned article is written and waiting for the team.`;
-    const failed = (input.failedChecks ?? []).filter(Boolean);
-    const why = failed.length > 0 ? "Held because an automatic check failed. The client is waiting for it: please look now." : null;
+    const held = heldChecks({ ...row, research: null });
+    const failed = held ?? (input.failedChecks ?? []).filter(Boolean);
+    const why =
+      failed.length === 0 ? null
+      : held && !first ? "Held because of these automatic checks:"
+      : "Held because an automatic check failed. The client is waiting for it: please look now.";
     const html = emailLayout({
       heading: first ? "A new client's first article is ready for review" : "An article is ready for review",
       preheader: subject,

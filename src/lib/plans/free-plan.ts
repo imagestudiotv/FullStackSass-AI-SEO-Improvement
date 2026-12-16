@@ -1,7 +1,9 @@
+import { calendarMonth } from "@/lib/billing/entitlement-period";
 import type { Locale } from "@/lib/i18n/config";
-import { format } from "@/lib/i18n/format";
+import { format, formatDate } from "@/lib/i18n/format";
 import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
 import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
+import { FREE_PAUSE_COPY } from "@/lib/i18n/dec17-articles-budget";
 import { freePlanCopy, type FreePlanCopy } from "@/lib/i18n/free-plan";
 import { FREE_FLOW_MAX_ARTICLES, type FlowHold } from "@/lib/plans/free-flow";
 import { TRIAL_DAYS } from "@/lib/plans/features";
@@ -162,6 +164,38 @@ export const FREE_PLAN_LOCKED = freePlanMessage("upgradeTitle");
 export const FREE_PLAN_PAUSED = freePlanMessage("paused");
 /** The same, for the day's budget of every Free website together (or the kill switch). */
 export const FREE_PLAN_PAUSED_TODAY = freePlanMessage("pausedToday");
+
+/** Which of the two cost limits paused Free (lib/plans/free-plan-server.ts freePlanBudget). */
+export type FreePlanPauseReason = "monthly_cap" | "daily_budget";
+
+/** The first moment after a limit's window: the next UTC month, or the next UTC day. */
+export function freePlanResetsAt(limit: FreePlanPauseReason, now: Date): Date {
+  return limit === "monthly_cap" ? calendarMonth(now).end : new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1));
+}
+
+/**
+ * How long an article a Free limit stopped is still tried again by itself:
+ * past the longest wait, a limit reached on the first day of a month
+ * (inngest/functions/scheduled-articles.ts, lib/articles/first-article-status.ts).
+ */
+export const PAUSED_RETRY_FOR_DAYS = 40;
+
+/**
+ * An article a Free limit stopped, as its customer reads it: which limit and
+ * the day it can be tried again. Null for any other failure. `stored` is the
+ * article's error, which stays the plain English constant above (screens and
+ * jobs compare it), so the day is worked out from when it `failedAt`.
+ */
+export function freePauseNotice(stored: string | null | undefined, failedAt: Date, now: Date, locale: Locale = "en"): { title: string; body: string; resetsAt: Date } | null {
+  const error = stored?.trim();
+  const limit: FreePlanPauseReason | null = error === FREE_PLAN_PAUSED ? "monthly_cap" : error === FREE_PLAN_PAUSED_TODAY ? "daily_budget" : null;
+  if (!limit) return null;
+  const copy = FREE_PAUSE_COPY[locale];
+  const resetsAt = freePlanResetsAt(limit, failedAt);
+  const line = now >= resetsAt ? copy.over : limit === "monthly_cap" ? copy.month : copy.day;
+  return { title: copy.title, body: format(line, { date: formatDate(resetsAt, locale, { dateStyle: "long", timeZone: "UTC" }) }), resetsAt };
+}
+
 /** Free's written articles are waiting to be published: no new one until one is live (lib/plans/free-publish-hold.ts). */
 export const FREE_PLAN_PUBLISH_FIRST = freePlanMessage("publishFirst");
 

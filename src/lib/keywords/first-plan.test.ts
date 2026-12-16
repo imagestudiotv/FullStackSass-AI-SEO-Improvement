@@ -4,7 +4,7 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { user } from "@/lib/db/auth-tables";
-import { agencyWorkspaces, articles, calendarItems, freePlanAccounts, keywords, websites } from "@/lib/db/schema";
+import { agencyWorkspaces, articles, calendarItems, freePlanAccounts, keywords, subscriptions, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -181,14 +181,20 @@ describe("planFirstIfDue", () => {
 describe("the sweep (first-content-plan, every 10 minutes)", () => {
   it("looks only at recent, analysed, never-planned websites outside agency workspaces", async () => {
     const fresh = await seedWebsite(test);
+    const before = new Date(Date.now() - FIRST_PLAN_WINDOW_MS - 60_000);
     const old = await seedWebsite(test);
-    await test.db.update(websites).set({ createdAt: new Date(Date.now() - FIRST_PLAN_WINDOW_MS - 60_000) }).where(eq(websites.id, old.websiteId));
+    await test.db.update(subscriptions).set({ createdAt: before, currentPeriodStart: before }).where(eq(subscriptions.websiteId, old.websiteId));
+    // Added long ago as well, but their plan or Free started now: they are owed a plan like a new website.
+    const subscribed = await seedWebsite(test);
+    const startedFree = await freeSite();
+    for (const site of [old, subscribed, startedFree]) await test.db.update(websites).set({ createdAt: before }).where(eq(websites.id, site.websiteId));
     const agency = await seedWebsite(test);
     await test.db.insert(agencyWorkspaces).values({ organizationId: agency.orgId });
 
     const candidates = await firstPlanCandidates();
     expect(candidates).toContain(fresh.websiteId);
     expect(candidates).not.toContain(old.websiteId);
+    expect(candidates).toEqual(expect.arrayContaining([subscribed.websiteId, startedFree.websiteId]));
     expect(candidates).not.toContain(agency.websiteId);
   });
 

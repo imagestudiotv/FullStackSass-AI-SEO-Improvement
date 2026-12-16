@@ -79,6 +79,19 @@ export async function carriedLinks(articleId: string): Promise<CarriedLink[]> {
   return links;
 }
 
+/**
+ * The links a person added to the text by hand (lib/articles/rewrite-keep.ts
+ * personEdits), carried through a rewrite like a team link: put back on their
+ * words when the new text has them, and no placement to settle.
+ */
+export function withHandMadeLinks(carried: readonly CarriedLink[], handMade: readonly { url: string; anchor: string }[]): CarriedLink[] {
+  const known = new Set(carried.map((link) => comparableLinkUrl(link.url)));
+  return [
+    ...carried,
+    ...handMade.filter((link) => !known.has(comparableLinkUrl(link.url))).map((link) => ({ placementId: null, url: link.url, anchor: link.anchor, inText: true })),
+  ];
+}
+
 /** Links `phrase`, unless its first occurrence is in a designed block (the Sources list, a banner). */
 function linkInText(html: string, phrase: string, url: string, hosts: ReadonlySet<string>): string | null {
   const linked = linkPhrase(html, phrase, url, hosts);

@@ -101,6 +101,35 @@ describe("an article in another language", () => {
     expect(failure.usage.calls).toBe(1);
   });
 
+  it("asks once more for what is wrong, only under the safer rules, and keeps the better answer", async () => {
+    const article = { ...ARTICLE, bodyHtml: "<p>The boat costs €180.</p>" };
+    const [wrong, right] = ["<p>La barca costa 108 €.</p>", "<p>La barca costa 180 €.</p>"];
+
+    answer(FIELDS);
+    answer({ bodyHtml: wrong });
+    const plain = await translateArticle(article);
+    expect(plain).toMatchObject({ bodyHtml: wrong, repaired: false, problems: [expect.objectContaining({ severity: "wrong", code: "amount_changed" })], usage: { calls: 2 } });
+
+    for (const [second, bodyHtml, left] of [[right, right, 0], ["<p>La barca costa 801 €.</p>", wrong, 1], ["no paragraph", wrong, 1]] as const) {
+      ai.stream.mockReset();
+      answer(FIELDS);
+      answer({ bodyHtml: wrong });
+      answer({ bodyHtml: second });
+      const out = await translateArticle({ ...article, repair: true });
+      expect(asked(2).messages[0].content).toContain('"€180"');
+      expect(out).toMatchObject({ bodyHtml, repaired: true, usage: { calls: 3 } });
+      expect(out.problems).toHaveLength(left);
+    }
+  });
+
+  it("reports a banner put back in the first language, and no year of its own in the address", async () => {
+    answer({ ...FIELDS, slug: "sposarsi-lago-2019" });
+    answer({ bodyHtml: '<aside data-repget-block="banner-footer"><em>Filmiamo matrimoni sul lago per te.</em></aside>' });
+    const out = await translateArticle({ ...ARTICLE, bodyHtml: '<aside data-repget-block="banner-footer"><span>We film weddings on the lake for you.</span></aside>' });
+    expect(out.problems.map((problem) => problem.code)).toEqual(["untranslated"]);
+    expect(out.slug).toBe("sposarsi-sul-lago-di-como");
+  });
+
   it("has no description or alt text when the original has none", async () => {
     answer({ ...FIELDS, description: "invented", pictureAlt: "invented" });
     answer({ bodyHtml: ITALIAN_BODY });

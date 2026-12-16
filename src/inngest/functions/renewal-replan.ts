@@ -1,4 +1,5 @@
 import { inngest } from "@/inngest/client";
+import { recordPipelineEvent } from "@/lib/pipeline-events";
 import {
   renewalCandidates,
   replanIfRenewed,
@@ -31,7 +32,13 @@ export const renewalReplan = inngest.createFunction(
       const outcomes = await step.run(`replan-${start / CHUNK}`, async () => {
         const result: { websiteId: string; outcome: RenewalOutcome }[] = [];
         for (const websiteId of chunk) {
-          result.push({ websiteId, outcome: await replanIfRenewed(websiteId) });
+          const outcome = await replanIfRenewed(websiteId);
+          result.push({ websiteId, outcome });
+          // A renewed month waits for its plan: said once a day, not every hour.
+          if (outcome === "limited") {
+            const day = new Date().toISOString().slice(0, 10);
+            await recordPipelineEvent({ stage: "planning", code: "renewal_limited", level: "warning", websiteId, dedupeKey: `${websiteId}:${day}:planning:renewal_limited` });
+          }
         }
         return result;
       });

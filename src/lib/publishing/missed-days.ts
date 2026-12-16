@@ -1,5 +1,6 @@
 import { sql as raw } from "drizzle-orm";
 
+import { autoRetryKey } from "@/lib/articles/pace";
 import { db } from "@/lib/db";
 import { DAY_MS, utcDayStart } from "@/lib/keywords/cadence";
 
@@ -55,6 +56,35 @@ export async function moveMissedTopicsForward(websiteId: string, now: Date = new
   `);
   const moved = (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as { days: number }[];
   return { days: Number(moved[0]?.days ?? 0), moved: moved.length };
+}
+
+/**
+ * Of the `days` just skipped (moveMissedTopicsForward), those on which an
+ * article of this website failed, a failed one took the day's place to be
+ * tried again, or the scheduler itself failed for it: days the customer lost
+ * through RepGet, not through a pause or a used-up plan. Counted for
+ * Admin only: nothing is caught up and nothing is given back (owner
+ * decision). Days with no such trace are not called ours.
+ */
+export async function ownFailureDays(websiteId: string, days: number, now: Date = new Date()): Promise<number> {
+  if (days <= 0) return 0;
+  const today = utcDayStart(now);
+  const from = new Date(today.getTime() - days * DAY_MS).toISOString();
+  const until = today.toISOString();
+  const result = await db.execute(raw`
+    select count(distinct f.at::date)::int as n from (
+      select a.created_at as at from articles a
+      where a.website_id = ${websiteId} and a.status = 'failed' and a.body_html is null and a.translation_of is null
+      union all
+      select r.counted_at from spend_reservations r where r.key = ${autoRetryKey(websiteId)}
+      union all
+      select e.created_at from pipeline_events e
+      where e.website_id = ${websiteId} and e.stage = 'planning' and e.code = 'website_run_failed'
+    ) f
+    where f.at >= ${from}::timestamp and f.at < ${until}::timestamp
+  `);
+  const [row] = (Array.isArray(result) ? result : (result as { rows: unknown[] }).rows) as { n: number }[];
+  return Math.min(days, Number(row?.n ?? 0));
 }
 
 /**

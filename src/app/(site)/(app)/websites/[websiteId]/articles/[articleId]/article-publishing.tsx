@@ -19,13 +19,16 @@ import { Button } from "@/components/ui/button";
 import { Notice } from "@/components/workspace/notice";
 import { WorkspaceSection } from "@/components/workspace/section";
 import { draftRefusalText, type ArticleDeliveryCopy } from "@/lib/i18n/article-delivery";
+import type { Locale } from "@/lib/i18n/config";
 import type { OwnerPublishedCopy } from "@/lib/i18n/dec16-live";
+import { MANUAL_PUBLISH_COPY } from "@/lib/i18n/dec17-articles-delivery";
 import { format } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import { cn } from "@/lib/utils";
 
 import { ConfirmDialog } from "./confirm-dialog";
 import { publishFailureText } from "./failure-copy";
+import { ManualPublish } from "./manual-publish";
 import type { PublishFacts, PublishPlan } from "./publish-state";
 
 type Line = { icon: LucideIcon; tone: "progress" | "info" | "success" | "warning" | "danger"; text: string; detail?: string };
@@ -180,6 +183,8 @@ export function ArticlePublishing({
   tCommon,
   delivery,
   owner,
+  locale = "en",
+  manual = null,
 }: {
   websiteId: string;
   plan: PublishPlan;
@@ -203,6 +208,9 @@ export function ArticlePublishing({
   tCommon: Messages["app"]["common"];
   delivery: ArticleDeliveryCopy;
   owner: OwnerPublishedCopy;
+  locale?: Locale;
+  /** Publishing by hand: the saved article may leave RepGet (checkReleasable). Null when it may not. */
+  manual?: { downloadHref: string; unsaved: boolean } | null;
 }) {
   const statusId = useId();
   const unsavedId = useId();
@@ -242,7 +250,9 @@ export function ArticlePublishing({
   */
   const connectBlock = canEdit && plan.mode === "connect" ? (
         <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">{facts.twoStep ? delivery.readyConnect : t.connectHelp}</p>
+          <p className="text-sm text-muted-foreground">
+            {facts.liveOnSite ? MANUAL_PUBLISH_COPY[locale].liveNotConnected : facts.twoStep ? delivery.readyConnect : t.connectHelp}
+          </p>
           {/* Wraps: "Website verbinden, um zu veröffentlichen" is wider than this panel on a phone or beside the article. */}
           <Button asChild className="h-auto min-h-8 whitespace-normal text-left">
             <Link href={`/websites/${websiteId}/integrations`}>
@@ -250,6 +260,7 @@ export function ArticlePublishing({
               {t.connectToPublish}
             </Link>
           </Button>
+          {manual && !facts.liveOnSite ? <ManualPublish downloadHref={manual.downloadHref} unsaved={manual.unsaved} locale={locale} /> : null}
         </div>
       ) : null;
 

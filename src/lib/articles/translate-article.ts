@@ -5,8 +5,10 @@ import * as cheerio from "cheerio";
 import { MODELS } from "@/lib/ai/client";
 import { cleanDashes, cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
 import { DESIGNED_BLOCK_SELECTOR, HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
-import { addUsage, askClaude, type CallUsage } from "@/lib/blog/autopilot/model";
+import { addUsage, askClaude, SpentError, type CallUsage } from "@/lib/blog/autopilot/model";
 import { bodySlices } from "@/lib/blog/autopilot/translate";
+
+import { addressKey, checkTranslatedBody, checkTranslatedFields, type TranslationContext, type TranslationProblem } from "./translation-check";
 
 /**
  * One customer article in another language (client, 2026-10-20, Image
@@ -20,6 +22,9 @@ import { bodySlices } from "@/lib/blog/autopilot/translate";
  * - the article would break on the site - and the whole translation with it.
  * The links stay exactly as written; the WordPress plugin points those to
  * the site's own posts at their versions in this language.
+ *
+ * What comes back is then compared with the original (translation-check.ts),
+ * and what differs is returned with it: the caller decides what may go out.
  */
 
 export type ArticleToTranslate = {
@@ -33,6 +38,10 @@ export type ArticleToTranslate = {
   to: string;
   /** The website's own hosts: its links may change form ("/x" or "https://www.site/x/") but never place. */
   siteHosts: ReadonlySet<string>;
+  /** The business's name and the product names that stay as they are. */
+  names?: readonly string[];
+  /** The safer rules (lib/articles/article-guard.ts): what failed the comparison is asked for once more, with what was wrong. */
+  repair?: boolean;
 };
 
 export type TranslatedArticle = {
@@ -41,16 +50,23 @@ export type TranslatedArticle = {
   metaDescription: string | null;
   imageAlt: string | null;
   bodyHtml: string;
+  /** Where the translation and the original differ, after the repair if there was one. Empty: nothing found. */
+  problems: TranslationProblem[];
+  /** A part was asked for a second time. */
+  repaired: boolean;
   usage: CallUsage & { calls: number };
 };
 
 /** A translation refused or failed, with what its calls cost before it stopped. */
 export class TranslationError extends Error {
-  constructor(message: string, readonly usage: CallUsage & { calls: number }) {
+  constructor(message: string, readonly usage: CallUsage & { calls: number }, readonly repaired = false) {
     super(message);
     this.name = "TranslationError";
   }
 }
+
+/** A part came back with another structure, links or pictures. */
+class StructureError extends Error {}
 
 const STRING = { type: "string" };
 
@@ -79,19 +95,6 @@ export function slugFrom(text: string): string {
   const cut = slug.slice(0, 81);
   const at = cut.lastIndexOf("-");
   return (at > 0 ? cut.slice(0, at) : slug.slice(0, 80)).replace(/-+$/, "");
-}
-
-/** One address however it is written, when it is on the website; any other address exactly as written. */
-function addressKey(href: string, siteHosts: ReadonlySet<string>): string {
-  try {
-    const url = new URL(href, "https://site.invalid");
-    const host = url.hostname.toLowerCase().replace(/^www\./, "");
-    const own = url.hostname === "site.invalid" || [...siteHosts].some((known) => known.toLowerCase().replace(/^www\./, "") === host);
-    if (!own) return href;
-    return `site:${url.pathname.replace(/(.)\/+$/, "$1")}${url.search}${url.hash}`;
-  } catch {
-    return href;
-  }
 }
 
 const KEPT = ["h2", "h3", "h4", "p", "table", "tr", "img", "a", "ul", "ol", "li", "figure", "aside"];
@@ -130,7 +133,8 @@ function restoreAddresses(original: string, translated: string, siteHosts: Reado
  * element's tag and attributes - style, the marker, the link - are the
  * original's, only the text (and a banner's aria-label, a picture's alt) is
  * the translation's. A block whose elements came back different is put back
- * as it was, untranslated but whole: the design never breaks.
+ * as it was, untranslated but whole: the design never breaks. The comparison
+ * after it reports the words left in the first language.
  */
 export function keepDesignedBlocks(original: string, translated: string): string {
   const $original = cheerio.load(original, null, false);
@@ -158,15 +162,37 @@ export function keepDesignedBlocks(original: string, translated: string): string
 
 const wrap = (tag: string, text: string) => `<${tag}>\n${text}\n</${tag}>`;
 
+type Fields = { title: string; slug: string; metaDescription: string | null; imageAlt: string | null };
+
+/** What was wrong, told to the model with the same request. */
+const REPAIR = (problems: string[]) =>
+  ["An earlier translation of this had these mistakes. Translate it again in full and make none of them:", ...problems.slice(0, 12).map((problem) => `- ${problem}`)].join("\n");
+
+/** Fewer certain mistakes first, then fewer doubts. */
+const better = (next: TranslationProblem[], before: TranslationProblem[]) => {
+  const weight = (problems: TranslationProblem[]) => problems.reduce((sum, problem) => sum + (problem.severity === "wrong" ? 1000 : 1), 0);
+  return weight(next) < weight(before);
+};
+
 export async function translateArticle(article: ArticleToTranslate): Promise<TranslatedArticle> {
   const system = instructions(article.from, article.to);
+  const language = { language: article.to };
+  const context: TranslationContext = { from: article.from, to: article.to, siteHosts: article.siteHosts, names: article.names ?? [] };
   const usages: CallUsage[] = [];
-  const fail = (message: string): never => {
-    throw new TranslationError(message, addUsage(usages));
+  let repaired = false;
+
+  const ask = async (options: Parameters<typeof askClaude>[0]) => {
+    const answer = await askClaude(options).catch((error: unknown) => {
+      // Answered and paid for, though it could not be used.
+      if (error instanceof SpentError) usages.push(error.usage);
+      throw error;
+    });
+    usages.push(answer.usage);
+    return answer.value;
   };
 
-  try {
-    const fields = await askClaude({
+  const translateFields = async (mistakes: string[] = []): Promise<Fields> => {
+    const value = await ask({
       system,
       cache: true,
       request: [
@@ -177,6 +203,7 @@ export async function translateArticle(article: ArticleToTranslate): Promise<Tra
         `Translate the article's title, its search description (at most 160 characters) and its cover picture's alt text into ${article.to}.`,
         `Also give slug: the translated title's main words as a web address in ${article.to} - lower case, without accents, words joined by hyphens, at most 6 words.`,
         "Leave a field empty when it was not given.",
+        mistakes.length > 0 ? REPAIR(mistakes) : "",
       ]
         .filter(Boolean)
         .join("\n"),
@@ -189,13 +216,64 @@ export async function translateArticle(article: ArticleToTranslate): Promise<Tra
       effort: "low",
       model: MODELS.ARTICLE_TRANSLATION,
     });
-    usages.push(fields.usage);
-    const language = { language: article.to };
-    const title = cleanDashes(String(fields.value.title ?? "").trim(), { kind: "title", ...language });
-    if (!title) fail(`The ${article.to} translation came back without a title.`);
-    const description = cleanDashes(String(fields.value.description ?? "").trim(), language);
-    const pictureAlt = cleanDashes(String(fields.value.pictureAlt ?? "").trim(), language);
-    const slug = slugFrom(String(fields.value.slug ?? "")) || slugFrom(title);
+    const title = cleanDashes(String(value.title ?? "").trim(), { kind: "title", ...language });
+    if (!title) throw new Error(`The ${article.to} translation came back without a title.`);
+    const description = cleanDashes(String(value.description ?? "").trim(), language);
+    const pictureAlt = cleanDashes(String(value.pictureAlt ?? "").trim(), language);
+    const slug = slugFrom(String(value.slug ?? ""));
+    // A year or a number only the address has is a slip: the title's own words then.
+    const known = `${title} ${article.title} ${article.slug ?? ""}`;
+    const slipped = (slug.match(/\d{2,}/g) ?? []).some((figure) => !known.includes(figure));
+    return {
+      title,
+      slug: (slipped ? "" : slug) || slugFrom(title),
+      metaDescription: article.metaDescription ? description || null : null,
+      imageAlt: article.imageAlt ? pictureAlt || null : null,
+    };
+  };
+
+  /** One part of the body; throws when its structure came back different. */
+  const translatePart = async (part: string, title: string, mistakes: string[] = []): Promise<string> => {
+    const value = await ask({
+      system,
+      cache: true,
+      request: [
+        wrap("html_part", part),
+        "",
+        `Translate this part of the article's body into ${article.to}, keeping its HTML exactly. The article's ${article.to} title is: ${title}`,
+        "Return the HTML in bodyHtml.",
+        ...(mistakes.length > 0 ? [REPAIR(mistakes)] : []),
+      ].join("\n"),
+      schema: { type: "object", additionalProperties: false, properties: { bodyHtml: STRING }, required: ["bodyHtml"] },
+      effort: "medium",
+      model: MODELS.ARTICLE_TRANSLATION,
+    });
+    const translated = String(value.bodyHtml ?? "").trim();
+    if (skeleton(part, article.siteHosts) !== skeleton(translated, article.siteHosts)) {
+      throw new StructureError(`The ${article.to} translation changed the article's headings, lists, tables, pictures or links.`);
+    }
+    return cleanDashesHtml(keepDesignedBlocks(part, restoreAddresses(part, translated, article.siteHosts)), language);
+  };
+
+  /** Asked for once more when it has problems, and kept only if it is better. */
+  const repair = async <T>(first: T, problems: TranslationProblem[], again: (mistakes: string[]) => Promise<T>, check: (value: T) => TranslationProblem[]) => {
+    if (!article.repair || problems.length === 0) return { value: first, problems };
+    repaired = true;
+    try {
+      const second = await again(problems.map((problem) => problem.detail));
+      const left = check(second);
+      return better(left, problems) ? { value: second, problems: left } : { value: first, problems };
+    } catch {
+      // The first translation still stands, with its problems.
+      return { value: first, problems };
+    }
+  };
+
+  try {
+    const checkFields = (value: Fields) => checkTranslatedFields(article, value, context);
+    const firstFields = await translateFields();
+    const fields = await repair(firstFields, checkFields(firstFields), translateFields, checkFields);
+    const problems = [...fields.problems];
 
     const parts: string[] = [];
     for (const part of bodySlices(article.bodyHtml)) {
@@ -203,37 +281,27 @@ export async function translateArticle(article: ArticleToTranslate): Promise<Tra
         parts.push(part);
         continue;
       }
-      const answer = await askClaude({
-        system,
-        cache: true,
-        request: [
-          wrap("html_part", part),
-          "",
-          `Translate this part of the article's body into ${article.to}, keeping its HTML exactly. The article's ${article.to} title is: ${title}`,
-          "Return the HTML in bodyHtml.",
-        ].join("\n"),
-        schema: { type: "object", additionalProperties: false, properties: { bodyHtml: STRING }, required: ["bodyHtml"] },
-        effort: "medium",
-        model: MODELS.ARTICLE_TRANSLATION,
-      });
-      usages.push(answer.usage);
-      const translated = String(answer.value.bodyHtml ?? "").trim();
-      if (skeleton(part, article.siteHosts) !== skeleton(translated, article.siteHosts)) {
-        fail(`The ${article.to} translation changed the article's headings, lists, tables, pictures or links.`);
+      const title = fields.value.title;
+      const checkPart = (value: string) => checkTranslatedBody(part, value, context);
+      let first: string;
+      try {
+        first = await translatePart(part, title);
+      } catch (error) {
+        if (!article.repair || !(error instanceof StructureError)) throw error;
+        repaired = true;
+        first = await translatePart(part, title, [error.message]);
+        // This part had its second try.
+        problems.push(...checkPart(first));
+        parts.push(first);
+        continue;
       }
-      parts.push(cleanDashesHtml(keepDesignedBlocks(part, restoreAddresses(part, translated, article.siteHosts)), language));
+      const result = await repair(first, checkPart(first), (mistakes) => translatePart(part, title, mistakes), checkPart);
+      problems.push(...result.problems);
+      parts.push(result.value);
     }
 
-    return {
-      title,
-      slug,
-      metaDescription: article.metaDescription ? description || null : null,
-      imageAlt: article.imageAlt ? pictureAlt || null : null,
-      bodyHtml: parts.join("\n"),
-      usage: addUsage(usages),
-    };
+    return { ...fields.value, bodyHtml: parts.join("\n"), problems, repaired, usage: addUsage(usages) };
   } catch (error) {
-    if (error instanceof TranslationError) throw error;
-    throw new TranslationError(error instanceof Error ? error.message : "The translation failed.", addUsage(usages));
+    throw new TranslationError(error instanceof Error ? error.message : "The translation failed.", addUsage(usages), repaired);
   }
 }

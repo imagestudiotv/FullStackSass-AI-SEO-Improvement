@@ -13,6 +13,7 @@ import {
   creditSettings,
   integrations,
   notifications,
+  pipelineEvents,
   publicationDispatches,
   publishLogs,
   sitePosts,
@@ -587,6 +588,38 @@ describe("whose turn it is, and for how long an article is looked for", () => {
     const net = fakeWeb({ [`${origin}/prices/`]: { body: wpPost("61", "Renamed") } });
     expect(await checkSites(await pendingLiveChecks(), { fetch: net.fetch })).toMatchObject({ found: 1 });
     expect(await read()).toBe(true);
+  });
+
+  it("what was recorded while a website was being read is newer than what the crawl saw", async () => {
+    const { websiteId, origin } = await site();
+    const post = await article(websiteId, { publishedUrl: `${origin}/prices/` });
+    await delivered(post.id, websiteId, "62", `${origin}/prices/`);
+    const net = fakeWeb({ [`${origin}/prices/`]: { body: wpPost("62", "Renamed") } });
+    // The plugin says the post was taken back just after its page was read.
+    const racing = (async (...args: Parameters<NonNullable<LiveCheckDeps["fetch"]>>) => {
+      const result = await net.fetch!(...args);
+      await test.db.update(articles).set({ updatedAt: new Date(Date.now() + 1_000) }).where(eq(articles.id, post.id));
+      return result;
+    }) as LiveCheckDeps["fetch"];
+    const listed = await pendingLiveChecks();
+    expect(await checkSites(listed, { fetch: racing })).toMatchObject({ found: 0 });
+    expect((await test.db.select({ live: liveOnSiteSql }).from(articles))[0].live).toBe(false);
+    // The next check looks again.
+    await test.db.update(articles).set({ updatedAt: new Date(Date.now() - 1_000) });
+    expect(await checkSites(listed, { fetch: net.fetch })).toMatchObject({ found: 1 });
+  });
+
+  it("a website that did not answer is recorded as unknown, once a day; one that answers 404 is not", async () => {
+    const { websiteId, origin } = await site();
+    await article(websiteId, { publishedUrl: `${origin}/prices/` });
+    const listed = await pendingLiveChecks();
+    const events = () => test.db.select({ code: pipelineEvents.code }).from(pipelineEvents).where(eq(pipelineEvents.websiteId, websiteId));
+    await checkSites(listed, { fetch: fakeWeb({}).fetch });
+    expect(await events()).toEqual([]);
+    const down = (async () => ({ ok: false, status: "unavailable", reason: "timeout" })) as LiveCheckDeps["fetch"];
+    await checkSites(listed, { fetch: down });
+    await checkSites(listed, { fetch: down });
+    expect(await events()).toEqual([{ code: "live_lookup_failed" }]);
   });
 });
 

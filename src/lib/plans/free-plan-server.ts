@@ -23,6 +23,7 @@ import {
   freePlanCounter,
   isRetiredFromSale,
   type FreePlanCounter,
+  type FreePlanPauseReason,
 } from "@/lib/plans/free-plan";
 
 /**
@@ -422,7 +423,7 @@ export async function freePlanDaySpendCents(now: Date = new Date(), executor: Pi
   return cents(row?.usd);
 }
 
-export type FreePlanPause = { paused: false } | { paused: true; reason: "monthly_cap" | "daily_budget" };
+export type FreePlanPause = { paused: false } | { paused: true; reason: FreePlanPauseReason };
 
 /**
  * "WRITE ANYWAY" (Daniel, 12 Dec 2026: "an option to force writing articles
@@ -488,27 +489,39 @@ export async function grantFreeCapOverride(
 }
 
 /**
- * Whether Free AI generation is paused for this website: its own month's
- * AI cost has reached FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS, or all Free
- * websites together have reached FREE_PLAN_DAILY_AI_BUDGET_CENTS today.
+ * What a Free website may still spend now, in US cents: the smaller of what
+ * is left of its month (FREE_PLAN_MONTHLY_AI_COST_CAP_CENTS) and of the day
+ * of all Free websites together (FREE_PLAN_DAILY_AI_BUDGET_CENTS), and which
+ * of the two it is. Nothing left: that limit has been reached.
  *
  * Read from what was RECORDED, so it trails the spend by the call in flight:
  * the cap can be passed by at most one article's cost, never run away.
  */
-export async function freePlanPause(websiteId: string, now: Date = new Date(), executor: Pick<Executor, "select"> = db): Promise<FreePlanPause> {
+export async function freePlanBudget(
+  websiteId: string,
+  now: Date = new Date(),
+  executor: Pick<Executor, "select"> = db,
+): Promise<{ leftCents: number; limit: FreePlanPauseReason }> {
   const limits = freePlanCostLimits();
   // 0 is the emergency stop for all Free generation: not even "Write anyway" passes it.
-  if (limits.dailyBudgetCents === 0) return { paused: true, reason: "daily_budget" };
+  if (limits.dailyBudgetCents === 0) return { leftCents: 0, limit: "daily_budget" };
   const [month, day, forcedUntil] = await Promise.all([
     freePlanMonthSpendCents(websiteId, now, executor),
     freePlanDaySpendCents(now, executor),
     freeCapOverrideUntilCents(websiteId, now, executor),
   ]);
+  const monthLeft = Math.max(0, limits.monthlyCapCents - month);
+  const dayLeft = Math.max(0, limits.dailyBudgetCents - day);
+  const limit = monthLeft <= dayLeft ? "monthly_cap" : "daily_budget";
   // An administrator's "Write anyway" for today: past both limits, up to its own ceiling.
-  if (forcedUntil !== null && month < forcedUntil) return { paused: false };
-  if (month >= limits.monthlyCapCents) return { paused: true, reason: "monthly_cap" };
-  if (day >= limits.dailyBudgetCents) return { paused: true, reason: "daily_budget" };
-  return { paused: false };
+  const forcedLeft = forcedUntil === null ? 0 : Math.max(0, forcedUntil - month);
+  return { leftCents: Math.max(Math.min(monthLeft, dayLeft), forcedLeft), limit };
+}
+
+/** Whether Free AI generation is paused for this website: one of the two limits has been reached (freePlanBudget). */
+export async function freePlanPause(websiteId: string, now: Date = new Date(), executor: Pick<Executor, "select"> = db): Promise<FreePlanPause> {
+  const { leftCents, limit } = await freePlanBudget(websiteId, now, executor);
+  return leftCents > 0 ? { paused: false } : { paused: true, reason: limit };
 }
 
 /** SEO audits run on this website this UTC month (Free: FREE_PLAN.auditsPerMonth). */

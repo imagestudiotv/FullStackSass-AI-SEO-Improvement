@@ -16,6 +16,7 @@ import { articleTitleText, PREPARING_TITLE } from "@/lib/i18n/article-delivery";
 import { MAX_IMAGE_BYTES } from "@/lib/images/storage";
 import { pluginUpdates, siteInfoPluginVersion } from "@/lib/plugin/protocol";
 import { listIntegrations } from "@/lib/publishing/actions";
+import { freePauseNotice } from "@/lib/plans/free-plan";
 import { latestUncertain } from "@/lib/publishing/dispatch";
 import { requireWebsitePage, WebsiteNotFoundError } from "@/lib/tenant";
 
@@ -178,6 +179,7 @@ export default async function ArticlePage({
       // answers); only its classification reaches the browser.
       article={{ ...article, title: articleTitleText(article.title, locale), error: null }}
       failureKind={article.status === "failed" ? generationFailureKind(article.error) : null}
+      pauseNotice={article.status === "failed" ? (freePauseNotice(article.error, article.updatedAt, new Date(), locale)?.body ?? null) : null}
       // Saved, then a later step failed: which one (lib/articles/after-delivery.ts). Only the kind crosses.
       afterDeliveryFailure={article.status === "failed" ? null : afterDeliveryOperation(article.error)}
       canEdit={gate.access !== "viewer"}

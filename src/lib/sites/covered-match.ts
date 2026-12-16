@@ -55,6 +55,43 @@ export function topicWords(text: string): string[] {
 
 const sameKeyword = (a: string, b: string) => topicWords(a).join(" ") === topicWords(b).join(" ");
 
+/** A folder of a site's address that holds articles, in the languages of RepGet's customers. Not "magazin": a shop in Romanian. */
+const ARTICLE_FOLDERS = new Set(
+  (
+    "blog blogs news newsroom article articles post posts journal magazine editorial guide guides advice tips insights " +
+    "articolo articoli notizie guida consigli rivista " +
+    "articulo articulos noticias noticia consejos guia guias revista " +
+    "actualite actualites conseil conseils " +
+    "artikel beitrag beitraege aktuelles neuigkeiten ratgeber tipps wissen " +
+    "articol articole noutati stiri ghid ghiduri sfaturi"
+  ).split(" "),
+);
+/** Lists of articles and people, not articles. */
+const LISTS = new Set("category categories categoria categorie categorii kategorie kategorien tag tags topic topics page pagina seite author authors autor auteur autore archive archives search feed".split(" "));
+
+/**
+ * The title of an article RepGet saw on a website, for one without a public
+ * WordPress API (covered.ts): its page title without the site's name, or the
+ * words of its address. Null for anything that is not an article by its
+ * address: a service page with the keyword as its title is what the website
+ * sells, not an article that covers it.
+ */
+export function articleTitleOf(url: string, title: string | null): string | null {
+  let parts: string[];
+  try {
+    parts = new URL(url).pathname.split("/").filter(Boolean).map((part) => decodeURIComponent(part).toLowerCase());
+  } catch {
+    return null;
+  }
+  const last = parts.at(-1);
+  const folders = parts.slice(0, -1);
+  const dated = /(?:^|\/)20\d\d\/(?:0?[1-9]|1[0-2])(?:\/|$)/.test(folders.join("/"));
+  if (!last || (!dated && !folders.some((folder) => ARTICLE_FOLDERS.has(folder)))) return null;
+  if (parts.some((part) => LISTS.has(part)) || ARTICLE_FOLDERS.has(last) || !/\p{L}{3}/u.test(last)) return null;
+  const name = title?.split(/\s+[|–—·•]\s+|\s+-\s+/)[0]?.trim();
+  return name || last.replace(/\.[a-z]{2,5}$/, "").replace(/[-_+]+/g, " ").trim() || null;
+}
+
 /** The article that covers `keyword` already - a written one's keyword, or a title holding every word - or null. */
 export function coveredBy(keyword: string, covered: CoveredTopics): string | null {
   const words = topicWords(keyword);

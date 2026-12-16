@@ -25,6 +25,9 @@ export function autoRetryKey(websiteId: string): string {
   return `article-auto-retry:${websiteId}`;
 }
 
+/** How long an article whose writing failed is tried again by itself (scheduled-articles.ts). */
+export const RETRY_FAILED_FOR_DAYS = 7;
+
 /**
  * Serialises article starts on one website until the transaction ends. Taken
  * by every start, "Write" pressed by hand included: a press is never refused

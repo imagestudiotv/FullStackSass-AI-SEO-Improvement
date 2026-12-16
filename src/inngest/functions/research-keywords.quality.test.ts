@@ -2,8 +2,9 @@ import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GUARD_CHOSEN_KEY, GUARD_SITE_PREFIX } from "@/lib/articles/article-guard";
-import { calendarItems, clusters, keywords, pipelineEvents, platformControls, usageEvents, websites } from "@/lib/db/schema";
+import { calendarItems, clusters, keywords, notifications, pipelineEvents, platformControls, sitePosts, spendReservations, usageEvents, websites } from "@/lib/db/schema";
 import { TOPIC_NOTICES } from "@/lib/i18n/dec17-articles-topics";
+import { researchSiteKey } from "@/lib/keywords/research-job";
 import { notify } from "@/lib/notifications/create";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
@@ -283,6 +284,70 @@ describe("keyword research on the safer article rules", () => {
     expect(steps).not.toContain("save-calendar");
     expect(vi.mocked(notify).mock.calls.map(([input]) => [input.type, input.title])).toEqual([["keywords.failed", TOPIC_NOTICES.en.noneFit.title]]);
     expect(await events(websiteId)).toEqual(expect.arrayContaining([expect.objectContaining({ code: "no_topic_fits", reason: "none_fit" })]));
+  });
+});
+
+describe("what the customer is told when there is no new plan", () => {
+  const titles = () => vi.mocked(notify).mock.calls.map(([input]) => [input.type, input.title]);
+
+  it("never calls an empty plan ready, on any website, and keeps the plan there is", async () => {
+    const { websiteId, orgId } = await studio();
+    await test.db.insert(calendarItems).values({ websiteId, title: "Planned before", targetKeyword: "ritratti", status: "planned" });
+    calendar.planCalendar.mockResolvedValue([]);
+    vi.mocked(notify).mockClear();
+    await run(websiteId, orgId);
+    expect(titles()).toEqual([["keywords.failed", TOPIC_NOTICES.en.nothingNew.title]]);
+    const items = await test.db.select({ title: calendarItems.title }).from(calendarItems).where(eq(calendarItems.websiteId, websiteId));
+    expect(items.map((item) => item.title)).toContain("Planned before");
+  });
+
+  it("on the safer rules does not bring back topics the website's own articles cover", async () => {
+    const { websiteId, orgId } = await studio();
+    await guard(websiteId);
+    await test.db.delete(keywords).where(eq(keywords.websiteId, websiteId));
+    provider.ideas.mockResolvedValue({ cached: false, metrics: [] });
+    provider.site.mockResolvedValue({ cached: false, metrics: [idea("studio fotografico milano", 900, "commercial")] });
+    await test.db.insert(sitePosts).values({ websiteId, postType: "posts", remoteId: 1, title: "Studio fotografico Milano", url: "https://studio.example/1" });
+    vi.mocked(notify).mockClear();
+    await run(websiteId, orgId);
+    expect(calendar.planCalendar).not.toHaveBeenCalled();
+    expect(await events(websiteId)).toEqual(expect.arrayContaining([expect.objectContaining({ code: "all_topics_covered" })]));
+    expect(titles()).toEqual([["keywords.failed", TOPIC_NOTICES.en.nothingNew.title]]);
+  });
+
+  it("says a first plan failed after the last try RepGet makes by itself, once", async () => {
+    const { websiteId, orgId } = await studio();
+    const job = researchKeywords as unknown as { config: { onFailure: (ctx: unknown) => Promise<void> } };
+    const fail = (message: string) =>
+      job.config.onFailure({ event: { data: { event: { data: { websiteId, organizationId: orgId, trigger: "first" } } } }, error: new Error(message), logger: { error: vi.fn() } });
+    const spent = () => test.db.insert(spendReservations).values({ key: researchSiteKey(websiteId), operation: "research", limitValue: 1, state: "consumed" });
+    vi.mocked(notify).mockClear();
+    await spent();
+    await spent();
+    await fail("Provider down");
+    expect(notify).not.toHaveBeenCalled();
+    await spent();
+    await fail("Provider down");
+    // Never the raw error.
+    expect(notify).toHaveBeenCalledWith({ organizationId: orgId, type: "keywords.failed", ...TOPIC_NOTICES.en.failed, href: `/websites/${websiteId}/content` });
+    await test.db.insert(notifications).values({ organizationId: orgId, type: "keywords.failed", title: "x", href: `/websites/${websiteId}/content` });
+    await fail("Provider down");
+    expect(notify).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the market the searches are read in", () => {
+  it("is another country's only with a record of it, and never a guess, on the safer rules", async () => {
+    for (const [on, language, location, code] of [[false, "English", "United States", null], [true, "English", "United States", "market_substitute"], [true, null, null, "market_without_data"], [false, null, "United States", null]] as const) {
+      const { websiteId, orgId } = await studio();
+      if (on) await guard(websiteId);
+      await test.db.update(websites).set({ language }).where(eq(websites.id, websiteId));
+      provider.ideas.mockClear();
+      await run(websiteId, orgId);
+      expect(provider.ideas.mock.lastCall?.[1] ?? null).toBe(location);
+      const codes = (await events(websiteId)).map((event) => event.code).filter((name) => name.startsWith("market_"));
+      expect(codes).toEqual(code ? [code] : []);
+    }
   });
 });
 

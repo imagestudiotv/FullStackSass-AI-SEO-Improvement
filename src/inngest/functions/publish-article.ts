@@ -9,6 +9,7 @@ import {
   resolveIntegration,
 } from "@/lib/publishing/credentials";
 import { prepareStoredArticle, summarize } from "@/lib/articles/internal-links";
+import { articleGuardOn } from "@/lib/articles/article-guard";
 import { prepareForDelivery } from "@/lib/articles/delivery";
 import { siteScope } from "@/lib/articles/link-guard";
 import { checkReleasable, releaseCheckFor, reviewHash, sendableRevision, twoStepArticles, type ReviewFields } from "@/lib/articles/review";
@@ -28,6 +29,7 @@ import { pointAtCopies, storedPictures, type PictureCopies } from "@/lib/publish
 import { nextLookupDelayMs, reconcileDirectUncertain } from "@/lib/publishing/reconcile";
 import { emailArticleFailed, emailArticlePublished } from "@/lib/email/lifecycle-triggers";
 import { notify } from "@/lib/notifications/create";
+import { recordPipelineEvent } from "@/lib/pipeline-events";
 import { markFirstArticleSentAndContinue } from "@/lib/publishing/policy";
 import { placementUrlsForArticle, recordArticlePublication } from "@/lib/backlinks/placements";
 import { describeArticleScene } from "@/lib/images/scene";
@@ -206,6 +208,7 @@ export const publishArticleJob = inngest.createFunction(
           },
           "Link check failed - publishing the stored copy as it is",
         );
+        await recordPipelineEvent({ stage: "delivery", code: "link_check_failed", level: "warning", websiteId, articleId, dedupeKey: `${articleId}:${reviewHash(article)}:delivery:link_check_failed` });
       }
 
       /*
@@ -321,6 +324,14 @@ export const publishArticleJob = inngest.createFunction(
         remoteId: previous?.remoteId ?? null,
         // Used to steer the header image toward the customer's sector.
         industry: site?.industry ?? null,
+        /*
+          The safer rules (lib/articles/article-guard.ts) for a cover made
+          here: on for the website now, or kept with the article.
+        */
+        guarded: current.assessment != null || (await articleGuardOn(websiteId)),
+        // Somebody approved exactly this revision, its picture (or its having none) included.
+        approved: current.reviewStatus !== null || current.researchReviewRequired,
+        language: await creditLanguageFor(articleId, site?.language),
         // The image saved with the article, published as-is when present.
         image: revision.imageUrl
           ? { url: revision.imageUrl, alt: revision.imageAlt ?? revision.title }
@@ -366,9 +377,10 @@ export const publishArticleJob = inngest.createFunction(
       /*
         The two-step flow sends exactly the approved revision: with no picture
         in it, the post goes out with none. Nobody approved one made now, and
-        each later send would make and pay for another.
+        each later send would make and pay for another. The same for an
+        approved article under the safer rules, with that flow off.
       */
-      if (!prepared.image && (await twoStepArticles())) return null;
+      if (!prepared.image && ((prepared.guarded && prepared.approved) || (await twoStepArticles()))) return null;
 
       /*
         One of the site's own photographs ("Use photos from my website"): it
@@ -451,12 +463,13 @@ export const publishArticleJob = inngest.createFunction(
             title: prepared.post.title,
             industry: prepared.industry,
             bodyHtml: prepared.post.contentHtml,
+            ...(prepared.guarded ? { guarded: true, language: prepared.language } : {}),
           });
           generated = await generateArticleImage(
             prepared.post.title,
             prepared.industry,
             null,
-            { scene: scene?.scene, alt: scene?.alt },
+            { scene: scene?.scene, alt: scene?.alt, ...(prepared.guarded ? { guarded: true } : {}) },
           );
           /*
             Paid for, so recorded like every other article picture
@@ -544,6 +557,10 @@ export const publishArticleJob = inngest.createFunction(
           },
           "Header image failed - publishing without one",
         );
+        await recordPipelineEvent({
+          stage: "delivery", code: "cover_not_sent", level: "warning", websiteId, articleId,
+          detail: { saved: Boolean(prepared.image) }, dedupeKey: `${articleId}:${prepared.revisionHash}:delivery:cover_not_sent`,
+        });
         return null;
       }
     });
@@ -620,6 +637,13 @@ export const publishArticleJob = inngest.createFunction(
         },
         "Pictures uploaded to the customer's media library",
       );
+      const notCopied = wanted.filter((picture) => !copies[picture.src]).length;
+      if (notCopied > 0) {
+        await recordPipelineEvent({
+          stage: "delivery", code: "pictures_not_copied", level: "info", websiteId, articleId,
+          detail: { pictures: wanted.length, notCopied }, dedupeKey: `${articleId}:${prepared.revisionHash}:delivery:pictures_not_copied`,
+        });
+      }
       return copies;
     });
 
@@ -1000,8 +1024,12 @@ export const publishArticleJob = inngest.createFunction(
           // The CMS's own URL, which does not expire the way the provider's
           // does. Left untouched when no image was uploaded this run. Not under
           // the two-step flow: the picture is part of the approved revision, and
-          // nothing a send does may change what was approved.
-          ...(featuredMedia && !twoStep ? { imageUrl: featuredMedia.url } : {}),
+          // nothing a send does may change what was approved. Nor for any other
+          // approved article: with the picture's address changed its approval no
+          // longer matched, and the next press or update was held by our own send.
+          ...(featuredMedia && !twoStep
+            ? { imageUrl: sql`case when ${articles.reviewStatus} is null and not ${articles.researchReviewRequired} then ${featuredMedia.url} else ${articles.imageUrl} end` }
+            : {}),
           error: null,
           updatedAt: new Date(),
         })

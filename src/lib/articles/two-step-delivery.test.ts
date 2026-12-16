@@ -71,6 +71,10 @@ vi.mock("@/inngest/send", () => ({
   queueJob: vi.fn(async (job: { name: string; data: Record<string, unknown> }) => {
     jobs.queued.push(job);
   }),
+  queueJobOutcome: vi.fn(async (job: { name: string; data: Record<string, unknown> }) => {
+    jobs.queued.push(job);
+    return "sent";
+  }),
 }));
 vi.mock("@/lib/plugin/sync", () => ({
   nudgePluginIfDue: vi.fn(async () => "nothing-due"),
@@ -122,7 +126,7 @@ vi.mock("@/lib/articles/translate-article", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/articles/translate-article")>()),
   translateArticle: vi.fn(async (input: { title: string; bodyHtml: string }) => {
     translator.inputs.push(input);
-    return { title: "T", slug: "t", metaDescription: null, imageAlt: null, bodyHtml: "<p>T</p>", usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0, calls: 0 } };
+    return { title: "T", slug: "t", metaDescription: null, imageAlt: null, bodyHtml: "<p>T</p>", problems: [], repaired: false, usage: { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costUsd: 0, calls: 0 } };
   }),
 }));
 const library = vi.hoisted(() => ({ images: [] as { url: string; name: string }[] }));
@@ -179,6 +183,10 @@ import { emailArticleFailed, emailFirstArticleReady } from "@/lib/email/lifecycl
 import { nudgePluginIfDue, triggerPluginSync } from "@/lib/plugin/sync";
 import { queueArticleForCalendarItem } from "@/inngest/functions/generate-article";
 import { checkLimit } from "@/lib/usage";
+import { queueJobOutcome } from "@/inngest/send";
+import { GUARD_ALL_KEY } from "@/lib/articles/article-guard";
+import { generateArticleImage } from "@/lib/images/generate";
+import { describeArticleScene } from "@/lib/images/scene";
 import { publishArticleJob } from "@/inngest/functions/publish-article";
 import { publishDueDrafts } from "@/inngest/functions/scheduled-articles";
 import { ResearchPanel } from "@/components/articles/research-panel";
@@ -683,9 +691,19 @@ describe("after the team's approval: the exact revision, one notification, one P
     expect(jobs.queued).toEqual([]);
   });
 
+  it("a press whose job could not be written down is refused, not left waiting for a result", async () => {
+    const s = await scene();
+    await approveAndRelease(s.post.id);
+    vi.mocked(queueJobOutcome).mockResolvedValueOnce("not_recorded");
+    const refused = await publishArticle(s.websiteId, s.post.id);
+    const de = getMessages("de").app;
+    expect(refused.ok ? null : actionErrorText(refused.error, { t: de.editor, tWorkspace: de.workspace, tImage: de.image })).toBe(de.editor.savedNotPublished);
+    expect((await publishArticle(s.websiteId, s.post.id)).ok).toBe(true);
+  });
+
   it("auto-publish with nothing connected (no CMS, no plugin key): not 'plugin', and the bell and the email say connect", async () => {
     // What the plugin nudge answers for a website that never connected a plugin (2026-12-05, pyrexxai.com).
-    vi.mocked(nudgePluginIfDue).mockResolvedValueOnce("no-endpoint");
+    vi.mocked(nudgePluginIfDue).mockResolvedValueOnce("no-key");
     vi.mocked(emailFirstArticleReady).mockClear();
     const s = await scene({ connected: false, autoPublish: true, plannedInDays: 0 });
     expect(await approveAndRelease(s.post.id)).toBe("nothing_connected");
@@ -1726,6 +1744,45 @@ describe("with the switch off, nothing changes", () => {
     await runJob(s);
     expect((await publishArticle(s.websiteId, s.post.id)).ok).toBe(true);
     expect(await runJob(s)).toEqual({ held: "already_sent" });
+  });
+
+  it("a send keeps the approval it went out under: its picture's new address is not an edit", async () => {
+    // Held for the team only: no separate source approval is waiting.
+    const s = await scene({ fields: { researchReviewRequired: false } });
+    await approve(s.post.id);
+    const approved = await row(s.post.id);
+    await expect(runJob(s)).resolves.toMatchObject({ status: "publish" });
+    expect(cms.posts[0]).toMatchObject({ featuredImageUrl: "https://site.test/m1.jpg" });
+    const after = await row(s.post.id);
+    expect(after.imageUrl).toBe(approved.imageUrl);
+    expect(await checkReleasable(s.post.id)).toEqual({ ok: true });
+    expect(await runJob(s)).toEqual({ held: "already_sent" });
+
+    // An article nobody had to approve keeps the website's own address, as before.
+    const plain = await scene({ fields: { reviewStatus: null, researchReviewRequired: false } });
+    await runJob(plain);
+    expect((await row(plain.post.id)).imageUrl).toBe("https://site.test/m1.jpg");
+  });
+
+  it("under the safer rules a cover made at send time follows them, and an approved article gets none", async () => {
+    images.configured = true;
+    images.generated.length = 0;
+    try {
+      await test.db.insert(platformControls).values({ key: GUARD_ALL_KEY, enabled: true });
+      const held = await scene({ fields: { imageUrl: null, imageAlt: null, researchReviewRequired: false } });
+      await approve(held.post.id);
+      await expect(runJob(held)).resolves.toMatchObject({ status: "publish" });
+      expect(images.generated).toEqual([]);
+      expect(cms.posts[0]).toMatchObject({ featuredMediaId: null, featuredImageUrl: null });
+
+      const older = await scene({ fields: { imageUrl: null, imageAlt: null, reviewStatus: null, researchReviewRequired: false } });
+      await test.db.update(websites).set({ language: "ro" }).where(eq(websites.id, older.websiteId));
+      await expect(runJob(older)).resolves.toMatchObject({ status: "publish" });
+      expect(vi.mocked(describeArticleScene).mock.lastCall?.[0]).toMatchObject({ guarded: true, language: "ro" });
+      expect(vi.mocked(generateArticleImage).mock.lastCall?.[3]).toMatchObject({ guarded: true });
+    } finally {
+      images.configured = false;
+    }
   });
 
   it("leaving the Partner Network releases as before", async () => {
