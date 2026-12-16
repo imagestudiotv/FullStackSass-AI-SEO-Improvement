@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
 
@@ -11,7 +12,7 @@ import { CASE_STUDY_UPDATES_COPY } from "@/lib/i18n/case-study-updates";
 import { DEFAULT_LOCALE, localePath, type Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber, intlTag } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
-import { CASE_STUDY_COPY, CASE_STUDY_PATH, caseStudyReport, IMAGE_STUDIO, type CaseStudyCopy } from "@/lib/marketing/case-study-image-studio";
+import { CASE_STUDY_COPY, CASE_STUDY_PATH, caseStudyReport, DEFAULT_REPORT, IMAGE_STUDIO, type CaseStudyCopy } from "@/lib/marketing/case-study-image-studio";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 import { siteUrl } from "@/lib/site-url";
 import { breadcrumbList, organizationRef } from "@/lib/structured-data";
@@ -30,15 +31,15 @@ import { StoryLink } from "./story-link";
  * image-studio and /it/success-stories/image-studio and the rest render this.
  *
  * The client's design of 2026-12-16: the business card, the performance
- * report, then the story beside its menu. The latest 28-day report and every
- * figure worked out from it come from IMAGE_STUDIO.report (caseStudyReport);
- * the October reading - the starting point, the work, the weekly chart, the
- * owner's words - is kept whole under "Original report and published content".
+ * report, then the story beside its menu. Every figure of the latest report is
+ * worked out from its numbers (caseStudyReport), and so is whether the page
+ * may speak of growth. The October reading - the starting point, the work, the
+ * weekly chart, the owner's words - is kept whole under "Original report and published content".
  *
  * What the owner edits in Admin -> Success stories -> Image Studio
  * (lib/success-stories/image-studio-fields.ts; client, 2026-12-08) comes in as
- * `story`: the headline figures (placeFigures says where each one goes), the
- * "updated" and "next update" dates, the monthly updates, which join the
+ * `story`: the search report's numbers, the headline figures (placeFigures
+ * says where each one goes), the "updated" and "next update" dates, the monthly updates, which join the
  * growth journal, and the page's text. Without it (tests, a build without a
  * database) the page shows what is written in code.
  *
@@ -131,7 +132,7 @@ function numbers(locale: Locale) {
     compact: (value: number) => value.toLocaleString(locale === "en" ? "en-US" : tag, { notation: "compact", maximumFractionDigits: 1 }),
     times: (value: number) => `${value.toLocaleString(tag, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}×`,
     percent: (value: number, digits = 0) => value.toLocaleString(tag, { style: "percent", maximumFractionDigits: digits }),
-    plus: (value: number) => value.toLocaleString(tag, { style: "percent", maximumFractionDigits: 0, signDisplay: "always" }),
+    plus: (value: number) => value.toLocaleString(tag, { style: "percent", maximumFractionDigits: 0, signDisplay: "exceptZero" }),
   };
 }
 
@@ -155,8 +156,12 @@ export function CaseStudyPage({
   const d = dates(locale);
   const { n, compact, times, percent, plus } = numbers(locale);
   const s = IMAGE_STUDIO;
-  const report = caseStudyReport();
-  const days = s.report.days;
+  const latest = story?.report ?? DEFAULT_REPORT;
+  const report = caseStudyReport(latest);
+  const days = latest.days;
+  // Its place in the growth journal.
+  const reportMonth = latest.published.slice(0, 7);
+  const heroAccent = report.grew ? st.heroAccent : st.neutral.heroAccent;
   const month = d.monthYear(s.started);
 
   const settings = story?.settings ?? imageStudioDefaults();
@@ -165,7 +170,7 @@ export function CaseStudyPage({
   const reported = (story?.updates ?? []).some((update) => update.published);
   const placed = placeFigures(settings);
   // Never older than the report on the page, whatever the admin's date says.
-  const updatedOn = later(settings.updatedOn, s.report.published);
+  const updatedOn = later(settings.updatedOn, latest.published);
   const nextUpdate = settings.nextUpdate && settings.nextUpdate > updatedOn ? settings.nextUpdate : null;
   const updatedLine = nextUpdate
     ? format(c.updated, { date: d.long(updatedOn), next: d.long(nextUpdate) })
@@ -182,8 +187,9 @@ export function CaseStudyPage({
     to: d.long(s.baselineTo),
     weekClicks: n(s.baseline.clicks),
     weekImpressions: n(s.baseline.impressions),
-    clicksUp: percent(report.clicks.increase),
-    impressionsUp: percent(report.impressions.increase),
+    days: n(days),
+    clicksUp: plus(report.clicks.increase),
+    impressionsUp: plus(report.impressions.increase),
     updated: d.long(updatedOn),
     next: nextUpdate ? d.long(nextUpdate) : "",
   };
@@ -203,7 +209,7 @@ export function CaseStudyPage({
     {
       "@context": "https://schema.org",
       "@type": "Article",
-      headline: `${st.heroTitle} ${st.heroAccent}`,
+      headline: `${st.heroTitle} ${heroAccent}`,
       alternativeHeadline: c.title,
       description: c.metaDescription,
       image: { "@type": "ImageObject", url: `${site}${s.banner.src}`, width: s.banner.width, height: s.banner.height },
@@ -255,7 +261,7 @@ export function CaseStudyPage({
   ];
 
   const strategy: { step: "audit" | "research" | "plan" | "create" | "monitor"; value: string }[] = [
-    { step: "audit", value: `${n(s.audit.score)}/${n(100)}` },
+    { step: "audit", value: `${n(latest.auditScore)}/${n(100)}` },
     { step: "research", value: placed.october.keywords ?? n(s.dayOne.keywords) },
     { step: "plan", value: placed.october.planned ?? n(s.plannedArticles) },
     { step: "create", value: placed.october.written ?? n(s.writtenArticles) },
@@ -264,7 +270,7 @@ export function CaseStudyPage({
 
   // The journal after October: the months the owner wrote about and the latest report, oldest first.
   const months: { month: string; update: MonthlyUpdate | null }[] = updates.map((update) => ({ month: update.month, update }));
-  if (!months.some((entry) => entry.month === s.report.month)) months.push({ month: s.report.month, update: null });
+  if (!months.some((entry) => entry.month === reportMonth)) months.push({ month: reportMonth, update: null });
   months.sort((a, b) => a.month.localeCompare(b.month));
 
   return (
@@ -279,9 +285,16 @@ export function CaseStudyPage({
         <div className={styles.wrap}>
           <div className={styles.business}>
             <div className={styles.banner}>
-              {/* One compressed file of ours at the size it is shown: next/image would add a server round trip for nothing. */}
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.banner.src} alt={st.bannerAlt} width={s.banner.width} height={s.banner.height} fetchPriority="high" decoding="async" />
+              {/* The largest element above the fold. sizes: the screen less the page's and the card's padding. */}
+              <Image
+                src={s.banner.src}
+                alt={st.bannerAlt}
+                width={s.banner.width}
+                height={s.banner.height}
+                sizes="(max-width: 850px) calc(100vw - 98px), (max-width: 1120px) calc(100vw - 126px), 994px"
+                preload
+                fetchPriority="high"
+              />
               {/* The studio's wordmark; its name follows as text. */}
               <div className={styles.wordmark} aria-hidden="true">
                 IMAGE<b>STUDIO</b>
@@ -332,9 +345,9 @@ export function CaseStudyPage({
             <div>
               <p className={styles.eyebrow}>{st.heroEyebrow}</p>
               <h1>
-                {st.heroTitle} <em>{st.heroAccent}</em>
+                {st.heroTitle} <em>{heroAccent}</em>
               </h1>
-              <p className={styles.lead}>{st.heroText}</p>
+              <p className={styles.lead}>{report.doubled ? st.heroText : st.neutral.heroText}</p>
               <div className={styles.actions}>
                 <StoryLink to="results" className={styles.btn}>
                   {st.explore}
@@ -353,32 +366,32 @@ export function CaseStudyPage({
                 <span>{st.reportLabel}</span>
                 <span className={styles.tag}>{st.ongoing}</span>
               </div>
-              <p className={styles.heroNumber}>{times(report.clicks.multiple)}</p>
-              <p className={styles.proofLabel}>{st.moreClicks}</p>
+              <p className={cn(styles.heroNumber, report.clicks.grew && styles.green)}>{times(report.clicks.multiple)}</p>
+              <p className={styles.proofLabel}>{report.doubled ? st.moreClicks : st.neutral.moreClicks}</p>
               <div className={styles.miniChart}>
                 <div>
                   <i style={{ height: `${report.clicks.share.toFixed(1)}%` }} />
                   <small>{st.baseline}</small>
                 </div>
                 <div>
-                  <i style={{ height: "100%" }} />
+                  <i style={{ height: `${report.clicks.latestShare.toFixed(1)}%` }} />
                   <small>{st.latest}</small>
                 </div>
               </div>
               <dl className={styles.proofMetrics}>
                 <div>
                   <dt>{st.clicks}</dt>
-                  <dd>{plus(report.clicks.increase)}</dd>
+                  <dd className={cn(report.clicks.grew && styles.green)}>{plus(report.clicks.increase)}</dd>
                 </div>
                 <div>
                   <dt>{st.impressions}</dt>
-                  <dd>{plus(report.impressions.increase)}</dd>
+                  <dd className={cn(report.impressions.grew && styles.green)}>{plus(report.impressions.increase)}</dd>
                 </div>
               </dl>
               <p className={styles.note}>
                 {format(st.reportSource, { days })}
                 <br />
-                {format(st.reportPublished, { date: d.long(s.report.published) })}
+                {format(st.reportPublished, { date: d.long(latest.published) })}
               </p>
             </div>
           </div>
@@ -414,18 +427,22 @@ export function CaseStudyPage({
         </aside>
 
         <article className="min-w-0">
-          <Section id="results" eyebrow={`01 / ${st.resultsEyebrow}`} title={st.resultsTitle} text={format(st.resultsText, { days })} tag={st.resultsTag}>
+          <Section id="results" eyebrow={`01 / ${st.resultsEyebrow}`} title={report.grew ? st.resultsTitle : st.neutral.resultsTitle} text={format(st.resultsText, { days })} tag={st.resultsTag}>
             <dl className={styles.four}>
               {[
-                { label: st.clicks, value: n(report.clicks.latest), up: report.clicks.increase },
-                { label: st.impressions, value: compact(report.impressions.latest), up: report.impressions.increase },
-                { label: st.position, value: n(report.position), up: null },
-                { label: st.ctr, value: percent(report.ctr, 1), up: null },
+                { label: st.clicks, value: n(report.clicks.latest), change: report.clicks },
+                { label: st.impressions, value: compact(report.impressions.latest), change: report.impressions },
+                { label: st.position, value: n(report.position), change: null },
+                { label: st.ctr, value: percent(report.ctr, 1), change: null },
               ].map((figure) => (
                 <div key={figure.label}>
                   <dt>{figure.label}</dt>
                   <dd className={styles.figure}>{figure.value}</dd>
-                  {figure.up === null ? null : <dd className={styles.up}>↑ {percent(figure.up)}</dd>}
+                  {figure.change ? (
+                    <dd className={cn(styles.up, figure.change.grew && styles.green)}>
+                      {figure.change.grew ? `↑ ${percent(figure.change.increase)}` : plus(figure.change.increase)}
+                    </dd>
+                  ) : null}
                 </div>
               ))}
             </dl>
@@ -465,7 +482,7 @@ export function CaseStudyPage({
                     <span>{format(st.compareLatest, { days })}</span>
                     <b>{n(metric.figures.latest)}</b>
                   </p>
-                  <div aria-hidden="true" className={cn(styles.bar, styles.barLatest)} />
+                  <div aria-hidden="true" className={cn(styles.bar, styles.barLatest)} style={{ width: `${metric.figures.latestShare.toFixed(1)}%` }} />
                 </div>
               ))}
               <p className={styles.note}>{st.compareNote}</p>
@@ -490,7 +507,7 @@ export function CaseStudyPage({
             </p>
           </Section>
 
-          <Section id="strategy" eyebrow={`03 / ${st.strategyEyebrow}`} title={st.strategyTitle} text={st.strategyText}>
+          <Section id="strategy" eyebrow={`03 / ${st.strategyEyebrow}`} title={report.grew ? st.strategyTitle : st.neutral.strategyTitle} text={st.strategyText}>
             {strategy.map(({ step, value }, index) => (
               <div key={step} data-step={step} className={styles.feature}>
                 <p className={styles.featureTag}>
@@ -527,12 +544,15 @@ export function CaseStudyPage({
                     update={entry.update}
                     // The month of the latest report: its date, its increase and its line.
                     report={
-                      entry.month === s.report.month
+                      entry.month === reportMonth
                         ? {
-                            when: d.long(s.report.published),
-                            title: st.doubled.title,
+                            when: d.long(latest.published),
+                            title: report.doubled ? st.doubled.title : st.neutral.reportTitle,
                             figure: plus(report.clicks.increase),
-                            text: format(st.doubled.text, { impressions: percent(report.impressions.increase) }),
+                            grew: report.clicks.grew,
+                            text: report.impressions.grew
+                              ? format(st.doubled.text, { impressions: percent(report.impressions.increase) })
+                              : format(st.neutral.reportText, { impressions: plus(report.impressions.increase) }),
                           }
                         : null
                     }
@@ -585,7 +605,7 @@ export function CaseStudyPage({
             </details>
             <details className={styles.evidence}>
               <summary>{st.originalTitle}</summary>
-              <OriginalReport locale={locale} c={c} figures={placed.october} reported={reported} newTab={newTab} />
+              <OriginalReport locale={locale} c={c} figures={placed.october} auditScore={latest.auditScore} reported={reported} newTab={newTab} />
             </details>
             <details className={styles.evidence}>
               <summary>{st.ownershipTitle}</summary>
@@ -695,7 +715,7 @@ function MonthEvent({
 }: {
   month: string;
   update: MonthlyUpdate | null;
-  report: { when: string; title: string; figure: string; text: string } | null;
+  report: { when: string; title: string; figure: string; grew: boolean; text: string } | null;
   monthName: string;
   locale: Locale;
   words: { more: string; figures: string; newTab: string };
@@ -734,7 +754,7 @@ function MonthEvent({
           ))}
         </dl>
       ) : report ? (
-        <p className={cn(styles.big, styles.green)}>{report.figure}</p>
+        <p className={cn(styles.big, report.grew && styles.green)}>{report.figure}</p>
       ) : null}
       {report ? <p className={styles.text}>{report.text}</p> : null}
       {shown.length > 0 ? (
@@ -765,12 +785,14 @@ function OriginalReport({
   locale,
   c,
   figures,
+  auditScore,
   reported,
   newTab,
 }: {
   locale: Locale;
   c: CaseStudyCopy;
   figures: Partial<Record<OctoberFigure, string>>;
+  auditScore: number;
   /** A month has been published since: the October plan is out of date. */
   reported: boolean;
   newTab: string;
@@ -824,7 +846,7 @@ function OriginalReport({
           </div>
         ))}
       </dl>
-      <p>{format(c.auditIntro, { date: d.long(s.started), score: n(s.audit.score), pages: n(s.audit.pagesRead) })}</p>
+      <p>{format(c.auditIntro, { date: d.long(s.started), score: n(auditScore), pages: n(s.audit.pagesRead) })}</p>
       <ul className={styles.bullets}>
         {c.auditFindings.map((finding) => (
           <li key={finding}>

@@ -35,10 +35,11 @@ import { AdminPage, AdminPageHeader, AdminSection } from "../../_ui/page";
 import { AdminStatus } from "../../_ui/status";
 import { useUnsavedChanges } from "../../_ui/use-unsaved-changes";
 import { PageTextEditor } from "./page-text-editor";
+import { ReportEditor } from "./report-editor";
 
 /**
  * Admin -> Success stories -> Image Studio (lib/admin/image-studio-story.ts):
- * the case study's headline figures (and which go on the homepage card, with
+ * the latest search report (report-editor.tsx), the case study's headline figures (and which go on the homepage card, with
  * its note), the page's dates, and the monthly updates. The owner writes
  * every language himself: the language buttons switch every text field at
  * once; a field left empty in a language shows the English text there (its
@@ -252,7 +253,7 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
       <AdminPageHeader
         back={{ href: "/admin/success-stories", label: "All success stories" }}
         title="Image Studio"
-        description="The case study at /success-stories/image-studio, pinned first on every page: its figures, dates, monthly updates and, under Page text, every other word on it. You write every language yourself."
+        description="The case study at /success-stories/image-studio, pinned first on every page: its search report, figures, dates, monthly updates and, under Page text, every other word on it. You write every language yourself."
         meta={<AdminStatus tone="success" label="Pinned" />}
         actions={
           <div className="flex flex-wrap gap-2">
@@ -293,10 +294,12 @@ export function ImageStudioEditor({ data }: { data: ImageStudioStoryAdmin }) {
         {!english ? <span className="text-xs text-muted-foreground">Empty fields show the English text (in grey).</span> : null}
       </div>
 
+      <ReportEditor report={data.report} />
+
       <AdminSection
         id="figures"
         title="Headline figures"
-        description="The four October figures (keywords, plan, articles, AI questions) are the numbers of the growth strategy's steps while their English label is unchanged; a figure with a new label is shown under the results. The large 28-day figures (clicks, impressions, position) are set in code. Tick up to 3 for the homepage card and the /success-stories card; the card label is the homepage's shorter wording."
+        description="The four October figures (keywords, plan, articles, AI questions) are the numbers of the growth strategy's steps while their English label is unchanged; a figure with a new label is shown under the results. Tick up to 3 for the homepage card and the /success-stories card; the card label is the homepage's shorter wording."
         actions={
           <Button onClick={saveSettings} disabled={pending || !settingsChanged}>
             {pending && !editing ? <Loader2 className="animate-spin" aria-hidden="true" /> : null}

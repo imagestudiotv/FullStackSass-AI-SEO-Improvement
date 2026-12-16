@@ -7,8 +7,10 @@ import type { Locale } from "@/lib/i18n/config";
  * also editable in Admin -> Success stories -> Image Studio -> Page text
  * (lib/success-stories/image-studio-copy.ts).
  *
- * Every number is a {marker} filled from IMAGE_STUDIO, so the words cannot
- * disagree with the figures. Formal register, as the rest of the site.
+ * Every number is a {marker} filled from IMAGE_STUDIO and the saved report,
+ * so the words cannot disagree with the figures. The sentences that speak of
+ * growth have a second wording, `neutral`, for a report that does not bear
+ * them out. Formal register, as the rest of the site.
  *
  * In an answer, [words](#section), [words](/page) and [words](https://...)
  * are links (success-stories/image-studio/inline-text.tsx).
@@ -90,6 +92,17 @@ export type CaseStudyStoryCopy = {
     engine: TitleText;
     /** text: {impressions}, the increase ("216%") */
     doubled: TitleText;
+    /** Shown in place of the growth wording when the numbers do not bear it out. */
+    neutral: {
+      heroAccent: string;
+      heroText: string;
+      moreClicks: string;
+      resultsTitle: string;
+      strategyTitle: string;
+      reportTitle: string;
+      /** {impressions}, the change with its sign ("-12%") */
+      reportText: string;
+    };
     readUpdate: string;
     latestTag: string;
     latestTitle: string;
@@ -118,7 +131,7 @@ export type CaseStudyStoryCopy = {
   ctaBody: string;
   ctaPrimary: string;
   faqTitle: string;
-  /** {live}, {planned}, {written}, {keywords}, {questions}, {checks}, {from}, {to}, {weekClicks}, {weekImpressions}, {clicksUp}, {impressionsUp}, {updated}, {next} */
+  /** {live}, {planned}, {written}, {keywords}, {questions}, {checks}, {from}, {to}, {weekClicks}, {weekImpressions}, {days}, {clicksUp} and {impressionsUp} (with their sign: "+134%"), {updated}, {next} */
   faq: { q: string; a: string }[];
 };
 
@@ -127,7 +140,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
     story: {
       motto: "Your brand. Everywhere.",
       location: "Italy / Worldwide",
-      bannerAlt: "Image Studio campaign: a couple in a vintage convertible on an Italian lakeside road",
+      bannerAlt: "Image Studio photograph: a woman in a polka-dot dress stands in a classic motorboat on Lake Como, with a man at the wheel",
       businessEyebrow: "The business",
       businessText: "International photography and film production. A creative business building visibility across search and digital channels.",
       visitWebsite: "Visit website",
@@ -194,6 +207,15 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       begins: { title: "The journey begins", text: "Website audit, keyword research and content strategy." },
       engine: { title: "The content engine starts", text: "{written} articles created and AI visibility monitoring established." },
       doubled: { title: "Organic clicks more than double", text: "Search impressions increase by {impressions}." },
+      neutral: {
+        heroAccent: "Its progress, in public.",
+        heroText: "How Image Studio's organic clicks have changed during its growth journey with RepGet.",
+        moreClicks: "Organic clicks against the baseline",
+        resultsTitle: "Results you can measure.",
+        strategyTitle: "From strategy to measurable results.",
+        reportTitle: "The latest search report",
+        reportText: "Search impressions against the baseline: {impressions}.",
+      },
       readUpdate: "Read the full update",
       latestTag: "Latest report",
       latestTitle: "The journey continues.",
@@ -236,7 +258,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "How were the growth percentages calculated?",
-        a: "The latest 28-day report is compared with an equivalent period estimated from the rounded weekly averages of the eight-week baseline, {from} to {to}: about {weekClicks} clicks and {weekImpressions} impressions a week. The published increases are approximately {clicksUp} for clicks and {impressionsUp} for impressions.",
+        a: "The latest {days}-day report is compared with an equivalent period estimated from the rounded weekly averages of the eight-week baseline, {from} to {to}: about {weekClicks} clicks and {weekImpressions} impressions a week. The published changes are approximately {clicksUp} for clicks and {impressionsUp} for impressions.",
       },
       {
         q: "What did RepGet do for Image Studio?",
@@ -252,7 +274,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Did Image Studio already gain AI mentions?",
-        a: "The initial Claude monitoring found no mentions in {checks} checks. The December search report does not establish a later AI mention result.",
+        a: "The initial Claude monitoring found no mentions in {checks} checks. The latest search report does not establish a later AI mention result.",
       },
       {
         q: "When will the next report be published?",
@@ -269,7 +291,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
     story: {
       motto: "Su marca. En todas partes.",
       location: "Italia / Todo el mundo",
-      bannerAlt: "Campaña de Image Studio: una pareja en un descapotable clásico junto a un lago italiano",
+      bannerAlt: "Fotografía de Image Studio: una mujer con un vestido de lunares, de pie en una lancha clásica en el lago de Como, con un hombre al volante",
       businessEyebrow: "El negocio",
       businessText: "Producción internacional de fotografía y cine. Un negocio creativo que gana visibilidad en los buscadores y en los canales digitales.",
       visitWebsite: "Visitar el sitio web",
@@ -336,6 +358,15 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       begins: { title: "Empieza el recorrido", text: "Auditoría del sitio web, estudio de palabras clave y estrategia de contenidos." },
       engine: { title: "Arranca la creación de contenidos", text: "{written} artículos creados y seguimiento de la visibilidad en la IA en marcha." },
       doubled: { title: "Los clics orgánicos se multiplican por más de dos", text: "Las impresiones en búsqueda aumentan un {impressions}." },
+      neutral: {
+        heroAccent: "Su evolución, en público.",
+        heroText: "Cómo han cambiado los clics orgánicos de Image Studio durante su recorrido de crecimiento con RepGet.",
+        moreClicks: "Clics orgánicos frente al punto de partida",
+        resultsTitle: "Resultados que se pueden medir.",
+        strategyTitle: "De la estrategia a resultados medibles.",
+        reportTitle: "El último informe de búsqueda",
+        reportText: "Impresiones en búsqueda frente al punto de partida: {impressions}.",
+      },
       readUpdate: "Leer la actualización completa",
       latestTag: "Último informe",
       latestTitle: "El recorrido continúa.",
@@ -378,7 +409,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "¿Cómo se calcularon los porcentajes de crecimiento?",
-        a: "El último informe de 28 días se compara con un periodo equivalente estimado a partir de las medias semanales redondeadas de las ocho semanas de partida, del {from} al {to}: unos {weekClicks} clics y {weekImpressions} impresiones por semana. Los aumentos publicados son de aproximadamente un {clicksUp} en clics y un {impressionsUp} en impresiones.",
+        a: "El último informe de {days} días se compara con un periodo equivalente estimado a partir de las medias semanales redondeadas de las ocho semanas de partida, del {from} al {to}: unos {weekClicks} clics y {weekImpressions} impresiones por semana. Las variaciones publicadas son de aproximadamente {clicksUp} en clics y {impressionsUp} en impresiones.",
       },
       {
         q: "¿Qué hizo RepGet para Image Studio?",
@@ -394,7 +425,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "¿Ha conseguido ya Image Studio menciones en la IA?",
-        a: "El seguimiento inicial con Claude no encontró menciones en {checks} comprobaciones. El informe de búsqueda de diciembre no aporta un resultado posterior sobre menciones en la IA.",
+        a: "El seguimiento inicial con Claude no encontró menciones en {checks} comprobaciones. El último informe de búsqueda no aporta un resultado posterior sobre menciones en la IA.",
       },
       {
         q: "¿Cuándo se publicará el próximo informe?",
@@ -411,7 +442,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
     story: {
       motto: "Votre marque. Partout.",
       location: "Italie / Monde entier",
-      bannerAlt: "Campagne d'Image Studio : un couple dans un cabriolet ancien au bord d'un lac italien",
+      bannerAlt: "Photographie d'Image Studio : une femme en robe à pois, debout dans un canot à moteur classique sur le lac de Côme, un homme au volant",
       businessEyebrow: "L'entreprise",
       businessText: "Production internationale de photographie et de film. Une entreprise créative qui développe sa visibilité dans la recherche et sur les canaux numériques.",
       visitWebsite: "Visiter le site",
@@ -478,6 +509,15 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       begins: { title: "Le parcours commence", text: "Audit du site, recherche de mots-clés et stratégie de contenu." },
       engine: { title: "La création de contenu démarre", text: "{written} articles créés et suivi de la visibilité dans l'IA mis en place." },
       doubled: { title: "Les clics organiques font plus que doubler", text: "Les impressions de recherche augmentent de {impressions}." },
+      neutral: {
+        heroAccent: "Son évolution, en public.",
+        heroText: "Comment les clics organiques d'Image Studio ont évolué au cours de son parcours de croissance avec RepGet.",
+        moreClicks: "Clics organiques par rapport au point de départ",
+        resultsTitle: "Des résultats mesurables.",
+        strategyTitle: "De la stratégie à des résultats mesurables.",
+        reportTitle: "Le dernier rapport de recherche",
+        reportText: "Impressions de recherche par rapport au point de départ : {impressions}.",
+      },
       readUpdate: "Lire la mise à jour complète",
       latestTag: "Dernier rapport",
       latestTitle: "Le parcours continue.",
@@ -520,7 +560,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Comment les pourcentages de croissance ont-ils été calculés ?",
-        a: "Le dernier rapport de 28 jours est comparé à une période équivalente, estimée à partir des moyennes hebdomadaires arrondies des huit semaines de départ, du {from} au {to} : environ {weekClicks} clics et {weekImpressions} impressions par semaine. Les hausses publiées sont d'environ {clicksUp} pour les clics et {impressionsUp} pour les impressions.",
+        a: "Le dernier rapport de {days} jours est comparé à une période équivalente, estimée à partir des moyennes hebdomadaires arrondies des huit semaines de départ, du {from} au {to} : environ {weekClicks} clics et {weekImpressions} impressions par semaine. Les variations publiées sont d'environ {clicksUp} pour les clics et {impressionsUp} pour les impressions.",
       },
       {
         q: "Qu'a fait RepGet pour Image Studio ?",
@@ -536,7 +576,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Image Studio a-t-il déjà obtenu des mentions dans l'IA ?",
-        a: "Le suivi initial avec Claude n'a relevé aucune mention sur {checks} vérifications. Le rapport de recherche de décembre n'établit pas de résultat plus récent sur les mentions dans l'IA.",
+        a: "Le suivi initial avec Claude n'a relevé aucune mention sur {checks} vérifications. Le dernier rapport de recherche n'établit pas de résultat plus récent sur les mentions dans l'IA.",
       },
       {
         q: "Quand le prochain rapport sera-t-il publié ?",
@@ -553,7 +593,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
     story: {
       motto: "Il Suo brand. Ovunque.",
       location: "Italia / Nel mondo",
-      bannerAlt: "Campagna di Image Studio: una coppia su una decappottabile d'epoca in riva a un lago italiano",
+      bannerAlt: "Fotografia di Image Studio: una donna con un abito a pois, in piedi su un motoscafo d'epoca sul lago di Como, con un uomo al volante",
       businessEyebrow: "L'attività",
       businessText: "Produzione fotografica e cinematografica internazionale. Un'attività creativa che costruisce la propria visibilità nella ricerca e sui canali digitali.",
       visitWebsite: "Visita il sito",
@@ -620,6 +660,15 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       begins: { title: "Il percorso inizia", text: "Audit del sito, ricerca delle parole chiave e strategia dei contenuti." },
       engine: { title: "Parte la creazione dei contenuti", text: "{written} articoli creati e monitoraggio della visibilità nell'IA avviato." },
       doubled: { title: "I clic organici più che raddoppiano", text: "Le impressioni nella ricerca aumentano del {impressions}." },
+      neutral: {
+        heroAccent: "I suoi progressi, in pubblico.",
+        heroText: "Come sono cambiati i clic organici di Image Studio durante il suo percorso di crescita con RepGet.",
+        moreClicks: "Clic organici rispetto al punto di partenza",
+        resultsTitle: "Risultati che si possono misurare.",
+        strategyTitle: "Dalla strategia a risultati misurabili.",
+        reportTitle: "L'ultimo report sulla ricerca",
+        reportText: "Impressioni nella ricerca rispetto al punto di partenza: {impressions}.",
+      },
       readUpdate: "Leggi l'aggiornamento completo",
       latestTag: "Ultimo report",
       latestTitle: "Il percorso continua.",
@@ -662,7 +711,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Come sono state calcolate le percentuali di crescita?",
-        a: "L'ultimo report di 28 giorni è confrontato con un periodo equivalente, stimato dalle medie settimanali arrotondate delle otto settimane di partenza, dal {from} al {to}: circa {weekClicks} clic e {weekImpressions} impressioni a settimana. Gli aumenti pubblicati sono di circa il {clicksUp} per i clic e il {impressionsUp} per le impressioni.",
+        a: "L'ultimo report di {days} giorni è confrontato con un periodo equivalente, stimato dalle medie settimanali arrotondate delle otto settimane di partenza, dal {from} al {to}: circa {weekClicks} clic e {weekImpressions} impressioni a settimana. Le variazioni pubblicate sono di circa {clicksUp} per i clic e {impressionsUp} per le impressioni.",
       },
       {
         q: "Cosa ha fatto RepGet per Image Studio?",
@@ -678,7 +727,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Image Studio ha già ottenuto menzioni nell'IA?",
-        a: "Il monitoraggio iniziale con Claude non ha trovato menzioni in {checks} controlli. Il report di dicembre sulla ricerca non fornisce un risultato più recente sulle menzioni nell'IA.",
+        a: "Il monitoraggio iniziale con Claude non ha trovato menzioni in {checks} controlli. L'ultimo report sulla ricerca non fornisce un risultato più recente sulle menzioni nell'IA.",
       },
       {
         q: "Quando sarà pubblicato il prossimo report?",
@@ -695,7 +744,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
     story: {
       motto: "Ihre Marke. Überall.",
       location: "Italien / Weltweit",
-      bannerAlt: "Kampagne von Image Studio: ein Paar in einem Oldtimer-Cabrio an einem italienischen See",
+      bannerAlt: "Fotografie von Image Studio: Eine Frau im gepunkteten Kleid steht in einem klassischen Motorboot auf dem Comer See, ein Mann sitzt am Steuer",
       businessEyebrow: "Das Unternehmen",
       businessText: "Internationale Foto- und Filmproduktion. Ein kreatives Unternehmen, das seine Sichtbarkeit in der Suche und auf digitalen Kanälen ausbaut.",
       visitWebsite: "Website besuchen",
@@ -762,6 +811,15 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       begins: { title: "Der Weg beginnt", text: "Website-Audit, Keyword-Recherche und Content-Strategie." },
       engine: { title: "Die Content-Erstellung startet", text: "{written} Artikel erstellt und Beobachtung der KI-Sichtbarkeit eingerichtet." },
       doubled: { title: "Organische Klicks mehr als verdoppelt", text: "Die Impressionen in der Suche steigen um {impressions}." },
+      neutral: {
+        heroAccent: "Die Entwicklung, öffentlich.",
+        heroText: "Wie sich die organischen Klicks von Image Studio auf dem Wachstumsweg mit RepGet verändert haben.",
+        moreClicks: "Organische Klicks im Vergleich zum Ausgangswert",
+        resultsTitle: "Ergebnisse, die Sie messen können.",
+        strategyTitle: "Von der Strategie zu messbaren Ergebnissen.",
+        reportTitle: "Der letzte Suchbericht",
+        reportText: "Impressionen in der Suche im Vergleich zum Ausgangswert: {impressions}.",
+      },
       readUpdate: "Das ganze Update lesen",
       latestTag: "Letzter Bericht",
       latestTitle: "Der Weg geht weiter.",
@@ -804,7 +862,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Wie wurden die Wachstumsprozente berechnet?",
-        a: "Der letzte Bericht über 28 Tage wird mit einem gleich langen Zeitraum verglichen, geschätzt aus den gerundeten Wochendurchschnitten der acht Ausgangswochen ({from} bis {to}): etwa {weekClicks} Klicks und {weekImpressions} Impressionen pro Woche. Die veröffentlichten Zuwächse betragen rund {clicksUp} bei den Klicks und {impressionsUp} bei den Impressionen.",
+        a: "Der letzte Bericht über {days} Tage wird mit einem gleich langen Zeitraum verglichen, geschätzt aus den gerundeten Wochendurchschnitten der acht Ausgangswochen ({from} bis {to}): etwa {weekClicks} Klicks und {weekImpressions} Impressionen pro Woche. Die veröffentlichten Veränderungen betragen rund {clicksUp} bei den Klicks und {impressionsUp} bei den Impressionen.",
       },
       {
         q: "Was hat RepGet für Image Studio getan?",
@@ -820,7 +878,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Wurde Image Studio bereits von KI-Assistenten erwähnt?",
-        a: "Die erste Beobachtung mit Claude ergab keine Erwähnung in {checks} Tests. Der Suchbericht vom Dezember belegt kein späteres Ergebnis zu KI-Erwähnungen.",
+        a: "Die erste Beobachtung mit Claude ergab keine Erwähnung in {checks} Tests. Der letzte Suchbericht belegt kein späteres Ergebnis zu KI-Erwähnungen.",
       },
       {
         q: "Wann erscheint der nächste Bericht?",
@@ -837,7 +895,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
     story: {
       motto: "Brandul dumneavoastră. Peste tot.",
       location: "Italia / În toată lumea",
-      bannerAlt: "Campanie Image Studio: un cuplu într-o decapotabilă de epocă, pe malul unui lac italian",
+      bannerAlt: "Fotografie Image Studio: o femeie într-o rochie cu buline, în picioare într-o barcă cu motor clasică pe lacul Como, cu un bărbat la volan",
       businessEyebrow: "Afacerea",
       businessText: "Producție internațională de fotografie și film. O afacere creativă care își construiește vizibilitatea în căutări și pe canalele digitale.",
       visitWebsite: "Vizitați site-ul",
@@ -904,6 +962,15 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       begins: { title: "Parcursul începe", text: "Auditul site-ului, cercetarea cuvintelor-cheie și strategia de conținut." },
       engine: { title: "Pornește crearea de conținut", text: "{written} articole create și urmărirea vizibilității în AI pusă în funcțiune." },
       doubled: { title: "Clicurile organice se dublează și chiar mai mult", text: "Afișările în căutări cresc cu {impressions}." },
+      neutral: {
+        heroAccent: "Evoluția ei, în public.",
+        heroText: "Cum s-au schimbat clicurile organice ale Image Studio în parcursul său de creștere cu RepGet.",
+        moreClicks: "Clicuri organice față de punctul de plecare",
+        resultsTitle: "Rezultate pe care le puteți măsura.",
+        strategyTitle: "De la strategie la rezultate măsurabile.",
+        reportTitle: "Cel mai recent raport de căutare",
+        reportText: "Afișările în căutări față de punctul de plecare: {impressions}.",
+      },
       readUpdate: "Citiți actualizarea completă",
       latestTag: "Ultimul raport",
       latestTitle: "Parcursul continuă.",
@@ -946,7 +1013,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "Cum au fost calculate procentele de creștere?",
-        a: "Ultimul raport, pe 28 de zile, este comparat cu o perioadă echivalentă, estimată din mediile săptămânale rotunjite ale celor opt săptămâni de plecare, {from} - {to}: aproximativ {weekClicks} de clicuri și {weekImpressions} de afișări pe săptămână. Creșterile publicate sunt de aproximativ {clicksUp} la clicuri și {impressionsUp} la afișări.",
+        a: "Ultimul raport, pe {days} de zile, este comparat cu o perioadă echivalentă, estimată din mediile săptămânale rotunjite ale celor opt săptămâni de plecare, {from} - {to}: aproximativ {weekClicks} de clicuri și {weekImpressions} de afișări pe săptămână. Variațiile publicate sunt de aproximativ {clicksUp} la clicuri și {impressionsUp} la afișări.",
       },
       {
         q: "Ce a făcut RepGet pentru Image Studio?",
@@ -962,7 +1029,7 @@ export const CASE_STUDY_STORY_COPY: Record<Locale, CaseStudyStoryCopy> = {
       },
       {
         q: "A obținut deja Image Studio mențiuni în AI?",
-        a: "Urmărirea inițială cu Claude nu a găsit mențiuni în {checks} de verificări. Raportul de căutare din decembrie nu stabilește un rezultat ulterior privind mențiunile în AI.",
+        a: "Urmărirea inițială cu Claude nu a găsit mențiuni în {checks} de verificări. Cel mai recent raport de căutare nu stabilește un rezultat ulterior privind mențiunile în AI.",
       },
       {
         q: "Când va fi publicat următorul raport?",

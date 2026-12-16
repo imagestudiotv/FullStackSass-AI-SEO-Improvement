@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { adminAuditLog, caseStudies, caseStudyUpdates } from "@/lib/db/schema";
-import { CASE_STUDY_COPY } from "@/lib/marketing/case-study-image-studio";
+import { CASE_STUDY_COPY, DEFAULT_REPORT } from "@/lib/marketing/case-study-image-studio";
 import { createTestDb, type TestDb } from "@/test/db";
 
 import { imageStudioDefaults } from "./image-studio-defaults";
@@ -31,12 +31,15 @@ import {
   deleteImageStudioUpdate,
   getImageStudioStoryAdmin,
   saveImageStudioCopy,
+  saveImageStudioReport,
   saveImageStudioSettings,
   saveImageStudioUpdate,
 } from "@/lib/admin/image-studio-story";
 import ImageStudioCaseStudyPage from "@/app/(marketing)/success-stories/image-studio/page";
 
-import { getImageStudioCard, readImageStudioCopy, readImageStudioSettings, readImageStudioStory, readImageStudioUpdates } from "./image-studio-read";
+import { readCopy } from "./image-studio-copy";
+import { getImageStudioCard, readImageStudioCopy, readImageStudioReport, readImageStudioSettings, readImageStudioStory, readImageStudioUpdates } from "./image-studio-read";
+import { cleanReport, readReport, type CaseStudyReportInput } from "./image-studio-report";
 
 let test: TestDb;
 const ADMIN = "admin@repget.test";
@@ -68,6 +71,18 @@ const update = (over: Partial<MonthlyUpdateInput> = {}): MonthlyUpdateInput => (
   published: true,
   ...over,
 });
+
+/** A report as the admin form sends it. */
+const typed = (over: Partial<CaseStudyReportInput> = {}): CaseStudyReportInput => ({
+  published: "2026-12-10",
+  days: "28",
+  clicks: "710",
+  impressions: "60100",
+  position: "13.9",
+  auditScore: "96",
+  ...over,
+});
+const savedReport = { published: "2026-12-10", days: 28, clicks: 710, impressions: 60100, position: 13.9, auditScore: 96 };
 
 async function added(over: Partial<MonthlyUpdateInput> = {}) {
   const result = await saveImageStudioUpdate({ id: null, update: update(over) });
@@ -165,6 +180,7 @@ describe("the guard", () => {
     await expect(saveImageStudioUpdate({ id: null, update: update() })).rejects.toThrow(refused);
     await expect(deleteImageStudioUpdate("00000000-0000-4000-8000-000000000001")).rejects.toThrow(refused);
     await expect(saveImageStudioCopy({ en: { title: "Hacked" } })).rejects.toThrow(refused);
+    await expect(saveImageStudioReport(typed())).rejects.toThrow(refused);
     expect((await test.db.select().from(caseStudies))[0].copy).toEqual({});
     expect(await test.db.select().from(caseStudyUpdates)).toEqual([]);
     expect((await test.db.select().from(caseStudies))[0].updatedOn).toBe("2026-10-15");
@@ -332,5 +348,82 @@ describe("the page text (Daniel, 2026-12-11: the full edit)", () => {
     const result = await saveImageStudioCopy({ en: { title: "Since {date}" } });
     expect(result.ok).toBe(false);
     expect((await test.db.select().from(caseStudies))[0].copy).toEqual({});
+  });
+});
+
+describe("the search report", () => {
+  it("is the one written in code until one is saved, then the saved one, recorded and on the page at once", async () => {
+    expect(await readImageStudioReport()).toEqual(DEFAULT_REPORT);
+    expect((await getImageStudioStoryAdmin()).report).toEqual(DEFAULT_REPORT);
+
+    expect(await saveImageStudioReport(typed())).toEqual({ ok: true, data: savedReport });
+    expect(await readImageStudioReport()).toEqual(savedReport);
+    expect((await readImageStudioStory()).report).toEqual(savedReport);
+    const [audit] = await test.db.select().from(adminAuditLog).where(eq(adminAuditLog.action, "success_story.image_studio_report_saved"));
+    expect(audit).toMatchObject({ actorEmail: ADMIN, targetType: "case_study", targetId: "image-studio", detail: { before: DEFAULT_REPORT, after: savedReport } });
+    expect(cache.revalidatePath.mock.calls.map(([path]) => path)).toEqual(expect.arrayContaining(["/success-stories/image-studio", "/ro/success-stories/image-studio", "/admin/success-stories/image-studio"]));
+
+    const html = renderToStaticMarkup(await ImageStudioCaseStudyPage());
+    expect(html).toContain(">710<");
+    expect(html).toContain(">2.50×<");
+    expect(html).toContain(">96/100<");
+    expect(html).not.toContain(">665<");
+  });
+
+  it("and the page text never wipe each other, and text code that knows no report ignores it", async () => {
+    await saveImageStudioCopy({ it: { ctaTitle: "Provalo anche tu" } });
+    await saveImageStudioReport(typed());
+    expect(await readImageStudioCopy()).toEqual({ it: { ctaTitle: "Provalo anche tu" } });
+
+    await saveImageStudioCopy({ en: { title: "Image Studio, two months in" } });
+    expect(await readImageStudioReport()).toEqual(savedReport);
+    expect(await readImageStudioCopy()).toEqual({ en: { title: "Image Studio, two months in" } });
+    const [{ copy }] = await test.db.select({ copy: caseStudies.copy }).from(caseStudies);
+    expect(copy).toEqual({ en: { title: "Image Studio, two months in" }, report: savedReport });
+    expect(readCopy(copy)).toEqual({ en: { title: "Image Studio, two months in" } });
+
+    // All text back to the original, and the figures saved: the report stays.
+    await saveImageStudioCopy({});
+    await saveImageStudioSettings({ ...imageStudioDefaults(), updatedOn: "2026-12-11", nextUpdate: null });
+    expect(await readImageStudioReport()).toEqual(savedReport);
+  });
+
+  it("creates the settings row first when it is missing", async () => {
+    await test.db.delete(caseStudies);
+    expect(await saveImageStudioReport(typed())).toMatchObject({ ok: true });
+    expect(await readImageStudioSettings()).toEqual(imageStudioDefaults());
+    expect(await readImageStudioReport()).toEqual(savedReport);
+  });
+
+  it.each([
+    ["no clicks", { clicks: "" }, /Clicks: type the number/],
+    ["zero clicks", { clicks: "0" }, /Clicks: a number from 1/],
+    ["a negative number", { clicks: "-5" }, /Clicks: a whole number/],
+    ["a shortened number", { impressions: "56.8K" }, /Impressions: a whole number/],
+    ["an exponent", { impressions: "1e5" }, /Impressions: a whole number/],
+    ["more clicks than impressions", { clicks: "900", impressions: "800" }, /more clicks than impressions/],
+    ["a position under 1", { position: "0.4" }, /Average position: a number from 1 to 100/],
+    ["two decimals", { position: "14.42" }, /one decimal/],
+    ["a week", { days: "7" }, /Days: a number from 20 to 100/],
+    ["an audit score over 100", { auditScore: "101" }, /Audit score: a number from 0 to 100/],
+    ["no date", { published: "" }, /Report date: choose a date/],
+    ["an impossible date", { published: "2026-11-31" }, /Report date: choose a date/],
+    ["a date before RepGet", { published: "2026-09-30" }, /1 October 2026/],
+    ["a date in the future", { published: "2099-01-01" }, /today or an earlier day/],
+  ] as [string, Partial<CaseStudyReportInput>, RegExp][])("refuses %s, and saves nothing", async (_name, over, error) => {
+    expect(await saveImageStudioReport(typed(over))).toEqual({ ok: false, error: expect.stringMatching(error) });
+    expect((await test.db.select().from(caseStudies))[0]).toEqual(seeded);
+  });
+
+  it("refuses a form that is not one, and reads a damaged saved report as the one written in code", async () => {
+    expect(await saveImageStudioReport(null as unknown as CaseStudyReportInput)).toMatchObject({ ok: false });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    for (const report of [null, "665", {}, { ...savedReport, clicks: "many" }, { ...savedReport, position: undefined }]) expect(readReport({ report })).toEqual(DEFAULT_REPORT);
+    warn.mockRestore();
+    expect(readReport({ en: { title: "Text only" } })).toEqual(DEFAULT_REPORT);
+    // Numbers as stored are read back as they are; tomorrow's date is fine, the day after is not.
+    const now = new Date("2026-12-09T22:00:00Z");
+    expect(cleanReport(savedReport, now)).toEqual(savedReport);
+    expect(() => cleanReport({ ...savedReport, published: "2026-12-11" }, now)).toThrow(CaseStudyError);
   });
 });

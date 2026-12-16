@@ -23,14 +23,16 @@ import { CASE_STUDY_STORY_COPY, type CaseStudyStoryCopy } from "@/lib/i18n/dec17
  *   Console as RepGet imports it, and from RepGet's records for the site.
  *
  * THE PAGE (2026-12-16 design, words in lib/i18n/dec17-case-study.ts) leads
- * with the latest 28-day Search Console report, IMAGE_STUDIO.report. The
+ * with the latest Search Console report, edited in Admin (DEFAULT_REPORT until
+ * one is saved). The
  * October reading - everything else in IMAGE_STUDIO and the words below - is
  * kept as it was published, under "Original report", and does not change.
  *
- * NEW REPORT: change IMAGE_STUDIO.report (published, clicks, impressions,
- * position). Every percentage, multiple, bar and click-through rate on the
- * page is worked out from it and the baseline (caseStudyReport below). The
- * monthly updates and the page's dates are edited in Admin.
+ * NEW REPORT: Admin -> Success stories -> Image Studio -> Search report
+ * (lib/success-stories/image-studio-report.ts). Every percentage, multiple,
+ * bar and click-through rate on the page is worked out from it and the
+ * baseline (caseStudyReport below). The monthly updates and the page's dates
+ * are edited there too.
  */
 
 export const CASE_STUDY_PATH = "/success-stories/image-studio";
@@ -93,18 +95,17 @@ export const IMAGE_STUDIO = {
     { start: "2026-10-05", clicks: 146, impressions: 6303, position: 13.5 },
   ] satisfies CaseStudyWeek[],
   /**
-   * The latest report, as the owner published it on 2 December 2026 (Admin ->
-   * Image Studio -> Monthly updates): Search Console's last 28 days. Admin has
-   * no number fields for it, so it is typed here.
+   * The report the owner published on 2 December 2026: Search Console's last
+   * 28 days. Shown until a report is saved in Admin.
    */
-  report: { month: "2026-12", published: "2026-12-02", days: 28, clicks: 665, impressions: 56800, position: 14.4 },
+  report: { published: "2026-12-02", days: 28, clicks: 665, impressions: 56800, position: 14.4 },
   platform: "WordPress",
   /** Its RepGet Network profile, /@imagestudio (2026-12-16 design). */
   networkHandle: "imagestudio",
   /** uploadDate: null until it is known; VideoObject data needs it (Google), so none is published without it. */
   video: { id: "OGlQNjqd26g", uploadDate: null as string | null },
   /** On the opening card; its description is story.bannerAlt. */
-  banner: { src: "/images/ai-blog-writer-sample/lakeside-convertible-campaign.webp", width: 1200, height: 688 },
+  banner: { src: "/images/case-studies/image-studio-lake-como-boat.webp", width: 1920, height: 1280 },
   /** The articles live in the original report. Their titles are in English, as on the site. */
   liveArticles: [
     {
@@ -120,6 +121,22 @@ export const IMAGE_STUDIO = {
   ],
 };
 
+/** The numbers of a search report, as edited in Admin (lib/success-stories/image-studio-report.ts). */
+export type CaseStudyReportNumbers = {
+  /** YYYY-MM-DD: the day it was published. Its month is the report's place in the growth journal. */
+  published: string;
+  /** The days it covers: the baseline is brought to the same length. */
+  days: number;
+  clicks: number;
+  impressions: number;
+  position: number;
+  /** The first audit's score, out of 100. */
+  auditScore: number;
+};
+
+/** The report shown until one is saved. */
+export const DEFAULT_REPORT: CaseStudyReportNumbers = { ...IMAGE_STUDIO.report, auditScore: IMAGE_STUDIO.audit.score };
+
 /**
  * The latest report against the eight weeks before RepGet, each figure worked
  * out from the numbers above.
@@ -131,8 +148,8 @@ export const IMAGE_STUDIO = {
  * December reached 134% and 216%, and the page's answer on the percentages
  * says so. From the exact baseline they would round to 135% and 215%.
  */
-export function caseStudyReport() {
-  const { report, baseline } = IMAGE_STUDIO;
+export function caseStudyReport(report: CaseStudyReportNumbers = DEFAULT_REPORT) {
+  const { baseline } = IMAGE_STUDIO;
   const before = IMAGE_STUDIO.weeks.filter((week) => week.start >= IMAGE_STUDIO.baselineFrom && week.start <= IMAGE_STUDIO.baselineTo);
   const weeks = report.days / 7;
   const metric = (key: "clicks" | "impressions") => {
@@ -141,15 +158,29 @@ export function caseStudyReport() {
     return {
       latest: report[key],
       baseline: base,
-      /** The baseline's bar against the latest one's, in percent. */
-      share: (base / report[key]) * 100,
+      /** The two bars, in percent of the longer one. */
+      share: (base / Math.max(base, report[key])) * 100,
+      latestShare: (report[key] / Math.max(base, report[key])) * 100,
       /** 2.34: the latest period against the baseline. */
       multiple,
-      /** 1.34: +134%. */
+      /** 1.34: +134%. Negative when there are fewer than before RepGet. */
       increase: multiple - 1,
+      /** In whole percent, as shown: growth starts at +1%. */
+      grew: Math.round((multiple - 1) * 100) >= 1,
     };
   };
-  return { clicks: metric("clicks"), impressions: metric("impressions"), position: report.position, ctr: report.clicks / report.impressions };
+  const clicks = metric("clicks");
+  const impressions = metric("impressions");
+  return {
+    clicks,
+    impressions,
+    position: report.position,
+    ctr: report.clicks / report.impressions,
+    /** Only then does the page say "more than doubled". */
+    doubled: clicks.multiple > 2,
+    /** Only then do its headings speak of growth. */
+    grew: clicks.grew && impressions.grew,
+  };
 }
 
 export type CaseStudyCopy = CaseStudyStoryCopy & {

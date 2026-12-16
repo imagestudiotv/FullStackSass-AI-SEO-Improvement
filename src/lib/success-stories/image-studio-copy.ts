@@ -38,7 +38,8 @@ const list = (path: string, label: string): CopyField => ({ path, label, kind: "
  * The page from top to bottom, then its card and its Google listing. The
  * original report (the October reading) is one closed part of the page, under
  * "Data & transparency"; its sections say so. The figures are edited above
- * ("Headline figures"), the latest report's numbers in code (IMAGE_STUDIO.report).
+ * ("Headline figures"), and so are the latest report's numbers ("Search
+ * report"), kept in the same column under their own key (image-studio-report.ts).
  */
 export const COPY_SECTIONS: CopySection[] = [
   {
@@ -89,6 +90,20 @@ export const COPY_SECTIONS: CopySection[] = [
       line("story.ctr", "Click-through rate: name"),
       line("story.reportSource", "Source line"),
       line("story.reportPublished", "Date line"),
+    ],
+  },
+  {
+    id: "neutral",
+    title: "Wording when growth is smaller",
+    where: "Replaces the growth wording when the search report's numbers do not support it",
+    fields: [
+      text("story.neutral.heroText", "Introduction, when clicks have not more than doubled"),
+      line("story.neutral.moreClicks", "Under the large figure, when clicks have not more than doubled"),
+      line("story.neutral.reportTitle", "Growth journal title, when clicks have not more than doubled"),
+      text("story.neutral.reportText", "Growth journal text, when impressions are not above the baseline"),
+      line("story.neutral.heroAccent", "Title, second line, when clicks or impressions are not above the baseline"),
+      line("story.neutral.resultsTitle", "Results heading, when clicks or impressions are not above the baseline"),
+      line("story.neutral.strategyTitle", "Growth strategy heading, when clicks or impressions are not above the baseline"),
     ],
   },
   {

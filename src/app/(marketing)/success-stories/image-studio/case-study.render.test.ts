@@ -8,7 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LOCALES } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
-import { CASE_STUDY_COPY, caseStudyReport, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
+import { CASE_STUDY_COPY, caseStudyReport, DEFAULT_REPORT, IMAGE_STUDIO, type CaseStudyReportNumbers } from "@/lib/marketing/case-study-image-studio";
 import { imageStudioDefaults } from "@/lib/success-stories/image-studio-defaults";
 import type { ImageStudioStory, MonthlyUpdate } from "@/lib/success-stories/image-studio-fields";
 
@@ -115,9 +115,6 @@ describe("the Image Studio case study", () => {
     expect(daysWriting, 'figures.written says "in two weeks"').toBeLessThanOrEqual(14);
     expect(IMAGE_STUDIO.aiMentions, 'figures.ai says "no mentions yet", aiStart "in none of"').toBe(0);
     expect(IMAGE_STUDIO.liveArticles, 'resultsBody says "the first two"').toHaveLength(2);
-    expect(IMAGE_STUDIO.report.published.slice(0, 7), 'the FAQ says "the December search report"').toBe("2026-12");
-    expect(IMAGE_STUDIO.report.days, 'the FAQ says "28-day report"').toBe(28);
-    expect(caseStudyReport().clicks.multiple, 'heroText and doubled.title say "more than doubled"').toBeGreaterThan(2);
     expect(IMAGE_STUDIO.aiChecks).toBeGreaterThan(0);
   });
 
@@ -284,7 +281,11 @@ describe("the 2026-12-16 design", () => {
   it("serves its picture itself, with its size and a description", () => {
     expect(IMAGE_STUDIO.banner.src).toMatch(/^\/images\/.+\.(webp|avif)$/);
     expect(existsSync(path.join(process.cwd(), "public", IMAGE_STUDIO.banner.src))).toBe(true);
-    expect(render("en")).toMatch(/<img src="\/images\/[^"]+" alt="Image Studio campaign: [^"]+" width="1200" height="688"/);
+    const picture = /<img [^>]*alt="Image Studio photograph: [^"]+"[^>]*>/.exec(render("en"))?.[0] ?? "";
+    expect(picture).toContain('width="1920" height="1280"');
+    expect(picture).toContain(encodeURIComponent(IMAGE_STUDIO.banner.src));
+    expect(picture).toContain('fetchPriority="high"');
+    expect(picture).not.toContain('loading="lazy"');
   });
 
   it("publishes as questions exactly the ones it shows, links as plain words", () => {
@@ -319,6 +320,69 @@ describe("the 2026-12-16 design", () => {
 function december(locale: (typeof LOCALES)[number], nextUpdate: string | null) {
   return renderToStaticMarkup(createElement(CaseStudyPage, { locale, story: { settings: { ...imageStudioDefaults(), updatedOn: "2026-12-02", nextUpdate }, updates: [] } }));
 }
+
+describe("a search report saved in the admin", () => {
+  const reported = (locale: (typeof LOCALES)[number], over: Partial<CaseStudyReportNumbers>) =>
+    renderToStaticMarkup(createElement(CaseStudyPage, { locale, story: { settings: imageStudioDefaults(), updates: [], report: { ...DEFAULT_REPORT, ...over } } }));
+  const words = (html: string) => html.replace(/<script[\s\S]*?<\/script>/g, "");
+  /** The growth sentences, which must not stand over numbers that do not bear them out. */
+  const doubledWords = (locale: (typeof LOCALES)[number]) => [CASE_STUDY_COPY[locale].story.heroText, CASE_STUDY_COPY[locale].story.doubled.title].map(esc);
+
+  it("is followed by every figure, bar, sentence and the data for Google, in every language", () => {
+    // 90 days: the baseline is 908 clicks, 58,047 impressions; 71 and 4,500 a week.
+    const over = { published: "2027-01-12", days: 90, clicks: 2739, impressions: 231429, position: 9.8, auditScore: 97 };
+    const en = reported("en", over);
+    for (const shown of ["3.00×", "+200%", "+300%", "2,739", "231.4K", "9.8", "1.2%", "908", "58,047", "231,429", "97/100"]) expect(en, shown).toContain(`>${shown}<`);
+    expect(en).toContain("Published 12 January 2027");
+    expect(en).toContain("Latest reported 90-day performance.");
+    expect(en).toContain("The latest 90-day report is compared");
+    expect(en).toContain("approximately +200% for clicks and +300% for impressions");
+    expect(en).toContain("Search impressions increase by 300%.");
+    expect(en).toContain('data-month="2027-01"');
+    expect(en).not.toContain('data-month="2026-12"');
+    expect(en).toContain(">Updated 12 January 2027<");
+    expect(jsonLd(en)[0].dateModified).toBe("2027-01-12");
+    for (const locale of LOCALES) {
+      const html = reported(locale, over);
+      for (const old of ["134", "216", "665", "2.34", "2,34", "94/100"]) expect(words(html).replace(/<[^>]+>/g, "|"), `${locale}: ${old}`).not.toContain(old);
+      expect(words(html), locale).not.toMatch(/\{\w+\}/);
+      for (const sentence of doubledWords(locale)) expect(html, locale).toContain(sentence);
+      const answers = JSON.stringify(jsonLd(html).find((node: { "@type": string }) => node["@type"] === "FAQPage"));
+      expect(answers, locale).toContain("90");
+      expect(answers, locale).not.toMatch(/\b28\b|134|216/);
+    }
+  });
+
+  it("does not say \"more than doubled\" at twice the baseline or less", () => {
+    for (const locale of LOCALES) {
+      const html = reported(locale, { clicks: 568 });
+      const st = CASE_STUDY_COPY[locale].story;
+      for (const sentence of doubledWords(locale)) expect(html, locale).not.toContain(sentence);
+      for (const sentence of [st.neutral.heroText, st.neutral.reportTitle, st.neutral.moreClicks]) expect(html, `${locale}: ${sentence}`).toContain(esc(sentence));
+      // Still growth: the headings stay.
+      expect(html, locale).toContain(esc(st.resultsTitle));
+      expect(jsonLd(html)[0].headline, locale).toBe(`${st.heroTitle} ${st.heroAccent}`);
+      expect(reported(locale, { clicks: 569 }), locale).toContain(doubledWords(locale)[0]);
+    }
+  });
+
+  it("shows a fall as a fall, with no arrow up and no word of growth over it", () => {
+    for (const locale of LOCALES) {
+      const html = reported(locale, { clicks: 142, impressions: 9000 });
+      const st = CASE_STUDY_COPY[locale].story;
+      expect(html, locale).not.toContain("↑ 5");
+      for (const sentence of [st.heroAccent, st.resultsTitle, st.strategyTitle, ...[st.heroText, st.doubled.title]]) expect(html, `${locale}: ${sentence}`).not.toContain(`>${esc(sentence)}<`);
+      for (const sentence of [st.neutral.heroAccent, st.neutral.resultsTitle, st.neutral.strategyTitle]) expect(html, `${locale}: ${sentence}`).toContain(`>${esc(sentence)}<`);
+      expect(jsonLd(html)[0].headline, locale).toBe(`${st.heroTitle} ${st.neutral.heroAccent}`);
+    }
+    const en = reported("en", { clicks: 142, impressions: 9000 });
+    expect(en).toContain(">-50%<");
+    expect(en).toContain("Search impressions against the baseline: -50%.");
+    // The baseline is the longer bar now.
+    const bars = [.../data-metric="clicks"[\s\S]*?data-metric/.exec(en)![0].matchAll(/style="width:([\d.]+)%"/g)].map((match) => match[1]);
+    expect(bars).toEqual(["100.0", "50.2"]);
+  });
+});
 
 describe("the Success Stories page", () => {
   it("leads with the case study, in the page's language", () => {
