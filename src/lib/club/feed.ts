@@ -11,6 +11,7 @@ import { profileWebsiteUrl } from "./handles";
 import { textPieces } from "./linkify";
 import { listedProfileSql } from "./listing";
 import { canActAs } from "./ownership";
+import { deletePostFiles } from "./post-files";
 import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
 import { utcDay } from "./upvotes";
 
@@ -298,11 +299,16 @@ export async function hidePost(userId: string, postId: string, executor: Executo
   return true;
 }
 
-/** The author (anyone who may act as its profile) deletes their post. */
+/** The author (anyone who may act as its profile) deletes their post, and its photos and video with it (post-files.ts says which are kept). */
 export async function deletePost(userId: string, postId: string, executor: Executor = db): Promise<boolean> {
   const [post] = await executor.select({ profileId: clubPosts.profileId }).from(clubPosts).where(eq(clubPosts.id, postId)).limit(1);
   if (!post || !(await canActAs(userId, post.profileId, executor))) return false;
-  await executor.update(clubPosts).set({ deletedAt: new Date() }).where(and(eq(clubPosts.id, postId), isNull(clubPosts.deletedAt)));
+  const deleted = await executor
+    .update(clubPosts)
+    .set({ deletedAt: new Date() })
+    .where(and(eq(clubPosts.id, postId), isNull(clubPosts.deletedAt)))
+    .returning({ id: clubPosts.id });
+  if (deleted.length > 0) await deletePostFiles(postId, executor);
   return true;
 }
 
