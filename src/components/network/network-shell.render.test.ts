@@ -35,7 +35,7 @@ const BOXES: SideBoxes = {
     { id: "a", handle: "alpha", businessName: "Alpha", logoUrl: null, category: "Design agency" },
     { id: "b", handle: "beta", businessName: "Beta", logoUrl: null, category: null },
   ],
-  top: [{ id: "a", handle: "alpha", businessName: "Alpha", logoUrl: null, category: null, country: null, points: 1250, upvotes: 3, business: true, position: 1 }],
+  top: [{ id: "a", handle: "alpha", businessName: "Alpha", logoUrl: null, category: null, country: null, points: 1250, upvotes: 3, position: 1 }],
 };
 const NO = { card: false, paypal: false, credits: false };
 
