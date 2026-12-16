@@ -1,6 +1,7 @@
 import { emailButton, emailFallback, emailLayout, emailNote, emailText, escapeHtml } from "@/lib/email/layout";
 import { NETWORK_EMAIL_COPY, type NetworkEmailCopy } from "@/lib/club/email-copy";
 import { FREE_FLOW_EMAIL_COPY, type FreeFlowEmailCopy } from "@/lib/i18n/dec12-s2";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { OPPORTUNITY_EMAIL_COPY, type OpportunityEmailCopy } from "@/lib/i18n/dec12-s4";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { improvementProofCopy } from "@/lib/i18n/improvement-proof";
@@ -188,7 +189,7 @@ export type LifecycleEmail =
   | { kind: "network_upvote"; name: string; profilePath: string; count: number; total: number }
   | { kind: "network_dofollow_offer"; name: string; domain: string }
   /** A Free article waits to be published (the flow's reminder on day 0, 1, 3 or 7, lib/plans/free-flow.ts). */
-  | { kind: "free_flow_ready"; websiteId: string; articleId: string; domain: string; title: string; step: 0 | 1 | 3 | 7 }
+  | { kind: "free_flow_ready"; websiteId: string; articleId: string; domain: string; title: string; step: 0 | 1 | 3 | 7; /** The last free article: a plan continues after it, not another free one. */ last?: boolean }
   /** The free articles are written: the next planned topic, and how many more wait locked. */
   | { kind: "free_flow_unlock"; websiteId: string; domain: string; title: string; more: number }
   | {
@@ -1745,13 +1746,14 @@ function parts(email: LifecycleEmail, locale: Locale): Parts {
     case "free_flow_ready": {
       const c = copy.free_flow_ready;
       const values = { domain: email.domain, title: email.title };
-      const subject = { 0: c.subject0, 1: c.subject1, 3: c.subject3, 7: c.subject7 }[email.step];
+      const words = email.last ? { ...c, ...DEC16_FREE_FLOW[locale].email } : c;
+      const subject = { 0: words.subject0, 1: words.subject1, 3: words.subject3, 7: words.subject7 }[email.step];
       return {
         subject: format(subject, values),
         heading: c.heading,
         preheader: format(c.preheader, values),
-        paragraphs: [format(c.body, values), c.how, c.paste],
-        closing: [c.next],
+        paragraphs: [format(c.body, values), words.how, c.paste],
+        closing: [words.next],
         // Through sign-in, back to the article, where it is copied, published or its link pasted.
         button: { label: c.button, path: `/sign-in?next=${encodeURIComponent(`/websites/${email.websiteId}/articles/${email.articleId}`)}` },
       };

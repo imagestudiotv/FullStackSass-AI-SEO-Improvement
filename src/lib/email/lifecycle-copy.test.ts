@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { ESSENTIAL, LIFECYCLE_COPY, LIFECYCLE_KINDS, renderLifecycleEmail, type LifecycleEmail, type LifecycleKind } from "@/lib/email/lifecycle-copy";
 import { LOCALES } from "@/lib/i18n/config";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { EMAILS_COPY } from "@/lib/i18n/emails";
 import { planHasVisibilityPerks } from "@/lib/plans/benefits";
 
@@ -269,5 +270,26 @@ describe("the website improvement email (15 Dec: one problem, its proof, one but
     expect(email.html).not.toContain("<b>New</b>");
     expect(email.html).not.toContain("<i>leave</i>");
     expect(ESSENTIAL.website_opportunity).toBe(false);
+  });
+});
+
+describe("the Free 3-article flow's last article (16 Dec 2026)", () => {
+  const context = { name: null, appUrl: "https://app.test", unsubscribeUrl: null };
+  const email = (locale: (typeof LOCALES)[number], step: 0 | 1 | 3 | 7, last: boolean) =>
+    renderLifecycleEmail({ kind: "free_flow_ready", websiteId: "w1", articleId: "a1", domain: "example.com", title: "Hello", step, last }, { ...context, locale });
+
+  it.each(LOCALES)("%s: says a plan continues, and promises no other free article", (locale) => {
+    const c = LIFECYCLE_COPY[locale].free_flow_ready;
+    for (const step of [0, 1, 3, 7] as const) {
+      const text = email(locale, step, true).text;
+      expect(text).toContain(DEC16_FREE_FLOW[locale].email.next);
+      expect(text).not.toContain(c.next);
+      expect(text).not.toContain(c.how);
+      expect(`${email(locale, step, true).subject} ${text}`).not.toMatch(/\{\w+\}/);
+      // The first and the second article keep their sentences.
+      expect(email(locale, step, false).text).toContain(c.next);
+    }
+    expect(email(locale, 3, true).subject).toBe(DEC16_FREE_FLOW[locale].email.subject3.replace("{domain}", "example.com"));
+    expect(email(locale, 7, true).subject).toBe(DEC16_FREE_FLOW[locale].email.subject7.replace("{domain}", "example.com"));
   });
 });

@@ -66,6 +66,13 @@ export type FlowArticle = {
    * next article like one being written, never like one waiting for them.
    */
   held?: boolean;
+  /**
+   * Since when the customer can read and publish it: the RepGet team's
+   * approval, or the writing for an article nobody had to approve. The
+   * reminders count from here, never from the writing (every article is
+   * approved by hand, sometimes days later). Absent: createdAt.
+   */
+  readySince?: Date;
 };
 
 export type FreeFlowState =
@@ -133,19 +140,33 @@ export function freeFlowState(
 /* Reminders while an article waits (requirement 3)                          */
 /* ------------------------------------------------------------------------ */
 
-/** Days after an article is written on which its "ready to publish" reminders go: the email and the bell. */
+/**
+ * The day an article's reminders count from: the latest of
+ *  - when the customer could first publish it (readySince);
+ *  - when its turn came: the last day another of the website's articles went
+ *    live, for a website that had two waiting before the switch;
+ *  - when the flow was switched on: for a website that was already on Free the
+ *    flow starts that day, so an old article gets its reminders in their
+ *    order and never all of them, or none, at once.
+ */
+export function remindFrom(article: FlowArticle, articles: readonly FlowArticle[], flowStart: Date | null = null): Date {
+  const others = articles.filter((other) => other.id !== article.id && other.live && other.liveAt).map((other) => other.liveAt!.getTime());
+  return new Date(Math.max((article.readySince ?? article.createdAt).getTime(), flowStart?.getTime() ?? 0, ...others));
+}
+
+/** Days after an article is ready (remindFrom) on which its "ready to publish" reminders go: the email and the bell. */
 export const WAITING_REMINDER_DAYS = [0, 1, 3, 7] as const;
 export type WaitingStep = (typeof WAITING_REMINDER_DAYS)[number];
 
 /**
- * The reminder step due for an article written at `writtenAt`: the latest
+ * The reminder step due for an article ready since `readySince`: the latest
  * step whose day has come. Each step is sent once (deduplicated on the
  * article and the step), so a run that missed a day sends the latest one
  * only - never a pile of three. Null after the last step has passed by more
  * than a week (nothing more is said; the dashboard and the bell still show it).
  */
-export function waitingStepDue(writtenAt: Date, now: Date = new Date()): WaitingStep | null {
-  const days = utcDaysBetween(writtenAt, now);
+export function waitingStepDue(readySince: Date, now: Date = new Date()): WaitingStep | null {
+  const days = utcDaysBetween(readySince, now);
   let due: WaitingStep | null = null;
   for (const step of WAITING_REMINDER_DAYS) if (days >= step) due = step;
   if (due === 7 && days > 14) return null;
@@ -160,8 +181,31 @@ export function waitingStepDue(writtenAt: Date, now: Date = new Date()): Waiting
 export const LOCKED_EMAIL_EVERY = 3;
 export const LOCKED_EMAIL_FAST_DAYS = 14;
 export const LOCKED_EMAIL_WEEKLY = 7;
-/** After this many days nothing more is emailed (the bell and the dashboard still say it). */
+/** After this many days nothing more is emailed and the bell stops too (the dashboard still says it). */
 export const LOCKED_EMAIL_STOP_DAYS = 84;
+
+/** The unlock bell rings every day for this many days, then weekly until LOCKED_EMAIL_STOP_DAYS. */
+export const LOCKED_BELL_DAILY_DAYS = 30;
+
+/** Whether the unlock bell rings today, for a website whose free articles ran out on `since`. */
+export function lockedBellDue(since: Date, now: Date = new Date()): boolean {
+  if (since.getTime() > now.getTime()) return false;
+  const days = utcDaysBetween(since, now);
+  if (days > LOCKED_EMAIL_STOP_DAYS) return false;
+  return days <= LOCKED_BELL_DAILY_DAYS || (days - LOCKED_BELL_DAILY_DAYS) % LOCKED_EMAIL_WEEKLY === 0;
+}
+
+/**
+ * The locked topics in the order they are offered on the day of `now`: one
+ * further each day since `since`, and round again at the end. The first is
+ * "tomorrow's article", so the bell, the dashboard and the calendar name the
+ * same one, and another one the next day.
+ */
+export function rotateLocked<T>(locked: readonly T[], since: Date | null, now: Date = new Date()): T[] {
+  if (locked.length === 0) return [];
+  const by = since ? utcDaysBetween(since, now) % locked.length : 0;
+  return [...locked.slice(by), ...locked.slice(0, by)];
+}
 
 /**
  * The days (counted from when the free articles ran out) on which an unlock
@@ -193,22 +237,23 @@ export function lockedEmailDue(since: Date, now: Date = new Date()): number | nu
 
 /**
  * When the free articles ran out, for the unlock reminders: the day the last
- * one went live, or - if it never did - a week after it was written, once its
- * own "ready to publish" reminders are over. Null while they are not used up.
+ * one went live, or - if it never did - a week after it could be published
+ * (remindFrom), once its own "ready to publish" reminders are over. Never
+ * before the flow was switched on. Null while they are not used up.
  */
-export function lockedSince(state: FreeFlowState): Date | null {
+export function lockedSince(state: FreeFlowState, articles: readonly FlowArticle[] = [], flowStart: Date | null = null): Date | null {
   if (state.kind !== "used_up" || !state.last) return null;
   // The third is still being written: the free articles are not over yet (no early unlock bell or email).
   if (state.inProgress > 0) return null;
-  if (state.waiting) return new Date(state.waiting.createdAt.getTime() + 7 * DAY_MS);
-  return state.last.liveAt ?? state.last.createdAt;
+  if (state.waiting) return new Date(remindFrom(state.waiting, articles, flowStart).getTime() + 7 * DAY_MS);
+  return remindFrom({ ...state.last, readySince: state.last.liveAt ?? state.last.createdAt }, articles, flowStart);
 }
 
 /* ------------------------------------------------------------------------ */
 /* Faster live checks (requirement 2)                                        */
 /* ------------------------------------------------------------------------ */
 
-/** Every 3-hour run checks an article for this many days after it is written... */
+/** Every 3-hour run checks an article for this many days after it is ready (remindFrom)... */
 export const FAST_CHECK_DAYS = 3;
 /** ...then once a day up to this age. */
 export const SLOW_CHECK_DAYS = 30;
@@ -216,13 +261,13 @@ export const SLOW_CHECK_DAYS = 30;
 export const SLOW_CHECK_HOUR = 9;
 
 /**
- * Whether the run at `now` checks a waiting article written at `writtenAt`:
+ * Whether the run at `now` checks a waiting article ready since `readySince`:
  * every run for its first FAST_CHECK_DAYS, then the one run a day at
  * SLOW_CHECK_HOUR UTC until SLOW_CHECK_DAYS. Stateless: decided from the
  * clock, so nothing has to be stored per check.
  */
-export function liveCheckDue(writtenAt: Date, now: Date = new Date()): boolean {
-  const ageMs = now.getTime() - writtenAt.getTime();
+export function liveCheckDue(readySince: Date, now: Date = new Date()): boolean {
+  const ageMs = now.getTime() - readySince.getTime();
   if (ageMs < 0) return true;
   if (ageMs < FAST_CHECK_DAYS * DAY_MS) return true;
   if (ageMs > SLOW_CHECK_DAYS * DAY_MS) return false;
@@ -248,4 +293,33 @@ export function openTopicIds(planned: readonly { id: string; scheduledFor: Date 
       .slice(0, free)
       .map((topic) => topic.id),
   );
+}
+
+/** The daily writing runs, UTC (scheduled-articles.ts): after the last one, the next article comes tomorrow. */
+const LAST_WRITING_HOUR = 14;
+
+/**
+ * The day each unwritten topic is shown on, for a website in the flow. The
+ * flow, not the stored date, decides when the next article comes, so the
+ * calendar says what will happen: the next free one tomorrow (today while it
+ * may still be written today), one a day after it, then the locked ones, the
+ * first of them being "tomorrow's article" of the bell and the dashboard once
+ * the free ones are written (rotateLocked). Nothing is stored.
+ *
+ * Midday UTC, so the day reads the same in almost every time zone.
+ */
+export function flowDates(
+  planned: readonly { id: string; scheduledFor: Date | string | null }[],
+  written: number,
+  hold: FlowHold | null,
+  since: Date | null,
+  now: Date = new Date(),
+): Map<string, Date> {
+  const time = (value: Date | string | null) => (value ? new Date(value).getTime() : Number.POSITIVE_INFINITY);
+  const sorted = [...planned].sort((a, b) => time(a.scheduledFor) - time(b.scheduledFor));
+  const open = openTopicIds(sorted, written);
+  const order = [...sorted.filter((topic) => open.has(topic.id)), ...rotateLocked(sorted.filter((topic) => !open.has(topic.id)), since, now)];
+  const first = hold === null && now.getUTCHours() < LAST_WRITING_HOUR ? 0 : 1;
+  const midday = utcDay(now).getTime() + 12 * 60 * 60 * 1000;
+  return new Map(order.map((topic, index) => [topic.id, new Date(midday + (first + index) * DAY_MS)]));
 }
