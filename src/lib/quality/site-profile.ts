@@ -2,6 +2,7 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { amountsIn, numberValue } from "@/lib/articles/business-facts";
 import { FACT_KIND_LIST, type BusinessFact, type BusinessFactKind, type BusinessMarket } from "@/lib/quality/facts";
 import type { SitePage } from "@/lib/quality/site-reader";
 import { cleanDomain, cleanList, cleanText, type ExtractedProfile } from "@/lib/websites/extract";
@@ -140,13 +141,38 @@ function fold(text: string): string {
     .trim();
 }
 
+/** A quote as it is looked up in a page: folded, without the marks around it. */
+const foldQuote = (quote: string) => fold(quote ?? "").replace(/^["'.…\s]+|["'.…\s]+$/g, "");
+const pageText = (page: SitePage) => fold(`${page.title ?? ""} ${page.text}`);
+
 /** The page a sourced item came from, when its quote is really in that page's text; null otherwise. */
 export function supportedBy(item: { sourceUrl: string; quote: string }, pages: SitePage[]): SitePage | null {
-  const quote = fold(item.quote ?? "").replace(/^["'.…\s]+|["'.…\s]+$/g, "");
+  const quote = foldQuote(item.quote);
   if (quote.length < 4) return null;
   const page = pages.find((p) => p.url === item.sourceUrl?.trim());
   if (!page) return null;
-  return fold(`${page.title ?? ""} ${page.text}`).includes(quote) ? page : null;
+  return pageText(page).includes(quote) ? page : null;
+}
+
+/** How far from the quote, in characters, a price may stand and still belong to it: the same card or row. */
+const PRICE_REACH = 150;
+
+/**
+ * Whether the page states every amount of money in the fact beside the quote
+ * that supports it. A real quote about a package proves nothing about a price
+ * the model took from another one, or made up.
+ */
+function amountsSupported(text: string, quote: string, page: SitePage): boolean {
+  const amounts = amountsIn(text);
+  if (amounts.length === 0) return true;
+  const body = pageText(page);
+  const wanted = foldQuote(quote);
+  for (let at = body.indexOf(wanted); at !== -1; at = body.indexOf(wanted, at + 1)) {
+    const passage = body.slice(Math.max(0, at - PRICE_REACH), at + wanted.length + PRICE_REACH);
+    const stated = new Set([...amountsIn(passage).map((amount) => amount.value), ...(passage.match(/\d+(?:[.,']\d+)*/g) ?? []).map(numberValue)]);
+    if (amounts.every((amount) => stated.has(amount.value))) return true;
+  }
+  return false;
 }
 
 type Sourced = { text?: unknown; sourceUrl?: unknown; quote?: unknown; kind?: unknown };
@@ -163,8 +189,9 @@ export function parseSiteProfile(parsed: Record<string, unknown>, pages: SitePag
   for (const item of asSourced(parsed.facts)) {
     const text = cleanText(item.text, FACT_CHARS);
     const kind = FACT_KINDS.includes(item.kind as BusinessFactKind) ? (item.kind as BusinessFactKind) : "other";
-    const page = text ? supportedBy({ sourceUrl: String(item.sourceUrl ?? ""), quote: String(item.quote ?? "") }, pages) : null;
-    if (!text || !page) {
+    const quote = String(item.quote ?? "");
+    const page = text ? supportedBy({ sourceUrl: String(item.sourceUrl ?? ""), quote }, pages) : null;
+    if (!text || !page || !amountsSupported(text, quote, page)) {
       dropped++;
       continue;
     }

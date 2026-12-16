@@ -13,7 +13,11 @@ import { labsMarket } from "@/lib/providers/dataforseo-markets";
 import { MODELS } from "@/lib/ai/client";
 import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
 import { db } from "@/lib/db";
-import { calendarItems, clusters, keywords, websites } from "@/lib/db/schema";
+import { calendarItems, clusters, keywords, member, notifications, user, websites } from "@/lib/db/schema";
+import { articleGuardOn } from "@/lib/articles/article-guard";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
+import { TOPIC_NOTICES, type TopicNotices } from "@/lib/i18n/dec17-articles-topics";
+import { recordPipelineEvent, type PipelineEvent } from "@/lib/pipeline-events";
 import { businessFactsFor } from "@/lib/quality/facts";
 import { isQualityV2 } from "@/lib/quality/switch";
 import { articlesStartedEver } from "@/lib/articles/pace";
@@ -22,14 +26,14 @@ import { keepOffers, LEAD_TOPICS, leadWithOffers, type TermFacts } from "@/lib/k
 import { articlesToPlan, keptDates, planSchedule, replaceUnstartedPlan } from "@/lib/keywords/replan";
 import { clusterKeywords } from "@/lib/keywords/cluster";
 import { brandMarks, isBrandSearch } from "@/lib/keywords/brand";
-import { knownDifficulty, rankKeywords, type SearchIntent } from "@/lib/keywords/score";
+import { DIFFICULTY_COVERAGE, difficultyCoverage, knownDifficulty, rankKeywords, type SearchIntent } from "@/lib/keywords/score";
 import { generateSeedKeywords } from "@/lib/keywords/seeds";
 import { applyIntents, classifyKeywordIntents, dropOffTopic, providerIntentsTrustworthy, termsToCheckTopic, termsToClassify } from "@/lib/keywords/intent";
 import { inferSiteType } from "@/lib/keywords/site-type";
 import { foldKeywordVariants, protectedKeywordTerms } from "@/lib/keywords/dedupe";
 import { normalizeTerm } from "@/lib/keywords/variants";
 import { wordIntents } from "@/lib/keywords/intent-words";
-import { businessScope, checkFit, marketRejection, scopeFacts, scopeIsKnown, withoutRejected, type FitCheck, type FitItem } from "@/lib/keywords/topic-fit";
+import { admitTopics, businessScope, checkFit, marketRejection, scopeFacts, scopeIsKnown, topicItems, topicTitles, withoutRejected, type FitCheck, type FitDecision, type FitItem } from "@/lib/keywords/topic-fit";
 import {
   isEmptyProfile,
   mergeProfile,
@@ -64,6 +68,34 @@ import { inventoryDue, refreshSiteInventory } from "@/lib/sites/inventory";
  * account exists and degrades to real metrics the moment it does.
  */
 
+/**
+ * The run's error when no keyword could be checked (safer article rules) and
+ * there was nothing to plan without the check: a code, as onFailure tells the
+ * customer in their own language.
+ */
+const TOPICS_NOT_CHECKED = "topics_not_checked: the topic check did not answer, and no keyword could be planned without it";
+
+/** Tells the workspace why there is no new plan, in its owner's language: a notification is stored once, for everyone in it. */
+async function notifyNoTopics(organizationId: string, websiteId: string, reason: keyof TopicNotices, options: { once?: boolean } = {}) {
+  const [owner] = await db
+    .select({ locale: user.locale })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(and(eq(member.organizationId, organizationId), eq(member.role, "owner")))
+    .limit(1);
+  const copy = TOPIC_NOTICES[owner?.locale && isLocale(owner.locale) ? owner.locale : DEFAULT_LOCALE][reason];
+  const href = `/websites/${websiteId}/${reason === "thinProfile" ? "profile" : "content"}`;
+  if (options.once) {
+    const [told] = await db
+      .select({ id: notifications.id })
+      .from(notifications)
+      .where(and(eq(notifications.organizationId, organizationId), eq(notifications.type, "keywords.failed"), eq(notifications.href, href)))
+      .limit(1);
+    if (told) return;
+  }
+  await notify({ organizationId, type: "keywords.failed", title: copy.title, body: copy.body, href });
+}
+
 export const researchKeywords = inngest.createFunction(
   {
     id: "research-keywords",
@@ -97,6 +129,10 @@ export const researchKeywords = inngest.createFunction(
        */
       // A first plan RepGet started by itself is tried again by itself (first-plan.ts): nothing for the customer to do.
       if (event.data.event.data.trigger === "first") return;
+      if (error.message.includes(TOPICS_NOT_CHECKED)) {
+        await notifyNoTopics(event.data.event.data.organizationId as string, websiteId, "notChecked");
+        return;
+      }
       await notify({
         organizationId: event.data.event.data.organizationId as string,
         type: "keywords.failed",
@@ -108,7 +144,7 @@ export const researchKeywords = inngest.createFunction(
       });
     },
   },
-  async ({ event, step, logger }) => {
+  async ({ event, step, logger, runId }) => {
     const { websiteId, organizationId, reservations, trigger } = event.data as {
       websiteId: string;
       /** The website's owner: whoever pays. */
@@ -128,6 +164,24 @@ export const researchKeywords = inngest.createFunction(
         // Research plans the free articles too (lib/billing/free-articles.ts).
         beforeSpend: () => requireEntitledForSpend(websiteId, { freeArticles: true }),
       });
+
+    /** Counts for Admin, once per run and phase: called inside a step, so a replay of the run adds nothing. */
+    const note = (code: string, level: PipelineEvent["level"], phase: "keywords" | "topics" | "plan", detail: NonNullable<PipelineEvent["detail"]>) =>
+      recordPipelineEvent({ stage: "topics", code, level, websiteId, detail: { phase, ...detail }, ...(runId ? { dedupeKey: `${runId}:topics:${phase}:${code}` } : {}) });
+
+    /** What the topic check could not answer: it used to leave one log line, and the keywords stayed as if they had passed. */
+    const noteUnanswered = async (phase: "keywords" | "topics", check: FitCheck, scopeKnown: boolean, of: (decision: FitDecision) => boolean = () => true) => {
+      const asked = check.decisions.filter((decision) => of(decision) && decision.by !== "market");
+      const answered = asked.filter((decision) => decision.by === "ai").length;
+      if (answered === asked.length) return;
+      await note(answered === 0 ? "fit_check_unavailable" : "fit_check_partial", "warning", phase, {
+        asked: asked.length,
+        answered,
+        matchedByService: asked.filter((decision) => decision.by === "service_match").length,
+        reason: scopeKnown ? (check.modelSkipped ? "failed" : "incomplete") : "no_profile",
+        strict,
+      });
+    };
 
     /**
      * Structured logs, one per step, so the Inngest timeline explains itself.
@@ -340,8 +394,18 @@ export const researchKeywords = inngest.createFunction(
     */
     const profiled = await step.run("reload-profile", async () => {
       const [row] = await db.select().from(websites).where(eq(websites.id, websiteId)).limit(1);
-      return row ?? site;
+      /*
+        The safer article rules (lib/articles/article-guard.ts), read once and
+        kept with the run: only topics decided as fitting are stored and
+        planned. Kept here rather than in a step of its own, so a run that was
+        under way when this shipped - its copy of this step has no answer -
+        ends by the rules and the order of steps it began with.
+      */
+      return { ...(row ?? site), strictTopics: await articleGuardOn(websiteId) };
     });
+    const strict = profiled.strictTopics === true;
+    // The topic check is quality v2's, and always part of the safer rules.
+    const checked = v2 || strict;
 
     /**
      * Provider metrics. Skipped entirely when unconfigured, so the pipeline
@@ -618,8 +682,12 @@ export const researchKeywords = inngest.createFunction(
      * ones an article or a planned topic targets. A stored keyword that does
      * not fit is deleted; a new one is not stored. Each rejection keeps a
      * short reason, in the log and on the call's usage record.
+     *
+     * Under the safer rules a keyword nobody could check is not stored either,
+     * and one stored earlier is left out of this run's plan, not deleted: it
+     * may well fit. With nothing else to plan from, the step is tried again.
      */
-    const fitted = v2
+    const fitted = checked
       ? await step.run("check-fit", async () => {
           const scope = businessScope(profiled, await businessFactsFor(websiteId));
           const guarded = await protectedKeywordTerms(websiteId);
@@ -633,14 +701,16 @@ export const researchKeywords = inngest.createFunction(
             ...labelled.rows.filter((row) => open(row.term)).map((row) => ({ term: row.term })),
             ...earlier.filter((row) => !found.has(row.term) && row.source !== "manual" && open(row.term)).map((row) => ({ term: row.term })),
           ];
-          const check: FitCheck = await spend(() => checkFit(scope, items));
+          const check: FitCheck = await spend(() => checkFit(scope, items, { strict, siteType: labelled.siteType }));
           const out = new Set(check.rejected.map((entry) => entry.term));
+          const unchecked = strict ? check.decisions.filter((decision) => decision.decision === "unchecked").map((decision) => decision.term) : [];
           // Stored rows that do not fit, found again in this run or not (the protected ones were never asked about).
           const removed = earlier.filter((row) => out.has(row.term)).map((row) => row.term);
           if (removed.length > 0) {
             await db.delete(keywords).where(and(eq(keywords.websiteId, websiteId), inArray(keywords.term, removed)));
           }
-          if (check.sentToModel > 0) {
+          // Also for an answer that could not be used: it was paid for.
+          if (check.sentToModel > 0 || check.usage.inputTokens + check.usage.outputTokens > 0) {
             const price = PRICING.llm[MODELS.EXTRACTION];
             await track(organizationId, {
               kind: "llm",
@@ -664,10 +734,18 @@ export const researchKeywords = inngest.createFunction(
               professional: check.professional.length,
               examples: check.rejected.slice(0, 10),
               professionalExamples: check.professional.slice(0, 10),
+              ...(strict ? { unchecked: unchecked.length, uncheckedExamples: unchecked.slice(0, 10) } : {}),
             },
             "Keywords checked against the business's services and market",
           );
-          return { rows: labelled.rows.filter((row) => !out.has(row.term)), passed: check.passed, professional: check.professional };
+          await noteUnanswered("keywords", check, scopeIsKnown(scope));
+          if (unchecked.length > 0) {
+            await note("topics_unchecked_dropped", "warning", "keywords", { dropped: unchecked.length, of: items.length });
+            const nothingElse = !check.decisions.some((decision) => decision.decision === "fits" || decision.decision === "professional") && !earlier.some((row) => row.source === "manual");
+            if (nothingElse && scopeIsKnown(scope)) throw new Error(TOPICS_NOT_CHECKED);
+          }
+          const leftOut = new Set([...out, ...unchecked]);
+          return { rows: labelled.rows.filter((row) => !leftOut.has(row.term)), passed: check.passed, professional: check.professional, unchecked };
         })
       : null;
     const relevantRows = fitted ? fitted.rows : labelled.rows;
@@ -715,6 +793,11 @@ export const researchKeywords = inngest.createFunction(
       }
       // For a publisher, informational searches are the audience, not a penalty (lib/keywords/score.ts).
       const ranked = rankKeywords(folded.rows, labelled.siteType);
+      // A difficulty nobody measured is stored as unknown and scored as average: how many of them the order rests on.
+      const difficulty = difficultyCoverage(ranked);
+      if (ranked.length > 0 && difficulty.measured / ranked.length < DIFFICULTY_COVERAGE) {
+        await note("sparse_metrics", "info", "keywords", { measured: difficulty.measured, unmeasured: difficulty.unknown, withVolume: ranked.filter((row) => row.volume !== null).length, provider: metrics.configured });
+      }
 
       const limit = await checkLimit(websiteId, "keywords");
 
@@ -826,6 +909,8 @@ export const researchKeywords = inngest.createFunction(
           planLimit: limit.limit === UNLIMITED ? "unlimited" : limit.limit,
           planUsed: limit.used,
           siteType: labelled.siteType,
+          difficultyMeasured: difficulty.measured,
+          difficultyUnknown: difficulty.unknown,
         },
         "Keywords scored and stored",
       );
@@ -852,7 +937,7 @@ export const researchKeywords = inngest.createFunction(
        * other. It has no volume or score of its own, which is fine: the model
        * groups on meaning, and the metrics only order what it returns.
        */
-      const everything = await db
+      const onSite = await db
         .select({
           term: keywords.term,
           volume: keywords.volume,
@@ -862,6 +947,10 @@ export const researchKeywords = inngest.createFunction(
         })
         .from(keywords)
         .where(eq(keywords.websiteId, websiteId));
+      // Safer rules: a stored keyword the topic check could not judge waits for the next run. The customer's own never do.
+      const unchecked = new Set((fitted?.unchecked ?? []).map(normalizeTerm));
+      const everything = unchecked.size > 0 ? onSite.filter((keyword) => keyword.source === "manual" || !unchecked.has(normalizeTerm(keyword.term))) : onSite;
+      if (strict && everything.length === 0) return [];
 
       /*
         Not searches for a business by name (lib/keywords/brand.ts): the
@@ -909,6 +998,7 @@ export const researchKeywords = inngest.createFunction(
           target,
           plannerModel,
           first ? scopeFacts(first.scope) : null,
+          strict ? { language: profiled.language } : undefined,
         ),
       );
 
@@ -939,12 +1029,110 @@ export const researchKeywords = inngest.createFunction(
       return result;
     });
 
+    /**
+     * Quality v2: every keyword a topic may be planned on fits one of the
+     * business's services and its market (lib/keywords/topic-fit.ts) -
+     * live test 2026-11-29: "renting a photo studio in New York" for a studio
+     * in Italy. What check-fit already passed in this run is only given the
+     * free market pass again; the rest (keywords the check never asks about,
+     * such as one an earlier topic targets) goes to the model. The customer's
+     * own keywords are theirs to plan. Rejected keywords are not planned; a
+     * topic loses its pillar to its next keyword, or is not planned at all.
+     *
+     * Under the safer rules it runs BEFORE the topics are saved: later plans
+     * are refilled from the saved ones (lib/plans/free-flow-plan.ts). The
+     * topics' names are checked with it, only what was decided as fitting
+     * stays, and the customer's own keywords are asked about too - kept
+     * whatever the answer, with the risky ones on record.
+     */
+    const checkTopics = () =>
+      step.run("check-topics", async () => {
+        const scope = businessScope(profiled, await businessFactsFor(websiteId));
+        const typed = new Set(
+          (await db
+            .select({ term: keywords.term })
+            .from(keywords)
+            .where(and(eq(keywords.websiteId, websiteId), eq(keywords.source, "manual")))).map((row) => normalizeTerm(row.term)),
+        );
+        const passed = new Set(fitted?.passed ?? []);
+        const items: FitItem[] = strict ? topicItems(grouped, passed) : [];
+        if (!strict) {
+          for (const cluster of grouped) {
+            for (const term of new Set([cluster.pillarKeyword, ...cluster.terms])) {
+              if (!typed.has(normalizeTerm(term))) items.push({ term, topic: cluster.name, freeOnly: passed.has(term) });
+            }
+          }
+        }
+        const check: FitCheck = await spend(() => checkFit(scope, items, { strict, siteType: labelled.siteType }));
+        const admitted = strict ? admitTopics(grouped, check, typed) : null;
+        if (check.sentToModel > 0 || check.usage.inputTokens + check.usage.outputTokens > 0) {
+          const price = PRICING.llm[MODELS.EXTRACTION];
+          await track(organizationId, {
+            kind: "llm",
+            websiteId,
+            provider: "anthropic",
+            model: MODELS.EXTRACTION,
+            quantity: check.usage.inputTokens + check.usage.outputTokens,
+            costUsd: (check.usage.inputTokens / 1000) * price.inputPer1k + (check.usage.outputTokens / 1000) * price.outputPer1k,
+            metadata: { purpose: "topic_fit", keywords: check.sentToModel, rejected: check.rejected.slice(0, 50), ...(admitted?.riskyTyped.length ? { riskyTyped: admitted.riskyTyped.slice(0, 50) } : {}) },
+          });
+        }
+        logger.info(
+          {
+            step: "check-topics",
+            websiteId,
+            checked: items.length,
+            sentToModel: check.sentToModel,
+            modelSkipped: check.modelSkipped,
+            rejected: check.rejected.length,
+            professional: check.professional.length,
+            examples: check.rejected.slice(0, 10),
+            ...(admitted ? { unchecked: admitted.unchecked.length, riskyTyped: admitted.riskyTyped.length, topics: admitted.clusters.length } : {}),
+          },
+          "Topics checked against the business's services and market",
+        );
+        // A topic's name is not counted: without an answer it only gives way to its keyword.
+        const searched = new Set(grouped.flatMap((cluster) => [cluster.pillarKeyword, ...cluster.terms]));
+        await noteUnanswered("topics", check, scopeIsKnown(scope), (decision) => searched.has(decision.term));
+        if (!admitted) return { scope, rejected: check.rejected, professional: check.professional, clusters: null };
+
+        if (admitted.riskyTyped.length > 0) await note("typed_topics_risky", "info", "topics", { risky: admitted.riskyTyped.length, typed: typed.size });
+        if (admitted.unchecked.length > 0) {
+          await note("topics_unchecked_dropped", "warning", "topics", { dropped: admitted.unchecked.length, of: searched.size });
+          if (admitted.clusters.length === 0 && scopeIsKnown(scope)) throw new Error(TOPICS_NOT_CHECKED);
+        }
+        // The customer's own keywords are not rationed as "for professionals": they never were.
+        return { scope, rejected: check.rejected, professional: check.professional.filter((term) => !typed.has(normalizeTerm(term))), clusters: admitted.clusters };
+      });
+    const beforeSaving = strict ? await checkTopics() : null;
+    const topicsToSave = beforeSaving?.clusters ?? grouped;
+
+    /*
+      Safer rules: nothing may be planned, and asking again would not change
+      it. The run ends here, with the reason and what to do, and the plan the
+      website already has stays. It used to end as a success with an empty one.
+    */
+    if (strict && topicsToSave.length === 0) {
+      const reason = await step.run("finish-without-topics", async () => {
+        const thin = !scopeIsKnown(businessScope(profiled, await businessFactsFor(websiteId)));
+        await db.update(websites).set({ status: "ready", updatedAt: new Date() }).where(eq(websites.id, websiteId));
+        // Judged, and none fits: the topics an earlier run saved are not refilled from either.
+        if (!thin) await db.delete(clusters).where(eq(clusters.websiteId, websiteId));
+        await note("no_topic_fits", "warning", "plan", { reason: thin ? "thin_profile" : "none_fit", found: metrics.rows.length, stored: stored.length });
+        // A first plan is tried again by itself (first-plan.ts): said once, not after every try.
+        await notifyNoTopics(organizationId, websiteId, thin ? "thinProfile" : "noneFit", { once: trigger === "first" });
+        logger.warn({ step: "finish-without-topics", websiteId, thinProfile: thin, stored: stored.length }, "No keyword may be planned - ending with the reason");
+        return thin ? "thin_profile" : "none_fit";
+      });
+      return { websiteId, keywords: stored.length, clusters: 0, articles: 0, metricsFromProvider: metrics.configured, reason };
+    }
+
     await step.run("save-clusters", async () => {
       // Replaced wholesale: clusters are derived, and a re-run should not leave
       // stale groupings behind. Keywords survive via ON DELETE SET NULL.
       await db.delete(clusters).where(eq(clusters.websiteId, websiteId));
 
-      for (const group of grouped) {
+      for (const group of topicsToSave) {
         const [row] = await db
           .insert(clusters)
           .values({
@@ -993,61 +1181,7 @@ export const researchKeywords = inngest.createFunction(
       }
     });
 
-    /**
-     * Quality v2 only: every keyword a topic may be planned on fits one of
-     * the business's services and its market (lib/keywords/topic-fit.ts) -
-     * live test 2026-11-29: "renting a photo studio in New York" for a studio
-     * in Italy. What check-fit already passed in this run is only given the
-     * free market pass again; the rest (keywords the check never asks about,
-     * such as one an earlier topic targets) goes to the model. The customer's
-     * own keywords are theirs to plan. Rejected keywords are not planned; a
-     * topic loses its pillar to its next keyword, or is not planned at all.
-     */
-    const topicCheck = v2
-      ? await step.run("check-topics", async () => {
-          const scope = businessScope(profiled, await businessFactsFor(websiteId));
-          const typed = new Set(
-            (await db
-              .select({ term: keywords.term })
-              .from(keywords)
-              .where(and(eq(keywords.websiteId, websiteId), eq(keywords.source, "manual")))).map((row) => normalizeTerm(row.term)),
-          );
-          const passed = new Set(fitted?.passed ?? []);
-          const items: FitItem[] = [];
-          for (const cluster of grouped) {
-            for (const term of new Set([cluster.pillarKeyword, ...cluster.terms])) {
-              if (!typed.has(normalizeTerm(term))) items.push({ term, topic: cluster.name, freeOnly: passed.has(term) });
-            }
-          }
-          const check: FitCheck = await spend(() => checkFit(scope, items));
-          if (check.sentToModel > 0) {
-            const price = PRICING.llm[MODELS.EXTRACTION];
-            await track(organizationId, {
-              kind: "llm",
-              websiteId,
-              provider: "anthropic",
-              model: MODELS.EXTRACTION,
-              quantity: check.usage.inputTokens + check.usage.outputTokens,
-              costUsd: (check.usage.inputTokens / 1000) * price.inputPer1k + (check.usage.outputTokens / 1000) * price.outputPer1k,
-              metadata: { purpose: "topic_fit", keywords: check.sentToModel, rejected: check.rejected.slice(0, 50) },
-            });
-          }
-          logger.info(
-            {
-              step: "check-topics",
-              websiteId,
-              checked: items.length,
-              sentToModel: check.sentToModel,
-              modelSkipped: check.modelSkipped,
-              rejected: check.rejected.length,
-              professional: check.professional.length,
-              examples: check.rejected.slice(0, 10),
-            },
-            "Topics checked against the business's services and market",
-          );
-          return { scope, rejected: check.rejected, professional: check.professional };
-        })
-      : null;
+    const topicCheck = beforeSaving ?? (v2 ? await checkTopics() : null);
     /*
       Quality v2: keywords for professionals (topic-fit.ts) stay, for
       expertise, but the planner gives them at most one article in five and
@@ -1055,9 +1189,10 @@ export const researchKeywords = inngest.createFunction(
       2026-12-01.
     */
     const professional = [...(fitted?.professional ?? []), ...(topicCheck?.professional ?? [])].map(normalizeTerm);
-    const plannable = topicCheck
-      ? withoutRejected(grouped, new Set(topicCheck.rejected.map((entry) => normalizeTerm(entry.term)))).clusters
-      : grouped;
+    const plannable =
+      topicCheck && !strict
+        ? withoutRejected(grouped, new Set(topicCheck.rejected.map((entry) => normalizeTerm(entry.term)))).clusters
+        : topicsToSave;
 
     const planned = await step.run("plan-calendar", async () => {
       /**
@@ -1149,12 +1284,14 @@ export const researchKeywords = inngest.createFunction(
       /*
         Quality v2: a title that wanders outside the market its keyword is in
         ("... in New York" on an Italian keyword) falls back to the keyword,
-        as a title the planner left out does (lib/keywords/calendar.ts).
+        as a title the planner left out does (lib/keywords/calendar.ts). Under
+        the safer rules another town of the same country counts too, and
+        neither those titles nor a raw search become the title (topicTitles).
       */
       const scope = topicCheck?.scope;
-      const articles = scope
-        ? titled.map((article) => (marketRejection(article.title, scope) && !marketRejection(article.targetKeyword, scope) ? { ...article, title: article.targetKeyword } : article))
-        : titled;
+      const inMarket = (article: (typeof titled)[number]) =>
+        scope && marketRejection(article.title, scope) && !marketRejection(article.targetKeyword, scope) ? { ...article, title: article.targetKeyword } : article;
+      const articles = strict && scope ? topicTitles(titled, scope, profiled.language) : titled.map(inMarket);
 
       const price = PRICING.llm[plannerModel];
       await track(organizationId, {
@@ -1172,7 +1309,7 @@ export const researchKeywords = inngest.createFunction(
         {
           step: "plan-calendar",
           websiteId,
-          clusterCount: grouped.length,
+          clusterCount: plannable.length,
           remaining: allowance.count,
           perMonth: allowance.perMonth,
           keptFromToday: occupied.length,
@@ -1234,6 +1371,11 @@ export const researchKeywords = inngest.createFunction(
     });
 
     await step.run("notify-ready", async () => {
+      // Safer rules: an empty plan is not "ready". Used-up articles are said below, as always.
+      if (strict && saved.saved === 0 && !saved.usedUp) {
+        await notifyNoTopics(organizationId, websiteId, "nothingNew", { once: trigger === "first" });
+        return;
+      }
       const planned = `${saved.saved} ${saved.saved === 1 ? "article" : "articles"} planned`;
       await notify({
         organizationId,

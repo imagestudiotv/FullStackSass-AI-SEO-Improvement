@@ -1,7 +1,9 @@
 import Link from "next/link";
+import { getArticleGuardControl } from "@/lib/admin/article-guard";
 import { CONTENT_TASKS, getContentPerformance } from "@/lib/admin/content-performance";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
+import { ArticleGuardControl } from "./article-guard-control";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Content performance" };
@@ -9,7 +11,7 @@ const usd = (value: number | null) => value === null ? "Unknown" :
   new Intl.NumberFormat("en", { style: "currency", currency: "USD", minimumFractionDigits: 4 }).format(value);
 
 export default async function ContentPerformancePage() {
-  const data = await getContentPerformance();
+  const [data, guard] = await Promise.all([getContentPerformance(), getArticleGuardControl()]);
   const known = data.usage.filter(row => row.knownCostUsd !== null);
   const cost = known.length ? known.reduce((total, row) => total + row.knownCostUsd!, 0) : null;
   const unknown = data.usage.reduce((total, row) => total + row.unknownCosts, 0);
@@ -24,6 +26,9 @@ export default async function ContentPerformancePage() {
         hint={unknown ? `${unknown} request(s) have unknown cost; the subtotal is incomplete.` : "Last 30 days · estimates, not a billing invoice."} />
       <AdminStat label="Recorded requests" value={requests} hint="Last 30 days · includes retries and recorded failures." />
     </div>
+    <AdminSection id="safer-articles" title="Safer articles" description="Stricter writing and checking for new articles. Choose which websites use it.">
+      <ArticleGuardControl initial={guard} />
+    </AdminSection>
     <AdminSection id="research-rollout" title="Research before writing">
       <div className="space-y-2 text-sm">
         <p>{data.rollout.mode === "pilot" ? "Every new researched article waits for a person to review its saved text and sources before publication, including automatic and scheduled articles." :

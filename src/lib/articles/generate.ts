@@ -5,14 +5,31 @@ import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { cleanDashes, cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
 import { formatInstruction, type FormatPlan } from "./format-plan";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
-import { styleHint } from "@/lib/websites/article-options";
+import { guardedStyleHint, styleHint } from "@/lib/websites/article-options";
 import { isSupportedLanguage } from "@/lib/websites/languages";
 import { RESEARCH_BODY_SYSTEM, RESEARCH_OUTLINE_SYSTEM, writingEvidence } from "./writing-evidence";
 import { factsInstruction, NO_INVENTED_BUSINESS_FACTS, type BriefFact } from "./business-facts";
 import { voiceInstruction, type StyleExample } from "./voice-prompt";
 import { isTldrHeading, tldrLabel } from "./article-blocks";
-import { structureRules } from "./structure-rules";
+import { guardedStructureRules, structureRules } from "./structure-rules";
 import type { SellerContext, VerifiedOffer, VoicePlan } from "./guard-types";
+import {
+  businessInstruction,
+  guardedBodySystem,
+  guardedFaqInstruction,
+  guardedOutlineSystem,
+  guardedTablesInstruction,
+  lengthInstruction,
+  linkablePages,
+  offersInstruction,
+  otherSellersRule,
+  pagesInstruction,
+  similarProductsInstruction,
+  subjectInstruction,
+  voiceOf,
+  withoutBasisLabels,
+} from "./guarded-prompts";
+import { voiceRule } from "./voice-plan";
 import { load } from "cheerio";
 
 /**
@@ -241,6 +258,29 @@ const OUTLINE_SCHEMA = {
 } as const;
 
 /**
+ * The safer writer's outline: the same shape. Its descriptions ask for what
+ * the reader finds instead of the literal keyword, and for as many questions
+ * as are really open.
+ */
+const GUARDED_OUTLINE_SCHEMA = {
+  ...OUTLINE_SCHEMA,
+  properties: {
+    ...OUTLINE_SCHEMA.properties,
+    metaDescription: {
+      type: "string",
+      description:
+        "Search result description, 140-158 characters, one natural sentence on what the reader finds. No price, offer, discount, delivery or other promise that the brief does not give.",
+    },
+    faq: {
+      type: "array",
+      items: { type: "string" },
+      description:
+        "When the brief asks for an FAQ: 2-6 questions a reader still has after the sections, in the reader's own words. Otherwise empty.",
+    },
+  },
+} as const;
+
+/**
  * True for a language we support, or a value shaped like a language name:
  * letters only (with spaces, hyphens, apostrophes or brackets), up to three
  * words and 30 characters - "Swedish", "Brazilian Portuguese", "Norwegian
@@ -350,7 +390,75 @@ const RESEARCH_BODY_SITE_PAGES: [string, string][] = [
   ],
 ];
 
+/**
+ * The brief of the safer writer (lib/articles/article-guard.ts). Its own
+ * list, so the one below stays exactly what every other article gets. The
+ * reasons for the lines both share (language first, data blocks, settings
+ * said both ways, instructions last) are in briefContext.
+ */
+function guardedContext(brief: ArticleBrief, options: { sitePages?: boolean }): string {
+  const voice = voiceOf(brief);
+  return [
+    isLanguageName(brief.language)
+      ? `Write everything in ${brief.language}. The headings, the body, and the meta description must all be in ${brief.language}, not translated from English but written natively.`
+      : null,
+    `Title: ${brief.title}`,
+    subjectInstruction(brief),
+    brief.intent ? `Search intent: ${brief.intent}` : null,
+    formatInstruction(brief.format, { guarded: true }),
+    dashRuleFor(brief.language),
+    profileBlock(brief),
+    offersInstruction(brief.offers, { links: options.sitePages === true && (brief.internalLinkTarget ?? 0) > 0 }),
+    businessInstruction(brief),
+    otherSellersRule(brief),
+    brief.research?.status === "ready"
+      ? dataBlock("website_page", JSON.stringify(writingEvidence(brief.research)))
+      : null,
+    voiceRule(voice),
+    brief.articleStyle ? `Register: ${guardedStyleHint(brief.articleStyle)}` : null,
+    lengthInstruction(brief),
+    similarProductsInstruction(brief),
+    guardedTablesInstruction(brief),
+    guardedFaqInstruction(brief),
+    ...guardedStructureRules(brief, voice),
+    brief.tone ? `Brand tone: ${brief.tone}` : null,
+    brief.avoid ? `Avoid: ${brief.avoid}` : null,
+    brief.vocabulary ? `Preferred wording: ${brief.vocabulary}` : null,
+    brief.usps.length
+      ? `What makes this business different: ${brief.usps.join("; ")}`
+      : null,
+    brief.facts.length
+      ? `Verified facts about the business (these are confirmed and may be stated directly): ${brief.facts.join("; ")}`
+      : null,
+    factsInstruction(brief.siteFacts),
+    NO_INVENTED_BUSINESS_FACTS,
+    voiceInstruction(brief.styleExamples, { guarded: true }),
+    ...(options.sitePages ? pagesInstruction(brief) : []),
+    brief.socialLinks.length
+      ? `Social profiles, to mention once where it reads naturally: ${brief.socialLinks
+          .map((link) => `${link.platform} ${link.url}`)
+          .join(", ")}`
+      : null,
+    brief.articleInstructions
+      ? `Standing instructions for every article on this website: ${brief.articleInstructions}`
+      : null,
+    brief.customInstructions
+      ? `Specific instructions for this article: ${brief.customInstructions}`
+      : null,
+    brief.backlink
+      ? `Include exactly one link to ${brief.backlink.url}${
+          brief.backlink.anchor
+            ? ` using wording close to "${brief.backlink.anchor}"`
+            : ""
+        }. This required link is the one exception to the rules on other websites and sellers. Place it where a writer would naturally cite an outside source, in the body of a relevant section. Do not add a "resources" list for it, do not mention it twice, and do not describe the linked business beyond what the sentence needs.`
+      : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+}
+
 export function briefContext(brief: ArticleBrief, options: { sitePages?: boolean } = {}): string {
+  if (brief.guarded) return guardedContext(brief, options);
   return [
     /**
      * Language leads, as an instruction rather than a fact.
@@ -603,7 +711,7 @@ export async function generateOutline(
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
 
-  const route = articleTask("outline", brief.research?.status === "ready", { qualityV2: brief.qualityV2 });
+  const route = articleTask("outline", brief.research?.status === "ready", { qualityV2: brief.qualityV2, guarded: brief.guarded });
   const response = await measuredRequest("outline", () => anthropic.messages.create({
     model: route.model,
     /**
@@ -620,10 +728,12 @@ export async function generateOutline(
      * every outline so far was planned.
      */
     max_tokens: route.maxTokens,
-    system: brief.research?.status === "ready"
-      ? `${RESEARCH_OUTLINE_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`
-      : OUTLINE_SYSTEM,
-    output_config: { format: { type: "json_schema", schema: OUTLINE_SCHEMA } },
+    system: brief.guarded
+      ? guardedOutlineSystem(brief)
+      : brief.research?.status === "ready"
+        ? `${RESEARCH_OUTLINE_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`
+        : OUTLINE_SYSTEM,
+    output_config: { format: { type: "json_schema", schema: brief.guarded ? GUARDED_OUTLINE_SCHEMA : OUTLINE_SCHEMA } },
     messages: [{ role: "user", content: briefContext(brief) }],
   }, { maxRetries: 0 }), measure, route.model);
 
@@ -641,7 +751,8 @@ export async function generateOutline(
     throw new Error("No outline returned");
   }
 
-  return parseOutline(block.text, { faq: Boolean(brief.faqSection) });
+  const outline = parseOutline(block.text, { faq: Boolean(brief.faqSection) });
+  return brief.guarded ? { ...outline, metaDescription: withoutBasisLabels(outline.metaDescription) } : outline;
 }
 
 /** Strings only, trimmed, no empties. */
@@ -705,7 +816,7 @@ export function parseOutline(text: string, options: { faq: boolean }): ArticleOu
  * (`tldr`: its heading), so a writer told to follow the outline's headings
  * writes it right after the introduction.
  */
-export function structureFor(outline: ArticleOutline, options: { tldr?: string | null } = {}): string {
+export function structureFor(outline: ArticleOutline, options: { tldr?: string | null; tldrPoints?: string } = {}): string {
   const sections = outline.sections.map((section) =>
     [
       `## ${section.heading}`,
@@ -714,7 +825,7 @@ export function structureFor(outline: ArticleOutline, options: { tldr?: string |
     ].join("\n"),
   );
   if (options.tldr) {
-    sections.unshift([`## ${options.tldr}`, "- Right after the introduction: 4-5 short practical points as one list, not repeating the introduction"].join("\n"));
+    sections.unshift([`## ${options.tldr}`, `- Right after the introduction: ${options.tldrPoints ?? "4-5"} short practical points as one list, not repeating the introduction`].join("\n"));
   }
   if (outline.faq.length > 0) {
     sections.push(["## Frequently asked questions (in the article's language)", ...outline.faq.map((q) => `- ${q}`)].join("\n"));
@@ -785,9 +896,9 @@ export async function generateBody(
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
 
-  const structure = structureFor(outline, { tldr: brief.articleTldr ? tldrLabel(brief.language) : null });
+  const structure = structureFor(outline, { tldr: brief.articleTldr ? tldrLabel(brief.language) : null, ...(brief.guarded ? { tldrPoints: "3-5" } : {}) });
 
-  const route = articleTask("body", brief.research?.status === "ready", { qualityV2: brief.qualityV2 });
+  const route = articleTask("body", brief.research?.status === "ready", { qualityV2: brief.qualityV2, guarded: brief.guarded });
   const response = await measuredRequest("body", () => anthropic.messages.create({
     model: route.model,
     /*
@@ -796,9 +907,11 @@ export async function generateBody(
       allowance costs nothing.
     */
     max_tokens: route.maxTokens,
-    system: brief.research?.status === "ready"
-      ? withSitePages(brief, `${RESEARCH_BODY_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`, RESEARCH_BODY_SITE_PAGES, dataRule("site_data"))
-      : withSitePages(brief, BODY_SYSTEM, BODY_SITE_PAGES, `- ${dataRule("site_data")}`),
+    system: brief.guarded
+      ? guardedBodySystem(brief, { pages: linkablePages(brief).length > 0 })
+      : brief.research?.status === "ready"
+        ? withSitePages(brief, `${RESEARCH_BODY_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`, RESEARCH_BODY_SITE_PAGES, dataRule("site_data"))
+        : withSitePages(brief, BODY_SYSTEM, BODY_SITE_PAGES, `- ${dataRule("site_data")}`),
     ...(brief.research?.status === "ready" ? {
       output_config: { format: { type: "json_schema" as const, schema: {
         type: "object", properties: { bodyHtml: {
@@ -838,6 +951,7 @@ export async function generateBody(
       throw new Error("The researched article did not return a valid HTML response");
     }
   }
+  if (brief.guarded) body = withoutBasisLabels(body);
   // Without dashes as punctuation, before anything reads, checks or hashes it (lib/articles/dashes.ts).
   const bodyHtml = cleanDashesHtml(sanitizeHtml(body), { language: brief.language });
   if (!bodyHtml) {

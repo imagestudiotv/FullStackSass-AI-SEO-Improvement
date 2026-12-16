@@ -112,6 +112,10 @@ export function coverLocalPrompt(local: CoverLocal | null | undefined): string[]
   ].filter((line): line is string => Boolean(line));
 }
 
+/** A made picture must not pass for evidence of the business (lib/images/scene.ts GUARDED_RULES). */
+const ILLUSTRATION_ONLY =
+  "An illustration of the subject only: no shop front with a name, no price tags, no certificates or awards, no branded uniforms or vehicles, no before-and-after view.";
+
 /**
  * Turns an article title into an image brief.
  *
@@ -143,6 +147,8 @@ function buildPrompt(
   scene?: string | null,
   /** Quality switch only (lib/images/brand-image.ts): where the business is and its colour. Absent, today's prompt. */
   local?: CoverLocal | null,
+  /** A guarded article (lib/articles/article-guard.ts). Absent, today's prompt. */
+  guarded?: boolean,
 ): string {
   const context = industry ? ` for a ${industry} business` : "";
   return [
@@ -155,6 +161,7 @@ function buildPrompt(
     instructions,
     "Suitable as a blog header.",
     LANDSCAPE_COMPOSITION,
+    guarded ? ILLUSTRATION_ONLY : null,
     "No text, no words, no letters, no logos, no watermarks in the image.",
   ]
     .filter(Boolean)
@@ -358,6 +365,8 @@ export async function generateArticleImage(
     alt?: string | null;
     /** Quality switch only: the local, on-brand cover (CoverLocal). */
     local?: CoverLocal | null;
+    /** The safer article writer (ArticleBrief.guarded). A person's own description (customPrompt) is used as they wrote it. */
+    guarded?: boolean;
   },
 ): Promise<GeneratedImage> {
   const provider = activeProvider();
@@ -376,6 +385,7 @@ export async function generateArticleImage(
         settings?.instructions,
         settings?.scene,
         settings?.local,
+        settings?.guarded,
       );
   const generated =
     provider === "openai"

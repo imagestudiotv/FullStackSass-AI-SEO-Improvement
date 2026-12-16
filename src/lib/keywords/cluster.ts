@@ -1,6 +1,8 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { titleLanguage } from "./title-language";
+import { OTHER_TOPIC } from "./topic-fit";
 
 /**
  * Groups keywords into topics, one article per topic.
@@ -114,6 +116,16 @@ Rules:
 - Topic names are human labels for a content calendar, not keywords.`;
 }
 
+/**
+ * The topic's name is what the title planner reads beside the keyword, and
+ * what a title is made from when the planner gives none (topic-fit.ts
+ * topicTitles): for a website on the safer article rules it is asked for as
+ * words a person would write, in the website's language.
+ */
+function namesRule(language: string | null | undefined): string {
+  return `Write each topic name in ${titleLanguage(language) ?? "the language of its keywords"}, as a short natural phrase a person would write, with its small words and accents. A raw search string is not a name: "wedding photographer price dublin" is a search string, "Prices of a wedding photographer" is a name. Never put a place, a brand or a product in a name that its own keywords do not have.`;
+}
+
 export async function clusterKeywords(
   keywords: ClusterInput[],
   /**
@@ -132,6 +144,8 @@ export async function clusterKeywords(
    * request is exactly what it always was.
    */
   business?: string | null,
+  /** The safer article rules (lib/articles/article-guard.ts): topic names as natural phrases in this language. */
+  naturalNames?: { language: string | null },
 ): Promise<KeywordCluster[]> {
   if (!isAiConfigured()) {
     throw new Error("ANTHROPIC_API_KEY is not set");
@@ -196,7 +210,7 @@ export async function clusterKeywords(
         tries gets a 400 - so it runs at the lowest effort, which keeps the
         thinking short, with THINKING_ROOM added to the budget.
       */
-      system: business ? `${system(target)}\n\n${OFFERS_RULE}` : system(target),
+      system: [system(target), business ? OFFERS_RULE : "", naturalNames ? namesRule(naturalNames.language) : ""].filter(Boolean).join("\n\n"),
       output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: business ? SCHEMA_WITH_OFFERS : SCHEMA } },
       messages: [{ role: "user", content: business ? `${dataBlock("business_profile", business)}\n\nKeywords:\n${list}` : `Keywords:\n${list}` }],
     })
@@ -266,7 +280,7 @@ export async function clusterKeywords(
 
   if (orphans.length > 0) {
     clusters.push({
-      name: "Other keywords",
+      name: OTHER_TOPIC,
       pillarKeyword: orphans[0],
       terms: orphans,
     });

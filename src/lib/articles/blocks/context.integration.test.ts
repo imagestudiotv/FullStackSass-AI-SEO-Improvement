@@ -55,6 +55,7 @@ describe("what the blocks and the local cover read", () => {
       area: "Lisbon",
       country: "Portugal",
       googleAddress: "Rua Augusta 5, Lisboa",
+      googleName: "Brightframe",
     });
     expect(await coverLocalFor(websiteId)).toEqual({ place: "Lisbon, Portugal", brandColor: "#c2a477" });
   });

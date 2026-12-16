@@ -327,12 +327,14 @@ export function bannerContents(input: {
   language: string | null;
   homeUrl: string;
   words: BannerWords | null;
+  /** Guarded articles: the page of the offer the banner is about (banner-guard.ts), on the business's own site. The customer's own address wins. */
+  offerUrl?: string | null;
 }): { header: BannerContent | null; footer: BannerContent | null } {
   const { settings, words } = input;
   if (!settings.enabled) return { header: null, footer: null };
   const custom = settings.custom;
   const brand: BannerBrand = { name: input.brand.name, color: custom.color ?? input.brand.color, buttonColor: custom.buttonColor, logo: input.brand.logo };
-  const buttonUrl = custom.buttonUrl ?? input.homeUrl;
+  const buttonUrl = custom.buttonUrl ?? input.offerUrl ?? input.homeUrl;
   const buttonText = custom.buttonText ?? words?.buttonText ?? null;
   return {
     header: settings.header

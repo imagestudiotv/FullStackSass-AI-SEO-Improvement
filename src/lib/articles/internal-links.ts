@@ -3,10 +3,12 @@ import { and, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   guardLinks,
   internalLinkKeys,
+  readHref,
   siteScope,
   type LinkFinding,
   type LinkTarget,
   type LinkVerdict,
+  type SiteScope,
 } from "@/lib/articles/link-guard";
 import { findVerifiedTargets, pageTitle } from "@/lib/articles/link-inventory";
 import { homeUrl } from "@/lib/articles/site-pages";
@@ -44,11 +46,11 @@ import { articles, articleVersions, publishLogs, websites } from "@/lib/db/schem
  * a page existing, and link-inventory.ts for where candidates come from.
  */
 
-type Site = { id: string; url: string; domain: string; sitemapUrl: string | null; brandName: string | null };
+type Site = { id: string; url: string; domain: string; sitemapUrl: string | null; brandName: string | null; language: string | null };
 
 async function loadSite(websiteId: string): Promise<Site | null> {
   const [site] = await db
-    .select({ id: websites.id, url: websites.url, domain: websites.domain, sitemapUrl: websites.sitemapUrl, brandName: websites.brandName })
+    .select({ id: websites.id, url: websites.url, domain: websites.domain, sitemapUrl: websites.sitemapUrl, brandName: websites.brandName, language: websites.language })
     .from(websites)
     .where(eq(websites.id, websiteId))
     .limit(1);
@@ -100,7 +102,19 @@ export type GeneratedLinkInput = {
   backlinkUrl?: string | null;
   /** The business's own social profiles (brand voice): the other outside links that stay. */
   socialUrls?: readonly string[];
+  /**
+   * The safer article writer: the customer's own pages with what it sells,
+   * best first. Each is checked like every internal link; one of them is
+   * linked before any other page when the article links to none (link-guard.ts
+   * `preferred`). Leave it out for an article written the usual way.
+   */
+  preferUrls?: string[];
+  /** The article's language; the website's when not given. */
+  language?: string | null;
 };
+
+/** Pages with the customer's offers checked per article: usually cached, since they were read for the offers. */
+const MAX_PREFERRED = 3;
 
 /** Findings for the outside links a pass unwrapped, so the run's counts show them. */
 function outsideFindings(removed: { href: string; text: string }[]): LinkFinding[] {
@@ -112,6 +126,15 @@ function outsideFindings(removed: { href: string; text: string }[]): LinkFinding
     before: href,
     after: text,
   }));
+}
+
+/** The customer's own pages among these addresses, without "#...", each once. */
+function preferredKeys(urls: readonly string[], scope: SiteScope): string[] {
+  const keys = urls.flatMap((url) => {
+    const href = readHref(url, scope);
+    return href.kind === "internal" ? [href.key] : [];
+  });
+  return [...new Set(keys)].slice(0, MAX_PREFERRED);
 }
 
 export async function linkGeneratedArticle(
@@ -149,6 +172,12 @@ export async function linkGeneratedArticle(
   const homeCheck = home
     ? verifyUrls(site.id, [home], scope, { ...options, budgetMs }).catch(() => new Map<string, LinkVerdict>())
     : Promise.resolve(new Map<string, LinkVerdict>());
+  const preferUrls = limit > 0 ? preferredKeys(input.preferUrls ?? [], scope) : [];
+  // As with the home page, a check that fails only means no such link.
+  const preferCheck =
+    preferUrls.length > 0
+      ? verifyUrls(site.id, preferUrls, scope, { ...options, budgetMs }).catch(() => new Map<string, LinkVerdict>())
+      : Promise.resolve(new Map<string, LinkVerdict>());
   const verdicts = keys.length > 0 ? await verifyUrls(site.id, keys, scope, { ...options, budgetMs }) : new Map<string, LinkVerdict>();
 
   const remaining = Math.max(2_000, budgetMs - (Date.now() - started));
@@ -172,6 +201,11 @@ export async function linkGeneratedArticle(
     home && homeVerdict?.status === "ok" && homeVerdict.isHtml
       ? { url: homeVerdict.finalUrl ?? home, names: [site.brandName ?? "", site.domain.replace(/^www\./i, "")].filter(Boolean) }
       : null;
+  const preferVerdicts = await preferCheck;
+  const preferred = preferUrls.flatMap((url): LinkTarget[] => {
+    const verdict = preferVerdicts.get(url);
+    return verdict?.status === "ok" && verdict.isHtml ? [{ url: verdict.finalUrl ?? url, title: pageTitle(verdict.title) ?? "", score: 0 }] : [];
+  });
 
   const result = guardLinks(input.html, {
     scope,
@@ -182,6 +216,9 @@ export async function linkGeneratedArticle(
     maxAutoLinks: limit,
     protectedHrefs: input.backlinkUrl ? [input.backlinkUrl] : [],
     home: homeLink,
+    ...(input.preferUrls
+      ? { preferred: { pages: preferred, names: [site.brandName ?? "", site.domain.replace(/^www\./i, "").split(".")[0]], language: input.language ?? site.language } }
+      : {}),
   });
   // A rewrite keeps any placement already recorded for this article, as well as the one it was asked to carry.
   const placed = input.articleId ? await placementUrlsForArticle(input.articleId) : [];

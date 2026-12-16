@@ -1,9 +1,11 @@
 import "server-only";
 
 import * as cheerio from "cheerio";
-import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, ne, notInArray, or, sql } from "drizzle-orm";
 
 import { recordAdminAction } from "@/lib/admin/audit";
+import { articleModelExperiment } from "@/lib/ai/article-tasks";
+import { automaticApprovalIssues, checkAgain, humanApproval } from "@/lib/articles/approval-policy";
 import { countWords, normaliseSlug } from "@/lib/articles/generate";
 import { linkPhrase, linksTo, linkTextFor, siteScope, unlinkUrl } from "@/lib/articles/link-guard";
 import { reviewHash, revisionToStore, twoStepArticles } from "@/lib/articles/review";
@@ -106,6 +108,9 @@ export class PlacementError extends Error {
     this.name = "PlacementError";
   }
 }
+
+/** Approval refused because serious findings of the automatic checks stand (lib/articles/approval-policy.ts). */
+export class ChecksStandError extends PlacementError {}
 
 /** Serialises credit reservations for one workspace. */
 async function lockWorkspaceCredits(tx: Executor, organizationId: string) {
@@ -776,6 +781,33 @@ export async function editReviewedArticle(input: ReviewEdit): Promise<{ reviewVe
   });
 }
 
+/** Addresses in the article that are the team's own doing: its network links, and links added by hand. */
+async function teamPlacedUrls(tx: Executor, article: { id: string; teamLinks: TeamLink[] }): Promise<string[]> {
+  const placed = await tx
+    .select({ url: backlinkRequests.targetUrl })
+    .from(placements)
+    .innerJoin(backlinkRequests, eq(backlinkRequests.id, placements.requestId))
+    .where(and(eq(placements.articleId, article.id), notInArray(placements.status, ["cancelled", "removed"])));
+  return [...placed.map((row) => row.url), ...article.teamLinks.map((link) => link.url)];
+}
+
+/**
+ * Runs the free automatic checks again on the saved text and keeps the result
+ * with it. No model, no article slot, and nothing about the review changes:
+ * not its status, its version or its approval. False for an article without
+ * readable checks.
+ */
+export async function recheckArticle(articleId: string): Promise<boolean> {
+  return db.transaction(async (tx) => {
+    const [article] = await tx.select().from(articles).where(eq(articles.id, articleId)).for("update");
+    if (!article?.bodyHtml || article.assessment === null) return false;
+    const again = checkAgain({ article, allowedUrls: await teamPlacedUrls(tx, article) });
+    if (!again) return false;
+    await tx.update(articles).set({ assessment: again.assessment }).where(eq(articles.id, article.id));
+    return true;
+  });
+}
+
 /**
  * Approves an article for delivery: records exactly what was approved (its
  * hash) at the version the administrator reviewed. Any number of network
@@ -786,6 +818,13 @@ export async function editReviewedArticle(input: ReviewEdit): Promise<{ reviewVe
  * must still hash to `expectedHash`. The version alone would not catch a
  * customer's edit made while the review page was open, since the customer's
  * editor does not move it.
+ *
+ * AN ARTICLE WITH AUTOMATIC CHECKS (articles.assessment): they run again here,
+ * free, on the text being approved. A serious finding refuses the approval
+ * unless the administrator accepts it with a reason, kept in the audit log
+ * with the findings' codes. The review page shows all of it, the research
+ * included, so this approval covers the research hold too: a website outside
+ * the two-step flow would otherwise wait for a second one.
  */
 export async function approveArticle(input: {
   articleId: string;
@@ -794,12 +833,16 @@ export async function approveArticle(input: {
   expectedHash: string;
   note?: string | null;
   actorEmail: string;
+  /** Approve although serious findings stand; `acceptReason` says why. */
+  acceptFindings?: boolean;
+  acceptReason?: string | null;
   /**
-   * The approval also covers the research (its sources, notes and evidence
-   * check), as it always does under the two-step flow. Set only by the
-   * first-article release, whose automatic checks are that review.
+   * RepGet's own approval: set only by the first-article release. Every
+   * automatic check must have passed for this text, read again here under the
+   * lock. It covers the research (its sources, notes and evidence check), as
+   * a person's approval does under the two-step flow: the checks are that review.
    */
-  coversResearch?: boolean;
+  automatic?: boolean;
 }): Promise<{ reviewVersion: number; placements: number }> {
   return db.transaction(async (tx) => {
     await lockNotInFlight(tx, input.articleId);
@@ -833,6 +876,20 @@ export async function approveArticle(input: {
       throw new PlacementError("A placed link is missing from the text - remove that placement or restore the link first");
     }
 
+    const again = article.assessment === null ? null : checkAgain({ article, allowedUrls: await teamPlacedUrls(tx, article) });
+    if (input.automatic) {
+      const checked = { ...article, assessment: again?.assessment ?? article.assessment };
+      const [issue] = automaticApprovalIssues(checked, { modelExperiment: articleModelExperiment() });
+      if (issue) throw new PlacementError(`Not approved automatically: ${issue}`);
+    }
+    const decision = humanApproval({
+      article,
+      current: again?.assessment ?? null,
+      acceptFindings: input.acceptFindings,
+      reason: input.acceptReason,
+    });
+    if (!decision.ok) throw new ChecksStandError(decision.error);
+
     /*
       Under the two-step flow the team's approval is the ONLY one: it covers
       the article's sources too, so the customer is never asked to approve
@@ -840,7 +897,7 @@ export async function approveArticle(input: {
       review page shows the sources and their warnings for that reason.
     */
     const twoStep = await twoStepArticles(tx);
-    const coversResearch = article.researchReviewRequired && (twoStep || input.coversResearch === true);
+    const coversResearch = article.researchReviewRequired && (twoStep || input.automatic === true || article.assessment !== null);
     const [updated] = await tx
       .update(articles)
       .set({
@@ -852,6 +909,8 @@ export async function approveArticle(input: {
         ...(coversResearch
           ? { researchApprovedHash: reviewHash(article), researchApprovedBy: input.actorEmail, researchApprovedAt: new Date() }
           : {}),
+        // The checks this approval was made on.
+        ...(again?.changed ? { assessment: again.assessment } : {}),
         // A press made for an earlier revision does not carry this one out: the customer presses again.
         // And this revision is now what the customer reads and every path sends, until the next approval.
         ...(twoStep ? { publishRequested: null, approvedRevision: revisionToStore(article, "approved") } : {}),
@@ -869,7 +928,15 @@ export async function approveArticle(input: {
           committed.length > 0
             ? `Approved an article with ${committed.length} network link${committed.length === 1 ? "" : "s"}`
             : "Approved an article with no network links",
-        detail: { placements: committed.length, note: input.note?.trim() || null, version: updated.reviewVersion },
+        detail: {
+          placements: committed.length,
+          note: input.note?.trim() || null,
+          version: updated.reviewVersion,
+          // Codes only: the words a finding quotes stay with the article.
+          ...(decision.accepted.length > 0
+            ? { acceptedFindings: decision.accepted.map((check) => `${check.component}:${check.code}`), acceptReason: decision.reason }
+            : {}),
+        },
       },
       tx,
     );

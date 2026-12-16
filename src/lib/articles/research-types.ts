@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { evidenceFindingSchema, excludedSellerSchema, researchDiagnosticsSchema } from "./guard-types";
+
 export const researchSourceSchema = z.object({
   id: z.string(), url: z.string().url().regex(/^https?:\/\//i), title: z.string(),
   retrievedAt: z.string(), excerpt: z.string(),
@@ -16,12 +18,20 @@ export const researchBriefSchema = z.object({
   claims: z.array(z.object({ text: z.string(), sourceId: z.string(), quote: z.string() })),
   warnings: z.array(z.string()),
   checkedAt: z.string(),
-  quality: z.object({ issues: z.array(z.string()), checked: z.boolean() }).optional(),
+  quality: z.object({
+    issues: z.array(z.string()), checked: z.boolean(),
+    /** The same problems, sorted by kind. Only from the safer writer's check (evidence-check.ts). */
+    findings: z.array(evidenceFindingSchema).optional(),
+  }).optional(),
   correction: z.object({
     attempted: z.literal(true), applied: z.boolean(),
     initialIssues: z.array(z.string()), failure: z.string().optional(),
     followUp: z.object({ applied: z.boolean(), issues: z.array(z.string()), failure: z.string().optional() }).optional(),
   }).optional(),
+  /** Why it came out as it did, as counts (research-diagnostics.ts). Absent on every row written before the safer writer. */
+  diagnostics: researchDiagnosticsSchema.optional(),
+  /** Other sellers refused as a source: the finished text is checked for their names (source-policy.ts). */
+  excludedSellers: z.array(excludedSellerSchema).optional(),
 });
 export type ResearchSource = z.infer<typeof researchSourceSchema>;
 export type ResearchBrief = z.infer<typeof researchBriefSchema>;

@@ -36,6 +36,8 @@ export type BlocksContext = {
   country: string | null;
   /** The address on the business's Google Maps listing, when Google's view found one. */
   googleAddress: string | null;
+  /** The name on that listing: a guarded article uses its address only when it is the business's own. */
+  googleName?: string | null;
 };
 
 type GoogleStored = { listing?: { name?: unknown; address?: unknown } | null; city?: unknown } | null;
@@ -180,6 +182,7 @@ export async function blocksContext(websiteId: string, settings: BlockSettings):
     area: extras.market?.area ?? text(extras.google?.city, 120),
     country: extras.market?.country ?? site.country,
     googleAddress: text(listing?.address, 300),
+    googleName: text(listing?.name, 120),
   };
 }
 

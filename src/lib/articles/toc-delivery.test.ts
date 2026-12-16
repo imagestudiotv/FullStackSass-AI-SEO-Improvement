@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 
 import { poweredByHtml, prepareForDelivery } from "./delivery";
 import { guardLinks, siteScope } from "./link-guard";
+import { sectionLinksInPaste } from "./link-rel";
 import { sanitizeHtml } from "./sanitize";
-import { applyTableOfContents, repairSectionLinks } from "./toc";
+import { applyTableOfContents, fixSectionLinks, repairSectionLinks } from "./toc";
+import { siteUrl } from "@/lib/site-url";
 
 const scope = siteScope({ url: "https://imagestudio.com", domain: "imagestudio.com" });
 
@@ -83,6 +85,40 @@ describe("the table of contents", () => {
     const repaired = repairSectionLinks(edited);
     expect(fragmentsResolve(repaired)).toBe(true);
     expect(repairSectionLinks(repaired)).toBe(repaired);
+  });
+});
+
+describe("a contents list copied from one of RepGet's own pages", () => {
+  const page = `${siteUrl()}/admin/network/11111111-2222-4333-8444-555555555555`;
+  const toc = (base: string) => `<p><strong>Cuprins</strong></p><ul><li><a href="${base}#pret">Preț</a></li><li><a href="${base}#livrare">Livrare</a></li></ul>`;
+  const sections = '<h2 id="pret">Preț</h2><p>a</p><h2 id="livrare">Livrare</h2><p>b</p>';
+  const save = (html: string) => sanitizeHtml(fixSectionLinks(html), { siteHosts: scope.hosts });
+  const right = sanitizeHtml(toc("") + sections);
+
+  it("is the same list again after the paste, the save and the delivery, whichever sees it first", () => {
+    const pasted = toc(page) + sections;
+    expect(sectionLinksInPaste(pasted)).toBe(toc("") + sections);
+    for (const base of [page, "http://localhost:3001/websites/w1/articles/a1", "https://full-stack-sass-ai-seo-improvement-git-x.vercel.app/admin/network/1"]) {
+      expect(save(toc(base) + sections)).toBe(right);
+      expect(sanitizeHtml(toc(base) + sections)).toBe(right);
+      expect(prepareForDelivery(toc(base) + sections, { poweredBy: false })).toBe(prepareForDelivery(right, { poweredBy: false }));
+    }
+    expect(fixSectionLinks(right)).toBe(right);
+  });
+
+  it("finds a section whose id changed by its text, drops a contents entry whose section is gone, unwraps the rest", () => {
+    expect(save(toc(page) + '<h2 id="cost-nou">Preț</h2><p>a</p>')).toBe(
+      '<p><strong>Cuprins</strong></p><ul><li><a href="#cost-nou">Preț</a></li></ul><h2 id="cost-nou">Preț</h2><p>a</p>',
+    );
+    expect(save(`<p>Vezi <a href="${page}#altceva">aici</a> sau <a href="${page}">acolo</a>.</p>${sections}`)).toBe(`<p>Vezi aici sau acolo.</p>${sections}`);
+  });
+
+  it("leaves a customer's own address alone, whatever its path or section, and RepGet's public pages", () => {
+    const own = ["https://imagestudio.com/admin/network/1#pret", "https://imagestudio.com/websites/1/articles/2#pret", "/admin/network/1#pret", "https://demo-shop.vercel.app/websites/menu#pret", `${siteUrl()}/pricing#pret`];
+    const html = sanitizeHtml(own.map((href) => `<p><a href="${href}">Preț</a></p>`).join("") + sections, { siteHosts: scope.hosts });
+    for (const href of own) expect(html).toContain(`href="${href}"`);
+    expect(fixSectionLinks(html)).toBe(html);
+    expect(sectionLinksInPaste(html)).toBe(html);
   });
 });
 

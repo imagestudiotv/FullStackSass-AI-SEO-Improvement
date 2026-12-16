@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { dealSlots } from "./calendar";
 import type { KeywordCluster } from "./cluster";
-import { keepOffers, LEAD_TOPICS, leadWithOffers, sameStem, type LeadContext, type TermFacts } from "./first-topics";
+import { keepOffers, LEAD_TOPICS, leadWithOffers, namesOffer, sameStem, type LeadContext, type TermFacts } from "./first-topics";
 import { CATERER, MEASURED, TEA_SHOP, WEB_AGENCY } from "./first-topics.fixtures";
 import { rankKeywords } from "./score";
 import type { BusinessScope } from "./topic-fit";
@@ -134,6 +134,28 @@ describe("keepOffers", () => {
     expect(keepOffers(ranked, 0, LEAD_TOPICS, context)).toEqual([]);
     const best = [...ranked].sort((a, b) => Number(b.term.includes("cluj")) - Number(a.term.includes("cluj")));
     expect(keepOffers(best, 10, LEAD_TOPICS, context)).toEqual(best.slice(0, 10));
+  });
+});
+
+describe("namesOffer: proof without a model that a keyword names something sold", () => {
+  const yoga: BusinessScope = { ...TEA_SHOP.scope, brandName: "Asana Example", industry: "Yoga studio", description: "Yoga classes.", services: ["Yoga classes"], competitors: ["Yoga Classes Rival"], market: { country: "Germany", area: null, language: "English", servesWidely: true } };
+  it.each([
+    ["platouri festive pret cluj", CATERER.scope, true],
+    ["platou festiv", CATERER.scope, true],
+    ["catering", CATERER.scope, false],
+    ["catering firme cluj", CATERER.scope, true],
+    ["catering firme timisoara", CATERER.scope, false],
+    ["platouri festive chisinau", CATERER.scope, false],
+    ["rețete platouri festive", CATERER.scope, false],
+    ["plăcintă", CATERER.scope, false],
+    ["pret cluj", CATERER.scope, false],
+    ["yoga classes", yoga, true],
+    ["yoga clothes", yoga, false],
+    ["online yoga classes", yoga, false],
+    ["yoga classes new york", yoga, false],
+    ["yoga classes rival prices", yoga, false],
+  ])("%s", (term, scope, expected) => {
+    expect(namesOffer(term, scope)).toBe(expected);
   });
 });
 

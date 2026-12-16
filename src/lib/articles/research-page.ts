@@ -1,5 +1,7 @@
 import type { CheerioAPI } from "cheerio";
 
+import { hasCartWords } from "./source-policy";
+
 const normalize = (text: string) => text.replace(/\s+/g, " ").trim();
 
 /** Keep one contiguous passage: never stitch separated text into a quotation. */
@@ -81,4 +83,46 @@ export function researchPageContent($: CheerioAPI, title: string, topic?: string
     $(node).before(" ").after(" ");
   });
   return { content, excerpt: relevantExcerpt(normalize(content.text()), topic) };
+}
+
+/** schema.org types of a business that serves customers, as a page about itself declares them. */
+const BUSINESS_TYPE = /^(?:LocalBusiness|[A-Za-z]*Store|[A-Za-z]*Shop|Restaurant|FoodEstablishment|Bakery|BarOrPub|FastFoodRestaurant|Dentist|Physician|MedicalBusiness|MedicalClinic|Optician|Pharmacy|VeterinaryCare|LegalService|Attorney|Notary|ProfessionalService|FinancialService|AccountingService|InsuranceAgency|RealEstateAgent|TravelAgency|HealthAndBeautyBusiness|BeautySalon|HairSalon|NailSalon|DaySpa|HealthClub|ExerciseGym|HomeAndConstructionBusiness|Electrician|GeneralContractor|HVACBusiness|HousePainter|Locksmith|MovingCompany|Plumber|RoofingContractor|LodgingBusiness|Hotel|BedAndBreakfast|AutomotiveBusiness|AutoRepair|AutoDealer|EntertainmentBusiness|SportsActivityLocation|ChildCare|DryCleaningOrLaundry|EmploymentAgency|EventVenue)$/;
+
+export type PageSalesSignals = { cartButton: boolean; cartLink: boolean; product: boolean; business: boolean; siteName: string | null };
+
+/**
+ * What a page shows about selling something itself, from its markup. Read it
+ * BEFORE researchPageContent, which removes the header, the forms and the
+ * scripts these signals live in. It says that the page sells, not what: the
+ * caller compares that with the customer's own offer.
+ */
+export function pageSalesSignals($: CheerioAPI): PageSalesSignals {
+  const cartButton = $("form[action*='/cart'],[name='add-to-cart'],[class*='add-to-cart'],[class*='add_to_cart']").length > 0 ||
+    $("a,button,input[type=submit]").toArray().some(node => hasCartWords(`${$(node).text().slice(0, 80)} ${$(node).attr("value") ?? ""}`));
+  const cartLink = $("a[href]").toArray().some(node =>
+    /\/(?:cart|basket|checkout|cos|cosul-meu|warenkorb|panier|carrito|carrello)\/?(?:[?#]|$)/i.test($(node).attr("href") ?? ""));
+  const types = new Set<string>();
+  let offered = false;
+  const visit = (value: unknown, depth: number) => {
+    if (depth > 6 || !value || typeof value !== "object") return;
+    if (Array.isArray(value)) {
+      value.slice(0, 50).forEach(item => visit(item, depth + 1));
+      return;
+    }
+    const item = value as Record<string, unknown>;
+    const own = [item["@type"]].flat().filter((type): type is string => typeof type === "string");
+    own.forEach(type => types.add(type));
+    if (own.includes("Product") && item.offers) offered = true;
+    // The page's own subject and publisher, never a business the article only reviews or mentions.
+    for (const key of ["@graph", "mainEntity", "publisher", "provider"]) visit(item[key], depth + 1);
+  };
+  $("script[type='application/ld+json']").slice(0, 10).each((_, node) => {
+    try { visit(JSON.parse($(node).text()), 0); } catch { /* Malformed markup says nothing. */ }
+  });
+  return {
+    cartButton, cartLink,
+    product: offered || /product/i.test($("meta[property='og:type']").attr("content") ?? ""),
+    business: [...types].some(type => BUSINESS_TYPE.test(type)),
+    siteName: normalize($("meta[property='og:site_name']").attr("content") ?? "").slice(0, 80) || null,
+  };
 }
