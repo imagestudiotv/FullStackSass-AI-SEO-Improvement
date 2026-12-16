@@ -82,6 +82,13 @@ export function stripeAccountRepository(db: Executor): StripeAccountRepository {
         .set({ stripeAccountId, status: "onboarding", updatedAt: new Date() })
         .where(and(eq(partnerStripeAccounts.id, id), isNull(partnerStripeAccounts.stripeAccountId)));
     },
+    async release(id) {
+      const rows = await db
+        .delete(partnerStripeAccounts)
+        .where(and(eq(partnerStripeAccounts.id, id), isNull(partnerStripeAccounts.stripeAccountId)))
+        .returning({ id: partnerStripeAccounts.id });
+      return rows.length > 0;
+    },
     async updateReadiness(id, values) {
       await db
         .update(partnerStripeAccounts)

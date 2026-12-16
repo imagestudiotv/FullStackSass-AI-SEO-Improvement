@@ -1,10 +1,16 @@
--- Partners paid in money instead of RepGet credits (stream S8 of 2026-12-16). Additive only: one nullable
--- column and one new table. Nothing writes to either while PARTNER_PAYOUT_FORM is not "cash", so the day
+-- Partners paid in money instead of RepGet credits (stream S8 of 2026-12-16). Additive only: three nullable
+-- columns and one new table. Nothing writes to either while PARTNER_PAYOUT_FORM is not "cash", so the day
 -- this ships nothing changes for partners.
 --
 -- partner_profiles.cash_notice_sent_at: when this partner was told, once, that they are now paid in money
 -- (the administrator's button on Admin -> Affiliate program). Null: not told.
 ALTER TABLE "partner_profiles" ADD COLUMN "cash_notice_sent_at" timestamp;--> statement-breakpoint
+-- partner_settlements.paypal_payout_mode, paypal_receiver: who sends this PayPal payout ("automated": RepGet,
+-- through PayPal's API; "manual": a person) and the address it was prepared for, both fixed when it is prepared.
+-- A manual one may have been sent without RepGet knowing, whatever the settings say later, so it is never
+-- released or sent by itself. Null (none exist: PayPal payouts were never on) is treated as manual.
+ALTER TABLE "partner_settlements" ADD COLUMN "paypal_payout_mode" text;--> statement-breakpoint
+ALTER TABLE "partner_settlements" ADD COLUMN "paypal_receiver" text;--> statement-breakpoint
 -- partner_credit_topups: credits are granted whole, and a conversion's fraction waits for the next one. Once
 -- partners are paid in money there is no next conversion, so what is left (less than one credit) is rounded
 -- up to one whole credit, recorded here and counted with the grants, so going back to credits never grants

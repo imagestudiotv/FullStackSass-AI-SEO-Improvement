@@ -8,11 +8,13 @@ import { pageFrom } from "@/lib/admin/shared";
 import { formatDate } from "@/lib/i18n/format";
 import { adminPartnerDetail } from "@/lib/partners/application/queries/admin-overview";
 import { adminPartnerFinance } from "@/lib/partners/application/queries/admin-reports";
+import { unconfirmedClearable } from "@/lib/partners/application/use-cases/manage-payout-account";
 import { partnerCountries } from "@/lib/partners/application/use-cases/partner-country";
 import { rateLabel } from "@/lib/partners/presentation/format";
 import {
   adjustPartnerBalanceAction,
   changePartnerCountryAction,
+  clearUnconfirmedAccountAction,
   changePartnerLinkNameAction,
   createPartnerCouponAction,
   deactivatePartnerCouponAction,
@@ -164,14 +166,28 @@ export default async function PartnerDetailPage({ params, searchParams }: PagePr
         />
       </AdminSection>
 
-      <AdminSection title={`Payout setup (${detail.environment ?? "Stripe not configured"})`} description="As last read from Stripe. Identity and bank details stay with Stripe.">
+      <AdminSection title={`Payout setup (${detail.environment ?? "Stripe not configured"})`} description="As last read from Stripe. Identity and bank details stay with Stripe."
+        actions={
+          unconfirmedClearable(account, deps.clock.now()) ? (
+            <ReasonAction
+              action={clearUnconfirmedAccountAction.bind(null, partner.id)}
+              label="Clear unconfirmed account…"
+              title="Did you check Stripe first?"
+              description={`Stripe never confirmed the account being created for this partner. In Stripe, search the connected accounts for ${partner.contactEmail} (or metadata repget_partner_id = ${partner.id}). Clear it only if there is none: the partner can then set up payouts again, and their country can be changed.`}
+              confirmLabel="There is none, clear it"
+              success="Cleared: the partner can start again"
+              tone="danger"
+            />
+          ) : null
+        }
+      >
         <div className="mb-4">
           <AdminStatus tone={setupTone} label={setupLabel} />
         </div>
         {account ? (
           <AdminFacts
             items={[
-              { label: "Connected account", value: <span className="font-mono">{account.stripeAccountId ?? "Being created"}</span> },
+              { label: "Connected account", value: <span className="font-mono">{account.stripeAccountId ?? "Never confirmed by Stripe"}</span> },
               { label: "Details submitted", value: account.detailsSubmitted ? "Yes" : "No" },
               { label: "Transfers capability", value: account.transfersCapability ?? "-" },
               { label: "Payouts enabled", value: account.payoutsEnabled ? "Yes" : "No" },

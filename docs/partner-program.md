@@ -414,7 +414,7 @@ Lock order everywhere: partner, balance projection, attribution, payment fact, c
 
 Owner's decisions, 2026-11-07: **"credits now, cash later"**. Partners' earnings become RepGet credits, not money. Code: `use-cases/partner-credits.ts`.
 
-- **Form.** `PARTNER_PAYOUT_FORM`: unset or `credits` means credits; `cash` turns the cash methods back on (Stripe Connect, and PayPal below). While on credits, no cash settlement is prepared, and the monthly cash run skips every partner (`cash_payouts_off`). Settlements already sent in cash keep being tracked; one prepared but not sent is released, and its commissions become credits. The switch itself: [partner-program-launch.md](partner-program-launch.md), section 11.
+- **Form.** `PARTNER_PAYOUT_FORM`: unset or `credits` means credits; `cash` turns the cash methods back on (Stripe Connect, and PayPal below). While on credits, no cash settlement is prepared, and the monthly cash run skips every partner (`cash_payouts_off`). Settlements already sent in cash keep being tracked; one prepared but not sent is released, and its commissions become credits (except a manual PayPal one, which a person decides). The switch itself: [partner-program-launch.md](partner-program-launch.md), section 11.
 - **Rate.** The smallest active credit pack's price, today EUR 79.00 for 100 credits, so 79 cents of commission is one credit.
   - It is read when converting and recorded on each grant (`partner_credit_grants`), so a later price change never re-prices what was granted.
   - A fraction of a credit is never lost: each conversion grants the whole credits of everything converted so far at that rate, less those already granted at it. Four EUR 24.75 conversions give 31, 31, 31, then 32.
@@ -440,7 +440,7 @@ Code: `use-cases/payout-mode.ts`, `use-cases/cash-notice.ts`, `use-cases/partner
 - **Nothing is cached.** `/partners` and the portal are rendered per request and read the switch from the database, so a change shows on the next visit. A change of variable needs a new deployment.
 - **What was converted stays converted.** The credits a partner received stay listed in Settings (date, amount, workspace) and on the Payouts page. Commissions not converted, mature or not, are paid by the monthly run. A refund of a commission paid as credits is deducted from later money, through the same ledger.
 - **The last fraction of a credit.** A conversion settles the whole commission but grants whole credits; the rest (less than one credit, under EUR 0.79) waits for the next conversion. Once money is really paid there is none, so the sweep rounds it UP to one credit, once per partner and rate (`partner_credit_topups`, migration 0123). It is counted with the grants at that rate, so going back to credits never grants it again. It writes no ledger entry: the commission was already settled in full.
-- **A country no method covers.** The partner keeps the balance and reads which countries each method reaches. When PayPal starts covering the country, their Settings offer it at once; confirming the address selects PayPal where Stripe cannot pay them. An administrator can correct a wrong country on the partner's page: reason required, logged, refused while a Stripe account for another country exists or a payout is open. The payout setup reads the country again under the same partner lock.
+- **A country no method covers.** The partner keeps the balance and reads which countries each method reaches. When PayPal starts covering the country, their Settings offer it at once; confirming the address selects PayPal where Stripe cannot pay them. An administrator can correct a wrong country on the partner's page: reason required, logged, refused while a Stripe account for another country exists or a payout is open. A Stripe account creation that Stripe clearly refused is forgotten at once; one whose answer was lost stays reserved, and after a day an administrator who has looked at Stripe can clear it on the same page (logged). The payout setup reads the country again under the same partner lock.
 - **Telling partners.** One email per active partner, in their language, only from the button on `/admin/partners`, only while money is being paid, in batches of 10. `partner_profiles.cash_notice_sent_at` is claimed before sending. A partner welcomed after the switch does not get it: the welcome email already says it.
 
 ### Partners paid through PayPal
@@ -486,6 +486,12 @@ Code: `use-cases/paypal-payouts.ts`, `infrastructure/paypal/payout-gateway.ts`.
 2. They record PayPal's 17-character transaction id ("Record manual PayPal payment").
 3. A DIFFERENT administrator checks it in PayPal's activity and confirms it by typing the id again. Only then is it settled.
 4. A recorded payment that did not go through is voided, so it can be sent again.
+
+Who sends a payout, and to which address, is fixed when it is prepared (`partner_settlements.paypal_payout_mode`, `paypal_receiver`), not read from today's settings:
+- A manual one may have been sent before anyone recorded it. It is never released and never sent through PayPal's API, also when payouts, PayPal payouts or cash are switched off or the mode changes. After a week one review case asks for it.
+- Recording and confirming work while payouts are off, for a partner on hold, and after a refund (deducted from later payouts): they only write down money that has left.
+- Only an administrator can cancel it, after looking in PayPal.
+- An automated one is never offered to a person. If the mode changes before it is sent, it is released after a week and prepared again.
 
 Every step is in the audit log, labelled manual.
 

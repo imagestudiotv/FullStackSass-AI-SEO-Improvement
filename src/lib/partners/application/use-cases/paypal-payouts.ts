@@ -6,7 +6,7 @@ import { fail, ok, type Result } from "../contracts/results";
 import type { PayPalPayoutEvidence } from "../ports/payout-gateway";
 import type { Environment, PartnerRecord, PayPalPayoutRecord, SettlementRecord } from "../ports/repositories";
 import type { PartnerDeps } from "./deps";
-import { cancelSettlement } from "./prepare-settlement";
+import { cancelSettlement, sentByAPerson } from "./prepare-settlement";
 
 /**
  * Partners paid through PayPal (Daniel's design; review "PAY").
@@ -34,7 +34,13 @@ import { cancelSettlement } from "./prepare-settlement";
  *   manual     A person sends the money in PayPal, then records PayPal's
  *              transaction id here; a second step confirms it once checked in
  *              PayPal's activity. Labelled manual everywhere. Nothing is
- *              settled by recording alone.
+ *              settled by recording alone. It may be sent long before it is
+ *              recorded, so it is never released, or sent by RepGet, whatever
+ *              is switched off or changed meanwhile: after a week a review
+ *              case asks a person to record, confirm or cancel it.
+ *
+ * A payout's mode and address are fixed when it is prepared
+ * (partner_settlements.paypal_payout_mode, paypal_receiver).
  *
  * OFF until configured: PARTNER_PAYPAL_PAYOUTS, a fee bearer and the
  * countries (infrastructure/settings.ts), plus the partner_payouts switch and,
@@ -284,20 +290,19 @@ export async function payPalStage(deps: PartnerDeps, settlement: SettlementRecor
   }
   if (settlement.state !== "reserved") return { next: new Date(now.getTime() + 24 * HOUR) };
 
+  // Before every other check: a person may have sent it already, whatever is switched off or changed since.
+  if (sentByAPerson(settlement)) return waitForPerson(deps, settlement);
+
   // ---- a new attempt: only from "reserved", only after the pre-flight passes ----
+  // Back to credits since it was prepared: nothing was sent, so its commissions are released and become credits.
+  if ((deps.settings.payoutForm?.() ?? "cash") === "credits") return release(deps, settlement, "cash_payouts_off");
   const partner = await repos.partners.findById(settlement.partnerId);
   const preflight = await payPalPreflight(deps, settlement, partner);
   if (preflight) return waitOrRelease(deps, settlement, preflight);
   const availability = payPalPayoutAvailability(deps, partner!);
   if (!availability.available) return waitOrRelease(deps, settlement, availability.reason);
-  // Manual: a person sends it and records it (recordManualPayPalPayout); nothing automatic.
-  if (availability.mode === "manual") return { next: new Date(now.getTime() + 24 * HOUR), error: "manual_payout_to_send" };
-  /*
-    Back to credits since it was prepared: nothing was sent, so its commissions
-    are released and become credits. Never in manual mode (above): a person may
-    have sent it and not recorded it yet, so a person confirms or cancels it.
-  */
-  if ((deps.settings.payoutForm?.() ?? "cash") === "credits") return release(deps, settlement, "cash_payouts_off");
+  // Prepared for PayPal's API, which is off now: never handed to a person; released after a week, and prepared again as manual.
+  if (availability.mode !== "automated") return waitOrRelease(deps, settlement, "paypal_mode_changed");
 
   const account = (await repos.paypalPayouts.findAccountById(settlement.paypalAccountId!))!;
   const number = attempts.length + 1;
@@ -315,7 +320,33 @@ async function release(deps: PartnerDeps, settlement: SettlementRecord, reason: 
 }
 
 /**
- * It cannot be sent right now (payouts switched off, an address being
+ * Manual: a person sends it and records it (recordManualPayPalPayout). RepGet
+ * cannot know whether that happened, so nothing here sends or releases it.
+ * After a week without a record, ONE review case asks for it; the payout
+ * stays as it is, so it can still be recorded or cancelled.
+ */
+async function waitForPerson(deps: PartnerDeps, settlement: SettlementRecord): Promise<Step> {
+  const now = deps.clock.now();
+  if (now.getTime() - settlement.createdAt.getTime() > UNSENT_LIMIT_MS) {
+    await deps.uow.repositories.reviews.open({
+      kind: "payout_discrepancy",
+      dedupeKey: `paypal_manual_unrecorded:${settlement.id}`,
+      environment: settlement.environment,
+      partnerId: settlement.partnerId,
+      attributionId: null,
+      commissionId: null,
+      settlementId: settlement.id,
+      paymentFactId: null,
+      organizationId: null,
+      summary: "A manual PayPal payout has waited more than a week with no payment recorded. Look in PayPal first: record the payment if it was sent, cancel the payout if it was not",
+      evidence: { amount: settlement.transferAmount.toString(), currency: settlement.currency, receiver: settlement.paypalReceiver ?? "" },
+    });
+  }
+  return { next: new Date(now.getTime() + 24 * HOUR), error: "manual_payout_to_send" };
+}
+
+/**
+ * Automated only, and no attempt that could have paid. It cannot be sent right now (payouts switched off, an address being
  * confirmed again, a hold). Retried for a week, then released: a payout left
  * "reserved" would block every later payout of this partner.
  */
@@ -342,9 +373,11 @@ async function payPalPreflight(deps: PartnerDeps, settlement: SettlementRecord, 
 }
 
 /**
- * Records a new attempt, re-checking the allocations IN the same transaction
- * (a refund, hold or rejection since the reservation means the plan no
- * longer holds) and moving the settlement to transfer_processing.
+ * Records a new attempt and moves the settlement to transfer_processing. An
+ * automated one, not sent yet, re-checks the allocations IN the same
+ * transaction: a refund, hold or rejection since the reservation means the
+ * plan no longer holds. A manual one has left already, so it is recorded
+ * whatever changed; a refund since is deducted from later payouts.
  */
 async function recordAttempt(
   deps: PartnerDeps,
@@ -362,9 +395,9 @@ async function recordAttempt(
         commission.amount - commission.reversedAmount === item.amount &&
         commission.holdReason === null &&
         commission.reviewState === "approved";
-      if (!unchanged) return "changed" as const;
+      if (input.mode === "automated" && !unchanged) return "changed" as const;
     }
-    if (gross !== settlement.grossAmount) return "changed" as const;
+    if (input.mode === "automated" && gross !== settlement.grossAmount) return "changed" as const;
     const created = await tx.paypalPayouts.createAttempt({
       settlementId: settlement.id,
       attemptNumber: input.number,
@@ -460,6 +493,11 @@ async function syncAutomatedAttempt(deps: PartnerDeps, settlement: SettlementRec
       may be its FIRST real submission - allowed only while a new payout
       would be. Within PayPal's 30 days the same sender_batch_id and request
       id return the original batch if there was one.
+
+      Not stopped by going back to credits: asking again with the same ids is
+      the only way PayPal says what became of the first request, and the
+      commissions stay reserved until it has. Only an attempt recorded before
+      the switch gets here; a new one is never made then (payPalStage).
     */
     const partner = await deps.uow.repositories.partners.findById(settlement.partnerId);
     const blocked = await payPalPreflight(deps, settlement, partner);
@@ -613,6 +651,10 @@ export async function syncPayPalPayoutItem(deps: PartnerDeps, payoutItemId: stri
  * MANUAL mode, step 1: a person has sent this settlement's amount to the
  * partner's verified PayPal address in PayPal, and records PayPal's
  * transaction id. The commissions stay reserved; nothing is settled yet.
+ *
+ * It only writes down money that has left already, so it works while payouts,
+ * PayPal payouts or cash itself are off, and for a partner on hold: refusing
+ * it would leave a real payment unknown, and the commissions payable again.
  */
 export async function recordManualPayPalPayout(
   deps: PartnerDeps,
@@ -622,20 +664,18 @@ export async function recordManualPayPalPayout(
   const repos = deps.uow.repositories;
   const settlement = await repos.settlements.findById(input.settlementId);
   if (!settlement || settlement.payoutMethod !== "paypal") return fail("not_found");
-  if ((deps.settings.paypalPayoutMode?.() ?? "off") !== "manual") return fail("ineligible", "not_manual_mode");
+  if (!sentByAPerson(settlement)) return fail("ineligible", "not_manual_mode");
   if (settlement.state !== "reserved") return fail("invalid", `state_${settlement.state}`);
   const transactionId = input.transactionId.trim().toUpperCase();
   // PayPal transaction ids are 17 characters, letters and digits.
   if (!/^[A-Z0-9]{17}$/.test(transactionId)) return fail("invalid", "transaction_id");
-  const partner = await repos.partners.findById(settlement.partnerId);
-  const blocked = await payPalPreflight(deps, settlement, partner);
-  if (blocked) return fail("ineligible", blocked);
-  const account = (await repos.paypalPayouts.findAccountById(settlement.paypalAccountId!))!;
+  // The address it was prepared for: the partner may have set another since.
+  const receiver = settlement.paypalReceiver ?? (await repos.paypalPayouts.findAccountById(settlement.paypalAccountId!))!.receiver;
   const attempts = await repos.paypalPayouts.attempts(settlement.id);
   const recorded = await recordAttempt(deps, settlement, {
     mode: "manual",
     number: attempts.length + 1,
-    receiver: account.receiver,
+    receiver,
     status: "pending",
     transactionId,
     recordedBy: admin.email,
@@ -648,8 +688,8 @@ export async function recordManualPayPalPayout(
     action: "partner.paypal_payout_recorded",
     targetType: "partner_settlement",
     targetId: settlement.id,
-    summary: `Recorded a MANUAL PayPal payment of ${Money.of(settlement.transferAmount, settlement.currency).toDecimalString()} ${settlement.currency.toUpperCase()} to ${account.receiver} (${transactionId})`,
-    detail: { transactionId, note: input.note.trim().slice(0, 500), receiver: account.receiver },
+    summary: `Recorded a MANUAL PayPal payment of ${Money.of(settlement.transferAmount, settlement.currency).toDecimalString()} ${settlement.currency.toUpperCase()} to ${receiver} (${transactionId})`,
+    detail: { transactionId, note: input.note.trim().slice(0, 500), receiver },
   });
   return ok({ attemptId: recorded.id });
 }

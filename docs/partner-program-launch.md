@@ -194,7 +194,7 @@ Partners are paid in RepGet credits until `PARTNER_PAYOUT_FORM=cash`. Deploying 
 
 **Before** (any day; nothing here changes what partners see or get):
 
-1. Migration 0123 applied, then the code deployed, then Inngest synced (the new job is `partner-cash-notice`).
+1. Migration 0123 applied BEFORE the code is released (the new code reads its columns on every partner and payout, also while partners are paid in credits), then the code deployed, then Inngest synced (the new job is `partner-cash-notice`).
 2. Stripe: Connect live, the countries confirmed (section 3), the Connect webhook (section 4) and its secret in `STRIPE_CONNECT_WEBHOOK_SECRET`, enough available balance (section 7).
 3. `PARTNER_PAYOUT_COUNTRIES` = the countries Stripe accepts.
 4. PayPal for other countries, when wanted: `PARTNER_PAYPAL_FEE_BEARER=repget`, `PARTNER_PAYPAL_PAYOUT_COUNTRIES=...`, and `PARTNER_PAYPAL_PAYOUTS=automated` after PayPal's approval, or `manual`. It can also be added after the switch: partners in those countries are offered it at once.
@@ -205,14 +205,20 @@ Partners are paid in RepGet credits until `PARTNER_PAYOUT_FORM=cash`. Deploying 
 
 7. `PARTNER_PAYOUT_FORM=cash`, and deploy. The `partner_payouts` switch is the one that already lets credits be converted, so if it is on, money is on from this deployment. To look at the pages first, switch Payouts off before this step: partners then read that payouts start soon, and nothing is converted or sent until it is on again.
 8. `/admin/partners` says "Partners are paid in money". Check `/partners` and one partner's Settings.
-9. "Tell partners they are paid in money": shows how many, asks to confirm, sends one email each.
+9. "Tell partners they are paid in money": shows how many, asks to confirm, sends one email each. Only a deployment with a live Stripe key offers it.
 10. The next monthly run (1st, 00:00 UTC, repeated on the 2nd and 3rd) pays balances of EUR 25.00 or more to partners whose details are ready. `/admin/partners/payouts` previews it. Anyone not ready keeps the balance for a later run.
 
 **Going back to credits:**
 
-1. Switch Payouts off (`/admin/partners`). Nothing new is sent.
-2. Let open payouts end. Sent ones finish by themselves. A **manual PayPal** payout is never released by itself, because someone may already have sent it: confirm it, or cancel it if nothing was sent.
-3. Remove `PARTNER_PAYOUT_FORM` (or set `credits`), and deploy.
-4. Switch Payouts on. Payouts prepared but never sent are released within minutes, and every mature commission not yet paid becomes credits. Nothing is paid twice: a commission is in one settlement, whatever its form.
+1. Leave the Payouts switch ON. Off, a transfer already in a partner's Stripe balance is not paid on to their bank (it waits, `payouts_paused`, until the switch is on again), and no credits are given either.
+2. Remove `PARTNER_PAYOUT_FORM` (or set `credits`), and deploy. From then on no new transfer or PayPal payout starts. Keep `PARTNER_LIVE_PAYOUTS`, the Stripe webhook and the PayPal variables as they are until step 4 is done.
+3. What was open ends by itself, at its next check:
+   - prepared but never sent (Stripe, automated PayPal): released, and its commissions become credits;
+   - sent, or its answer was lost: followed until Stripe or PayPal says what happened, and settled once. A lost PayPal answer is asked again with the same ids, which is the same payout. The bank payout of a transfer already made still goes out.
+4. A **manual PayPal** payout needs a person, because someone may have sent it already. It is never released or sent by RepGet, whatever is switched off or changed; after a week a review case asks for it. In `/admin/partners/payouts`, look in PayPal first: if it was sent, record it and let a second administrator confirm it (both work with payouts off and on credits); if not, cancel it, and its commissions become credits.
+
+To stop everything at once instead (something is wrong), switch Payouts off first. Nothing is lost: what is waiting goes on when the switch is on again. Then follow the steps above with the switch on.
+
+Nothing is paid twice: a commission is in one settlement, whatever its form.
 
 Partners who were told by email about money are not told about the way back; write to them.

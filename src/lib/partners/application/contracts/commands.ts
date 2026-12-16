@@ -49,7 +49,9 @@ export type PartnerAuditAction =
   | "partner.referral_code_changed"
   | "partner.country_changed"
   /** The email telling every active partner that they are now paid in money. */
-  | "partner.cash_notice_started";
+  | "partner.cash_notice_started"
+  /** A Stripe account creation never confirmed, cleared after looking at Stripe. */
+  | "partner.stripe_reservation_cleared";
 
 export const PARTNER_AUDIT_ACTIONS: readonly PartnerAuditAction[] = [
   "partner.application_approved",
@@ -81,6 +83,7 @@ export const PARTNER_AUDIT_ACTIONS: readonly PartnerAuditAction[] = [
   "partner.referral_code_changed",
   "partner.country_changed",
   "partner.cash_notice_started",
+  "partner.stripe_reservation_cleared",
 ];
 
 /** Reasons are required for every override; this is the shortest accepted. */

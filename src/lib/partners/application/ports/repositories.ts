@@ -390,6 +390,10 @@ export type SettlementRecord = {
   stripeAccountId: string | null;
   /** Set for "paypal" only: partner_paypal_accounts.id. */
   paypalAccountId: string | null;
+  /** "paypal" only: who sends it, fixed when it was prepared. Anything but "automated" may have been sent by a person. */
+  paypalPayoutMode: "automated" | "manual" | null;
+  /** "paypal" only: the address it was prepared for. */
+  paypalReceiver: string | null;
   transferGroup: string;
   attempts: number;
   nextAttemptAt: Date;
@@ -565,10 +569,12 @@ export interface SettlementRepository {
   reservedInFlight(partnerId: string, environment: Environment, currency: string): Promise<bigint>;
   bankPaidTotal(partnerId: string, environment: Environment, currency: string): Promise<bigint>;
   /** Null when this run already has a settlement, or another is still pre-transfer (unique indexes). */
-  create(input: Omit<SettlementRecord, "id" | "state" | "attempts" | "nextAttemptAt" | "lastError" | "createdAt" | "transferredAt" | "paidAt" | "resumedAt" | "payoutMethod" | "paypalAccountId"> & {
+  create(input: Omit<SettlementRecord, "id" | "state" | "attempts" | "nextAttemptAt" | "lastError" | "createdAt" | "transferredAt" | "paidAt" | "resumedAt" | "payoutMethod" | "paypalAccountId" | "paypalPayoutMode" | "paypalReceiver"> & {
     /** "stripe" when omitted. */
     payoutMethod?: "stripe" | "paypal" | "credits";
     paypalAccountId?: string | null;
+    paypalPayoutMode?: "automated" | "manual" | null;
+    paypalReceiver?: string | null;
     createdBy: string;
     items: { commissionId: string; amount: bigint }[];
     now: Date;
@@ -680,6 +686,8 @@ export interface StripeAccountRepository {
   /** Reserves the partner's one account row for this environment (ON CONFLICT DO NOTHING). */
   reserve(partnerId: string, environment: Environment, creationKey: string, country: string | null, now: Date): Promise<StripeAccountRecord>;
   attach(id: string, stripeAccountId: string): Promise<void>;
+  /** Forgets a reservation that never got an account. One that has an account is never deleted. */
+  release(id: string): Promise<boolean>;
   updateReadiness(id: string, values: AccountReadinessValues & { syncedAt: Date }): Promise<void>;
   list(environment: Environment): Promise<StripeAccountRecord[]>;
 }

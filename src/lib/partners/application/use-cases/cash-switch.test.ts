@@ -13,7 +13,9 @@ import {
   partnerCreditGrants,
   partnerCreditTopups,
   partnerLedgerEntries,
+  partnerPayPalPayouts,
   partnerProfiles,
+  partnerReviewCases,
   partnerSettlements,
   partnerStripeAccounts,
   user,
@@ -40,12 +42,13 @@ import { partnerPayoutStatus } from "../queries/payout-status";
 import { captureSignupEligibility } from "./attribute-new-customer";
 import { cashNoticePreview, sendCashNoticeBatch, startCashNotice } from "./cash-notice";
 import { executeSettlement } from "./execute-transfer";
-import { startPayoutSetup } from "./manage-payout-account";
+import { clearUnconfirmedAccount, startPayoutSetup } from "./manage-payout-account";
 import { changePartnerCountry } from "./partner-country";
 import { chooseCreditWorkspace, convertMaturedCommissions, convertPartnerCommissions, topUpCreditFractions } from "./partner-credits";
 import { payoutMode } from "./payout-mode";
-import { recordManualPayPalPayout, setPayPalRecipient, verifyPayPalRecipient } from "./paypal-payouts";
-import { prepareSettlement, runMonthlySettlements } from "./prepare-settlement";
+import type { PayPalPayoutGateway } from "../ports/payout-gateway";
+import { confirmManualPayPalPayout, recordManualPayPalPayout, setPayPalRecipient, verifyPayPalRecipient } from "./paypal-payouts";
+import { cancelSettlement, prepareSettlement, runMonthlySettlements } from "./prepare-settlement";
 import { processChargeAdjustments } from "./process-adjustment";
 import { processInvoice } from "./process-payment";
 import { recordReferralClick } from "./record-referral-click";
@@ -67,15 +70,15 @@ beforeEach(() => setControl(test.db, "partner_payouts", true));
 
 const PAYPAL = { PARTNER_PAYPAL_PAYOUTS: "manual", PARTNER_PAYPAL_FEE_BEARER: "repget", PARTNER_PAYPAL_PAYOUT_COUNTRIES: "IN" };
 
-function world(extra: Record<string, string> = {}) {
+function world(extra: Record<string, string> = {}, environment: "test" | "live" = "test") {
   const billing = fakeBilling();
-  const stripe = fakePayouts();
+  const stripe = fakePayouts(environment);
   stripe.fund("eur", 1_000_000);
   const settings = (form: string) =>
-    settingsFromEnv({ STRIPE_SECRET_KEY: "sk_test_fake", NEXT_PUBLIC_APP_URL: "https://repget.test", PARTNER_PAYOUT_FORM: form, ...extra } as unknown as NodeJS.ProcessEnv);
+    settingsFromEnv({ STRIPE_SECRET_KEY: `sk_${environment}_fake`, NEXT_PUBLIC_APP_URL: "https://repget.test", PARTNER_PAYOUT_FORM: form, ...extra } as unknown as NodeJS.ProcessEnv);
   const made = partnerTestDeps(test.db, { billing: billing.source, connect: stripe.gateway, payouts: stripe.gateway, settings: settings("credits") });
   made.deps.random = { ...made.deps.random, indexes: (n: number) => [1, 2, 3, 4, 5, 6].slice(0, n) };
-  return { ...made, billing, stripe, credits: made.deps, cash: { ...made.deps, settings: settings("cash") } };
+  return { ...made, environment, billing, stripe, credits: made.deps, cash: { ...made.deps, settings: settings("cash") } };
 }
 type World = ReturnType<typeof world>;
 
@@ -85,7 +88,7 @@ async function partner(w: World, { workspace = true, stripe = true, country = "I
   if (organizationId) await chooseCreditWorkspace(w.credits, { partnerId: p.partnerId, organizationId });
   if (stripe) {
     const accountId = `acct_${randomUUID().replace(/-/g, "").slice(0, 14)}`;
-    await test.db.insert(partnerStripeAccounts).values({ partnerId: p.partnerId, environment: "test", stripeAccountId: accountId, status: "ready", country, detailsSubmitted: true, payoutsEnabled: true, transfersCapability: "active", payoutInterval: "manual", creationKey: randomUUID() });
+    await test.db.insert(partnerStripeAccounts).values({ partnerId: p.partnerId, environment: w.environment, stripeAccountId: accountId, status: "ready", country, detailsSubmitted: true, payoutsEnabled: true, transfersCapability: "active", payoutInterval: "manual", creationKey: randomUUID() });
     w.stripe.accounts.set(accountId, readiness(accountId, { status: "ready", country, detailsSubmitted: true, payoutsEnabled: true, transfersCapability: "active", requirementsCurrentlyDue: [], metadataPartnerId: p.partnerId }));
   }
   return { ...p, workspace: organizationId! };
@@ -249,6 +252,202 @@ describe("going back to credits", () => {
   });
 });
 
+/**
+ * A PayPal payout prepared for a PERSON to send may have been sent at any
+ * moment without RepGet knowing. One prepared for PayPal's API was sent only
+ * if an attempt says so.
+ */
+describe("a PayPal payout, when something is switched off before it is settled", () => {
+  const TX = "9AB12345CD6789012";
+  const second: AdminContext = { kind: "admin", userId: "b", email: "second@repget.test" };
+
+  /** The same program with other PayPal settings; PayPal's API is a spy that answers as told. */
+  function payPalWorld(mode: "manual" | "automated") {
+    const w = world({ ...PAYPAL, PARTNER_PAYPAL_PAYOUTS: mode });
+    const sent: string[] = [];
+    const answers: Awaited<ReturnType<PayPalPayoutGateway["createPayout"]>>[] = [];
+    const made = { batchId: "B-1", senderBatchId: "", batchStatus: "SUCCESS", itemId: `I-${randomUUID()}`, itemStatus: "SUCCESS", transactionId: TX, amount: BigInt(4950), currency: "eur", fee: null, receiver: null, error: null };
+    const gateway: PayPalPayoutGateway = {
+      environment: () => "test",
+      createPayout: async (input) => (sent.push(input.senderBatchId), answers.shift() ?? { kind: "succeeded", value: made }),
+      getBatch: async () => made,
+      getItem: async () => made,
+    };
+    const as = (form: "cash" | "credits", payPalMode: string) => ({
+      ...w.cash,
+      paypalPayouts: gateway,
+      settings: settingsFromEnv({ STRIPE_SECRET_KEY: "sk_test_fake", NEXT_PUBLIC_APP_URL: "https://repget.test", ...PAYPAL, PARTNER_PAYOUT_FORM: form, PARTNER_PAYPAL_PAYOUTS: payPalMode } as unknown as NodeJS.ProcessEnv),
+    });
+    return { w, sent, answers, as, prepared: as("cash", mode) };
+  }
+
+  /** EUR 49.50 reserved for an Indian partner who has a workspace, so it would convert if it were released. */
+  async function reserved(env: ReturnType<typeof payPalWorld>) {
+    const p = await partner(env.w, { stripe: false, country: "IN" });
+    await setPayPalRecipient(env.prepared, { partnerId: p.partnerId, email: "india@example.test" });
+    await verifyPayPalRecipient(env.prepared, { partnerId: p.partnerId, code: "123456" });
+    await commission(env.w, p.code);
+    await commission(env.w, p.code);
+    expect(await monthly(env.prepared, p.partnerId)).toMatchObject({ kind: "created" });
+    const [open] = await settlementsOf(p.partnerId);
+    await executeSettlement(env.prepared.settings.paypalPayoutMode?.() === "manual" ? env.prepared : { ...env.prepared, settings: env.as("cash", "off").settings }, open.id);
+    return { ...p, id: open.id };
+  }
+  const casesOf = (settlementId: string) => test.db.select().from(partnerReviewCases).where(eq(partnerReviewCases.settlementId, settlementId));
+  const stateOf = async (partnerId: string) => (await settlementsOf(partnerId))[0].state;
+
+  const LATER = [
+    { name: "payouts switched off", payouts: false, form: "cash", mode: "manual" },
+    { name: "PayPal payouts set to off", payouts: true, form: "cash", mode: "off" },
+    { name: "PayPal payouts set to automated", payouts: true, form: "cash", mode: "automated" },
+    { name: "partners back on credits", payouts: true, form: "credits", mode: "manual" },
+    { name: "everything off and back on credits", payouts: false, form: "credits", mode: "off" },
+  ] as const;
+
+  it.each(LATER)("manual, $name, 8 days later: still reserved, one review case, nothing paid in another way", async ({ payouts, form, mode }) => {
+    const env = payPalWorld("manual");
+    const p = await reserved(env);
+    const now = env.as(form, mode);
+    await setControl(test.db, "partner_payouts", payouts);
+    env.w.clock.advance(8 * DAY);
+    await executeSettlement(now, p.id);
+    env.w.clock.advance(2 * DAY);
+    await executeSettlement(now, p.id);
+    expect(await stateOf(p.partnerId)).toBe("reserved");
+    expect((await casesOf(p.id)).map((row) => row.summary)).toEqual([expect.stringContaining("PayPal")]);
+    await setControl(test.db, "partner_payouts", true);
+    expect((await convertPartnerCommissions(env.as("credits", mode), eur(p.partnerId))).kind).toBe("skipped");
+    expect((await monthly(env.as("cash", mode), p.partnerId))?.kind).not.toBe("created");
+    expect(await balance(p.workspace)).toBe(0);
+    expect(env.sent).toEqual([]);
+  });
+
+  it.each(LATER)("manual, $name: a payment already sent can still be recorded and confirmed, and is settled once", async ({ payouts, form, mode }) => {
+    const env = payPalWorld("manual");
+    const p = await reserved(env);
+    const now = env.as(form, mode);
+    await setControl(test.db, "partner_payouts", payouts);
+    env.w.clock.advance(8 * DAY);
+    await executeSettlement(now, p.id);
+    expect(await recordManualPayPalPayout(now, admin, { settlementId: p.id, transactionId: TX, note: "sent last week" })).toMatchObject({ ok: true });
+    expect(await confirmManualPayPalPayout(now, second, { settlementId: p.id, confirmation: TX })).toEqual({ ok: true, value: null });
+    expect(await stateOf(p.partnerId)).toBe("paid");
+    await setControl(test.db, "partner_payouts", true);
+    expect((await convertPartnerCommissions(env.as("credits", mode), eur(p.partnerId))).kind).toBe("skipped");
+    expect(await settled(p.partnerId)).toBe(4950);
+    expect(await balance(p.workspace)).toBe(0);
+  });
+
+  it("manual: a hold, a refund or a new PayPal address since does not hide a payment already sent", async () => {
+    const env = payPalWorld("manual");
+    const p = await partner(env.w, { stripe: false, country: "IN" });
+    await setPayPalRecipient(env.prepared, { partnerId: p.partnerId, email: "india@example.test" });
+    await verifyPayPalRecipient(env.prepared, { partnerId: p.partnerId, code: "123456" });
+    const charge = await commission(env.w, p.code);
+    await commission(env.w, p.code);
+    await monthly(env.prepared, p.partnerId);
+    const [open] = await settlementsOf(p.partnerId);
+    await setPayPalRecipient(env.prepared, { partnerId: p.partnerId, email: "other@example.test" });
+    env.w.billing.setCharge(charge, { refunded: 9900 });
+    await processChargeAdjustments(env.prepared, charge, "test");
+    await test.db.update(partnerProfiles).set({ payoutHoldReason: "checking" }).where(eq(partnerProfiles.id, p.partnerId));
+    expect(await recordManualPayPalPayout(env.prepared, admin, { settlementId: open.id, transactionId: TX, note: "" })).toMatchObject({ ok: true });
+    // To the address it was prepared for, whatever the partner set since.
+    const [attempt] = await test.db.select().from(partnerPayPalPayouts).where(eq(partnerPayPalPayouts.settlementId, open.id));
+    expect(attempt).toMatchObject({ receiver: "india@example.test", amount: BigInt(4950) });
+    expect(await confirmManualPayPalPayout(env.prepared, second, { settlementId: open.id, confirmation: TX })).toMatchObject({ ok: true });
+    expect(await settled(p.partnerId)).toBe(4950);
+    // The refund is owed back, and taken from later commissions.
+    const ledger = await env.prepared.uow.repositories.commissions.ledgerSum(p.partnerId, "test", "eur");
+    expect(ledger.liability).toBe(BigInt(-2475));
+  });
+
+  it("manual: only a person cancels it, and it can then be paid again", async () => {
+    const env = payPalWorld("manual");
+    const p = await reserved(env);
+    expect(await cancelSettlement(env.prepared, { kind: "system", origin: "test" }, p.id, "any reason")).toMatchObject({ ok: false, detail: "manual_payout_may_be_sent" });
+    expect(await cancelSettlement(env.prepared, admin, p.id, "Checked in PayPal: never sent")).toEqual({ ok: true, value: null });
+    expect(await convertPartnerCommissions(env.as("credits", "manual"), eur(p.partnerId))).toMatchObject({ kind: "converted", credits: 62 });
+    expect(await recordManualPayPalPayout(env.prepared, admin, { settlementId: p.id, transactionId: TX, note: "" })).toMatchObject({ ok: false, detail: "state_canceled" });
+  });
+
+  it("automated, never sent: released after a week, and never offered to a person in manual mode", async () => {
+    const env = payPalWorld("automated");
+    const p = await reserved(env);
+    const manual = env.as("cash", "manual");
+    expect(await recordManualPayPalPayout(manual, admin, { settlementId: p.id, transactionId: TX, note: "" })).toMatchObject({ ok: false, detail: "not_manual_mode" });
+    await executeSettlement(manual, p.id);
+    expect(await stateOf(p.partnerId)).toBe("reserved");
+    env.w.clock.advance(8 * DAY);
+    await executeSettlement(manual, p.id);
+    expect(await stateOf(p.partnerId)).toBe("canceled");
+    expect(env.sent).toEqual([]);
+  });
+
+  it("automated: back on credits no new payout starts, not even after one PayPal refused for now", async () => {
+    const env = payPalWorld("automated");
+    const p = await reserved(env);
+    env.answers.push({ kind: "refused", code: "INSUFFICIENT_FUNDS", message: "low" });
+    await executeSettlement(env.prepared, p.id);
+    expect(env.sent).toHaveLength(1);
+    expect(await stateOf(p.partnerId)).toBe("reserved");
+    await executeSettlement(env.as("credits", "automated"), p.id);
+    expect(env.sent).toHaveLength(1);
+    expect(await stateOf(p.partnerId)).toBe("canceled");
+    expect(await convertPartnerCommissions(env.as("credits", "automated"), eur(p.partnerId))).toMatchObject({ kind: "converted", credits: 62 });
+  });
+
+  it("automated: a lost answer is asked again with the same ids back on credits, and settled once", async () => {
+    const env = payPalWorld("automated");
+    const p = await reserved(env);
+    env.answers.push({ kind: "unknown", message: "timeout" });
+    await executeSettlement(env.prepared, p.id);
+    const credits = env.as("credits", "automated");
+    expect((await convertPartnerCommissions(credits, eur(p.partnerId))).kind).toBe("skipped");
+    env.w.clock.advance(DAY);
+    await executeSettlement(credits, p.id);
+    await executeSettlement(credits, p.id);
+    expect(new Set(env.sent).size).toBe(1);
+    expect(await stateOf(p.partnerId)).toBe("paid");
+    expect(await settled(p.partnerId)).toBe(4950);
+    expect((await convertPartnerCommissions(credits, eur(p.partnerId))).kind).toBe("skipped");
+  });
+});
+
+describe("a bank transfer already made when partners go back to credits", () => {
+  async function transferred() {
+    const w = world();
+    const p = await partner(w);
+    await commission(w, p.code);
+    await commission(w, p.code);
+    await monthly(w.cash, p.partnerId);
+    const [open] = await settlementsOf(p.partnerId);
+    // The transfer is made; the partner's balance is not available yet.
+    w.stripe.holdConnected(true);
+    await executeSettlement(w.cash, open.id);
+    expect((await settlementsOf(p.partnerId))[0].state).toBe("transferred");
+    w.stripe.holdConnected(false);
+    return { w, p, id: open.id };
+  }
+
+  it("reaches the bank with the form on credits and payouts left on", async () => {
+    const { w, p, id } = await transferred();
+    await executeSettlement(w.credits, id);
+    expect(w.stripe.created).toEqual({ transfers: 1, payouts: 1 });
+    expect((await convertPartnerCommissions(w.credits, eur(p.partnerId))).kind).toBe("skipped");
+  });
+
+  it("waits while payouts are off, and goes on when they are on again", async () => {
+    const { w, id } = await transferred();
+    await setControl(test.db, "partner_payouts", false);
+    expect((await executeSettlement(w.credits, id)).detail).toBe("payouts_paused");
+    expect(w.stripe.created.payouts).toBe(0);
+    await setControl(test.db, "partner_payouts", true);
+    await executeSettlement(w.credits, id);
+    expect(w.stripe.created.payouts).toBe(1);
+  });
+});
+
 describe("the last fraction of a credit", () => {
   it("is rounded up once, only when money is really paid, and never granted again back in credits", async () => {
     const w = world();
@@ -383,11 +582,58 @@ describe("an administrator correcting a partner's country", () => {
   });
 });
 
+describe("a Stripe account that was never made", () => {
+  const accessOf = async (w: World, p: { userId: string; partnerId: string }) => ({ context: { kind: "partner" as const, userId: p.userId, partnerId: p.partnerId }, partner: await recordFor(w, p.partnerId) });
+  const rowOf = async (partnerId: string) => (await test.db.select().from(partnerStripeAccounts).where(eq(partnerStripeAccounts.partnerId, partnerId)))[0] ?? null;
+  const refusing = (w: World, outcome: { kind: "refused"; code: string | null; message: string } | { kind: "unknown"; message: string }) => {
+    const deps = { ...w.cash, connect: { ...w.stripe.gateway, createConnectedAccount: async () => outcome } };
+    return deps;
+  };
+
+  it("is forgotten when Stripe clearly refused it: the country can be corrected and setup works, even days later", async () => {
+    const w = world();
+    const p = await partner(w, { stripe: false, country: "FR" });
+    expect(await startPayoutSetup(refusing(w, { kind: "refused", code: "parameter_invalid", message: "no" }), await accessOf(w, p))).toMatchObject({ ok: false, reason: "invalid" });
+    expect(await rowOf(p.partnerId)).toBeNull();
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "IT", "Lives in Italy")).toMatchObject({ ok: true });
+    w.clock.advance(3 * DAY);
+    expect(await startPayoutSetup(w.cash, await accessOf(w, p))).toMatchObject({ ok: true });
+    expect((await rowOf(p.partnerId))!.stripeAccountId).not.toBeNull();
+  });
+
+  it("stays reserved when the answer was lost, also if a later request is turned away at the door", async () => {
+    const w = world();
+    const p = await partner(w, { stripe: false, country: "FR" });
+    await startPayoutSetup(refusing(w, { kind: "unknown", message: "timeout" }), await accessOf(w, p));
+    const first = await rowOf(p.partnerId);
+    expect(first).toMatchObject({ stripeAccountId: null });
+    for (const code of ["rate_limited", "not_authorized"]) await startPayoutSetup(refusing(w, { kind: "refused", code, message: "no" }), await accessOf(w, p));
+    expect((await rowOf(p.partnerId))?.id).toBe(first!.id);
+    expect(await changePartnerCountry(w.cash, admin, p.partnerId, "IT", "Lives in Italy")).toMatchObject({ ok: false, detail: "stripe_account_unconfirmed" });
+  });
+
+  it("can be cleared by an administrator once no request can still be running, with a reason in the log", async () => {
+    const w = world();
+    const p = await partner(w, { stripe: false, country: "FR" });
+    await startPayoutSetup(refusing(w, { kind: "unknown", message: "timeout" }), await accessOf(w, p));
+    expect(await clearUnconfirmedAccount(w.cash, admin, p.partnerId, "Looked at Stripe: none")).toMatchObject({ ok: false, detail: "account_may_be_created" });
+    w.clock.advance(2 * DAY);
+    expect(await startPayoutSetup(w.cash, await accessOf(w, p))).toMatchObject({ ok: false, detail: "account_unresolved" });
+    expect(await clearUnconfirmedAccount(w.cash, admin, p.partnerId, "no")).toMatchObject({ ok: false, detail: "reason" });
+    expect(await clearUnconfirmedAccount(w.cash, admin, p.partnerId, "Looked at Stripe: none")).toEqual({ ok: true, value: null });
+    expect(await test.db.select().from(adminAuditLog).where(and(eq(adminAuditLog.targetId, p.partnerId), eq(adminAuditLog.action, "partner.stripe_reservation_cleared")))).toHaveLength(1);
+    expect(await startPayoutSetup(w.cash, await accessOf(w, p))).toMatchObject({ ok: true });
+    // A real account is never cleared.
+    w.clock.advance(2 * DAY);
+    expect(await clearUnconfirmedAccount(w.cash, admin, p.partnerId, "Looked at Stripe: none")).toMatchObject({ ok: false, detail: "no_unconfirmed_account" });
+  });
+});
+
 describe("the email saying that partners are paid in money", () => {
   it("goes out only when asked, while money is paid, once per partner and in their language", async () => {
     // Only this test's partners: everyone seeded before counts as told.
     await test.db.update(partnerProfiles).set({ cashNoticeSentAt: new Date() });
-    const w = world();
+    const w = world({ PARTNER_LIVE_PAYOUTS: "enabled" }, "live");
     const ready = await partner(w);
     const italian = await partner(w, { stripe: false });
     await test.db.update(user).set({ locale: "it" }).where(eq(user.id, italian.userId));
@@ -421,8 +667,32 @@ describe("the email saying that partners are paid in money", () => {
     expect((await recordFor(w, ready.partnerId)).cashNoticeSentAt).not.toBeNull();
   });
 
-  it("is not sent to a partner whose welcome email already said it; one welcomed before the switch still gets it", async () => {
+  it("is never sent from a deployment with a Stripe TEST key: no real money moves there", async () => {
+    await test.db.update(partnerProfiles).set({ cashNoticeSentAt: new Date() });
     const w = world();
+    const p = await partner(w);
+    expect(await payoutMode(w.cash)).toBe("cash");
+    expect(await cashNoticePreview(w.cash)).toMatchObject({ allowed: false, waiting: 1 });
+    expect(await startCashNotice(w.cash, admin, 1)).toMatchObject({ ok: false, detail: "cash_not_live" });
+    expect(await sendCashNoticeBatch(w.cash)).toMatchObject({ sent: 0, stopped: true });
+    // Nor does a welcome email there count as having told them.
+    await sendWelcome(w.cash, p.partnerId);
+    expect((await recordFor(w, p.partnerId)).cashNoticeSentAt).toBeNull();
+  });
+
+  it("keeps one key per partner, so a retry after a lost answer is the same email", async () => {
+    await test.db.update(partnerProfiles).set({ cashNoticeSentAt: new Date() });
+    const w = world({ PARTNER_LIVE_PAYOUTS: "enabled" }, "live");
+    const p = await partner(w);
+    const keys: unknown[] = [];
+    const deps = { ...w.cash, mailer: { ...w.cash.mailer, sendCashNotice: async (input: { idempotencyKey: string }) => (keys.push(input.idempotencyKey), { ok: keys.length > 1, error: "timeout" }) } };
+    expect((await sendCashNoticeBatch(deps)).failed).toEqual([p.partnerId]);
+    expect((await sendCashNoticeBatch(deps)).sent).toBe(1);
+    expect(keys).toEqual([`partner-cash-notice:${p.partnerId}`, `partner-cash-notice:${p.partnerId}`]);
+  });
+
+  it("is not sent to a partner whose welcome email already said it; one welcomed before the switch still gets it", async () => {
+    const w = world({ PARTNER_LIVE_PAYOUTS: "enabled" }, "live");
     const before = await partner(w);
     await sendWelcome(w.credits, before.partnerId);
     expect((await recordFor(w, before.partnerId)).cashNoticeSentAt).toBeNull();

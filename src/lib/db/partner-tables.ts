@@ -596,6 +596,14 @@ export const partnerSettlements = pgTable(
     payoutMethod: text("payout_method").default("stripe").notNull(),
     stripeAccountId: text("stripe_account_id"),
     paypalAccountId: uuid("paypal_account_id"),
+    /**
+     * PayPal only, fixed when it is prepared: "automated" (RepGet sends it
+     * through PayPal's API) or "manual" (a person sends it, and may have done
+     * so without RepGet knowing). Null counts as manual.
+     */
+    paypalPayoutMode: text("paypal_payout_mode"),
+    /** PayPal only: the confirmed address it was prepared for. The partner may set another later. */
+    paypalReceiver: text("paypal_receiver"),
     /** Stripe transfer_group: durable evidence that outlives idempotency keys. */
     transferGroup: text("transfer_group").notNull(),
     claimToken: uuid("claim_token"),

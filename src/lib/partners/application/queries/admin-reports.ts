@@ -7,7 +7,7 @@ import { Money } from "../../domain/value-objects/money";
 import type { AdminContext } from "../contracts/commands";
 import type { PartnerRecord, ReviewCaseKind, ReviewCaseRecord } from "../ports/repositories";
 import type { PartnerDeps } from "../use-cases/deps";
-import { payoutDestination, previewSettlement } from "../use-cases/prepare-settlement";
+import { payoutDestination, previewSettlement, sentByAPerson } from "../use-cases/prepare-settlement";
 import { ADMIN_PAGE_SIZE } from "./admin-overview";
 import { partnerBalances } from "./partner-dashboard";
 
@@ -130,7 +130,7 @@ export async function adminSettlementDetail(deps: PartnerDeps, admin: AdminConte
   // Paid through PayPal (use-cases/paypal-payouts.ts): its attempts, the address it pays, and the mode.
   const paypalAttempts = await repos.paypalPayouts.attempts(settlement.id);
   const paypalAccount = settlement.paypalAccountId ? await repos.paypalPayouts.findAccountById(settlement.paypalAccountId) : null;
-  const paypalMode = deps.settings.paypalPayoutMode?.() ?? "off";
+  const manualPayPal = sentByAPerson(settlement);
   const manualPending = paypalAttempts.find((attempt) => attempt.mode === "manual" && attempt.status === "pending") ?? null;
   const latestTransfer = [...transfers].sort((a, b) => b.attemptNumber - a.attemptNumber)[0] ?? null;
   const latestPayout = [...payouts].sort((a, b) => b.attemptNumber - a.attemptNumber)[0] ?? null;
@@ -148,9 +148,12 @@ export async function adminSettlementDetail(deps: PartnerDeps, admin: AdminConte
     bank: bankDisplayState(latestPayout?.status ?? null),
     paypalAttempts,
     paypalAccount,
-    paypalMode,
+    /** Prepared for a person to send: it may have been sent already, whatever the settings say now. */
+    manualPayPal,
+    /** The partner's PayPal address is no longer the confirmed one this was prepared for: it must not be sent now. */
+    paypalAddressChanged: settlement.payoutMethod === "paypal" && (paypalAccount?.status !== "verified" || (settlement.paypalReceiver !== null && paypalAccount.receiver !== settlement.paypalReceiver)),
     /** Manual PayPal: record what was sent (step 1), or confirm/void what was recorded (step 2). */
-    canRecordManualPayPal: settlement.payoutMethod === "paypal" && paypalMode === "manual" && settlement.state === "reserved",
+    canRecordManualPayPal: manualPayPal && settlement.state === "reserved",
     manualPending,
     /** Cancel is offered only before anything may have reached Stripe or PayPal. */
     cancellable:

@@ -5,7 +5,7 @@ import { payoutThreshold } from "../../domain/policies/program";
 import { Money } from "../../domain/value-objects/money";
 import type { AdminContext, SystemContext } from "../contracts/commands";
 import { fail, ok, type Result } from "../contracts/results";
-import type { Environment, PartnerRecord } from "../ports/repositories";
+import type { Environment, PartnerRecord, SettlementRecord } from "../ports/repositories";
 import type { PartnerRepositories } from "../ports/unit-of-work";
 import type { PartnerDeps } from "./deps";
 import { rebuildProjection, snapshotOf } from "./mature-commissions";
@@ -78,7 +78,9 @@ export async function previewSettlement(deps: PartnerDeps, partnerId: string, cu
   return deps.uow.transaction(async (repos) => (await plan(repos, deps, partnerId, environment, currency)).plan);
 }
 
-type Destination = { payoutMethod: "stripe"; stripeAccountId: string; paypalAccountId: null } | { payoutMethod: "paypal"; stripeAccountId: null; paypalAccountId: string };
+type Destination =
+  | { payoutMethod: "stripe"; stripeAccountId: string; paypalAccountId: null }
+  | { payoutMethod: "paypal"; stripeAccountId: null; paypalAccountId: string; paypalPayoutMode: "automated" | "manual"; paypalReceiver: string };
 
 /** Where this partner's money would go now, or why it cannot go. The run and the admin's preview ask the same question. */
 export async function payoutDestination(deps: PartnerDeps, partner: PartnerRecord, environment: Environment): Promise<{ ok: true; value: Destination } | { ok: false; reason: string }> {
@@ -88,11 +90,16 @@ export async function payoutDestination(deps: PartnerDeps, partner: PartnerRecor
     if (!availability.available) return { ok: false, reason: availability.reason };
     const paypal = await repos.paypalPayouts.findAccount(partner.id, environment);
     if (paypal?.status !== "verified") return { ok: false, reason: "paypal_not_verified" };
-    return { ok: true, value: { payoutMethod: "paypal", stripeAccountId: null, paypalAccountId: paypal.id } };
+    return { ok: true, value: { payoutMethod: "paypal", stripeAccountId: null, paypalAccountId: paypal.id, paypalPayoutMode: availability.mode, paypalReceiver: paypal.receiver } };
   }
   const account = await repos.stripeAccounts.find(partner.id, environment);
   if (!account?.stripeAccountId || account.status !== "ready") return { ok: false, reason: "onboarding_incomplete" };
   return { ok: true, value: { payoutMethod: "stripe", stripeAccountId: account.stripeAccountId, paypalAccountId: null } };
+}
+
+/** A PayPal payout a person sends. What it was prepared as decides, never today's setting. */
+export function sentByAPerson(settlement: Pick<SettlementRecord, "payoutMethod" | "paypalPayoutMode">): boolean {
+  return settlement.payoutMethod === "paypal" && settlement.paypalPayoutMode !== "automated";
 }
 
 export async function prepareSettlement(
@@ -198,6 +205,9 @@ export async function runMonthlySettlements(deps: PartnerDeps, actor: SystemCont
  * ledger already owes it again) may be released too, so a later run can pay
  * the partner. Locks the commissions first, then the settlement (the order the
  * transfer submission uses).
+ *
+ * A PayPal payout prepared for a PERSON to send may have been sent without
+ * RepGet knowing: only an administrator, who can look in PayPal, cancels it.
  */
 export async function cancelSettlement(
   deps: PartnerDeps,
@@ -213,6 +223,7 @@ export async function cancelSettlement(
     const settlement = await tx.settlements.lock(settlementId);
     if (!settlement) return fail("not_found");
     if (settlement.state === "canceled") return ok({ partnerId: settlement.partnerId, currency: settlement.currency });
+    if (actor.kind === "system" && sentByAPerson(settlement)) return fail("invalid", "manual_payout_may_be_sent");
     const paypal = await tx.paypalPayouts.attempts(settlementId);
     const takenBack = settlement.payoutMethod === "paypal" && paypal.some((attempt) => attempt.status === "reversed");
     const cancellable = settlement.state === "reserved" || (settlement.state === "needs_review" && (settlement.transferredAt === null || takenBack));
@@ -238,7 +249,7 @@ export async function cancelSettlement(
         action: "partner.settlement_canceled",
         targetType: "partner_settlement",
         targetId: settlementId,
-        summary: "Cancelled a partner payout before anything was sent to Stripe",
+        summary: sentByAPerson(settlement) ? "Cancelled a MANUAL PayPal payout, having checked that it was not sent" : "Cancelled a partner payout before anything was sent",
         detail: { reason },
       });
     }

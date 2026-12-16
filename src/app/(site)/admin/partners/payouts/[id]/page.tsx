@@ -38,6 +38,7 @@ export default async function PartnerPayoutPage({ params }: PageProps<"/admin/pa
   const detail = await adminSettlementDetail(partnerDeps(), { kind: "admin", userId: who.userId, email: who.email }, id);
   if (!detail) notFound();
   const { settlement, partner } = detail;
+  const receiver = settlement.paypalReceiver ?? detail.paypalAccount?.receiver;
   const [stateTone, stateLabel] = SETTLEMENT_LABEL[settlement.state];
   const [transferTone, transferLabel] = TRANSFER_LABEL[detail.transfer];
   const [bankTone, bankLabel] = BANK_LABEL[detail.bank];
@@ -64,7 +65,11 @@ export default async function PartnerPayoutPage({ params }: PageProps<"/admin/pa
                 action={recordManualPayPalPayoutAction.bind(null, settlement.id)}
                 label="Record manual PayPal payment…"
                 title="Record the PayPal payment you sent?"
-                description={`MANUAL payout. First send exactly ${money(settlement.transferAmount, settlement.currency)} in PayPal to ${detail.paypalAccount?.receiver ?? "the partner's confirmed PayPal address"}. Then enter PayPal's transaction id. Nothing is settled until another administrator confirms it.`}
+                description={`MANUAL payout. ${
+                  detail.paypalAddressChanged
+                    ? `The partner changed their PayPal address since: do NOT send it now. Only record a payment already sent to ${receiver ?? "the address confirmed before"}; if there is none, cancel the payout.`
+                    : `If it was not sent yet, send exactly ${money(settlement.transferAmount, settlement.currency)} in PayPal to ${receiver ?? "the partner's confirmed PayPal address"}.`
+                } Then enter PayPal's transaction id. Nothing is settled until another administrator confirms it.`}
                 confirmLabel="Record payment"
                 success="Manual payment recorded"
                 field={{ label: "PayPal transaction id", hint: "17 characters, from the payment in PayPal's activity.", initial: "", required: true, maxLength: 17 }}
@@ -116,9 +121,13 @@ export default async function PartnerPayoutPage({ params }: PageProps<"/admin/pa
               <ReasonAction
                 action={cancelSettlementAction.bind(null, settlement.id)}
                 label="Cancel…"
-                title="Cancel this payout?"
-                description="Nothing was sent to Stripe. The reserved commissions become available again for a later run."
-                confirmLabel="Cancel payout"
+                title={detail.manualPayPal ? "Did you check PayPal first?" : "Cancel this payout?"}
+                description={
+                  detail.manualPayPal
+                    ? `MANUAL payout: RepGet cannot know whether someone already sent it. Look in PayPal's activity for ${money(settlement.transferAmount, settlement.currency)} to ${receiver ?? "the partner"}. If it was sent, do NOT cancel: record the payment instead. If you cancel, the commissions are paid again, in money or as credits.`
+                    : "Nothing was sent. The reserved commissions become available again for a later run."
+                }
+                confirmLabel={detail.manualPayPal ? "It was not sent, cancel it" : "Cancel payout"}
                 success="Payout cancelled"
                 tone="danger"
               />
@@ -150,13 +159,13 @@ export default async function PartnerPayoutPage({ params }: PageProps<"/admin/pa
               label: "Paid through",
               value:
                 settlement.payoutMethod === "paypal"
-                  ? `PayPal (${detail.paypalMode === "manual" ? "manual" : detail.paypalMode})`
+                  ? `PayPal (${detail.manualPayPal ? "manual: a person sends it" : "automated: never send it by hand"})`
                   : settlement.payoutMethod === "credits"
                     ? "RepGet credits (see the ledger entry for the credits granted)"
                     : "Stripe",
             },
             settlement.payoutMethod === "paypal"
-              ? { label: "PayPal address", value: <span className="font-mono">{detail.paypalAccount?.receiver ?? "-"} ({detail.paypalAccount?.status ?? "missing"})</span> }
+              ? { label: "PayPal address", value: <span className="font-mono">{receiver ?? "-"} ({detail.paypalAddressChanged ? "changed or no longer confirmed" : "confirmed"})</span> }
               : settlement.payoutMethod === "credits"
                 ? { label: "Destination", value: "The partner's chosen workspace (credit ledger, type partner_commission)" }
                 : { label: "Connected account", value: <span className="font-mono">{settlement.stripeAccountId}</span> },

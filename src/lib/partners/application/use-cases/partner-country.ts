@@ -15,7 +15,8 @@ export function partnerCountries(): string[] {
  *
  *   - while a Stripe account exists, or is being created, for another
  *     country (Stripe never changes an account's country: a change here would
- *     describe an account that is not the one being paid);
+ *     describe an account that is not the one being paid). One whose creation
+ *     was never confirmed is cleared first (clearUnconfirmedAccount);
  *   - while a payout to them is open: it was prepared under the old country.
  *
  * Under the partner's row lock, which a new payout and the reservation of a
@@ -38,7 +39,7 @@ export async function changePartnerCountry(
     if (partner.country === country) return ok({ country, changed: false });
     for (const environment of ["test", "live"] as const) {
       const account = await repos.stripeAccounts.find(partnerId, environment);
-      if (account && account.country?.toUpperCase() !== country) return fail("conflict", "stripe_account_other_country");
+      if (account && account.country?.toUpperCase() !== country) return fail("conflict", account.stripeAccountId ? "stripe_account_other_country" : "stripe_account_unconfirmed");
       const { total } = await repos.reporting.settlements({ environment, partnerId, excludeStates: ["paid", "canceled"], offset: 0, limit: 1 });
       if (total > 0) return fail("conflict", "payout_open");
     }

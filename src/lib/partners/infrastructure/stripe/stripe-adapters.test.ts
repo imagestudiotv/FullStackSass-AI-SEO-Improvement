@@ -229,6 +229,10 @@ describe("connectAccountGateway (Accounts v2)", () => {
     });
     expect(await connectAccountGateway(refused.stripe, "test").createConnectedAccount(input)).toMatchObject({ kind: "refused", code: "parameter_invalid" });
     expect(refused.calls.map((c) => c.method)).toEqual(["v2.core.accounts.create"]);
+    // Neither proves that an earlier request with the same key made nothing.
+    const failing = (error: object) => connectStripe({ create: async () => { throw Object.assign(new Error("no"), error); } }).stripe;
+    expect(await connectAccountGateway(failing({ type: "StripePermissionError", statusCode: 403, code: "x" }), "test").createConnectedAccount(input)).toMatchObject({ kind: "refused", code: "not_authorized" });
+    expect(await connectAccountGateway(failing({ type: "StripeIdempotencyError", statusCode: 400 }), "test").createConnectedAccount(input)).toMatchObject({ kind: "unknown" });
     const lost = connectStripe({
       create: async () => {
         throw Object.assign(new Error("socket hang up"), { type: "StripeConnectionError" });

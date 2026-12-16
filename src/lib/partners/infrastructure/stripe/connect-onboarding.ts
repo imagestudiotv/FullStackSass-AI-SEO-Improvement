@@ -140,7 +140,13 @@ export function connectAccountGateway(stripe: Stripe, environment: Environment):
         }
         return { kind: "succeeded", value: { accountId: account.id } };
       } catch (error) {
-        return classifyStripeError(error);
+        const { type, statusCode } = (error ?? {}) as { type?: string; statusCode?: number };
+        const outcome = classifyStripeError(error);
+        // The key was used before with other details: that request may have made the account.
+        if (type === "StripeIdempotencyError" || type === "idempotency_error") return { kind: "unknown", message: outcome.message };
+        // Turned away before Stripe looked at the key: it says nothing about an earlier request with it.
+        if (outcome.kind === "refused" && (statusCode === 401 || statusCode === 403)) return { ...outcome, code: "not_authorized" };
+        return outcome;
       }
     },
     async ensureManualPayouts(accountId) {
