@@ -12,7 +12,7 @@ import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
 import { buildReport } from "./build";
 import { hasLlmsTxt } from "./llms";
 import { loadReport, markScanFailed, newReportId, recentReportId, recentScanFailure, saveReport } from "./report-store";
-import { measureSpeedWithin } from "./speed-source";
+import { measureDesktopSpeed, measureSpeedWithin, readyOrNot, SPEED_WAIT_MS } from "./speed-source";
 import { SCAN_STEPS, type ScanEvent, type ScanStep } from "./types";
 
 /**
@@ -225,6 +225,8 @@ async function scan(normalized: { url: string; domain: string }, emit: (event: S
     (speed-source.ts SPEED_WAIT_MS caps the wait).
   */
   const speedTest = measureSpeedWithin(normalized.url);
+  // The same test on a computer, alongside: used if it is ready when the report is built, never waited for.
+  const desktopTest = measureSpeedWithin(normalized.url, SPEED_WAIT_MS, measureDesktopSpeed);
   step("homepage", "running");
   let crawl;
   let first = true;
@@ -269,7 +271,16 @@ async function scan(normalized: { url: string; domain: string }, emit: (event: S
     step("local", "done");
 
     step("report", "running");
-    const report = buildReport({ id: newReportId(), domain: normalized.domain, pages: crawl.pages, robotsTxt, llmsTxt, speed });
+    const report = buildReport({
+      id: newReportId(),
+      domain: normalized.domain,
+      pages: crawl.pages,
+      robotsTxt,
+      llmsTxt,
+      speed,
+      speedDesktop: await readyOrNot(desktopTest),
+      failures: crawl.failures,
+    });
     await saveReport(report);
     step("report", "done");
     return { reportId: report.id };

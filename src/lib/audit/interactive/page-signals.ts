@@ -32,7 +32,27 @@ export type AuditSignals = {
   mapsLink: boolean;
   /** True when a responsive viewport meta tag is present. */
   viewport: boolean;
+  /** What the page says about itself when its link is shared. Absent on signals read before 16 Dec. */
+  share?: ShareTags;
 };
+
+/** The page's own og: and twitter: tags, as written (null: the tag is missing or empty). */
+export type ShareTags = {
+  ogTitle: string | null;
+  ogDescription: string | null;
+  /** As written: may be relative, the reader resolves it (build.ts). */
+  ogImage: string | null;
+  twitterCard: string | null;
+  twitterTitle: string | null;
+  twitterDescription: string | null;
+  twitterImage: string | null;
+};
+
+/** Reads one meta tag, whichever of property= and name= the site used. */
+function metaTag($: CheerioAPI, key: string, max: number): string | null {
+  const value = $(`meta[property="${key}"], meta[name="${key}"]`).first().attr("content")?.trim().replace(/\s+/g, " ");
+  return value ? value.slice(0, max) : null;
+}
 
 /** Hosts and paths that point at a Google Business profile or its map. */
 const MAPS_PATTERNS = [
@@ -160,6 +180,16 @@ export function extractAuditSignals($: CheerioAPI): AuditSignals {
       const value = $(element).attr("href") ?? $(element).attr("src") ?? "";
       if (isMapsUrl(value)) signals.mapsLink = true;
     });
+
+    signals.share = {
+      ogTitle: metaTag($, "og:title", 300),
+      ogDescription: metaTag($, "og:description", 500),
+      ogImage: metaTag($, "og:image", 1000) ?? metaTag($, "og:image:url", 1000),
+      twitterCard: metaTag($, "twitter:card", 40),
+      twitterTitle: metaTag($, "twitter:title", 300),
+      twitterDescription: metaTag($, "twitter:description", 500),
+      twitterImage: metaTag($, "twitter:image", 1000) ?? metaTag($, "twitter:image:src", 1000),
+    };
 
     signals.viewport = /width\s*=\s*device-width/i.test($('meta[name="viewport"]').attr("content") ?? "");
   } catch {

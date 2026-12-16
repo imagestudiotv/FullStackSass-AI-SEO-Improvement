@@ -79,6 +79,16 @@ const SITE_WEIGHT: Record<Severity, number> = { critical: 30, warning: 12, info:
 
 export const SEVERITY_RANK: Record<Severity, number> = { critical: 0, warning: 1, info: 2 };
 
+/**
+ * The points one finding takes off its area: a page-level one its weight times
+ * the share of pages it affects, a site-level one its full site weight. The
+ * estimate (plan.ts) gives exactly these points back.
+ */
+export function findingPenalty(finding: Pick<ReportFinding, "scope" | "severity" | "pageCount">, pagesChecked: number): number {
+  const pages = Math.max(pagesChecked, 1);
+  return finding.scope === "site" ? SITE_WEIGHT[finding.severity] : (PAGE_WEIGHT[finding.severity] * Math.min(finding.pageCount, pages)) / pages;
+}
+
 /** Pages listed under one finding before "and N more". */
 const URLS_PER_FINDING = 3;
 
@@ -128,14 +138,13 @@ const emptyCounts = (): Record<Severity, number> => ({ critical: 0, warning: 0, 
  * alone is not a speed measurement, so it is listed but not scored.
  */
 export function scoreCategories(findings: ReportFinding[], pagesChecked: number, speed: SpeedResult): CategoryResult[] {
-  const pages = Math.max(pagesChecked, 1);
   return AUDIT_CATEGORIES.map((category) => {
     const own = findings.filter((finding) => finding.category === category);
     const counts = emptyCounts();
     let penalty = 0;
     for (const finding of own) {
       counts[finding.severity] += 1;
-      penalty += finding.scope === "site" ? SITE_WEIGHT[finding.severity] : (PAGE_WEIGHT[finding.severity] * Math.min(finding.pageCount, pages)) / pages;
+      penalty += findingPenalty(finding, pagesChecked);
     }
     if (category === "speed") {
       return { category, score: speed.available ? clampScore(speed.performance) : null, counts };
@@ -144,7 +153,7 @@ export function scoreCategories(findings: ReportFinding[], pagesChecked: number,
   });
 }
 
-function clampScore(value: number): number {
+export function clampScore(value: number): number {
   return Math.max(0, Math.min(100, Math.round(value)));
 }
 
