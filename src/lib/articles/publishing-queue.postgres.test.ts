@@ -86,9 +86,9 @@ describe.skipIf(!testPostgresUrl())("loadPublishingQueue on PostgreSQL", () => {
     expect(off.byArticle).not.toHaveProperty(translation);
     // Ready to publish first, then by planned day, undated last.
     expect(off.next).toEqual([
-      { id: approved, title: "Approved", state: "approved", plannedDay: day(3).toISOString().slice(0, 10), volume: 500 },
-      { id: review, title: "Review", state: "review", plannedDay: day(1).toISOString().slice(0, 10), volume: null },
-      { id: wpDraft, title: "WP draft", state: "review", plannedDay: null, volume: null },
+      { id: approved, title: "Approved", state: "approved", readyAt: expect.any(String), plannedDay: day(3).toISOString().slice(0, 10), volume: 500 },
+      { id: review, title: "Review", state: "review", readyAt: expect.any(String), plannedDay: day(1).toISOString().slice(0, 10), volume: null },
+      { id: wpDraft, title: "WP draft", state: "review", readyAt: expect.any(String), plannedDay: null, volume: null },
     ]);
 
     // Flow on: the pending one is the team's (held), and the team's approval covers sources, so nothing to check.
