@@ -14,6 +14,7 @@ import { CALENDAR_FILTERS, matchesCalendarFilter, type CalendarFilter } from "@/
 import type { QueueState } from "@/lib/articles/publishing-queue-state";
 import type { Locale } from "@/lib/i18n/config";
 import { countForm, type Dec12S2Copy } from "@/lib/i18n/dec12-s2";
+import type { Dec16FreeFlowCopy } from "@/lib/i18n/dec16-free-flow";
 import { format, intlTag, plural } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
 import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
@@ -89,6 +90,8 @@ type Props = {
   /** The Free 3-article flow; null for a paid website (the paid overview, nothing locked). */
   free: FreeFlowView | null;
   copy: Dec12S2Copy;
+  /** The last free article with the team, and the free topics after the next one (dec16-free-flow.ts). */
+  last: Pick<Dec16FreeFlowCopy, "subTeamLast" | "heldLater">;
   pc: PublishingCenterCopy;
   tCalendar: Messages["app"]["calendar"];
   tCommon: Messages["app"]["common"];
@@ -167,6 +170,7 @@ export function PlannedArticles({
   byArticle,
   free,
   copy,
+  last,
   pc,
   tCalendar,
   tCommon,
@@ -328,7 +332,10 @@ export function PlannedArticles({
 
   /* ---- Overview ---- */
 
-  const heldHint = free?.hold === "waiting" ? t.heldWaiting : free?.hold === "tomorrow" ? t.heldTomorrow : null;
+  // Only the next free topic is written once the last article is live (or tomorrow); the one after it waits for that one in turn.
+  const nextFree = all.find((entry) => entry.look === "planned" && !entry.started)?.id;
+  const heldHintOf = (entry: Entry<CalendarRow>) =>
+    free?.hold !== "waiting" && free?.hold !== "tomorrow" ? null : entry.id !== nextFree ? last.heldLater : free.hold === "waiting" ? t.heldWaiting : t.heldTomorrow;
   const writeBlocked = Boolean(free && free.hold);
 
   function overview() {
@@ -340,7 +347,9 @@ export function PlannedArticles({
         : free.hold === "tomorrow"
           ? t.subTomorrow
           : free.hold === "used_up" && !ready
-            ? t.subUsedUp
+            ? free.team
+              ? last.subTeamLast
+              : t.subUsedUp
             : ready
               ? t.subReady
               : step
@@ -377,7 +386,7 @@ export function PlannedArticles({
       );
     }
 
-    const segments = quotaSegments(all, free?.slots);
+    const segments = quotaSegments(all, free?.slots, free?.written);
     const used = segments.filter((segment) => segment !== "empty").length;
     return (
       <div className={cx("overview")}>
@@ -664,6 +673,7 @@ export function PlannedArticles({
     }
 
     const busy = pending && busyId === entry.id;
+    const heldHint = heldHintOf(entry);
     let action: ReactNode = null;
     if (look === "published" && target) {
       action = (

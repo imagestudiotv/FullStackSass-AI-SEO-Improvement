@@ -22,6 +22,7 @@ import { ArticleList } from "@/components/articles/article-list";
 import { ContentCalendar } from "./content-calendar";
 import { PlannedArticles, type FreeFlowView } from "./content/planned-articles";
 import type { Dec12S2Copy } from "@/lib/i18n/dec12-s2";
+import type { Dec16FreeFlowCopy } from "@/lib/i18n/dec16-free-flow";
 import { PlanBanner } from "./plan-banner";
 import type { ArticleFilter, ResearchTab } from "@/lib/articles/publishing-filters";
 import { readyCount, type QueueCounts, type QueueState } from "@/lib/articles/publishing-queue-state";
@@ -103,7 +104,7 @@ type ResearchTabsProps = {
    * while the "Free 3-article flow" switch is on; the tabs below otherwise.
    * free: the Free website's slots and hold, null on a paid one.
    */
-  v3?: { free: FreeFlowView | null; copy: Dec12S2Copy; research: boolean } | null;
+  v3?: { free: FreeFlowView | null; copy: Dec12S2Copy; last: Pick<Dec16FreeFlowCopy, "subTeamLast" | "heldLater">; research: boolean } | null;
 };
 
 /** Rows per page on the Opportunities table; the first is the default. */
@@ -637,6 +638,7 @@ export function ResearchTabs({
         byArticle={queue.byArticle}
         free={v3.free}
         copy={v3.copy}
+        last={v3.last}
         pc={pc}
         tCalendar={tCalendar}
         tCommon={tCommon}

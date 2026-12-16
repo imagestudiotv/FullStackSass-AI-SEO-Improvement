@@ -9,6 +9,7 @@ import { listCalendar, listKeywords } from "@/lib/keywords/actions";
 import { articlesToPlan } from "@/lib/keywords/replan";
 import { researchInFlight } from "@/lib/keywords/research-state";
 import { ResearchTabs } from "../research-tabs";
+import { flowCalendar } from "./planned-articles-model";
 import { requireWebsitePlan } from "@/lib/billing/require-plan";
 import { ResearchStatus } from "@/components/articles/research-status";
 import { researchMode } from "@/lib/articles/research-types";
@@ -18,7 +19,8 @@ import { emptyCounts, type PublishingQueue } from "@/lib/articles/publishing-que
 import { parseArticleFilter, parseResearchTab } from "@/lib/articles/publishing-filters";
 import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
-import { FREE_FLOW_MAX_ARTICLES, isFlowHold } from "@/lib/plans/free-flow";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
+import { FREE_FLOW_MAX_ARTICLES, isFlowHold, lockedSince } from "@/lib/plans/free-flow";
 import { freeFlowEnabled, readFreeFlow } from "@/lib/plans/free-flow-server";
 
 export const metadata = { title: "Planned articles" };
@@ -50,13 +52,20 @@ async function plannedArticlesV3(websiteId: string) {
   try {
     if (!(await freeFlowEnabled())) return null;
     const flow = await readFreeFlow(websiteId);
-    if (!flow) return { free: null };
+    if (!flow) return { free: null, plan: null };
     const { state } = flow;
     const kind = state.kind;
     // Nothing waits on the customer, but one is with the RepGet team: the header says the team prepares it.
     const nothingWaiting = state.kind === "waiting" ? !state.article : state.kind === "used_up" ? !state.waiting : false;
     const team = nothingWaiting && flow.articles.some((article) => article.held && !article.live);
-    return { free: { written: state.written, hold: isFlowHold(kind) ? kind : null, slots: FREE_FLOW_MAX_ARTICLES, team } };
+    const hold = isFlowHold(kind) ? kind : null;
+    // Each written topic's day: the day its article was written (flowCalendar).
+    const writtenOn: Record<string, Date> = {};
+    for (const article of flow.articles) if (article.calendarItemId) writtenOn[article.calendarItemId] = article.createdAt;
+    return {
+      free: { written: state.written, hold, slots: FREE_FLOW_MAX_ARTICLES, team },
+      plan: { written: state.written, hold, since: lockedSince(state, flow.articles, flow.startedAt), writtenOn },
+    };
   } catch (error) {
     console.error("[free-flow] Planned Articles read failed", { websiteId, error });
     return null;
@@ -115,7 +124,8 @@ export default async function WebsiteContentPage({
         initialTab={initialTab}
         initialFilter={initialFilter}
         keywords={keywords}
-        calendar={calendar}
+        // In the Free 3-article flow the days are the flow's: the next article tomorrow, then one a day.
+        calendar={v3?.plan ? flowCalendar(calendar, articles, v3.plan) : calendar}
         articles={articles.map((article) => ({ ...article, title: articleTitleText(article.title, locale) }))}
         researching={researchInFlight(site)}
         monthUsedUp={allowance.usedUp}
@@ -125,7 +135,7 @@ export default async function WebsiteContentPage({
         tCommon={t.app.common}
         tStatus={t.app.status}
         locale={locale}
-        v3={v3 ? { free: v3.free, copy: DEC12_S2_COPY[locale], research: research !== "off" } : null}
+        v3={v3 ? { free: v3.free, copy: DEC12_S2_COPY[locale], last: DEC16_FREE_FLOW[locale], research: research !== "off" } : null}
       />
     </>
   );
