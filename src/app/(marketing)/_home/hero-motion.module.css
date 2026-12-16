@@ -330,7 +330,8 @@
  * positioning line (the hero's 96px top padding): three on the left, three
  * on the right, the outer ones lowest. Sized and spaced so that, turned as
  * they start, they never touch each other, the words or the field at
- * 360-430px; each side docks above its half of the field (dockSlots).
+ * 360-430px; they fly in and fade out before they reach the field
+ * (tilePoses).
  */
 @media (max-width: 700px) {
   .instagram,
