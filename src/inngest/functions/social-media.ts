@@ -1,13 +1,14 @@
 import { inngest } from "@/inngest/client";
 import { dailySuggestionWebsites } from "@/lib/social/daily";
-import { abandonPublishing, checkPublished, publishSuggestion } from "@/lib/social/publish";
+import { abandonPublishing, checkPublished, latePosts, publishSuggestion } from "@/lib/social/publish";
 import { resumeQuotaPauses } from "@/lib/social/recover";
 import { suggestForWebsite } from "@/lib/social/suggest";
 
 /**
  * Social media (docs/social-media.md):
  *  - social-suggestions-daily: every morning, accounts paused only by our
- *    posting provider's limits are turned on again (recover.ts), then the
+ *    posting provider's limits are turned on again (recover.ts), posts still
+ *    on their way after their job stopped asking are settled, then the
  *    websites due their suggestions get them, with or without connected
  *    accounts (daily.ts);
  *  - suggest-social: one website's suggestions (also queued when an account
@@ -21,6 +22,14 @@ export const socialSuggestionsDaily = inngest.createFunction(
   async ({ step, logger }) => {
     const resumed = await step.run("resume-quota-pauses", () => resumeQuotaPauses());
     if (resumed.length > 0) logger.info({ step: "resume-quota-pauses", resumed }, "Automatic posting resumed after a provider limit");
+    for (const id of await step.run("select-late", () => latePosts())) {
+      await step.run(`late-${id}`, () =>
+        checkPublished(id).catch((error) => {
+          console.error("[social] late post not settled", { id, error });
+          return "posting" as const;
+        }),
+      );
+    }
     const targets = await step.run("select-websites", () => dailySuggestionWebsites());
     if (targets.length === 0) {
       logger.info({ step: "select-websites", websiteCount: 0 }, "No websites due social suggestions");

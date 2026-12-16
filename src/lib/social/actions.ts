@@ -178,6 +178,7 @@ export async function setPinterestBoard(websiteId: string, board: string): Promi
 export async function saveTypedPinBoard(websiteId: string, board: string): Promise<SocialResult<{ board: string | null }>> {
   const checked = await guard(websiteId, "pinterest");
   if (!checked.ok) return fail(checked.error);
+  if (!(await readSocialFormatSwitches()).pinterestAlt) return fail("not_included");
   const saved = await savePinBoard(websiteId, board);
   revalidatePath(pagePath(websiteId));
   return { ok: true, data: { board: saved } };

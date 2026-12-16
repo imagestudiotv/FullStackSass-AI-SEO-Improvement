@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, lt } from "drizzle-orm";
 
 import { refundSpend, spendCredits } from "@/lib/credits/spend";
 import { db } from "@/lib/db";
@@ -13,7 +13,8 @@ import { pinAltText } from "./capabilities";
 import { deliver, type Delivery } from "./deliver";
 import { readSocialFormatSwitches } from "./format-switches";
 import { PLATFORMS, type SocialPlatform } from "./platforms";
-import { mayBeLive, pausesAccount, refusalKind } from "./refusal";
+import { countsAsRefusal, mayBeLive, pausesAccount, refusalKind, type RefusalDetail } from "./refusal";
+import { notePublished, noteRefusal } from "./streak";
 import { freshenArticleLinks } from "@/lib/publishing/live-address";
 
 async function withLiveLinks<T extends { id: string; websiteId: string; body: string; link: string | null }>(row: T, now: Date): Promise<T> {
@@ -83,9 +84,18 @@ async function fail(id: string, reason: string, now: Date) {
     .where(eq(socialSuggestions.id, id));
 }
 
+/** A refusal by the platform: the account is paused when it is about the account (refusal.ts), or is the third in a row nobody can read (streak.ts). */
+async function refused(id: string, websiteId: string, platform: string, reason: string, detail: RefusalDetail, now: Date) {
+  if (pausesAccount(refusalKind(reason, detail))) await pause(websiteId, platform, reason, now);
+  await fail(id, reason, now);
+  if (countsAsRefusal(reason, detail)) await noteRefusal(websiteId, platform, reason, now);
+}
+
 /**
- * Hands a scheduled post to bundle.social. "posting" means it was accepted
- * and checkPublished follows it; anything else is final.
+ * Hands a scheduled post to bundle.social. "posting" means it was handed over
+ * (or may have been) and checkPublished follows it; anything else is final.
+ * A post an earlier run left in "posting" is followed too, and never sent
+ * again: checkPublished looks it up by its reference key.
  */
 export async function publishSuggestion(id: string, now: Date = new Date()): Promise<PublishOutcome> {
   const [peek] = await db.select({ websiteId: socialSuggestions.websiteId }).from(socialSuggestions).where(eq(socialSuggestions.id, id));
@@ -95,6 +105,7 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
 
   const claimed = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(socialSuggestions).where(eq(socialSuggestions.id, id)).for("update");
+    if (row?.status === "posting") return { outcome: "posting" as const };
     if (!row || row.status !== "scheduled" || row.kind !== "post") return { outcome: "skipped" as const };
 
     const platform = row.platform as SocialPlatform;
@@ -167,6 +178,7 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
     await fail(id, "Choose your LinkedIn profile or page first", now);
     return "failed";
   }
+  let delivery: Delivery;
   try {
     const data: Record<string, unknown> =
       platform === "reddit"
@@ -187,24 +199,29 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
             : { text: row.body };
     const send = (payload: Record<string, unknown>) =>
       deliver(id, () => createPost({ teamId, type, data: payload, title: row.title ?? row.body.slice(0, 80), referenceKey: id, now }));
-    const delivery = platform === "linkedin" && row.imageUrl ? await withPicture(teamId, row.imageUrl, data, send) : await send(data);
-    if (delivery.kind === "unknown") {
-      // It may exist: checkPublished looks for it by its reference key. Never sent again, never called failed before that.
-      console.warn("[social] no answer about a post; it is looked up at the next check", { id, reason: delivery.reason });
-      return "posting";
-    }
-    if (delivery.kind === "refused") {
-      const { error } = delivery;
-      if (pausesAccount(refusalKind(error.message, { status: error.status, type: error.type }))) await pause(row.websiteId, platform, error.message, now);
-      await fail(id, error.message, now);
-      return "failed";
-    }
-    await db.update(socialSuggestions).set({ bundlePostId: delivery.post.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
-    return settle(id, row.websiteId, platform, delivery.post, now);
+    delivery = platform === "linkedin" && row.imageUrl ? await withPicture(teamId, row.imageUrl, data, send) : await send(data);
   } catch (error) {
     // Before it was handed over (its picture, the database): nothing the platform said.
     await fail(id, error instanceof Error ? error.message : String(error), now);
     return "failed";
+  }
+  if (delivery.kind === "refused") {
+    const { error } = delivery;
+    await refused(id, row.websiteId, platform, error.message, { status: error.status, type: error.type }, now);
+    return "failed";
+  }
+  if (delivery.kind === "unknown") {
+    // It may exist: checkPublished looks for it by its reference key. Never sent again, never called failed before that.
+    console.warn("[social] no answer about a post; it is looked up at the next check", { id, reason: delivery.reason });
+    return "posting";
+  }
+  // The platform has it: a fault from here on is never the post's failure. The next check finds it by its key.
+  try {
+    await db.update(socialSuggestions).set({ bundlePostId: delivery.post.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
+    return await settle(id, row.websiteId, platform, delivery.post, now);
+  } catch (error) {
+    console.error("[social] an accepted post was not saved; it is looked up at the next check", { id, error });
+    return "posting";
   }
 }
 
@@ -258,6 +275,7 @@ async function settle(id: string, websiteId: string, platform: SocialPlatform, p
       .update(socialSuggestions)
       .set({ status: "posted", postedAt: now, postedUrl: post.externalData?.[type]?.permalink ?? null, error: null, updatedAt: now })
       .where(eq(socialSuggestions.id, id));
+    await notePublished(websiteId, platform);
     return "posted";
   }
   if (post.status === "ERROR" || post.status === "DELETED") {
@@ -268,11 +286,33 @@ async function settle(id: string, websiteId: string, platform: SocialPlatform, p
       await fail(id, UNCONFIRMED, now);
       return "failed";
     }
-    if (pausesAccount(refusalKind(reason, { code: detail?.code }))) await pause(websiteId, platform, reason, now);
-    await fail(id, reason, now);
+    await refused(id, websiteId, platform, reason, { code: detail?.code, userFacing: detail?.userFacingMessage }, now);
     return "failed";
   }
   return "posting";
+}
+
+const LATE_MS = 60 * 60 * 1000;
+const LATE_DAYS = 7;
+
+/**
+ * Posts still on their way an hour after their job last looked (it follows one
+ * for a few minutes only): the daily job asks once more, so none says
+ * "publishing" for ever. Not the ones of more than a week ago.
+ */
+export async function latePosts(now: Date = new Date()): Promise<string[]> {
+  const rows = await db
+    .select({ id: socialSuggestions.id })
+    .from(socialSuggestions)
+    .where(
+      and(
+        eq(socialSuggestions.status, "posting"),
+        lt(socialSuggestions.updatedAt, new Date(now.getTime() - LATE_MS)),
+        gt(socialSuggestions.updatedAt, new Date(now.getTime() - LATE_DAYS * 24 * 60 * 60 * 1000)),
+      ),
+    )
+    .limit(100);
+  return rows.map((row) => row.id);
 }
 
 /**
