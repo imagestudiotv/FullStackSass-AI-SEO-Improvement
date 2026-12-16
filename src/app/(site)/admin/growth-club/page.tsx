@@ -14,6 +14,8 @@ import { ReportedFeedbackSection } from "./feedback-section";
 import { PaySections } from "./pay-sections";
 // The growth gap build: the weekly editorial award.
 import { AwardSection } from "./award-section";
+// The Network redesign: Business of the week.
+import { WeeklyPickSection } from "./weekly-section";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Growth Club" };
@@ -77,6 +79,7 @@ export default async function GrowthClubAdminPage() {
       </AdminSection>
       <PaySections />
       <AwardSection />
+      <WeeklyPickSection />
       <AdminSection title="Reported posts" description="Posts stay live when reported; remove one here (it can be restored).">
         {data.reportedPosts.length === 0 ? (
           <p className="text-sm text-muted-foreground">No reported posts.</p>

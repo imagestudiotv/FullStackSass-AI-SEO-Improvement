@@ -82,6 +82,9 @@ export type AdminAction =
   | "club.promotion_cancelled"
   | "club.promo_credits_granted"
   | "club.editorial_award_granted"
+  // "Business of the week" (Admin -> Growth Club, 16 Dec 2026).
+  | "club.weekly_business_chosen"
+  | "club.weekly_business_cleared"
   // Network wave 2 (engagement): comment moderation.
   | "club.comment_removed"
   | "club.comment_restored"

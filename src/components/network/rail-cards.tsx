@@ -4,7 +4,6 @@ import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import { rpLevel } from "@/lib/club/engage-rules";
 import { explorePath, profilePath } from "@/lib/club/links";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, LINK_BOOST_PATH, PROMOTE_PATH } from "@/lib/club/pay-config";
-import type { ClubCard } from "@/lib/club/profiles";
 import type { MemberRail } from "@/lib/club/rail-data";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
@@ -195,41 +194,6 @@ export function TrendingCard({ locale, copy, topics, trendingHref }: { locale: L
         </Link>
       ))}
     </div>
-  );
-}
-
-/** "Explore people & businesses" for visitors (design explorePeoplePanel): upvotes received on posts. */
-export function ExplorePeopleCard({ locale, copy, ranking }: { locale: Locale; copy: ShellCopy; ranking: ClubCard[] }) {
-  const rail = NETWORK_COPY[locale].rail;
-  if (ranking.length === 0) return null;
-  return (
-    <section className="panel rightcard explore-people-panel">
-      <div className="section-head">
-        <h3>{rail.exploreTitle}</h3>
-      </div>
-      <div className="mini-ranking-label">
-        <Icon name="users" className="sm" /> {rail.active}
-      </div>
-      <div className="mini-ranking-list">
-        {ranking.map((profile, index) => (
-          <div className="explore-mini-row" key={profile.id}>
-            <span className="mini-position">{index + 1}</span>
-            <Link className="mini-profile" href={profilePath(locale, profile.handle)}>
-              <Avatar name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} size="small" />
-              <span>{profile.businessName}</span>
-            </Link>
-            <span className="mini-votes" title={copy.rail.upvotesTitle}>
-              <Icon name="up" className="sm" /> {formatNumber(profile.upvotes, locale)}
-            </span>
-          </div>
-        ))}
-      </div>
-      <p className="muted small mini-explore-caption">{rail.caption}</p>
-      <Link className="btn primary full" href={explorePath(locale)}>
-        <Icon name="compass" />
-        {rail.cta}
-      </Link>
-    </section>
   );
 }
 

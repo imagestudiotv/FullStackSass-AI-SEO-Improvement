@@ -5,13 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { FeedPost } from "@/lib/club/feed";
 import type { NotificationView } from "@/lib/club/notifications";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 
 /**
  * Daniel's 12 Dec 2026 Network ticket as members see it: links in posts and
  * comments, the photo gallery, notification rows that are real links, the
  * own-comment upvote that explains itself, the crop editor and the visitor's
- * join card.
+ * left panels.
  */
 
 vi.mock("next/link", async () => {
@@ -32,7 +33,7 @@ import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
 import { PostText } from "./post-text";
 import { CropEditor } from "./profile-crop";
-import { JoinCard } from "./shell";
+import { GrowPanel, JoinPanel } from "./join-panel";
 
 const NOW = new Date("2026-12-12T12:00:00Z");
 const html = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(node);
@@ -148,16 +149,18 @@ describe("the crop editor", () => {
   });
 });
 
-describe("the visitor's join card", () => {
-  it("is the mockup's .rg-join in every language", () => {
+describe("the visitor's left panels (16 Dec 2026 design)", () => {
+  it("invite to a free business profile and to RepGet itself, in every language", () => {
     for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
-      const words = DEC12_NETWORK_COPY[locale].join;
-      const out = html(createElement(JoinCard, { copy: words, next: "/network" }));
-      expect(out).toContain('<section class="rg-join" aria-labelledby="rg-join-title">');
-      expect(out).toContain(words.title.replace(/'/g, "&#x27;"));
-      expect(out).toContain('href="/sign-up?source=network"');
-      expect(out).toContain("<strong>");
-      expect(out).toContain(words.signIn);
+      const words = DEC17_NETWORK_COPY[locale];
+      const escaped = (text: string) => text.replace(/'/g, "&#x27;");
+      const join = html(createElement(JoinPanel, { locale, signUpHref: "/sign-up?source=network" }));
+      for (const text of [words.join.eyebrow, words.join.title, words.join.body, ...words.join.benefits, words.join.cta, words.join.note]) expect(join).toContain(escaped(text));
+      expect(join).toContain(`repget.com/<strong>${words.join.handle}</strong>`);
+      expect(join).toContain('href="/sign-up?source=network"');
+      const grow = html(createElement(GrowPanel, { locale }));
+      for (const text of [words.grow.brand, words.grow.title, words.grow.body, words.grow.cta]) expect(grow).toContain(escaped(text));
+      expect(grow).toContain(`href="${locale === "en" ? "/" : `/${locale}`}"`);
     }
   });
 });

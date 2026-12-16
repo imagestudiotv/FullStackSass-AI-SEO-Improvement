@@ -5185,6 +5185,8 @@ export const clubProfiles = pgTable(
     /** The same for the logo (a square crop of the original). */
     logoSourceUrl: text("logo_source_url"),
     logoCrop: jsonb("logo_crop").$type<{ x: number; y: number; width: number; height: number }>(),
+    /** What the business is open to (0125): OPEN_TO_KEYS, lib/club/post-kinds.ts. Null: not said. */
+    openTo: jsonb("open_to").$type<string[]>(),
     ...timestamps,
   },
   (table) => [
@@ -5274,6 +5276,12 @@ export const clubPosts = pgTable(
     background: text("background"),
     /** When its author last edited it. */
     editedAt: timestamp("edited_at"),
+    /** What the post is (0125): "post" | "intro" | "opportunity" | "launch" | "growth" | "poll" (lib/club/post-kinds.ts). */
+    kind: text("kind").default("post").notNull(),
+    /** The headline of the kinds that have one (intro, opportunity, launch, growth). */
+    title: text("title"),
+    /** The kind's other fields: an introduction's openTo; a growth story's period, metrics, trend and source (lib/club/post-kinds.ts PostDetails). */
+    details: jsonb("details").$type<Record<string, unknown>>(),
     reportCount: integer("report_count").default(0).notNull(),
     reportedAt: timestamp("reported_at"),
     removedAt: timestamp("removed_at"),
@@ -5285,6 +5293,9 @@ export const clubPosts = pgTable(
     index("club_posts_created_idx").on(table.createdAt),
     index("club_posts_profile_created_idx").on(table.profileId, table.createdAt),
     index("club_posts_reported_idx").on(table.reportedAt).where(sql`${table.reportedAt} is not null`),
+    index("club_posts_kind_created_idx").on(table.kind, table.createdAt),
+    check("club_posts_kind_check", sql`${table.kind} in ('post', 'intro', 'opportunity', 'launch', 'growth', 'poll')`),
+    check("club_posts_title_length_check", sql`${table.title} is null or char_length(${table.title}) between 1 and 160`),
     check("club_posts_body_length_check", sql`char_length(${table.body}) between 0 and 3000`),
     check("club_posts_content_check", sql`char_length(${table.body}) > 0 or ${table.imageUrl} is not null or ${table.videoUrl} is not null`),
   ],
@@ -5321,9 +5332,12 @@ export const clubMessages = pgTable(
     readAt: timestamp("read_at"),
     reportedAt: timestamp("reported_at"),
     reportedBy: text("reported_by"),
+    /** The opportunity this message answers (0125). */
+    postId: uuid("post_id").references(() => clubPosts.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
+    index("club_messages_post_idx").on(table.postId).where(sql`${table.postId} is not null`),
     index("club_messages_recipient_created_idx").on(table.recipientProfileId, table.createdAt),
     index("club_messages_sender_created_idx").on(table.senderProfileId, table.createdAt),
     index("club_messages_reported_idx").on(table.reportedAt).where(sql`${table.reportedAt} is not null`),
@@ -5364,8 +5378,8 @@ export const clubReports = pgTable(
   },
   (table) => [
     uniqueIndex("club_reports_target_reporter_uidx").on(table.targetType, table.targetId, table.reporterUserId),
-    // "feedback": profile feedback (club-profile-tables.ts).
-    check("club_reports_target_type_check", sql`${table.targetType} in ('post', 'message', 'comment', 'feedback')`),
+    // "feedback": profile feedback (club-profile-tables.ts). "collection": a member's list of businesses (club-redesign-tables.ts).
+    check("club_reports_target_type_check", sql`${table.targetType} in ('post', 'message', 'comment', 'feedback', 'collection')`),
   ],
 );
 
@@ -5391,6 +5405,12 @@ export * from "./club-profile-tables";
 /* club_posts.image_url keeps the first one for older readers.                */
 /* ------------------------------------------------------------------------- */
 export * from "./club-post-images";
+
+/* ------------------------------------------------------------------------- */
+/* The Network redesign, 16 Dec 2026 ticket (0125): opportunities, business   */
+/* connections, Business of the week and collections.                         */
+/* ------------------------------------------------------------------------- */
+export * from "./club-redesign-tables";
 
 /* ------------------------------------------------------------------------- */
 /* Website improvement opportunities (12 Dec ticket, migration 0118;         */

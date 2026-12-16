@@ -26,8 +26,8 @@ import "./network-dec8.css";
  * event so each stays where the design puts it). For a member its head is
  * the account button (design .side-profile: avatar, verified mark, level
  * tag, chevron) opening the account popup, and the Network Pro panel sits
- * under the groups; for a visitor the "Network menu" heading, locked items
- * that open the join prompt, and the guest note.
+ * under the groups; for a visitor the "Network" heading, locked items that
+ * open the join prompt, and the line with the sign-up link.
  */
 
 const OPEN_EVENT = "rgn-menu-open";
@@ -42,6 +42,8 @@ export type MenuItem = {
   count?: number;
   /** A button that opens a shell modal instead of a page ("Search Network"). */
   action?: NetworkModal;
+  /** Its icon in the accent colour (Business Opportunities). */
+  accent?: boolean;
 };
 export type MenuGroup = { label: string; items: MenuItem[] };
 
@@ -216,10 +218,9 @@ function AccountButton({ member, copy, onNavigate }: { member: MenuMember; copy:
 
 export function NetworkMenu({
   title,
-  subtitle,
   groups,
   active,
-  note,
+  guest,
   footer,
   closeLabel,
   member,
@@ -227,12 +228,11 @@ export function NetworkMenu({
   proPanel,
 }: {
   title: string;
-  subtitle: string;
   groups: MenuGroup[];
   /** The lit item; without it, worked out from the address (the dashboard's Network layout). */
   active?: string;
-  /** The visitor's "Join for free to unlock..." line; none for a member. */
-  note: string | null;
+  /** The visitor's foot: "Unlock your personal tools." and the sign-up link; none for a member. */
+  guest: { line: string; join: string; href: string } | null;
   footer: string;
   closeLabel: string;
   /** The member's acting profile, shown at the top as in the design's member view. */
@@ -269,7 +269,6 @@ export function NetworkMenu({
             </span>
             <div>
               <b>{title}</b>
-              <small>{subtitle}</small>
             </div>
           </div>
         )}
@@ -294,7 +293,7 @@ export function NetworkMenu({
               ) : (
                 <Link
                   key={item.key}
-                  className={`navitem ${lit === item.key ? "active" : ""}`}
+                  className={`navitem ${item.accent ? "accent" : ""} ${lit === item.key ? "active" : ""}`.replace(/\s+/g, " ").trim()}
                   href={item.href}
                   aria-current={lit === item.key ? "page" : undefined}
                   onClick={(event) => {
@@ -319,10 +318,12 @@ export function NetworkMenu({
             )}
           </div>
         ))}
-        {note ? (
-          <div className="guest-side-note">
-            <Icon name="shield" className="sm" />
-            <span>{note}</span>
+        {guest ? (
+          <div className="n17-menu-guest">
+            <p>{guest.line}</p>
+            <a href={guest.href}>
+              {guest.join} <Icon name="arrow" className="sm" />
+            </a>
           </div>
         ) : (
           (proPanel ?? null)

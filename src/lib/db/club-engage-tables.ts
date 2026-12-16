@@ -46,6 +46,7 @@ export const clubRpEvents = pgTable(
     uniqueIndex("club_rp_events_profile_key_uidx").on(table.profileId, table.eventKey),
     index("club_rp_events_profile_created_idx").on(table.profileId, table.createdAt),
     index("club_rp_events_profile_kind_day_idx").on(table.profileId, table.kind, table.day),
+    index("club_rp_events_day_idx").on(table.day, table.profileId),
     // 'collaboration' and 'weekly': the growth gap build (drizzle/0111_network_gaps.sql).
     check("club_rp_events_kind_check", sql`${table.kind} in ('milestone', 'vote', 'helpful', 'referral', 'collaboration', 'weekly')`),
     check("club_rp_events_amount_check", sql`${table.amount} > 0`),
@@ -190,7 +191,7 @@ export const clubSaves = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
-    /** "post" | "profile". */
+    /** "post" | "profile" | "collection" (club-redesign-tables.ts). */
     targetType: text("target_type").notNull(),
     targetId: uuid("target_id").notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
@@ -198,7 +199,7 @@ export const clubSaves = pgTable(
   (table) => [
     uniqueIndex("club_saves_user_target_uidx").on(table.userId, table.targetType, table.targetId),
     index("club_saves_user_created_idx").on(table.userId, table.createdAt),
-    check("club_saves_target_type_check", sql`${table.targetType} in ('post', 'profile')`),
+    check("club_saves_target_type_check", sql`${table.targetType} in ('post', 'profile', 'collection')`),
   ],
 );
 
@@ -233,6 +234,8 @@ export const clubPolls = pgTable("club_polls", {
     .primaryKey()
     .references(() => clubPosts.id, { onDelete: "cascade" }),
   options: jsonb("options").$type<string[]>().notNull(),
+  /** When voting closes (0125); null: a poll from before, which stays open. */
+  endsAt: timestamp("ends_at"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
 });
 

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { FeedPost } from "@/lib/club/feed";
 import type { ClubCard, ClubProfilePage } from "@/lib/club/profiles";
 import type { ClubViewer } from "@/lib/club/viewer";
-import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 
@@ -80,7 +80,8 @@ vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => da
 vi.mock("@/lib/admin/guard", () => ({ isAdmin: async () => data.admin }));
 vi.mock("@/lib/admin/growth-club", () => ({}));
 // The shell's rail (network-shell.render.test.ts tests it with data); streamed in a Suspense boundary.
-vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null, explorePeopleRanking: async () => [] }));
+vi.mock("@/lib/club/rail-data", () => ({ safeMemberRail: async () => null }));
+vi.mock("@/lib/club/rankings", () => ({ NO_SIDE_BOXES: { discover: [], top: [] }, loadSideBoxes: async () => ({ discover: [], top: [] }) }));
 vi.mock("@/lib/club/profiles", () => ({
   isMissingClubSchema: () => false,
   miniRanking: async () => [],
@@ -196,11 +197,12 @@ describe("the feed", () => {
     data.posts = [1, 2, 3, 4, 5, 6].map((n) => post(n, n === 1 ? { linkUrl: "https://example.org/page" } : {}));
     data.ad = createElement("ins", { className: "adsbygoogle" });
     const html = await render(FeedPage({ locale: "en", search: {} }));
-    // The join card (Daniel, 12 Dec 2026: repget-network-sidebar-redesign-v3.html .rg-join).
-    expect(html).toContain('<section class="rg-join" aria-labelledby="rg-join-title">');
-    expect(html).toContain("Your business deserves to be discovered.");
-    expect(html).toContain('<a class="rg-join__cta" href="/sign-up?source=network">Create my free profile');
-    expect(html).toContain("Free. No subscription required.");
+    // The left panels (16 Dec 2026 design: .business-invite, .growth-invite).
+    expect(html).toContain('<section class="panel n17-invite" aria-labelledby="n17-invite-title">');
+    expect(html).toContain("Give your business a place to be found.");
+    expect(html).toContain('<a class="n17-cta" href="/sign-up?source=network"><span>Get my free business profile');
+    expect(html).toContain("Free to join. No subscription required.");
+    expect(html).toContain("Grow beyond the Network.");
     expect(html).not.toContain("registration-panel");
     // The visitor's phone bar: Feed, Explore, Join free, Search, Sign in.
     expect(html).toContain('<nav class="mobile-nav guest-mobile-nav"');
@@ -215,7 +217,7 @@ describe("the feed", () => {
     // The composer's four tools, the share menu, the views and the end of the feed.
     for (const word of ["Photo", "Video", "Post with background", "Poll", "Share", "You&#x27;re all caught up."]) expect(html).toContain(word);
     expect(html).toContain('href="/post/20000000-0000-4000-8000-000000000001#commentsSection"');
-    expect(html).toContain("Network menu");
+    expect(html).toContain("Community Feed");
     // A visitor's actions lead to sign-in and back.
     expect(html).toContain("/sign-in?source=network&amp;next=%2Fnetwork");
   });
@@ -252,7 +254,7 @@ describe("the feed", () => {
     expect(html).toContain('href="/network/messages"');
     expect(html).toContain("Nothing in this feed yet");
     expect(html).toContain('href="/network/explore"');
-    expect(html).not.toContain("rg-join");
+    expect(html).not.toContain("n17-invite");
     expect(html).not.toContain("guest-mobile-nav");
   });
 
@@ -285,8 +287,8 @@ describe("the feed", () => {
 
   it("is in the page's language", async () => {
     const html = await render(FeedPage({ locale: "it", search: {} }));
-    expect(html).toContain(DEC12_NETWORK_COPY.it.join.title);
-    expect(html).toContain(DEC12_NETWORK_COPY.it.join.cta);
+    expect(html).toContain(DEC17_NETWORK_COPY.it.join.title);
+    expect(html).toContain(DEC17_NETWORK_COPY.it.join.cta);
     expect(html).toContain('href="/it/network/explore"');
   });
 });
@@ -498,7 +500,7 @@ describe("a profile", () => {
     const html = await render(ProfilePage({ locale: "en", handle: "biz-3" }));
     expect(html).not.toContain("rgn-profile-join-mobile");
     // The one left is the computer's left column.
-    expect(html.match(/class="rg-join"/g)).toHaveLength(1);
+    expect(html.match(/class="panel n17-invite"/g)).toHaveLength(1);
     const bar = /<nav class="mobile-nav guest-mobile-nav"[\s\S]*?<\/nav>/.exec(html)?.[0] ?? "";
     expect(bar).toContain("Join free");
     expect(bar).toContain("/sign-up?source=network");

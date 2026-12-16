@@ -1,5 +1,7 @@
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 
+import { NETWORK_SCREENS, type NetworkScreen } from "./network-screens";
+
 /**
  * The design's member view (shell(): a signed-in member sees the Network's
  * feed, Explore, Trending, profiles and discussions inside the dashboard,
@@ -17,10 +19,16 @@ export type MemberViewRoute =
   | { kind: "feed"; locale: Locale }
   | { kind: "explore"; locale: Locale }
   | { kind: "trending"; locale: Locale }
+  | { kind: NetworkScreen; locale: Locale }
   | { kind: "profile"; locale: Locale; handle: string }
   | { kind: "post"; locale: Locale; id: string };
 
 const SEGMENT = /^[^/]+$/;
+
+/** The redesign's screens, each at /network/<name>. */
+function isScreen(name: string): name is NetworkScreen {
+  return Object.hasOwn(NETWORK_SCREENS, name);
+}
 
 /** Which public Network page an address is (with or without a language prefix), or null. */
 export function memberViewRoute(pathname: string): MemberViewRoute | null {
@@ -34,6 +42,8 @@ export function memberViewRoute(pathname: string): MemberViewRoute | null {
   if (path === "/network") return { kind: "feed", locale };
   if (path === "/network/explore") return { kind: "explore", locale };
   if (path === "/network/trending") return { kind: "trending", locale };
+  const screen = path.match(/^\/network\/([a-z]+)$/)?.[1];
+  if (screen && isScreen(screen)) return { kind: screen, locale };
   const profile = path.match(/^\/(?:@|network\/u\/)([^/]+)$/);
   if (profile && SEGMENT.test(profile[1])) return { kind: "profile", locale, handle: profile[1] };
   const post = path.match(/^\/post\/([^/]+)$/);
@@ -48,7 +58,8 @@ export function memberViewTarget(route: MemberViewRoute): string {
   if (route.kind === "explore") return `${base}/explore`;
   if (route.kind === "trending") return `${base}/trending`;
   if (route.kind === "profile") return `${base}/u/${route.handle}`;
-  return `${base}/post/${route.id}`;
+  if (route.kind === "post") return `${base}/post/${route.id}`;
+  return `${base}/${route.kind}`;
 }
 
 /** The internal route's segments back to the page (null: not one of ours). */
@@ -59,6 +70,7 @@ export function parseMemberView(lang: string, rest: string[] | undefined): Membe
   if (parts.length === 0) return { kind: "feed", locale };
   if (parts.length === 1 && parts[0] === "explore") return { kind: "explore", locale };
   if (parts.length === 1 && parts[0] === "trending") return { kind: "trending", locale };
+  if (parts.length === 1 && isScreen(parts[0])) return { kind: parts[0], locale };
   if (parts.length === 2 && parts[0] === "u") return { kind: "profile", locale, handle: decodeURIComponent(parts[1]) };
   if (parts.length === 2 && parts[0] === "post") return { kind: "post", locale, id: decodeURIComponent(parts[1]) };
   return null;
