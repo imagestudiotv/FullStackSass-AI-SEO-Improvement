@@ -47,12 +47,12 @@ async function setup(commissions: number) {
   const billing = fakeBilling();
   const stripe = fakePayouts();
   stripe.fund("eur", 1_000_000);
-  const on = (db: Database, form: "credits" | "cash") =>
+  const on = (db: Database, form: "credits" | "cash", keys: Record<string, string> = { STRIPE_SECRET_KEY: "sk_test_x" }) =>
     partnerTestDeps(db, {
       billing: billing.source,
       connect: stripe.gateway,
       payouts: stripe.gateway,
-      settings: settingsFromEnv({ STRIPE_SECRET_KEY: "sk_test_x", NEXT_PUBLIC_APP_URL: "https://repget.test", PARTNER_PAYOUT_FORM: form } as unknown as NodeJS.ProcessEnv),
+      settings: settingsFromEnv({ ...keys, NEXT_PUBLIC_APP_URL: "https://repget.test", PARTNER_PAYOUT_FORM: form } as unknown as NodeJS.ProcessEnv),
     });
   const credits = on(dbs[0], "credits");
   const partner = await seedPartner(dbs[0], { country: "IT" });
@@ -70,7 +70,7 @@ async function setup(commissions: number) {
     const invoice = billing.invoice({ customerId: await seedStripeCustomer(dbs[0], orgId), total: 9900, collections: [{ cash: 9900, paidAt: new Date(now.getTime() - 40 * DAY) }] });
     await processInvoice(credits.deps, invoice.invoiceId, "test");
   }
-  return { partner, workspace, stripe, credits, cash: dbs.slice(1).map((db) => on(db, "cash")), target: { partnerId: partner.partnerId, currency: "eur" } };
+  return { partner, workspace, stripe, credits, cash: dbs.slice(1).map((db) => on(db, "cash")), live: dbs.slice(1).map((db) => on(db, "cash", { STRIPE_SECRET_KEY: "sk_live_x", PARTNER_LIVE_PAYOUTS: "enabled" })), target: { partnerId: partner.partnerId, currency: "eur" } };
 }
 
 const settled = async (partnerId: string) =>
@@ -104,8 +104,9 @@ describe.skipIf(!available)("the switch to money under concurrency (real Postgre
     expect(rows.map((row) => row.amount).sort((a, b) => a - b)).toEqual([1, 31]);
 
     const [profile] = await dbs[0].select().from(partnerProfiles).where(eq(partnerProfiles.id, w.partner.partnerId));
-    await Promise.all(w.cash.map((cash) => sendCashNoticeBatch(cash.deps)));
-    expect(w.cash.flatMap((cash) => cash.mail).filter((mail) => mail.to === profile.contactEmail)).toHaveLength(1);
+    // The email goes out only where real money is paid.
+    await Promise.all(w.live.map((cash) => sendCashNoticeBatch(cash.deps)));
+    expect(w.live.flatMap((cash) => cash.mail).filter((mail) => mail.to === profile.contactEmail)).toHaveLength(1);
   });
 
   it("a change of country raced with the Stripe setup never leaves an account in another country than the partner's", async () => {
