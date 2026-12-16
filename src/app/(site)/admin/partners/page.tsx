@@ -208,7 +208,7 @@ export default async function AffiliateProgramPage() {
             ? "Every active partner has been told."
             : notice.allowed
               ? `${people} not told yet${notice.unpayable > 0 ? `, ${notice.unpayable} of them in a country no payout method covers` : ""}.`
-              : `${people} not told yet. It can be sent once payouts in money really run.`}
+              : `${people} not told yet. It can be sent once payouts in LIVE money really run.`}
         </p>
       </AdminSection>
 

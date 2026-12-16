@@ -47,6 +47,13 @@ describe("PayPal's answer to a payout request", () => {
   });
 });
 
+describe("the email saying that partners are paid in money", () => {
+  it("carries its key to the email provider", async () => {
+    await partnerMailer.sendCashNotice({ to: "p@example.test", name: "P", locale: "it", setup: "stripe", settingsUrl: "https://repget.test/x", idempotencyKey: "partner-cash-notice:p1" });
+    expect(vi.mocked(sendEmail).mock.lastCall![0]).toMatchObject({ to: "p@example.test", idempotencyKey: "partner-cash-notice:p1" });
+  });
+});
+
 describe("Stripe's answers", () => {
   it("say what a transfer became on the connected account", async () => {
     const retrieve = vi.fn(async () => ({ balance_transaction: { currency: "ron", net: 24600 } }));

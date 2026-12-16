@@ -74,7 +74,7 @@ export const partnerMailer: Mailer = {
       ].join(""),
     });
     const text = [greeting, "", ...lines, "", `${button}: ${input.settingsUrl}`].join("\n");
-    const result = await sendEmail({ to: input.to, subject: copy.subject, html, text });
+    const result = await sendEmail({ to: input.to, subject: copy.subject, html, text, idempotencyKey: input.idempotencyKey });
     return result.ok ? { ok: true } : { ok: false, error: result.error };
   },
   async sendPartnerNotice(input) {

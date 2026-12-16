@@ -11,12 +11,15 @@ import { payPalPayoutAvailability } from "./paypal-payouts";
  *
  * ONLY BY A PERSON. An administrator starts it, having seen how many it goes
  * to; nothing sends it by itself. Only while cash payouts really run
- * (payout-mode.ts), checked when asked and again before each batch, so
- * switching payouts off stops what is left.
+ * with LIVE money (a deployment with a Stripe test key pays nobody), checked
+ * when asked and again before each batch, so switching payouts off stops
+ * what is left.
  *
  * ONCE PER PARTNER. partner_profiles.cash_notice_sent_at is claimed before
  * the email is handed over and released if the mailer refused, so a job
- * repeated, two clicks, or a second start later never send it twice. A
+ * repeated, two clicks, or a second start later never send it twice. The
+ * email carries one key per partner: a retry after a lost answer is the same
+ * email to the provider, which does not deliver it again. A
  * partner approved after the switch reads the same in their welcome email,
  * which claims it too (review-application.ts sendWelcome).
  */
@@ -32,17 +35,29 @@ export function cashMethods(deps: PartnerDeps, partner: Pick<PartnerRecord, "cou
   return stripe && paypal ? "stripe_or_paypal" : stripe ? "stripe" : paypal ? "paypal" : "unavailable";
 }
 
+/** Why the email may not go out here, or null. It would only be true where real money is paid. */
+async function notAllowed(deps: PartnerDeps): Promise<"cash_not_running" | "cash_not_live" | null> {
+  if ((await payoutMode(deps)) !== "cash") return "cash_not_running";
+  return deps.settings.environment() === "live" ? null : "cash_not_live";
+}
+
+/** Whether being told "you are paid in money" here is the real thing (the welcome email asks too). */
+export async function cashNoticeAllowed(deps: PartnerDeps): Promise<boolean> {
+  return (await notAllowed(deps)) === null;
+}
+
 export type CashNoticePreview = { allowed: boolean; waiting: number; unpayable: number };
 
 /** What the button would do now: how many partners are still to be told, and how many of them we cannot pay yet. */
 export async function cashNoticePreview(deps: PartnerDeps): Promise<CashNoticePreview> {
-  const [mode, waiting] = await Promise.all([payoutMode(deps), deps.uow.repositories.partners.withoutCashNotice()]);
-  return { allowed: mode === "cash", waiting: waiting.length, unpayable: waiting.filter((partner) => cashMethods(deps, partner) === "unavailable").length };
+  const [allowed, waiting] = await Promise.all([cashNoticeAllowed(deps), deps.uow.repositories.partners.withoutCashNotice()]);
+  return { allowed, waiting: waiting.length, unpayable: waiting.filter((partner) => cashMethods(deps, partner) === "unavailable").length };
 }
 
 /** Records the administrator's request and the job that sends the emails. `expected`: the number they were shown. */
 export async function startCashNotice(deps: PartnerDeps, admin: AdminContext, expected: number, note: string | null = null): Promise<Result<{ partners: number }>> {
-  if ((await payoutMode(deps)) !== "cash") return fail("disabled", "cash_not_running");
+  const problem = await notAllowed(deps);
+  if (problem) return fail("disabled", problem);
   return deps.uow.transaction(async (repos) => {
     const waiting = await repos.partners.withoutCashNotice();
     if (waiting.length === 0) return fail("invalid", "nobody_to_tell");
@@ -76,7 +91,7 @@ async function noticeSetup(deps: PartnerDeps, partner: PartnerRecord): Promise<C
 
 /** One small batch. `sent + failed === 0`: nothing is left, or cash stopped running. */
 export async function sendCashNoticeBatch(deps: PartnerDeps, options: { exclude?: string[] } = {}): Promise<{ sent: number; failed: string[]; left: number; stopped: boolean }> {
-  if ((await payoutMode(deps)) !== "cash") return { sent: 0, failed: [], left: 0, stopped: true };
+  if (!(await cashNoticeAllowed(deps))) return { sent: 0, failed: [], left: 0, stopped: true };
   const repos = deps.uow.repositories;
   const skip = new Set(options.exclude ?? []);
   const waiting = (await repos.partners.withoutCashNotice()).filter((partner) => !skip.has(partner.id));
@@ -95,6 +110,7 @@ export async function sendCashNoticeBatch(deps: PartnerDeps, options: { exclude?
         locale: user?.locale ?? null,
         setup: await noticeSetup(deps, partner),
         settingsUrl: `${deps.settings.appUrl()}/partner/settings#payout-setup`,
+        idempotencyKey: `partner-cash-notice:${id}`,
       });
       ok = result.ok;
       if (!result.ok) console.error(`[partners] cash notice not sent to partner ${id}: ${result.error ?? "unknown"}`);

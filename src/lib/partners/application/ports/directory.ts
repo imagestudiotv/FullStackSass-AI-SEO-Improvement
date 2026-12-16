@@ -84,6 +84,8 @@ export interface Mailer {
     locale: string | null;
     setup: "ready" | "stripe" | "paypal" | "stripe_or_paypal" | "unavailable";
     settingsUrl: string;
+    /** One per partner: a repeated request is the same email to the provider. */
+    idempotencyKey: string;
   }): Promise<{ ok: boolean; error?: string }>;
   /** `button`: the link's label, "Open the partner portal" unless given. */
   sendPartnerNotice(input: { to: string; name: string; subject: string; lines: string[]; portalUrl: string; button?: string }): Promise<{ ok: boolean; error?: string }>;

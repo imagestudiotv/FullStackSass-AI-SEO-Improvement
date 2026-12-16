@@ -15,7 +15,7 @@ import { fail, ok, type Result } from "../contracts/results";
 import type { PartnerRecord } from "../ports/repositories";
 import { applicationNoticeId } from "./application-notices";
 import type { PartnerDeps } from "./deps";
-import { cashMethods } from "./cash-notice";
+import { cashMethods, cashNoticeAllowed } from "./cash-notice";
 import { payoutMode } from "./payout-mode";
 
 /**
@@ -304,6 +304,6 @@ export async function sendWelcome(deps: PartnerDeps, partnerId: string): Promise
     throw new Error(`Welcome email not sent: ${sent.error ?? "unknown"}`);
   }
   // It already told them how they are paid in money: the one notice about the switch (cash-notice.ts) is not for them.
-  if (payout !== "credits" && payout !== "soon") await repos.partners.claimCashNotice(partnerId, deps.clock.now());
+  if (payout !== "credits" && payout !== "soon" && (await cashNoticeAllowed(deps))) await repos.partners.claimCashNotice(partnerId, deps.clock.now());
   return ok("sent");
 }

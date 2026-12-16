@@ -147,7 +147,7 @@ describe.each([...LOCALES])("/partners in %s", (locale) => {
 
   it("the email is in this language, names only the methods that can pay, and leads to the form", async () => {
     for (const setup of ["ready", "stripe", "paypal", "stripe_or_paypal", "unavailable"] as const) {
-      await partnerMailer.sendCashNotice({ to: "p@example.test", name: "Ann <b>", locale, setup, settingsUrl: "https://repget.test/partner/settings#payout-setup" });
+      await partnerMailer.sendCashNotice({ to: "p@example.test", name: "Ann <b>", locale, setup, settingsUrl: "https://repget.test/partner/settings#payout-setup", idempotencyKey: "k" });
       const sent = state.sent.at(-1)!;
       expect(sent.subject).toBe(PARTNER_CASH_COPY[locale].email.subject);
       expect(sent.text).toContain(PARTNER_CASH_COPY[locale].email.setup[setup]);
@@ -161,7 +161,7 @@ describe.each([...LOCALES])("/partners in %s", (locale) => {
 });
 
 it("an unknown or missing language gets the email in English", async () => {
-  await partnerMailer.sendCashNotice({ to: "p@example.test", name: "Ann", locale: null, setup: "ready", settingsUrl: "https://repget.test/x" });
+  await partnerMailer.sendCashNotice({ to: "p@example.test", name: "Ann", locale: null, setup: "ready", settingsUrl: "https://repget.test/x", idempotencyKey: "k" });
   expect(state.sent.at(-1)!.subject).toBe(PARTNER_CASH_COPY.en.email.subject);
 });
 
