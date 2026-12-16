@@ -33,6 +33,7 @@ import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
 import { articleAllowanceKey, articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
 import { backlinkRequests, placements, publicationDispatches, publishLogs } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
+import { carriedLinks, restoreCarriedLinks, settleCarriedLinks } from "@/lib/backlinks/rewrite-links";
 import { placeAutomaticLinkV2 } from "@/lib/backlinks/v2/exchange";
 import { backlinkExchangeOnSql } from "@/lib/backlinks/exchange-switch";
 import {
@@ -313,7 +314,7 @@ export const generateArticle = inngest.createFunction(
        * team's own placements are not "pending" - they are written into the
        * draft by an administrator (lib/backlinks/managed.ts).
        */
-      const [pending] = await db
+      const [waiting] = await db
         .select({
           placementId: placements.id,
           targetUrl: backlinkRequests.targetUrl,
@@ -330,6 +331,15 @@ export const generateArticle = inngest.createFunction(
           ),
         )
         .limit(1);
+
+      /*
+        A rewrite keeps the partner links its article already carries
+        (lib/backlinks/rewrite-links.ts): the writer is asked for the one in
+        the text, and a new one waits for the next article.
+      */
+      const carried = await carriedLinks(articleId);
+      const kept = carried.find((link) => link.inText) ?? null;
+      const pending = kept ? null : waiting;
 
       await db
         .update(articles)
@@ -405,9 +415,11 @@ export const generateArticle = inngest.createFunction(
           socialLinks: Array.isArray(voice?.socialLinks)
             ? (voice.socialLinks as { platform: string; url: string }[])
             : [],
-          backlink: pending
-            ? { url: pending.targetUrl, anchor: pending.anchor }
-            : null,
+          backlink: kept
+            ? { url: kept.url, anchor: kept.anchor }
+            : pending
+              ? { url: pending.targetUrl, anchor: pending.anchor }
+              : null,
 
           /*
             Article settings, read straight off the website row. These are
@@ -440,8 +452,11 @@ export const generateArticle = inngest.createFunction(
         /** "library": pictures from the site's own media library, not made (lib/sites/pictures.ts). */
         pictureSource: site.pictureSource === "library" ? ("library" as const) : ("generate" as const),
         placementId: pending?.placementId ?? null,
+        carriedLinks: carried,
       };
     });
+    // A run that built its brief before this existed has none.
+    const carried = brief.carriedLinks ?? [];
 
     /*
       Every paid call below pays through this, within the reservations the run
@@ -1135,7 +1150,7 @@ export const generateArticle = inngest.createFunction(
           .where(eq(websites.id, brief.websiteId))
           .limit(1);
         html = site
-          ? stripUnverifiedLinks(structured, site, brief.brief.backlink?.url, brief.brief.socialLinks.map((link) => link.url))
+          ? stripUnverifiedLinks(structured, site, brief.brief.backlink?.url, [...brief.brief.socialLinks, ...carried].map((link) => link.url))
           : structured;
         linked = [];
         logger.warn(
@@ -1229,6 +1244,34 @@ export const generateArticle = inngest.createFunction(
         linkedHtml.html = partner.html;
         partnerLinkPlaced = true;
         logger.info({ step: "place-partner-link", articleId, websiteId: brief.websiteId, placementId }, "Partner link placed by backlink matching v2");
+      }
+    }
+
+    /*
+      A rewrite whose new text left out a partner link the article carried
+      gets it back here, after every link pass, like the step above
+      (lib/backlinks/rewrite-links.ts). A failure leaves the text as it is.
+    */
+    if (carried.some((link) => link.inText)) {
+      const restored = await step.run("keep-partner-links", async () => {
+        try {
+          return await restoreCarriedLinks({ html: linkedHtml.html, links: carried, hostWebsiteId: brief.websiteId });
+        } catch (error) {
+          logger.warn(
+            { step: "keep-partner-links", articleId, websiteId: brief.websiteId, reason: error instanceof Error ? error.message : "unknown" },
+            "The article's partner links could not be checked after the rewrite",
+          );
+          return null;
+        }
+      });
+      if (restored) {
+        linkedHtml.html = restored.html;
+        if (restored.restored + restored.missing > 0) {
+          logger.info(
+            { step: "keep-partner-links", articleId, websiteId: brief.websiteId, restored: restored.restored, missing: restored.missing },
+            "Partner links the rewrite left out were put back",
+          );
+        }
       }
     }
 
@@ -1470,6 +1513,17 @@ export const generateArticle = inngest.createFunction(
               placementId: brief.placementId,
             },
             "Backlink written into the draft - charged only once it is seen live",
+          );
+        }
+      }
+
+      // The links the article carried before this rewrite: their words now, or waiting for the next article again.
+      if (carried.some((link) => link.placementId)) {
+        const waitingAgain = await settleCarriedLinks(articleId, linkedHtml.html);
+        if (waitingAgain > 0) {
+          logger.warn(
+            { step: "save-article", articleId, websiteId: brief.websiteId, placements: waitingAgain },
+            "Partner link missing from the rewrite - it waits for the next article",
           );
         }
       }
