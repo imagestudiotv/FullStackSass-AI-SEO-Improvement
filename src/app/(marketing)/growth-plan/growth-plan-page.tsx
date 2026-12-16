@@ -47,6 +47,7 @@ export function GrowthPlanPageContent({
   searchParams,
   offers = [],
   freeCounter = null,
+  freeFlow = false,
   account = null,
 }: {
   locale: Locale;
@@ -54,6 +55,8 @@ export function GrowthPlanPageContent({
   offers?: GrowthPlanOffer[];
   /** The Free plan's launch counter (getFreePlanCounter); null when it could not be read. */
   freeCounter?: FreePlanCounter | null;
+  /** The Free 3-article flow is on (freeFlowEnabled): Free is three articles in all. */
+  freeFlow?: boolean;
   /** Who is signed in (page.tsx reads the session), or null. */
   account?: SignedInAccount | null;
 }) {
@@ -62,7 +65,7 @@ export function GrowthPlanPageContent({
 
   const signUp = localePath(locale, "/sign-up");
   const onboarding = localePath(locale, "/onboarding/website");
-  const freeCard = freePlanDisplay(locale, freeCounter);
+  const freeCard = freePlanDisplay(locale, freeCounter, freeFlow);
   const free = freeOption(freeCard);
   const messages = getMessages(locale).app;
   const one = (key: string) => {

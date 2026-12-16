@@ -1,8 +1,9 @@
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
 import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { freePlanCopy, type FreePlanCopy } from "@/lib/i18n/free-plan";
-import type { FlowHold } from "@/lib/plans/free-flow";
+import { FREE_FLOW_MAX_ARTICLES, type FlowHold } from "@/lib/plans/free-flow";
 import { TRIAL_DAYS } from "@/lib/plans/features";
 
 /**
@@ -111,11 +112,20 @@ export function freePlanCounter(taken: number, cap: number): FreePlanCounter {
   };
 }
 
-/** The values the copy's `{placeholders}` are filled with. */
-export function freePlanValues(locale: Locale = "en") {
+/**
+ * The articles Free gives: so many a month, or - while the Admin switch
+ * "Free 3-article flow" is on (freeFlowEnabled, passed as `flow`) - three in
+ * all. Every page that names the figure takes it from here.
+ */
+export function freeArticles(flow = false): number {
+  return flow ? FREE_FLOW_MAX_ARTICLES : FREE_PLAN.articlesPerMonth;
+}
+
+/** The values the copy's `{placeholders}` are filled with. `flow`: the Free 3-article flow is on. */
+export function freePlanValues(locale: Locale = "en", flow = false) {
   const number = (n: number) => n.toLocaleString(locale === "en" ? "en-IE" : locale);
   return {
-    articles: FREE_PLAN.articlesPerMonth,
+    articles: freeArticles(flow),
     posts: FREE_PLAN.socialPostsPerMonth,
     terms: number(FREE_PLAN.searchTerms),
     copilot: FREE_PLAN.copilotPerDay,
@@ -217,11 +227,16 @@ export type FreePlanDisplay = {
   /** Set when the cap is reached: the line under the counter. */
   fullNote: string | null;
   limits: typeof FREE_PLAN;
+  /** The articles as a figure and, with the Free 3-article flow on, its caption ("in total"); null: a month's, as before. */
+  articles: { count: number; caption: string | null };
 };
 
-export function freePlanDisplay(locale: Locale = "en", counter: FreePlanCounter | null = null): FreePlanDisplay {
+/** `flow`: the Admin switch "Free 3-article flow" is on (freeFlowEnabled), so the card says three articles in all. */
+export function freePlanDisplay(locale: Locale = "en", counter: FreePlanCounter | null = null, flow = false): FreePlanDisplay {
   const t = freePlanCopy(locale).card;
-  const values = freePlanValues(locale);
+  const values = freePlanValues(locale, flow);
+  // The card's first line is its articles (FreePlanCopy.card.features, in the card's order).
+  const features = flow ? [DEC16_FREE_FLOW[locale].cardArticles, ...t.features.slice(1)] : t.features;
   const full = counter?.full ?? false;
   const fill = (text: string) => format(text, { ...values, taken: counter?.taken ?? 0, cap: counter?.cap ?? FREE_PLAN_DEFAULT_CAP });
   return {
@@ -238,7 +253,7 @@ export function freePlanDisplay(locale: Locale = "en", counter: FreePlanCounter 
     ctaLabel: full ? fill(t.fullCta) : t.ctaLabel,
     ctaHref: freePlanHref(full),
     includedLabel: t.includedLabel,
-    features: t.features.map(fill),
+    features: features.map(fill),
     locked: t.locked.map(fill),
     more: t.more,
     counter: counter
@@ -246,5 +261,6 @@ export function freePlanDisplay(locale: Locale = "en", counter: FreePlanCounter 
       : null,
     fullNote: full ? fill(t.fullNote) : null,
     limits: FREE_PLAN,
+    articles: { count: freeArticles(flow), caption: flow ? DEC16_FREE_FLOW[locale].homeArticles : null },
   };
 }

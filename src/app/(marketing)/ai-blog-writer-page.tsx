@@ -23,6 +23,7 @@ import { formatPrice, type PlanRow } from "@/lib/billing-shared";
 import { planDisplayPrice } from "@/lib/billing/display-prices";
 import { aiBlogWriterCopy, type AiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
 import { localePath, type Locale } from "@/lib/i18n/config";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { format } from "@/lib/i18n/format";
 import {
   AI_BLOG_WRITER_SAMPLE,
@@ -33,7 +34,7 @@ import {
   type SampleBlock,
 } from "@/lib/marketing/ai-blog-writer-sample";
 import { CASE_STUDY_PATH } from "@/lib/marketing/case-study-image-studio";
-import { FREE_PLAN, isRetiredFromSale } from "@/lib/plans/free-plan";
+import { freeArticles, isRetiredFromSale } from "@/lib/plans/free-plan";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
 
 import { SectionHeading } from "./home-sections";
@@ -100,17 +101,21 @@ export function languageList(locale: Locale): string {
 }
 
 /** The questions with their holes filled: the languages, and the articles each plan includes. */
-export function faqItems(t: AiBlogWriterCopy, locale: Locale, paid: TeaserPlan[]): { question: string; answer: string }[] {
+export function faqItems(t: AiBlogWriterCopy, locale: Locale, paid: TeaserPlan[], freeFlow = false): { question: string; answer: string }[] {
   const number = (n: number) => n.toLocaleString(locale === "en" ? "en-IE" : locale);
   const list = new Intl.ListFormat(locale, { style: "long", type: "conjunction" }).format(
     paid.map((plan) => format(t.faq.paidItem, { n: number(plan.articles), name: plan.name })),
   );
   const values = {
     languages: languageList(locale),
-    free: number(FREE_PLAN.articlesPerMonth),
+    free: number(freeArticles(freeFlow)),
     paid: paid.length > 0 ? format(t.faq.paid, { list }) : "",
   };
-  return t.faq.items.map((item) => ({ question: item.question, answer: format(item.answer, values) }));
+  // The one answer that names Free's articles: three in all while the Free 3-article flow is on, not so many a month.
+  return t.faq.items.map((item) => ({
+    question: item.question,
+    answer: format(freeFlow && item.answer.includes("{free}") ? DEC16_FREE_FLOW[locale].writerAnswer : item.answer, values),
+  }));
 }
 
 const VALUE_ICONS: LucideIcon[] = [FileText, Sparkles, ListChecks];
@@ -124,11 +129,22 @@ const TOOL_ICONS: LucideIcon[] = [Link2, Radar, Share2, HeartPulse];
  */
 const TOOL_PATHS = ["/backlinks", "/rank-on-chatgpt", "/features#social", "/audit"];
 
-export function AiBlogWriterPageContent({ locale = "en", plans, offer }: { locale?: Locale; plans: PlanRow[]; offer: boolean }) {
+export function AiBlogWriterPageContent({
+  locale = "en",
+  plans,
+  offer,
+  freeFlow = false,
+}: {
+  locale?: Locale;
+  plans: PlanRow[];
+  offer: boolean;
+  /** The Free 3-article flow is on (freeFlowEnabled): Free is three articles in all. */
+  freeFlow?: boolean;
+}) {
   const t = aiBlogWriterCopy(locale);
   const href = (path: string) => localePath(locale, path);
   const paid = teaserPlans(plans, offer);
-  const faq = faqItems(t, locale, paid);
+  const faq = faqItems(t, locale, paid, freeFlow);
   const faqSchema = {
     "@context": "https://schema.org",
     "@type": "FAQPage",
@@ -346,7 +362,7 @@ export function AiBlogWriterPageContent({ locale = "en", plans, offer }: { local
                 <strong className="text-3xl font-semibold tracking-tight">{formatPrice(0, "eur")}</strong>{" "}
                 <span className="text-sm text-muted-foreground">{t.pricing.perMonth}</span>
               </p>
-              <p className="mt-3 text-sm">{format(t.pricing.articles, { n: FREE_PLAN.articlesPerMonth })}</p>
+              <p className="mt-3 text-sm">{format(freeFlow ? DEC16_FREE_FLOW[locale].writerArticles : t.pricing.articles, { n: freeArticles(freeFlow) })}</p>
               <p className="mt-1 text-sm text-muted-foreground">{t.pricing.freeNote}</p>
             </li>
             {paid.map((plan) => (

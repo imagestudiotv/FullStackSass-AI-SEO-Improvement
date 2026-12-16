@@ -9,6 +9,7 @@ import { setFreeFlowEnabled } from "@/lib/admin/free-plan";
 import {
   FREE_FLOW_MAX_ARTICLES,
   FREE_FLOW_PLANNED_TOPICS,
+  LOCKED_BELL_DAILY_DAYS,
   LOCKED_EMAIL_EVERY,
   LOCKED_EMAIL_FAST_DAYS,
   LOCKED_EMAIL_STOP_DAYS,
@@ -68,9 +69,14 @@ export function FreeFlowSwitch({ enabled, updatedBy, updatedAt }: { enabled: boo
           Live check every 3 hours for a waiting article (first 3 days), then daily to day 30: feeds, the blog index and the home page&apos;s newest links.
         </li>
         <li>
-          While an article waits: emails and bell on days {WAITING_REMINDER_DAYS.join(", ")} (essential). After the {FREE_FLOW_MAX_ARTICLES}rd article: a daily
-          bell, and an unlock email every {LOCKED_EMAIL_EVERY} days for {LOCKED_EMAIL_FAST_DAYS} days, then weekly to day {LOCKED_EMAIL_STOP_DAYS} (tips). Emails
-          still need the lifecycle switch (Admin → Emails).
+          While an article waits: emails and bell on days {WAITING_REMINDER_DAYS.join(", ")} (essential), counted from the team&apos;s approval. After the{" "}
+          {FREE_FLOW_MAX_ARTICLES}rd article: a bell a day for {LOCKED_BELL_DAILY_DAYS} days with another topic each day, then weekly, and an unlock email every{" "}
+          {LOCKED_EMAIL_EVERY} days for {LOCKED_EMAIL_FAST_DAYS} days, then weekly; both stop on day {LOCKED_EMAIL_STOP_DAYS}. At most one of these emails per website
+          and day. Emails still need the lifecycle switch (Admin → Emails).
+        </li>
+        <li>
+          For websites already on Free the days count from the moment the switch is turned on. The homepage, /pricing, /ai-blog-writer, /growth-plan, the
+          onboarding and Billing say &quot;{FREE_FLOW_MAX_ARTICLES} articles in total&quot; from then, and go back when it is turned off.
         </li>
         <li>Also turns on the new Planned Articles page (Free and paid) and the &quot;Unlock the full power&quot; button for Free users. Trial and paid plans keep their pace.</li>
       </ul>
