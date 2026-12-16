@@ -52,6 +52,23 @@ export function isOpportunityCategory(value: unknown): value is OpportunityCateg
   return typeof value === "string" && (OPPORTUNITY_CATEGORIES as readonly string[]).includes(value);
 }
 
+/** The category buttons the page always shows after "For You" (design #space-list); another category gets its button once somebody has published in it. */
+export const OPPORTUNITY_CHIPS: readonly OpportunityCategory[] = ["services", "affiliates", "backlink_exchange", "media_exposure", "hiring"];
+
+/** The categories that answer what a business says it is open to ("For You"). */
+const OPEN_TO_CATEGORIES: Record<OpenToKey, readonly OpportunityCategory[]> = {
+  new_clients: ["services", "new_clients"],
+  partnerships: ["partnerships", "business_acquisitions"],
+  collaborations: ["collaborations", "media_exposure"],
+  affiliates: ["affiliates"],
+  networking: ["founder_connections"],
+};
+
+export function matchingCategories(openTo: unknown): OpportunityCategory[] {
+  const wanted = new Set(cleanOpenTo(openTo).flatMap((key) => OPEN_TO_CATEGORIES[key]));
+  return OPPORTUNITY_CATEGORIES.filter((category) => wanted.has(category));
+}
+
 /** The card's drawn design (design .opp-editorial themes). */
 export const OPPORTUNITY_THEMES = ["signature", "affiliate", "service", "link", "media", "hiring"] as const;
 export type OpportunityTheme = (typeof OPPORTUNITY_THEMES)[number];
@@ -67,6 +84,13 @@ const THEME_OF: Partial<Record<OpportunityCategory, OpportunityTheme>> = {
 /** "Automatic design": the category decides. */
 export function opportunityTheme(category: OpportunityCategory): OpportunityTheme {
   return THEME_OF[category] ?? "signature";
+}
+
+/** A stored opportunity as the card reads it; null when the row is missing or not one. */
+export function readOpportunity(value: unknown): OpportunityView | null {
+  const raw = (value ?? null) as { category?: unknown; location?: unknown; theme?: unknown; status?: unknown } | null;
+  if (!raw || !isOpportunityCategory(raw.category)) return null;
+  return { category: raw.category, location: raw.location ? line(raw.location, LOCATION_MAX) : null, theme: readTheme(raw.theme), status: raw.status === "closed" ? "closed" : "open" };
 }
 
 export function readTheme(value: unknown): OpportunityTheme {

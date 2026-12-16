@@ -3,7 +3,7 @@ import "server-only";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubHiddenPosts, clubPolls, clubPollVotes, clubPostImages, clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
+import { clubHiddenPosts, clubOpportunities, clubPolls, clubPollVotes, clubPostImages, clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { POSTS_PER_DAY } from "./config";
@@ -12,6 +12,7 @@ import { textPieces } from "./linkify";
 import { listedProfileSql } from "./listing";
 import { canActAs } from "./ownership";
 import { deletePostFiles } from "./post-files";
+import { isPostKind, readOpportunity, type OpportunityView, type PostKind } from "./post-kinds";
 import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
 import { utcDay } from "./upvotes";
 
@@ -28,6 +29,8 @@ const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt));
 const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
 /** A post's photos in order (club_post_images, 0117), as JSON: [] for none or a post from before the list. */
 const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
+/** An opportunity's facts (club_opportunities, 0125), as JSON: null for any other post. */
+const opportunityJson = sql<unknown>`(select json_build_object('category', o.category, 'location', o.location, 'theme', o.theme, 'status', o.status) from ${clubOpportunities} o where o.post_id = "club_posts"."id")`;
 
 export type FeedSort = "recommended" | "latest";
 
@@ -46,6 +49,13 @@ export type FeedPost = {
   editedAt?: Date | null;
   /** Its photos in order (12 Dec 2026); a post from before has only imageUrl. */
   images?: PostImage[];
+  /** What it is (0125, lib/club/post-kinds.ts); "post" when left out. */
+  kind?: PostKind;
+  /** The headline of an introduction, an opportunity, a launch or a growth story. */
+  title?: string | null;
+  /** An introduction's and a growth story's other fields, read by readIntroDetails / readGrowthDetails. */
+  details?: unknown;
+  opportunity?: OpportunityView | null;
 };
 
 /** The columns a FeedPost is read from (feed, saved posts, sponsored posts), with toFeedPost. */
@@ -59,6 +69,10 @@ export const feedPostColumns = {
   background: clubPosts.background,
   editedAt: clubPosts.editedAt,
   images: imagesJson,
+  kind: clubPosts.kind,
+  title: clubPosts.title,
+  details: clubPosts.details,
+  opportunity: opportunityJson,
   createdAt: clubPosts.createdAt,
   upvotes: upvoteCount,
   authorId: clubProfiles.id,
@@ -78,6 +92,10 @@ type FeedPostRow = {
   background: string | null;
   editedAt: Date | null;
   images?: unknown;
+  kind?: string | null;
+  title?: string | null;
+  details?: unknown;
+  opportunity?: unknown;
   createdAt: Date;
   upvotes: number;
   authorId: string;
@@ -98,6 +116,10 @@ export function toFeedPost(row: FeedPostRow): FeedPost {
     background: row.background,
     editedAt: row.editedAt,
     images: postImagesOf(row.images, row.imageUrl),
+    kind: isPostKind(row.kind) ? row.kind : "post",
+    title: row.title ?? null,
+    details: row.details ?? null,
+    opportunity: readOpportunity(typeof row.opportunity === "string" ? safeJson(row.opportunity) : row.opportunity),
     createdAt: row.createdAt,
     upvotes: Number(row.upvotes),
     author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, team: row.blogProfileId !== null },
@@ -132,7 +154,7 @@ export async function postImageUrls(postId: string, executor: Executor = db): Pr
 }
 
 /** Writes a post's photo list (positions 0..n-1), replacing any before. */
-async function savePostImages(postId: string, images: PostImage[], executor: Executor): Promise<void> {
+export async function savePostImages(postId: string, images: PostImage[], executor: Executor): Promise<void> {
   await executor.delete(clubPostImages).where(eq(clubPostImages.postId, postId));
   if (images.length === 0) return;
   await executor.insert(clubPostImages).values(
@@ -150,10 +172,11 @@ export function hashtagsOf(text: string): string[] {
  * age (a post's score halves roughly every day); "latest" is newest first.
  * `topic` keeps posts carrying that hashtag; `profileId` one author's;
  * `hiddenFor` leaves out the posts that member hid ("Hide from feed");
- * `offset` skips the ones already shown (the feed's infinite scroll).
+ * `offset` skips the ones already shown (the feed's infinite scroll);
+ * `kind` keeps one kind of post (the feed's filters) - of opportunities, the open ones.
  */
 export async function listFeed(
-  options: { sort: FeedSort; limit: number; topic?: string | null; profileId?: string | null; hiddenFor?: string | null; offset?: number },
+  options: { sort: FeedSort; limit: number; topic?: string | null; profileId?: string | null; hiddenFor?: string | null; offset?: number; kind?: PostKind | null },
   executor: Executor = db,
 ): Promise<FeedPost[]> {
   const conditions: (SQL | undefined)[] = [live, eq(clubProfiles.visibility, "visible")];
@@ -163,6 +186,8 @@ export async function listFeed(
   if (options.hiddenFor) {
     conditions.push(sql`not exists (select 1 from ${clubHiddenPosts} h where h.post_id = "club_posts"."id" and h.user_id = ${options.hiddenFor})`);
   }
+  if (options.kind) conditions.push(eq(clubPosts.kind, options.kind));
+  if (options.kind === "opportunity") conditions.push(sql`exists (select 1 from ${clubOpportunities} o where o.post_id = "club_posts"."id" and o.status = 'open')`);
   const topic = String(options.topic ?? "").trim().replace(/^#/, "");
   if (topic) conditions.push(sql`${clubPosts.body} ~* ${`(^|[^[:alnum:]_])#${topic.replace(/[^\p{L}\p{N}_-]/gu, "")}([^[:alnum:]_-]|$)`}`);
   const order =
@@ -215,6 +240,23 @@ export async function trendingTopics(limit = 5, executor: Executor = db, now: Da
   return [...counts.values()].sort((a, b) => b.posts - a.posts || a.topic.localeCompare(b.topic)).slice(0, limit);
 }
 
+/** Whether `userId` may publish as this profile now: null, or why not. */
+export async function publishProblem(userId: string, profileId: string, executor: Executor = db): Promise<"no_profile" | "hidden" | null> {
+  if (!(await canActAs(userId, profileId, executor))) return "no_profile";
+  const [profile] = await executor.select({ visibility: clubProfiles.visibility }).from(clubProfiles).where(eq(clubProfiles.id, profileId)).limit(1);
+  if (!profile) return "no_profile";
+  return profile.visibility === "visible" ? null : "hidden";
+}
+
+/** Whether the profile has published its POSTS_PER_DAY today (UTC), posts of every kind together. */
+export async function dailyLimitReached(profileId: string, now: Date, executor: Executor = db): Promise<boolean> {
+  const [today] = await executor
+    .select({ n: sql<number>`count(*)::int` })
+    .from(clubPosts)
+    .where(and(eq(clubPosts.profileId, profileId), gte(clubPosts.createdAt, new Date(`${utcDay(now)}T00:00:00Z`))));
+  return Number(today?.n ?? 0) >= POSTS_PER_DAY;
+}
+
 export type PostError = "no_profile" | "hidden" | "link" | "rate" | ContentError;
 
 /**
@@ -224,13 +266,11 @@ export type PostError = "no_profile" | "hidden" | "link" | "rate" | ContentError
  * address is one of ours, uploaded for this profile.
  */
 export async function createPost(
-  input: { userId: string; profileId: string; body: string; linkUrl?: string | null; now?: Date } & Omit<PostContentInput, "body">,
+  input: { userId: string; profileId: string; body: string; linkUrl?: string | null; kind?: "post" | "poll"; now?: Date } & Omit<PostContentInput, "body">,
   executor: Executor = db,
 ): Promise<{ ok: true; id: string } | { ok: false; error: PostError }> {
-  if (!(await canActAs(input.userId, input.profileId, executor))) return { ok: false, error: "no_profile" };
-  const [profile] = await executor.select({ visibility: clubProfiles.visibility }).from(clubProfiles).where(eq(clubProfiles.id, input.profileId)).limit(1);
-  if (!profile) return { ok: false, error: "no_profile" };
-  if (profile.visibility !== "visible") return { ok: false, error: "hidden" };
+  const problem = await publishProblem(input.userId, input.profileId, executor);
+  if (problem) return { ok: false, error: problem };
   const checked = checkPostContent(input);
   if (!checked.ok) return checked;
   const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
@@ -238,14 +278,10 @@ export async function createPost(
   const linkUrl = rawLink ? profileWebsiteUrl(rawLink) : null;
   if (rawLink && !linkUrl) return { ok: false, error: "link" };
   const now = input.now ?? new Date();
-  const [today] = await executor
-    .select({ n: sql<number>`count(*)::int` })
-    .from(clubPosts)
-    .where(and(eq(clubPosts.profileId, input.profileId), gte(clubPosts.createdAt, new Date(`${utcDay(now)}T00:00:00Z`))));
-  if (Number(today?.n ?? 0) >= POSTS_PER_DAY) return { ok: false, error: "rate" };
+  if (await dailyLimitReached(input.profileId, now, executor)) return { ok: false, error: "rate" };
   const [row] = await executor
     .insert(clubPosts)
-    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, background, createdAt: now })
+    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, background, kind: input.kind ?? "post", createdAt: now })
     .returning({ id: clubPosts.id });
   if (input.images) await savePostImages(row.id, images, executor);
   return { ok: true, id: row.id };
@@ -256,14 +292,15 @@ export type EditError = "not_found" | "poll_locked" | "options" | ContentError;
 /**
  * The author edits a live post (design "Edit post"): its text, photo, video
  * or background, and a poll's question and options - but never a poll once
- * someone has voted. Its link is kept. edited_at records the change.
+ * someone has voted. Its link is kept. edited_at records the change. The
+ * kinds with fields of their own are edited in kind-posts.ts.
  */
 export async function updatePost(
   input: { userId: string; postId: string; poll?: { options: string[] } | null; now?: Date } & PostContentInput,
   executor: Executor = db,
 ): Promise<{ ok: true } | { ok: false; error: EditError }> {
-  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
-  if (!post || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl, kind: clubPosts.kind }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
+  if (!post || (post.kind !== "post" && post.kind !== "poll") || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
   const now = input.now ?? new Date();
   const [poll] = await executor.select({ postId: clubPolls.postId }).from(clubPolls).where(eq(clubPolls.postId, post.id)).limit(1);
   if (poll) {
@@ -367,6 +404,9 @@ export async function upvotedPosts(userId: string, postIds: string[], executor: 
   return new Set(rows.map((row) => row.postId));
 }
 
+/** What an administrator reads of a post: its headline, when it has one, over its text. */
+const wholeText = sql<string>`concat_ws(E'\n', ${clubPosts.title}, ${clubPosts.body})`;
+
 export type PostReport = { reason: string | null; context: string | null; createdAt: Date };
 
 /**
@@ -379,7 +419,7 @@ export async function listReportedPosts(limit = 100, executor: Executor = db) {
   const posts = await executor
     .select({
       id: clubPosts.id,
-      body: clubPosts.body,
+      body: wholeText,
       linkUrl: clubPosts.linkUrl,
       reportCount: clubPosts.reportCount,
       reportedAt: clubPosts.reportedAt,
@@ -410,7 +450,7 @@ export async function listRecentPostsAdmin(limit = 50, executor: Executor = db) 
   return executor
     .select({
       id: clubPosts.id,
-      body: clubPosts.body,
+      body: wholeText,
       createdAt: clubPosts.createdAt,
       removedAt: clubPosts.removedAt,
       handle: clubProfiles.handle,

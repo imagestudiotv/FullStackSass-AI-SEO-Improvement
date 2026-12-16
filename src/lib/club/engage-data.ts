@@ -6,7 +6,9 @@ import { db } from "@/lib/db";
 import { clubComments, clubFollows, clubPosts, clubPostUpvotes, clubProfiles, clubProfileStats, clubReferrals, clubRpEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import { connectionMarks } from "./business-connections";
 import { listComments, type CommentView } from "./comments";
+import type { ConnectionMark } from "./connection-rules";
 import { countFeedbackReceived } from "./feedback";
 import { profileComplete, type ProfileStats } from "./engage-rules";
 import { unreadNotificationCount } from "./notifications";
@@ -110,12 +112,14 @@ export type PostExtras = {
   saved: Set<string>;
   /** Impressions of all time (lib/club/post-stats.ts); absent before the feed gap build. */
   views?: Map<string, number>;
+  /** How the viewer's business stands to the authors of introductions (their card's Connect, 16 Dec 2026), by profile id. */
+  connections?: Map<string, ConnectionMark>;
 };
 
 export const NO_EXTRAS: PostExtras = { comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set(), views: new Map() };
 
 /** `commentsPerPost`: the discussion page lists more than a feed card counts. */
-export async function postExtras(posts: { id: string; author: { id: string } }[], viewer: ClubViewer, options: { commentsPerPost?: number } = {}): Promise<PostExtras> {
+export async function postExtras(posts: { id: string; kind?: string; author: { id: string } }[], viewer: ClubViewer, options: { commentsPerPost?: number } = {}): Promise<PostExtras> {
   if (posts.length === 0) return NO_EXTRAS;
   return tolerant(async () => {
     const postIds = posts.map((post) => post.id);
@@ -128,7 +132,9 @@ export async function postExtras(posts: { id: string; author: { id: string } }[]
     const authors = [...posts.map((post) => post.author.id), ...[...comments.values()].flat().map((comment) => comment.author.id)];
     // Views are read on their own: before the feed's tables exist the rest still shows.
     const views = await tolerant(() => postImpressions(postIds), new Map<string, number>());
-    return { comments, polls, rp: await rpTotals(authors), saved, views };
+    const introduced = [...new Set(posts.filter((post) => post.kind === "intro").map((post) => post.author.id))];
+    const connections = viewer.acting && introduced.length ? await tolerant(() => connectionMarks(viewer.acting!.id, introduced), new Map<string, ConnectionMark>()) : undefined;
+    return { comments, polls, rp: await rpTotals(authors), saved, views, connections };
   }, NO_EXTRAS);
 }
 
