@@ -52,7 +52,7 @@ Daniel's ticket of 21 Nov (mockups `repget-social-content-with-video-editor.html
 
 1. At most 3 videos a day on each platform (`MAX_POSTS_PER_DAY`); more wait for the next good hour.
 2. Every idea is different: earlier titles are passed to the model and repeats are dropped.
-3. A platform that refuses a video pauses that account until the customer resumes it on Settings (the same rule as social media).
+3. A platform that refuses the account (its login, permissions, a suspension, spam) pauses that account until the customer resumes it on Settings; a refusal of the video itself fails only that video, and the other platforms still get it (`lib/social/refusal.ts`, the same rule as social media; 2026-12-16).
 4. Music: three free tracks from Mixkit (Stock Music Free License: commercial use in videos and on social media, no credit needed; not CDs, DVDs, games or broadcast) in `public/video-music`, trimmed to 75 s at -16 LUFS, listed in `lib/video/music.ts`. Pixabay's tracks cannot be downloaded outside its website.
 
 ## Accounts

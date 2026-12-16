@@ -6,6 +6,7 @@ import { refundSpend } from "@/lib/credits/spend";
 import { db } from "@/lib/db";
 import { videoIdeas, videoMedia, websites } from "@/lib/db/schema";
 import { activeProvider, generateArticleImage, generateOpenAiImage } from "@/lib/images/generate";
+import { readSocialFormatSwitches } from "@/lib/social/format-switches";
 import { track } from "@/lib/usage";
 import { coverFrame } from "@/remotion/cover";
 import { productionParts, productionTimeline } from "@/remotion/production";
@@ -68,6 +69,7 @@ import { aiClipKind, clipSoundOf, isClipSound, musicPlays, musicVolume } from ".
 import { ideaTrack, musicTrack, musicUrl } from "./music";
 import { remuxNoMusic, renderReelLocally, renderSlides, type CoverRequest } from "./render";
 import { autoPublishTime, releaseScheduleSlot } from "./schedule";
+import { chosenFor } from "./setting-marks";
 import { readVideoSettings, websiteBrand } from "./settings";
 import { deleteVideoFiles, sharedFileUrl, storeVideoFile } from "./storage";
 import { stableHash } from "./strategy/creative";
@@ -811,8 +813,16 @@ export async function finishMaking(
   if (idea.status === "deleted") return discard();
   if (idea.status !== "making") return { autoAt: null };
   const settings = await readVideoSettings(idea.websiteId);
+  /*
+    Slides go out by themselves only to the networks ticked for slides
+    (2026-12-16, setting-marks.ts chosenFor). With none, they wait in Your
+    videos with the reason instead of taking a slot they would lose.
+  */
+  const slidesV2 = formatOf(idea) === "carousel" && (await readSocialFormatSwitches()).formatsV2;
+  const platforms = chosenFor(formatOf(idea), settings, slidesV2);
+  const nowhere = slidesV2 && platforms.length === 0 && settings.publishMode === "auto";
   // Manual and draft keep it in Your videos; auto takes a slot within the posting frequency, unless a review is owed.
-  const autoAt = await autoPublishTime(idea, settings, now);
+  const autoAt = nowhere ? null : await autoPublishTime(idea, settings, now);
   // The files' storage, estimated (kept FILE_DAYS after posting, fetched by the platforms).
   await recordCost(id, { kind: "storage", provider: "supabase", usd: storageEstimate(formatOf(idea)), basis: "estimated", note: "files and transfer at list price" }, "storage");
   const [finished] = await db
@@ -824,9 +834,9 @@ export async function finishMaking(
       // A reel's cover still (a carousel's cover is its first slide); a remake replaces the old one.
       coverUrl: files.coverUrl ?? null,
       ...(files.altVideoUrl ? { altVideoUrl: files.altVideoUrl } : {}),
-      platforms: autoAt ? settings.platforms : idea.platforms,
+      platforms: autoAt ? platforms : idea.platforms,
       scheduledFor: autoAt,
-      error: null,
+      error: nowhere ? (settings.platforms.includes("tiktok") ? "slides_no_tiktok" : "slides_no_network") : null,
       updatedAt: now,
     })
     .where(and(eq(videoIdeas.id, id), eq(videoIdeas.status, "making")))

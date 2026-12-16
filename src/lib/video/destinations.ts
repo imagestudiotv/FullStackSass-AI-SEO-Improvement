@@ -123,6 +123,10 @@ export const DESTINATION_CODES = [
   "native_audio_file",
   /** 2026-12-12: a platform only the Admin switch social_formats_v2 offers (Threads, Bluesky), chosen while it was on. */
   "not_available",
+  /** 2026-12-16: a set of slides going out by itself to a network not ticked for slides (setting-marks.ts chosenFor). */
+  "not_chosen",
+  /** 2026-12-16: cut off before the network answered: it may be there, so look before publishing again. */
+  "unconfirmed",
 ] as const;
 export type DestinationCode = (typeof DESTINATION_CODES)[number];
 
@@ -155,6 +159,7 @@ export function readDestinations(raw: unknown): Partial<Record<VideoPlatform, De
       url: typeof item.url === "string" ? item.url : null,
       error: typeof item.error === "string" ? item.error : null,
       attempts: Number.isFinite(Number(item.attempts)) ? Math.max(0, Math.floor(Number(item.attempts))) : 0,
+      ...(typeof item.ref === "string" && item.ref ? { ref: item.ref } : {}),
       ...(item.manual === true ? { manual: true } : {}),
     };
   }
@@ -171,26 +176,32 @@ export function postedPlatforms(destinations: Partial<Record<VideoPlatform, Dest
 /**
  * A caption cut to a platform's limit without breaking a word or a hashtag:
  * the text first, then as many whole hashtags (from the end of the caption)
- * as still fit. X counts 280 characters, hashtags included.
+ * as still fit. X counts 280 characters, hashtags included. `length`: how the
+ * platform counts (captionLength); characters otherwise.
  */
-export function fitCaption(caption: string, max: number): string {
+export function fitCaption(caption: string, max: number, length: (value: string) => number = (value) => [...value].length): string {
   const text = caption.replace(/[ \t]+/g, " ").trim();
-  if ([...text].length <= max) return text;
+  if (length(text) <= max) return text;
   const words = text.split(/\s+/);
   const tags = words.filter((word) => /^#[\p{L}\p{N}_]+$/u.test(word));
   const body = words.filter((word) => !tags.includes(word)).join(" ");
-  const length = (value: string) => [...value].length;
   let out = body;
   if (length(out) > max) {
     // Cut at the last whole word that fits, with an ellipsis.
-    const room = max - 1;
+    const room = max - length("…");
     let cut = "";
     for (const word of out.split(" ")) {
       const next = cut ? `${cut} ${word}` : word;
       if (length(next) > room) break;
       cut = next;
     }
-    out = `${(cut || [...out].slice(0, room).join("")).replace(/[\s,.;:!?-]+$/u, "")}…`;
+    if (!cut) {
+      for (const char of out) {
+        if (length(cut + char) > room) break;
+        cut += char;
+      }
+    }
+    out = `${cut.replace(/[\s,.;:!?-]+$/u, "")}…`;
     return out;
   }
   for (const tag of tags) {
@@ -200,3 +211,31 @@ export function fitCaption(caption: string, max: number): string {
   }
   return out;
 }
+
+/** The characters X counts as one; every other (emoji, Chinese, Japanese) counts as two (SOURCES.twitter: "weighted characters"). */
+const X_SINGLE = [
+  [0, 4351],
+  [8192, 8205],
+  [8208, 8223],
+  [8242, 8247],
+] as const;
+
+/**
+ * A caption's length as the platform counts it, so that what fits here is
+ * not refused there (2026-12-16): X counts an emoji or a Chinese character as
+ * two, Threads an emoji by its UTF-8 bytes; the others are held to the
+ * longest way of counting (UTF-16 units).
+ */
+export function captionLength(platform: VideoPlatform, text: string): number {
+  if (platform === "x") {
+    return [...text].reduce((sum, char) => sum + (X_SINGLE.some(([from, to]) => char.codePointAt(0)! >= from && char.codePointAt(0)! <= to) ? 1 : 2), 0);
+  }
+  if (platform === "threads") {
+    return [...text].reduce((sum, char) => sum + (char.length > 1 || /\p{Extended_Pictographic}/u.test(char) ? new TextEncoder().encode(char).length : 1), 0);
+  }
+  return text.length;
+}
+
+/** A caption as it is sent to a platform: within its limit, counted its way. */
+export const captionFor = (platform: VideoPlatform, caption: string): string =>
+  fitCaption(caption, VIDEO_PLATFORM_SPECS[platform].captionMax, (value) => captionLength(platform, value));
