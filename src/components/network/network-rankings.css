@@ -1,0 +1,75 @@
+/*
+ * Business Rankings (16 Dec 2026 design, #rankings .rk-*): the head with the
+ * period, the tabs, the dark podium, the leaderboard and the join button.
+ * Loaded by rankings-page.tsx after network-dec17.css, whose tokens it uses.
+ */
+.rgn.rgn .rk-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.rgn.rgn .rk-head h1{font-size:30px;line-height:1.15;letter-spacing:-1.3px;margin:0}
+.rgn.rgn .rk-head p{margin:4px 0;color:var(--muted)}
+.rgn.rgn .rk-period{flex:none;border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;min-height:40px}
+.rgn.rgn span.rk-period{display:inline-flex;align-items:center}
+.rgn.rgn .rk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.rgn.rgn .rk-tabs a{border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
+.rgn.rgn .rk-tabs a:hover{border-color:var(--muted)}
+.rgn.rgn .rk-tabs a[aria-current]{background:var(--n17-strong);border-color:var(--n17-strong);color:var(--n17-on-strong)}
+
+.rgn.rgn .rk-hero{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 0%,#493021 0%,#191b21 53%,#121419 100%);color:#fff;border-radius:15px;padding:25px 22px 0}
+:root.dark .rgn.rgn .rk-hero{box-shadow:inset 0 0 0 1px #ffffff1a}
+.rgn.rgn .rk-kicker{font-size:10px;letter-spacing:2px;color:#ffb47c;font-weight:750;text-transform:uppercase}
+.rgn.rgn .rk-hero h2{font-size:29px;line-height:1.2;letter-spacing:-1px;margin:5px 0;color:#fff}
+.rgn.rgn .rk-hero>p{color:#c4c5cb;margin:0}
+.rgn.rgn .rk-podium{list-style:none;padding:0;margin:24px 0 0;display:grid;grid-template-columns:1fr 1.15fr 1fr;gap:10px;align-items:end;text-align:center}
+.rgn.rgn .rk-podium li{min-width:0}
+/* Read 1, 2, 3; drawn 2, 1, 3. With two, the first is still the higher step; one stands alone in the middle. */
+.rgn.rgn .rk-second{order:1}
+.rgn.rgn .rk-first{order:2}
+.rgn.rgn .rk-third{order:3}
+.rgn.rgn .rk-podium.two{grid-template-columns:1fr 1.15fr;max-width:420px;margin-left:auto;margin-right:auto}
+.rgn.rgn .rk-podium.one{grid-template-columns:minmax(0,220px);justify-content:center}
+.rgn.rgn .rk-person{display:block;color:#fff;min-width:0}
+.rgn.rgn .rk-person .avatar{width:58px;height:58px;border-radius:15px;border:2px solid #fff;margin:0 auto;font-size:19px}
+.rgn.rgn .rk-first .avatar{width:76px;height:76px;border-color:#ffb47c;font-size:24px}
+.rgn.rgn .rk-person strong{display:block;margin:7px 0 0;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
+.rgn.rgn .rk-person:hover strong{text-decoration:underline}
+.rgn.rgn .rk-person small{display:block;color:#c6c7ce;font-size:12px;font-variant-numeric:tabular-nums}
+.rgn.rgn .rk-step{display:block;background:linear-gradient(145deg,#34353d,#23252c);border:1px solid #ffffff20;border-bottom:0;border-radius:10px 10px 0 0;margin-top:12px;padding:12px;font-size:30px;line-height:1.2;font-weight:750;color:#d4d7df}
+.rgn.rgn .rk-first .rk-step{background:linear-gradient(145deg,#6b442b,#30251f);color:#ffc18c;height:85px}
+.rgn.rgn .rk-second .rk-step{height:62px}
+.rgn.rgn .rk-third .rk-step{height:45px;padding-block:4px;color:#d9a482}
+.rgn.rgn .rk-person:focus-visible{outline:2px solid #ffb47c;outline-offset:-2px;border-radius:10px}
+
+.rgn.rgn .rk-list{margin-top:14px;padding:18px}
+.rgn.rgn .rk-list h3{margin:0 0 4px;font-size:16px}
+.rgn.rgn .rk-rule{font-size:12px;line-height:1.5;color:var(--muted);margin:0 0 12px}
+.rgn.rgn .rk-list ol{list-style:none;margin:0;padding:0}
+.rgn.rgn .rk-row{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--n17-line);color:inherit}
+.rgn.rgn .rk-row:hover{background:var(--n17-lit)}
+.rgn.rgn .rk-row>strong{flex:none;min-width:20px;font-variant-numeric:tabular-nums}
+.rgn.rgn .rk-row .avatar{width:42px;height:42px;border-radius:9px;flex:none}
+.rgn.rgn .rk-name{flex:1;min-width:0}
+.rgn.rgn .rk-name strong,.rgn.rgn .rk-name small{display:block;overflow-wrap:anywhere}
+.rgn.rgn .rk-name small{color:var(--muted)}
+.rgn.rgn .rk-points{flex:none;font-weight:750;font-variant-numeric:tabular-nums}
+.rgn.rgn .rk-btn{flex:none;border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;white-space:nowrap}
+.rgn.rgn .rk-more{display:flex;justify-content:center;margin-top:12px}
+.rgn.rgn .rk-join{text-align:center;margin:20px 0}
+.rgn.rgn .rk-join .btn{padding:13px 22px}
+
+@media(max-width:600px){
+.rgn.rgn .rk-head{flex-wrap:wrap}
+.rgn.rgn .rk-head h1{font-size:24px}
+.rgn.rgn .rk-hero{padding:18px 10px 0}
+.rgn.rgn .rk-hero h2{font-size:23px}
+.rgn.rgn .rk-podium{gap:5px}
+.rgn.rgn .rk-person strong{font-size:12px}
+.rgn.rgn .rk-person small{font-size:10px}
+/* The points stand under the business, so neither covers the other. */
+.rgn.rgn .rk-row{display:grid;grid-template-columns:auto 42px minmax(0,1fr) auto;column-gap:9px;row-gap:2px}
+.rgn.rgn .rk-row>strong,.rgn.rgn .rk-row .avatar,.rgn.rgn .rk-btn{grid-row:1/span 2}
+.rgn.rgn .rk-row>strong{grid-column:1}
+.rgn.rgn .rk-row .avatar{grid-column:2}
+.rgn.rgn .rk-name{grid-column:3;grid-row:1}
+.rgn.rgn .rk-points{grid-column:3;grid-row:2;font-size:12px}
+.rgn.rgn .rk-btn{grid-column:4;padding:6px 8px;font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){.rgn.rgn .rk-tabs a{transition:none}}
