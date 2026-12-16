@@ -329,6 +329,14 @@ const LEGACY_SLIDE_PLATFORMS = ["instagram", "tiktok", "facebook"] as const;
 /** Slides from 2026-12-12 (Daniel: "remove TikTok"), in the order the window shows them. */
 const SLIDE_PLATFORMS_V2 = ["instagram", "facebook", "linkedin", "threads", "x", "bluesky", "youtube"] as const;
 
+/**
+ * The networks that take slides only since the switch (2026-12-16): offered
+ * in the window and in the settings, and used automatically once the customer
+ * ticks them for slides - never because they were ticked for videos
+ * (lib/video/setting-marks.ts chosenFor).
+ */
+export const TICKED_SLIDE_PLATFORMS = ["linkedin", "threads", "x", "bluesky", "youtube"] as const;
+
 /** The platforms a set of slides is offered for. */
 export function slidePlatforms(formatsV2: boolean): readonly CapabilityPlatform[] {
   return formatsV2 ? SLIDE_PLATFORMS_V2 : LEGACY_SLIDE_PLATFORMS;
@@ -379,6 +387,18 @@ export function splitSlides<T>(platform: CapabilityPlatform, slides: readonly T[
   }
   return { first, replies: [], manual: [...rest, ...over] };
 }
+
+/**
+ * The largest picture a slide is sent as (lib/video/slide-pictures.ts), from
+ * SOURCES.limits: Facebook 4 MB, LinkedIn and X 5 MB, Instagram and Threads
+ * 8 MB, and no wider than Threads' 1440 px - one set for them all. Bluesky takes
+ * about 1 MB a picture (errors.md: "BSKY:400 ... 1 Mb max"), so it has its own.
+ * A little under each limit, as they are counted in more than one way.
+ */
+export const PICTURE_LIMITS = {
+  shared: { maxBytes: 3_800_000, maxWidth: 1440 },
+  bluesky: { maxBytes: 950_000, maxWidth: 1440 },
+} as const;
 
 /* ------------------------------------------------------------- slideshow */
 

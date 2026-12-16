@@ -20,7 +20,7 @@ import { COVER_FALLBACK_SECONDS, coverSeconds } from "@/remotion/cover";
 import { DeleteDialog, SelectBar, SelectBox, useDeletion, type Deletion } from "./delete-videos";
 import { downloadUrl, type FormatFilter } from "./logic";
 import { reelFrames } from "./preview";
-import { DestinationChips, EmptyState, errorText, type IdeaView, type OpenPublish, selectClass, type Run, type T, type VideoAccountView } from "./shared";
+import { DestinationChips, EmptyState, errorText, isPostingNote, noteText, type IdeaView, type OpenPublish, selectClass, type Run, type T, type VideoAccountView } from "./shared";
 
 /** A made video's length, as its render works it out (voice, scenes and closing card), in seconds. */
 const reelSeconds = (idea: IdeaView) => Math.round(reelFrames(idea.props) / REEL.fps);
@@ -180,6 +180,7 @@ function MadeCard(props: ListProps & { idea: IdeaView; connected: VideoAccountVi
           </p>
         ) : null}
         <DestinationChips destinations={idea.destinations} postedUrls={idea.postedUrls} t={t} />
+        {isPostingNote(idea.error) ? <p className="text-xs text-amber-700 dark:text-amber-400">{noteText(t, idea.error, props.locale)}</p> : null}
 
         <div className="mt-auto grid grid-cols-2 gap-2">
           <Button variant="outline" size="sm" disabled={!files} onClick={() => setDialog("preview")}>

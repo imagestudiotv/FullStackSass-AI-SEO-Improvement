@@ -19,6 +19,8 @@ export type AccountView = {
   inWarmup: boolean;
   /** Automatic posting is paused. Why is never sent to the browser (lib/social/pause.ts): administrators read it in Admin. */
   paused: boolean;
+  /** Paused after three refusals in a row nobody could read: the customer is asked to check the account (lib/social/streak.ts). */
+  check?: boolean;
   target: string | null;
 };
 
@@ -42,6 +44,8 @@ export type SuggestionView = {
   postedAt: string | null;
   postedUrl: string | null;
   error: string | null;
+  /** RepGet already tried to publish it and was refused: only by hand now (lib/social/actions.ts publishPinNow). */
+  tried?: boolean;
   createdAt: string;
 };
 
@@ -53,7 +57,7 @@ export type SuggestionView = {
 export type Stage = "suggested" | "draft" | "scheduled" | "publishing" | "failed" | "published";
 
 /** Our own reasons a post did not go out, which the customer can do something about. */
-const OWN_ERRORS = ["not_enough_credits", "free_posts_used"];
+const OWN_ERRORS = ["not_enough_credits", "free_posts_used", "unconfirmed"];
 
 /**
  * A suggestion's status as its customer sees it (Daniel, 2026-11-24: "I think

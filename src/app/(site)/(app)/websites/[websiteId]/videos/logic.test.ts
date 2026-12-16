@@ -116,6 +116,8 @@ describe("the publishing window", () => {
     expect(Object.fromEntries(pin.searchParams)).toEqual({ url: "https://example.com/blog/light", media: "https://files.example/cover.jpg", description: "Light - Soft light sells" });
     // A carousel without a cover starts from its first slide.
     expect(new URL(openPlatformUrl("pinterest", { coverUrl: null, slideUrls: ["https://files.example/s1.png"] }, { title: null, caption: "x" }, true)).searchParams.get("media")).toBe("https://files.example/s1.png");
+    // A video: Pinterest's normal page, where the video itself is uploaded - the builder would save its cover as a Pin (2026-12-16).
+    expect(openPlatformUrl("pinterest", { ...idea, videoUrl: "https://files.example/v.mp4" }, { title: "Light", caption: "Soft light sells" }, true)).toBe(PLATFORM_POST_URLS.pinterest);
     expect(openPlatformUrl("instagram", { coverUrl: "https://files.example/cover.jpg", slideUrls: [] }, { title: null, caption: "x" }, true)).toBe(PLATFORM_POST_URLS.instagram);
   });
 
@@ -239,6 +241,7 @@ describe("settings form", () => {
       defaultCta: "Book a call",
       publishMode: "draft",
       platforms: ["instagram", "linkedin"],
+      slidePlatforms: ["threads", "youtube"],
       frequency: "2_day",
       voice: "nova",
       captions: false,
@@ -253,6 +256,7 @@ describe("settings form", () => {
     expect(settingsProblems({ ...DEFAULT_SETTINGS, formats: [] }, profile)).toContain("no_format");
     expect(settingsProblems({ ...DEFAULT_SETTINGS, defaultCta: "x".repeat(151) }, profile)).toContain("cta_too_long");
     expect(settingsProblems({ ...DEFAULT_SETTINGS, goal: "fame" as never }, profile)).toContain("bad_value");
+    expect(settingsProblems({ ...DEFAULT_SETTINGS, slidePlatforms: ["tiktok"] }, profile)).toContain("bad_value");
     expect(settingsProblems(DEFAULT_SETTINGS, profile)).toEqual([]);
   });
 });

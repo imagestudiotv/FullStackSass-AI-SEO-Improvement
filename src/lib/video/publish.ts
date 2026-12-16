@@ -6,11 +6,14 @@ import { db } from "@/lib/db";
 import { articles, socialAccounts, socialTeams, videoIdeas, websites } from "@/lib/db/schema";
 import { liveArticleUrl } from "@/lib/publishing/live-address";
 import { inWarmup } from "@/lib/social/accounts";
-import { CAPABILITIES, pinAltText, splitSlides, SWITCHES_OFF, videoPlatformOffered, type SocialFormatSwitches } from "@/lib/social/capabilities";
+import { CAPABILITIES, pinAltText, splitSlides, SWITCHES_OFF, takesSlides, videoPlatformOffered, type SocialFormatSwitches } from "@/lib/social/capabilities";
 import { readSocialFormatSwitches } from "@/lib/social/format-switches";
-import { BundleError, createMultiPost, getPost, isBundleConfigured, tiktokPostSettings, uploadFromUrl, uploadMediaFromUrl, type BundlePost } from "@/lib/social/bundle";
+import { createMultiPost, findPostByReference, getPost, isBundleConfigured, tiktokPostSettings, uploadFromUrl, uploadMediaFromUrl, type BundlePost } from "@/lib/social/bundle";
+import { deliver, type Delivery } from "@/lib/social/deliver";
+import { countsAsRefusal, mayBeLive, pausesAccount, refusalKind } from "@/lib/social/refusal";
+import { notePublished, noteRefusal } from "@/lib/social/streak";
 
-import { compatibility, emptyDestination, fitCaption, postedPlatforms, readDestinations, type DestinationCode } from "./destinations";
+import { captionFor, compatibility, emptyDestination, postedPlatforms, readDestinations, type DestinationCode } from "./destinations";
 import {
   isVideoFormat,
   isVideoPlatform,
@@ -26,6 +29,9 @@ import { plainText } from "./editorial-images";
 import { makeNoMusicVersion } from "./make";
 import { isAudioRefusal, musicSoundInfo, nativeAudioApplies, readNativeAudio } from "./native-audio";
 import { nextPublishTime, releaseScheduleSlot, reviewBlocksAutoPublish } from "./schedule";
+import { chosenFor } from "./setting-marks";
+import { readVideoSettings } from "./settings";
+import { slideUploader } from "./slide-pictures";
 import { makeSlideshowVersion, SLIDESHOW_CLAIM_MS } from "./slideshow";
 import { chargeXSpend, releaseXSpend, reserveXSpend, trackXPost, xPostCostUsd, xSpendKey, xVideoStatus } from "./x-spend";
 
@@ -37,10 +43,15 @@ import { chargeXSpend, releaseXSpend, reserveXSpend, trackXPost, xPostCostUsd, x
  * social Pins use, a LinkedIn video post on the chosen profile or page, an X
  * post; a carousel as a photo post where one is taken (VIDEO_PLATFORM_SPECS).
  *
- * One bundle.social post carries every platform but X. X goes as its own
- * post, after its cost is reserved against the monthly limit
- * (lib/video/x-spend.ts): a refusal or a used-up budget there never blocks or
- * repeats the others.
+ * One bundle.social post carries every platform but X. Refused as a whole, it
+ * is sent again platform by platform, so only the one at fault fails
+ * (2026-12-16). X goes as its own post, after its cost is reserved against
+ * the monthly limit (lib/video/x-spend.ts): a refusal or a used-up budget
+ * there never blocks or repeats the others.
+ *
+ * Nothing is sent twice: every send has its own reference key, saved on the
+ * destination before it goes, and an answer that never came is looked up by
+ * that key at the next check (lib/social/deliver.ts) - never sent again.
  *
  * Each destination's result is kept in video_ideas.destinations
  * (DestinationState): posted with its link, failed with the reason, or
@@ -53,12 +64,14 @@ import { chargeXSpend, releaseXSpend, reserveXSpend, trackXPost, xPostCostUsd, x
  *
  * The anti-ban rules (client, 2026-10-29) are the social ones: at most
  * MAX_POSTS_PER_DAY videos a platform a day (more wait for the next good
- * hour), and a platform that refuses a video pauses that account's automatic
- * posting until the customer resumes it - a refusal repeated daily is how
- * accounts get banned. (An Instagram refusal of a chosen native track does
- * not pause: the customer picks another track.) RepGet's own provider limits
- * (bundle.social's monthly posts, the X balance) pause it too, and the daily job
- * starts it again by itself (lib/social/pause.ts, recover.ts).
+ * hour), and a platform that refuses the ACCOUNT (its login, permissions, a
+ * suspension, spam) pauses that account's automatic posting until the
+ * customer resumes it - a refusal repeated daily is how accounts get banned.
+ * A refusal of the video itself (its size, its text) fails only that video
+ * (lib/social/refusal.ts); the third in a row nobody can read pauses the
+ * account too (lib/social/streak.ts). RepGet's own provider limits (bundle.social's
+ * monthly posts, the X balance) pause it too, and the daily job starts it again
+ * by itself (lib/social/pause.ts, recover.ts).
  *
  * A publish that fails everywhere stays "failed" with its errors for the
  * team; the customer sees the video Ready to publish (customer-view.ts,
@@ -76,6 +89,12 @@ const short = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 300);
 export const NO_BOARD = "no_board";
 /** A video scheduled automatically whose content needs a person's review first: back to ready. */
 export const REVIEW_REQUIRED = "review_required";
+/** 2026-12-16: slides of a website whose only network for them was TikTok, which takes no slides from RepGet any more: back to ready, and said why. */
+export const SLIDES_NO_TIKTOK = "slides_no_tiktok";
+/** The same when no network is ticked for slides. */
+export const SLIDES_NO_NETWORK = "slides_no_network";
+/** A platform was cut off before it answered: the post may be there (also the destination's code). */
+export const UNCONFIRMED = "unconfirmed";
 
 type Account = typeof socialAccounts.$inferSelect;
 type Idea = typeof videoIdeas.$inferSelect;
@@ -103,7 +122,7 @@ export async function publishTargets(
   now: Date = new Date(),
   /** The Admin switches (lib/social/capabilities.ts): off, Bluesky and Threads are no destinations and slides go where they went before. */
   switches: SocialFormatSwitches = SWITCHES_OFF,
-): Promise<{ targets: PublishTarget[]; noBoard: VideoPlatform[]; skipped: Partial<Record<VideoPlatform, DestinationCode>> }> {
+): Promise<{ targets: PublishTarget[]; noBoard: VideoPlatform[]; skipped: Partial<Record<VideoPlatform, DestinationCode>>; connected: string[] }> {
   const accounts = await db.select().from(socialAccounts).where(eq(socialAccounts.websiteId, websiteId));
   const valid = [...new Set(wanted)].filter(isVideoPlatform);
   const chosen = valid.filter((platform) => videoPlatformOffered(platform, switches.formatsV2));
@@ -128,7 +147,7 @@ export async function publishTargets(
     } else if (platform === "linkedin" && !account.target) skipped[platform] = "linkedin_no_target";
     else targets.push({ platform, board: spec.board ? account.target!.trim() : null, warmup: inWarmup(account, now), account });
   }
-  return { targets, noBoard, skipped };
+  return { targets, noBoard, skipped, connected: accounts.filter((row) => row.bundleAccountId).map((row) => row.platform) };
 }
 
 /** Videos the website published (or is publishing) on a platform in the last day - one deleted from RepGet since is still on it. */
@@ -163,7 +182,7 @@ export type PlatformDataInput = {
    * A video's cover still, its opening text fully drawn (video_ideas.cover_url;
    * client, 2026-12-02: the feed and the profile grid showed no text): `url`
    * is the public file, `hosted` the same file uploaded to bundle.social
-   * (TikTok takes only that). Null for a carousel, a Story, or no cover.
+   * (TikTok takes only that, and LinkedIn's field asks for it). Null for a carousel, a Story, or no cover.
    */
   cover?: VideoCover | null;
   /**
@@ -216,7 +235,8 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
       // No cover: bundle.social's custom thumbnail is for a long VIDEO, not a SHORT (a Short opens on its first frame, which now carries the text).
       return {
         type: "SHORT",
-        text: input.title.slice(0, 100),
+        // YouTube refuses a title with < or > ("invalid title").
+        text: input.title.replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 100),
         description: caption.slice(0, 4900),
         uploadIds,
         privacy: "PUBLIC",
@@ -244,18 +264,18 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
     }
     case "linkedin":
       // Slides (2026-12-12): a multi-image post of up to 10 pictures (bundle.social's documented way; no document post).
-      if (carousel) return { text: fitCaption(caption, VIDEO_PLATFORM_SPECS.linkedin.captionMax), uploadIds: splitSlides("linkedin", uploadIds).first, privacy: "PUBLIC" };
+      if (carousel) return { text: captionFor("linkedin", caption), uploadIds: splitSlides("linkedin", uploadIds).first, privacy: "PUBLIC" };
       // One video (LinkedIn: 3 s to 30 min, 2 GB), text up to 3,000; no link with media; public.
       return {
-        text: fitCaption(caption, VIDEO_PLATFORM_SPECS.linkedin.captionMax),
+        text: captionFor("linkedin", caption),
         uploadIds: uploadIds.slice(0, 1),
         mediaTitle: input.title.slice(0, 200),
         privacy: "PUBLIC",
-        ...(cover ? { thumbnail: cover.url } : {}),
+        ...(cover ? { thumbnail: cover.hosted ?? cover.url } : {}),
       };
     case "x": {
       // One video, 280 characters with the hashtags, and never a link: X bills a post with a URL about 13 times more.
-      const text = fitCaption(stripLinks(caption), VIDEO_PLATFORM_SPECS.x.captionMax);
+      const text = captionFor("x", stripLinks(caption));
       if (!carousel) return { text, uploadIds: uploadIds.slice(0, 1) };
       // Slides (2026-12-12): 4 pictures a post, the rest as a thread of replies, numbered (bundle.social data.TWITTER.thread).
       const { first, replies } = splitSlides("x", uploadIds);
@@ -264,13 +284,13 @@ export async function platformData(platform: VideoPlatform, input: PlatformDataI
     }
     case "threads":
       // Threads (2026-12-12): one video, or up to 10 pictures (bundle.social); 500 characters.
-      return { text: fitCaption(caption, VIDEO_PLATFORM_SPECS.threads.captionMax), uploadIds: carousel ? splitSlides("threads", uploadIds).first : uploadIds.slice(0, 1) };
+      return { text: captionFor("threads", caption), uploadIds: carousel ? splitSlides("threads", uploadIds).first : uploadIds.slice(0, 1) };
     case "bluesky":
       // Bluesky (2026-12-12): one video with its alt text, or the first 4 pictures (no thread through bundle.social); 300 characters.
       return carousel
-        ? { text: fitCaption(caption, VIDEO_PLATFORM_SPECS.bluesky.captionMax), uploadIds: splitSlides("bluesky", uploadIds).first }
+        ? { text: captionFor("bluesky", caption), uploadIds: splitSlides("bluesky", uploadIds).first }
         : {
-            text: fitCaption(caption, VIDEO_PLATFORM_SPECS.bluesky.captionMax),
+            text: captionFor("bluesky", caption),
             uploadIds: uploadIds.slice(0, 1),
             ...(input.altText ? { videoAlt: input.altText } : {}),
           };
@@ -333,8 +353,20 @@ async function pause(websiteId: string, platform: string, reason: string, now: D
 /** A write by the job that claimed the video: only while it is still being published. */
 const stillPosting = (id: string) => and(eq(videoIdeas.id, id), eq(videoIdeas.status, "posting"));
 
-/** A bundle.social error that trying again will not change (not a rate limit). */
-const isPermanent = (error: unknown) => error instanceof BundleError && error.status !== undefined && error.status >= 400 && error.status < 500 && error.status !== 429;
+/** Platforms in a reference key: short, as a key has at most 128 characters. */
+const KEY_CODES: Record<VideoPlatform, string> = { instagram: "ig", tiktok: "tt", youtube: "yt", facebook: "fb", pinterest: "pi", linkedin: "li", x: "x", threads: "th", bluesky: "bs" };
+
+/**
+ * The reference key of one send: the video, the platforms it goes to and which
+ * try of each it is. The same send has the same key however often it is made,
+ * and no other send has it - so bundle.social keeps it once, and a platform
+ * added later is not mistaken for the first post.
+ */
+export const sendKey = (id: string, sends: { platform: VideoPlatform; tries: number }[]): string =>
+  `video:${id}:${sends
+    .map(({ platform, tries }) => `${KEY_CODES[platform]}${tries}`)
+    .sort()
+    .join("-")}`;
 
 /**
  * The Instagram Reel without RepGet's music, for a native track: made by
@@ -356,18 +388,18 @@ async function noMusicVersion(row: Idea): Promise<string | null> {
 
 /**
  * The cover sent with a single video: its stored still (made with the reel,
- * video_ideas.cover_url), and for TikTok the same file uploaded to
- * bundle.social. Best effort: without it the platform picks a frame, and
+ * video_ideas.cover_url), and for TikTok and LinkedIn the same file uploaded
+ * to bundle.social. Best effort: without it the platform picks a frame, and
  * the first frame now carries the opening text.
  */
 export async function videoCover(teamId: string, row: Pick<Idea, "id" | "coverUrl">, format: VideoFormat, targets: { platform: VideoPlatform }[]): Promise<VideoCover | null> {
   if (format !== "reel" || !row.coverUrl) return null;
   let hosted: string | null = null;
-  if (targets.some((target) => target.platform === "tiktok")) {
+  if (targets.some((target) => target.platform === "tiktok" || target.platform === "linkedin")) {
     try {
       hosted = (await uploadMediaFromUrl(teamId, row.coverUrl)).url;
     } catch (error) {
-      console.warn("[video] the cover was not uploaded for TikTok", { id: row.id, error: error instanceof Error ? error.message : String(error) });
+      console.warn("[video] the cover was not uploaded to bundle.social", { id: row.id, error: error instanceof Error ? error.message : String(error) });
     }
   }
   return { url: row.coverUrl, hosted };
@@ -383,6 +415,7 @@ function summary(destinations: Destinations, extraNotes: string[] = []): string[
   const notes = new Set(extraNotes);
   if (destinations.pinterest?.status === "skipped" && destinations.pinterest.error === NO_BOARD) notes.add(NO_BOARD);
   if (destinations.x?.status === "skipped" && destinations.x.error === "x_limit_reached") notes.add("x_limit_reached");
+  if (Object.values(destinations).some((state) => state?.status === "failed" && state.error === UNCONFIRMED)) notes.add(UNCONFIRMED);
   const failures = (Object.keys(destinations) as VideoPlatform[])
     .filter((platform) => destinations[platform]?.status === "failed")
     .map((platform) => `${VIDEO_PLATFORM_SPECS[platform].name}: ${destinations[platform]?.error ?? "not published"}`);
@@ -409,6 +442,8 @@ export async function publishVideo(
 ): Promise<{ outcome: VideoPublishOutcome; at?: string }> {
   const claimed = await db.transaction(async (tx) => {
     const [row] = await tx.select().from(videoIdeas).where(eq(videoIdeas.id, id)).for("update");
+    // Taken by a run that died before saying so, handed over or not: followed, never sent again.
+    if (row?.status === "posting") return { outcome: "posting" as const };
     if (!row || row.status !== "scheduled") return { outcome: "skipped" as const };
     if (!options.manual && reviewBlocksAutoPublish(row)) {
       await tx.update(videoIdeas).set({ status: "ready", scheduledFor: null, error: REVIEW_REQUIRED, updatedAt: now }).where(eq(videoIdeas.id, id));
@@ -441,7 +476,27 @@ export async function publishVideo(
 
   const durationSeconds = row.durationMs ? row.durationMs / 1000 : null;
   const switches = await readSocialFormatSwitches();
-  const { targets, noBoard, skipped } = await publishTargets(row.websiteId, wanted, { format, durationSeconds }, now, switches);
+  /*
+    Slides going out by themselves (2026-12-16): only to the networks ticked
+    for slides. This also holds a post scheduled before social_formats_v2 was
+    switched on, which carries the platforms ticked for videos. A network
+    marked "scheduled" is the customer's own pick (publish-actions.ts
+    publishVideoIdea), whichever job gets here first: never unasked.
+  */
+  const slidesV2 = format === "carousel" && switches.formatsV2;
+  const settings = slidesV2 ? await readVideoSettings(row.websiteId) : null;
+  const unasked =
+    settings && !options.manual
+      ? wanted.filter((platform) => destinations[platform]?.status !== "scheduled" && takesSlides(platform, true) && !chosenFor(format, settings, true).includes(platform))
+      : [];
+  const { targets, noBoard, skipped, connected } = await publishTargets(
+    row.websiteId,
+    wanted.filter((platform) => !unasked.includes(platform)),
+    { format, durationSeconds },
+    now,
+    switches,
+  );
+  for (const platform of unasked) skipped[platform] = "not_chosen";
   for (const [platform, code] of Object.entries(skipped) as [VideoPlatform, DestinationCode][]) {
     destinations[platform] = { ...(destinations[platform] ?? emptyDestination()), status: "skipped", error: code };
   }
@@ -453,7 +508,9 @@ export async function publishVideo(
   }
 
   if (targets.length === 0) {
-    const error = noBoard.length > 0 ? NO_BOARD : "no_accounts";
+    // TikTok was where this website's slides went, and it takes none from RepGet any more (Daniel, 2026-12-12).
+    const tiktok = Boolean(settings && connected.includes("tiktok") && (wanted.includes("tiktok") || settings.platforms.includes("tiktok")));
+    const error = noBoard.length > 0 ? NO_BOARD : tiktok ? SLIDES_NO_TIKTOK : unasked.length > 0 ? SLIDES_NO_NETWORK : "no_accounts";
     await db
       .update(videoIdeas)
       .set({ status: already.length > 0 ? "posted" : "ready", scheduledFor: null, error, destinations, updatedAt: now })
@@ -475,7 +532,9 @@ export async function publishVideo(
   const files = format === "carousel" ? (row.slideUrls ?? []) : row.videoUrl ? [row.videoUrl] : [];
   const nativeAudio = readNativeAudio(row.nativeAudio);
   const posts = new Map<string, BundlePost>();
-  const attempt = (platform: VideoPlatform) => (destinations[platform]?.attempts ?? 0) + 1;
+  // Which try this is, counted once: the count is saved before sending.
+  const tried = new Map(open.map((target) => [target.platform, (destinations[target.platform]?.attempts ?? 0) + 1]));
+  const attempt = (platform: VideoPlatform) => tried.get(platform) ?? 1;
   const mark = (platform: VideoPlatform, state: Partial<DestinationState>) => {
     destinations[platform] = { ...(destinations[platform] ?? emptyDestination()), ...state };
   };
@@ -508,93 +567,150 @@ export async function publishVideo(
     (target) => !(target.platform === "instagram" && useNative && !instagramFile) && !(target.platform === "youtube" && format === "carousel" && !slideshowFile),
   );
   const together = sendable.filter((target) => target.platform !== "x");
-  // A Pin's alt text and a Bluesky video's, only with the switch pinterest_alt_text (where the window shows it to edit): the one written or edited, else (Pinterest) from its title.
-  const pinAlt = switches.pinterestAlt ? pinAltText(row.altText, title) : null;
-  const altFor = (platform: VideoPlatform) => (!switches.pinterestAlt ? null : platform === "pinterest" ? pinAlt : platform === "bluesky" ? row.altText : null);
+  // A Pin's alt text and a Bluesky video's, only with the switch pinterest_alt_text: the one the window shows (written, edited, or from the title).
+  const altText = switches.pinterestAlt ? pinAltText(row.altText, title) : null;
+
+  // Each file is uploaded once, however many platforms and posts share it.
+  const uploads = new Map<string, Promise<string>>();
+  const upload = (url: string) => {
+    if (!uploads.has(url)) uploads.set(url, uploadFromUrl(teamId, url));
+    return uploads.get(url)!;
+  };
+  const slides = slidesV2 ? slideUploader(teamId, files) : null;
+  const filesFor = async (platform: VideoPlatform): Promise<string[]> => {
+    if (files.length === 0) throw new Error("The video file is missing");
+    if (platform === "instagram" && instagramFile) return [await upload(instagramFile)];
+    if (platform === "youtube" && slideshowFile) return [await upload(slideshowFile)];
+    if (slides) return slides(platform);
+    const ids: string[] = [];
+    for (const file of files) ids.push(await upload(file));
+    return ids;
+  };
+  /*
+    Saved before anything is sent (2026-12-16): a run that dies while waiting
+    for the answer leaves the key behind, and the next check finds the post.
+  */
+  const send = async (platforms: VideoPlatform[], ref: string, data: Record<string, Record<string, unknown>>): Promise<Delivery> => {
+    for (const platform of platforms) mark(platform, { status: "posting", bundlePostId: null, error: null, url: null, attempts: attempt(platform), ref });
+    await db.update(videoIdeas).set({ destinations, updatedAt: now }).where(stillPosting(id));
+    const delivery = await deliver(ref, () => createMultiPost({ teamId, data, title: row.title, referenceKey: ref, now }));
+    if (delivery.kind === "accepted") {
+      posts.set(delivery.post.id, delivery.post);
+      for (const platform of platforms) mark(platform, { bundlePostId: delivery.post.id });
+    }
+    if (delivery.kind === "unknown") console.warn("[video] no answer about a post; it is looked up at the next check", { id, ref, reason: delivery.reason });
+    return delivery;
+  };
+  const failed = (platform: VideoPlatform, error: unknown) =>
+    mark(platform, { status: "failed", error: short(error instanceof Error ? error.message : String(error)), attempts: attempt(platform) });
   const x = sendable.find((target) => target.platform === "x");
 
   let mainPostId: string | null = null;
   if (together.length > 0) {
-    try {
-      if (files.length === 0) throw new Error("The video file is missing");
-      const uploadIds: string[] = [];
-      for (const file of files) uploadIds.push(await uploadFromUrl(teamId, file));
-      const instagramUploads = instagramFile ? [await uploadFromUrl(teamId, instagramFile)] : null;
-      const slideshowUploads = slideshowFile && together.some((target) => target.platform === "youtube") ? [await uploadFromUrl(teamId, slideshowFile)] : null;
-      const pinLink = together.some((target) => target.platform === "pinterest" && !target.warmup) ? await pinTarget(row) : null;
-      const cover = await videoCover(teamId, row, format, together);
-      const dataFor = async (withCover: boolean) => {
-        const data: Record<string, Record<string, unknown>> = {};
-        for (const { platform, board, warmup } of together) {
-          data[VIDEO_PLATFORM_SPECS[platform].bundleType] = await platformData(platform, {
-            teamId,
-            uploadIds: platform === "instagram" && instagramUploads ? instagramUploads : platform === "youtube" && slideshowUploads ? slideshowUploads : uploadIds,
-            caption: row.caption,
-            title,
-            format,
-            language: row.language,
-            board,
-            link: platform === "pinterest" && !warmup ? pinLink : null,
-            nativeAudio: platform === "instagram" && instagramUploads ? nativeAudio : null,
-            // A platform trying again goes without the cover, in case the cover was what it refused.
-            cover: withCover && attempt(platform) === 1 ? cover : null,
-            altText: altFor(platform),
-          });
-        }
-        return data;
-      };
-      const round = Math.max(...together.map((target) => attempt(target.platform)));
-      const referenceKey = round > 1 ? `video:${id}:${round}` : `video:${id}`;
-      let post: BundlePost;
+    const pinLink = together.some((target) => target.platform === "pinterest" && !target.warmup) ? await pinTarget(row) : null;
+    const cover = await videoCover(teamId, row, format, together);
+    const prepared: { target: PublishTarget; uploadIds: string[] }[] = [];
+    for (const target of together) {
+      // A file that could not be prepared is nothing the platform said: that platform alone fails, and nothing is paused.
       try {
-        post = await createMultiPost({ teamId, data: await dataFor(true), title: row.title, referenceKey, now });
+        prepared.push({ target, uploadIds: await filesFor(target.platform) });
       } catch (error) {
-        // The cover is a bonus: refused, the video goes without it (as before 2026-12-02).
-        if (!cover || !isPermanent(error)) throw error;
-        console.warn("[video] the post was refused with its cover; sending it without", { id, error: error instanceof Error ? error.message : String(error) });
-        post = await createMultiPost({ teamId, data: await dataFor(false), title: row.title, referenceKey: `${referenceKey}:nocover`, now });
-      }
-      posts.set(post.id, post);
-      mainPostId = post.id;
-      for (const { platform } of together) mark(platform, { status: "posting", bundlePostId: post.id, error: null, url: null, attempts: attempt(platform) });
-    } catch (error) {
-      const reason = short(error instanceof Error ? error.message : String(error));
-      for (const { platform } of together) {
-        if (isPermanent(error)) await pause(row.websiteId, platform, reason, now);
-        mark(platform, { status: "failed", error: reason, attempts: attempt(platform) });
+        failed(target.platform, error);
       }
     }
+    const dataFor = async (group: typeof prepared, withCover: boolean) => {
+      const data: Record<string, Record<string, unknown>> = {};
+      for (const { target, uploadIds } of group) {
+        const { platform, board, warmup } = target;
+        data[VIDEO_PLATFORM_SPECS[platform].bundleType] = await platformData(platform, {
+          teamId,
+          uploadIds,
+          caption: row.caption,
+          title,
+          format,
+          language: row.language,
+          board,
+          link: platform === "pinterest" && !warmup ? pinLink : null,
+          nativeAudio: platform === "instagram" && instagramFile ? nativeAudio : null,
+          // A platform trying again goes without the cover, in case the cover was what it refused.
+          cover: withCover && attempt(platform) === 1 ? cover : null,
+          altText: platform === "pinterest" || platform === "bluesky" ? altText : null,
+        });
+      }
+      return data;
+    };
+    const sendGroup = async (group: typeof prepared): Promise<void> => {
+      const platforms = group.map(({ target }) => target.platform);
+      const ref = sendKey(id, platforms.map((platform) => ({ platform, tries: attempt(platform) })));
+      const data = await dataFor(group, true);
+      let delivery = await send(platforms, ref, data);
+      const kindOf = (error: { message: string; status?: number; type?: string }) => refusalKind(error.message, { status: error.status, type: error.type });
+      const aboutPost = () => delivery.kind === "refused" && kindOf(delivery.error) === "post" && delivery.error.status !== undefined && ![401, 403, 429].includes(delivery.error.status);
+      // The cover is a bonus: refused, the video goes without it (as before 2026-12-02).
+      if (aboutPost() && Object.values(data).some((item) => item.thumbnail)) {
+        console.warn("[video] the post was refused with its cover; sending it without", { id, ref });
+        delivery = await send(platforms, `${ref}:nocover`, await dataFor(group, false));
+      }
+      if (delivery.kind === "accepted") mainPostId ??= delivery.post.id;
+      if (delivery.kind !== "refused") return;
+      const { error } = delivery;
+      const kind = kindOf(error);
+      /*
+        Refused as a whole, nothing was made: each platform goes alone, so the
+        one at fault is the only one left out (2026-12-16). Not when the refusal
+        is ours - the key, the month's posts, too many requests: every platform
+        would be told the same.
+      */
+      if (group.length > 1 && (kind === "account" || aboutPost())) {
+        console.warn("[video] the shared post was refused; sending to each platform alone", { id, ref, reason: short(error.message) });
+        for (const one of group) await sendGroup([one]);
+        return;
+      }
+      for (const platform of platforms) {
+        if (pausesAccount(kind)) await pause(row.websiteId, platform, error.message, now);
+        if (countsAsRefusal(error.message, { status: error.status, type: error.type })) await noteRefusal(row.websiteId, platform, error.message, now);
+        failed(platform, error);
+      }
+    };
+    if (prepared.length > 0) await sendGroup(prepared);
   }
 
   let xPostId: string | null = null;
   if (x) {
     const tries = attempt("x");
     const key = xSpendKey(id, tries);
-    const xText = fitCaption(stripLinks(row.caption), VIDEO_PLATFORM_SPECS.x.captionMax);
+    const xText = captionFor("x", stripLinks(row.caption));
     // A thread of slides is a post and its replies: each one is billed (2026-12-12).
     const reservation = await reserveXSpend({ key, websiteId: row.websiteId, ideaId: id, amountUsd: xPostsCostUsd(xText, format, files.length), now });
     if (!reservation.ok) {
       mark("x", { status: "skipped", error: reservation.reason === "limit_reached" ? "x_limit_reached" : "x_not_configured" });
     } else {
-      try {
-        if (files.length === 0) throw new Error("The video file is missing");
-        const xFiles = format === "carousel" ? (({ first, replies }) => [...first, ...replies.flat()])(splitSlides("x", files)) : files.slice(0, 1);
-        const uploadIds: string[] = [];
-        for (const file of xFiles) uploadIds.push(await uploadFromUrl(teamId, file));
-        const data = { TWITTER: await platformData("x", { teamId, uploadIds, caption: row.caption, title, format, language: row.language, board: null, link: null, nativeAudio: null }) };
-        const post = await createMultiPost({ teamId, data, title: row.title, referenceKey: `video:${id}:x:${tries}`, now });
-        posts.set(post.id, post);
-        xPostId = post.id;
-        mark("x", { status: "posting", bundlePostId: post.id, error: null, url: null, attempts: tries });
-      } catch (error) {
+      // Given back when nothing was sent; kept for a post whose answer is still to be looked up.
+      const refused = async (error: unknown) => {
         const reason = short(error instanceof Error ? error.message : String(error));
         await releaseXSpend(key, reason);
         const organizationId = await organizationOf(row.websiteId);
         if (organizationId) {
           await trackXPost({ organizationId, websiteId: row.websiteId, ideaId: id, key, amountUsd: 0, outcome: "failed", attempt: tries }).catch(() => undefined);
         }
-        if (isPermanent(error)) await pause(row.websiteId, "x", reason, now);
-        mark("x", { status: "failed", error: reason, attempts: tries });
+        failed("x", error);
+      };
+      let uploadIds: string[] | null = null;
+      try {
+        uploadIds = await filesFor("x");
+      } catch (error) {
+        await refused(error);
+      }
+      if (uploadIds) {
+        const data = { TWITTER: await platformData("x", { teamId, uploadIds, caption: row.caption, title, format, language: row.language, board: null, link: null, nativeAudio: null }) };
+        const delivery = await send(["x"], `video:${id}:x:${tries}`, data);
+        if (delivery.kind === "accepted") xPostId = delivery.post.id;
+        if (delivery.kind === "refused") {
+          const { error } = delivery;
+          if (pausesAccount(refusalKind(error.message, { status: error.status, type: error.type }))) await pause(row.websiteId, "x", error.message, now);
+          if (countsAsRefusal(error.message, { status: error.status, type: error.type })) await noteRefusal(row.websiteId, "x", error.message, now);
+          await refused(error);
+        }
       }
     }
   }
@@ -611,23 +727,29 @@ export async function publishVideo(
       updatedAt: now,
     })
     .where(stillPosting(id));
-  return { outcome: await settle(id, now, posts) };
+  return { outcome: await settle(id, now, posts, { lookUp: false }) };
 }
 
 /** Follows a video bundle.social accepted. */
 export async function checkVideoPublished(id: string, now: Date = new Date()): Promise<VideoPublishOutcome> {
   const [row] = await db.select().from(videoIdeas).where(eq(videoIdeas.id, id));
   if (!row || row.status !== "posting") return row?.status === "posted" ? "posted" : "skipped";
-  return settle(id, now, new Map());
+  return settle(id, now, new Map(), { lookUp: true });
 }
 
 /**
  * Reads each destination still on its way from its bundle.social post (the
  * ones given, else fetched) and settles the video once none is left: posted
- * when any destination is, failed otherwise. A refusal pauses that account;
- * X's reservation is charged when it is posted and released when it is not.
+ * when any destination is, failed otherwise. A refusal of the account pauses
+ * it (lib/social/refusal.ts); X's reservation is charged when it is posted and
+ * released when it is not.
+ *
+ * `lookUp`: a destination sent without an answer is looked for by its
+ * reference key (2026-12-16). Found, it is followed like any other; not there,
+ * it was never made and can be published again. Not asked right after sending:
+ * bundle.social may still be making it.
  */
-async function settle(id: string, now: Date, posts: Map<string, BundlePost>): Promise<VideoPublishOutcome> {
+async function settle(id: string, now: Date, posts: Map<string, BundlePost>, options: { lookUp: boolean }): Promise<VideoPublishOutcome> {
   const [row] = await db.select().from(videoIdeas).where(eq(videoIdeas.id, id));
   if (row?.status !== "posting") return row?.status === "posted" ? "posted" : "skipped";
   const destinations = readDestinations(row.destinations);
@@ -639,6 +761,32 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>): Pr
   }
   const nativeAudio = readNativeAudio(row.nativeAudio);
   const pending = (Object.keys(destinations) as VideoPlatform[]).filter((platform) => destinations[platform]?.status === "posting");
+  // Told to the account's count once this is saved (lib/social/streak.ts): what went out, and what was refused without a reason anybody can read.
+  const published: VideoPlatform[] = [];
+  const unclear: { platform: VideoPlatform; reason: string }[] = [];
+  const tell = async () => {
+    for (const platform of published) await notePublished(row.websiteId, platform);
+    for (const { platform, reason } of unclear) await noteRefusal(row.websiteId, platform, reason, now);
+  };
+  const unanswered = pending.filter((platform) => !destinations[platform]!.bundlePostId && destinations[platform]!.ref);
+  for (const ref of options.lookUp ? new Set(unanswered.map((platform) => destinations[platform]!.ref!)) : []) {
+    let found: BundlePost | null;
+    try {
+      found = await findPostByReference(ref);
+    } catch (error) {
+      console.warn("[video] a post could not be looked up; asked again later", { id, ref, error: error instanceof Error ? error.message : String(error) });
+      continue;
+    }
+    if (found?.id) posts.set(found.id, found);
+    for (const platform of unanswered.filter((item) => destinations[item]!.ref === ref)) {
+      const state = destinations[platform]!;
+      if (found?.id) destinations[platform] = { ...state, bundlePostId: found.id };
+      else {
+        destinations[platform] = { ...state, status: "failed", error: "The post did not reach the platform" };
+        if (platform === "x") await settleXSpend(row, destinations[platform]!, true);
+      }
+    }
+  }
   for (const postId of new Set(pending.map((platform) => destinations[platform]?.bundlePostId).filter((value): value is string => Boolean(value)))) {
     const post = posts.get(postId) ?? (await getPost(postId));
     if (post.status !== "POSTED" && post.status !== "ERROR" && post.status !== "DELETED") continue;
@@ -658,11 +806,17 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>): Pr
       // On a POSTED post with the platform's id, its error is a warning (bundle.social: Instagram's dropped tags).
       const failed = partial ? false : post.status === "POSTED" ? !external?.id && Boolean(refusal) : Boolean(refusal) || !external?.id;
       if (failed) {
-        const reason = refusal ?? post.error ?? "The platform did not publish this video";
+        const detail = post.errorsVerbose?.[type];
+        const reason = refusal ?? detail?.errorMessage ?? post.error ?? "The platform did not publish this video";
         const audio = platform === "instagram" && nativeAudio && isAudioRefusal(reason);
-        if (!audio) await pause(row.websiteId, platform, reason, now);
-        destinations[platform] = { ...state, status: "failed", error: short(reason) };
+        const unsure = mayBeLive(detail?.code, `${reason} ${detail?.userFacingMessage ?? ""}`);
+        if (unsure) console.warn("[video] a publish was cut off; it may be live", { id, platform, reason: short(reason) });
+        const about = { code: detail?.code, userFacing: detail?.userFacingMessage };
+        if (!audio && !unsure && pausesAccount(refusalKind(reason, about))) await pause(row.websiteId, platform, reason, now);
+        if (!audio && !unsure && countsAsRefusal(reason, about)) unclear.push({ platform, reason });
+        destinations[platform] = { ...state, status: "failed", error: unsure ? UNCONFIRMED : short(reason) };
       } else {
+        published.push(platform);
         destinations[platform] = { ...state, status: "posted", url: external?.permalink ?? null, error: partial ? short(`${X_THREAD_PARTLY}: ${refusal}`) : null };
       }
       if (platform === "x") await settleXSpend(row, destinations[platform]!, failed);
@@ -670,8 +824,15 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>): Pr
   }
 
   const all = Object.keys(destinations) as VideoPlatform[];
+  // Still waiting for its turn in a run that died on the way: never sent, so it can be published again.
+  for (const platform of all.filter((item) => destinations[item]?.status === "scheduled")) {
+    const state = destinations[platform]!;
+    if (platform === "x") await releaseXSpend(xSpendKey(id, state.attempts + 1), "abandoned");
+    destinations[platform] = { ...state, status: "failed", error: "Publishing did not finish" };
+  }
   if (all.some((platform) => destinations[platform]?.status === "posting")) {
     await db.update(videoIdeas).set({ destinations, updatedAt: now }).where(stillPosting(id));
+    await tell();
     return "posting";
   }
   const posted = all.filter((platform) => destinations[platform]?.status === "posted");
@@ -691,6 +852,7 @@ async function settle(id: string, now: Date, posts: Map<string, BundlePost>): Pr
       updatedAt: now,
     })
     .where(stillPosting(id));
+  await tell();
   if (!any) await releaseScheduleSlot(id);
   return !any ? "failed" : notes.length > 0 ? "partly" : "posted";
 }

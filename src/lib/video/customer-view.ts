@@ -42,8 +42,13 @@ export function customerDestinations(raw: unknown): Partial<Record<VideoPlatform
   return out;
 }
 
-/** The one stored note that asks the customer for something: a review RepGet holds automatic posting for. */
-const CUSTOMER_NOTES = ["review_required"];
+/**
+ * The stored notes that ask the customer for something: a review RepGet
+ * holds automatic posting for; and since 2026-12-16 slides with no network to
+ * go to (TikTok takes none from RepGet any more, or none is ticked), and a
+ * post that may be live although its network never confirmed it.
+ */
+const CUSTOMER_NOTES = ["review_required", "slides_no_tiktok", "slides_no_network", "unconfirmed"];
 
 export function customerNote(error: string | null): string | null {
   return (error ?? "").split(" · ").find((part) => CUSTOMER_NOTES.includes(part)) ?? null;

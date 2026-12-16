@@ -3,6 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { LOCALES } from "@/lib/i18n/config";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
+import { format } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
 import { OPPORTUNITIES_COPY } from "@/lib/i18n/opportunities";
 import { SOCIAL_CONNECTIONS_COPY } from "@/lib/i18n/social-connections";
@@ -24,6 +26,8 @@ vi.mock("next/link", () => ({
 }));
 vi.mock("@/lib/social/actions", () => ({
   connectSocialUsername: vi.fn(),
+  publishPinNow: vi.fn(),
+  saveTypedPinBoard: vi.fn(),
   disconnectSocial: vi.fn(),
   editScheduledPost: vi.fn(),
   findSocialSuggestions: vi.fn(),
@@ -37,6 +41,7 @@ vi.mock("@/lib/social/actions", () => ({
 }));
 
 import type { SuggestionView } from "./opportunities";
+import { AccountRow } from "./accounts-dialog";
 import { SocialPanel } from "./social-panel";
 
 let n = 0;
@@ -133,6 +138,33 @@ describe("the Social connections panel", () => {
     expect(html).toContain("Account settings</button>");
     expect(html).not.toContain("Demo:");
     expect(html).not.toContain("Manage");
+  });
+
+  describe("the Pinterest board and an account to check (2026-12-16)", () => {
+    const pinterest = { platform: "pinterest", username: "brand", connected: true, autoPost: true, autoPostable: true, warmupEndsAt: "2026-10-01T00:00:00Z", inWarmup: false, paused: false, target: "Ideas" };
+    const settings = (locale: (typeof LOCALES)[number], account: object, formats?: object) =>
+      renderToStaticMarkup(createElement(AccountRow, { platform: "pinterest", account, boards: ["Ideas"], canEdit: true, pending: false, run: vi.fn(), websiteId: "w1", locale, t: getMessages(locale).app.social, formats } as never));
+    const plain = (text: string) => text.replaceAll("&", "&amp;").replaceAll("'", "&#x27;").replaceAll('"', "&quot;");
+    const ON = { formatsV2: false, pinterestAlt: true };
+
+    it("names the board only with the switch on; off, the card and the settings are as before", () => {
+      const ready = SOCIAL_READY_COPY.en.board;
+      expect(card(render({ accounts: [pinterest], formats: ON }), "Pinterest")).toContain(format(ready.card, { board: "Ideas" }));
+      for (const formats of [undefined, { formatsV2: true, pinterestAlt: false }]) {
+        const off = card(render({ accounts: [pinterest], formats }), "Pinterest");
+        expect(off).toContain("Account linked");
+        expect(off).not.toContain("Ideas");
+        expect(settings("en", pinterest, formats)).not.toContain(plain(ready.settingsHelp));
+      }
+      expect(settings("en", pinterest, ON)).toContain(plain(ready.settingsHelp));
+    });
+
+    it.each(LOCALES)("asks in %s to check an account its network refused three times, and never gives the reason", (locale) => {
+      const words = plain(format(SOCIAL_READY_COPY[locale].checkAccount, { platform: "Pinterest" }));
+      expect(words).toContain("Pinterest");
+      expect(settings(locale, { ...pinterest, paused: true, check: true })).toContain(words);
+      expect(settings(locale, { ...pinterest, paused: true })).not.toContain(words);
+    });
   });
 
   it("shows a trial's other platforms as locked: the lock's words and a Connect that cannot be clicked", () => {

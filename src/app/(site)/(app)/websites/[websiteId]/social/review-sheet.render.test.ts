@@ -4,6 +4,8 @@ import { describe, expect, it, vi } from "vitest";
 
 import { LOCALES } from "@/lib/i18n/config";
 import { SOCIAL_FORMATS_COPY } from "@/lib/i18n/dec12-s5";
+import { SOCIAL_READY_COPY } from "@/lib/i18n/dec16-social";
+import { format } from "@/lib/i18n/format";
 import { getMessages } from "@/lib/i18n/messages";
 
 /**
@@ -27,12 +29,14 @@ vi.mock("@/lib/social/actions", () => ({
   editScheduledPost: vi.fn(),
   postScheduledNow: vi.fn(),
   postSocialSuggestion: vi.fn(),
+  publishPinNow: vi.fn(),
   saveSocialAltText: vi.fn(),
   saveSocialDraft: vi.fn(),
+  saveTypedPinBoard: vi.fn(),
   setPinterestBoard: vi.fn(),
   skipSocialSuggestion: vi.fn(),
 }));
-vi.mock("@/lib/video/publish-actions", () => ({ chooseVideoPinterestBoard: vi.fn(), makeVideoSlideshow: vi.fn(), videoPinterestBoards: vi.fn() }));
+vi.mock("@/lib/video/publish-actions", () => ({ chooseVideoPinterestBoard: vi.fn(), makeVideoSlideshow: vi.fn(), videoPinterestBoards: vi.fn(), saveVideoPinBoard: vi.fn() }));
 
 import type { SuggestionView } from "./opportunities";
 import { ReviewSheet } from "./review-sheet";
@@ -107,10 +111,31 @@ describe("a Pin's review drawer", () => {
     expect(x).not.toContain(copy.alt.label);
   });
 
-  it("has no board picker without a connected account", () => {
-    const copy = SOCIAL_FORMATS_COPY.en;
-    const markup = render("en", { formats: { formatsV2: false, pinterestAlt: true }, account: null });
-    expect(markup).toContain(copy.alt.label);
-    expect(markup).not.toContain(`>${copy.board.label}<`);
+  const on = { formatsV2: false, pinterestAlt: true };
+
+  it.each(LOCALES)("without a connected account: a board to type, remembered beside the Post button, and every text to copy, in %s", (locale) => {
+    const ready = SOCIAL_READY_COPY[locale];
+    const markup = render(locale, { formats: on, account: null, pinBoard: "Social" });
+    expect(markup).toContain(html(SOCIAL_FORMATS_COPY[locale].board.label));
+    expect(markup).toContain('value="Social"');
+    expect(markup).toContain(html(format(ready.board.remind, { board: "Social" })));
+    for (const text of [ready.pin.copyTitle, ready.pin.copyDescription, ready.pin.copyLink, ready.pin.copyAlt]) expect(markup).toContain(html(text));
+    expect(markup).not.toContain(html(format(ready.publish.toBoard, { board: "Social" })));
+    expect(markup).not.toMatch(/\{[a-z]+\}|undefined/i);
+    expect(render(locale, { formats: on, account: null })).toContain(html(ready.board.remindNone));
+  });
+
+  it("with the account connected, offers to publish straight to its board - not once it was tried, paused or by hand only", () => {
+    const button = html(format(SOCIAL_READY_COPY.en.publish.toBoard, { board: "Ideas" }));
+    expect(render("en", { formats: on })).toContain(button);
+    expect(render("en", { formats: on, suggestion: { ...pin, tried: true } })).not.toContain(button);
+    expect(render("en", { formats: on, account: { ...account, paused: true } })).not.toContain(button);
+    expect(render("en", { formats: on, account: { ...account, autoPost: false } })).not.toContain(button);
+    expect(render("en", { formats: on, manualOnly: true })).not.toContain(button);
+    expect(render("en")).not.toContain(button);
+  });
+
+  it("says when a post may be online already", () => {
+    expect(render("en", { suggestion: { ...pin, status: "failed", error: "unconfirmed", tried: true } })).toContain(html(SOCIAL_READY_COPY.en.notes.unconfirmed));
   });
 });

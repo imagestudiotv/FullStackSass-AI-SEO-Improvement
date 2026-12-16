@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { socialAccounts, socialSuggestions, socialTeams, websites } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 import { VIDEO_PLATFORM_SPECS, VIDEO_PLATFORMS } from "@/lib/video/formats";
+import { readVideoSettings } from "@/lib/video/settings";
 
 import { createTeam, isBundleConfigured, teamAccounts, type BundleAccount } from "./bundle";
 import { availablePlatforms, PLATFORMS, SOCIAL_PLATFORMS, TRIAL_PLATFORMS, WARMUP_DAYS, type SocialPlatform } from "./platforms";
@@ -193,8 +194,11 @@ export function instagramLoginOf(account: Pick<BundleAccount, "instagramConnecti
 }
 
 /** The target to store for a platform read back from bundle.social (Pinterest keeps the customer's board). */
-function syncedTarget(platform: string, account: BundleAccount, existing: string | null | undefined): string | null {
-  if (platform === "pinterest") return existing ?? account.channels.find((channel) => channel.name)?.name ?? null;
+function syncedTarget(platform: string, account: BundleAccount, existing: string | null | undefined, typedBoard: string | null = null): string | null {
+  if (platform === "pinterest") {
+    const boards = account.channels.flatMap((channel) => (channel.name ? [channel.name] : []));
+    return existing ?? boards.find((board) => board.trim().toLowerCase() === typedBoard?.trim().toLowerCase()) ?? boards[0] ?? null;
+  }
   if (platform === "linkedin") return linkedinTargetOf(account);
   if (platform === "instagram") return instagramLoginOf(account);
   return existing ?? null;
@@ -204,12 +208,15 @@ function syncedTarget(platform: string, account: BundleAccount, existing: string
  * Reads the accounts connected on bundle.social back into RepGet: a new one
  * starts its warm-up, a known one keeps it, and one disconnected there falls
  * back to a username (own posts become one-click). A Pinterest account gets
- * its first board until the customer picks another.
+ * the board the customer named for posting by hand (video settings pinBoard,
+ * 2026-12-16) when it has it, else its first one, until the customer picks
+ * another.
  */
 export async function syncBundleAccounts(websiteId: string, now: Date = new Date()): Promise<SocialAccount[]> {
   const [team] = await db.select().from(socialTeams).where(eq(socialTeams.websiteId, websiteId));
   if (!team) return listAccounts(websiteId);
   const remote = await teamAccounts(team.teamId);
+  const typedBoard = remote.some((account) => account.type === "PINTEREST") ? (await readVideoSettings(websiteId)).pinBoard : null;
 
   await db.transaction(async (tx) => {
     const current = await tx.select().from(socialAccounts).where(eq(socialAccounts.websiteId, websiteId)).for("update");
@@ -231,7 +238,7 @@ export async function syncBundleAccounts(websiteId: string, now: Date = new Date
           .set({
             username,
             bundleAccountId: account.id,
-            target: syncedTarget(platform, account, existing.target),
+            target: syncedTarget(platform, account, existing.target, typedBoard),
             warmupEndsAt: sameAccount ? existing.warmupEndsAt : warmupEnd(now),
             updatedAt: now,
           })
@@ -242,7 +249,7 @@ export async function syncBundleAccounts(websiteId: string, now: Date = new Date
           platform,
           username,
           bundleAccountId: account.id,
-          target: syncedTarget(platform, account, null),
+          target: syncedTarget(platform, account, null, typedBoard),
           warmupEndsAt: warmupEnd(now),
         });
       }

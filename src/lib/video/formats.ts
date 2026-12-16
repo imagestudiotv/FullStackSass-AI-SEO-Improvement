@@ -637,6 +637,12 @@ export type DestinationState = {
   url: string | null;
   error: string | null;
   attempts: number;
+  /**
+   * The reference key it was sent with (2026-12-16), written before sending:
+   * a post whose answer was lost is looked up by it instead of being sent
+   * again (lib/social/deliver.ts).
+   */
+  ref?: string;
   /** Posted by the customer themselves and marked so in the publishing window (client, 2026-11-21): no bundle.social post, no stats. */
   manual?: boolean;
 };

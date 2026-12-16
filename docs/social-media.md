@@ -55,10 +55,11 @@ The client asked for this explicitly. Every draft is checked in code (`lib/socia
    - Quora asks writers to disclose an affiliation, and Bluesky bans undisclosed commercial content (both checked on 2026-10-28).
    - The model keeps the name out of the reply and writes a separate disclosure sentence in the reply's language, such as "Disclosure: I run Image Studio." RepGet adds it at the end.
    - A reply whose body names the business is dropped, so the rule holds in code in any language.
-10. **A refusal pauses automatic posting** for that account (`social_accounts.paused_at`, the reason in `paused_reason`), and its other waiting posts become one-click.
+10. **A refusal of the account pauses automatic posting** (its login, permissions, a suspension, spam: `lib/social/refusal.ts`; a refusal of the post itself fails only that post, 2026-12-16) for that account (`social_accounts.paused_at`, the reason in `paused_reason`), and its other waiting posts become one-click.
    - **Customers are not shown why** (client, 2026-11-24): the post is simply ready to post by hand (`customerStatus`; the reason and the post's `error` never reach the browser). In the database the post stays `failed` with its `error`, for Admin. Only "not enough credits" and "this month's free posts are used" are shown.
    - **A limit of our posting provider starts again by itself** (`pauseKind` "quota" in `lib/social/pause.ts`: the monthly post limit, the X balance): three days later or on the first of the next UTC month, whichever is sooner, checked by the daily job (`resumeQuotaPauses`). The next own post is the one try; a refusal pauses it again. The platform never saw such a post, so this cannot cause a ban.
-   - **A platform's refusal, or any reason not recognised, never starts again by itself.** Account settings shows "Automatic posting is paused" with **Turn on again**, without the provider's words.
+   - **Three refusals in a row nobody can read pause the account too** (`lib/social/streak.ts`), and the customer is asked to check it at the network. A refusal of the content (format, size, length, shape, duplicate) is not counted.
+   - **A platform's refusal of the account never starts again by itself.** Account settings shows "Automatic posting is paused" with **Turn on again**, without the provider's words.
 
 ## How it works
 

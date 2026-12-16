@@ -277,7 +277,7 @@ describe("trying again", () => {
     await publishVideo(row.id, NOW, { manual: true });
     const [second] = bodies(fetch);
     expect(second.socialAccountTypes).toEqual(["TIKTOK"]);
-    expect(second.referenceKey).toBe(`video:${row.id}:2`);
+    expect(second.referenceKey).toBe(`video:${row.id}:tt2`);
     expect(await checkVideoPublished(row.id, NOW)).toBe("posted");
     const after = await saved(row.id);
     expect(after.dest.instagram).toMatchObject({ status: "posted", bundlePostId: "post_1", attempts: 1 });
