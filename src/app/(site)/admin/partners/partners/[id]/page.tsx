@@ -8,9 +8,11 @@ import { pageFrom } from "@/lib/admin/shared";
 import { formatDate } from "@/lib/i18n/format";
 import { adminPartnerDetail } from "@/lib/partners/application/queries/admin-overview";
 import { adminPartnerFinance } from "@/lib/partners/application/queries/admin-reports";
+import { partnerCountries } from "@/lib/partners/application/use-cases/partner-country";
 import { rateLabel } from "@/lib/partners/presentation/format";
 import {
   adjustPartnerBalanceAction,
+  changePartnerCountryAction,
   changePartnerLinkNameAction,
   createPartnerCouponAction,
   deactivatePartnerCouponAction,
@@ -41,6 +43,11 @@ const SETUP_LABEL = {
   restricted: ["warning", "Restricted"],
   ready: ["success", "Ready"],
 } as const;
+
+const COUNTRY_NAMES = new Intl.DisplayNames(["en"], { type: "region" });
+const COUNTRY_OPTIONS = partnerCountries()
+  .map((code) => ({ value: code, label: `${COUNTRY_NAMES.of(code) ?? code} (${code})` }))
+  .sort((a, b) => a.label.localeCompare(b.label, "en"));
 
 /** Admin -> Partners -> one partner: lifecycle, payout hold, payout setup and tier history. */
 export default async function PartnerDetailPage({ params, searchParams }: PageProps<"/admin/partners/partners/[id]">) {
@@ -114,6 +121,21 @@ export default async function PartnerDetailPage({ params, searchParams }: PagePr
                 hint: "3-30 letters or digits, single hyphens allowed.",
                 required: true,
                 maxLength: 30,
+              }}
+            />
+            <ReasonAction
+              action={changePartnerCountryAction.bind(null, partner.id)}
+              label="Change country…"
+              title="Change this partner's payout country?"
+              description="It decides how they can be paid and the country of their Stripe account. Their balance does not change. Not possible while a Stripe account for another country exists, or while a payout to them is open."
+              confirmLabel="Change country"
+              success="Country changed"
+              field={{
+                label: "Country",
+                initial: partner.country ?? "",
+                hint: "Where the partner is based and is paid.",
+                required: true,
+                options: COUNTRY_OPTIONS,
               }}
             />
           </div>

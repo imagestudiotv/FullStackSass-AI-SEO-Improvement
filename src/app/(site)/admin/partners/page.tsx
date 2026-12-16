@@ -2,7 +2,9 @@ import Link from "next/link";
 
 import { requireAdmin } from "@/lib/admin/guard";
 import { adminProgramOverview } from "@/lib/partners/application/queries/admin-overview";
-import { retryFailedStripeWorkAction, setPartnerControlAction } from "@/lib/partners/presentation/admin-actions";
+import { cashNoticePreview } from "@/lib/partners/application/use-cases/cash-notice";
+import { retryFailedStripeWorkAction, setPartnerControlAction, startCashNoticeAction } from "@/lib/partners/presentation/admin-actions";
+import { cashChecklist, type ChecklistState } from "@/lib/partners/presentation/cash-readiness";
 import { partnerDeps } from "@/lib/partners/server";
 
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
@@ -33,14 +35,36 @@ const SWITCHES = [
   },
 ] as const;
 
+const CHECK: Record<ChecklistState, { tone: "success" | "danger" | "neutral" | "info"; label: string }> = {
+  ok: { tone: "success", label: "Ready" },
+  missing: { tone: "danger", label: "Missing" },
+  optional: { tone: "neutral", label: "Off" },
+  manual: { tone: "info", label: "Check by hand" },
+};
+
+const PAID_IN = {
+  credits: "RepGet credits (PARTNER_PAYOUT_FORM)",
+  cash_pending: "money once payouts can run; nothing is being paid yet",
+  cash: "money, through Stripe Connect or PayPal",
+} as const;
+
 /**
  * Admin -> Affiliate program: the three switches (each with a reason,
  * audited), what is configured on this deployment, and what needs a person.
  */
 export default async function AffiliateProgramPage() {
   const who = await requireAdmin();
-  const overview = await adminProgramOverview(partnerDeps(), { kind: "admin", userId: who.userId, email: who.email });
+  const [overview, notice] = await Promise.all([
+    adminProgramOverview(partnerDeps(), { kind: "admin", userId: who.userId, email: who.email }),
+    cashNoticePreview(partnerDeps()),
+  ]);
   const { readiness } = overview;
+  // Whether a secret is set, never the secret.
+  const checklist = cashChecklist(readiness, {
+    connectWebhookSecret: Boolean(process.env.STRIPE_CONNECT_WEBHOOK_SECRET),
+    countriesConfigured: Boolean(process.env.PARTNER_PAYOUT_COUNTRIES?.trim()),
+  });
+  const people = `${notice.waiting} active ${notice.waiting === 1 ? "partner" : "partners"}`;
   const failedEvents = overview.providerEvents.find((row) => row.status === "failed")?.count ?? 0;
   const waitingEvents = overview.providerEvents.find((row) => row.status === "pending")?.count ?? 0;
 
@@ -48,7 +72,7 @@ export default async function AffiliateProgramPage() {
     <AdminPage>
       <AdminPageHeader
         title="Affiliate program"
-        description="RepGet's partner program: applications, partner links, commissions on subscriptions paid by card or PayPal, and what partners are paid - RepGet credits for now (PARTNER_PAYOUT_FORM), cash through Stripe Connect or PayPal once switched on. Not the Partner Network (backlinks), and not the customers' credit referrals."
+        description={`RepGet's partner program: applications, partner links, commissions on subscriptions paid by card or PayPal, and what partners are paid - ${PAID_IN[checklist.mode]}. Not the Partner Network (backlinks), and not the customers' credit referrals.`}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -144,41 +168,54 @@ export default async function AffiliateProgramPage() {
         </ul>
       </AdminSection>
 
+      <AdminSection
+        title="Paying partners in money"
+        description={checklist.headline}
+        bodyClassName="p-0"
+      >
+        <ul className="divide-y" aria-label="What is in place for paying partners in money">
+          {checklist.items.map((entry) => (
+            <li key={entry.key} className="flex flex-col gap-1.5 p-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6 sm:px-5">
+              <div className="min-w-0">
+                <p className="text-sm font-medium break-words">{entry.label}</p>
+                <p className="mt-0.5 text-sm break-words text-muted-foreground">{entry.value}</p>
+              </div>
+              <AdminStatus tone={CHECK[entry.state].tone} label={CHECK[entry.state].label} />
+            </li>
+          ))}
+        </ul>
+      </AdminSection>
+
+      <AdminSection
+        title="Tell partners they are paid in money"
+        description="One email to every active partner, in their own language, asking for their bank or PayPal details. Nothing sends it automatically, and no partner gets it twice."
+        actions={
+          notice.allowed && notice.waiting > 0 ? (
+            <ReasonAction
+              action={startCashNoticeAction.bind(null, notice.waiting)}
+              label={`Email ${notice.waiting} ${notice.waiting === 1 ? "partner" : "partners"}…`}
+              title={`Send this email to ${people}?`}
+              description={`It tells them that commissions are now paid in money and what to set up.${notice.unpayable > 0 ? ` ${notice.unpayable} of them ${notice.unpayable === 1 ? "is" : "are"} in a country no payout method covers yet: they read that their balance is kept.` : ""} It is sent in small groups and cannot be taken back.`}
+              confirmLabel="Send the email"
+              success="The email is being sent"
+              reasonRequired={false}
+            />
+          ) : null
+        }
+      >
+        <p className="text-sm text-muted-foreground">
+          {notice.waiting === 0
+            ? "Every active partner has been told."
+            : notice.allowed
+              ? `${people} not told yet${notice.unpayable > 0 ? `, ${notice.unpayable} of them in a country no payout method covers` : ""}.`
+              : `${people} not told yet. It can be sent once payouts in money really run.`}
+        </p>
+      </AdminSection>
+
       <AdminSection title="This deployment" description="What the partner program can do here. Credentials are never shown.">
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
-          <Fact label="Stripe environment" value={readiness.environment ? (readiness.environment === "live" ? "Live" : "Test") : "Not configured (STRIPE_SECRET_KEY)"} />
           <Fact label="Connect onboarding" value={readiness.connectConfigured ? "Available" : "Unavailable without a Stripe key"} />
-          <Fact
-            label="Live money movement"
-            value={
-              readiness.environment === "live"
-                ? readiness.moneyMovementAllowed
-                  ? "Allowed by PARTNER_LIVE_PAYOUTS"
-                  : "Blocked: PARTNER_LIVE_PAYOUTS is not 'enabled'"
-                : "Not applicable in test mode"
-            }
-          />
-          <Fact
-            label="Partners are paid in"
-            value={readiness.payoutForm === "cash" ? "Cash (PARTNER_PAYOUT_FORM=cash)" : "RepGet credits. Cash starts with PARTNER_PAYOUT_FORM=cash"}
-          />
-          <Fact
-            label="PayPal payouts"
-            value={
-              readiness.payPal.mode === "off"
-                ? "Off (PARTNER_PAYPAL_PAYOUTS)"
-                : readiness.payPal.feeBearer !== "repget"
-                  ? "Blocked: PARTNER_PAYPAL_FEE_BEARER is not 'repget'"
-                  : readiness.payPal.mode === "automated" && readiness.payPal.environment !== readiness.environment
-                    ? "Blocked: PayPal is not configured for this environment"
-                    : `${readiness.payPal.mode === "manual" ? "Manual (two administrators)" : "Automated"}: ${readiness.payPal.countries.join(", ") || "no countries yet (PARTNER_PAYPAL_PAYOUT_COUNTRIES)"}`
-            }
-          />
-          <Fact label="Payout countries" value={readiness.payoutCountries.join(", ")} />
-          <Fact
-            label="Connect webhook"
-            value={`/api/stripe/connect-webhook: ${process.env.STRIPE_CONNECT_WEBHOOK_SECRET ? "secret set" : "STRIPE_CONNECT_WEBHOOK_SECRET is missing"}`}
-          />
+          <Fact label="Connect webhook address" value="/api/stripe/connect-webhook" />
           <Fact
             label="Supported payments"
             value="Subscriptions paid by card (Stripe) or with PayPal, where PayPal's mode matches this environment. PayPal customers are attributed by referral link only (no coupons)."
