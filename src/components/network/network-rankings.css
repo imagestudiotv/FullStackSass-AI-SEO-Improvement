@@ -6,9 +6,9 @@
 .rgn.rgn .rk-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
 .rgn.rgn .rk-head h1{font-size:30px;line-height:1.15;letter-spacing:-1.3px;margin:0}
 .rgn.rgn .rk-head p{margin:4px 0;color:var(--muted)}
-.rgn.rgn .rk-period{flex:none;border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;min-height:40px}
+.rgn.rgn .rk-period{flex:none;border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:14px;line-height:1.5;font-weight:600;min-height:40px}
 .rgn.rgn .rk-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
-.rgn.rgn .rk-tabs a{border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:13px;font-weight:600;transition:background .15s,border-color .15s}
+.rgn.rgn .rk-tabs a{border:1px solid var(--n17-line);background:var(--paper);color:var(--ink);border-radius:8px;padding:9px 13px;font-size:14px;line-height:1.5;font-weight:600;transition:background .15s,border-color .15s}
 .rgn.rgn .rk-tabs a:hover{border-color:var(--muted)}
 .rgn.rgn .rk-tabs a[aria-current]{background:var(--n17-strong);border-color:var(--n17-strong);color:var(--n17-on-strong)}
 
@@ -55,8 +55,10 @@
 .rgn.rgn .rk-join .btn{padding:13px 22px}
 
 @media(max-width:600px){
-.rgn.rgn .rk-head{flex-wrap:wrap}
-.rgn.rgn .rk-head h1{font-size:24px}
+/* The period stays beside the heading: a long one wraps, a long period is cut by the select (its list shows it whole). */
+.rgn.rgn .rk-head>div{flex:1;min-width:0}
+.rgn.rgn .rk-head h1{font-size:24px;overflow-wrap:break-word;hyphens:auto}
+.rgn.rgn .rk-period{max-width:46%;padding-inline:10px}
 .rgn.rgn .rk-hero{padding:18px 10px 0}
 .rgn.rgn .rk-hero h2{font-size:23px}
 .rgn.rgn .rk-podium{gap:5px}

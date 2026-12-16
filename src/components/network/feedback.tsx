@@ -240,7 +240,7 @@ export function FeedbackPanel({
         </h3>
         {preview ? (
           <Link className="textlink" href={allHref}>
-            <Icon name="arrow" className="sm" /> {copy.viewAll}
+            {copy.viewAll} <Icon name="arrow" className="sm" />
           </Link>
         ) : null}
       </div>

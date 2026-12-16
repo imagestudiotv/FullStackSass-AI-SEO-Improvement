@@ -60,8 +60,11 @@ export function ComposePreview({
           <div className="grow">
             <div className="post-author">{name}</div>
             <div className="post-meta">
-              {author ? `@${author.handle} · ` : ""}
-              {DEC17_FEED_COPY[locale].preview.when}
+              {author ? <span className="post-meta-handle">@{author.handle}</span> : null}
+              <span>
+                {author ? " · " : ""}
+                {DEC17_FEED_COPY[locale].preview.when}
+              </span>
             </div>
           </div>
           <span className="chip neutral">{feed.card.you}</span>

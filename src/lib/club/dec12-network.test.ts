@@ -4,7 +4,7 @@ import { findLinks, linkHref, POST_TEXT_LINK_REL, textPieces } from "./linkify";
 import { linkFollowed, profileLinkRel } from "./links";
 import { isListedProfile, PLATFORM_HOST_PATTERN } from "./listing";
 import { checkPostContent, cleanPostImages, editedImagesAllowed, fitWithin, galleryLayout, NETWORK_POST_MAX_IMAGES, postTopics, previewCut, singleRatio } from "./post-rules";
-import { clampCrop, CROP_ASPECT, cleanCrop, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, phoneBand, reframeSource, zoomCrop } from "./profile-crop";
+import { clampCrop, CROP_ASPECT, cleanCrop, cropZoom, defaultCrop, MAX_ZOOM, moveCrop, reframeSource, shownBand, zoomCrop } from "./profile-crop";
 import { LIVE_MEMBERSHIP_STATUSES, membershipLive, PRO_PAID_STATUSES } from "./pro-rules";
 import { cleanProfileLinks, onWebsite, pageNameFromUrl, parseOtherLinks, shortLinkPath, socialKeyFor, SOCIAL_PLATFORMS, splitPastedUrls } from "./socials";
 
@@ -284,10 +284,10 @@ describe("logo and cover crop", () => {
     expect(reframeSource(id, { shown: null }, pathOf)).toBeNull();
   });
 
-  it("marks the middle band a phone shows", () => {
-    const band = phoneBand();
-    expect(band.width).toBeCloseTo(2.8 / 4.5);
-    expect(band.left).toBeCloseTo((1 - 2.8 / 4.5) / 2);
-    expect(phoneBand(1)).toEqual({ left: 0, width: 1 });
+  it("marks the middle band the profile's header shows", () => {
+    const band = shownBand();
+    expect(band.height).toBeCloseTo(4.5 / 6.3);
+    expect(band.top).toBeCloseTo((1 - 4.5 / 6.3) / 2);
+    expect(shownBand(7)).toEqual({ top: 0, height: 1 });
   });
 });

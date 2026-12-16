@@ -164,7 +164,7 @@ export function BrandRankingCard({ locale, rail, copy }: { locale: Locale; rail:
       )}
       <div className="rank-explore-link">
         <Link className="textlink" href={explorePath(locale)}>
-          <Icon name="arrow" className="sm" /> {r.explore}
+          {r.explore} <Icon name="arrow" className="sm" />
         </Link>
       </div>
     </section>

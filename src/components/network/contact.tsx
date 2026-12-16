@@ -177,7 +177,7 @@ export function ContactCard({
           </button>
         ) : (
           <button type="button" className="textlink" onClick={() => setModal("contact")}>
-            <Icon name="arrow" className="sm" /> {copy.info}
+            {copy.info} <Icon name="arrow" className="sm" />
           </button>
         )}
       </div>

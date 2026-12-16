@@ -32,6 +32,8 @@
 
 /* The visitor's left column (design .business-invite, .growth-invite). */
 .rgn.rgn .visitor-layout .network-left{gap:14px}
+/* The same start as the middle and the right column: the header is 72px, the columns begin 91px down; a larger distance here (it was 106px) pushed this one lower before any scrolling. */
+@media(min-width:1051px){.rgn.rgn .network-left{top:88px}}
 .rgn.rgn .n17-invite{padding:20px 17px 18px;border-color:var(--n17-line);border-radius:var(--n17-card)}
 .rgn.rgn .n17-eyebrow{font-size:10px;font-weight:750;letter-spacing:1.5px;line-height:1.5;color:var(--n17-link);margin:0 0 9px;text-transform:uppercase}
 .rgn.rgn .n17-invite h2{font-size:21px;line-height:1.16;letter-spacing:-.7px;font-weight:750;margin:0 0 11px}

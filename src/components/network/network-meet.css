@@ -17,6 +17,22 @@
 .rgn.rgn .explore-list-card .btn.n17-dark{background:var(--n17-strong);border-color:var(--n17-strong);color:var(--n17-on-strong)}
 .rgn.rgn .explore-list-card .btn.n17-dark:hover{background:var(--n17-strong-hover);border-color:var(--n17-strong-hover)}
 @media(min-width:601px){.rgn.rgn .explore-list-card .explore-avatar .avatar{width:76px;height:76px;border-radius:16px}}
+/* Phones: number, square logo and name in one row; everything else over the whole card; a line, then Followers and Follow. */
+@media(max-width:680px){
+.rgn.rgn .explore-list-card.launch-card{display:grid;grid-template-columns:16px 52px minmax(0,1fr);gap:10px;align-items:start;padding:14px 12px}
+.rgn.rgn .explore-list-card.launch-card .explore-index{display:block;min-width:0;padding-top:3px;font-size:11px}
+.rgn.rgn .explore-list-card.launch-card .explore-avatar .avatar{width:52px;height:52px;border-radius:12px}
+.rgn.rgn .explore-list-card.launch-card .explore-list-info{display:contents}
+.rgn.rgn .explore-list-card.launch-card .explore-list-info>*{grid-column:1/-1;min-width:0;margin:0}
+.rgn.rgn .explore-list-card.launch-card .explore-list-info>:first-child{grid-column:3;padding-top:2px}
+.rgn.rgn .explore-list-card.launch-card .explore-list-side{grid-column:1/-1;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:2px 0 0;padding-top:11px;border-top:1px solid var(--n17-line)}
+.rgn.rgn .explore-list-card.launch-card .explore-followers{flex-direction:row;align-items:center;gap:6px;min-width:0;min-height:32px;padding:0;border:0;background:none}
+.rgn.rgn .explore-list-card.launch-card .explore-followers .icon{width:17px;height:17px}
+.rgn.rgn .explore-list-card.launch-card .explore-followers b{font-size:14px}
+.rgn.rgn .explore-list-card.launch-card .explore-followers span{font-size:11px}
+/* The administrators' X stands over the corner: the name keeps clear of it. */
+.rgn.rgn .explore-list-card.launch-card:has(>.admin-remove-profile) .explore-list-info>:first-child{padding-right:30px}
+}
 
 /* Meet Businesses. */
 .rgn.rgn .n17-meet,.rgn.rgn .n17-meet-filters{max-width:660px;margin-left:auto;margin-right:auto}
@@ -75,8 +91,6 @@
 .rgn.rgn .n17-meet-identity{grid-template-columns:minmax(0,1fr) 64px;gap:8px}
 .rgn.rgn .n17-meet-name h2{font-size:22px}
 .rgn.rgn .n17-followers{min-height:72px}
-.rgn.rgn .n17-meet-filters,.rgn.rgn .n17-directory-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-.rgn.rgn .n17-meet-filters .n17-filter,.rgn.rgn .n17-directory-filters .n17-filter{padding:7px 5px;font-size:11px}
 }
 @media(max-width:420px){.rgn.rgn .n17-meet-bar{gap:3px;padding:5px}.rgn.rgn .n17-meet-bar>button{font-size:10px}.rgn.rgn .n17-meet-bar .icon{width:30px;height:30px;padding:7px}}
 @media(prefers-reduced-motion:reduce){.rgn.rgn .n17-meet-card{animation:none}.rgn.rgn .n17-meet-bar>button{transition:none}}

@@ -142,8 +142,12 @@ export function PostCard({
               {engage ? <RankButton name={post.author.businessName} handle={post.author.handle} logoUrl={post.author.logoUrl} total={engage.rp} locale={locale} copy={engage.copy.rank} /> : null}
             </div>
             <div className="post-meta">
-              @{post.author.handle} · {when}
-              {post.editedAt ? <span title={new Date(post.editedAt).toISOString()}> · {feed.card.edited}</span> : null}
+              <span className="post-meta-handle">@{post.author.handle}</span>
+              <span>
+                {" · "}
+                {when}
+                {post.editedAt ? <span title={new Date(post.editedAt).toISOString()}> · {feed.card.edited}</span> : null}
+              </span>
             </div>
           </div>
           {topAction}

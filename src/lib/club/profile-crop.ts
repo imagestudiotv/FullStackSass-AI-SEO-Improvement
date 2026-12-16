@@ -16,8 +16,8 @@ export type CropKind = "logo" | "cover";
 
 /** width / height of what is cut: the cover's 1440 x 320, the logo's square. */
 export const CROP_ASPECT: Record<CropKind, number> = { cover: 1440 / 320, logo: 1 };
-/** On a phone the cover is 130 px high across about 366 px: the middle of the crop, about 2.8:1, is what shows. */
-export const COVER_PHONE_RATIO = 2.8;
+/** The profile's header shows the cover 6.3 wide to 1 high (the 16 Dec 2026 design; network-dec12.css): the middle of the crop. Business Meet and the carousel show other parts of it. */
+export const COVER_SHOWN_RATIO = 6.3;
 export const MAX_ZOOM = 5;
 /** The original kept for reframing: at most this wide (WebP). */
 export const PROFILE_SOURCE_MAX_WIDTH = 2880;
@@ -84,10 +84,10 @@ export function cleanCrop(raw: unknown, imageWidth: number, imageHeight: number,
   return roundCrop(clampCrop({ x, y, width, height: width / aspect }, imageWidth, imageHeight, aspect), imageWidth, imageHeight);
 }
 
-/** The part of the cover a phone shows: the middle COVER_PHONE_RATIO-wide band of the frame, as shares of its width (left, width). */
-export function phoneBand(aspect: number = CROP_ASPECT.cover): { left: number; width: number } {
-  const width = Math.min(1, COVER_PHONE_RATIO / aspect);
-  return { left: (1 - width) / 2, width };
+/** The part of the cover the profile's header shows: the middle band of the frame, as shares of its height (top, height). */
+export function shownBand(aspect: number = CROP_ASPECT.cover): { top: number; height: number } {
+  const height = Math.min(1, aspect / COVER_SHOWN_RATIO);
+  return { top: (1 - height) / 2, height };
 }
 
 export type ReframeSource = { url: string; crop: CropRect | null };

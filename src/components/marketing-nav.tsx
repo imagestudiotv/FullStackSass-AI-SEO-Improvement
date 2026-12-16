@@ -273,8 +273,8 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
   const links = [
     { href: href("/success-stories"), label: t.nav.successStories, current: path === "/success-stories" },
     { href: href("/pricing"), label: t.nav.pricing, current: path === "/pricing" },
-    // The Network (Daniel, 2026-12-04: "between pricing and blog"; docs/network.md).
-    { href: href("/network"), label: t.nav.network, current: path === "/network" || path.startsWith("/network/") },
+    // The Network (Daniel, 2026-12-04: "between pricing and blog"; docs/network.md); its profiles and posts too.
+    { href: href("/network"), label: t.nav.network, current: path === "/network" || path.startsWith("/network/") || path.startsWith("/@") || path.startsWith("/post/") },
     { href: href("/blog"), label: t.nav.blog, current: path === "/blog" },
     { href: href("/contact"), label: t.nav.contact, current: path === "/contact" },
   ];

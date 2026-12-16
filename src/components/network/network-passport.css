@@ -19,6 +19,9 @@
 .rgn.rgn .n17-passport-label svg{width:14px;height:14px;flex:none;color:inherit}
 .rgn.rgn .member-profile-header.n17-passport h1{font-size:34px;line-height:1.18;letter-spacing:-1.3px;margin:15px 0 5px;color:#fff}
 .rgn.rgn .member-profile-header.n17-passport h1 .post-rank{color:#8491a1}
+/* The verified badge: the brand's purple is too dark on this header. */
+.rgn.rgn .member-profile-header.n17-passport h1 .verified{color:#c9b8ff}
+.rgn.rgn .member-profile-header.n17-passport .rp-profile-level{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .rgn.rgn .member-profile-header.n17-passport .profile-sub,
 .rgn.rgn .member-profile-header.n17-passport .profile-bio,
 .rgn.rgn .member-profile-header.n17-passport .rp-profile-level .rank-label,
@@ -29,6 +32,7 @@
 .rgn.rgn .member-profile-header.n17-passport .profile-feedback-link{color:#c3c9d2}
 .rgn.rgn .member-profile-header.n17-passport .profile-bio{max-width:680px;margin:15px 0;font-size:14px;line-height:1.65}
 .rgn.rgn .member-profile-header.n17-passport .profile-statline>span b,.rgn.rgn .member-profile-header.n17-passport .profile-stat-button b{color:#fff}
+.rgn.rgn .member-profile-header.n17-passport .profile-feedback-link b{color:inherit}
 .rgn.rgn .member-profile-header.n17-passport .profile-stat-button:hover,.rgn.rgn .member-profile-header.n17-passport .profile-feedback-link:hover{color:#ffad77}
 .rgn.rgn .member-profile-header.n17-passport .profile-statline{gap:14px 20px;margin:0;padding:12px 0 16px}
 .rgn.rgn .member-profile-header.n17-passport .profile-statline>.btn.primary{margin-left:auto;background:#ff8540;border-color:#ff8540;color:#15181e}

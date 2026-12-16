@@ -339,7 +339,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   );
 
   return (
-    <NetworkShell locale={locale} viewer={viewer} active={owner ? "profile" : "none"} here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
+    <NetworkShell locale={locale} viewer={viewer} active={owner ? "profile" : "explore"} here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       {profile.visibility !== "visible" ? (
         <div className="notice" role="status">
           <Icon name="hide" /> {copy.profile.hiddenNotice}{" "}

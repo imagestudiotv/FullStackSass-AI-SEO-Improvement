@@ -76,7 +76,7 @@ export function ProfileFocus({
             <EngageIcon name="handshake" />
             <strong>{copy.work.title}</strong>
             <small>{copy.work.text}</small>
-            <ConnectButton profileId={profile.id} name={profile.name} initial={connection} copy={DEC17_NETWORK_COPY[locale].connect} signInHref={signInHref} className="n17-focus-link" />
+            <ConnectButton profileId={profile.id} name={profile.name} initial={connection} copy={DEC17_NETWORK_COPY[locale].connect} signInHref={signInHref} className="n17-focus-link" link />
           </div>
         )}
       </div>

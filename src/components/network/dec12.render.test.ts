@@ -132,18 +132,18 @@ describe("comments", () => {
 });
 
 describe("the crop editor", () => {
-  it("frames the cover at 4.5:1 with the phone band, keyboard-reachable", () => {
+  it("frames the cover at 4.5:1 with the part the profile shows, keyboard-reachable", () => {
     const out = html(createElement(CropEditor, { kind: "cover", src: "blob:x", width: 2880, height: 1620, copy: DEC12_NETWORK_COPY.en.images, onSave: () => undefined, onCancel: () => undefined }));
     expect(out).toContain('class="rgn-crop-frame" style="aspect-ratio:4.5" tabindex="0" role="group"');
     expect(out).toContain('aria-label="Picture frame: arrow keys move the picture, + and - zoom"');
-    expect(out).toContain("Visible on phones");
+    expect(out).toContain("Visible on your profile");
     expect(out).toContain('type="range" min="1" max="5"');
   });
 
-  it("frames the logo as a square without the phone band", () => {
+  it("frames the logo as a square without that band", () => {
     const out = html(createElement(CropEditor, { kind: "logo", src: "blob:x", width: 1000, height: 600, copy: DEC12_NETWORK_COPY.en.images, onSave: () => undefined, onCancel: () => undefined }));
     expect(out).toContain('style="aspect-ratio:1"');
-    expect(out).not.toContain("rgn-crop-phone");
+    expect(out).not.toContain("rgn-crop-shown");
     // 600 x 600 from x 200: the picture is 1000/600 of the frame wide, moved left by a third.
     expect(out).toContain("width:166.66666666666669%;left:-33.33333333333333%;top:0%");
   });

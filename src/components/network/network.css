@@ -867,7 +867,6 @@
 .rgn .contact-grid{grid-template-columns:1fr}
 .rgn .profile-metrics-line{gap:11px}
 }
-.rgn .contact-email{background:var(--soft)}
 .rgn .contact-email .textlink{font-weight:750;color:var(--ink);overflow-wrap:anywhere}
 .rgn .contact-email .contact-row-icon{color:#1174b5;background:#e6f3fa}
 .rgn .live-search-field{min-height:48px}

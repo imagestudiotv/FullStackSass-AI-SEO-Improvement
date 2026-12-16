@@ -69,7 +69,8 @@ export type Dec12NetworkCopy = {
     zoom: string;
     zoomIn: string;
     zoomOut: string;
-    phone: string;
+    /** On the part of the cover the profile's header shows. */
+    shown: string;
     reset: string;
     save: string;
     cancel: string;
@@ -142,7 +143,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
-      phone: "Visible on phones",
+      shown: "Visible on your profile",
       reset: "Reset",
       save: "Save",
       cancel: "Cancel",
@@ -213,7 +214,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Ampliar",
       zoomOut: "Reducir",
-      phone: "Visible en móviles",
+      shown: "Visible en su perfil",
       reset: "Restablecer",
       save: "Guardar",
       cancel: "Cancelar",
@@ -284,7 +285,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Zoomer",
       zoomOut: "Dézoomer",
-      phone: "Visible sur mobile",
+      shown: "Visible sur votre profil",
       reset: "Réinitialiser",
       save: "Enregistrer",
       cancel: "Annuler",
@@ -355,7 +356,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Ingrandisci",
       zoomOut: "Riduci",
-      phone: "Visibile da telefono",
+      shown: "Visibile sul Suo profilo",
       reset: "Ripristina",
       save: "Salva",
       cancel: "Annulla",
@@ -426,7 +427,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Vergrößern",
       zoomOut: "Verkleinern",
-      phone: "Auf dem Handy sichtbar",
+      shown: "Auf Ihrem Profil sichtbar",
       reset: "Zurücksetzen",
       save: "Speichern",
       cancel: "Abbrechen",
@@ -497,7 +498,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Măriți",
       zoomOut: "Micșorați",
-      phone: "Vizibil pe telefon",
+      shown: "Vizibil pe profilul dvs.",
       reset: "Resetați",
       save: "Salvați",
       cancel: "Anulați",

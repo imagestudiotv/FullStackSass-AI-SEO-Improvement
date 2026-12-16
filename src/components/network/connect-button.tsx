@@ -7,6 +7,7 @@ import { removeConnectionAction, requestConnectionAction, respondConnectionActio
 import type { ConnectionMark } from "@/lib/club/connection-rules";
 import type { Dec17NetworkCopy } from "@/lib/i18n/dec17-network";
 
+import { Icon } from "./icon";
 import { showToast } from "./profile-toast";
 import { askToJoin } from "./shell-events";
 import { ShellIcon } from "./shell-icon";
@@ -24,6 +25,7 @@ export function ConnectButton({
   copy,
   signInHref,
   className = "btn sm",
+  link = false,
 }: {
   profileId: string;
   name: string;
@@ -32,6 +34,8 @@ export function ConnectButton({
   /** Null when signed in. */
   signInHref: string | null;
   className?: string;
+  /** Drawn as a link among links: "Connect" with the arrow after it. */
+  link?: boolean;
 }) {
   const router = useRouter();
   const [mark, setMark] = useState(initial);
@@ -95,7 +99,15 @@ export function ConnectButton({
       disabled={pending}
       onClick={() => run(() => requestConnectionAction(profileId), (state) => (state === "connected" ? copy.acceptedToast : copy.sentToast))}
     >
-      <ShellIcon name="handshake" className="sm" /> {copy.connect}
+      {link ? (
+        <>
+          {copy.connect} <Icon name="arrow" className="sm" />
+        </>
+      ) : (
+        <>
+          <ShellIcon name="handshake" className="sm" /> {copy.connect}
+        </>
+      )}
     </button>
   );
 }
