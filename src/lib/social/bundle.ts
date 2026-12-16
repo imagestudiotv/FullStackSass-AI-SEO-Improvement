@@ -34,6 +34,8 @@ export class BundleError extends Error {
   constructor(
     message: string,
     readonly status?: number,
+    /** bundle.social's machine-readable error type on some 4xx answers ("RECONNECT_REQUIRED": https://info.bundle.social/api-reference/errors.md). */
+    readonly type?: string,
   ) {
     super(message);
     this.name = "BundleError";
@@ -59,13 +61,18 @@ async function call<T>(method: "GET" | "POST" | "DELETE", path: string, body?: u
     json = null;
   }
   if (!response.ok) {
-    const message = (json as { message?: unknown } | null)?.message;
-    throw new BundleError(
-      `bundle.social ${method} ${path} failed (${response.status})${typeof message === "string" ? `: ${message.slice(0, 300)}` : ""}`,
-      response.status,
-    );
+    throw failure(`${method} ${path}`, response.status, json);
   }
   return json as T;
+}
+
+function failure(what: string, status: number, json: unknown): BundleError {
+  const { message, type } = (json ?? {}) as { message?: unknown; type?: unknown };
+  return new BundleError(
+    `bundle.social ${what} failed (${status})${typeof message === "string" ? `: ${message.slice(0, 300)}` : ""}`,
+    status,
+    typeof type === "string" ? type : undefined,
+  );
 }
 
 /** A new team for a website; returns its id. bundle.social wants 3 to 80 characters. */
@@ -176,6 +183,32 @@ export async function uploadMediaFromUrl(teamId: string, url: string): Promise<{
   return { id: upload.id, url: typeof upload.url === "string" && upload.url ? upload.url : null };
 }
 
+/**
+ * Adds a picture RepGet holds itself (a slide made into a JPEG a network
+ * takes: lib/video/slide-pictures.ts) to the team's media library; returns the
+ * upload's id. bundle.social's simple upload: multipart, "file" and "teamId"
+ * (https://info.bundle.social/api-reference/upload-content.md).
+ */
+export async function uploadPicture(teamId: string, data: Uint8Array, name: string): Promise<string> {
+  const key = process.env.BUNDLE_SOCIAL_API_KEY?.trim();
+  if (!key) throw new BundleError("bundle.social is not configured (BUNDLE_SOCIAL_API_KEY)");
+  const form = new FormData();
+  form.set("teamId", teamId);
+  form.set("file", new Blob([new Uint8Array(data)], { type: "image/jpeg" }), name);
+  const response = await fetch(`${BASE_URL}/upload/`, {
+    method: "POST",
+    headers: { "x-api-key": key },
+    body: form,
+    signal: AbortSignal.timeout(TIMEOUT_MS),
+    redirect: "error",
+    cache: "no-store",
+  });
+  const json = (await response.json().catch(() => null)) as { id?: unknown } | null;
+  if (!response.ok) throw failure("POST /upload/", response.status, json);
+  if (typeof json?.id !== "string") throw new BundleError("bundle.social POST /upload/ gave no id", response.status);
+  return json.id;
+}
+
 export type BundlePostStatus = "DRAFT" | "SCHEDULED" | "POSTED" | "ERROR" | "DELETED" | "PROCESSING" | "REVIEW" | "RETRYING";
 
 export type BundlePost = {
@@ -184,7 +217,7 @@ export type BundlePost = {
   error: string | null;
   errors: Record<string, string> | null;
   /** Per platform: the refusal in detail, when bundle.social gives it (retryability says whether trying again can help). */
-  errorsVerbose?: Record<string, { code?: string | null; errorMessage?: string | null; retryability?: "retryable" | "non_retryable" | "unknown" | null; userFacingMessage?: string | null } | null> | null;
+  errorsVerbose?: Record<string, { code?: string | null; errorMessage?: string | null; retryability?: "retryable" | "non_retryable" | "unknown" | null; isTransient?: boolean | null; userFacingMessage?: string | null } | null> | null;
   /** Per platform: the published post's id and link. */
   externalData: Record<string, { id?: string | null; permalink?: string | null } | null> | null;
 };
@@ -214,6 +247,21 @@ export async function createPost(input: {
 
 export async function getPost(id: string): Promise<BundlePost> {
   return call<BundlePost>("GET", `/post/${encodeURIComponent(id)}`);
+}
+
+/**
+ * The post made under one of our reference keys, or null when bundle.social
+ * has none: how a post whose answer was lost is found again. A key is unique
+ * in the organization, and a second post with it is refused with a 409
+ * (https://info.bundle.social/api-reference/examples.md, "Safe retries").
+ */
+export async function findPostByReference(referenceKey: string): Promise<BundlePost | null> {
+  try {
+    return await call<BundlePost>("GET", `/post/reference-key/${encodeURIComponent(referenceKey.slice(0, 128))}`);
+  } catch (error) {
+    if (error instanceof BundleError && error.status === 404) return null;
+    throw error;
+  }
 }
 
 /**

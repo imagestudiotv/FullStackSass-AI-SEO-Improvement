@@ -8,10 +8,12 @@ import { socialAccounts, socialSuggestions, socialTeams, websites } from "@/lib/
 import { isFreePlanWebsite, takeFreePlanPost } from "@/lib/plans/free-plan-server";
 
 import { autoPostAllowed, socialAccess } from "./accounts";
-import { BundleError, createPost, getPost, isBundleConfigured, uploadFromUrl, type BundlePost } from "./bundle";
+import { createPost, findPostByReference, getPost, isBundleConfigured, uploadFromUrl, type BundlePost } from "./bundle";
 import { pinAltText } from "./capabilities";
+import { deliver, type Delivery } from "./deliver";
 import { readSocialFormatSwitches } from "./format-switches";
 import { PLATFORMS, type SocialPlatform } from "./platforms";
+import { mayBeLive, pausesAccount, refusalKind } from "./refusal";
 import { freshenArticleLinks } from "@/lib/publishing/live-address";
 
 async function withLiveLinks<T extends { id: string; websiteId: string; body: string; link: string | null }>(row: T, now: Date): Promise<T> {
@@ -38,10 +40,11 @@ async function withLiveLinks<T extends { id: string; websiteId: string; body: st
  * month's FREE_PLAN.socialPostsPerMonth instead, and a refused post is not
  * counted.
  *
- * A REFUSAL PAUSES THE ACCOUNT'S AUTOMATIC POSTING (the anti-ban rule): a
- * platform that refused a post - spam filter, rate limit, suspended account -
- * would refuse the next one too, and every further try makes a ban more
- * likely. The reason stays in social_accounts for administrators; the
+ * A REFUSAL OF THE ACCOUNT PAUSES ITS AUTOMATIC POSTING (the anti-ban rule):
+ * a platform that refused it - spam filter, expired login, suspended account -
+ * would refuse the next post too, and every further try makes a ban more
+ * likely. A refusal of the post itself (a duplicate, a picture it does not
+ * take) fails that post only (2026-12-16, refusal.ts). The reason stays in social_accounts for administrators; the
  * customer sees only that the post is ready to post by hand, as are the
  * account's other waiting posts. What starts it again, and when: pause.ts.
  */
@@ -53,10 +56,8 @@ const spendKey = (id: string) => `social:${id}`;
 /** A Free website's post refused because the month's are used: the stored error, shown in the reader's language. */
 export const FREE_POSTS_USED = "free_posts_used";
 
-/** A bundle.social error that will not go away by trying again. */
-function isPermanent(error: unknown): boolean {
-  return error instanceof BundleError && error.status !== undefined && error.status >= 400 && error.status < 500 && error.status !== 429;
-}
+/** A post its network was cut off from before it answered: it may be live. The stored error, shown in the reader's language. */
+export const UNCONFIRMED = "unconfirmed";
 
 function shortReason(text: string): string {
   return text.replace(/\s+/g, " ").trim().slice(0, 300);
@@ -184,14 +185,25 @@ export async function publishSuggestion(id: string, now: Date = new Date()): Pro
             ? // Public, to the profile or page chosen when connecting; the article's picture is added below when it has one.
               { text: row.body, privacy: "PUBLIC" }
             : { text: row.body };
-    const send = (payload: Record<string, unknown>) => createPost({ teamId, type, data: payload, title: row.title ?? row.body.slice(0, 80), referenceKey: id, now });
-    const post = platform === "linkedin" && row.imageUrl ? await withPicture(teamId, row.imageUrl, data, send) : await send(data);
-    await db.update(socialSuggestions).set({ bundlePostId: post.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
-    return settle(id, row.websiteId, platform, post, now);
+    const send = (payload: Record<string, unknown>) =>
+      deliver(id, () => createPost({ teamId, type, data: payload, title: row.title ?? row.body.slice(0, 80), referenceKey: id, now }));
+    const delivery = platform === "linkedin" && row.imageUrl ? await withPicture(teamId, row.imageUrl, data, send) : await send(data);
+    if (delivery.kind === "unknown") {
+      // It may exist: checkPublished looks for it by its reference key. Never sent again, never called failed before that.
+      console.warn("[social] no answer about a post; it is looked up at the next check", { id, reason: delivery.reason });
+      return "posting";
+    }
+    if (delivery.kind === "refused") {
+      const { error } = delivery;
+      if (pausesAccount(refusalKind(error.message, { status: error.status, type: error.type }))) await pause(row.websiteId, platform, error.message, now);
+      await fail(id, error.message, now);
+      return "failed";
+    }
+    await db.update(socialSuggestions).set({ bundlePostId: delivery.post.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
+    return settle(id, row.websiteId, platform, delivery.post, now);
   } catch (error) {
-    const reason = error instanceof Error ? error.message : String(error);
-    if (isPermanent(error)) await pause(row.websiteId, platform, reason, now);
-    await fail(id, reason, now);
+    // Before it was handed over (its picture, the database): nothing the platform said.
+    await fail(id, error instanceof Error ? error.message : String(error), now);
     return "failed";
   }
 }
@@ -212,16 +224,13 @@ export async function withPicture(
   teamId: string,
   imageUrl: string,
   data: Record<string, unknown>,
-  send: (data: Record<string, unknown>) => Promise<BundlePost>,
+  send: (data: Record<string, unknown>) => Promise<Delivery>,
   upload: (teamId: string, url: string) => Promise<string> = uploadFromUrl,
-): Promise<BundlePost> {
+): Promise<Delivery> {
   const uploadId = /^https:\/\//i.test(imageUrl) ? await upload(teamId, imageUrl).catch(() => null) : null;
   if (uploadId) {
-    try {
-      return await send({ ...data, uploadIds: [uploadId] });
-    } catch (error) {
-      if (!(error instanceof BundleError && (error.status === 400 || error.status === 422))) throw error;
-    }
+    const delivery = await send({ ...data, uploadIds: [uploadId] });
+    if (delivery.kind !== "refused" || (delivery.error.status !== 400 && delivery.error.status !== 422)) return delivery;
   }
   return send(data);
 }
@@ -229,8 +238,17 @@ export async function withPicture(
 /** Follows a post bundle.social accepted: posted, refused, or still on its way. */
 export async function checkPublished(id: string, now: Date = new Date()): Promise<PublishOutcome> {
   const [row] = await db.select().from(socialSuggestions).where(eq(socialSuggestions.id, id));
-  if (!row || row.status !== "posting" || !row.bundlePostId) return row?.status === "posted" ? "posted" : "skipped";
-  return settle(id, row.websiteId, row.platform as SocialPlatform, await getPost(row.bundlePostId), now);
+  if (!row || row.status !== "posting") return row?.status === "posted" ? "posted" : "skipped";
+  const platform = row.platform as SocialPlatform;
+  if (row.bundlePostId) return settle(id, row.websiteId, platform, await getPost(row.bundlePostId), now);
+  // Handed over without an answer (deliver.ts): looked up by its reference key. Not there, it was never made.
+  const found = await findPostByReference(id);
+  if (!found?.id) {
+    await fail(id, "The post did not reach the platform", now);
+    return "failed";
+  }
+  await db.update(socialSuggestions).set({ bundlePostId: found.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
+  return settle(id, row.websiteId, platform, found, now);
 }
 
 async function settle(id: string, websiteId: string, platform: SocialPlatform, post: BundlePost, now: Date): Promise<PublishOutcome> {
@@ -243,16 +261,36 @@ async function settle(id: string, websiteId: string, platform: SocialPlatform, p
     return "posted";
   }
   if (post.status === "ERROR" || post.status === "DELETED") {
-    const reason = post.errors?.[type] ?? post.error ?? "The platform did not publish this post";
-    await pause(websiteId, platform, reason, now);
+    const detail = post.errorsVerbose?.[type];
+    const reason = post.errors?.[type] ?? detail?.errorMessage ?? post.error ?? "The platform did not publish this post";
+    if (mayBeLive(detail?.code, `${reason} ${detail?.userFacingMessage ?? ""}`)) {
+      console.warn("[social] a publish was cut off; it may be live", { id, reason: shortReason(reason) });
+      await fail(id, UNCONFIRMED, now);
+      return "failed";
+    }
+    if (pausesAccount(refusalKind(reason, { code: detail?.code }))) await pause(websiteId, platform, reason, now);
     await fail(id, reason, now);
     return "failed";
   }
   return "posting";
 }
 
-/** A job that died after charging and before handing the post over: back to the customer, credit returned. */
+/**
+ * A job that died after charging and before handing the post over: back to
+ * the customer, credit returned. One that bundle.social has after all (the
+ * job died waiting for the answer) is settled instead; when that cannot be
+ * asked, the customer is told that it may be live.
+ */
 export async function abandonPublishing(id: string, now: Date = new Date()): Promise<void> {
   const [row] = await db.select().from(socialSuggestions).where(eq(socialSuggestions.id, id));
-  if (row?.status === "posting" && !row.bundlePostId) await fail(id, "Publishing did not finish", now);
+  if (row?.status !== "posting" || row.bundlePostId) return;
+  try {
+    const found = await findPostByReference(id);
+    if (!found?.id) return await fail(id, "Publishing did not finish", now);
+    await db.update(socialSuggestions).set({ bundlePostId: found.id, updatedAt: now }).where(eq(socialSuggestions.id, id));
+    await settle(id, row.websiteId, row.platform as SocialPlatform, found, now);
+  } catch (error) {
+    console.warn("[social] an abandoned post could not be looked up", { id, error: error instanceof Error ? error.message : String(error) });
+    await fail(id, UNCONFIRMED, now);
+  }
 }
