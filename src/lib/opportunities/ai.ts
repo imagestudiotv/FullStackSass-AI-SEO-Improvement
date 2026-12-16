@@ -190,7 +190,7 @@ export function schemaFor(kinds: readonly string[], options: { checked?: readonl
             properties: { primary: TEXT, accent: TEXT },
             required: ["primary", "accent"],
             additionalProperties: false,
-            description: "Hex colours from the website's own palette.",
+            description: "Hex colours of the website itself, as the pictures show them: its buttons (primary) and its headings or darkest band (accent). The brand colours given are a guess from the code: correct them when the pictures differ.",
           },
         },
         required: ["title", "subtitle", "items", "button", "placement", "colors"],
