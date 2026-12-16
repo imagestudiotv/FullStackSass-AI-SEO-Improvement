@@ -33,9 +33,6 @@ export type NetworkMeetCopy = {
     search: string;
     searchLabel: string;
     searchButton: string;
-    feedTitle: string;
-    feedText: string;
-    viewAll: string;
   };
 };
 
@@ -67,9 +64,6 @@ export const NETWORK_MEET_COPY: Record<Locale, NetworkMeetCopy> = {
       search: "Search businesses, industries or countries",
       searchLabel: "Search the business directory",
       searchButton: "Search",
-      feedTitle: "Discover businesses worth connecting with.",
-      feedText: "Explore public profiles, discover their services and make your next business connection.",
-      viewAll: "View all businesses",
     },
   },
   es: {
@@ -99,9 +93,6 @@ export const NETWORK_MEET_COPY: Record<Locale, NetworkMeetCopy> = {
       search: "Busque empresas, sectores o países",
       searchLabel: "Buscar en el directorio de empresas",
       searchButton: "Buscar",
-      feedTitle: "Descubra empresas con las que merece la pena conectar.",
-      feedText: "Explore perfiles públicos, descubra sus servicios y haga su próximo contacto profesional.",
-      viewAll: "Ver todas las empresas",
     },
   },
   fr: {
@@ -131,9 +122,6 @@ export const NETWORK_MEET_COPY: Record<Locale, NetworkMeetCopy> = {
       search: "Recherchez des entreprises, des secteurs ou des pays",
       searchLabel: "Rechercher dans l’annuaire des entreprises",
       searchButton: "Rechercher",
-      feedTitle: "Découvrez des entreprises qui méritent d’être rencontrées.",
-      feedText: "Explorez les profils publics, découvrez leurs services et nouez votre prochaine relation professionnelle.",
-      viewAll: "Voir toutes les entreprises",
     },
   },
   it: {
@@ -163,9 +151,6 @@ export const NETWORK_MEET_COPY: Record<Locale, NetworkMeetCopy> = {
       search: "Cerchi aziende, settori o paesi",
       searchLabel: "Cerca nell’elenco delle aziende",
       searchButton: "Cerca",
-      feedTitle: "Scopra aziende con cui vale la pena entrare in contatto.",
-      feedText: "Esplori i profili pubblici, scopra i loro servizi e trovi il Suo prossimo contatto di lavoro.",
-      viewAll: "Vedi tutte le aziende",
     },
   },
   de: {
@@ -195,9 +180,6 @@ export const NETWORK_MEET_COPY: Record<Locale, NetworkMeetCopy> = {
       search: "Unternehmen, Branchen oder Länder suchen",
       searchLabel: "Im Unternehmensverzeichnis suchen",
       searchButton: "Suchen",
-      feedTitle: "Entdecken Sie Unternehmen, die eine Verbindung wert sind.",
-      feedText: "Sehen Sie sich öffentliche Profile und ihre Leistungen an und knüpfen Sie Ihren nächsten Geschäftskontakt.",
-      viewAll: "Alle Unternehmen ansehen",
     },
   },
   ro: {
@@ -227,9 +209,6 @@ export const NETWORK_MEET_COPY: Record<Locale, NetworkMeetCopy> = {
       search: "Căutați afaceri, domenii sau țări",
       searchLabel: "Căutați în directorul de afaceri",
       searchButton: "Căutați",
-      feedTitle: "Descoperiți afaceri cu care merită să intrați în legătură.",
-      feedText: "Explorați profiluri publice, descoperiți serviciile lor și faceți următoarea legătură de afaceri.",
-      viewAll: "Vedeți toate afacerile",
     },
   },
 };
