@@ -538,7 +538,7 @@ export function InteractiveReportView({ view, t, x }: { view: ReportView; t: Cop
   ];
 
   return (
-    <div className={`${styles.report} space-y-8`} data-viewer={view.viewer} data-audit-report="true">
+    <div className={`${styles.report} space-y-8 print:space-y-6`} data-viewer={view.viewer} data-audit-report="true">
       <style media="print">{PRINT_FRAME_CSS}</style>
       <p className={`${styles.printOnly} text-sm font-semibold text-primary`}>{t.printBrand}</p>
       <p role="status" className="sr-only">
@@ -549,7 +549,7 @@ export function InteractiveReportView({ view, t, x }: { view: ReportView; t: Cop
       <section className={`${styles.card} rounded-2xl border bg-card p-5 shadow-[0_24px_60px_-30px_rgba(0,0,0,0.25)] sm:p-7`}>
         <div className={`${styles.headerRow} flex flex-col items-center gap-6 lg:flex-row lg:items-start`}>
           <div className="min-w-0 flex-1 text-center lg:text-left">
-            <div className="flex flex-col items-center gap-4 lg:flex-row">
+            <div className="flex flex-col items-center gap-4 lg:flex-row print:items-start">
               {view.previewImage ? (
                 <div className="hidden size-20 shrink-0 overflow-hidden rounded-xl border sm:block">
                   <img src={view.previewImage} alt="" className="size-full object-cover" />

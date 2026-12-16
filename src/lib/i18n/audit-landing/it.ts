@@ -138,7 +138,7 @@ export const it: AuditLandingCopy = {
     ],
   },
   offer: {
-    kicker: "Quando crea un account",
+    kicker: "Quando inizia la prova gratuita",
     title: ["Il suo primo giorno è gratis", "I suoi primi {count} giorni sono gratis"],
     body: "Confermi l’e-mail, scelga un piano e aggiunga una carta o PayPal. Oggi non viene addebitato nulla: per {days} giorni ha il servizio completo del suo piano, con tutte le funzioni. Poi il piano parte, con il relativo addebito, a meno che non disdica prima della fine della prova.",
     link: "Inizi il suo audit",
@@ -229,8 +229,8 @@ export const it: AuditLandingCopy = {
       {
         q: "Cosa succede quando ho finito l’audit?",
         a: [
-          "Può usare le segnalazioni per conto suo. Se vuole aiuto, crei un account: il suo primo giorno è gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità IA e pubblicazione sui social.",
-          "Può usare le segnalazioni per conto suo. Se vuole aiuto, crei un account: i suoi primi {count} giorni sono gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità IA e pubblicazione sui social.",
+          "Può usare le segnalazioni per conto suo. Se vuole aiuto, inizi la prova gratuita: il suo primo giorno è gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità IA e pubblicazione sui social.",
+          "Può usare le segnalazioni per conto suo. Se vuole aiuto, inizi la prova gratuita: i suoi primi {count} giorni sono gratis, con il servizio completo dei piani RepGet: contenuti SEO, backlink, monitoraggio della visibilità IA e pubblicazione sui social.",
         ],
       },
     ],
