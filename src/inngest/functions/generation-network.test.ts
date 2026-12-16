@@ -64,6 +64,8 @@ vi.mock("@/lib/publishing/registry", () => ({
   }),
 }));
 
+import { releaseFirstArticleIfChecked } from "@/lib/articles/first-article-release";
+
 import { generateArticle, queueArticleForCalendarItem } from "./generate-article";
 import { publishArticleJob } from "./publish-article";
 
@@ -147,11 +149,24 @@ describe("a new article on a Partner Network website", () => {
     expect(row.bodyHtml).toContain('<h2 id="planning-the-day">');
   });
 
-  it("with first-article auto-release switched on by an administrator, a first article that passed every check is approved by the automatic checks", async () => {
+  it("with first-article auto-release switched on by an administrator, a first article nothing checked still waits, and one that passed every check is approved", async () => {
     await test.db.insert(creditSettings).values({ key: "first_article:auto_release", value: 1 });
+    // No research runs in this file, so nothing compared the article's facts: that is not a pass.
     const { row } = await generate(true);
-    expect(row.reviewStatus).toBe("approved");
-    expect(row.reviewApprovedBy).toBe("RepGet (automatic checks)");
+    expect(row.research).toBeNull();
+    expect(row.reviewStatus).toBe("pending");
+    expect(row.reviewApprovedBy).toBeNull();
+
+    // The same article with its research complete and its evidence check finished without an issue.
+    const research = {
+      version: 1, status: "ready", mode: "on", question: "q", intent: "i", businessAngle: "b", subquestions: [],
+      sources: [], claims: [], warnings: [], checkedAt: new Date().toISOString(), quality: { issues: [], checked: true },
+    };
+    await test.db.update(articles).set({ research }).where(eq(articles.id, row.id));
+    expect(await releaseFirstArticleIfChecked(row.id)).toEqual({ released: true });
+    const [released] = await test.db.select().from(articles).where(eq(articles.id, row.id));
+    expect(released.reviewStatus).toBe("approved");
+    expect(released.reviewApprovedBy).toBe("RepGet (automatic checks)");
   });
 
   it("stores a real 1280 x 720 JPEG as its header image", async () => {
