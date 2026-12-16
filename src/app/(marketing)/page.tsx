@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 import { listPlansForPrebuiltPage } from "@/lib/billing";
+import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
 import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
 import { countContentCreated } from "@/lib/marketing/content-count";
 import { listPublishedTestimonials } from "@/lib/marketing/testimonials-db";
@@ -59,6 +60,8 @@ export default async function HomePage() {
   ]);
   // The Free card's launch counter; optional, so a failed read only leaves it out.
   const freeCounter = await getFreePlanCounter().catch(() => null);
+  // What the card says Free includes. Turning the switch rebuilds this page at once (lib/admin/free-plan.ts setFreeFlowEnabled).
+  const freeFlow = await freeFlowEnabled();
   // English is unprefixed; the localised pages pass a prefixing builder.
   const href = (path: string) => path;
 
@@ -83,6 +86,7 @@ export default async function HomePage() {
         customerStories={customerStories}
         imageStudio={imageStudio}
         freeCounter={freeCounter}
+        freeFlow={freeFlow}
         offer={offer}
       />
     </>

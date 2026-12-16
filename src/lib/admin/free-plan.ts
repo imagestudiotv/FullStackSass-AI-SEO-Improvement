@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { deletedArticlesSql } from "@/lib/articles/pace";
 import { db } from "@/lib/db";
 import { creditSettings, usageEvents } from "@/lib/db/schema";
+import { AI_BLOG_WRITER_PATH } from "@/lib/i18n/ai-blog-writer";
 import { LOCALES, localePath } from "@/lib/i18n/config";
 import { FREE_FLOW_SWITCH_KEY } from "@/lib/plans/free-flow";
 import { FREE_PLAN_OBSERVATION_DAYS } from "@/lib/plans/free-plan";
@@ -282,5 +283,15 @@ export async function setFreeFlowEnabled(enabled: boolean): Promise<{ ok: true }
     detail: { before, after: enabled },
   });
   revalidatePath("/admin/free-plan");
+  /*
+    What Free includes is said on the homepage, /pricing and /ai-blog-writer
+    ("3 in total" or "4 a month"), in every language. The homepage and the
+    blog writer page are built ahead for up to an hour: rebuilt here, so the
+    next visitor already reads the new sentence. /pricing, /growth-plan, the
+    onboarding and billing are drawn per request.
+  */
+  for (const locale of LOCALES) {
+    for (const path of ["/", "/pricing", AI_BLOG_WRITER_PATH]) revalidatePath(localePath(locale, path));
+  }
   return { ok: true };
 }

@@ -56,6 +56,7 @@ export function HomePageSections({
   customerStories = null,
   imageStudio = null,
   freeCounter = null,
+  freeFlow = false,
   offer = false,
 }: {
   locale: Locale;
@@ -77,6 +78,8 @@ export function HomePageSections({
   imageStudio?: ImageStudioCardData | null;
   /** The Free plan's launch counter (lib/plans/free-plan-server.ts), on its pricing card; null leaves it out. */
   freeCounter?: FreePlanCounter | null;
+  /** The Free 3-article flow is on (freeFlowEnabled): the Free card says three articles in all. */
+  freeFlow?: boolean;
   /** Whether the REPGET launch price is on (REPGET_OFFER_ENABLED), so the pricing cards show what /pricing and checkout charge. */
   offer?: boolean;
 }) {
@@ -104,7 +107,7 @@ export function HomePageSections({
       {imageStudio ? <SuccessStories {...props} imageStudio={imageStudio} stories={customerStories?.stories ?? []} /> : null}
       <Founder {...props} />
       <Reviews {...props} testimonials={testimonials} />
-      <Pricing {...props} plans={plans} freeCounter={freeCounter} offer={offer} />
+      <Pricing {...props} plans={plans} freeCounter={freeCounter} freeFlow={freeFlow} offer={offer} />
       <Faq {...props} />
       <FinalCta {...props} />
     </div>

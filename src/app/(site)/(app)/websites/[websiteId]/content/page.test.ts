@@ -21,7 +21,8 @@ vi.mock("@/lib/i18n/app-locale", async () => {
   return { getAppMessages: async () => ({ locale: "it", t: messages("it") }) };
 });
 vi.mock("@/lib/articles/actions", () => ({ listArticles: async () => [] }));
-vi.mock("@/lib/keywords/actions", () => ({ listKeywords: async () => [], listCalendar: async () => [] }));
+const plan = vi.hoisted(() => ({ calendar: vi.fn(async (): Promise<unknown[]> => []) }));
+vi.mock("@/lib/keywords/actions", () => ({ listKeywords: async () => [], listCalendar: plan.calendar }));
 vi.mock("@/lib/keywords/replan", () => ({ articlesToPlan: async () => ({ usedUp: false }) }));
 vi.mock("@/lib/keywords/research-state", () => ({ researchInFlight: () => false }));
 vi.mock("@/lib/articles/research-types", () => ({ researchMode: () => "on" }));
@@ -46,6 +47,8 @@ const queue = vi.hoisted(() => ({
   })),
 }));
 vi.mock("@/lib/articles/publishing-queue", () => ({ loadPublishingQueue: queue.load }));
+
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 
 import WebsiteContentPage from "./page";
 import { ResearchTabs } from "../research-tabs";
@@ -154,6 +157,16 @@ describe("Planned Articles - the 12 Dec design (Free 3-article flow switch)", ()
     flow.read.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: null, inProgress: 1 }, articles: [{ id: "a", live: false, held: true }] });
     const props = await tabsProps();
     expect((props.v3 as { free: unknown }).free).toEqual({ written: 1, hold: "waiting", slots: 3, team: true });
+  });
+
+  it("hands the calendar the flow's days: the next free article tomorrow, not its stored day", async () => {
+    flow.enabled.mockResolvedValueOnce(true);
+    flow.read.mockResolvedValueOnce({ state: { kind: "tomorrow", written: 1, article: {} }, articles: [], startedAt: new Date() });
+    plan.calendar.mockResolvedValueOnce([{ id: "c1", title: "Topic", targetKeyword: null, scheduledFor: new Date("2027-03-01T09:00:00Z"), status: "planned" }]);
+    const props = await tabsProps();
+    const [topic] = props.calendar as { scheduledFor: Date }[];
+    expect(topic.scheduledFor.toISOString().slice(0, 10)).toBe(new Date(Date.now() + 86_400_000).toISOString().slice(0, 10));
+    expect((props.v3 as { last: unknown }).last).toBe(DEC16_FREE_FLOW.it);
   });
 
   it("falls back to the old page when the switch cannot be read", async () => {

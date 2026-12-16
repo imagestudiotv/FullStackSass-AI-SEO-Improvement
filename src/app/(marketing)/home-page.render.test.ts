@@ -9,6 +9,7 @@ import { heroCopy } from "@/lib/i18n/home/hero";
 import { copilotStoriesCopy } from "@/lib/i18n/home/copilot-stories";
 import type { ImageStudioCardData } from "@/lib/success-stories/image-studio-read";
 import { copilotFounderReviewsCopy } from "@/lib/i18n/home/copilot-founder-reviews";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { faqCopy } from "@/lib/i18n/home/faq";
 import { pricingCopy } from "@/lib/i18n/home/pricing";
 import { pricingPageCopy } from "@/lib/i18n/pricing-page";
@@ -86,10 +87,11 @@ function renderHome(
     plans = ON_SALE,
     offer = false,
     imageStudio = IMAGE_STUDIO,
-  }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean; imageStudio?: ImageStudioCardData | null } = {},
+    freeFlow = false,
+  }: { freeFlow?: boolean; testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean; imageStudio?: ImageStudioCardData | null } = {},
 ) {
   const href = (path: string) => (locale === "en" ? path : localePath(locale, path));
-  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer, imageStudio }));
+  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer, imageStudio, freeFlow }));
 }
 
 /** Where each marker first appears, so the order can be compared. */
@@ -352,6 +354,11 @@ describe("homepage sections", () => {
     // Free replaced Launch on sale (2026-11-19): its card, from FREE_PLAN; Launch's is gone even though its rows are active.
     expect(card(html, freePlanDisplay(locale).name)).toMatch(/Free .*€ 0 .* 4 .* 8 /);
     expect(html).not.toContain(esc(packages.launch.label));
+    // The Admin switch "Free 3-article flow" on: three in all, not four a month.
+    const flow = renderHome(locale, { freeFlow: true });
+    expect(card(flow, freePlanDisplay(locale).name)).toMatch(/Free .*€ 0 .* 3 .* 8 /);
+    expect(card(flow, freePlanDisplay(locale).name)).toContain(DEC16_FREE_FLOW[locale].homeArticles);
+    expect(card(html, freePlanDisplay(locale).name)).not.toContain(DEC16_FREE_FLOW[locale].homeArticles);
     expect(card(html, packages.grow.label)).toMatch(/Grow .*€ 149 .* 30 .* 90 /);
     expect(card(html, packages.scale.label)).toMatch(/Scale .*€ 349 .* 60 .* 180 /);
   });

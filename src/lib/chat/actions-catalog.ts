@@ -50,7 +50,7 @@ const fromResult = (result: { ok: true } | { ok: false; error: string }, note: s
 export const ACTION_SPECS: Record<ChatActionKind, ActionSpec> = {
   add_topics: {
     description:
-      "Offer to add topics (keywords) to the website's planned articles. RepGet then plans and writes them as part of the plan's monthly articles. 1 to 10 topics, each a short search phrase.",
+      "Offer to add topics (keywords) to the website's planned articles. RepGet then plans and writes them as part of the plan's articles. 1 to 10 topics, each a short search phrase.",
     input_schema: { type: "object", properties: { topics: { type: "array", items: { type: "string" }, minItems: 1, maxItems: 10 } }, required: ["topics"] },
     check: async (_ctx, input) => {
       const topics = (Array.isArray(input.topics) ? input.topics : []).map((t) => text(t, 120).replace(/,/g, " ")).filter(Boolean).slice(0, 10);
@@ -62,7 +62,7 @@ export const ACTION_SPECS: Record<ChatActionKind, ActionSpec> = {
     },
   },
   write_article: {
-    description: "Offer to write one of the planned articles now, instead of on its planned day. Needs its calendarItemId from get_articles. Uses one of the plan's monthly articles.",
+    description: "Offer to write one of the planned articles now, instead of on its planned day. Needs its calendarItemId from get_articles. Uses one of the plan's articles.",
     input_schema: { type: "object", properties: { calendarItemId: { type: "string" } }, required: ["calendarItemId"] },
     check: async (ctx, input) => {
       const id = uuid(input.calendarItemId);

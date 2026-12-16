@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { getMessages } from "@/lib/i18n/messages";
 import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 
@@ -61,6 +62,7 @@ function render(
       byArticle: (options.byArticle ?? { a1: "published" }) as never,
       free,
       copy,
+      last: DEC16_FREE_FLOW.en,
       pc: PUBLISHING_CENTER.en,
       tCalendar: t.calendar,
       tCommon: t.common,
@@ -107,6 +109,18 @@ describe("Planned Articles - Free (3 publishing slots)", () => {
     expect(html).toContain(copy.page.subWaiting);
     expect(html).toContain(copy.page.heldWaiting);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>.*?Write now/);
+  });
+
+  it("says the later free topics wait for the one before them, not for tomorrow", () => {
+    const html = render({ written: 1, hold: "tomorrow", slots: 3 });
+    expect(html).toContain(copy.page.heldTomorrow);
+    expect(html).toContain(DEC16_FREE_FLOW.en.heldLater);
+  });
+
+  it("says the team prepares the last free article, and promises no other free one", () => {
+    const html = render({ written: 3, hold: "used_up", slots: 3, team: true });
+    expect(html).toContain(DEC16_FREE_FLOW.en.subTeamLast);
+    expect(html).not.toContain(copy.page.subUsedUp);
   });
 
   it("offers Unlock more, not Write, once the free articles are written", () => {
@@ -226,6 +240,7 @@ describe("Planned Articles - in every language", () => {
           byArticle: { a1: "published" },
           free: { written: 1, hold: null, slots: 3 },
           copy: DEC12_S2_COPY[locale],
+          last: DEC16_FREE_FLOW[locale],
           pc: PUBLISHING_CENTER[locale],
           tCalendar: getMessages(locale).app.calendar,
           tCommon: getMessages(locale).app.common,

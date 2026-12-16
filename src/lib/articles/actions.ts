@@ -29,7 +29,8 @@ import {
 } from "@/lib/articles/review";
 import { shownStatus } from "@/lib/articles/live-state";
 import { ArticleInFlightError, editArticle } from "@/lib/publishing/dispatch";
-import { freeHoldMessage } from "@/lib/plans/free-plan";
+import { inFreeFlow } from "@/lib/plans/free-flow-server";
+import { freeFlowMessage, freeHoldMessage, freePlanMessage } from "@/lib/plans/free-plan";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 
 /**
@@ -256,6 +257,16 @@ export async function getArticle(
   };
 }
 
+/**
+ * A refused start in the reader's plan's words: "the {n} free articles of
+ * this month" is not what Free includes while the Free 3-article flow is on.
+ * The flow's own hold comes first, so this is only an allowance spent by
+ * articles whose writing failed.
+ */
+async function startRefusal(websiteId: string, error: string): Promise<string> {
+  return error === freePlanMessage("articlesUsed") && (await inFreeFlow(websiteId)) ? freeFlowMessage("used_up") : error;
+}
+
 /** Queues generation for a planned calendar item. */
 export async function generateFromCalendarItem(
   websiteId: string,
@@ -272,7 +283,7 @@ export async function generateFromCalendarItem(
 
   // Billed to the website's owner, whoever pressed the button.
   const result = await queueArticleForCalendarItem(site.id, calendarItemId);
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return { ok: false, error: await startRefusal(site.id, result.error) };
 
   revalidatePath(`/websites/${site.id}/content`);
   return { ok: true, data: { articleId: result.articleId } };
@@ -307,7 +318,7 @@ export async function regenerateArticle(
     articleId: article.id,
     status: "queued",
   });
-  if (!result.ok) return { ok: false, error: result.error };
+  if (!result.ok) return { ok: false, error: await startRefusal(site.id, result.error) };
 
   revalidatePath(`/websites/${site.id}/articles/${articleId}`);
   return { ok: true, data: null };

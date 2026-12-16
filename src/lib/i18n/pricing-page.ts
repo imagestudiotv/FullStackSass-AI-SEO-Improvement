@@ -29,7 +29,13 @@ export type PricingPlanWords = {
   perks?: PerkItem[];
 };
 
-export type PricingFaqItem = { q: string; a: string; link?: string };
+export type PricingFaqItem = {
+  q: string;
+  a: string;
+  link?: string;
+  /** The answer that lists what Free includes: replaced while the Free 3-article flow is on (dec16-free-flow.ts pricingAnswer). */
+  free?: true;
+};
 
 export type PricingPageCopy = {
   hero: { titleLead: string; titleAccent: string; body: string; pills: [string, string, string] };
@@ -293,6 +299,7 @@ const en: PricingPageCopy = {
         items: [
           {
             q: "Is the Free plan really free?",
+            free: true,
             a: "Yes. Free costs nothing and needs no credit card: each month it includes 4 AI SEO articles, 8 social posts, 1 limited SEO audit and 1 AI visibility snapshot, with 10 search terms, 1 connected website and 3 Growth Copilot requests a day. It also takes part in the Backlink Exchange with partner websites. AI video production and advanced automation need a paid plan, and you can upgrade or buy credits at any time. Free places are limited during the launch.",
           },
           {
@@ -608,6 +615,7 @@ const es: PricingPageCopy = {
         items: [
           {
             q: "¿El plan Free es realmente gratis?",
+            free: true,
             a: "Sí. Free no cuesta nada y no requiere tarjeta de crédito: cada mes incluye 4 artículos SEO con IA, 8 publicaciones sociales, 1 auditoría SEO limitada y 1 instantánea de visibilidad en IA, con 10 términos de búsqueda, 1 sitio web conectado y 3 consultas a Growth Copilot al día. También participa en el intercambio de backlinks con sitios socios. La producción de vídeo con IA y la automatización avanzada requieren un plan de pago, y puede mejorar su plan o comprar créditos en cualquier momento. Las plazas gratuitas son limitadas durante el lanzamiento.",
           },
           {
@@ -923,6 +931,7 @@ const fr: PricingPageCopy = {
         items: [
           {
             q: "Le plan Free est-il vraiment gratuit ?",
+            free: true,
             a: "Oui. Free ne coûte rien et ne demande aucune carte bancaire : chaque mois, il comprend 4 articles SEO rédigés par l'IA, 8 publications sociales, 1 audit SEO limité et 1 instantané de visibilité IA, avec 10 termes de recherche, 1 site web connecté et 3 demandes à Growth Copilot par jour. Il participe aussi à l'échange de backlinks avec des sites partenaires. La production vidéo par l'IA et l'automatisation avancée nécessitent un plan payant, et vous pouvez passer à un plan supérieur ou acheter des crédits à tout moment. Les places gratuites sont limitées pendant le lancement.",
           },
           {
@@ -1238,6 +1247,7 @@ const it: PricingPageCopy = {
         items: [
           {
             q: "Il piano Free è davvero gratuito?",
+            free: true,
             a: "Sì. Free non costa nulla e non richiede la carta di credito: ogni mese include 4 articoli SEO con IA, 8 post social, 1 audit SEO limitato e 1 istantanea di visibilità IA, con 10 termini di ricerca, 1 sito web collegato e 3 richieste a Growth Copilot al giorno. Partecipa anche allo scambio di backlink con siti partner. Produzione video con IA e automazione avanzata richiedono un piano a pagamento, e può passare a un piano superiore o acquistare crediti in qualsiasi momento. I posti gratuiti sono limitati durante il lancio.",
           },
           {
@@ -1553,6 +1563,7 @@ const de: PricingPageCopy = {
         items: [
           {
             q: "Ist der Free-Plan wirklich kostenlos?",
+            free: true,
             a: "Ja. Free kostet nichts und braucht keine Kreditkarte: Jeden Monat enthält er 4 KI-SEO-Artikel, 8 Social-Media-Beiträge, 1 eingeschränktes SEO-Audit und 1 KI-Sichtbarkeits-Momentaufnahme, dazu 10 Suchbegriffe, 1 verbundene Website und 3 Growth-Copilot-Anfragen pro Tag. Er nimmt auch am Backlink-Austausch mit Partner-Websites teil. KI-Videoproduktion und erweiterte Automatisierung erfordern einen bezahlten Plan, und Sie können jederzeit upgraden oder Credits kaufen. Die kostenlosen Plätze sind während des Starts begrenzt.",
           },
           {
@@ -1868,6 +1879,7 @@ const ro: PricingPageCopy = {
         items: [
           {
             q: "Planul Free este cu adevărat gratuit?",
+            free: true,
             a: "Da. Free nu costă nimic și nu necesită card: în fiecare lună include 4 articole SEO scrise cu AI, 8 postări sociale, 1 audit SEO limitat și 1 instantaneu al vizibilității în AI, cu 10 termeni de căutare, 1 site conectat și 3 solicitări Growth Copilot pe zi. Participă și la Schimbul de backlinkuri cu site-uri partenere. Producția de videoclipuri cu AI și automatizarea avansată necesită un plan plătit, iar dumneavoastră puteți trece oricând la un plan superior sau cumpăra credite. Locurile Free sunt limitate în perioada de lansare.",
           },
           {

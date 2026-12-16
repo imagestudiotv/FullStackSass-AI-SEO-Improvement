@@ -2,7 +2,9 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LOCALES } from "@/lib/i18n/config";
 import { DEC12_S2_COPY } from "@/lib/i18n/dec12-s2";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 
 /**
  * The dashboard notice and the top bar's "Unlock the full power" for the
@@ -16,7 +18,7 @@ vi.mock("@/lib/plans/free-plan-actions", () => ({ recordUpgradeClickAction: vi.f
 const server = vi.hoisted(() => ({ readFreeFlow: vi.fn(), nextLockedTopic: vi.fn(), lockedTopicCount: vi.fn() }));
 vi.mock("@/lib/plans/free-flow-server", () => server);
 
-import { FreeFlowNoticeView, freeFlowNoticeState } from "./free-flow-notice";
+import { FreeFlowNotice, FreeFlowNoticeView, freeFlowNoticeState } from "./free-flow-notice";
 import { FreeUnlockHeader } from "./free-unlock-header";
 import { UnlockHeaderButton } from "./unlock-dialog";
 
@@ -58,7 +60,7 @@ describe("the dashboard notice", () => {
     expect(await freeFlowNoticeState("w1")).toEqual({ kind: "tomorrow", title: "Two" });
 
     server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a3", "Three"), waiting: article("a3", "Three"), inProgress: 0 }, articles: [] });
-    expect(await freeFlowNoticeState("w1")).toEqual({ kind: "waiting", title: "Three", articleId: "a3" });
+    expect(await freeFlowNoticeState("w1")).toEqual({ kind: "waiting", title: "Three", articleId: "a3", last: true });
 
     // While one is being written there is nothing to say yet: no early "Tomorrow's article".
     server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "waiting", written: 1, article: null, inProgress: 1 }, articles: [] });
@@ -66,10 +68,24 @@ describe("the dashboard notice", () => {
     server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a2", "Two"), waiting: null, inProgress: 1 }, articles: [] });
     expect(await freeFlowNoticeState("w1")).toBeNull();
 
-    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a3", "Three"), waiting: null, inProgress: 0 }, articles: [] });
+    const liveAt = new Date("2026-12-10T08:00:00Z");
+    const now = new Date("2026-12-16T08:00:00Z");
+    const last = { ...article("a3", "Three"), createdAt: new Date("2026-12-09T08:00:00Z"), live: true, liveAt };
+    server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last, waiting: null, inProgress: 0 }, articles: [last], startedAt: new Date("2026-12-01T08:00:00Z") });
     server.nextLockedTopic.mockResolvedValueOnce({ id: "c9", title: "Locked topic", scheduledFor: null });
-    expect(await freeFlowNoticeState("w1")).toEqual({ kind: "locked", title: "Locked topic" });
-    expect(server.nextLockedTopic).toHaveBeenCalledWith("w1", 3);
+    expect(await freeFlowNoticeState("w1", now)).toEqual({ kind: "locked", title: "Locked topic" });
+    // Counted from the day the free articles ran out, as the bell does: the same topic there and here, another one tomorrow.
+    expect(server.nextLockedTopic).toHaveBeenCalledWith("w1", 3, liveAt, now);
+  });
+
+  it("promises no further free article with the last one, in any language", async () => {
+    for (const locale of LOCALES) {
+      server.readFreeFlow.mockResolvedValueOnce({ state: { kind: "used_up", written: 3, last: article("a3", "Three"), waiting: article("a3", "Three"), inProgress: 0 }, articles: [] });
+      const html = renderToStaticMarkup((await FreeFlowNotice({ websiteId: "w1", locale }))!);
+      const words = (text: string) => text.replace(/&#x27;/g, "'").replace(/&quot;/g, '"');
+      expect(words(html)).toContain(DEC16_FREE_FLOW[locale].noticeWaitingLast.replace("{title}", "Three"));
+      expect(words(html)).not.toContain(DEC12_S2_COPY[locale].notice.waitingBody.replace("{title}", "Three"));
+    }
   });
 });
 

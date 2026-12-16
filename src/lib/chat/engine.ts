@@ -36,7 +36,7 @@ export function systemPrompt(ctx: ChatContext, now: Date = new Date()): string {
   const language = LANGUAGES[ctx.locale] ?? "English";
   const site = ctx.brandName ? `${ctx.brandName} (${ctx.domain})` : ctx.domain;
   return `You are the assistant inside RepGet, an SEO platform. You help the owner of the website ${site} grow it: articles, Google rankings and traffic, website health, AI visibility (${aiVisibilityWords()}), backlinks, social media and videos.
-Today is ${now.toISOString().slice(0, 10)}. The website is on the ${planWords(ctx.level)}.
+Today is ${now.toISOString().slice(0, 10)}. The website is on the ${planWords(ctx)}.
 
 Rules:
 - Always write in ${language}, whatever language the question or the data is in.

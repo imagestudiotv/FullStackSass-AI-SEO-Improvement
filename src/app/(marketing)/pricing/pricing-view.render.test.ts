@@ -4,9 +4,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { PlanRow } from "@/lib/billing-shared";
 import { LOCALES } from "@/lib/i18n/config";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
+import { format } from "@/lib/i18n/format";
 import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import type { Testimonial } from "@/lib/marketing/testimonials";
-import { freePlanCounter, freePlanDisplay } from "@/lib/plans/free-plan";
+import { freePlanCounter, freePlanDisplay, freePlanValues } from "@/lib/plans/free-plan";
 import { catalogRows } from "../../../../scripts/plan-catalog.mjs";
 
 /**
@@ -177,6 +179,28 @@ describe("the pricing page", () => {
       expect(t.faq.groups.flatMap((group) => group.items)).toHaveLength(26);
       expect(html).not.toMatch(/\{(articles|posts|terms|price|regular|pct|n)\}/);
     }
+  });
+});
+
+describe("while the Free 3-article flow is on (Admin switch, 16 Dec 2026)", () => {
+  it.each(LOCALES)("%s: the card, the table and the answer say three in all, and nothing says four a month", (locale) => {
+    const off = render({ locale });
+    const on = render({ locale, freeFlow: true });
+    const copy = DEC16_FREE_FLOW[locale];
+    const answer = esc(format(copy.pricingAnswer, freePlanValues(locale, true)));
+    expect(on).toContain(answer);
+    expect(on).toContain(esc(format(copy.compareArticles, { articles: 3 })));
+    // Each sentence the switch changes is there with it off, and gone with it on.
+    const card = esc(freePlanDisplay(locale).features[0].replaceAll("**", ""));
+    const words = (html: string) => html.replace(/<[^>]+>/g, "");
+    expect(words(off)).toContain(card);
+    expect(words(on)).not.toContain(card);
+    const item = pricingPageCopy(locale).faq.groups.flatMap((group) => group.items).find((entry) => entry.free)!;
+    expect(off).toContain(esc(item.a));
+    expect(on).not.toContain(esc(item.a));
+    expect(off).not.toContain(answer);
+    expect(render({ locale, freeFlow: false })).toBe(off);
+    expect(on).not.toMatch(/\{(articles|posts|terms|copilot)\}/);
   });
 });
 

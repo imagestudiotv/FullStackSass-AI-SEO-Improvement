@@ -7,6 +7,7 @@ import { planDisplayPrice } from "@/lib/billing/display-prices";
 import { formatPrice } from "@/lib/billing-shared";
 import { aiBlogWriterCopy, type AiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
 import { LOCALES, localePath, type Locale } from "@/lib/i18n/config";
+import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { AI_BLOG_WRITER_SAMPLE, sampleBlocks, sampleInline, sampleStats } from "@/lib/marketing/ai-blog-writer-sample";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
@@ -289,5 +290,26 @@ describe("the writing sample", () => {
       { text: " words." },
     ]);
     expect(sampleInline("No [link](javascript:alert(1)) here.")).toEqual([{ text: "No [link](javascript:alert(1)) here." }]);
+  });
+});
+
+describe("while the Free 3-article flow is on (Admin switch, 16 Dec 2026)", () => {
+  it.each(LOCALES)("%s: the Free card, the answer and its structured data say three in all", (locale) => {
+    const t = aiBlogWriterCopy(locale);
+    const paid = teaserPlans(PLANS, true);
+    const page = (freeFlow?: boolean) => renderToStaticMarkup(createElement(AiBlogWriterPageContent, { locale, plans: PLANS, offer: true, freeFlow }));
+    const on = page(true);
+    expect(on).toContain(esc(DEC16_FREE_FLOW[locale].writerArticles.replace("{n}", "3")));
+    const at = t.faq.items.findIndex((item) => item.answer.includes("{free}"));
+    const answers = { off: faqItems(t, locale, paid)[at].answer, on: faqItems(t, locale, paid, true)[at].answer };
+    expect(answers.on).toContain("3");
+    expect(answers.on).not.toBe(answers.off);
+    expect(answers.on).not.toContain("{");
+    // Twice: the visible answer and the FAQPage data.
+    expect(on.replace(/\\"/g, '"')).toContain(answers.on);
+    expect(on).not.toContain(esc(answers.off));
+    expect(on).not.toContain(JSON.stringify(answers.off));
+    expect(page(false)).toBe(page());
+    expect(page()).toContain(esc(answers.off));
   });
 });

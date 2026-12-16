@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { deletedLine } from "@/lib/admin/article-state";
 import { getFreePlanLaunch, type FreePlanAccountRow } from "@/lib/admin/free-plan";
-import { FREE_PLAN, FREE_PLAN_OBSERVATION_DAYS } from "@/lib/plans/free-plan";
+import { FREE_PLAN, FREE_PLAN_OBSERVATION_DAYS, freeArticles } from "@/lib/plans/free-plan";
 
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { FreePlanCapForm } from "./cap-form";
@@ -41,7 +41,7 @@ export default async function FreePlanLaunchPage() {
     <AdminPage>
       <AdminPageHeader
         title="Free plan launch"
-        description={`The Free plan's controlled launch: ${FREE_PLAN.articlesPerMonth} articles, ${FREE_PLAN.socialPostsPerMonth} social posts, 1 limited audit and 1 AI visibility snapshot a month, ${FREE_PLAN.copilotPerDay} Copilot requests a day. Spend is what usage_events recorded, in USD; calls without a recorded price count as zero.`}
+        description={`The Free plan's controlled launch: ${data.freeFlow.enabled ? `${freeArticles(true)} articles in total; ` : `${freeArticles()} articles, `}${FREE_PLAN.socialPostsPerMonth} social posts, 1 limited audit and 1 AI visibility snapshot a month, ${FREE_PLAN.copilotPerDay} Copilot requests a day. Spend is what usage_events recorded, in USD; calls without a recorded price count as zero.`}
       />
 
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

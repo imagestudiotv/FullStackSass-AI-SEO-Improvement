@@ -12,6 +12,8 @@ import {
   type TrafficReport,
 } from "@/lib/articles/decay";
 import { requeueArticle } from "@/inngest/functions/generate-article";
+import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
+import { freePlanMessage } from "@/lib/plans/free-plan";
 import { requireWebsite } from "@/lib/tenant";
 import { requireEditor } from "@/lib/websites/require-editor";
 import { checkLimit } from "@/lib/usage";
@@ -93,6 +95,8 @@ export async function refreshArticle(
    */
   const limit = await checkLimit(websiteId, "articles");
   if (!limit.allowed) {
+    // Free rewrites nothing that is written; with the Free 3-article flow on, "4 articles per month" would be wrong as well.
+    if (limit.free && (await freeFlowEnabled())) return { ok: false, error: freePlanMessage("rewriteLocked") };
     return {
       ok: false,
       error:
