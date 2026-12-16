@@ -209,9 +209,6 @@
 .rgn .poll-privacy{font-size:12px;color:var(--muted);margin:5px 0 0}
 .rgn .poll-mode .social-extra{display:none}
 .rgn .poll-mode .social-modal-tools .more-options{display:none}
-.rgn .feed-poll{margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:12px;background:var(--paper)}
-.rgn .poll-kicker{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:11px;font-weight:650;margin-bottom:12px}
-.rgn .poll-kicker .composer-symbol{width:16px;height:16px}
 .rgn .poll-choices{display:flex;flex-direction:column;gap:8px}
 .rgn .poll-choice{display:block;width:100%;border:1px solid #d87b4d;color:var(--accent);border-radius:22px;padding:10px 15px;text-align:center;font-size:14px;font-weight:650;overflow-wrap:anywhere;line-height:1.4}
 .rgn .poll-choice:hover{background:var(--tint)}

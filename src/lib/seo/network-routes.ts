@@ -16,7 +16,8 @@
  *
  * The design's retired Network addresses (canonicalNetworkPath), permanent
  * too: /network/settings and below -> the feed; /network/leaderboard,
- * /network/opportunities, /network/launches and below -> Explore.
+ * /network/launches and below -> Explore. (/network/opportunities is a page
+ * again since the redesign of 16 Dec 2026: Business Opportunities.)
  * /network/credits stays: the promo wallet is separate (Daniel).
  *
  * Imported by next.config.ts, so: no "@/" imports. The languages are written
@@ -39,8 +40,8 @@ export function networkRewrites() {
 const RETIRED = [
   { source: "/network/settings", destination: "/network" },
   { source: "/network/settings/:path*", destination: "/network" },
-  { source: "/network/:section(leaderboard|opportunities|launches)", destination: "/network/explore" },
-  { source: "/network/:section(leaderboard|opportunities|launches)/:path*", destination: "/network/explore" },
+  { source: "/network/:section(leaderboard|launches)", destination: "/network/explore" },
+  { source: "/network/:section(leaderboard|launches)/:path*", destination: "/network/explore" },
 ];
 
 export function networkRedirects() {

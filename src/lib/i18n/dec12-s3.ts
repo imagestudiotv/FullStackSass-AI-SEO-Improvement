@@ -7,7 +7,6 @@ import type { Locale } from "@/lib/i18n/config";
  *  - `gallery`: the feed's photo layout and its lightbox;
  *  - `links`: Edit profile's "Additional website pages" and "Social network links";
  *  - `images`: the logo and cover in Edit profile, and the reframe (crop) editor;
- *  - `join`: the visitors' left card (Daniel's mockup repget-network-sidebar-redesign-v3.html, its English words as written);
  *  - `mobile`: the visitors' phone bar;
  *  - `comments`: the upvote of one's own comment;
  *  - `dofollow`: the website-link state of RepGet's own profiles.
@@ -70,7 +69,8 @@ export type Dec12NetworkCopy = {
     zoom: string;
     zoomIn: string;
     zoomOut: string;
-    phone: string;
+    /** On the part of the cover the profile's header shows. */
+    shown: string;
     reset: string;
     save: string;
     cancel: string;
@@ -80,7 +80,6 @@ export type Dec12NetworkCopy = {
     bad: string;
     failed: string;
   };
-  join: { eyebrow: string; title: string; body: string; urlDomain: string; urlHandle: string; cta: string; free: string; member: string; signIn: string };
   mobile: { label: string; feed: string; explore: string; join: string; search: string; signIn: string };
   comments: { own: string; count: string; countOne: string };
   dofollow: { team: string };
@@ -144,7 +143,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Zoom in",
       zoomOut: "Zoom out",
-      phone: "Visible on phones",
+      shown: "Visible on your profile",
       reset: "Reset",
       save: "Save",
       cancel: "Cancel",
@@ -153,17 +152,6 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       removed: "Image removed.",
       bad: "Choose a JPG, PNG, WebP or GIF image up to 10 MB.",
       failed: "The image could not be saved. Please try again.",
-    },
-    join: {
-      eyebrow: "RepGet Network",
-      title: "Your business deserves to be discovered.",
-      body: "Get your own public business profile, increase your visibility and connect with new opportunities.",
-      urlDomain: "repget.com/",
-      urlHandle: "@yourbusiness",
-      cta: "Create my free profile",
-      free: "Free. No subscription required.",
-      member: "Already a member?",
-      signIn: "Sign in",
     },
     mobile: { label: "Network", feed: "Feed", explore: "Explore", join: "Join free", search: "Search", signIn: "Sign in" },
     comments: { own: "You can't upvote your own comment", count: "{n} upvotes", countOne: "1 upvote" },
@@ -226,7 +214,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Ampliar",
       zoomOut: "Reducir",
-      phone: "Visible en móviles",
+      shown: "Visible en su perfil",
       reset: "Restablecer",
       save: "Guardar",
       cancel: "Cancelar",
@@ -235,17 +223,6 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       removed: "Imagen quitada.",
       bad: "Elija una imagen JPG, PNG, WebP o GIF de hasta 10 MB.",
       failed: "No se ha podido guardar la imagen. Inténtelo de nuevo.",
-    },
-    join: {
-      eyebrow: "RepGet Network",
-      title: "Su negocio merece ser descubierto.",
-      body: "Consiga su propio perfil público de empresa, aumente su visibilidad y conecte con nuevas oportunidades.",
-      urlDomain: "repget.com/",
-      urlHandle: "@sunegocio",
-      cta: "Crear mi perfil gratuito",
-      free: "Gratis. Sin suscripción.",
-      member: "¿Ya es miembro?",
-      signIn: "Iniciar sesión",
     },
     mobile: { label: "Red", feed: "Inicio", explore: "Explorar", join: "Únase gratis", search: "Buscar", signIn: "Entrar" },
     comments: { own: "No puede votar su propio comentario", count: "{n} votos", countOne: "1 voto" },
@@ -308,7 +285,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Zoomer",
       zoomOut: "Dézoomer",
-      phone: "Visible sur mobile",
+      shown: "Visible sur votre profil",
       reset: "Réinitialiser",
       save: "Enregistrer",
       cancel: "Annuler",
@@ -317,17 +294,6 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       removed: "Image retirée.",
       bad: "Choisissez une image JPG, PNG, WebP ou GIF de 10 Mo maximum.",
       failed: "L'image n'a pas pu être enregistrée. Veuillez réessayer.",
-    },
-    join: {
-      eyebrow: "RepGet Network",
-      title: "Votre entreprise mérite d'être découverte.",
-      body: "Obtenez votre propre profil public d'entreprise, gagnez en visibilité et saisissez de nouvelles opportunités.",
-      urlDomain: "repget.com/",
-      urlHandle: "@votreentreprise",
-      cta: "Créer mon profil gratuit",
-      free: "Gratuit. Sans abonnement.",
-      member: "Déjà membre ?",
-      signIn: "Se connecter",
     },
     mobile: { label: "Réseau", feed: "Fil", explore: "Explorer", join: "Rejoindre", search: "Rechercher", signIn: "Connexion" },
     comments: { own: "Vous ne pouvez pas voter pour votre propre commentaire", count: "{n} votes", countOne: "1 vote" },
@@ -390,7 +356,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Ingrandisci",
       zoomOut: "Riduci",
-      phone: "Visibile da telefono",
+      shown: "Visibile sul Suo profilo",
       reset: "Ripristina",
       save: "Salva",
       cancel: "Annulla",
@@ -399,17 +365,6 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       removed: "Immagine rimossa.",
       bad: "Scelga un'immagine JPG, PNG, WebP o GIF fino a 10 MB.",
       failed: "Non è stato possibile salvare l'immagine. Riprovi.",
-    },
-    join: {
-      eyebrow: "RepGet Network",
-      title: "La sua attività merita di essere scoperta.",
-      body: "Ottenga il suo profilo aziendale pubblico, aumenti la sua visibilità e si apra a nuove opportunità.",
-      urlDomain: "repget.com/",
-      urlHandle: "@lasuaattivita",
-      cta: "Crea il mio profilo gratuito",
-      free: "Gratis. Nessun abbonamento richiesto.",
-      member: "È già membro?",
-      signIn: "Accedi",
     },
     mobile: { label: "Network", feed: "Feed", explore: "Esplora", join: "Iscriviti", search: "Cerca", signIn: "Accedi" },
     comments: { own: "Non può votare il suo commento", count: "{n} voti", countOne: "1 voto" },
@@ -472,7 +427,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Vergrößern",
       zoomOut: "Verkleinern",
-      phone: "Auf dem Handy sichtbar",
+      shown: "Auf Ihrem Profil sichtbar",
       reset: "Zurücksetzen",
       save: "Speichern",
       cancel: "Abbrechen",
@@ -481,17 +436,6 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       removed: "Bild entfernt.",
       bad: "Wählen Sie ein JPG-, PNG-, WebP- oder GIF-Bild bis 10 MB.",
       failed: "Das Bild konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
-    },
-    join: {
-      eyebrow: "RepGet Network",
-      title: "Ihr Unternehmen verdient es, entdeckt zu werden.",
-      body: "Erhalten Sie Ihr eigenes öffentliches Unternehmensprofil, steigern Sie Ihre Sichtbarkeit und finden Sie neue Möglichkeiten.",
-      urlDomain: "repget.com/",
-      urlHandle: "@ihrunternehmen",
-      cta: "Mein kostenloses Profil erstellen",
-      free: "Kostenlos. Kein Abo erforderlich.",
-      member: "Bereits Mitglied?",
-      signIn: "Anmelden",
     },
     mobile: { label: "Netzwerk", feed: "Feed", explore: "Entdecken", join: "Beitreten", search: "Suchen", signIn: "Anmelden" },
     comments: { own: "Sie können Ihren eigenen Kommentar nicht positiv bewerten", count: "{n} Upvotes", countOne: "1 Upvote" },
@@ -554,7 +498,7 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       zoom: "Zoom",
       zoomIn: "Măriți",
       zoomOut: "Micșorați",
-      phone: "Vizibil pe telefon",
+      shown: "Vizibil pe profilul dvs.",
       reset: "Resetați",
       save: "Salvați",
       cancel: "Anulați",
@@ -563,17 +507,6 @@ export const DEC12_NETWORK_COPY: Record<Locale, Dec12NetworkCopy> = {
       removed: "Imagine eliminată.",
       bad: "Alegeți o imagine JPG, PNG, WebP sau GIF de cel mult 10 MB.",
       failed: "Imaginea nu a putut fi salvată. Încercați din nou.",
-    },
-    join: {
-      eyebrow: "RepGet Network",
-      title: "Afacerea dvs. merită să fie descoperită.",
-      body: "Obțineți propriul profil public de afacere, creșteți-vă vizibilitatea și conectați-vă la noi oportunități.",
-      urlDomain: "repget.com/",
-      urlHandle: "@afacereadvs",
-      cta: "Creați-mi profilul gratuit",
-      free: "Gratuit. Fără abonament.",
-      member: "Sunteți deja membru?",
-      signIn: "Conectați-vă",
     },
     mobile: { label: "Rețea", feed: "Flux", explore: "Explorați", join: "Înscriere", search: "Căutare", signIn: "Conectare" },
     comments: { own: "Nu vă puteți vota propriul comentariu", count: "{n} voturi", countOne: "1 vot" },

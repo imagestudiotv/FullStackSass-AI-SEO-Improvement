@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { clubFollows, clubProfiles, clubProfileStats } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import { cleanOpenTo, type OpenToKey } from "./post-kinds";
 import type { CropRect } from "./profile-crop";
 import { rpTotals } from "./reputation";
 import { readLinks, readSocials, type ProfileLink, type Socials } from "./socials";
@@ -21,6 +22,8 @@ export type ProfileMedia = {
   coverUrl: string | null;
   socials: Socials;
   links: ProfileLink[];
+  /** "Open to", in the list's order. */
+  openTo?: OpenToKey[];
   /** The kept originals and crops for "Reposition" (0117); absent before it. */
   coverSourceUrl?: string | null;
   coverCrop?: CropRect | null;
@@ -34,6 +37,7 @@ export async function profileMedia(profileId: string, executor: Executor = db): 
       coverUrl: clubProfiles.coverUrl,
       socials: clubProfiles.socials,
       links: clubProfiles.links,
+      openTo: clubProfiles.openTo,
       coverSourceUrl: clubProfiles.coverSourceUrl,
       coverCrop: clubProfiles.coverCrop,
       logoSourceUrl: clubProfiles.logoSourceUrl,
@@ -46,6 +50,7 @@ export async function profileMedia(profileId: string, executor: Executor = db): 
     coverUrl: row?.coverUrl ?? null,
     socials: readSocials(row?.socials),
     links: readLinks(row?.links),
+    openTo: cleanOpenTo(row?.openTo),
     coverSourceUrl: row?.coverSourceUrl ?? null,
     coverCrop: row?.coverCrop ?? null,
     logoSourceUrl: row?.logoSourceUrl ?? null,

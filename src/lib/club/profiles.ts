@@ -12,7 +12,9 @@ import { notify } from "./notifications";
 import { allocateHandle, displayHost, domainLabel, handleFromName, isListableWebsite, isValidHandle, profileWebsiteUrl } from "./handles";
 import type { DofollowSource } from "./links";
 import { listedProfileSql } from "./listing";
+import { cleanOpenTo } from "./post-kinds";
 import { businessProfileSql } from "./pro";
+import type { ListingType } from "./profile-look";
 import { cleanProfileLinks, cleanSocials, parseOtherLinks, readSocials, type ProfileLink, type Socials } from "./socials";
 
 /**
@@ -378,7 +380,7 @@ function directoryOrder(): SQL[] {
   return [pinned, sql`case when ${businessProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
 }
 
-export type DirectoryQuery = { q?: string; category?: string; limit: number; offset?: number };
+export type DirectoryQuery = { q?: string; category?: string; type?: ListingType; limit: number; offset?: number };
 
 /** Visible profiles in the directory's order, filtered by a search and a category; with the total matching. */
 export async function listDirectory(query: DirectoryQuery, executor: Executor = db): Promise<{ total: number; entries: ClubCard[] }> {
@@ -403,6 +405,8 @@ export async function listDirectory(query: DirectoryQuery, executor: Executor = 
     );
   }
   if (query.category) conditions.push(eq(clubProfiles.category, query.category));
+  if (query.type === "business") conditions.push(businessProfileSql);
+  if (query.type === "web") conditions.push(sql`not ${businessProfileSql}`);
   const where = and(...conditions);
   const [countRow] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubProfiles).where(where);
   const rows = await executor
@@ -542,6 +546,8 @@ export type ProfileEdit = {
   links?: string | ProfileLink[];
   /** "Social network links" by platform key (lib/club/socials.ts SOCIAL_PLATFORMS); left out: unchanged. */
   socials?: Record<string, string>;
+  /** "Open to" (post-kinds.ts OPEN_TO_KEYS; matching, the search's intention filter); left out: unchanged, []: nothing. */
+  openTo?: string[];
 };
 
 export type EditError = "name" | "handle_format" | "handle_taken" | "website" | "logo" | "not_found" | "required" | "description" | "email" | "links_format" | "links_limit" | "links_url" | "socials";
@@ -633,6 +639,7 @@ export async function updateClubProfile(
         category: clip(input.category, 60) || null,
         country: clip(input.country, 60) || null,
         ...(logo === undefined ? {} : { logoUrl: logo || null }),
+        ...(Array.isArray(input.openTo) ? { openTo: cleanOpenTo(input.openTo) } : {}),
         ...(links ? { links: links.links, socials: links.socials } : socials ? { socials } : {}),
       })
       .where(eq(clubProfiles.id, profileId));
@@ -647,6 +654,21 @@ export async function updateClubProfile(
       .onConflictDoUpdate({ target: clubProfileContacts.profileId, set: { email: email || null, updatedAt: new Date() } });
   }
   return { ok: true, handle };
+}
+
+/**
+ * What a published (or edited) introduction says the business is open to,
+ * added to what its profile already says: an introduction names one or two
+ * things, and the rest stays the owner's choice in Edit profile.
+ */
+export async function addProfileOpenTo(profileId: string, openTo: unknown, executor: Executor = db): Promise<void> {
+  const added = cleanOpenTo(openTo);
+  if (added.length === 0) return;
+  const [row] = await executor.select({ openTo: clubProfiles.openTo }).from(clubProfiles).where(eq(clubProfiles.id, profileId)).limit(1);
+  if (!row) return;
+  const before = cleanOpenTo(row.openTo);
+  const after = cleanOpenTo([...before, ...added]);
+  if (after.length > before.length) await executor.update(clubProfiles).set({ openTo: after }).where(eq(clubProfiles.id, profileId));
 }
 
 /** Shows or hides one profile (the owner's switch); a profile an administrator removed stays removed. */

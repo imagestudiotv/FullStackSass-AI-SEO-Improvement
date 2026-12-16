@@ -1,21 +1,24 @@
 /*
  * Network changes from Daniel's 16 Dec 2026 ticket, loaded after
- * network-dec12.css: a post's text, photo, poll and link card start under
- * the author's name (his drawing), a single photo is shown whole, and the
- * links on a coloured card look like links. ".rgn.rgn" outranks the older
+ * network-dec12.css: a single photo is shown whole, the links on a coloured
+ * card look like links, and a post's author stays on two lines on phones.
+ * (A post's text and pictures start at the card's padding, as in the
+ * redesign of the same day; his earlier drawing had them under the name.) ".rgn.rgn" outranks the older
  * .rgn rules whatever order the files load in.
  */
 
-/* Everything below the author row: under the name (44px picture + 9px gap) and as far in on the right, as drawn. */
-.rgn.rgn .post{--post-start:53px;--post-end:53px}
-.rgn.rgn .post .post-body>*:not(.post-head){margin-left:var(--post-start);margin-right:var(--post-end)}
-/* Smaller columns: the right side goes to the card's edge, so the photo stays large. */
-@media(max-width:1250px){.rgn.rgn .post{--post-end:0px}}
-/* Phones: still under the name (37px picture + 6px gap). */
-@media(max-width:740px){.rgn.rgn .post{--post-start:43px}}
+/* Phones: the name and its badge on one line, "@handle · 4h ago" on the next; what does not fit is cut, the handle long before the time. */
+@media(max-width:740px){
+.rgn.rgn .post-head .post-author{flex-wrap:nowrap}
+.rgn.rgn .post-head .post-author>a:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rgn.rgn .post-head .post-author>:not(:first-child){flex:none}
+.rgn.rgn .post-head .post-meta{display:flex;min-width:0;white-space:pre}
+.rgn.rgn .post-head .post-meta>span{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.rgn.rgn .post-head .post-meta>.post-meta-handle{flex-shrink:1000}
+}
 
 /* One photo: whole, at its own proportions. A tall one stops at the height limit, centred on a quiet background as wide as the column (the width is set: the ratio would narrow it); a click opens it. */
-.rgn.rgn .post-visual.rgn-gallery-single{box-sizing:content-box;grid-template-rows:minmax(0,1fr);width:calc(100% - var(--post-start) - var(--post-end) - 2px);max-height:680px;background:var(--soft)}
+.rgn.rgn .post-visual.rgn-gallery-single{box-sizing:content-box;grid-template-rows:minmax(0,1fr);width:calc(100% - 2px);max-height:680px;background:var(--soft)}
 .rgn.rgn .post-visual.rgn-gallery-single img{object-fit:contain}
 @media(max-width:740px){.rgn.rgn .post-visual.rgn-gallery-single{max-height:520px}}
 

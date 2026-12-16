@@ -29,6 +29,23 @@ export function explorePath(locale: Locale, query?: Record<string, string | numb
   return withQuery(`${prefix(locale)}/network/explore`, query);
 }
 
+/** The redesign's public screens (16 Dec 2026): /network/meet, /it/network/opportunities, ... (lib/club/network-screens.ts says which are finished). */
+export function meetPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
+  return withQuery(`${prefix(locale)}/network/meet`, query);
+}
+export function opportunitiesPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
+  return withQuery(`${prefix(locale)}/network/opportunities`, query);
+}
+export function networkSearchPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
+  return withQuery(`${prefix(locale)}/network/search`, query);
+}
+export function rankingsPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
+  return withQuery(`${prefix(locale)}/network/rankings`, query);
+}
+export function discoveryPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
+  return withQuery(`${prefix(locale)}/network/discovery`, query);
+}
+
 /** The signed-in pages (English-only app). */
 export const MESSAGES_PATH = "/network/messages";
 export const EDIT_PROFILE_PATH = "/network/profile";

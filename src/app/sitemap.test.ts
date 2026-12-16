@@ -20,6 +20,7 @@ vi.mock("@/lib/db", () => ({
 
 import { blogPath, categoryPath } from "@/lib/blog/locale";
 import { listPosts } from "@/lib/blog/posts";
+import { SCREEN_PATHS } from "@/lib/club/network-screens";
 import { discoverPath } from "@/lib/discover/paths";
 import { discoverSitemapProfiles } from "@/lib/discover/profiles";
 import { localePath, PREFIXED_LOCALES, TRANSLATED_PATHS } from "@/lib/i18n/config";
@@ -55,7 +56,10 @@ async function legacySitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.5,
   }));
   const translated: MetadataRoute.Sitemap = PREFIXED_LOCALES.flatMap((locale) =>
-    [...TRANSLATED_PATHS].map((path) => ({
+    [...TRANSLATED_PATHS]
+      // The Network's screens of 16 Dec 2026 are listed once they hold something (lib/club/screen-index.ts).
+      .filter((path) => !SCREEN_PATHS.has(path))
+      .map((path) => ({
       url: `${base}${localePath(locale, path)}`,
       lastModified: now,
       priority: path === "/" ? 0.9 : path === "/pricing" ? 0.7 : 0.5,

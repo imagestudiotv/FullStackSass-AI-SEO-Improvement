@@ -12,6 +12,12 @@ const EXTRA = {
   moon: '<path d="M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1"/>',
   download: '<path d="M12 3v13m-5-5 5 5 5-5M4 18v3h16v-3"/>',
+  // The redesign's (16 Dec 2026): the panels' diagonal arrow, the post window's picture, video and text.
+  arrowup: '<path d="M7 17 17 7M7 7h10v10"/>',
+  image: '<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+  video: '<rect x="2" y="5" width="14" height="14" rx="2"/><path d="m16 10 6-3v10l-6-3"/>',
+  text: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M7 8h10M7 12h10M7 16h6"/>',
+  passport: '<rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="10" r="3.5"/><path d="M9 17h6"/>',
 } as const;
 
 export type ShellIconName = EngageIconName | keyof typeof EXTRA;

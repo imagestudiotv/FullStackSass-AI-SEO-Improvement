@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 
 import { loadEngageSummary } from "@/lib/club/engage-data";
 import { safeMemberRail } from "@/lib/club/rail-data";
+import { NO_SIDE_BOXES } from "@/lib/club/rankings";
 import { loadViewer } from "@/lib/club/viewer";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
@@ -42,7 +43,7 @@ export async function NetworkAppFrame({ children }: { children: ReactNode }) {
             viewer={viewer}
             rail={rail}
             engage={engage}
-            extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode="plain" engage={engage} topics={[]} explore={[]} />}
+            extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode="plain" engage={engage} topics={[]} boxes={NO_SIDE_BOXES} />}
           />
         </div>
       </div>

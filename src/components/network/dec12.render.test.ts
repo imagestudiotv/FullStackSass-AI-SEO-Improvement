@@ -5,13 +5,14 @@ import { describe, expect, it, vi } from "vitest";
 import type { FeedPost } from "@/lib/club/feed";
 import type { NotificationView } from "@/lib/club/notifications";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 
 /**
  * Daniel's 12 Dec 2026 Network ticket as members see it: links in posts and
  * comments, the photo gallery, notification rows that are real links, the
  * own-comment upvote that explains itself, the crop editor and the visitor's
- * join card.
+ * left panels.
  */
 
 vi.mock("next/link", async () => {
@@ -32,7 +33,7 @@ import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
 import { PostText } from "./post-text";
 import { CropEditor } from "./profile-crop";
-import { JoinCard } from "./shell";
+import { GrowPanel, JoinPanel } from "./join-panel";
 
 const NOW = new Date("2026-12-12T12:00:00Z");
 const html = (node: ReturnType<typeof createElement>) => renderToStaticMarkup(node);
@@ -131,33 +132,35 @@ describe("comments", () => {
 });
 
 describe("the crop editor", () => {
-  it("frames the cover at 4.5:1 with the phone band, keyboard-reachable", () => {
+  it("frames the cover at 4.5:1 with the part the profile shows, keyboard-reachable", () => {
     const out = html(createElement(CropEditor, { kind: "cover", src: "blob:x", width: 2880, height: 1620, copy: DEC12_NETWORK_COPY.en.images, onSave: () => undefined, onCancel: () => undefined }));
     expect(out).toContain('class="rgn-crop-frame" style="aspect-ratio:4.5" tabindex="0" role="group"');
     expect(out).toContain('aria-label="Picture frame: arrow keys move the picture, + and - zoom"');
-    expect(out).toContain("Visible on phones");
+    expect(out).toContain("Visible on your profile");
     expect(out).toContain('type="range" min="1" max="5"');
   });
 
-  it("frames the logo as a square without the phone band", () => {
+  it("frames the logo as a square without that band", () => {
     const out = html(createElement(CropEditor, { kind: "logo", src: "blob:x", width: 1000, height: 600, copy: DEC12_NETWORK_COPY.en.images, onSave: () => undefined, onCancel: () => undefined }));
     expect(out).toContain('style="aspect-ratio:1"');
-    expect(out).not.toContain("rgn-crop-phone");
+    expect(out).not.toContain("rgn-crop-shown");
     // 600 x 600 from x 200: the picture is 1000/600 of the frame wide, moved left by a third.
     expect(out).toContain("width:166.66666666666669%;left:-33.33333333333333%;top:0%");
   });
 });
 
-describe("the visitor's join card", () => {
-  it("is the mockup's .rg-join in every language", () => {
+describe("the visitor's left panels (16 Dec 2026 design)", () => {
+  it("invite to a free business profile and to RepGet itself, in every language", () => {
     for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {
-      const words = DEC12_NETWORK_COPY[locale].join;
-      const out = html(createElement(JoinCard, { copy: words, next: "/network" }));
-      expect(out).toContain('<section class="rg-join" aria-labelledby="rg-join-title">');
-      expect(out).toContain(words.title.replace(/'/g, "&#x27;"));
-      expect(out).toContain('href="/sign-up?source=network"');
-      expect(out).toContain("<strong>");
-      expect(out).toContain(words.signIn);
+      const words = DEC17_NETWORK_COPY[locale];
+      const escaped = (text: string) => text.replace(/'/g, "&#x27;");
+      const join = html(createElement(JoinPanel, { locale, signUpHref: "/sign-up?source=network" }));
+      for (const text of [words.join.eyebrow, words.join.title, words.join.body, ...words.join.benefits, words.join.cta, words.join.note]) expect(join).toContain(escaped(text));
+      expect(join).toContain(`repget.com/<strong>${words.join.handle}</strong>`);
+      expect(join).toContain('href="/sign-up?source=network"');
+      const grow = html(createElement(GrowPanel, { locale }));
+      for (const text of [words.grow.brand, words.grow.title, words.grow.body, words.grow.cta]) expect(grow).toContain(escaped(text));
+      expect(grow).toContain(`href="${locale === "en" ? "/" : `/${locale}`}"`);
     }
   });
 });

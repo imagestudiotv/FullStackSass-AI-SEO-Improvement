@@ -39,7 +39,10 @@ export type NotificationKind =
   | "feedback"
   | "collab_request"
   | "collab_confirmed"
-  | "weekly_award";
+  | "weekly_award"
+  // The redesign (16 Dec 2026): a business asks to connect, or accepts.
+  | "connection_request"
+  | "connection_accepted";
 
 export async function notify(
   input: {

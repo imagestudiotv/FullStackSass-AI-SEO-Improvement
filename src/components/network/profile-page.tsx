@@ -13,11 +13,13 @@ import { forceNofollowEnabled } from "@/lib/club/dofollow";
 import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import { loadEngageSummary, postExtras, profileExtras } from "@/lib/club/engage-data";
 import { achievementsFor } from "@/lib/club/engage-rules";
+import { connectionMarks } from "@/lib/club/business-connections";
+import { NOT_CONNECTED, type ConnectionMark } from "@/lib/club/connection-rules";
 import { listFeed, type FeedPost } from "@/lib/club/feed";
 import { feedbackCounts, listFeedback } from "@/lib/club/feedback";
 import { countLive, feedbackThreads, type FeedbackNode } from "@/lib/club/feedback-rules";
 import { displayHost } from "@/lib/club/handles";
-import { EDIT_PROFILE_PATH, feedPath, isDofollow, linkFollowed, OFFER_REL, profileLinkRel, profileOtherLinkRel, profilePath, SOCIAL_REL, UGC_REL } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, explorePath, feedPath, isDofollow, linkFollowed, OFFER_REL, profileLinkRel, profileOtherLinkRel, profilePath, SOCIAL_REL, UGC_REL } from "@/lib/club/links";
 import { ANALYTICS_PATH, CLUB_PRODUCTS, formatEuro, PROMOTE_PATH } from "@/lib/club/pay-config";
 import { payMethodsFor, type PayMethods } from "@/lib/club/pay-prices";
 import { NOT_PRO, proState } from "@/lib/club/pro";
@@ -34,6 +36,8 @@ import { loadViewer, viewerMarks } from "@/lib/club/viewer";
 import { DEFAULT_LOCALE, LOCALES, type Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC15_NETWORK_COPY } from "@/lib/i18n/dec15-c";
+import { NETWORK_PROFILE_DEC17_COPY } from "@/lib/i18n/dec17-network-profile";
+import { NETWORK_SEARCH_COPY } from "@/lib/i18n/dec17-network-search";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -53,15 +57,18 @@ import { railData } from "./feed-page";
 import { FeedbackPanel, type FeedbackView } from "./feedback";
 import { Icon } from "./icon";
 import { MessageButton } from "./message-modal";
+import { PassportButton } from "./passport-button";
 // The paid side (docs/network.md "Monetisation"): the view count and the owner's link boost.
 import { ProfileExtras } from "./pay/profile-extras";
+import { ProfileBack } from "./profile-back";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
+import { ProfileFocus } from "./profile-focus";
 import { ImagePencil } from "./profile-image";
 import { notFoundLocale } from "./profile-not-found";
 import { CompletionPanel, InsightsPanel, ProfileRpSummary } from "./profile-parts";
 import { EditProfileModal } from "./profile-form";
-import { RankTag } from "./rank";
+import { RankTag, ShieldCheck } from "./rank";
 import { RankButton } from "./rank-button";
 import { CoverPicture } from "./remote-picture";
 import { ShareMenu } from "./share-menu";
@@ -71,10 +78,12 @@ import { SocialCard } from "./socials";
 import { WebsiteLink } from "./website-link";
 
 import "./profile.css";
+import "./network-passport.css";
 
 /**
  * /@<handle> (rewritten to /network/u/<handle>; lib/seo/network-routes.ts):
- * one profile, from the design's profilePage - the cover (colour or
+ * one profile, from the design's profilePage, its header the dark "Business
+ * Passport" since 16 Dec 2026 (network-passport.css) - the cover (colour or
  * uploaded) and logo with the owner's pencils, the actions, the counts
  * (followers / following open the connections modal, views, comments),
  * the upvote, and the tabs (?tab=): Overview, Posts, Products & services,
@@ -151,6 +160,7 @@ function feedbackViews(nodes: FeedbackNode[], locale: Locale): FeedbackView[] {
 export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { locale: Locale; handle: string; tab?: string; paid?: string }) {
   const copy = NETWORK_COPY[locale];
   const pcopy = PROFILE_COPY[locale];
+  const d17 = NETWORK_PROFILE_DEC17_COPY[locale];
   const profile = await findProfile(handle);
   if (!profile) {
     // The old customer directory's businesses (/discover/<slug> -> /@<slug>) without a Network profile.
@@ -176,7 +186,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
     if (!isMissingClubSchema(error)) throw error;
   }
   const noMedia: ProfileMedia = { coverUrl: null, socials: {}, links: [] };
-  const [rails, marks, forced, story, extras, mine, engage, media, contacts, totals, feedbackRows, feedbackCount, showcase, pro] = await Promise.all([
+  const [rails, marks, forced, story, extras, mine, engage, media, contacts, totals, feedbackRows, feedbackCount, showcase, pro, connections] = await Promise.all([
     railData(),
     viewerMarks(viewer, { postIds: posts.map((post) => post.id), profileIds: [profile.id] }),
     forceNofollowEnabled(),
@@ -191,6 +201,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
     tolerant(async () => (await feedbackCounts([profile.id])).get(profile.id) ?? 0, 0),
     tolerant(async () => ({ active: await showcaseActive(profile.id), items: await listShowcase(profile.id) }), { active: false, items: [] as ShowcaseItem[] }),
     tolerant(() => proState(profile.id), NOT_PRO),
+    tolerant(() => connectionMarks(owner ? null : (viewer.acting?.id ?? null), [profile.id]), new Map<string, ConnectionMark>()),
   ]);
   const [completion, rewardEarned, methods]: [Completion | null, boolean, PayMethods] = owner
     ? await Promise.all([
@@ -328,7 +339,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
   );
 
   return (
-    <NetworkShell locale={locale} viewer={viewer} active={owner ? "profile" : "none"} here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
+    <NetworkShell locale={locale} viewer={viewer} active={owner ? "profile" : "explore"} here={here} ranking={rails.ranking} topics={rails.topics} engage={engage}>
       {profile.visibility !== "visible" ? (
         <div className="notice" role="status">
           <Icon name="hide" /> {copy.profile.hiddenNotice}{" "}
@@ -359,6 +370,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           socials={media.socials}
           pro={pro.pro}
           images={{ logoUrl: profile.logoUrl ?? null, coverUrl: media.coverUrl, logoSource, coverSource }}
+          openTo={{ values: media.openTo ?? [], ...NETWORK_PROFILE_DEC17_COPY[locale].openTo, options: NETWORK_SEARCH_COPY[locale].intents }}
           extra={DEC12_NETWORK_COPY[locale]}
           copy={{
             ...pcopy.edit,
@@ -377,7 +389,8 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           <Icon name="checkcircle" /> {pcopy.showcase.checkout.paid}
         </div>
       ) : null}
-      <div className="panel profile-header member-profile-header">
+      <ProfileBack href={explorePath(locale)} label={d17.back} searchLabel={d17.backToSearch} />
+      <div className="panel profile-header member-profile-header n17-passport">
         <div className={`profile-cover cover${color}`}>
           {coverPicture}
           {owner ? <ImagePencil profileId={profile.id} kind="cover" hasImage={Boolean(media.coverUrl)} source={coverSource} preview={coverView} copy={{ ...imageCopy, pencil: pcopy.header.editCover }} /> : null}
@@ -419,7 +432,17 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
               <CopyLinkButton path={here} label={copy.profile.copyLink} copiedLabel={copy.profile.linkCopied} className="btn profile-copy-btn" icon="link" />
               {/* Share is a bordered button and there is no Save icon in the header (Daniel's v3 design, 12 Dec 2026); profiles are still saved from Explore. */}
               <ShareMenu url={absoluteShareUrl(here)} title={`${profile.businessName} | RepGet Network`} text={profile.description ?? ""} kind="profile" name={profile.businessName} handle={profile.handle} locale={locale} className="btn profile-share-btn" />
+              <PassportButton
+                facts={{ name: profile.businessName, category: profile.category || type, handle: profile.handle, host: website ? displayHost(website) : null, words: { label: d17.passport.label, identity: d17.passport.identity, foot: d17.passport.foot } }}
+                logoUrl={profile.logoUrl}
+                label={d17.passport.button}
+                copy={{ title: d17.passport.title, done: d17.passport.done, failed: d17.passport.failed }}
+                className="btn"
+              />
             </div>
+          </div>
+          <div className="n17-passport-label">
+            <ShieldCheck size={14} /> <span>{d17.passport.label}</span>
           </div>
           <h1>
             {profile.businessName} <RankButton name={profile.businessName} handle={profile.handle} logoUrl={profile.logoUrl} total={mine.rp} locale={locale} copy={rankCopy} outline />{" "}
@@ -524,6 +547,15 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
         <section className="stack">
           {tab === "overview" ? (
             <>
+              <ProfileFocus
+                locale={locale}
+                profile={{ id: profile.id, name: profile.businessName }}
+                owner={owner}
+                servicesHref={showServices ? tabHref(here, "services") : `${here}#profile-about`}
+                achievementsHref={tabHref(here, "achievements")}
+                connection={connections.get(profile.id) ?? NOT_CONNECTED}
+                signInHref={signIn}
+              />
               <div className="panel pad" id="profile-about">
                 <div className="section-head">
                   <h3>{format(copy.profile.about, { name: profile.businessName })}</h3>

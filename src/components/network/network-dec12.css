@@ -3,9 +3,7 @@
  * network.css / shell.css): post spacing and links, the photo gallery and
  * lightbox, the composer's photo tray, notification links, own-comment
  * votes, Edit profile's pages / socials tabs and logo / cover editor with
- * the crop frame, public profile pages, the visitor's join card
- * (repget-network-sidebar-redesign-v3.html .rg-join, 1:1) and the
- * visitor's phone bar.
+ * the crop frame, public profile pages and the visitor's phone bar.
  */
 
 /* Post text spacing: about 20px at the sides on desktop, 16px on phones, a gap under the author row. */
@@ -100,7 +98,7 @@
 .rgn .rgn-image-slot{display:flex;flex-direction:column;gap:7px;min-width:0}
 .rgn .rgn-image-label{font-size:12px;font-weight:650}
 .rgn .rgn-image-preview{display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;background:var(--soft);overflow:hidden}
-.rgn .rgn-image-slot-cover .rgn-image-preview{aspect-ratio:1440/320}
+.rgn .rgn-image-slot-cover .rgn-image-preview{aspect-ratio:6.3}
 .rgn .rgn-image-slot-logo .rgn-image-preview{aspect-ratio:1/1;width:96px;border-radius:50%}
 .rgn .rgn-image-preview img{width:100%;height:100%;object-fit:cover;display:block}
 .rgn .rgn-image-actions{display:flex;flex-wrap:wrap;gap:6px}
@@ -115,8 +113,8 @@
 .rgn .rgn-crop-frame img{position:absolute;max-width:none;height:auto;pointer-events:none;-webkit-user-drag:none}
 .rgn .rgn-crop-logo .rgn-crop-frame{max-width:340px;margin:0 auto}
 .rgn .rgn-crop-logo .rgn-crop-frame::after{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:0 0 0 999px #0000006b;pointer-events:none}
-.rgn .rgn-crop-phone{position:absolute;top:0;bottom:0;border-left:2px dashed #ffffffd9;border-right:2px dashed #ffffffd9;box-shadow:0 0 0 999px #00000052;pointer-events:none}
-.rgn .rgn-crop-phone span{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:2px 8px;border-radius:9px;background:#000000a6;color:#fff;font-size:10px;font-weight:650;white-space:nowrap}
+.rgn .rgn-crop-shown{position:absolute;left:0;right:0;border-top:2px dashed #ffffffd9;border-bottom:2px dashed #ffffffd9;box-shadow:0 0 0 999px #00000052;pointer-events:none}
+.rgn .rgn-crop-shown span{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);padding:2px 8px;border-radius:9px;background:#000000a6;color:#fff;font-size:10px;font-weight:650;white-space:nowrap}
 .rgn .rgn-crop-zoom{display:flex;align-items:center;gap:8px}
 .rgn .rgn-crop-zoom input[type="range"]{flex:1;min-width:0;accent-color:var(--accent)}
 
@@ -127,40 +125,6 @@
 /* Bluesky's button (socials.tsx). */
 .rgn .social-bluesky{background:#1185fe}
 
-/* The visitor's join card (mockup repget-network-sidebar-redesign-v3.html .rg-join, 1:1). */
-.rgn .rg-join{box-sizing:border-box;width:100%;min-width:0;align-self:start;background:#fff;border:1px solid #e1e2e8;border-radius:14px;padding:16px 17px 13px;color:#191b25;font-family:inherit;box-shadow:0 2px 6px rgba(27,30,43,.025)}
-.rgn .rg-join *{box-sizing:border-box}
-.rgn .rg-join__top{display:flex;align-items:center;gap:9px;margin-bottom:11px}
-.rgn .rg-join__icon{display:grid;place-items:center;width:34px;height:34px;border-radius:10px;background:#fff1e9;color:#c54a11;flex:none}
-.rgn .rg-join__eyebrow{font-size:11px;font-weight:650;color:#555966;letter-spacing:0}
-.rgn .rg-join h2{margin:0 0 9px;color:inherit;font-size:23px;font-weight:740;letter-spacing:-1.05px;line-height:1.13}
-.rgn .rg-join p{margin:0 0 13px;color:#606573;font-size:13px;font-weight:400;line-height:1.55}
-.rgn .rg-join__url{display:flex;align-items:center;gap:7px;min-width:0;margin:0 0 12px;padding:9px 8px;border:1px solid #eeeef1;border-radius:8px;background:#f7f7f9;font-size:10.5px;line-height:1.4;color:#606573}
-.rgn .rg-join__url svg{color:#c54a11;flex:none}
-.rgn .rg-join__url span{min-width:0;overflow-wrap:anywhere}
-.rgn .rg-join__url strong{color:#191b25;font-weight:700}
-.rgn .rg-join__cta{width:100%;display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:42px;padding:8px 8px 8px 10px;background:#15171c;color:#fff;border:1px solid #15171c;border-radius:8px;text-decoration:none;font-size:12px;font-weight:700;line-height:1.15;transition:background .16s ease,box-shadow .16s ease}
-.rgn .rg-join__cta span{width:25px;height:25px;display:grid;place-items:center;flex:none;background:#ff803c;color:#19130f;border-radius:6px}
-.rgn .rg-join__cta:hover{background:#353139;box-shadow:0 3px 8px #1112}
-.rgn .rg-join__cta:focus-visible,.rgn .rg-join__signin a:focus-visible{outline:2px solid #e16a20;outline-offset:3px}
-.rgn .rg-join__assurance{display:flex;justify-content:center;align-items:center;gap:5px;margin:10px 0 0;color:#6b707a;font-size:10px;line-height:1.4}
-.rgn .rg-join__assurance svg{flex:none}
-.rgn .rg-join__signin{margin-top:9px;padding-top:9px;border-top:1px solid #eeeef1;text-align:center;color:#6b707a;font-size:11px;line-height:1.5}
-.rgn .rg-join__signin a{color:#33343a;text-decoration:underline;text-underline-offset:2px;font-weight:650}
-@media(max-width:767px){.rgn .rg-join{padding:15px 16px}.rgn .rg-join__top{margin-bottom:10px}.rgn .rg-join h2{font-size:22px}.rgn .rg-join p{margin-bottom:12px}.rgn .rg-join__cta{min-height:44px}.rgn .rg-join__signin{margin-top:10px;padding-top:10px}.rgn .rg-join__url{font-size:12px}}
-@media(prefers-reduced-motion:reduce){.rgn .rg-join__cta{transition:none}}
-:root.dark .rgn .rg-join{background:#202127;border-color:#393b44;color:#f5f5f6;box-shadow:none}
-:root.dark .rgn .rg-join__eyebrow,:root.dark .rgn .rg-join p,:root.dark .rgn .rg-join__assurance,:root.dark .rgn .rg-join__signin{color:#b3b5c1}
-:root.dark .rgn .rg-join__icon{background:#3a2921;color:#ff995e}
-:root.dark .rgn .rg-join__cta{background:#f4f4f6;border-color:#f4f4f6;color:#17191e}
-:root.dark .rgn .rg-join__cta:hover{background:#e2e2e6}
-:root.dark .rgn .rg-join__signin{border-color:#393b44}
-:root.dark .rgn .rg-join__signin a{color:#f5f5f6}
-:root.dark .rgn .rg-join__url{background:#292b32;border-color:#393b44;color:#b3b5c1}
-:root.dark .rgn .rg-join__url strong{color:#f5f5f6}
-:root.dark .rgn .rg-join__url svg{color:#ff995e}
-/* Sticky on desktop (the left column already is; the card's own sticky as in the mockup). */
-@media(min-width:768px){.rgn .network-left .rg-join{position:sticky;top:calc(var(--header) + 12px)}}
 
 /* Phones: no join banner above the page for visitors; the bottom bar has "Join free". */
 @media(max-width:740px){
@@ -184,7 +148,8 @@
 @media(min-width:1051px) and (max-width:1340px){.rgn.rgn .layout{--rightw:236px}}
 
 /* Profile header */
-.rgn.rgn .member-profile-header .profile-cover{height:166px}
+/* As low as the 16 Dec 2026 design's, on every screen: 6.3 wide to 1 high (lib/club/profile-crop.ts COVER_SHOWN_RATIO), so of a stored 4.5:1 cover the middle 71% shows. */
+.rgn.rgn .member-profile-header>.profile-cover{height:auto;aspect-ratio:6.3}
 .rgn.rgn .member-profile-header .member-cover-image{object-fit:cover;object-position:center center}
 .rgn.rgn .member-profile-header .profile-header-body{padding:0 22px}
 .rgn.rgn .member-profile-header .profile-topline{min-height:66px;gap:12px}
@@ -213,11 +178,9 @@
   .rgn.rgn .member-profile-header .profile-actions .btn{padding:7px 8px}
 }
 
-/* Phone: Follow keeps its word, the other actions are 34px icon buttons beside the logo; the cover shows its left side.
+/* Phone: Follow keeps its word, the other actions are 34px icon buttons beside the logo.
    Share stays (15 Dec 2026: phones had no way to share a profile) and Copy link steps aside for it: Share's menu opens with Copy link, and four icons fit beside the logo at 360px. */
 @media(max-width:767px){
-  .rgn.rgn .member-profile-header .profile-cover{height:132px}
-  .rgn.rgn .member-profile-header .member-cover-image{object-position:left center}
   .rgn.rgn .member-profile-header .profile-header-body{padding:0 14px}
   .rgn.rgn .member-profile-header .profile-topline{min-height:60px;flex-wrap:nowrap}
   .rgn.rgn .member-profile-header .avatar.xlarge{width:75px;height:75px;border-radius:19px;margin-top:-25px;font-size:26px}

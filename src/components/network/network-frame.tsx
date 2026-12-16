@@ -3,14 +3,16 @@ import type { ReactNode } from "react";
 
 import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import type { EngageSummary } from "@/lib/club/engage-data";
-import { EDIT_PROFILE_PATH, explorePath, feedPath, MESSAGES_PATH, profilePath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, explorePath, feedPath, meetPath, MESSAGES_PATH, networkSearchPath, opportunitiesPath, profilePath, rankingsPath } from "@/lib/club/links";
+import { screenReady } from "@/lib/club/network-screens";
 import { CLUB_PRODUCTS, CREDITS_PATH, formatEuro, PRO_MONTHLY_CREDITS, PRO_PATH } from "@/lib/club/pay-config";
-import type { ClubCard } from "@/lib/club/profiles";
 import type { MemberRail } from "@/lib/club/rail-data";
+import type { SideBoxes } from "@/lib/club/rankings";
 import { proPrices } from "@/lib/club/shell-rules";
 import type { ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
+import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { format } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
 import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
@@ -21,10 +23,11 @@ import { ShellIcon } from "./shell-icon";
 import { MenuTrigger, NetworkMenu, type MenuGroup, type MenuMember } from "./menu";
 import { payMenuItems } from "./pay/menu-group";
 import { RankTag } from "./rank";
-import { BrandRankingCard, ExplorePeopleCard, RightNote, RpSummaryCard, TrendingCard, YourVisibilityCard } from "./rail-cards";
+import { BrandRankingCard, RightNote, RpSummaryCard, TrendingCard, YourVisibilityCard } from "./rail-cards";
 import { DailyProgressPanel, InviteFriendsPanel } from "./rewards-panel";
 import { NetworkOverlays, type OverlayProps } from "./shell-modals";
-import { BackToTop, MobileNav, OpenModalButton } from "./shell-widgets";
+import { SideBoxesColumn } from "./side-boxes";
+import { BackToTop, MobileNav, OpenModalButton, PhoneSearchLink } from "./shell-widgets";
 
 import "./engage.css";
 import "./network.css";
@@ -34,6 +37,7 @@ import "./shell.css";
 // After the others: the 12 Dec 2026 changes win on equal selectors.
 import "./network-dec12.css";
 import "./network-dec16.css";
+import "./network-dec17.css";
 
 /**
  * The Network's shell, shared by the public pages' frame (shell.tsx, inside
@@ -60,15 +64,19 @@ export function trendingPath(locale: Locale, topic?: string): string {
 }
 
 /**
- * The design's navigation (navGroups): COMMUNITY (Search Network, Feed,
- * Explore), YOUR NETWORK (My profile, Edit my profile - members only,
- * Reputation, Saved, Messages, Notifications), GROW YOUR VISIBILITY
+ * The design's navigation (redesign of 16 Dec 2026, .network-menu):
+ * COMMUNITY (Community Feed, Explore Businesses, Meet Businesses, Business
+ * Opportunities, Search Network, Business Rankings - each new screen once it
+ * is finished, network-screens.ts), YOUR NETWORK (My profile, Edit my
+ * profile - members only, Reputation, Saved, Messages, Notifications), GROW
+ * YOUR VISIBILITY
  * (Analytics, Promote, Verification & badge, Credits & referrals). The
  * website-link upgrade and Network Pro are reached from the Pro panel and
  * the ranking card, Challenges from the reputation page.
  */
 export function networkMenuGroups(locale: Locale, viewer: ClubViewer, notifications: number): MenuGroup[] {
   const copy = NETWORK_COPY[locale];
+  const words = DEC17_NETWORK_COPY[locale].menu;
   const engage = ENGAGE_COPY[locale];
   const visitor = !viewer.signedIn;
   const locked = (href: string) => (visitor ? signInHref(href) : href);
@@ -78,10 +86,15 @@ export function networkMenuGroups(locale: Locale, viewer: ClubViewer, notificati
     {
       label: copy.menu.community,
       items: [
-        // Daniel, 2026-12-08: "Search Network" after Explore.
-        { key: "feed", label: copy.menu.feed, href: feedPath(locale), icon: "home" },
-        { key: "explore", label: copy.menu.explore, href: explorePath(locale), icon: "compass" },
-        { key: "search", label: copy.menu.search, href: explorePath(locale), icon: "search", action: "search" },
+        { key: "feed", label: words.feed, href: feedPath(locale), icon: "home" },
+        { key: "explore", label: words.explore, href: explorePath(locale), icon: "compass" },
+        ...(screenReady("meet") ? [{ key: "meet", label: words.meet, href: meetPath(locale), icon: "users" as const }] : []),
+        ...(screenReady("opportunities") ? [{ key: "opportunities", label: words.opportunities, href: opportunitiesPath(locale), icon: "handshake" as const, accent: true }] : []),
+        // The search page once it is finished; until then the search window.
+        screenReady("search")
+          ? { key: "search", label: words.search, href: networkSearchPath(locale), icon: "search" }
+          : { key: "search", label: words.search, href: explorePath(locale), icon: "search", action: "search" },
+        ...(screenReady("rankings") ? [{ key: "rankings", label: words.rankings, href: rankingsPath(locale), icon: "trophy" as const }] : []),
       ],
     },
     {
@@ -204,13 +217,15 @@ export function overlayProps(locale: Locale, viewer: ClubViewer, rail: MemberRai
 }
 
 /**
- * Which rail cards a page shows (design arrangeNetworkRails):
- *  - "feed": the feed - the member's daily progress first;
- *  - "rail": pages with the design's right column (feed, trending, a post):
- *    Trending and the guidelines note too, and for visitors "Explore people";
- *  - "plain": every other page - the member's cards only, nothing for visitors.
+ * Which cards a page shows under the menu. The redesign's boxes (Discover
+ * businesses, Network Pulse, Top businesses this month: side-boxes.tsx) are
+ * on every public Network page:
+ *  - "feed": the feed - the member's daily progress first, Trending and the guidelines note last;
+ *  - "rail": trending and a post: the same without the daily progress;
+ *  - "screen": every other public page (Explore, Meet, a profile...): the member's cards and the boxes;
+ *  - "plain": the member's own app pages (messages, saved...): the member's cards only.
  */
-export type RailMode = "feed" | "rail" | "plain";
+export type RailMode = "feed" | "rail" | "screen" | "plain";
 
 export function RightExtras({
   locale,
@@ -219,7 +234,7 @@ export function RightExtras({
   mode,
   engage,
   topics,
-  explore,
+  boxes,
 }: {
   locale: Locale;
   viewer: ClubViewer;
@@ -227,21 +242,22 @@ export function RightExtras({
   mode: RailMode;
   engage: EngageSummary | null;
   topics: { topic: string; posts: number }[];
-  explore: ClubCard[];
+  boxes: SideBoxes;
 }) {
   const shell = SHELL_COPY[locale];
   const engageCopy = ENGAGE_COPY[locale];
-  const withRail = mode !== "plain";
+  const withRail = mode === "feed" || mode === "rail";
+  const side = mode === "plain" ? null : <SideBoxesColumn locale={locale} boxes={boxes} />;
   const trending = withRail ? <TrendingCard locale={locale} copy={shell} topics={topics} trendingHref={(topic) => trendingPath(locale, topic)} /> : null;
   const note = withRail ? <RightNote copy={shell} /> : null;
   if (!viewer.signedIn) {
-    return withRail ? (
+    return (
       <>
-        <ExplorePeopleCard locale={locale} copy={shell} ranking={explore} />
+        {side}
         {trending}
         {note}
       </>
-    ) : null;
+    );
   }
   return (
     <>
@@ -254,6 +270,7 @@ export function RightExtras({
           <RpSummaryCard locale={locale} rail={rail} />
         </>
       ) : null}
+      {side}
       {trending}
       {note}
     </>
@@ -282,11 +299,10 @@ export function NetworkRightColumn({
   return (
     <div className="network-right">
       <NetworkMenu
-        title={copy.menu.title}
-        subtitle={copy.menu.subtitle}
+        title={DEC17_NETWORK_COPY[locale].menu.title}
         groups={networkMenuGroups(locale, viewer, engage?.notifications ?? 0)}
         active={active}
-        note={visitor ? copy.menu.guestNote : null}
+        guest={visitor ? { line: DEC17_NETWORK_COPY[locale].menu.guestLine, join: DEC17_NETWORK_COPY[locale].menu.guestJoin, href: SIGN_UP_HREF } : null}
         footer={copy.menu.footer}
         closeLabel={copy.menu.close}
         member={menuMember(locale, viewer, rail)}
@@ -327,11 +343,12 @@ export function ShellFixtures({ locale, viewer, rail, here, overlays = true }: {
   );
 }
 
-/** The "Menu" button above the page (the menu is a drawer at 1050px and narrower). */
+/** The "Menu" button above the page (the menu is a drawer at 1050px and narrower), the search before it. */
 export function MenuRow({ locale }: { locale: Locale }) {
   const copy = NETWORK_COPY[locale];
   return (
     <div className="row rgn-menu-row" style={{ justifyContent: "flex-end" }}>
+      {screenReady("search") ? <PhoneSearchLink href={networkSearchPath(locale)} label={DEC17_NETWORK_COPY[locale].menu.search} /> : null}
       <MenuTrigger label={copy.menu.open} ariaLabel={copy.menu.openLabel} />
     </div>
   );

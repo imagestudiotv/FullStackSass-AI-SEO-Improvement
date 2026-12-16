@@ -7,12 +7,13 @@ import { toast } from "sonner";
 import { deletePostAction } from "@/lib/club/actions";
 import { toggleSaveAction } from "@/lib/club/engage-actions";
 import { hidePostAction, reportPostReasonAction } from "@/lib/club/feed-actions";
+import type { ComposeStart } from "@/lib/club/compose-fields";
 import { feedPath } from "@/lib/club/links";
 import { isPostPage, REPORT_CONTEXT_MAX, REPORT_REASONS, type ReportReason } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
-import { ComposeModal, type ComposeAuthor, type ComposeDraft } from "./compose-modal";
+import { ComposeModal, type ComposeAuthor } from "./compose-modal";
 import { Icon, type IconName } from "./icon";
 import { Modal } from "./modal";
 import { Popup } from "./popup";
@@ -77,7 +78,7 @@ export function PostSaveButton({ postId, initialOn, locale, signIn }: { postId: 
   );
 }
 
-export type PostEditData = Omit<ComposeDraft, "id"> & { votes: number };
+export type PostEditData = Omit<ComposeStart, "id"> & { votes: number };
 
 export function PostMenu({
   postId,
@@ -139,7 +140,7 @@ export function PostMenu({
               {edit
                 ? item("edit", copy.menu.editPost, () => {
                     close();
-                    if (edit.mode === "poll" && edit.votes > 0) {
+                    if (edit.format === "poll" && edit.votes > 0) {
                       toast.error(copy.composer.pollLocked);
                       return;
                     }

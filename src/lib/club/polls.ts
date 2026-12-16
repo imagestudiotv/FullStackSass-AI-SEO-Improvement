@@ -10,6 +10,7 @@ import { POLL_MAX_OPTIONS, POLL_MIN_OPTIONS, POLL_OPTION_MAX, POLL_QUESTION_MAX 
 import { cleanPollOptions } from "./engage-rules";
 import { createPost, type PostError } from "./feed";
 import { canActAs } from "./ownership";
+import { pollClosed, pollEndsAt } from "./post-kinds";
 
 /**
  * Poll posts (design pollCard / pollFields): the post's text is the
@@ -18,18 +19,19 @@ import { canActAs } from "./ownership";
  * own included (Daniel, 2026-12-08: "I need to be able vote my poll") -
  * results as bars once voted; the author also sees who voted for what
  * (design poll-author-details). A poll can be edited until someone votes
- * (lib/club/feed.ts updatePost), never after.
+ * (lib/club/feed.ts updatePost), never after. Since 16 Dec 2026 a poll is
+ * open for 24 hours, 3 days or 7 days; one from before has no end.
  */
 
 export type PollVoter = { name: string; handle: string; option: number };
 
-export type PollView = { options: string[]; counts: number[]; total: number; mine: number | null; author: boolean; voters?: PollVoter[] };
+export type PollView = { options: string[]; counts: number[]; total: number; mine: number | null; author: boolean; voters?: PollVoter[]; /** When voting closes (ISO); null or left out: it stays open. */ endsAt?: string | null; closed?: boolean };
 
 export type PollError = PostError | "options" | "question";
 
 /** Publishes a poll as `profileId`: the post (live at once) and its options. */
 export async function createPollPost(
-  input: { userId: string; profileId: string; question: string; options: unknown; now?: Date },
+  input: { userId: string; profileId: string; question: string; options: unknown; /** POLL_DURATIONS; left out: the poll stays open. */ hours?: number | null; now?: Date },
   executor: Executor = db,
 ): Promise<{ ok: true; id: string } | { ok: false; error: PollError }> {
   const question = String(input.question ?? "").trim();
@@ -38,20 +40,20 @@ export async function createPollPost(
   const options = cleanPollOptions(input.options, { min: POLL_MIN_OPTIONS, max: POLL_MAX_OPTIONS, length: POLL_OPTION_MAX });
   if (!options) return { ok: false, error: "options" };
   return executor.transaction(async (tx) => {
-    const post = await createPost({ userId: input.userId, profileId: input.profileId, body: question, now: input.now }, tx);
+    const post = await createPost({ userId: input.userId, profileId: input.profileId, body: question, kind: "poll", now: input.now }, tx);
     if (!post.ok) return post;
-    await tx.insert(clubPolls).values({ postId: post.id, options });
+    await tx.insert(clubPolls).values({ postId: post.id, options, endsAt: pollEndsAt(input.hours, input.now ?? new Date()) });
     return post;
   });
 }
 
 /** The polls among these posts, with counts and the viewer's own vote (as any of their profiles). */
-export async function pollsFor(postIds: string[], viewerProfileIds: string[] = [], executor: Executor = db): Promise<Map<string, PollView>> {
+export async function pollsFor(postIds: string[], viewerProfileIds: string[] = [], executor: Executor = db, now: Date = new Date()): Promise<Map<string, PollView>> {
   const ids = [...new Set(postIds)];
   const out = new Map<string, PollView>();
   if (ids.length === 0) return out;
   const polls = await executor
-    .select({ postId: clubPolls.postId, options: clubPolls.options, authorId: clubPosts.profileId })
+    .select({ postId: clubPolls.postId, options: clubPolls.options, endsAt: clubPolls.endsAt, authorId: clubPosts.profileId })
     .from(clubPolls)
     .innerJoin(clubPosts, eq(clubPosts.id, clubPolls.postId))
     .where(inArray(clubPolls.postId, ids));
@@ -87,13 +89,15 @@ export async function pollsFor(postIds: string[], viewerProfileIds: string[] = [
       total: tally.reduce((sum, n) => sum + n, 0),
       mine: mine.find((row) => row.postId === poll.postId)?.option ?? null,
       author: own.has(poll.authorId),
+      endsAt: poll.endsAt ? poll.endsAt.toISOString() : null,
+      closed: pollClosed(poll.endsAt, now),
       ...(own.has(poll.authorId) ? { voters: voters.filter((row) => row.postId === poll.postId).map((row) => ({ name: row.name, handle: row.handle, option: row.option })) } : {}),
     });
   }
   return out;
 }
 
-export type VoteError = "no_profile" | "not_found" | "option" | "own" | "already";
+export type VoteError = "no_profile" | "not_found" | "option" | "own" | "already" | "closed";
 
 /** Votes as `profileId` (one the member may act as): once per profile and poll, the author's own poll included. */
 export async function votePoll(
@@ -102,19 +106,21 @@ export async function votePoll(
 ): Promise<{ ok: true; poll: PollView } | { ok: false; error: VoteError; poll?: PollView }> {
   if (!(await canActAs(input.userId, input.profileId, executor))) return { ok: false, error: "no_profile" };
   const [poll] = await executor
-    .select({ options: clubPolls.options, authorId: clubPosts.profileId })
+    .select({ options: clubPolls.options, endsAt: clubPolls.endsAt, authorId: clubPosts.profileId })
     .from(clubPolls)
     .innerJoin(clubPosts, eq(clubPosts.id, clubPolls.postId))
     .where(and(eq(clubPolls.postId, input.postId), isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt)))
     .limit(1);
   if (!poll) return { ok: false, error: "not_found" };
+  const now = input.now ?? new Date();
+  if (pollClosed(poll.endsAt, now)) return { ok: false, error: "closed", poll: (await pollsFor([input.postId], [input.profileId], executor, now)).get(input.postId) };
   const option = Math.floor(Number(input.option));
   if (!Number.isInteger(option) || option < 0 || option >= (poll.options?.length ?? 0)) return { ok: false, error: "option" };
   const inserted = await executor
     .insert(clubPollVotes)
-    .values({ postId: input.postId, profileId: input.profileId, userId: input.userId, optionIndex: option, createdAt: input.now ?? new Date() })
+    .values({ postId: input.postId, profileId: input.profileId, userId: input.userId, optionIndex: option, createdAt: now })
     .onConflictDoNothing()
     .returning({ id: clubPollVotes.id });
-  const view = (await pollsFor([input.postId], [input.profileId], executor)).get(input.postId)!;
+  const view = (await pollsFor([input.postId], [input.profileId], executor, now)).get(input.postId)!;
   return inserted.length > 0 ? { ok: true, poll: view } : { ok: false, error: "already", poll: view };
 }

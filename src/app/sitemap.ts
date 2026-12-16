@@ -4,7 +4,9 @@ import { blogPath, categoryPath } from "@/lib/blog/locale";
 import { listSitemapPosts } from "@/lib/blog/posts";
 import { discoverPath } from "@/lib/discover/paths";
 import { discoverSitemapProfiles } from "@/lib/discover/profiles";
+import { SCREEN_PATHS } from "@/lib/club/network-screens";
 import { clubSitemapProfiles } from "@/lib/club/profiles";
+import { indexableScreenPaths } from "@/lib/club/screen-index";
 import { profilePath } from "@/lib/club/links";
 import { DEFAULT_LOCALE, localePath, PREFIXED_LOCALES, TRANSLATED_PATHS } from "@/lib/i18n/config";
 import { INTEGRATION_DOC_PAGES, PUBLIC_PAGES, TOOL_PAGES } from "@/lib/seo/public-pages";
@@ -51,7 +53,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
    * included, one after the other), the directory's profiles and the
    * success stories.
    */
-  const [everyPost, profileRows, storyRows, clubRows] = await Promise.all([listSitemapPosts(), discoverSitemapProfiles(), listPublishedSuccessStories(), clubSitemapProfiles()]);
+  const [everyPost, profileRows, storyRows, clubRows, screens] = await Promise.all([listSitemapPosts(), discoverSitemapProfiles(), listPublishedSuccessStories(), clubSitemapProfiles(), indexableScreenPaths()]);
 
   /** The public pages, from the list the language-prefix redirect also reads (lib/seo/public-pages.ts). */
   const pages: MetadataRoute.Sitemap = PUBLIC_PAGES.map((page) => ({
@@ -59,6 +61,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     lastModified: now,
     priority: page.priority,
   }));
+
+  /** The Network's newer screens, each once it is finished and has something on it (lib/club/screen-index.ts); until then the page itself says noindex. */
+  const networkScreens: MetadataRoute.Sitemap = screens.map((path) => ({ url: `${base}${path}`, lastModified: now, priority: 0.5 }));
+  const listed = (path: string) => !SCREEN_PATHS.has(path) || screens.includes(path);
 
   /**
    * Free tools, from the same registry the hub renders from. Listed here
@@ -115,7 +121,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
    * newly translated page is listed without anyone remembering to.
    */
   const translated: MetadataRoute.Sitemap = PREFIXED_LOCALES.flatMap((locale) =>
-    [...TRANSLATED_PATHS].map((path) => ({
+    [...TRANSLATED_PATHS].filter(listed).map((path) => ({
       url: `${base}${localePath(locale, path)}`,
       lastModified: now,
       // The homepage first, then pricing; the rest are supporting pages.
@@ -187,5 +193,5 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.6,
   }));
 
-  return [...pages, ...tools, ...docs, ...posts, ...categories, ...translated, ...translatedPosts, ...translatedCategories, ...profiles, ...clubProfiles, ...stories];
+  return [...pages, ...networkScreens, ...tools, ...docs, ...posts, ...categories, ...translated, ...translatedPosts, ...translatedCategories, ...profiles, ...clubProfiles, ...stories];
 }
