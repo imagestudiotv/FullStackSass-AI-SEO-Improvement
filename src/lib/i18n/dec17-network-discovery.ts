@@ -542,9 +542,9 @@ export const DISCOVERY_COPY: Record<Locale, DiscoveryCopy> = {
   },
   de: {
     kicker: "RepGet-Netzwerk",
-    title: "Unternehmen entdecken",
+    title: "Geschäftspartner entdecken",
     subtitle: "Entdecken Sie wertvolle Kontakte, ausgewählte Unternehmen und neue Chancen.",
-    tabsLabel: "Bereiche von Unternehmen entdecken",
+    tabsLabel: "Bereiche von Geschäftspartner entdecken",
     tabs: { "for-you": "Für Sie", match: "Passende Unternehmen", collections: "Sammlungen", connections: "Kontakte" },
     viewProfile: "Profil ansehen",
     week: { kicker: "Die RepGet-Auswahl", title: "Unternehmen der Woche", none: "Das Unternehmen dieser Woche ist noch nicht ausgewählt. Sehen Sie inzwischen, wer im Netzwerk ist.", explore: "Unternehmen entdecken" },

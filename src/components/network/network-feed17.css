@@ -217,6 +217,7 @@
 .rgn.rgn .n17-compose-sticky{position:sticky;top:110px}
 .rgn.rgn.rgn .n17-preview-post{margin:10px 0 8px;box-shadow:none}
 .rgn.rgn .n17-preview-post .post-body{padding:14px}
+.rgn.rgn .n17-preview-post .post-text{margin-top:10px}
 .rgn.rgn .n17-preview-post .post-head .avatar{width:36px;height:36px}
 .rgn.rgn .n17-preview-post .post-footer{padding:8px 11px}
 .rgn.rgn .n17-preview-post .post-action:hover{background:transparent;color:var(--muted)}
