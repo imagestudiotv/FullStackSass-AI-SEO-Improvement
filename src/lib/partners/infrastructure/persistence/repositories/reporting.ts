@@ -219,7 +219,8 @@ export function reportingRepository(db: Executor): ReportingRepository {
             status: partnerAttributions.status,
             lockedAt: partnerAttributions.lockedAt,
             windowEndsAt: partnerAttributions.windowEndsAt,
-            payments: sql<number>`(select count(*)::int from ${partnerPaymentFacts} f where f.attribution_id = ${partnerAttributions.id} and f.outcome = 'commissioned')`,
+            // The table is named by hand: in a select from one table Drizzle writes a selected column as a bare "id", which here would be the payment's own.
+            payments: sql<number>`(select count(*)::int from ${partnerPaymentFacts} f where f.attribution_id = ${partnerAttributions}.id and f.outcome = 'commissioned')`,
           })
           .from(partnerAttributions)
           .where(where)
