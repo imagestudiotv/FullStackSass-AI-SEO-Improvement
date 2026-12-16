@@ -1,89 +1,76 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
-import { postImageLimitAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
 import {
-  BACKGROUND_SWATCHES,
-  backgroundCss,
-  BACKGROUND_TEXT_MAX,
-  isBackgroundKey,
-  mediaProblem,
-  POLL_TEXT_MAX,
-  pollDraftValid,
-  textLimit,
-  type ComposeMode,
-  type PostImage,
-} from "@/lib/club/post-rules";
+  composeInput,
+  composeProblem,
+  emptyFields,
+  hasContent,
+  packDraft,
+  switchFields,
+  unpackDraft,
+  type ComposeDrafts,
+  type ComposeFields,
+  type ComposeFormat,
+  type ComposeProblem,
+  type ComposeStart,
+} from "@/lib/club/compose-fields";
+import { postImageLimitAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
+import { mediaProblem } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
-import { format } from "@/lib/i18n/format";
+import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
-import { Avatar } from "./avatar";
-import { droppedPhotos, PhotoTray, tooManyPhotos, usePhotoDraft, type PhotoProblem } from "./compose-photos";
+import { ComposeForm } from "./compose-form";
+import { droppedPhotos, tooManyPhotos, usePhotoDraft, type PhotoProblem } from "./compose-photos";
+import { ComposePreview } from "./compose-preview";
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
 import { uploadPostVideo } from "./post-video-upload";
+import { ShellIcon, type ShellIconName } from "./shell-icon";
+
+import "./network-feed17.css";
 
 /**
- * The composer modal (design composeModal): an identity row, the text, and
- * four tools in the footer - Photo, Video, Post with background, Poll - that
- * switch the mode inside the modal and keep the draft (makeDraft /
- * saveComposerFields). Limits 3,000 / 500 with a background / 300 for a
- * poll; photos (up to 10 since 12 Dec 2026 with Admin's switch on, each up
- * to 20 MB, shrunk in the browser - compose-photos.tsx) or one video
- * (50 MB, with a still of it - post-video-upload.ts), uploaded as soon as chosen; photos can also be dropped on it.
- * A visitor writes too: "Join to post" keeps the draft in this browser and
- * opens the join prompt; back from sign-up or sign-in with ?compose=1 the
- * draft is restored. The same modal edits a post ("Edit post" / "Save").
+ * The post window (16 Dec 2026 design .create-dialog): a format - nine of
+ * them - its fields (compose-form.tsx), and the post as the feed will draw
+ * it (compose-preview.tsx), side by side; on phones one under the other.
+ * Each format keeps what was typed while the window is open. Photos (up to
+ * 10 with Admin's switch on, each up to 20 MB, shrunk in the browser -
+ * compose-photos.tsx; they can also be dropped on the form) or one video
+ * (50 MB - post-video-upload.ts) are uploaded as soon as chosen.
+ *
+ * It closes with the cross or Escape, not with a click beside it, and hands
+ * back what was typed so the same page can open it again with it. A visitor
+ * writes too: "Join to post" keeps the text in this browser and opens the
+ * join prompt; back with ?compose=1 it is restored. The same window edits a
+ * post, which keeps its kind.
  */
 
 export type ComposeAuthor = { id: string; name: string; handle: string; logoUrl: string | null };
 
-export type ComposeDraft = {
-  /** Set when editing. */
-  id?: string;
-  mode: ComposeMode;
-  text: string;
-  /** A palette key, "" for plain. */
-  background: string;
-  imageUrl: string | null;
-  /** The photos in order (12 Dec 2026); a post from before has only imageUrl. */
-  images?: PostImage[];
-  videoUrl: string | null;
-  videoName: string | null;
-  pollOptions: string[];
-};
+/** What was typed when the window closed without publishing. */
+export type KeptDraft = { format: ComposeFormat; drafts: ComposeDrafts };
 
-export const EMPTY_DRAFT: ComposeDraft = { mode: "normal", text: "", background: "", imageUrl: null, images: [], videoUrl: null, videoName: null, pollOptions: ["", ""] };
-
-/** A visitor's draft waits here while they join or sign in (text, mode, background, poll; not media). */
+/** A visitor's draft waits here while they join or sign in (text only; not media). */
 export const DRAFT_KEY = "rgn-compose-draft";
 
-export function readSavedDraft(): ComposeDraft | null {
+export function readSavedDraft(): KeptDraft | null {
   try {
-    const raw = window.localStorage.getItem(DRAFT_KEY);
-    if (!raw) return null;
-    const value = JSON.parse(raw) as Partial<ComposeDraft>;
-    const mode: ComposeMode = value.mode === "poll" || value.mode === "background" ? value.mode : "normal";
-    return {
-      ...EMPTY_DRAFT,
-      mode,
-      text: String(value.text ?? "").slice(0, textLimit(mode)),
-      background: isBackgroundKey(value.background) ? value.background : "",
-      pollOptions: Array.isArray(value.pollOptions) && value.pollOptions.length >= 2 ? value.pollOptions.slice(0, 6).map((option) => String(option).slice(0, 100)) : ["", ""],
-    };
+    const draft = unpackDraft(window.localStorage.getItem(DRAFT_KEY));
+    return draft ? { format: draft.format, drafts: { [draft.format]: draft.fields } } : null;
   } catch {
     return null;
   }
 }
 
-function saveDraft(draft: ComposeDraft) {
+function saveDraft(format: ComposeFormat, fields: ComposeFields) {
   try {
-    window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ mode: draft.mode, text: draft.text, background: draft.background, pollOptions: draft.pollOptions }));
+    window.localStorage.setItem(DRAFT_KEY, packDraft(format, fields));
   } catch {
     // Private mode or full storage: the draft is simply not kept.
   }
@@ -97,15 +84,37 @@ export function clearSavedDraft() {
   }
 }
 
-/** Files chosen from the starter bar's Photo (one or more) or Video before the modal opened. */
-export type Media = { kind: "photo" | "video"; files: File[] };
+const FORMAT_ICONS: Record<ComposeFormat, ShellIconName> = {
+  post: "message",
+  photo: "image",
+  video: "video",
+  background: "text",
+  intro: "user",
+  opportunity: "handshake",
+  launch: "megaphone",
+  growth: "chart",
+  poll: "poll",
+};
+
+/** An opportunity's own picture (design: JPG, PNG or WebP up to 10 MB). */
+const PICTURE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const PICTURE_MAX_BYTES = 10 * 1024 * 1024;
+
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type="file"]),select:not([disabled]),textarea:not([disabled]),video[controls]';
+
+/** Brings a part of the window into view (its own scrolling), without movement for a reader who asked for none. */
+function showPart(element: HTMLElement | null) {
+  const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  element?.scrollIntoView({ behavior: still ? "auto" : "smooth", block: "start" });
+}
+
+type Video = { url: string | null; name: string | null; preview: string | null };
 
 export function ComposeModal({
   locale,
   author,
   visitor,
   initial,
-  initialMedia,
   join,
   onClose,
   onDone,
@@ -114,35 +123,44 @@ export function ComposeModal({
   /** The acting profile; null for a visitor or a member without a profile. */
   author: ComposeAuthor | null;
   visitor: boolean;
-  initial: ComposeDraft;
-  /** A file chosen from the starter bar's Photo / Video before the modal opened. */
-  initialMedia?: Media | null;
+  initial: ComposeStart;
   /** Where a visitor joins or signs in (both come back with ?compose=1). */
   join: { signUp: string; signIn: string };
-  onClose: () => void;
+  /** `kept`: what was typed, to open the window again with it. */
+  onClose: (kept: KeptDraft | null) => void;
   /** After a publish or a save. */
-  onDone: (result: { published: boolean }) => void;
+  onDone: (result: { published: boolean; format: ComposeFormat }) => void;
 }) {
   const copy = FEED_COPY[locale].composer;
+  const words = DEC17_FEED_COPY[locale];
   const photoCopy = DEC12_NETWORK_COPY[locale].photos;
-  const [draft, setDraft] = useState<ComposeDraft>(initial);
-  // The video's preview (photos keep theirs in the photo tray).
-  const [preview, setPreview] = useState<string | null>(initial.videoUrl);
-  const [maxImages, setMaxImages] = useState(Math.max(1, initial.images?.length ?? (initial.imageUrl ? 1 : 0)));
+  const id = useId();
+  const editing = Boolean(initial.id);
+  const opportunityOnly = !editing && initial.formats.length === 1 && initial.formats[0] === "opportunity";
+  const [format, setFormat] = useState<ComposeFormat>(initial.format);
+  const [drafts, setDrafts] = useState<ComposeDrafts>(initial.drafts);
+  const fields = drafts[format] ?? emptyFields();
+  const [shown, setShown] = useState<{ field: ComposeProblem["field"]; text: string } | null>(null);
+  const [video, setVideo] = useState<Video | null>(initial.video ? { ...initial.video, preview: initial.video.url } : null);
+  const [uploading, setUploading] = useState(false);
+  const held = initial.photos.length;
+  const [maxPhotos, setMaxPhotos] = useState(Math.max(1, held));
   // How many photos may be added (the switch's limit): an edited post can hold more (made while the switch was on) but gains none past it.
-  const [addLimit, setAddLimit] = useState(maxImages);
+  const [addLimit, setAddLimit] = useState(maxPhotos);
   const [dropping, setDropping] = useState(false);
-  const maxImagesRef = useRef(addLimit);
-  useEffect(() => {
-    maxImagesRef.current = addLimit;
-  }, [addLimit]);
-  const problem = useCallback(
-    // "tooMany" names the limit the files were checked against: the starter bar's photos are added as the
-    // switch's limit arrives, before addLimit (and this ref) catch up - the toast said "up to 1 photos" (15 Dec).
+  const [joining, setJoining] = useState(false);
+  const [pending, start] = useTransition();
+  const upload = useRef(0);
+  const previewUrl = useRef<string | null>(null);
+  const dialog = useRef<HTMLElement>(null);
+  const details = useRef<HTMLFormElement>(null);
+  const preview = useRef<HTMLElement>(null);
+
+  const onPhotoProblem = useCallback(
     (kind: PhotoProblem, max?: number) =>
       toast.error(
         kind === "tooMany"
-          ? tooManyPhotos(photoCopy.tooMany, max ?? maxImagesRef.current)
+          ? tooManyPhotos(photoCopy.tooMany, max ?? 1)
           : kind === "invalid"
             ? photoCopy.invalid
             : kind === "unreadable"
@@ -153,173 +171,184 @@ export function ComposeModal({
       ),
     [photoCopy, copy],
   );
-  const photos = usePhotoDraft({
-    initial: initial.images?.length ? initial.images : initial.imageUrl ? [{ url: initial.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [],
-    max: maxImages,
-    uploadAs: visitor || !author ? null : author.id,
-    onProblem: problem,
-  });
-  const [uploading, setUploading] = useState(false);
-  const [joining, setJoining] = useState(false);
-  const [pending, start] = useTransition();
-  const photoInput = useRef<HTMLInputElement>(null);
-  const videoInput = useRef<HTMLInputElement>(null);
-  const upload = useRef(0);
-  const editing = Boolean(draft.id);
-  const poll = draft.mode === "poll";
-  const bg = draft.mode === "background";
-  const compact = poll || bg;
-  const limit = textLimit(draft.mode);
-  const title = editing ? copy.editPost : copy.createPost;
+  const uploadAs = visitor || !author ? null : author.id;
+  const photos = usePhotoDraft({ initial: initial.photos, max: maxPhotos, uploadAs, onProblem: onPhotoProblem });
+  const picture = usePhotoDraft({ initial: initial.picture, max: 1, uploadAs, onProblem: onPhotoProblem });
 
-  // Body scroll locked and Escape closes, as the design's modal.
-  useEffect(() => {
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", key);
-    return () => {
-      document.body.style.overflow = overflow;
-      window.removeEventListener("keydown", key);
-    };
-  }, [onClose]);
-
-  const update = (change: Partial<ComposeDraft>) => setDraft((current) => ({ ...current, ...change }));
-
-  /** Photos chosen or dropped: they leave the background and poll modes and replace a video (photos OR one video). */
-  const choosePhotos = (files: File[], limit: number = addLimit) => {
-    if (files.length === 0) return;
-    if (draft.videoUrl || draft.videoName || preview) {
-      upload.current++;
-      setUploading(false);
-      setPreview(null);
-    }
-    setDraft((current) => ({ ...current, mode: "normal", background: "", videoUrl: null, videoName: null }));
-    photos.add(files, limit);
-  };
-
-  const chooseVideo = async (file: File | null | undefined) => {
-    if (!file) return;
-    const problem = mediaProblem("video", file);
-    if (problem) {
-      toast.error(problem === "video_size" ? copy.videoSize : copy.videoInvalid);
-      return;
-    }
-    const ticket = ++upload.current;
-    // Choosing a video leaves the background and poll modes and replaces the photos.
-    photos.clear();
-    setDraft((current) => ({ ...current, mode: "normal", background: "", imageUrl: null, images: [], videoUrl: null, videoName: file.name }));
-    setPreview(URL.createObjectURL(file));
-    // A visitor's media stays a preview: there is no account to store it under yet.
-    if (visitor || !author) return;
-    setUploading(true);
-    try {
-      const videoUrl = await uploadPostVideo(file, author.id);
-      if (upload.current !== ticket) return;
-      setDraft((current) => ({ ...current, videoUrl }));
-    } catch (error) {
-      if (upload.current !== ticket) return;
-      const code = error instanceof Error ? error.message : "generic";
-      toast.error(code === "not_configured" ? copy.uploadUnavailable : code === "video_size" ? copy.videoSize : code === "video" ? copy.videoInvalid : copy.uploadFailed);
-      setPreview(null);
-      setDraft((current) => ({ ...current, videoUrl: null, videoName: null }));
-    } finally {
-      if (upload.current === ticket) setUploading(false);
-    }
-  };
-
-  // How many photos a post may have now (Admin's switch), then the files picked from the starter bar before the modal opened.
-  const first = useRef(initialMedia);
+  // How many photos a post may have now (Admin's switch).
   useEffect(() => {
     let live = true;
     void postImageLimitAction()
       .catch(() => 1)
       .then((limit) => {
         if (!live) return;
-        const max = Math.max(limit, photos.tiles.length, 1);
-        setMaxImages(max);
+        setMaxPhotos(Math.max(limit, held, 1));
         setAddLimit(Math.max(1, limit));
-        maxImagesRef.current = Math.max(1, limit);
-        const media = first.current;
-        first.current = null;
-        if (media?.kind === "photo") choosePhotos(media.files, Math.max(1, limit));
-        else if (media?.kind === "video") void chooseVideo(media.files[0]);
       });
     return () => {
       live = false;
     };
-    // Once, on open.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [held]);
 
-  const removeVideo = () => {
+  // The chosen video's preview is released with the window.
+  useEffect(
+    () => () => {
+      if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    },
+    [],
+  );
+
+  const close = useCallback(() => onClose(!editing && hasContent(drafts) ? { format, drafts } : null), [onClose, editing, drafts, format]);
+  const closeNow = useRef(close);
+  useEffect(() => {
+    closeNow.current = close;
+  }, [close]);
+
+  // The page behind does not scroll, Escape closes, Tab stays inside, and the focus returns to where it was.
+  useEffect(() => {
+    if (joining) return;
+    const overflow = document.body.style.overflow;
+    const before = document.activeElement as HTMLElement | null;
+    document.body.style.overflow = "hidden";
+    dialog.current?.focus({ preventScroll: true });
+    const key = (event: KeyboardEvent) => {
+      const box = dialog.current;
+      if (event.defaultPrevented || !box) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeNow.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+      const stops = [...box.querySelectorAll<HTMLElement>(FOCUSABLE)].filter((element) => element.offsetParent !== null && !element.closest("[inert]"));
+      const first = stops[0];
+      const last = stops[stops.length - 1];
+      if (!first || !last) return;
+      const at = document.activeElement;
+      const inside = box.contains(at);
+      if (event.shiftKey && (!inside || at === box || at === first)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (!inside || at === last)) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    window.addEventListener("keydown", key);
+    return () => {
+      document.body.style.overflow = overflow;
+      window.removeEventListener("keydown", key);
+      before?.focus?.({ preventScroll: true });
+    };
+  }, [joining]);
+
+  const set = (change: Partial<ComposeFields>) => {
+    setShown(null);
+    setDrafts((current) => ({ ...current, [format]: { ...(current[format] ?? emptyFields()), ...change } }));
+  };
+
+  const choose = (next: ComposeFormat) => {
+    if (next === format) return;
+    setShown(null);
+    setDrafts((current) => ({ ...current, [next]: switchFields(current, format, next) }));
+    setFormat(next);
+  };
+
+  const addPhotos = (files: File[]) => {
+    setShown(null);
+    photos.add(files, addLimit);
+  };
+
+  const addPicture = (files: File[]) => {
+    const file = files[0];
+    if (!PICTURE_TYPES.includes(file.type) || file.size > PICTURE_MAX_BYTES) {
+      setShown({ field: "picture", text: words.errors.pictureFile });
+      return;
+    }
+    setShown(null);
+    // One picture: a new one takes the place of the last.
+    const before = picture.tiles;
+    for (const tile of before) picture.remove(tile.key);
+    picture.add([file], before.length + 1);
+  };
+
+  const dropVideo = () => {
     upload.current++;
     setUploading(false);
-    setPreview(null);
-    update({ videoUrl: null, videoName: null });
+    setVideo(null);
+    if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+    previewUrl.current = null;
   };
 
-  // design compose-toggle-background / compose-toggle-poll: either clears the media and trims the text to its limit.
-  const toggleMode = (mode: "background" | "poll") => {
-    const next: ComposeMode = draft.mode === mode ? "normal" : mode;
-    if (next !== "normal") {
-      upload.current++;
-      setUploading(false);
-      setPreview(null);
-      photos.clear();
+  const addVideo = async (file: File) => {
+    const wrong = mediaProblem("video", file);
+    if (wrong) {
+      setShown({ field: "media", text: wrong === "video_size" ? copy.videoSize : copy.videoInvalid });
+      return;
     }
-    update({
-      mode: next,
-      background: "",
-      text: next === "poll" ? draft.text.slice(0, POLL_TEXT_MAX) : next === "background" ? draft.text.slice(0, BACKGROUND_TEXT_MAX) : draft.text,
-      ...(next !== "normal" ? { imageUrl: null, images: [], videoUrl: null, videoName: null } : {}),
-    });
+    dropVideo();
+    setShown(null);
+    const ticket = ++upload.current;
+    previewUrl.current = URL.createObjectURL(file);
+    setVideo({ url: null, name: file.name, preview: previewUrl.current });
+    // A visitor's media stays a preview: there is no account to store it under yet.
+    if (!uploadAs) return;
+    setUploading(true);
+    try {
+      const url = await uploadPostVideo(file, uploadAs);
+      if (upload.current === ticket) setVideo((current) => (current ? { ...current, url } : current));
+    } catch (error) {
+      if (upload.current !== ticket) return;
+      const code = error instanceof Error ? error.message : "generic";
+      dropVideo();
+      toast.error(code === "not_configured" ? copy.uploadUnavailable : code === "video_size" ? copy.videoSize : code === "video" ? copy.videoInvalid : copy.uploadFailed);
+    } finally {
+      if (upload.current === ticket) setUploading(false);
+    }
   };
 
-  const isVideo = Boolean(draft.videoName || draft.videoUrl);
-  const hasMedia = Boolean((isVideo && (preview || draft.videoUrl)) || photos.tiles.length > 0);
-  const busy = uploading || photos.busy;
-  const ready = (poll ? pollDraftValid(draft.text, draft.pollOptions) : draft.text.trim().length > 0 || hasMedia) && !photos.failed;
+  const tray = format === "photo" ? photos : format === "opportunity" && fields.visual === "custom" ? picture : null;
+  const busy = (format === "video" && uploading) || Boolean(tray?.busy);
+
+  const say = (problem: ComposeProblem) => {
+    setShown({ field: problem.field, text: words.errors[problem.error] });
+    window.setTimeout(() => document.getElementById(`${id}-${problem.field}`)?.focus(), 0);
+  };
 
   const submit = () => {
+    if (busy || pending) return;
+    const problem = composeProblem(format, fields, { photos: photos.tiles.length, video: video !== null, picture: picture.tiles.length > 0 });
+    if (problem) return say(problem);
+    if (tray?.failed) {
+      toast.error(copy.uploadFailed);
+      return;
+    }
     if (visitor) {
-      saveDraft(draft);
+      saveDraft(format, fields);
       setJoining(true);
       return;
     }
     start(async () => {
-      const input = {
-        mode: draft.mode,
-        body: draft.text,
-        background: bg ? draft.background || null : null,
-        imageUrl: photos.images[0]?.url ?? null,
-        images: draft.mode === "normal" && !isVideo ? photos.images : [],
-        videoUrl: draft.videoUrl,
-        videoName: draft.videoName,
-        pollOptions: draft.pollOptions,
-        asProfileId: author?.id ?? null,
-      };
-      const result = draft.id ? await updateFeedPostAction(draft.id, input) : await publishFeedPostAction(input);
+      const input = composeInput(format, fields, { photos: photos.images, picture: picture.images, videoUrl: video?.url ?? null, videoName: video?.name ?? null }, author?.id ?? null);
+      const result = await (initial.id ? updateFeedPostAction(initial.id, input) : publishFeedPostAction(input)).catch(() => ({ ok: false as const, error: "generic" as const }));
       if (!result.ok) {
         if (result.error === "signin") {
-          saveDraft(draft);
+          saveDraft(format, fields);
           setJoining(true);
           return;
         }
-        toast.error(copy.errors[result.error] ?? copy.errors.generic);
+        toast.error(copy.errors[result.error] ?? (words.errors as Record<string, string>)[result.error] ?? copy.errors.generic);
         return;
       }
       clearSavedDraft();
-      toast.success(draft.id ? copy.updated : copy.published);
-      onDone({ published: !draft.id });
+      toast.success(initial.id ? copy.updated : copy.published);
+      onDone({ published: !initial.id, format });
     });
   };
 
   if (joining) {
     return (
-      <Modal title={copy.joinTitle} closeLabel={copy.close} onClose={onClose}>
+      <Modal title={copy.joinTitle} closeLabel={copy.close} onClose={close}>
         <p className="sub">{copy.joinBody}</p>
         <div className="stack" style={{ marginTop: 18 }}>
           <a className="btn primary full" href={join.signUp}>
@@ -333,207 +362,132 @@ export function ComposeModal({
     );
   }
 
-  const identity = (
-    <div className="social-identity">
-      {author && !visitor ? (
-        <Avatar name={author.name} handle={author.handle} logoUrl={author.logoUrl} round />
-      ) : (
-        <span className="avatar guest-avatar round">
-          <Icon name="user" />
-        </span>
-      )}
-      <div>
-        <div className="social-name">{author && !visitor ? author.name : copy.yourProfile}</div>
-      </div>
-    </div>
-  );
-  const closeButton = (
-    <button className="social-close" type="button" aria-label={copy.close} onClick={onClose}>
-      <ComposerIcon name="close" />
-    </button>
-  );
-  const css = backgroundCss(draft.background);
+  const picker = initial.formats.length > 1;
+  const ready = visitor ? copy.joinToPost : editing ? words.window.save : opportunityOnly ? words.window.opportunityPublish : words.window.publish;
+  const submitLabel = busy ? copy.uploading : pending ? words.window.publishing : ready;
+  const takesPhotos = initial.formats.includes("photo") && (format === "photo" || format === "post");
 
   return (
-    <div className="overlay social-overlay" onClick={(event) => event.target === event.currentTarget && onClose()}>
-      <section className={`modal social-modal ${compact ? "background-mode" : "standard-mode"} ${poll ? "poll-mode" : ""}`.trim()} role="dialog" aria-modal="true" aria-label={title}>
-        {compact ? (
-          <div className="social-modal-header">
-            <h2>{title}</h2>
-            {closeButton}
+    <div className="overlay n17-compose-overlay">
+      <section ref={dialog} tabIndex={-1} className="n17-compose" role="dialog" aria-modal="true" aria-labelledby={`${id}-heading`} aria-describedby={`${id}-about`}>
+        <div className="n17-compose-head">
+          <div>
+            <div className="n17-kicker">{words.window.kicker}</div>
+            <h2 id={`${id}-heading`}>{editing ? words.window.editTitle : opportunityOnly ? words.window.opportunityTitle : words.window.title}</h2>
+            <p id={`${id}-about`}>{editing ? words.window.editText : opportunityOnly ? words.window.opportunityText : words.window.text}</p>
           </div>
-        ) : null}
-        <form
-          className={dropping ? "rgn-dropping" : undefined}
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (ready && !busy && !pending) submit();
-          }}
-          onDragOver={(event) => {
-            if (poll || !event.dataTransfer.types.includes("Files")) return;
-            event.preventDefault();
-            event.dataTransfer.dropEffect = "copy";
-            setDropping(true);
-          }}
-          onDragLeave={(event) => {
-            if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-            setDropping(false);
-          }}
-          onDrop={(event) => {
-            const files = droppedPhotos(event);
-            setDropping(false);
-            if (files.length === 0) return;
-            event.preventDefault();
-            choosePhotos(files);
-          }}
-        >
-          {dropping ? (
-            <div className="rgn-drop-hint" aria-hidden="true">
-              <ComposerIcon name="photo" /> {photoCopy.drop}
-            </div>
-          ) : null}
-          <div className="social-editor-scroll">
-            <div className="social-author-row">
-              {identity}
-              {compact ? null : closeButton}
-            </div>
-            {poll ? (
-              <div className="poll-editor">
-                <input
-                  name="text"
-                  type="text"
-                  maxLength={POLL_TEXT_MAX}
-                  value={draft.text}
-                  placeholder={copy.pollQuestion}
-                  aria-label={copy.pollQuestion}
-                  autoComplete="off"
-                  autoFocus
-                  onChange={(event) => update({ text: event.target.value })}
-                />
-                <div className="poll-editor-options">
-                  {draft.pollOptions.map((option, index) => (
-                    <div className="poll-option-row" key={index}>
-                      <input
-                        type="text"
-                        maxLength={100}
-                        value={option}
-                        placeholder={format(copy.pollOption, { n: index + 1 })}
-                        aria-label={format(copy.pollOption, { n: index + 1 })}
-                        autoComplete="off"
-                        onChange={(event) => update({ pollOptions: draft.pollOptions.map((value, i) => (i === index ? event.target.value : value)) })}
-                      />
-                      {index >= 2 ? (
-                        <button type="button" className="poll-remove" aria-label={format(copy.pollRemove, { n: index + 1 })} onClick={() => update({ pollOptions: draft.pollOptions.filter((_, i) => i !== index) })}>
-                          <ComposerIcon name="close" />
-                        </button>
-                      ) : null}
-                    </div>
+          <button type="button" className="n17-compose-close" aria-label={words.window.close} onClick={close}>
+            <Icon name="close" />
+          </button>
+        </div>
+        <div className="n17-compose-body">
+          <div className="n17-compose-editor">
+            {picker ? (
+              <>
+                <div className="n17-kicker">{words.window.stepFormat}</div>
+                <div className="n17-formats" role="group" aria-label={words.window.format}>
+                  {initial.formats.map((item) => (
+                    <button key={item} type="button" className="n17-format" aria-pressed={item === format} onClick={() => choose(item)}>
+                      <ShellIcon name={FORMAT_ICONS[item]} />
+                      <span>
+                        <strong>{words.formats[item].title}</strong>
+                        <small>{words.formats[item].text}</small>
+                      </span>
+                    </button>
                   ))}
                 </div>
-                {draft.pollOptions.length < 6 ? (
-                  <button className="poll-add" type="button" onClick={() => update({ pollOptions: [...draft.pollOptions, ""] })}>
-                    <ComposerIcon name="more" /> {copy.pollAdd}
-                  </button>
-                ) : null}
-                <div className="poll-privacy">{copy.pollNote}</div>
-              </div>
-            ) : (
-              <>
-                {bg ? (
-                  <div className="social-swatches" role="group" aria-label={copy.backgroundColors}>
-                    {BACKGROUND_SWATCHES.map((key, index) => {
-                      const chosen = draft.background === key;
-                      return (
-                        <button
-                          key={key || "plain"}
-                          type="button"
-                          className={`social-swatch ${chosen ? "chosen" : ""} ${key ? "" : "plain"}`.replace(/\s+/g, " ").trim()}
-                          style={{ background: backgroundCss(key) ?? "#f4f6f7" }}
-                          aria-label={key ? format(copy.backgroundN, { n: index }) : copy.plainBackground}
-                          aria-pressed={chosen}
-                          onClick={() => update({ background: key })}
-                        >
-                          {chosen ? <ComposerIcon name="check" /> : null}
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : null}
-                <div className={`social-writing ${css ? "styled" : ""}`.trim()} style={css ? { background: css } : undefined}>
-                  <textarea
-                    name="text"
-                    placeholder={bg ? copy.placeholderBackground : copy.placeholder}
-                    maxLength={limit}
-                    aria-label={copy.postText}
-                    value={draft.text}
-                    autoFocus
-                    onChange={(event) => update({ text: event.target.value })}
-                  />
-                </div>
-                {!isVideo ? <PhotoTray draft={photos} max={maxImages} copy={photoCopy} /> : null}
-                {isVideo ? (
-                  <div className="social-attachment">
-                    {preview ? (
-                      <video controls playsInline preload="metadata" src={preview} />
-                    ) : (
-                      <div className="video-placeholder mini">
-                        <ComposerIcon name="video" /> {draft.videoName}
-                      </div>
-                    )}
-                    <button className="attachment-remove" type="button" aria-label={copy.removeVideo} onClick={removeVideo}>
-                      <ComposerIcon name="close" />
-                    </button>
-                    {draft.videoName ? <div className="attachment-name">{draft.videoName}</div> : null}
-                  </div>
-                ) : null}
               </>
-            )}
-            <input
-              ref={photoInput}
-              type="file"
-              accept="image/*"
-              multiple={addLimit > 1}
-              hidden
-              onChange={(event) => {
-                const files = Array.from(event.target.files ?? []);
-                event.target.value = "";
-                choosePhotos(files);
+            ) : null}
+            <form
+              ref={details}
+              id={`${id}-form`}
+              noValidate
+              className={dropping ? "n17-compose-form rgn-dropping" : "n17-compose-form"}
+              onSubmit={(event) => {
+                event.preventDefault();
+                submit();
               }}
-            />
-            <input ref={videoInput} type="file" accept="video/*" hidden onChange={(event) => void chooseVideo(event.target.files?.[0]).finally(() => (event.target.value = ""))} />
+              onDragOver={(event) => {
+                if (!takesPhotos || !event.dataTransfer.types.includes("Files")) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = "copy";
+                setDropping(true);
+              }}
+              onDragLeave={(event) => {
+                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+                setDropping(false);
+              }}
+              onDrop={(event) => {
+                if (!takesPhotos) return;
+                const files = droppedPhotos(event);
+                setDropping(false);
+                if (files.length === 0) return;
+                event.preventDefault();
+                choose("photo");
+                addPhotos(files);
+              }}
+            >
+              {dropping ? (
+                <div className="rgn-drop-hint" aria-hidden="true">
+                  <ComposerIcon name="photo" /> {photoCopy.drop}
+                </div>
+              ) : null}
+              <div className="n17-kicker">{picker ? words.window.stepDetails : opportunityOnly ? words.window.opportunityDetails : words.window.details}</div>
+              <ComposeForm
+                key={format}
+                id={id}
+                locale={locale}
+                format={format}
+                fields={fields}
+                set={set}
+                problem={shown}
+                editing={editing}
+                photos={photos}
+                picture={picture}
+                maxPhotos={maxPhotos}
+                addLimit={addLimit}
+                onPhotos={addPhotos}
+                onPicture={addPicture}
+                video={video}
+                onVideo={(file) => void addVideo(file)}
+                onRemoveVideo={dropVideo}
+              />
+              <div className="n17-compose-jump">
+                <button type="button" className="btn" onClick={() => showPart(preview.current)}>
+                  {opportunityOnly ? words.window.opportunityToPreview : words.window.toPreview} <Icon name="chevron" className="sm" />
+                </button>
+              </div>
+              <button type="submit" className="btn n17-dark n17-compose-submit" disabled={busy || pending}>
+                {submitLabel} {busy || pending ? null : <Icon name={editing ? "check" : "plus"} className="sm" />}
+              </button>
+              {visitor ? <p className="n17-hint center">{copy.guestNote}</p> : null}
+            </form>
           </div>
-          <div className="social-modal-footer">
-            <div className="social-modal-tools">
-              <button
-                type="button"
-                className="social-tool"
-                title={maxImages > 1 ? photoCopy.add : copy.addPhoto}
-                aria-label={maxImages > 1 ? photoCopy.add : copy.addPhoto}
-                onClick={() => (photos.tiles.length >= addLimit && !isVideo ? problem("tooMany", addLimit) : photoInput.current?.click())}
-              >
-                <ComposerIcon name="photo" />
-              </button>
-              <button type="button" className="social-tool" title={copy.addVideo} aria-label={copy.addVideo} onClick={() => videoInput.current?.click()}>
-                <ComposerIcon name="video" />
-              </button>
-              <button type="button" className={`social-tool ${bg ? "selected" : ""}`.trim()} title={copy.background} aria-label={copy.background} aria-pressed={bg} onClick={() => toggleMode("background")}>
-                <ComposerIcon name="background" />
-              </button>
-              <button type="button" className={`social-tool ${poll ? "selected" : ""}`.trim()} title={copy.createPoll} aria-label={copy.createPoll} aria-pressed={poll} onClick={() => toggleMode("poll")}>
-                <ComposerIcon name="poll" />
-              </button>
+          <aside ref={preview} className="n17-compose-preview" aria-label={words.window.preview}>
+            <div className="n17-compose-sticky">
+              <div className="n17-kicker">{picker ? words.window.stepPreview : words.window.preview}</div>
+              <ComposePreview
+                locale={locale}
+                format={format}
+                fields={fields}
+                author={visitor ? null : author}
+                photos={photos.tiles}
+                picture={picture.tiles}
+                video={video}
+                editing={editing}
+              />
+              {editing ? null : <p className="n17-hint">{opportunityOnly ? words.window.opportunityNote : words.window.note}</p>}
+              <div className="n17-compose-jump">
+                <button type="button" className="btn" onClick={() => showPart(details.current)}>
+                  {words.window.back}
+                </button>
+                <button type="submit" form={`${id}-form`} className="btn primary" disabled={busy || pending}>
+                  {submitLabel}
+                </button>
+              </div>
             </div>
-            <div className="social-publish-row">
-              <span className="social-counter">
-                {draft.text.length}/{limit}
-              </span>
-              {visitor ? <span className="social-guest-note">{copy.guestNote}</span> : null}
-              <button type="submit" className="social-submit" disabled={!ready || busy || pending}>
-                {busy ? copy.uploading : visitor ? copy.joinToPost : editing ? copy.save : copy.post}
-              </button>
-            </div>
-          </div>
-        </form>
+          </aside>
+        </div>
       </section>
     </div>
   );

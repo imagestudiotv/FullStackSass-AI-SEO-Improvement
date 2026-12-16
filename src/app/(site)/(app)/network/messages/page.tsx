@@ -7,11 +7,14 @@ import { MessageForm, ReportMessageButton } from "@/components/network/message-f
 import { requireSession } from "@/lib/auth-guard";
 import { explorePath, messagesPath, profilePath } from "@/lib/club/links";
 import { listConversation, listThreads, markConversationRead, messageQuota } from "@/lib/club/messages";
+import { messagePosts } from "@/lib/club/opportunities";
 import { actingProfile, ownedProfiles } from "@/lib/club/ownership";
 import { PRO_PATH } from "@/lib/club/pay-config";
 import { planLabel } from "@/lib/club/plan-label";
+import { postPath } from "@/lib/club/post-rules";
 import { getProfileByHandle } from "@/lib/club/profiles";
 import { resolveAppLocale } from "@/lib/i18n/app-locale";
+import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
 import { format, formatDate } from "@/lib/i18n/format";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 import { SHELL_COPY } from "@/lib/i18n/network-shell";
@@ -23,7 +26,8 @@ import "@/components/network/network-dec12.css";
  * /network/messages - the member's Network inbox (the design's
  * messagesPage): conversations, one open, the daily quota (Free 10, paid
  * 30; lib/club/messages.ts) and the form. ?with=<handle> opens or starts a
- * conversation; ?as=<profile id> sends as another of one's profiles.
+ * conversation; ?as=<profile id> sends as another of one's profiles. An
+ * answer to a Business Opportunity names it (16 Dec 2026).
  */
 export const dynamic = "force-dynamic";
 
@@ -67,7 +71,11 @@ export default async function NetworkMessagesPage({ searchParams }: Props) {
       : otherFromThread;
   const conversation = other ? await listConversation(acting.id, other.profileId) : [];
   if (other) await markConversationRead(acting.id, other.profileId);
-  const [quota, plan] = await Promise.all([messageQuota(acting.id), planLabel(acting.id).catch(() => null)]);
+  const [quota, plan, answered] = await Promise.all([
+    messageQuota(acting.id),
+    planLabel(acting.id).catch(() => null),
+    messagePosts(conversation.map((message) => message.id)).catch(() => new Map<string, { postId: string; title: string }>()),
+  ]);
   const planWords = SHELL_COPY[locale].messages;
   const planName = plan ? format(planWords.plan, { plan: plan.kind === "plan" ? plan.name : plan.kind === "pro" ? planWords.pro : planWords.free }) : undefined;
   const list = other && !threads.some((thread) => thread.profileId === other.profileId) ? [{ ...other, lastBody: copy.messages.start, lastAt: new Date(), unread: 0 }, ...threads] : threads;
@@ -137,20 +145,28 @@ export default async function NetworkMessagesPage({ searchParams }: Props) {
                 </Link>
               </div>
               <div className="chat-messages" id="chatMessages">
-                {conversation.map((message) => (
-                  <div key={message.id} className={`bubble ${message.mine ? "me" : ""}`}>
-                    <span style={{ whiteSpace: "pre-line" }}>{message.body}</span>
-                    <div className="muted small" style={{ fontSize: 10, marginTop: 5 }}>
-                      {formatDate(message.createdAt, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                      {message.mine ? null : (
-                        <>
-                          {" · "}
-                          <ReportMessageButton messageId={message.id} label={copy.messages.report} doneLabel={copy.messages.reportedMessage} reported={message.reported} />
-                        </>
-                      )}
+                {conversation.map((message) => {
+                  const about = answered.get(message.id);
+                  return (
+                    <div key={message.id} className={`bubble ${message.mine ? "me" : ""}`}>
+                      {about ? (
+                        <Link className="textlink small" style={{ display: "block", marginBottom: 5 }} href={postPath(locale, about.postId)}>
+                          {format(DEC17_OPPORTUNITIES_COPY[locale].inbox, { title: about.title })}
+                        </Link>
+                      ) : null}
+                      <span style={{ whiteSpace: "pre-line" }}>{message.body}</span>
+                      <div className="muted small" style={{ fontSize: 10, marginTop: 5 }}>
+                        {formatDate(message.createdAt, locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                        {message.mine ? null : (
+                          <>
+                            {" · "}
+                            <ReportMessageButton messageId={message.id} label={copy.messages.report} doneLabel={copy.messages.reportedMessage} reported={message.reported} />
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
               <MessageForm
                 toProfileId={other.profileId}
