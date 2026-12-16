@@ -4,6 +4,7 @@ import { Play } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 import { youTubeEmbedUrl, youTubePoster, type YouTubeVideo } from "@/lib/blog/youtube";
+import { cn } from "@/lib/utils";
 
 /**
  * A YouTube video in a blog post (lib/blog/youtube.ts), loaded only when the
@@ -21,6 +22,7 @@ export function BlogYouTube({
   playLabel,
   frameTitle,
   lang,
+  className,
 }: {
   video: YouTubeVideo;
   /** The button's accessible name: the poster says nothing on its own. */
@@ -29,6 +31,8 @@ export function BlogYouTube({
   frameTitle: string;
   /** Player interface language. */
   lang: string;
+  /** Another page's frame: its margins, border and radius (the Image Studio case study). */
+  className?: string;
 }) {
   const [active, setActive] = useState(false);
   const [poster, setPoster] = useState(true);
@@ -39,7 +43,10 @@ export function BlogYouTube({
   }, [active]);
 
   return (
-    <figure className="not-prose relative my-8 aspect-video w-full overflow-hidden rounded-xl border border-border bg-black" data-youtube={video.id}>
+    <figure
+      className={cn("not-prose relative my-8 aspect-video w-full overflow-hidden rounded-xl border border-border bg-black", className)}
+      data-youtube={video.id}
+    >
       {active ? (
         <iframe
           ref={frame}

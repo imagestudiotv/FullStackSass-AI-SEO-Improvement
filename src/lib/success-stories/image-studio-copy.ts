@@ -9,8 +9,8 @@ import { CaseStudyError } from "./image-studio-fields";
  * "I see very limited control, can I having like the full edit, replacing
  * text and everything is present on that page").
  *
- * The words written in code (lib/marketing/case-study-image-studio.ts) stay
- * the page's original text. What the owner saves is kept as CHANGES only, per
+ * The words written in code (lib/marketing/case-study-image-studio.ts and
+ * lib/i18n/dec17-case-study.ts) stay the page's original text. What the owner saves is kept as CHANGES only, per
  * language and per field (case_studies.copy, migration 0116): a field he
  * did not change, or emptied, shows the original - so a correction made in
  * code still reaches every field he left alone. No machine translation: each
@@ -34,17 +34,189 @@ const line = (path: string, label: string): CopyField => ({ path, label, kind: "
 const text = (path: string, label: string): CopyField => ({ path, label, kind: "text" });
 const list = (path: string, label: string): CopyField => ({ path, label, kind: "list" });
 
-/** The page from top to bottom, then its card and its Google listing. The figures under the title are edited above ("Headline figures"). */
+/**
+ * The page from top to bottom, then its card and its Google listing. The
+ * original report (the October reading) is one closed part of the page, under
+ * "Data & transparency"; its sections say so. The figures are edited above
+ * ("Headline figures"), and so are the latest report's numbers ("Search
+ * report"), kept in the same column under their own key (image-studio-report.ts).
+ */
 export const COPY_SECTIONS: CopySection[] = [
   {
+    id: "business",
+    title: "The business card",
+    where: "The dark card that opens the page",
+    fields: [
+      line("story.location", "On the picture"),
+      line("story.bannerAlt", "Picture: description for screen readers"),
+      line("story.businessEyebrow", "Small line"),
+      text("story.businessText", "Text"),
+      line("story.visitWebsite", "Website button"),
+      line("story.businessProfile", "Profile button"),
+      line("story.industryLabel", "Industry: label"),
+      line("story.industry", "Industry"),
+      line("story.journeyLabel", "Growth journey: label"),
+      line("story.journey", "Growth journey"),
+      line("story.platformLabel", "Website platform: label"),
+    ],
+  },
+  {
     id: "top",
-    title: "Top of the page",
-    where: "Above and under the title",
-    fields: [line("eyebrow", "Small line above the title"), text("title", "Title"), text("lede", "Introduction"), line("updated", "Updated line")],
+    title: "Title and introduction",
+    where: "Beside the performance report",
+    fields: [
+      line("story.heroEyebrow", "Small line above the title"),
+      line("story.heroTitle", "Title: first line"),
+      line("story.heroAccent", "Title: second line, in italics"),
+      text("story.heroText", "Introduction"),
+      line("story.explore", "Main button"),
+      line("story.visitStudio", "Website link"),
+      line("story.heroNote", "Note under the buttons"),
+    ],
+  },
+  {
+    id: "report",
+    title: "Performance report",
+    where: "The figure, the small chart and the names of the four figures",
+    fields: [
+      line("story.reportLabel", "Label"),
+      line("story.ongoing", "Tag"),
+      line("story.moreClicks", "Under the large figure"),
+      line("story.baseline", "Chart: first bar"),
+      line("story.latest", "Chart: second bar"),
+      line("story.clicks", "Clicks: name"),
+      line("story.impressions", "Impressions: name"),
+      line("story.position", "Average position: name"),
+      line("story.ctr", "Click-through rate: name"),
+      line("story.reportSource", "Source line"),
+      line("story.reportPublished", "Date line"),
+    ],
+  },
+  {
+    id: "neutral",
+    title: "Wording when growth is smaller",
+    where: "Replaces the growth wording when the search report's numbers do not support it",
+    fields: [
+      text("story.neutral.heroText", "Introduction, when clicks have not more than doubled"),
+      line("story.neutral.moreClicks", "Under the large figure, when clicks have not more than doubled"),
+      line("story.neutral.reportTitle", "Growth journal title, when clicks have not more than doubled"),
+      text("story.neutral.reportText", "Growth journal text, when impressions are not above the baseline"),
+      line("story.neutral.heroAccent", "Title, second line, when clicks or impressions are not above the baseline"),
+      line("story.neutral.resultsTitle", "Results heading, when clicks or impressions are not above the baseline"),
+      line("story.neutral.strategyTitle", "Growth strategy heading, when clicks or impressions are not above the baseline"),
+    ],
+  },
+  {
+    id: "menu",
+    title: "In this story",
+    where: "The menu beside the story, and its box",
+    fields: [
+      line("story.menuTitle", "Heading"),
+      line("story.menu.results", "Link 1"),
+      line("story.menu.video", "Link 2"),
+      line("story.menu.business", "Link to the business card"),
+      line("story.menu.strategy", "Link 3"),
+      line("story.menu.journal", "Link 4"),
+      line("story.menu.evidence", "Link 5"),
+      line("story.menu.faq", "Link 6"),
+      line("story.motto", "RepGet's line (also above the two other calls to action)"),
+      line("story.menuCta", "Box: text"),
+    ],
+  },
+  {
+    id: "performance",
+    title: "Results",
+    where: "The four figures and the before and after bars",
+    fields: [
+      line("story.resultsEyebrow", "Small line"),
+      line("story.resultsTitle", "Heading"),
+      text("story.resultsText", "Text"),
+      line("story.resultsTag", "Tag"),
+      line("story.compareTitle", "Bars: heading"),
+      line("story.compareBaseline", "Bars: baseline"),
+      line("story.compareLatest", "Bars: latest period"),
+      text("story.compareNote", "Bars: note"),
+    ],
+  },
+  {
+    id: "video",
+    title: "Video",
+    where: "",
+    fields: [
+      line("story.videoEyebrow", "Small line"),
+      line("story.videoTitle", "Heading"),
+      text("story.videoText", "Text"),
+      line("story.videoName", "The video's name, for screen readers"),
+      line("story.videoLink", "Link to YouTube"),
+    ],
+  },
+  {
+    id: "strategy",
+    title: "Growth strategy",
+    where: "The five steps. Their numbers are the headline figures, while those keep their October labels",
+    fields: [
+      line("story.strategyEyebrow", "Small line"),
+      line("story.strategyTitle", "Heading"),
+      text("story.strategyText", "Text"),
+      ...(["audit", "research", "plan", "create", "monitor"] as const).flatMap((step, index) => [
+        line(`story.${step}.tag`, `Step ${index + 1}: tag`),
+        line(`story.${step}.title`, `Step ${index + 1}: title`),
+        line(`story.${step}.text`, `Step ${index + 1}: text`),
+      ]),
+      line("story.strategyCta", "Last row: text"),
+      line("story.strategyLink", "Last row: button"),
+    ],
+  },
+  {
+    id: "journal",
+    title: "Growth journal",
+    where: "The timeline. Your monthly updates are added to it",
+    fields: [
+      line("story.journalEyebrow", "Small line"),
+      line("story.journalTitle", "Heading"),
+      line("story.begins.title", "First day: title"),
+      text("story.begins.text", "First day: text"),
+      line("story.engine.title", "First articles: title"),
+      text("story.engine.text", "First articles: text"),
+      line("story.doubled.title", "Latest report: title, when the month has no update"),
+      text("story.doubled.text", "Latest report: text"),
+      line("story.readUpdate", "Opens the rest of an update"),
+      line("story.latestTag", "Box: tag"),
+      line("story.latestTitle", "Box: heading"),
+      text("story.latestText", "Box: text"),
+      line("updated", "Box: updated line"),
+      line("story.latestLink", "Box: button"),
+    ],
+  },
+  {
+    id: "evidence",
+    title: "Data & transparency",
+    where: "The table, and who owns Image Studio",
+    fields: [
+      line("story.evidenceEyebrow", "Small line"),
+      line("story.evidenceTitle", "Heading"),
+      line("story.dataTitle", "Table: title"),
+      line("story.dataMetric", "Table column: metric"),
+      line("story.dataBaseline", "Table column: baseline"),
+      line("story.dataLatest", "Table column: latest"),
+      line("story.dataClicks", "Table row: clicks"),
+      line("story.dataImpressions", "Table row: impressions"),
+      text("story.dataNote", "Table: note"),
+      line("story.originalTitle", "Original report: title"),
+      text("story.originalIntro", "Original report: introduction"),
+      line("story.ownershipTitle", "Ownership: title"),
+      text("story.ownershipText", "Ownership: text"),
+    ],
+  },
+  {
+    id: "original",
+    title: "Original report: title",
+    where: "Original report, at its top. The title is also the story's name on its cards",
+    fields: [line("eyebrow", "Small line above the title"), text("title", "Title"), text("lede", "Introduction")],
   },
   {
     id: "client",
-    title: "The client",
+    title: "Original report: the client",
     where: "Who Image Studio is",
     fields: [
       line("clientTitle", "Heading"),
@@ -57,7 +229,7 @@ export const COPY_SECTIONS: CopySection[] = [
   },
   {
     id: "start",
-    title: "Where the site started",
+    title: "Original report: where the site started",
     where: "The starting point and the first audit",
     fields: [
       line("startTitle", "Heading"),
@@ -72,8 +244,8 @@ export const COPY_SECTIONS: CopySection[] = [
   },
   {
     id: "done",
-    title: "What RepGet did",
-    where: "The three steps",
+    title: "Original report: what RepGet did",
+    where: "The three steps and the articles",
     fields: [
       line("doneTitle", "Heading"),
       line("steps.plan.when", "Step 1: date"),
@@ -90,8 +262,8 @@ export const COPY_SECTIONS: CopySection[] = [
   },
   {
     id: "results",
-    title: "Results",
-    where: "The chart, its table and the month's reading",
+    title: "Original report: first results",
+    where: "The weekly chart, its table and the first reading",
     fields: [
       line("resultsTitle", "Heading"),
       line("chartTitle", "Chart: title"),
@@ -103,38 +275,43 @@ export const COPY_SECTIONS: CopySection[] = [
       line("columns.clicks", "Table column: clicks"),
       line("columns.impressions", "Table column: appearances"),
       line("columns.position", "Table column: position"),
-      text("resultsBody", "The results so far"),
+      text("resultsBody", "The first results"),
     ],
   },
   {
     id: "quote",
-    title: "The owner's quote",
+    title: "Original report: the owner's quote",
     where: "",
     fields: [line("quoteLabel", "Label"), text("quote", "Quote"), line("quoteBy", "Signature")],
   },
   {
     id: "next",
-    title: "What comes next",
+    title: "Original report: what comes next",
     where: "Hidden once a monthly update is published",
     fields: [line("nextTitle", "Heading"), list("next", "Paragraphs")],
   },
   {
-    id: "cta",
-    title: "Call to action",
-    where: "The box near the end",
-    fields: [line("ctaTitle", "Heading"), text("ctaBody", "Text"), line("ctaPrimary", "Main button"), line("ctaSecondary", "Second button")],
+    id: "sources",
+    title: "Original report: sources",
+    where: "The notes at its end",
+    fields: [line("sourcesTitle", "Heading"), list("sources", "Notes (one per paragraph)")],
   },
   {
     id: "faq",
     title: "Questions and answers",
-    where: "",
-    fields: [line("faqTitle", "Heading"), { path: "faq", label: "Questions", kind: "faq" }],
+    where: "In an answer, [words](/pricing) or [words](https://...) makes a link. A question that uses {next} is hidden while no next update is set",
+    fields: [line("story.faqEyebrow", "Small line"), line("faqTitle", "Heading"), text("story.faqText", "Text"), { path: "faq", label: "Questions", kind: "faq" }],
   },
   {
-    id: "sources",
-    title: "Sources",
-    where: "The notes at the bottom",
-    fields: [line("sourcesTitle", "Heading"), list("sources", "Notes (one per paragraph)")],
+    id: "cta",
+    title: "Call to action",
+    where: "The dark box at the end",
+    fields: [
+      line("ctaTitle", "Heading"),
+      text("ctaBody", "Text"),
+      line("ctaPrimary", "Button (also in the menu's box)"),
+      line("story.ctaNote", "Note under the button"),
+    ],
   },
   {
     id: "card",

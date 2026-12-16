@@ -2,7 +2,7 @@ import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { CASE_STUDY_COPY, IMAGE_STUDIO } from "@/lib/marketing/case-study-image-studio";
 
-import { inLocale, type CaseStudySettings, type LocalizedText } from "./image-studio-fields";
+import { inLocale, type CaseStudySettings, type LocalizedText, type StoryFigure } from "./image-studio-fields";
 
 /**
  * What the Image Studio case study showed before it was editable (October
@@ -85,6 +85,28 @@ export function imageStudioDefaults(): CaseStudySettings {
     updatedOn: s.updated,
     nextUpdate: s.nextUpdate,
   };
+}
+
+/** The October figures, in imageStudioDefaults()'s order. */
+const OCTOBER_FIGURES = ["keywords", "planned", "written", "ai", "clicks", "position"] as const;
+export type OctoberFigure = (typeof OCTOBER_FIGURES)[number];
+
+/**
+ * The saved figures as the case study page places them (2026-12-16 design):
+ * one whose English label is still the October one keeps its place on the page
+ * (the growth strategy's steps, the starting point) with its saved value; any
+ * other is the owner's own, shown under the results with his label.
+ */
+export function placeFigures(settings: CaseStudySettings): { october: Partial<Record<OctoberFigure, string>>; own: StoryFigure[] } {
+  const labels = imageStudioDefaults().figures.map((figure) => figure.label.en);
+  const october: Partial<Record<OctoberFigure, string>> = {};
+  const own: StoryFigure[] = [];
+  for (const figure of settings.figures) {
+    const key = OCTOBER_FIGURES[labels.indexOf(figure.label.en)];
+    if (key && october[key] === undefined) october[key] = figure.value;
+    else own.push(figure);
+  }
+  return { october, own };
 }
 
 /**
