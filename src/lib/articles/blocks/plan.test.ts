@@ -189,6 +189,42 @@ describe("each block only with its switch and its data", () => {
   });
 });
 
+describe("a guarded article", () => {
+  const offer = (name: string, quote: string, price: string | null) =>
+    ({ id: "O1", name, quote, price, url: "https://shop.example/platter", pageTitle: null, origin: "page" as const, observedAt: "2026-12-16T00:00:00Z" });
+  const offers = [offer("Party platter", "Party platter for 6 people, from 180 lei", "from 180 lei"), offer("Family platter", "Family platter for 10 people, from 280 lei", "from 280 lei")];
+  const seller = {
+    ownNames: ["Platouri Demo"], ownHosts: ["shop.example"], industry: "Catering", services: ["Food platters"], country: "Romania", language: "English", area: null, places: [], servesWidely: false,
+    competitors: [{ name: "Zentrova", host: "rival.example" }], allowedCompetitors: [],
+  };
+  const demo: BlocksContext = { ...context, brandName: "Platouri Demo", settings: { graphic: true, map: true, contact: false }, facts: [], googleAddress: "Strada Demo 5", googleName: "Platouri Demo" };
+  const rows = [{ label: "Party platter, 6 people", value: "from 180 lei", fact: 0 }, { label: "Family platter, 10 people", value: "from 280 lei", fact: 1 }];
+  const plan = (graphic: object) => vi.fn(async (i: BlocksPlanInput) => parseBlocksPlan(JSON.stringify({ ...answer, mapHeading: "", mapLine: "", address: { text: "", fact: -1 }, graphic: { ...answer.graphic, title: "Platter prices", items: rows, ...graphic } }), i));
+  const run = (graphic: object, ctx = demo) => planArticleBlocks(ctx, article, { plan: plan(graphic), guarded: true, offers, seller });
+
+  it("draws the business's own offers, each with its quantity, unit and qualifier", async () => {
+    const planned = await run({});
+    expect(planned?.graphic?.spec.items).toEqual(rows.map(({ label, value }) => ({ label, value })));
+    expect(planned?.map).toMatchObject({ address: "Strada Demo 5", line: "The address is below." });
+  });
+
+  it.each([
+    ["a price that is not the business's own", { items: [{ ...rows[0], value: "149 lei" }, rows[1]] }],
+    ["a price without its 'from'", { items: [{ ...rows[0], value: "180 lei" }, rows[1]] }],
+    ["a number without its currency", { items: [{ ...rows[0], value: "180" }, rows[1]] }],
+    ["a price without its quantity", { items: [{ ...rows[0], label: "Party platter" }, rows[1]] }],
+    ["a label about something else", { items: [{ ...rows[0], label: "Sushi boxes, 6 people" }, rows[1]] }],
+    ["another seller in the title", { title: "Zentrova platter prices" }],
+    ["a promise in the title", { title: "Platters with free delivery" }],
+  ])("draws nothing with %s", async (_case, graphic) => {
+    expect((await run(graphic))?.graphic ?? null).toBeNull();
+  });
+
+  it("uses no address from a listing under another name", async () => {
+    expect((await run({}, { ...demo, googleName: "Zentrova" }))?.map).toBeNull();
+  });
+});
+
 describe("making the graphic", () => {
   it("draws it with the cover and logo it could read, and stores one PNG", async () => {
     const spec = parseBlocksPlan(JSON.stringify(answer), input)!.graphic!.spec;

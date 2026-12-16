@@ -8,12 +8,14 @@ import { approvedCurrentSql, approvedWaitingSql, waitingForReviewSql } from "@/l
 import { approverLabel, dueMarker, sequenceLabel, websitePlanLabel } from "@/lib/admin/review-facts";
 import { reviewFactColumns } from "@/lib/admin/review-facts-sql";
 import { AUTO_RELEASE_ACTOR } from "@/lib/articles/first-article-release";
+import { checksView } from "@/lib/articles/approval-policy";
 import { hasLinkablePhrase, linksTo, siteScope, type LinkVerdict } from "@/lib/articles/link-guard";
 import { verifyUrl } from "@/lib/articles/link-verify";
 import { notifyReady, releaseAfterApproval, type ReleaseOutcome } from "@/lib/articles/release";
 import { reviewHash, reviewHashSql } from "@/lib/articles/review";
 import {
   approveArticle,
+  ChecksStandError,
   creditsFor,
   DEFAULT_PLACEMENT_CREDITS,
   editReviewedArticle,
@@ -23,6 +25,7 @@ import {
   MIN_PLACEMENT_CREDITS,
   placeManagedLink,
   PlacementError,
+  recheckArticle,
   removeManagedPlacement,
   reopenArticle,
   type ReviewEdit,
@@ -416,6 +419,9 @@ export async function getReviewArticle(articleId: string) {
       autoPublish: websites.autoPublish,
       publishAs: websites.publishAs,
       createdAt: articles.createdAt,
+      // Read here for `checks` below; neither goes to the browser as stored.
+      research: articles.research,
+      assessment: articles.assessment,
       // Which of its website's articles it is, how many are published, and the website's plan (client, 2026-12-12).
       ...reviewFactColumns(),
     })
@@ -541,8 +547,10 @@ export async function getReviewArticle(articleId: string) {
   });
 
   const contentHash = reviewHash(article);
-  const { sequence, sitePublished, subscriptionStatus, planName, onFree, dueAt, ...fields } = article;
+  const { sequence, sitePublished, subscriptionStatus, planName, onFree, dueAt, research, assessment, ...fields } = article;
   return {
+    // What the automatic checks found, in words; null for an article written without them.
+    checks: checksView({ ...fields, research, assessment }),
     article: {
       ...fields,
       approvedByLabel,
@@ -576,6 +584,19 @@ function fail(error: unknown): { ok: false; error: string } {
 function refresh(articleId: string) {
   revalidatePath("/admin/network");
   revalidatePath(`/admin/network/${articleId}`);
+}
+
+/**
+ * After a change of the text: its free checks again, so the page shows findings
+ * of the text it shows. The change is already saved, so a failure here only
+ * leaves the checks marked as older than the text ("Check again").
+ */
+async function recheckAfterChange(articleId: string): Promise<void> {
+  try {
+    await recheckArticle(articleId);
+  } catch (error) {
+    console.warn("[review] automatic checks not run again", articleId, error instanceof Error ? error.message : error);
+  }
 }
 
 /** Checks a page on the beneficiary's site right now, over the SSRF-safe layer. */
@@ -641,6 +662,7 @@ export async function placeLink(input: {
   if (!target.ok) return target;
   try {
     const placed = await placeManagedLink({ ...input, targetUrl: target.url, actorEmail: admin.email });
+    await recheckAfterChange(input.articleId);
     refresh(input.articleId);
     return { ok: true, data: { reviewVersion: placed.reviewVersion } };
   } catch (error) {
@@ -657,6 +679,7 @@ export async function removePlacement(input: {
   const admin = await requireAdmin();
   try {
     const result = await removeManagedPlacement({ ...input, actorEmail: admin.email });
+    await recheckAfterChange(input.articleId);
     refresh(input.articleId);
     return { ok: true, data: result };
   } catch (error) {
@@ -686,11 +709,24 @@ export async function saveReviewEdit(input: Omit<ReviewEdit, "actorEmail">): Pro
   const admin = await requireAdmin();
   try {
     const result = await editReviewedArticle({ ...input, actorEmail: admin.email });
+    if (result.changed) await recheckAfterChange(input.articleId);
     refresh(input.articleId);
     return { ok: true, data: result };
   } catch (error) {
     return fail(error);
   }
+}
+
+/**
+ * "Check again" on the review page: the free automatic checks on the text as
+ * it is saved now. Uses no article of the customer's plan and no AI.
+ */
+export async function checkArticleAgain(articleId: string): Promise<ActionResult<null>> {
+  await requireAdmin();
+  if (!/^[0-9a-f-]{36}$/i.test(articleId)) return { ok: false, error: "Article not found" };
+  if (!(await recheckArticle(articleId))) return { ok: false, error: "This article has no saved checks to run again." };
+  refresh(articleId);
+  return { ok: true, data: null };
 }
 
 export async function approveForRelease(input: {
@@ -699,12 +735,29 @@ export async function approveForRelease(input: {
   /** The review page's contentHash: approval covers exactly the text shown. */
   expectedHash: string;
   note: string;
+  /** The administrator accepts the serious findings the page showed, and why. */
+  acceptFindings?: boolean;
+  acceptReason?: string;
 }): Promise<ActionResult<{ placements: number; release: ReleaseOutcome }>> {
   const admin = await requireAdmin();
   let approved;
   try {
-    approved = await approveArticle({ ...input, actorEmail: admin.email });
+    // Field by field: `automatic` is never the browser's to say.
+    approved = await approveArticle({
+      articleId: input.articleId,
+      expectedVersion: input.expectedVersion,
+      expectedHash: input.expectedHash,
+      note: input.note,
+      acceptFindings: input.acceptFindings === true,
+      acceptReason: typeof input.acceptReason === "string" ? input.acceptReason : null,
+      actorEmail: admin.email,
+    });
   } catch (error) {
+    if (error instanceof ChecksStandError) {
+      // Keep what the approval just found, so the page shows every finding that refused it.
+      await recheckAfterChange(input.articleId);
+      refresh(input.articleId);
+    }
     return fail(error);
   }
   // After the commit: delivery follows the customer's mode and planned day.

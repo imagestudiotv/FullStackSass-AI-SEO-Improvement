@@ -14,6 +14,7 @@ import {
   checkArticleFormat,
   classifyArticleFormat,
   correctArticleFormat,
+  fallbackFormat,
   formatHoldWarning,
   formatInstruction,
   formatOutcome,
@@ -58,6 +59,37 @@ describe("parseFormatPlan", () => {
   it("reads anything unknown as a plain guide, with no count", () => {
     expect(parseFormatPlan(JSON.stringify({ format: "poem", minItems: 5 }), 3)).toMatchObject({ format: "guide", minItems: null });
     expect(parseFormatPlan(JSON.stringify({ format: "how_to", minItems: 12 }), 3).minItems).toBeNull();
+  });
+});
+
+describe("fallbackFormat", () => {
+  it.each([
+    ["English", "how to serve a cheese platter", "informational", "how_to"],
+    ["English", "30 birthday wishes for a friend", "informational", "examples"],
+    ["English", "how much does a food platter cost", "commercial", "guide"],
+    ["Spanish", "mejores bandejas de comida", "commercial", "comparison"],
+    ["Spanish", "cómo preparar una bandeja", "informational", "how_to"],
+    ["French", "qu'est-ce que le finger food", "informational", "explainer"],
+    ["French", "traiteur près de chez moi", "transactional", "local_service"],
+    ["Italian", "differenza tra buffet e catering", "informational", "comparison"],
+    ["Italian", "quanto costa un buffet", "commercial", "guide"],
+    ["German", "Glückwünsche zur Hochzeit", "informational", "examples"],
+    ["German", "Wie plant man ein Buffet", "informational", "how_to"],
+    ["Portuguese", "o que é um coffee break", "informational", "explainer"],
+    ["Dutch", "feestzaal huren", "transactional", "local_service"],
+    ["Polish", "życzenia urodzinowe dla mamy", "informational", "examples"],
+    ["Romanian", "ce este un platou rece", "informational", "explainer"],
+    ["ro-RO", "cum alegi un platou pentru 6 persoane", "informational", "how_to"],
+    ["Romanian", "platouri aperitive", "transactional", "local_service"],
+    ["Romanian", "platouri aperitive", "informational", "guide"],
+    ["Swedish", "platouri", null, "guide"],
+  ])("%s: %s (%s) is %s, marked as a fallback", (language, targetKeyword, intent, format) => {
+    expect(fallbackFormat({ title: "Title", targetKeyword, intent, language })).toMatchObject({ format, basis: "keyword", results: 0, fallback: true });
+  });
+
+  it("keeps the number of examples the search names, within the usual bounds", () => {
+    expect(fallbackFormat({ title: "", targetKeyword: "30 birthday wishes", intent: null, language: "English" }).minItems).toBe(30);
+    expect(fallbackFormat({ title: "", targetKeyword: "birthday wishes", intent: null, language: null }).minItems).toBe(MIN_EXAMPLES);
   });
 });
 

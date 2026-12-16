@@ -130,10 +130,15 @@ export function barLengths(items: readonly GraphicItem[]): number[] {
   return sizes.map((n) => (n as number) / largest);
 }
 
-/** The graphic's alt text: its title and every row, so a reader who cannot see it gets the same facts. */
-export function graphicAlt(spec: GraphicSpec): string {
+/** The graphic in words: its title and every row. */
+export function graphicAltText(spec: GraphicSpec): string {
   const rows = spec.items.map((item, i) =>
     spec.kind === "steps" ? `${i + 1}. ${item.label}${item.value ? ` (${item.value})` : ""}` : `${item.label}: ${item.value}`,
   );
-  return `${spec.title}. ${rows.join("; ")}`.slice(0, 300);
+  return `${spec.title}. ${rows.join("; ")}`;
+}
+
+/** The graphic's alt text: its title and every row, so a reader who cannot see it gets the same facts. */
+export function graphicAlt(spec: GraphicSpec): string {
+  return graphicAltText(spec).slice(0, 300);
 }

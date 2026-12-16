@@ -147,3 +147,41 @@ describe("filling the remaining slots from the useful pages", () => {
     expect(result.html).toContain("<p>The showcase is public.</p>");
   });
 });
+
+describe("a page with what the customer sells", () => {
+  const shop = siteScope({ url: "https://shop.example", domain: "shop.example" });
+  const page = (url: string, title: string): LinkTarget => ({ url: `https://shop.example${url}`, title, score: 0 });
+  const verified = (url: string): [string, LinkVerdict] => [
+    url,
+    { url, status: "ok", finalUrl: url, httpStatus: 200, reason: "verified", title: "t", isHtml: true, checkedAt: "2026-12-01T00:00:00.000Z" },
+  ];
+  const run = (html: string, pages: LinkTarget[], language: string, maxAutoLinks = 3, verdicts: [string, LinkVerdict][] = []) =>
+    guardLinks(html, { scope: shop, mode: "generated", verdicts: new Map(verdicts), maxAutoLinks, preferred: { pages, names: ["Platouri Demo"], language } }).html;
+
+  it.each([
+    ["Romanian", page("/produse/platou-festiv", "Platou festiv | Shop"), "<p>Comanda online e simplă. Alege platourile festive potrivite.</p>", "platourile festive"],
+    ["Italian", page("/torte-nuziali", "Torte nuziali"), "<p>Una torta nuziale richiede tempo.</p>", "torta nuziale"],
+    ["German", page("/hochzeitstorten", "Hochzeitstorten"), "<p>Die Hochzeitstorte steht im Mittelpunkt.</p>", "Hochzeitstorte"],
+    ["English", page("/wedding-cakes", "Order online: wedding cakes"), "<p>Order online or call. A wedding cake for 40 guests is enough.</p>", "wedding cake"],
+  ])("is linked on the words that speak of it, in their own form: %s", (language, target, html, anchor) => {
+    expect(run(html, [target], language)).toBe(html.replace(anchor, `<a href="${target.url}">${anchor}</a>`));
+  });
+
+  it("never in a heading, the TL;DR, the FAQ or a table, nor on a vague or lone word", () => {
+    const target = page("/produse/platou-festiv", "Comandă online");
+    const html =
+      "<h2>TL;DR</h2><ul><li>Un platou festiv ajunge.</li></ul><h2>Platou festiv</h2><p>Comanda online e simplă, un platou ajunge.</p>" +
+      "<table><tbody><tr><td><p>platou festiv</p></td></tr></tbody></table><h2>Întrebări frecvente</h2><p>Un platou festiv ajunge.</p>";
+    expect(run(html, [target], "Romanian")).toBe(html);
+  });
+
+  it("stays within the website's number of links, is not added twice, and leaves a partner link alone", () => {
+    const target = page("/platouri", "Platouri");
+    const partner = '<a href="https://partner.example/x?a=1&amp;b=2" target="_blank" rel="noopener nofollow">un ghid bun</a>';
+    const other = verified("https://shop.example/despre");
+    const html = `<p>Citește <a href="https://shop.example/despre">povestea noastră</a> și ${partner}.</p><p>Avem platouri reci.</p>`;
+    const result = run(html, [target], "Romanian", 1, [other]);
+    expect(result).toBe(`<p>Citește povestea noastră și ${partner}.</p><p>Avem <a href="${target.url}">platouri</a> reci.</p>`);
+    expect(run(result, [target], "Romanian", 1, [verified(target.url)])).toBe(result);
+  });
+});

@@ -3,7 +3,7 @@ import type { AnyNode, Element, Text } from "domhandler";
 
 import { BLOCK_IDS, isTldrHeading } from "@/lib/articles/article-blocks";
 import { DESIGNED_BLOCK_SELECTOR, HTML_BLOCK_SELECTOR } from "@/lib/articles/html-block";
-import { keyWords, overlap, pathWords, wholeWord } from "@/lib/articles/link-words";
+import { keyWords, overlap, pageWords, pathWords, speaksOf, vagueAnchor, wholeWord } from "@/lib/articles/link-words";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 
 /**
@@ -274,6 +274,18 @@ export type GuardOptions = {
    * with 0 there is none.
    */
   home?: HomeLink | null;
+  /**
+   * New articles only (the safer article writer): verified pages with what
+   * the customer sells, best first. When the article links to none of them,
+   * one gets a link before any other page, on words of the body that speak of
+   * it (link-words.ts speaksOf), in the same places as every new link. It
+   * takes one of the maxAutoLinks: the article's last other page link makes
+   * room for it when they are all used. Given, even empty, no new link goes
+   * on a word that says nothing about its page ("online", "offer").
+   * `names` are the business's own, which name no page; `language` is the
+   * article's, for the endings of its words.
+   */
+  preferred?: { pages: LinkTarget[]; names: readonly string[]; language: string | null };
 };
 
 export type GuardResult = {
@@ -576,7 +588,27 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
     }
   }
   // The home link takes a slot only when one is still left for a page.
-  const pageLimit = homeLinked && limit >= 2 ? limit - 1 : limit;
+  let pageLimit = homeLinked && limit >= 2 ? limit - 1 : limit;
+
+  /* --- A page with what the customer sells, before any other ------------- */
+  const { preferred } = options;
+  if (mode === "generated" && limit > 0 && preferred && preferred.pages.length > 0) {
+    const isPreferred = (el: Element) => preferred.pages.some((page) => sameDocument(new URL($(el).attr("href") ?? "", scope.origin).toString(), page.url));
+    if (internalKept.some(isPreferred)) {
+      // The writer linked one already: it is not the link the limit takes out.
+      internalKept.sort((a, b) => Number(isPreferred(b)) - Number(isPreferred(a)));
+    } else {
+      for (const page of preferred.pages) {
+        if (!inScope(page.url, scope) || (base && sameDocument(page.url, base)) || (home && sameDocument(page.url, home.url))) continue;
+        if (!insertPreferredLink($, page, blocks, usedBlocks, preferred)) continue;
+        linked.add(page.url);
+        inserted.push(page);
+        pageLimit -= 1;
+        changed = true;
+        break;
+      }
+    }
+  }
 
   /* --- The automatic-link limit, for new articles only ------------------- */
   if (mode === "generated" && internalKept.length > pageLimit) {
@@ -600,7 +632,9 @@ export function guardLinks(html: string, options: GuardOptions): GuardResult {
       if (linked.has(target.url)) continue;
       if (base && sameDocument(target.url, base)) continue;
       if (home && sameDocument(target.url, home.url)) continue;
-      if (insertLink($, target, blocks, usedBlocks)) {
+      // The same page under another spelling of its address.
+      if (preferred && [...linked].some((url) => sameDocument(url, target.url))) continue;
+      if (insertLink($, target, blocks, usedBlocks, preferred !== undefined)) {
         linked.add(target.url);
         inserted.push(target);
         budget -= 1;
@@ -718,8 +752,9 @@ function insertBrandLink($: cheerio.CheerioAPI, home: HomeLink, blocks: Element[
  * headings, and at most one new link per paragraph. The words are the
  * customer's own: nothing is rewritten to make room for a link.
  */
-function insertLink($: cheerio.CheerioAPI, target: LinkTarget, blocks: Element[], usedBlocks: Set<AnyNode>): boolean {
-  const phrases = [...new Set([...anchorPhrases(target.title), ...(target.anchors ?? []).map((anchor) => anchor.toLowerCase())])];
+function insertLink($: cheerio.CheerioAPI, target: LinkTarget, blocks: Element[], usedBlocks: Set<AnyNode>, tellingOnly: boolean): boolean {
+  const ofTitle = anchorPhrases(target.title).filter((phrase) => !tellingOnly || !vagueAnchor(phrase));
+  const phrases = [...new Set([...ofTitle, ...(target.anchors ?? []).map((anchor) => anchor.toLowerCase())])];
 
   for (const phrase of phrases) {
     const pattern = wholeWord(phrase);
@@ -736,6 +771,33 @@ function insertLink($: cheerio.CheerioAPI, target: LinkTarget, blocks: Element[]
     }
   }
   return false;
+}
+
+/**
+ * Links the words of the body that say most about a page with what the
+ * customer sells (link-words.ts speaksOf); the earliest among equals. The
+ * paragraph may already have the home page's link, the only one put in before.
+ * False when no sentence speaks of it: the article is never bent to fit a link.
+ */
+function insertPreferredLink(
+  $: cheerio.CheerioAPI,
+  page: LinkTarget,
+  blocks: Element[],
+  usedBlocks: Set<AnyNode>,
+  options: { names: readonly string[]; language: string | null },
+): boolean {
+  const words = pageWords(page, options.names);
+  let best: { block: Element; node: Text; start: number; end: number; score: number } | null = null;
+  for (const block of blocks) {
+    for (const node of collectText(block)) {
+      const found = speaksOf(node.data, words, options.language);
+      if (found && (!best || found.score > best.score)) best = { block, node, ...found };
+    }
+  }
+  if (!best) return false;
+  wrapInLink($, best.node, best.start, best.end, page.url);
+  usedBlocks.add(best.block);
+  return true;
 }
 
 /**

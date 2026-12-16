@@ -60,6 +60,13 @@ describe("parseSiteProfile", () => {
     expect(parsed.dropped).toBe(3);
   });
 
+  it("drops a price its quote does not support, such as one taken from another package", () => {
+    const pages: SitePage[] = [{ url: "https://studio.example/prezzi", role: "pricing", title: null, text: `Pacchetto Base: 1.900 €. ${"Riprese, montaggio e consegna dei file. ".repeat(8)} Pacchetto Oro: 3.400 €.` }];
+    const fact = (text: string, quote: string) => ({ kind: "price", text, sourceUrl: "https://studio.example/prezzi", quote });
+    const parsed = parseSiteProfile(answer({ usps: [], facts: [fact("Pacchetto Base da 1900 euro", "Pacchetto Base: 1.900 €"), fact("Pacchetto Base da 3.400 €", "Pacchetto Base: 1.900 €"), fact("Pacchetto Oro a 2.000 €", "Pacchetto Oro")] }), pages);
+    expect(parsed.facts.map((item) => item.text)).toEqual(["Pacchetto Base da 1900 euro"]);
+  });
+
   it("cleans the profile fields as today's extraction does, and reads the market", () => {
     const parsed = parseSiteProfile(answer(), PAGES);
     expect(parsed.profile.competitors).toEqual(["rival.example"]);

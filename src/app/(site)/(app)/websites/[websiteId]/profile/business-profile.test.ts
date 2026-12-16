@@ -2,6 +2,7 @@ import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
+import { PROFILE_OFFERS_COPY } from "@/lib/i18n/dec17-articles-profile";
 import { getMessages } from "@/lib/i18n/messages";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
 import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
@@ -25,6 +26,7 @@ vi.mock("@/lib/websites/actions", () => ({
   addCompetitor: vi.fn(),
   removeCompetitor: vi.fn(),
 }));
+vi.mock("@/lib/quality/facts-actions", () => ({ saveMainOffers: vi.fn() }));
 
 import {
   afterSave,
@@ -377,6 +379,19 @@ describe("the Business settings page", () => {
     const failedEditor = render({ website: { ...website, status: "failed" }, isOwner: false });
     expect(failedEditor).toContain(en.profile.analysisFailedTitle);
     expect(failedEditor).not.toContain('href="/websites"');
+  });
+
+  it("shows what the business sells when the page passes it, and asks an editor to confirm a guessed profile", () => {
+    const t = PROFILE_OFFERS_COPY.en;
+    expect(render()).not.toContain("business-offers");
+    const guessed = render({ offers: { services: ["Platters", "Catering"], guessed: true, t } });
+    expect(guessed).toContain(t.guessBody);
+    expect(guessed).toContain("Platters\nCatering</textarea>");
+    expect(guessed).toMatch(new RegExp(`<button(?![^>]*disabled="")[^>]*>${t.confirm}</button>`));
+    const known = render({ offers: { services: ["Platters"], guessed: false, t } });
+    expect(known).not.toContain(t.guessTitle);
+    expect(known).toMatch(new RegExp(`<button[^>]*disabled=""[^>]*>${t.save}</button>`));
+    expect(render({ canEdit: false, offers: { services: ["Platters"], guessed: true, t } })).not.toContain("<textarea");
   });
 
   it("is fully translated: a German reader sees no English labels", () => {

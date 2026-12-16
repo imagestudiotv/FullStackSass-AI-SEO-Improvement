@@ -1,7 +1,10 @@
 import { eq } from "drizzle-orm";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { calendarItems, keywords, usageEvents, websites } from "@/lib/db/schema";
+import { GUARD_CHOSEN_KEY, GUARD_SITE_PREFIX } from "@/lib/articles/article-guard";
+import { calendarItems, clusters, keywords, pipelineEvents, platformControls, usageEvents, websites } from "@/lib/db/schema";
+import { TOPIC_NOTICES } from "@/lib/i18n/dec17-articles-topics";
+import { notify } from "@/lib/notifications/create";
 import { createTestDb, type TestDb } from "@/test/db";
 import { seedWebsite } from "@/test/fixtures";
 
@@ -128,8 +131,8 @@ async function run(websiteId: string, organizationId: string) {
   const steps: string[] = [];
   const step = { run: async (id: string, fn: () => unknown) => { steps.push(id); return fn(); } };
   const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() };
-  await job.handler({ event: { data: { websiteId, organizationId } }, step, logger });
-  return { steps, logger };
+  const result = await job.handler({ event: { data: { websiteId, organizationId } }, step, logger, runId: `run-${websiteId}` });
+  return { steps, logger, result };
 }
 
 async function studio() {
@@ -206,6 +209,80 @@ describe("keyword research with the quality switch OFF: today's run", () => {
     expect(steps).not.toContain("check-fit");
     expect(steps).not.toContain("check-topics");
     expect(await storedTerms(websiteId)).toContain("consultants in marketing");
+  });
+});
+
+/** The website on the safer article rules (lib/articles/article-guard.ts). */
+async function guard(websiteId: string) {
+  await test.db.insert(platformControls).values([{ key: GUARD_CHOSEN_KEY, enabled: true }, { key: `${GUARD_SITE_PREFIX}${websiteId}`, enabled: true }]).onConflictDoNothing();
+}
+const events = async (websiteId: string) =>
+  (await test.db.select().from(pipelineEvents).where(eq(pipelineEvents.websiteId, websiteId))).map((event) => ({ code: event.code, ...(event.detail as Record<string, unknown>) }));
+
+describe("keyword research on the safer article rules", () => {
+  it("stores and plans only topics decided as fitting, names what it sells without an answer, and keeps the customer's own", async () => {
+    const { websiteId, orgId } = await studio();
+    await guard(websiteId);
+    provider.ideas.mockResolvedValue({
+      cached: false,
+      metrics: [idea("fotografo matrimonio milano", 900, "commercial"), idea("parola senza risposta", 500, "commercial"), idea("wedding photography prices", 400, "commercial"), idea("photo studio rental chicago", 300, "commercial")],
+    });
+    // No answer, however often it is asked, for these two.
+    const answerFor = fit.create.getMockImplementation()!;
+    fit.create.mockImplementation(async (request: { messages: { content: string }[] }) => {
+      const response = await answerFor(request);
+      const open = [...request.messages[0].content.matchAll(/^(\d+)\. (?:parola senza|wedding photography)/gm)].map((match) => Number(match[1]));
+      const { keywords: rows } = JSON.parse(response.content[0].text) as { keywords: { n: number }[] };
+      return { ...response, content: [{ type: "text", text: JSON.stringify({ keywords: rows.filter((row) => !open.includes(row.n)) }) }] };
+    });
+    const { steps } = await run(websiteId, orgId);
+
+    // Checked before the topics are saved, also without the quality switch.
+    expect(steps.indexOf("check-topics")).toBe(steps.indexOf("save-clusters") - 1);
+    const topics = (await test.db.select().from(clusters).where(eq(clusters.websiteId, websiteId))).map((row) => row.pillarKeyword);
+    expect(topics.sort()).toEqual(["fotografo a new york", "fotografo matrimonio milano", "studio fotografico milano", "wedding photography prices"]);
+    expect(plannedPillars()).toEqual(topics);
+    expect(await storedTerms(websiteId)).not.toContain("parola senza risposta");
+    expect(await events(websiteId)).toEqual(expect.arrayContaining([
+      expect.objectContaining({ code: "fit_check_partial", phase: "keywords", matchedByService: 1 }),
+      expect.objectContaining({ code: "topics_unchecked_dropped", phase: "keywords", dropped: 1 }),
+      expect.objectContaining({ code: "typed_topics_risky", risky: 1 }),
+    ]));
+  });
+
+  it("fails the run when nothing could be checked, leaving the plan as it was, and says so", async () => {
+    const { websiteId, orgId } = await studio();
+    await guard(websiteId);
+    await test.db.delete(keywords).where(eq(keywords.source, "manual"));
+    await test.db.insert(calendarItems).values({ websiteId, title: "Planned before", targetKeyword: "ritratti", status: "planned" });
+    fit.create.mockRejectedValue(new Error("Model down"));
+    await expect(run(websiteId, orgId)).rejects.toThrow("topics_not_checked");
+    expect(calendar.planCalendar).not.toHaveBeenCalled();
+    expect((await test.db.select().from(calendarItems).where(eq(calendarItems.websiteId, websiteId))).map((item) => item.title).sort()).toEqual(["Planned before", "Red carpet"]);
+    expect(await events(websiteId)).toEqual(expect.arrayContaining([expect.objectContaining({ code: "fit_check_unavailable", reason: "failed", strict: true })]));
+
+    const job = researchKeywords as unknown as { config: { onFailure: (ctx: unknown) => Promise<void> } };
+    vi.mocked(notify).mockClear();
+    const error = new Error("topics_not_checked: the topic check did not answer, and no keyword could be planned without it");
+    await job.config.onFailure({ event: { data: { event: { data: { websiteId, organizationId: orgId } } } }, error, logger: { error: vi.fn() } });
+    expect(notify).toHaveBeenCalledWith(expect.objectContaining({ type: "keywords.failed", ...TOPIC_NOTICES.en.notChecked }));
+  });
+
+  it("ends with the reason, not as ready, when no topic fits", async () => {
+    const { websiteId, orgId } = await studio();
+    await guard(websiteId);
+    await test.db.delete(keywords).where(eq(keywords.source, "manual"));
+    fit.create.mockImplementation(async (request: { messages: { content: string }[] }) => ({
+      stop_reason: "end_turn",
+      usage: { input_tokens: 1, output_tokens: 1 },
+      content: [{ type: "text", text: JSON.stringify({ keywords: [...request.messages[0].content.matchAll(/^(\d+)\. /gm)].map((match) => ({ n: Number(match[1]), fit: false, why: "other_subject" })) }) }],
+    }));
+    vi.mocked(notify).mockClear();
+    const { result, steps } = await run(websiteId, orgId);
+    expect(result).toMatchObject({ articles: 0, reason: "none_fit" });
+    expect(steps).not.toContain("save-calendar");
+    expect(vi.mocked(notify).mock.calls.map(([input]) => [input.type, input.title])).toEqual([["keywords.failed", TOPIC_NOTICES.en.noneFit.title]]);
+    expect(await events(websiteId)).toEqual(expect.arrayContaining([expect.objectContaining({ code: "no_topic_fits", reason: "none_fit" })]));
   });
 });
 
@@ -304,5 +381,7 @@ describe("keyword research with the quality switch ON", () => {
     const terms = await storedTerms(websiteId);
     expect(terms).toContain("dandy's world characters");
     expect(terms).not.toContain("noleggio studio fotografico new york");
+    // Kept as before, but no longer without a trace.
+    expect(await events(websiteId)).toEqual(expect.arrayContaining([expect.objectContaining({ code: "fit_check_unavailable", phase: "keywords", strict: false })]));
   });
 });

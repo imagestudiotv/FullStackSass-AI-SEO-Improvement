@@ -141,6 +141,7 @@ export async function storeSiteRead(
     pagesRead: read.pagesRead,
     profileModel: read.model,
     askQuestions: asked,
+    incomplete: read.fellBack,
   });
   const voiceFilled = await prefillBrandVoice(websiteId, {
     tone: read.voice.tone,

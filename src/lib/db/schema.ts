@@ -1020,6 +1020,13 @@ export const articles = pgTable(
      */
     formatCheck: jsonb("format_check"),
     /**
+     * The automatic checks of exactly one saved text (lib/articles/guard-types.ts
+     * ArticleAssessment): read it through readAssessment, never directly.
+     * Holds private comparison data: never send it to the customer. Null:
+     * written without the "Safer articles" switch, or before migration 0124.
+     */
+    assessment: jsonb("assessment"),
+    /**
      * Team links (Daniel, 2026-12-03): links to other websites that a RepGet
      * administrator added by hand in the Partner Network review editor
      * (lib/backlinks/managed.ts editReviewedArticle). Sent followed, like a
@@ -1053,7 +1060,35 @@ export const articleVersions = pgTable("article_versions", {
   generationRun: text("generation_run"),
   /** That save's revision, as reviewHash: what a dispatch of it records as revision_hash. */
   revisionHash: text("revision_hash"),
+  /** The version's other public fields, so it can be restored whole. Null: written before migration 0124. */
+  fields: jsonb("fields").$type<{ title: string; slug: string | null; metaDescription: string | null; imageUrl: string | null; imageAlt: string | null }>(),
 });
+
+/**
+ * A step that failed, was skipped or fell back while a website was read, its
+ * topics were chosen or an article was written: a fixed code with counts,
+ * never page text or customer data (lib/pipeline-events.ts). Migration 0124.
+ */
+export const pipelineEvents = pgTable(
+  "pipeline_events",
+  {
+    id: pk(),
+    websiteId: uuid("website_id").references(() => websites.id, { onDelete: "cascade" }),
+    articleId: uuid("article_id").references(() => articles.id, { onDelete: "set null" }),
+    stage: text("stage").notNull(),
+    code: text("code").notNull(),
+    level: text("level").notNull(),
+    detail: jsonb("detail"),
+    dedupeKey: text("dedupe_key"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("pipeline_events_dedupe_uidx").on(table.dedupeKey),
+    index("pipeline_events_created_idx").on(table.createdAt),
+    index("pipeline_events_website_idx").on(table.websiteId, table.createdAt),
+    check("pipeline_events_level_check", sql`${table.level} in ('info', 'warning', 'error')`),
+  ],
+);
 
 export const nextActionPreferences = pgTable("next_action_preferences", {
   websiteId: websiteId(),

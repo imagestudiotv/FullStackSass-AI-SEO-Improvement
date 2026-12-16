@@ -177,6 +177,77 @@ function fitOf(term: string, vocabulary: Vocabulary, context: LeadContext, named
   return { offered, points, subject: [...new Set(subject)].sort().join(" ") };
 }
 
+/** Words of an order, not of a thing sold: "platouri pret", "book a wedding photographer", "pachet premium 20 persoane". */
+const ORDERING = new Set(
+  (
+    "price prices pricing cost costs cheap quote buy order orders book booking hire near me package packages " +
+    "prezzo prezzi costo costi preventivo comprare acquistare ordinare prenotare prenotazione pacchetto pacchetti " +
+    "precio precios coste costes presupuesto comprar pedir reservar reserva paquete paquetes " +
+    "prix tarif tarifs devis acheter commander reserver reservation forfait forfaits " +
+    "preis preise kosten angebot angebote kaufen bestellen buchen paket pakete " +
+    "pret preturi tarife cost costuri oferta oferte cumpara comanda comenzi rezervare rezervari pachet pachete " +
+    "premium standard basic lei ron euro eur persoane persons people persone personas personnes personen"
+  ).split(" "),
+);
+
+/**
+ * Whether a text names a place the business does not work in: one outside its
+ * market (places.ts), or, when it is local and RepGet knows where, another
+ * town of its own country.
+ */
+export function namesOtherTown(text: string, scope: BusinessScope): boolean {
+  if (placeOutsideMarket(text, scope.market) !== null) return true;
+  if (scope.market?.servesWidely) return false;
+  const named = townsIn(text);
+  if (named.length === 0) return false;
+  const { places, towns } = vocabularyOf(scope);
+  if (towns.size === 0 && !scope.market?.area) return false;
+  return named.some((name) => !name.split(" ").some((word) => places.has(word)));
+}
+
+/**
+ * Whether a keyword certainly names something the business sells, in code and
+ * without a model: what may still be planned when the topic check could not
+ * answer (topic-fit.ts, strict). It is proof, not a ranking, so it is harder
+ * to pass than `offered` above: one word of one service, and every other word
+ * known too - of the same service or the industry, its own place, or a word
+ * of ordering. "yoga clothes" shares a word with a yoga studio and is not
+ * something it sells.
+ */
+export function namesOffer(term: string, scope: BusinessScope): boolean {
+  if (namesOtherTown(term, scope)) return false;
+  const text = ` ${foldPlace(term)} `;
+  if (scope.competitors.some((name) => foldPlace(name) && text.includes(` ${foldPlace(name)} `))) return false;
+
+  const vocabulary = vocabularyOf(scope);
+  const named = placesIn(term);
+  const isOwn = (name: string) => name.split(" ").some((word) => vocabulary.places.has(word));
+  // "Serves customers widely" rules no place out, so it proves none either.
+  const home = countryCode(scope.market?.country);
+  if (named.some((place) => !isOwn(place.name) && !(home && place.countries.includes(home)))) return false;
+
+  const placeWords = new Set(named.flatMap((place) => place.name.split(" ")));
+  const matches = (word: string, list: string[]) => list.some((other) => sameStem(word, other, vocabulary.compounds));
+  const telling = (text: string) => wordsOf(text).filter((word) => !vocabulary.places.has(word) && !placeWords.has(word) && !ORDERING.has(word) && (word === "online" || !GENERIC.has(word)));
+  const subject = telling(term);
+  if (subject.length === 0) return false;
+  const industry = telling(scope.industry ?? "");
+  const bare = wordsOf(term).length === 1;
+  return scope.services.some((service) => {
+    const own = telling(service);
+    if (!subject.some((word) => matches(word, own))) return false;
+    if (!subject.every((word) => matches(word, own) || matches(word, industry))) return false;
+    // A word alone ("wedding") is the subject of many searches, unless it is all there is to the service ("catering").
+    return !bare || own.every((word) => matches(word, subject));
+  });
+}
+
+/** A raw search, "platouri mancare pret bucuresti": three words or more and none that joins them. Fine as a keyword, not as a title. */
+export function isSearchString(term: string): boolean {
+  const words = foldPlace(term).split(/[\s']+/).filter(Boolean);
+  return words.length >= 3 && !words.some((word) => SMALL.has(word));
+}
+
 type Candidate = { term: string; cluster: number; fit: TermFit; score: number };
 
 /** Best fit first; the search score, then the order they came in, between equals. */

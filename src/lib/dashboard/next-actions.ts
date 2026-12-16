@@ -58,10 +58,11 @@ export async function listNextActions(
       where articles.website_id = ${websiteId} and p.status = 'failed'
         and p.id = (select last.id from publish_logs last where last.article_id = articles.id order by last.created_at desc, last.id desc limit 1)
       order by p.created_at desc, p.id desc limit 1)`,
-    // The two-step flow asks no approval of the customer: this task does not exist under it.
+    // The two-step flow asks no approval of the customer: this task does not exist under it. Nor for an article its own checks gave to the team.
     research: sql<ArticleTask>`(select json_build_object('id', articles.id, 'title', articles.title)
       from articles where articles.website_id = ${websiteId} and articles.status in ('draft', 'published')
       and articles.research_review_required and articles.research_approved_hash is distinct from ${reviewHashSql}
+      and not (articles.assessment is not null and articles.review_status is not distinct from 'pending')
       and ${twoStepOffSql}
       order by articles.updated_at desc, articles.id limit 1)`,
     twoStep: sql<boolean>`not ${twoStepOffSql}`,

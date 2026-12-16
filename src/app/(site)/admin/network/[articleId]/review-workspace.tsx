@@ -39,6 +39,7 @@ import { Label } from "@/components/ui/label";
 import {
   approveForRelease,
   changePlacementCredits,
+  checkArticleAgain,
   nextArticleToReview,
   checkAnchorWords,
   checkTarget,
@@ -59,6 +60,7 @@ import { AdminFacts, AdminPage, AdminPageHeader, AdminSection } from "../../_ui/
 import { AdminStatus, type StatusTone } from "../../_ui/status";
 import { useReturnFocus } from "../../_ui/use-return-focus";
 import { useUnsavedChanges } from "../../_ui/use-unsaved-changes";
+import { acceptableBlocks, AutomaticChecks, MIN_REASON } from "./automatic-checks";
 import { RankedCandidates, type Replacing } from "./ranked-candidates";
 
 /** A website's host with and without www., for the preview's internal links. */
@@ -138,7 +140,7 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
   const [pending, start] = useTransition();
   /** Which action is running, so only its own button shows the spinner. */
   const [running, setRunning] = useState<string | null>(null);
-  const { article, placements, candidates, limits } = review;
+  const { article, placements, candidates, limits, checks } = review;
   const version = article.reviewVersion;
 
   const saved: Draft = {
@@ -171,6 +173,11 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
    */
   const [anchorCheck, setAnchorCheck] = useState<{ anchor: string; html: string | null; found: boolean } | null>(null);
   const [note, setNote] = useState("");
+  // Serious findings of the automatic checks, accepted for the text on this screen only: another text, another decision.
+  const [accepted, setAccepted] = useState<{ hash: string; reason: string } | null>(null);
+  const accepting = accepted?.hash === article.contentHash ? accepted : null;
+  const blocks = acceptableBlocks(checks);
+  const blocksAccepted = accepting !== null && accepting.reason.trim().length >= MIN_REASON;
   const [approveOpen, setApproveOpen] = useState(false);
   // "Approve & next" (client, 2026-12-12): after approving, open the next article waiting for review.
   const [approveNext, setApproveNext] = useState(false);
@@ -190,6 +197,13 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
   const unavailable = (c: Review["candidates"][number]) =>
     c.linkedHere || !c.relevant || c.reciprocal || c.meetsMinimum === false;
   const editable = article.status === "draft" && !article.publishedUrl && article.reviewStatus !== null;
+  /*
+    With automatic checks, a held article can be approved here even when an
+    earlier version of it is on the website: the checks may hold such a
+    rewrite, and this is the only place to decide. Its text is not edited here.
+  */
+  const decidable =
+    editable || (checks !== null && article.reviewStatus !== null && Boolean(article.bodyHtml) && ["draft", "published"].includes(article.status));
   const changedSinceApproval = article.reviewStatus === "approved" && !article.approvedCurrent;
   const mode = !article.autoPublish ? "Review (customer publishes)" : article.publishAs === "draft" ? "CMS draft on the planned day" : "Live on the planned day";
   const planned = article.plannedFor ? day(article.plannedFor) : null;
@@ -335,6 +349,14 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
       },
     );
   }
+  /** What Approve sends: exactly the version and text on this screen, and the findings accepted for it. */
+  const approval = () => ({
+    articleId: article.id,
+    expectedVersion: version,
+    expectedHash: article.contentHash,
+    note,
+    ...(accepting && blocks > 0 ? { acceptFindings: true, acceptReason: accepting.reason } : {}),
+  });
   const creditsShort = beneficiary !== null && Number(credits) > beneficiary.available;
 
   return (
@@ -380,6 +402,20 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
           </Button>
         }
       />
+
+      {checks ? (
+        <AutomaticChecks
+          checks={checks}
+          open={decidable && article.reviewStatus === "pending"}
+          disabled={busy}
+          checking={isRunning("check-again")}
+          accept={accepting !== null}
+          reason={accepting?.reason ?? ""}
+          onAccept={(value) => setAccepted(value ? { hash: article.contentHash, reason: "" } : null)}
+          onReason={(reason) => setAccepted({ hash: article.contentHash, reason })}
+          onCheckAgain={() => run("check-again", () => checkArticleAgain(article.id), () => toast.success("Checked again"))}
+        />
+      ) : null}
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_380px] 2xl:grid-cols-[minmax(0,1fr)_420px]">
         {/* The article: everything approval covers - title, slug, meta description, image and text. */}
@@ -580,7 +616,7 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
                     Reopen for review
                   </Button>
                 </>
-              ) : changedSinceApproval && editable ? (
+              ) : changedSinceApproval && decidable ? (
                 <>
                   {/* Approve would be refused ("Already approved"): the way on is back to review first. */}
                   <Callout tone="warning">
@@ -603,9 +639,16 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
                     Reopen for review
                   </Button>
                 </>
-              ) : editable ? (
+              ) : decidable ? (
                 <>
                   <ul className="space-y-2 text-sm">
+                    {checks && blocks > 0 ? (
+                      <CheckItem state={blocksAccepted ? "info" : "blocked"}>
+                        {blocksAccepted
+                          ? `${plural(blocks, "serious finding")} accepted with your reason.`
+                          : `${plural(blocks, "serious finding")} under Automatic checks: correct the text, or accept with a reason.`}
+                      </CheckItem>
+                    ) : null}
                     <CheckItem state="ok">
                       {live.length === 0
                         ? "No network links in this article. That is fine - approving releases it as it is."
@@ -1003,6 +1046,12 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
               A placed link is missing from the text, so approval will be refused. Put it back with Edit, or withdraw it.
             </Callout>
           ) : null}
+          {blocks > 0 && !blocksAccepted ? (
+            <Callout tone="danger">
+              The automatic checks found a serious problem, so approval will be refused. Correct the text, or accept the finding with a
+              reason under Automatic checks.
+            </Callout>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="approve-note">Note (optional)</Label>
             <Input id="approve-note" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Kept with the approval in the admin log" autoComplete="off" disabled={pending} />
@@ -1018,7 +1067,7 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
               onClick={() =>
                 run(
                   "approve",
-                  () => approveForRelease({ articleId: article.id, expectedVersion: version, expectedHash: article.contentHash, note }),
+                  () => approveForRelease(approval()),
                   (data) => {
                     toast.success(RELEASE_TEXT[data.release] ?? "Approved");
                     setApproveOpen(false);
@@ -1041,7 +1090,7 @@ export function ReviewWorkspace({ review, replacing = null }: { review: Review; 
                 run(
                   "approve-next",
                   async () => {
-                    const approved = await approveForRelease({ articleId: article.id, expectedVersion: version, expectedHash: article.contentHash, note });
+                    const approved = await approveForRelease(approval());
                     if (!approved.ok) return approved;
                     const next = await nextArticleToReview(article.id).catch(() => null);
                     return { ok: true as const, data: { release: approved.data.release, next } };

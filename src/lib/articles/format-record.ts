@@ -68,6 +68,16 @@ export function formatCheckRecord(input: {
   };
 }
 
+/**
+ * The format result as the final check reads it (final-check.ts). An article
+ * that had no special format to deliver has nothing left to check. One that
+ * had, and whose check did not run (too long) or did not finish, is not
+ * checked, and says so.
+ */
+export function assessmentFormat(record: Pick<ArticleFormatCheck, "verdict" | "problems">): { held: boolean; problems: string[]; checked: boolean } {
+  return { held: record.verdict === "held", problems: record.problems, checked: record.verdict !== "not_checked" };
+}
+
 /** A stored value read back: anything that is not a record of this shape reads as none. */
 export function readFormatCheck(value: unknown): ArticleFormatCheck | null {
   if (!value || typeof value !== "object") return null;

@@ -115,6 +115,17 @@ describe("the Sources list", () => {
     expect(citedSources("<p>As Reed & Mackay recommends.</p>", null)).toEqual([]);
   });
 
+  it("never lists a competitor or a seller research refused, when told who they are", () => {
+    const text = "<p>As Reed &amp; Mackay recommends. The Navan checklist helps. See the Canada Revenue Agency directive.</p>";
+    const seller = {
+      ownNames: ["Brightframe Studio"], ownHosts: ["shop.example"], industry: null, services: [], country: null, language: "English", area: null, places: [],
+      servesWidely: false, competitors: [{ name: "Reed & Mackay", host: null }], allowedCompetitors: [],
+    };
+    const hosts = (options?: Parameters<typeof citedSources>[2]) => citedSources(text, cards, options).map((s) => new URL(s.url).hostname);
+    expect(hosts()).toEqual(["www.reedmackay.com", "navan.com", "www.canada.ca"]);
+    expect(hosts({ seller, excluded: [{ host: "navan.com", name: null }] })).toEqual(["www.canada.ca"]);
+  });
+
   it("has no block when nothing is cited", () => {
     expect(sourcesBlock([], "English")).toBeNull();
     expect(sourcesBlock([{ url: "https://a.example/x", title: "T", publisher: "P" }], "German")?.html).toContain(">Quellen</h2>");

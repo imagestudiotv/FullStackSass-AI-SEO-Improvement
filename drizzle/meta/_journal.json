@@ -855,6 +855,13 @@
       "when": 1796964503111,
       "tag": "0123_partner_cash_switch",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1796964563111,
+      "tag": "0124_article_assessment",
+      "breakpoints": true
     }
   ]
 }

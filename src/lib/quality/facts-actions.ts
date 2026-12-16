@@ -1,10 +1,10 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, like, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
 import { db } from "@/lib/db";
-import { businessFacts, businessSheets } from "@/lib/db/schema";
+import { businessFacts, businessSheets, websites } from "@/lib/db/schema";
 import { factKind, type BusinessFactKind } from "@/lib/quality/facts";
 import { dismissKey } from "@/lib/quality/sheet-store";
 import type { ActionResult } from "@/lib/websites/actions";
@@ -93,6 +93,37 @@ export async function updateBusinessFact(websiteId: string, factId: string, inpu
     return true;
   });
   if (!updated) return { ok: false, error: "missing" };
+  done(site.id);
+  return { ok: true, data: null };
+}
+
+/** What the customer sells: short names, a handful. */
+const MAX_SERVICES = 20;
+const SERVICE_CHARS = 120;
+
+/**
+ * "What you sell" on the Profile page. Saving it is also the customer's word
+ * that a guessed profile (lib/keywords/fallback-profile.ts) is right: it ends
+ * the guess even when they changed nothing.
+ */
+export async function saveMainOffers(websiteId: string, services: string[]): Promise<ActionResult<null>> {
+  const guard = await requireEditor(websiteId);
+  if (!guard.ok) return { ok: false, error: guard.error };
+  const { site } = guard.context;
+  const seen = new Set<string>();
+  const cleaned = (Array.isArray(services) ? services : [])
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.replace(/\s+/g, " ").trim().slice(0, SERVICE_CHARS))
+    .filter((value) => value !== "" && !seen.has(value.toLowerCase()) && seen.add(value.toLowerCase()))
+    .slice(0, MAX_SERVICES);
+  if (cleaned.length === 0) return { ok: false, error: "empty" };
+  await db.transaction(async (tx) => {
+    await tx.update(websites).set({ services: cleaned, updatedAt: new Date() }).where(eq(websites.id, site.id));
+    await tx
+      .update(businessSheets)
+      .set({ profileModel: "customer", updatedAt: new Date() })
+      .where(and(eq(businessSheets.websiteId, site.id), like(businessSheets.profileModel, "guess:%")));
+  });
   done(site.id);
   return { ok: true, data: null };
 }

@@ -2,9 +2,8 @@ import "server-only";
 
 import { and, eq, isNull, sql } from "drizzle-orm";
 
+import { automaticApprovalIssues, type ApprovalRow } from "@/lib/articles/approval-policy";
 import { notifyReady, releaseAfterApproval } from "@/lib/articles/release";
-import { readFormatCheck } from "@/lib/articles/format-record";
-import { readResearch } from "@/lib/articles/research-types";
 import { articleModelExperiment } from "@/lib/ai/article-tasks";
 import { reviewHash, twoStepArticles } from "@/lib/articles/review";
 import { approveArticle } from "@/lib/backlinks/managed";
@@ -29,9 +28,12 @@ import { firstArticleSettingOn } from "@/lib/onboarding/first-article-settings";
  *   - held for the team (review_status "pending"),
  *   - the website's first: its earliest article, nothing of the website sent,
  *     published or approved yet,
- *   - and passed every automatic check (failedChecks): complete research, the
- *     evidence check finished with no issue, the format delivered after its
- *     correction, and no model under test,
+ *   - and passed every automatic check (failedChecks): for an article
+ *     with an assessment (lib/articles/guard-types.ts), every check clear for
+ *     exactly this text; for one without, complete research, the evidence
+ *     check finished with no issue and the format delivered after its
+ *     correction; and no model under test. No research is not a pass: that
+ *     article was not checked, so it waits for a person (16 Dec 2026),
  * is approved through the team's own approval (approveArticle), as
  * "RepGet (automatic checks)" in the audit log. So everything an approval
  * guarantees holds unchanged: it covers EXACTLY this revision (its hash), any
@@ -58,33 +60,13 @@ export type FirstArticleRelease =
   | { released: true }
   | { released: false; reason: "off" | "not_found" | "not_held" | "not_written" | "not_first" | "checks_failed" | "refused"; failed?: string[] };
 
-type CheckRow = { researchReviewRequired: boolean; research: unknown; formatCheck?: unknown };
-
-/** The start of formatHoldWarning (format-plan.ts), which a researched article carries among its notes. */
-const FORMAT_HOLD_NOTE = "The article does not deliver its format";
-
-/** What the automatic checks flagged for a person, in the team's words; empty when they all passed. */
-export function failedChecks(row: CheckRow): string[] {
-  if (!row.researchReviewRequired) return [];
-  const research = readResearch(row.research);
-  const failed: string[] = [];
-  if (research) {
-    if (research.mode === "pilot") failed.push("Research is in its pilot: every article is checked by a person.");
-    if (research.status !== "ready") failed.push(`The research is ${research.status}: not enough sources were found.`);
-    if (!research.quality?.checked) failed.push("The evidence check did not run to the end.");
-    for (const issue of research.quality?.issues ?? []) failed.push(issue);
-    // Notes for the writer are not failures; a format hold, saved among them, is.
-    for (const warning of research.warnings) if (warning.startsWith(FORMAT_HOLD_NOTE)) failed.push(warning);
-  }
-  const format = readFormatCheck(row.formatCheck);
-  if (format?.verdict === "held" && !failed.some((reason) => reason.startsWith(FORMAT_HOLD_NOTE))) {
-    failed.push(`${FORMAT_HOLD_NOTE} after one automatic correction: ${format.problems.join(" ")}`.trim());
-  }
+/**
+ * What keeps RepGet from approving this article by itself, in the team's
+ * words; empty when every automatic check passed (approval-policy.ts).
+ */
+export function failedChecks(row: ApprovalRow): string[] {
   // The generation job holds every article written while a model is under test (lib/ai/article-tasks.ts).
-  if (articleModelExperiment()) failed.push("A model under test wrote part of this article.");
-  // Held with nothing above to show why: kept for a person, as before.
-  if (failed.length === 0 && !research) failed.push("An automatic check (format, or a model under test) asked for a person's review.");
-  return [...new Set(failed)].slice(0, 8);
+  return automaticApprovalIssues(row, { modelExperiment: articleModelExperiment() });
 }
 
 /**
@@ -136,7 +118,7 @@ export async function releaseFirstArticleIfChecked(articleId: string): Promise<F
       expectedHash: reviewHash(row),
       note: "First article: every automatic check passed, released without waiting for the team",
       actorEmail: AUTO_RELEASE_ACTOR,
-      coversResearch: true,
+      automatic: true,
     });
   } catch (error) {
     // Changed meanwhile, or a placed link is missing: it stays with the team.

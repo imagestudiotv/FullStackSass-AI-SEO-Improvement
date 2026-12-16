@@ -3,6 +3,7 @@ import type { Element } from "domhandler";
 
 import { isTldrHeading, NON_SECTION_IDS } from "@/lib/articles/article-blocks";
 import { headingId } from "@/lib/articles/link-guard";
+import { repGetAppLink } from "@/lib/articles/link-rel";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 
 /**
@@ -133,27 +134,106 @@ export function applyTableOfContents(
   return sanitizeHtml($.html(), { siteHosts: options.siteHosts });
 }
 
+const normalize = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+const idsIn = ($: Api) => $("[id]").toArray().map((el) => $(el).attr("id") as string);
+
 /**
- * Makes every "#section" link point at a heading that exists, for content
- * that has been edited or pasted since it was written: unique ids on every
- * heading, and a section link whose target is gone re-pointed at the
- * heading with the same text. Changes nothing else, and nothing at all when
- * everything already resolves.
+ * Section links that became a full address of RepGet's app ("https://<app>/
+ * admin/network/<id>#prices": link-rel.ts says how) written as "#prices"
+ * again; a link to the app with no section loses its link and keeps its
+ * words. Returns the links it rewrote.
  */
-export function repairSectionLinks(html: string, siteHosts?: ReadonlySet<string>): string {
-  const $ = cheerio.load(html, null, false);
-  const before = $.html();
-  assignHeadingIds($);
-  const ids = new Set($("[id]").toArray().map((el) => $(el).attr("id") as string));
-  const normalize = (text: string) => text.replace(/\s+/g, " ").trim().toLowerCase();
+function appLinksToSections($: Api): Set<Element> {
+  const rewritten = new Set<Element>();
+  for (const link of $("a[href]").toArray()) {
+    const app = repGetAppLink($(link).attr("href"));
+    if (!app) continue;
+    if (!app.fragment) {
+      $(link).replaceWith($(link).contents());
+      continue;
+    }
+    // No longer a link to another site: not in a new tab, not nofollow.
+    $(link).attr("href", `#${app.fragment}`).removeAttr("target").removeAttr("rel");
+    rewritten.add(link);
+  }
+  return rewritten;
+}
+
+/**
+ * Re-points each "#section" link whose target is gone at the heading with
+ * the same text (or whose text gives that id). Returns the links no heading
+ * fits. Every heading must have its id (assignHeadingIds).
+ */
+function repointSectionLinks($: Api): Element[] {
+  const ids = new Set(idsIn($));
   const headings = $("h2, h3, h4, h5, h6").toArray();
+  const dead: Element[] = [];
   for (const link of $('a[href^="#"]').toArray()) {
     const target = ($(link).attr("href") ?? "").slice(1);
     if (!target || ids.has(target)) continue;
     const text = normalize($(link).text());
     const match = headings.find((heading) => normalize($(heading).text()) === text || headingId($(heading).text()) === target);
     if (match) $(link).attr("href", `#${$(match).attr("id")}`);
+    else dead.push(link);
   }
+  return dead;
+}
+
+/**
+ * Makes every "#section" link point at a heading that exists, for content
+ * that has been edited or pasted since it was written: unique ids on every
+ * heading, and a section link whose target is gone re-pointed at the
+ * heading with the same text. A section link that became an address of
+ * RepGet's app is one again, or plain words when no heading fits. Changes
+ * nothing else, and nothing at all when everything already resolves.
+ */
+export function repairSectionLinks(html: string, siteHosts?: ReadonlySet<string>): string {
+  const $ = cheerio.load(html, null, false);
+  const before = $.html();
+  const rewritten = appLinksToSections($);
+  assignHeadingIds($);
+  for (const link of repointSectionLinks($)) if (rewritten.has(link)) $(link).replaceWith($(link).contents());
   const after = $.html();
   return after === before ? html : sanitizeHtml(after, { siteHosts });
+}
+
+/**
+ * The same for an article being SAVED (the admin's and the customer's
+ * editor), so what is stored and checked is already right. For a customer's
+ * article only, never RepGet's own blog. Call it on the editor's HTML BEFORE
+ * sanitizeHtml: the sanitiser only knows the ids as written, this also finds
+ * a heading by its text.
+ *
+ * Besides repairSectionLinks' work, a contents entry whose section was
+ * deleted goes with it. Every other link is left as written, a customer's
+ * own address with the same path or "#name" included, and an article with
+ * nothing to repair comes back byte for byte.
+ */
+export function fixSectionLinks(html: string): string {
+  if (!/href/i.test(html)) return html;
+  const $ = cheerio.load(html, null, false);
+  const appLinks = $("a[href]").toArray().some((link) => repGetAppLink($(link).attr("href")) !== null);
+  const ids = idsIn($);
+  const unclear = $('a[href^="#"]')
+    .toArray()
+    .map((link) => ($(link).attr("href") ?? "").slice(1))
+    .some((target) => target !== "" && (!ids.includes(target) || ids.indexOf(target) !== ids.lastIndexOf(target)));
+  if (!appLinks && !unclear) return html;
+
+  const rewritten = appLinksToSections($);
+  assignHeadingIds($);
+  // Read before anything is taken out: a list stops looking like one once an entry is plain text.
+  const contents = $("ul, ol").toArray().filter((list) => isContentsList($, list));
+  for (const link of repointSectionLinks($)) {
+    const entry = $(link).closest("li");
+    if (entry.length && contents.some((list) => list === entry.parent()[0])) entry.remove();
+    else if (rewritten.has(link)) $(link).replaceWith($(link).contents());
+  }
+  for (const list of contents) {
+    if ($(list).children("li").length > 0) continue;
+    const label = $(list).prev();
+    if (label.is("p") && ALL_LABELS.has(label.text().trim().toLowerCase())) label.remove();
+    $(list).remove();
+  }
+  return $.html();
 }

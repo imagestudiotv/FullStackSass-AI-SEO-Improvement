@@ -1,7 +1,7 @@
 "use client";
 
 import { NativeLikeSelect } from "@/components/ui/native-like-select";
-import { AlertTriangle, Building2, FileText, MapPinned, RefreshCw, Swords } from "lucide-react";
+import { AlertTriangle, Building2, FileText, MapPinned, RefreshCw, ShoppingBag, Swords } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type ReactNode } from "react";
@@ -15,8 +15,10 @@ import { SaveBar, SaveBarSpacer } from "@/components/workspace/save-bar";
 import { WorkspaceSection } from "@/components/workspace/section";
 import { SectionNav, type SectionNavItem } from "@/components/workspace/section-nav";
 import { useUnsavedChanges } from "@/components/workspace/use-unsaved-changes";
+import type { ProfileOffersCopy } from "@/lib/i18n/dec17-articles-profile";
 import { format, plural } from "@/lib/i18n/format";
 import type { Messages } from "@/lib/i18n/messages";
+import { saveMainOffers } from "@/lib/quality/facts-actions";
 import { cn } from "@/lib/utils";
 import { updateWebsiteDetails } from "@/lib/websites/actions";
 
@@ -48,6 +50,7 @@ const SECTION_IDS = {
   identity: "business-identity",
   market: "business-market",
   about: "business-description",
+  offers: "business-offers",
   competitors: "business-competitors",
 } as const;
 
@@ -73,6 +76,7 @@ export function BusinessSettings({
   dashboardLanguage,
   t,
   tw,
+  offers,
   after,
 }: {
   website: BusinessWebsite;
@@ -92,6 +96,12 @@ export function BusinessSettings({
   dashboardLanguage: string;
   t: Messages["app"]["profile"];
   tw: Messages["app"]["workspace"];
+  /**
+   * What the business sells, and whether the whole profile is only a guess
+   * (lib/keywords/fallback-profile.ts profileIsGuess). Absent: the page has
+   * no such section.
+   */
+  offers?: { services: string[]; guessed: boolean; t: ProfileOffersCopy };
   /** Sections after the competitors (quality v2: the business facts sheet). */
   after?: ReactNode;
 }) {
@@ -444,6 +454,12 @@ export function BusinessSettings({
 
           {checklistNote ? <Notice>{checklistNote}</Notice> : null}
 
+          {offers?.guessed && !analysing ? (
+            <Notice tone="warning" title={offers.t.guessTitle}>
+              {offers.t.guessBody}
+            </Notice>
+          ) : null}
+
           {/*
             No <form> submit on Enter: one press in the market field (whose
             suggestion list also takes Enter) would save three sections at
@@ -451,6 +467,8 @@ export function BusinessSettings({
             covers.
           */}
           <div className="space-y-6">{sections}</div>
+
+          {offers ? <MainOffers websiteId={website.id} offers={offers} canEdit={canEdit} notSet={t.notSet} tw={tw} /> : null}
 
           <CompetitorsSection
             id={SECTION_IDS.competitors}
@@ -482,6 +500,91 @@ export function BusinessSettings({
         />
       ) : null}
     </>
+  );
+}
+
+/**
+ * What the business sells, one per line, with its own Save: the list new
+ * topics are checked against. For a guessed profile the same button is the
+ * customer's confirmation, so it works without a change too.
+ */
+function MainOffers({
+  websiteId,
+  offers,
+  canEdit,
+  notSet,
+  tw,
+}: {
+  websiteId: string;
+  offers: { services: string[]; guessed: boolean; t: ProfileOffersCopy };
+  canEdit: boolean;
+  notSet: string;
+  tw: Messages["app"]["workspace"];
+}) {
+  const router = useRouter();
+  const { t, guessed } = offers;
+  const fromServer = offers.services.join("\n");
+  const [saved, setSaved] = useState(fromServer);
+  const [value, setValue] = useState(fromServer);
+  const [state, setState] = useState<"idle" | "saving" | "saved" | "empty" | "failed">("idle");
+  const dirty = canEdit && value !== saved;
+  useUnsavedChanges(dirty, tw.leaveConfirm);
+
+  // A refresh from the server replaces the field only while nobody is editing it, like the fields above.
+  const [seen, setSeen] = useState(fromServer);
+  if (seen !== fromServer) {
+    setSeen(fromServer);
+    if (!dirty) setValue(fromServer);
+    setSaved(fromServer);
+  }
+
+  async function save() {
+    const submitted = value;
+    setState("saving");
+    try {
+      const result = await saveMainOffers(websiteId, submitted.split("\n"));
+      // No result: the server redirected (signed out) and the router is already leaving.
+      if (!result) return;
+      setState(result.ok ? "saved" : result.error === "empty" ? "empty" : "failed");
+      if (!result.ok) return;
+      setSaved(submitted);
+      router.refresh();
+    } catch {
+      setState("failed");
+    }
+  }
+
+  return (
+    <WorkspaceSection id={SECTION_IDS.offers} icon={ShoppingBag} title={t.title} description={t.help}>
+      {canEdit ? (
+        <div className="space-y-4">
+          <Field id="profile-offers" label={t.label} hint={t.hint} t={tw}>
+            {(props) => (
+              <Textarea
+                {...props}
+                rows={5}
+                value={value}
+                placeholder={t.placeholder}
+                onChange={(event) => {
+                  setValue(event.target.value);
+                  setState("idle");
+                }}
+              />
+            )}
+          </Field>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button type="button" variant="outline" disabled={state === "saving" || (!dirty && !guessed)} onClick={() => void save()}>
+              {state === "saving" ? t.saving : guessed ? t.confirm : t.save}
+            </Button>
+            <p role="status" className={cn("text-sm", state === "empty" || state === "failed" ? "text-destructive" : "text-muted-foreground")}>
+              {state === "saved" ? t.saved : state === "empty" ? t.empty : state === "failed" ? t.failed : null}
+            </p>
+          </div>
+        </div>
+      ) : (
+        <p className={cn("text-sm wrap-break-word whitespace-pre-line", fromServer ? "text-foreground" : "text-muted-foreground")}>{fromServer || notSet}</p>
+      )}
+    </WorkspaceSection>
   );
 }
 
