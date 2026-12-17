@@ -58,7 +58,12 @@ export const clubProfileFeedbackVotes = pgTable(
       .notNull()
       .references(() => clubProfileFeedback.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull(),
+    /** The profile it was given as (0128); null: as the account. */
+    voterProfileId: uuid("voter_profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("club_profile_feedback_votes_feedback_user_uidx").on(table.feedbackId, table.userId)],
+  (table) => [
+    uniqueIndex("club_profile_feedback_votes_feedback_user_uidx").on(table.feedbackId, table.userId).where(sql`${table.voterProfileId} is null`),
+    uniqueIndex("club_profile_feedback_votes_feedback_profile_uidx").on(table.feedbackId, table.voterProfileId).where(sql`${table.voterProfileId} is not null`),
+  ],
 );

@@ -13,7 +13,7 @@
  */
 
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, check, date, index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, check, date, index, integer, jsonb, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 
 import { user } from "./auth-tables";
 import { pk } from "./columns";
@@ -169,7 +169,7 @@ export const clubComments = pgTable(
   ],
 );
 
-/** A helpful endorsement: one per member and comment. */
+/** A helpful endorsement: one per voting profile and comment, or one per account that has none. */
 export const clubCommentUpvotes = pgTable(
   "club_comment_upvotes",
   {
@@ -178,9 +178,16 @@ export const clubCommentUpvotes = pgTable(
       .notNull()
       .references(() => clubComments.id, { onDelete: "cascade" }),
     userId: text("user_id").notNull(),
+    /** The profile it was given as (0128); null: as the account. */
+    voterProfileId: uuid("voter_profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
+    /** Between profiles of one account (0128): shown and counted, worth nothing else. */
+    sameAccount: boolean("same_account").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("club_comment_upvotes_comment_user_uidx").on(table.commentId, table.userId)],
+  (table) => [
+    uniqueIndex("club_comment_upvotes_comment_user_uidx").on(table.commentId, table.userId).where(sql`${table.voterProfileId} is null`),
+    uniqueIndex("club_comment_upvotes_comment_profile_uidx").on(table.commentId, table.voterProfileId).where(sql`${table.voterProfileId} is not null`),
+  ],
 );
 
 /** A member's saved post or profile (/network/saved). */
