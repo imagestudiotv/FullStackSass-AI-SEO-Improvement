@@ -40,7 +40,7 @@ const HEX = /#(?:[0-9a-f]{3}){1,2}\b/gi;
  * 14 Dec 2026: imagestudio.com, black and white, came out light blue). And
  * Bootstrap's own palette, 4 and 5 (16 Dec: a gold and navy site got its blue).
  */
-const THEME_DEFAULT_COLOURS = new Set([
+export const THEME_DEFAULT_COLOURS: ReadonlySet<string> = new Set([
   "#6ec1e4", "#54595f", "#7a7a7a", "#61ce70",
   "#cf2e2e", "#ff6900", "#fcb900", "#7bdcb5", "#00d084", "#8ed1fc", "#0693e3", "#abb8c3", "#9b51e0", "#f78da7",
   "#007bff", "#0056b3", "#0062cc", "#0069d9", "#6610f2", "#6f42c1", "#e83e8c", "#dc3545", "#fd7e14", "#ffc107", "#28a745", "#20c997", "#17a2b8",
