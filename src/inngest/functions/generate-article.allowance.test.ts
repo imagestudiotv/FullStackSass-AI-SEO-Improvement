@@ -7,6 +7,8 @@ import { afterDeliveryOperation } from "@/lib/articles/after-delivery";
 import { autoRetryKey } from "@/lib/articles/pace";
 import type { ResearchBrief } from "@/lib/articles/research-types";
 import type { Reservation } from "@/lib/billing/spend-quota";
+import { notePause } from "@/lib/spending/pause-scope";
+import { ServicePausedError } from "@/lib/spending/services";
 import { member, organization, user } from "@/lib/db/auth-tables";
 import { articles, integrations, subscriptions, websiteMembers, websites } from "@/lib/db/schema";
 import { checkLimit } from "@/lib/usage";
@@ -254,7 +256,7 @@ function runOf(data: EventData) {
   return {
     attempts,
     /** One attempt; `diesAt` stops it as a process dying inside that step would, before the step finishes. */
-    async attempt(options: { diesAt?: string } = {}): Promise<unknown> {
+    async attempt(options: { diesAt?: string; duringWait?: () => Promise<void> } = {}): Promise<unknown> {
       const steps: string[] = [];
       attempts.push(steps);
       const step = {
@@ -265,6 +267,14 @@ function runOf(data: EventData) {
           const value = await fn();
           done.set(id, value);
           return value;
+        },
+        /** A paused service: the wait is over at once; `duringWait` looks at the article meanwhile. */
+        waitForEvent: async (id: string) => {
+          if (done.has(id)) return null;
+          steps.push(id);
+          await options.duringWait?.();
+          done.set(id, null);
+          return null;
         },
       };
       try {
@@ -1393,5 +1403,55 @@ describe("retrying a failed article", () => {
     );
     expect(rows).toEqual([{ state: "released", release_reason: "already_running" }]);
     expect((await rowsOf(data.reservations))[0]).toMatchObject(held);
+  });
+});
+
+/*
+  A service at its limit (Admin > Spending; client, 2026-12-18): the article
+  waits. The wait is not a failure, so it uses none of the job's retries and
+  none of the customer's slot, and what was already paid is not paid again.
+*/
+describe("while the writing service takes no paid call", () => {
+  const paused = async () => {
+    notePause({ service: "anthropic", reason: "limit", resetsAt: null });
+    throw new ServicePausedError("anthropic", "limit", null);
+  };
+
+  it("waits with its slot held, then goes on from the same step and delivers once", async () => {
+    const { websiteId } = await website();
+    const data = await admitNew(websiteId);
+    calls.outline.mockReset();
+    calls.outline.mockImplementationOnce(paused).mockImplementationOnce(paused).mockResolvedValue(OUTLINE);
+    const run = runOf(data);
+    const during: unknown[] = [];
+    const error = await run.attempt({
+      duringWait: async () => {
+        const [row] = await test.db.select({ status: articles.status, step: articles.generationStep }).from(articles).where(eq(articles.id, data.articleId));
+        during.push({ ...row, slots: (await rowsOf(data.reservations)).map((slot) => slot.state) });
+      },
+    });
+    expect(error).toBeNull();
+    // One attempt of the job, whatever the number of waits.
+    expect(run.attempts).toHaveLength(1);
+    const waiting = { status: "generating", step: "waiting", slots: data.reservations.map(() => "reserved") };
+    expect(during).toEqual([waiting, waiting]);
+    expect(run.attempts[0]!.filter((id) => id.startsWith("write-outline"))).toEqual([
+      "write-outline", "write-outline:wait-1", "write-outline:after-wait-1", "write-outline:wait-2", "write-outline:after-wait-2",
+    ]);
+    // Nothing before the wait was paid twice.
+    expect(calls.classify).toHaveBeenCalledTimes(1);
+    expect(calls.body).toHaveBeenCalledTimes(1);
+    expect(calls.notify).not.toHaveBeenCalledWith(expect.objectContaining({ type: "article_failed" }));
+    expect((await rowsOf(data.reservations))[0]).toMatchObject({ state: "consumed", outcome: "delivered" });
+  });
+
+  it("is not started a second time while it waits", async () => {
+    const { websiteId } = await website();
+    const data = await admitNew(websiteId);
+    // Its job is alive and silent for longer than a job that writes ever is.
+    await test.db.update(articles).set({ status: "generating", generationStep: "waiting", updatedAt: new Date(Date.now() - 4 * 60 * 60 * 1000) }).where(eq(articles.id, data.articleId));
+    queue.send.mockClear();
+    expect(await requeueArticle(websiteId, data.articleId)).toMatchObject({ ok: false });
+    expect(queue.send).not.toHaveBeenCalled();
   });
 });

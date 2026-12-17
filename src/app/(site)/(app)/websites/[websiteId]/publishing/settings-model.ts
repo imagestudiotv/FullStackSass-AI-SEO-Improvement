@@ -1,4 +1,5 @@
 import type { SaveBarState } from "@/components/workspace/save-bar";
+import { STANDARD_WORDS } from "@/lib/articles/article-length";
 import type { ArticleSettingsInput } from "@/lib/websites/article-settings";
 
 /**
@@ -17,7 +18,7 @@ import type { ArticleSettingsInput } from "@/lib/websites/article-settings";
 export type StoredArticleSettings = {
   articleStyle: string;
   internalLinkTarget: number;
-  /** Null means Adaptive: the length is chosen per article. */
+  /** Null: the standard length (lib/articles/article-length.ts). */
   targetWordCount: number | null;
   sitemapUrl: string;
   blogUrl: string;
@@ -94,7 +95,7 @@ export type FieldKey = keyof ArticleSettingsValues;
 /** The server's limits (article-settings.ts, brand/actions.ts). */
 export const LIMITS = {
   links: { min: 0, max: 20 },
-  words: { min: 300, max: 5000, fallback: 1200 },
+  words: { min: 300, max: 5000, fallback: STANDARD_WORDS },
   text: { tone: 500, vocabulary: 500, avoid: 500, articleInstructions: 2000 },
   /** The banners' texts (BANNER_LIMITS in lib/articles/blocks/banner-html.ts). */
   banner: { bannerButtonText: 40, bannerHeaderHeadline: 90, bannerHeaderLine: 200, bannerFooterHeadline: 90, bannerFooterLine: 200 },

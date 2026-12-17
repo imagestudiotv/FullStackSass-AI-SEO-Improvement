@@ -38,12 +38,12 @@ export async function budgetFor(websiteId: string, now: Date = new Date()): Prom
  * tried again.
  */
 export async function optionalWorkAllowed(
-  input: { websiteId: string; articleId: string; /** The run, as its other events are keyed (generationRunOf). */ runKey: string; work: OptionalWork },
+  input: { websiteId: string; articleId: string; /** The run, as its other events are keyed (generationRunOf). */ runKey: string; work: OptionalWork; /** The article is on "Lower-cost articles": its steps cost less. */ lowerCost?: boolean },
   now: Date = new Date(),
 ): Promise<boolean> {
   const budget = await budgetFor(input.websiteId, now);
   if (!budget.limited) return true;
-  if (optionalWorkFits(input.work, budget.leftUsd, { prices: PRICING.llm, model: QUALITY_WRITER_MODEL })) return true;
+  if (optionalWorkFits(input.work, budget.leftUsd, { prices: PRICING.llm, model: QUALITY_WRITER_MODEL, lowerCost: input.lowerCost })) return true;
   await recordPipelineEvent({
     stage: "budget", code: "optional_work_skipped", level: "info",
     websiteId: input.websiteId, articleId: input.articleId,

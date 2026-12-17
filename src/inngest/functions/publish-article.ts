@@ -3,13 +3,14 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { inngest } from "@/inngest/client";
 import { db } from "@/lib/db";
 import { articles, publishLogs, websites } from "@/lib/db/schema";
-import { track } from "@/lib/usage";
+import { track, type TrackInput } from "@/lib/usage";
 import {
   loadCredentialsById,
   resolveIntegration,
 } from "@/lib/publishing/credentials";
 import { prepareStoredArticle, summarize } from "@/lib/articles/internal-links";
 import { articleGuardOn } from "@/lib/articles/article-guard";
+import { articleMeter } from "@/lib/articles/article-meter";
 import { prepareForDelivery } from "@/lib/articles/delivery";
 import { siteScope } from "@/lib/articles/link-guard";
 import { checkReleasable, releaseCheckFor, reviewHash, sendableRevision, twoStepArticles, type ReviewFields } from "@/lib/articles/review";
@@ -435,7 +436,7 @@ export const publishArticleJob = inngest.createFunction(
           for twice. Only an article with no image gets one generated now,
           from its content as well.
         */
-        let generated: { data: Buffer; contentType: string; alt: string; costUsd: number };
+        let generated: { data: Buffer; contentType: string; alt: string; costUsd: number; provider?: string };
         if (prepared.image) {
           /*
             safeFetch: after a publish this address is whatever the
@@ -459,18 +460,6 @@ export const publishArticleJob = inngest.createFunction(
             costUsd: 0,
           };
         } else {
-          const scene = await describeArticleScene({
-            title: prepared.post.title,
-            industry: prepared.industry,
-            bodyHtml: prepared.post.contentHtml,
-            ...(prepared.guarded ? { guarded: true, language: prepared.language } : {}),
-          });
-          generated = await generateArticleImage(
-            prepared.post.title,
-            prepared.industry,
-            null,
-            { scene: scene?.scene, alt: scene?.alt, ...(prepared.guarded ? { guarded: true } : {}) },
-          );
           /*
             Paid for, so recorded like every other article picture
             (generate-article.ts): this one used to cost nothing on paper,
@@ -478,26 +467,38 @@ export const publishArticleJob = inngest.createFunction(
             usage_events.cost_usd - could not see. A failed write never
             stops the publish.
           */
-          const imageCostUsd = generated.costUsd;
-          await db
-            .select({ organizationId: websites.organizationId })
-            .from(websites)
-            .where(eq(websites.id, websiteId))
-            .limit(1)
-            .then(([site]) =>
-              site
-                ? track(site.organizationId, {
-                    kind: "image",
-                    websiteId,
-                    provider: "image",
-                    costUsd: imageCostUsd,
-                    metadata: { purpose: "article_header_publish", articleId },
-                  })
-                : undefined,
-            )
-            .catch((error: unknown) =>
-              logger.warn({ step: "upload-image", articleId, websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Image cost not recorded"),
-            );
+          const recordPaid = (usage: TrackInput) =>
+            db
+              .select({ organizationId: websites.organizationId })
+              .from(websites)
+              .where(eq(websites.id, websiteId))
+              .limit(1)
+              .then(([site]) => (site ? track(site.organizationId, usage) : undefined))
+              .catch((error: unknown) =>
+                logger.warn({ step: "upload-image", articleId, websiteId, reason: error instanceof Error ? error.message : "unknown" }, "Image cost not recorded"),
+              );
+          const scene = await describeArticleScene(
+            {
+              title: prepared.post.title,
+              industry: prepared.industry,
+              bodyHtml: prepared.post.contentHtml,
+              ...(prepared.guarded ? { guarded: true, language: prepared.language } : {}),
+            },
+            articleMeter(recordPaid, { websiteId, articleId, runId: null, guarded: Boolean(prepared.guarded) }),
+          );
+          generated = await generateArticleImage(
+            prepared.post.title,
+            prepared.industry,
+            null,
+            { scene: scene?.scene, alt: scene?.alt, ...(prepared.guarded ? { guarded: true } : {}) },
+          );
+          await recordPaid({
+            kind: "image",
+            websiteId,
+            provider: generated.provider ?? "image",
+            costUsd: generated.costUsd,
+            metadata: { purpose: "article_header_publish", articleId },
+          });
         }
         /*
           Loaded here, inside the step that sends it, rather than carried in

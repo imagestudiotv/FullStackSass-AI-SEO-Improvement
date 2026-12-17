@@ -17,6 +17,8 @@ vi.mock("@/lib/websites/require-editor", () => ({
   }),
 }));
 vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
+vi.mock("@/lib/i18n/app-locale", () => ({ resolveAppLocale: async () => "en" }));
+vi.mock("@/lib/images/generate", () => ({ isImageGenerationConfigured: () => true, generateArticleImage: vi.fn() }));
 const storage = vi.hoisted(() => ({ deleted: [] as string[] }));
 vi.mock("@/lib/images/storage", () => ({
   ALLOWED_IMAGE_TYPES: [],
@@ -27,7 +29,10 @@ vi.mock("@/lib/images/storage", () => ({
   listWebsiteImages: vi.fn(),
 }));
 
-import { removeArticleImage, updateArticleImageAlt } from "./image-actions";
+import { DEC18_SPENDING } from "@/lib/i18n/dec18-spending";
+import { generateArticleImage } from "@/lib/images/generate";
+import { ServicePausedError } from "@/lib/spending/services";
+import { regenerateArticleImage, removeArticleImage, updateArticleImageAlt } from "./image-actions";
 import { reviewHash, revisionToStore } from "./review";
 
 const COVER = "https://cdn.example/article-images/cover.jpg";
@@ -76,5 +81,13 @@ describe("changing the cover of an approved article", () => {
     await test.db.insert(articles).values({ websiteId: shared.websiteId, title: "Copy", status: "draft", imageUrl: COVER });
     await removeArticleImage(shared.websiteId, shared.articleId);
     expect(storage.deleted).toEqual([]);
+  });
+});
+
+describe("a new picture while the image service is paused", () => {
+  it("answers with a short message, never the limit's own words", async () => {
+    const s = await approved();
+    vi.mocked(generateArticleImage).mockRejectedValueOnce(new ServicePausedError("openai", "limit", null));
+    expect(await regenerateArticleImage(s.websiteId, s.articleId, "A bright room")).toEqual({ ok: false, error: DEC18_SPENDING.en.busy });
   });
 });

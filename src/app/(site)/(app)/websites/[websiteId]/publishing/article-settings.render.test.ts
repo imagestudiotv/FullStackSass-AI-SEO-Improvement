@@ -85,12 +85,31 @@ function form(props: Partial<ComponentProps<typeof ArticleSettingsForm>> = {}) {
       t: t.article,
       tCommon: t.common,
       tWorkspace: t.workspace,
+      length: { free: null, standard: "Standard", standardHint: "About 1,500 words. Choose Custom to set your own length." },
       // A made-up business, for the banners' preview.
       banner: { name: "Bright Smile Dental", homeUrl: "https://brightsmile.example/", language: "English", logo: null },
       ...props,
     }),
   );
 }
+
+describe("words per article", () => {
+  it("on a paid plan: the standard length, or the customer's own number", () => {
+    const html = form();
+    expect(html).toContain("About 1,500 words.");
+    expect(html).not.toContain("data-free-length");
+    expect(form({ initial: { ...STORED, targetWordCount: 2400 } })).toContain('value="2400"');
+  });
+
+  it("on Free: the range, the way to longer articles, and no field, whatever is saved", () => {
+    const free = { range: "800 to 1,000 words", hint: "Articles on the Free plan have this length.", upgrade: "Write longer articles", href: "/growth-plan?website=site_1" };
+    const html = form({ length: { free, standard: "Standard", standardHint: "" }, initial: { ...STORED, targetWordCount: 2400 } });
+    expect(html).toContain("800 to 1,000 words");
+    expect(html).toContain("Write longer articles");
+    expect(html).toContain('href="/growth-plan?website=site_1"');
+    expect(html).not.toContain('id="word-count"');
+  });
+});
 
 function panel(props: Partial<ComponentProps<typeof GenerationPanel>> = {}) {
   return renderToStaticMarkup(

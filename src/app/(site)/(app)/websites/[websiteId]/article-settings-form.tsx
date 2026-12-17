@@ -1,9 +1,10 @@
 "use client";
 
 import { NativeLikeSelect } from "@/components/ui/native-like-select";
-import { ImageIcon, Link2, Megaphone, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
+import { ImageIcon, Link2, Lock, Megaphone, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
+import { UpgradeLink } from "@/components/free-plan/upgrade-link";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,8 +79,11 @@ export function ArticleSettingsForm({
   fromSite,
   fromSiteLabel,
   banner,
+  length,
 }: {
   websiteId: string;
+  /** How long its articles are: the range of the Free plan, or the standard of a paid one (lib/articles/article-length.ts), in words already. */
+  length: { free: { range: string; hint: string; upgrade: string; href: string } | null; standard: string; standardHint: string };
   /** What the banners' live preview shows of the business: its name, home page, language and the logo the analysis found. */
   banner?: { name: string; homeUrl: string; language: string | null; logo: BannerLogo | null };
   initial: StoredArticleSettings;
@@ -379,23 +383,40 @@ export function ArticleSettingsForm({
                 {t.targetWordCount}
               </p>
               <p id="word-mode-hint" className="text-xs leading-5 text-muted-foreground">
-                {adaptive ? t.adaptiveOn : t.adaptiveOff}
+                {length.free ? length.free.hint : adaptive ? length.standardHint : t.adaptiveOff}
               </p>
             </div>
-            <WordCountChoice
-              adaptive={adaptive}
-              disabled={readOnly}
-              labels={{ adaptive: tCommon.adaptive, custom: tCommon.custom }}
-              onChange={(nextAdaptive) =>
-                set(
-                  "targetWordCount",
-                  nextAdaptive ? null : (values.targetWordCount ?? saved.targetWordCount ?? String(LIMITS.words.fallback)),
-                )
-              }
-            />
+            {length.free ? (
+              /* Free: one length for every article. A number saved before stays saved, for the day the website is on a paid plan. */
+              <div className="flex flex-wrap items-center gap-3" data-free-length>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-3 py-1.5 text-sm font-medium">
+                  <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  {length.free.range}
+                </span>
+                <UpgradeLink
+                  href={length.free.href}
+                  source="article-settings:length"
+                  className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  {length.free.upgrade}
+                </UpgradeLink>
+              </div>
+            ) : (
+              <WordCountChoice
+                adaptive={adaptive}
+                disabled={readOnly}
+                labels={{ adaptive: length.standard, custom: tCommon.custom }}
+                onChange={(nextAdaptive) =>
+                  set(
+                    "targetWordCount",
+                    nextAdaptive ? null : (values.targetWordCount ?? saved.targetWordCount ?? String(LIMITS.words.fallback)),
+                  )
+                }
+              />
+            )}
           </div>
 
-          {adaptive ? null : (
+          {adaptive || length.free ? null : (
             <Field
               id="word-count"
               label={t.wordsPerArticle}

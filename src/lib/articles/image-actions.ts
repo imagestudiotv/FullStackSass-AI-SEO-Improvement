@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 
 import { db } from "@/lib/db";
 import { articles, articleVersions, websites } from "@/lib/db/schema";
+import { articleMeter } from "@/lib/articles/article-meter";
 import {
   generateArticleImage,
   isImageGenerationConfigured,
@@ -20,6 +21,9 @@ import {
 } from "@/lib/images/storage";
 import { requireWebsite } from "@/lib/tenant";
 import { requireEditor } from "@/lib/websites/require-editor";
+import { resolveAppLocale } from "@/lib/i18n/app-locale";
+import { DEC18_SPENDING } from "@/lib/i18n/dec18-spending";
+import { isServicePause } from "@/lib/spending/services";
 import { track } from "@/lib/usage";
 import type { ActionResult } from "@/lib/websites/actions";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
@@ -74,14 +78,14 @@ const IMAGES_PER_WORKSPACE_PER_HOUR = 20;
 async function loadArticle(websiteId: string, articleId: string) {
   const guard = await requireEditor(websiteId);
   if (!guard.ok) {
-    return { site: null, article: undefined, error: guard.error };
+    return { site: null, article: undefined, userId: null, error: guard.error };
   }
   /*
     No organization id is returned. Callers read site.organizationId - the
     workspace that PAYS for the site - and returning the caller's own `orgId`
     beside it only invited the two to be confused. See lib/tenant.ts.
   */
-  const { site } = guard.context;
+  const { site, userId } = guard.context;
 
   const [article] = await db
     .select({
@@ -98,9 +102,9 @@ async function loadArticle(websiteId: string, articleId: string) {
     .limit(1);
 
   // The two-step flow: the team's revision, picture included, until they approve it.
-  if (article?.held) return { site: null, article: undefined, error: PREPARING_MESSAGE };
+  if (article?.held) return { site: null, article: undefined, userId: null, error: PREPARING_MESSAGE };
 
-  return { site, article, error: null as string | null };
+  return { site, article, userId, error: null as string | null };
 }
 
 export async function regenerateArticleImage(
@@ -109,7 +113,7 @@ export async function regenerateArticleImage(
   /** The customer's own description, or empty to use ours. */
   prompt: string,
 ): Promise<ActionResult<{ imageUrl: string }>> {
-  const { site, article, error } = await loadArticle(websiteId, articleId);
+  const { site, article, userId, error } = await loadArticle(websiteId, articleId);
   if (error) return { ok: false, error };
   if (!site || !article) return { ok: false, error: "Article not found" };
   // Not while it is being sent: the paid picture could not be saved.
@@ -210,7 +214,7 @@ export async function regenerateArticleImage(
           country: website?.country ?? null,
           bodyHtml: article.bodyHtml,
           ...(guarded ? { guarded, language: website?.language ?? null } : {}),
-        }));
+        }, articleMeter((usage) => track(ownerOrgId, usage), { websiteId: site.id, articleId: article.id, runId: null, guarded })));
     const generated = await paidCall(slot.reservations, () => generateArticleImage(
       article.title,
       website?.industry ?? null,
@@ -226,23 +230,26 @@ export async function regenerateArticleImage(
     ));
     alt = generated.alt;
 
+    // Recorded before it is stored: it is paid for even when the storage refuses it.
+    await track(ownerOrgId, {
+      kind: "image",
+      websiteId: site.id,
+      provider: generated.provider ?? "image",
+      costUsd: generated.costUsd,
+      metadata: { purpose: "article_header_regenerate", articleId },
+    });
+
     stored = await storeArticleImage(
       site.id,
       article.id,
       generated.data,
       generated.contentType,
     );
-
-    await track(ownerOrgId, {
-      kind: "image",
-      websiteId: site.id,
-      provider: "image",
-      costUsd: generated.costUsd,
-      metadata: { purpose: "article_header_regenerate", articleId },
-    });
   } catch (error) {
     // A refusal before any charge hands the slots back; a spent call keeps them.
     await releaseUnspent(slot.reservations, "provider_refused");
+    // RepGet's limit, or the one at the provider: about us, not about the customer's description.
+    if (isServicePause(error)) return { ok: false, error: DEC18_SPENDING[await resolveAppLocale(userId)].busy };
     /**
      * The provider's own message, not a generic one. "Your prompt was
      * rejected" is actionable; "Something went wrong" sends the customer to

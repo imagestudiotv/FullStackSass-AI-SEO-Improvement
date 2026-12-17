@@ -1,4 +1,5 @@
-import { estimatedAiCost, type ArticleTask } from "@/lib/ai/article-tasks";
+import { estimatedAiCost, LOWER_COST_MODEL, LOWER_COST_TASKS, type ArticleTask } from "@/lib/ai/article-tasks";
+import { LOWER_COST_IMAGE_QUALITY, lowerCostBodyPictures } from "@/lib/articles/lower-cost-rules";
 import { OPENAI_IMAGE_PER_IMAGE_USD } from "@/lib/images/pricing";
 
 /**
@@ -33,10 +34,14 @@ const STAGE_OF: Record<string, CostStage> = {
   article_format_search: "research", article_format_classify: "research",
   article_outline: "writing", article_body: "writing",
   article_evidence_check: "checks", article_format_check: "checks",
-  article_evidence_correction: "corrections", article_format_correction: "corrections",
+  article_evidence_correction: "corrections", article_format_correction: "corrections", article_length_correction: "corrections",
   article_image_scene: "pictures", article_body_scenes: "pictures", article_header: "pictures", article_body_image: "pictures",
+  article_header_regenerate: "pictures", article_header_publish: "pictures",
   article_visual_blocks: "banners", article_banner_text: "banners",
 };
+
+/** A new website's analysis and topics: no article's own cost. */
+export const SETUP_PURPOSES = Object.keys(STAGE_OF).filter((purpose) => STAGE_OF[purpose] === "setup");
 
 /** Recorded from a fixed figure, not from the provider's answer (lib/seo, lib/keywords, lib/onboarding). */
 const FIXED_FIGURES = new Set(["onboarding_extraction", "profile_from_signals", "keyword_seeds", "keyword_research", "keyword_clustering", "calendar_planning"]);
@@ -131,17 +136,20 @@ const TOKENS: Record<ArticleTask, [input: number, output: number]> = {
   body_scenes: [4000, 700],
   visual_blocks: [5000, 700],
   banner_text: [2500, 300],
+  length_correction: [8000, 4000],
 };
 
 /** Analysis and topics of a new website: the average of the same nine runs (the dearest was $0.66). */
 export const SETUP_USD = 0.53;
 const SEARCH_USD = 0.006;
 /** The article pictures name no quality, so one without usage is recorded as the dearest. */
-const PICTURE_USD = OPENAI_IMAGE_PER_IMAGE_USD.high;
+const pictureUsd = (rates: Pick<CostRates, "lowerCost">): number => OPENAI_IMAGE_PER_IMAGE_USD[rates.lowerCost ? LOWER_COST_IMAGE_QUALITY : "high"];
 
-export type CostRates = { prices: Prices; model: string };
+/** `lowerCost`: the article is on "Lower-cost articles", so research and checks are on the cheaper model and its pictures name a quality. */
+export type CostRates = { prices: Prices; model: string; lowerCost?: boolean };
 
-export function stepCostUsd(task: ArticleTask, { prices, model }: CostRates): number {
+export function stepCostUsd(task: ArticleTask, { prices, model: writer, lowerCost }: CostRates): number {
+  const model = lowerCost && LOWER_COST_TASKS.has(task) ? LOWER_COST_MODEL : writer;
   const [inputTokens, outputTokens] = TOKENS[task];
   const usd = estimatedAiCost({ task, model, promptVersion: "", durationMs: 0, inputTokens, outputTokens, cacheReadTokens: 0, cacheWriteTokens: 0, cacheWrite1hTokens: 0, outcome: "" }, prices);
   // An unpriced model has no forecast: better no answer than an article that looks free.
@@ -154,6 +162,8 @@ export type ArticleShape = {
   corrections: number;
   bodyPictures: number;
   banners: boolean;
+  /** The one edit that brings a Free article inside its word limits. */
+  lengthCorrection?: boolean;
 };
 
 /** One guarded article: research, writing, checks, its cover, and the shape's extras. Offers and the last local checks cost no AI. */
@@ -163,10 +173,30 @@ export function guardedArticleUsd(shape: ArticleShape, rates: CostRates): number
     step("research_plan") + 3 * SEARCH_USD + step("source_selection") + step("research") +
     SEARCH_USD + step("format_classify") + step("outline") + step("body") + step("format_check") +
     step("evidence_check") + shape.corrections * (step("evidence_correction") + step("evidence_check")) +
-    step("image_scene") + PICTURE_USD +
-    (shape.bodyPictures > 0 ? step("body_scenes") + shape.bodyPictures * PICTURE_USD : 0) +
+    (shape.lengthCorrection ? step("length_correction") : 0) +
+    step("image_scene") + pictureUsd(rates) +
+    (shape.bodyPictures > 0 ? step("body_scenes") + shape.bodyPictures * pictureUsd(rates) : 0) +
     (shape.banners ? step("banner_text") : 0)
   );
+}
+
+export type LowerCostEstimate = Record<"paid" | "free", { usualUsd: number; lowerUsd: number; pictures: { usual: number; lower: number } }>;
+
+/** Pictures inside an article when the website changed nothing (websites.body_images). */
+const USUAL_BODY_PICTURES = 3;
+
+/** One article as now and on "Lower-cost articles", both with one correction, banners and the website's usual pictures. */
+export function lowerCostEstimate(rates: Omit<CostRates, "lowerCost">): LowerCostEstimate {
+  const one = (free: boolean) => {
+    const shape = { corrections: 1, banners: true, lengthCorrection: free };
+    const lower = lowerCostBodyPictures(USUAL_BODY_PICTURES, free);
+    return {
+      usualUsd: guardedArticleUsd({ ...shape, bodyPictures: USUAL_BODY_PICTURES }, rates),
+      lowerUsd: guardedArticleUsd({ ...shape, bodyPictures: lower }, { ...rates, lowerCost: true }),
+      pictures: { usual: USUAL_BODY_PICTURES + 1, lower: lower + 1 },
+    };
+  };
+  return { paid: one(false), free: one(true) };
 }
 
 /** Whether a new Free website's setup and `articles` articles fit under its monthly cap, and how many would. */
@@ -196,9 +226,9 @@ const MARGIN_USD = 0.03;
 export function optionalWorkFits(work: OptionalWork, leftUsd: number, rates: CostRates): boolean {
   const step = (task: ArticleTask) => stepCostUsd(task, rates);
   const needs: Record<OptionalWork, () => number> = {
-    second_correction: () => step("evidence_correction") + step("evidence_check") + step("image_scene") + PICTURE_USD,
-    body_pictures: () => step("body_scenes") + PICTURE_USD,
-    body_picture: () => PICTURE_USD,
+    second_correction: () => step("evidence_correction") + step("evidence_check") + step("image_scene") + pictureUsd(rates),
+    body_pictures: () => step("body_scenes") + pictureUsd(rates),
+    body_picture: () => pictureUsd(rates),
     article_graphic: () => step("visual_blocks"),
     banner_words: () => step("banner_text"),
   };

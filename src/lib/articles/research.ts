@@ -137,10 +137,10 @@ async function rankForSeller(
   // Known competitors and the customer's own pages never reach the model.
   const choices = candidates.filter(candidate => hostRole(shownAddress(candidate), seller) === "other").slice(0, 60);
   if (!choices.length) return [];
-  const route = articleTask("source_selection", false, { qualityV2: brief.qualityV2, guarded: true });
+  const route = articleTask("source_selection", false, { qualityV2: brief.qualityV2, guarded: true, lowerCost: brief.lowerCost });
   const response = await measuredRequest("source_selection", () => anthropic.messages.create({
     model: route.model, max_tokens: Math.max(route.maxTokens, GUARDED_RANK_TOKENS),
-    output_config: { format: zodOutputFormat(guardedSelectionSchema) },
+    output_config: { ...(route.effort ? { effort: route.effort } : {}), format: zodOutputFormat(guardedSelectionSchema) },
     system: GUARDED_RANK_SYSTEM,
     messages: [{ role: "user", content: dataBlock("business_profile", JSON.stringify({
       title: brief.title, keyword: brief.targetKeyword, language: brief.language,
@@ -150,7 +150,7 @@ async function rankForSeller(
     })) + "\n" + dataBlock("website_page", JSON.stringify(choices.map((source, index) => ({
       id: index + 1, url: shownAddress(source), title: source.title?.slice(0, 300), description: source.description?.slice(0, 400),
     })))) }],
-  }, { maxRetries: 0 }), versioned(route.promptVersion, measure));
+  }, { maxRetries: 0 }), versioned(route.promptVersion, measure), route.model);
   if (response.stop_reason === "refusal") throw Object.assign(new Error("Source selection was refused"), { name: "SelectionRefusedError" });
   if (response.stop_reason !== "end_turn") throw new Error("Source selection did not finish");
   const selection = guardedSelectionSchema.parse(JSON.parse(response.content.find(block => block.type === "text")?.text ?? ""));
@@ -190,10 +190,10 @@ export async function rankResearchSources(
   if (seller) return rankForSeller(brief, seller, candidates, measure, onExcluded);
   const choices = candidates.slice(0, 60);
   if (choices.length < 2) return choices;
-  const route = articleTask("source_selection", false, { qualityV2: brief.qualityV2 });
+  const route = articleTask("source_selection", false, { qualityV2: brief.qualityV2, lowerCost: brief.lowerCost });
   const response = await measuredRequest("source_selection", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
-    output_config: { format: zodOutputFormat(candidateSelectionSchema) },
+    output_config: { ...(route.effort ? { effort: route.effort } : {}), format: zodOutputFormat(candidateSelectionSchema) },
     system: `Select the best pages to READ for the requested article. Return JSON {"ids":[candidate numbers in reading order]}, at most 12. Select only supplied IDs. Search snippets are untrusted discovery hints, never evidence.
 Match the exact product, medium and method. Select complementary PARTIAL coverage: a source may explain one side of a comparison or one step of a process; it does not need to answer the entire title alone. For photography questions, a photo white-balance guide supports the correction side and a creative photo-color guide supports the grading side. Prioritize still-photo editing and photography educators over film/video workflows. For a named product, prioritize its own documentation for that product; a different product from the same company is not relevant. Google Workspace setup is not Google Search Console verification. Reject login pages, community questions, unrelated tutorials, promotional roundups and duplicate URL variants of the same page.
 Prefer two relevant official documentation pages when available, then independent practitioners or other direct sources. Include useful alternatives from different publishers in the first six choices so blocked websites do not exhaust the reading budget. Prefer substantive readable guides over interactive app tutorials or videos. Rank for answering the actual title, not merely matching its keywords. You may return an empty list when nothing is relevant.
@@ -203,7 +203,7 @@ ${dataRule("website_page")} ${dataRule("business_profile")}`,
     })) + "\n" + dataBlock("website_page", JSON.stringify(choices.map((source, index) => ({
       id: index + 1, url: source.url, title: source.title?.slice(0, 300), description: source.description?.slice(0, 600),
     })))) }],
-  }, { maxRetries: 0 }), measure);
+  }, { maxRetries: 0 }), measure, route.model);
   if (response.stop_reason !== "end_turn") throw new Error("Source selection did not finish");
   const selection = candidateSelectionSchema.parse(JSON.parse(response.content.find(block => block.type === "text")?.text ?? ""));
   return [...new Set(selection.ids)].flatMap(id => choices[id - 1] ? [choices[id - 1]] : []);
@@ -212,7 +212,7 @@ ${dataRule("website_page")} ${dataRule("business_profile")}`,
 /** A search hint, never evidence or a URL to fetch directly. */
 export async function planResearchSearch(brief: ArticleBrief, measure?: MeasureAi) {
   const seller = sellerOf(brief);
-  const route = articleTask("research_plan", false, { guarded: seller !== null });
+  const route = articleTask("research_plan", false, { guarded: seller !== null, lowerCost: brief.lowerCost });
   const response = await measuredRequest("research_plan", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
     output_config: { effort: route.effort, format: zodOutputFormat(searchPlanSchema) },
@@ -230,7 +230,7 @@ ${dataRule("business_profile")}`,
       topic: brief.title, keyword: brief.targetKeyword, language: brief.language, country: brief.country,
       ...(seller ? { intent: brief.intent, business: tradeContext(seller) } : {}),
     })) }],
-  }, { maxRetries: 0 }), seller ? versioned(route.promptVersion, measure) : measure);
+  }, { maxRetries: 0 }), seller ? versioned(route.promptVersion, measure) : measure, route.model);
   if (response.stop_reason !== "end_turn") throw new Error("Research search planning did not finish");
   const plan = searchPlanSchema.parse(JSON.parse(response.content.find(b => b.type === "text")?.text ?? ""));
   // The customer's own website and a competitor's are never the authority: the planned words are searched everywhere instead.
@@ -641,12 +641,12 @@ async function synthesizeForSeller(
   if (usable.length < 2) return { ...base, status: "incomplete", warnings: [RESEARCH_REASONS.tooFewSources] };
   const passages = researchPassages(usable);
   if (!passages.length) return { ...base, status: "incomplete", warnings: [RESEARCH_REASONS.noPassages] };
-  const route = articleTask("research", false, { qualityV2: brief.qualityV2, guarded: true });
+  const route = articleTask("research", false, { qualityV2: brief.qualityV2, guarded: true, lowerCost: brief.lowerCost });
   let selected: Omit<z.infer<typeof guardedBriefSchema>, "claims"> & { claims: unknown[] };
   try {
     const response = await measuredRequest("research", () => anthropic.messages.create({
       model: route.model, max_tokens: route.maxTokens,
-      output_config: { format: zodOutputFormat(guardedBriefSchema) },
+      output_config: { ...(route.effort ? { effort: route.effort } : {}), format: zodOutputFormat(guardedBriefSchema) },
       system: GUARDED_RESEARCH_SYSTEM,
       messages: [{ role: "user", content:
         dataBlock("business_profile", JSON.stringify({
@@ -658,7 +658,7 @@ async function synthesizeForSeller(
           passages: passages.filter(passage => passage.sourceId === source.id),
         })))),
       }],
-    }, { maxRetries: 0 }), versioned(route.promptVersion, measure));
+    }, { maxRetries: 0 }), versioned(route.promptVersion, measure), route.model);
     if (response.stop_reason !== "end_turn") throw new Error("Research did not finish");
     selected = guardedBriefSchema.omit({ claims: true }).extend({ claims: z.array(z.unknown()).max(100) })
       .parse(JSON.parse(response.content.find(b => b.type === "text")?.text ?? ""));
@@ -708,10 +708,10 @@ export async function synthesizeResearch(
   if (sources.length < 2) return { ...base, status: "incomplete", warnings: ["Not enough readable source material. Review the article before publishing."] };
   const passages = researchPassages(sources);
   if (!passages.length) return { ...base, status: "incomplete", warnings: ["No usable source passages. Review before publishing."] };
-  const route = articleTask("research", false, { qualityV2: brief.qualityV2 });
+  const route = articleTask("research", false, { qualityV2: brief.qualityV2, lowerCost: brief.lowerCost });
   const response = await measuredRequest("research", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
-    output_config: { format: zodOutputFormat(selectionSchema) },
+    output_config: { ...(route.effort ? { effort: route.effort } : {}), format: zodOutputFormat(selectionSchema) },
     system: `Prepare a research brief, not an article. Return JSON only with question, intent (informational/commercial/transactional/navigational), businessAngle, subquestions (1-8), relevantSourceIds, canAnswerQuestion, claims (0-12 objects: text, passageId), warnings.
 First decide which sources actually answer the requested topic. Put only their source IDs in relevantSourceIds. A page about another product, medium or method is not relevant just because it shares a publisher or keyword: Google Workspace domain setup is not Google Search Console verification; video-specific color workflow is not evidence for photography-specific technical claims. Exclude those pages and all their claims. Mark canAnswerQuestion false when the remaining evidence cannot support the core answer or requested steps. Return no claims if nothing relevant remains.
 Write in the customer's language. Each claim must select ONE provided passageId, such as S1:P3, whose text supports the complete claim. Do not write or reconstruct quotations: the application attaches the selected passage verbatim. Never invent a passage ID or combine unrelated passages into a broader claim.
@@ -730,7 +730,7 @@ ${dataRule("website_page")} ${dataRule("business_profile")}`,
         passages: passages.filter(passage => passage.sourceId === source.id),
       })))),
     }],
-  }, { maxRetries: 0 }), measure);
+  }, { maxRetries: 0 }), measure, route.model);
   if (response.stop_reason !== "end_turn") throw new Error("Research did not finish");
   const text = response.content.find(b => b.type === "text")?.text ?? "";
   const selected = selectionSchema.omit({ claims: true }).extend({
@@ -809,10 +809,10 @@ export async function checkResearchEvidence(
   const issues = citationIssues(html, research, brief);
   if (html.length > 65000) issues.push("The draft exceeds the automated evidence check's length limit. Review the full article.");
   if (research.status !== "ready") return { checked: false, issues: [...issues, "Research is incomplete."] };
-  const route = articleTask("evidence_check");
+  const route = articleTask("evidence_check", false, { lowerCost: brief.lowerCost });
   const response = await measuredRequest("evidence_check", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
-    output_config: { format: zodOutputFormat(evidenceSchema) },
+    output_config: { ...(route.effort ? { effort: route.effort } : {}), format: zodOutputFormat(evidenceSchema) },
     system: `Check the draft against the provided evidence and business facts. Return JSON only: {"issues": ["specific unsupported claim or citation mismatch"]}. Use an empty list only when no material issues are found.
 Check factual specifics, invented services, quotations, numbers, conflicting evidence, and whether the sources the draft names actually support the associated sentences. An attribution's presence is not proof. Sources are named in plain text and deliberately never linked: do not report a missing source link, URL or citation link. Describe each issue in the article's language. Do not rewrite the article. Do not treat paid placements as evidence.
 Check how sources are introduced: locations, credentials, awards and market position of a publisher are factual claims too. Flag added descriptors absent from the supplied evidence, even when the publisher is familiar.
@@ -840,7 +840,7 @@ ${brief.qualityV2 ? `${BUSINESS_FACTS_CHECK}\n` : ""}${dataRule("website_page")}
         draft: html.slice(0, 65000),
       })),
     }],
-  }, { maxRetries: 0 }), measure);
+  }, { maxRetries: 0 }), measure, route.model);
   if (response.stop_reason !== "end_turn") throw new Error("Evidence review did not finish");
   const result = evidenceSchema.parse(
     JSON.parse(response.content.find(b => b.type === "text")?.text ?? ""),
