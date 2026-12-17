@@ -54,14 +54,19 @@ export async function toggleCommentUpvote(commentId: string, on: boolean): Promi
   return guard(() => setCommentUpvote(id, String(commentId), on === true));
 }
 
-/** Posts a comment; on success returns the post's fresh state, the new comment first. */
+/**
+ * Posts a comment, or with `parentId` a reply; on success returns the post's
+ * fresh state. `asProfileId`: the Network profile to write as - one that is
+ * not the caller's is refused (addComment).
+ */
 export async function postComment(
   postId: string,
   body: string,
+  options: { parentId?: string | null; asProfileId?: string | null } = {},
 ): Promise<{ ok: true; data: PostEngagement } | { ok: false; error: EngagementError | Exclude<AddCommentResult, { ok: true }>["reason"] }> {
   const id = await viewerId();
   if (!id) return { ok: false, error: "signed_out" };
-  const added = await addComment({ userId: id, postId: String(postId), body: String(body ?? "") });
+  const added = await addComment({ userId: id, postId: String(postId), body: String(body ?? ""), parentId: options?.parentId ? String(options.parentId) : null, clubProfileId: options?.asProfileId ? String(options.asProfileId) : null });
   if (!added.ok) return { ok: false, error: added.reason };
   return guard(() => postEngagement(String(postId), id));
 }
