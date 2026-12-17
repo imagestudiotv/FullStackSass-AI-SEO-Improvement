@@ -2,6 +2,7 @@ import { CheckCircle2, Share2 } from "lucide-react";
 import Link from "next/link";
 import type { Metadata } from "next";
 
+import { getDailyVideoIdeasControl } from "@/lib/admin/daily-video-ideas";
 import { getSocialFormatControls } from "@/lib/admin/social-formats";
 import { FAILED_POSTS_DAYS, getSocialPosting } from "@/lib/admin/social-posting";
 import { formatDate } from "@/lib/i18n/format";
@@ -10,6 +11,7 @@ import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
 import { AdminStatus } from "../_ui/status";
 
+import { DailyIdeasSwitch } from "./daily-ideas-switch";
 import { FormatSwitch } from "./format-switches";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +28,7 @@ const platformName = (platform: string) => platform.charAt(0).toUpperCase() + pl
  * (lib/admin/social-formats.ts).
  */
 export default async function SocialPostingPage() {
-  const [{ paused, failed }, controls] = await Promise.all([getSocialPosting(), getSocialFormatControls()]);
+  const [{ paused, failed }, controls, dailyIdeas] = await Promise.all([getSocialPosting(), getSocialFormatControls(), getDailyVideoIdeasControl()]);
 
   return (
     <AdminPage width="default">
@@ -49,6 +51,13 @@ export default async function SocialPostingPage() {
             changed={control.updatedAt ? `Last changed by ${control.updatedBy ?? "an administrator"} on ${when(control.updatedAt)}.` : "Never switched on."}
           />
         ))}
+      </AdminSection>
+
+      <AdminSection id="daily-ideas" title="Video ideas" description="What RepGet writes by itself. Off until turned on here." bodyClassName="p-0">
+        <DailyIdeasSwitch
+          enabled={dailyIdeas.enabled}
+          changed={dailyIdeas.updatedAt ? `Last changed by ${dailyIdeas.updatedBy ?? "an administrator"} on ${when(dailyIdeas.updatedAt)}.` : "Never switched on."}
+        />
       </AdminSection>
 
       <AdminSection id="paused" title={`Paused by the provider (${paused.length})`} description="Connected accounts that stopped posting, latest first." bodyClassName="p-0">

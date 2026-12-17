@@ -3,6 +3,7 @@ import "server-only";
 import { and, asc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 
 import { readOneAuthority } from "@/lib/authority/metric";
+import { ownBlogConnectedSql } from "@/lib/blog/made-with/network-connection";
 import { db } from "@/lib/db";
 import {
   articles,
@@ -104,7 +105,9 @@ export async function computeProfile(websiteId: string, now: Date = new Date()):
   const pluginSeen = iso(plugin?.seen ?? null);
   const newestLive = iso(live?.newest ?? null);
   // A CMS connection does not check in: it is seen when verified, changed, or when an article went out through it.
-  const cmsSeen = Number(cms?.n ?? 0) > 0 ? latest(iso(cms?.seen ?? null), newestLive) : null;
+  // RepGet's own website publishes by posting to its blog (lib/blog/made-with/network-connection.ts): seen when an article went out.
+  const [own] = await db.select({ connected: ownBlogConnectedSql(sql`${websiteId}::uuid`) }).from(sql`(select 1) as one`);
+  const cmsSeen = Number(cms?.n ?? 0) > 0 || own?.connected ? latest(iso(cms?.seen ?? null), newestLive) : null;
   const connection: SiteQuality["connection"] = pluginSeen && (!cmsSeen || pluginSeen >= cmsSeen) ? "plugin" : cmsSeen ? "cms" : pluginSeen ? "plugin" : "none";
   const connectionSeenAt = connection === "plugin" ? pluginSeen : connection === "cms" ? cmsSeen : null;
 

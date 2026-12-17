@@ -181,9 +181,11 @@ export const LOCALE_ONLY_PATHS: Readonly<Record<string, readonly Locale[]>> = {
  * noindex. localePath prefixes them like a translated page, but they are not
  * in TRANSLATED_PATHS, so they declare no hreflang, offer no language switch
  * and are never in the sitemap. The growth plan (/growth-plan?domain=,
- * client 2026-11-18): the homepage field's website, researched.
+ * client 2026-11-18): the homepage field's website, researched. The start
+ * funnel (/start, client 2026-12-17): where ads lead, in its own frame
+ * (app/(funnel)).
  */
-export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan"]);
+export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start"]);
 
 /**
  * Builds a path for a locale. English stays unprefixed, and so does any page

@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { getAdminArticle } from "@/lib/admin/actions";
 import { oneArticleCost, websiteSetupCost } from "@/lib/admin/article-costs";
+import { undoableMarks } from "@/lib/admin/mark-published";
 import { partnerLinkUrls } from "@/lib/backlinks/partner-links";
 import { formatDate, formatNumber } from "@/lib/i18n/format";
 
@@ -13,6 +14,7 @@ import { ArticleCostBox } from "../../_ui/article-cost";
 import { AdminPage, AdminPageHeader, AdminSection } from "../../_ui/page";
 import { AdminStatus } from "../../_ui/status";
 import { ArticleStatus } from "../article-status";
+import { MarkPublishedButton, UndoMarkPublishedButton } from "../mark-published";
 import { AdminArticleEditor } from "./admin-article-editor";
 import { FormatCheckSection } from "./format-check";
 
@@ -42,11 +44,15 @@ export default async function AdminArticlePage({
     notFound();
   }
 
-  const [partnerLinks, cost, setup] = await Promise.all([
+  const [partnerLinks, marks, cost, setup] = await Promise.all([
     partnerLinkUrls(article.id),
+    // Marked as published by an administrator, and still undoable (lib/admin/mark-published.ts).
+    undoableMarks([article.id]).catch((): Record<string, { url: string; byHand: boolean }> => ({})),
     oneArticleCost({ id: article.id, status: article.status, hasText: article.wordCount !== null }),
     websiteSetupCost(article.websiteId),
   ]);
+  const mark = marks[article.id];
+  const title = article.title || "Untitled article";
 
   return (
     <AdminPage>
@@ -90,14 +96,20 @@ export default async function AdminArticlePage({
           </>
         }
         actions={
-          article.underReview ? (
-            <Button asChild>
-              <Link href={`/admin/network/${article.id}`}>
-                <ClipboardCheck className="size-4" aria-hidden="true" />
-                Open the review page
-              </Link>
-            </Button>
-          ) : null
+          <>
+            {article.underReview ? (
+              <Button asChild>
+                <Link href={`/admin/network/${article.id}`}>
+                  <ClipboardCheck className="size-4" aria-hidden="true" />
+                  Open the review page
+                </Link>
+              </Button>
+            ) : null}
+            {article.status === "draft" || article.status === "scheduled" ? (
+              <MarkPublishedButton article={{ articleId: article.id, title, domain: article.domain }} size="sm" />
+            ) : null}
+            {mark ? <UndoMarkPublishedButton articleId={article.id} title={title} size="sm" /> : null}
+          </>
         }
       />
 
@@ -111,6 +123,13 @@ export default async function AdminArticlePage({
             description="As last saved."
           >
             <dl className="grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-1">
+              {mark ? (
+                <Fact label="Marked as published at" hint={mark.byHand ? "Confirmed by hand by an administrator: RepGet could not check the page." : undefined}>
+                  <a href={mark.url} target="_blank" rel="noopener noreferrer" className={metaLink}>
+                    {mark.url}
+                  </a>
+                </Fact>
+              ) : null}
               <Fact label="Target keyword">
                 {article.targetKeyword || <span className="text-muted-foreground">None</span>}
               </Fact>

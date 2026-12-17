@@ -3,13 +3,23 @@ import { and, eq, inArray } from "drizzle-orm";
 import { inngest } from "@/inngest/client";
 import { db } from "@/lib/db";
 import { videoIdeas, websites } from "@/lib/db/schema";
+import { dailyVideoIdeasEnabled } from "@/lib/video/daily-ideas";
 import { moveMadeClipsOffPendingIdeas, suggestVideoIdeas, writeExtraBatch } from "@/lib/video/ideas";
 
 /** Split from videos.ts (2026-11-12) so each part has one owner; docs/videos.md. */
 
+/**
+ * Writes nothing while Admin -> Social posting -> "Daily video ideas" is off
+ * (the default since 2026-12-17, lib/video/daily-ideas.ts): a customer who
+ * opens the page or asks for ideas still gets them through the job below.
+ */
 export const videoIdeasDaily = inngest.createFunction(
   { id: "video-ideas-daily", retries: 1, triggers: [{ cron: "0 6 * * *" }] },
   async ({ step, logger }) => {
+    if (!(await step.run("read-switch", () => dailyVideoIdeasEnabled()))) {
+      logger.info({ step: "read-switch" }, "Daily video ideas are off");
+      return { queued: 0, off: true };
+    }
     // Websites that used videos in the last two weeks: the others get theirs when the page is opened.
     const targets = await step.run("select-websites", async () =>
       db

@@ -1,4 +1,4 @@
-import { Bot, ExternalLink, ImageIcon, Megaphone, MessageSquare, Newspaper, PenLine, Plus, UsersRound } from "lucide-react";
+import { Bot, ExternalLink, ImageIcon, Megaphone, MessageSquare, Newspaper, PenLine, Plus, Sparkles, UsersRound } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 
@@ -123,6 +123,13 @@ export default async function AdminBlogPage({ searchParams }: { searchParams: Pr
                     <span className="sr-only"> to review</span>
                   </span>
                 ) : null}
+              </Link>
+            </Button>
+            {/* Articles RepGet wrote for its own website, to post to "Made with RepGet" (lib/blog/made-with). */}
+            <Button asChild size="lg" variant="outline">
+              <Link href="/admin/blog/made-with">
+                <Sparkles aria-hidden="true" />
+                From RepGet&apos;s own website
               </Link>
             </Button>
             {/* Every uploaded picture, with the posts that use it (lib/admin/blog-images.ts). */}

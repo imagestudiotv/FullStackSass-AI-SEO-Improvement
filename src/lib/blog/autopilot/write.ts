@@ -1,9 +1,10 @@
 import "server-only";
 
 import * as cheerio from "cheerio";
-import { and, asc, desc, eq, lte, ne } from "drizzle-orm";
+import { and, asc, desc, eq, lte, notInArray } from "drizzle-orm";
 
 import { CUSTOMER_STORIES_SLUG } from "@/lib/blog/engagement";
+import { MADE_WITH_SLUG } from "@/lib/blog/made-with/category";
 import { keywordReport } from "@/lib/blog/keywords";
 import { blogPath } from "@/lib/blog/locale";
 import { blogSiteHosts, type BlogPostInput } from "@/lib/blog/post-fields";
@@ -139,7 +140,8 @@ export async function loadWriterContext(asOf: Date, executor: Executor = db): Pr
     .select({ name: blogCategories.name, blurb: blogCategories.blurb })
     .from(blogCategories)
     // Customer stories are about real businesses and written by the team (client, 2026-11-11): never the writer's to fill.
-    .where(ne(blogCategories.slug, CUSTOMER_STORIES_SLUG))
+    // "Made with RepGet" holds only articles written for RepGet's own website (lib/blog/made-with).
+    .where(notInArray(blogCategories.slug, [CUSTOMER_STORIES_SLUG, MADE_WITH_SLUG]))
     .orderBy(asc(blogCategories.sortOrder), asc(blogCategories.name));
   const published = await executor
     .select({

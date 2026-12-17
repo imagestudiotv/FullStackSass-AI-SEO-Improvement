@@ -1,8 +1,10 @@
 
 /**
  * Videos (docs/videos.md):
- *  - video-ideas-daily: every morning, each ready website with a plan gets
- *    its day's ideas (the Videos page also asks for them when opened);
+ *  - video-ideas-daily: only while Admin -> Social posting -> "Daily video
+ *    ideas" is on (off by default): every morning, each ready website that
+ *    uses videos gets its day's ideas (the Videos page also asks for them
+ *    when opened, on or off);
  *  - suggest-video-ideas: one website's ideas, topped up to the day's 20;
  *  - make-video: an approved idea - voice, render, stored - ready;
  *  - publish-video: a ready video, published at its time and followed until

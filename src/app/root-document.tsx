@@ -20,6 +20,9 @@ import { THEME_SCRIPT } from "@/lib/theme";
  *  - app/(site)/layout.tsx                the app, admin, sign-in, onboarding
  *                                         and partner portal, lang="en".
  *
+ * The start funnel (/start, for ads) has a fourth, app/(funnel), without the
+ * site's menu and footer (app/(funnel)/funnel-frame.tsx).
+ *
  * WHY THREE. There used to be one root layout, app/layout.tsx, above every
  * page. A layout cannot read the [locale] segment beneath it, so it sent
  * lang="en" on the German pages too and a script corrected it in the browser.

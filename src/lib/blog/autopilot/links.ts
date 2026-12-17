@@ -2,6 +2,8 @@ import "server-only";
 
 import * as cheerio from "cheerio";
 
+import { outsideLinksAllowed } from "@/lib/blog/made-with/category";
+
 /**
  * The links in an article the autopilot wrote, checked before it is saved.
  *
@@ -29,6 +31,10 @@ import * as cheerio from "cheerio";
  * so a link an administrator adds by hand - a source, a sponsored placement -
  * stays, and what is already published is not rewritten. Customer articles and
  * Partner Network placements have their own pipelines and do not use this file.
+ *
+ * ONE EXCEPTION (client, 2026-12-17): the category "Made with RepGet", which
+ * shows articles exactly as a customer gets them (linksForCategory;
+ * lib/blog/made-with/category.ts). No other category, and no setting for it.
  *
  * The addresses removed are kept with the run (DraftReport.links.removed), for
  * administrators only: the page never shows them.
@@ -142,6 +148,14 @@ export function removeExternalLinks(html: string, rules: SiteRules, allowed: Rea
     $(el).replaceWith($(el).contents());
   }
   return removed.length > 0 ? { html: $.html(), removed } : { html, removed };
+}
+
+/**
+ * The text of a post for one category, by its address: links to other
+ * websites stay in "Made with RepGet" and go everywhere else.
+ */
+export function linksForCategory(html: string, categorySlug: string | null | undefined, rules: SiteRules): { html: string; removed: RemovedLink[] } {
+  return outsideLinksAllowed(categorySlug) ? { html, removed: [] } : removeExternalLinks(html, rules);
 }
 
 /**

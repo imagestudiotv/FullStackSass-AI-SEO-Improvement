@@ -12,8 +12,12 @@ import { cn } from "@/lib/utils";
  * picture cropped to fill it, so a card grid stays even and nothing moves
  * while the picture loads. next/image serves it in the sizes the page
  * needs (`sizes`), not the 8 MB original; the storage address is allowed in
- * next.config.ts (images.remotePatterns).
+ * next.config.ts (images.remotePatterns). A picture from anywhere else - an
+ * article read before it is posted (Admin -> Blog -> From RepGet's own
+ * website) - is drawn as it is: next/image refuses addresses it was not given.
  */
+const BLOG_STORAGE = "/storage/v1/object/public/article-images/blog/posts/";
+
 export function BlogCover({
   post,
   className,
@@ -39,6 +43,7 @@ export function BlogCover({
         fill
         sizes={sizes}
         preload={preload}
+        unoptimized={!post.featuredImage.url.includes(BLOG_STORAGE)}
         className="object-cover"
       />
     </div>

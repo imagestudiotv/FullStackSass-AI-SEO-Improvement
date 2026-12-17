@@ -84,6 +84,14 @@ Code cannot enforce these, and the privacy policy relies on them.
 5. Footer > Cookie settings > Decline. The `_ga` cookies are gone and no more hits are sent.
 6. Open `/admin/analytics`. "Right now" counts you at once; full days appear after 24-48 hours.
 
+## The start funnel (`/start`)
+
+`/start` (and `/es/start`, `/fr/start`, `/it/start`, `/de/start`, `/ro/start`) is a landing page for ads: short questions, one on each screen, then the free sign-up. It is noindex, in no menu and not in the sitemap (`src/app/(funnel)`, `src/lib/start-funnel`).
+
+- Each screen has its own address, so the page views above already count every step: `/start`, `/start/goal`, `/start/writer`, `/start/reach`, `/start/result`, `/start/website`, `/start/plan`. A funnel report in Google Analytics can be built from these paths. The same cookie answer applies.
+- Campaign tags (`utm_*`, `gclid`, `fbclid`...) stay in the address from screen to screen and on the sign-up link.
+- The answers stay in the visitor's browser tab and are never in an address. Only the website address reaches RepGet, through onboarding.
+
 ## Google Ads: Consent Mode v2, Tag Manager and conversions
 
 Added 2026-10-10 for the client's request to measure sign-ups, free trials and paid subscriptions before spending on Google Ads.

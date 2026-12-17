@@ -4,7 +4,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock("@/app/(marketing)/growth-plan/actions", () => ({ suggestSite: vi.fn() }));
 
 import type { SiteCard } from "@/lib/websites/site-card";
-import { suggestRows } from "./hero-form";
+import { suggestRows } from "./suggest-rows";
 
 /**
  * The rows under the homepage field (Daniel, 2026-11-19, after explee.com):

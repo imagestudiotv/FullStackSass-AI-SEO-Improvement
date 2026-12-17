@@ -1,18 +1,13 @@
 "use server";
 
-import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 
-import { siteScope } from "@/lib/articles/link-guard";
-import { customerTitleSql, heldFromCustomerSql, takenOfflineSql } from "@/lib/articles/review";
-import { db } from "@/lib/db";
-import { articles } from "@/lib/db/schema";
 import { WebsiteNotFoundError } from "@/lib/tenant";
 import { requireEditor } from "@/lib/websites/require-editor";
 
-import { articleHeadings, confirmLive, deliveredPostIdSql, LIVE_CHECK_STATUSES, markLive } from "./live-check";
-import { fingerprint } from "./live-discovery";
+import { markLive } from "./live-check";
 import type { LiveLinkError } from "./live-link-errors";
+import { confirmManual, manualArticle, readPastedUrl } from "./manual-live";
 import { sendsToGoogle } from "./run";
 
 /**
@@ -44,42 +39,13 @@ export async function confirmPublishedLink(
   if (!editor.ok) return { ok: false, error: "forbidden" };
   const site = editor.context.site;
 
-  const raw = typeof pasted === "string" ? pasted.trim() : "";
-  if (!raw || raw.length > 2000) return { ok: false, error: "invalid" };
-  let url: URL;
-  try {
-    // "imagestudio.com/blog/post" pasted without its scheme is still an address.
-    url = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`);
-  } catch {
-    return { ok: false, error: "invalid" };
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") return { ok: false, error: "invalid" };
+  const url = readPastedUrl(pasted);
+  if (!url) return { ok: false, error: "invalid" };
+  const found = await manualArticle(articleId, { websiteId: site.id });
+  if (!found.ok) return { ok: false, error: found.error };
+  const article = found.article;
 
-  const [article] = await db
-    .select({
-      id: articles.id,
-      status: articles.status,
-      firstLiveAt: articles.firstLiveAt,
-      takenOffline: takenOfflineSql,
-      postId: deliveredPostIdSql,
-      title: sql<string>`${customerTitleSql}`,
-      body: sql<string | null>`(case when ${heldFromCustomerSql} then ${articles.approvedRevision} ->> 'bodyHtml' else ${articles.bodyHtml} end)`,
-      held: heldFromCustomerSql,
-    })
-    .from(articles)
-    .where(and(eq(articles.id, articleId), eq(articles.websiteId, site.id)))
-    .limit(1);
-  if (!article || (article.held && article.body === null)) return { ok: false, error: "not_found" };
-  if (article.firstLiveAt && !article.takenOffline) return { ok: false, error: "already_live" };
-  if (!LIVE_CHECK_STATUSES.includes(article.status) || article.body === null) return { ok: false, error: "not_ready" };
-
-  const verdict = await confirmLive(url.toString(), siteScope({ url: site.url, domain: site.domain }), {
-    title: article.title,
-    headings: articleHeadings(article.body),
-    // Its opening paragraphs too: a page that renamed the title and headings is still found (live-discovery.ts).
-    fingerprint: fingerprint(article.body),
-    postId: article.postId,
-  });
+  const verdict = await confirmManual(url, article);
   if (verdict.status !== "live") return { ok: false, error: verdict.status };
 
   if (!(await markLive({ articleId: article.id, websiteId: site.id, url: verdict.url }))) return { ok: false, error: "already_live" };

@@ -94,5 +94,7 @@ describe("adminCrumbs", () => {
     // The new blog writer's rewrite tool and a rewrite's preview (2026-12-12), not "Edit post".
     expect(trail("/admin/blog/rewrite")).toEqual(["Admin", "Blog", "Rewrite posts*"]);
     expect(trail("/admin/blog/rewrite/9")).toEqual(["Admin", "Blog", "Rewrite preview*"]);
+    expect(trail("/admin/blog/made-with")).toEqual(["Admin", "Blog", "RepGet's own website*"]);
+    expect(trail("/admin/blog/made-with/9")).toEqual(["Admin", "Blog", "Preview*"]);
   });
 });
