@@ -3,6 +3,7 @@ import "server-only";
 import type { CaptionWord, NarrationStyle, Voice } from "./formats";
 import { plainText } from "./editorial-images";
 import { classifyVoiceFailure, type MakeErrorCode, type VoiceFailureReason } from "./make-errors";
+import { noteRefusal, servicePause } from "@/lib/spending/limits";
 
 /**
  * The AI voice and its word timings (client, 2026-10-29: "AI voice-over in
@@ -114,6 +115,9 @@ const CALL_NAMES = { speech: "Text to speech", transcription: "Transcription" } 
 
 /** A call to OpenAI; a refusal, or no answer at all, comes back as a VoiceServiceError. */
 async function callOpenAi(call: "speech" | "transcription", url: string, init: RequestInit): Promise<Response> {
+  const paused = await servicePause("openai");
+  // Told as an account without credit (make-errors.ts "quota"): nothing was sent, and it is not tried again at once.
+  if (paused) throw new VoiceServiceError(call, 402, paused.message, paused.message);
   let response: Response;
   try {
     response = await fetch(url, init);
@@ -123,6 +127,7 @@ async function callOpenAi(call: "speech" | "transcription", url: string, init: R
   }
   if (!response.ok) {
     const body = await response.text().catch(() => "");
+    await noteRefusal("openai", response.status, body);
     throw new VoiceServiceError(call, response.status, body, `${CALL_NAMES[call]} failed (${response.status}): ${body.slice(0, 300)}`);
   }
   return response;

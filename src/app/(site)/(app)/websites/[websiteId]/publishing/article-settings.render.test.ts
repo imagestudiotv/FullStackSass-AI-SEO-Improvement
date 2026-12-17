@@ -11,6 +11,7 @@ import { describe, expect, it, vi } from "vitest";
  */
 
 vi.mock("@/lib/websites/article-settings", () => ({ saveArticleSettings: vi.fn() }));
+vi.mock("@/lib/brand/look-actions", () => ({ readWebsiteColours: vi.fn() }));
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
 
 vi.mock("@/lib/websites/actions", () => ({ setGenerationMode: vi.fn(), setFinishedMode: vi.fn() }));
@@ -21,6 +22,9 @@ vi.mock("next/link", () => ({
 
 import { getMessages } from "@/lib/i18n/messages";
 import { STYLE_SAMPLE_VERSION } from "@/lib/websites/style-samples";
+import type { SiteLook } from "@/lib/brand/site-look";
+import { LOCALES } from "@/lib/i18n/config";
+import { SITE_COLOURS_COPY } from "@/lib/i18n/dec18-banners";
 import { ArticleSettingsForm, type StoredArticleSettings } from "../article-settings-form";
 import { GenerationPanel } from "../generation-panel";
 
@@ -85,12 +89,31 @@ function form(props: Partial<ComponentProps<typeof ArticleSettingsForm>> = {}) {
       t: t.article,
       tCommon: t.common,
       tWorkspace: t.workspace,
+      length: { free: null, standard: "Standard", standardHint: "About 1,500 words. Choose Custom to set your own length." },
       // A made-up business, for the banners' preview.
       banner: { name: "Bright Smile Dental", homeUrl: "https://brightsmile.example/", language: "English", logo: null },
       ...props,
     }),
   );
 }
+
+describe("words per article", () => {
+  it("on a paid plan: the standard length, or the customer's own number", () => {
+    const html = form();
+    expect(html).toContain("About 1,500 words.");
+    expect(html).not.toContain("data-free-length");
+    expect(form({ initial: { ...STORED, targetWordCount: 2400 } })).toContain('value="2400"');
+  });
+
+  it("on Free: the range, the way to longer articles, and no field, whatever is saved", () => {
+    const free = { range: "800 to 1,000 words", hint: "Articles on the Free plan have this length.", upgrade: "Write longer articles", href: "/growth-plan?website=site_1" };
+    const html = form({ length: { free, standard: "Standard", standardHint: "" }, initial: { ...STORED, targetWordCount: 2400 } });
+    expect(html).toContain("800 to 1,000 words");
+    expect(html).toContain("Write longer articles");
+    expect(html).toContain('href="/growth-plan?website=site_1"');
+    expect(html).not.toContain('id="word-count"');
+  });
+});
 
 function panel(props: Partial<ComponentProps<typeof GenerationPanel>> = {}) {
   return renderToStaticMarkup(
@@ -167,6 +190,50 @@ describe("sections and save rules", () => {
   it("offers 'Keep the defaults' while the settings have never been saved", () => {
     expect(form({ reviewed: false })).toContain(t.common.keepDefaults);
     expect(form({ reviewed: true })).not.toContain(t.common.keepDefaults);
+  });
+});
+
+describe("the colours read from the customer's website", () => {
+  const copy = SITE_COLOURS_COPY.en;
+  const siteLook: SiteLook = {
+    version: 1, host: "brightsmile.example", color: "#0f766e", colorFrom: "button", second: "#f59e0b", dark: false, background: null,
+    logo: { url: "https://brightsmile.example/logo.png", width: 400, height: 100, tone: null },
+    phone: { text: "020 7946 0958", href: "tel:+442079460958" }, language: "en", links: [],
+    picture: { url: "https://brightsmile.example/room.jpg", width: 720, height: 480, alt: "", pageUrl: "https://brightsmile.example/services" },
+    page: { url: "https://brightsmile.example/services", text: "Our treatments" },
+  };
+  const banners = (html: string) => section(html, "article-banners");
+
+  it("has its button, shows what was found, and draws the preview with it", () => {
+    const html = form({ siteLook, tColours: copy });
+    for (const words of [copy.read, copy.found, copy.main, copy.second, "#0f766e", "#f59e0b"]) expect(html).toContain(words);
+    expect(html).not.toContain(copy.yoursWins);
+    for (const shown of ["background-color:#0f766e", "https://brightsmile.example/logo.png", "https://brightsmile.example/room.jpg", "Our treatments", "tel:+442079460958"]) expect(banners(html)).toContain(shown);
+  });
+
+  it("gives way to the brand colour the customer chose", () => {
+    const html = form({ siteLook, tColours: copy, initial: { ...STORED, brandColor: "#c2410c" } });
+    expect(html).toContain(copy.yoursWins);
+    expect(banners(html)).toContain("background-color:#c2410c");
+    expect(banners(html)).not.toMatch(/#0f766e|#f59e0b/);
+  });
+
+  it("is only the button before the first read, and the preview keeps its neutral look", () => {
+    const html = form({ tColours: copy });
+    expect(html).toContain(copy.read);
+    expect(html).not.toContain(copy.found);
+    expect(banners(html)).toContain('data-repget-block="banner-footer"');
+    expect(banners(html)).not.toMatch(/tel:|<img/);
+    expect(form({ tColours: copy, canEdit: false })).toMatch(/<button[^>]*disabled=""[^>]*>(?:(?!<\/button>).)*Read colours from my website/);
+  });
+
+  it("is said in every language of the app", () => {
+    const keys = Object.keys(copy).sort();
+    for (const locale of LOCALES) {
+      expect(Object.keys(SITE_COLOURS_COPY[locale]).sort()).toEqual(keys);
+      expect(Object.values(SITE_COLOURS_COPY[locale]).every((text) => text.trim() !== "")).toBe(true);
+      if (locale !== "en") expect(SITE_COLOURS_COPY[locale].read).not.toBe(copy.read);
+    }
   });
 });
 

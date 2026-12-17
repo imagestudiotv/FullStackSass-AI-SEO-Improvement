@@ -4,6 +4,8 @@ import { anthropic } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
 import { engineApiKey, engineModel, GEO_KEY_ENVS, type CheckedEngineId } from "@/lib/geo/engines";
 import type { Market } from "@/lib/geo/market";
+import { anthropicFetch } from "@/lib/spending/anthropic-fetch";
+import { noteRefusal, requireService } from "@/lib/spending/limits";
 
 /**
  * Asking each assistant a customer's question, the way the customer's own
@@ -99,7 +101,7 @@ let geoClient: { key: string; client: Anthropic } | null = null;
 export function geoAnthropic(env: Env = process.env): Anthropic {
   const own = env[GEO_KEY_ENVS.claude]?.trim();
   if (!own) return anthropic;
-  if (geoClient?.key !== own) geoClient = { key: own, client: new Anthropic({ apiKey: own }) };
+  if (geoClient?.key !== own) geoClient = { key: own, client: new Anthropic({ apiKey: own, fetch: anthropicFetch }) };
   return geoClient.client;
 }
 
@@ -204,6 +206,8 @@ async function askChatGpt(prompt: string, market: Market, env: Env, http: typeof
   let response = await ask(true);
   if (!response.ok) {
     const message = await response.text().catch(() => "");
+    const limit = await noteRefusal("openai", response.status, message);
+    if (limit) throw limit;
     if (!refusesSearch(response.status, message)) throw new Error(`OpenAI ${response.status}: ${message.slice(0, 200)}`);
     webSearch = false;
     response = await ask(false);
@@ -267,6 +271,8 @@ async function askGemini(prompt: string, market: Market, env: Env, http: typeof 
   let response = await ask(true);
   if (!response.ok) {
     const message = await response.text().catch(() => "");
+    const limit = await noteRefusal("google", response.status, message);
+    if (limit) throw limit;
     if (!refusesSearch(response.status, message)) throw new Error(`Gemini ${response.status}: ${message.slice(0, 200)}`);
     webSearch = false;
     response = await ask(false);
@@ -298,6 +304,7 @@ export async function askEngine(engine: CheckedEngineId, prompt: string, market:
   const env = options.env ?? process.env;
   const http = options.fetch ?? fetch;
   if (engine === "claude") return askClaude(prompt, market, env);
+  await requireService(engine === "chatgpt" ? "openai" : "google");
   if (engine === "chatgpt") return askChatGpt(prompt, market, env, http);
   return askGemini(prompt, market, env, http);
 }

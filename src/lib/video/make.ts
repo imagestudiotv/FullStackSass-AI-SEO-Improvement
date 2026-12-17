@@ -300,6 +300,19 @@ export async function holdSecondRender(id: string): Promise<boolean> {
 
 /* ------------------------------------------------------------------ assets */
 
+/** The video's own ledger (recordCost) holds its budget; this row is what the account and Admin > Spending add up. Never throws. */
+async function recordPicture(idea: VideoIdea, costUsd: number): Promise<void> {
+  try {
+    const [site] = await db.select({ organizationId: websites.organizationId }).from(websites).where(eq(websites.id, idea.websiteId));
+    if (!site) return;
+    await track(site.organizationId, {
+      kind: "image", websiteId: idea.websiteId, provider: activeProvider() ?? "image", costUsd, metadata: { purpose: "video_scene_picture", ideaId: idea.id },
+    });
+  } catch (error) {
+    console.error("[video] the picture's cost was not recorded", { ideaId: idea.id, error: error instanceof Error ? error.message : error });
+  }
+}
+
 function resolverDeps(idea: VideoIdea): ResolverDeps {
   return {
     customerMedia: async () =>
@@ -320,9 +333,11 @@ function resolverDeps(idea: VideoIdea): ResolverDeps {
         // The cheapest quality that still looks photographic; text-free by prompt.
         if (activeProvider() === "openai") {
           const image = await generateOpenAiImage(prompt, "low");
+          await recordPicture(idea, image.costUsd);
           return { data: image.data, contentType: "image/png", costUsd: image.costUsd };
         }
         const image = await generateArticleImage("", null, prompt);
+        await recordPicture(idea, image.costUsd);
         return { data: image.data, contentType: image.contentType, costUsd: image.costUsd };
       },
       store: (data, contentType) => storeVideoFile(idea.websiteId, `ideas/${idea.id}`, data, contentType),

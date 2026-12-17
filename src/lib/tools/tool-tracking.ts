@@ -8,6 +8,7 @@ import { consumeReservation, reserveAll } from "@/lib/billing/spend-quota";
 import { db, isDatabaseConfigured } from "@/lib/db";
 import { creditSettings, spendReservations } from "@/lib/db/schema";
 import type { Locale } from "@/lib/i18n/config";
+import { trackPlatform } from "@/lib/spending/record";
 import { llmCostUsd } from "@/lib/usage";
 
 import {
@@ -175,6 +176,13 @@ export async function recordToolUse(event: {
         costUsd: llmCostUsd(event.usage.model, event.usage.inputTokens, event.usage.outputTokens),
       }
     : null;
+  // The same cost for Admin > Spending and its limits, which do not read the reservations.
+  if (usage) {
+    await trackPlatform({
+      kind: "llm", provider: usage.provider, model: usage.model, purpose: `tool_${event.tool}`, quantity: usage.inputTokens + usage.outputTokens, costUsd: usage.costUsd,
+      metadata: { inputTokens: usage.inputTokens, outputTokens: usage.outputTokens },
+    });
+  }
   try {
     await db.insert(spendReservations).values({
       id: randomUUID(),

@@ -1,5 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 
+import { anthropicFetch } from "@/lib/spending/anthropic-fetch";
+
 /**
  * Anthropic client.
  *
@@ -51,7 +53,7 @@ function getClient(): Anthropic {
     if (!apiKey) {
       throw new Error("ANTHROPIC_API_KEY is not set");
     }
-    client = new Anthropic({ apiKey });
+    client = new Anthropic({ apiKey, fetch: anthropicFetch });
   }
   return client;
 }

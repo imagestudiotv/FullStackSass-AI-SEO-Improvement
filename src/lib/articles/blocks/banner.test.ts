@@ -46,6 +46,13 @@ function content(kind: "header" | "footer", overrides: Partial<BannerContent> = 
   };
 }
 
+/** A link's words without the arrow beside them, which is only for the eye. */
+const linkText = (html: string) => {
+  const $ = cheerio.load(html, null, false);
+  $("a [aria-hidden]").remove();
+  return $("a").text().trim();
+};
+
 const header = (overrides?: Partial<BannerContent>) => bannerHtml(content("header", overrides), { siteHosts: HOSTS })!;
 const footer = (overrides?: Partial<BannerContent>) => bannerHtml(content("footer", overrides), { siteHosts: HOSTS })!;
 
@@ -110,12 +117,14 @@ describe("the banner block", () => {
 
   it("falls back to neutral words in the article's language, never an invented offer", () => {
     const plain = { headline: null, line: null, buttonText: null };
-    const italian = cheerio.load(footer({ ...plain, language: "Italian" }), null, false);
-    expect(italian("a").text()).toBe("Scopri Brightframe Studio");
+    const italianFooter = footer({ ...plain, language: "Italian" });
+    const italian = cheerio.load(italianFooter, null, false);
+    expect(linkText(italianFooter)).toBe("Scopri Brightframe Studio");
     expect(italian("p").first().text()).toBe("Pronto per il prossimo passo?");
     expect(italian("aside").attr("aria-label")).toBe("Da Brightframe Studio");
-    const de = cheerio.load(header({ ...plain, language: "de" }), null, false);
-    expect(de("a").text()).toBe("Brightframe Studio besuchen");
+    const germanHeader = header({ ...plain, language: "de" });
+    const de = cheerio.load(germanHeader, null, false);
+    expect(linkText(germanHeader)).toBe("Brightframe Studio besuchen");
     expect(de("p").text()).toBe("Entdecken Sie, was Brightframe Studio für Sie tun kann.");
   });
 
@@ -141,17 +150,17 @@ describe("banner colours", () => {
     }
   });
 
-  it("use the brand colour when it reads, the neutral dark design when the colour is unknown", () => {
-    expect(bannerLook("footer", "#c2410c").background).toBe("#c2410c");
-    expect(bannerLook("footer", null).background).toBe("#111827");
-    expect(bannerLook("footer", "not a colour").background).toBe("#111827");
+  it("use the brand colour for the line and the button, near-black when the colour is unknown", () => {
+    expect(bannerLook("footer", "#c2410c")).toMatchObject({ background: "#ffffff", accent: "#c2410c", buttonBackground: "#c2410c", buttonText: "#ffffff" });
+    expect(bannerLook("footer", null)).toMatchObject({ background: "#ffffff", accent: "#111827", buttonBackground: "#111827" });
+    expect(bannerLook("footer", "not a colour").accent).toBe("#111827");
     expect(bannerLook("header", null).buttonBackground).toBe("#111827");
   });
 
   it("take a chosen button colour only when its text reads", () => {
-    expect(bannerLook("header", "#c2410c", "#1d4ed8").buttonBackground).toBe("#1d4ed8");
+    expect(bannerLook("header", "#c2410c", { buttonColor: "#1d4ed8" }).buttonBackground).toBe("#1d4ed8");
     // Mid grey: neither black nor white text reaches 4.5:1 on it... the default is kept instead.
-    const grey = bannerLook("header", "#c2410c", "#7a7a7a");
+    const grey = bannerLook("header", "#c2410c", { buttonColor: "#7a7a7a" });
     expect(contrast(grey.buttonText, grey.buttonBackground)).toBeGreaterThanOrEqual(4.5);
   });
 });
@@ -288,7 +297,7 @@ describe("banner settings", () => {
     expect(overridden.footer?.line).toBe("Written footer");
 
     const fallback = bannerContents({ ...base, settings: SETTINGS, words: null });
-    expect(cheerio.load(bannerHtml(fallback.footer!)!, null, false)("a").text()).toBe("Visit Brightframe Studio");
+    expect(linkText(bannerHtml(fallback.footer!)!)).toBe("Visit Brightframe Studio");
   });
 
   it("are switched off as a whole or one banner at a time", () => {
@@ -362,7 +371,7 @@ describe("banners through delivery, the link checks and the editor", () => {
     const $ = cheerio.load(edited, null, false);
     expect($("p").length).toBe(1);
     expect($("p").text()).toBe("Your film, your way");
-    expect($("a").text()).toBe("Book a call");
+    expect(linkText(edited)).toBe("Book a call");
     expect($("a").attr("href")).toBe("https://brightframe.example/contact");
     expect($("aside").attr("style")).toBe(cheerio.load(html, null, false)("aside").attr("style"));
     // A link that is not http(s) is not taken.

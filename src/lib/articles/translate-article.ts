@@ -127,6 +127,9 @@ function restoreAddresses(original: string, translated: string, siteHosts: Reado
   return changed ? $.html() : translated;
 }
 
+/** Only seen, never read out (blocks/banner-html.ts). */
+const MARK = '[aria-hidden="true"]';
+
 /**
  * RepGet's own designed blocks (the banners, the map and contact cards)
  * exactly as the original drew them, with the translated words: every
@@ -134,7 +137,9 @@ function restoreAddresses(original: string, translated: string, siteHosts: Reado
  * original's, only the text (and a banner's aria-label, a picture's alt) is
  * the translation's. A block whose elements came back different is put back
  * as it was, untranslated but whole: the design never breaks. The comparison
- * after it reports the words left in the first language.
+ * after it reports the words left in the first language. A banner's arrows and
+ * dots (aria-hidden, only seen) are no words: one the translation lost is put
+ * back where it stood.
  */
 export function keepDesignedBlocks(original: string, translated: string): string {
   const $original = cheerio.load(original, null, false);
@@ -145,8 +150,8 @@ export function keepDesignedBlocks(original: string, translated: string): string
   if (after.length !== before.length) return translated;
   const TRANSLATED = new Set(["alt", "title", "aria-label"]);
   before.forEach((root, index) => {
-    const source = [root, ...$original(root).find("*").toArray()];
-    const target = [after[index], ...$(after[index]).find("*").toArray()];
+    const source = [root, ...$original(root).find("*").not(MARK).toArray()];
+    const target = [after[index], ...$(after[index]).find("*").not(MARK).toArray()];
     const same = source.length === target.length && source.every((node, at) => node.tagName === target[at].tagName);
     if (!same) {
       $(after[index]).replaceWith($original.html(root));
@@ -155,6 +160,12 @@ export function keepDesignedBlocks(original: string, translated: string): string
     source.forEach((node, at) => {
       const words = Object.fromEntries(Object.entries(target[at].attribs).filter(([key]) => TRANSLATED.has(key)));
       target[at].attribs = { ...node.attribs, ...Object.fromEntries(Object.entries(words).filter(([key, value]) => key in node.attribs && value.trim())) };
+      const marks = $original(node).children(MARK).toArray();
+      $(target[at]).children(MARK).remove();
+      for (const mark of marks) {
+        if (node.children[0] === mark) $(target[at]).prepend($original.html(mark));
+        else $(target[at]).append($original.html(mark));
+      }
     });
   });
   return $.html();
@@ -182,7 +193,8 @@ export async function translateArticle(article: ArticleToTranslate): Promise<Tra
   let repaired = false;
 
   const ask = async (options: Parameters<typeof askClaude>[0]) => {
-    const answer = await askClaude(options).catch((error: unknown) => {
+    // Recorded on the customer by lib/articles/translations.ts, not as RepGet's own blog.
+    const answer = await askClaude({ ...options, ownBlog: false }).catch((error: unknown) => {
       // Answered and paid for, though it could not be used.
       if (error instanceof SpentError) usages.push(error.usage);
       throw error;

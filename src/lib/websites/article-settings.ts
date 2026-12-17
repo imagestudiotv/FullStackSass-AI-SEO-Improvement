@@ -9,6 +9,7 @@ import { websites } from "@/lib/db/schema";
 import { mergeBannerCustom, type BannerCustom } from "@/lib/articles/blocks/banner-html";
 import { extraLanguageChoices } from "@/lib/articles/translation-languages";
 import { updateBrandVoice } from "@/lib/brand/actions";
+import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { requireEditor } from "@/lib/websites/require-editor";
 import type { ActionResult } from "@/lib/websites/actions";
 
@@ -209,8 +210,15 @@ export async function saveArticleSettings(
       ? undefined
       : Math.min(Math.max(Math.round(input.internalLinkTarget), 0), 20);
 
-  const words =
-    input.targetWordCount === undefined || input.targetWordCount === null
+  /*
+    Free: every article has the Free length (lib/articles/article-length.ts),
+    so a number sent here is not stored, and one saved on a paid plan stays
+    for later. The writer applies the limit itself, whatever is stored.
+  */
+  const lengthFixed = input.targetWordCount !== undefined && (await isFreePlanWebsite(websiteId).catch(() => false));
+  const words = lengthFixed
+    ? undefined
+    : input.targetWordCount === undefined || input.targetWordCount === null
       ? input.targetWordCount
       : Math.min(Math.max(Math.round(input.targetWordCount), 300), 5000);
 

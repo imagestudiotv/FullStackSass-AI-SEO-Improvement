@@ -5,11 +5,13 @@ import type { ReactNode } from "react";
 import { LocalTime } from "@/components/local-time";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { articleCostsOrNull } from "@/lib/admin/article-costs";
 import { getReviewQueue, listMissingLinks, type QueueArticle } from "@/lib/admin/network";
 import { pageFrom } from "@/lib/admin/shared";
 import { FAILURES_BEFORE_REMOVED } from "@/lib/backlinks/placements";
 import { formatDate, formatNumber } from "@/lib/i18n/format";
 
+import { ArticleCostCell } from "../_ui/article-cost";
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { AdminStatus, type StatusTone } from "../_ui/status";
 import { AdminEmpty } from "../_ui/states";
@@ -76,6 +78,8 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
   const [queue, missing] = await Promise.all([getReviewQueue({ page: pageFrom(params.page), websiteId: site }), listMissingLinks()]);
   const pending = queue.articles.filter((a) => !a.approvedCurrent);
   const approved = queue.articles.filter((a) => a.approvedCurrent);
+  // One query for the page's drafts (getReviewQueue above required an administrator).
+  const costs = await articleCostsOrNull(pending.map((article) => ({ id: article.id, status: "ready", hasText: true })));
   const { total: waiting, matching, changed, page, pageSize, websites: waitingSites } = queue.pending;
   const filtered = waitingSites.find((row) => row.websiteId === site);
   const approvedCut = queue.approved.total > approved.length;
@@ -157,6 +161,7 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                     <TableHead className="hidden md:table-cell">Website</TableHead>
                     <TableHead>Planned</TableHead>
                     <TableHead className="hidden md:table-cell">Review</TableHead>
+                    <TableHead data-numeric className="hidden md:table-cell">Cost</TableHead>
                     <TableHead data-numeric className="hidden sm:table-cell">Links</TableHead>
                     <TableHead className="hidden xl:table-cell">Delivery</TableHead>
                     <TableHead className="w-12">
@@ -172,7 +177,7 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                       </TableCell>
                       {/* Phones: the Website and Review columns are hidden; their facts and pills come under the title. */}
                       <TableCell className="max-w-88 whitespace-normal max-md:min-w-40">
-                        <QueueArticleCell article={article} review />
+                        <QueueArticleCell article={article} review cost={<ArticleCostCell costs={costs} articleId={article.id} />} />
                       </TableCell>
                       <TableCell className="hidden max-w-64 whitespace-normal md:table-cell">
                         <span className="block [overflow-wrap:anywhere]">{article.domain}</span>
@@ -187,6 +192,9 @@ export default async function AdminNetworkPage({ searchParams }: PageProps<"/adm
                       </TableCell>
                       <TableCell className="hidden md:table-cell">
                         <ReviewPills article={article} />
+                      </TableCell>
+                      <TableCell data-numeric className="hidden md:table-cell">
+                        <ArticleCostCell costs={costs} articleId={article.id} />
                       </TableCell>
                       <TableCell data-numeric className="hidden sm:table-cell">{n(article.placements)}</TableCell>
                       <TableCell className="hidden xl:table-cell">

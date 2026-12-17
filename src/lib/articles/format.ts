@@ -4,6 +4,7 @@ import { anthropic } from "@/lib/ai/client";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
+import { keepRangeRule } from "./article-length";
 import { factsInstruction } from "./business-facts";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, offersInstruction, withoutBasisLabels } from "./guarded-prompts";
@@ -71,12 +72,12 @@ const GUARDED_CLASSIFY_RULE =
   "The article will be published by one business and never lists, ranks or recommends other companies. So comparison means choosing between kinds, sizes, types or ways of doing something. When the ranking pages are shops, providers, directories or lists of companies, choose local_service.";
 
 export async function classifyArticleFormat(
-  brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language" | "guarded">,
+  brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language" | "guarded" | "lowerCost">,
   results: SerpResult[],
   measure?: MeasureAi,
 ): Promise<FormatPlan> {
   const digest = serpDigest(results);
-  const route = articleTask("format_classify", false, { guarded: brief.guarded });
+  const route = articleTask("format_classify", false, { guarded: brief.guarded, lowerCost: brief.lowerCost });
   const response = await measuredRequest("format_classify", () => anthropic.messages.create({
     model: route.model,
     max_tokens: route.maxTokens,
@@ -112,8 +113,8 @@ const GUARDED_CHECK_RULE =
   "The article is published by one business. Never report as a problem that other companies, shops or providers, their prices or a ranking of them are missing, that the business gives no price or delivery term, or that the search phrase is not repeated word for word.";
 
 /** Does the written article deliver its format? Haiku; reads the text, not the markup. */
-export async function checkArticleFormat(html: string, brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language" | "guarded">, plan: FormatPlan, measure?: MeasureAi): Promise<FormatReview> {
-  const route = articleTask("format_check", false, { guarded: brief.guarded });
+export async function checkArticleFormat(html: string, brief: Pick<ArticleBrief, "title" | "targetKeyword" | "language" | "guarded" | "lowerCost">, plan: FormatPlan, measure?: MeasureAi): Promise<FormatReview> {
+  const route = articleTask("format_check", false, { guarded: brief.guarded, lowerCost: brief.lowerCost });
   const response = await measuredRequest("format_check", () => anthropic.messages.create({
     model: route.model,
     max_tokens: route.maxTokens,
@@ -159,7 +160,7 @@ Fix the listed problems: add what the format needs and move it where the format 
 Do not invent facts, statistics, prices, dates, studies, quotes, customers or claims about the business. Examples, wishes and templates are original writing and may be added freely; factual statements may not.
 Keep every existing link exactly as it is and add no new links: none to other websites and no web addresses in the text.
 Retain only allowed article HTML (<h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <a> and tables), no <h1>, Markdown, scripts or wrapper.
-${[NO_DASH_RULE, dashRuleFor(brief.language), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null, own?.rule].filter(Boolean).join("\n")}
+${[NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null, own?.rule].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")}`,
     messages: [{
       role: "user",

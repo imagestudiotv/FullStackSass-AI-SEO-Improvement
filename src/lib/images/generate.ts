@@ -7,7 +7,8 @@ import {
   openAiSize,
   toArticleImage,
 } from "@/lib/images/process";
-import { openAiImageCostUsd, REPLICATE_FLUX_SCHNELL_PER_IMAGE_USD, type OpenAiImageUsage } from "@/lib/images/pricing";
+import { noteRefusal, requireService } from "@/lib/spending/limits";
+import { openAiImageCostUsd, REPLICATE_FLUX_SCHNELL_PER_IMAGE_USD, type ImageQuality, type OpenAiImageUsage } from "@/lib/images/pricing";
 
 /**
  * Downloading a generated image from the URL a provider returned: public
@@ -51,6 +52,8 @@ export type GeneratedImage = {
   alt: string;
   /** What it cost us, in USD, for per-tenant cost tracking. */
   costUsd: number;
+  /** The service that made it, for the same. */
+  provider?: string;
 };
 
 /*
@@ -184,8 +187,9 @@ function openAiModel(): string {
 async function generateWithOpenAi(
   prompt: string,
   /** gpt-image quality; omitted, the model chooses ("auto"). */
-  quality?: "low" | "medium" | "high",
+  quality?: ImageQuality,
 ): Promise<{ data: Buffer; costUsd: number }> {
+  await requireService("openai");
   const response = await fetch("https://api.openai.com/v1/images/generations", {
     method: "POST",
     headers: {
@@ -215,6 +219,8 @@ async function generateWithOpenAi(
 
   if (!response.ok) {
     const detail = await response.text();
+    const limit = await noteRefusal("openai", response.status, detail);
+    if (limit) throw limit;
     throw new Error(
       `Image provider rejected the request (${response.status}): ${detail.slice(0, 200)}`,
     );
@@ -258,6 +264,7 @@ async function generateWithOpenAi(
 async function generateWithReplicate(
   prompt: string,
 ): Promise<{ data: Buffer; costUsd: number }> {
+  await requireService("replicate");
   /**
    * Prefer=wait blocks until the prediction finishes, so no polling loop is
    * needed. Replicate caps that wait at 60s and then returns the prediction
@@ -280,6 +287,8 @@ async function generateWithReplicate(
 
   if (!response.ok) {
     const detail = await response.text();
+    const limit = await noteRefusal("replicate", response.status, detail);
+    if (limit) throw limit;
     throw new Error(
       `Image provider rejected the request (${response.status}): ${detail.slice(0, 200)}`,
     );
@@ -367,6 +376,8 @@ export async function generateArticleImage(
     local?: CoverLocal | null;
     /** The safer article writer (ArticleBrief.guarded). A person's own description (customPrompt) is used as they wrote it. */
     guarded?: boolean;
+    /** OpenAI's picture quality; left out, its model chooses. "medium" for lower-cost articles (lib/articles/lower-cost.ts). */
+    quality?: ImageQuality;
   },
 ): Promise<GeneratedImage> {
   const provider = activeProvider();
@@ -389,7 +400,7 @@ export async function generateArticleImage(
       );
   const generated =
     provider === "openai"
-      ? await generateWithOpenAi(prompt)
+      ? await generateWithOpenAi(prompt, settings?.quality)
       : await generateWithReplicate(prompt);
 
   /*
@@ -412,5 +423,6 @@ export async function generateArticleImage(
     alt: settings?.alt?.trim() || title,
     // Measured from the response where the provider reports it.
     costUsd: generated.costUsd,
+    provider,
   };
 }

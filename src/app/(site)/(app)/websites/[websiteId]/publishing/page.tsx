@@ -14,7 +14,9 @@ import { integrationKeys, siteImages } from "@/lib/db/schema";
 import { twoStepArticles } from "@/lib/articles/review";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
-import { formatDate } from "@/lib/i18n/format";
+import { DEC18_SPENDING } from "@/lib/i18n/dec18-spending";
+import { format, formatDate, formatNumber } from "@/lib/i18n/format";
+import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { pluginTranslates } from "@/lib/plugin/protocol";
 import { listIntegrations } from "@/lib/publishing/actions";
 import { finishedModeOf } from "@/lib/publishing/policy";
@@ -22,10 +24,13 @@ import { requireWebsitePage } from "@/lib/tenant";
 import { isQualityV2 } from "@/lib/quality/switch";
 import { voicePrefilledFor } from "@/lib/quality/voice-prefill";
 
+import { FREE_WORDS, STANDARD_WORDS } from "@/lib/articles/article-length";
 import { bodyImageCount } from "@/lib/articles/article-shape";
 import { ResearchStatus } from "@/components/articles/research-status";
 import { researchMode } from "@/lib/articles/research-types";
 import { readBannerCustom } from "@/lib/articles/blocks/banner-html";
+import { storedSiteLook } from "@/lib/brand/site-look-store";
+import { SITE_COLOURS_COPY } from "@/lib/i18n/dec18-banners";
 import { graphicLogoUrl } from "@/lib/articles/blocks/context";
 import { ArticleSettingsForm } from "../article-settings-form";
 import { languageList } from "./settings-model";
@@ -109,6 +114,24 @@ export default async function WebsitePublishingPage({
   // The article banners (lib/articles/blocks/banner-html.ts): the customer's overrides, and the logo for the live preview (no request to the site).
   const bannerCustom = readBannerCustom(site.articleBanner);
   const bannerLogo = await graphicLogoUrl(site.id, site).catch(() => null);
+  // Its colours and so on, as read for its last article or with the button (lib/brand/site-look-store.ts): from the database only.
+  const siteLook = await storedSiteLook(site);
+  // How long its articles are (lib/articles/article-length.ts).
+  const onFree = await isFreePlanWebsite(site.id).catch(() => false);
+  const lengthCopy = DEC18_SPENDING[locale];
+  const words = (value: number) => formatNumber(value, locale);
+  const length = {
+    free: onFree
+      ? {
+          range: format(lengthCopy.freeRange, { min: words(FREE_WORDS.min), max: words(FREE_WORDS.max) }),
+          hint: lengthCopy.freeHint,
+          upgrade: lengthCopy.writeLonger,
+          href: `/billing?site=${encodeURIComponent(site.id)}#plan`,
+        }
+      : null,
+    standard: lengthCopy.standard,
+    standardHint: format(lengthCopy.standardHint, { words: words(STANDARD_WORDS) }),
+  };
 
   // "Also publish in": the site's other languages, named in the page's language.
   const names = new Intl.DisplayNames([locale], { type: "language" });
@@ -146,6 +169,7 @@ export default async function WebsitePublishingPage({
 
           <ArticleSettingsForm
             websiteId={site.id}
+            length={length}
             /*
               Whether these settings have ever been saved. Drives the "keep
               the defaults" confirm bar, which exists so a customer who
@@ -229,6 +253,8 @@ export default async function WebsitePublishingPage({
             tWorkspace={t.app.workspace}
             fromSite={fromSite}
             fromSiteLabel={t.app.quality.fromSite}
+            siteLook={siteLook}
+            tColours={SITE_COLOURS_COPY[locale]}
             banner={{
               name: site.brandName?.trim() || site.domain.replace(/^www\./, ""),
               homeUrl: site.url,

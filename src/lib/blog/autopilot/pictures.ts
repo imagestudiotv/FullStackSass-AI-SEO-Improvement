@@ -7,6 +7,7 @@ import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import type { Locale } from "@/lib/i18n/config";
 import { generateOpenAiImage, isOpenAiImageConfigured } from "@/lib/images/generate";
 import { isImageStorageConfigured, storeArticleImage } from "@/lib/images/storage";
+import { trackPlatform } from "@/lib/spending/record";
 
 /**
  * The autopilot's pictures (client's choice 4: made for every article, text
@@ -63,6 +64,7 @@ export function picturePrompt(brief: PictureBrief, locale: Locale): string {
  */
 export async function makePicture(brief: PictureBrief, locale: Locale): Promise<MadePicture> {
   const generated = await generateOpenAiImage(picturePrompt(brief, locale), QUALITY);
+  await trackPlatform({ kind: "image", provider: "openai", purpose: "blog_picture", costUsd: generated.costUsd });
   // WebP, like the blog's own pictures: a fraction of the PNG, and every browser shows it.
   const image = sharp(generated.data, { limitInputPixels: 40_000_000, failOn: "error" }).rotate();
   const { data, info } = await image.webp({ quality: 88 }).toBuffer({ resolveWithObject: true });

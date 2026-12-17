@@ -1,4 +1,6 @@
 import { withCache } from "@/lib/providers/cache";
+import { noteRefusal, requireService } from "@/lib/spending/limits";
+import { isServicePause } from "@/lib/spending/services";
 import { knownDifficulty, type SearchIntent } from "@/lib/keywords/score";
 import { isGoogleRedirect, resultHost } from "./google-redirect";
 
@@ -86,6 +88,34 @@ type TaskResponse<T> = {
   }>;
 };
 
+/** Payment required, the account's own cost limit of the day, insufficient funds (docs.dataforseo.com/v3/appendix/errors). */
+const OUT_OF_FUNDS = new Set([40200, 40203, 40210]);
+
+async function outOfFunds(answer: string): Promise<Error> {
+  return (await noteRefusal("dataforseo", 402, `DataForSEO: insufficient funds or its daily cost limit (${answer})`)) ?? new DataForSeoError(`DataForSEO error ${answer}`);
+}
+
+/** What a call cost, for its usage row; undefined when the service told none. */
+export type OnCost = (cost: number | undefined) => Promise<void>;
+
+/**
+ * One paid call with its cost told exactly once: the figure in the answer, or
+ * undefined when the call failed and may still have been billed. A call never
+ * sent because the service is paused has no cost at all.
+ */
+async function costedPost<T>(endpoint: string, payload: Record<string, unknown>, onCost: OnCost | undefined): Promise<T[]> {
+  let told = false;
+  try {
+    return await post<T>(endpoint, payload, async (cost) => {
+      told = true;
+      await onCost?.(cost);
+    });
+  } catch (error) {
+    if (!told && !isServicePause(error) && !(error instanceof DataForSeoError && error.notBilled)) await onCost?.(undefined);
+    throw error;
+  }
+}
+
 async function post<T>(
   endpoint: string,
   payload: Record<string, unknown>,
@@ -93,6 +123,7 @@ async function post<T>(
   allowPartialResults = false,
   timeoutMs = TIMEOUT_MS,
 ): Promise<T[]> {
+  await requireService("dataforseo");
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
 
@@ -125,6 +156,7 @@ async function post<T>(
     throw new DataForSeoError("DataForSEO credentials rejected", 401);
   }
   if (!response.ok) {
+    if (response.status === 402) throw await outOfFunds(String(response.status));
     throw new DataForSeoError(
       `DataForSEO returned ${response.status}`,
       response.status,
@@ -136,6 +168,7 @@ async function post<T>(
 
   // 20000 is DataForSEO's "Ok" code; anything else is a failure in a 200.
   if (body.status_code !== 20000) {
+    if (OUT_OF_FUNDS.has(body.status_code)) throw await outOfFunds(`${body.status_code} ${body.status_message}`);
     throw new DataForSeoError(
       `DataForSEO error ${body.status_code}: ${body.status_message}`,
       undefined,
@@ -148,6 +181,7 @@ async function post<T>(
   // SERP depth can exceed what Google returns. 40106 still contains usable,
   // paid results: accept those only where the caller supports partial data.
   if (task.status_code !== 20000 && !(allowPartialResults && task.status_code === 40106 && Array.isArray(task.result))) {
+    if (OUT_OF_FUNDS.has(task.status_code)) throw await outOfFunds(`${task.status_code} ${task.status_message}`);
     throw new DataForSeoError(
       `DataForSEO task error ${task.status_code}: ${task.status_message}`,
       undefined,
@@ -183,7 +217,8 @@ export async function articleSearch(
           await onCost(cost);
         }, true, resolve ? RESOLVE_TIMEOUT_MS : TIMEOUT_MS);
       } catch (error) {
-        if (!recorded) await onCost(undefined);
+        // Not sent, so there is no cost to record as unknown.
+        if (!recorded && !isServicePause(error)) await onCost(undefined);
         throw error;
       }
     },
@@ -234,7 +269,8 @@ export async function discussionSearch(
           await onCost(cost);
         }, true, RESOLVE_TIMEOUT_MS);
       } catch (error) {
-        if (!recorded) await onCost(undefined);
+        // Not sent, so there is no cost to record as unknown.
+        if (!recorded && !isServicePause(error)) await onCost(undefined);
         throw error;
       }
     },
@@ -321,6 +357,7 @@ export async function keywordIdeas(
   locationName: string,
   languageName: string,
   limit = 200,
+  onCost?: OnCost,
 ): Promise<{ metrics: KeywordMetrics[]; cached: boolean }> {
   if (seeds.length === 0) return { metrics: [], cached: true };
 
@@ -340,9 +377,10 @@ export async function keywordIdeas(
     "/dataforseo_labs/google/keyword_ideas/live",
     params,
     () =>
-      post<{ items?: LabsKeywordItem[] }>(
+      costedPost<{ items?: LabsKeywordItem[] }>(
         "/dataforseo_labs/google/keyword_ideas/live",
         params,
+        onCost,
       ),
   );
 
@@ -372,6 +410,7 @@ export async function keywordsForSite(
   locationName: string,
   languageName: string,
   limit = 100,
+  onCost?: OnCost,
 ): Promise<{ metrics: KeywordMetrics[]; cached: boolean }> {
   const params = {
     target: domain,
@@ -385,9 +424,10 @@ export async function keywordsForSite(
     "/dataforseo_labs/google/ranked_keywords/live",
     params,
     () =>
-      post<{ items?: Array<{ keyword_data?: LabsKeywordItem }> }>(
+      costedPost<{ items?: Array<{ keyword_data?: LabsKeywordItem }> }>(
         "/dataforseo_labs/google/ranked_keywords/live",
         params,
+        onCost,
       ),
   );
 
@@ -433,15 +473,12 @@ type BulkRanksResult = { items?: Array<{ target?: string; rank?: number | null }
  * Returns target -> rank; a target missing from the answer maps to null
  * (DataForSEO returned nothing for it).
  */
-export async function bulkDomainRanks(targets: string[]): Promise<Map<string, number | null>> {
+export async function bulkDomainRanks(targets: string[], onCost?: OnCost): Promise<Map<string, number | null>> {
   if (targets.length === 0) return new Map();
   if (targets.length > BULK_RANKS_MAX_TARGETS) {
     throw new DataForSeoError(`At most ${BULK_RANKS_MAX_TARGETS} targets per request`);
   }
-  const results = await post<BulkRanksResult>("/backlinks/bulk_ranks/live", {
-    targets,
-    rank_scale: "one_hundred",
-  });
+  const results = await costedPost<BulkRanksResult>("/backlinks/bulk_ranks/live", { targets, rank_scale: "one_hundred" }, onCost);
   const ranks = new Map<string, number | null>(targets.map((t) => [t, null]));
   for (const result of results) {
     for (const item of result.items ?? []) {

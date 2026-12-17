@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 
 import { and, desc, eq, gte, isNotNull, sql } from "drizzle-orm";
 
+import type { OnUsage } from "@/lib/ai/tokens";
 import { db } from "@/lib/db";
 import { businessSheets, gscMetrics, websites } from "@/lib/db/schema";
 import { type PageSnapshot } from "@/lib/websites/crawl";
@@ -97,7 +98,7 @@ export function signalsSnapshot(input: { url: string; domain: string; queries: s
 }
 
 /** The homepage read again and profiled, as the analysis does; null when it still cannot be read. */
-export async function readSiteProfile(url: string): Promise<{ profile: ExtractedProfile; textLength: number } | null> {
+export async function readSiteProfile(url: string, onUsage?: OnUsage): Promise<{ profile: ExtractedProfile; textLength: number } | null> {
   let snapshot: PageSnapshot;
   try {
     // As the analysis reads it: the public API or feed when the homepage refuses us.
@@ -106,14 +107,14 @@ export async function readSiteProfile(url: string): Promise<{ profile: Extracted
     return null;
   }
   if (!snapshot.text || snapshot.wordCount < 20) return null;
-  return { profile: await extractProfile(snapshot), textLength: snapshot.text.length };
+  return { profile: await extractProfile(snapshot, onUsage), textLength: snapshot.text.length };
 }
 
 /** A profile nobody stated: made from the address and the searches. saveInferredProfile records that. */
 export type GuessedProfile = ExtractedProfile & { guessed: true };
 
-export async function profileFromSignals(input: { url: string; domain: string; queries: string[] }): Promise<GuessedProfile> {
-  return { ...(await extractProfile(signalsSnapshot(input))), guessed: true };
+export async function profileFromSignals(input: { url: string; domain: string; queries: string[] }, onUsage?: OnUsage): Promise<GuessedProfile> {
+  return { ...(await extractProfile(signalsSnapshot(input), onUsage)), guessed: true };
 }
 
 type GuessedFields = Pick<typeof websites.$inferSelect, "industry" | "country" | "description" | "services">;
