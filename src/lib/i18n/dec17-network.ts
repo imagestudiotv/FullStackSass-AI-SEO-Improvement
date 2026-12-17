@@ -13,7 +13,7 @@ import type { Locale } from "@/lib/i18n/config";
  * Formal address, like the rest of the Network. Placeholders: {name}, {points}, {profile}.
  */
 export type Dec17NetworkCopy = {
-  menu: { title: string; feed: string; explore: string; meet: string; opportunities: string; search: string; rankings: string; guestLine: string; guestJoin: string };
+  menu: { title: string; feed: string; explore: string; meet: string; discovery: string; opportunities: string; search: string; rankings: string; guestLine: string; guestJoin: string };
   join: { eyebrow: string; title: string; body: string; benefits: [string, string, string, string]; address: string; domain: string; handle: string; cta: string; note: string };
   grow: { brand: string; title: string; body: string; cta: string };
   side: {
@@ -60,6 +60,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Community Feed",
       explore: "Explore Businesses",
       meet: "Meet Businesses",
+      discovery: "Business Discovery",
       opportunities: "Business Opportunities",
       search: "Search Network",
       rankings: "Business Rankings",
@@ -125,6 +126,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Inicio de la comunidad",
       explore: "Explorar empresas",
       meet: "Conocer empresas",
+      discovery: "Descubrir empresas",
       opportunities: "Oportunidades de negocio",
       search: "Buscar en la Red",
       rankings: "Clasificación de empresas",
@@ -190,6 +192,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Fil de la communauté",
       explore: "Explorer les entreprises",
       meet: "Rencontrer des entreprises",
+      discovery: "Découvrir des entreprises",
       opportunities: "Opportunités d'affaires",
       search: "Rechercher dans le Réseau",
       rankings: "Classement des entreprises",
@@ -255,6 +258,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Feed della community",
       explore: "Esplora le aziende",
       meet: "Incontra le aziende",
+      discovery: "Scoprire aziende",
       opportunities: "Opportunità di business",
       search: "Cerca nel Network",
       rankings: "Classifica delle aziende",
@@ -320,6 +324,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Community-Feed",
       explore: "Unternehmen entdecken",
       meet: "Unternehmen kennenlernen",
+      discovery: "Geschäftspartner entdecken",
       opportunities: "Geschäftschancen",
       search: "Netzwerk durchsuchen",
       rankings: "Unternehmensrangliste",
@@ -385,6 +390,7 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Fluxul comunității",
       explore: "Explorați afacerile",
       meet: "Cunoașteți afaceri",
+      discovery: "Descoperiți afaceri",
       opportunities: "Oportunități de afaceri",
       search: "Căutați în Rețea",
       rankings: "Clasamentul afacerilor",
