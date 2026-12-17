@@ -6,17 +6,22 @@ import sharp from "sharp";
 import type { MeasureAi } from "@/lib/ai/article-tasks";
 import type { ExcludedSeller, SellerContext, VerifiedOffer, VoicePlan } from "@/lib/articles/guard-types";
 import { siteScope } from "@/lib/articles/link-guard";
+import { readLogoPixels } from "@/lib/brand/page-images";
+import { lookReaders, type LookReaders } from "@/lib/brand/read-site-look";
+import type { SiteLook } from "@/lib/brand/site-look";
+import { siteLookFor, type LookSite } from "@/lib/brand/site-look-store";
 import { db } from "@/lib/db";
 import { websites } from "@/lib/db/schema";
 import { safeFetch } from "@/lib/net/safe-fetch";
 import { businessFactsFor } from "@/lib/quality/facts";
 
+import { bannerExtras } from "./banner-extras";
 import { bannerOffer, groundedBannerWords, type BannerGuard } from "./banner-guard";
-import { bannerContents, bannerHtml, bannerWordsNeeded, readBannerCustom, type BannerLogo, type BannerSettings, type BannerWords } from "./banner-html";
-import { writeBannerWords, type BannerTextInput } from "./banner-text";
+import { bannerContents, bannerHtml, bannerVariant, bannerWordsNeeded, readBannerCustom, type BannerLogo, type BannerSettings, type BannerWords } from "./banner-html";
+import { checkedBannerText, groundingFor, writeBannerWords, type BannerTextInput } from "./banner-text";
 import { graphicLogoUrl } from "./context";
 import { normalHex } from "./look";
-import { namesOtherSeller } from "./own-words";
+import { claimsNothing, namesOtherSeller, ownWordsProblem } from "./own-words";
 
 /**
  * The two banners of one new article (banner-html.ts), built from the
@@ -25,6 +30,14 @@ import { namesOtherSeller } from "./own-words";
  * (banner-text.ts, one small model call; none when the customer set every
  * text). Called once by the generation job, as its own memoized step, for
  * every website on either quality path; the placing (banner.ts) is pure.
+ *
+ * THE LOOK is the business's own (17 Dec 2026): the colour it typed in
+ * Article Settings always wins; without one, the colours read from its
+ * website (lib/brand/site-look-store.ts, at most once per period, no model
+ * call). With neither, the neutral look. The layout is one of three, always
+ * the same one for a website (bannerVariant). The footer's second button,
+ * picture and telephone number come from its own pages (banner-extras.ts),
+ * each only when it is really there.
  *
  * THE LOGO is the one the branded graphic would use (context.ts
  * graphicLogoUrl: the customer's upload, the customer story's, the site's
@@ -68,12 +81,18 @@ export type ArticleBannersDeps = {
   write?: typeof writeBannerWords;
   /** The logo's bytes, or null when it cannot be fetched; safeFetch by default. */
   fetchImage?: (url: string) => Promise<Buffer | null>;
+  /** The website's look; siteLookFor by default. */
+  look?: (site: LookSite) => Promise<SiteLook | null>;
+  /** Reads one of the website's pages; the real reader by default. */
+  fetchPage?: LookReaders["page"];
   /** Stores the fitted logo; without it the verified address itself is used. */
   store?: (data: Buffer, contentType: string, name: string) => Promise<string>;
 };
 
 export type ArticleBanners = { header: string | null; footer: string | null; siteHosts: string[] };
 
+/** One deadline for the pages and the picture an article's footer banner looks for. */
+const EXTRAS_DEADLINE_MS = 40_000;
 const DOWNLOAD = { maxBytes: 4 * 1024 * 1024, timeoutMs: 15_000 };
 
 async function download(url: string): Promise<Buffer | null> {
@@ -98,11 +117,13 @@ export async function verifiedLogo(
     const image = sharp(data, { limitInputPixels: 40_000_000, failOn: "error" });
     const meta = await image.metadata();
     if (!meta.width || !meta.height || meta.width < 16 || meta.height < 16) return null;
-    if (!deps.store) return { url, width: meta.width, height: meta.height };
+    const tone = (await readLogoPixels(data))?.tone;
+    const reads = tone ? { tone } : {};
+    if (!deps.store) return { url, width: meta.width, height: meta.height, ...reads };
     // Twice the banner's height (40 px), for sharp screens.
     const { data: png, info } = await image.resize(480, 80, { fit: "inside", withoutEnlargement: true }).png().toBuffer({ resolveWithObject: true });
     const stored = await deps.store(png, "image/png", "logo");
-    return { url: stored, width: info.width, height: info.height };
+    return { url: stored, width: info.width, height: info.height, ...reads };
   } catch {
     return null;
   }
@@ -144,29 +165,29 @@ export async function articleBanners(input: ArticleBannersInput, deps: ArticleBa
   const offerUrl = settings.custom.buttonUrl ? null : (promoted?.url ?? null);
 
   let words: BannerWords | null = null;
-  if (bannerWordsNeeded(settings)) {
-    // The facts sheet's statements too (prices, packages, awards): only to allow what the business itself says.
-    const sheet = input.factsSheet ? await businessFactsFor(input.websiteId).catch(() => null) : null;
-    const textInput: BannerTextInput = {
-      title: input.title,
-      targetKeyword: input.targetKeyword,
-      language: input.language,
+  // The facts sheet's statements too (prices, packages, awards): only to allow what the business itself says.
+  const sheet = input.factsSheet ? await businessFactsFor(input.websiteId).catch(() => null) : null;
+  const textInput: BannerTextInput = {
+    title: input.title,
+    targetKeyword: input.targetKeyword,
+    language: input.language,
+    brandName: name,
+    description: site.description,
+    services: Array.isArray(site.services) ? (site.services as unknown[]).filter((s): s is string => typeof s === "string") : [],
+    points: [...input.points, ...(sheet?.facts ?? []).filter((fact) => fact.kind !== "contact").map((fact) => fact.text)].slice(0, 20),
+  };
+  let guard: BannerGuard | null = null;
+  if (promoted) {
+    const statements = [...input.points, ...(sheet?.facts ?? []).filter((fact) => fact.kind !== "contact").map((fact) => fact.text), ...textInput.services];
+    guard = {
       brandName: name,
-      description: site.description,
-      services: Array.isArray(site.services) ? (site.services as unknown[]).filter((s): s is string => typeof s === "string") : [],
-      points: [...input.points, ...(sheet?.facts ?? []).filter((fact) => fact.kind !== "contact").map((fact) => fact.text)].slice(0, 20),
+      offer: promoted.offer,
+      toOfferPage: offerUrl !== null,
+      own: { offers: promoted.offer ? [promoted.offer] : [], statements, seller, excluded: input.excludedSellers, voice: input.voice ?? null, language: input.language },
     };
-    let guard: BannerGuard | null = null;
-    if (promoted) {
-      const statements = [...input.points, ...(sheet?.facts ?? []).filter((fact) => fact.kind !== "contact").map((fact) => fact.text), ...textInput.services];
-      guard = {
-        brandName: name,
-        offer: promoted.offer,
-        toOfferPage: offerUrl !== null,
-        own: { offers: promoted.offer ? [promoted.offer] : [], statements, seller, excluded: input.excludedSellers, voice: input.voice ?? null, language: input.language },
-      };
-      textInput.guard = guard;
-    }
+    textInput.guard = guard;
+  }
+  if (bannerWordsNeeded(settings)) {
     const write = deps.write ?? writeBannerWords;
     // Guarded, with neither an offer nor a statement of its own: nothing to promote, so nothing is asked.
     if (!guard || guard.offer || textInput.points.length > 0) {
@@ -179,15 +200,49 @@ export async function articleBanners(input: ArticleBannersInput, deps: ArticleBa
     if (guard) words = groundedBannerWords(words, guard, input.language);
   }
 
-  const logo = await verifiedLogo(await graphicLogoUrl(input.websiteId, site).catch(() => null), deps);
+  const look = await (deps.look ?? siteLookFor)({ id: input.websiteId, url: site.url, domain: site.domain, brandName: site.brandName }).catch(() => null);
+  const logo = (await verifiedLogo(await graphicLogoUrl(input.websiteId, site).catch(() => null), deps)) ?? (await verifiedLogo(look?.logo?.url ?? null, deps));
+  const readers = lookReaders(AbortSignal.timeout(EXTRAS_DEADLINE_MS));
+  const grounding = groundingFor(textInput);
+  const extras = settings.footer
+    ? await bannerExtras(
+        {
+          look,
+          about: `${input.title} ${input.targetKeyword ?? ""}`,
+          brandName: name,
+          language: input.language,
+          buttonUrl: settings.custom.buttonUrl ?? offerUrl ?? site.url,
+          homeUrl: site.url,
+          offerUrl: promoted?.url ?? null,
+          // A menu entry or a page's heading promises nothing: no price, no "free", no other seller, and the article's voice.
+          accepts: (text) =>
+            guard
+              ? claimsNothing(text) && ownWordsProblem(text, { ...guard.own, statements: [...guard.own.statements, text] }) === null
+              : // A product's name may have a number in it; a discount may not.
+                !/[%€$£]/.test(text) && checkedBannerText(text.replace(/\d+/g, " "), 120, grounding) !== null,
+        },
+        { page: deps.fetchPage ?? readers.page, image: deps.fetchImage ?? readers.image, store: deps.store },
+      ).catch(() => undefined)
+    : undefined;
+
+  const typed = normalHex(site.brandColor);
   const contents = bannerContents({
     settings,
-    brand: { name, color: normalHex(site.brandColor), logo },
+    brand: {
+      name,
+      // The customer's own colour first; its second one only beside the colour it was read with.
+      color: typed ?? look?.color ?? null,
+      second: typed || settings.custom.color ? null : (look?.second ?? null),
+      background: look?.dark ? look.background : null,
+      variant: bannerVariant(input.websiteId),
+      logo,
+    },
     language: input.language,
     // The website's address as added: its home page.
     homeUrl: site.url,
     words,
     ...(offerUrl ? { offerUrl } : {}),
+    ...(extras ? { extras } : {}),
   });
   const options = { siteHosts: scope.hosts };
   return {

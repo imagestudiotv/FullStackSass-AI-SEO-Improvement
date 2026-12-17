@@ -55,7 +55,11 @@ export function groundedBannerWords(written: BannerWords | null, guard: BannerGu
   const details = guard.toOfferPage ? words.details(name) : null;
   const inFull = quote && claimsNothing(quote) ? `${name}: ${quote}` : null;
 
+  const label = first([written?.label], BANNER_LIMITS.label);
+  const tagline = first([written?.tagline], BANNER_LIMITS.tagline);
   return {
+    ...(label ? { label } : {}),
+    ...(tagline ? { tagline } : {}),
     headerLine: first(
       [
         written?.headerLine,

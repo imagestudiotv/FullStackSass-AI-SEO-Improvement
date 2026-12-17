@@ -5592,6 +5592,32 @@ export const backlinkSiteProfiles = pgTable("backlink_site_profiles", {
 });
 
 /* ------------------------------------------------------------------------- */
+/* A website's own look (17 Dec 2026, article banners; migration 0127)        */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * What a website looks like, read from its own pages for the article banners:
+ * see lib/brand/site-look.ts (what is read) and site-look-store.ts (when).
+ * A table of its own, so websites.brand_color stays what the customer typed.
+ */
+export const websiteLooks = pgTable(
+  "website_looks",
+  {
+    websiteId: uuid("website_id")
+      .primaryKey()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    /** SiteLook, read with readSiteLook(); null until something was found. */
+    look: jsonb("look").$type<Record<string, unknown>>(),
+    /** "reading" | "found" | "nothing" | "failed". */
+    status: text("status").default("reading").notNull(),
+    /** When the last read started. */
+    readAt: timestamp("read_at").notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [check("website_looks_status_check", sql`${table.status} in ('reading', 'found', 'nothing', 'failed')`)],
+);
+
+/* ------------------------------------------------------------------------- */
 /* Spending page and limits per service (lib/spending)                        */
 /* ------------------------------------------------------------------------- */
 

@@ -29,6 +29,8 @@ import { bodyImageCount } from "@/lib/articles/article-shape";
 import { ResearchStatus } from "@/components/articles/research-status";
 import { researchMode } from "@/lib/articles/research-types";
 import { readBannerCustom } from "@/lib/articles/blocks/banner-html";
+import { storedSiteLook } from "@/lib/brand/site-look-store";
+import { SITE_COLOURS_COPY } from "@/lib/i18n/dec18-banners";
 import { graphicLogoUrl } from "@/lib/articles/blocks/context";
 import { ArticleSettingsForm } from "../article-settings-form";
 import { languageList } from "./settings-model";
@@ -112,6 +114,8 @@ export default async function WebsitePublishingPage({
   // The article banners (lib/articles/blocks/banner-html.ts): the customer's overrides, and the logo for the live preview (no request to the site).
   const bannerCustom = readBannerCustom(site.articleBanner);
   const bannerLogo = await graphicLogoUrl(site.id, site).catch(() => null);
+  // Its colours and so on, as read for its last article or with the button (lib/brand/site-look-store.ts): from the database only.
+  const siteLook = await storedSiteLook(site);
   // How long its articles are (lib/articles/article-length.ts).
   const onFree = await isFreePlanWebsite(site.id).catch(() => false);
   const lengthCopy = DEC18_SPENDING[locale];
@@ -249,6 +253,8 @@ export default async function WebsitePublishingPage({
             tWorkspace={t.app.workspace}
             fromSite={fromSite}
             fromSiteLabel={t.app.quality.fromSite}
+            siteLook={siteLook}
+            tColours={SITE_COLOURS_COPY[locale]}
             banner={{
               name: site.brandName?.trim() || site.domain.replace(/^www\./, ""),
               homeUrl: site.url,

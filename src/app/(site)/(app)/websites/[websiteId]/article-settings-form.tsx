@@ -21,7 +21,10 @@ import { cn } from "@/lib/utils";
 
 import type { BannerLogo } from "@/lib/articles/blocks/banner-html";
 
+import type { SiteLook } from "@/lib/brand/site-look";
+import type { SiteColoursCopy } from "@/lib/i18n/dec18-banners";
 import { BannerPreview } from "./publishing/banner-preview";
+import { SiteColours } from "./publishing/site-colours";
 import { BrandColourField } from "./publishing/brand-colour-field";
 import { ConfirmDefaultsBar } from "./publishing/confirm-defaults-bar";
 import { SaveModeTag, SectionIntro } from "./publishing/save-mode-tag";
@@ -79,9 +82,15 @@ export function ArticleSettingsForm({
   fromSite,
   fromSiteLabel,
   banner,
+  siteLook = null,
+  tColours,
   length,
 }: {
   websiteId: string;
+  /** What was read from the website for its banners: its colours and so on (lib/brand/site-look.ts); null before the first read. */
+  siteLook?: SiteLook | null;
+  /** The words of "Read colours from my website"; without them it is not shown. */
+  tColours?: SiteColoursCopy;
   /** How long its articles are: the range of the Free plan, or the standard of a paid one (lib/articles/article-length.ts), in words already. */
   length: { free: { range: string; hint: string; upgrade: string; href: string } | null; standard: string; standardHint: string };
   /** What the banners' live preview shows of the business: its name, home page, language and the logo the analysis found. */
@@ -115,6 +124,9 @@ export function ArticleSettingsForm({
   fromSiteLabel?: string;
 }) {
   const [values, setValues] = useState<ArticleSettingsValues>(() => toFormValues(initial));
+  /** The look the "Read colours" button found this visit; the stored one before that. */
+  const [lookRead, setLookRead] = useState<SiteLook | null>(null);
+  const look = lookRead ?? siteLook;
   /** The last values the server confirmed, as it stores them. */
   const [saved, setSaved] = useState<ArticleSettingsValues>(() => toFormValues(initial));
   const [saving, setSaving] = useState(false);
@@ -544,6 +556,7 @@ export function ArticleSettingsForm({
           t={t}
           tWorkspace={tWorkspace}
         />
+        {tColours ? <SiteColours websiteId={websiteId} look={look} chosen={values.brandColor.trim() !== ""} onRead={setLookRead} disabled={readOnly} t={tColours} /> : null}
 
         <div className="space-y-6 border-t pt-5">
           {/* Where pictures come from (client, 2026-10-20): made new, or the site's own photos. */}
@@ -817,7 +830,7 @@ export function ArticleSettingsForm({
 
         {banner ? (
           <div className="border-t pt-5">
-            <BannerPreview values={values} site={banner} t={t} />
+            <BannerPreview values={values} site={banner} websiteId={websiteId} look={look} t={t} />
           </div>
         ) : null}
       </WorkspaceSection>
