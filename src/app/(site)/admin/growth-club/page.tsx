@@ -16,6 +16,8 @@ import { PaySections } from "./pay-sections";
 import { AwardSection } from "./award-section";
 // The Network redesign: Business of the week.
 import { WeeklyPickSection } from "./weekly-section";
+// The posts shown first on the Community Feed.
+import { TopPostsSection } from "./top-posts-section";
 // Business Discovery: members' collections.
 import { CollectionsSection } from "./collections-section";
 
@@ -82,6 +84,7 @@ export default async function GrowthClubAdminPage() {
       <PaySections />
       <AwardSection />
       <WeeklyPickSection />
+      <TopPostsSection />
       <AdminSection title="Reported posts" description="Posts stay live when reported; remove one here (it can be restored).">
         {data.reportedPosts.length === 0 ? (
           <p className="text-sm text-muted-foreground">No reported posts.</p>
