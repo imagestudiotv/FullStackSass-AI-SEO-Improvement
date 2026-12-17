@@ -187,6 +187,11 @@ export function formatOutcome(
   return { held: true, problems: problems.length ? problems : ["The format check did not pass."] };
 }
 
+/** A short article cannot hold every example the ranking pages have: with word limits (lib/articles/article-length.ts) the least is asked for. */
+export function formatWithin(plan: FormatPlan, limited: boolean): FormatPlan {
+  return limited && plan.minItems !== null && plan.minItems > MIN_EXAMPLES ? { ...plan, minItems: MIN_EXAMPLES } : plan;
+}
+
 /** The hold's reason, as a warning the article's review panel shows (English, like the evidence checks' own). */
 export function formatHoldWarning(plan: FormatPlan, problems: string[]): string {
   return `The article does not deliver its format (${plan.format.replace("_", " ")}) after one automatic correction: ${problems.join(" ")} Review before publishing.`;

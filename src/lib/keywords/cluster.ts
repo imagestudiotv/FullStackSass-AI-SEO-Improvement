@@ -1,5 +1,6 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
+import { tokensOf, type OnUsage } from "@/lib/ai/tokens";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { titleLanguage } from "./title-language";
 import { OTHER_TOPIC } from "./topic-fit";
@@ -146,6 +147,7 @@ export async function clusterKeywords(
   business?: string | null,
   /** The safer article rules (lib/articles/article-guard.ts): topic names as natural phrases in this language. */
   naturalNames?: { language: string | null },
+  onUsage?: OnUsage,
 ): Promise<KeywordCluster[]> {
   if (!isAiConfigured()) {
     throw new Error("ANTHROPIC_API_KEY is not set");
@@ -215,6 +217,7 @@ export async function clusterKeywords(
       messages: [{ role: "user", content: business ? `${dataBlock("business_profile", business)}\n\nKeywords:\n${list}` : `Keywords:\n${list}` }],
     })
     .finalMessage();
+  onUsage?.(tokensOf(response));
 
   if (response.stop_reason === "refusal") {
     throw new Error("The model declined to cluster these keywords");

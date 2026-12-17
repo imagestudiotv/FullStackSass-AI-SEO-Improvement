@@ -110,10 +110,10 @@ export async function checkArticleEvidence(
     ...(research.excludedSellers ?? []).map((rival) => rival.name ?? rival.host),
   ].filter((name): name is string => Boolean(name) && !seller?.allowedCompetitors.includes(name!));
 
-  const route = articleTask("evidence_check", false, { qualityV2: brief.qualityV2, guarded: true });
+  const route = articleTask("evidence_check", false, { qualityV2: brief.qualityV2, guarded: true, lowerCost: brief.lowerCost });
   const response = await measuredRequest("evidence_check", () => anthropic.messages.create({
     model: route.model, max_tokens: route.maxTokens,
-    output_config: { format: zodOutputFormat(answerSchema) },
+    output_config: { ...(route.effort ? { effort: route.effort } : {}), format: zodOutputFormat(answerSchema) },
     system: `${SYSTEM}\nThe requested voice. ${voiceRule(voiceOf(brief))}`,
     messages: [{ role: "user", content:
       dataBlock("business_profile", JSON.stringify({

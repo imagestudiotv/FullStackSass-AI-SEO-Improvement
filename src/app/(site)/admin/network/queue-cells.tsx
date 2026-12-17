@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 
 import type { QueueArticle } from "@/lib/admin/network";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ import { AdminStatus } from "../_ui/status";
  * ellipsis) - beside it, it was cut to "SEO Writi..." (live test, 2026-12-15).
  * Desktop shows these in their own columns, unchanged.
  */
-export function QueueArticleCell({ article, review = false }: { article: QueueArticle; review?: boolean }) {
+export function QueueArticleCell({ article, review = false, cost }: { article: QueueArticle; review?: boolean; /** The Cost column's content, for phones. */ cost?: ReactNode }) {
   return (
     <>
       <Link
@@ -27,6 +28,7 @@ export function QueueArticleCell({ article, review = false }: { article: QueueAr
       </Link>
       <span className="block [overflow-wrap:anywhere] text-xs text-muted-foreground md:hidden">{article.domain}</span>
       <QueueArticleFacts article={article} className="md:hidden" />
+      {cost ? <span className="flex gap-x-1 text-xs text-muted-foreground md:hidden">Cost: {cost}</span> : null}
       {review ? (
         <ReviewPills article={article} className="mt-1.5 md:hidden" />
       ) : article.dueMarker ? (

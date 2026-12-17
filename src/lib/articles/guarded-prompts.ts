@@ -1,5 +1,6 @@
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { inferSiteType } from "@/lib/keywords/site-type";
+import { rangeInstruction } from "./article-length";
 import { NO_DASH_RULE } from "./dashes";
 import type { ArticleBrief } from "./generate";
 import type { VerifiedOffer, VoicePlan } from "./guard-types";
@@ -127,9 +128,10 @@ export function subjectInstruction(brief: Pick<ArticleBrief, "targetKeyword" | "
   ].filter(Boolean).join("\n");
 }
 
-export function lengthInstruction(brief: Pick<ArticleBrief, "targetWordCount">): string {
+export function lengthInstruction(brief: Pick<ArticleBrief, "targetWordCount" | "wordRange">): string {
+  if (brief.wordRange) return rangeInstruction(brief.wordRange);
   return brief.targetWordCount
-    ? `Length: aim for about ${brief.targetWordCount} words, as the customer set. Reach it with useful detail from the brief and its evidence, never with repetition or general filler.`
+    ? `Length: aim for about ${brief.targetWordCount} words. Reach it with useful detail from the brief and its evidence, never with repetition or general filler.`
     : "Length: as long as a complete, specific answer needs, and no longer. A narrow or local question may be 600-900 words; a broad one with enough supported material may reach 1,500 or more. Never pad to a length.";
 }
 

@@ -6,6 +6,7 @@ import { articleIndexing, articles, websites } from "@/lib/db/schema";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { hasIndexOverride, indexOverrides } from "@/lib/indexing/free-override";
 import { notify } from "@/lib/notifications/create";
+import { isServicePause } from "@/lib/spending/services";
 import { PRICING, track } from "@/lib/usage";
 
 import {
@@ -188,7 +189,8 @@ export async function submitQueued(now: Date = new Date()): Promise<SubmitOutcom
       .where(inArray(articleIndexing.id, batch.map((row) => row.id)));
     return { ...outcome, sent: batch.length, taskId };
   } catch (error) {
-    const reason = error instanceof SpeedyIndexError ? error.reason : "network";
+    // Paused at the limit of Admin > Spending: kept queued, like an empty balance.
+    const reason = isServicePause(error) ? "balance" : error instanceof SpeedyIndexError ? error.reason : "network";
     const message = error instanceof Error ? error.message.slice(0, 300) : "Could not send";
 
     if (reason === "balance") {
@@ -222,7 +224,8 @@ async function submitOne(row: { id: string; url: string; attempts: number }, now
       .where(eq(articleIndexing.id, row.id));
     return "sent";
   } catch (error) {
-    const reason = error instanceof SpeedyIndexError ? error.reason : "network";
+    // Paused at the limit of Admin > Spending: kept queued, like an empty balance.
+    const reason = isServicePause(error) ? "balance" : error instanceof SpeedyIndexError ? error.reason : "network";
     const message = error instanceof Error ? error.message.slice(0, 300) : "Could not send";
     if (reason === "balance") {
       await db.update(articleIndexing).set({ error: message, updatedAt: now }).where(eq(articleIndexing.id, row.id));

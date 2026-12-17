@@ -14,6 +14,7 @@ import {
 } from "@/lib/billing/entitlement-period";
 import { FREE_ARTICLES, TRIAL_DAYS } from "@/lib/plans/features";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
+import { noteSpend } from "@/lib/spending/limits";
 import {
   articles,
   freePlanAccounts,
@@ -40,6 +41,8 @@ export type UsageKind =
   | "image"
   | "seo_api"
   | "geo_query"
+  /** A picture of a web page (ScreenshotOne, lib/site-intel/screenshot.ts). */
+  | "screenshot"
   /** A metered social network API call (X video posts through bundle.social, lib/video/x-spend.ts). */
   | "social_api";
 
@@ -143,6 +146,7 @@ export function llmCostUsd(model: string, inputTokens: number, outputTokens: num
 
 /** Records one metered event against an organization. */
 export async function track(orgId: string, event: TrackInput): Promise<void> {
+  noteSpend(event.provider, event.kind, event.costUsd);
   await db.insert(usageEvents).values({
     organizationId: orgId,
     websiteId: event.websiteId ?? null,
@@ -162,7 +166,8 @@ export async function track(orgId: string, event: TrackInput): Promise<void> {
  * usage_events rows belong to an organization, and a guest has none, so the
  * call is recorded on the spend reservations that admitted it instead:
  * spend_reservations.metadata.usage, next to the row's `operation`. Summing
- * those for one operation gives the tool's real token use and cost. Never
+ * those for one operation gives the tool's real token use and cost. Admin >
+ * Spending reads the same call from recordToolUse (lib/tools/tool-tracking.ts). Never
  * throws: the visitor's posts are not lost because a ledger write failed.
  */
 export async function trackGuestUsage(

@@ -5,6 +5,8 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { anthropic, MODELS } from "@/lib/ai/client";
 import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import type { Locale } from "@/lib/i18n/config";
+import { trackPlatform } from "@/lib/spending/record";
+import { llmCostUsd } from "@/lib/usage";
 
 import { readTranslation, type TranslatableFields, type TranslatedPost } from "./translate-read";
 
@@ -91,6 +93,11 @@ export async function translateBlogPost(post: TranslatableFields, from: Locale, 
     })
     .finalMessage();
 
+  await trackPlatform({
+    kind: "llm", provider: "anthropic", model: MODELS.GENERATION, purpose: "blog_translation",
+    quantity: (message.usage?.input_tokens ?? 0) + (message.usage?.output_tokens ?? 0),
+    costUsd: message.usage ? llmCostUsd(MODELS.GENERATION, message.usage.input_tokens, message.usage.output_tokens) : null,
+  });
   if (message.stop_reason === "max_tokens") throw new Error("The post is too long to translate in one go");
   if (message.stop_reason === "refusal") throw new Error("The AI declined to translate this post");
   const text = message.content
