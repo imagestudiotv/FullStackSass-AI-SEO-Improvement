@@ -173,6 +173,7 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "network.replacement_dismissed": { label: "Partner link replacement dismissed", icon: Network },
 
   "platform.control_changed": { label: "Platform control changed", icon: Gauge },
+  "spending.limit_changed": { label: "Spending limit changed", icon: Coins },
   "publication.dispatch_resolved": { label: "Delivery resolved", icon: Gauge },
   "authority.collection_requested": { label: "Domain Authority refresh requested", icon: Gauge },
   "valuation.policy_published": { label: "Valuation policy published", icon: Gauge },
@@ -318,6 +319,8 @@ export function targetLink(row: Pick<AuditRow, "action" | "targetType" | "target
       return id ? { href: `/admin/partners/payouts/${id}`, destination: "the partner payout" } : { href: "/admin/partners/payouts", destination: "partner payouts" };
     case "partner_program":
       return { href: "/admin/partners", destination: "the affiliate program" };
+    case "service_spend_limit":
+      return { href: "/admin/spending#services", destination: "spending" };
     default:
       return null;
   }

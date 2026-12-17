@@ -5,9 +5,11 @@ import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
 import { getAdminArticle } from "@/lib/admin/actions";
+import { oneArticleCost, websiteSetupCost } from "@/lib/admin/article-costs";
 import { partnerLinkUrls } from "@/lib/backlinks/partner-links";
 import { formatDate, formatNumber } from "@/lib/i18n/format";
 
+import { ArticleCostBox } from "../../_ui/article-cost";
 import { AdminPage, AdminPageHeader, AdminSection } from "../../_ui/page";
 import { AdminStatus } from "../../_ui/status";
 import { ArticleStatus } from "../article-status";
@@ -40,7 +42,11 @@ export default async function AdminArticlePage({
     notFound();
   }
 
-  const partnerLinks = await partnerLinkUrls(article.id);
+  const [partnerLinks, cost, setup] = await Promise.all([
+    partnerLinkUrls(article.id),
+    oneArticleCost({ id: article.id, status: article.status, hasText: article.wordCount !== null }),
+    websiteSetupCost(article.websiteId),
+  ]);
 
   return (
     <AdminPage>
@@ -127,6 +133,7 @@ export default async function AdminArticlePage({
               </Fact>
             </dl>
           </AdminSection>
+          <ArticleCostBox cost={cost} setup={setup} />
           <FormatCheckSection record={article.formatCheck} />
         </div>
       </div>

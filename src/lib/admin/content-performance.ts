@@ -22,6 +22,7 @@ export const CONTENT_TASKS = {
   format_correction: "Article format correction",
   visual_blocks: "Article graphic and cards",
   banner_text: "Article banners' words",
+  length_correction: "Article length correction",
 } satisfies Record<ArticleTask, string>;
 
 export type ContentTaskUsage = {
