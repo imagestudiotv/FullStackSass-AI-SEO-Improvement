@@ -239,7 +239,8 @@ export function HeroForm({
     suggestion && lookup ? { target: lookup, card: suggestion } : null,
     brands && brands.query === query ? brands.matches : [],
   );
-  const showSuggestion = isWebsite && suggestOpen && rows.length > 0;
+  // Never with a message: the list hangs over the line the message is on (typing again clears it and brings the list back).
+  const showSuggestion = isWebsite && suggestOpen && !error && rows.length > 0;
   const active = showSuggestion && highlighted >= 0 && highlighted < rows.length ? highlighted : -1;
 
   // The full example until the typing starts: what the server renders, and
@@ -256,8 +257,16 @@ export function HeroForm({
     input.current?.focus();
   }
 
+  /** The typed address or a row of the list, which names social networks as companies too ("TikTok"). */
   function startPlan(domain: string) {
     setSuggestOpen(false);
+    // Said here, not at the plan's checkout, where adding the website would refuse it (lib/websites/url.ts).
+    if (isNotOwnWebsite(domain)) {
+      setError(strings.socialWebsite);
+      input.current?.focus();
+      return;
+    }
+    setError(null);
     startTransition(() => router.push(`${planPath}?domain=${encodeURIComponent(domain)}`));
   }
 
@@ -269,7 +278,6 @@ export function HeroForm({
       setHighlighted(active < 0 ? (step > 0 ? 0 : rows.length - 1) : (active + step + rows.length) % rows.length);
     } else if (event.key === "Enter" && active >= 0) {
       event.preventDefault();
-      setError(null);
       startPlan(rows[active].target);
     } else if (event.key === "Escape") {
       setSuggestOpen(false);
@@ -289,7 +297,6 @@ export function HeroForm({
       // A name, not an address ("imagestudio"): the first company of that name, as on explee.com.
       const firstBrand = rows.find((row) => row.brand);
       if (!domain && firstBrand) {
-        setError(null);
         startPlan(firstBrand.target);
         return;
       }
@@ -298,13 +305,6 @@ export function HeroForm({
         input.current?.focus();
         return;
       }
-      // Said here, not at the plan's checkout, where adding the website would refuse it (lib/websites/url.ts).
-      if (isNotOwnWebsite(domain)) {
-        setError(strings.socialWebsite);
-        input.current?.focus();
-        return;
-      }
-      setError(null);
       startPlan(domain);
       return;
     }
