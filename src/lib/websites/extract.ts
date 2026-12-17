@@ -1,5 +1,6 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
+import { tokensOf, type OnUsage } from "@/lib/ai/tokens";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import type { PageSnapshot } from "@/lib/websites/crawl";
 import { normalizeLanguage } from "@/lib/websites/languages";
@@ -160,6 +161,7 @@ export function cleanDomain(value: string): string | null {
 
 export async function extractProfile(
   snapshot: PageSnapshot,
+  onUsage?: OnUsage,
 ): Promise<ExtractedProfile> {
   // Before a key exists this is the expected path, not an outage.
   if (!isAiConfigured()) {
@@ -173,6 +175,7 @@ export async function extractProfile(
     output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: buildPrompt(snapshot) }],
   });
+  onUsage?.(tokensOf(response));
 
   // A safety refusal is not an error to retry; treat it as "nothing extracted".
   if (response.stop_reason === "refusal") {

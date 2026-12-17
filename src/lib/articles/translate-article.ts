@@ -193,7 +193,8 @@ export async function translateArticle(article: ArticleToTranslate): Promise<Tra
   let repaired = false;
 
   const ask = async (options: Parameters<typeof askClaude>[0]) => {
-    const answer = await askClaude(options).catch((error: unknown) => {
+    // Recorded on the customer by lib/articles/translations.ts, not as RepGet's own blog.
+    const answer = await askClaude({ ...options, ownBlog: false }).catch((error: unknown) => {
       // Answered and paid for, though it could not be used.
       if (error instanceof SpentError) usages.push(error.usage);
       throw error;

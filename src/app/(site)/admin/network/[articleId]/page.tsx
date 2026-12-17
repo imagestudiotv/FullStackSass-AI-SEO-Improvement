@@ -1,12 +1,14 @@
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 
+import { oneArticleCost, websiteSetupCost } from "@/lib/admin/article-costs";
 import { getReviewArticle } from "@/lib/admin/network";
 import { readResearch } from "@/lib/articles/research-types";
 import { reviewHash } from "@/lib/articles/review";
 import { openReplacement } from "@/lib/backlinks/v2/replacements";
 import { db } from "@/lib/db";
 import { articles } from "@/lib/db/schema";
+import { ArticleCostBox } from "../../_ui/article-cost";
 import { ResearchNotes } from "./research-notes";
 import { ReviewWorkspace } from "./review-workspace";
 
@@ -28,9 +30,14 @@ export default async function AdminNetworkArticlePage({ params, searchParams }: 
   // Opened from Backlink matching v2's replacement queue (?replaces=<the removed placement>); getReviewArticle required an administrator.
   const { replaces } = await searchParams;
   const replacing = review.matching && typeof replaces === "string" && UUID.test(replaces) ? await openReplacement(replaces) : null;
+  const [cost, setup] = await Promise.all([
+    oneArticleCost({ id: review.article.id, status: "ready", hasText: true }),
+    websiteSetupCost(review.article.websiteId),
+  ]);
   return (
     <>
       <ReviewWorkspace review={review} replacing={replacing} />
+      <ArticleCostBox className="mx-auto mt-6 w-full max-w-6xl" cost={cost} setup={setup} />
       <ResearchCheck articleId={articleId} />
     </>
   );

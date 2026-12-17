@@ -9,6 +9,8 @@ import { paidCall, releaseUnspent, reserveAll, type QuotaRule } from "@/lib/bill
 import type { CustomerStory } from "@/lib/blog/engagement";
 import { LANGUAGE_NAMES_EN } from "@/lib/blog/locale";
 import type { Locale } from "@/lib/i18n/config";
+import { trackPlatform } from "@/lib/spending/record";
+import { llmCostUsd } from "@/lib/usage";
 
 import { DISCOVER_COMMENT, hasLink, type DiscoverStyle } from "./discover-rules";
 
@@ -126,6 +128,13 @@ export async function draftDiscoverComment(
         messages: [{ role: "user", content: "Write the comment." }],
       }),
     );
+    if (response.usage) {
+      const { input_tokens: inputTokens, output_tokens: outputTokens } = response.usage;
+      await trackPlatform({
+        kind: "llm", provider: "anthropic", model: MODEL, purpose: "discover_post_comment", quantity: inputTokens + outputTokens,
+        costUsd: llmCostUsd(MODEL, inputTokens, outputTokens), metadata: { inputTokens, outputTokens },
+      });
+    }
     draft = cleanDraft(
       response.content
         .filter((block): block is Anthropic.TextBlock => block.type === "text")

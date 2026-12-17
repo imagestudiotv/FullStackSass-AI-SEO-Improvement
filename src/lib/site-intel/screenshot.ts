@@ -1,5 +1,7 @@
 import { createHmac } from "node:crypto";
 
+import { noteRefusal, requireService } from "@/lib/spending/limits";
+
 import { unseal } from "./seal";
 
 /**
@@ -168,6 +170,7 @@ export function screenshotOneProvider(env: Env = process.env, fetchImpl: typeof 
       const keys = screenshotKeys(env);
       if (!keys) return { ok: false, reason: "unavailable" };
       try {
+        await requireService("screenshotone");
         const timeout = (request.timeoutSeconds ?? DEFAULT_TIMEOUT_SECONDS) + 15;
         const signal = AbortSignal.timeout(timeout * 1000);
         const signed = buildScreenshotOneUrl(request, keys);
@@ -182,6 +185,7 @@ export function screenshotOneProvider(env: Env = process.env, fetchImpl: typeof 
               });
         if (!response.ok) {
           const detail = (await response.text().catch(() => "")).slice(0, 300);
+          await noteRefusal("screenshotone", response.status, detail);
           return { ok: false, reason: "failed", error: `ScreenshotOne ${response.status}${detail ? `: ${detail}` : ""}` };
         }
         const contentType = response.headers.get("content-type")?.split(";")[0].trim() || "image/jpeg";

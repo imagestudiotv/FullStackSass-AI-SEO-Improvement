@@ -1,5 +1,6 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
+import { tokensOf, type OnUsage } from "@/lib/ai/tokens";
 import { cleanDashes, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
 import { articlesOnDay, DAY_MS } from "@/lib/keywords/cadence";
 import type { KeywordCluster } from "@/lib/keywords/cluster";
@@ -522,6 +523,7 @@ export async function planCalendar(
     professional?: Set<string>;
     /** The safer article rules (lib/articles/article-guard.ts): a bare search term is never a title, and a made-up one is checked too (finalTitles). */
     guarded?: boolean;
+    onUsage?: OnUsage;
   } = {},
 ): Promise<PlannedArticle[]> {
   if (!isAiConfigured()) {
@@ -632,6 +634,7 @@ export async function planCalendar(
       ],
     })
     .finalMessage();
+  schedule.onUsage?.(tokensOf(response));
 
   if (response.stop_reason === "refusal") {
     throw new Error("The model declined to plan this calendar");

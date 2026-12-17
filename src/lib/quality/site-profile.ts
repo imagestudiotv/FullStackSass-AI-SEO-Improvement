@@ -49,7 +49,11 @@ export type SiteProfile = {
 
 /** The answer was unusable (a refusal, no JSON): the analysis falls back to today's homepage extraction. */
 export class SiteProfileUnusable extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** What the unusable answer used: it was paid for. */
+    readonly usage: { inputTokens: number; outputTokens: number; model: string } | null = null,
+  ) {
     super(message);
     this.name = "SiteProfileUnusable";
   }
@@ -267,15 +271,16 @@ export async function extractSiteProfile(pages: SitePage[], env: Record<string, 
   });
 
   const usage = { inputTokens: response.usage?.input_tokens ?? 0, outputTokens: response.usage?.output_tokens ?? 0 };
-  if (response.stop_reason === "refusal") throw new SiteProfileUnusable("The model declined to read this site");
-  if (response.stop_reason === "max_tokens") throw new SiteProfileUnusable("The profile was cut off");
+  const paid = { ...usage, model: response.model || model };
+  if (response.stop_reason === "refusal") throw new SiteProfileUnusable("The model declined to read this site", paid);
+  if (response.stop_reason === "max_tokens") throw new SiteProfileUnusable("The profile was cut off", paid);
   const block = response.content.find((item): item is Anthropic.Beta.BetaTextBlock => item.type === "text");
-  if (!block) throw new SiteProfileUnusable("No profile returned");
+  if (!block) throw new SiteProfileUnusable("No profile returned", paid);
   let parsed: Record<string, unknown>;
   try {
     parsed = JSON.parse(block.text) as Record<string, unknown>;
   } catch {
-    throw new SiteProfileUnusable("The profile was not valid JSON");
+    throw new SiteProfileUnusable("The profile was not valid JSON", paid);
   }
   return { ...parseSiteProfile(parsed, pages), model: response.model || model, usage };
 }

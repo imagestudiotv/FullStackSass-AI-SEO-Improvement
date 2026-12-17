@@ -1,9 +1,10 @@
 import type Anthropic from "@anthropic-ai/sdk";
+import { isServicePause } from "@/lib/spending/services";
 import { MODELS } from "./client";
 import { QUICK_EFFORT, THINKING_ROOM } from "./thinking";
 
 export type ArticleTask = "research_plan" | "source_selection" | "research" | "outline" | "body" | "evidence_check" | "evidence_correction" | "image_scene" | "body_scenes"
-  | "format_classify" | "format_check" | "format_correction" | "visual_blocks" | "banner_text";
+  | "format_classify" | "format_check" | "format_correction" | "visual_blocks" | "banner_text" | "length_correction";
 export type AiMeasurement = {
   task: ArticleTask;
   model: string;
@@ -37,6 +38,15 @@ export const QUALITY_WRITER_MODEL = "claude-opus-5-5";
 const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_scene", "body_scenes", "format_classify", "format_check", "visual_blocks", "banner_text"]);
 
 /**
+ * "Lower-cost articles" (lib/articles/lower-cost.ts): these steps run on this
+ * model; the outline, the body and every correction stay on the writer's own.
+ * Sonnet thinks at "high" unless told otherwise, Opus at "medium", so the
+ * effort is named.
+ */
+export const LOWER_COST_MODEL = "claude-sonnet-5-5";
+export const LOWER_COST_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "source_selection", "research", "evidence_check", "format_classify", "format_check"]);
+
+/**
  * Article experiments never change keyword research, GEO, or the marketing blog.
  *
  * Every step on Claude Opus 5.5 (owner decision 2026-12-01; the reasoning and
@@ -49,8 +59,10 @@ const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_s
  *
  * `options.guarded`: the safer writer's prompts (lib/articles/article-guard.ts).
  * Same models and limits; its measurements are told apart by the prompt version.
+ *
+ * `options.lowerCost`: the website is on "Lower-cost articles" (LOWER_COST_TASKS).
  */
-export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean; guarded?: boolean } = {}) {
+export function articleTask(task: ArticleTask, researched = false, options: { qualityV2?: boolean; guarded?: boolean; lowerCost?: boolean } = {}) {
   void researched;
   const writer = options.qualityV2 === true ? QUALITY_WRITER_MODEL : MODELS.GENERATION;
   const defaults = {
@@ -75,21 +87,24 @@ export function articleTask(task: ArticleTask, researched = false, options: { qu
     visual_blocks: MODELS.EXTRACTION,
     // The header and footer banners' words (lib/articles/blocks/banner-text.ts): four short lines.
     banner_text: MODELS.EXTRACTION,
+    // One edit that brings a Free article inside its word limits (lib/articles/length-correction.ts): the writer's own model.
+    length_correction: writer,
   };
   const quick = QUICK_TASKS.has(task);
-  const answerTokens = task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" ? 16000 : 4000;
+  const cheaper = options.lowerCost === true && LOWER_COST_TASKS.has(task);
+  const answerTokens = task === "research_plan" || task === "format_classify" ? 1000 : task === "outline" || task === "body" || task === "evidence_correction" || task === "evidence_check" || task === "format_correction" || task === "length_correction" ? 16000 : 4000;
   return {
-    model: process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim() || defaults[task],
+    model: process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim() || (cheaper ? LOWER_COST_MODEL : defaults[task]),
     maxTokens: answerTokens + (quick ? THINKING_ROOM : 0),
-    /** QUICK_EFFORT for the short steps; otherwise the model's default. Sent as output_config.effort. */
-    effort: quick ? QUICK_EFFORT : undefined,
+    /** QUICK_EFFORT for the short steps; otherwise the model's default, named on lower cost. Sent as output_config.effort. */
+    effort: quick ? QUICK_EFFORT : cheaper ? ("medium" as const) : undefined,
     promptVersion: `article-${task}-${task === "body" ? "v10" : task === "evidence_check" || task === "outline" ? "v9" : task === "evidence_correction" ? "v7" : task === "research" || task === "research_plan" ? "v4" : task === "source_selection" ? "v2" : "v1"}${options.guarded ? "-safe1" : ""}`,
   };
 }
 
 export function articleModelExperiment(): boolean {
   return (["research_plan", "source_selection", "research", "outline", "body", "evidence_check", "evidence_correction", "image_scene", "body_scenes",
-    "format_classify", "format_check", "format_correction", "visual_blocks", "banner_text"] as const)
+    "format_classify", "format_check", "format_correction", "visual_blocks", "banner_text", "length_correction"] as const)
     .some(task => Boolean(process.env[`ARTICLE_MODEL_${task.toUpperCase()}`]?.trim()));
 }
 
@@ -138,6 +153,8 @@ export async function measuredRequest(
   let response: Anthropic.Message;
   try { response = await call(); }
   catch (error) {
+    // Refused by a limit (lib/spending): nothing was sent, so there is no cost to call unknown.
+    if (isServicePause(error)) throw error;
     await measure?.({
       task, model: requestedModel, promptVersion: articleTask(task).promptVersion,
       durationMs: Date.now() - startedAt, inputTokens: 0, outputTokens: 0,

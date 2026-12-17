@@ -2,6 +2,7 @@ import { load } from "cheerio";
 import { anthropic } from "@/lib/ai/client";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { keepRangeRule } from "./article-length";
 import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, MAX_PROMPT_OFFERS, withoutBasisLabels } from "./guarded-prompts";
@@ -45,7 +46,7 @@ function guardedRequest(html: string, brief: ArticleBrief, research: ResearchBri
   return {
     system: `${GUARDED_CORRECTION}
 ${guardedEditRules(brief)}
-${[own?.rule, NO_DASH_RULE, dashRuleFor(brief.language)].filter(Boolean).join("\n")}
+${[own?.rule, NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange)].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")} ${dataRule("site_data")}`,
     content: dataBlock("business_profile", JSON.stringify({
       title: brief.title, searchedFor: brief.targetKeyword, intent: brief.intent, language: brief.language, business: brief.brandName,
@@ -88,7 +89,7 @@ The evidence cards are selected excerpts. Never replace an unsupported detail wi
 Keep company-wide figures company-wide. A business's style, tenure or differentiator is not proof of outcomes or of competitors' limitations. Omit unnecessary promotional claims.
 Keep each source attribution next to its supported statement, naming the source in plain text (its supplied name or publisher). Never add a link to a source or to any other website, and unwrap any source link into its plain words; keep every other link already in the draft (such as a required partner link) exactly as it is. A source discussing several apps and separately discussing a technique does not prove each app supports that technique. A video tutorial does not establish a required photo workflow.
 Paraphrase in original words; avoid long direct quotations. Retain only allowed article HTML (<h2>, <h3>, <p>, lists, emphasis, links and tables), no Markdown, scripts or wrapper.
-${[NO_DASH_RULE, dashRuleFor(brief.language)].filter(Boolean).join("\n")}
+${[NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange)].filter(Boolean).join("\n")}
 ${brief.siteFacts?.length ? `${SITE_FACTS_CORRECTION}\n` : ""}${dataRule("business_profile")} ${dataRule("website_page")}`,
     messages: [{ role: "user", content: guarded?.content ??
       dataBlock("business_profile", JSON.stringify({

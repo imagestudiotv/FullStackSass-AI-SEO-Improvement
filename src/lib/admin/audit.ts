@@ -137,6 +137,8 @@ export type AdminAction =
   | "success_story.update_deleted"
   /* Operations (lib/admin/operations.ts). */
   | "platform.control_changed"
+  /* The most a service may cost a day and a month (lib/admin/spending.ts). */
+  | "spending.limit_changed"
   | "publication.dispatch_resolved"
   | "authority.collection_requested"
   | "valuation.policy_published"

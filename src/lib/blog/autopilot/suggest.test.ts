@@ -98,7 +98,7 @@ describe("suggesting topics", () => {
     expect(result.added).toEqual(["Choosing Google Business Profile categories", "What a meta description is for"]);
     expect(result.costUsd).toBeGreaterThan(0);
 
-    expect(search.ideas).toHaveBeenCalledWith(expect.arrayContaining(["local seo", "google search console", "llms.txt"]), "United States", "English", 500);
+    expect(search.ideas).toHaveBeenCalledWith(expect.arrayContaining(["local seo", "google search console", "llms.txt"]), "United States", "English", 500, expect.any(Function));
     const request = (ai.stream.mock.calls[0][0] as { messages: { content: string }[] }).messages[0].content;
     // What the blog covers is shown, and its phrases are not offered again.
     expect(request).toContain('Local SEO for Small Businesses (targets "local seo for small businesses")');

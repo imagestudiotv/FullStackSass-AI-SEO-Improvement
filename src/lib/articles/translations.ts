@@ -20,6 +20,8 @@ import { articles, articleTranslationAttempts, articleVersions, brandVoice, spen
 import type { Executor } from "@/lib/db/types";
 import { recordPipelineEvent } from "@/lib/pipeline-events";
 import { ArticleInFlightError, lockForEdit } from "@/lib/publishing/dispatch";
+import { servicePause } from "@/lib/spending/limits";
+import { isServicePause } from "@/lib/spending/services";
 import { articleAllowanceKey, track } from "@/lib/usage";
 import { normalizeLanguage } from "@/lib/websites/languages";
 
@@ -211,7 +213,7 @@ async function recordCost(due: TranslationDue, usage: TranslationUsage, extra: R
     model: MODELS.ARTICLE_TRANSLATION,
     quantity: usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
     costUsd: usage.costUsd,
-    metadata: { purpose: "article_translation", originalId: due.articleId, language: due.language, ...usage, ...extra },
+    metadata: { purpose: "article_translation", articleId: due.articleId, originalId: due.articleId, language: due.language, ...usage, ...extra },
   });
 }
 
@@ -301,6 +303,8 @@ export async function translateLiveArticle(due: TranslationDue): Promise<Transla
       .where(and(eq(articles.translationOf, due.articleId), eq(articles.languageCode, due.language)))
       .limit(1);
   if ((await existing(db)).length > 0) return { status: "skipped", reason: "already translated" };
+  // A paused service takes no try: the next run, 20 minutes later, looks again.
+  if (await servicePause("anthropic")) return { status: "skipped", reason: "the writing service is paused" };
 
   /*
     The try counts before anything is spent: a job that dies mid-call still
@@ -361,6 +365,12 @@ export async function translateLiveArticle(due: TranslationDue): Promise<Transla
     translated = await askForTranslation(site, permitted, to, mayRepair);
   } catch (error) {
     const message = error instanceof Error ? error.message : "The translation failed.";
+    if (isServicePause(error)) {
+      // Paused in between: what was spent is recorded, and the try comes back.
+      if (error instanceof TranslationError && error.usage.costUsd > 0) await record(error.usage, { outcome: "paused" });
+      await db.update(articleTranslationAttempts).set({ attempts: tried.attempts - 1, lastError: message.slice(0, 500) }).where(ofThis);
+      return { status: "skipped", reason: "the writing service is paused" };
+    }
     return error instanceof TranslationError ? failed(message, error.usage, "failed", [], error.repaired) : failed(message, null, "failed");
   }
 
@@ -553,6 +563,8 @@ export async function replaceOutdatedTranslation(item: OutdatedTranslation): Pro
     await event("outdated_for_team");
     return { status: "held", translationId: item.translationId, error: reason, costUsd: 0 };
   }
+
+  if (await servicePause("anthropic")) return { status: "skipped", reason: "the writing service is paused" };
 
   // Counted, and taken by one run only, before anything is spent.
   const started = new Date();

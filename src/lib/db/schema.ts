@@ -536,6 +536,11 @@ export const usageEvents = pgTable(
       table.organizationId,
       table.createdAt,
     ),
+    /* A day's or a month's totals over every customer, and one article's cost (lib/spending). */
+    index("usage_events_created_idx").on(table.createdAt),
+    index("usage_events_article_idx")
+      .on(sql`(${table.metadata} ->> 'articleId')`)
+      .where(sql`${table.metadata} ->> 'articleId' is not null`),
   ],
 );
 
@@ -5610,4 +5615,56 @@ export const websiteLooks = pgTable(
     updatedAt: timestamp("updated_at").defaultNow().notNull(),
   },
   (table) => [check("website_looks_status_check", sql`${table.status} in ('reading', 'found', 'nothing', 'failed')`)],
+);
+
+/* ------------------------------------------------------------------------- */
+/* Spending page and limits per service (lib/spending)                        */
+/* ------------------------------------------------------------------------- */
+
+/** The most a service may cost per UTC day and month, in USD. Null, or no row: no limit. */
+export const serviceSpendLimits = pgTable("service_spend_limits", {
+  service: text("service").primaryKey(),
+  dailyUsd: numeric("daily_usd", { precision: 10, scale: 2 }),
+  monthlyUsd: numeric("monthly_usd", { precision: 10, scale: 2 }),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+/** What the team was told about a service's spending: once per service, kind and period. */
+export const serviceSpendNotices = pgTable(
+  "service_spend_notices",
+  {
+    id: pk(),
+    service: text("service").notNull(),
+    /** warning (80%) | reached (100%) | provider_limit (the service's own account limit) */
+    kind: text("kind").notNull(),
+    /** The UTC day "2026-12-18" or month "2026-12". */
+    period: text("period").notNull(),
+    spentUsd: numeric("spent_usd", { precision: 12, scale: 4 }),
+    limitUsd: numeric("limit_usd", { precision: 10, scale: 2 }),
+    detail: text("detail"),
+    /** Since when a server has been sending the email; a claim left unsent is taken over. */
+    claimedAt: timestamp("claimed_at").defaultNow().notNull(),
+    emailedAt: timestamp("emailed_at"),
+    lastSeenAt: timestamp("last_seen_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("service_spend_notices_once_uidx").on(table.service, table.kind, table.period)],
+);
+
+/** Costs with no customer behind them: RepGet's blog, the free tools, visitors' chats. */
+export const platformUsageEvents = pgTable(
+  "platform_usage_events",
+  {
+    id: pk(),
+    kind: text("kind").notNull(),
+    provider: text("provider").notNull(),
+    model: text("model"),
+    purpose: text("purpose").notNull(),
+    quantity: integer("quantity").default(1).notNull(),
+    costUsd: numeric("cost_usd", { precision: 10, scale: 6 }),
+    metadata: jsonb("metadata"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("platform_usage_events_created_idx").on(table.createdAt)],
 );

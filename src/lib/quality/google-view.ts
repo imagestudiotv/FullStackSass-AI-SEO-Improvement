@@ -1,4 +1,5 @@
 import { answerCostUsd } from "@/lib/geo/assistants";
+import { noteRefusal, servicePause } from "@/lib/spending/limits";
 
 /**
  * Google's view of the business (quality v2, REPORT.md Step 1.3): Gemini
@@ -134,13 +135,18 @@ export function parseGoogleView(raw: Record<string, unknown>, domain: string): P
   return { listing: hasListing ? listing : null, city, competitors };
 }
 
+/** What one answer cost, usable or not. */
+export type GoogleViewCost = Pick<GoogleView, "model" | "searches" | "usage" | "costUsd">;
+
 /** Google's view of the business, or null (no key, a failed call, no search, nothing usable). Never throws. */
-export async function googleView(input: GoogleViewInput, options: { fetch?: typeof fetch; env?: Env } = {}): Promise<GoogleView | null> {
+export async function googleView(input: GoogleViewInput, options: { fetch?: typeof fetch; env?: Env; onAnswer?: (cost: GoogleViewCost) => void } = {}): Promise<GoogleView | null> {
   const env = options.env ?? process.env;
   const key = env.GOOGLE_AI_API_KEY?.trim();
   if (!key) return null;
   const http = options.fetch ?? fetch;
   const model = googleViewModel(env);
+  // At its limit (Admin > Spending): the website is read without Google's view, as without the key.
+  if (await servicePause("google")) return null;
   try {
     const response = await http(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
       method: "POST",
@@ -151,30 +157,35 @@ export async function googleView(input: GoogleViewInput, options: { fetch?: type
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
-    if (!response.ok) return null;
+    if (!response.ok) {
+      await noteRefusal("google", response.status, await response.text().catch(() => ""));
+      return null;
+    }
     const body = (await response.json()) as GeminiResponse;
     const candidate = body.candidates?.[0];
     const grounding = candidate?.groundingMetadata;
     const searches = grounding?.webSearchQueries?.length ?? 0;
-    // No search, no Google's view: an ungrounded answer is the model's memory.
-    if (searches === 0) return null;
-    const text = (candidate?.content?.parts ?? []).filter((part) => !part.thought).map((part) => part.text ?? "").join("").trim();
-    const raw = firstJsonObject(text);
-    const parsed = raw ? parseGoogleView(raw, input.domain) : null;
-    if (!parsed) return null;
     const u = body.usageMetadata ?? {};
     const usage = {
       inputTokens: (u.promptTokenCount ?? 0) + (u.toolUsePromptTokenCount ?? 0),
       outputTokens: (u.candidatesTokenCount ?? 0) + (u.thoughtsTokenCount ?? 0),
     };
     const answeredBy = body.modelVersion || model;
+    const costUsd = answerCostUsd({ engine: "gemini", model: answeredBy, searches, usage });
+    options.onAnswer?.({ model: answeredBy, searches, usage, costUsd });
+    // No search, no Google's view: an ungrounded answer is the model's memory.
+    if (searches === 0) return null;
+    const text = (candidate?.content?.parts ?? []).filter((part) => !part.thought).map((part) => part.text ?? "").join("").trim();
+    const raw = firstJsonObject(text);
+    const parsed = raw ? parseGoogleView(raw, input.domain) : null;
+    if (!parsed) return null;
     return {
       ...parsed,
       model: answeredBy,
       searches,
       sources: [...new Set((grounding?.groundingChunks ?? []).map((c) => c.web?.uri ?? "").filter((u) => u.startsWith("http")))].slice(0, 20),
       usage,
-      costUsd: answerCostUsd({ engine: "gemini", model: answeredBy, searches, usage }),
+      costUsd,
     };
   } catch {
     return null;

@@ -7,6 +7,8 @@ import { paidCall, releaseUnspent, reserve } from "@/lib/billing/spend-quota";
 import { db } from "@/lib/db";
 import { domainMetrics } from "@/lib/db/schema";
 import { bulkDomainRanks, DataForSeoError, isDataForSeoConfigured } from "@/lib/providers/dataforseo";
+import { servicePause } from "@/lib/spending/limits";
+import { trackPlatform } from "@/lib/spending/record";
 
 /**
  * Background collection of the authority metric (lib/authority/metric.ts).
@@ -153,6 +155,8 @@ export async function collectDueAuthority(now: Date = new Date()): Promise<Colle
     .orderBy(sql`${domainMetrics.observedAt} asc nulls first`, asc(domainMetrics.nextAttemptAt))
     .limit(MAX_DOMAINS_PER_RUN);
   if (due.length === 0) return { status: "nothing_due" };
+  // DataForSEO is at its limit (Admin > Spending): no domain's attempt is used up.
+  if (await servicePause("dataforseo", now)) return { status: "quota_reached" };
 
   const reservation = await reserve(
     { key: "authority:dataforseo", limit: daily.limit, window: { seconds: 24 * 60 * 60 } },
@@ -163,7 +167,8 @@ export async function collectDueAuthority(now: Date = new Date()): Promise<Colle
 
   const ids = due.map((row) => row.id);
   try {
-    const ranks = await paidCall([reservation], () => bulkDomainRanks(due.map((row) => row.domain)));
+    const ranks = await paidCall([reservation], () => bulkDomainRanks(due.map((row) => row.domain), (costUsd) =>
+      trackPlatform({ kind: "seo_api", provider: "dataforseo", purpose: "domain_authority", quantity: due.length, costUsd })));
     let withValue = 0;
     for (const row of due) {
       const rank = ranks.get(row.domain) ?? null;
