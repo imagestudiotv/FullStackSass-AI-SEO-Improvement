@@ -46,7 +46,7 @@ describe("every layout", () => {
       for (const [, style] of html.matchAll(/style="([^"]*)"/g)) expect(style).not.toMatch(/(^|;)(min-)?width:\d+px/);
       expect(html).toContain("flex-wrap:wrap");
       // The design is the same in the customer's CMS; only the marker's own link rules may differ.
-      const delivered = read(prepareForDelivery(`<p>Intro.</p>${html}`, { siteHosts: HOSTS, language: "English" }));
+      const delivered = read(prepareForDelivery(`<p>Intro.</p>${html}`, { poweredBy: false, siteHosts: HOSTS, language: "English" }));
       expect(delivered("aside").attr("style")).toBe($("aside").attr("style"));
       expect(delivered("aside img").toArray().map((el) => delivered(el).attr("style"))).toEqual($("img").toArray().map((el) => $(el).attr("style")));
     }
