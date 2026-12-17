@@ -50,7 +50,7 @@ export function activeMenuKey(pathname: string, ownHandle: string | null = null)
   if (path === "/network") return "feed";
   if (path === "/network/explore") return "explore";
   if (path === "/network/trending") return "trending";
-  // The redesign's screens light their own item (Business Discovery has none: it is reached from a side box).
+  // The redesign's screens light their own item.
   const screen = path.match(/^\/network\/(meet|opportunities|search|rankings|discovery)$/);
   if (screen) return screen[1];
   if (path === "/network/profile") return "edit";
