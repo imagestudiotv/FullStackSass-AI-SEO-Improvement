@@ -90,7 +90,7 @@ describe("the article banners, on both paths", () => {
     expect(body).toContain('data-repget-block="banner-header"');
     expect(body).toContain('data-repget-block="banner-footer"');
     expect(body).toContain("Wedding films across Lisbon.");
-    expect(body).toContain("Planning your wedding film?");
+    expect(body.replace(/<[^>]+>/g, "")).toContain("Planning your wedding film?");
     // Never before the first paragraph.
     expect(body.indexOf("<p>")).toBeLessThan(body.indexOf("banner-header"));
     expect(banner.words).toHaveBeenCalledTimes(1);

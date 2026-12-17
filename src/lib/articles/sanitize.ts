@@ -257,6 +257,8 @@ export function sanitizeHtml(html: string, options: SanitizeOptions = {}): strin
           // The root's accessible name (a banner's "From Brightframe Studio").
           const boxes = ROOT_TAGS.has(tagName) ? ["style", ...(root ? [HTML_BLOCK_ATTRIBUTE, "id", "aria-label"] : [])] : [];
           attribs = pick(attrs, [...(OWN_BLOCK_ATTRIBUTES[tagName] ?? []), ...boxes]);
+          // An arrow or a dot that is only seen (a banner's button).
+          if (tagName === "span" && attrs["aria-hidden"] === "true") attribs["aria-hidden"] = "true";
           if (attribs.style !== undefined) {
             const style = filterOwnBlockStyle(attribs.style);
             if (style) attribs.style = style;
