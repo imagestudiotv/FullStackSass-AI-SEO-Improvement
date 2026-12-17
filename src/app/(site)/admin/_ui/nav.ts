@@ -399,6 +399,8 @@ const DETAIL_LABELS: { pattern: RegExp; label: string }[] = [
   { pattern: /^\/admin\/blog\/profiles$/, label: "Blog profiles" },
   { pattern: /^\/admin\/blog\/rewrite$/, label: "Rewrite posts" },
   { pattern: /^\/admin\/blog\/rewrite\/[^/]+$/, label: "Rewrite preview" },
+  { pattern: /^\/admin\/blog\/made-with$/, label: "RepGet's own website" },
+  { pattern: /^\/admin\/blog\/made-with\/[^/]+$/, label: "Preview" },
   { pattern: /^\/admin\/blog\/[^/]+$/, label: "Edit post" },
   { pattern: /^\/admin\/testimonials\/new$/, label: "New testimonial" },
   { pattern: /^\/admin\/testimonials\/[^/]+$/, label: "Edit testimonial" },
