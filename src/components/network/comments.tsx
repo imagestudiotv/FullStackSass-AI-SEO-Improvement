@@ -11,6 +11,7 @@ import { addCommentAction, deleteCommentAction, reportCommentAction, upvoteComme
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC15_E_COPY } from "@/lib/i18n/dec15-e";
+import { DEC18_NETWORK_COPY } from "@/lib/i18n/dec18-network";
 import { format, formatNumber } from "@/lib/i18n/format";
 import type { EngageCopy } from "@/lib/i18n/network-engage";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
@@ -23,6 +24,8 @@ import { LinkedText } from "./post-text";
 import { RankButton, type RankCopy } from "./rank-button";
 import { askToJoin } from "./shell-events";
 
+import "./network-dec18.css";
+
 /**
  * A post's footer and its discussion (design postCard footer, commentsHTML,
  * commentBranch). The footer: Upvote, Comments, Views, then Visit, Share
@@ -32,7 +35,9 @@ import { askToJoin } from "./shell-events";
  * discussion page (/post/<id>) the thread shows under the post: replies nest to any
  * depth (flattened from the third level, design flat-child), #hashtags are
  * links, each author's rank opens the levels, comments are upvoted by
- * other members (never one's own), replied to, reported or deleted.
+ * other profiles (never one's own), replied to, reported or deleted. The
+ * form says who is writing ("Commenting as", 18 Dec 2026) and lets a member
+ * with several profiles choose another for this comment.
  * Comments are rendered by the server (lib/club/comments.ts); after a
  * change the page refreshes. A deleted comment leaves the thread at once,
  * with a toast (15 Dec 2026: it stayed on screen until a reload); on an
@@ -46,13 +51,19 @@ export type CommentItem = {
   when: string;
   upvotes: number;
   upvoted: boolean;
+  /** Written as the profile the viewer acts as. */
   own: boolean;
+  /** Written as another of the viewer's profiles: a comment like any other, which they may also delete. */
+  manage?: boolean;
   /** The author's reputation level index (0-4). */
   level: number;
   /** The author's reputation total, for the rank button. */
   rp?: number;
   author: { handle: string; businessName: string; logoUrl: string | null; href: string };
 };
+
+/** Who the viewer may comment as, the selected profile first in `current` (lib/club/engage-data.ts commentWriters). */
+export type CommentWriters = { current: string; profiles: { id: string; name: string; handle: string; logoUrl: string | null }[] };
 
 export type CommentsCopy = EngageCopy["comments"] & { generic: string; signin: string; thread: NetworkDec8Copy["thread"] };
 
@@ -84,7 +95,32 @@ type ThreadContext = {
   removed: (id: string) => void;
   locale: Locale;
   rank: RankCopy;
+  writers: CommentWriters | null;
 };
+
+/** "Commenting as <name>": the profile's picture and name, a choice when there are several. */
+function CommentingAs({ writers, as, onChange, locale }: { writers: CommentWriters; as: string; onChange: (id: string) => void; locale: Locale }) {
+  const copy = DEC18_NETWORK_COPY[locale].comments;
+  const me = writers.profiles.find((profile) => profile.id === as) ?? writers.profiles[0];
+  if (!me) return null;
+  return (
+    <div className="rgn-comment-as">
+      <Avatar name={me.name} handle={me.handle} logoUrl={me.logoUrl} size="small" round />
+      <span>{copy.as}</span>
+      {writers.profiles.length > 1 ? (
+        <select name="as" value={me.id} aria-label={copy.choose} onChange={(event) => onChange(event.target.value)}>
+          {writers.profiles.map((profile) => (
+            <option key={profile.id} value={profile.id}>
+              {profile.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <b>{me.name}</b>
+      )}
+    </div>
+  );
+}
 
 function CommentForm({
   postId,
@@ -97,6 +133,7 @@ function CommentForm({
   locale,
   formId,
   autoFocus = false,
+  writers,
 }: {
   postId: string;
   parentId: string | null;
@@ -109,8 +146,10 @@ function CommentForm({
   /** The discussion page's root form ("commentForm", which its Comments button scrolls to). */
   formId?: string;
   autoFocus?: boolean;
+  writers: CommentWriters | null;
 }) {
   const [body, setBody] = useState("");
+  const [as, setAs] = useState(writers?.current ?? "");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
   return (
@@ -121,7 +160,7 @@ function CommentForm({
         event.preventDefault();
         setError(null);
         start(async () => {
-          const result = await addCommentAction({ postId, body, parentId });
+          const result = await addCommentAction({ postId, body, parentId, asProfileId: as || null });
           if (!result.ok) {
             if (result.error === "signin") return go("/sign-in");
             setError(copy.errors[result.error as keyof CommentsCopy["errors"]] ?? copy.generic);
@@ -133,6 +172,7 @@ function CommentForm({
         });
       }}
     >
+      {writers ? <CommentingAs writers={writers} as={as} onChange={setAs} locale={locale} /> : null}
       <textarea name="text" required maxLength={COMMENT_MAX} placeholder={placeholder} aria-label={placeholder} value={body} onChange={(event) => setBody(event.target.value)} autoFocus={Boolean(parentId) || autoFocus} />
       {error ? (
         <p className="rgn-error" role="alert">
@@ -154,7 +194,7 @@ function CommentForm({
 }
 
 function Comment({ item, depth, context }: { item: CommentItem; depth: number; context: ThreadContext }) {
-  const { postId, all, signIn, copy, refresh, removed, locale, rank } = context;
+  const { postId, all, signIn, copy, refresh, removed, locale, rank, writers } = context;
   const [vote, setVote] = useState({ on: item.upvoted, count: item.upvotes });
   const [replying, setReplying] = useState(false);
   const [note, setNote] = useState<string | null>(null);
@@ -209,9 +249,11 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
             <button type="button" onClick={() => (signIn ? askToJoin(signIn) : setReplying(true))}>
               <EngageIcon name="message" className="sm" /> {copy.reply}
             </button>
-            {item.own ? (
+            {item.own || item.manage ? (
               <button
                 type="button"
+                title={item.own ? undefined : format(DEC18_NETWORK_COPY[locale].comments.delete, { name: item.author.businessName })}
+                aria-label={item.own ? undefined : format(DEC18_NETWORK_COPY[locale].comments.delete, { name: item.author.businessName })}
                 disabled={pending}
                 onClick={() => {
                   setNote(null);
@@ -265,6 +307,7 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
               }}
               copy={copy}
               locale={locale}
+              writers={writers}
             />
           ) : null}
         </div>
@@ -293,6 +336,7 @@ export function PostEngage({
   rank,
   discussionHref,
   full = false,
+  writers = null,
 }: {
   postId: string;
   comments: CommentItem[];
@@ -311,6 +355,8 @@ export function PostEngage({
   discussionHref: string;
   /** The discussion page: the thread shows. */
   full?: boolean;
+  /** Who the viewer may comment as; null for a visitor or a member without a profile. */
+  writers?: CommentWriters | null;
 }) {
   const router = useRouter();
   const feed = FEED_COPY[locale].card;
@@ -328,7 +374,7 @@ export function PostEngage({
       const result = await postThreadAction(postId, locale).catch(() => null);
       if (result?.ok) setLoaded(result.comments);
     });
-  const context: ThreadContext = { postId, all: shown, signIn, copy, refresh: full ? () => router.refresh() : reload, removed: (id) => setDeleted((set) => new Set(set).add(id)), locale, rank };
+  const context: ThreadContext = { postId, all: shown, signIn, copy, refresh: full ? () => router.refresh() : reload, removed: (id) => setDeleted((set) => new Set(set).add(id)), locale, rank, writers };
   const sectionId = full ? "commentsSection" : `comments-${postId}`;
   const count = (
     <>
@@ -405,6 +451,7 @@ export function PostEngage({
               locale={locale}
               formId={full ? "commentForm" : undefined}
               autoFocus={!full}
+              writers={writers}
             />
           )}
         </section>

@@ -1,0 +1,5 @@
+/* 18 Dec 2026: who writes a comment ("Commenting as", comments.tsx) and the line on one's other profiles' pages. */
+.rgn .rgn-comment-as { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.rgn .rgn-comment-as b { color: var(--ink); overflow-wrap: anywhere; }
+.rgn .rgn-comment-as select { width: auto; max-width: min(260px, 100%); min-height: 34px; padding: 5px 28px 5px 10px; font-size: 13px; font-weight: 600; color: var(--ink); text-overflow: ellipsis; }
+.rgn .rgn-yours { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }

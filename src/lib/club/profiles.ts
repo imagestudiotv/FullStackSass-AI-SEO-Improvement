@@ -280,6 +280,8 @@ export async function backfillClubProfiles(executor: Executor = db): Promise<{ c
 /* ------------------------------------------------------------------------- */
 
 const upvoteCount = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id")`;
+/** The upvotes that order the lists: those from the business's own account are shown but have no weight (18 Dec 2026). */
+const upvoteWeight = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id" and not u.same_account)`;
 const followerCount = sql<number>`(select count(*)::int from ${clubFollows} f where f.followed_profile_id = "club_profiles"."id")`;
 const followingCount = sql<number>`(select count(*)::int from ${clubFollows} f where f.follower_profile_id = "club_profiles"."id")`;
 /** The reputation total (club_rp_events, the ledger lib/club/reputation.ts sums). */
@@ -377,7 +379,7 @@ function directoryOrder(): SQL[] {
         sql`, `,
       )}) then 0 else 1 end`
     : sql`1`;
-  return [pinned, sql`case when ${businessProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteCount} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
+  return [pinned, sql`case when ${businessProfileSql} then 0 else 1 end`, sql`${rpCount} desc`, sql`${upvoteWeight} desc`, sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id)];
 }
 
 export type DirectoryQuery = { q?: string; category?: string; type?: ListingType; limit: number; offset?: number };
@@ -437,7 +439,7 @@ export async function miniRanking(limit = 3, executor: Executor = db): Promise<C
     .select(cardColumns)
     .from(clubProfiles)
     .where(and(eq(clubProfiles.visibility, "visible"), listedProfileSql))
-    .orderBy(sql`${upvoteCount} desc`, desc(clubProfiles.createdAt))
+    .orderBy(sql`${upvoteWeight} desc`, desc(clubProfiles.createdAt))
     .limit(limit);
   return rows.map(card);
 }

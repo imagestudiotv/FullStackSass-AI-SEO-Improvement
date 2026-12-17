@@ -3,10 +3,10 @@ import "server-only";
 import { and, desc, eq, isNull, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
-import { clubPosts, clubPostUpvotes, clubProfiles } from "@/lib/db/schema";
+import { clubPosts, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import { feedPostColumns, hashtagsOf, toFeedPost, type FeedPost } from "./feed";
+import { feedPostColumns, hashtagsOf, toFeedPost, upvoteWeight, type FeedPost } from "./feed";
 import { listedProfileSql } from "./listing";
 import { cleanTopic } from "./shell-rules";
 
@@ -17,7 +17,6 @@ import { cleanTopic } from "./shell-rules";
  */
 
 const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt), eq(clubProfiles.visibility, "visible"), listedProfileSql);
-const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
 
 /** Every hashtag in the newest 2,000 live posts, most used first (ties by name). */
 export async function allTopics(limit = 60, executor: Executor = db): Promise<{ topic: string; posts: number }[]> {
@@ -50,7 +49,7 @@ export async function topDiscussions(options: { topic?: string | null; limit: nu
     .from(clubPosts)
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubPosts.profileId))
     .where(and(...conditions))
-    .orderBy(desc(upvoteCount), desc(clubPosts.createdAt), desc(clubPosts.id))
+    .orderBy(desc(upvoteWeight), desc(clubPosts.createdAt), desc(clubPosts.id))
     .limit(options.limit);
   return rows.map(toFeedPost);
 }

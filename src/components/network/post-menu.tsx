@@ -11,6 +11,8 @@ import type { ComposeStart } from "@/lib/club/compose-fields";
 import { feedPath } from "@/lib/club/links";
 import { isPostPage, REPORT_CONTEXT_MAX, REPORT_REASONS, type ReportReason } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
+import { DEC18_NETWORK_COPY } from "@/lib/i18n/dec18-network";
+import { format } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 
 import { ComposeModal, type ComposeAuthor } from "./compose-modal";
@@ -25,7 +27,9 @@ import { askToJoin } from "./shell-events";
  * A post's "..." menu (design post-menu): Copy post link and Save post /
  * Remove from saved for everyone; Edit post and Delete post (with its
  * confirmation) on one's own; Hide from feed and Report post (a reason and
- * optional context) on other people's. A visitor's actions lead to sign-in.
+ * optional context) on other people's. A post of another of the member's
+ * profiles (`manage`, 18 Dec 2026) keeps Edit and Delete, naming the author,
+ * and Hide; there is nothing to report in it. A visitor's actions lead to sign-in.
  * Also the footer's bookmark (PostSaveButton) and the card's frame that
  * leaves the page once the post is hidden or deleted (PostFrame).
  */
@@ -83,6 +87,7 @@ export type PostEditData = Omit<ComposeStart, "id"> & { votes: number };
 export function PostMenu({
   postId,
   own,
+  manage = own,
   locale,
   signIn,
   shareUrl,
@@ -91,13 +96,16 @@ export function PostMenu({
   author,
 }: {
   postId: string;
+  /** Written as the profile the viewer acts as. */
   own: boolean;
+  /** Written as any of the viewer's profiles: they may edit and delete it. */
+  manage?: boolean;
   locale: Locale;
   /** Sign-in address for a visitor; null when signed in. */
   signIn: string | null;
   shareUrl: string;
   saved: boolean;
-  /** The post as the composer edits it (own posts). */
+  /** The post as the composer edits it (posts of the viewer's profiles). */
   edit: PostEditData | null;
   /** The profile the edit shows as. */
   author: ComposeAuthor | null;
@@ -112,6 +120,9 @@ export function PostMenu({
   const [pending, start] = useTransition();
   const isSaved = useSaved(postId, saved);
   const close = () => setOpen(false);
+  // Another of the member's profiles wrote it: the author is named.
+  const sibling = manage && !own ? author?.name : undefined;
+  const words = DEC18_NETWORK_COPY[locale].post;
 
   const item = (icon: IconName, label: string, onClick: () => void) => (
     <button type="button" role="menuitem" disabled={pending} onClick={onClick}>
@@ -135,10 +146,10 @@ export function PostMenu({
             close();
             start(() => toggleSaved(postId, locale, signIn));
           })}
-          {own ? (
+          {manage ? (
             <>
               {edit
-                ? item("edit", copy.menu.editPost, () => {
+                ? item("edit", sibling ? format(words.edit, { name: sibling }) : copy.menu.editPost, () => {
                     close();
                     if (edit.format === "poll" && edit.votes > 0) {
                       toast.error(copy.composer.pollLocked);
@@ -147,12 +158,13 @@ export function PostMenu({
                     setModal("edit");
                   })
                 : null}
-              {item("close", copy.menu.deletePost, () => {
+              {item("close", sibling ? format(words.delete, { name: sibling }) : copy.menu.deletePost, () => {
                 close();
                 setModal("delete");
               })}
             </>
-          ) : (
+          ) : null}
+          {own ? null : (
             <>
               {item("hide", copy.menu.hide, () => {
                 close();
@@ -165,18 +177,23 @@ export function PostMenu({
                   } else toast.error(copy.menu.generic);
                 });
               })}
-              {item("flag", copy.menu.report, () => {
-                close();
-                if (signIn) return askToJoin(signIn);
-                setModal("report");
-              })}
+              {manage
+                ? null
+                : item("flag", copy.menu.report, () => {
+                    close();
+                    if (signIn) return askToJoin(signIn);
+                    setModal("report");
+                  })}
             </>
           )}
         </Popup>
       ) : null}
       {modal === "delete" ? (
         <Modal title={copy.menu.deleteTitle} size="narrow" closeLabel={copy.menu.cancel} onClose={() => setModal(null)}>
-          <p className="sub">{copy.menu.deleteBody}</p>
+          <p className="sub">
+            {sibling ? `${format(words.author, { name: sibling })} ` : null}
+            {copy.menu.deleteBody}
+          </p>
           <div className="form-footer">
             <button type="button" className="btn" onClick={() => setModal(null)}>
               {copy.menu.cancel}

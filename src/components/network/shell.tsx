@@ -1,4 +1,4 @@
-import { Suspense, type ReactNode } from "react";
+import { Fragment, Suspense, type ReactNode } from "react";
 
 import type { ClubCard } from "@/lib/club/profiles";
 import type { EngageSummary } from "@/lib/club/engage-data";
@@ -111,7 +111,8 @@ export function NetworkShell({
       ) : null}
       <main className="main" id="main" tabIndex={-1}>
         <MenuRow locale={locale} />
-        {children}
+        {/* Every mark on the page is the acting profile's: after a switch the page starts afresh. */}
+        <Fragment key={viewer.acting?.id ?? "none"}>{children}</Fragment>
       </main>
       <Suspense fallback={<ShellRight {...right} rail={null} boxes={NO_SIDE_BOXES} placeholder />}>
         <LoadedShellRight {...right} />

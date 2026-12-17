@@ -26,7 +26,8 @@ export default async function NetworkSavedPage({ searchParams }: Props) {
       posts={data.posts}
       profiles={data.profiles}
       extras={data.extras}
-      ownProfileIds={viewer.profiles.map((profile) => profile.id)}
+      ownProfileIds={[...marks.own]}
+      manageProfileIds={[...marks.manage]}
       upvotedIds={[...marks.upvotedPosts]}
       followingIds={[...marks.following]}
     />

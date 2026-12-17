@@ -8,7 +8,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
 import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 
-import type { CommentItem, CommentsCopy } from "./comments";
+import type { CommentItem, CommentsCopy, CommentWriters } from "./comments";
 import type { PollCopy } from "./poll";
 import { rankCopy, type RankCopy } from "./rank-copy";
 
@@ -22,7 +22,7 @@ import { rankCopy, type RankCopy } from "./rank-copy";
 export type PostEngageCopy = { comments: CommentsCopy; polls: PollCopy; rank: RankCopy; save: { save: string; saved: string } };
 
 /** `open`: the post's discussion page (the thread shows, the text is whole); `views`: its impressions. */
-export type PostEngageProps = { comments: CommentItem[]; poll: PollView | null; rp: number; saved: boolean; open: boolean; views: number; /** How the viewer's business stands to the author (an introduction's Connect). */ connection?: ConnectionMark | null; copy: PostEngageCopy };
+export type PostEngageProps = { comments: CommentItem[]; poll: PollView | null; rp: number; saved: boolean; open: boolean; views: number; /** How the viewer's business stands to the author (an introduction's Connect). */ connection?: ConnectionMark | null; /** Who the viewer may comment as ("Commenting as"). */ writers?: CommentWriters | null; copy: PostEngageCopy };
 
 export function postEngageCopy(locale: Locale): PostEngageCopy {
   const copy = ENGAGE_COPY[locale];
@@ -44,6 +44,7 @@ export function postEngageProps(post: { id: string; author: { id: string } }, ex
     upvotes: comment.upvotes,
     upvoted: comment.upvoted,
     own: comment.own,
+    manage: comment.manage ?? comment.own,
     level: rpLevel(extras.rp.get(comment.author.id) ?? 0).index,
     rp: extras.rp.get(comment.author.id) ?? 0,
     author: { handle: comment.author.handle, businessName: comment.author.businessName, logoUrl: comment.author.logoUrl, href: profilePath(locale, comment.author.handle) },
@@ -56,6 +57,7 @@ export function postEngageProps(post: { id: string; author: { id: string } }, ex
     open,
     views: extras.views?.get(post.id) ?? 0,
     connection: extras.connections?.get(post.author.id) ?? null,
+    writers: extras.writers ?? null,
     copy,
   };
 }

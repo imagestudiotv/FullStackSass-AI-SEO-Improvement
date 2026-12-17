@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import type { ComposeFields, ComposeFormat } from "@/lib/club/compose-fields";
 import { cleanKindLink, cleanOpenTo, opportunityTheme, parseTrend } from "@/lib/club/post-kinds";
 import { backgroundCss, type PostImage } from "@/lib/club/post-rules";
+import { firstPicture } from "@/lib/club/post-video";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
@@ -131,7 +132,7 @@ function PreviewBody({ locale, format, fields, name, photos, picture, video, edi
           {text(words.caption)}
           {video?.preview ? (
             <div className="post-visual">
-              <video className="feed-video" src={video.preview} controls playsInline preload="metadata" />
+              <video className="feed-video" src={firstPicture(video.preview)} controls playsInline preload="metadata" />
             </div>
           ) : (
             <div className="n17-feature">

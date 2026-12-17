@@ -35,3 +35,14 @@ export function videoStill(videoUrl: string | null | undefined): ({ url: string 
   const size = match ? cleanVideoSize({ width: match[2], height: match[3] }) : null;
   return match && size ? { url: `${match[1]}.jpg`, ...size } : null;
 }
+
+/**
+ * The address that shows a video's first picture before Play, for one
+ * without a still (18 Dec 2026: phones drew a black box). The media fragment
+ * makes the browser fetch and draw that moment from the start of the file;
+ * with preload="metadata" the rest stays unloaded, as in the customers' own
+ * videos (components/videos/made-list.tsx).
+ */
+export function firstPicture(videoUrl: string): string {
+  return videoUrl.includes("#") ? videoUrl : `${videoUrl}#t=0.1`;
+}

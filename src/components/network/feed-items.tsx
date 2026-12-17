@@ -4,7 +4,7 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 import { Fragment, type ReactNode } from "react";
 
-import { AD_EVERY, AD_FIRST, FEED_MAX } from "@/lib/club/config";
+import { AD_EVERY, AD_FIRST, FEED_MAX, TOP_POSTS_ON_FEED } from "@/lib/club/config";
 import { countryLabel } from "@/lib/club/countries";
 import { postExtras } from "@/lib/club/engage-data";
 import { listFeed, type FeedPost, type FeedSort } from "@/lib/club/feed";
@@ -15,6 +15,7 @@ import { BUSINESSES_AFTER, feedSlots } from "@/lib/club/post-rules";
 import { profileColor } from "@/lib/club/profile-look";
 import { isMissingClubSchema } from "@/lib/club/profiles";
 import { isBotAgent } from "@/lib/club/stats";
+import { topPostIds } from "@/lib/club/top-posts";
 import { timeAgo } from "@/lib/club/time";
 import { viewerMarks, type ClubViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
@@ -68,14 +69,16 @@ export async function countImpressions(posts: { id: string; author: { id: string
 
 export type FeedBatch = { nodes: ReactNode; count: number; more: boolean; posts: FeedPost[] };
 
-export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sort: FeedSort; topic: string | null; /** Only this kind of post (the feed's buttons); "all" or left out: every kind. */ filter?: "all" | PostKind; offset: number; limit: number; here: string }): Promise<FeedBatch> {
+export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sort: FeedSort; topic: string | null; /** Only this kind of post (the feed's buttons); "all" or left out: every kind. */ filter?: "all" | PostKind; /** A post the page already shows (the sponsored placement): left out of the stream. */ skip?: string | null; offset: number; limit: number; here: string }): Promise<FeedBatch> {
   const { locale, viewer, sort, topic, offset } = input;
   const kind = input.filter && input.filter !== "all" ? input.filter : null;
   const limit = Math.max(1, Math.min(input.limit, FEED_MAX - offset));
+  // The administrator's top posts open the whole feed in its recommended order, not a filtered or a "latest" one.
+  const first = TOP_POSTS_ON_FEED && sort === "recommended" && !topic && !kind ? await topPostIds() : [];
   let posts: FeedPost[] = [];
   if (offset < FEED_MAX) {
     try {
-      posts = await listFeed({ sort, limit: limit + 1, offset, topic, hiddenFor: viewer.userId, ...(kind ? { kind } : {}) });
+      posts = await listFeed({ sort, limit: limit + 1, offset, topic, hiddenFor: viewer.userId, ...(kind ? { kind } : {}), ...(first.length ? { first } : {}), ...(input.skip ? { without: [input.skip] } : {}) });
     } catch (error) {
       // Before the migrations (0110, and 0111_network_gaps.sql's columns and tables): an empty feed.
       if (!isMissingClubSchema(error)) throw error;
@@ -131,6 +134,7 @@ export async function feedBatch(input: { locale: Locale; viewer: ClubViewer; sor
         upvoted={marks.upvotedPosts.has(post.id)}
         following={marks.following.has(post.author.id)}
         own={marks.own.has(post.author.id)}
+        manage={marks.manage.has(post.author.id)}
         signIn={signIn}
         engage={postEngageProps(post, extras, locale, now, engageCopy)}
       />

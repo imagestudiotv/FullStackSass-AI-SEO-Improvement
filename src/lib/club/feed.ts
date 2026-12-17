@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, gte, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, notInArray, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { clubHiddenPosts, clubOpportunities, clubPolls, clubPollVotes, clubPostImages, clubPosts, clubPostUpvotes, clubProfiles, clubReports } from "@/lib/db/schema";
@@ -10,11 +10,12 @@ import { POSTS_PER_DAY } from "./config";
 import { profileWebsiteUrl } from "./handles";
 import { textPieces } from "./linkify";
 import { listedProfileSql } from "./listing";
-import { canActAs } from "./ownership";
+import { canActAs, sameAccount } from "./ownership";
 import { deletePostFiles } from "./post-files";
 import { isPostKind, readOpportunity, type OpportunityView, type PostKind } from "./post-kinds";
 import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
 import { utcDay } from "./upvotes";
+import { voterFor, votesOf } from "./voting";
 
 /**
  * The Network feed (docs/network.md): posts go live at once (Daniel's
@@ -27,6 +28,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt));
 const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
+/** The upvotes that order posts: those between profiles of one account are shown but have no weight (18 Dec 2026). */
+export const upvoteWeight = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id" and not u.same_account)`;
 /** A post's photos in order (club_post_images, 0117), as JSON: [] for none or a post from before the list. */
 const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
 /** An opportunity's facts (club_opportunities, 0125), as JSON: null for any other post. */
@@ -173,10 +176,12 @@ export function hashtagsOf(text: string): string[] {
  * `topic` keeps posts carrying that hashtag; `profileId` one author's;
  * `hiddenFor` leaves out the posts that member hid ("Hide from feed");
  * `offset` skips the ones already shown (the feed's infinite scroll);
- * `kind` keeps one kind of post (the feed's filters) - of opportunities, the open ones.
+ * `kind` keeps one kind of post (the feed's filters) - of opportunities, the open ones;
+ * `first` puts these posts before all others in the order given (lib/club/top-posts.ts), each once and
+ * under the same conditions, so one that cannot be shown is simply not there; `without` leaves posts out.
  */
 export async function listFeed(
-  options: { sort: FeedSort; limit: number; topic?: string | null; profileId?: string | null; hiddenFor?: string | null; offset?: number; kind?: PostKind | null },
+  options: { sort: FeedSort; limit: number; topic?: string | null; profileId?: string | null; hiddenFor?: string | null; offset?: number; kind?: PostKind | null; first?: string[]; without?: string[] },
   executor: Executor = db,
 ): Promise<FeedPost[]> {
   const conditions: (SQL | undefined)[] = [live, eq(clubProfiles.visibility, "visible")];
@@ -186,6 +191,7 @@ export async function listFeed(
   if (options.hiddenFor) {
     conditions.push(sql`not exists (select 1 from ${clubHiddenPosts} h where h.post_id = "club_posts"."id" and h.user_id = ${options.hiddenFor})`);
   }
+  if (options.without?.length) conditions.push(notInArray(clubPosts.id, options.without));
   if (options.kind) conditions.push(eq(clubPosts.kind, options.kind));
   if (options.kind === "opportunity") conditions.push(sql`exists (select 1 from ${clubOpportunities} o where o.post_id = "club_posts"."id" and o.status = 'open')`);
   const topic = String(options.topic ?? "").trim().replace(/^#/, "");
@@ -194,9 +200,14 @@ export async function listFeed(
     options.sort === "latest"
       ? [desc(clubPosts.createdAt), desc(clubPosts.id)]
       : [
-          sql`(${upvoteCount} + 1) / power(extract(epoch from (now() - ${clubPosts.createdAt})) / 3600 + 2, 1.2) desc`,
+          sql`(${upvoteWeight} + 1) / power(extract(epoch from (now() - ${clubPosts.createdAt})) / 3600 + 2, 1.2) desc`,
           desc(clubPosts.createdAt),
         ];
+  const first = options.first ?? [];
+  if (first.length) {
+    const places = first.map((id, index) => sql`when ${id}::uuid then ${sql.raw(String(index))}`);
+    order.unshift(sql`case ${clubPosts.id} ${sql.join(places, sql` `)} else ${sql.raw(String(first.length))} end`);
+  }
   const rows = await executor
     .select(feedPostColumns)
     .from(clubPosts)
@@ -381,26 +392,39 @@ export async function setPostRemoved(postId: string, removed: boolean, adminEmai
   return rows.length > 0;
 }
 
-/** Turns the member's upvote on a live post on or off. */
-export async function togglePostUpvote(userId: string, postId: string, executor: Executor = db): Promise<{ ok: true; on: boolean; count: number } | { ok: false }> {
-  const [post] = await executor.select({ id: clubPosts.id }).from(clubPosts).where(and(eq(clubPosts.id, postId), live)).limit(1);
+/**
+ * Turns the acting profile's upvote on a live post on or off (`as`: one of
+ * the member's profiles, else the request's). `voter` and `withdrawn` (whose
+ * votes went) are for the reputation it earns (engage-hooks.ts).
+ */
+export async function togglePostUpvote(
+  userId: string,
+  postId: string,
+  executor: Executor = db,
+  as?: string | null,
+): Promise<{ ok: true; on: boolean; count: number; voterProfileId: string | null; withdrawn: string[] } | { ok: false }> {
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId }).from(clubPosts).where(and(eq(clubPosts.id, postId), live)).limit(1);
   if (!post) return { ok: false };
+  const voter = await voterFor(userId, as, executor);
   const removed = await executor
     .delete(clubPostUpvotes)
-    .where(and(eq(clubPostUpvotes.postId, postId), eq(clubPostUpvotes.userId, userId)))
-    .returning({ id: clubPostUpvotes.id });
-  if (removed.length === 0) await executor.insert(clubPostUpvotes).values({ postId, userId }).onConflictDoNothing();
+    .where(and(eq(clubPostUpvotes.postId, postId), votesOf(voter, clubPostUpvotes)))
+    .returning({ userId: clubPostUpvotes.userId });
+  if (removed.length === 0) {
+    const inside = await sameAccount(voter, post.profileId, executor);
+    await executor.insert(clubPostUpvotes).values({ postId, userId, voterProfileId: voter.profileId, sameAccount: inside }).onConflictDoNothing();
+  }
   const [row] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubPostUpvotes).where(eq(clubPostUpvotes.postId, postId));
-  return { ok: true, on: removed.length === 0, count: Number(row?.n ?? 0) };
+  return { ok: true, on: removed.length === 0, count: Number(row?.n ?? 0), voterProfileId: voter.profileId, withdrawn: removed.map((vote) => vote.userId) };
 }
 
-/** Which of these posts the member upvoted. */
-export async function upvotedPosts(userId: string, postIds: string[], executor: Executor = db): Promise<Set<string>> {
+/** Which of these posts the member upvoted as the profile they act as. */
+export async function upvotedPosts(userId: string, postIds: string[], executor: Executor = db, as?: string | null): Promise<Set<string>> {
   if (postIds.length === 0) return new Set();
   const rows = await executor
     .select({ postId: clubPostUpvotes.postId })
     .from(clubPostUpvotes)
-    .where(and(eq(clubPostUpvotes.userId, userId), inArray(clubPostUpvotes.postId, postIds)));
+    .where(and(votesOf(await voterFor(userId, as, executor), clubPostUpvotes), inArray(clubPostUpvotes.postId, postIds)));
   return new Set(rows.map((row) => row.postId));
 }
 

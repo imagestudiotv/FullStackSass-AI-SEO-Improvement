@@ -47,6 +47,8 @@ export function rollingStartDay(now: Date, days: number): string {
 }
 
 const upvotesOf = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id")`;
+/** The upvotes that order: those from the business's own account are shown but have no weight. */
+const upvoteWeight = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id" and not u.same_account)`;
 
 /** The period's first day; null: from the beginning. */
 function startDay(period: RankingPeriod, now: Date): string | null {
@@ -82,7 +84,7 @@ export async function reputationRanking(
     })
     .from(clubProfiles)
     .where(where)
-    .orderBy(desc(points), desc(upvotesOf), asc(clubProfiles.businessName), asc(clubProfiles.id))
+    .orderBy(desc(points), desc(upvoteWeight), asc(clubProfiles.businessName), asc(clubProfiles.id))
     .limit(options.limit)
     .offset(offset);
   return {
@@ -108,7 +110,7 @@ export async function listingsAfterRanking(options: { period: RankingPeriod; lim
     .select({ id: clubProfiles.id, handle: clubProfiles.handle, businessName: clubProfiles.businessName, logoUrl: clubProfiles.logoUrl, category: clubProfiles.category, points })
     .from(clubProfiles)
     .where(where)
-    .orderBy(desc(points), desc(upvotesOf), sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id))
+    .orderBy(desc(points), desc(upvoteWeight), sql`lower(${clubProfiles.businessName}) asc`, asc(clubProfiles.id))
     .limit(options.limit);
   return { total, entries: rows.map((row) => ({ ...row, points: Math.max(0, Number(row.points)) })) };
 }
