@@ -1,5 +1,6 @@
 import { sql, type AnyColumn, type SQL } from "drizzle-orm";
 
+import { ownBlogConnectedSql } from "@/lib/blog/made-with/network-connection";
 import { db } from "@/lib/db";
 import { PUBLISHING_KINDS } from "@/lib/publishing/kinds";
 
@@ -11,6 +12,10 @@ import { PUBLISHING_KINDS } from "@/lib/publishing/kinds";
  *
  * Either is also the only proof RepGet holds that the website is the
  * customer's: both need access to the site itself to set up.
+ *
+ * One website is connected a third way: RepGet's own, whose articles are
+ * posted to its blog, once an administrator switched that on
+ * (lib/blog/made-with/network-connection.ts). It is never true for another.
  */
 
 /** The same question in SQL, for a query over websites. */
@@ -22,7 +27,7 @@ export function websiteConnectedSql(websiteId: AnyColumn | SQL): SQL<boolean> {
       and i.kind in (${sql.join(PUBLISHING_KINDS.map((kind) => sql`${kind}`), sql`, `)})
   ) or exists (
     select 1 from integration_keys k where k.website_id = ${id} and k.revoked_at is null and k.last_used_at is not null
-  ))`;
+  ) or ${ownBlogConnectedSql(websiteId)})`;
 }
 
 export async function isWebsiteConnected(websiteId: string): Promise<boolean> {

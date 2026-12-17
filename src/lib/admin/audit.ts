@@ -186,7 +186,14 @@ export type AdminAction =
   /* The cash partner program (lib/partners). */
   | PartnerAuditAction
   /* The Free 3-article flow's Admin switch (lib/admin/free-plan.ts, 12 Dec 2026). */
-  | "free_plan.flow_changed";
+  | "free_plan.flow_changed"
+  /* "Made with RepGet": RepGet's own articles on its blog (lib/blog/made-with, lib/admin/blog-made-with.ts; 17 Dec 2026). */
+  | "blog.own_article_posted"
+  | "blog.own_article_skipped"
+  | "blog.own_article_restored"
+  /* "Mark as published" in Admin -> Articles, and its undo (lib/admin/mark-published.ts; 17 Dec 2026). */
+  | "article.marked_published"
+  | "article.marked_unpublished";
 
 export type AuditEntry = {
   actorEmail: string;

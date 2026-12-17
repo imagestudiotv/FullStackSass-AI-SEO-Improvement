@@ -79,3 +79,11 @@ Daniel, 2026-12-02: every newly published post gets an upvote from RepGet's own 
 - **Admin → Blog → Blog profiles**: add and edit profiles (owner by email, the signed-in admin by default) and the **automatic engagement switch** (`platform_controls.blog_team_engagement`, OFF until turned on). Nothing is scheduled unless the switch is on and a profile is active. A profile is switched off, not deleted: deleting one would delete its upvotes and comments.
 - **The job**: `src/lib/blog/team-engagement.ts` and `src/inngest/functions/blog-team-engagement.ts` (one Claude call per post for all comments, pauses of 1-6 minutes, idempotent; translations add nothing). Every action checks the switch and the profile again, so switching off stops a run under way.
 - **Release**: apply 0104, deploy, then `node scripts/ops/blog-profiles-2026-12-02.mjs --owner=<email>` (dry run; `--apply --confirm-host=<host>` writes) to create the three profiles, then turn the switch on in Admin.
+
+## "Made with RepGet": RepGet's own articles
+
+The category `made-with-repget` (migration 0129) shows articles RepGet wrote for its own website. **Admin → Blog → From RepGet's own website** (`src/lib/admin/blog-made-with.ts`) lists the finished ones not posted yet, with a preview, **Approve and post** and **Skip**. Nothing is posted by itself.
+
+- Posting is one function, `postOwnArticle` (`src/lib/blog/made-with/post.ts`), separate from the button. It writes a normal post and publishes the source article with the post's address in one transaction, once (`blog_own_articles`). Later edits of the post are kept.
+- Only this category may link to other websites (`outsideLinksAllowed` in `src/lib/blog/made-with/category.ts`). The blog's automatic writer and rewriter leave it alone.
+- The same page has the switch **repget.com in the Partner Network**, off by default. While it is on, "posted to this category" counts as this one website's publishing connection (`src/lib/blog/made-with/network-connection.ts`); every other rule of the network applies as usual.

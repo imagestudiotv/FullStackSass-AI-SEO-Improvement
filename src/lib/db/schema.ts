@@ -5585,3 +5585,35 @@ export const backlinkSiteProfiles = pgTable("backlink_site_profiles", {
   reasons: jsonb("reasons").$type<string[]>().default([]).notNull(),
   computedAt: timestamp("computed_at").defaultNow().notNull(),
 });
+
+/* ------------------------------------------------------------------------- */
+/* "Made with RepGet" (17 Dec 2026, migration 0129)                           */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * What an administrator decided about an article RepGet wrote for its OWN
+ * website (lib/blog/made-with): posted to the blog's "Made with RepGet"
+ * category, or skipped. One row per article, so an article is posted once
+ * however often the button is pressed. An article without a row is waiting.
+ *
+ *   post_id - the blog post made from it; null when skipped, or when that post
+ *             has been deleted since. The post lives its own life from then on:
+ *             nothing here ever writes to it again.
+ */
+export const blogOwnArticles = pgTable(
+  "blog_own_articles",
+  {
+    articleId: uuid("article_id")
+      .primaryKey()
+      .references(() => articles.id, { onDelete: "cascade" }),
+    /** "posted" | "skipped" (a check constraint says the same). */
+    decision: text("decision").notNull(),
+    postId: uuid("post_id").references(() => blogPosts.id, { onDelete: "set null" }),
+    decidedBy: text("decided_by").notNull(),
+    decidedAt: timestamp("decided_at").defaultNow().notNull(),
+  },
+  (table) => [
+    index("blog_own_articles_post_idx").on(table.postId),
+    check("blog_own_articles_decision_check", sql`${table.decision} in ('posted', 'skipped')`),
+  ],
+);

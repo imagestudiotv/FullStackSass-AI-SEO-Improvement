@@ -38,6 +38,7 @@ import { isRelevantPair } from "@/lib/backlinks/matching";
 import { matchingV2ForReview } from "@/lib/backlinks/v2/review";
 import { readOneAuthority } from "@/lib/authority/metric";
 import { effectiveMinSourceRank, minRankCaps, STANDARD_MIN_RANK_CAP } from "@/lib/backlinks/authority-cap";
+import { ownBlogConnectedSql } from "@/lib/blog/made-with/network-connection";
 import { db } from "@/lib/db";
 import {
   articles,
@@ -174,6 +175,9 @@ async function connectionOf(websiteIds: string[]): Promise<Map<string, "cms" | "
     .from(integrations)
     .where(and(inArray(integrations.websiteId, websiteIds), isPublishingConnection()));
   for (const row of cms) out.set(row.websiteId, "cms");
+  // RepGet's own website, whose articles are posted to its blog (lib/blog/made-with/network-connection.ts).
+  const own = await db.select({ id: websites.id }).from(websites).where(and(inArray(websites.id, websiteIds), ownBlogConnectedSql(websites.id)));
+  for (const row of own) out.set(row.id, "cms");
   return out;
 }
 

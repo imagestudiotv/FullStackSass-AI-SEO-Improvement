@@ -6,10 +6,11 @@ import { revalidatePath } from "next/cache";
 import { recordAdminAction } from "@/lib/admin/audit";
 import { REWRITE_BATCH_TRIGGER, REWRITE_TRIGGER, runCost, utcDay } from "@/lib/blog/autopilot/run";
 import { blogLocale, blogPath } from "@/lib/blog/locale";
+import { MADE_WITH_SLUG } from "@/lib/blog/made-with/category";
 import { blogSiteHosts, BlogPostError, cleanBlogPost, type BlogPostInput } from "@/lib/blog/post-fields";
 import { readQualityCheck, type QualityCheck } from "@/lib/blog/writer-v2/quality-check";
 import { db } from "@/lib/db";
-import { blogAutopilotRuns, blogPosts, gscPageMetrics, websites } from "@/lib/db/schema";
+import { blogAutopilotRuns, blogCategories, blogPosts, gscPageMetrics, websites } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 import { notifyIndexNow } from "@/lib/indexnow";
 import { deliverNow, enqueueJob } from "@/lib/jobs/outbox";
@@ -152,6 +153,15 @@ export async function searchConsoleRows(now: Date = new Date()): Promise<{ domai
   };
 }
 
+/**
+ * Never a "Made with RepGet" post (lib/blog/made-with): it shows an article as
+ * RepGet wrote it for its own website, with its links to other websites and
+ * the Partner Network's. A rewrite would remove both.
+ */
+const notMadeWithSql = sql`not exists (
+  select 1 from ${blogCategories} where ${blogCategories.slug} = ${MADE_WITH_SLUG} and ${blogCategories.name} = ${blogPosts.category}
+)`;
+
 export type RewriteCandidate = {
   id: string;
   title: string;
@@ -170,7 +180,7 @@ export async function rewriteCandidates(rows: PageRow[]): Promise<RewriteCandida
   const posts = await db
     .select({ id: blogPosts.id, title: blogPosts.title, slug: blogPosts.slug, locale: blogPosts.locale, status: blogPosts.status, publishedAt: blogPosts.publishedAt })
     .from(blogPosts)
-    .where(eq(blogPosts.status, "published"));
+    .where(and(eq(blogPosts.status, "published"), notMadeWithSql));
   const totals = impressionsByPost(rows, posts, blogSiteHosts());
   const ids = [...totals.keys()];
   const last = await latestRewrites(ids);
@@ -236,6 +246,8 @@ export async function startRewriteBatch(input: StartBatchInput, now: Date = new 
     if (running) throw new RewriteError("A batch of rewrites is already running. Wait for it to finish, or stop it.");
     const posts = await tx.select({ id: blogPosts.id, title: blogPosts.title, locale: blogPosts.locale }).from(blogPosts).where(inArray(blogPosts.id, ids));
     if (posts.length !== ids.length) throw new RewriteError("A post on the list no longer exists - reload the page");
+    const rewritable = await tx.select({ id: blogPosts.id }).from(blogPosts).where(and(inArray(blogPosts.id, ids), notMadeWithSql));
+    if (rewritable.length !== ids.length) throw new RewriteError("A “Made with RepGet” post cannot be rewritten: it shows the article as it was written, with its links");
     const byId = new Map(posts.map((post) => [post.id, post]));
     const detail: BatchDetail = {
       kind: "rewrite-batch",

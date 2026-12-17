@@ -82,6 +82,8 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "article.write_anyway": { label: "Article written anyway (Free limit)", icon: FileText },
   "article.deleted": { label: "Article deleted", icon: Trash2, removal: true },
   "article.failure_dismissed": { label: "Failed article dismissed", icon: FileText },
+  "article.marked_published": { label: "Article marked as published", icon: FileText },
+  "article.marked_unpublished": { label: "“Marked as published” undone", icon: FileText },
 
   "network.placement_added": { label: "Partner link placed", icon: Network },
   "network.placement_removed": { label: "Partner link removed", icon: Trash2, removal: true },
@@ -103,6 +105,9 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "blog.placement_reopened": { label: "Featured placement back to review", icon: Newspaper },
   "blog.image_deleted": { label: "Blog picture deleted", icon: Newspaper },
   "blog.translation_created": { label: "Blog translation started", icon: Newspaper },
+  "blog.own_article_posted": { label: "RepGet's own article posted to the blog", icon: Newspaper },
+  "blog.own_article_skipped": { label: "RepGet's own article skipped", icon: Newspaper },
+  "blog.own_article_restored": { label: "RepGet's own article back in the list", icon: Newspaper },
   "blog.comment_removed": { label: "Blog comment removed", icon: Trash2, removal: true },
   "blog.comment_restored": { label: "Blog comment restored", icon: Newspaper },
   "club.post_removed": { label: "Network post removed", icon: Trash2, removal: true },

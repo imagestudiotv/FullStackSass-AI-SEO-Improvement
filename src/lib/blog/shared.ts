@@ -14,6 +14,7 @@
  * every link and discards whatever ranking the post has earned.
  */
 
+import { RECOMMENDED_HEADING_ID } from "@/lib/blog/made-with/category";
 // Types only: this file is also bundled for the browser (the editor's preview).
 import type { BlogCategoryText, BlogCategoryTranslations } from "@/lib/db/schema";
 
@@ -310,9 +311,13 @@ export function headingId(text: string): string {
  */
 export function tableOfContents(body: string): TocEntry[] {
   const entries: TocEntry[] = [];
-  for (const match of body.matchAll(/<h2[^>]*>([\s\S]*?)<\/h2>/gi)) {
-    const text = match[1].replace(/<[^>]+>/g, "").trim();
-    if (text) entries.push({ id: headingId(text), text });
+  for (const match of body.matchAll(/<h2([^>]*)>([\s\S]*?)<\/h2>/gi)) {
+    const text = match[2].replace(/<[^>]+>/g, "").trim();
+    // A heading that came with an id keeps it (withHeadingIds), so the entry leads there.
+    const own = match[1].match(/\bid\s*=\s*"([^"]+)"/i)?.[1];
+    // "Made with RepGet": the list of other articles is not a section of this one.
+    if (own === RECOMMENDED_HEADING_ID) continue;
+    if (text) entries.push({ id: own ?? headingId(text), text });
   }
   return entries;
 }
