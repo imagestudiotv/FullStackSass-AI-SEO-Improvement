@@ -10,6 +10,7 @@ import {
   type Reservation,
 } from "@/lib/billing/spend-quota";
 import { labsMarket } from "@/lib/providers/dataforseo-markets";
+import { recordedCall } from "@/lib/ai/call-usage";
 import { MODELS } from "@/lib/ai/client";
 import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
 import { db } from "@/lib/db";
@@ -279,23 +280,22 @@ export const researchKeywords = inngest.createFunction(
         profile is built from its address and its Search Console searches, and
         saved where empty, instead of ending the run with nothing to plan.
       */
-      let generated = await spend(() => generateSeedKeywords(profile));
+      const seedsOf = (from: typeof profile) =>
+        spend(() => recordedCall(
+          organizationId,
+          { websiteId, model: MODELS.EXTRACTION, purpose: "keyword_seeds", metadata: (made) => ({ count: made?.length ?? 0 }) },
+          (onUsage) => generateSeedKeywords(from, onUsage),
+        ));
+      let generated = await seedsOf(profile);
       let queries: string[] = [];
       const unread = generated.length === 0 && isEmptyProfile(profile);
       if (unread) {
         // First the site itself again: it may simply not have answered at sign-up.
         try {
-          const reread = await spend(() => readSiteProfile(site.url));
+          const reread = await spend(() => recordedCall(
+            organizationId, { websiteId, model: MODELS.EXTRACTION, purpose: "onboarding_extraction", metadata: { reread: true } }, (onUsage) => readSiteProfile(site.url, onUsage),
+          ));
           if (reread) {
-            const price = PRICING.llm[MODELS.EXTRACTION];
-            await track(organizationId, {
-              kind: "llm",
-              websiteId,
-              provider: "anthropic",
-              model: MODELS.EXTRACTION,
-              costUsd: (reread.textLength / 4 / 1000) * price.inputPer1k + 0.5 * price.outputPer1k,
-              metadata: { purpose: "onboarding_extraction", reread: true },
-            });
             await saveInferredProfile(websiteId, reread.profile);
             profile = mergeProfile(profile, reread.profile);
             logger.warn({ step: "generate-seeds", websiteId, industry: Boolean(profile.industry) }, "Empty profile - the website was read again");
@@ -310,16 +310,11 @@ export const researchKeywords = inngest.createFunction(
       if (unread && isEmptyProfile(profile)) {
         queries = await topSearchQueries(websiteId);
         try {
-          const inferred = await spend(() => profileFromSignals({ url: site.url, domain: site.domain, queries }));
-          const price = PRICING.llm[MODELS.EXTRACTION];
-          await track(organizationId, {
-            kind: "llm",
-            websiteId,
-            provider: "anthropic",
-            model: MODELS.EXTRACTION,
-            costUsd: 1 * price.inputPer1k + 0.5 * price.outputPer1k,
-            metadata: { purpose: "profile_from_signals", queries: queries.length },
-          });
+          const searches = queries;
+          const inferred = await spend(() => recordedCall(
+            organizationId, { websiteId, model: MODELS.EXTRACTION, purpose: "profile_from_signals", metadata: { queries: searches.length } },
+            (onUsage) => profileFromSignals({ url: site.url, domain: site.domain, queries: searches }, onUsage),
+          ));
           await saveInferredProfile(websiteId, inferred);
           profile = mergeProfile(profile, inferred);
           logger.warn(
@@ -341,21 +336,11 @@ export const researchKeywords = inngest.createFunction(
         }
       }
 
-      if (unread && !isEmptyProfile(profile)) generated = await spend(() => generateSeedKeywords(profile));
+      if (unread && !isEmptyProfile(profile)) generated = await seedsOf(profile);
       if (generated.length === 0 && queries.length > 0) {
         generated = seedsFromQueries(queries, profile.brandName);
         logger.warn({ step: "generate-seeds", websiteId, seedCount: generated.length }, "No seeds from the model - using Search Console searches");
       }
-
-      const price = PRICING.llm[MODELS.EXTRACTION];
-      await track(organizationId, {
-        kind: "llm",
-        websiteId,
-        provider: "anthropic",
-        model: MODELS.EXTRACTION,
-        costUsd: 0.5 * price.inputPer1k + 0.7 * price.outputPer1k,
-        metadata: { purpose: "keyword_seeds", count: generated.length },
-      });
 
       logger.info(
         {
@@ -494,11 +479,19 @@ export const researchKeywords = inngest.createFunction(
        * the same one used when no credentials are configured: keep the terms,
        * lose the volume and difficulty figures.
        */
+      // What DataForSEO's own answer says the call cost; a lost row never fails the research.
+      const recordSearch = (call: string, costUsd: number | undefined) =>
+        track(organizationId, {
+          kind: "seo_api", websiteId, provider: "dataforseo", costUsd,
+          metadata: { purpose: "keyword_research", call, costBasis: costUsd === undefined ? "unknown" : "provider_reported" },
+        }).catch((error) => logger.error({ step: "fetch-metrics", websiteId, err: error }, "The search's cost could not be recorded"));
       const [ideas, ranked] = await spend(() => Promise.all([
         keywordIdeas(
           seeds.map((seed) => seed.term),
           location,
           language,
+          undefined,
+          (costUsd) => recordSearch("keyword_ideas", costUsd),
         ).catch((error) => {
           /*
             logger, not console: a console line is not attached to the run, so
@@ -513,7 +506,7 @@ export const researchKeywords = inngest.createFunction(
           return { metrics: [] as KeywordMetrics[], cached: true, failed: true };
         }),
         // Terms the site already ranks for are usually the cheapest wins.
-        keywordsForSite(profiled.domain, location, language).catch((error) => {
+        keywordsForSite(profiled.domain, location, language, undefined, (costUsd) => recordSearch("ranked_keywords", costUsd)).catch((error) => {
           logger.error(
             { step: "fetch-metrics", websiteId, provider: "dataforseo", call: "keywordsForSite", domain: profiled.domain, err: error },
             "keywordsForSite failed - continuing without its metrics",
@@ -552,18 +545,8 @@ export const researchKeywords = inngest.createFunction(
         };
       }
 
-      // Only uncached calls cost money.
+      // Only uncached calls cost money; each recorded its own (recordSearch).
       const billable = (ideas.cached ? 0 : 1) + (ranked.cached ? 0 : 1);
-      if (billable > 0) {
-        await track(organizationId, {
-          kind: "seo_api",
-          websiteId,
-          provider: "dataforseo",
-          quantity: billable,
-          costUsd: billable * PRICING.seo_api.dataforseoKeywordsPer1kRows.perCall,
-          metadata: { purpose: "keyword_research" },
-        });
-      }
 
       // Seeds are kept so an intent the provider cannot classify survives.
       const merged = new Map<string, KeywordMetrics>();
@@ -1022,8 +1005,10 @@ export const researchKeywords = inngest.createFunction(
       // For the first articles the same call also names the terms the business sells.
       const first = await firstArticles();
 
-      const result = await spend(() =>
-        clusterKeywords(
+      const result = await spend(() => recordedCall(
+        organizationId,
+        { websiteId, model: plannerModel, purpose: "keyword_clustering", metadata: (made) => ({ clusters: made?.length ?? 0 }) },
+        (onUsage) => clusterKeywords(
           all.map((keyword) => ({
             ...keyword,
             priorityScore: keyword.priorityScore ?? 0,
@@ -1032,18 +1017,9 @@ export const researchKeywords = inngest.createFunction(
           plannerModel,
           first ? scopeFacts(first.scope) : null,
           strict ? { language: profiled.language } : undefined,
+          onUsage,
         ),
-      );
-
-      const price = PRICING.llm[plannerModel];
-      await track(organizationId, {
-        kind: "llm",
-        websiteId,
-        provider: "anthropic",
-        model: plannerModel,
-        costUsd: 1.5 * price.inputPer1k + 1.5 * price.outputPer1k,
-        metadata: { purpose: "keyword_clustering", clusters: result.length },
-      });
+      ));
 
       logger.info(
         {
@@ -1306,8 +1282,11 @@ export const researchKeywords = inngest.createFunction(
       }
 
       const titleChecks: TitleCheck[] = [];
-      const titled = await spend(() =>
-        planCalendar(topics, allowance.count, intents, {
+      const titled = await spend(() => recordedCall(
+        organizationId,
+        { websiteId, model: plannerModel, purpose: "calendar_planning", metadata: (made) => ({ articles: made?.length ?? 0 }) },
+        (onUsage) => planCalendar(topics, allowance.count, intents, {
+          onUsage,
           perMonth: allowance.perMonth,
           occupied,
           ...layout,
@@ -1320,7 +1299,7 @@ export const researchKeywords = inngest.createFunction(
           ...(strict ? { guarded: true } : {}),
           ...(professional.length > 0 ? { professional: new Set(professional) } : {}),
         }),
-      );
+      ));
       /*
         Quality v2: a title that wanders outside the market its keyword is in
         ("... in New York" on an Italian keyword) falls back to the keyword,
@@ -1333,15 +1312,6 @@ export const researchKeywords = inngest.createFunction(
         scope && marketRejection(article.title, scope) && !marketRejection(article.targetKeyword, scope) ? { ...article, title: article.targetKeyword } : article;
       const articles = strict && scope ? topicTitles(titled, scope, profiled.language) : titled.map(inMarket);
 
-      const price = PRICING.llm[plannerModel];
-      await track(organizationId, {
-        kind: "llm",
-        websiteId,
-        provider: "anthropic",
-        model: plannerModel,
-        costUsd: 0.5 * price.inputPer1k + 0.5 * price.outputPer1k,
-        metadata: { purpose: "calendar_planning", articles: articles.length },
-      });
       await trackTitleRetry(organizationId, websiteId, plannerModel, titleChecks[0] ?? null);
       if (titleChecks[0]) logger.info({ step: "plan-calendar", websiteId, titleCheck: titleChecks[0] }, "Titles checked against the website's language");
 

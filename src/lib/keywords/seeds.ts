@@ -1,5 +1,6 @@
 import { anthropic, isAiConfigured, MODELS } from "@/lib/ai/client";
 import { QUICK_EFFORT, THINKING_ROOM } from "@/lib/ai/thinking";
+import { tokensOf, type OnUsage } from "@/lib/ai/tokens";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { variantOf } from "./variants";
 
@@ -116,6 +117,7 @@ export function buildPrompt(profile: SeedInput): string {
 
 export async function generateSeedKeywords(
   profile: SeedInput,
+  onUsage?: OnUsage,
 ): Promise<SeedKeyword[]> {
   if (!isAiConfigured()) {
     throw new Error("ANTHROPIC_API_KEY is not set");
@@ -134,6 +136,7 @@ export async function generateSeedKeywords(
     output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
     messages: [{ role: "user", content: buildPrompt(profile) }],
   });
+  onUsage?.(tokensOf(response));
 
   /*
     Truncation, named. Unlike clustering and calendar planning this response

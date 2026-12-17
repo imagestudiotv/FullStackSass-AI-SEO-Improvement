@@ -4,6 +4,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 
 import { DROPPED_TOPIC_STATUS } from "@/lib/admin/draft-deletion-rules.mjs";
 import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
+import { recordedCall } from "@/lib/ai/call-usage";
 import { MODELS } from "@/lib/ai/client";
 import { articleGuardOn } from "@/lib/articles/article-guard";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
@@ -203,7 +204,10 @@ export async function extendFlowPlan(site: { websiteId: string; organizationId: 
   }
 
   const titleChecks: TitleCheck[] = [];
-  const titled = await planCalendar(leading, wanted, intents, {
+  const titled = await recordedCall(organizationId, {
+    websiteId, model, purpose: "calendar_planning", metadata: (planned) => ({ articles: planned?.length ?? 0, freeFlow: true }),
+  }, (onUsage) => planCalendar(leading, wanted, intents, {
+    onUsage,
     ...layout,
     perMonth: DAYS_PER_MONTH,
     everyDays: 1,
@@ -215,21 +219,9 @@ export async function extendFlowPlan(site: { websiteId: string; organizationId: 
     onTitleCheck: (check) => titleChecks.push(check),
     model,
     ...(guarded ? { guarded: true, professional: guarded.professional } : {}),
-  });
+  }));
   const planned = guarded ? topicTitles(titled, guarded.scope, website?.language ?? null) : titled;
   await trackTitleRetry(organizationId, websiteId, model, titleChecks[0] ?? null);
-
-  const price = PRICING.llm[model as keyof typeof PRICING.llm];
-  if (price) {
-    await track(organizationId, {
-      kind: "llm",
-      websiteId,
-      provider: "anthropic",
-      model,
-      costUsd: 0.5 * price.inputPer1k + 0.5 * price.outputPer1k,
-      metadata: { purpose: "calendar_planning", articles: planned.length, freeFlow: true },
-    });
-  }
 
   // Counted again under the plan's lock (replan.ts): research or the customer may have changed the calendar during the calls above.
   const added = await db.transaction(async (tx) => {
