@@ -27,6 +27,8 @@
   --ring: #fff;
   container-type: inline-size;
   position: relative;
+  /* Above the page: the homepage's hero starts 9px higher on a phone (hero.module.css). Under the header and its menus (50). */
+  z-index: 10;
   background: var(--tone);
   color: #fff;
   font-family: Inter, ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
