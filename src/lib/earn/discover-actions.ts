@@ -50,6 +50,8 @@ export async function discoverCommentAction(input: { postId: string; body: strin
   try {
     const added = await addComment({ userId: session.user.id, postId, body: body.trim() });
     if (!added.ok) {
+      // No parent and no Network profile is sent from here, so neither can be refused.
+      if (added.reason === "profile" || added.reason === "parent") return { ok: false, error: "failed" };
       return { ok: false, error: added.reason === "too_long" ? "too_long" : added.reason === "empty" ? "short" : added.reason };
     }
     return { ok: true, progress: await discoverProgress(session.user.id) };
