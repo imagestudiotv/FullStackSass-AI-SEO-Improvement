@@ -124,8 +124,8 @@ const en: FeaturesPageCopy = {
       body: "Your visibility score, the questions that name you and the businesses named instead of you, with the evidence behind every answer.",
     },
     socialContent: {
-      title: "New video ideas every day",
-      body: "20 ideas a day from your website: short videos, Stories and photo carousels with captions and music. Approve the ones you like and publish or download them.",
+      title: "New video ideas when you want them",
+      body: "Up to 20 free ideas a day from your website: short videos, Stories and photo carousels with captions and music. Approve the ones you like and publish or download them.",
     },
     opportunities: {
       title: "Conversations worth joining",
@@ -243,8 +243,8 @@ const es: FeaturesPageCopy = {
       body: "Su puntuación de visibilidad, las preguntas en las que le nombran y los negocios nombrados en su lugar, con la prueba detrás de cada respuesta.",
     },
     socialContent: {
-      title: "Ideas de vídeo nuevas cada día",
-      body: "20 ideas al día a partir de su sitio: vídeos cortos, Stories y carruseles de fotos con subtítulos y música. Apruebe las que le gusten y publíquelas o descárguelas.",
+      title: "Nuevas ideas de vídeo cuando las necesite",
+      body: "Hasta 20 ideas gratis al día a partir de su sitio: vídeos cortos, Stories y carruseles de fotos con subtítulos y música. Apruebe las que le gusten y publíquelas o descárguelas.",
     },
     opportunities: {
       title: "Conversaciones en las que participar",
@@ -362,8 +362,8 @@ const fr: FeaturesPageCopy = {
       body: "Votre score de visibilité, les questions où vous êtes cité et les entreprises citées à votre place, avec la preuve derrière chaque réponse.",
     },
     socialContent: {
-      title: "De nouvelles idées de vidéos chaque jour",
-      body: "20 idées par jour tirées de votre site : vidéos courtes, Stories et carrousels photo avec sous-titres et musique. Approuvez celles qui vous plaisent, publiez-les ou téléchargez-les.",
+      title: "De nouvelles idées de vidéos quand vous le souhaitez",
+      body: "Jusqu'à 20 idées gratuites par jour tirées de votre site : vidéos courtes, Stories et carrousels photo avec sous-titres et musique. Approuvez celles qui vous plaisent, publiez-les ou téléchargez-les.",
     },
     opportunities: {
       title: "Des conversations à rejoindre",
@@ -481,8 +481,8 @@ const it: FeaturesPageCopy = {
       body: "Il Suo punteggio di visibilità, le domande in cui viene nominato e le attività nominate al Suo posto, con la prova dietro ogni risposta.",
     },
     socialContent: {
-      title: "Nuove idee video ogni giorno",
-      body: "20 idee al giorno dal Suo sito: video brevi, Stories e caroselli di foto con sottotitoli e musica. Approvi quelle che Le piacciono e le pubblichi o scarichi.",
+      title: "Nuove idee video quando Le servono",
+      body: "Fino a 20 idee gratuite al giorno dal Suo sito: video brevi, Stories e caroselli di foto con sottotitoli e musica. Approvi quelle che Le piacciono e le pubblichi o scarichi.",
     },
     opportunities: {
       title: "Conversazioni a cui partecipare",
@@ -600,8 +600,8 @@ const de: FeaturesPageCopy = {
       body: "Ihr Sichtbarkeitswert, die Fragen, bei denen Sie genannt werden, und die Unternehmen, die stattdessen genannt werden, mit dem Beleg zu jeder Antwort.",
     },
     socialContent: {
-      title: "Jeden Tag neue Videoideen",
-      body: "20 Ideen pro Tag aus Ihrer Website: kurze Videos, Stories und Fotokarussells mit Untertiteln und Musik. Geben Sie die passenden frei und veröffentlichen oder laden Sie sie herunter.",
+      title: "Neue Videoideen, wann Sie sie brauchen",
+      body: "Bis zu 20 kostenlose Ideen pro Tag aus Ihrer Website: kurze Videos, Stories und Fotokarussells mit Untertiteln und Musik. Geben Sie die passenden frei und veröffentlichen oder laden Sie sie herunter.",
     },
     opportunities: {
       title: "Unterhaltungen, die sich lohnen",
@@ -719,8 +719,8 @@ const ro: FeaturesPageCopy = {
       body: "Scorul de vizibilitate, întrebările în care sunteți menționat și afacerile menționate în locul dumneavoastră, cu dovezile din spatele fiecărui răspuns.",
     },
     socialContent: {
-      title: "Idei noi de videoclipuri în fiecare zi",
-      body: "20 de idei pe zi pornind de la site-ul dumneavoastră: videoclipuri scurte, Stories și caruseluri foto cu text și muzică. Aprobați-le pe cele care vă plac și publicați-le sau descărcați-le.",
+      title: "Idei noi de videoclipuri când aveți nevoie",
+      body: "Până la 20 de idei gratuite pe zi pornind de la site-ul dumneavoastră: videoclipuri scurte, Stories și caruseluri foto cu text și muzică. Aprobați-le pe cele care vă plac și publicați-le sau descărcați-le.",
     },
     opportunities: {
       title: "Conversații în care merită să interveniți",
