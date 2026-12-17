@@ -1,6 +1,6 @@
 import { paidCall, type Reservation } from "@/lib/billing/spend-quota";
 import type { BusinessFact, BusinessMarket } from "@/lib/quality/facts";
-import { googleView, type GoogleView } from "@/lib/quality/google-view";
+import { googleView, type GoogleView, type GoogleViewCost } from "@/lib/quality/google-view";
 import { shouldAsk } from "@/lib/quality/questions";
 import { saveSiteSheet } from "@/lib/quality/sheet-store";
 import { extractSiteProfile, SiteProfileUnusable } from "@/lib/quality/site-profile";
@@ -9,6 +9,7 @@ import { prefillBrandVoice } from "@/lib/quality/voice-prefill";
 import { llmCostUsd, track } from "@/lib/usage";
 import type { PageSnapshot } from "@/lib/websites/crawl";
 import { extractProfile, type ExtractedProfile } from "@/lib/websites/extract";
+import { recordedCall } from "@/lib/ai/call-usage";
 import { MODELS } from "@/lib/ai/client";
 
 /**
@@ -56,17 +57,19 @@ export async function profileFromPages(pages: SitePage[], snapshot: PageSnapshot
       return { profile: read.profile, facts: read.facts, market: read.market, voice: read.voice, model: read.model, fellBack: false, dropped: read.dropped, pagesRead };
     } catch (error) {
       if (!(error instanceof SiteProfileUnusable)) throw error;
-      const profile = await extractProfile(snapshot);
-
-      await track(ctx.organizationId, {
-        kind: "llm",
-        websiteId: ctx.websiteId,
-        provider: "anthropic",
-        model: MODELS.EXTRACTION,
-        quantity: 1,
-        costUsd: llmCostUsd(MODELS.EXTRACTION, snapshot.text.length / 4, 500) ?? undefined,
-        metadata: { purpose: "onboarding_extraction", fallbackFrom: "onboarding_site_profile", reason: error.message },
-      });
+      // The unusable answer was paid for as well.
+      if (error.usage) {
+        await track(ctx.organizationId, {
+          kind: "llm", websiteId: ctx.websiteId, provider: "anthropic", model: error.usage.model, quantity: 1,
+          costUsd: llmCostUsd(error.usage.model, error.usage.inputTokens, error.usage.outputTokens) ?? undefined,
+          metadata: { purpose: "onboarding_site_profile", pages: pages.length, inputTokens: error.usage.inputTokens, outputTokens: error.usage.outputTokens, outcome: "unusable" },
+        }).catch(() => undefined);
+      }
+      const profile = await recordedCall(
+        ctx.organizationId,
+        { websiteId: ctx.websiteId, model: MODELS.EXTRACTION, purpose: "onboarding_extraction", metadata: { fallbackFrom: "onboarding_site_profile", reason: error.message } },
+        (onUsage) => extractProfile(snapshot, onUsage),
+      );
       return {
         profile,
         facts: [],
@@ -84,6 +87,7 @@ export async function profileFromPages(pages: SitePage[], snapshot: PageSnapshot
 
 /** Step "google-view": Google's view, or null. Never fails the analysis; its cost is recorded when it ran. */
 export async function lookUpGoogle(read: SiteReadV2, site: { domain: string }, ctx: Ctx): Promise<GoogleView | null> {
+  let asked: GoogleViewCost | null = null;
   const view = await googleView({
     brandName: read.profile.brandName,
     domain: site.domain,
@@ -91,16 +95,18 @@ export async function lookUpGoogle(read: SiteReadV2, site: { domain: string }, c
     country: read.profile.country,
     area: read.market?.area ?? null,
     language: read.profile.language,
-  });
-  if (view) {
+  }, { onAnswer: (cost) => { asked = cost; } });
+  // Also for an answer with nothing usable in it: it was paid for.
+  const spent = (asked ?? view) as GoogleViewCost | null;
+  if (spent) {
     await track(ctx.organizationId, {
       kind: "llm",
       websiteId: ctx.websiteId,
       provider: "google",
-      model: view.model,
+      model: spent.model,
       quantity: 1,
-      costUsd: view.costUsd,
-      metadata: { purpose: "onboarding_google_view", searches: view.searches, inputTokens: view.usage.inputTokens, outputTokens: view.usage.outputTokens },
+      costUsd: spent.costUsd,
+      metadata: { purpose: "onboarding_google_view", searches: spent.searches, inputTokens: spent.usage.inputTokens, outputTokens: spent.usage.outputTokens, ...(view ? {} : { outcome: "unusable" }) },
     }).catch(() => undefined);
   }
   return view;

@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, inArray, isNotNull, lt, notInArray, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, ne, notInArray, or, sql } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
-import { articleTask, articleModelExperiment, estimatedAiCost, type MeasureAi } from "@/lib/ai/article-tasks";
+import { articleTask, articleModelExperiment } from "@/lib/ai/article-tasks";
 import { planResearchSearch, rankResearchSources, collectResearchSources, synthesizeResearch } from "@/lib/articles/research";
 import { articleGuardOn } from "@/lib/articles/article-guard";
-import { fallbackFormat } from "@/lib/articles/format-plan";
+import { fallbackFormat, formatWithin } from "@/lib/articles/format-plan";
 import type { ExcludedSeller } from "@/lib/articles/guard-types";
 import { assessmentBasis, checkDraft, finalAssessment, openChecks, ownWordsOnPage, readFoundSources, runEvents, type FoundSources } from "@/lib/articles/guarded-run";
 import { researchTally } from "@/lib/articles/research-diagnostics";
@@ -45,7 +45,7 @@ import {
 } from "@/lib/articles/generate";
 import { cleanDashes } from "@/lib/articles/dashes";
 import { autoRetryKey, lockPace, startsLeft } from "@/lib/articles/pace";
-import { articleAllowanceKey, articleAllowanceRule, checkLimit, PRICING, track } from "@/lib/usage";
+import { articleAllowanceKey, articleAllowanceRule, checkLimit, track } from "@/lib/usage";
 import { backlinkRequests, placements, publicationDispatches, publishLogs } from "@/lib/db/schema";
 import { markPlacementDrafted } from "@/lib/backlinks/placements";
 import { carriedLinks, restoreCarriedLinks, settleCarriedLinks, withHandMadeLinks } from "@/lib/backlinks/rewrite-links";
@@ -60,6 +60,11 @@ import { applyTableOfContents } from "@/lib/articles/toc";
 import { appendEndBlocks, applyTldr, citedSources, recommendedBlock, sourcesBlock } from "@/lib/articles/article-blocks";
 import { recommendedArticles } from "@/lib/articles/recommended";
 import { siteScope } from "@/lib/articles/link-guard";
+import { articleLength, wordsOutside } from "@/lib/articles/article-length";
+import { articleMeter } from "@/lib/articles/article-meter";
+import { correctArticleLength } from "@/lib/articles/length-correction";
+import { lowerCostOn } from "@/lib/articles/lower-cost";
+import { LOWER_COST_IMAGE_QUALITY, lowerCostBodyPictures } from "@/lib/articles/lower-cost-rules";
 import { emailFirstArticleReady } from "@/lib/email/lifecycle-triggers";
 import { emailTeamArticleHeld } from "@/lib/articles/team-notify";
 import { releaseFirstArticleIfChecked } from "@/lib/articles/first-article-release";
@@ -89,6 +94,9 @@ import {
   type Reservation,
 } from "@/lib/billing/spend-quota";
 import { articleSpending, returnUndelivered } from "@/lib/articles/spending";
+import { waitingArticle, WAITING_STALE_MS, WAITING_STEP } from "@/lib/articles/waiting-article";
+import { pausedHere } from "@/lib/spending/pause-scope";
+import { waitingStep } from "@/lib/spending/waiting-step";
 import { afterDelivery, afterDeliveryOperation, afterDeliveryRecord } from "@/lib/articles/after-delivery";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { freePauseNotice, freePlanMessage } from "@/lib/plans/free-plan";
@@ -201,13 +209,15 @@ export const generateArticle = inngest.createFunction(
       });
     },
   },
-  async ({ event, step, logger }) => {
+  async ({ event, step: tools, logger }) => {
     const { articleId, organizationId, reservations } = event.data as {
       articleId: string;
       organizationId: string;
       /** Allowance this run was admitted under; absent on older events. */
       reservations?: Reservation[];
     };
+    // A service at its limit (Admin > Spending) makes the article wait: no retry is used, and the slot is kept.
+    const step = waitingStep(tools, waitingArticle(articleId, reservations));
 
     /**
      * Structured logs, one per step, so the Inngest timeline explains itself.
@@ -303,6 +313,10 @@ export const generateArticle = inngest.createFunction(
       const qualityV2 = isQualityV2(site);
       // The "Safer articles" switch (lib/articles/article-guard.ts), decided once here the same way.
       const guarded = await articleGuardOn(article.websiteId);
+      // "Lower-cost articles" (lib/articles/lower-cost.ts) and the article's length (lib/articles/article-length.ts), the same way.
+      const lowerCost = await lowerCostOn(article.websiteId);
+      const free = entitlement.free === true;
+      const length = articleLength({ free, chosen: site.targetWordCount });
       let sheet: BusinessSheet = EMPTY_SHEET;
       let siteFacts: BriefFact[] = [];
       if (qualityV2 || guarded) {
@@ -453,14 +467,16 @@ export const generateArticle = inngest.createFunction(
             next article without anything else having to know about it.
           */
           articleStyle: site.articleStyle,
-          targetWordCount: site.targetWordCount,
+          targetWordCount: length.targetWordCount,
+          ...(length.wordRange ? { wordRange: length.wordRange } : {}),
+          ...(lowerCost ? { lowerCost } : {}),
           internalLinkTarget: site.internalLinkTarget,
           tableOfContents: site.tableOfContents,
           authorPerspective: site.authorPerspective,
           mentionSimilarProducts: site.mentionSimilarProducts,
           comparisonTable: site.comparisonTable,
           // 1-3 tables, chosen per article (client, 2026-10-13); seeded by the article, so stable.
-          tableCount: tableCount(articleId, site.targetWordCount),
+          tableCount: tableCount(articleId, length.targetWordCount),
           faqSection: site.faqSection,
           // Article enhancements (migration 0102): all six, so part E's blocks read theirs from the brief too.
           articleTldr: site.articleTldr,
@@ -474,7 +490,7 @@ export const generateArticle = inngest.createFunction(
           imageInstructions: site.imageInstructions,
         } satisfies ArticleBrief,
         /** Pictures inside the article, besides the cover (0-3). */
-        bodyImages: bodyImageCount(site.bodyImages),
+        bodyImages: lowerCost ? lowerCostBodyPictures(bodyImageCount(site.bodyImages), free) : bodyImageCount(site.bodyImages),
         /** "library": pictures from the site's own media library, not made (lib/sites/pictures.ts). */
         pictureSource: site.pictureSource === "library" ? ("library" as const) : ("generate" as const),
         placementId: pending?.placementId ?? null,
@@ -492,14 +508,20 @@ export const generateArticle = inngest.createFunction(
     const guarded = brief.brief.guarded === true;
     // What a step could not do, counted for Admin (lib/pipeline-events.ts). Called only inside steps.
     const runKey = generationRunOf({ reservations }) ?? `article-generate:${event.id ?? articleId}`;
-    const note = runEvents({ key: runKey, articleId, websiteId: brief.websiteId });
+    const record = runEvents({ key: runKey, articleId, websiteId: brief.websiteId });
+    // A step that is about to wait did not fail, so nothing is counted for it.
+    const note: typeof record = async (...args) => {
+      if (!pausedHere()) await record(...args);
+    };
     /*
       On the same switch, work an article can do without is left out when a
       Free website's month has no room for it, so what is left pays for the
       article's own steps and checks (lib/articles/article-budget-server.ts).
       No limit changes. Asked only inside steps.
     */
-    const affords = async (work: OptionalWork) => !guarded || (await optionalWorkAllowed({ websiteId: brief.websiteId, articleId, runKey, work }));
+    const affords = async (work: OptionalWork) => !guarded || (await optionalWorkAllowed({ websiteId: brief.websiteId, articleId, runKey, work, lowerCost: brief.brief.lowerCost }));
+    // Named on "Lower-cost articles" only; otherwise the image model chooses, as before.
+    const pictureQuality = brief.brief.lowerCost ? { quality: LOWER_COST_IMAGE_QUALITY } : {};
 
     /*
       Every paid call below pays through this, within the reservations the run
@@ -509,15 +531,7 @@ export const generateArticle = inngest.createFunction(
     */
     const spending = articleSpending(brief.websiteId, reservations);
 
-    const meter: MeasureAi = async measurement => {
-      await track(organizationId, {
-        kind: "llm", websiteId: brief.websiteId, provider: "anthropic", model: measurement.model,
-        quantity: measurement.inputTokens + measurement.outputTokens + measurement.cacheReadTokens + measurement.cacheWriteTokens,
-        costUsd: estimatedAiCost(measurement, PRICING.llm),
-        metadata: { ...measurement, ...(guarded && !measurement.promptVersion.endsWith("-safe1") ? { promptVersion: `${measurement.promptVersion}-safe1` } : {}), purpose: `article_${measurement.task}`, articleId, runId: event.id ?? null,
-          costBasis: measurement.usageKnown === false ? "unknown" : "usage_estimate", priceVersion: "2026-10-20" },
-      });
-    };
+    const meter = articleMeter((usage) => track(organizationId, usage), { websiteId: brief.websiteId, articleId, runId: event.id ?? null, guarded });
     // Memoized before paid steps: one run keeps its rollout decision on retry.
     const mode = await step.run("research-policy", async () => researchMode(brief.websiteId));
     const searchPlan = await step.run("research-search-plan", async () => {
@@ -613,7 +627,7 @@ export const generateArticle = inngest.createFunction(
             logger.warn({ articleId, step: "article-format" }, "Search results for the format unavailable; judging from the keyword");
           }
         }
-        const plan = await spending.outsideLimits(() => classifyArticleFormat(brief.brief, results, meter));
+        const plan = formatWithin(await spending.outsideLimits(() => classifyArticleFormat(brief.brief, results, meter)), Boolean(brief.brief.wordRange));
         logger.info({ step: "article-format", articleId, format: plan.format, minItems: plan.minItems, basis: plan.basis, results: plan.results, durationMs: Date.now() - startedAt }, "Article format chosen");
         // Results of another country, where Google has none of the business's own: the plan says so to the writer.
         return market?.substitute && plan.basis === "serp" ? { ...plan, substituteMarket: market.location } : plan;
@@ -621,7 +635,7 @@ export const generateArticle = inngest.createFunction(
         if (error instanceof NonRetriableError) throw error;
         logger.warn({ articleId, step: "article-format", reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Article format could not be chosen; writing without one");
         await note("writing", "format_not_chosen");
-        return guarded ? fallbackFormat(brief.brief) : null;
+        return guarded ? formatWithin(fallbackFormat(brief.brief), Boolean(brief.brief.wordRange)) : null;
       }
     });
     /*
@@ -827,9 +841,33 @@ export const generateArticle = inngest.createFunction(
       logger.warn({ articleId, step: "recheck-format", format: formatPlan.format, corrected: Boolean(formatFix),
         rechecked: Boolean(formatRecheck), problems: formatResult.problems.length }, "Draft still misses its format; held for review");
     }
-    const draft = formatFix
+    const formatted = formatFix
       ? { ...firstDraft, bodyHtml: formatFix.bodyHtml, wordCount: formatFix.wordCount, modelExperiment: firstDraft.modelExperiment || formatFix.modelExperiment }
       : firstDraft;
+    /*
+      Word limits (Free: lib/articles/article-length.ts): at most ONE
+      correction, its own memoized paid step, before the evidence checks so
+      they read the final text. The text is never cut: when the correction
+      cannot finish, or comes no closer, the draft stays as it is.
+    */
+    const range = brief.brief.wordRange;
+    const lengthFix = !range ? null : await step.run("correct-length", async () => {
+      if (wordsOutside(formatted.wordCount, range) === 0) return null;
+      const modelExperiment = articleModelExperiment();
+      try {
+        const result = await spending.withinLimits(() => correctArticleLength(formatted.bodyHtml, writingBrief, range, meter));
+        logger.info({ step: "correct-length", articleId, wordsBefore: formatted.wordCount, wordsAfter: result.wordCount }, "Draft brought to its word limits");
+        return { ...result, modelExperiment };
+      } catch (error) {
+        if (error instanceof NonRetriableError) throw error;
+        logger.warn({ articleId, step: "correct-length", words: formatted.wordCount, reason: error instanceof Error ? error.message.slice(0, 200) : "unknown" }, "Length correction could not finish; keeping the draft");
+        await note("writing", "length_correction_failed");
+        return null;
+      }
+    });
+    const draft = lengthFix
+      ? { ...formatted, bodyHtml: lengthFix.bodyHtml, wordCount: lengthFix.wordCount, modelExperiment: formatted.modelExperiment || lengthFix.modelExperiment }
+      : formatted;
 
     const checkedResearch = await step.run("check-evidence", async () => {
       if (!research) return null;
@@ -1038,8 +1076,18 @@ export const generateArticle = inngest.createFunction(
               alt: scene?.alt,
               ...(local ? { local } : {}),
               ...(guarded ? { guarded } : {}),
+              ...pictureQuality,
             }),
         );
+
+        // Recorded before it is stored: it is paid for even when the storage refuses it.
+        await track(organizationId, {
+          kind: "image",
+          websiteId: brief.websiteId,
+          provider: generated.provider ?? "image",
+          costUsd: generated.costUsd,
+          metadata: { purpose: "article_header", articleId, runId: event.id ?? null },
+        });
 
         const url = await storeArticleImage(
           brief.websiteId,
@@ -1047,14 +1095,6 @@ export const generateArticle = inngest.createFunction(
           generated.data,
           generated.contentType,
         );
-
-        await track(organizationId, {
-          kind: "image",
-          websiteId: brief.websiteId,
-          provider: "image",
-          costUsd: generated.costUsd,
-          metadata: { purpose: "article_header", articleId },
-        });
 
         logger.info(
           {
@@ -1156,16 +1196,17 @@ export const generateArticle = inngest.createFunction(
                 scene: planned.scene,
                 alt: planned.alt,
                 ...(guarded ? { guarded } : {}),
+                ...pictureQuality,
               }),
           );
-          const url = await storeArticleImage(brief.websiteId, articleId, generated.data, generated.contentType);
           await track(organizationId, {
             kind: "image",
             websiteId: brief.websiteId,
-            provider: "image",
+            provider: generated.provider ?? "image",
             costUsd: generated.costUsd,
-            metadata: { purpose: "article_body_image", articleId },
+            metadata: { purpose: "article_body_image", articleId, runId: event.id ?? null },
           });
+          const url = await storeArticleImage(brief.websiteId, articleId, generated.data, generated.contentType);
           logger.info(
             { step: `body-image-${n + 1}`, articleId, websiteId: brief.websiteId, imageBytes: generated.data.length, costUsd: generated.costUsd, durationMs: Date.now() - startedAt },
             "Body picture generated and saved",
@@ -2755,7 +2796,12 @@ export async function requeueArticle(input: {
             eq(articles.websiteId, websiteId),
             or(
               notInArray(articles.status, ["queued", "generating"]),
-              lt(articles.updatedAt, new Date(Date.now() - STALE_CLAIM_MS)),
+              // One waiting for a service (lib/articles/waiting-article.ts) is silent for hours with its job alive.
+              and(
+                or(isNull(articles.generationStep), ne(articles.generationStep, WAITING_STEP)),
+                lt(articles.updatedAt, new Date(Date.now() - STALE_CLAIM_MS)),
+              ),
+              lt(articles.updatedAt, new Date(Date.now() - WAITING_STALE_MS)),
             ),
           ),
         )

@@ -43,6 +43,11 @@ export const AD_EVERY = 5;
 /** The feed's first ad comes after this many posts (Daniel, 2026-12-11), then every AD_EVERY. */
 export const AD_FIRST = 3;
 
+/** The posts an administrator puts first (Admin -> Growth Club, "Top posts"; lib/club/top-posts.ts): at most this many. */
+export const TOP_POSTS_MAX = 10;
+/** Where they are shown: true = first on the Community Feed ("For you", recommended order); false = nowhere, the choice is kept. */
+export const TOP_POSTS_ON_FEED: boolean = true;
+
 /** Directory page size ("Load more profiles" adds as many again; the design shows 9). */
 export const DIRECTORY_PAGE_SIZE = 9;
 export const DIRECTORY_MAX = 600;

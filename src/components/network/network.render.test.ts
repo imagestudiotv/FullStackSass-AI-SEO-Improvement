@@ -22,6 +22,9 @@ import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 const data = vi.hoisted(() => ({
   viewer: null as unknown,
   posts: [] as unknown[],
+  /** What the feed asked lib/club/feed.ts for, and the administrator's top posts (18 Dec 2026). */
+  asked: [] as Record<string, unknown>[],
+  top: [] as string[],
   directory: { total: 0, entries: [] as unknown[] },
   profile: null as unknown,
   forced: false,
@@ -74,9 +77,10 @@ vi.mock("@/lib/club/engage-data", () => ({
 vi.mock("@/components/ads/article-ads", () => ({ networkFeedAd: async () => data.ad }));
 vi.mock("@/lib/club/viewer", () => ({
   loadViewer: async () => data.viewer,
-  viewerMarks: async (viewer: ClubViewer) => ({ upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own: new Set(viewer.profiles.map((p) => p.id)) }),
+  viewerMarks: async (viewer: ClubViewer) => ({ upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own: new Set(viewer.acting ? [viewer.acting.id] : []), manage: new Set(viewer.profiles.map((p) => p.id)) }),
 }));
-vi.mock("@/lib/club/feed", () => ({ listFeed: async () => data.posts, getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
+vi.mock("@/lib/club/top-posts", () => ({ topPostIds: async () => data.top }));
+vi.mock("@/lib/club/feed", () => ({ listFeed: async (options: Record<string, unknown>) => (data.asked.push(options), data.posts), getPost: async () => data.post, trendingTopics: async () => [{ topic: "Growth", posts: 3 }] }));
 vi.mock("@/lib/club/dofollow", () => ({ forceNofollowEnabled: async () => data.forced }));
 vi.mock("@/lib/club/businesses", () => ({ businessesYouMightLike: async () => data.businesses }));
 vi.mock("@/lib/admin/guard", () => ({ isAdmin: async () => data.admin }));
@@ -148,6 +152,10 @@ const VISITOR: ClubViewer = { signedIn: false, userId: null, profiles: [], actin
 const OWNED = { id: "11111111-1111-4111-8111-111111111111", handle: "my-shop", businessName: "My Shop", logoUrl: null, visibility: "visible" as const, websiteId: "w1", organizationId: "o1" };
 const MEMBER: ClubViewer = { signedIn: true, userId: "u1", profiles: [OWNED], acting: OWNED, unread: 2 };
 
+/** One account with two profiles, acting as the first (18 Dec 2026). */
+const SECOND = { id: "22222222-2222-4222-8222-222222222222", handle: "my-studio", businessName: "My Studio", logoUrl: null, visibility: "visible" as const, websiteId: "w2", organizationId: "o2" };
+const TWO: ClubViewer = { ...MEMBER, profiles: [OWNED, SECOND] };
+
 const card = (n: number, extra: Partial<ClubCard> = {}): ClubCard => ({
   id: `00000000-0000-4000-8000-00000000000${n}`,
   handle: `biz-${n}`,
@@ -183,6 +191,8 @@ beforeEach(() => {
   data.viewer = VISITOR;
   data.links = [];
   data.posts = [];
+  data.asked = [];
+  data.top = [];
   data.directory = { total: 0, entries: [] };
   data.profile = null;
   data.forced = false;
@@ -289,7 +299,29 @@ describe("the feed", () => {
     expect(html).toContain('href="/network/trending?topic=Launch"');
     expect(html).toContain('class="post-visual rgn-gallery rgn-gallery-single"');
     expect(html).toMatch(/<img src="https:\/\/cdn\.example\/a\.webp"[^>]* alt="Attached post image"/);
-    expect(html).toContain('<video class="feed-video" src="https://cdn.example/v.mp4" controls="" playsInline="" preload="metadata">');
+    expect(html).toContain('<video class="feed-video" src="https://cdn.example/v.mp4#t=0.1" controls="" playsInline="" preload="metadata">');
+  });
+
+  it("opens with the administrator's top posts, only unfiltered and in the recommended order, and leaves the promoted post out of the stream", async () => {
+    data.top = [post(4).id, post(2).id];
+    data.sponsored = [{ item: post(2), label: { key: "sponsored" } }];
+    await render(FeedPage({ locale: "en", search: {} }));
+    expect(data.asked.at(-1)).toMatchObject({ sort: "recommended", first: data.top, without: [post(2).id] });
+    for (const search of [{ sort: "latest" }, { topic: "Growth" }, { filter: "poll" }]) {
+      data.asked = [];
+      await render(FeedPage({ locale: "en", search }));
+      expect(data.asked.at(-1)).not.toHaveProperty("first");
+    }
+  });
+
+  it("treats the account's other profile as any other business, whose post it may still edit and delete (18 Dec 2026)", async () => {
+    data.viewer = TWO;
+    data.posts = [post(1, { author: { id: OWNED.id, handle: "my-shop", businessName: "My Shop", logoUrl: null, team: false } }), post(2, { author: { id: SECOND.id, handle: "my-studio", businessName: "My Studio", logoUrl: null, team: false } })];
+    const html = await render(FeedPage({ locale: "en", search: {} }));
+    // "You" once, on the post of the profile it acts as; Follow once, on the other's.
+    expect(html.split('<span class="chip neutral">You</span>')).toHaveLength(2);
+    expect(html.indexOf('<span class="chip neutral">You</span>')).toBeLessThan(html.indexOf("My Studio</"));
+    expect(html.match(/>Follow</g)).toHaveLength(1);
   });
 
   it("is in the page's language", async () => {
@@ -441,6 +473,45 @@ describe("a profile", () => {
     // The badge's dofollow is a link spotlight (a sparkle mark).
     expect(html).toContain("link-spotlight");
     expect(html).toContain('class="spotlight-mini" title="Network badge link spotlight"');
+  });
+
+  it("shows the feed's ads in its Posts tab: after the 3rd post, then every 5, and none on one's own profile (18 Dec 2026)", async () => {
+    data.ad = createElement("ins", { className: "adsbygoogle" });
+    data.posts = [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => post(n));
+    data.profile = page({ posts: 9 });
+    const tab = (tab?: string) => render(ProfilePage({ locale: "en", handle: "biz-3", ...(tab ? { tab } : {}) }));
+    const html = await tab("posts");
+    expect(html.match(/class="adsbygoogle"/g)).toHaveLength(2);
+    const at = (text: string, from = 0) => html.indexOf(text, from);
+    const first = at("adsbygoogle");
+    expect(first).toBeGreaterThan(at("Post number 3"));
+    expect(first).toBeLessThan(at("Post number 4"));
+    expect(at("adsbygoogle", first + 1)).toBeGreaterThan(at("Post number 8"));
+    // Only in the Posts tab.
+    expect(await tab()).not.toContain("adsbygoogle");
+    // A Network Pro viewer, or no consent: networkAdFor gives none.
+    data.ad = null;
+    expect(await tab("posts")).not.toContain("adsbygoogle");
+    // One's own profile, whichever of them one acts as.
+    data.ad = createElement("ins", { className: "adsbygoogle" });
+    data.viewer = TWO;
+    for (const id of [OWNED.id, SECOND.id]) {
+      data.profile = page({ id, posts: 9 });
+      expect(await tab("posts")).not.toContain("adsbygoogle");
+    }
+  });
+
+  it("is an ordinary profile to the account's other one, with the way to act as it (18 Dec 2026)", async () => {
+    data.viewer = TWO;
+    data.profile = page({ id: SECOND.id, handle: "my-studio", businessName: "My Studio" });
+    const html = await render(ProfilePage({ locale: "en", handle: "my-studio" }));
+    expect(html).toContain("This is one of your profiles. To edit it, act as My Studio.");
+    expect(html).toContain("Act as My Studio</button>");
+    expect(html).toContain(">Follow<");
+    data.viewer = { ...TWO, acting: SECOND };
+    const own = await render(ProfilePage({ locale: "en", handle: "my-studio" }));
+    expect(own).not.toContain("This is one of your profiles");
+    expect(own).not.toContain(">Follow<");
   });
 
   it("wears the dark passport, with the way back, the download and Business in focus (16 Dec 2026 design)", async () => {

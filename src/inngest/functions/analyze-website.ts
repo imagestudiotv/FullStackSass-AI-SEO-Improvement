@@ -2,6 +2,7 @@ import { and, eq } from "drizzle-orm";
 import { NonRetriableError } from "inngest";
 
 import { inngest } from "@/inngest/client";
+import { recordedCall } from "@/lib/ai/call-usage";
 import { MODELS } from "@/lib/ai/client";
 import {
   paidCall,
@@ -374,27 +375,10 @@ export const analyzeWebsite = inngest.createFunction(
     const profile = v2 ? v2.profile : await step.run("extract-profile", async () => {
       // The paid call. Analysis is free to the customer, so there is no plan
       // to re-check - the reservation it was admitted under is the gate.
+      // Its cost is recorded from the model's own token counts (lib/ai/call-usage.ts).
       const extracted = await paidCall(reservations, () =>
-        extractProfile(snapshot),
+        recordedCall(organizationId, { websiteId, model: MODELS.EXTRACTION, purpose: "onboarding_extraction" }, (onUsage) => extractProfile(snapshot, onUsage)),
       );
-
-      /**
-       * Cost is recorded from the model's own token counts rather than an
-       * estimate, so per-tenant unit economics stay real as prompts change.
-       * Token counts are not returned by extractProfile, so this is an
-       * approximation of the input size until it surfaces usage.
-       */
-      const price = PRICING.llm[MODELS.EXTRACTION];
-      const approxInputK = snapshot.text.length / 4 / 1000;
-      await track(organizationId, {
-        kind: "llm",
-        websiteId,
-        provider: "anthropic",
-        model: MODELS.EXTRACTION,
-        quantity: 1,
-        costUsd: approxInputK * price.inputPer1k + 0.5 * price.outputPer1k,
-        metadata: { purpose: "onboarding_extraction" },
-      });
 
       /**
        * Which fields the model actually filled, rather than the values.

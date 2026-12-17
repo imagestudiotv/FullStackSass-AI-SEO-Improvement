@@ -88,6 +88,8 @@ export type AdminAction =
   // "Business of the week" (Admin -> Growth Club, 16 Dec 2026).
   | "club.weekly_business_chosen"
   | "club.weekly_business_cleared"
+  // "Top posts": the posts shown first on the Community Feed (lib/admin/growth-club-top-posts.ts).
+  | "club.top_posts_changed"
   // Business Discovery: members' collections (lib/admin/growth-club-collections.ts).
   | "club.collection_removed"
   | "club.collection_restored"
@@ -137,6 +139,8 @@ export type AdminAction =
   | "success_story.update_deleted"
   /* Operations (lib/admin/operations.ts). */
   | "platform.control_changed"
+  /* The most a service may cost a day and a month (lib/admin/spending.ts). */
+  | "spending.limit_changed"
   | "publication.dispatch_resolved"
   | "authority.collection_requested"
   | "valuation.policy_published"

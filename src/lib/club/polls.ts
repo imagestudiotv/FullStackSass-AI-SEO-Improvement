@@ -47,7 +47,7 @@ export async function createPollPost(
   });
 }
 
-/** The polls among these posts, with counts and the viewer's own vote (as any of their profiles). */
+/** The polls among these posts, with counts and the vote and the author's view of the profiles given (the one the viewer acts as). */
 export async function pollsFor(postIds: string[], viewerProfileIds: string[] = [], executor: Executor = db, now: Date = new Date()): Promise<Map<string, PollView>> {
   const ids = [...new Set(postIds)];
   const out = new Map<string, PollView>();

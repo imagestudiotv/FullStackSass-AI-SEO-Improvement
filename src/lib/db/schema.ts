@@ -536,6 +536,11 @@ export const usageEvents = pgTable(
       table.organizationId,
       table.createdAt,
     ),
+    /* A day's or a month's totals over every customer, and one article's cost (lib/spending). */
+    index("usage_events_created_idx").on(table.createdAt),
+    index("usage_events_article_idx")
+      .on(sql`(${table.metadata} ->> 'articleId')`)
+      .where(sql`${table.metadata} ->> 'articleId' is not null`),
   ],
 );
 
@@ -3611,6 +3616,12 @@ export const blogComments = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Written as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
     profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
+    /** The comment this one answers (0128); one level, so always a comment without a parent. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => blogComments.id, { onDelete: "set null" }),
+    /** The member's Network profile it was written as (0128); null: under their own name. */
+    clubProfileId: uuid("club_profile_id").references((): AnyPgColumn => clubProfiles.id, { onDelete: "set null" }),
+    /** That profile's name when it was written, shown once the profile is gone. */
+    clubProfileName: text("club_profile_name"),
     /** Plain text, 1-750 characters, shown escaped. */
     body: text("body").notNull(),
     /** Removed by an administrator (their email in removed_by); null while shown. */
@@ -3626,6 +3637,7 @@ export const blogComments = pgTable(
     index("blog_comments_created_idx").on(table.createdAt),
     index("blog_comments_discussion_created_idx").on(table.discussionId, table.createdAt),
     index("blog_comments_profile_idx").on(table.profileId).where(sql`${table.profileId} is not null`),
+    index("blog_comments_parent_idx").on(table.parentId).where(sql`${table.parentId} is not null`),
     check("blog_comments_body_length_check", sql`char_length(${table.body}) between 1 and 750`),
     foreignKey({
       name: "blog_comments_post_discussion_fk",
@@ -5237,7 +5249,7 @@ export const clubProfiles = pgTable(
 );
 
 /**
- * Upvotes on a profile: one per voter, toggled. A team profile's upvote
+ * Upvotes on a profile: one per voting profile, toggled. A team profile's automatic upvote
  * (the daily job) is its owner's user id plus team_profile_id, one per team
  * profile - the blog_post_upvotes pattern.
  */
@@ -5252,12 +5264,19 @@ export const clubProfileUpvotes = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     teamProfileId: uuid("team_profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
+    /** The profile it was given as (0128); null: as the account (a member without a profile). */
+    voterProfileId: uuid("voter_profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
+    /** Between profiles of one account: shown and counted, without weight in any ranking (0128). */
+    sameAccount: boolean("same_account").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("club_profile_upvotes_user_uidx")
       .on(table.profileId, table.voterUserId)
-      .where(sql`${table.teamProfileId} is null`),
+      .where(sql`${table.teamProfileId} is null and ${table.voterProfileId} is null`),
+    uniqueIndex("club_profile_upvotes_voter_uidx")
+      .on(table.profileId, table.voterProfileId)
+      .where(sql`${table.voterProfileId} is not null`),
     uniqueIndex("club_profile_upvotes_team_uidx")
       .on(table.profileId, table.teamProfileId)
       .where(sql`${table.teamProfileId} is not null`),
@@ -5336,6 +5355,7 @@ export const clubPosts = pgTable(
   ],
 );
 
+/** Upvotes on a post: one per voting profile (voter_profile_id), or one per account that has none. */
 export const clubPostUpvotes = pgTable(
   "club_post_upvotes",
   {
@@ -5346,9 +5366,16 @@ export const clubPostUpvotes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** The profile it was given as (0128); null: as the account. */
+    voterProfileId: uuid("voter_profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
+    /** Between profiles of one account: shown and counted, without weight in any order (0128). */
+    sameAccount: boolean("same_account").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("club_post_upvotes_post_user_uidx").on(table.postId, table.userId)],
+  (table) => [
+    uniqueIndex("club_post_upvotes_post_user_uidx").on(table.postId, table.userId).where(sql`${table.voterProfileId} is null`),
+    uniqueIndex("club_post_upvotes_post_profile_uidx").on(table.postId, table.voterProfileId).where(sql`${table.voterProfileId} is not null`),
+  ],
 );
 
 /** Private messages between two profiles. */
@@ -5616,4 +5643,82 @@ export const blogOwnArticles = pgTable(
     index("blog_own_articles_post_idx").on(table.postId),
     check("blog_own_articles_decision_check", sql`${table.decision} in ('posted', 'skipped')`),
   ],
+);
+
+/* ------------------------------------------------------------------------- */
+/* A website's own look (17 Dec 2026, article banners; migration 0127)        */
+/* ------------------------------------------------------------------------- */
+
+/**
+ * What a website looks like, read from its own pages for the article banners:
+ * see lib/brand/site-look.ts (what is read) and site-look-store.ts (when).
+ * A table of its own, so websites.brand_color stays what the customer typed.
+ */
+export const websiteLooks = pgTable(
+  "website_looks",
+  {
+    websiteId: uuid("website_id")
+      .primaryKey()
+      .references(() => websites.id, { onDelete: "cascade" }),
+    /** SiteLook, read with readSiteLook(); null until something was found. */
+    look: jsonb("look").$type<Record<string, unknown>>(),
+    /** "reading" | "found" | "nothing" | "failed". */
+    status: text("status").default("reading").notNull(),
+    /** When the last read started. */
+    readAt: timestamp("read_at").notNull(),
+    updatedAt: timestamp("updated_at").defaultNow().notNull(),
+  },
+  (table) => [check("website_looks_status_check", sql`${table.status} in ('reading', 'found', 'nothing', 'failed')`)],
+);
+
+/* ------------------------------------------------------------------------- */
+/* Spending page and limits per service (lib/spending)                        */
+/* ------------------------------------------------------------------------- */
+
+/** The most a service may cost per UTC day and month, in USD. Null, or no row: no limit. */
+export const serviceSpendLimits = pgTable("service_spend_limits", {
+  service: text("service").primaryKey(),
+  dailyUsd: numeric("daily_usd", { precision: 10, scale: 2 }),
+  monthlyUsd: numeric("monthly_usd", { precision: 10, scale: 2 }),
+  updatedBy: text("updated_by"),
+  updatedAt: timestamp("updated_at").defaultNow().notNull(),
+});
+
+/** What the team was told about a service's spending: once per service, kind and period. */
+export const serviceSpendNotices = pgTable(
+  "service_spend_notices",
+  {
+    id: pk(),
+    service: text("service").notNull(),
+    /** warning (80%) | reached (100%) | provider_limit (the service's own account limit) */
+    kind: text("kind").notNull(),
+    /** The UTC day "2026-12-18" or month "2026-12". */
+    period: text("period").notNull(),
+    spentUsd: numeric("spent_usd", { precision: 12, scale: 4 }),
+    limitUsd: numeric("limit_usd", { precision: 10, scale: 2 }),
+    detail: text("detail"),
+    /** Since when a server has been sending the email; a claim left unsent is taken over. */
+    claimedAt: timestamp("claimed_at").defaultNow().notNull(),
+    emailedAt: timestamp("emailed_at"),
+    lastSeenAt: timestamp("last_seen_at").defaultNow().notNull(),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [uniqueIndex("service_spend_notices_once_uidx").on(table.service, table.kind, table.period)],
+);
+
+/** Costs with no customer behind them: RepGet's blog, the free tools, visitors' chats. */
+export const platformUsageEvents = pgTable(
+  "platform_usage_events",
+  {
+    id: pk(),
+    kind: text("kind").notNull(),
+    provider: text("provider").notNull(),
+    model: text("model"),
+    purpose: text("purpose").notNull(),
+    quantity: integer("quantity").default(1).notNull(),
+    costUsd: numeric("cost_usd", { precision: 10, scale: 6 }),
+    metadata: jsonb("metadata"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [index("platform_usage_events_created_idx").on(table.createdAt)],
 );

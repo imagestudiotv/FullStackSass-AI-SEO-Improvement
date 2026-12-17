@@ -55,6 +55,9 @@ async function tolerant<T>(label: string, work: () => Promise<T>, fallback: T): 
 const rpOf = sql<number>`coalesce((select sum(e.amount) from ${clubRpEvents} e where e.profile_id = "club_profiles"."id"), 0)::int`;
 const profileUpvotesOf = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id")`;
 
+/** The upvotes that order: those from the business's own account are shown but have no weight. */
+const upvoteWeight = sql<number>`(select count(*)::int from ${clubProfileUpvotes} u where u.profile_id = "club_profiles"."id" and not u.same_account)`;
+
 const brandColumns = { id: clubProfiles.id, handle: clubProfiles.handle, businessName: clubProfiles.businessName, logoUrl: clubProfiles.logoUrl, rp: rpOf, upvotes: profileUpvotesOf };
 
 function brand(row: { id: string; handle: string; businessName: string; logoUrl: string | null; rp: number; upvotes: number }): RankedBrand {
@@ -68,17 +71,18 @@ function brand(row: { id: string; handle: string; businessName: string; logoUrl:
  */
 export async function brandRanking(mineId: string, executor: Executor = db): Promise<MemberRail["ranking"]> {
   const visible = and(eq(clubProfiles.visibility, "visible"), listedProfileSql);
-  const top = (await executor.select(brandColumns).from(clubProfiles).where(visible).orderBy(desc(rpOf), desc(profileUpvotesOf), asc(clubProfiles.businessName), asc(clubProfiles.id)).limit(3)).map(brand);
-  const [mineRow] = await executor.select({ ...brandColumns, visibility: clubProfiles.visibility }).from(clubProfiles).where(eq(clubProfiles.id, mineId)).limit(1);
+  const top = (await executor.select(brandColumns).from(clubProfiles).where(visible).orderBy(desc(rpOf), desc(upvoteWeight), asc(clubProfiles.businessName), asc(clubProfiles.id)).limit(3)).map(brand);
+  const [mineRow] = await executor.select({ ...brandColumns, visibility: clubProfiles.visibility, weight: upvoteWeight }).from(clubProfiles).where(eq(clubProfiles.id, mineId)).limit(1);
   if (!mineRow) return brandRankingRows(top, null, null);
   const mine = brand(mineRow);
   let position: number | null = null;
   if (mineRow.visibility === "visible" && !top.some((row) => row.id === mine.id)) {
+    const weight = Number(mineRow.weight);
     const ahead = or(
       gt(rpOf, mine.rp),
-      and(eq(rpOf, mine.rp), gt(profileUpvotesOf, mine.upvotes)),
-      and(eq(rpOf, mine.rp), eq(profileUpvotesOf, mine.upvotes), lt(clubProfiles.businessName, mine.businessName)),
-      and(eq(rpOf, mine.rp), eq(profileUpvotesOf, mine.upvotes), eq(clubProfiles.businessName, mine.businessName), lt(clubProfiles.id, mine.id)),
+      and(eq(rpOf, mine.rp), gt(upvoteWeight, weight)),
+      and(eq(rpOf, mine.rp), eq(upvoteWeight, weight), lt(clubProfiles.businessName, mine.businessName)),
+      and(eq(rpOf, mine.rp), eq(upvoteWeight, weight), eq(clubProfiles.businessName, mine.businessName), lt(clubProfiles.id, mine.id)),
     );
     const [row] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubProfiles).where(and(visible, ahead));
     position = Number(row?.n ?? 0) + 1;

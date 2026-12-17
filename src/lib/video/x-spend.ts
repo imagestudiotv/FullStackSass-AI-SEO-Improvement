@@ -5,6 +5,7 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { providerSpend, providerSpendEvents, usageEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
+import { noteSpend, servicePause } from "@/lib/spending/limits";
 
 /**
  * Videos on X (client, 2026-11-12: "implement X with proper API cost tracking
@@ -113,7 +114,7 @@ export async function xVideoStatus(now: Date = new Date(), executor: Executor = 
   const reservedUsd = Number(row?.reservedUsd ?? 0);
   const spentUsd = Number(row?.spentUsd ?? 0);
   const room = config.limitUsd - reservedUsd - spentUsd;
-  const available = room + 1e-9 >= config.costPerPostUsd;
+  const available = room + 1e-9 >= config.costPerPostUsd && !(await servicePause("x", now));
   return { ...base, reservedUsd, spentUsd, available, reason: available ? null : "limit_reached" };
 }
 
@@ -134,6 +135,8 @@ export async function reserveXSpend(
   if (process.env.X_VIDEO_POSTS_ENABLED?.trim() !== "1") return { ok: false, reason: "disabled" };
   if (!config.enabled) return { ok: false, reason: "no_limit" };
   const now = input.now ?? new Date();
+  // The limit an administrator set for X in Admin > Spending, next to the month's own.
+  if (await servicePause("x", now)) return { ok: false, reason: "limit_reached" };
   const period = spendPeriod(now);
   const amount = (input.amountUsd ?? config.costPerPostUsd).toFixed(6);
   await ensurePeriod(config, period, executor);
@@ -220,6 +223,7 @@ export async function trackXPost(
   input: { organizationId: string; websiteId: string; ideaId: string; key: string; amountUsd: number; outcome: "accepted" | "failed"; attempt: number },
   executor: Executor = db,
 ): Promise<void> {
+  if (input.outcome === "accepted") noteSpend("x", "social_api", input.amountUsd);
   await executor.insert(usageEvents).values({
     organizationId: input.organizationId,
     websiteId: input.websiteId,

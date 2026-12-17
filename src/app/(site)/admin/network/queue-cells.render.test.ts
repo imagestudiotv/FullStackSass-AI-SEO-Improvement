@@ -51,6 +51,11 @@ describe("the review queue's article cell", () => {
     expect(html.indexOf("overdue 41h")).toBeLessThan(html.indexOf("Pending"));
   });
 
+  it("carries the article's cost on phones, where the Cost column is hidden", () => {
+    const html = renderToStaticMarkup(createElement(QueueArticleCell, { article: article(), review: true, cost: "$0.84" }));
+    expect(html).toMatch(/<span class="[^"]*md:hidden[^"]*">Cost: \$0\.84<\/span>/);
+  });
+
   it("in the approved list, carries the facts line, and a due marker only when there is one", () => {
     const approved = article({ reviewStatus: "approved", approvedCurrent: true, dueMarker: null, firstArticle: false, researchHeld: false, sequenceLabel: "3rd article · 2 published", planLabel: "Grow" });
     const html = renderToStaticMarkup(createElement(QueueArticleCell, { article: approved }));

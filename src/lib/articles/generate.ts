@@ -3,6 +3,7 @@ import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-t
 import type { ResearchBrief } from "./research-types";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { cleanDashes, cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "@/lib/articles/dashes";
+import { rangeInstruction, type WordRange } from "./article-length";
 import { formatInstruction, type FormatPlan } from "./format-plan";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { guardedStyleHint, styleHint } from "@/lib/websites/article-options";
@@ -131,6 +132,10 @@ export type ArticleBrief = {
    * size, which is why "Adaptive" is the default rather than a round figure.
    */
   targetWordCount: number | null;
+  /** The limits the whole article must stay within (lib/articles/article-length.ts). Absent or null: the aim above alone. */
+  wordRange?: WordRange | null;
+  /** The website is on "Lower-cost articles" (lib/articles/lower-cost.ts): research and checks on the cheaper model. Absent or false: as before. */
+  lowerCost?: boolean;
   /**
    * The most automatic internal links to add after writing (0 for none).
    * Deliberately NOT given to the writer - see briefContext.
@@ -511,7 +516,9 @@ export function briefContext(brief: ArticleBrief, options: { sitePages?: boolean
       cannot drift apart.
     */
     brief.articleStyle ? `Register: ${styleHint(brief.articleStyle)}` : null,
-    brief.targetWordCount
+    brief.wordRange
+      ? rangeInstruction(brief.wordRange)
+      : brief.targetWordCount
       ? `Length: aim for about ${brief.targetWordCount} words.`
       : `Length: choose what suits this article type rather than padding to a target.`,
     /*
@@ -645,6 +652,9 @@ Rules:
 - ${dataRule("business_profile")}
 - ${dataRule("website_page")}`;
 
+const USUAL_LENGTH = `- 1,200-2,000 words, not counting a frequently asked questions section, unless
+  instructed otherwise.`;
+
 const BODY_SYSTEM = `You write the final SEO article body as HTML.
 
 Output rules:
@@ -653,8 +663,7 @@ Output rules:
   the brief asks for.
 - NO <html>, <head>, <body>, <h1>, style attributes, classes or scripts. The
   title is rendered separately, so a second H1 would compete with it.
-- 1,200-2,000 words, not counting a frequently asked questions section, unless
-  instructed otherwise.
+${USUAL_LENGTH}
 
 Structure rules:
 - Follow the structure given: each "## " is an <h2>, each "### " under it an
@@ -916,7 +925,7 @@ export async function generateBody(
       ? guardedBodySystem(brief, { pages: linkablePages(brief).length > 0 })
       : brief.research?.status === "ready"
         ? withSitePages(brief, `${RESEARCH_BODY_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`, RESEARCH_BODY_SITE_PAGES, dataRule("site_data"))
-        : withSitePages(brief, BODY_SYSTEM, BODY_SITE_PAGES, `- ${dataRule("site_data")}`),
+        : withSitePages(brief, brief.wordRange ? BODY_SYSTEM.replace(USUAL_LENGTH, "- The length the brief gives.") : BODY_SYSTEM, BODY_SITE_PAGES, `- ${dataRule("site_data")}`),
     ...(brief.research?.status === "ready" ? {
       output_config: { format: { type: "json_schema" as const, schema: {
         type: "object", properties: { bodyHtml: {

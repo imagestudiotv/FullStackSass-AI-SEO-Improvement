@@ -5,6 +5,7 @@ import { eq, inArray, max, sql } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { blogAutopilotTopics, blogPosts } from "@/lib/db/schema";
 import { isDataForSeoConfigured, keywordIdeas, type KeywordMetrics } from "@/lib/providers/dataforseo";
+import { trackPlatform } from "@/lib/spending/record";
 
 import { askClaude, type CallUsage } from "./model";
 import { AUTOPILOT_ACTOR } from "./run";
@@ -185,7 +186,8 @@ export async function suggestTopics(options: { count?: number; requestedBy?: str
   const known = await covered();
   let metrics: KeywordMetrics[];
   try {
-    metrics = (await keywordIdeas(SEEDS, MARKET.location, MARKET.language, 500)).metrics;
+    metrics = (await keywordIdeas(SEEDS, MARKET.location, MARKET.language, 500, (costUsd) =>
+      trackPlatform({ kind: "seo_api", provider: "dataforseo", purpose: "blog_topics", costUsd }))).metrics;
   } catch (error) {
     console.error("[blog-autopilot] keyword ideas failed", error);
     throw new SuggestError("The search data could not be read just now. Try again later, or add topics to the list.");

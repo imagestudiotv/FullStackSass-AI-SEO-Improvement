@@ -1,9 +1,10 @@
 "use client";
 
 import { NativeLikeSelect } from "@/components/ui/native-like-select";
-import { ImageIcon, Link2, Megaphone, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
+import { ImageIcon, Link2, Lock, Megaphone, MessageSquareQuote, PenLine, Sparkles, UserRound } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 
+import { UpgradeLink } from "@/components/free-plan/upgrade-link";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,7 +21,10 @@ import { cn } from "@/lib/utils";
 
 import type { BannerLogo } from "@/lib/articles/blocks/banner-html";
 
+import type { SiteLook } from "@/lib/brand/site-look";
+import type { SiteColoursCopy } from "@/lib/i18n/dec18-banners";
 import { BannerPreview } from "./publishing/banner-preview";
+import { SiteColours } from "./publishing/site-colours";
 import { BrandColourField } from "./publishing/brand-colour-field";
 import { ConfirmDefaultsBar } from "./publishing/confirm-defaults-bar";
 import { SaveModeTag, SectionIntro } from "./publishing/save-mode-tag";
@@ -78,8 +82,17 @@ export function ArticleSettingsForm({
   fromSite,
   fromSiteLabel,
   banner,
+  siteLook = null,
+  tColours,
+  length,
 }: {
   websiteId: string;
+  /** What was read from the website for its banners: its colours and so on (lib/brand/site-look.ts); null before the first read. */
+  siteLook?: SiteLook | null;
+  /** The words of "Read colours from my website"; without them it is not shown. */
+  tColours?: SiteColoursCopy;
+  /** How long its articles are: the range of the Free plan, or the standard of a paid one (lib/articles/article-length.ts), in words already. */
+  length: { free: { range: string; hint: string; upgrade: string; href: string } | null; standard: string; standardHint: string };
   /** What the banners' live preview shows of the business: its name, home page, language and the logo the analysis found. */
   banner?: { name: string; homeUrl: string; language: string | null; logo: BannerLogo | null };
   initial: StoredArticleSettings;
@@ -111,6 +124,9 @@ export function ArticleSettingsForm({
   fromSiteLabel?: string;
 }) {
   const [values, setValues] = useState<ArticleSettingsValues>(() => toFormValues(initial));
+  /** The look the "Read colours" button found this visit; the stored one before that. */
+  const [lookRead, setLookRead] = useState<SiteLook | null>(null);
+  const look = lookRead ?? siteLook;
   /** The last values the server confirmed, as it stores them. */
   const [saved, setSaved] = useState<ArticleSettingsValues>(() => toFormValues(initial));
   const [saving, setSaving] = useState(false);
@@ -379,23 +395,40 @@ export function ArticleSettingsForm({
                 {t.targetWordCount}
               </p>
               <p id="word-mode-hint" className="text-xs leading-5 text-muted-foreground">
-                {adaptive ? t.adaptiveOn : t.adaptiveOff}
+                {length.free ? length.free.hint : adaptive ? length.standardHint : t.adaptiveOff}
               </p>
             </div>
-            <WordCountChoice
-              adaptive={adaptive}
-              disabled={readOnly}
-              labels={{ adaptive: tCommon.adaptive, custom: tCommon.custom }}
-              onChange={(nextAdaptive) =>
-                set(
-                  "targetWordCount",
-                  nextAdaptive ? null : (values.targetWordCount ?? saved.targetWordCount ?? String(LIMITS.words.fallback)),
-                )
-              }
-            />
+            {length.free ? (
+              /* Free: one length for every article. A number saved before stays saved, for the day the website is on a paid plan. */
+              <div className="flex flex-wrap items-center gap-3" data-free-length>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/40 px-3 py-1.5 text-sm font-medium">
+                  <Lock className="size-3.5 text-muted-foreground" aria-hidden="true" />
+                  {length.free.range}
+                </span>
+                <UpgradeLink
+                  href={length.free.href}
+                  source="article-settings:length"
+                  className="inline-flex h-9 items-center rounded-full bg-primary px-4 text-sm font-semibold text-primary-foreground hover:bg-primary/90"
+                >
+                  {length.free.upgrade}
+                </UpgradeLink>
+              </div>
+            ) : (
+              <WordCountChoice
+                adaptive={adaptive}
+                disabled={readOnly}
+                labels={{ adaptive: length.standard, custom: tCommon.custom }}
+                onChange={(nextAdaptive) =>
+                  set(
+                    "targetWordCount",
+                    nextAdaptive ? null : (values.targetWordCount ?? saved.targetWordCount ?? String(LIMITS.words.fallback)),
+                  )
+                }
+              />
+            )}
           </div>
 
-          {adaptive ? null : (
+          {adaptive || length.free ? null : (
             <Field
               id="word-count"
               label={t.wordsPerArticle}
@@ -523,6 +556,7 @@ export function ArticleSettingsForm({
           t={t}
           tWorkspace={tWorkspace}
         />
+        {tColours ? <SiteColours websiteId={websiteId} look={look} chosen={values.brandColor.trim() !== ""} onRead={setLookRead} disabled={readOnly} t={tColours} /> : null}
 
         <div className="space-y-6 border-t pt-5">
           {/* Where pictures come from (client, 2026-10-20): made new, or the site's own photos. */}
@@ -796,7 +830,7 @@ export function ArticleSettingsForm({
 
         {banner ? (
           <div className="border-t pt-5">
-            <BannerPreview values={values} site={banner} t={t} />
+            <BannerPreview values={values} site={banner} websiteId={websiteId} look={look} t={t} />
           </div>
         ) : null}
       </WorkspaceSection>

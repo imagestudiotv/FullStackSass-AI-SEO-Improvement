@@ -170,9 +170,7 @@ export async function postFeedbackAction(input: { profileId: string; parentId?: 
   if (!UUID.test(String(input.profileId)) || (input.parentId && !UUID.test(String(input.parentId)))) return { ok: false, error: "not_found" };
   const acting = await actingProfile(id, input.asProfileId ?? null);
   if (!acting) return { ok: false, error: "no_profile" };
-  // Replying on one's own profile: as that profile.
-  const author = input.parentId && (await canActAs(id, input.profileId)) ? input.profileId : acting.id;
-  return addFeedback({ userId: id, authorProfileId: author, profileId: input.profileId, parentId: input.parentId ?? null, body: String(input.body ?? "") });
+  return addFeedback({ userId: id, authorProfileId: acting.id, profileId: input.profileId, parentId: input.parentId ?? null, body: String(input.body ?? "") });
 }
 
 export async function deleteFeedbackAction(feedbackId: string): Promise<{ ok: true } | Fail<"not_found">> {
@@ -208,7 +206,7 @@ export async function connectionsAction(profileId: string, kind: ConnectionKind)
   const owned = id ? await ownedProfiles(id) : [];
   // The acting profile (lib/club/acting-choice.ts, as lib/club/viewer.ts).
   const acting = await defaultActing(owned);
-  const people = await listConnections(profileId, kind === "following" ? "following" : "followers", { actingId: acting?.id ?? null, profileIds: owned.map((profile) => profile.id) });
+  const people = await listConnections(profileId, kind === "following" ? "following" : "followers", { actingId: acting?.id ?? null, profileIds: acting ? [acting.id] : [] });
   return { ok: true, people };
 }
 
@@ -224,9 +222,10 @@ export async function messageTargetAction(handle: string): Promise<{ ok: true; t
   if (!profile || profile.visibility !== "visible") return { ok: false, error: "not_found" };
   const id = await userId();
   if (!id) return { ok: true, target: { state: "signin" } };
-  if (await canActAs(id, profile.id)) return { ok: true, target: { state: "own" } };
   const acting = await actingProfile(id, null);
   if (!acting) return { ok: true, target: { state: "no_profile" } };
+  // Only the profile one acts as is oneself: another of the account's gets messages like any business.
+  if (acting.id === profile.id) return { ok: true, target: { state: "own" } };
   return { ok: true, target: { state: "ready", toProfileId: profile.id, fromProfileId: acting.id, quota: await messageQuota(acting.id), plan: await planLabel(acting.id).catch(() => null) } };
 }
 

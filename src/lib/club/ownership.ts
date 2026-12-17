@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, or, sql, type SQL } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { blogProfiles, clubProfiles, member } from "@/lib/db/schema";
@@ -75,6 +75,36 @@ export async function canActAs(userId: string, profileId: string, executor: Exec
     )
     .limit(1);
   return Boolean(row);
+}
+
+/** Everyone who runs the profile `id` (a column or a value): its workspace's members and its blog profile's owner. */
+const runners = (id: SQL) => sql`(
+  select m.user_id as user_id from ${member} m join ${clubProfiles} rp on rp.organization_id = m.organization_id where rp.id = ${id}
+  union
+  select b.owner_user_id from ${blogProfiles} b join ${clubProfiles} rp on rp.blog_profile_id = b.id where rp.id = ${id}
+)`;
+
+/** Whether two profiles belong to one account: the same profile, or someone runs both. For a condition in a query. */
+export const sameAccountSql = (a: SQL, b: SQL): SQL<boolean> =>
+  sql<boolean>`(${a} = ${b} or exists (select 1 from ${runners(a)} ra join ${runners(b)} rb on ra.user_id = rb.user_id))`;
+
+/**
+ * Whether what `who` does for the profile `targetId` stays inside one account
+ * (18 Dec 2026): they may act as it, or the profile they act as is run by
+ * someone who may. Such an upvote, comment, follow or recommendation is shown
+ * like any other, but gives no reputation, no streak progress, no
+ * notification or email and no weight in any order.
+ */
+export async function sameAccount(who: { userId: string; profileId?: string | null }, targetId: string, executor: Executor = db): Promise<boolean> {
+  if (who.profileId === targetId) return true;
+  const target = sql`${targetId}::uuid`;
+  const byUser = sql`exists (select 1 from ${runners(target)} t where t.user_id = ${who.userId})`;
+  const [row] = await executor
+    .select({ same: sql<boolean>`(${byUser}${who.profileId ? sql` or ${sameAccountSql(sql`${who.profileId}::uuid`, target)}` : sql``})` })
+    .from(clubProfiles)
+    .where(eq(clubProfiles.id, targetId))
+    .limit(1);
+  return row?.same === true;
 }
 
 /**

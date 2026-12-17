@@ -22,7 +22,7 @@ because "network" is already taken by the **Partner Network** (the managed backl
   by linking to RepGet from their site (the badge; rechecked weekly, a removed badge goes back to
   nofollow). **One admin switch** (`platform_controls` key `network_force_nofollow`, Admin ->
   Growth Club) turns every dofollow link into nofollow at once (Google link-scheme risk).
-- **Upvotes**: anyone signed in can upvote a profile, once. Our 3 team profiles each upvote a new
+- **Upvotes**: anyone signed in can upvote a profile, once per profile they act as (below, "One account, several profiles"). Our 3 team profiles each upvote a new
   profile once, one per day (days 1-3); the first only once the profile is an hour old (hourly
   job `club-first-upvote`, Daniel 2026-12-08), and the team profiles never receive these
   automatic upvotes themselves. Every upvote emails the owner (at most one upvote email per
@@ -52,10 +52,10 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | table | what | key rules |
 | --- | --- | --- |
 | `club_profiles` | one public profile per website (or per team blog profile) | `handle` unique (lowercase `[a-z0-9-]`, 2-40); `website_id` unique; `blog_profile_id` unique; `visibility` `visible`/`hidden`/`removed` (+ `removed_at`, `removed_by`: an administrator took it out, migration `club_profile_removed`) |
-| `club_profile_upvotes` | one per voter per profile | voter = `voter_user_id`; a team profile's upvote also has `team_profile_id` (-> `blog_profiles`), one per team profile and profile (partial unique indexes, like `blog_post_upvotes`) |
+| `club_profile_upvotes` | one per voting profile per profile | voter = `voter_profile_id`, given by `voter_user_id` (null: the account itself); a team profile's upvote also has `team_profile_id` (-> `blog_profiles`), one per team profile and profile (partial unique indexes, like `blog_post_upvotes`) |
 | `club_follows` | profile follows profile | unique pair, no self-follow |
 | `club_posts` | the feed | body 1-3000 chars, optional `link_url`; `report_count`/`reported_at`; `removed_at`/`removed_by` (admin); `deleted_at` (author) |
-| `club_post_upvotes` | one per user per post | |
+| `club_post_upvotes` | one per voting profile per post | `voter_profile_id` (null: the account itself), `same_account` |
 | `club_messages` | private messages between profiles | body 1-2000; `read_at`; `reported_at`/`reported_by` |
 | `club_message_days` | daily send counter per sending profile (UTC day) | `(profile_id, day)` unique; the send claims a slot with `sent = sent + 1 where sent < limit` (atomic limit; club.postgres.test.ts fires 25 at once and 10 go) |
 | `club_reports` | who reported what | `(target_type, target_id, reporter_user_id)` unique, so one person reports once |
@@ -414,7 +414,7 @@ these classes, scoped like `network.css`).
 | `club_reward_claims` | milestone claimed | `(profile_id, milestone)` unique = once |
 | `club_reward_grants` | what a reward grants (promo credits, Pro days, boost hours) | `idempotency_key` unique; `applied_at` set by the monetisation wave |
 | `club_referrals` | sign-up through `/network/join/<handle>` | one per referred user; `validated_at` (verified email AND a website, not the referrer's own workspace) or `rejected_reason` "self" |
-| `club_comments`, `club_comment_upvotes` | comments (one level of replies), "helpful" endorsements | body 1-1200; report/remove like posts; one endorsement per member |
+| `club_comments`, `club_comment_upvotes` | comments (one level of replies), "helpful" endorsements | body 1-1200; report/remove like posts; one endorsement per profile |
 | `club_saves` | saved posts/profiles per member | `(user, type, id)` unique |
 | `club_notifications` | per profile | `(profile_id, dedupe_key)` unique (an upvote toggled twice notifies once) |
 | `club_polls`, `club_poll_votes` | poll options per post; votes | one vote per profile and poll (unique), the author's own included (Daniel 2026-12-08) |
@@ -516,3 +516,33 @@ Opportunities start empty: none are made up.
 **Admin** -> Growth Club: Business of the week (`weekly-picks.ts`), reported and newest collections with
 remove and restore (`lib/admin/growth-club-collections.ts`). Saved collections are on Business
 Discovery's Collections tab.
+
+## One account, several profiles (18 Dec 2026)
+
+Migration `drizzle/0128_network_acting_profile.sql`. One login may run several businesses and acts as one
+at a time (`acting-choice.ts`). Towards the others it is like any visitor: `viewerMarks` gives `own`, the
+acting profile alone ("You", no Follow or Message), and `manage`, every profile of the account (Edit and
+Delete in the post menu and on comments, naming the author). Their profile pages offer "Act as ...".
+
+- **Votes belong to a profile** (`voting.ts`): `voter_profile_id` on the upvotes of posts, profiles and
+  comments and on feedback's. Null is a vote of the account itself: a member without a profile, or a row
+  written before. Those count as the account's first profile's (`ownership.ts` `ownedProfiles`), so nobody
+  votes twice. The migration moved the old votes to that profile; no count changed.
+- **Nothing inside one account counts** (`ownership.ts` `sameAccount`): an upvote, comment, follow or
+  feedback between profiles that one person runs is shown, but gives no reputation, streak activity,
+  notification or email. Such votes are written with `same_account` and left out of the feed's recommended
+  order, trending, the directory and the rankings. Several profiles of one login that upvote somebody
+  else's post reward and notify its author once.
+- **The comment box** says "Commenting as" and lets a member with several profiles choose. The server
+  refuses a profile that is not theirs. The same on the blog ([blog.md](blog.md), "Comments").
+
+**Top posts** (`top-posts.ts`, `club_top_posts`): up to ten posts chosen and ordered in Admin -> Growth Club,
+each change in the audit log. The choice is separate from the place: with `TOP_POSTS_ON_FEED` (`config.ts`)
+they open the Community Feed, unfiltered and in its recommended order, with no label. A deleted or hidden
+one is skipped. The post promoted above the feed is left out of the stream, so no post is there twice.
+
+**Ads**: a profile's Posts tab has the feed's unit at the feed's places (`feedSlots`), by the same rules
+(`pay/sponsored.tsx` `networkAdFor`), and none on the pages of one's own profiles.
+
+**Videos** without a still (before 16 Dec 2026) ask for their first picture with `#t=0.1`
+(`post-video.ts` `firstPicture`), as phones show none by themselves; only the metadata is loaded before Play.

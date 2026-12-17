@@ -46,8 +46,8 @@ export type BannerTextInput = {
 const TEXT = { type: "string" } as const;
 const SCHEMA = {
   type: "object",
-  properties: { headerLine: TEXT, footerHeadline: TEXT, footerLine: TEXT, buttonText: TEXT },
-  required: ["headerLine", "footerHeadline", "footerLine", "buttonText"],
+  properties: { headerLine: TEXT, footerHeadline: TEXT, footerLine: TEXT, buttonText: TEXT, label: TEXT, tagline: TEXT },
+  required: ["headerLine", "footerHeadline", "footerLine", "buttonText", "label", "tagline"],
   additionalProperties: false,
 } as const;
 
@@ -67,7 +67,11 @@ Write in the article's language, naturally, as the business would.
 - footerLine: one sentence under 160 characters, what the reader can do with the business next.
 - buttonText: 2 to 4 words, a clear action. When the information names no specific way to act
   (booking, a shop, a quote), use "Visit <business name>" or "Discover <product>" in the
-  article's language.`;
+  article's language.
+- label: 1 to 4 words, the business's own product line or service this article is about, as its
+  menu would name it. Example: "Wedding films".
+- tagline: under 60 characters, what the business does, shown next to its logo. Example: "Wedding
+  films across Lisbon".`;
 
 const GUARDED_SYSTEM = `You write the words for two small banners a business shows in an article on its own blog.
 They promote the business's own offer given to you; the article only tells you who is reading.
@@ -87,7 +91,9 @@ around it, no emoji. Write in the article's language, naturally.
 - footerHeadline: under 60 characters, the offer or an invitation tied to the article's subject.
 - footerLine: one sentence under 160 characters, what the reader gets with this offer.
 - buttonText: 2 to 4 words, a clear action that only opens a page, such as "See the details" in
-  the article's language.`;
+  the article's language.
+- label: 1 to 4 words, the kind of product or service the offer is, as a shop's menu would name it.
+- tagline: under 60 characters, what the business does, shown next to its logo.`;
 
 function guardedPrompt(input: BannerTextInput, guard: BannerGuard): string {
   const list = (items: readonly string[]) => items.map((item) => `- ${item.replace(/\s+/g, " ").slice(0, 300)}`).join("\n");
@@ -186,11 +192,16 @@ export function parseBannerWords(text: string, input: BannerTextInput): BannerWo
     const text = plainLine(value, max);
     return text && ownWordsProblem(text, guard.own) === null ? text : null;
   };
+  const label = checked(raw.label, BANNER_LIMITS.label);
+  const tagline = checked(raw.tagline, BANNER_LIMITS.tagline);
   const words: BannerWords = {
     headerLine: checked(raw.headerLine, BANNER_HEADER_MAX),
     footerHeadline: checked(raw.footerHeadline, BANNER_LIMITS.headline),
     footerLine: checked(raw.footerLine, BANNER_LIMITS.line),
     buttonText: checked(raw.buttonText, BANNER_LIMITS.button),
+    // A label is a name, not a sentence.
+    ...(label ? { label: label.replace(/\.$/, "") } : {}),
+    ...(tagline ? { tagline } : {}),
   };
   return Object.values(words).some(Boolean) ? words : null;
 }

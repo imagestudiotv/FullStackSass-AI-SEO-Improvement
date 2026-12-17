@@ -69,6 +69,12 @@ Managed in **Admin → Blog → Categories** (client request, 2026-10-01). They 
 - Saving a post checks that its category exists while holding a share lock on that category row, so a category cannot be deleted or renamed under a save.
 - Every change is recorded in the admin audit log (`blog.category_created`, `blog.category_saved`, `blog.category_deleted`).
 
+## Comments
+
+Any signed-in member comments on a post or replies to a comment (`src/lib/blog/engagement.ts`, `src/components/blog-engagement`). Replies are one level: an answer to a reply goes under the same comment. They have the comments' own limits and count towards them. A removed or deleted comment with replies keeps its place, without its words or its author's name.
+
+"Commenting as" chooses between the account's own name and its visible Network profiles (`club_profile_id`, migration 0128). The server refuses any other profile. The comment shows that profile's name, picture and page; `club_profile_name` keeps the name for when the profile is hidden or gone. A reply tells the profile that wrote the comment with the Network's "replied to your comment" notification; a member without a Network profile is not told, and nothing is sent inside one account.
+
 ## Blog profiles (RepGet's own upvotes and comments)
 
 Daniel, 2026-12-02: every newly published post gets an upvote from RepGet's own profiles (RepGet, Dumitru Culiuc, Image Studio), one short comment from each, and upvotes on each other's comments. No extra email accounts: all profiles are run from **one owner account**, like LinkedIn pages.

@@ -21,6 +21,7 @@ export function FeedStream({
   sort,
   topic,
   filter = "all",
+  skip = null,
   offset,
   more: initialMore,
   fallbackHref,
@@ -31,6 +32,8 @@ export function FeedStream({
   topic: string;
   /** The feed's button (lib/club/post-kinds.ts FEED_FILTERS). */
   filter?: string;
+  /** The post shown above the stream as sponsored: the next batches leave it out too. */
+  skip?: string | null;
   /** How many posts the server rendered. */
   offset: number;
   more: boolean;
@@ -50,7 +53,7 @@ export function FeedStream({
     busy.current = true;
     setLoading(true);
     try {
-      const batch = await loadFeedAction({ locale, sort, topic, filter, offset: next.offset });
+      const batch = await loadFeedAction({ locale, sort, topic, filter, skip, offset: next.offset });
       setBatches((list) => [...list, { key: next.offset, nodes: batch.nodes }]);
       setNext({ offset: next.offset + batch.count, more: batch.more && batch.count > 0 });
     } catch {
@@ -59,7 +62,7 @@ export function FeedStream({
       busy.current = false;
       setLoading(false);
     }
-  }, [locale, sort, topic, filter, next]);
+  }, [locale, sort, topic, filter, skip, next]);
 
   useEffect(() => {
     const target = sentinel.current;

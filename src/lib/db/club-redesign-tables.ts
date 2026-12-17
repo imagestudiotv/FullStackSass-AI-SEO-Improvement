@@ -8,6 +8,7 @@
  * - club_connections: two businesses that agreed to be connected.
  * - club_weekly_picks: "Business of the week", chosen by an administrator.
  * - club_collections, club_collection_items: a member's list of businesses.
+ * - club_top_posts (0128): the posts an administrator chose to be shown first.
  */
 
 import { sql } from "drizzle-orm";
@@ -151,4 +152,28 @@ export const clubCollectionItems = pgTable(
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [uniqueIndex("club_collection_items_pair_uidx").on(table.collectionId, table.profileId), index("club_collection_items_profile_idx").on(table.profileId)],
+);
+
+/**
+ * The posts an administrator chose to be shown first, in their order (Admin
+ * -> Growth Club, at most TOP_POSTS_MAX). The choice only; where it is shown
+ * is lib/club/config.ts TOP_POSTS_ON_FEED.
+ */
+export const clubTopPosts = pgTable(
+  "club_top_posts",
+  {
+    id: pk(),
+    postId: uuid("post_id")
+      .notNull()
+      .references(() => clubPosts.id, { onDelete: "cascade" }),
+    /** 1 for the first. */
+    position: integer("position").notNull(),
+    chosenBy: text("chosen_by"),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("club_top_posts_post_uidx").on(table.postId),
+    uniqueIndex("club_top_posts_position_uidx").on(table.position),
+    check("club_top_posts_position_check", sql`${table.position} between 1 and 10`),
+  ],
 );

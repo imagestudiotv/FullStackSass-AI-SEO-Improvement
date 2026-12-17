@@ -3,6 +3,7 @@ import "server-only";
 import type Anthropic from "@anthropic-ai/sdk";
 
 import { anthropic, MODELS } from "@/lib/ai/client";
+import { trackPlatform } from "@/lib/spending/record";
 
 /**
  * One call to one of the blog autopilot's models - and what it cost:
@@ -104,6 +105,8 @@ export async function askClaude(options: {
   cache?: boolean;
   /** MODELS.BLOG unless given (the translator gives MODELS.BLOG_TRANSLATION). */
   model?: string;
+  /** Recorded as RepGet's own blog (Admin > Spending). False: the caller records it on the customer (lib/articles/translate-article.ts). */
+  ownBlog?: boolean;
 }): Promise<{ value: Record<string, unknown>; usage: CallUsage }> {
   const model = options.model ?? MODELS.BLOG;
   const message = await anthropic.messages
@@ -117,6 +120,12 @@ export async function askClaude(options: {
     .finalMessage();
 
   const usage = priced(message.usage, model);
+  if (options.ownBlog !== false) {
+    await trackPlatform({
+      kind: "llm", provider: "anthropic", model, purpose: "blog_writing", costUsd: usage.costUsd,
+      quantity: usage.inputTokens + usage.outputTokens + usage.cacheReadTokens + usage.cacheWriteTokens,
+    });
+  }
   if (message.stop_reason === "refusal") throw new SpentError("The AI declined to write about this topic. Reword the topic, then try again.", usage);
   // Final: the same request at the same ceiling ran out of room on every retry (2026-11-17), so retrying only pays again.
   if (message.stop_reason === "max_tokens") throw new SpentError("The AI ran out of room while writing. Try again.", usage, true);

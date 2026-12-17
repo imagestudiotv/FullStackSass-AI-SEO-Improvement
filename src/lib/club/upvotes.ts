@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { blogProfiles, clubFollows, clubProfiles, clubProfileUpvotes } from "@/lib/db/schema";
@@ -8,11 +8,13 @@ import type { Executor } from "@/lib/db/types";
 
 import { FIRST_UPVOTE_MIN_AGE_MS, TEAM_UPVOTERS } from "./config";
 import { notify } from "./notifications";
-import { canActAs } from "./ownership";
+import { canActAs, sameAccount } from "./ownership";
+import { voterFor, votesOf, type Voter } from "./voting";
 
 /**
  * Profile upvotes and follows (docs/network.md). Anyone signed in upvotes a
- * profile once (toggled), never their own. RepGet's team profiles upvote
+ * profile once (toggled) as the profile they act as, never that profile
+ * itself; a vote inside one account is shown but has no weight (same_account). RepGet's team profiles upvote
  * each new profile once, one per UTC day (teamUpvoteRound): the first when
  * the profile is an hour old (the hourly job), the next ones from the daily
  * job - days 1-3 with three team profiles. RepGet's own (team) profiles
@@ -34,32 +36,43 @@ async function profileUpvotes(profileId: string, executor: Executor): Promise<nu
   return Number(row?.n ?? 0);
 }
 
-/** Turns the member's own upvote on a visible profile on or off. */
-export async function toggleProfileUpvote(userId: string, profileId: string, executor: Executor = db): Promise<ToggleResult> {
+/** The votes a voter gave: their own, and for a RepGet team profile its automatic upvote (one per profile). */
+function given(voter: Voter) {
+  const own = and(isNull(clubProfileUpvotes.teamProfileId), votesOf(voter, { userId: clubProfileUpvotes.voterUserId, voterProfileId: clubProfileUpvotes.voterProfileId }));
+  if (!voter.profileId) return own;
+  return or(own, sql`${clubProfileUpvotes.teamProfileId} = (select me.blog_profile_id from ${clubProfiles} me where me.id = ${voter.profileId})`);
+}
+
+/** Turns the acting profile's upvote on a visible profile on or off (`as`: one of the member's, else the request's). */
+export async function toggleProfileUpvote(userId: string, profileId: string, executor: Executor = db, as?: string | null): Promise<ToggleResult> {
   const [profile] = await executor
     .select({ id: clubProfiles.id })
     .from(clubProfiles)
     .where(and(eq(clubProfiles.id, profileId), eq(clubProfiles.visibility, "visible")))
     .limit(1);
   if (!profile) return { ok: false, error: "not_found" };
-  if (await canActAs(userId, profileId, executor)) return { ok: false, error: "own" };
-  const mine = and(eq(clubProfileUpvotes.profileId, profileId), eq(clubProfileUpvotes.voterUserId, userId), isNull(clubProfileUpvotes.teamProfileId));
-  const removed = await executor.delete(clubProfileUpvotes).where(mine).returning({ id: clubProfileUpvotes.id });
+  const voter = await voterFor(userId, as, executor);
+  if (voter.profileId === profileId) return { ok: false, error: "own" };
+  const removed = await executor
+    .delete(clubProfileUpvotes)
+    .where(and(eq(clubProfileUpvotes.profileId, profileId), given(voter)))
+    .returning({ id: clubProfileUpvotes.id });
   let on = false;
   if (removed.length === 0) {
-    await executor.insert(clubProfileUpvotes).values({ profileId, voterUserId: userId }).onConflictDoNothing();
+    const inside = await sameAccount(voter, profileId, executor);
+    await executor.insert(clubProfileUpvotes).values({ profileId, voterUserId: userId, voterProfileId: voter.profileId, sameAccount: inside }).onConflictDoNothing();
     on = true;
   }
   return { ok: true, on, count: await profileUpvotes(profileId, executor) };
 }
 
-/** Which of these profiles the member has upvoted (their own upvotes only). */
-export async function upvotedProfiles(userId: string, profileIds: string[], executor: Executor = db): Promise<Set<string>> {
+/** Which of these profiles the member has upvoted as the profile they act as. */
+export async function upvotedProfiles(userId: string, profileIds: string[], executor: Executor = db, as?: string | null): Promise<Set<string>> {
   if (profileIds.length === 0) return new Set();
   const rows = await executor
     .select({ profileId: clubProfileUpvotes.profileId })
     .from(clubProfileUpvotes)
-    .where(and(eq(clubProfileUpvotes.voterUserId, userId), isNull(clubProfileUpvotes.teamProfileId), inArray(clubProfileUpvotes.profileId, profileIds)));
+    .where(and(given(await voterFor(userId, as, executor)), inArray(clubProfileUpvotes.profileId, profileIds)));
   return new Set(rows.map((row) => row.profileId));
 }
 
@@ -102,20 +115,29 @@ export async function teamUpvoteRound(now: Date = new Date(), executor: Executor
     .from(clubProfiles)
     .where(and(eq(clubProfiles.visibility, "visible"), isNull(clubProfiles.blogProfileId), gte(clubProfiles.createdAt, since), lte(clubProfiles.createdAt, oldEnough)));
   if (candidates.length === 0) return [];
-  const given = await executor
+  const candidateIds = candidates.map((row) => row.id);
+  const rounds = await executor
     .select({ profileId: clubProfileUpvotes.profileId, teamProfileId: clubProfileUpvotes.teamProfileId, createdAt: clubProfileUpvotes.createdAt })
     .from(clubProfileUpvotes)
-    .where(and(isNotNull(clubProfileUpvotes.teamProfileId), inArray(clubProfileUpvotes.profileId, candidates.map((row) => row.id))));
+    .where(and(isNotNull(clubProfileUpvotes.teamProfileId), inArray(clubProfileUpvotes.profileId, candidateIds)));
+  // One per profile: a team profile whose owner upvoted as it already has given its upvote.
+  const byHand = await executor
+    .select({ profileId: clubProfileUpvotes.profileId, teamProfileId: clubProfiles.blogProfileId })
+    .from(clubProfileUpvotes)
+    .innerJoin(clubProfiles, eq(clubProfiles.id, clubProfileUpvotes.voterProfileId))
+    .where(and(isNotNull(clubProfiles.blogProfileId), inArray(clubProfileUpvotes.profileId, candidateIds)));
   const upvoted: string[] = [];
   for (const candidate of candidates) {
-    const mine = given.filter((row) => row.profileId === candidate.id);
+    const mine = rounds.filter((row) => row.profileId === candidate.id);
+    const manual = byHand.filter((row) => row.profileId === candidate.id);
     if (firstOnly && mine.length > 0) continue;
     if (mine.some((row) => row.createdAt.getTime() >= today.getTime())) continue;
-    const next = team.find((member) => member.id !== candidate.blogProfileId && !mine.some((row) => row.teamProfileId === member.id));
+    const next = team.find((member) => member.id !== candidate.blogProfileId && ![...mine, ...manual].some((row) => row.teamProfileId === member.id));
     if (!next) continue;
+    const inside = await sameAccount({ userId: next.ownerUserId }, candidate.id, executor);
     const inserted = await executor
       .insert(clubProfileUpvotes)
-      .values({ profileId: candidate.id, voterUserId: next.ownerUserId, teamProfileId: next.id, createdAt: now })
+      .values({ profileId: candidate.id, voterUserId: next.ownerUserId, teamProfileId: next.id, sameAccount: inside, createdAt: now })
       .onConflictDoNothing()
       .returning({ id: clubProfileUpvotes.id });
     if (inserted.length > 0) upvoted.push(candidate.id);
@@ -123,7 +145,7 @@ export async function teamUpvoteRound(now: Date = new Date(), executor: Executor
   return upvoted;
 }
 
-/** Profiles that received upvotes since `since`, with how many (for the day's upvote emails). */
+/** Profiles that received upvotes from other accounts since `since`, with how many (for the day's upvote emails). */
 export async function upvotesReceivedSince(since: Date, executor: Executor = db): Promise<{ profileId: string; count: number; total: number }[]> {
   const rows = await executor
     .select({
@@ -133,7 +155,7 @@ export async function upvotesReceivedSince(since: Date, executor: Executor = db)
     })
     .from(clubProfileUpvotes)
     .innerJoin(clubProfiles, eq(clubProfiles.id, clubProfileUpvotes.profileId))
-    .where(and(gte(clubProfileUpvotes.createdAt, since), eq(clubProfiles.visibility, "visible"), isNotNull(clubProfiles.organizationId)))
+    .where(and(gte(clubProfileUpvotes.createdAt, since), eq(clubProfileUpvotes.sameAccount, false), eq(clubProfiles.visibility, "visible"), isNotNull(clubProfiles.organizationId)))
     .groupBy(clubProfileUpvotes.profileId);
   return rows.map((row) => ({ profileId: row.profileId, count: Number(row.count), total: Number(row.total) }));
 }
@@ -160,8 +182,8 @@ export async function toggleFollow(userId: string, actorProfileId: string | null
   if (removed.length === 0) {
     await executor.insert(clubFollows).values({ followerProfileId: actorProfileId, followedProfileId: targetProfileId }).onConflictDoNothing();
     on = true;
-    // "A new follower" (design notification seed); once per follower, however often they toggle.
-    await notify({ profileId: targetProfileId, kind: "follow", actorProfileId, dedupeKey: `follow:${actorProfileId}` }, executor);
+    // "A new follower" (design notification seed); once per follower, however often they toggle; never from one's own account.
+    if (!(await sameAccount({ userId, profileId: actorProfileId }, targetProfileId, executor))) await notify({ profileId: targetProfileId, kind: "follow", actorProfileId, dedupeKey: `follow:${actorProfileId}` }, executor);
   }
   const [row] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubFollows).where(eq(clubFollows.followedProfileId, targetProfileId));
   return { ok: true, on, followers: Number(row?.n ?? 0) };

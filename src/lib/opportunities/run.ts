@@ -60,7 +60,7 @@ export type RunOutcome =
   | "unreachable"
   | "not_found";
 
-export type Cost = { cents: number };
+export type Cost = { cents: number; /** Pictures asked for, for the website's usage row. */ captures?: number };
 
 /** The workspace owner's dashboard language: chosen in Settings, else the browser's at sign-up. */
 export async function ownerLocale(organizationId: string): Promise<Locale> {
@@ -79,6 +79,7 @@ export async function ownerLocale(organizationId: string): Promise<Locale> {
 
 async function capture(provider: ScreenshotProvider, cost: Cost, request: Parameters<ScreenshotProvider["capture"]>[0]) {
   cost.cents += provider.centsPerCapture * CENT;
+  cost.captures = (cost.captures ?? 0) + 1;
   return provider.capture(request);
 }
 
@@ -293,7 +294,18 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
   const maxProblems = test ? MAX_TEST_PROBLEMS : MAX_PROBLEMS;
   // Added to the run's note, whatever the outcome (Admin: "Last scans").
   let speedNote = "";
-  const finish = (values: Parameters<typeof finishRun>[1]) => finishRun(run.id, { ...values, error: [speedNote, values.error].filter(Boolean).join(" | ") || null });
+  const finish = async (values: Parameters<typeof finishRun>[1]) => {
+    // Once, by the run's first ending: what its pictures cost, with the website's other costs.
+    const captures = cost.captures ?? 0;
+    cost.captures = 0;
+    if (captures > 0) {
+      await track(site.organizationId, {
+        kind: "screenshot", provider: provider.name, quantity: captures, costUsd: (captures * provider.centsPerCapture) / 100, websiteId,
+        metadata: { purpose: "website_opportunity_screenshots", costBasis: "list_price" },
+      }).catch(() => undefined);
+    }
+    await finishRun(run.id, { ...values, error: [speedNote, values.error].filter(Boolean).join(" | ") || null });
+  };
 
   try {
     if (test) await clearTests(websiteId);
@@ -365,15 +377,16 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
       },
     });
     cost.cents += pitched.costCents;
-    if (pitched.ok) {
+    // An answer that could not be used was paid for as well.
+    if (pitched.ok || pitched.costCents > 0) {
       await track(site.organizationId, {
         kind: "llm",
         provider: "anthropic",
-        model: pitched.model,
-        quantity: pitched.usage.inputTokens + pitched.usage.outputTokens,
+        model: pitched.ok ? pitched.model : undefined,
+        quantity: pitched.ok ? pitched.usage.inputTokens + pitched.usage.outputTokens : 1,
         costUsd: pitched.costCents / 100,
         websiteId,
-        metadata: { purpose: "website_opportunity", inputTokens: pitched.usage.inputTokens, outputTokens: pitched.usage.outputTokens },
+        metadata: { purpose: "website_opportunity", ...(pitched.ok ? { inputTokens: pitched.usage.inputTokens, outputTokens: pitched.usage.outputTokens } : { outcome: pitched.reason }) },
       }).catch(() => undefined);
     }
     if (!pitched.ok) {

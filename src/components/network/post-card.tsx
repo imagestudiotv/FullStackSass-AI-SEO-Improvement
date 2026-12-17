@@ -8,7 +8,7 @@ import { displayHost } from "@/lib/club/handles";
 import { profilePath } from "@/lib/club/links";
 import { readGrowthDetails, readIntroDetails } from "@/lib/club/post-kinds";
 import { backgroundCss, postPath, postTopics, previewCut, SHARE_ORIGIN, topicPath } from "@/lib/club/post-rules";
-import { videoStill } from "@/lib/club/post-video";
+import { firstPicture, videoStill } from "@/lib/club/post-video";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
@@ -73,6 +73,7 @@ export function PostCard({
   upvoted,
   following,
   own,
+  manage = own,
   signIn,
   badge,
   sponsored = false,
@@ -85,8 +86,10 @@ export function PostCard({
   when: string;
   upvoted: boolean;
   following: boolean;
-  /** The viewer may act as the author. */
+  /** The viewer acts as the author ("You"). */
   own: boolean;
+  /** The author is any of the viewer's profiles: they may edit and delete the post. */
+  manage?: boolean;
   /** Sign-in address for a visitor; null when signed in. */
   signIn: string | null;
   /** The paid side's label ("Sponsored" chip, components/network/pay/sponsored.tsx); it takes Follow's place. */
@@ -107,7 +110,7 @@ export function PostCard({
   const still = videoStill(post.videoUrl);
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
-  const edit: PostEditData | null = own ? { ...editStart(post, images, engage?.poll ? { options: [...engage.poll.options] } : null), votes: engage?.poll?.total ?? 0 } : null;
+  const edit: PostEditData | null = manage ? { ...editStart(post, images, engage?.poll ? { options: [...engage.poll.options] } : null), votes: engage?.poll?.total ?? 0 } : null;
   const mine = own && !signIn;
   const special = post.kind === "intro" || post.kind === "opportunity" || post.kind === "launch" || post.kind === "growth";
   const topAction = paid
@@ -155,6 +158,7 @@ export function PostCard({
           <PostMenu
             postId={post.id}
             own={mine}
+            manage={manage && !signIn}
             locale={locale}
             signIn={signIn}
             shareUrl={shareUrl}
@@ -187,10 +191,10 @@ export function PostCard({
           <PostGallery images={images} copy={DEC12_NETWORK_COPY[locale].gallery} fallbackAlt={feed.card.attachedImage} />
         ) : post.videoUrl ? (
           <div className="post-visual">
-            {/* With its still (videos since 16 Dec 2026), nothing of the video is loaded before Play, and its place is kept; an older one loads its first picture. */}
+            {/* With its still (videos since 16 Dec 2026), nothing of the video is loaded before Play, and its place is kept; an older one shows its first picture (firstPicture: phones draw none by themselves). */}
             <video
               className="feed-video"
-              src={post.videoUrl}
+              src={still ? post.videoUrl : firstPicture(post.videoUrl)}
               poster={still?.url}
               style={still ? { aspectRatio: `${still.width} / ${still.height}` } : undefined}
               controls
@@ -237,6 +241,7 @@ export function PostCard({
           rank={engage.copy.rank}
           discussionHref={`${discussion}#commentsSection`}
           full={full}
+          writers={engage.writers}
         />
       ) : (
         <div className="post-footer">

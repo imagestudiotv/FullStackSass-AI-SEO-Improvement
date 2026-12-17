@@ -23,7 +23,10 @@ export type FeedbackRow = {
   upvotes: number;
   upvoted: boolean;
   /** Written by one of the viewer's profiles. */
+  /** Written as the profile the viewer acts as. */
   own: boolean;
+  /** Written as any of the viewer's profiles: they may delete it. */
+  manage?: boolean;
   author: { id: string; handle: string; businessName: string; logoUrl: string | null; rp: number };
 };
 

@@ -10,14 +10,15 @@ import { COMMENT_MAX, COMMENTS_PER_DAY, COMMENTS_SHOWN } from "./engage-config";
 import { dayOf } from "./engage-rules";
 import { onCommentUpvoteToggled } from "./engage-hooks";
 import { notify } from "./notifications";
-import { canActAs } from "./ownership";
+import { canActAs, sameAccount } from "./ownership";
+import { voterFor, votesOf } from "./voting";
 
 /**
  * Comments on posts (design commentsHTML / commentBranch): written as one of
  * the member's profiles, replies nested to any depth (a reply keeps the
  * comment it answers as its parent), upvoted as "helpful" by other
- * members (+10 reputation to the author, at most 3 rewarded a day; never
- * one's own), reported once per member and removed by an administrator, or
+ * profiles (+10 reputation to the author, at most 3 rewarded a day; never
+ * one's own, and nothing inside one account), reported once per member and removed by an administrator, or
  * deleted by their author.
  */
 
@@ -33,14 +34,22 @@ export type CommentView = {
   createdAt: Date;
   upvotes: number;
   upvoted: boolean;
+  /** Written as the profile the viewer acts as. */
   own: boolean;
+  /** Written as any of the viewer's profiles: they may delete it. */
+  manage?: boolean;
   author: { id: string; handle: string; businessName: string; logoUrl: string | null };
 };
 
-/** Live comments of these posts, oldest first, with the viewer's marks; at most `perPost` (COMMENTS_SHOWN) per post. */
+/**
+ * Live comments of these posts, oldest first, with the viewer's marks:
+ * `profileIds` is who they act as (their upvotes, their own comments),
+ * `manageIds` every profile of their account; at most `perPost`
+ * (COMMENTS_SHOWN) per post.
+ */
 export async function listComments(
   postIds: string[],
-  viewer: { userId: string | null; profileIds: string[] } = { userId: null, profileIds: [] },
+  viewer: { userId: string | null; profileIds: string[]; manageIds?: string[] } = { userId: null, profileIds: [] },
   executor: Executor = db,
   perPost: number = COMMENTS_SHOWN,
 ): Promise<Map<string, CommentView[]>> {
@@ -71,11 +80,12 @@ export async function listComments(
           await executor
             .select({ commentId: clubCommentUpvotes.commentId })
             .from(clubCommentUpvotes)
-            .where(and(eq(clubCommentUpvotes.userId, viewer.userId), inArray(clubCommentUpvotes.commentId, rows.map((row) => row.id))))
+            .where(and(votesOf(await voterFor(viewer.userId, viewer.profileIds[0], executor), clubCommentUpvotes), inArray(clubCommentUpvotes.commentId, rows.map((row) => row.id))))
         ).map((row) => row.commentId),
       )
     : new Set<string>();
   const own = new Set(viewer.profileIds);
+  const manage = new Set([...viewer.profileIds, ...(viewer.manageIds ?? [])]);
   for (const row of rows) {
     const list = out.get(row.postId) ?? [];
     if (list.length >= perPost) continue;
@@ -88,6 +98,7 @@ export async function listComments(
       upvotes: Number(row.upvotes),
       upvoted: mine.has(row.id),
       own: own.has(row.authorId),
+      manage: manage.has(row.authorId),
       author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl },
     });
     out.set(row.postId, list);
@@ -132,8 +143,10 @@ export async function addComment(
     .insert(clubComments)
     .values({ postId: post.id, profileId: input.profileId, userId: input.userId, parentId: parent?.id ?? null, body, createdAt: now })
     .returning({ id: clubComments.id });
-  await notify({ profileId: post.profileId, kind: "comment", actorProfileId: input.profileId, postId: post.id, dedupeKey: `comment:${row.id}`, now }, executor);
-  if (parent && parent.profileId !== post.profileId) {
+  // Between profiles of one account nobody is told (18 Dec 2026).
+  const who = { userId: input.userId, profileId: input.profileId };
+  if (!(await sameAccount(who, post.profileId, executor))) await notify({ profileId: post.profileId, kind: "comment", actorProfileId: input.profileId, postId: post.id, dedupeKey: `comment:${row.id}`, now }, executor);
+  if (parent && parent.profileId !== post.profileId && !(await sameAccount(who, parent.profileId, executor))) {
     await notify({ profileId: parent.profileId, kind: "reply", actorProfileId: input.profileId, postId: post.id, dedupeKey: `reply:${row.id}`, now }, executor);
   }
   return { ok: true, id: row.id };
@@ -164,12 +177,13 @@ export async function reportComment(userId: string, commentId: string, executor:
   return "reported";
 }
 
-/** Turns the member's "helpful" upvote on a comment on or off; never on one's own. */
+/** Turns the acting profile's "helpful" upvote on a comment on or off; never on its own (`as`: one of the member's profiles, else the request's). */
 export async function toggleCommentUpvote(
   userId: string,
   commentId: string,
   executor: Executor = db,
   now: Date = new Date(),
+  as?: string | null,
 ): Promise<{ ok: true; on: boolean; count: number } | { ok: false; error: "not_found" | "own" }> {
   const [comment] = await executor
     .select({ id: clubComments.id, profileId: clubComments.profileId })
@@ -177,15 +191,19 @@ export async function toggleCommentUpvote(
     .where(and(eq(clubComments.id, commentId), liveComment))
     .limit(1);
   if (!comment) return { ok: false, error: "not_found" };
-  if (await canActAs(userId, comment.profileId, executor)) return { ok: false, error: "own" };
+  const voter = await voterFor(userId, as, executor);
+  if (voter.profileId === comment.profileId) return { ok: false, error: "own" };
   const removed = await executor
     .delete(clubCommentUpvotes)
-    .where(and(eq(clubCommentUpvotes.commentId, commentId), eq(clubCommentUpvotes.userId, userId)))
-    .returning({ id: clubCommentUpvotes.id });
+    .where(and(eq(clubCommentUpvotes.commentId, commentId), votesOf(voter, clubCommentUpvotes)))
+    .returning({ userId: clubCommentUpvotes.userId });
   const on = removed.length === 0;
-  if (on) await executor.insert(clubCommentUpvotes).values({ commentId, userId, createdAt: now }).onConflictDoNothing();
+  if (on) {
+    const inside = await sameAccount(voter, comment.profileId, executor);
+    await executor.insert(clubCommentUpvotes).values({ commentId, userId, voterProfileId: voter.profileId, sameAccount: inside, createdAt: now }).onConflictDoNothing();
+  }
   try {
-    await onCommentUpvoteToggled({ voterUserId: userId, commentId, authorProfileId: comment.profileId, on, now }, executor);
+    await onCommentUpvoteToggled({ voterUserId: userId, commentId, authorProfileId: comment.profileId, on, voterProfileId: voter.profileId, withdrawn: removed.map((vote) => vote.userId), now }, executor);
   } catch (error) {
     console.error("[club] helpful endorsement reward not recorded", error);
   }

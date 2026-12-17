@@ -246,6 +246,31 @@
   color: var(--rg-orange-text);
 }
 
+/* "Commenting as <name>" (18 Dec 2026): the account's own name or one of its Network profiles. */
+.writer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  min-width: 0;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--rg-muted-on-soft);
+}
+.writerSelect {
+  max-width: min(280px, 100%);
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--rg-border);
+  border-radius: 8px;
+  background: var(--rg-card);
+  color: var(--rg-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 620;
+  text-overflow: ellipsis;
+}
+
 /* ---------- The comments ---------- */
 
 .list {
@@ -322,6 +347,25 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Replies, one level, under their comment; the reply box in the same place. */
+.replies {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0 0 0 16px;
+  border-left: 2px solid var(--rg-border);
+}
+.replies .comment:last-child {
+  padding-bottom: 2px;
+}
+.replyBox {
+  margin-top: 12px;
+}
+.gone {
+  margin: 0;
+  font-size: 13.5px;
+  font-style: italic;
+  color: var(--rg-muted);
+}
 .commentActions {
   display: flex;
   flex-wrap: wrap;
@@ -359,7 +403,8 @@
 
 .root button:focus-visible,
 .root a:focus-visible,
-.root textarea:focus-visible {
+.root textarea:focus-visible,
+.root select:focus-visible {
   outline: 3px solid #fac3ae;
   outline-offset: 3px;
 }

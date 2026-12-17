@@ -83,6 +83,13 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         keywords: ["google analytics", "ga4", "traffic", "visitors", "visits", "pageviews"],
         description: "Visits to repget.com from Google Analytics",
       },
+      {
+        href: "/admin/spending",
+        label: "Spending",
+        icon: Banknote,
+        keywords: ["costs", "limits", "budget", "anthropic", "openai", "dataforseo", "lower-cost"],
+        description: "What each service costs, limits, and lower-cost articles",
+      },
     ],
   },
   {

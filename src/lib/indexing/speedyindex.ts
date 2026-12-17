@@ -12,6 +12,8 @@
  * Server-only. The key is never logged or returned.
  */
 
+import { noteRefusal, requireService } from "@/lib/spending/limits";
+
 const DEFAULT_BASE = "https://api.speedyindex.com";
 const TIMEOUT_MS = 20_000;
 
@@ -63,6 +65,7 @@ async function call(path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promi
   if (!answer || typeof answer !== "object") throw new SpeedyIndexError("SpeedyIndex answered without a result", "response");
 
   const code = Number(answer.code);
+  if (code === 1) await noteRefusal("speedyindex", 402, "insufficient balance: the SpeedyIndex balance is empty");
   if (code === 1) throw new SpeedyIndexError("The SpeedyIndex balance is empty - top it up", "balance");
   if (code === 2) throw new SpeedyIndexError("SpeedyIndex refused the request as invalid", "invalid");
   if (!response.ok) throw new SpeedyIndexError(`SpeedyIndex answered HTTP ${response.status}`, "http");
@@ -70,8 +73,9 @@ async function call(path: string, body?: unknown, timeoutMs = TIMEOUT_MS): Promi
   return answer;
 }
 
-/** Sends URLs to Google's indexer as one task; returns the task id. */
+/** Sends URLs to Google's indexer as one task; returns the task id. Waits while the service is at its limit (Admin > Spending). */
 export async function createIndexTask(urls: string[], title: string): Promise<string> {
+  await requireService("speedyindex");
   const answer = await call("/v2/task/google/indexer/create", { title: title.slice(0, 100), urls, pay_per_indexed: true });
   const taskId = typeof answer.task_id === "string" ? answer.task_id : "";
   if (!taskId) throw new SpeedyIndexError("SpeedyIndex accepted the task but returned no task id", "response");

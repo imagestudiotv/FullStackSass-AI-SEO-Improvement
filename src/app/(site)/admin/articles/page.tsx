@@ -12,12 +12,14 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { listAllArticles } from "@/lib/admin/actions";
+import { articleCostsOrNull } from "@/lib/admin/article-costs";
 import { getBadgeNotice } from "@/lib/admin/badges";
 import { dismissedFailedArticles, FAILED_ARTICLES_WHAT } from "@/lib/admin/failed-articles";
 import { undoableMarks } from "@/lib/admin/mark-published";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
 import { formatNumber } from "@/lib/i18n/format";
 
+import { ArticleCostCell } from "../_ui/article-cost";
 import { BadgeNotice } from "../_ui/badge-notice";
 import { DismissFailedArticle, DismissFailedArticles } from "../_ui/dismiss-failed-articles";
 import { ExpandableText } from "../_ui/expandable-text";
@@ -61,7 +63,11 @@ export default async function AdminArticlesPage({
     getBadgeNotice(BASE).catch(() => []),
   ]);
   // Failed rows an administrator already dismissed: marked, with no Dismiss button (lib/admin/failed-articles.ts).
-  const dismissed = await dismissedFailedArticles(rows.filter((row) => row.status === "failed").map((row) => row.id)).catch(() => new Set<string>());
+  const [dismissed, costs] = await Promise.all([
+    dismissedFailedArticles(rows.filter((row) => row.status === "failed").map((row) => row.id)).catch(() => new Set<string>()),
+    // One query for the page's articles (listAllArticles above required an administrator).
+    articleCostsOrNull(rows.map((row) => ({ id: row.id, status: row.status, hasText: row.wordCount !== null }))),
+  ]);
 
   // Marked as published here by an administrator, and still undoable (lib/admin/mark-published.ts).
   const marks = await undoableMarks(rows.filter((row) => row.status === "published").map((row) => row.id)).catch((): Record<string, { url: string; byHand: boolean }> => ({}));
@@ -194,6 +200,9 @@ export default async function AdminArticlesPage({
                 <TableHead data-numeric className="hidden w-24 lg:table-cell">
                   Words
                 </TableHead>
+                <TableHead data-numeric className="hidden w-28 lg:table-cell">
+                  Cost
+                </TableHead>
                 <TableHead className="hidden w-44 sm:table-cell">Updated</TableHead>
               </TableRow>
             </TableHeader>
@@ -217,6 +226,9 @@ export default async function AdminArticlesPage({
                         <span className="sm:hidden" aria-hidden="true">·</span>
                         <span className="sm:hidden">
                           <LocalTime value={row.updatedAt.toISOString()} options={UPDATED_FORMAT} template="Updated {date}" />
+                        </span>
+                        <span className="flex gap-x-1">
+                          <span aria-hidden="true">·</span> Cost: <ArticleCostCell costs={costs} articleId={row.id} />
                         </span>
                       </p>
                     </TableCell>
@@ -259,6 +271,9 @@ export default async function AdminArticlesPage({
                       ) : (
                         n(row.wordCount)
                       )}
+                    </TableCell>
+                    <TableCell data-numeric className="hidden lg:table-cell">
+                      <ArticleCostCell costs={costs} articleId={row.id} />
                     </TableCell>
                     <TableCell className="hidden tabular-nums text-muted-foreground sm:table-cell">
                       <LocalTime value={row.updatedAt.toISOString()} options={UPDATED_FORMAT} utcTitle />
