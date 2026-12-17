@@ -3871,7 +3871,7 @@ export const caseStudyUpdates = pgTable(
 );
 
 /**
- * The bar above the public site's header (client, 2026-11-11: "a top banner
+ * The bar under the public site's menu (client, 2026-11-11: "a top banner
  * text with count that redirects to pricing page ... on the admin dashboard,
  * so we can change the texting quite often during different holidays").
  * One row, key "top", written in Admin -> Site banner (lib/admin/site-banner.ts);

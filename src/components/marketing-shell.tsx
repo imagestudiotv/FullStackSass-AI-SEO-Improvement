@@ -31,7 +31,7 @@ import footer from "./site-footer.module.css";
  * The frame itself is MarketingFrame, which repeats the address's language
  * (/es -> "es") that <html lang> already carries (see marketing-nav.tsx).
  *
- * `banner` is the administrators' offer bar above the header
+ * `banner` is the administrators' offer bar under the header
  * (components/promo-banner.tsx), read by those two layouts; the app's 404
  * goes without it.
  */
@@ -54,9 +54,9 @@ export function MarketingShell({ children, banner = null }: { children: React.Re
         menus and the phone menu hang from it; see marketing-nav.
         z-index 50 sits above page content but below dialogs.
       */}
-      {/* Above the header; it scrolls away with the page while the header stays sticky. */}
-      <PromoBanner banner={banner} />
       <MarketingNav chrome={chrome} />
+      {/* Under the menu (client, 2026-12-17); it scrolls away with the page while the header stays sticky. */}
+      <PromoBanner banner={banner} />
 
       <main className="flex-1">{children}</main>
       {/* After the page, so a 404 reports the page the visitor came from (components/previous-page.tsx). */}

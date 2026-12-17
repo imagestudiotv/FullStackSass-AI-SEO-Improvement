@@ -148,7 +148,7 @@ export type AdminAction =
   | "first_article.setting_changed"
   /* RepGet emailed the team that a new website's first content plan gave up (lib/keywords/first-plan-alert.ts). */
   | "first_plan.gave_up_alert"
-  /* The bar above the public site's header (lib/admin/site-banner.ts). */
+  /* The bar under the public site's menu (lib/admin/site-banner.ts). */
   | "site.banner_saved"
   /* The free tools' switches and daily AI caps (lib/admin/free-tools.ts). */
   | "free_tool.switched"

@@ -9,8 +9,8 @@ import { BannerForm } from "./banner-form";
 export const metadata: Metadata = { title: "Site banner" };
 
 /**
- * Admin -> Site banner (client, 2026-11-11): the offer bar above the public
- * site's header, with a countdown and a link to the pricing page, changed
+ * Admin -> Site banner (client, 2026-11-11): the offer bar under the public
+ * site's menu, with a countdown and a link to the pricing page, changed
  * for each holiday. Rules: lib/promo-banner/banner.ts.
  */
 export default async function AdminBannerPage() {
@@ -20,7 +20,7 @@ export default async function AdminBannerPage() {
     <AdminPage width="narrow">
       <AdminPageHeader
         title="Site banner"
-        description="The coloured bar above the header on every public page: your offer, an optional countdown, and a link to the pricing page in the visitor's language. Saving updates every page at once."
+        description="The bar under the menu on every public page: your offer, an optional countdown, and a button to the pricing page in the visitor's language. Saving updates every page at once."
         meta={
           banner.updatedAt ? (
             <span>

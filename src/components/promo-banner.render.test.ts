@@ -6,7 +6,7 @@ import { localePath } from "@/lib/i18n/config";
 import { BANNER_WORDS, EMPTY_BANNER, liveBanner } from "@/lib/promo-banner/banner";
 
 /**
- * The offer bar (2026-12-08 homepage design): graphite, "See pricing" scrolls
+ * The offer bar (2026-12-16 homepage design): graphite, its button scrolls
  * to the homepage's pricing section there and opens /pricing elsewhere, a ×
  * that is remembered, a countdown only when the administrator set an end.
  */
@@ -31,7 +31,7 @@ function render(pathname: string, endsAt: Date | null = null) {
   return renderToStaticMarkup(createElement(PromoBanner, { banner: liveBanner({ ...saved, endsAt }, NOW) }));
 }
 
-describe("where See pricing goes", () => {
+describe("where the button goes", () => {
   it("to the pricing section on the homepage, in every language, and to the pricing page elsewhere", () => {
     expect(promoHref("en", "/")).toBe("#pricing");
     expect(promoHref("de", "/")).toBe("#pricing");
@@ -53,9 +53,12 @@ describe("the bar", () => {
     const html = render("/");
     expect(html).toContain('data-tone="graphite"');
     expect(html).toContain("YEAR-END GROWTH OFFER");
-    expect(html).toContain("See pricing");
+    expect(html).toContain("<strong>€129/mo</strong>");
+    expect(html).toContain("See the offer");
+    expect(html).toContain(`aria-label="${BANNER_WORDS.en.region}"`);
+    expect(html.match(/<a /g)).toHaveLength(1);
     expect(html).toContain(`aria-label="${BANNER_WORDS.en.close}"`);
-    expect(html).not.toContain("--<small>");
+    expect(html).not.toContain("<small>");
   });
 
   it("names the × in the page's language", () => {
@@ -64,7 +67,8 @@ describe("the bar", () => {
 
   it("keeps the countdown when the administrator set an end", () => {
     const html = render("/", new Date("2026-12-31T23:59:00Z"));
-    expect(html).toContain("--<small>D</small>");
+    expect(html).toContain("--</b><small>DAYS</small>");
+    expect(html).toContain(BANNER_WORDS.en.ends);
   });
 
   it("carries the CSS that hides this offer once closed, before React starts", () => {
@@ -76,7 +80,7 @@ describe("the bar", () => {
 
   it("is a plain bar with no × in the admin preview", () => {
     const html = renderToStaticMarkup(
-      createElement(PromoBannerView, { tone: "orange", endsAt: null, words: english, units: BANNER_WORDS.en.units, href: null }),
+      createElement(PromoBannerView, { tone: "orange", endsAt: null, words: english, own: BANNER_WORDS.en, href: null }),
     );
     expect(html).not.toContain("<a ");
     expect(html).not.toContain("<button");

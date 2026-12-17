@@ -11,10 +11,11 @@ import {
   EMPTY_BANNER,
   liveBanner,
   resolveBannerCopy,
+  splitPrices,
   type BannerInput,
 } from "./banner";
 
-/** The bar above the public site's header (client, 2026-11-11). */
+/** The bar under the public site's menu (client, 2026-11-11). */
 
 const NOW = new Date("2026-11-11T12:00:00Z");
 const english = { label: "BLACK FRIDAY", message: "Lifetime Premium 67% off", linkText: "" };
@@ -87,8 +88,8 @@ describe("what visitors are sent", () => {
 
   it("a language without its own message gets the English words and the English link, never half of each", () => {
     const copy = resolveBannerCopy({ en: english, it: { label: "", message: "Premium a vita -67%", linkText: "" } });
-    expect(copy.en).toEqual({ label: "BLACK FRIDAY", message: "Lifetime Premium 67% off", linkText: "See pricing", lang: "en" });
-    expect(copy.it).toEqual({ label: "", message: "Premium a vita -67%", linkText: "Vedi i prezzi", lang: "it" });
+    expect(copy.en).toEqual({ label: "BLACK FRIDAY", message: "Lifetime Premium 67% off", linkText: "See the offer", lang: "en" });
+    expect(copy.it).toEqual({ label: "", message: "Premium a vita -67%", linkText: "Vedi l’offerta", lang: "it" });
     expect(copy.es).toEqual(copy.en);
     expect(resolveBannerCopy({ en: { ...english, linkText: "Grab the deal" } }).de.linkText).toBe("Grab the deal");
   });
@@ -117,6 +118,18 @@ describe("the design's colour", () => {
   it("is the default for a new banner and listed first", () => {
     expect(EMPTY_BANNER.tone).toBe("graphite");
     expect(BANNER_TONES[0]).toBe("graphite");
+  });
+});
+
+describe("the prices in an offer, set in bold", () => {
+  it.each([
+    ["Grow + Visibility for €129/mo", ["Grow + Visibility for ", "€129/mo", ""]],
+    ["Grow + Visibility · 129 €/mese", ["Grow + Visibility · ", "129 €/mese", ""]],
+    ["Grow + Visibility · 129 €/lună", ["Grow + Visibility · ", "129 €/lună", ""]],
+    ["Premium 67% off, now €1,290.", ["Premium ", "67%", " off, now ", "€1,290", "."]],
+    ["3 articles free", ["3 articles free"]],
+  ])("%s", (message, parts) => {
+    expect(splitPrices(message)).toEqual(parts);
   });
 });
 

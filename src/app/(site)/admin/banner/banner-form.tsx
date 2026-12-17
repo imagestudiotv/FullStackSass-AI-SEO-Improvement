@@ -29,9 +29,9 @@ import { useUnsavedChanges } from "../_ui/use-unsaved-changes";
 type Words = Record<Locale, BannerCopy>;
 
 const FIELDS = [
-  { key: "label", name: "Label", hint: "Bold, first. Optional, e.g. BLACK FRIDAY" },
-  { key: "message", name: "Message", hint: "The offer, e.g. Lifetime Premium 67% off · TikTok & Blog 80% off" },
-  { key: "linkText", name: "Link text", hint: "Optional. Empty shows the default" },
+  { key: "label", name: "Label", hint: "In the coloured pill, first. Optional, e.g. BLACK FRIDAY" },
+  { key: "message", name: "Message", hint: "The offer, e.g. Grow + Visibility for €129/mo. Prices and percentages are shown in bold" },
+  { key: "linkText", name: "Button text", hint: "Optional. Empty shows the default" },
 ] as const;
 
 function wordsFrom(copy: BannerCopyByLocale): Words {
@@ -188,7 +188,7 @@ export function BannerForm({
               tone={tone}
               endsAt={endsIso}
               words={preview}
-              units={BANNER_WORDS[preview.lang].units}
+              own={BANNER_WORDS[preview.lang]}
               href={null}
               hideWhenOver={false}
             />

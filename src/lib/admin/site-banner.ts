@@ -11,7 +11,7 @@ import { BANNER_KEY, readSiteBanner } from "@/lib/promo-banner/read";
 import type { ActionResult } from "@/lib/websites/actions";
 
 /**
- * Admin -> Site banner: the bar above the public site's header
+ * Admin -> Site banner: the bar under the public site's menu
  * (lib/promo-banner/banner.ts). Checks admin access on the server, and a
  * change is recorded in the admin audit log.
  */
