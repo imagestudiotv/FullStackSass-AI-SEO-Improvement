@@ -104,10 +104,7 @@
   color: #fff;
   font-weight: 800;
 }
-/* A longer offer takes the room it needs before the countdown, and only then breaks in its message. */
-.inner[data-timer][data-long] {
-  grid-template-columns: auto auto auto;
-}
+/* A longer offer may break in its message, once it has the room it needs (below). */
 .inner[data-long] .price {
   white-space: normal;
 }
@@ -199,6 +196,13 @@
 .close:focus-visible {
   outline: 2px solid var(--ring);
   outline-offset: 3px;
+}
+
+/* Half of a narrower bar is too little for a longer offer: it takes the room it needs, and the countdown moves over. */
+@container (max-width: 1330px) {
+  .inner[data-timer][data-long] {
+    grid-template-columns: auto auto auto;
+  }
 }
 
 @container (max-width: 1050px) {
