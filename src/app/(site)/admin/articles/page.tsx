@@ -14,6 +14,7 @@ import {
 import { listAllArticles } from "@/lib/admin/actions";
 import { getBadgeNotice } from "@/lib/admin/badges";
 import { dismissedFailedArticles, FAILED_ARTICLES_WHAT } from "@/lib/admin/failed-articles";
+import { undoableMarks } from "@/lib/admin/mark-published";
 import { DATE_RANGES, pageFrom } from "@/lib/admin/shared";
 import { formatNumber } from "@/lib/i18n/format";
 
@@ -26,6 +27,7 @@ import { AdminTableCard } from "../_ui/table";
 import { AdminToolbar } from "../_ui/toolbar";
 import { Pagination, pageHref } from "../pagination";
 import { ARTICLE_STATUS_OPTIONS, ArticleStatus } from "./article-status";
+import { MarkPublishedButton, UndoMarkPublishedButton } from "./mark-published";
 import { WriteAnywayButton } from "./write-anyway";
 
 export const dynamic = "force-dynamic";
@@ -60,6 +62,9 @@ export default async function AdminArticlesPage({
   ]);
   // Failed rows an administrator already dismissed: marked, with no Dismiss button (lib/admin/failed-articles.ts).
   const dismissed = await dismissedFailedArticles(rows.filter((row) => row.status === "failed").map((row) => row.id)).catch(() => new Set<string>());
+
+  // Marked as published here by an administrator, and still undoable (lib/admin/mark-published.ts).
+  const marks = await undoableMarks(rows.filter((row) => row.status === "published").map((row) => row.id)).catch((): Record<string, { url: string; byHand: boolean }> => ({}));
 
   /**
    * The workspace being filtered to, taken from the rows rather than a second
@@ -236,6 +241,10 @@ export default async function AdminArticlesPage({
                       {row.failedBecause ? <p className="mt-1 max-w-48 text-xs text-muted-foreground">{row.failedBecause}</p> : null}
                       {row.freeLimited ? <WriteAnywayButton websiteId={row.websiteId} articleId={row.id} /> : null}
                       {row.forcedByAdmin ? <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-400">Forced by admin</p> : null}
+                      {row.status === "draft" || row.status === "scheduled" ? (
+                        <MarkPublishedButton article={{ articleId: row.id, title: row.title || "Untitled article", domain: row.domain }} />
+                      ) : null}
+                      {marks[row.id] ? <UndoMarkPublishedButton articleId={row.id} title={row.title || "Untitled article"} /> : null}
                       {row.status === "failed" ? (
                         dismissed.has(row.id) ? (
                           <p className="mt-1 text-xs text-muted-foreground">Dismissed - not counted in the menu</p>

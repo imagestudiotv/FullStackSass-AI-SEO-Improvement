@@ -463,7 +463,8 @@ export function cleanUrl(url: string): string {
   return parsed.toString();
 }
 
-const isHome = (url: string) => {
+/** The website's home page: never an article's address. */
+export const isHome = (url: string) => {
   const parsed = new URL(url);
   return parsed.pathname.replace(/\/+$/, "") === "" && !parsed.search;
 };
