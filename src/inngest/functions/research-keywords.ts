@@ -283,8 +283,9 @@ export const researchKeywords = inngest.createFunction(
       const seedsOf = (from: typeof profile) =>
         spend(() => recordedCall(
           organizationId,
-          { websiteId, model: MODELS.EXTRACTION, purpose: "keyword_seeds", metadata: (made) => ({ count: made?.length ?? 0 }) },
+          { websiteId, model: MODELS.EXTRACTION, purpose: "keyword_seeds" },
           (onUsage) => generateSeedKeywords(from, onUsage),
+          (made) => ({ count: made?.length ?? 0 }),
         ));
       let generated = await seedsOf(profile);
       let queries: string[] = [];
@@ -1007,7 +1008,7 @@ export const researchKeywords = inngest.createFunction(
 
       const result = await spend(() => recordedCall(
         organizationId,
-        { websiteId, model: plannerModel, purpose: "keyword_clustering", metadata: (made) => ({ clusters: made?.length ?? 0 }) },
+        { websiteId, model: plannerModel, purpose: "keyword_clustering" },
         (onUsage) => clusterKeywords(
           all.map((keyword) => ({
             ...keyword,
@@ -1019,6 +1020,7 @@ export const researchKeywords = inngest.createFunction(
           strict ? { language: profiled.language } : undefined,
           onUsage,
         ),
+        (made) => ({ clusters: made?.length ?? 0 }),
       ));
 
       logger.info(
@@ -1284,7 +1286,7 @@ export const researchKeywords = inngest.createFunction(
       const titleChecks: TitleCheck[] = [];
       const titled = await spend(() => recordedCall(
         organizationId,
-        { websiteId, model: plannerModel, purpose: "calendar_planning", metadata: (made) => ({ articles: made?.length ?? 0 }) },
+        { websiteId, model: plannerModel, purpose: "calendar_planning" },
         (onUsage) => planCalendar(topics, allowance.count, intents, {
           onUsage,
           perMonth: allowance.perMonth,
@@ -1299,6 +1301,7 @@ export const researchKeywords = inngest.createFunction(
           ...(strict ? { guarded: true } : {}),
           ...(professional.length > 0 ? { professional: new Set(professional) } : {}),
         }),
+        (made) => ({ articles: made?.length ?? 0 }),
       ));
       /*
         Quality v2: a title that wanders outside the market its keyword is in

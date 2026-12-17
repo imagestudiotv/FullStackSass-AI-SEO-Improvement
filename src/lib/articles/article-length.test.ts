@@ -88,7 +88,7 @@ describe("a length correction that may not be used", () => {
     expect(countWords(long)).toBeGreaterThan(1000);
   });
   it("keeps a link the article must carry", async () => {
-    const backlink = { url: "https://partner.example/guide", anchorText: "guide" } as ArticleBrief["backlink"];
+    const backlink = { url: "https://partner.example/guide", anchor: "guide" };
     ai.create.mockResolvedValueOnce(reply(JSON.stringify({ bodyHtml: article(120) })));
     await expect(correctArticleLength(`${long}<p>See the <a href="https://partner.example/guide">guide</a>.</p>`, { ...brief, backlink }, FREE_WORDS)).rejects.toThrow(/required link/);
   });

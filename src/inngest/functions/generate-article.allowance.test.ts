@@ -1451,7 +1451,7 @@ describe("while the writing service takes no paid call", () => {
     // Its job is alive and silent for longer than a job that writes ever is.
     await test.db.update(articles).set({ status: "generating", generationStep: "waiting", updatedAt: new Date(Date.now() - 4 * 60 * 60 * 1000) }).where(eq(articles.id, data.articleId));
     queue.send.mockClear();
-    expect(await requeueArticle(websiteId, data.articleId)).toMatchObject({ ok: false });
+    expect(await requeueArticle({ websiteId, articleId: data.articleId, status: "queued" })).toMatchObject({ ok: false });
     expect(queue.send).not.toHaveBeenCalled();
   });
 });

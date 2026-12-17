@@ -205,7 +205,7 @@ export async function extendFlowPlan(site: { websiteId: string; organizationId: 
 
   const titleChecks: TitleCheck[] = [];
   const titled = await recordedCall(organizationId, {
-    websiteId, model, purpose: "calendar_planning", metadata: (planned) => ({ articles: planned?.length ?? 0, freeFlow: true }),
+    websiteId, model, purpose: "calendar_planning", metadata: { freeFlow: true },
   }, (onUsage) => planCalendar(leading, wanted, intents, {
     onUsage,
     ...layout,
@@ -219,7 +219,7 @@ export async function extendFlowPlan(site: { websiteId: string; organizationId: 
     onTitleCheck: (check) => titleChecks.push(check),
     model,
     ...(guarded ? { guarded: true, professional: guarded.professional } : {}),
-  }));
+  }), (made) => ({ articles: made?.length ?? 0 }));
   const planned = guarded ? topicTitles(titled, guarded.scope, website?.language ?? null) : titled;
   await trackTitleRetry(organizationId, websiteId, model, titleChecks[0] ?? null);
 
