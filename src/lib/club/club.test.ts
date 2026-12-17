@@ -446,7 +446,7 @@ describe("the feed", () => {
     expect((await trendingTopics(50)).some((entry) => entry.topic === topic)).toBe(true);
 
     const reader = await account();
-    expect(await togglePostUpvote(reader, postId)).toEqual({ ok: true, on: true, count: 1 });
+    expect(await togglePostUpvote(reader, postId)).toMatchObject({ ok: true, on: true, count: 1 });
     expect(await reportPost(reader, postId, "spam", undefined, "  Same link every day.  ")).toBe("reported");
     expect(await reportPost(reader, postId, null)).toBe("already");
     const reported = (await listReportedPosts()).find((post) => post.id === postId);

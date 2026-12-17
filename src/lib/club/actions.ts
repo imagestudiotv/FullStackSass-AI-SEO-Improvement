@@ -83,8 +83,8 @@ export async function upvotePostAction(postId: string): Promise<{ ok: true; on: 
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(postId))) return { ok: false, error: "not_found" };
   const result = await togglePostUpvote(id, postId);
-  if (result.ok) await engage("a post upvote", () => onPostUpvoteToggled({ voterUserId: id, postId, on: result.on }));
-  return result.ok ? result : { ok: false, error: "not_found" };
+  if (result.ok) await engage("a post upvote", () => onPostUpvoteToggled({ voterUserId: id, postId, on: result.on, voterProfileId: result.voterProfileId, withdrawn: result.withdrawn }));
+  return result.ok ? { ok: true, on: result.on, count: result.count } : { ok: false, error: "not_found" };
 }
 
 export async function publishPostAction(input: { body: string; linkUrl?: string | null; asProfileId?: string | null }): Promise<{ ok: true; id: string } | Fail<PostError>> {

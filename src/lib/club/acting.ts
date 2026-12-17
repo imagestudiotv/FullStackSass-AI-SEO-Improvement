@@ -14,7 +14,9 @@ import { ACTING_COOKIE, chooseActing, parseActingCookie, type ActingChoice } fro
  */
 export async function actingContext(): Promise<{ selectedWebsiteId: string | null; choice: ActingChoice | null }> {
   try {
-    const [selectedWebsiteId, jar] = await Promise.all([readSelectedWebsite(), cookies()]);
+    // Read first: outside a request it throws here, before a second read is left to fail on its own.
+    const jar = await cookies();
+    const selectedWebsiteId = await readSelectedWebsite();
     return { selectedWebsiteId, choice: parseActingCookie(jar.get(ACTING_COOKIE)?.value) };
   } catch {
     return { selectedWebsiteId: null, choice: null };

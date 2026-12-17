@@ -44,16 +44,27 @@ export async function loadViewer(): Promise<ClubViewer> {
   }
 }
 
-/** The viewer's marks on what a page lists: posts upvoted, profiles upvoted and followed, their own profiles. */
-export async function viewerMarks(viewer: ClubViewer, input: { postIds?: string[]; profileIds?: string[] }): Promise<{ upvotedPosts: Set<string>; upvotedProfiles: Set<string>; following: Set<string>; own: Set<string> }> {
-  const own = new Set(viewer.profiles.map((profile) => profile.id));
-  if (!viewer.userId) return { upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own };
+export type ViewerMarks = {
+  upvotedPosts: Set<string>;
+  upvotedProfiles: Set<string>;
+  following: Set<string>;
+  /** The profile the viewer acts as ("You"): no upvote, follow or message. The account's other profiles are other businesses (18 Dec 2026). */
+  own: Set<string>;
+  /** Every profile of the account: what it may edit and delete. */
+  manage: Set<string>;
+};
+
+/** The viewer's marks on what a page lists, as the profile they act as: posts upvoted, profiles upvoted and followed, themselves. */
+export async function viewerMarks(viewer: ClubViewer, input: { postIds?: string[]; profileIds?: string[] }): Promise<ViewerMarks> {
+  const own = new Set(viewer.acting ? [viewer.acting.id] : []);
+  const manage = new Set(viewer.profiles.map((profile) => profile.id));
+  if (!viewer.userId) return { upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own, manage };
   const { upvotedPosts } = await import("./feed");
   const { followedProfiles, upvotedProfiles } = await import("./upvotes");
   const [posts, profiles, following] = await Promise.all([
-    upvotedPosts(viewer.userId, input.postIds ?? []),
-    upvotedProfiles(viewer.userId, input.profileIds ?? []),
+    upvotedPosts(viewer.userId, input.postIds ?? [], undefined, viewer.acting?.id),
+    upvotedProfiles(viewer.userId, input.profileIds ?? [], undefined, viewer.acting?.id),
     viewer.acting ? followedProfiles(viewer.acting.id, input.profileIds ?? []) : Promise.resolve(new Set<string>()),
   ]);
-  return { upvotedPosts: posts, upvotedProfiles: profiles, following, own };
+  return { upvotedPosts: posts, upvotedProfiles: profiles, following, own, manage };
 }

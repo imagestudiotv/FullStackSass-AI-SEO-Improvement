@@ -65,15 +65,21 @@ export async function railData(): Promise<{ ranking: ClubCard[]; topics: { topic
   }
 }
 
-/** The design's sponsoredFeed: one running Promote a Post, in full, under "Sponsored placement". */
-async function SponsoredSlot({ locale, viewer, here }: { locale: Locale; viewer: ClubViewer; here: string }) {
-  let entry: { item: FeedPost; label: PromotionLabel } | undefined;
+type SponsoredEntry = { item: FeedPost; label: PromotionLabel };
+
+/** The running Promote a Post shown above the stream; null when there is none. */
+async function sponsoredEntry(): Promise<SponsoredEntry | null> {
   try {
-    [entry] = await sponsoredPosts(1);
+    const [entry] = await sponsoredPosts(1);
+    return entry ?? null;
   } catch (error) {
     if (!isMissingClubSchema(error)) throw error;
+    return null;
   }
-  if (!entry) return null;
+}
+
+/** The design's sponsoredFeed: one running Promote a Post, in full, under "Sponsored placement". */
+async function SponsoredSlot({ locale, viewer, here, entry }: { locale: Locale; viewer: ClubViewer; here: string; entry: SponsoredEntry }) {
   const post = entry.item;
   const [marks, extras] = await Promise.all([viewerMarks(viewer, { postIds: [post.id], profileIds: [post.author.id] }), postExtras([post], viewer)]);
   await countImpressions([post], viewer);
@@ -92,6 +98,7 @@ async function SponsoredSlot({ locale, viewer, here }: { locale: Locale; viewer:
         upvoted={marks.upvotedPosts.has(post.id)}
         following={marks.following.has(post.author.id)}
         own={marks.own.has(post.author.id)}
+        manage={marks.manage.has(post.author.id)}
         signIn={viewer.signedIn ? null : signInHref(here)}
         badge={<SponsoredChip label={entry.label} locale={locale} />}
         sponsored
@@ -113,11 +120,13 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
   const viewer = await loadViewer();
   const query = { sort: sort === "latest" ? "latest" : undefined, topic: topic || undefined, filter: filter === "all" ? undefined : filter };
   const here = feedPath(locale, query);
+  // Read first: the stream leaves out the post it shows (no post twice on the page).
+  const promoted = topic || filter !== "all" ? null : await sponsoredEntry();
   const [batch, rails, engage, sponsored] = await Promise.all([
-    businesses ? Promise.resolve(null) : feedBatch({ locale, viewer, sort, topic: topic || null, filter, offset: 0, limit, here }),
+    businesses ? Promise.resolve(null) : feedBatch({ locale, viewer, sort, topic: topic || null, filter, skip: promoted?.item.id, offset: 0, limit, here }),
     railData(),
     loadEngageSummary(viewer),
-    topic || filter !== "all" ? Promise.resolve(null) : SponsoredSlot({ locale, viewer, here }),
+    promoted ? SponsoredSlot({ locale, viewer, here, entry: promoted }) : Promise.resolve(null),
   ]);
   // A visitor who writes and joins comes back here with ?compose=1 and the draft.
   const back = feedPath(locale, { compose: 1 });
@@ -165,7 +174,7 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
               />
               {batch.count > 0 ? (
                 // A filter or the other order starts its own stream.
-                <FeedStream key={here} locale={locale} sort={sort} topic={topic} filter={filter} offset={batch.count} more={batch.more} fallbackHref={feedPath(locale, { ...query, limit: limit + FEED_PAGE_SIZE })}>
+                <FeedStream key={here} locale={locale} sort={sort} topic={topic} filter={filter} skip={promoted?.item.id} offset={batch.count} more={batch.more} fallbackHref={feedPath(locale, { ...query, limit: limit + FEED_PAGE_SIZE })}>
                   {batch.nodes}
                 </FeedStream>
               ) : filter === "opportunity" || filter === "growth" || filter === "poll" ? (

@@ -36,8 +36,10 @@ export async function addCommentAction(input: { postId: string; body: string; pa
   const id = await userId();
   if (!id) return { ok: false, error: "signin" };
   if (!UUID.test(String(input.postId))) return { ok: false, error: "not_found" };
-  const acting = await actingProfile(id, uuidOrNull(input.asProfileId));
-  if (!acting) return { ok: false, error: "no_profile" };
+  // The profile chosen in the comment box ("Commenting as"): one that is not the member's is refused, never replaced by another.
+  const wanted = uuidOrNull(input.asProfileId);
+  const acting = await actingProfile(id, wanted);
+  if (!acting || (input.asProfileId && acting.id !== wanted)) return { ok: false, error: "no_profile" };
   const result = await addComment({ userId: id, profileId: acting.id, postId: input.postId, parentId: uuidOrNull(input.parentId), body: String(input.body ?? "") });
   if (result.ok) revalidatePath("/network");
   return result;

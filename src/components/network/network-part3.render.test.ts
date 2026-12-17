@@ -56,7 +56,7 @@ vi.mock("@/lib/club/engage-data", () => ({
 }));
 vi.mock("@/lib/club/viewer", () => ({
   loadViewer: async () => data.viewer,
-  viewerMarks: async (viewer: ClubViewer) => ({ upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own: new Set(viewer.profiles.map((p) => p.id)) }),
+  viewerMarks: async (viewer: ClubViewer) => ({ upvotedPosts: new Set(), upvotedProfiles: new Set(), following: new Set(), own: new Set(viewer.acting ? [viewer.acting.id] : []), manage: new Set(viewer.profiles.map((p) => p.id)) }),
 }));
 vi.mock("@/lib/club/feed", () => ({
   listFeed: async (options: Record<string, unknown>) => {

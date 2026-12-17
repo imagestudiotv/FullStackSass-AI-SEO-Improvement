@@ -9,14 +9,15 @@ import type { Executor } from "@/lib/db/types";
 import { dayOf } from "./engage-rules";
 import { FEEDBACK_MAX, FEEDBACK_PER_DAY, FEEDBACK_SHOWN, type FeedbackRow } from "./feedback-rules";
 import { notify } from "./notifications";
-import { canActAs } from "./ownership";
+import { canActAs, sameAccount, sameAccountSql } from "./ownership";
 import { rpTotals } from "./reputation";
+import { voterFor, votesOf } from "./voting";
 
 /**
  * Feedback on a profile (the design's Feedback tab, feedbackPanel /
  * feedbackBranch): written as one of the member's profiles on another
- * member's profile (the owner may only reply), nested replies, one upvote
- * per member (never on one's own), deleted by its author, reported once per
+ * profile (a profile may only reply on its own), nested replies, one upvote
+ * per profile (never on one's own), deleted by its author, reported once per
  * member and removed by an administrator (Admin -> Growth Club).
  */
 
@@ -26,7 +27,7 @@ const votes = sql<number>`(select count(*)::int from ${clubProfileFeedbackVotes}
 /** The profile's feedback (removed ones too, the threads keep them while they have replies), with the viewer's marks. */
 export async function listFeedback(
   profileId: string,
-  viewer: { userId: string | null; profileIds: string[] } = { userId: null, profileIds: [] },
+  viewer: { userId: string | null; profileIds: string[]; manageIds?: string[] } = { userId: null, profileIds: [] },
   executor: Executor = db,
 ): Promise<FeedbackRow[]> {
   const rows = await executor
@@ -57,12 +58,13 @@ export async function listFeedback(
             await executor
               .select({ id: clubProfileFeedbackVotes.feedbackId })
               .from(clubProfileFeedbackVotes)
-              .where(and(eq(clubProfileFeedbackVotes.userId, viewer.userId), inArray(clubProfileFeedbackVotes.feedbackId, ids)))
+              .where(and(votesOf(await voterFor(viewer.userId, viewer.profileIds[0], executor), clubProfileFeedbackVotes), inArray(clubProfileFeedbackVotes.feedbackId, ids)))
           ).map((row) => row.id),
         )
       : new Set<string>();
   const rp = await rpTotals(rows.map((row) => row.authorId), executor);
   const own = new Set(viewer.profileIds);
+  const manage = new Set([...viewer.profileIds, ...(viewer.manageIds ?? [])]);
   return rows.map((row) => ({
     id: row.id,
     parentId: row.parentId,
@@ -73,6 +75,7 @@ export async function listFeedback(
     upvotes: Number(row.upvotes),
     upvoted: mine.has(row.id),
     own: own.has(row.authorId),
+    manage: manage.has(row.authorId),
     author: { id: row.authorId, handle: row.handle, businessName: row.businessName, logoUrl: row.logoUrl, rp: rp.get(row.authorId) ?? 0 },
   }));
 }
@@ -95,8 +98,8 @@ export async function feedbackCounts(profileIds: string[], executor: Executor = 
  * "Receive 3 feedback on your profile"): live items on its profile - neither
  * deleted by their author nor removed by an administrator - first-level
  * feedback and replies alike, written by another visible profile outside
- * its own workspace. So the owner's replies on its own profile, and items
- * written as another website of the same workspace, never count.
+ * its own account. So the owner's replies on its own profile, and items
+ * written as another profile of the same account, never count.
  */
 export async function countFeedbackReceived(profileId: string, executor: Executor = db): Promise<number> {
   const [row] = await executor
@@ -108,7 +111,7 @@ export async function countFeedbackReceived(profileId: string, executor: Executo
         eq(clubProfileFeedback.profileId, profileId),
         ne(clubProfileFeedback.authorProfileId, profileId),
         eq(clubProfiles.visibility, "visible"),
-        sql`${clubProfiles.organizationId} is distinct from (select p.organization_id from ${clubProfiles} p where p.id = ${profileId})`,
+        sql`not ${sameAccountSql(sql`${clubProfileFeedback.authorProfileId}`, sql`${profileId}::uuid`)}`,
         live,
       ),
     );
@@ -119,7 +122,7 @@ export type FeedbackError = "no_profile" | "hidden" | "not_found" | "own" | "par
 
 /**
  * Writes feedback (or a reply) on `profileId` as `authorProfileId`. A
- * member who may act as the profile may only reply (the design: "Leave
+ * profile may only reply on its own page (the design: "Leave
  * feedback on another member's profile, or reply to feedback on your own").
  */
 export async function addFeedback(
@@ -132,7 +135,7 @@ export async function addFeedback(
   if (author.visibility !== "visible") return { ok: false, error: "hidden" };
   const [target] = await executor.select({ visibility: clubProfiles.visibility }).from(clubProfiles).where(eq(clubProfiles.id, input.profileId)).limit(1);
   if (!target || target.visibility !== "visible") return { ok: false, error: "not_found" };
-  if (!input.parentId && (await canActAs(input.userId, input.profileId, executor))) return { ok: false, error: "own" };
+  if (!input.parentId && input.authorProfileId === input.profileId) return { ok: false, error: "own" };
   const body = String(input.body ?? "").replace(/\r\n/g, "\n").trim();
   if (!body) return { ok: false, error: "empty" };
   if (body.length > FEEDBACK_MAX) return { ok: false, error: "too_long" };
@@ -154,8 +157,8 @@ export async function addFeedback(
     .insert(clubProfileFeedback)
     .values({ profileId: input.profileId, authorProfileId: input.authorProfileId, userId: input.userId, parentId: input.parentId ?? null, body, createdAt: now })
     .returning({ id: clubProfileFeedback.id });
-  // The profile hears of feedback from someone else (never of its owner's own replies: notify skips actor = profile).
-  await notify({ profileId: input.profileId, kind: "feedback", actorProfileId: input.authorProfileId, dedupeKey: `feedback:${row.id}`, now }, executor);
+  // The profile hears of feedback from someone else (never of a profile of its own account).
+  if (!(await sameAccount({ userId: input.userId, profileId: input.authorProfileId }, input.profileId, executor))) await notify({ profileId: input.profileId, kind: "feedback", actorProfileId: input.authorProfileId, dedupeKey: `feedback:${row.id}`, now }, executor);
   return { ok: true, id: row.id };
 }
 
@@ -172,11 +175,12 @@ export async function deleteFeedback(userId: string, feedbackId: string, executo
   return true;
 }
 
-/** Turns the member's upvote on a feedback item on or off; never on their own. */
+/** Turns the acting profile's upvote on a feedback item on or off; never on its own (`as`: one of the member's profiles, else the request's). */
 export async function toggleFeedbackVote(
   userId: string,
   feedbackId: string,
   executor: Executor = db,
+  as?: string | null,
 ): Promise<{ ok: true; on: boolean; count: number } | { ok: false; error: "not_found" | "own" }> {
   const [item] = await executor
     .select({ authorProfileId: clubProfileFeedback.authorProfileId })
@@ -184,13 +188,14 @@ export async function toggleFeedbackVote(
     .where(and(eq(clubProfileFeedback.id, feedbackId), live))
     .limit(1);
   if (!item) return { ok: false, error: "not_found" };
-  if (await canActAs(userId, item.authorProfileId, executor)) return { ok: false, error: "own" };
+  const voter = await voterFor(userId, as, executor);
+  if (voter.profileId === item.authorProfileId) return { ok: false, error: "own" };
   const removed = await executor
     .delete(clubProfileFeedbackVotes)
-    .where(and(eq(clubProfileFeedbackVotes.feedbackId, feedbackId), eq(clubProfileFeedbackVotes.userId, userId)))
+    .where(and(eq(clubProfileFeedbackVotes.feedbackId, feedbackId), votesOf(voter, clubProfileFeedbackVotes)))
     .returning({ id: clubProfileFeedbackVotes.id });
   const on = removed.length === 0;
-  if (on) await executor.insert(clubProfileFeedbackVotes).values({ feedbackId, userId }).onConflictDoNothing();
+  if (on) await executor.insert(clubProfileFeedbackVotes).values({ feedbackId, userId, voterProfileId: voter.profileId }).onConflictDoNothing();
   const [row] = await executor.select({ n: sql<number>`count(*)::int` }).from(clubProfileFeedbackVotes).where(eq(clubProfileFeedbackVotes.feedbackId, feedbackId));
   return { ok: true, on, count: Number(row?.n ?? 0) };
 }

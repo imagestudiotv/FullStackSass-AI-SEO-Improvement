@@ -3616,6 +3616,12 @@ export const blogComments = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     /** Written as one of RepGet's blog profiles (blog_profiles; user_id is its owner); null for the member's own. */
     profileId: uuid("profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
+    /** The comment this one answers (0128); one level, so always a comment without a parent. */
+    parentId: uuid("parent_id").references((): AnyPgColumn => blogComments.id, { onDelete: "set null" }),
+    /** The member's Network profile it was written as (0128); null: under their own name. */
+    clubProfileId: uuid("club_profile_id").references((): AnyPgColumn => clubProfiles.id, { onDelete: "set null" }),
+    /** That profile's name when it was written, shown once the profile is gone. */
+    clubProfileName: text("club_profile_name"),
     /** Plain text, 1-750 characters, shown escaped. */
     body: text("body").notNull(),
     /** Removed by an administrator (their email in removed_by); null while shown. */
@@ -3631,6 +3637,7 @@ export const blogComments = pgTable(
     index("blog_comments_created_idx").on(table.createdAt),
     index("blog_comments_discussion_created_idx").on(table.discussionId, table.createdAt),
     index("blog_comments_profile_idx").on(table.profileId).where(sql`${table.profileId} is not null`),
+    index("blog_comments_parent_idx").on(table.parentId).where(sql`${table.parentId} is not null`),
     check("blog_comments_body_length_check", sql`char_length(${table.body}) between 1 and 750`),
     foreignKey({
       name: "blog_comments_post_discussion_fk",
@@ -5242,7 +5249,7 @@ export const clubProfiles = pgTable(
 );
 
 /**
- * Upvotes on a profile: one per voter, toggled. A team profile's upvote
+ * Upvotes on a profile: one per voting profile, toggled. A team profile's automatic upvote
  * (the daily job) is its owner's user id plus team_profile_id, one per team
  * profile - the blog_post_upvotes pattern.
  */
@@ -5257,12 +5264,19 @@ export const clubProfileUpvotes = pgTable(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     teamProfileId: uuid("team_profile_id").references(() => blogProfiles.id, { onDelete: "cascade" }),
+    /** The profile it was given as (0128); null: as the account (a member without a profile). */
+    voterProfileId: uuid("voter_profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
+    /** Between profiles of one account: shown and counted, without weight in any ranking (0128). */
+    sameAccount: boolean("same_account").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
     uniqueIndex("club_profile_upvotes_user_uidx")
       .on(table.profileId, table.voterUserId)
-      .where(sql`${table.teamProfileId} is null`),
+      .where(sql`${table.teamProfileId} is null and ${table.voterProfileId} is null`),
+    uniqueIndex("club_profile_upvotes_voter_uidx")
+      .on(table.profileId, table.voterProfileId)
+      .where(sql`${table.voterProfileId} is not null`),
     uniqueIndex("club_profile_upvotes_team_uidx")
       .on(table.profileId, table.teamProfileId)
       .where(sql`${table.teamProfileId} is not null`),
@@ -5341,6 +5355,7 @@ export const clubPosts = pgTable(
   ],
 );
 
+/** Upvotes on a post: one per voting profile (voter_profile_id), or one per account that has none. */
 export const clubPostUpvotes = pgTable(
   "club_post_upvotes",
   {
@@ -5351,9 +5366,16 @@ export const clubPostUpvotes = pgTable(
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
+    /** The profile it was given as (0128); null: as the account. */
+    voterProfileId: uuid("voter_profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
+    /** Between profiles of one account: shown and counted, without weight in any order (0128). */
+    sameAccount: boolean("same_account").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("club_post_upvotes_post_user_uidx").on(table.postId, table.userId)],
+  (table) => [
+    uniqueIndex("club_post_upvotes_post_user_uidx").on(table.postId, table.userId).where(sql`${table.voterProfileId} is null`),
+    uniqueIndex("club_post_upvotes_post_profile_uidx").on(table.postId, table.voterProfileId).where(sql`${table.voterProfileId} is not null`),
+  ],
 );
 
 /** Private messages between two profiles. */

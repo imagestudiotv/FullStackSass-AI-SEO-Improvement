@@ -195,7 +195,7 @@ export async function respondToOpportunity(
     .where(and(eq(clubPosts.id, input.postId), live, eq(clubProfiles.visibility, "visible"), listedProfileSql))
     .limit(1);
   if (!post) return { ok: false, error: "not_found" };
-  if (await canActAs(input.userId, post.profileId, executor)) return { ok: false, error: "self" };
+  if (input.fromProfileId === post.profileId) return { ok: false, error: (await canActAs(input.userId, post.profileId, executor)) ? "self" : "no_profile" };
   if (post.status !== "open") return { ok: false, error: "closed" };
   return executor.transaction(async (tx) => {
     const sent = await sendMessage({ userId: input.userId, fromProfileId: input.fromProfileId, toProfileId: post.profileId, body: input.body, now: input.now }, tx);

@@ -88,6 +88,8 @@ export type AdminAction =
   // "Business of the week" (Admin -> Growth Club, 16 Dec 2026).
   | "club.weekly_business_chosen"
   | "club.weekly_business_cleared"
+  // "Top posts": the posts shown first on the Community Feed (lib/admin/growth-club-top-posts.ts).
+  | "club.top_posts_changed"
   // Business Discovery: members' collections (lib/admin/growth-club-collections.ts).
   | "club.collection_removed"
   | "club.collection_restored"

@@ -108,6 +108,7 @@ export async function TrendingPage({ locale, search }: { locale: Locale; search:
                 upvoted={marks.upvotedPosts.has(post.id)}
                 following={marks.following.has(post.author.id)}
                 own={marks.own.has(post.author.id)}
+        manage={marks.manage.has(post.author.id)}
                 signIn={signIn}
                 badge={null}
                 engage={postEngageProps(post, extras, locale, now, engageCopy)}

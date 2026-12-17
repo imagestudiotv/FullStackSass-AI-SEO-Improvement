@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { FEEDBACK_MAX } from "@/lib/club/feedback-rules";
 import { deleteFeedbackAction, postFeedbackAction, reportFeedbackAction, voteFeedbackAction } from "@/lib/club/profile-actions";
 import type { Locale } from "@/lib/i18n/config";
+import { DEC18_NETWORK_COPY } from "@/lib/i18n/dec18-network";
 import { format, formatNumber } from "@/lib/i18n/format";
 import type { ProfileCopy } from "@/lib/i18n/network-profile";
 
@@ -31,7 +32,10 @@ export type FeedbackView = {
   when: string;
   upvotes: number;
   upvoted: boolean;
+  /** Written as the profile the viewer acts as. */
   own: boolean;
+  /** Written as another of the viewer's profiles: they may also delete it. */
+  manage?: boolean;
   author: { handle: string; businessName: string; logoUrl: string | null; href: string; rp: number };
   children: FeedbackView[];
 };
@@ -57,6 +61,7 @@ function Branch({ node, depth, common, replying, setReplying }: { node: Feedback
   const [reply, setReply] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, start] = useTransition();
+  const deleteOther = format(DEC18_NETWORK_COPY[locale].feedback.delete, { name: node.author.businessName });
   const guard = () => {
     if (signInHref) {
       askToJoin(signInHref);
@@ -77,12 +82,12 @@ function Branch({ node, depth, common, replying, setReplying }: { node: Feedback
             </Link>
             <RankButton name={node.author.businessName} handle={node.author.handle} logoUrl={node.author.logoUrl} total={node.author.rp} locale={locale} copy={rankCopy} />
             <span className="muted small">{node.when}</span>
-            {node.own && !node.gone ? (
+            {(node.own || node.manage) && !node.gone ? (
               <button
                 type="button"
                 className="iconbtn"
-                title={copy.deleteAria}
-                aria-label={copy.deleteAria}
+                title={node.own ? copy.deleteAria : deleteOther}
+                aria-label={node.own ? copy.deleteAria : deleteOther}
                 disabled={pending}
                 onClick={() =>
                   start(async () => {
@@ -127,7 +132,7 @@ function Branch({ node, depth, common, replying, setReplying }: { node: Feedback
               >
                 <Icon name="message" className="sm" /> {copy.reply}
               </button>
-              {node.own || signInHref ? null : (
+              {node.own || node.manage || signInHref ? null : (
                 <button
                   type="button"
                   disabled={pending}
@@ -211,7 +216,7 @@ export function FeedbackPanel({
 }: {
   profileId: string;
   profileName: string;
-  /** The viewer may act as this profile: they may only reply. */
+  /** The viewer acts as this profile: they may only reply. */
   owner: boolean;
   /** The viewer's acting profile (the form's avatar); null signed out. */
   me: { name: string; handle: string; logoUrl: string | null } | null;

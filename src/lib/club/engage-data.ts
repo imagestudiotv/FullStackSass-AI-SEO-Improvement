@@ -6,6 +6,8 @@ import { db } from "@/lib/db";
 import { clubComments, clubFollows, clubPosts, clubPostUpvotes, clubProfiles, clubProfileStats, clubReferrals, clubRpEvents } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
+import type { CommentWriters } from "@/components/network/comments";
+
 import { connectionMarks } from "./business-connections";
 import { listComments, type CommentView } from "./comments";
 import type { ConnectionMark } from "./connection-rules";
@@ -114,7 +116,17 @@ export type PostExtras = {
   views?: Map<string, number>;
   /** How the viewer's business stands to the authors of introductions (their card's Connect, 16 Dec 2026), by profile id. */
   connections?: Map<string, ConnectionMark>;
+  /** Who the viewer may comment as (commentWriters); left out for a visitor or a member without a profile. */
+  writers?: CommentWriters | null;
 };
+
+/** "Commenting as": the member's profiles that can write (the hidden ones cannot) and the one they act as. */
+export function commentWriters(viewer: ClubViewer): CommentWriters | null {
+  const { acting } = viewer;
+  if (!acting) return null;
+  const profiles = viewer.profiles.filter((profile) => profile.visibility === "visible" || profile.id === acting.id);
+  return { current: acting.id, profiles: profiles.map((profile) => ({ id: profile.id, name: profile.businessName, handle: profile.handle, logoUrl: profile.logoUrl })) };
+}
 
 export const NO_EXTRAS: PostExtras = { comments: new Map(), polls: new Map(), rp: new Map(), saved: new Set(), views: new Map() };
 
@@ -123,9 +135,11 @@ export async function postExtras(posts: { id: string; kind?: string; author: { i
   if (posts.length === 0) return NO_EXTRAS;
   return tolerant(async () => {
     const postIds = posts.map((post) => post.id);
-    const profileIds = viewer.profiles.map((profile) => profile.id);
+    // The viewer is the profile they act as; their other profiles' comments are only theirs to delete.
+    const profileIds = viewer.acting ? [viewer.acting.id] : [];
+    const manageIds = viewer.profiles.map((profile) => profile.id);
     const [comments, polls, saved] = await Promise.all([
-      listComments(postIds, { userId: viewer.userId, profileIds }, db, options.commentsPerPost),
+      listComments(postIds, { userId: viewer.userId, profileIds, manageIds }, db, options.commentsPerPost),
       pollsFor(postIds, profileIds),
       savedIds(viewer.userId, "post", postIds),
     ]);
@@ -134,7 +148,7 @@ export async function postExtras(posts: { id: string; kind?: string; author: { i
     const views = await tolerant(() => postImpressions(postIds), new Map<string, number>());
     const introduced = [...new Set(posts.filter((post) => post.kind === "intro").map((post) => post.author.id))];
     const connections = viewer.acting && introduced.length ? await tolerant(() => connectionMarks(viewer.acting!.id, introduced), new Map<string, ConnectionMark>()) : undefined;
-    return { comments, polls, rp: await rpTotals(authors), saved, views, connections };
+    return { comments, polls, rp: await rpTotals(authors), saved, views, connections, writers: commentWriters(viewer) };
   }, NO_EXTRAS);
 }
 

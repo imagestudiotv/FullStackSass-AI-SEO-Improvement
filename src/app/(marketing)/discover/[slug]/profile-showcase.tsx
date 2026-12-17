@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 
-import { CommentCompose, CommentList, usePostEngagement } from "@/components/blog-engagement/blog-engagement";
+import { CommentCompose, CommentList, shownCount, usePostEngagement } from "@/components/blog-engagement/blog-engagement";
 import type { PostEngagement } from "@/lib/blog/engagement";
 import { loadUpvotesThisWeek, recordDiscoverView } from "@/lib/discover/actions";
 import type { CommentsCopy } from "@/lib/i18n/blog-engagement";
@@ -108,8 +108,8 @@ export function ProfileShowcase({
     },
   });
   const { state, busy, votePost, signInHref, signUpHref } = engagement;
-  const initialShown = initial?.comments.length ?? 0;
-  const comments = Math.max(0, commentTotal + (state.comments.length - initialShown));
+  const initialShown = shownCount(initial?.comments ?? []);
+  const comments = Math.max(0, commentTotal + (shownCount(state.comments) - initialShown));
 
   useEffect(() => {
     if (counted.current) return;

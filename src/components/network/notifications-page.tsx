@@ -52,7 +52,7 @@ const ICONS: Record<NotificationView["kind"], EngageIconName> = {
 export function notificationWords(item: NotificationView, locale: Locale): { title: string; text: string | null; href: string } {
   const copy = ENGAGE_COPY[locale];
   const k = copy.notifications.kinds;
-  const name = item.actor?.businessName ?? copy.notifications.someone;
+  const name = item.actor?.businessName ?? (String(item.data.name ?? "") || copy.notifications.someone);
   const shell = SHELL_COPY[locale].notifications;
   // A post's notifications open its discussion page (comments and replies at the thread).
   const postHref = item.postId ? `${postPath(locale, item.postId)}${item.kind === "comment" || item.kind === "reply" ? "#commentsSection" : ""}` : profilePath(locale, item.handle);
@@ -61,8 +61,11 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
       return { title: format(k.post_upvote, { name }), text: null, href: postHref };
     case "comment":
       return { title: format(k.comment, { name }), text: null, href: postHref };
-    case "reply":
-      return { title: format(k.reply, { name }), text: null, href: postHref };
+    case "reply": {
+      // A reply on the blog carries its page (lib/blog/engagement.ts); on the Network it is the post's.
+      const page = String(item.data.path ?? "");
+      return { title: format(k.reply, { name }), text: null, href: /^\/(?!\/)/.test(page) ? page : postHref };
+    }
     case "message":
       return { title: format(k.message, { name }), text: null, href: messagesPath(item.actor?.handle) };
     case "level_up": {

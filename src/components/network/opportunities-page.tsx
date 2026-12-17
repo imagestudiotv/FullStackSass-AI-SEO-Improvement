@@ -62,7 +62,7 @@ export async function OpportunitiesPage({ locale, search }: { locale: Locale; se
     category,
     q,
     labels: copy.categories,
-    viewer: { userId: viewer.userId, actingId: acting?.id ?? null, profileIds: viewer.profiles.map((profile) => profile.id) },
+    viewer: { userId: viewer.userId, actingId: acting?.id ?? null, profileIds: acting ? [acting.id] : [] },
     limit,
   });
   const query = { category: category ?? undefined, q: q || undefined, view: list === "all" ? undefined : list };

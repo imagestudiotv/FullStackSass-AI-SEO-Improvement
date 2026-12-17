@@ -100,6 +100,7 @@ export async function PostPage({ locale, id }: { locale: Locale; id: string }) {
             upvoted={marks.upvotedPosts.has(post.id)}
             following={marks.following.has(post.author.id)}
             own={marks.own.has(post.author.id)}
+        manage={marks.manage.has(post.author.id)}
             signIn={viewer.signedIn ? null : signInHref(here)}
             engage={postEngageProps(post, extras, locale, now, postEngageCopy(locale), true)}
           />

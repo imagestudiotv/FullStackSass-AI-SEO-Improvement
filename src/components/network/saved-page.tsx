@@ -29,6 +29,7 @@ export function SavedView({
   profiles,
   extras,
   ownProfileIds,
+  manageProfileIds = ownProfileIds,
   upvotedIds = [],
   followingIds = [],
   now = new Date(),
@@ -38,7 +39,10 @@ export function SavedView({
   posts: FeedPost[];
   profiles: SavedProfile[];
   extras: PostExtras | null;
+  /** The profile the member acts as. */
   ownProfileIds: string[];
+  /** Every profile of their account (edit and delete). */
+  manageProfileIds?: string[];
   upvotedIds?: string[];
   /** Authors the acting profile follows (their cards say Following). */
   followingIds?: string[];
@@ -49,6 +53,7 @@ export function SavedView({
   const network = NETWORK_COPY[locale];
   const cardCopy = postEngageCopy(locale);
   const own = new Set(ownProfileIds);
+  const manage = new Set(manageProfileIds);
   const upvoted = new Set(upvotedIds);
   const followed = new Set(followingIds);
   const empty = tab === "posts" ? posts.length === 0 : profiles.length === 0;
@@ -85,6 +90,7 @@ export function SavedView({
               upvoted={upvoted.has(post.id)}
               following={followed.has(post.author.id)}
               own={own.has(post.author.id)}
+              manage={manage.has(post.author.id)}
               signIn={null}
               engage={extras ? { ...postEngageProps(post, extras, locale, now, cardCopy), saved: true } : null}
             />

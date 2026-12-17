@@ -3,7 +3,7 @@ import "server-only";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { cache, type ReactNode } from "react";
+import { cache, Fragment, type ReactNode } from "react";
 
 import { loadProfile, profileEngagement, profileMetadata, ProfileView } from "@/app/(marketing)/discover/[slug]/profile-view";
 import { loadCompletion } from "@/lib/club/completion";
@@ -14,6 +14,7 @@ import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import { loadEngageSummary, postExtras, profileExtras } from "@/lib/club/engage-data";
 import { achievementsFor } from "@/lib/club/engage-rules";
 import { connectionMarks } from "@/lib/club/business-connections";
+import { AD_EVERY, AD_FIRST } from "@/lib/club/config";
 import { NOT_CONNECTED, type ConnectionMark } from "@/lib/club/connection-rules";
 import { listFeed, type FeedPost } from "@/lib/club/feed";
 import { feedbackCounts, listFeedback } from "@/lib/club/feedback";
@@ -26,7 +27,7 @@ import { NOT_PRO, proState } from "@/lib/club/pro";
 import { reframeSource } from "@/lib/club/profile-crop";
 import { profileMedia, profileTotals, type ProfileMedia } from "@/lib/club/profile-data";
 import { linkSpotlight, profileColor, profileType } from "@/lib/club/profile-look";
-import { absoluteShareUrl } from "@/lib/club/post-rules";
+import { absoluteShareUrl, feedSlots } from "@/lib/club/post-rules";
 import { getProfileByHandle, isMissingClubSchema, type ClubProfilePage } from "@/lib/club/profiles";
 import { earnedKeys } from "@/lib/club/reputation";
 import { onWebsite, shortLinkPath } from "@/lib/club/socials";
@@ -38,8 +39,10 @@ import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC15_NETWORK_COPY } from "@/lib/i18n/dec15-c";
 import { NETWORK_PROFILE_DEC17_COPY } from "@/lib/i18n/dec17-network-profile";
 import { NETWORK_SEARCH_COPY } from "@/lib/i18n/dec17-network-search";
+import { DEC18_NETWORK_COPY } from "@/lib/i18n/dec18-network";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY } from "@/lib/i18n/network";
+import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
 import { PROFILE_COPY } from "@/lib/i18n/network-profile";
 import { storedImagePath } from "@/lib/images/storage";
@@ -47,6 +50,7 @@ import { SITE_OPEN_GRAPH } from "@/lib/seo/page-metadata";
 import { SHARE_IMAGE } from "@/lib/share-image";
 
 import { AchievementGrid } from "./achievements";
+import { ActAsButton } from "./act-as";
 import { Avatar } from "./avatar";
 import { CopyLinkButton, FollowButton, UpvoteProfileButton } from "./buttons";
 import { Composer } from "./composer";
@@ -60,6 +64,7 @@ import { MessageButton } from "./message-modal";
 import { PassportButton } from "./passport-button";
 // The paid side (docs/network.md "Monetisation"): the view count and the owner's link boost.
 import { ProfileExtras } from "./pay/profile-extras";
+import { networkAdFor } from "./pay/sponsored";
 import { ProfileBack } from "./profile-back";
 import { PostCard } from "./post-card";
 import { postEngageCopy, postEngageProps } from "./post-engage";
@@ -79,6 +84,7 @@ import { WebsiteLink } from "./website-link";
 
 import "./profile.css";
 import "./network-passport.css";
+import "./network-dec18.css";
 
 /**
  * /@<handle> (rewritten to /network/u/<handle>; lib/seo/network-routes.ts):
@@ -152,6 +158,7 @@ function feedbackViews(nodes: FeedbackNode[], locale: Locale): FeedbackView[] {
     upvotes: node.upvotes,
     upvoted: node.upvoted,
     own: node.own,
+    manage: node.manage ?? node.own,
     author: { handle: node.author.handle, businessName: node.author.businessName, logoUrl: node.author.logoUrl, href: profilePath(locale, node.author.handle), rp: node.author.rp },
     children: feedbackViews(node.children, locale),
   }));
@@ -172,9 +179,11 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
     return <ProfileView profile={story} locale={locale} initial={await profileEngagement(story.postId)} />;
   }
   const viewer = await loadViewer();
-  const owner = viewer.profiles.some((own) => own.id === profile.id);
-  // Hidden, or not listed (lib/club/listing.ts: no members left, a social-network page): only its owner sees it.
-  if ((profile.visibility !== "visible" || profile.listed === false) && !owner) {
+  // The page is its owner's while they act as it; another of their profiles sees it like any business (18 Dec 2026).
+  const owner = viewer.acting?.id === profile.id;
+  const account = viewer.profiles.some((own) => own.id === profile.id);
+  // Hidden, or not listed (lib/club/listing.ts: no members left, a social-network page): only its account sees it.
+  if ((profile.visibility !== "visible" || profile.listed === false) && !account) {
     notFoundLocale().locale = locale;
     notFound();
   }
@@ -186,7 +195,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
     if (!isMissingClubSchema(error)) throw error;
   }
   const noMedia: ProfileMedia = { coverUrl: null, socials: {}, links: [] };
-  const [rails, marks, forced, story, extras, mine, engage, media, contacts, totals, feedbackRows, feedbackCount, showcase, pro, connections] = await Promise.all([
+  const [rails, marks, forced, story, extras, mine, engage, media, contacts, totals, feedbackRows, feedbackCount, showcase, pro, connections, ad] = await Promise.all([
     railData(),
     viewerMarks(viewer, { postIds: posts.map((post) => post.id), profileIds: [profile.id] }),
     forceNofollowEnabled(),
@@ -197,11 +206,12 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
     tolerant(() => profileMedia(profile.id), noMedia),
     tolerant<Contacts | null>(() => getContacts(profile.id), null),
     tolerant(async () => (await profileTotals([profile.id])).get(profile.id) ?? { views: 0, clicks: 0 }, { views: 0, clicks: 0 }),
-    tolerant(() => listFeedback(profile.id, { userId: viewer.userId, profileIds: viewer.profiles.map((own) => own.id) }), []),
+    tolerant(() => listFeedback(profile.id, { userId: viewer.userId, profileIds: viewer.acting ? [viewer.acting.id] : [], manageIds: viewer.profiles.map((own) => own.id) }), []),
     tolerant(async () => (await feedbackCounts([profile.id])).get(profile.id) ?? 0, 0),
     tolerant(async () => ({ active: await showcaseActive(profile.id), items: await listShowcase(profile.id) }), { active: false, items: [] as ShowcaseItem[] }),
     tolerant(() => proState(profile.id), NOT_PRO),
     tolerant(() => connectionMarks(owner ? null : (viewer.acting?.id ?? null), [profile.id]), new Map<string, ConnectionMark>()),
+    wantedTab === "posts" && !account ? networkAdFor(locale, viewer) : Promise.resolve(null),
   ]);
   const [completion, rewardEarned, methods]: [Completion | null, boolean, PayMethods] = owner
     ? await Promise.all([
@@ -292,6 +302,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
       upvoted={marks.upvotedPosts.has(post.id)}
       following={marks.following.has(profile.id)}
       own={owner}
+      manage={account}
       signIn={signIn}
       engage={postEngageProps(post, extras, locale, now, cardEngage)}
     />
@@ -343,9 +354,15 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
       {profile.visibility !== "visible" ? (
         <div className="notice" role="status">
           <Icon name="hide" /> {copy.profile.hiddenNotice}{" "}
-          <a className="textlink" href={editHref}>
+          <a className="textlink" href={owner ? editHref : `${EDIT_PROFILE_PATH}?id=${profile.id}`}>
             {copy.profile.edit}
           </a>
+        </div>
+      ) : null}
+      {account && !owner ? (
+        <div className="notice rgn-yours">
+          <span>{format(DEC18_NETWORK_COPY[locale].profile.yours, { name: profile.businessName })}</span>
+          <ActAsButton profileId={profile.id} name={profile.businessName} label={format(DEC18_NETWORK_COPY[locale].profile.actAs, { name: profile.businessName })} copy={NETWORK_DEC8_COPY[locale].switcher} />
         </div>
       ) : null}
       {owner ? (
@@ -384,7 +401,7 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
           }}
         />
       ) : null}
-      {paid === "success" && owner ? (
+      {paid === "success" && account ? (
         <div className="notice" role="status">
           <Icon name="checkcircle" /> {pcopy.showcase.checkout.paid}
         </div>
@@ -639,7 +656,13 @@ export async function ProfilePage({ locale, handle, tab: wantedTab, paid }: { lo
                 />
               ) : null}
               {posts.length ? (
-                posts.map(postCard)
+                posts.map((post, index) => (
+                  <Fragment key={post.id}>
+                    {postCard(post)}
+                    {/* The feed's AdSense unit at the feed's places (18 Dec 2026); none on one's own profiles. */}
+                    {ad && feedSlots(index, posts.length, false, AD_EVERY, false, AD_FIRST).ad ? <div className="rgn-ad">{ad}</div> : null}
+                  </Fragment>
+                ))
               ) : (
                 <div className="panel empty">
                   <Icon name="message" />

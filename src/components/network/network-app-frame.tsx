@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import { loadEngageSummary } from "@/lib/club/engage-data";
 import { safeMemberRail } from "@/lib/club/rail-data";
@@ -36,7 +36,8 @@ export async function NetworkAppFrame({ children }: { children: ReactNode }) {
         <div className="layout member-layout">
           <main className="main" id="main" tabIndex={-1}>
             <MenuRow locale={locale} />
-            {children}
+            {/* As in shell.tsx: after a switch of profile the page starts afresh. */}
+            <Fragment key={viewer.acting?.id ?? "none"}>{children}</Fragment>
           </main>
           <NetworkRightColumn
             locale={locale}

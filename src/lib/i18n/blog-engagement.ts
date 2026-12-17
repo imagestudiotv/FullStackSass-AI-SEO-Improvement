@@ -1,4 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
+import { DEC18_BLOG_COPY, type Dec18BlogCopy } from "@/lib/i18n/dec18-network";
 
 /**
  * The words of the homepage's Customer stories section and of a blog post's
@@ -118,9 +119,11 @@ export type CommentsCopy = {
   /** "{n}" characters used of "{max}". */
   counter: string;
   errors: { empty: string; tooLong: string; rateLimited: string; notFound: string; failed: string };
+  /** Replies and "Commenting as" (18 Dec 2026, dec18-network.ts). */
+  thread: Dec18BlogCopy;
 };
 
-export const COMMENTS_COPY: Record<Locale, CommentsCopy> = {
+const COMMENTS_BASE: Record<Locale, Omit<CommentsCopy, "thread">> = {
   en: {
     title: "Comments",
     shown: "{n} shown",
@@ -314,3 +317,7 @@ export const COMMENTS_COPY: Record<Locale, CommentsCopy> = {
     },
   },
 };
+
+export const COMMENTS_COPY = Object.fromEntries(
+  Object.entries(COMMENTS_BASE).map(([locale, copy]) => [locale, { ...copy, thread: DEC18_BLOG_COPY[locale as Locale] }]),
+) as Record<Locale, CommentsCopy>;

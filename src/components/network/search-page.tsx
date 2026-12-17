@@ -127,8 +127,7 @@ export async function SearchPage({ locale, search }: { locale: Locale; search: N
     cards = await OpportunityCards({ locale, viewer, posts: opportunities, here });
   } else {
     // A row's "View & respond"; one's own opens its page instead.
-    const own = new Set(viewer.profiles.map((profile) => profile.id));
-    for (const post of opportunities) if (!own.has(post.author.id)) answers.set(post.id, <ViewAndRespond post={post} locale={locale} signIn={signIn} label={copy.actions.respond} />);
+    for (const post of opportunities) if (viewer.acting?.id !== post.author.id) answers.set(post.id, <ViewAndRespond post={post} locale={locale} signIn={signIn} label={copy.actions.respond} />);
   }
   const filtered = SCOPE_FILTERS[state.scope].some((name) => state.filters[name]);
   const counts = found && state.q ? (Object.fromEntries(Object.entries(found.counts).map(([scope, count]) => [scope, formatNumber(count, locale)])) as Record<SearchScope, string>) : null;
