@@ -15,6 +15,7 @@ import type { SiteCard } from "@/lib/websites/site-card";
 import { JoinWithGoogle } from "./join-with-google";
 import styles from "./sections/hero.module.css";
 import { cleanEmail, cleanWebsite, signUpWithEmail, signUpWithWebsite, websiteStep } from "./start-field";
+import { suggestRows } from "./suggest-rows";
 
 /** Every word the field and the row under it show, handed down by the hero (a server component). */
 export type HeroFormStrings = Pick<
@@ -45,41 +46,6 @@ const CLEARED_DELAY = 580;
 const SUGGEST_DELAY = 450;
 /** ...and this long before companies of that name are (Brandfetch asks for 250-300 ms). */
 const BRAND_DELAY = 280;
-/** Rows under the field, at most. */
-const MAX_ROWS = 5;
-
-/** One row under the field: the typed site read by our server, or a company Brandfetch found. */
-type SuggestRow = {
-  /** What choosing it starts the plan for. */
-  target: string;
-  domain: string;
-  name: string;
-  description: string | null;
-  icon: Pick<SiteCard, "name" | "faviconUrl" | "faviconTone">;
-  brand: boolean;
-};
-
-/** The typed site first, when it was read; then the companies of its name, each domain once. */
-export function suggestRows(typed: { target: string; card: SiteCard } | null, brands: BrandMatch[]): SuggestRow[] {
-  const rows: SuggestRow[] = [];
-  if (typed) {
-    const { card } = typed;
-    rows.push({ target: typed.target, domain: card.domain, name: card.name, description: card.description, icon: card, brand: false });
-  }
-  for (const brand of brands) {
-    if (rows.length >= MAX_ROWS) break;
-    if (rows.some((row) => row.domain.replace(/^www\./, "") === brand.domain.replace(/^www\./, ""))) continue;
-    rows.push({
-      target: brand.domain,
-      domain: brand.domain,
-      name: brand.name,
-      description: null,
-      icon: { name: brand.name, faviconUrl: brand.icon, faviconTone: null },
-      brand: true,
-    });
-  }
-  return rows;
-}
 
 /**
  * The hero's field (client's design, 2026-11-03): a website by default, an

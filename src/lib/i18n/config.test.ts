@@ -143,6 +143,9 @@ describe("localePath", () => {
       }
     };
     walk(root, "");
+    // The start funnel is under [locale] in a root of its own (app/(funnel)), one page for all its screens.
+    const funnel = path.resolve(__dirname, "../../app/(funnel)/[locale]/start/[[...step]]");
+    if (readdirSync(funnel).includes("page.tsx")) pages.push("/start");
     /*
       Pages under [locale] that are not public pages, so not in TRANSLATED_PATHS
       (which gives hreflang and sitemap entries): the page Stripe returns a
