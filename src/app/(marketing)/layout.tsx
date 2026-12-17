@@ -6,7 +6,7 @@ import { ROOT_METADATA, RootDocument } from "../root-document";
 /**
  * Root layout of the English public pages (app/root-document.tsx explains
  * the three roots), in the site's frame (components/marketing-shell.tsx),
- * with the administrators' offer bar above the header when one is on
+ * with the administrators' offer bar under the header when one is on
  * (Admin -> Site banner). Prebuilt pages carry the bar they were built with;
  * saving the banner rebuilds them (lib/admin/site-banner.ts).
  *

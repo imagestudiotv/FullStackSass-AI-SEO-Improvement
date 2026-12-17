@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminAuditLog, siteBanner } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
-/** Admin -> Site banner: the bar above the public site's header (client, 2026-11-11). */
+/** Admin -> Site banner: the bar under the public site's menu (client, 2026-11-11). */
 
 const state = vi.hoisted(() => ({ db: null as unknown }));
 vi.mock("@/lib/db", () => ({
@@ -55,9 +55,9 @@ describe("the site banner", () => {
       tone: "red",
       endsAt: new Date(endsAt).toISOString(),
       copy: expect.objectContaining({
-        en: { label: "BLACK FRIDAY", message: "Lifetime Premium 67% off", linkText: "See pricing", lang: "en" },
-        es: { label: "", message: "Premium de por vida -67%", linkText: "Ver precios", lang: "es" },
-        fr: { label: "BLACK FRIDAY", message: "Lifetime Premium 67% off", linkText: "See pricing", lang: "en" },
+        en: { label: "BLACK FRIDAY", message: "Lifetime Premium 67% off", linkText: "See the offer", lang: "en" },
+        es: { label: "", message: "Premium de por vida -67%", linkText: "Ver la oferta", lang: "es" },
+        fr: { label: "BLACK FRIDAY", message: "Lifetime Premium 67% off", linkText: "See the offer", lang: "en" },
       }),
     });
 

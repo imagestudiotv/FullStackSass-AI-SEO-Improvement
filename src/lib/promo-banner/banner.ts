@@ -1,7 +1,8 @@
 import { DEFAULT_LOCALE, LOCALE_NAMES, LOCALES, type Locale } from "@/lib/i18n/config";
 
 /**
- * The bar above the public site's header (client, 2026-11-11): a short
+ * The bar under the public site's menu (client, 2026-11-11; under the menu,
+ * not above it, since 2026-12-17): a short
  * holiday offer with a countdown, linking to the pricing page, written by an
  * administrator in Admin -> Site banner and stored in the site_banner row.
  *
@@ -35,7 +36,8 @@ export type ResolvedBannerCopy = BannerCopy & { lang: Locale };
 
 /**
  * The bar's colours, each with white text at 4.5:1 or better (promo-banner.module.css).
- * "graphite" is the 2026-12-08 homepage design's (#211f2b, the label in light orange).
+ * "graphite" is the homepage design's: #19191d with the label in an orange pill
+ * (repget-homepage-hero-only.html, 2026-12-16).
  */
 export const BANNER_TONES = ["graphite", "orange", "dark", "red", "green", "purple", "blue"] as const;
 
@@ -84,15 +86,39 @@ export type LiveBanner = {
   copy: Record<Locale, ResolvedBannerCopy>;
 };
 
-/** The bar's own words in each language: the default link, the countdown's unit letters, and the ×'s name. */
-export const BANNER_WORDS: Record<Locale, { link: string; units: [string, string, string, string]; close: string }> = {
-  en: { link: "See pricing", units: ["D", "H", "M", "S"], close: "Dismiss promotion" },
-  es: { link: "Ver precios", units: ["D", "H", "M", "S"], close: "Cerrar la promoción" },
-  fr: { link: "Voir les tarifs", units: ["J", "H", "M", "S"], close: "Fermer la promotion" },
-  it: { link: "Vedi i prezzi", units: ["G", "H", "M", "S"], close: "Chiudi la promozione" },
-  de: { link: "Preise ansehen", units: ["T", "Std", "Min", "Sek"], close: "Angebot schließen" },
-  ro: { link: "Vedeți prețurile", units: ["Z", "O", "M", "S"], close: "Închideți promoția" },
+/** The bar's own words in one language. */
+export type BannerWords = {
+  /** The button's default text. */
+  link: string;
+  /** Before the countdown ("Ends in"). */
+  ends: string;
+  /** Under the countdown: days, hours, minutes, seconds. */
+  units: readonly [string, string, string, string];
+  /** The ×'s name for screen readers. */
+  close: string;
+  /** The bar's name for screen readers. */
+  region: string;
 };
+
+export const BANNER_WORDS: Record<Locale, BannerWords> = {
+  en: { link: "See the offer", ends: "Ends in", units: ["DAYS", "HRS", "MIN", "SEC"], close: "Dismiss promotion", region: "Current promotion" },
+  es: { link: "Ver la oferta", ends: "Termina en", units: ["DÍAS", "HRS", "MIN", "SEG"], close: "Cerrar la promoción", region: "Promoción actual" },
+  fr: { link: "Voir l’offre", ends: "Fin dans", units: ["JOURS", "H", "MIN", "SEC"], close: "Fermer la promotion", region: "Promotion en cours" },
+  it: { link: "Vedi l’offerta", ends: "Termina tra", units: ["GIORNI", "ORE", "MIN", "SEC"], close: "Chiudi la promozione", region: "Promozione in corso" },
+  de: { link: "Zum Angebot", ends: "Endet in", units: ["TAGE", "STD", "MIN", "SEK"], close: "Angebot schließen", region: "Aktuelles Angebot" },
+  ro: { link: "Vedeți oferta", ends: "Se încheie în", units: ["ZILE", "ORE", "MIN", "SEC"], close: "Închideți promoția", region: "Promoția actuală" },
+};
+
+/**
+ * The offer's words split at its prices and percentages, which the design
+ * sets in bold ("Grow + Visibility for" + "€129/mo"). Odd places are the bold ones.
+ */
+export function splitPrices(message: string): string[] {
+  return message.split(/((?:[€$£]\s?\d[\d.,]*\d|[€$£]\s?\d|\d[\d.,]*\s?[€$£%])(?:\s?\/\s?\p{L}+)?)/u);
+}
+
+/** Longer than this (label and message together) an offer is laid out to take more room, and may break over two lines on a computer; a shorter one never does. */
+export const BANNER_ONE_LINE = 58;
 
 export function isBannerTone(value: unknown): value is BannerTone {
   return typeof value === "string" && (BANNER_TONES as readonly string[]).includes(value);

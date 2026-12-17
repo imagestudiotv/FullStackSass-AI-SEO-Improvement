@@ -37,7 +37,7 @@ export function setupTravel(viewportHeight: number): number {
  * Whether the section pins: a desktop width, motion allowed, and the steps
  * row with its button (the stage less its heading, `headHeight`) fits under
  * the header. The design only pinned when the WHOLE stage fitted, which at
- * 1440x900 with the offer bar above the header, at 1536x730, 1366x660 or
+ * 1440x900 with the offer bar over the page, at 1536x730, 1366x660 or
  * 1920x960 it does not, so it never pinned there (live check, 2026-12-09).
  * A stage taller than the room tucks its heading under the header while
  * pinned (stickyTop); the heading has been read on the way in.
