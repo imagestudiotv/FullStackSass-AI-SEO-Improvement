@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { cssColour, cssRules } from "./css-colours";
 import { checkedPicture, readLogoPixels } from "./page-images";
 import { siteLookOf, type LookReaders } from "./read-site-look";
-import { logoAddress, pagePictures, readSiteLook, relatedLinks, siteColours, siteLinks, sitePhone, stylesheetAddresses } from "./site-look";
+import { logoAddress, logoAddresses, pagePictures, readSiteLook, relatedLinks, siteColours, siteLinks, sitePhone, stylesheetAddresses } from "./site-look";
 
 /* A made-up shop, "Northfield Tools" (shop.example): black and yellow, with a WordPress theme around it. */
 
@@ -71,7 +71,7 @@ describe("the colours of a website", () => {
   });
 
   it("take the logo's colour when the pages say nothing, and prefer the colour both agree on", () => {
-    const logo = { colours: [{ hex: "#c81e1e", share: 0.5 }], tone: "dark" as const };
+    const logo = { colours: [{ hex: "#c81e1e", share: 0.5 }], tone: "dark" as const, photo: false };
     expect(siteColours(page("<p>Hello</p>"), [], logo)).toMatchObject({ color: "#c81e1e", colorFrom: "logo" });
     const two = ".btn{background:#2563eb} .cta{background:#c62020}";
     expect(siteColours(page('<a class="btn">a</a><a class="cta">b</a>'), [two], logo)).toMatchObject({ color: "#c62020", second: "#2563eb" });
@@ -110,6 +110,36 @@ describe("the rest of the look", () => {
     expect(relatedLinks(links, "How to choose a tiller for a small garden", "Northfield Tools").map((link) => link.text)).toEqual(["Garden tillers"]);
     // The business's own name is no subject.
     expect(relatedLinks(links, "Why Northfield Tools", "Northfield Tools")).toEqual([]);
+  });
+
+  it("never counts the colours a theme comes with, unless the logo has them too", () => {
+    const astra = ":root{--ast-global-color-primary:#046bd2;--shop-accent:#ed303f}.btn{background:var(--ast-global-color-primary)}a{color:var(--shop-accent)}";
+    expect(siteColours(page('<a class="btn">a</a>'), [astra]).color).toBe("#ed303f");
+    expect(siteColours(page('<a class="btn">a</a>'), [astra], { colours: [{ hex: "#046bd2", share: 0.5 }], tone: null, photo: false }).color).toBe("#046bd2");
+  });
+
+  it("offers the header's picture first and the declared logo too; a class that only contains the letters is none", () => {
+    const declared = '<script type="application/ld+json">{"logo":{"@type":"ImageObject","url":"https://shop.example/real-logo.png"}}</script>';
+    expect(logoAddresses(page('<header><div class="site-logo"><img src="/couple.webp"></div></header>', declared), "https://shop.example/")).toEqual(["https://shop.example/couple.webp", "https://shop.example/real-logo.png"]);
+    expect(logoAddresses(page('<header><div class="catalogo"><img src="/couple.webp"></div></header>', declared), "https://shop.example/")).toEqual(["https://shop.example/real-logo.png"]);
+  });
+
+  it("does not take a theme's word on the page itself for a logo: every picture would be one", () => {
+    const html = '<html><body class="home ast-mobile-inherit-site-logo"><main><a><img src="/couple.webp"></a></main><div class="site-logo"><img src="/north.png"></div></body></html>';
+    expect(logoAddresses(html, "https://shop.example/")).toEqual(["https://shop.example/north.png"]);
+  });
+
+  it("tells a photograph from a logo", async () => {
+    const noise = Buffer.from(Array.from({ length: 96 * 96 * 3 }, (_, i) => (i * 7919 + ((i * i) % 251) * 31) % 256));
+    const photo = await sharp(noise, { raw: { width: 96, height: 96, channels: 3 } }).png().toBuffer();
+    expect((await readLogoPixels(photo))?.photo).toBe(true);
+    const boxed = await sharp(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="200" height="60"><rect width="200" height="60" fill="#fff"/><circle cx="30" cy="30" r="20" fill="#c81e1e"/></svg>')).png().toBuffer();
+    expect((await readLogoPixels(boxed))?.photo).toBe(false);
+  });
+
+  it("keeps the picture itself, not the address of one release of a Next.js site", () => {
+    const html = page('<main><img src="/_next/image?url=%2Ffeatures%2Fplan.jpg&amp;w=3840&amp;q=75&amp;dpl=dpl_x" alt="Plan"></main>');
+    expect(pagePictures(html, "https://shop.example/features")).toEqual([{ url: "https://shop.example/features/plan.jpg", alt: "Plan" }]);
   });
 
   it("offers a page's own pictures: no logo, icon, small picture or the one every page is shared with", () => {
@@ -182,6 +212,14 @@ describe("the look of a website", () => {
     expect(await siteLookOf({ url: "https://shop.example/" }, await readers({ page: async () => null }))).toBeNull();
     const bare = await siteLookOf({ url: "https://shop.example/" }, await readers({ page: async (url) => (url === "https://shop.example/" ? { html: page("<p>Hello</p>"), url } : null), stylesheet: async () => null }));
     expect(bare).toMatchObject({ color: null, second: null, logo: null, phone: null, picture: null, page: null, links: [] });
+  });
+
+  it("asks the homepage again when it did not answer the first time", async () => {
+    const good = await readers();
+    let asked = 0;
+    const look = await siteLookOf({ url: "https://shop.example/" }, { ...good, page: async (url) => (url === "https://shop.example/" && ++asked === 1 ? null : good.page(url)) });
+    expect(asked).toBe(2);
+    expect(look?.color).toBe("#ffb81c");
   });
 
   it("reads a malformed stored value as nothing", () => {

@@ -70,6 +70,10 @@ export type SiteLook = {
 export const MIN_SCORE = 4;
 const MIN_SECOND = 3;
 
+/** Colours popular WordPress themes and shops come with, beside THEME_DEFAULT_COLOURS: a site that shows one never chose it (Astra, GeneratePress, Kadence, OceanWP, Divi, Hello Elementor, Blocksy, WordPress, WooCommerce). */
+const MORE_DEFAULTS: ReadonlySet<string> = new Set(["#046bd2", "#045cb4", "#0170b9", "#1e73be", "#2b6cb0", "#3182ce", "#215387", "#13aff0", "#0b7cac", "#2ea3f2", "#cc3366", "#2872fa", "#1559ed", "#0073aa", "#005177", "#7f54b3", "#720eec", "#96588a", "#a46497"]);
+const themeDefault = (hex: string) => THEME_DEFAULT_COLOURS.has(hex) || MORE_DEFAULTS.has(hex);
+
 const CAPS: Record<LookSource | "other", number> = { button: 12, css_variable: 8, theme_color: 5, logo: 8, link: 4, area: 4, other: 2 };
 
 /** Not the business's design: consent boxes, chat, social networks, messages, badges, payment marks. Read in selectors, ids and classes. */
@@ -108,7 +112,15 @@ function add(tally: Tally, colour: string | null, source: LookSource | "other", 
   tally.set(colour, score);
 }
 
-export type LogoPixels = { colours: { hex: string; share: number }[]; tone: LookLogo["tone"] };
+export type LogoPixels = {
+  colours: { hex: string; share: number }[];
+  tone: LookLogo["tone"];
+  /** A photograph: it fills its box, and its greys are spread wide. */
+  photo: boolean;
+};
+
+/** The bits of information in the greys: flat logos have 1 to 3, photographs 6.5 and more. */
+const PHOTO_ENTROPY = 6;
 
 /** The colours of a logo, from its pixels (RGBA): the ones that cover enough of it, the largest first, and what background it needs. */
 export function logoPixels(rgba: Buffer): LogoPixels {
@@ -117,6 +129,7 @@ export function logoPixels(rgba: Buffer): LogoPixels {
   let clear = 0;
   let light = 0;
   let dark = 0;
+  const greys = new Map<number, number>();
   for (let i = 0; i + 3 < rgba.length; i += 4) {
     if (rgba[i + 3] < 128) {
       clear += 1;
@@ -125,13 +138,15 @@ export function logoPixels(rgba: Buffer): LogoPixels {
     const [r, g, b] = [rgba[i], rgba[i + 1], rgba[i + 2]];
     shown += 1;
     const brightness = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+    const grey = Math.round(brightness * 255);
+    greys.set(grey, (greys.get(grey) ?? 0) + 1);
     if (brightness > 0.85) light += 1;
     if (brightness < 0.3) dark += 1;
     const key = [r, g, b].map((v) => Math.round(v / 40)).join();
     const bin = bins.get(key) ?? { count: 0, r: 0, g: 0, b: 0 };
     bins.set(key, { count: bin.count + 1, r: bin.r + r, g: bin.g + g, b: bin.b + b });
   }
-  if (shown === 0) return { colours: [], tone: null };
+  if (shown === 0) return { colours: [], tone: null, photo: false };
   const colours = [...bins.values()]
     .map((bin) => ({ hex: `#${[bin.r, bin.g, bin.b].map((v) => Math.round(v / bin.count).toString(16).padStart(2, "0")).join("")}`, share: bin.count / shown }))
     .filter((colour) => colour.share >= 0.08 && !isNeutral(colour.hex))
@@ -140,7 +155,8 @@ export function logoPixels(rgba: Buffer): LogoPixels {
   // A logo on its own opaque box reads anywhere.
   const transparent = clear / (clear + shown) > 0.05;
   const tone = !transparent ? null : light / shown > 0.3 && dark / shown < 0.1 ? "light" : dark / shown > 0.3 && light / shown < 0.1 ? "dark" : null;
-  return { colours, tone };
+  const entropy = [...greys.values()].reduce((sum, count) => sum - (count / shown) * Math.log2(count / shown), 0);
+  return { colours, tone, photo: !transparent && entropy > PHOTO_ENTROPY };
 }
 
 export type LookColours = Pick<SiteLook, "color" | "colorFrom" | "second" | "dark" | "background">;
@@ -224,7 +240,7 @@ export function siteColours(html: string, stylesheets: readonly string[], logo: 
   }
 
   const ranked = merged
-    .filter((item) => !THEME_DEFAULT_COLOURS.has(item.hex) || (item.score.logo ?? 0) > 0 || (item.score.theme_color ?? 0) > 0)
+    .filter((item) => !themeDefault(item.hex) || (item.score.logo ?? 0) > 0 || (item.score.theme_color ?? 0) > 0)
     .map((item) => ({ ...item, total: total(item.score) }))
     .sort((a, b) => b.total - a.total);
   const main = ranked[0] && ranked[0].total >= MIN_SCORE ? ranked[0] : null;
@@ -245,7 +261,10 @@ const absolute = (src: string | null | undefined, base: string): string | null =
   const value = src?.trim();
   if (!value || /^data:/i.test(value)) return null;
   try {
-    const url = new URL(value, base);
+    let url = new URL(value, base);
+    // A Next.js site serves its pictures through an address that ends with the release it came from: the picture itself stays.
+    const original = /^\/_(?:next|vercel)\/image$/.test(url.pathname.replace(/\/$/, "")) ? url.searchParams.get("url") : null;
+    if (original) url = new URL(original, url);
     if (url.protocol === "http:") url.protocol = "https:";
     return url.protocol === "https:" ? url.toString() : null;
   } catch {
@@ -260,26 +279,44 @@ const sourceOf = ($: cheerio.CheerioAPI, el: Element): string | null => {
   return (own && !/^data:/i.test(own) ? own : null) ?? image.attr("data-src") ?? image.attr("data-lazy-src") ?? image.attr("data-original") ?? null;
 };
 
-/** The business's logo picture on its own page: the one in its header, or that links home; never one of a "Clients" or "Partners" row. */
-export function logoAddress(html: string, pageUrl: string): string | null {
+/** "logo" as a word of a class: a "catalogo" is none. */
+const LOGO_CLASS = /(?:^|[^a-z])logo|[a-z]Logo|(?:site|brand|header|nav|main|custom)logo/;
+const LOGO_WORD = /logo/i;
+
+/**
+ * What may be the business's logo on its own page, the likeliest first: the
+ * picture in its header, or that links home, then the one its structured
+ * data names; never one of a "Clients" or "Partners" row. The reader takes
+ * the first that loads and is no photograph (LogoPixels.photo).
+ */
+export function logoAddresses(html: string, pageUrl: string): string[] {
+  const found = new Set<string>();
   const $ = cheerio.load(html);
   const selectors = [
-    "img.custom-logo", "header img[class*='logo' i]", "header [class*='logo' i] img", "a[rel='home'] img", "header a[href='/'] img", "[class*='site-logo' i] img", "nav img[src*='logo' i]", "header img[src*='logo' i]", "header img[alt*='logo' i]", "#logo img, .logo img, img#logo, img.logo",
+    "img.custom-logo", "header img[class*='logo' i]", "header [class*='logo' i] img", "a[rel='home'] img", "header a[href='/'] img", "body [class*='site-logo' i] img", "nav img[src*='logo' i]", "header img[src*='logo' i]", "header img[alt*='logo' i]", "#logo img, .logo img, img#logo, img.logo",
   ];
   for (const selector of selectors) {
     for (const el of $(selector).toArray() as Element[]) {
       if ($(el).parents().toArray().some((parent) => !$(parent).is("html, body, header") && OTHERS_LOGOS.test(($(parent).attr("class") ?? "").replace(/navbar-brand|site-branding|branding/gi, "")))) continue;
+      const named = [el, ...$(el).parents().toArray()].filter((one) => LOGO_WORD.test($(one).attr("class") ?? ""));
+      // Found by a class alone: one of them must really say logo.
+      if (selector.startsWith("header [class") && !named.some((one) => LOGO_CLASS.test($(one).attr("class") ?? ""))) continue;
       const url = absolute(sourceOf($, el), pageUrl);
-      if (url) return url;
+      if (url) found.add(url);
     }
   }
+  const declared: string[] = [];
   for (const script of $('script[type="application/ld+json"]').toArray()) {
     const logo = /"logo"\s*:\s*(?:"([^"]+)"|\{[^{}]*?"(?:url|contentUrl)"\s*:\s*"([^"]+)")/.exec($(script).text());
     const url = absolute((logo?.[1] ?? logo?.[2])?.replace(/\\\//g, "/"), pageUrl);
-    if (url) return url;
+    if (url) declared.push(url);
   }
-  return null;
+  // The declared one is always among those tried, however many pictures the header holds.
+  return [...new Set([...[...found].slice(0, 3), ...declared.slice(0, 1)])];
 }
+
+/** The likeliest of them. */
+export const logoAddress = (html: string, pageUrl: string): string | null => logoAddresses(html, pageUrl)[0] ?? null;
 
 /* ------------------------------ the telephone number ------------------------------ */
 

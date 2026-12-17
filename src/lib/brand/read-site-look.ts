@@ -8,7 +8,7 @@ import { CRAWLER_USER_AGENT } from "@/lib/websites/crawl";
 import { fetchPage } from "@/lib/websites/fetch-page";
 
 import { checkedPicture, readLogoPixels, type CheckedPicture } from "./page-images";
-import { logoAddress, pageName, pagePictures, sharedPicture, siteColours, siteLinks, sitePhone, stylesheetAddresses, type LookLink, type LookPicture, type SiteLook } from "./site-look";
+import { logoAddresses, pageName, pagePictures, sharedPicture, siteColours, siteLinks, sitePhone, stylesheetAddresses, type LookLink, type LookPicture, type SiteLook } from "./site-look";
 
 /**
  * Reads a website's look (site-look.ts): its homepage, up to six of its
@@ -99,19 +99,20 @@ function pagesToOpen(links: readonly LookLink[], language: string | null): LookL
  * checked here for its colours before the one on its page.
  */
 export async function siteLookOf(site: { url: string; logoUrl?: string | null }, readers: LookReaders): Promise<SiteLook | null> {
-  const home = await readers.page(site.url);
+  // Everything starts here: a homepage that did not answer once is asked again, within the same deadline.
+  const home = (await readers.page(site.url)) ?? (await readers.page(site.url));
   if (!home) return null;
   const language = /<html[^>]*\slang=["']?([a-z]{2,3}(?:[-_][a-z0-9]{2,8})?)/i.exec(home.html)?.[1] ?? null;
 
   const [sheets, logo] = await Promise.all([
     Promise.all(stylesheetAddresses(home.html, home.url).map((address) => readers.stylesheet(address))),
     (async () => {
-      for (const address of new Set([site.logoUrl, logoAddress(home.html, home.url)])) {
+      for (const address of new Set([site.logoUrl, ...logoAddresses(home.html, home.url)])) {
         if (!address || !/^https:\/\//i.test(address)) continue;
         const data = await readers.image(address);
         const pixels = data ? await readLogoPixels(data) : null;
         const meta = pixels && data ? await sharp(data).metadata().catch(() => null) : null;
-        if (pixels && meta?.width && meta.height && meta.width >= 16 && meta.height >= 16) return { pixels, logo: { url: address, width: meta.width, height: meta.height, tone: pixels.tone } };
+        if (pixels && !pixels.photo && meta?.width && meta.height && meta.width >= 16 && meta.height >= 16) return { pixels, logo: { url: address, width: meta.width, height: meta.height, tone: pixels.tone } };
       }
       return null;
     })(),
