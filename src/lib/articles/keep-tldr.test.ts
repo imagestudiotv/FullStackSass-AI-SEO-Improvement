@@ -140,12 +140,16 @@ describe("every full rewrite keeps the TL;DR", () => {
   });
 
   it("the lower-cost edits: told to keep it, and edits that remove it are put right", async () => {
+    // An edit that removes the TL;DR heading is refused (evidence-edits.ts) and asked for once more; the retry's answer keeps it.
     mocks.create.mockResolvedValueOnce(edits([{ find: tldr, replace: "" }]));
+    mocks.create.mockResolvedValueOnce(edits([{ find: "Choose one method.", replace: "Choose one of the methods." }]));
     const result = await correctResearchDraft(withTldr(8), { ...brief, lowerCost: true }, research);
-    expect(mocks.create).toHaveBeenCalledTimes(1);
+    expect(mocks.create).toHaveBeenCalledTimes(2);
     expect(systemOf(0)).toMatch(/Return only the edits/);
     expect(systemOf(0)).toMatch(RULE);
+    expect(systemOf(1)).toMatch(RULE);
     expect(tldrAt(result.bodyHtml)).toBeGreaterThan(0);
+    expect(result.bodyHtml).toContain("Choose one of the methods.");
   });
 
   it("an answer that keeps it is left as it is", async () => {
