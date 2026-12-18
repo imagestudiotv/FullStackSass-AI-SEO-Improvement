@@ -16,20 +16,31 @@ vi.mock("@/app/(marketing)/growth-plan/actions", () => ({ suggestSite: vi.fn() }
 vi.mock("@/lib/success-stories/image-studio-read", () => ({ readImageStudioReport: vi.fn() }));
 vi.mock("@/lib/plans/free-plan-server", () => ({ getFreePlanCounter: vi.fn() }));
 vi.mock("@/lib/plans/free-flow-server", () => ({ freeFlowEnabled: vi.fn() }));
+vi.mock("@/lib/billing", () => ({ listPlans: vi.fn() }));
 
+import type { PlanRow } from "@/lib/billing-shared";
 import { START_FUNNEL_COPY } from "@/lib/i18n/dec18-website";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { DEFAULT_REPORT } from "@/lib/marketing/case-study-image-studio";
+import { freePlanCopy } from "@/lib/i18n/free-plan";
 import { freePlanCounter } from "@/lib/plans/free-plan";
 import { START_GOALS, START_REACH, START_STEPS, START_WRITERS, stepsFor, type StartAnswers, type StartStep } from "@/lib/start-funnel/state";
+
+import { catalogRows } from "../../../../scripts/plan-catalog.mjs";
 
 import { StartFlow, StartView } from "./start-flow";
 import { startContent, startMetadata, StartPage } from "./start-page";
 
+/** The catalogue's rows (scripts/plan-catalog.mjs), as listPlans returns them on sale. */
+const PLANS = catalogRows().map(
+  (row, index) =>
+    ({ id: `${row.tier}_${row.interval}`, currency: "eur", sortOrder: index, isActive: true, ...row }) as unknown as PlanRow,
+);
+
 const ALL: StartAnswers = { hasWebsite: "yes", goal: "google", writer: "me", reach: "local", domain: "https://www.example.com/shop" };
 
 function draw(locale: Locale, step: StartStep, answers: StartAnswers = ALL, options: { full?: boolean; ready?: boolean } = {}): string {
-  const content = startContent(locale, DEFAULT_REPORT, options.full ? freePlanCounter(10, 10) : null, true);
+  const content = startContent(locale, DEFAULT_REPORT, { plans: PLANS, offer: true, freeCounter: options.full ? freePlanCounter(10, 10) : null, freeFlow: true });
   return renderToStaticMarkup(
     createElement(StartView, { ...content, step, ready: options.ready ?? true, answers, search: "gclid=abc123", onAnswer: () => {}, onBack: () => {}, onWebsite: () => {} }),
   ).replaceAll("&#x27;", "'");
@@ -69,23 +80,24 @@ describe.each(LOCALES)("the start funnel (%s)", (locale) => {
     expect(html).toContain("RepGet");
   });
 
-  it("sums up the answers and signs up on Free, with no card", () => {
+  it("sums up the answers, then signs up on Free with the address, the campaign tags kept", () => {
     const html = draw(locale, "plan");
     expect(html).toContain(t.plan.goal.google);
     expect(html).toContain(t.plan.writer.me);
     expect(html).toContain(t.plan.reach.local);
     // The address as people say it.
     expect(html).toContain(t.plan.title.replace("{domain}", "example.com"));
-    expect(html).toContain(t.plan.note);
-    expect(html).toMatch(/href="\/sign-up\?gclid=abc123&amp;next=%2Fonboarding%2Fwebsite/);
+    expect(html).toContain(freePlanCopy(locale).card.cta);
+    expect(html).toContain("href=\"/sign-up?gclid=abc123&amp;next=%2Fonboarding%2Fwebsite");
     expect(html).toContain("plan%3Dfree");
+    expect(html).toContain("domain%3Dhttps%253A%252F%252Fwww.example.com%252Fshop");
   });
 
-  it("when every Free place is taken, offers the paid plans' free trial instead", () => {
+  it("when every Free place is taken, the Free card offers Grow's free trial instead", () => {
     const html = draw(locale, "plan", ALL, { full: true });
-    expect(html).toContain("plan%3Dgrow");
-    expect(html).not.toContain(t.plan.note);
-    expect(html).toContain(t.plan.ctaFull.replace("{days}", "3"));
+    expect(html).not.toContain("plan%3Dfree");
+    expect(html).toContain(freePlanCopy(locale).card.fullCta.replace("{days}", "3"));
+    expect(html).toContain(freePlanCopy(locale).card.fullNote.replace("{days}", "3"));
   });
 
   it("without a website: the website creation page, and the way back to an address", () => {
@@ -112,7 +124,7 @@ describe("the address field and the first pass", () => {
   });
 
   it("the server draws the first question, and no guess on a later screen", () => {
-    const content = startContent("en", DEFAULT_REPORT, null, true);
+    const content = startContent("en", DEFAULT_REPORT, { plans: PLANS, offer: true, freeCounter: null, freeFlow: true });
     nav.pathname = "/start";
     expect(renderToStaticMarkup(createElement(StartFlow, content))).toContain(START_FUNNEL_COPY.en.site.title);
     nav.pathname = "/start/plan";

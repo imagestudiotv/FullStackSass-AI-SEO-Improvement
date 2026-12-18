@@ -137,6 +137,17 @@ describe("the hand-over", () => {
     expect(next.searchParams.get("plan")).toBe("free");
   });
 
+  it("signs up on every plan /pricing sells, through the same onboarding step", () => {
+    for (const tier of ["free", "grow", "scale", "grow_visibility"]) {
+      const url = new URL(startSignUpHref("de", "example.com", tier, ADS), "https://www.repget.com");
+      expect(url.pathname).toBe("/sign-up");
+      const next = new URL(url.searchParams.get("next")!, "https://www.repget.com");
+      expect(next.pathname).toBe("/onboarding/website");
+      expect(next.searchParams.get("plan")).toBe(tier);
+      expect(next.searchParams.get("domain")).toBe("example.com");
+    }
+  });
+
   it("without a website: the existing website creation page, in the same language", () => {
     expect(websiteCreationHref("fr", "utm_source=meta")).toBe("/fr/website-creation?utm_source=meta#website-type");
   });
