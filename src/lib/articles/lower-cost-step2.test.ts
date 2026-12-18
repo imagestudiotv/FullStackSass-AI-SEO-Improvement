@@ -110,6 +110,28 @@ describe("the evidence correction on lower cost", () => {
     ["the structure is lost: a link", edits([{ find: '<a href="https://brightframe.example/help">help page</a>', replace: "help page" }]), /link/],
     ["the structure is lost: a heading", edits([{ find: "<h2>Methods</h2>", replace: "" }]), /heading/],
     ["the structure is lost: a table", edits([{ find: "<table><tr><th>Method</th></tr><tr><td>DNS record</td></tr></table>", replace: "" }]), /table/],
+  ])("asks once more, then falls back to the full correction on the writer's model when %s again", async (_name, answer, reason) => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const corrected = draft.replace("<p>Verification guarantees more visitors within a week.</p>", fixedOpening);
+    mocks.create.mockResolvedValueOnce(answer).mockResolvedValueOnce(answer).mockResolvedValueOnce(whole(corrected));
+    const measure = vi.fn<MeasureAi>(async () => {});
+    const result = await correctResearchDraft(draft, cheap, research, measure);
+
+    expect(mocks.create).toHaveBeenCalledTimes(3);
+    expect(sent(1).model).toBe(LOWER_COST_MODEL);
+    expect(sent(2).model).toBe(QUALITY_WRITER_MODEL);
+    expect(sent(2).system).toContain(FULL_ANSWER);
+    expect(result.bodyHtml).toContain(fixedOpening);
+    expect(measure.mock.calls.map(([call]) => call.promptVersion)).toEqual([
+      "article-evidence_correction-edits1", "article-evidence_correction-edits1-retry1", "article-evidence_correction-v7-fallback1",
+    ]);
+    const fallback = measure.mock.calls[2]![0];
+    expect(fallback.fallbackReason).toMatch(reason);
+    expect(fallback.fallbackReason).toMatch(/^round 1: 1 of 1 edits failed .*; retry: Edit 1 of 1 /);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("corrected in full"), { reason: expect.stringMatching(reason) });
+  });
+
+  it.each<[string, ReturnType<typeof reply>, RegExp]>([
     ["the model asks for a rewrite", edits([], true), /full rewrite/],
     ["no edits come back", edits([]), /no edits/],
     ["the answer is cut off", reply("{\"edits\":[", "max_tokens"), /did not finish/],
@@ -160,13 +182,15 @@ describe("the evidence correction on lower cost", () => {
 
 describe("the edits, in code", () => {
   it("are applied in order, each to the text the earlier ones left", () => {
-    expect(applyEdits("<p>a b c</p>", [{ find: "a b", replace: "x" }, { find: "x c", replace: "y" }])).toEqual({ html: "<p>y</p>" });
-    expect(applyEdits("<p>$1 a</p>", [{ find: "a", replace: "$& b" }])).toEqual({ html: "<p>$1 $& b</p>" });
+    expect(applyEdits("<p>a b c</p>", [{ find: "a b", replace: "x" }, { find: "x c", replace: "y" }])).toEqual({ html: "<p>y</p>", failed: [] });
+    expect(applyEdits("<p>$1 a</p>", [{ find: "a", replace: "$& b" }])).toEqual({ html: "<p>$1 $& b</p>", failed: [] });
   });
   it("refuse an empty, missing or repeated find", () => {
-    expect(applyEdits("<p>a</p>", [{ find: "", replace: "b" }])).toHaveProperty("problem");
-    expect(applyEdits("<p>a</p>", [{ find: "z", replace: "b" }])).toHaveProperty("problem");
-    expect(applyEdits("<p>aa</p>", [{ find: "a", replace: "b" }])).toHaveProperty("problem");
+    for (const [html, find] of [["<p>a</p>", ""], ["<p>a</p>", "z"], ["<p>aa</p>", "a"]] as const) {
+      const result = applyEdits(html, [{ find, replace: "b" }]);
+      expect(result.html).toBe(html);
+      expect(result.failed).toHaveLength(1);
+    }
   });
   it("must keep every heading, table, link and picture; their words may change", () => {
     const before = '<h2>A</h2><h3>B</h3><p><a href="https://x.example/">x</a> <img src="/p.png" alt=""></p><table><tr><td>1</td></tr></table>';
