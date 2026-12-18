@@ -106,7 +106,8 @@ describe("a run that is not batched", () => {
     expect(after.ids.some((id) => id.includes(":batch"))).toBe(false);
     expect(after.step.sleep).not.toHaveBeenCalled();
     expect(calls.outline).toHaveBeenCalledTimes(2);
-    const strip = (brief: object) => ({ ...brief, title: undefined, brandName: undefined });
+    // The title, the brand and the number of tables come from each article's own made-up id (article-shape.ts tableCount).
+    const strip = (brief: object) => ({ ...brief, title: undefined, brandName: undefined, tableCount: undefined });
     expect(strip(calls.outline.mock.calls[1][0])).toEqual(strip(calls.outline.mock.calls[0][0]));
   }, 120_000);
 });
