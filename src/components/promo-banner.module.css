@@ -309,6 +309,74 @@
   }
 }
 
+/*
+  Phones (a bar up to 640px wide; phone check 2026-12-17 at 390x844): the
+  countdown's words and the offer's label read at 11px (they were 8-10px),
+  and the × and the button are easier to tap. The bar stays two compact
+  lines in English: the × keeps its small cross but takes a 40x40 corner, so
+  the offer line keeps clear of it (14px + 26px) while the countdown line
+  gets the bar's full width back for its larger words. The button's tap area
+  grows by an invisible frame, not by a taller button. Wider bars (tablets,
+  desktop) are not touched.
+*/
+@container (max-width: 640px) {
+  .inner,
+  .inner[data-timer],
+  .inner[data-timer][data-long] {
+    row-gap: 10px;
+    padding-right: 14px;
+  }
+  .offer {
+    margin-right: 26px;
+  }
+  .label {
+    padding: 3px 7px;
+    font-size: 11px;
+    letter-spacing: 0.03em;
+  }
+  .ends {
+    font-size: 11px;
+  }
+  .unit small {
+    font-size: 11px;
+  }
+  .cta {
+    position: relative;
+  }
+  .cta::after {
+    content: "";
+    position: absolute;
+    inset: -7px -3px;
+  }
+  .close {
+    top: 0;
+    right: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 0 0 0 8px;
+  }
+}
+
+/* The smallest phones: the same, on the 8px sides of the 380px rule above. */
+@container (max-width: 380px) {
+  .inner,
+  .inner[data-timer],
+  .inner[data-timer][data-long] {
+    padding-right: 8px;
+  }
+  .offer {
+    gap: 5px 6px;
+    margin-right: 32px;
+  }
+  .label {
+    padding-inline: 5px;
+    letter-spacing: 0.01em;
+  }
+  .close {
+    right: 0;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .cta {
     transition:
