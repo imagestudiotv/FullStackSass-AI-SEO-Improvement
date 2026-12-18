@@ -1,3 +1,4 @@
+import { getBatchArticlesControl } from "@/lib/admin/batch-articles";
 import { getLowerCostControl } from "@/lib/admin/lower-cost";
 import { getSpending, type ArticleAverage } from "@/lib/admin/spending-data";
 import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
@@ -7,6 +8,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { PRICING } from "@/lib/usage";
 
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
+import { BatchArticlesControl } from "./batch-articles-control";
 import { LowerCostControl } from "./lower-cost-control";
 import { ServiceCard } from "./service-card";
 
@@ -17,11 +19,12 @@ const n = (value: number) => formatNumber(value, "en");
 
 /**
  * What RepGet pays its outside services and what it was for, the most each
- * may cost (lib/spending/limits.ts), and "Lower-cost articles". Every figure
+ * may cost (lib/spending/limits.ts), "Lower-cost articles" and "Half-price
+ * daily articles". Every figure
  * is a recorded cost; this page asks no service anything.
  */
 export default async function AdminSpendingPage() {
-  const [spending, lowerCost] = await Promise.all([getSpending(), getLowerCostControl()]);
+  const [spending, lowerCost, batchArticles] = await Promise.all([getSpending(), getLowerCostControl(), getBatchArticlesControl()]);
   const { services, total, average, limitsReady } = spending;
   const estimate = lowerCostEstimate({ prices: PRICING.llm, model: QUALITY_WRITER_MODEL });
   const unknown = services.reduce((sum, one) => sum + one.unknownCalls, 0);
@@ -77,6 +80,14 @@ export default async function AdminSpendingPage() {
 
       <AdminSection id="lower-cost-articles" title="Lower-cost articles" description="Cheaper pictures, research, outlines, checks and corrections for new articles, with firm word limits. The article text stays on Opus. Choose which websites use it.">
         <LowerCostControl initial={lowerCost} estimate={estimate} />
+      </AdminSection>
+
+      <AdminSection
+        id="half-price-daily-articles"
+        title="Half-price daily articles"
+        description="Scheduled articles after a website's first are sent to Claude at half price and can take a few hours. The first article and anything a person starts stay fast. Choose which websites use it."
+      >
+        <BatchArticlesControl initial={batchArticles} estimate={estimate} />
       </AdminSection>
     </AdminPage>
   );

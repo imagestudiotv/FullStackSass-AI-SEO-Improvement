@@ -1,4 +1,5 @@
-import { estimatedAiCost, LOWER_COST_MODEL, LOWER_COST_TASKS, type ArticleTask } from "@/lib/ai/article-tasks";
+import { BATCH_TASKS, estimatedAiCost, LOWER_COST_MODEL, LOWER_COST_TASKS, type ArticleTask } from "@/lib/ai/article-tasks";
+import { BATCH_EXPECTED_FACTOR } from "@/lib/ai/batch-rules";
 import { EDITS_FALLBACK_SHARE, LENGTH_CORRECTION_SHARE, LOWER_COST_IMAGE_QUALITY, lowerCostBodyPictures } from "@/lib/articles/lower-cost-rules";
 import { OPENAI_IMAGE_PER_IMAGE_USD } from "@/lib/images/pricing";
 
@@ -153,8 +154,11 @@ const pictureUsd = (rates: Pick<CostRates, "lowerCost">): number => OPENAI_IMAGE
  */
 const EVIDENCE_EDITS_TOKENS: [input: number, output: number] = [13000, 2000];
 
-/** `lowerCost`: the article is on "Lower-cost articles": LOWER_COST_TASKS on the cheaper model, the evidence correction as edits, and its pictures name a quality. */
-export type CostRates = { prices: Prices; model: string; lowerCost?: boolean };
+/**
+ * `lowerCost`: the article is on "Lower-cost articles": LOWER_COST_TASKS on the cheaper model, the evidence correction as edits, and its pictures name a quality.
+ * `batched`: on "Half-price daily articles": BATCH_TASKS at the batch price, with BATCH_FALLBACK_SHARE of them made normally after all (BATCH_EXPECTED_FACTOR).
+ */
+export type CostRates = { prices: Prices; model: string; lowerCost?: boolean; batched?: boolean };
 
 function callUsd(task: ArticleTask, model: string, [inputTokens, outputTokens]: [number, number], prices: Prices): number {
   const usd = estimatedAiCost({ task, model, promptVersion: "", durationMs: 0, inputTokens, outputTokens, cacheReadTokens: 0, cacheWriteTokens: 0, cacheWrite1hTokens: 0, outcome: "" }, prices);
@@ -163,11 +167,13 @@ function callUsd(task: ArticleTask, model: string, [inputTokens, outputTokens]: 
   return usd;
 }
 
-export function stepCostUsd(task: ArticleTask, { prices, model: writer, lowerCost }: CostRates): number {
+export function stepCostUsd(task: ArticleTask, rates: CostRates): number {
+  const { prices, model: writer, lowerCost } = rates;
+  const share = rates.batched && BATCH_TASKS.has(task) ? BATCH_EXPECTED_FACTOR : 1;
   if (lowerCost && task === "evidence_correction") {
-    return callUsd(task, LOWER_COST_MODEL, EVIDENCE_EDITS_TOKENS, prices) + EDITS_FALLBACK_SHARE * callUsd(task, writer, TOKENS[task], prices);
+    return share * (callUsd(task, LOWER_COST_MODEL, EVIDENCE_EDITS_TOKENS, prices) + EDITS_FALLBACK_SHARE * callUsd(task, writer, TOKENS[task], prices));
   }
-  return callUsd(task, lowerCost && LOWER_COST_TASKS.has(task) ? LOWER_COST_MODEL : writer, TOKENS[task], prices);
+  return share * callUsd(task, lowerCost && LOWER_COST_TASKS.has(task) ? LOWER_COST_MODEL : writer, TOKENS[task], prices);
 }
 
 export type ArticleShape = {
@@ -193,7 +199,8 @@ export function guardedArticleUsd(shape: ArticleShape, rates: CostRates): number
   );
 }
 
-export type LowerCostEstimate = Record<"paid" | "free", { usualUsd: number; lowerUsd: number; pictures: { usual: number; lower: number } }>;
+/** `batchedUsd`: on lower cost AND "Half-price daily articles" - a scheduled article after the website's first. */
+export type LowerCostEstimate = Record<"paid" | "free", { usualUsd: number; lowerUsd: number; batchedUsd: number; pictures: { usual: number; lower: number } }>;
 
 /** Pictures inside an article when the website changed nothing (websites.body_images). */
 const USUAL_BODY_PICTURES = 3;
@@ -208,9 +215,11 @@ export function lowerCostEstimate(rates: Omit<CostRates, "lowerCost">): LowerCos
   const one = (free: boolean) => {
     const shape = { corrections: 1, banners: true };
     const lower = lowerCostBodyPictures(USUAL_BODY_PICTURES, free);
+    const lowerShape = { ...shape, lengthCorrection: LENGTH_CORRECTION_SHARE, bodyPictures: lower };
     return {
       usualUsd: guardedArticleUsd({ ...shape, lengthCorrection: free, bodyPictures: USUAL_BODY_PICTURES }, rates),
-      lowerUsd: guardedArticleUsd({ ...shape, lengthCorrection: LENGTH_CORRECTION_SHARE, bodyPictures: lower }, { ...rates, lowerCost: true }),
+      lowerUsd: guardedArticleUsd(lowerShape, { ...rates, lowerCost: true }),
+      batchedUsd: guardedArticleUsd(lowerShape, { ...rates, lowerCost: true, batched: true }),
       pictures: { usual: USUAL_BODY_PICTURES + 1, lower: lower + 1 },
     };
   };

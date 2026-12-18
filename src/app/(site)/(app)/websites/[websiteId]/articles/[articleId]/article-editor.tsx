@@ -36,6 +36,7 @@ import { articleStats } from "@/lib/articles/stats";
 import { ARTICLE_DELIVERY } from "@/lib/i18n/article-delivery";
 import { OWNER_PUBLISHED_COPY } from "@/lib/i18n/dec16-live";
 import { DEC18_SPENDING } from "@/lib/i18n/dec18-spending";
+import { DEC19_BATCH } from "@/lib/i18n/dec19-batch";
 import { ARTICLE_DOWNLOAD_COPY } from "@/lib/i18n/article-download";
 import type { AfterDeliveryOperation } from "@/lib/articles/after-delivery";
 import type { Locale } from "@/lib/i18n/config";
@@ -45,6 +46,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { localiseFreePlanMessage } from "@/lib/plans/free-plan";
 import { publishArticle } from "@/lib/publishing/actions";
 import { ARTICLE_WAITING_STEP } from "@/lib/spending/services";
+import { BATCH_WAITING_STEP } from "@/lib/articles/batch-rules";
 
 import type { HistoryRow } from "./article-data";
 import { ArticleFields } from "./article-fields";
@@ -203,6 +205,8 @@ export function ArticleEditor({
   const working = article.status === "generating" || article.status === "queued";
   // Stopped by a spending limit; the job goes on by itself (lib/spending/waiting-step.ts).
   const waiting = working && article.generationStep === ARTICLE_WAITING_STEP;
+  // A scheduled article sent at half price (lib/articles/batch-rules.ts): it finishes by itself, in hours.
+  const batchWaiting = working && article.generationStep === BATCH_WAITING_STEP;
   const hasBody = Boolean(article.bodyHtml);
   const delivering = facts.delivering;
   /** The saved article as a file, where it may leave RepGet. */
@@ -593,15 +597,15 @@ export function ArticleEditor({
 
         {working ? (
           <div role="status" className="flex items-start gap-3 rounded-lg border bg-muted/40 px-4 py-3 text-sm">
-            {waiting ? (
+            {waiting || batchWaiting ? (
               <Clock className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
             ) : (
               <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
             )}
             <div className="min-w-0 space-y-1">
-              <p className="font-medium">{waiting ? DEC18_SPENDING[locale].waitingTitle : article.generationStep === "research" ? CONTENT_COPY[locale].researchStep : stepLabel(article.generationStep, t)}</p>
+              <p className="font-medium">{waiting ? DEC18_SPENDING[locale].waitingTitle : batchWaiting ? DEC19_BATCH[locale].title : article.generationStep === "research" ? CONTENT_COPY[locale].researchStep : stepLabel(article.generationStep, t)}</p>
               <p className="text-foreground/80">
-                {waiting ? DEC18_SPENDING[locale].waitingBody : t.takesAMinute}
+                {waiting ? DEC18_SPENDING[locale].waitingBody : batchWaiting ? DEC19_BATCH[locale].body : t.takesAMinute}
                 {hasBody && canEdit ? ` ${t.workingPaused}` : ""}
               </p>
             </div>

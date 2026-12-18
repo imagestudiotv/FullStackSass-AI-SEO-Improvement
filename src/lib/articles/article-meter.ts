@@ -20,7 +20,8 @@ export function articleMeter(
         ...measurement,
         ...(article.guarded && !measurement.promptVersion.endsWith("-safe1") ? { promptVersion: `${measurement.promptVersion}-safe1` } : {}),
         purpose: `article_${measurement.task}`, articleId: article.articleId, runId: article.runId,
-        costBasis: measurement.usageKnown === false ? "unknown" : "usage_estimate", priceVersion: "2026-10-20",
+        // "batch": real tokens at the Message Batches price (lib/ai/batch.ts).
+        costBasis: measurement.usageKnown === false ? "unknown" : measurement.batch ? "batch" : "usage_estimate", priceVersion: "2026-10-20",
       },
     });
   };

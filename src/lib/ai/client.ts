@@ -2,6 +2,8 @@ import Anthropic from "@anthropic-ai/sdk";
 
 import { anthropicFetch } from "@/lib/spending/anthropic-fetch";
 
+import { createOverride, messagesWith } from "./batch-override";
+
 /**
  * Anthropic client.
  *
@@ -58,14 +60,40 @@ function getClient(): Anthropic {
   return client;
 }
 
+let reader: Anthropic | null = null;
+
+/**
+ * "Half-price daily articles" (lib/ai/batch.ts): a batch is SENT through the
+ * shared client above, so a limit refuses it like any paid call. Asking
+ * whether it has finished, reading its answer and cancelling it cost
+ * nothing, and go through this second client, outside the limits: an answer
+ * already paid for is never kept waiting by a limit reached since.
+ */
+export function batchClients(): { messages: Anthropic["messages"]; read: Anthropic["messages"]["batches"] } {
+  if (!reader) {
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+    if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
+    reader = new Anthropic({ apiKey });
+  }
+  return { messages: getClient().messages, read: reader.messages.batches };
+}
+
 /** True when a key is configured; lets callers degrade instead of throwing. */
 export function isAiConfigured(): boolean {
   return Boolean(process.env.ANTHROPIC_API_KEY);
 }
 
-/** Proxy so call sites read normally while construction stays deferred. */
+/**
+ * Proxy so call sites read normally while construction stays deferred. Inside
+ * one batched article call (lib/ai/batch-override.ts) `messages.create` is the
+ * batch's; everywhere else it is the client's own.
+ */
 export const anthropic = new Proxy({} as Anthropic, {
   get(_target, property, receiver) {
+    if (property === "messages") {
+      const create = createOverride();
+      if (create) return messagesWith(getClient().messages, create);
+    }
     return Reflect.get(getClient(), property, receiver);
   },
 });
