@@ -2434,3 +2434,42 @@
 :global(.dark) .lock-mark {
   color: #858c8a;
 }
+
+/*
+ * Phones (up to 640px; phone check 2026-12-17 at 390x844): labels, badges,
+ * notes and small print that were 8-10px read at 11px. The offer's "includes"
+ * line may now break onto a second line instead of running past the card.
+ * The two small cards drawn as a picture beside the trial (.mini-card) keep
+ * their sizes: they are an illustration, not text to read.
+ */
+@media (max-width: 640px) {
+  .eyebrow,
+  .lifetime-flag,
+  .lifetime-sale,
+  .growth-left-feature-kicker,
+  .growth-eyebrow,
+  .growth-card-pill,
+  .growth-bonus-pill,
+  .growth-stat > span,
+  .growth-stat small,
+  .growth-stats small,
+  .growth-bonus small,
+  .popular-badge,
+  .plan-tag,
+  .was-label,
+  .plan-visibility-title,
+  .plan-visibility-priority,
+  .plan-visibility li small,
+  .table-sub,
+  .compare-status,
+  .trust-pill,
+  .usage-note,
+  .faq-panel-top,
+  .faq-panel-bottom,
+  .faq-group-heading {
+    font-size: 11px;
+  }
+  .lifetime-sale {
+    white-space: normal;
+  }
+}

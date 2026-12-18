@@ -947,6 +947,26 @@
     padding: 10px 13px;
     gap: 6px;
   }
+  /*
+   * "Read more" was 22-24px high and its words 10px (phone check,
+   * 2026-12-17, 390x844). Both links of a card's last row read at 11px and
+   * take a 40px tap area; the row keeps its place in the card (its words
+   * stay 22px under the line, the card keeps its height).
+   */
+  .rt-card-bottom {
+    padding-top: 2px;
+    margin-bottom: -8px;
+  }
+  .rt-read,
+  .rt-original {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    font-size: 11px;
+  }
+  .rt-read {
+    padding-block: 0;
+  }
 }
 /* The design's grid (.rg27-wrap / .rg27-reviews-grid): 1210px, three equal columns 18px apart, cards 15px apart. */
 @media (min-width: 1061px) {
