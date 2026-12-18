@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 
 import { anthropic } from "@/lib/ai/client";
+import { keepTldr } from "@/lib/articles/article-blocks";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
@@ -9,6 +10,7 @@ import { factsInstruction } from "./business-facts";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, offersInstruction, withoutBasisLabels } from "./guarded-prompts";
 import { personPassages } from "./rewrite-keep";
+import { keepTldrRule } from "./structure-rules";
 import {
   ARTICLE_FORMATS,
   articleText,
@@ -160,7 +162,7 @@ Fix the listed problems: add what the format needs and move it where the format 
 Do not invent facts, statistics, prices, dates, studies, quotes, customers or claims about the business. Examples, wishes and templates are original writing and may be added freely; factual statements may not.
 Keep every existing link exactly as it is and add no new links: none to other websites and no web addresses in the text.
 Retain only allowed article HTML (<h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <a> and tables), no <h1>, Markdown, scripts or wrapper.
-${[NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null, own?.rule].filter(Boolean).join("\n")}
+${[NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null, own?.rule, keepTldrRule(brief)].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")}`,
     messages: [{
       role: "user",
@@ -180,7 +182,8 @@ ${dataRule("business_profile")} ${dataRule("website_page")}`,
   if (response.stop_reason !== "end_turn") throw new Error("Format correction did not finish");
   const parsed = JSON.parse(response.content.find((block) => block.type === "text")?.text ?? "") as { bodyHtml?: unknown };
   if (typeof parsed.bodyHtml !== "string") throw new Error("Format correction returned no HTML");
-  const bodyHtml = cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(parsed.bodyHtml) : parsed.bodyHtml), { language: brief.language });
+  // A TL;DR the rewrite dropped goes back before the checks (article-blocks.ts keepTldr).
+  const bodyHtml = keepTldr(html, cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(parsed.bodyHtml) : parsed.bodyHtml), { language: brief.language }), { enabled: Boolean(brief.articleTldr) });
   const $ = load(bodyHtml, null, false);
   const looseText = $.root().contents().toArray().some((node) => node.type === "text" && node.data.trim());
   const wordCount = countWords(bodyHtml);

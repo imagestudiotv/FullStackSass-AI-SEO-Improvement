@@ -1,5 +1,6 @@
 import "server-only";
 
+import * as cheerio from "cheerio";
 import { and, desc, eq, inArray, isNotNull, isNull, like, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import sharp from "sharp";
@@ -145,14 +146,14 @@ export function postFields(
     {
       title: text.title,
       slug: text.slug ?? "",
-      description: postDescription(text.metaDescription, linked.html),
+      description: postDescription(text.metaDescription, linked.html, converted.shortAnswer),
       seoTitle: "",
       primaryKeyword: article.targetKeyword ?? "",
       secondaryKeywords: [],
       breadcrumbLabel: "",
       category: context.category.name,
       author: context.author,
-      shortAnswer: "",
+      shortAnswer: converted.shortAnswer,
       tldr: converted.tldr,
       bodyHtml: linked.html,
       faqs: [],
@@ -358,6 +359,127 @@ export async function postOwnArticle(articleId: string, actorEmail: string): Pro
   notifyIndexNow([path, blogPath(locale), categoryPath(locale, category.slug)]);
   await after("the team's comments", () => scheduleTeamEngagement(result.postId));
   for (const page of ["/admin/blog", "/admin/blog/made-with", `/admin/articles/${articleId}`, `/websites/${article.websiteId}/articles/${articleId}`]) revalidatePath(page);
+  return result;
+}
+
+/* ------------------------------------------------------------------------ */
+/* Refreshing a post by hand                                                 */
+/* ------------------------------------------------------------------------ */
+
+/** The parts of a post that come from its article's text, and that a refresh rebuilds. */
+const REFRESHED = ["bodyHtml", "shortAnswer", "tldr", "sources"] as const;
+type RefreshedField = (typeof REFRESHED)[number];
+type RefreshedParts = { bodyHtml: string; shortAnswer: string; tldr: string[]; sources: { label: string; url: string }[] };
+
+export type RefreshedOwnArticlePost = {
+  postId: string;
+  url: string;
+  /** True: nothing was written. */
+  dry: boolean;
+  /** The fields whose value changes (or changed). */
+  changed: RefreshedField[];
+  before: RefreshedParts;
+  after: RefreshedParts;
+  /** Pictures copied again because the post had no copy of them yet (none on a dry run, which only counts them). */
+  picturesToCopy: number;
+};
+
+/**
+ * Rebuilds the post an article became from the article's text as convert.ts
+ * makes it TODAY, and saves only the parts that come from that text: the
+ * body, short answer, TL;DR and sources. Title, address, description, cover,
+ * category, author and comments stay. For a post made before a change to
+ * convert.ts (18 Dec 2026: banners kept, short answer filled); never called
+ * by the app, only by the by-hand script (worktrees/_tools/made-with-refresh.mjs),
+ * so a later edit of the post in Admin -> Blog is overwritten only when an
+ * administrator asks. `dry`: reads and compares, writes nothing, copies no
+ * picture. Running it twice changes nothing the second time.
+ *
+ * Pictures: one the post already has a copy of (same alt text, a blog
+ * address) keeps that copy; another is copied as on posting.
+ */
+export async function refreshOwnArticlePost(articleId: string, actorEmail: string, options: { dry?: boolean } = {}): Promise<RefreshedOwnArticlePost> {
+  const article = await ownArticle(articleId);
+  if (!article) throw new OwnArticleError("This is not an article of RepGet's own website");
+  const [post] = await db
+    .select({
+      decision: blogOwnArticles.decision,
+      id: blogPosts.id,
+      slug: blogPosts.slug,
+      locale: blogPosts.locale,
+      author: blogPosts.author,
+      bodyHtml: blogPosts.bodyHtml,
+      shortAnswer: blogPosts.shortAnswer,
+      tldr: blogPosts.tldr,
+      sources: blogPosts.sources,
+    })
+    .from(blogOwnArticles)
+    .innerJoin(blogPosts, eq(blogPosts.id, blogOwnArticles.postId))
+    .where(eq(blogOwnArticles.articleId, articleId))
+    .limit(1);
+  if (!post || post.decision !== "posted") throw new OwnArticleError("This article has no blog post to refresh");
+  const sendable = sendableText(article, await twoStepArticles());
+  if (!sendable.ok) throw new OwnArticleError(HELD[sendable.reason]);
+  const category = await madeWithCategory();
+  if (!category) throw new OwnArticleError(`The blog has no category with the address "${MADE_WITH_SLUG}".`);
+  const locale = post.locale as Locale;
+  const { fields } = postFields(article, sendable.text, { category, author: post.author });
+
+  // The post's own copies, by alt text, where that alt text is on one picture only.
+  const $old = cheerio.load(post.bodyHtml, null, false);
+  const byAlt = new Map<string, string | null>();
+  for (const image of $old("img[src]").toArray()) {
+    const alt = ($old(image).attr("alt") ?? "").trim();
+    const src = ($old(image).attr("src") ?? "").trim();
+    if (!alt || !isBlogImageUrl(src)) continue;
+    byAlt.set(alt, byAlt.has(alt) ? null : src);
+  }
+  const $new = cheerio.load(fields.bodyHtml, null, false);
+  const moved = new Map<string, string>();
+  let picturesToCopy = 0;
+  for (const [index, image] of $new("img[src]").toArray().entries()) {
+    const src = ($new(image).attr("src") ?? "").trim();
+    if (!src || moved.has(src) || isBlogImageUrl(src)) continue;
+    const kept = byAlt.get(($new(image).attr("alt") ?? "").trim());
+    if (kept) {
+      moved.set(src, kept);
+      continue;
+    }
+    const prefix = storedImagePrefix();
+    if (!prefix || !src.startsWith(prefix)) continue;
+    picturesToCopy += 1;
+    if (options.dry) continue;
+    const copy = await copyPicture(src, locale, `${post.slug}-picture-${index + 1}`);
+    if (copy) moved.set(src, copy);
+  }
+
+  const before: RefreshedParts = { bodyHtml: post.bodyHtml, shortAnswer: post.shortAnswer ?? "", tldr: post.tldr, sources: post.sources };
+  const after: RefreshedParts = { bodyHtml: withPictures(fields.bodyHtml, moved), shortAnswer: fields.shortAnswer ?? "", tldr: fields.tldr ?? [], sources: fields.sources ?? [] };
+  // Sources compared by their values: the database keeps a JSON object's keys in its own order.
+  const same = (parts: RefreshedParts, field: RefreshedField) => JSON.stringify(field === "sources" ? parts.sources.map(({ label, url }) => [label, url]) : parts[field]);
+  const changed = REFRESHED.filter((field) => same(before, field) !== same(after, field));
+  const url = `${siteUrl()}${blogPath(locale, post.slug)}`;
+  const result = { postId: post.id, url, dry: Boolean(options.dry), changed, before, after, picturesToCopy };
+  if (options.dry || changed.length === 0) return result;
+
+  await db.transaction(async (tx) => {
+    await tx
+      .update(blogPosts)
+      .set({ bodyHtml: after.bodyHtml, shortAnswer: after.shortAnswer || null, tldr: after.tldr, sources: after.sources, updatedBy: actorEmail, updatedAt: new Date() })
+      .where(eq(blogPosts.id, post.id));
+    await recordAdminAction(
+      {
+        actorEmail,
+        action: "blog.post_saved",
+        targetType: "blog_post",
+        targetId: post.id,
+        organizationId: article.organizationId,
+        summary: `Rebuilt "${fields.title}" from its article (${changed.join(", ")})`,
+        detail: { articleId, changed },
+      },
+      tx,
+    );
+  });
   return result;
 }
 
