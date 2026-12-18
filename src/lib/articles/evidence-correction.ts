@@ -1,12 +1,14 @@
 import { load } from "cheerio";
 import { anthropic } from "@/lib/ai/client";
 import { keepTldr } from "@/lib/articles/article-blocks";
-import { articleTask, evidenceEditsRoute, fallbackVersion, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
+import { articleTask, editsRetryVersion, evidenceEditsRoute, fallbackVersion, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { isServicePause } from "@/lib/spending/services";
 import { keepRangeRule } from "./article-length";
 import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
-import { applyEdits, EDITS_SCHEMA, editsSystem, parseEdits, structureLost } from "./evidence-edits";
+import {
+  applyEdits, EDITS_SCHEMA, editsRetrySystem, editsSystem, failedEditsBlock, linkRulesFor, parseEdits, structureLost, type FailedEdit,
+} from "./evidence-edits";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, MAX_PROMPT_OFFERS, withoutBasisLabels } from "./guarded-prompts";
 import type { ResearchBrief } from "./research-types";
@@ -161,25 +163,44 @@ async function rewriteDraft(
   return finishedCorrection(html, parsed.bodyHtml, brief);
 }
 
-/** "Lower-cost articles": only the edits, from the cheaper model, applied here. Throws, with the reason, when they cannot be used. */
-async function editDraft(
+/**
+ * "Lower-cost articles": only the edits, from the cheaper model, applied here.
+ * The edits that apply are kept; those that do not are asked for once more,
+ * against the draft as the others left it. Throws, with the reason of both
+ * rounds, when they still cannot be used. Exported for a by-hand replay only;
+ * the app calls correctResearchDraft.
+ */
+export async function editDraft(
   html: string, brief: ArticleBrief, research: ResearchBrief, measure: MeasureAi | undefined,
 ): Promise<{ bodyHtml: string; wordCount: number }> {
   const route = evidenceEditsRoute({ guarded: brief.guarded });
-  const request = brief.guarded ? guardedRequest(html, brief, research) : plainRequest(html, brief, research);
-  const response = await measuredRequest("evidence_correction", () => anthropic.messages.create({
-    model: route.model, max_tokens: route.maxTokens,
-    output_config: { effort: route.effort, format: { type: "json_schema", schema: EDITS_SCHEMA } },
-    system: editsSystem(request.system),
-    messages: [{ role: "user", content: request.content }],
-  }, { maxRetries: 0 }), measure && ((measurement) => measure({ ...measurement, promptVersion: route.promptVersion })), route.model);
-  if (response.stop_reason !== "end_turn") throw new Error(`The edits did not finish (${response.stop_reason ?? "unknown"})`);
-  const answer = parseEdits(response.content.find(block => block.type === "text")?.text ?? "");
+  const links = linkRulesFor(brief);
+  const ask = async (draft: string, failed: FailedEdit[] | null) => {
+    const request = brief.guarded ? guardedRequest(draft, brief, research) : plainRequest(draft, brief, research);
+    const promptVersion = failed ? editsRetryVersion(route.promptVersion) : route.promptVersion;
+    const response = await measuredRequest("evidence_correction", () => anthropic.messages.create({
+      model: route.model, max_tokens: route.maxTokens,
+      output_config: { effort: route.effort, format: { type: "json_schema", schema: EDITS_SCHEMA } },
+      system: failed ? editsRetrySystem(request.system, links) : editsSystem(request.system, links),
+      messages: [{ role: "user", content: failed ? `${request.content}\n${failedEditsBlock(failed)}` : request.content }],
+    }, { maxRetries: 0 }), measure && ((measurement) => measure({ ...measurement, promptVersion })), route.model);
+    if (response.stop_reason !== "end_turn") return { problem: `The edits did not finish (${response.stop_reason ?? "unknown"})` };
+    return parseEdits(response.content.find(block => block.type === "text")?.text ?? "");
+  };
+
+  const answer = await ask(html, null);
   if ("problem" in answer) throw new Error(answer.problem);
-  const applied = applyEdits(html, answer.edits);
-  if ("problem" in applied) throw new Error(applied.problem);
-  const result = finishedCorrection(html, applied.html, brief);
-  const lost = structureLost(html, result.bodyHtml);
-  if (lost) throw new Error(lost);
+  let edited = applyEdits(html, answer.edits, links);
+  if (edited.failed.length) {
+    const first = `round 1: ${edited.failed.length} of ${answer.edits.length} edits failed (${edited.failed[0]!.problem.slice(0, 90)})`;
+    const retry = await ask(edited.html, edited.failed);
+    if ("problem" in retry) throw new Error(`${first}; retry: ${retry.problem}`);
+    const again = applyEdits(edited.html, retry.edits, links);
+    if (again.failed.length) throw new Error(`${first}; retry: ${again.failed[0]!.problem}`);
+    edited = again;
+  }
+  const result = finishedCorrection(html, edited.html, brief);
+  const lost = structureLost(edited.html, result.bodyHtml, links);
+  if (lost) throw new Error(`The corrected article ${lost}`);
   return result;
 }

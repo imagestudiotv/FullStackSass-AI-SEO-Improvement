@@ -90,6 +90,8 @@ export function evidenceEditsRoute(options: { guarded?: boolean } = {}) {
 
 /** Before "-safe1", so the article meter (lib/articles/article-meter.ts) adds no second one. */
 export const fallbackVersion = (promptVersion: string): string => promptVersion.replace(/(-safe1)?$/, "-fallback1$1");
+/** The second request for the edits that could not be applied (lib/articles/evidence-correction.ts), also before "-safe1". */
+export const editsRetryVersion = (promptVersion: string): string => promptVersion.replace(/(-safe1)?$/, "-retry1$1");
 
 /**
  * Article experiments never change keyword research, GEO, or the marketing blog.
