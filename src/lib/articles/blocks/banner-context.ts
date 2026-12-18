@@ -72,6 +72,8 @@ export type ArticleBannersInput = {
   voice?: VoicePlan;
   /** Sellers this article's research refused, when known: never named either. */
   excludedSellers?: ExcludedSeller[];
+  /** "Lower-cost articles": the words are asked of the cheaper model. Absent or false: as before. */
+  lowerCost?: boolean;
 };
 
 export type ArticleBannersDeps = {
@@ -175,6 +177,7 @@ export async function articleBanners(input: ArticleBannersInput, deps: ArticleBa
     description: site.description,
     services: Array.isArray(site.services) ? (site.services as unknown[]).filter((s): s is string => typeof s === "string") : [],
     points: [...input.points, ...(sheet?.facts ?? []).filter((fact) => fact.kind !== "contact").map((fact) => fact.text)].slice(0, 20),
+    ...(input.lowerCost ? { lowerCost: true } : {}),
   };
   let guard: BannerGuard | null = null;
   if (promoted) {

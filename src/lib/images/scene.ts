@@ -157,6 +157,8 @@ export async function describeArticleScene(article: {
   guarded?: boolean;
   /** Guarded only: the article's language, for the alt text. */
   language?: string | null;
+  /** "Lower-cost articles" (lib/ai/article-tasks.ts LOWER_COST_TASKS): the cheaper model, same effort and room. Absent: as before. */
+  lowerCost?: boolean;
 }, measure?: MeasureAi): Promise<ArticleScene | null> {
   if (!isAiConfigured()) return null;
 
@@ -173,14 +175,15 @@ export async function describeArticleScene(article: {
     .filter(Boolean)
     .join("\n\n");
 
+  const model = measure ? articleTask("image_scene", false, { lowerCost: article.lowerCost }).model : MODELS.EXTRACTION;
   try {
     const response = await measuredRequest("image_scene", () => anthropic.messages.create({
-      model: measure ? articleTask("image_scene").model : MODELS.EXTRACTION,
+      model,
       max_tokens: 600 + THINKING_ROOM,
       system: `${SYSTEM}${place ? LOCAL_RULES : ""}${article.guarded ? GUARDED_RULES : ""}`,
       output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: SCHEMA } },
       messages: [{ role: "user", content }],
-    }, { maxRetries: measure ? 0 : 2 }), measure);
+    }, { maxRetries: measure ? 0 : 2 }), measure, model);
     const block = response.content.find((item) => item.type === "text");
     if (!block || block.type !== "text" || response.stop_reason !== "end_turn") {
       return null;
@@ -243,6 +246,7 @@ export async function describeBodyScenes(article: {
   /** As for describeArticleScene. */
   guarded?: boolean;
   language?: string | null;
+  lowerCost?: boolean;
 }, measure?: MeasureAi): Promise<(ArticleScene | null)[] | null> {
   if (!isAiConfigured() || article.sections.length === 0) return null;
 
@@ -260,14 +264,15 @@ export async function describeBodyScenes(article: {
     .filter(Boolean)
     .join("\n\n");
 
+  const model = measure ? articleTask("body_scenes", false, { lowerCost: article.lowerCost }).model : MODELS.EXTRACTION;
   try {
     const response = await measuredRequest("body_scenes", () => anthropic.messages.create({
-      model: measure ? articleTask("body_scenes").model : MODELS.EXTRACTION,
+      model,
       max_tokens: 400 + 300 * article.sections.length + THINKING_ROOM,
       system: article.guarded ? `${BODY_SYSTEM}${GUARDED_RULES}` : BODY_SYSTEM,
       output_config: { effort: QUICK_EFFORT, format: { type: "json_schema", schema: BODY_SCHEMA } },
       messages: [{ role: "user", content }],
-    }, { maxRetries: measure ? 0 : 2 }), measure);
+    }, { maxRetries: measure ? 0 : 2 }), measure, model);
     const block = response.content.find((item) => item.type === "text");
     if (!block || block.type !== "text" || response.stop_reason !== "end_turn") return null;
     const scenes = parseBodyScenes(block.text, article.sections);

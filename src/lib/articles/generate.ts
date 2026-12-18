@@ -134,7 +134,10 @@ export type ArticleBrief = {
   targetWordCount: number | null;
   /** The limits the whole article must stay within (lib/articles/article-length.ts). Absent or null: the aim above alone. */
   wordRange?: WordRange | null;
-  /** The website is on "Lower-cost articles" (lib/articles/lower-cost.ts): research and checks on the cheaper model. Absent or false: as before. */
+  /**
+   * The website is on "Lower-cost articles" (lib/articles/lower-cost.ts): research, the outline, the checks and
+   * the short texts on the cheaper model, the evidence correction as edits, the word limits firm. Absent or false: as before.
+   */
   lowerCost?: boolean;
   /**
    * The most automatic internal links to add after writing (0 for none).
@@ -517,7 +520,7 @@ export function briefContext(brief: ArticleBrief, options: { sitePages?: boolean
     */
     brief.articleStyle ? `Register: ${styleHint(brief.articleStyle)}` : null,
     brief.wordRange
-      ? rangeInstruction(brief.wordRange)
+      ? rangeInstruction(brief.wordRange, { firm: brief.lowerCost === true })
       : brief.targetWordCount
       ? `Length: aim for about ${brief.targetWordCount} words.`
       : `Length: choose what suits this article type rather than padding to a target.`,
@@ -725,7 +728,8 @@ export async function generateOutline(
     throw new Error("ANTHROPIC_API_KEY is not set");
   }
 
-  const route = articleTask("outline", brief.research?.status === "ready", { qualityV2: brief.qualityV2, guarded: brief.guarded });
+  // "Lower-cost articles": the plan on the cheaper model, at the effort it names (lib/ai/article-tasks.ts). The body stays on the writer's.
+  const route = articleTask("outline", brief.research?.status === "ready", { qualityV2: brief.qualityV2, guarded: brief.guarded, lowerCost: brief.lowerCost });
   const response = await measuredRequest("outline", () => anthropic.messages.create({
     model: route.model,
     /**
@@ -747,7 +751,7 @@ export async function generateOutline(
       : brief.research?.status === "ready"
         ? `${RESEARCH_OUTLINE_SYSTEM}\n${dataRule("business_profile")}\n${dataRule("website_page")}`
         : OUTLINE_SYSTEM,
-    output_config: { format: { type: "json_schema", schema: brief.guarded ? GUARDED_OUTLINE_SCHEMA : OUTLINE_SCHEMA } },
+    output_config: { ...(route.effort ? { effort: route.effort } : {}), format: { type: "json_schema", schema: brief.guarded ? GUARDED_OUTLINE_SCHEMA : OUTLINE_SCHEMA } },
     messages: [{ role: "user", content: briefContext(brief) }],
   }, { maxRetries: 0 }), measure, route.model);
 

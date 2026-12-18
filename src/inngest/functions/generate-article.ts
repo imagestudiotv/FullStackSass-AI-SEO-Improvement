@@ -316,7 +316,7 @@ export const generateArticle = inngest.createFunction(
       // "Lower-cost articles" (lib/articles/lower-cost.ts) and the article's length (lib/articles/article-length.ts), the same way.
       const lowerCost = await lowerCostOn(article.websiteId);
       const free = entitlement.free === true;
-      const length = articleLength({ free, chosen: site.targetWordCount });
+      const length = articleLength({ free, chosen: site.targetWordCount, lowerCost });
       let sheet: BusinessSheet = EMPTY_SHEET;
       let siteFacts: BriefFact[] = [];
       if (qualityV2 || guarded) {
@@ -722,7 +722,7 @@ export const generateArticle = inngest.createFunction(
     // What the draft and the finished article are compared with; null off the switch (lib/articles/guarded-run.ts).
     const basis = assessmentBasis(writingBrief, { carriedUrls: carried.map((link) => link.url), excludedSellers: research?.excludedSellers ?? found.excluded, own: brief.ownWords });
     const writerModels = {
-      outline: articleTask("outline", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
+      outline: articleTask("outline", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2, lowerCost: brief.brief.lowerCost }).model,
       body: articleTask("body", writingBrief.research?.status === "ready", { qualityV2: brief.qualityV2 }).model,
     };
 
@@ -845,7 +845,7 @@ export const generateArticle = inngest.createFunction(
       ? { ...firstDraft, bodyHtml: formatFix.bodyHtml, wordCount: formatFix.wordCount, modelExperiment: firstDraft.modelExperiment || formatFix.modelExperiment }
       : firstDraft;
     /*
-      Word limits (Free: lib/articles/article-length.ts): at most ONE
+      Word limits (Free, and paid on "Lower-cost articles": lib/articles/article-length.ts): at most ONE
       correction, its own memoized paid step, before the evidence checks so
       they read the final text. The text is never cut: when the correction
       cannot finish, or comes no closer, the draft stays as it is.
@@ -1063,6 +1063,7 @@ export const generateArticle = inngest.createFunction(
               bodyHtml: written.bodyHtml,
               ...(local?.place ? { place: local.place } : {}),
               ...(guarded ? { guarded, language: brief.brief.language } : {}),
+              ...(brief.brief.lowerCost ? { lowerCost: true } : {}),
             }, meter),
         );
 
@@ -1160,6 +1161,7 @@ export const generateArticle = inngest.createFunction(
               country: brief.brief.country,
               coverScene: image?.scene ?? null,
               ...(guarded ? { guarded, language: brief.brief.language } : {}),
+              ...(brief.brief.lowerCost ? { lowerCost: true } : {}),
               sections: slots.map((slot) => ({ heading: slot.heading, text: slot.text })),
             }, meter),
         );
@@ -1452,6 +1454,7 @@ export const generateArticle = inngest.createFunction(
             measure: meter,
             paid: spending.withinLimits,
             ...(basis ? { guarded, offers: basis.offers, seller: basis.seller, voice: basis.voice, excludedSellers: basis.excludedSellers, ownStatements: [...brief.brief.usps, ...brief.brief.facts] } : {}),
+            ...(brief.brief.lowerCost ? { lowerCost: true } : {}),
           },
         );
       } catch (error) {
@@ -1507,6 +1510,7 @@ export const generateArticle = inngest.createFunction(
             points: [...brief.brief.usps, ...brief.brief.facts],
             factsSheet: brief.qualityV2 || guarded,
             ...(basis ? { guarded, offers: basis.offers, seller: basis.seller, voice: basis.voice, excludedSellers: basis.excludedSellers } : {}),
+            ...(brief.brief.lowerCost ? { lowerCost: true } : {}),
           },
           {
             measure: meter,

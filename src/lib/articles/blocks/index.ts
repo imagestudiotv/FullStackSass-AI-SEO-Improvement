@@ -117,7 +117,7 @@ function ownFacts(context: BlocksContext, guard: BlocksGuard): { facts: PlanFact
 export async function planArticleBlocks(
   context: BlocksContext,
   article: { title: string; html: string; faq: boolean },
-  options: { measure?: MeasureAi; paid?: <T>(call: () => Promise<T>) => Promise<T>; plan?: typeof planVisualBlocks } & BlocksGuard = {},
+  options: { measure?: MeasureAi; paid?: <T>(call: () => Promise<T>) => Promise<T>; plan?: typeof planVisualBlocks; /** "Lower-cost articles": the plan on the cheaper model. */ lowerCost?: boolean } & BlocksGuard = {},
 ): Promise<PlannedBlocks | null> {
   const { settings } = context;
   const guarded = options.guarded ? ownFacts(context, options) : null;
@@ -135,7 +135,7 @@ export async function planArticleBlocks(
 
   const sections = sectionHeadings(article.html);
   const plan = options.plan ?? planVisualBlocks;
-  const input = { title: article.title, language: context.language, brandName: context.brandName, sections, faq: article.faq, facts, area: context.area, wants, ...(guarded ? { own: guarded.own } : {}) };
+  const input = { title: article.title, language: context.language, brandName: context.brandName, sections, faq: article.faq, facts, area: context.area, wants, ...(guarded ? { own: guarded.own } : {}), ...(options.lowerCost ? { lowerCost: true } : {}) };
   let planned: BlocksPlan | null = null;
   try {
     planned = await (options.paid ? options.paid(() => plan(input, options.measure)) : plan(input, options.measure));

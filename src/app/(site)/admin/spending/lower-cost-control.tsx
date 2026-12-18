@@ -1,10 +1,16 @@
 "use client";
 
+import Link from "next/link";
+
 import { addLowerCostWebsite, removeLowerCostWebsite, setLowerCostMode } from "@/lib/admin/lower-cost";
 import type { SwitchControl } from "@/lib/admin/website-switch";
 import type { LowerCostEstimate } from "@/lib/articles/article-budget";
+import { FREE_WORDS, PAID_RANGE_SHARE } from "@/lib/articles/article-length";
 import { usdText } from "@/lib/spending/usd";
-import { LOWER_COST_PICTURES } from "@/lib/articles/lower-cost-rules";
+import { EDITS_FALLBACK_SHARE, LENGTH_CORRECTION_SHARE, LOWER_COST_PICTURES } from "@/lib/articles/lower-cost-rules";
+
+const words = (value: number) => value.toLocaleString("en-US");
+const percent = (share: number) => `${Math.round(share * 100)}%`;
 
 import { WebsiteSwitchControl, type WebsiteSwitchTexts } from "../_ui/website-switch-control";
 
@@ -30,7 +36,22 @@ export function LowerCostControl({ initial, estimate }: { initial: SwitchControl
         <div>
           <h3 className="font-medium">What it does for new articles</h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-5 text-muted-foreground">
-            <li>Research, choosing sources and the quality checks use Claude Sonnet 5.5. The outline, the writing and every correction stay on Claude Opus 5.5.</li>
+            <li>
+              Research, choosing sources, the outline, the quality checks and the short texts (picture descriptions, banner words, the graphic) use Claude Sonnet 5.5. The
+              article text itself stays on Claude Opus 5.5.
+            </li>
+            <li>
+              After the evidence check, Sonnet 5.5 sends only the changes that fix its findings, and RepGet applies them. When a change cannot be applied, or the article
+              would lose a heading, link, table or picture, the whole article is corrected on Opus 5.5 as before.{" "}
+              <Link href="/admin/content-performance#recorded-usage" className="underline underline-offset-2">
+                Content performance
+              </Link>{" "}
+              shows how often: prompt versions ending in &quot;edits1&quot; and &quot;fallback1&quot;.
+            </li>
+            <li>
+              The writer is held firmly to the word limit: {words(FREE_WORDS.min)}-{words(FREE_WORDS.max)} words on Free, and on a paid plan the website&apos;s own length,{" "}
+              {percent(PAID_RANGE_SHARE)} either side. The length correction, on Opus 5.5, runs only for an article still outside it.
+            </li>
             <li>Pictures are made in medium quality.</li>
             <li>
               At most {LOWER_COST_PICTURES.paid} pictures on a paid plan and {LOWER_COST_PICTURES.free} on Free, the cover included. A website that asks for fewer keeps fewer.
@@ -73,7 +94,9 @@ export function LowerCostControl({ initial, estimate }: { initial: SwitchControl
             </tbody>
           </table>
           <p className="mt-2 text-xs text-muted-foreground">
-            Reckoned from the usual size of each step at list prices, with one correction, and on Free one more for the length. The average above is what articles really cost.
+            Reckoned from the usual size of each step at list prices, with one evidence correction. As now, a Free article also has one length correction. On lower cost,{" "}
+            {percent(EDITS_FALLBACK_SHARE)} of corrections are taken to be made again in full and {percent(LENGTH_CORRECTION_SHARE)} of articles to need the length correction:
+            guesses until real articles are recorded. The average above is what articles really cost.
           </p>
         </div>
       </div>

@@ -128,8 +128,8 @@ export function subjectInstruction(brief: Pick<ArticleBrief, "targetKeyword" | "
   ].filter(Boolean).join("\n");
 }
 
-export function lengthInstruction(brief: Pick<ArticleBrief, "targetWordCount" | "wordRange">): string {
-  if (brief.wordRange) return rangeInstruction(brief.wordRange);
+export function lengthInstruction(brief: Pick<ArticleBrief, "targetWordCount" | "wordRange" | "lowerCost">): string {
+  if (brief.wordRange) return rangeInstruction(brief.wordRange, { firm: brief.lowerCost === true });
   return brief.targetWordCount
     ? `Length: aim for about ${brief.targetWordCount} words. Reach it with useful detail from the brief and its evidence, never with repetition or general filler.`
     : "Length: as long as a complete, specific answer needs, and no longer. A narrow or local question may be 600-900 words; a broad one with enough supported material may reach 1,500 or more. Never pad to a length.";

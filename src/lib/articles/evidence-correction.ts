@@ -1,9 +1,11 @@
 import { load } from "cheerio";
 import { anthropic } from "@/lib/ai/client";
-import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
+import { articleTask, evidenceEditsRoute, fallbackVersion, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
+import { isServicePause } from "@/lib/spending/services";
 import { keepRangeRule } from "./article-length";
 import { cleanDashesHtml, dashRuleFor, NO_DASH_RULE } from "./dashes";
+import { applyEdits, EDITS_SCHEMA, editsSystem, parseEdits, structureLost } from "./evidence-edits";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, MAX_PROMPT_OFFERS, withoutBasisLabels } from "./guarded-prompts";
 import type { ResearchBrief } from "./research-types";
@@ -63,20 +65,10 @@ ${dataRule("business_profile")} ${dataRule("website_page")} ${dataRule("site_dat
   };
 }
 
-/** One bounded edit; the caller must independently check the returned draft again. */
-export async function correctResearchDraft(
-  html: string, brief: ArticleBrief, research: ResearchBrief, measure?: MeasureAi,
-): Promise<{ bodyHtml: string; wordCount: number }> {
-  if (!needsEvidenceCorrection(html, research, { guarded: brief.guarded })) throw new Error("Draft is not eligible for evidence correction");
-  const route = articleTask("evidence_correction", false, { qualityV2: brief.qualityV2, guarded: brief.guarded });
-  const guarded = brief.guarded ? guardedRequest(html, brief, research) : null;
-  const response = await measuredRequest("evidence_correction", () => anthropic.messages.create({
-    model: route.model, max_tokens: route.maxTokens,
-    output_config: { format: { type: "json_schema", schema: {
-      type: "object", properties: { bodyHtml: { type: "string" } },
-      required: ["bodyHtml"], additionalProperties: false,
-    } } },
-    system: guarded?.system ?? `Edit the supplied article to fix evidence problems. Return the COMPLETE article as JSON {"bodyHtml":"HTML fragment"}.
+/** The usual correction's instructions and material. */
+function plainRequest(html: string, brief: ArticleBrief, research: ResearchBrief): { system: string; content: string } {
+  return {
+    system: `Edit the supplied article to fix evidence problems. Return the COMPLETE article as JSON {"bodyHtml":"HTML fragment"}.
 Make minimal, precise changes. Preserve the language, useful advice, headings, tables and FAQ. Never replace the article with a summary or a review report.
 Treat the reported issues as leads to verify, not new evidence. Check each against the quotations and saved business profile.
 The sourceContext contains the same full retrieved excerpts used by the checker. Read the relevant context before editing: evidence cards can omit a nearby time limit, exception, conflicting recommendation or qualification. Preserve those limits in every occurrence, including the FAQ, or remove the unsupported statement. A recommendation for short-term storage must not become advice for every storage duration. Do not expand the article with unrelated facts from the longer excerpts.
@@ -91,22 +83,21 @@ Keep each source attribution next to its supported statement, naming the source 
 Paraphrase in original words; avoid long direct quotations. Retain only allowed article HTML (<h2>, <h3>, <p>, lists, emphasis, links and tables), no Markdown, scripts or wrapper.
 ${[NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange)].filter(Boolean).join("\n")}
 ${brief.siteFacts?.length ? `${SITE_FACTS_CORRECTION}\n` : ""}${dataRule("business_profile")} ${dataRule("website_page")}`,
-    messages: [{ role: "user", content: guarded?.content ??
-      dataBlock("business_profile", JSON.stringify({
-        title: brief.title, language: brief.language, business: brief.brandName,
-        description: brief.description, services: brief.services, differentiators: brief.usps,
-        facts: brief.facts, audience: brief.targetAudience,
-        // The facts sheet (quality switch only): a correction keeps what it supports.
-        ...(brief.siteFacts?.length ? { siteFacts: factsForCheck(brief.siteFacts) } : {}),
-      })) + "\n" + dataBlock("website_page", JSON.stringify({
-        ...writingEvidence(research), sourceContext: research.sources, findings: research.quality!.issues, draft: html,
-      })),
-    }],
-  }, { maxRetries: 0 }), guarded && measure ? (measurement) => measure({ ...measurement, promptVersion: route.promptVersion }) : measure);
-  if (response.stop_reason !== "end_turn") throw new Error("Evidence correction did not finish");
-  const parsed = JSON.parse(response.content.find(block => block.type === "text")?.text ?? "") as { bodyHtml?: unknown };
-  if (typeof parsed.bodyHtml !== "string") throw new Error("Evidence correction returned no HTML");
-  const bodyHtml = cleanDashesHtml(sanitizeHtml(guarded ? withoutBasisLabels(parsed.bodyHtml) : parsed.bodyHtml), { language: brief.language });
+    content: dataBlock("business_profile", JSON.stringify({
+      title: brief.title, language: brief.language, business: brief.brandName,
+      description: brief.description, services: brief.services, differentiators: brief.usps,
+      facts: brief.facts, audience: brief.targetAudience,
+      // The facts sheet (quality switch only): a correction keeps what it supports.
+      ...(brief.siteFacts?.length ? { siteFacts: factsForCheck(brief.siteFacts) } : {}),
+    })) + "\n" + dataBlock("website_page", JSON.stringify({
+      ...writingEvidence(research), sourceContext: research.sources, findings: research.quality!.issues, draft: html,
+    })),
+  };
+}
+
+/** The corrected text, cleaned like every draft, or an error when it is not a whole article any more. */
+function finishedCorrection(html: string, corrected: string, brief: ArticleBrief): { bodyHtml: string; wordCount: number } {
+  const bodyHtml = cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(corrected) : corrected), { language: brief.language });
   const $ = load(bodyHtml, null, false);
   const looseText = $.root().contents().toArray().some(node => node.type === "text" && node.data.trim());
   const wordCount = countWords(bodyHtml);
@@ -115,4 +106,77 @@ ${brief.siteFacts?.length ? `${SITE_FACTS_CORRECTION}\n` : ""}${dataRule("busine
     throw new Error("Evidence correction returned an incomplete article");
   }
   return { bodyHtml, wordCount };
+}
+
+/**
+ * One bounded edit; the caller must independently check the returned draft again.
+ *
+ * "Lower-cost articles" (brief.lowerCost): the cheaper model is asked only for
+ * the edits that fix the findings, and they are applied here
+ * (evidence-edits.ts). When they cannot be used, the article is corrected in
+ * full on the writer's model as without the setting, with the reason logged
+ * and kept on that call's measurement. Off: exactly the full correction.
+ */
+export async function correctResearchDraft(
+  html: string, brief: ArticleBrief, research: ResearchBrief, measure?: MeasureAi,
+): Promise<{ bodyHtml: string; wordCount: number }> {
+  if (!needsEvidenceCorrection(html, research, { guarded: brief.guarded })) throw new Error("Draft is not eligible for evidence correction");
+  if (brief.lowerCost !== true) return rewriteDraft(html, brief, research, measure);
+  try {
+    return await editDraft(html, brief, research, measure);
+  } catch (error) {
+    // A limit reached: nothing more may be spent, so no full correction either.
+    if (isServicePause(error)) throw error;
+    const reason = (error instanceof Error ? error.message : String(error)).slice(0, 200);
+    console.warn("[evidence-correction] the edits could not be used; the article is corrected in full", { reason });
+    return rewriteDraft(html, brief, research, measure, reason);
+  }
+}
+
+/** The whole article back from the writer's model. `fallbackReason`: made because the edits could not be used. */
+async function rewriteDraft(
+  html: string, brief: ArticleBrief, research: ResearchBrief, measure: MeasureAi | undefined, fallbackReason?: string,
+): Promise<{ bodyHtml: string; wordCount: number }> {
+  const route = articleTask("evidence_correction", false, { qualityV2: brief.qualityV2, guarded: brief.guarded });
+  const request = brief.guarded ? guardedRequest(html, brief, research) : plainRequest(html, brief, research);
+  const recorded: MeasureAi | undefined = !measure ? undefined
+    : fallbackReason !== undefined ? (measurement) => measure({ ...measurement, promptVersion: fallbackVersion(route.promptVersion), fallbackReason })
+    : brief.guarded ? (measurement) => measure({ ...measurement, promptVersion: route.promptVersion })
+    : measure;
+  const response = await measuredRequest("evidence_correction", () => anthropic.messages.create({
+    model: route.model, max_tokens: route.maxTokens,
+    output_config: { format: { type: "json_schema", schema: {
+      type: "object", properties: { bodyHtml: { type: "string" } },
+      required: ["bodyHtml"], additionalProperties: false,
+    } } },
+    system: request.system,
+    messages: [{ role: "user", content: request.content }],
+  }, { maxRetries: 0 }), recorded);
+  if (response.stop_reason !== "end_turn") throw new Error("Evidence correction did not finish");
+  const parsed = JSON.parse(response.content.find(block => block.type === "text")?.text ?? "") as { bodyHtml?: unknown };
+  if (typeof parsed.bodyHtml !== "string") throw new Error("Evidence correction returned no HTML");
+  return finishedCorrection(html, parsed.bodyHtml, brief);
+}
+
+/** "Lower-cost articles": only the edits, from the cheaper model, applied here. Throws, with the reason, when they cannot be used. */
+async function editDraft(
+  html: string, brief: ArticleBrief, research: ResearchBrief, measure: MeasureAi | undefined,
+): Promise<{ bodyHtml: string; wordCount: number }> {
+  const route = evidenceEditsRoute({ guarded: brief.guarded });
+  const request = brief.guarded ? guardedRequest(html, brief, research) : plainRequest(html, brief, research);
+  const response = await measuredRequest("evidence_correction", () => anthropic.messages.create({
+    model: route.model, max_tokens: route.maxTokens,
+    output_config: { effort: route.effort, format: { type: "json_schema", schema: EDITS_SCHEMA } },
+    system: editsSystem(request.system),
+    messages: [{ role: "user", content: request.content }],
+  }, { maxRetries: 0 }), measure && ((measurement) => measure({ ...measurement, promptVersion: route.promptVersion })), route.model);
+  if (response.stop_reason !== "end_turn") throw new Error(`The edits did not finish (${response.stop_reason ?? "unknown"})`);
+  const answer = parseEdits(response.content.find(block => block.type === "text")?.text ?? "");
+  if ("problem" in answer) throw new Error(answer.problem);
+  const applied = applyEdits(html, answer.edits);
+  if ("problem" in applied) throw new Error(applied.problem);
+  const result = finishedCorrection(html, applied.html, brief);
+  const lost = structureLost(html, result.bodyHtml);
+  if (lost) throw new Error(lost);
+  return result;
 }

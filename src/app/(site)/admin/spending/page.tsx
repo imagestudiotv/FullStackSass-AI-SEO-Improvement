@@ -75,7 +75,7 @@ export default async function AdminSpendingPage() {
         </div>
       </AdminSection>
 
-      <AdminSection id="lower-cost-articles" title="Lower-cost articles" description="Cheaper pictures, research and checks for new articles. Choose which websites use it.">
+      <AdminSection id="lower-cost-articles" title="Lower-cost articles" description="Cheaper pictures, research, outlines, checks and corrections for new articles, with firm word limits. The article text stays on Opus. Choose which websites use it.">
         <LowerCostControl initial={lowerCost} estimate={estimate} />
       </AdminSection>
     </AdminPage>

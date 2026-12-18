@@ -44,6 +44,8 @@ export type BlocksPlanInput = {
   wants: { graphic: boolean; map: boolean; contact: boolean };
   /** Guarded articles only: what the texts are checked against. Absent: the request and the checks as they were. */
   own?: OwnWords;
+  /** "Lower-cost articles": the cheaper model (lib/ai/article-tasks.ts LOWER_COST_TASKS). Absent: as before. */
+  lowerCost?: boolean;
 };
 
 export type BlocksPlan = {
@@ -221,7 +223,7 @@ export async function planVisualBlocks(input: BlocksPlanInput, measure?: Measure
   if (!isAiConfigured()) return null;
   if (!input.wants.graphic && !input.wants.map && !input.wants.contact) return null;
   const { own } = input;
-  const task = articleTask("visual_blocks", false, { guarded: Boolean(own) });
+  const task = articleTask("visual_blocks", false, { guarded: Boolean(own), lowerCost: input.lowerCost });
   try {
     const response = await measuredRequest(
       "visual_blocks",
