@@ -1,5 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { isServicePause } from "@/lib/spending/services";
+import { batchRoute } from "./batch";
+import { BATCH_PRICE_FACTOR } from "./batch-rules";
 import { MODELS } from "./client";
 import { QUICK_EFFORT, THINKING_ROOM } from "./thinking";
 
@@ -19,6 +21,10 @@ export type AiMeasurement = {
   usageKnown?: boolean;
   /** A full evidence correction made because its edits could not be used ("Lower-cost articles"): why. Kept in usage_events.metadata. */
   fallbackReason?: string;
+  /** Answered through Claude's Message Batches API ("Half-price daily articles", lib/ai/batch.ts): billed at BATCH_PRICE_FACTOR. */
+  batch?: boolean;
+  /** That batch, so one answer is recorded once. */
+  batchId?: string;
 };
 export type MeasureAi = (measurement: AiMeasurement) => Promise<void>;
 
@@ -53,6 +59,17 @@ export const LOWER_COST_MODEL = "claude-sonnet-5-5";
 export const LOWER_COST_TASKS: ReadonlySet<ArticleTask> = new Set([
   "research_plan", "source_selection", "research", "evidence_check", "format_classify", "format_check",
   "outline", "image_scene", "body_scenes", "banner_text", "visual_blocks",
+]);
+
+/**
+ * "Half-price daily articles" (lib/ai/batch.ts): in an article RepGet starts
+ * by itself, after the website's first, these calls go through Claude's
+ * Message Batches API at half price. The rest - the short labelling steps,
+ * the format and its correction, the pictures' descriptions, the banners -
+ * are made normally: little to save, and each batch can add hours.
+ */
+export const BATCH_TASKS: ReadonlySet<ArticleTask> = new Set([
+  "research_plan", "source_selection", "research", "outline", "body", "evidence_check", "evidence_correction", "length_correction",
 ]);
 
 /**
@@ -142,9 +159,12 @@ export async function measureResponse(
   response: Anthropic.Message,
   startedAt: number,
   measure?: MeasureAi,
+  /** An answer from a batch: { batch: true, batchId }. */
+  more: Pick<AiMeasurement, "batch" | "batchId"> = {},
 ) {
   const usage = response.usage;
   await measure?.({
+    ...more,
     task, model: response.model, promptVersion: articleTask(task).promptVersion,
     durationMs: Date.now() - startedAt,
     inputTokens: usage.input_tokens,
@@ -168,21 +188,30 @@ export function estimatedAiCost(
   const promptTokens = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
   const price = known.longPrompt && promptTokens > known.longPrompt.overTokens ? known.longPrompt : known;
   const writes5m = Math.max(0, usage.cacheWriteTokens - usage.cacheWrite1hTokens);
-  return (
+  // A batched call is billed at a share of every token's price, the cache's included.
+  return (usage.batch ? BATCH_PRICE_FACTOR : 1) * (
     (usage.inputTokens + writes5m * 1.25 + usage.cacheWrite1hTokens * 2) * price.inputPer1k +
     usage.cacheReadTokens * (price.cacheReadPer1k ?? price.inputPer1k * 0.1) +
     usage.outputTokens * price.outputPer1k
   ) / 1000;
 }
 
-/** SDK retries are disabled at call sites; the durable job owns visible retries. */
+/**
+ * SDK retries are disabled at call sites; the durable job owns visible retries.
+ *
+ * Inside a step of a batched run (lib/ai/batch.ts), a BATCH_TASKS call goes
+ * through its batch: the answer is recorded once, when it arrives, from its
+ * own usage at the batch price; one made normally after all is recorded as
+ * any other. Everywhere else `call` runs as it is.
+ */
 export async function measuredRequest(
   task: ArticleTask, call: () => Promise<Anthropic.Message>, measure?: MeasureAi,
   requestedModel = articleTask(task).model,
 ): Promise<Anthropic.Message> {
+  const batch = BATCH_TASKS.has(task) ? batchRoute() : null;
   const startedAt = Date.now();
   let response: Anthropic.Message;
-  try { response = await call(); }
+  try { response = batch ? await batch.request(call) : await call(); }
   catch (error) {
     // Refused by a limit (lib/spending): nothing was sent, so there is no cost to call unknown.
     if (isServicePause(error)) throw error;
@@ -193,6 +222,10 @@ export async function measuredRequest(
       outcome: "request_failed_usage_unknown", usageKnown: false,
     });
     throw error;
+  }
+  if (batch?.used) {
+    if (!(await batch.recorded())) await measureResponse(task, response, batch.used.submittedAt, measure, { batch: true, batchId: batch.used.id });
+    return response;
   }
   await measureResponse(task, response, startedAt, measure);
   return response;
