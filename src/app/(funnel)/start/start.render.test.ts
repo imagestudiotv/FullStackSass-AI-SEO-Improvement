@@ -33,8 +33,8 @@ import { startContent, startMetadata, StartPage } from "./start-page";
 
 /** The catalogue's rows (scripts/plan-catalog.mjs), as listPlans returns them on sale. */
 const PLANS = catalogRows().map(
-  (row, index) =>
-    ({ id: `${row.tier}_${row.interval}`, currency: "eur", sortOrder: index, isActive: true, ...row }) as unknown as PlanRow,
+  (row) =>
+    ({ id: `${row.tier}_${row.interval}`, currency: "eur", isActive: true, ...row }) as unknown as PlanRow,
 );
 
 const ALL: StartAnswers = { hasWebsite: "yes", goal: "google", writer: "me", reach: "local", domain: "https://www.example.com/shop" };

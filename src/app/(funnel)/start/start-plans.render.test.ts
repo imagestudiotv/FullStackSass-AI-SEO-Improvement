@@ -37,8 +37,8 @@ import { startPlans } from "./start-plans";
 
 /** The catalogue's rows (scripts/plan-catalog.mjs), as listPlans returns them on sale. */
 const PLANS = catalogRows().map(
-  (row, index) =>
-    ({ id: `${row.tier}_${row.interval}`, currency: "eur", sortOrder: index, isActive: true, ...row }) as unknown as PlanRow,
+  (row) =>
+    ({ id: `${row.tier}_${row.interval}`, currency: "eur", isActive: true, ...row }) as unknown as PlanRow,
 );
 const ANSWERS: StartAnswers = { hasWebsite: "yes", goal: "content", writer: "nobody", reach: "country", domain: "example.com" };
 
