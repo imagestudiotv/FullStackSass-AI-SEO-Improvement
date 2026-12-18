@@ -57,8 +57,9 @@ import { isWebsiteConnected } from "@/lib/publishing/website-connection";
 import { siteUrl } from "@/lib/site-url";
 
 import { MADE_WITH_SLUG, RECOMMENDED_HEADING_ID } from "./category";
-import { articleAsPost, postLocale } from "./convert";
+import { articleAsPost, postLocale, SHORT_ANSWER_MAX } from "./convert";
 import { ownHost } from "./own-website";
+import { refreshOwnArticlePost } from "./post";
 
 const BODY = [
   '<aside data-repget-block="banner-header" style="padding:8px"><p>Try RepGet</p></aside>',
@@ -138,8 +139,9 @@ describe("the category", () => {
 describe("the article as a blog post", () => {
   const made = articleAsPost(BODY);
 
-  it("leaves out what the blog draws itself and RepGet's banners", () => {
-    expect(made.bodyHtml).not.toMatch(/banner-header|Contents|data-repget-block="contact"|Contact RepGet|powered by|article-tldr|article-sources/);
+  it("leaves out what the blog draws itself, and moves the intro and TL;DR to their boxes", () => {
+    expect(made.bodyHtml).not.toMatch(/Contents|data-repget-block="contact"|Contact RepGet|powered by|article-tldr|article-sources|An introduction with words/);
+    expect(made.shortAnswer).toBe("An introduction with words.");
     expect(made.tldr).toEqual(["First point", "Second point"]);
     expect(made.sources).toEqual([{ label: "A page, Docs", url: "https://docs.example/page" }]);
   });
@@ -151,6 +153,35 @@ describe("the article as a blog post", () => {
     const toc = tableOfContents(made.bodyHtml);
     expect(toc.map((entry) => entry.id)).toEqual(["choose-a-topic", "measure", "faq"]);
     for (const entry of toc) expect(withHeadingIds(made.bodyHtml)).toContain(`id="${entry.id}"`);
+  });
+
+  it("keeps the header and footer banners as the customer's article has them (client, 18 Dec 2026)", () => {
+    expect(made.bodyHtml).toMatch(/<aside data-repget-block="banner-header" style="padding:8px"[^>]*><p>Try RepGet<\/p><\/aside>/);
+    const footer = articleAsPost(`<p>Intro.</p><h2>A</h2><p>b</p><aside data-repget-block="banner-footer" aria-label="From RepGet" style="padding:16px"><a href="https://www.repget.com/" style="color:#ffffff">Start</a></aside>`);
+    expect(footer.bodyHtml).toContain('data-repget-block="banner-footer"');
+    expect(footer.bodyHtml).toMatch(/<a href="https:\/\/www\.repget\.com\/" style="color:#ffffff"/);
+  });
+
+  it("takes a TL;DR the writer did not mark, by its heading", () => {
+    const made = articleAsPost("<p>Intro.</p><h2>En bref</h2><ul><li>Un point</li></ul><h2>A</h2><p>b</p>");
+    expect(made.tldr).toEqual(["Un point"]);
+    expect(made.bodyHtml).not.toContain("En bref");
+  });
+
+  it("fills the short answer from the intro's paragraphs within its limit, and leaves the rest in the text, never in both", () => {
+    const linked = articleAsPost('<p>First words.</p><p>See <a href="https://partner.example/">a partner</a>.</p><h2>A</h2><p>b</p>');
+    expect(linked.shortAnswer).toBe("First words.");
+    expect(linked.bodyHtml).not.toContain("First words.");
+    expect(linked.bodyHtml).toContain("partner.example");
+
+    const long = "word ".repeat(150).trim();
+    const over = articleAsPost(`<p>${long}</p><p>${long}</p><h2>A</h2><p>b</p>`);
+    expect(over.shortAnswer).toBe(long);
+    expect(over.shortAnswer.length).toBeLessThanOrEqual(SHORT_ANSWER_MAX);
+    expect(over.bodyHtml.split(long)).toHaveLength(2);
+
+    const none = articleAsPost("<h2>A</h2><p>b</p>");
+    expect([none.shortAnswer, none.bodyHtml.includes("<p>b</p>")]).toEqual(["", true]);
   });
 
   it("keeps a TL;DR the post's field cannot hold in the text", () => {
@@ -179,7 +210,7 @@ describe("posting", () => {
     const page = await ownArticlesPage();
     expect(page.state === "ready" && page.website.workspace).toBe("Image Studio");
     expect(page.state === "ready" && page.waiting.map((row) => [row.id, row.held])).toEqual([[id, null]]);
-    expect((await previewOwnArticle(id))?.post).toMatchObject({ title: "How to choose a topic", tldr: ["First point", "Second point"], featuredImage: { alt: "Cover" } });
+    expect((await previewOwnArticle(id))?.post).toMatchObject({ title: "How to choose a topic", shortAnswer: "An introduction with words.", tldr: ["First point", "Second point"], featuredImage: { alt: "Cover" } });
     expect(await posts()).toEqual([]);
   });
 
@@ -195,6 +226,9 @@ describe("posting", () => {
     expect(post).toMatchObject({ title: "How to choose a topic", category: "Made with RepGet", status: "published", locale: "en", description: "A short guide.", primaryKeyword: "choose a topic", author: "Dumitru Culiuc", createdBy: "ops@repget.test", featuredImageAlt: "Cover" });
     expect(post.featuredImageUrl).toContain("/blog/posts/en/copy-");
     expect(post.bodyHtml).toContain("partner.example/guide");
+    expect(post.bodyHtml).toContain('data-repget-block="banner-header"');
+    expect(post).toMatchObject({ shortAnswer: "An introduction with words.", tldr: ["First point", "Second point"] });
+    expect(post.bodyHtml).not.toContain("An introduction with words.");
     expect(post.bodyHtml).toContain("/blog/posts/en/copy-");
     expect(post.bodyHtml).not.toContain("site/article/graphic.png");
 
@@ -218,6 +252,29 @@ describe("posting", () => {
     await test.db.update(blogPosts).set({ title: "Edited by hand" });
     await approveOwnArticle(id);
     expect((await posts()).map((post) => post.title)).toEqual(["Edited by hand"]);
+  });
+
+  it("rebuilds a post made before by hand: a dry run writes nothing, then only the article's parts change, once", async () => {
+    const id = await article();
+    await approveOwnArticle(id);
+    const [made] = await posts();
+    // As the post was made before 18 Dec 2026: no banners, no short answer.
+    const old = made.bodyHtml.replace(/<aside[\s\S]*?<\/aside>/, "");
+    await test.db.update(blogPosts).set({ title: "Edited by hand", bodyHtml: old, shortAnswer: null });
+    const copies = storage.stored;
+
+    const dry = await refreshOwnArticlePost(id, "ops@repget.test", { dry: true });
+    expect(dry).toMatchObject({ dry: true, changed: ["bodyHtml", "shortAnswer"], picturesToCopy: 0, postId: made.id });
+    expect((await posts())[0]).toMatchObject({ bodyHtml: old, shortAnswer: null });
+
+    const done = await refreshOwnArticlePost(id, "ops@repget.test");
+    expect(done.changed).toEqual(["bodyHtml", "shortAnswer"]);
+    const [post] = await posts();
+    expect(post).toMatchObject({ title: "Edited by hand", bodyHtml: made.bodyHtml, shortAnswer: "An introduction with words.", updatedBy: "ops@repget.test" });
+    expect(storage.stored).toBe(copies);
+    expect((await refreshOwnArticlePost(id, "ops@repget.test")).changed).toEqual([]);
+    expect((await test.db.select().from(adminAuditLog)).map((entry) => entry.action)).toEqual(["blog.own_article_posted", "blog.post_saved"]);
+    await expect(refreshOwnArticlePost(await article({ title: "Never posted" }), "ops@repget.test")).rejects.toThrow(/no blog post/);
   });
 
   it("gives a taken address a number, and says when the cover could not be copied", async () => {

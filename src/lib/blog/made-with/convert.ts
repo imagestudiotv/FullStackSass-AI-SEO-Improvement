@@ -2,8 +2,7 @@ import "server-only";
 
 import * as cheerio from "cheerio";
 
-import { BLOCK_IDS } from "@/lib/articles/article-blocks";
-import { BANNER_SELECTOR } from "@/lib/articles/blocks/banner-html";
+import { BLOCK_IDS, isTldrHeading } from "@/lib/articles/article-blocks";
 import { isCreditLine } from "@/lib/articles/delivery";
 import { sanitizeHtml } from "@/lib/articles/sanitize";
 import { applyTableOfContents } from "@/lib/articles/toc";
@@ -14,25 +13,36 @@ import { TLDR_LIMITS, tldrPoints } from "@/lib/blog/tldr";
 import type { Locale } from "@/lib/i18n/config";
 
 /**
- * An article RepGet wrote for its own website, as a blog post. The blog's page
- * (components/blog-article.tsx) draws some things itself, so the article's own
- * are taken out or moved to the post's fields:
+ * An article RepGet wrote for its own website, as a blog post: the article as
+ * the customer gets it (client, 18 Dec 2026: "missing Short answer, TL;DR,
+ * and both header and banners"). The blog's page (components/blog-article.tsx)
+ * draws some things itself, so the article's own are taken out or moved to the
+ * post's fields:
  *
  *  - the contents list: the page draws one; the headings keep their ids, so
  *    links to a section still work;
- *  - the header and footer banners: they would advertise RepGet to its own
- *    readers;
  *  - the contact card and the "Powered by RepGet" line: the page has a
  *    contact box of its own;
- *  - the TL;DR and the Sources list: the post's fields, shown in the page's
- *    boxes. A TL;DR the field cannot hold whole stays in the text.
+ *  - the introduction: the post's short answer, the page's first box, as a
+ *    normal post's short answer comes before its body. Plain text, so only
+ *    its leading paragraphs without a link that fit the field
+ *    (SHORT_ANSWER_MAX) move; the rest stays in the text, never in both;
+ *  - the TL;DR (marked, or a heading isTldrHeading knows) and the Sources
+ *    list: the post's fields, shown in the page's boxes. A TL;DR the field
+ *    cannot hold whole stays in the text.
  *
- * Everything else - pictures, the graphic, the map, tables, the FAQ, the
- * Recommended list, every link - stays as the customer's reader would see it.
+ * Everything else - the header and footer banners (until 18 Dec 2026 taken
+ * out, as an advert for RepGet to its own readers; kept on the client's
+ * decision, drawn by their own inline styles, which the blog's sanitiser
+ * keeps), pictures, the graphic, the map, tables, the FAQ, the Recommended
+ * list, every link - stays as the customer's reader would see it.
  *
  * Pure: nothing is stored and no picture is copied (post.ts does that).
  */
-export type OwnArticlePost = { bodyHtml: string; tldr: string[]; sources: BlogSource[] };
+export type OwnArticlePost = { bodyHtml: string; shortAnswer: string; tldr: string[]; sources: BlogSource[] };
+
+/** The blog's limit for a short answer (lib/blog/post-fields.ts, the editor's counter). */
+export const SHORT_ANSWER_MAX = 1000;
 
 const clean = (text: string) => text.replace(/\s+/g, " ").trim();
 
@@ -40,13 +50,13 @@ export function articleAsPost(html: string): OwnArticlePost {
   const siteHosts = blogSiteHosts();
   const $ = cheerio.load(applyTableOfContents(html, { enabled: false, siteHosts }), null, false);
 
-  $(BANNER_SELECTOR).remove();
   $('[data-repget-block="contact"]').remove();
   $(`#${BLOCK_IDS.contactCard}`).remove();
   for (const line of $("p").toArray()) if (isCreditLine($(line).text())) $(line).remove();
 
   let tldr: string[] = [];
-  const tldrHeading = $(`h2#${BLOCK_IDS.tldr}`).first();
+  const marked = $(`h2#${BLOCK_IDS.tldr}`).first();
+  const tldrHeading = marked.length ? marked : $("h2").filter((_, heading) => isTldrHeading($(heading).text())).first();
   const tldrList = tldrHeading.next();
   if (tldrHeading.length && tldrList.is("ul, ol") && tldrList.find("a[href]").length === 0) {
     const points = tldrPoints(tldrList.children("li").toArray().map((item) => clean($(item).text())));
@@ -56,6 +66,20 @@ export function articleAsPost(html: string): OwnArticlePost {
       tldrHeading.remove();
     }
   }
+
+  // The introduction: the paragraphs before the first heading. A banner or picture among them stays where it is.
+  const introParts: string[] = [];
+  for (const node of $.root().children().toArray()) {
+    if (node.tagName === "h2") break;
+    const element = $(node);
+    if (!element.is("p")) continue;
+    const text = clean(element.text());
+    if (!text) continue;
+    if (element.find("a[href]").length || [...introParts, text].join(" ").length > SHORT_ANSWER_MAX) break;
+    introParts.push(text);
+    element.remove();
+  }
+  const shortAnswer = introParts.join(" ");
 
   const sources: BlogSource[] = [];
   const sourcesHeading = $(`h2#${BLOCK_IDS.sources}`).first();
@@ -71,15 +95,15 @@ export function articleAsPost(html: string): OwnArticlePost {
     }
   }
 
-  return { bodyHtml: sanitizeHtml($.html().trim(), { siteHosts, followAllLinks: true }), tldr, sources };
+  return { bodyHtml: sanitizeHtml($.html().trim(), { siteHosts, followAllLinks: true }), shortAnswer, tldr, sources };
 }
 
-/** The meta description, or the article's first paragraph with words, cut at a word. */
-export function postDescription(metaDescription: string | null, bodyHtml: string): string {
+/** The meta description, or the short answer (the article's introduction), or the body's first paragraph with words, cut at a word. */
+export function postDescription(metaDescription: string | null, bodyHtml: string, shortAnswer = ""): string {
   const meta = clean(metaDescription ?? "");
   if (meta) return meta;
   const $ = cheerio.load(bodyHtml, null, false);
-  const first = clean($("p").toArray().map((p) => clean($(p).text())).find(Boolean) ?? $.root().text());
+  const first = clean(shortAnswer) || clean($("p").toArray().map((p) => clean($(p).text())).find(Boolean) ?? $.root().text());
   if (first.length <= 155) return first;
   return `${first.slice(0, 154).replace(/\s+\S*$/, "")}…`;
 }
