@@ -3,7 +3,7 @@ import type { StartGoal, StartReach, StartWriter } from "@/lib/start-funnel/stat
 
 /**
  * The words of the start funnel (/start, app/(funnel)), in every language.
- * One question on each screen. The words of the Free plan, the address
+ * One question on each screen. The words of the plans (as /pricing writes them), the address
  * field's messages and the case study's figures are not here: they come from
  * where the rest of the site keeps them (app/(funnel)/start/start-page.tsx).
  *
@@ -44,10 +44,6 @@ export type StartFunnelCopy = {
     goal: Record<StartGoal, string>;
     writer: Record<StartWriter, string>;
     reach: Record<StartReach, string>;
-    cta: string;
-    note: string;
-    /** When every Free place is taken: the button; its note is the Free plan's own. {days} */
-    ctaFull: string;
     edit: string;
   };
 };
@@ -133,9 +129,6 @@ const en: StartFunnelCopy = {
       country: "Choose topics for your country and your language.",
       world: "Start with your main market. Automatic translations of articles are available on paid plans.",
     },
-    cta: "Create my free account",
-    note: "Free plan. No card required.",
-    ctaFull: "Start the {days}-day free trial",
     edit: "Change the address",
   },
 };
@@ -221,9 +214,6 @@ const es: StartFunnelCopy = {
       country: "Elegir los temas para su país y su idioma.",
       world: "Empezar por su mercado principal. Las traducciones automáticas de artículos están disponibles en los planes de pago.",
     },
-    cta: "Crear mi cuenta gratuita",
-    note: "Plan Free. Sin tarjeta.",
-    ctaFull: "Empezar la prueba gratuita de {days} días",
     edit: "Cambiar la dirección",
   },
 };
@@ -309,9 +299,6 @@ const fr: StartFunnelCopy = {
       country: "Choisir des sujets pour votre pays et votre langue.",
       world: "Commencer par votre marché principal. La traduction automatique des articles est disponible avec les plans payants.",
     },
-    cta: "Créer mon compte gratuit",
-    note: "Plan Free. Sans carte bancaire.",
-    ctaFull: "Commencer l'essai gratuit de {days} jours",
     edit: "Modifier l'adresse",
   },
 };
@@ -397,9 +384,6 @@ const it: StartFunnelCopy = {
       country: "Scegliere gli argomenti per il suo Paese e la sua lingua.",
       world: "Iniziare dal suo mercato principale. Le traduzioni automatiche degli articoli sono disponibili nei piani a pagamento.",
     },
-    cta: "Crea il mio account gratuito",
-    note: "Piano Free. Nessuna carta richiesta.",
-    ctaFull: "Inizia la prova gratuita di {days} giorni",
     edit: "Cambia l'indirizzo",
   },
 };
@@ -485,9 +469,6 @@ const de: StartFunnelCopy = {
       country: "Themen für Ihr Land und Ihre Sprache auswählen.",
       world: "Mit Ihrem wichtigsten Markt beginnen. Automatische Übersetzungen von Artikeln gibt es in den kostenpflichtigen Plänen.",
     },
-    cta: "Mein kostenloses Konto erstellen",
-    note: "Plan Free. Keine Karte erforderlich.",
-    ctaFull: "Kostenlose Testphase von {days} Tagen starten",
     edit: "Adresse ändern",
   },
 };
@@ -573,9 +554,6 @@ const ro: StartFunnelCopy = {
       country: "Alege subiectele pentru țara și limba dumneavoastră.",
       world: "Începe cu piața dumneavoastră principală. Traducerile automate ale articolelor sunt disponibile în planurile plătite.",
     },
-    cta: "Creați contul gratuit",
-    note: "Planul Free. Fără card.",
-    ctaFull: "Începeți perioada de probă gratuită de {days} zile",
     edit: "Schimbați adresa",
   },
 };
