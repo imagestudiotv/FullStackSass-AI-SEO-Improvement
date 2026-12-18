@@ -154,9 +154,11 @@ export function stepAddress(locale: Locale, step: StartStep, search: string | UR
 
 /**
  * Sign-up, then onboarding's website step with the address filled in and the
- * plan chosen: the same hand-over as the homepage field and the Free card.
- * `plan` comes from the server (start-page.tsx): Free, or Grow's free trial
- * when every Free place is taken.
+ * plan chosen: the same hand-over as the homepage field and /pricing's
+ * buttons (lib/plans/features.ts signUpForPlan). `plan` is the card's
+ * (start-plans.ts): free (or grow, Grow's free trial, when every Free place
+ * is taken), grow, scale or grow_visibility - each a plan the onboarding plan
+ * step already opens with, the bundle as a direct purchase.
  */
 export function startSignUpHref(locale: Locale, domain: string, plan: string, search: string | URLSearchParams = ""): string {
   const website = new URLSearchParams({ domain, plan });

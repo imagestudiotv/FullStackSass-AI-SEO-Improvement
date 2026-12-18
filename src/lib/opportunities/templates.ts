@@ -232,8 +232,27 @@ export function standalonePage(spec: PreviewSpec, brand: Brand, labels: PreviewL
 const KEEP_MS = 100;
 const KEEP_TICKS = 600;
 
-/** Where on the live page a section goes, as a browser script (no customer data inside). */
-const FIND_SPOT = `
+/**
+ * Where on the live page a section goes, as a browser script (no customer data inside).
+ *
+ * The section and the "missing here" box must take the full width of the
+ * content (a website whose main area is a CSS grid put them in one narrow
+ * column, 16 Dec 2026). The spot is kept where the layout allows a full row,
+ * else the section moves out one container at a time:
+ *  - a grid: it spans every column (grid-column 1 / -1), in place;
+ *  - a multi-column box: it spans the columns (column-span: all), in place;
+ *  - a flex row that wraps: it takes a line of its own (flex 0 0 100%), in place;
+ *  - a flex row that does not wrap, or a table: no full row is possible
+ *    without squeezing the page's own boxes, so it moves out;
+ *  - floats beside it are cleared.
+ * Then it is measured: narrower than its container (a grid without columns
+ * of its own, a browser without column-span) or than 60% of the screen, it
+ * moves out too. Measuring, not trusting the CSS alone, is what makes it
+ * hold on layouts nobody listed. A plain page (block layout) passes at the
+ * first spot, as before. A page that lays itself out again later is measured
+ * again while the picture is waited for (rgpKeep). Exported for the tests.
+ */
+export const FIND_SPOT = `
 function rgpSpot(placement){
   var header=document.querySelector('header,[role=banner],.site-header,#masthead');
   var footer=document.querySelector('footer,[role=contentinfo],.site-footer,#colophon');
@@ -245,17 +264,35 @@ function rgpSpot(placement){
   if(hero&&hero.parentNode){return {parent:hero.parentNode,before:hero.nextSibling};}
   return {parent:main,before:main.firstElementChild?main.firstElementChild.nextSibling:null};
 }
+function rgpBox(n){while(n&&n.parentElement&&getComputedStyle(n).display==='contents'){n=n.parentElement;}return n||document.body;}
+function rgpFit(el,parent){
+  el.style.removeProperty('flex');
+  var look=getComputedStyle(rgpBox(parent));var d=look.display;
+  if(d.indexOf('flex')>=0&&look.flexDirection.indexOf('row')===0){if(look.flexWrap==='nowrap'){return false;}el.style.setProperty('flex','0 0 100%');}
+  return !(d.indexOf('table')>=0&&d!=='table-cell');
+}
+function rgpFills(el){
+  if(!el.parentNode){return false;}
+  var box=rgpBox(el.parentNode);var look=getComputedStyle(box);var st=getComputedStyle(el);var r=el.getBoundingClientRect();
+  var vw=document.documentElement.clientWidth||window.innerWidth;
+  var room=box.clientWidth-(parseFloat(look.paddingLeft)||0)-(parseFloat(look.paddingRight)||0)-(parseFloat(st.marginLeft)||0)-(parseFloat(st.marginRight)||0);
+  if(/px$/.test(st.maxWidth)){room=Math.min(room,parseFloat(st.maxWidth));}
+  return r.width>=room*0.92-2&&r.width>=vw*0.6&&r.left>=-4&&r.right<=vw+4;
+}
 function rgpPut(el,placement){
+  if(el.parentNode){el.parentNode.removeChild(el);}
   var spot=rgpSpot(placement);var parent=spot.parent;var before=spot.before;
-  el.style.setProperty('grid-column','1 / -1');el.style.setProperty('column-span','all');
+  var s=function(name,value){el.style.setProperty(name,value);};
+  s('grid-column','1 / -1');s('grid-row','auto');s('column-span','all');s('float','none');s('clear','both');s('box-sizing','border-box');
   for(var i=0;i<12;i++){
+    if(before&&before.parentNode!==parent){before=null;}
     parent.insertBefore(el,before);
-    if(parent===document.body||!parent.parentNode||parent.parentNode===document.documentElement){return;}
-    var look=getComputedStyle(parent);var row=look.display.indexOf('flex')>=0&&look.flexDirection.indexOf('row')===0;
-    var r=el.getBoundingClientRect();var vw=document.documentElement.clientWidth||window.innerWidth;
-    if(!row&&r.width>=vw*0.6&&r.left>=-4&&r.right<=vw+4){return;}
+    var fits=rgpFit(el,parent);
+    if(parent===document.body||!parent.parentNode||parent.parentNode===document.documentElement){break;}
+    if(fits&&rgpFills(el)){break;}
     before=parent.nextSibling;parent=parent.parentNode;
   }
+  el.rgpWide=rgpFills(el);
 }
 function rgpShow(el){
   var vh=window.innerHeight||800;var r=el.getBoundingClientRect();var tall=r.height>=vh*0.75;
@@ -267,8 +304,8 @@ function rgpShow(el){
 ${SEAL_SCRIPT}
 function rgpKeep(el,put){
   try{window.navigation.addEventListener('navigate',function(event){if(event.cancelable){event.preventDefault();}});}catch(e){}
-  rgpSeal(el);put();var n=0;
-  var timer=setInterval(function(){try{n+=1;if(!el.isConnected){put();}else{var r=el.getBoundingClientRect();if(r.bottom<40||r.top>(window.innerHeight||800)-40){rgpShow(el);}}if(n>=${KEEP_TICKS}){clearInterval(timer);}}catch(e){}},${KEEP_MS});
+  rgpSeal(el);put();var n=0;var moved=0;
+  var timer=setInterval(function(){try{n+=1;if(!el.isConnected||(el.rgpWide&&moved<5&&!rgpFills(el)&&(moved+=1))){put();}else{var r=el.getBoundingClientRect();if(r.bottom<40||r.top>(window.innerHeight||800)-40){rgpShow(el);}}if(n>=${KEEP_TICKS}){clearInterval(timer);}}catch(e){}},${KEEP_MS});
 }`;
 
 /**
@@ -279,7 +316,7 @@ function rgpKeep(el,put){
  * default blue (a test on real websites, 16 Dec 2026). Only what is plainly
  * there is used: otherwise the values the scan read stay.
  */
-const LIVE_LOOK = `
+export const LIVE_LOOK = `
 function rgpLook(){
   var out={primary:null,heading:null,font:null,headFont:null};
   function rgb(v){var m=/^rgba?[(]([0-9.]+)[, ]+([0-9.]+)[, ]+([0-9.]+)(?:[, /]+([0-9.]+))?[)]$/.exec(v||'');return m&&(m[4]===undefined||+m[4]>0.85)?[+m[1],+m[2],+m[3]]:null;}
@@ -306,7 +343,7 @@ function rgpLook(){
     out.font=best(texts)||getComputedStyle(document.body).fontFamily||null;
   }catch(e){}
   out.on=function(h){return lum([1,3,5].map(function(n){return parseInt(h.substr(n,2),16);}))>0.45?'#111827':'#ffffff';};
-  out.clear=function(h){return 1.05/(lum([1,3,5].map(function(n){return parseInt(h.substr(n,2),16);}))+0.05)>=3;};
+  out.ink=function(h){var c=[1,3,5].map(function(n){return parseInt(h.substr(n,2),16);});for(var k=0;k<40&&1.05/(lum(c)+0.05)<4.5;k++){c=c.map(function(x){return Math.floor(x*0.9);});}return hex(c);};
   return out;
 }
 function rgpDress(el){
@@ -344,9 +381,9 @@ export function markerScript(spec: PreviewSpec, label: string, colour: string): 
   const text = JSON.stringify(label);
   return `(function(){try{${FIND_SPOT}${LIVE_LOOK}
 var p=${JSON.stringify(placement)};var box=document.createElement('div');
-box.setAttribute('style','all:initial;display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:16px auto;width:calc(100% - 24px);max-width:1120px;min-height:${placement === "hero" ? 120 : 220}px;border:4px dashed ${hex};border-radius:16px;background:rgba(255,255,255,.65);font:700 clamp(17px,4.6vw,22px) system-ui,sans-serif;color:${hex};text-align:center;padding:20px;position:relative');
+box.setAttribute('style','all:initial;display:flex;align-items:center;justify-content:center;box-sizing:border-box;margin:16px auto;width:calc(100% - 24px);max-width:1120px;min-height:${placement === "hero" ? 120 : 220}px;border:4px dashed ${hex};border-radius:16px;background:#fff;font:700 clamp(17px,4.6vw,22px) system-ui,sans-serif;color:${hex};text-align:center;padding:20px;position:relative');
 box.textContent=${text};
-var look=rgpLook();var edge=look.primary||${JSON.stringify(hex)};box.style.borderColor=edge;box.style.color=look.clear(edge)?edge:(look.heading||'#111827');
+var look=rgpLook();var edge=look.primary||${JSON.stringify(hex)};box.style.borderColor=edge;box.style.color=look.ink(edge);
 if(p==='overlay'){box.style.position='fixed';box.style.width='auto';box.style.margin='0';box.style.left='24px';box.style.right='24px';box.style.top='30%';box.style.zIndex='2147483646';rgpKeep(box,function(){document.body.appendChild(box);});return;}
 rgpKeep(box,function(){rgpPut(box,p);rgpShow(box);});}catch(e){}})();`;
 }

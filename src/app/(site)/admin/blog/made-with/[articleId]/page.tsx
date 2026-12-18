@@ -25,7 +25,7 @@ export default async function OwnArticlePreviewPage({ params }: PageProps<"/admi
         description={
           preview.held
             ? "This article still waits for the team's review, so it cannot be posted yet. This is how it would look."
-            : "This is how the blog post will look. Banners, the contents list and the contact card are left out: the blog has its own."
+            : "This is how the blog post will look, banners included. The introduction becomes the Short answer; the contents list and the contact card are left out: the blog has its own."
         }
       />
       <OwnArticleActions id={preview.articleId} canPost={!preview.held} backToList />

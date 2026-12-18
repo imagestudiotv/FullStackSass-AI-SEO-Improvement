@@ -196,6 +196,31 @@ export function applyTldr(html: string, options: { enabled: boolean; language?: 
   return sanitizeHtml($.html());
 }
 
+/**
+ * The TL;DR a full rewrite dropped, put back (18 Dec 2026: the length,
+ * format and evidence corrections rewrite the whole article, and two articles
+ * lost the TL;DR the writer had added). When `before` has a TL;DR section and
+ * `after` has none, the before-section goes back right before the first H2 of
+ * `after` (after its intro), or at its end when it has no H2. Off, `after`
+ * with a TL;DR of its own, or `before` without one: `after` unchanged.
+ * Deterministic, no AI, idempotent.
+ */
+export function keepTldr(before: string, after: string, options: { enabled: boolean }): string {
+  if (!options.enabled) return after;
+  const was = cheerio.load(before, null, false);
+  const heading = findTldr(was);
+  if (!heading) return after;
+  const $ = cheerio.load(after, null, false);
+  if (findTldr($)) return after;
+  const section = sectionNodes(was, heading)
+    .map((node) => was.html(node))
+    .join("");
+  const first = $("h2").first();
+  if (first.length) first.before(section);
+  else $.root().append(section);
+  return sanitizeHtml($.html());
+}
+
 /* ------------------------------------------------------------------------ */
 /* End blocks                                                               */
 /* ------------------------------------------------------------------------ */

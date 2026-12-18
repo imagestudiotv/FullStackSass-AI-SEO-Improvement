@@ -1,5 +1,6 @@
 import { load } from "cheerio";
 import { anthropic } from "@/lib/ai/client";
+import { keepTldr } from "@/lib/articles/article-blocks";
 import { articleTask, editsRetryVersion, evidenceEditsRoute, fallbackVersion, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { isServicePause } from "@/lib/spending/services";
@@ -12,6 +13,7 @@ import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, MAX_PROMPT_OFFERS, withoutBasisLabels } from "./guarded-prompts";
 import type { ResearchBrief } from "./research-types";
 import { personPassages } from "./rewrite-keep";
+import { keepTldrRule } from "./structure-rules";
 import { hostRole } from "./source-policy";
 import { writingEvidence } from "./writing-evidence";
 import { factsForCheck } from "./business-facts";
@@ -50,7 +52,7 @@ function guardedRequest(html: string, brief: ArticleBrief, research: ResearchBri
   return {
     system: `${GUARDED_CORRECTION}
 ${guardedEditRules(brief)}
-${[own?.rule, NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange)].filter(Boolean).join("\n")}
+${[own?.rule, NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange), keepTldrRule(brief)].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")} ${dataRule("site_data")}`,
     content: dataBlock("business_profile", JSON.stringify({
       title: brief.title, searchedFor: brief.targetKeyword, intent: brief.intent, language: brief.language, business: brief.brandName,
@@ -83,7 +85,7 @@ The evidence cards are selected excerpts. Never replace an unsupported detail wi
 Keep company-wide figures company-wide. A business's style, tenure or differentiator is not proof of outcomes or of competitors' limitations. Omit unnecessary promotional claims.
 Keep each source attribution next to its supported statement, naming the source in plain text (its supplied name or publisher). Never add a link to a source or to any other website, and unwrap any source link into its plain words; keep every other link already in the draft (such as a required partner link) exactly as it is. A source discussing several apps and separately discussing a technique does not prove each app supports that technique. A video tutorial does not establish a required photo workflow.
 Paraphrase in original words; avoid long direct quotations. Retain only allowed article HTML (<h2>, <h3>, <p>, lists, emphasis, links and tables), no Markdown, scripts or wrapper.
-${[NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange)].filter(Boolean).join("\n")}
+${[NO_DASH_RULE, dashRuleFor(brief.language), keepRangeRule(brief.wordRange), keepTldrRule(brief)].filter(Boolean).join("\n")}
 ${brief.siteFacts?.length ? `${SITE_FACTS_CORRECTION}\n` : ""}${dataRule("business_profile")} ${dataRule("website_page")}`,
     content: dataBlock("business_profile", JSON.stringify({
       title: brief.title, language: brief.language, business: brief.brandName,
@@ -99,7 +101,8 @@ ${brief.siteFacts?.length ? `${SITE_FACTS_CORRECTION}\n` : ""}${dataRule("busine
 
 /** The corrected text, cleaned like every draft, or an error when it is not a whole article any more. */
 function finishedCorrection(html: string, corrected: string, brief: ArticleBrief): { bodyHtml: string; wordCount: number } {
-  const bodyHtml = cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(corrected) : corrected), { language: brief.language });
+  // A TL;DR the correction dropped goes back (article-blocks.ts keepTldr): the full correction and the lower-cost edits alike.
+  const bodyHtml = keepTldr(html, cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(corrected) : corrected), { language: brief.language }), { enabled: Boolean(brief.articleTldr) });
   const $ = load(bodyHtml, null, false);
   const looseText = $.root().contents().toArray().some(node => node.type === "text" && node.data.trim());
   const wordCount = countWords(bodyHtml);
