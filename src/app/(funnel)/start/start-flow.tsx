@@ -1,10 +1,10 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, ExternalLink, FileText, Globe, HelpCircle, Map as MapIcon, MapPin, PenLine, Search, Sparkles, UserX, Users, type LucideIcon } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, ChevronRight, Clock, ExternalLink, FileText, Globe, HelpCircle, Lock, Map as MapIcon, MapPin, PenLine, Search, Sparkles, UserX, Users, type LucideIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useRef, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 
 import { Button } from "@/components/ui/button";
 import { SITE_LANGUAGE_COOKIE, type Locale } from "@/lib/i18n/config";
@@ -32,6 +32,7 @@ import {
 import { readAnswers, saveAnswers, subscribeAnswers } from "@/lib/start-funnel/store";
 import { cn } from "@/lib/utils";
 
+import type { StartPlanCard, StartPlans } from "./start-plans";
 import { WebsiteField, type WebsiteFieldWords } from "./website-field";
 
 /** One measure of the case study, already written in the visitor's language. */
@@ -47,22 +48,12 @@ export type StartResult = {
   href: string;
 };
 
-export type StartPlan = {
-  /** The plan onboarding opens with: Free, or Grow (its free trial) when every Free place is taken. */
-  tier: string;
-  cta: string;
-  note: string;
-  includedLabel: string;
-  /** The Free card's own list (lib/plans/free-plan.ts), `**bold**` marked. */
-  features: string[];
-};
-
 const GOAL_ICONS: Record<StartGoal, LucideIcon> = { google: Search, ai: Sparkles, content: FileText, unsure: HelpCircle };
 const WRITER_ICONS: Record<StartWriter, LucideIcon> = { nobody: UserX, me: PenLine, team: Users };
 const REACH_ICONS: Record<StartReach, LucideIcon> = { local: MapPin, country: MapIcon, world: Globe };
 
 /** What the server hands over (start-page.tsx). */
-export type StartContent = { locale: Locale; copy: StartFunnelCopy; field: WebsiteFieldWords; result: StartResult; plan: StartPlan };
+export type StartContent = { locale: Locale; copy: StartFunnelCopy; field: WebsiteFieldWords; result: StartResult; plans: StartPlans };
 
 /** The server, and the browser's first pass: the answers are not read yet. */
 const notReadYet = () => null;
@@ -70,12 +61,14 @@ const notReadYet = () => null;
 /**
  * The start funnel: one question on each screen, a customer's real figures
  * between them, then what RepGet does for these answers and the free
- * sign-up (client, 2026-12-17). lib/start-funnel/state.ts holds the order,
+ * sign-up on the plans /pricing shows (client, 2026-12-17 and 2026-12-18).
+ * lib/start-funnel/state.ts holds the order,
  * the addresses and what is carried on; this draws it and moves through it.
  *
  * Moving writes the address with the browser's own history (Next keeps its
  * router in step), so nothing is loaded between two questions, and back and
- * forward work. Nothing here waits, counts down or counts people.
+ * forward work. Nothing here waits or counts down; the one count is the Free
+ * plan's places taken, on its card, as /pricing shows it.
  */
 export function StartFlow(content: StartContent) {
   const { locale } = content;
@@ -159,7 +152,7 @@ export function StartView({
   copy,
   field,
   result,
-  plan,
+  plans,
   step,
   ready,
   answers,
@@ -294,33 +287,16 @@ export function StartView({
       case "plan":
         screen = (
           <>
-            <p className="mb-2 text-sm font-semibold text-primary-strong">{copy.plan.eyebrow}</p>
-            {title(format(copy.plan.title, { domain: shownDomain(answers.domain ?? "") }))}
-            <ul className="mt-6 grid gap-3.5">
-              {answers.goal ? <Point>{copy.plan.goal[answers.goal]}</Point> : null}
-              {answers.writer ? <Point>{copy.plan.writer[answers.writer]}</Point> : null}
-              {answers.reach ? <Point>{copy.plan.reach[answers.reach]}</Point> : null}
-            </ul>
-            <Button asChild className="mt-7 h-13 w-full rounded-2xl text-base font-semibold">
-              <Link prefetch={false} href={startSignUpHref(locale, answers.domain ?? "", plan.tier, search)}>
-                {plan.cta}
-                <ArrowRight className="size-4" aria-hidden="true" />
-              </Link>
-            </Button>
-            <p className="mt-3 text-center text-sm text-muted-foreground">{plan.note}</p>
-            {plan.features.length > 0 ? (
-              <section className="mt-7 rounded-2xl border bg-card p-5">
-                <h2 className="text-sm font-bold">{plan.includedLabel}</h2>
-                <ul className="mt-3 grid gap-2.5 text-sm text-muted-foreground">
-                  {plan.features.map((feature) => (
-                    <li key={feature} className="flex items-start gap-2.5">
-                      <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
-                      <span>{bold(feature)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            ) : null}
+            <div className="mx-auto max-w-xl">
+              <p className="mb-2 text-sm font-semibold text-primary-strong">{copy.plan.eyebrow}</p>
+              {title(format(copy.plan.title, { domain: shownDomain(answers.domain ?? "") }))}
+              <ul className="mt-6 grid gap-3.5">
+                {answers.goal ? <Point>{copy.plan.goal[answers.goal]}</Point> : null}
+                {answers.writer ? <Point>{copy.plan.writer[answers.writer]}</Point> : null}
+                {answers.reach ? <Point>{copy.plan.reach[answers.reach]}</Point> : null}
+              </ul>
+            </div>
+            <PlanCards plans={plans} href={(tier) => startSignUpHref(locale, answers.domain ?? "", tier, search)} />
             <TextButton onClick={onBack}>{copy.plan.edit}</TextButton>
           </>
         );
@@ -329,8 +305,9 @@ export function StartView({
   }
 
   return (
-    <div className="mx-auto w-full max-w-xl px-5 pt-4 pb-10 sm:pt-8">
-      <div className="flex min-h-11 items-center gap-3">
+    // The plans need the room /pricing gives them; every other screen keeps one narrow column.
+    <div className={cn("mx-auto w-full px-5 pt-4 pb-10 sm:pt-8", ready && step === "plan" ? "max-w-6xl" : "max-w-xl")}>
+      <div className="mx-auto flex min-h-11 max-w-xl items-center gap-3">
         {previous ? (
           <button
             type="button"
@@ -404,6 +381,136 @@ function Answers<T extends string>({
         </li>
       ))}
     </ul>
+  );
+}
+
+/**
+ * /pricing's plans (start-plans.ts) in the funnel's look, in /pricing's order:
+ * the bundle across the row, then the Monthly / Yearly switch over Free, Grow
+ * and Scale. Each button signs up for its plan with the address given.
+ * Stacked on a phone, one row from a laptop on.
+ */
+function PlanCards({ plans, href }: { plans: StartPlans; href: (tier: string) => string }) {
+  const [period, setPeriod] = useState<"monthly" | "yearly">("monthly");
+  const billing = plans.billing;
+  const card = (plan: StartPlanCard) => <PlanCard key={plan.tier} card={plan} period={period} href={href(plan.signUpTier)} />;
+  return (
+    <section aria-label={billing?.sectionLabel} className="mx-auto mt-9 grid max-w-xl gap-4 lg:max-w-none">
+      {plans.cards.filter((plan) => plan.wide).map(card)}
+      {billing ? (
+        <div className="mt-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-2">
+          <div role="group" aria-label={billing.label} className="inline-flex rounded-full border bg-card p-1">
+            {(["monthly", "yearly"] as const).map((value) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={period === value}
+                onClick={() => setPeriod(value)}
+                className="min-h-10 rounded-full px-4 text-sm font-semibold text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-primary/40 aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+              >
+                {billing[value]}
+              </button>
+            ))}
+          </div>
+          <span className="text-center text-sm font-medium text-primary-strong">{billing.saving}</span>
+        </div>
+      ) : null}
+      <div className="grid gap-4 lg:grid-cols-3">{plans.cards.filter((plan) => !plan.wide).map(card)}</div>
+      <a href={plans.compare.href} target="_blank" rel="noopener" className="mx-auto inline-flex min-h-11 items-center gap-1 text-sm font-medium text-foreground underline underline-offset-4">
+        {plans.compare.label}
+        <ExternalLink className="size-3.5" aria-hidden="true" />
+      </a>
+    </section>
+  );
+}
+
+/** One plan: its name, price (in the period chosen), button and what it includes. */
+function PlanCard({ card, period, href }: { card: StartPlanCard; period: "monthly" | "yearly"; href: string }) {
+  return (
+    <article
+      className={cn(
+        "flex min-w-0 flex-col rounded-2xl border bg-card p-5 text-card-foreground sm:p-6",
+        card.popular && "border-primary ring-1 ring-primary",
+        card.wide && "lg:grid lg:grid-cols-2 lg:gap-x-10",
+      )}
+    >
+      <div className="flex min-w-0 flex-col">
+        {card.popular || card.tag ? (
+          <p className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            {card.popular ? <span className="rounded-full bg-primary px-2.5 py-1 text-primary-foreground">{card.popular}</span> : null}
+            {card.tag ? <span className="rounded-full bg-primary/10 px-2.5 py-1 text-primary-strong">{card.tag}</span> : null}
+          </p>
+        ) : null}
+        <h2 className="mt-3 text-xl font-bold tracking-tight break-words first:mt-0">{card.name}</h2>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">{card.desc}</p>
+        <div className="mt-4">
+          {card.badge || card.regular ? (
+            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+              {card.badge ? <span className="rounded-md bg-success-soft px-2 py-0.5 font-bold text-success">{card.badge}</span> : null}
+              {card.regular ? (
+                <>
+                  <del className="text-sm text-muted-foreground tabular-nums">{card.regular[period]}</del>
+                  <span className="text-muted-foreground">{card.regular.label}</span>
+                </>
+              ) : null}
+            </p>
+          ) : null}
+          <p className="mt-1.5 flex flex-wrap items-baseline gap-x-1">
+            <strong className="text-4xl font-bold tracking-tight tabular-nums">{card.price[period]}</strong>
+            <span className="text-sm text-muted-foreground">{card.perMonth}</span>
+          </p>
+          {card.caption ? <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{card.caption[period]}</p> : null}
+        </div>
+        <Button asChild variant={card.primary ? "default" : "outline"} className="mt-5 h-auto min-h-12 w-full rounded-2xl py-2 text-base font-semibold whitespace-normal">
+          <Link prefetch={false} href={href} aria-label={card.ctaLabel ?? undefined}>
+            {card.cta}
+            <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
+        </Button>
+        {card.counter ? (
+          <div className="mt-3 text-xs text-muted-foreground">
+            <p>{card.counter.text}</p>
+            <div role="progressbar" aria-label={card.counter.label} aria-valuemin={0} aria-valuemax={card.counter.cap} aria-valuenow={card.counter.taken} className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+              <div className="h-full rounded-full bg-primary" style={{ width: `${card.counter.percent}%` }} />
+            </div>
+          </div>
+        ) : null}
+        {card.note ? <p className="mt-3 text-xs leading-relaxed text-muted-foreground">{bold(card.note)}</p> : null}
+      </div>
+      <div className={cn("mt-5 min-w-0 border-t pt-5", card.wide && "lg:mt-0 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-10")}>
+        <h3 className="text-sm font-bold">{card.includedLabel}</h3>
+        <ul className="mt-3 grid gap-2.5 text-sm text-muted-foreground">
+          {card.features.map((feature) => (
+            <li key={feature} className="flex items-start gap-2.5">
+              <Check className="mt-0.5 size-4 shrink-0 text-success" aria-hidden="true" />
+              <span className="min-w-0">{bold(feature)}</span>
+            </li>
+          ))}
+          {card.locked.map((feature) => (
+            <li key={feature} className="flex items-start gap-2.5 opacity-70">
+              <Lock className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="min-w-0">{bold(feature)}</span>
+            </li>
+          ))}
+        </ul>
+        {card.perksTitle ? (
+          <>
+            <h3 className="mt-5 flex items-center gap-1.5 text-sm font-bold">
+              <Sparkles className="size-4 text-primary-strong" aria-hidden="true" />
+              {card.perksTitle}
+            </h3>
+            <ul className="mt-3 grid gap-2.5 text-sm">
+              {card.perks.map((perk) => (
+                <li key={perk.strong}>
+                  <span className="block font-semibold">{perk.strong}</span>
+                  <span className="block text-muted-foreground">{perk.small}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
+      </div>
+    </article>
   );
 }
 

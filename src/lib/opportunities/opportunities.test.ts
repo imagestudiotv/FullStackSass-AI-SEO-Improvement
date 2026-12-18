@@ -238,7 +238,7 @@ describe("templates", () => {
 
   it("puts the section back when the page throws it away, and seals the picture only while it shows", () => {
     for (const script of [injectionScript(spec, DEFAULT_BRAND, LABELS), markerScript(spec, "Missing here", "#0f766e")]) {
-      expect(script).toContain("if(!el.isConnected){put();}");
+      expect(script).toContain("if(!el.isConnected||");
       expect(script).toContain("rgpSeal(el)");
       expect(script).toContain("window.navigation.addEventListener('navigate'");
     }

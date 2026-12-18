@@ -44,6 +44,18 @@ export function tldrInstruction(brief: ArticleBrief): string {
 }
 
 /**
+ * For every full rewrite of a written article (format, length and evidence
+ * corrections, and the lower-cost edits made from the evidence one): the
+ * TL;DR stays. Null with the TL;DR off, so those prompts are as before.
+ * `length`: the length correction, which removes parts, never this one.
+ * The code puts back a TL;DR that is dropped anyway (article-blocks.ts keepTldr).
+ */
+export function keepTldrRule(brief: Pick<ArticleBrief, "articleTldr">, options: { length?: boolean } = {}): string | null {
+  if (!brief.articleTldr) return null;
+  return `When the article has a TL;DR (the <h2> right after the introduction, with its list), keep that section, its heading text and its list: correct a wrong point in place, never remove the section.${options.length ? " Its words count toward the length, but it is never the part removed." : ""}`;
+}
+
+/**
  * The business's own facts, in the body and in FAQ answers ("How much does
  * an airport transfer in Toronto cost?" answered with the business's price),
  * and the "Our perspective" section - only when the business gave facts.

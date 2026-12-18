@@ -1,6 +1,16 @@
 import { formatPrice } from "@/lib/billing-shared";
 import { perMonthOfYear, planDisplayPrice } from "@/lib/billing/display-prices";
 import type { OfferPlan } from "@/lib/billing/repget-offer";
+import type { PricingTierId } from "@/lib/i18n/pricing-page";
+
+/**
+ * The paid tiers ON SALE, in order. Launch is not one any more: the Free plan
+ * replaced it (2026-11-19, lib/plans/free-plan.ts) and its card comes first.
+ * Its words stay in lib/i18n/pricing-page.ts for its subscribers' Billing.
+ * The pricing page and the start funnel's plan step (app/(funnel)/start) both
+ * list these, so a plan added here reaches both.
+ */
+export const ON_SALE_TIERS: readonly PricingTierId[] = ["grow", "scale"];
 
 export type CardPrices = {
   monthly: { regular: string; price: string };

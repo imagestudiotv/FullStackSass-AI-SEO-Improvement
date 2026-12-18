@@ -1,6 +1,7 @@
 import { load } from "cheerio";
 
 import { anthropic } from "@/lib/ai/client";
+import { keepTldr } from "@/lib/articles/article-blocks";
 import { articleTask, measuredRequest, type MeasureAi } from "@/lib/ai/article-tasks";
 import { dataBlock, dataRule } from "@/lib/ai/untrusted";
 import { wordsOutside, type WordRange } from "./article-length";
@@ -10,6 +11,7 @@ import { formatInstruction } from "./format-plan";
 import { countWords, sanitizeHtml, type ArticleBrief } from "./generate";
 import { guardedEditRules, offersInstruction, withoutBasisLabels } from "./guarded-prompts";
 import { personPassages } from "./rewrite-keep";
+import { keepTldrRule } from "./structure-rules";
 
 /**
  * One edit that brings an article inside its word limits (article-length.ts).
@@ -41,7 +43,7 @@ ${tooLong
 Do not invent facts, statistics, prices, dates, studies, quotes, customers or claims about the business. Keep every figure, name, offer and source attribution that stays exactly as it is.
 Keep every existing link exactly as it is and add no new links. Keep the language of the article.
 Retain only allowed article HTML (<h2>, <h3>, <p>, <ul>, <ol>, <li>, <strong>, <em>, <a> and tables), no <h1>, Markdown, scripts or wrapper.
-${[NO_DASH_RULE, dashRuleFor(brief.language), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null, own?.rule].filter(Boolean).join("\n")}
+${[NO_DASH_RULE, dashRuleFor(brief.language), brief.guarded ? `${guardedEditRules(brief)}\n${dataRule("site_data")}` : null, own?.rule, keepTldrRule(brief, { length: true })].filter(Boolean).join("\n")}
 ${dataRule("business_profile")} ${dataRule("website_page")}`,
     messages: [{
       role: "user",
@@ -59,7 +61,8 @@ ${dataRule("business_profile")} ${dataRule("website_page")}`,
   if (response.stop_reason !== "end_turn") throw new Error("Length correction did not finish");
   const parsed = JSON.parse(response.content.find((block) => block.type === "text")?.text ?? "") as { bodyHtml?: unknown };
   if (typeof parsed.bodyHtml !== "string") throw new Error("Length correction returned no HTML");
-  const bodyHtml = cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(parsed.bodyHtml) : parsed.bodyHtml), { language: brief.language });
+  // A TL;DR the rewrite dropped goes back before the checks: the article keeps it either way (article-blocks.ts keepTldr).
+  const bodyHtml = keepTldr(html, cleanDashesHtml(sanitizeHtml(brief.guarded ? withoutBasisLabels(parsed.bodyHtml) : parsed.bodyHtml), { language: brief.language }), { enabled: Boolean(brief.articleTldr) });
   const $ = load(bodyHtml, null, false);
   const looseText = $.root().contents().toArray().some((node) => node.type === "text" && node.data.trim());
   if (!$("h2").length || !$("p").length || looseText) throw new Error("Length correction returned an incomplete article");
