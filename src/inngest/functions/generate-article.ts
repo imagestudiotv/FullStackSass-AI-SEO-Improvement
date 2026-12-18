@@ -97,6 +97,9 @@ import { articleSpending, returnUndelivered } from "@/lib/articles/spending";
 import { waitingArticle, WAITING_STALE_MS, WAITING_STEP } from "@/lib/articles/waiting-article";
 import { pausedHere } from "@/lib/spending/pause-scope";
 import { waitingStep } from "@/lib/spending/waiting-step";
+import { batchSteps, type BatchRunOptions } from "@/lib/ai/batch";
+import { articleBatchRun, batchedArticle } from "@/lib/articles/batch-articles";
+import { BATCH_WAITING_STEP } from "@/lib/articles/batch-rules";
 import { afterDelivery, afterDeliveryOperation, afterDeliveryRecord } from "@/lib/articles/after-delivery";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { freePauseNotice, freePlanMessage } from "@/lib/plans/free-plan";
@@ -216,8 +219,13 @@ export const generateArticle = inngest.createFunction(
       /** Allowance this run was admitted under; absent on older events. */
       reservations?: Reservation[];
     };
-    // A service at its limit (Admin > Spending) makes the article wait: no retry is used, and the slot is kept.
-    const step = waitingStep(tools, waitingArticle(articleId, reservations));
+    /*
+      A service at its limit (Admin > Spending) makes the article wait: no retry is used, and the slot is kept.
+      "Half-price daily articles" (lib/ai/batch.ts): set below once the brief says the run is batched; until then, and
+      for every run that is not, the steps are exactly their own.
+    */
+    let batchRun: BatchRunOptions | null = null;
+    const step = waitingStep(batchSteps(tools, () => batchRun), waitingArticle(articleId, reservations));
 
     /**
      * Structured logs, one per step, so the Inngest timeline explains itself.
@@ -317,6 +325,8 @@ export const generateArticle = inngest.createFunction(
       const lowerCost = await lowerCostOn(article.websiteId);
       const free = entitlement.free === true;
       const length = articleLength({ free, chosen: site.targetWordCount, lowerCost });
+      // "Half-price daily articles" (lib/articles/batch-rules.ts), the same way: the scheduler's, after the website's first.
+      const batched = await batchedArticle({ articleId, websiteId: article.websiteId, event: event.data as { automatic?: unknown } });
       let sheet: BusinessSheet = EMPTY_SHEET;
       let siteFacts: BriefFact[] = [];
       if (qualityV2 || guarded) {
@@ -498,6 +508,7 @@ export const generateArticle = inngest.createFunction(
         ...(guarded
           ? { ownWords: ownWordsOnPage(sheet.facts, site.articleBanner), rewrite: rewriting?.context ?? null, base: rewriting?.base ?? revisionBaseOf(article) }
           : {}),
+        ...(batched ? { batched: true as const } : {}),
       };
     });
     // A run that built its brief before this existed has none.
@@ -508,6 +519,7 @@ export const generateArticle = inngest.createFunction(
     const guarded = brief.brief.guarded === true;
     // What a step could not do, counted for Admin (lib/pipeline-events.ts). Called only inside steps.
     const runKey = generationRunOf({ reservations }) ?? `article-generate:${event.id ?? articleId}`;
+    if (brief.batched === true) batchRun = articleBatchRun({ articleId, runKey, reservations });
     const record = runEvents({ key: runKey, articleId, websiteId: brief.websiteId });
     // A step that is about to wait did not fail, so nothing is counted for it.
     const note: typeof record = async (...args) => {
@@ -2477,6 +2489,8 @@ function generationJob(data: {
   previousStatus?: string;
   /** For a requeue somebody asked for: brought up to date, or written anew (lib/articles/rewrite-keep.ts). */
   operation?: RewriteMode;
+  /** Started by RepGet itself (the scheduler, or its retry of a failed article), never by a person: lib/articles/batch-rules.ts. */
+  automatic?: true;
 }) {
   return {
     id: generationRunOf(data) ?? `article-generate:${data.articleId}`,
@@ -2639,6 +2653,7 @@ export async function queueArticleForCalendarItem(
       websiteId,
       organizationId: allowance.organizationId,
       reservations: slot.reservations,
+      ...(options.automatic ? { automatic: true as const } : {}),
     });
     await enqueueJob(tx, job);
     return { ok: true as const, articleId: row.id, eventId: job.id };
@@ -2800,9 +2815,9 @@ export async function requeueArticle(input: {
             eq(articles.websiteId, websiteId),
             or(
               notInArray(articles.status, ["queued", "generating"]),
-              // One waiting for a service (lib/articles/waiting-article.ts) is silent for hours with its job alive.
+              // One waiting for a service (lib/articles/waiting-article.ts) or its batch (lib/ai/batch.ts) is silent for hours with its job alive.
               and(
-                or(isNull(articles.generationStep), ne(articles.generationStep, WAITING_STEP)),
+                or(isNull(articles.generationStep), and(ne(articles.generationStep, WAITING_STEP), ne(articles.generationStep, BATCH_WAITING_STEP))),
                 lt(articles.updatedAt, new Date(Date.now() - STALE_CLAIM_MS)),
               ),
               lt(articles.updatedAt, new Date(Date.now() - WAITING_STALE_MS)),
@@ -2845,6 +2860,7 @@ export async function requeueArticle(input: {
         // If the job can never be delivered, a draft goes back to being a draft.
         previousStatus: current.status,
         ...(input.operation ? { operation: input.operation } : {}),
+        ...(input.automatic ? { automatic: true as const } : {}),
       });
       // The claim and its job commit together (lib/jobs/outbox.ts).
       await enqueueJob(tx, job);

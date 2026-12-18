@@ -6,10 +6,17 @@ vi.mock("server-only", () => ({}));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 vi.mock("@/lib/admin/spending", () => ({ setServiceLimit: vi.fn() }));
 vi.mock("@/lib/admin/lower-cost", () => ({ addLowerCostWebsite: vi.fn(), removeLowerCostWebsite: vi.fn(), setLowerCostMode: vi.fn(), getLowerCostControl: vi.fn() }));
+vi.mock("@/lib/admin/batch-articles", () => ({ addBatchArticlesWebsite: vi.fn(), removeBatchArticlesWebsite: vi.fn(), setBatchArticlesMode: vi.fn(), getBatchArticlesControl: vi.fn() }));
 const data = vi.hoisted(() => ({ getSpending: vi.fn() }));
 vi.mock("@/lib/admin/spending-data", () => data);
 
+import { getBatchArticlesControl } from "@/lib/admin/batch-articles";
 import { getLowerCostControl } from "@/lib/admin/lower-cost";
+import { QUALITY_WRITER_MODEL } from "@/lib/ai/article-tasks";
+import { lowerCostEstimate } from "@/lib/articles/article-budget";
+import { usdText } from "@/lib/spending/usd";
+import { PRICING } from "@/lib/usage";
+import { BatchArticlesControl } from "./batch-articles-control";
 import type { ServiceSpending, Spending } from "@/lib/admin/spending-data";
 import { articleCost } from "@/lib/articles/article-cost";
 import { ArticleCostBox, ArticleCostCell } from "../_ui/article-cost";
@@ -54,6 +61,7 @@ describe("the page", () => {
     };
     data.getSpending.mockResolvedValue(spending);
     vi.mocked(getLowerCostControl).mockResolvedValue({ mode: "off", websites: [], updatedBy: null, updatedAt: null });
+    vi.mocked(getBatchArticlesControl).mockResolvedValue({ mode: "off", websites: [], updatedBy: null, updatedAt: null });
     const html = text(renderToStaticMarkup(await AdminSpendingPage()));
     expect(html).toContain("$1.20");
     expect(html).toContain("4 written in the last 30 days");
@@ -62,6 +70,31 @@ describe("the page", () => {
     expect(html).toContain("Lower-cost articles");
     expect(html).toContain("As now");
     expect(html).toMatch(/Free plan \$\d\.\d\d 4 pictures \$\d\.\d\d 2 pictures/);
+    expect(html).toContain("Half-price daily articles");
+  });
+});
+
+describe("the half-price daily articles setting", () => {
+  const estimate = lowerCostEstimate({ prices: PRICING.llm, model: QUALITY_WRITER_MODEL });
+  const render = (mode: "off" | "chosen" | "all") =>
+    text(renderToStaticMarkup(createElement(BatchArticlesControl, { initial: { mode, websites: [], updatedBy: null, updatedAt: null }, estimate })));
+
+  it("says what it does, what it does not, and what an article costs three ways", () => {
+    const html = render("off");
+    expect(html).toContain("Off. No website uses it.");
+    expect(html).toContain("after a website's first, are sent to Claude at half price. They can take a few hours to finish.");
+    expect(html).toContain("stay fast at the normal price");
+    expect(html).toContain("No change to the models, the prompts, the checks or the pictures.");
+    expect(html).toContain("The other services cost the same.");
+    expect(html).toContain("A step still waiting after 2 hours");
+    expect(html).toContain("After 8 hours the whole article goes on at the normal price.");
+    expect(html).toContain("As now Lower cost Lower cost + half price");
+    expect(html).toContain(`Paid plan ${usdText(estimate.paid.usualUsd)} ${usdText(estimate.paid.lowerUsd)} ${usdText(estimate.paid.batchedUsd)}`);
+    expect(html).toContain(`Free plan ${usdText(estimate.free.usualUsd)} ${usdText(estimate.free.lowerUsd)} ${usdText(estimate.free.batchedUsd)}`);
+    expect(html).toContain("10% of them taken to be sent again at the normal price");
+  });
+  it("shows the setting in force", () => {
+    expect(render("all")).toContain("On for all websites.");
   });
 });
 
