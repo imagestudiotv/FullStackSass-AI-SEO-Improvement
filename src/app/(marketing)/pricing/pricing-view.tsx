@@ -14,7 +14,7 @@ import { FREE_PLAN, freePlanDisplay, freePlanValues, type FreePlanCounter } from
 
 import { Reviews } from "../_home/sections/reviews";
 import { PlansBilling } from "./plans-billing";
-import { cardPrices } from "./prices";
+import { cardPrices, ON_SALE_TIERS } from "./prices";
 import styles from "./pricing.module.css";
 
 /** The design's class names, through the module: c("plan popular"). */
@@ -42,12 +42,8 @@ function marks(text: string): ReactNode {
   return parts;
 }
 
-/**
- * The paid tiers ON SALE, in order. Launch is not one any more: the Free plan
- * replaced it (2026-11-19, lib/plans/free-plan.ts) and its card comes first.
- * Its words stay in lib/i18n/pricing-page.ts for its subscribers' Billing.
- */
-const TIERS: PricingTierId[] = ["grow", "scale"];
+/** The paid tiers on sale, in order (prices.ts ON_SALE_TIERS: the start funnel lists them too). */
+const TIERS = ON_SALE_TIERS;
 
 /** The design's icon for each plan. */
 const ICONS: Record<PricingTierId, ReactNode> = {
