@@ -174,6 +174,14 @@ describe("the article as a blog post", () => {
     expect(linked.bodyHtml).not.toContain("First words.");
     expect(linked.bodyHtml).toContain("partner.example");
 
+    // A link to RepGet's own website does not keep the intro out of the Short answer: its words stay, as plain text.
+    const own = articleAsPost(`<p>Use a free <a href="${siteUrl()}/tools/checker">checker</a> first.</p><p>Then <a href="/pricing">compare</a>.</p><h2>A</h2><p>b</p>`);
+    expect(own.shortAnswer).toBe("Use a free checker first. Then compare.");
+    expect(own.bodyHtml).not.toContain("Use a free");
+    const relativeOther = articleAsPost('<p>See <a href="//partner.example/x">this</a>.</p><h2>A</h2><p>b</p>');
+    expect(relativeOther.shortAnswer).toBe("");
+    expect(relativeOther.bodyHtml).toContain("partner.example");
+
     const long = "word ".repeat(150).trim();
     const over = articleAsPost(`<p>${long}</p><p>${long}</p><h2>A</h2><p>b</p>`);
     expect(over.shortAnswer).toBe(long);

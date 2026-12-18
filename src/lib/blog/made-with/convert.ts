@@ -67,7 +67,17 @@ export function articleAsPost(html: string): OwnArticlePost {
     }
   }
 
-  // The introduction: the paragraphs before the first heading. A banner or picture among them stays where it is.
+  /*
+    The introduction: the paragraphs before the first heading. A banner or picture among them stays where it is.
+    The Short answer is plain text, so a link in it would be lost: a link to RepGet's own website may go (its
+    words stay), a link to any other website (a partner's) keeps its paragraph in the body.
+  */
+  const outsideLink = (element: ReturnType<typeof $>) =>
+    element.find("a[href]").toArray().some((link) => {
+      const href = ($(link).attr("href") ?? "").trim();
+      if ((href.startsWith("/") && !href.startsWith("//")) || href.startsWith("#")) return false;
+      return !URL.canParse(href) || !siteHosts.has(new URL(href).hostname.toLowerCase());
+    });
   const introParts: string[] = [];
   for (const node of $.root().children().toArray()) {
     if (node.tagName === "h2") break;
@@ -75,7 +85,7 @@ export function articleAsPost(html: string): OwnArticlePost {
     if (!element.is("p")) continue;
     const text = clean(element.text());
     if (!text) continue;
-    if (element.find("a[href]").length || [...introParts, text].join(" ").length > SHORT_ANSWER_MAX) break;
+    if (outsideLink(element) || [...introParts, text].join(" ").length > SHORT_ANSWER_MAX) break;
     introParts.push(text);
     element.remove();
   }
