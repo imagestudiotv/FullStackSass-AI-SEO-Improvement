@@ -820,3 +820,28 @@
     animation: none;
   }
 }
+
+/*
+ * Phones (up to 640px; phone check 2026-12-17 at 390x844): the chat's small
+ * words read at 11px (they were 10-10.5px) and "Start chatting without a
+ * website" takes a 36px tap area (it was 25px). The status pill and the
+ * tries count stay as they are: they share the chat's 55px top bar, which
+ * the longer languages already fill.
+ */
+@media (max-width: 640px) {
+  .eyebrow,
+  .name span,
+  .mode,
+  .skip,
+  .skip button,
+  .sender,
+  .reply-cta-copy span,
+  .reply-cta-link,
+  .gate small,
+  .footer {
+    font-size: 11px;
+  }
+  .skip button {
+    min-height: 36px;
+  }
+}

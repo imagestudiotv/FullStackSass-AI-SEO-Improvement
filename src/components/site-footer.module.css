@@ -367,3 +367,31 @@
     gap: 35px;
   }
 }
+
+/*
+ * Phones (up to 640px; phone check 2026-12-17 at 390x844): the links were
+ * 18px high, too small to tap. Each link, "Cookie settings" included, gets a
+ * 36px tap area in place of the 10px gap between them (the words keep their
+ * size and colour), and the controls under the tagline reach 36px too.
+ */
+@media (max-width: 640px) {
+  .rft-column ul {
+    gap: 0;
+  }
+  .rft-column a,
+  .rft-footer-link {
+    display: flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .rft-language {
+    min-height: 36px;
+  }
+  .rft-theme-toggle {
+    width: 36px;
+    height: 36px;
+  }
+  .rft-back-to-top {
+    min-height: 36px;
+  }
+}

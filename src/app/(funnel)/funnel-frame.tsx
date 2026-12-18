@@ -32,13 +32,13 @@ export function FunnelFrame({ locale, children }: { locale: Locale; children: Re
         </header>
         <main className="flex-1">{children}</main>
         <footer className="mx-auto flex w-full max-w-xl flex-wrap justify-center gap-x-5 gap-y-1 px-5 pb-6 text-xs text-muted-foreground">
-          <a href="/privacy" target="_blank" rel="noopener" className="inline-flex min-h-8 items-center hover:text-foreground hover:underline">
+          <a href="/privacy" target="_blank" rel="noopener" className="inline-flex min-h-8 items-center hover:text-foreground hover:underline max-sm:min-h-9">
             {words.footer.privacy}
           </a>
-          <a href="/terms" target="_blank" rel="noopener" className="inline-flex min-h-8 items-center hover:text-foreground hover:underline">
+          <a href="/terms" target="_blank" rel="noopener" className="inline-flex min-h-8 items-center hover:text-foreground hover:underline max-sm:min-h-9">
             {words.footer.terms}
           </a>
-          <CookieSettingsButton label={words.consent.settings} className="min-h-8 hover:text-foreground hover:underline" />
+          <CookieSettingsButton label={words.consent.settings} className="min-h-8 hover:text-foreground hover:underline max-sm:min-h-9" />
         </footer>
       </div>
     </RootDocument>

@@ -247,3 +247,10 @@
     transform: none;
   }
 }
+
+/* Phones (up to 640px; phone check 2026-12-17): "Pause animation" was 31px high; it takes a 36px tap area. */
+@media (max-width: 640px) {
+  .rg-motion-pause {
+    min-height: 36px;
+  }
+}

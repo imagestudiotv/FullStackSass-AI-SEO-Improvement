@@ -1438,3 +1438,26 @@
     margin-top: 16px;
   }
 }
+
+/*
+ * Phones (up to 640px; phone check 2026-12-17 at 390x844): the line above
+ * the title was 9px and the two links under the field 10px and 24px high.
+ * They read at 11px (the line above the title with a little less spacing
+ * between its letters, so it stays one line in every language) and the
+ * links take a 36px tap area. The three benefits stay as they are: the
+ * design keeps them on one line, which 11px would break.
+ */
+@media (max-width: 640px) {
+  .rgx-positioning {
+    font-size: 11px;
+    letter-spacing: 0.05em;
+  }
+  .rgx-mode-switch,
+  .rgx-website-creation-link {
+    min-height: 36px;
+    font-size: 11px;
+  }
+  .rgx-build-prompt {
+    font-size: 11px;
+  }
+}
