@@ -1,0 +1,174 @@
+/*
+ * The Network on phones (up to 640px wide; phone check 2026-12-17 at
+ * 390x844): buttons were 27-31px high and many small words 9-10px. Here, in
+ * one place, phones get:
+ *   - a 36px floor for the height of buttons and other things to tap
+ *     (Follow, Message, Save, View profile, Visit website, Upvote, See more,
+ *     the search's tabs, filters and suggested topics, the Menu button...);
+ *   - an 11px floor for small words (labels, kickers, handles and times,
+ *     counts, notes).
+ * Only sizes change, never colours or the order of things; tablets and
+ * desktop are not touched.
+ *
+ * These are floors over many older rules, some far more specific
+ * (".rgn.rgn .member-profile-header.n17-passport .profile-actions .btn") and
+ * some in files a page loads after this one, hence !important. They only
+ * raise a size, and only inside this media query.
+ *
+ * Left as they are, on purpose: the picture-like previews drawn inside
+ * panels (.service-art-*, .join-profile-preview), whose words are part of a
+ * small illustration, and the rank badge beside a name (an icon, not a
+ * button to aim for).
+ */
+@media (max-width: 640px) {
+  /* Tap areas: at least 36px high. */
+  .rgn .btn,
+  .rgn .post-action,
+  .rgn .post-message,
+  .rgn .profile-upvote,
+  .rgn .sort,
+  .rgn .feed-sort-only,
+  .rgn .network-drawer-trigger,
+  .rgn .n17-phone-search,
+  .rgn .ns-tab,
+  .rgn .ns-filter,
+  .rgn .ns-filter select,
+  .rgn .ns-suggestions button,
+  .rgn .rgn-comment-as select,
+  .rgn .biz-band-all,
+  .rgn .join-primary,
+  .rgn .join-secondary,
+  .rgn .explore-followers,
+  .rgn .rk-btn,
+  .rgn a.chip,
+  .rgn button.chip {
+    min-height: 36px !important;
+  }
+  /* Square icon buttons (the feed's Message, the search's row buttons): 36x36. */
+  .rgn .post-message,
+  .rgn .ns-row-side > .iconbtn {
+    min-width: 36px !important;
+  }
+  .rgn .ns-row-side > .iconbtn {
+    height: 36px !important;
+  }
+  /* Text-like buttons that were sized by their words alone: centred in the taller box. */
+  .rgn .post-expand {
+    display: flex !important;
+    align-items: center;
+    min-height: 36px !important;
+    padding-top: 0 !important;
+  }
+  .rgn .rk-btn,
+  .rgn .ns-suggestions button {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Small words: at least 11px. */
+  .rgn .eyebrow,
+  .rgn .side-label,
+  .rgn .navitem .navcount,
+  .rgn .navcount,
+  .rgn .sidebar-footer,
+  .rgn .sidebar-footer button,
+  .rgn .mini-metrics span,
+  .rgn .topicline small,
+  .rgn .right-note,
+  .rgn .right-note button,
+  .rgn .mobile-nav button,
+  .rgn .mobile-nav a,
+  .rgn .compose-actions button:not(.btn),
+  .rgn .network-left .mini-metrics span,
+  .rgn .network-left .section-head .textlink,
+  .rgn .join-kicker,
+  .rgn .join-free-note,
+  .rgn .join-benefits small,
+  .rgn .registration-panel .join-kicker,
+  .rgn .registration-panel .join-free-note,
+  .rgn .registration-panel .join-secondary,
+  .rgn .registration-panel .join-benefits small,
+  .rgn .display-ad-heading,
+  .rgn .post-meta,
+  .rgn .post-head .post-meta,
+  .rgn .explore-followers span,
+  .rgn .mini-ranking-label,
+  .rgn .profile-tab-count,
+  .rgn .adlabel,
+  .rgn .notification-row time,
+  .rgn .comment-body time,
+  .rgn .rp-kicker,
+  .rgn .rp-hero-side small,
+  .rgn .rp-badge small,
+  .rgn .rp-badge-status,
+  .rgn .rp-step .chip,
+  .rgn .rp-podium-card > .small,
+  .rgn .rp-progress-caption,
+  .rgn .rank-guide-row small,
+  .rgn .link-boost-profile .chip,
+  .rgn .invite-reward small,
+  .rgn .invite-stats small,
+  .rgn .streak-day small,
+  .rgn .reward-eyebrow,
+  .rgn .rewards-streak-hero .streak-day small,
+  .rgn .reward-claimed,
+  .rgn .achievement-tile .rp-badge-status,
+  .rgn .rg-kicker,
+  .rgn .rgn-photo-progress,
+  .rgn .rgn-crop-shown span,
+  .rgn .network-right .side-label,
+  .rgn .n17-eyebrow,
+  .rgn .n17-address,
+  .rgn .n17-invite-note,
+  .rgn .n17-grow-brand,
+  .rgn .n17-discover-meta small,
+  .rgn .popup .acting-switcher-label,
+  .rgn .gh-kicker,
+  .rgn .n17-feature-label,
+  .rgn .n17-growth-eyebrow,
+  .rgn .n17-kicker,
+  .rgn .n17-format small,
+  .rgn .n17-field-count,
+  .rgn .n17-kind,
+  .rgn .n17-followers small,
+  .rgn .n17-meet-bar > button,
+  .rgn .n17-passport-label,
+  .rgn .rk-kicker,
+  .rgn .ns-tag,
+  .rgn .statcard .stat-note,
+  .rgn .site-badge-mark small,
+  .rgn .or-separator,
+  .rgn .link-boost-disclaimer,
+  .rgn .service-card-kicker,
+  .rgn .growth-kicker,
+  .rgn .growth-recommended,
+  .rgn .growth-offer-label,
+  .rgn .member-pro-kicker,
+  .rgn .member-pro-panel > small,
+  .rgn .pro-story-badge,
+  .rgn .pro-extra-note,
+  .rgn .pro-choose-kicker,
+  .rgn .pro-saving,
+  .rgn .pro-trust,
+  .rgn .pro-benefit small,
+  .rgn .spotlight-mini,
+  .rgn .brand-rank-kicker {
+    font-size: 11px !important;
+  }
+}
+
+/* Words that are small only on narrower phones (their own rules above 600px and 355px are larger): the same floor there. */
+@media (max-width: 600px) {
+  .rgn .n17-meet-cover small,
+  .rgn .rk-person small,
+  .rgn .showcase-active-label {
+    font-size: 11px !important;
+  }
+}
+@media (max-width: 355px) {
+  .rgn .ns-tab,
+  .rgn .n17-filters.n17-feed-filters .n17-filter {
+    font-size: 11px !important;
+  }
+}

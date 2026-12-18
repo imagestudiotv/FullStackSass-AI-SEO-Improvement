@@ -38,6 +38,8 @@ import "./shell.css";
 import "./network-dec12.css";
 import "./network-dec16.css";
 import "./network-dec17.css";
+// Phones only: the floors for tap areas and small words (phone check, 2026-12-17).
+import "./network-phone.css";
 
 /**
  * The Network's shell, shared by the public pages' frame (shell.tsx, inside
