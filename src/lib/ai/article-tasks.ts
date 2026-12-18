@@ -17,6 +17,8 @@ export type AiMeasurement = {
   cacheWrite1hTokens: number;
   outcome: string;
   usageKnown?: boolean;
+  /** A full evidence correction made because its edits could not be used ("Lower-cost articles"): why. Kept in usage_events.metadata. */
+  fallbackReason?: string;
 };
 export type MeasureAi = (measurement: AiMeasurement) => Promise<void>;
 
@@ -39,12 +41,38 @@ const QUICK_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "image_s
 
 /**
  * "Lower-cost articles" (lib/articles/lower-cost.ts): these steps run on this
- * model; the outline, the body and every correction stay on the writer's own.
- * Sonnet thinks at "high" unless told otherwise, Opus at "medium", so the
- * effort is named.
+ * model; the body (the article's text) and every full correction stay on the
+ * writer's own. The outline is only the plan, so it is here (owner,
+ * 2026-12-18), as are the short texts: the pictures' descriptions, the
+ * banners' words and the graphic's plan, which keep their quick effort and
+ * room. Sonnet thinks at "high" unless told otherwise, Opus at "medium", so
+ * the effort is named. The evidence correction asks this model only for
+ * edits: evidenceEditsRoute.
  */
 export const LOWER_COST_MODEL = "claude-sonnet-5-5";
-export const LOWER_COST_TASKS: ReadonlySet<ArticleTask> = new Set(["research_plan", "source_selection", "research", "evidence_check", "format_classify", "format_check"]);
+export const LOWER_COST_TASKS: ReadonlySet<ArticleTask> = new Set([
+  "research_plan", "source_selection", "research", "evidence_check", "format_classify", "format_check",
+  "outline", "image_scene", "body_scenes", "banner_text", "visual_blocks",
+]);
+
+/**
+ * "Lower-cost articles": the evidence correction as a list of edits, on
+ * LOWER_COST_MODEL (lib/articles/evidence-edits.ts). Its own prompt version,
+ * so Admin > Content performance tells its cost apart; fallbackVersion marks
+ * the full rewrite made when the edits could not be used.
+ */
+export function evidenceEditsRoute(options: { guarded?: boolean } = {}) {
+  return {
+    model: LOWER_COST_MODEL,
+    // The edits are short; the rest is room for the thinking, and unused room costs nothing.
+    maxTokens: 16000,
+    effort: "medium" as const,
+    promptVersion: `article-evidence_correction-edits1${options.guarded ? "-safe1" : ""}`,
+  };
+}
+
+/** Before "-safe1", so the article meter (lib/articles/article-meter.ts) adds no second one. */
+export const fallbackVersion = (promptVersion: string): string => promptVersion.replace(/(-safe1)?$/, "-fallback1$1");
 
 /**
  * Article experiments never change keyword research, GEO, or the marketing blog.
@@ -132,10 +160,13 @@ export async function measureResponse(
 /** Unknown models remain unpriced; never report an unmeasured request as free. */
 export function estimatedAiCost(
   usage: AiMeasurement,
-  prices: Record<string, { inputPer1k: number; outputPer1k: number; cacheReadPer1k?: number }>,
+  prices: Record<string, { inputPer1k: number; outputPer1k: number; cacheReadPer1k?: number; longPrompt?: { overTokens: number; inputPer1k: number; outputPer1k: number; cacheReadPer1k?: number } }>,
 ): number | undefined {
-  const price = prices[usage.model] ?? prices[usage.model.replace(/-\d{8}$/, "")];
-  if (!price || usage.usageKnown === false) return undefined;
+  const known = prices[usage.model] ?? prices[usage.model.replace(/-\d{8}$/, "")];
+  if (!known || usage.usageKnown === false) return undefined;
+  // A model dearer for a long prompt (lib/usage.ts) bills the whole call at those rates.
+  const promptTokens = usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens;
+  const price = known.longPrompt && promptTokens > known.longPrompt.overTokens ? known.longPrompt : known;
   const writes5m = Math.max(0, usage.cacheWriteTokens - usage.cacheWrite1hTokens);
   return (
     (usage.inputTokens + writes5m * 1.25 + usage.cacheWrite1hTokens * 2) * price.inputPer1k +

@@ -1,5 +1,5 @@
 import { estimatedAiCost, LOWER_COST_MODEL, LOWER_COST_TASKS, type ArticleTask } from "@/lib/ai/article-tasks";
-import { LOWER_COST_IMAGE_QUALITY, lowerCostBodyPictures } from "@/lib/articles/lower-cost-rules";
+import { EDITS_FALLBACK_SHARE, LENGTH_CORRECTION_SHARE, LOWER_COST_IMAGE_QUALITY, lowerCostBodyPictures } from "@/lib/articles/lower-cost-rules";
 import { OPENAI_IMAGE_PER_IMAGE_USD } from "@/lib/images/pricing";
 
 /**
@@ -145,16 +145,29 @@ const SEARCH_USD = 0.006;
 /** The article pictures name no quality, so one without usage is recorded as the dearest. */
 const pictureUsd = (rates: Pick<CostRates, "lowerCost">): number => OPENAI_IMAGE_PER_IMAGE_USD[rates.lowerCost ? LOWER_COST_IMAGE_QUALITY : "high"];
 
-/** `lowerCost`: the article is on "Lower-cost articles", so research and checks are on the cheaper model and its pictures name a quality. */
+/**
+ * "Lower-cost articles": the evidence correction asks the cheaper model only
+ * for edits (lib/articles/evidence-edits.ts). Reckoned, not recorded yet: the
+ * same material in as the full correction, and a short list of edits out,
+ * with its thinking at medium effort, instead of the whole article.
+ */
+const EVIDENCE_EDITS_TOKENS: [input: number, output: number] = [13000, 2000];
+
+/** `lowerCost`: the article is on "Lower-cost articles": LOWER_COST_TASKS on the cheaper model, the evidence correction as edits, and its pictures name a quality. */
 export type CostRates = { prices: Prices; model: string; lowerCost?: boolean };
 
-export function stepCostUsd(task: ArticleTask, { prices, model: writer, lowerCost }: CostRates): number {
-  const model = lowerCost && LOWER_COST_TASKS.has(task) ? LOWER_COST_MODEL : writer;
-  const [inputTokens, outputTokens] = TOKENS[task];
+function callUsd(task: ArticleTask, model: string, [inputTokens, outputTokens]: [number, number], prices: Prices): number {
   const usd = estimatedAiCost({ task, model, promptVersion: "", durationMs: 0, inputTokens, outputTokens, cacheReadTokens: 0, cacheWriteTokens: 0, cacheWrite1hTokens: 0, outcome: "" }, prices);
   // An unpriced model has no forecast: better no answer than an article that looks free.
   if (usd === undefined) throw new Error(`No price for ${model}`);
   return usd;
+}
+
+export function stepCostUsd(task: ArticleTask, { prices, model: writer, lowerCost }: CostRates): number {
+  if (lowerCost && task === "evidence_correction") {
+    return callUsd(task, LOWER_COST_MODEL, EVIDENCE_EDITS_TOKENS, prices) + EDITS_FALLBACK_SHARE * callUsd(task, writer, TOKENS[task], prices);
+  }
+  return callUsd(task, lowerCost && LOWER_COST_TASKS.has(task) ? LOWER_COST_MODEL : writer, TOKENS[task], prices);
 }
 
 export type ArticleShape = {
@@ -162,8 +175,8 @@ export type ArticleShape = {
   corrections: number;
   bodyPictures: number;
   banners: boolean;
-  /** The one edit that brings a Free article inside its word limits. */
-  lengthCorrection?: boolean;
+  /** The one edit that brings an article inside its word limits: always (true), never, or in this share of articles (0-1). */
+  lengthCorrection?: boolean | number;
 };
 
 /** One guarded article: research, writing, checks, its cover, and the shape's extras. Offers and the last local checks cost no AI. */
@@ -173,7 +186,7 @@ export function guardedArticleUsd(shape: ArticleShape, rates: CostRates): number
     step("research_plan") + 3 * SEARCH_USD + step("source_selection") + step("research") +
     SEARCH_USD + step("format_classify") + step("outline") + step("body") + step("format_check") +
     step("evidence_check") + shape.corrections * (step("evidence_correction") + step("evidence_check")) +
-    (shape.lengthCorrection ? step("length_correction") : 0) +
+    (shape.lengthCorrection ? Number(shape.lengthCorrection) * step("length_correction") : 0) +
     step("image_scene") + pictureUsd(rates) +
     (shape.bodyPictures > 0 ? step("body_scenes") + shape.bodyPictures * pictureUsd(rates) : 0) +
     (shape.banners ? step("banner_text") : 0)
@@ -185,14 +198,19 @@ export type LowerCostEstimate = Record<"paid" | "free", { usualUsd: number; lowe
 /** Pictures inside an article when the website changed nothing (websites.body_images). */
 const USUAL_BODY_PICTURES = 3;
 
-/** One article as now and on "Lower-cost articles", both with one correction, banners and the website's usual pictures. */
+/**
+ * One article as now and on "Lower-cost articles", both with one correction,
+ * banners and the website's usual pictures. As now, a Free article has the
+ * length correction and a paid one none; on lower cost both have limits, and
+ * the correction in LENGTH_CORRECTION_SHARE of articles.
+ */
 export function lowerCostEstimate(rates: Omit<CostRates, "lowerCost">): LowerCostEstimate {
   const one = (free: boolean) => {
-    const shape = { corrections: 1, banners: true, lengthCorrection: free };
+    const shape = { corrections: 1, banners: true };
     const lower = lowerCostBodyPictures(USUAL_BODY_PICTURES, free);
     return {
-      usualUsd: guardedArticleUsd({ ...shape, bodyPictures: USUAL_BODY_PICTURES }, rates),
-      lowerUsd: guardedArticleUsd({ ...shape, bodyPictures: lower }, { ...rates, lowerCost: true }),
+      usualUsd: guardedArticleUsd({ ...shape, lengthCorrection: free, bodyPictures: USUAL_BODY_PICTURES }, rates),
+      lowerUsd: guardedArticleUsd({ ...shape, lengthCorrection: LENGTH_CORRECTION_SHARE, bodyPictures: lower }, { ...rates, lowerCost: true }),
       pictures: { usual: USUAL_BODY_PICTURES + 1, lower: lower + 1 },
     };
   };

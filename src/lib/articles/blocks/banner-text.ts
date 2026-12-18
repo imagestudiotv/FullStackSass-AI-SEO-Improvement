@@ -41,6 +41,8 @@ export type BannerTextInput = {
   points: string[];
   /** Guarded articles only (banner-guard.ts). Absent: the request and the checks as they were. */
   guard?: BannerGuard;
+  /** "Lower-cost articles": the cheaper model (lib/ai/article-tasks.ts LOWER_COST_TASKS). Absent: as before. */
+  lowerCost?: boolean;
 };
 
 const TEXT = { type: "string" } as const;
@@ -209,7 +211,7 @@ export function parseBannerWords(text: string, input: BannerTextInput): BannerWo
 export async function writeBannerWords(input: BannerTextInput, measure?: MeasureAi): Promise<BannerWords | null> {
   if (!isAiConfigured()) return null;
   const { guard } = input;
-  const task = articleTask("banner_text", false, { guarded: Boolean(guard) });
+  const task = articleTask("banner_text", false, { guarded: Boolean(guard), lowerCost: input.lowerCost });
   try {
     const response = await measuredRequest(
       "banner_text",

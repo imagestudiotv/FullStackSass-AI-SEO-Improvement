@@ -20,3 +20,25 @@ export const LOWER_COST_PICTURES = {
 export function lowerCostBodyPictures(setting: number, free: boolean): number {
   return Math.min(setting, Math.max(0, (free ? LOWER_COST_PICTURES.free : LOWER_COST_PICTURES.paid) - 1));
 }
+
+/* ---------------- the estimate on Admin > Spending (lib/articles/article-budget.ts): guesses until articles are recorded */
+
+/**
+ * The share of evidence corrections on "Lower-cost articles" made again in full
+ * on the writer's model (lib/articles/evidence-correction.ts),
+ * because their edits could not be used. A guess of 1 in 5: the edits must keep
+ * every heading, link, table and picture, so a finding that asks to remove
+ * one (another seller's link, a source link) always comes to the full
+ * correction. Replace it with the real share once Admin > Content performance
+ * has "-fallback1" requests to compare with "-edits1" ones.
+ */
+export const EDITS_FALLBACK_SHARE = 0.2;
+
+/**
+ * The share of articles on "Lower-cost articles" still outside their word
+ * limits after the firm instruction (lib/articles/article-length.ts), so
+ * given the length correction. A guess of 3 in 10, to be replaced by the
+ * recorded share. Without the setting a Free article is reckoned to need it
+ * every time, as the recorded runs did, and a paid one has no limits.
+ */
+export const LENGTH_CORRECTION_SHARE = 0.3;

@@ -77,6 +77,12 @@ export const PRICING = {
     "claude-opus-5-5": { inputPer1k: 0.004, outputPer1k: 0.02, cacheReadPer1k: 0.0002 },
     "claude-haiku-4-5": { inputPer1k: 0.001, outputPer1k: 0.005 },
     "claude-opus-5": { inputPer1k: 0.005, outputPer1k: 0.025 },
+    /**
+     * Owner, 2026-12-18: priced for a later test, used nowhere yet. A prompt
+     * over 100K tokens is billed at the longPrompt rates for the whole call
+     * (llmCostUsd below, estimatedAiCost in lib/ai/article-tasks.ts).
+     */
+    "claude-haiku-5-5": { inputPer1k: 0.0001, outputPer1k: 0.0005, longPrompt: { overTokens: 100_000, inputPer1k: 0.0005, outputPer1k: 0.0025 } },
   },
   embedding: {
     // OpenAI text-embedding-3-small: $0.02 per 1M tokens.
@@ -139,8 +145,9 @@ export type TrackInput = {
  * here (its usage_events row then has no cost, rather than a wrong one).
  */
 export function llmCostUsd(model: string, inputTokens: number, outputTokens: number): number | null {
-  const price = PRICING.llm[model as keyof typeof PRICING.llm];
-  if (!price) return null;
+  const known = PRICING.llm[model as keyof typeof PRICING.llm];
+  if (!known) return null;
+  const price = "longPrompt" in known && inputTokens > known.longPrompt.overTokens ? known.longPrompt : known;
   return Number(((inputTokens / 1000) * price.inputPer1k + (outputTokens / 1000) * price.outputPer1k).toFixed(6));
 }
 
