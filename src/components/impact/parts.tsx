@@ -57,7 +57,7 @@ export function Title({ row }: { row: ReportRow }) {
   if (!row.url) return row.title;
   return (
     <a href={row.url} target="_blank" rel="nofollow noopener noreferrer">
-      {row.title} ↗
+      {row.title}{"\u00a0"}↗
     </a>
   );
 }
@@ -177,7 +177,12 @@ export function NetworkSpot({ sheet, feature = false, onView }: { sheet: Sheet; 
         <strong>RepGet Network</strong>
       </div>
       <div className="spotCore">
-        <div className="ring" style={{ "--pct": `${share ?? 0}%` } as CSSProperties}>
+        <div className="ring">
+          {/* Drawn, not a gradient: a PDF keeps it. */}
+          <svg viewBox="0 0 88 88" aria-hidden="true">
+            <circle cx="44" cy="44" r="40" />
+            {share ? <circle className="part" cx="44" cy="44" r="40" pathLength={100} strokeDasharray={`${share} 100`} transform="rotate(-90 44 44)" /> : null}
+          </svg>
           <b>{share === null ? copy.na : percent(sheet, share, 1)}</b>
         </div>
         <div className="spotStory">

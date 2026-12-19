@@ -43,8 +43,7 @@
   text-decoration: none;
 }
 .rgi .cta {
-  /* A shade darker than the design's #f65212, so that the white words on it are readable. */
-  background: #d9430a;
+  background: #f65212;
   color: #fff;
 }
 .rgi .dark {
@@ -53,7 +52,7 @@
 }
 .rgi .cta:hover,
 .rgi .dark:hover {
-  background: #b93a08;
+  background: #ce4209;
   color: #fff;
 }
 .rgi .port,
@@ -84,6 +83,12 @@
   justify-content: end;
   padding: 22px;
   border-radius: 12px;
+}
+.rgi .port .hero.art {
+  background-position:
+    center,
+    right 33%,
+    center;
 }
 .rgi .port .covername {
   color: #fff;
@@ -148,6 +153,9 @@
 }
 .rgi .topicPanel > a.btn {
   display: inline-block;
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 10px 15px;
 }
 .rgi .sidecount {
   font-size: 30px;
@@ -231,5 +239,13 @@
   }
   .rgi .intro {
     padding: 24px 0 10px;
+  }
+}
+@media (max-width: 780px) {
+  .rgi .port .hero.art {
+    background-position:
+      center,
+      center 42%,
+      center;
   }
 }

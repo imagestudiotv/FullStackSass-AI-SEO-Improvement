@@ -590,20 +590,27 @@
 .rgi .ring {
   display: grid;
   place-items: center;
+  /* "ring" is also a Tailwind utility, with a shadow. */
   box-shadow: none;
   width: 88px;
   height: 88px;
   flex: none;
-  border-radius: 50%;
-  background: conic-gradient(#ff5c12 var(--pct), var(--rgi-ring) 0);
+}
+.rgi .ring > * {
+  grid-area: 1 / 1;
+}
+.rgi .ring svg {
+  width: 100%;
+  height: 100%;
+  fill: var(--rgi-card);
+  stroke: var(--rgi-ring);
+  stroke-width: 8;
+}
+.rgi .ring .part {
+  fill: none;
+  stroke: #ff5c12;
 }
 .rgi .ring b {
-  background: var(--rgi-card);
-  border-radius: 50%;
-  width: 72px;
-  height: 72px;
-  display: grid;
-  place-items: center;
   font-size: 19px;
   letter-spacing: -0.7px;
 }
@@ -867,8 +874,6 @@
     height: 78px;
   }
   .rgi .ring b {
-    width: 64px;
-    height: 64px;
     font-size: 17px;
   }
   .rgi .feature {
@@ -886,7 +891,7 @@
     padding-inline: 15px;
   }
   .rgi .hero.art {
-    background: linear-gradient(90deg, #251c23ec, transparent), var(--photo) center 42% / auto 180%;
+    background: linear-gradient(90deg, #251c23ec, transparent), var(--photo) center 42% / 115% auto no-repeat, #251c23;
   }
   .rgi .hero em {
     display: block;
@@ -992,10 +997,17 @@
   .rgi .paper .papertop span {
     margin-left: auto;
   }
-  /* Each section starts on a page of its own; its title never stays behind alone. */
+  /* The sections follow one another; a title, its line and its totals never stay behind alone. */
   .rgi .paper > section + section {
-    break-before: page;
+    margin-top: 26px;
   }
+  .rgi .paper .papersection,
+  .rgi .paper .papersection + .note,
+  .rgi .paper .papersection ~ .stats:not(.big),
+  .rgi .paper .mentions > .line,
+  .rgi .paper .mentions > .line + .note,
+  .rgi .paper .audit > .line,
+  .rgi .paper .audit > .line + .note,
   .rgi .paper h2,
   .rgi .paper h3,
   .rgi .paper thead {
@@ -1010,7 +1022,8 @@
   .rgi .paper h2.papersection {
     margin: 10px 0 6px;
   }
-  .rgi .paper h3 {
+  .rgi .paper h3,
+  .rgi .paper .mentions h2 {
     font-size: 12pt;
   }
   .rgi .paper tr,
@@ -1093,8 +1106,21 @@
     margin: 12px 0;
     gap: 10px;
   }
+  /* The chart across the page, the channels under it in two columns: side by side, a long list would leave a hole under the chart. */
   .rgi .paper .dash {
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: 1fr;
+  }
+  .rgi .paper .dash > * {
+    min-height: 0;
+    break-inside: avoid;
+  }
+  .rgi .paper .dash .channels .netlist {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 24px;
+  }
+  .rgi .paper .lower {
+    break-inside: avoid;
   }
   .rgi .paper .lower {
     grid-template-columns: 1fr 1fr;

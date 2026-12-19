@@ -133,7 +133,7 @@ describe("the public Impact report", () => {
   it("has the bar's buttons in every section: the check of this report, and the PDF with what the browser will ask", () => {
     for (const section of REPORT_SECTIONS) {
       const html = render(sample, section, "it");
-      expect(html).toContain('href="/it/impact/verify?ref=RGI-HORA-2026"');
+      expect(html).toContain('href="/it/impact/verify?report=RGI-HORA-2026"');
       expect(html).toContain(`>${IMPACT_PAGES_COPY.it.bar.pdf}</button>`);
       expect(text(html)).toContain(IMPACT_PAGES_COPY.it.pdfNote);
       expect(html).toContain('href="/it/impact"');
