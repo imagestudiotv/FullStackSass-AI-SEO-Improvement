@@ -1,6 +1,7 @@
 import {
   Activity,
   Award,
+  BadgeCheck,
   Banknote,
   Building2,
   ChartLine,
@@ -233,6 +234,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: Award,
         keywords: ["customer stories", "case studies", "brands", "homepage", "discover", "image studio"],
         description: "The customer stories after Image Studio's, on the homepage, /success-stories and /discover",
+      },
+      {
+        // Client, 2026-12-19: "section already trusted ... insert banners from the network".
+        href: "/admin/trusted-logos",
+        label: "Trusted logos",
+        icon: BadgeCheck,
+        keywords: ["homepage", "logos", "already trusted", "network", "businesses", "brands", "banners"],
+        description: "The Network businesses shown under the homepage's hero",
       },
       {
         href: "/admin/banner",

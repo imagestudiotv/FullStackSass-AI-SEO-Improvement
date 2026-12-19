@@ -27,6 +27,7 @@ describe("activeNavItem", () => {
     expect(label("/admin/service-orders")).toBe("Service orders");
     expect(label("/admin/social-posting")).toBe("Social posting");
     expect(label("/admin/free-tools")).toBe("Free tools");
+    expect(label("/admin/trusted-logos")).toBe("Trusted logos");
   });
 
   it("lights the affiliate program's sections, on their detail pages too", () => {
