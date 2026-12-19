@@ -42,7 +42,8 @@ export function ComposePreview({
   author: ComposeAuthor | null;
   photos: PhotoTile[];
   picture: PhotoTile[];
-  video: { preview: string | null; name: string | null } | null;
+  /** `cover`: the chosen cover's picture; null: the automatic one. */
+  video: { preview: string | null; name: string | null; cover: string | null } | null;
   editing: boolean;
 }) {
   const feed = FEED_COPY[locale];
@@ -96,7 +97,7 @@ export function ComposePreview({
 
 const tileImage = (tile: PhotoTile): PostImage => ({ url: tile.preview, thumbUrl: null, width: tile.image?.width ?? null, height: tile.image?.height ?? null, alt: tile.alt || null });
 
-function PreviewBody({ locale, format, fields, name, photos, picture, video, editing }: { locale: Locale; format: ComposeFormat; fields: ComposeFields; name: string; photos: PhotoTile[]; picture: PhotoTile[]; video: { preview: string | null; name: string | null } | null; editing: boolean }) {
+function PreviewBody({ locale, format, fields, name, photos, picture, video, editing }: { locale: Locale; format: ComposeFormat; fields: ComposeFields; name: string; photos: PhotoTile[]; picture: PhotoTile[]; video: { preview: string | null; name: string | null; cover: string | null } | null; editing: boolean }) {
   const copy = DEC17_FEED_COPY[locale];
   const words = copy.preview;
   const body = fields.text.trim();
@@ -132,7 +133,7 @@ function PreviewBody({ locale, format, fields, name, photos, picture, video, edi
           {text(words.caption)}
           {video?.preview ? (
             <div className="post-visual">
-              <video className="feed-video" src={firstPicture(video.preview)} controls playsInline preload="metadata" />
+              <video className="feed-video" src={video.cover ? video.preview : firstPicture(video.preview)} poster={video.cover ?? undefined} controls playsInline preload="metadata" />
             </div>
           ) : (
             <div className="n17-feature">

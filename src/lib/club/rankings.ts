@@ -120,7 +120,7 @@ export type SideBusiness = { id: string; handle: string; businessName: string; l
 /**
  * "Discover businesses" (side box): `limit` visible, listed businesses, a
  * different choice every UTC day, the same for everyone that day; never the
- * viewer's own. Those with a logo or a description come first.
+ * one the viewer acts as. Those with a logo or a description come first.
  */
 export async function discoverToday(limit: number, excludeIds: string[], now: Date, executor: Executor = db): Promise<SideBusiness[]> {
   const day = now.toISOString().slice(0, 10);

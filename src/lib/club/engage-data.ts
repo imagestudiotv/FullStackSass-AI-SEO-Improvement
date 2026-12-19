@@ -65,8 +65,9 @@ export async function profileStats(profileId: string, executor: Executor = db): 
     count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.eventKey, "first_post")))),
     count(executor.select({ n }).from(clubComments).where(liveComment)),
     count(executor.select({ n }).from(clubComments).where(and(liveComment, isNotNull(clubComments.parentId)))),
-    count(executor.select({ n }).from(clubPostUpvotes).innerJoin(clubPosts, eq(clubPosts.id, clubPostUpvotes.postId)).where(livePost)),
-    count(executor.select({ n }).from(clubFollows).where(eq(clubFollows.followedProfileId, profileId))),
+    count(executor.select({ n }).from(clubPostUpvotes).innerJoin(clubPosts, eq(clubPosts.id, clubPostUpvotes.postId)).where(and(livePost, eq(clubPostUpvotes.automatic, false)))),
+    // Achievements are for what people gave: the team's automatic upvotes and follows (team-gestures.ts) do not count.
+    count(executor.select({ n }).from(clubFollows).where(and(eq(clubFollows.followedProfileId, profileId), eq(clubFollows.automatic, false)))),
     count(executor.select({ n }).from(clubFollows).where(eq(clubFollows.followerProfileId, profileId))),
     count(executor.select({ n }).from(clubRpEvents).where(and(eq(clubRpEvents.profileId, profileId), eq(clubRpEvents.kind, "helpful")))),
     count(executor.select({ n }).from(clubReferrals).where(and(eq(clubReferrals.referrerProfileId, profileId), isNotNull(clubReferrals.validatedAt)))),

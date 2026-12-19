@@ -532,10 +532,10 @@ describe("businesses you might like (the feed's carousel)", () => {
     for (const id of [mineId, followedId, suggestedId, hiddenId]) await proMembership(id);
     await hideOrganizationProfiles(hidden.orgId);
     await toggleFollow(mine.ownerId, mineId, followedId);
-    const picked = (await businessesYouMightLike({ ownIds: [mineId], actingId: mineId }, { limit: 500 })).map((item) => item.id);
+    const picked = (await businessesYouMightLike({ actingId: mineId }, { limit: 500 })).map((item) => item.id);
     expect(picked).toContain(suggestedId);
     for (const id of [mineId, followedId, freeId, hiddenId]) expect(picked).not.toContain(id);
     // A visitor (no profile) is offered the followed one too.
-    expect((await businessesYouMightLike({ ownIds: [], actingId: null }, { limit: 500 })).map((item) => item.id)).toContain(followedId);
+    expect((await businessesYouMightLike({ actingId: null }, { limit: 500 })).map((item) => item.id)).toContain(followedId);
   });
 });

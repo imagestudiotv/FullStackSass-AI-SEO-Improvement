@@ -5295,6 +5295,8 @@ export const clubFollows = pgTable(
     followedProfileId: uuid("followed_profile_id")
       .notNull()
       .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    /** Given by a RepGet team profile's daily round (0131, lib/club/team-gestures.ts), not by a person. */
+    automatic: boolean("automatic").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [
@@ -5326,6 +5328,8 @@ export const clubPosts = pgTable(
     /** The post's video (our video storage) and its file name as chosen. */
     videoUrl: text("video_url"),
     videoName: text("video_name"),
+    /** The cover its author chose for the video (0131, our image storage); null: the still taken when it was added. */
+    videoCoverUrl: text("video_cover_url"),
     /** "Post with background": a palette key (bg1..bg13, lib/club/post-rules.ts); its text is up to 500. */
     background: text("background"),
     /** When its author last edited it. */
@@ -5370,6 +5374,8 @@ export const clubPostUpvotes = pgTable(
     voterProfileId: uuid("voter_profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
     /** Between profiles of one account: shown and counted, without weight in any order (0128). */
     sameAccount: boolean("same_account").default(false).notNull(),
+    /** Given by a RepGet team profile's round (0131, lib/club/team-gestures.ts): shown, but no weight, no reward, never in RepGet Impact. */
+    automatic: boolean("automatic").default(false).notNull(),
     createdAt: timestamp("created_at").defaultNow().notNull(),
   },
   (table) => [

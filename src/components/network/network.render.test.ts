@@ -295,8 +295,9 @@ describe("the feed", () => {
     const html = await render(FeedPage({ locale: "en", search: {} }));
     expect(html).toContain('<span class="chip neutral">You</span>');
     expect(html).toContain('class="post-background-card social-bg-post" style="background:linear-gradient(145deg,#f65c39,#c91d58)"');
-    expect(html).toContain('<div class="bg-copy">Big news #Launch</div>');
-    expect(html).toContain('href="/network/trending?topic=Launch"');
+    // The card's hashtag is a link in its text, and is not repeated below it (19 Dec 2026).
+    expect(html).toContain('<div class="bg-copy">Big news <a href="/network/trending?topic=Launch" class="post-hashtag">#Launch</a></div>');
+    expect(html.match(/topic=Launch"/g)).toHaveLength(1);
     expect(html).toContain('class="post-visual rgn-gallery rgn-gallery-single"');
     expect(html).toMatch(/<img src="https:\/\/cdn\.example\/a\.webp"[^>]* alt="Attached post image"/);
     expect(html).toContain('<video class="feed-video" src="https://cdn.example/v.mp4#t=0.1" controls="" playsInline="" preload="metadata">');

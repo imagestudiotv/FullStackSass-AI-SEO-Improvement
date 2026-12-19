@@ -50,6 +50,20 @@ const post = (extra: Partial<FeedPost> = {}): FeedPost => ({
 
 const card = (p: FeedPost) => html(createElement(PostCard, { post: p, locale: "en", copy: NETWORK_COPY.en.feed, when: "1h ago", upvoted: false, following: false, own: false, signIn: null }));
 
+describe("hashtags in posts", () => {
+  const links = (out: string, topic: string) => out.split(`topic=${topic}"`).length - 1;
+  it("are links once each: in the text, or below it while See more hides them", () => {
+    const short = card(post({ body: "Live now #Aurora #Harbor" }));
+    expect([links(short, "Aurora"), links(short, "Harbor")]).toEqual([1, 1]);
+    const long = card(post({ body: `#Aurora ${"word ".repeat(80)} #aurora #Harbor` }));
+    expect([links(long, "Aurora"), links(long, "aurora"), links(long, "Harbor")]).toEqual([1, 0, 1]);
+    expect(long).toContain('class="post-tags"');
+    const coloured = card(post({ body: "Big news #Aurora", background: "bg4" }));
+    expect(links(coloured, "Aurora")).toBe(1);
+    expect(coloured).not.toContain('class="post-tags"');
+  });
+});
+
 describe("links in posts", () => {
   it("makes addresses clickable, nofollow ugc, in a new tab, and keeps hashtags", () => {
     const out = html(createElement(PostText, { text: "Our new page imagestudio.com/film-production is live. #Film", locale: "en", full: true }));

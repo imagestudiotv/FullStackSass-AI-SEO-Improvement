@@ -13,7 +13,7 @@ import type { Locale } from "@/lib/i18n/config";
  * Formal address, like the rest of the Network. Placeholders: {name}, {points}, {profile}.
  */
 export type Dec17NetworkCopy = {
-  menu: { title: string; feed: string; explore: string; meet: string; discovery: string; opportunities: string; search: string; rankings: string; guestLine: string; guestJoin: string };
+  menu: { title: string; feed: string; explore: string; meet: string; opportunities: string; search: string; rankings: string; guestLine: string; guestJoin: string };
   join: { eyebrow: string; title: string; body: string; benefits: [string, string, string, string]; address: string; domain: string; handle: string; cta: string; note: string };
   grow: { brand: string; title: string; body: string; cta: string };
   side: {
@@ -24,7 +24,6 @@ export type Dec17NetworkCopy = {
     pulseListings: string;
     pulseOpportunities: string;
     pulseCommunity: string;
-    pulseDiscovery: string;
     top: string;
     topPoints: string;
     topEmpty: string;
@@ -60,7 +59,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Community Feed",
       explore: "Explore Businesses",
       meet: "Meet Businesses",
-      discovery: "Business Discovery",
       opportunities: "Business Opportunities",
       search: "Search Network",
       rankings: "Business Rankings",
@@ -87,7 +85,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseListings: "New website listings",
       pulseOpportunities: "Explore business opportunities",
       pulseCommunity: "Community updates",
-      pulseDiscovery: "Discover curated businesses",
       top: "Top businesses this month",
       topPoints: "{points} points",
       topEmpty: "No Network business has earned points yet this month.",
@@ -126,7 +123,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Inicio de la comunidad",
       explore: "Explorar empresas",
       meet: "Conocer empresas",
-      discovery: "Descubrir empresas",
       opportunities: "Oportunidades de negocio",
       search: "Buscar en la Red",
       rankings: "Clasificación de empresas",
@@ -153,7 +149,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseListings: "Nuevos sitios web",
       pulseOpportunities: "Ver oportunidades de negocio",
       pulseCommunity: "Novedades de la comunidad",
-      pulseDiscovery: "Descubrir empresas seleccionadas",
       top: "Mejores empresas del mes",
       topPoints: "{points} puntos",
       topEmpty: "Ninguna empresa de la Red ha ganado puntos todavía este mes.",
@@ -192,7 +187,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Fil de la communauté",
       explore: "Explorer les entreprises",
       meet: "Rencontrer des entreprises",
-      discovery: "Découvrir des entreprises",
       opportunities: "Opportunités d'affaires",
       search: "Rechercher dans le Réseau",
       rankings: "Classement des entreprises",
@@ -219,7 +213,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseListings: "Nouveaux sites web",
       pulseOpportunities: "Voir les opportunités d'affaires",
       pulseCommunity: "Actualités de la communauté",
-      pulseDiscovery: "Découvrir une sélection d'entreprises",
       top: "Meilleures entreprises du mois",
       topPoints: "{points} points",
       topEmpty: "Aucune entreprise du Réseau n’a encore gagné de points ce mois-ci.",
@@ -258,7 +251,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Feed della community",
       explore: "Esplora le aziende",
       meet: "Incontra le aziende",
-      discovery: "Scoprire aziende",
       opportunities: "Opportunità di business",
       search: "Cerca nel Network",
       rankings: "Classifica delle aziende",
@@ -285,7 +277,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseListings: "Nuovi siti web",
       pulseOpportunities: "Esplora le opportunità di business",
       pulseCommunity: "Novità dalla community",
-      pulseDiscovery: "Scopra aziende selezionate",
       top: "Le migliori aziende del mese",
       topPoints: "{points} punti",
       topEmpty: "Nessuna azienda del Network ha ancora guadagnato punti questo mese.",
@@ -324,7 +315,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Community-Feed",
       explore: "Unternehmen entdecken",
       meet: "Unternehmen kennenlernen",
-      discovery: "Geschäftspartner entdecken",
       opportunities: "Geschäftschancen",
       search: "Netzwerk durchsuchen",
       rankings: "Unternehmensrangliste",
@@ -351,7 +341,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseListings: "Neue Websites",
       pulseOpportunities: "Geschäftschancen ansehen",
       pulseCommunity: "Neues aus der Community",
-      pulseDiscovery: "Ausgewählte Unternehmen entdecken",
       top: "Top-Unternehmen des Monats",
       topPoints: "{points} Punkte",
       topEmpty: "Diesen Monat hat noch kein Unternehmen im Netzwerk Punkte gesammelt.",
@@ -390,7 +379,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       feed: "Fluxul comunității",
       explore: "Explorați afacerile",
       meet: "Cunoașteți afaceri",
-      discovery: "Descoperiți afaceri",
       opportunities: "Oportunități de afaceri",
       search: "Căutați în Rețea",
       rankings: "Clasamentul afacerilor",
@@ -417,7 +405,6 @@ export const DEC17_NETWORK_COPY: Record<Locale, Dec17NetworkCopy> = {
       pulseListings: "Site-uri noi",
       pulseOpportunities: "Vedeți oportunitățile de afaceri",
       pulseCommunity: "Noutăți din comunitate",
-      pulseDiscovery: "Descoperiți afaceri selectate",
       top: "Cele mai bune afaceri ale lunii",
       topPoints: "{points} puncte",
       topEmpty: "Nicio afacere din Rețea nu a câștigat încă puncte luna aceasta.",

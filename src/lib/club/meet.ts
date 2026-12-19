@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { clubProfiles } from "@/lib/db/schema";
@@ -23,7 +23,8 @@ import { viewerMarks, type ClubViewer } from "./viewer";
 
 /**
  * Meet Businesses: the visible, listed businesses a visitor meets one at a
- * time, never the member's own. A different order every UTC day, the same
+ * time, never the one the member acts as (their other profiles are
+ * businesses to meet and follow like any other, 19 Dec 2026). A different order every UTC day, the same
  * for everyone that day (so "Next" never repeats one); those with a picture
  * or a text come first. Counts are the real ones.
  */
@@ -34,11 +35,10 @@ export async function businessesToMeet(
 ): Promise<{ total: number; businesses: MeetBusiness[] }> {
   const now = options.now ?? new Date();
   const day = now.toISOString().slice(0, 10);
-  const own = viewer.profiles.map((profile) => profile.id);
   const where = and(
     eq(clubProfiles.visibility, "visible"),
     listedProfileSql,
-    own.length ? notInArray(clubProfiles.id, own) : undefined,
+    viewer.acting ? ne(clubProfiles.id, viewer.acting.id) : undefined,
     options.type === "business" ? businessProfileSql : options.type === "web" ? sql`not ${businessProfileSql}` : undefined,
   );
   try {

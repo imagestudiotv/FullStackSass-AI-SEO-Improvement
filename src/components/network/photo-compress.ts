@@ -1,6 +1,6 @@
 "use client";
 
-import { fitWithin, POST_IMAGE_COMPRESS, POST_IMAGE_UPLOAD_MAX_BYTES } from "@/lib/club/post-rules";
+import { fitWithin, frameAround, POST_IMAGE_COMPRESS, POST_IMAGE_UPLOAD_MAX_BYTES } from "@/lib/club/post-rules";
 
 /**
  * Shrinks a photo in the browser before it is uploaded (Daniel, 12 Dec 2026:
@@ -10,19 +10,26 @@ import { fitWithin, POST_IMAGE_COMPRESS, POST_IMAGE_UPLOAD_MAX_BYTES } from "@/l
  * far under Vercel's 4.5 MB request limit. No library. Where the browser
  * cannot decode or encode it (an old Safari, an unusual format), the
  * original is sent when it is small enough for the server; otherwise null.
+ * `shape` (width / height): the picture is put whole on a dark frame of that shape (a video's cover).
  */
-export async function compressPhoto(file: File): Promise<{ blob: Blob; width: number; height: number } | null> {
+export async function compressPhoto(file: File, shape: number | null = null): Promise<{ blob: Blob; width: number; height: number } | null> {
   try {
     const bitmap = await decode(file);
     try {
-      const size = fitWithin(bitmap.width, bitmap.height, POST_IMAGE_COMPRESS.edge);
+      const whole = fitWithin(bitmap.width, bitmap.height, POST_IMAGE_COMPRESS.edge);
+      const size = shape ? frameAround(bitmap.width, bitmap.height, shape, POST_IMAGE_COMPRESS.edge) : { ...whole, x: 0, y: 0, w: whole.width, h: whole.height };
       const canvas = document.createElement("canvas");
       canvas.width = size.width;
       canvas.height = size.height;
       const context = canvas.getContext("2d");
       if (!context) throw new Error("no canvas");
       context.imageSmoothingQuality = "high";
-      context.drawImage(bitmap.source, 0, 0, size.width, size.height);
+      if (shape) {
+        // The player's own background (network.css .feed-video).
+        context.fillStyle = "#18191c";
+        context.fillRect(0, 0, size.width, size.height);
+      }
+      context.drawImage(bitmap.source, size.x, size.y, size.w, size.h);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/webp", POST_IMAGE_COMPRESS.quality));
       // Safari before 17 writes PNG for "image/webp": fine while it stays small; JPEG when it does not.
       const small = blob && blob.size <= POST_IMAGE_UPLOAD_MAX_BYTES ? blob : await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", POST_IMAGE_COMPRESS.quality));
@@ -56,13 +63,14 @@ async function decode(file: File): Promise<Decoded> {
   return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
 }
 
-/** Sends one prepared photo to /api/network/post-image with upload progress (0..1). */
-export function uploadPostPhoto(blob: Blob, asProfileId: string, onProgress: (share: number) => void, signal?: AbortSignal): Promise<{ url: string; thumbUrl: string | null; width: number; height: number }> {
+/** Sends one prepared photo to /api/network/post-image with upload progress (0..1). `cover`: a video's cover, stored without the gallery's thumbnail. */
+export function uploadPostPhoto(blob: Blob, asProfileId: string, onProgress: (share: number) => void, signal?: AbortSignal, cover = false): Promise<{ url: string; thumbUrl: string | null; width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     const type = blob.type || "image/webp";
     form.set("file", new File([blob], `photo.${type.split("/")[1] ?? "webp"}`, { type }));
     form.set("as", asProfileId);
+    if (cover) form.set("use", "cover");
     const request = new XMLHttpRequest();
     request.open("POST", "/api/network/post-image");
     request.responseType = "json";

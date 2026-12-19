@@ -12,7 +12,6 @@ export const NETWORK_SCREENS = {
   opportunities: true,
   search: true,
   rankings: true,
-  discovery: true,
 } as const satisfies Record<string, boolean>;
 
 export type NetworkScreen = keyof typeof NETWORK_SCREENS;

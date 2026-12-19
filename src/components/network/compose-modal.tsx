@@ -22,7 +22,10 @@ import { mediaProblem } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
+import { DEC19_NETWORK_COPY } from "@/lib/i18n/dec19-network";
+import { plural } from "@/lib/i18n/format";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
+import { smallest } from "@/lib/images/small-copy";
 
 import { ComposeForm } from "./compose-form";
 import { droppedPhotos, tooManyPhotos, usePhotoDraft, type PhotoProblem } from "./compose-photos";
@@ -30,8 +33,10 @@ import { ComposePreview } from "./compose-preview";
 import { ComposerIcon } from "./composer-icon";
 import { Icon } from "./icon";
 import { Modal } from "./modal";
+import { compressPhoto, uploadPostPhoto } from "./photo-compress";
 import { uploadPostVideo } from "./post-video-upload";
 import { ShellIcon, type ShellIconName } from "./shell-icon";
+import type { Cover } from "./video-cover";
 
 import "./network-feed17.css";
 
@@ -41,8 +46,9 @@ import "./network-feed17.css";
  * it (compose-preview.tsx), side by side; on phones one under the other.
  * Each format keeps what was typed while the window is open. Photos (up to
  * 10 with Admin's switch on, each up to 20 MB, shrunk in the browser -
- * compose-photos.tsx; they can also be dropped on the form) or one video
- * (50 MB - post-video-upload.ts) are uploaded as soon as chosen.
+ * compose-photos.tsx; they can also be dropped on the window or pasted into
+ * it) or one video (50 MB - post-video-upload.ts) are uploaded as soon as
+ * chosen; the cover chosen for a video (video-cover.tsx) with Publish.
  *
  * It closes with the cross or Escape, not with a click beside it, and hands
  * back what was typed so the same page can open it again with it. A visitor
@@ -134,6 +140,7 @@ export function ComposeModal({
   const copy = FEED_COPY[locale].composer;
   const words = DEC17_FEED_COPY[locale];
   const photoCopy = DEC12_NETWORK_COPY[locale].photos;
+  const several = DEC19_NETWORK_COPY[locale].photos;
   const id = useId();
   const editing = Boolean(initial.id);
   const opportunityOnly = !editing && initial.formats.length === 1 && initial.formats[0] === "opportunity";
@@ -142,25 +149,30 @@ export function ComposeModal({
   const fields = drafts[format] ?? emptyFields();
   const [shown, setShown] = useState<{ field: ComposeProblem["field"]; text: string } | null>(null);
   const [video, setVideo] = useState<Video | null>(initial.video ? { ...initial.video, preview: initial.video.url } : null);
+  const storedCover = initial.video?.coverUrl ?? null;
+  const [cover, setCover] = useState<Cover | null>(storedCover ? { from: "picture", url: storedCover, blob: null, preview: smallest(storedCover) } : null);
   const [uploading, setUploading] = useState(false);
   const held = initial.photos.length;
   const [maxPhotos, setMaxPhotos] = useState(Math.max(1, held));
   // How many photos may be added (the switch's limit): an edited post can hold more (made while the switch was on) but gains none past it.
   const [addLimit, setAddLimit] = useState(maxPhotos);
+  // The switch's limit once known; files chosen before it arrives wait for it, so none is left out by mistake.
+  const limit = useRef<Promise<number | null> | null>(null);
   const [dropping, setDropping] = useState(false);
   const [joining, setJoining] = useState(false);
   const [pending, start] = useTransition();
   const upload = useRef(0);
   const previewUrl = useRef<string | null>(null);
+  const coverUrl = useRef<string | null>(null);
   const dialog = useRef<HTMLElement>(null);
   const details = useRef<HTMLFormElement>(null);
   const preview = useRef<HTMLElement>(null);
 
   const onPhotoProblem = useCallback(
-    (kind: PhotoProblem, max?: number) =>
+    (kind: PhotoProblem, max?: number, left?: number) =>
       toast.error(
         kind === "tooMany"
-          ? tooManyPhotos(photoCopy.tooMany, max ?? 1)
+          ? `${plural(several.leftOut, left ?? 1, { n: left ?? 1 })} ${tooManyPhotos(photoCopy.tooMany, max ?? 1)}`
           : kind === "invalid"
             ? photoCopy.invalid
             : kind === "unreadable"
@@ -169,31 +181,37 @@ export function ComposeModal({
                 ? copy.uploadUnavailable
                 : copy.uploadFailed,
       ),
-    [photoCopy, copy],
+    [photoCopy, several, copy],
   );
   const uploadAs = visitor || !author ? null : author.id;
   const photos = usePhotoDraft({ initial: initial.photos, max: maxPhotos, uploadAs, onProblem: onPhotoProblem });
   const picture = usePhotoDraft({ initial: initial.picture, max: 1, uploadAs, onProblem: onPhotoProblem });
 
-  // How many photos a post may have now (Admin's switch).
+  // How many photos a post may have now (Admin's switch); asked again when the answer did not arrive.
+  const askLimit = useCallback(() => {
+    const asked = postImageLimitAction()
+      .then((answer) => Math.max(1, answer))
+      .catch(() => null);
+    limit.current = asked;
+    return asked;
+  }, []);
   useEffect(() => {
     let live = true;
-    void postImageLimitAction()
-      .catch(() => 1)
-      .then((limit) => {
-        if (!live) return;
-        setMaxPhotos(Math.max(limit, held, 1));
-        setAddLimit(Math.max(1, limit));
-      });
+    void askLimit().then((answer) => {
+      if (!live || answer === null) return;
+      setMaxPhotos(Math.max(answer, held, 1));
+      setAddLimit(answer);
+    });
     return () => {
       live = false;
     };
-  }, [held]);
+  }, [askLimit, held]);
 
-  // The chosen video's preview is released with the window.
+  // The chosen video's preview and its cover's are released with the window.
   useEffect(
     () => () => {
       if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
+      if (coverUrl.current) URL.revokeObjectURL(coverUrl.current);
     },
     [],
   );
@@ -254,9 +272,43 @@ export function ComposeModal({
     setFormat(next);
   };
 
-  const addPhotos = (files: File[]) => {
+  const addPhotos = async (files: File[]) => {
     setShown(null);
-    photos.add(files, addLimit);
+    const allowed = (await (limit.current ?? askLimit())) ?? (await askLimit()) ?? addLimit;
+    setMaxPhotos(Math.max(allowed, held, 1));
+    setAddLimit(allowed);
+    photos.add(files, allowed);
+  };
+
+  /** Photos dropped on the window or pasted into it: the Photo format takes them, after those already there. */
+  const takePhotos = (files: File[]) => {
+    choose("photo");
+    void addPhotos(files);
+  };
+
+  const chooseCover = (from: Cover["from"], picture: Blob) => {
+    const before = coverUrl.current;
+    coverUrl.current = URL.createObjectURL(picture);
+    setCover({ from, url: null, blob: picture, preview: coverUrl.current });
+    if (before) URL.revokeObjectURL(before);
+  };
+
+  const addCover = async (file: File, shape: number | null) => {
+    if (mediaProblem("photo", file)) {
+      toast.error(photoCopy.invalid);
+      return;
+    }
+    const ticket = upload.current;
+    const prepared = await compressPhoto(file, shape);
+    if (upload.current !== ticket) return;
+    if (prepared) chooseCover("picture", prepared.blob);
+    else toast.error(photoCopy.unreadable);
+  };
+
+  const dropCover = () => {
+    setCover(null);
+    if (coverUrl.current) URL.revokeObjectURL(coverUrl.current);
+    coverUrl.current = null;
   };
 
   const addPicture = (files: File[]) => {
@@ -276,6 +328,7 @@ export function ComposeModal({
     upload.current++;
     setUploading(false);
     setVideo(null);
+    dropCover();
     if (previewUrl.current) URL.revokeObjectURL(previewUrl.current);
     previewUrl.current = null;
   };
@@ -329,7 +382,19 @@ export function ComposeModal({
       return;
     }
     start(async () => {
-      const input = composeInput(format, fields, { photos: photos.images, picture: picture.images, videoUrl: video?.url ?? null, videoName: video?.name ?? null }, author?.id ?? null);
+      let videoCoverUrl = format === "video" ? (cover?.url ?? null) : null;
+      if (format === "video" && cover?.blob && uploadAs) {
+        try {
+          videoCoverUrl = (await uploadPostPhoto(cover.blob, uploadAs, () => undefined, undefined, true)).url;
+        } catch (error) {
+          toast.error(error instanceof Error && error.message === "not_configured" ? copy.uploadUnavailable : DEC19_NETWORK_COPY[locale].cover.failed);
+          return;
+        }
+        // Kept, so a second try after a refused post does not send it again.
+        const stored = videoCoverUrl;
+        setCover((current) => (current?.blob === cover.blob ? { ...current, url: stored, blob: null } : current));
+      }
+      const input = composeInput(format, fields, { photos: photos.images, picture: picture.images, videoUrl: video?.url ?? null, videoName: video?.name ?? null, videoCoverUrl }, author?.id ?? null);
       const result = await (initial.id ? updateFeedPostAction(initial.id, input) : publishFeedPostAction(input)).catch(() => ({ ok: false as const, error: "generic" as const }));
       if (!result.ok) {
         if (result.error === "signin") {
@@ -369,7 +434,41 @@ export function ComposeModal({
 
   return (
     <div className="overlay n17-compose-overlay">
-      <section ref={dialog} tabIndex={-1} className="n17-compose" role="dialog" aria-modal="true" aria-labelledby={`${id}-heading`} aria-describedby={`${id}-about`}>
+      <section
+        ref={dialog}
+        tabIndex={-1}
+        className="n17-compose"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={`${id}-heading`}
+        aria-describedby={`${id}-about`}
+        onDragOver={(event) => {
+          if (!event.dataTransfer.types.includes("Files")) return;
+          // Also without Photo: a file let go here must not replace the page.
+          event.preventDefault();
+          event.dataTransfer.dropEffect = takesPhotos ? "copy" : "none";
+          if (takesPhotos) setDropping(true);
+        }}
+        onDragLeave={(event) => {
+          if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+          setDropping(false);
+        }}
+        onDrop={(event) => {
+          setDropping(false);
+          if (!event.dataTransfer.types.includes("Files")) return;
+          event.preventDefault();
+          const files = droppedPhotos(event.dataTransfer);
+          if (takesPhotos && files.length) takePhotos(files);
+        }}
+        onPaste={(event) => {
+          const { types } = event.clipboardData;
+          const files = droppedPhotos(event.clipboardData);
+          // Text copied from a document (plain and styled) can carry a picture of itself: the text is what was meant.
+          if (!takesPhotos || files.length === 0 || (types.includes("text/plain") && types.includes("text/html"))) return;
+          event.preventDefault();
+          takePhotos(files);
+        }}
+      >
         <div className="n17-compose-head">
           <div>
             <div className="n17-kicker">{words.window.kicker}</div>
@@ -407,25 +506,6 @@ export function ComposeModal({
                 event.preventDefault();
                 submit();
               }}
-              onDragOver={(event) => {
-                if (!takesPhotos || !event.dataTransfer.types.includes("Files")) return;
-                event.preventDefault();
-                event.dataTransfer.dropEffect = "copy";
-                setDropping(true);
-              }}
-              onDragLeave={(event) => {
-                if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
-                setDropping(false);
-              }}
-              onDrop={(event) => {
-                if (!takesPhotos) return;
-                const files = droppedPhotos(event);
-                setDropping(false);
-                if (files.length === 0) return;
-                event.preventDefault();
-                choose("photo");
-                addPhotos(files);
-              }}
             >
               {dropping ? (
                 <div className="rgn-drop-hint" aria-hidden="true">
@@ -446,11 +526,15 @@ export function ComposeModal({
                 picture={picture}
                 maxPhotos={maxPhotos}
                 addLimit={addLimit}
-                onPhotos={addPhotos}
+                onPhotos={(files) => void addPhotos(files)}
                 onPicture={addPicture}
                 video={video}
                 onVideo={(file) => void addVideo(file)}
                 onRemoveVideo={dropVideo}
+                cover={cover}
+                onCoverMoment={(picture) => chooseCover("moment", picture)}
+                onCoverPicture={(file, shape) => void addCover(file, shape)}
+                onCoverReset={dropCover}
               />
               <div className="n17-compose-jump">
                 <button type="button" className="btn" onClick={() => showPart(preview.current)}>
@@ -473,7 +557,7 @@ export function ComposeModal({
                 author={visitor ? null : author}
                 photos={photos.tiles}
                 picture={picture.tiles}
-                video={video}
+                video={video ? { ...video, cover: cover?.preview ?? null } : null}
                 editing={editing}
               />
               {editing ? null : <p className="n17-hint">{opportunityOnly ? words.window.opportunityNote : words.window.note}</p>}

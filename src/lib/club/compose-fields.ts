@@ -174,7 +174,7 @@ export function composeProblem(format: ComposeFormat, fields: ComposeFields, med
 export function composeInput(
   format: ComposeFormat,
   fields: ComposeFields,
-  media: { photos: PostImage[]; picture: PostImage[]; videoUrl: string | null; videoName: string | null },
+  media: { photos: PostImage[]; picture: PostImage[]; videoUrl: string | null; videoName: string | null; videoCoverUrl?: string | null },
   asProfileId: string | null,
 ): ComposeInput {
   const images = format === "photo" ? media.photos : format === "opportunity" && fields.visual === "custom" ? media.picture.slice(0, 1) : [];
@@ -185,6 +185,7 @@ export function composeInput(
     images,
     videoUrl: format === "video" ? media.videoUrl : null,
     videoName: format === "video" ? media.videoName : null,
+    videoCoverUrl: format === "video" ? (media.videoCoverUrl ?? null) : null,
     asProfileId,
   };
   if (isTextFormat(format)) return { ...base, mode: format === "background" ? "background" : "normal" };
@@ -200,7 +201,8 @@ export type ComposeStart = {
   photos: PostImage[];
   /** An opportunity's own picture. */
   picture: PostImage[];
-  video: { url: string | null; name: string | null } | null;
+  /** `coverUrl`: the cover its author chose. */
+  video: { url: string | null; name: string | null; coverUrl?: string | null } | null;
   /** The formats offered; one: the picker is not shown. */
   formats: readonly ComposeFormat[];
 };
@@ -211,7 +213,7 @@ export function newStart(format: ComposeFormat, drafts: ComposeDrafts = {}): Com
 
 /** An existing post as the window edits it: it keeps its kind, and a plain post may move between text, photos, a video and a background. */
 export function editStart(
-  post: { body: string; background?: string | null; images?: PostImage[]; videoUrl?: string | null; videoName?: string | null; kind?: PostKind; title?: string | null; linkUrl?: string | null; details?: unknown; opportunity?: OpportunityView | null },
+  post: { body: string; background?: string | null; images?: PostImage[]; videoUrl?: string | null; videoName?: string | null; videoCoverUrl?: string | null; kind?: PostKind; title?: string | null; linkUrl?: string | null; details?: unknown; opportunity?: OpportunityView | null },
   images: PostImage[],
   poll: { options: string[] } | null,
 ): Omit<ComposeStart, "id"> {
@@ -224,7 +226,7 @@ export function editStart(
   if (kind === "post" || kind === "poll") {
     const format: ComposeFormat = isBackgroundKey(post.background) ? "background" : post.videoUrl || post.videoName ? "video" : images.length ? "photo" : "post";
     if (isBackgroundKey(post.background)) fields.background = post.background;
-    return { format, drafts: { [format]: fields }, photos: images, picture: [], video: post.videoUrl || post.videoName ? { url: post.videoUrl ?? null, name: post.videoName ?? null } : null, formats: TEXT_FORMATS };
+    return { format, drafts: { [format]: fields }, photos: images, picture: [], video: post.videoUrl || post.videoName ? { url: post.videoUrl ?? null, name: post.videoName ?? null, coverUrl: post.videoCoverUrl ?? null } : null, formats: TEXT_FORMATS };
   }
   fields.title = post.title ?? "";
   fields.link = post.linkUrl ?? "";

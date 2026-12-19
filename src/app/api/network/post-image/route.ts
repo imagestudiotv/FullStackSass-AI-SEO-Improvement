@@ -19,6 +19,8 @@ import { isImageStorageConfigured, storeArticleImage, storePictureWithSmall } fr
  * the folder lib/club/feed-actions.ts accepts for that profile's posts -
  * cached for a year (every upload is a new file).
  *
+ * A video's cover comes the same way ("use" = "cover") and gets no thumbnail.
+ *
  * Answers { url, thumbUrl, width, height } or { error }: "signin",
  * "no_profile", "photo" (not an image, unreadable or too big),
  * "not_configured" (no storage on this machine).
@@ -60,7 +62,8 @@ export async function POST(request: NextRequest) {
     const folder = `posts/${acting.id}`;
     const options = { cacheControl: IMMUTABLE_CACHE_SECONDS };
     const url = await storePictureWithSmall(`network/${folder}`, null, encoded.photo, encoded.middle ? { data: encoded.middle, edge: POST_IMAGE_MIDDLE_EDGE } : null);
-    const thumbUrl = await storeArticleImage("network", folder, encoded.thumb, "image/webp", null, options);
+    // A video's cover (19 Dec 2026) is shown alone, never as a tile: no thumbnail that nothing would delete.
+    const thumbUrl = form.get("use") === "cover" ? null : await storeArticleImage("network", folder, encoded.thumb, "image/webp", null, options);
     return NextResponse.json({ url, thumbUrl, width: encoded.width, height: encoded.height });
   } catch (error) {
     console.error("[club] post photo not stored", error);

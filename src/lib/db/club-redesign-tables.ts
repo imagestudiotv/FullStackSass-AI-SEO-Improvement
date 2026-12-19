@@ -9,6 +9,8 @@
  * - club_weekly_picks: "Business of the week", chosen by an administrator.
  * - club_collections, club_collection_items: a member's list of businesses.
  * - club_top_posts (0128): the posts an administrator chose to be shown first.
+ * - club_team_gestures (0131): the follows and post upvotes RepGet's team
+ *   profiles have given by themselves, each once ever.
  */
 
 import { sql } from "drizzle-orm";
@@ -175,5 +177,29 @@ export const clubTopPosts = pgTable(
     uniqueIndex("club_top_posts_post_uidx").on(table.postId),
     uniqueIndex("club_top_posts_position_uidx").on(table.position),
     check("club_top_posts_position_check", sql`${table.position} between 1 and 10`),
+  ],
+);
+
+/**
+ * What RepGet's team profiles have already given by themselves
+ * (lib/club/team-gestures.ts): a follow (profile_id) or a post upvote
+ * (post_id). The row stays when the follow or the upvote is taken back, so
+ * nothing is given twice.
+ */
+export const clubTeamGestures = pgTable(
+  "club_team_gestures",
+  {
+    id: pk(),
+    teamProfileId: uuid("team_profile_id")
+      .notNull()
+      .references(() => clubProfiles.id, { onDelete: "cascade" }),
+    profileId: uuid("profile_id").references(() => clubProfiles.id, { onDelete: "cascade" }),
+    postId: uuid("post_id").references(() => clubPosts.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at").defaultNow().notNull(),
+  },
+  (table) => [
+    uniqueIndex("club_team_gestures_profile_uidx").on(table.profileId, table.teamProfileId).where(sql`${table.profileId} is not null`),
+    uniqueIndex("club_team_gestures_post_uidx").on(table.postId, table.teamProfileId).where(sql`${table.postId} is not null`),
+    check("club_team_gestures_target_check", sql`num_nonnulls(${table.profileId}, ${table.postId}) = 1`),
   ],
 );

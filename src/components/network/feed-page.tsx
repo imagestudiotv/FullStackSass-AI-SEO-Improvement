@@ -157,12 +157,11 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
               </Link>
             </div>
           ) : null}
-          <FeedFilters locale={locale} current={filter} sort={query.sort} topic={query.topic} />
-          {filter === "opportunity" ? <OpportunitiesPanel locale={locale} /> : null}
-          {batch === null ? (
-            <FeedBusinesses locale={locale} viewer={viewer} q={search.q} type={search.type} />
-          ) : (
-            <>
+          {/* On phones the order stands beside the heading, above the buttons (19 Dec 2026). */}
+          <div className={`rgn-feed-top${batch === null ? "" : " with-sort"}`}>
+            <FeedFilters locale={locale} current={filter} sort={query.sort} topic={query.topic} />
+            {filter === "opportunity" ? <OpportunitiesPanel locale={locale} /> : null}
+            {batch === null ? null : (
               <SortSelect
                 value={sort}
                 label={copy.feed.sortLabel}
@@ -172,6 +171,12 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
                 ]}
                 hrefs={{ recommended: feedPath(locale, { topic: query.topic, filter: query.filter }), latest: feedPath(locale, { sort: "latest", topic: query.topic, filter: query.filter }) }}
               />
+            )}
+          </div>
+          {batch === null ? (
+            <FeedBusinesses locale={locale} viewer={viewer} q={search.q} type={search.type} />
+          ) : (
+            <>
               {batch.count > 0 ? (
                 // A filter or the other order starts its own stream.
                 <FeedStream key={here} locale={locale} sort={sort} topic={topic} filter={filter} skip={promoted?.item.id} offset={batch.count} more={batch.more} fallbackHref={feedPath(locale, { ...query, limit: limit + FEED_PAGE_SIZE })}>

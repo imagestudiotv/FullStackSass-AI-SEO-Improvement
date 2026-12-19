@@ -7,6 +7,7 @@ import { syncDofollow } from "@/lib/club/dofollow";
 import { sendDofollowOffers, sendProfileLiveEmails, sendUpvoteEmails } from "@/lib/club/emails";
 import { validateClubReferrals } from "@/lib/club/referrals";
 import { backfillClubProfiles, ensureClubProfileForWebsite, ensureTeamClubProfiles, isMissingClubSchema } from "@/lib/club/profiles";
+import { teamFollowRound, teamPostUpvoteRound } from "@/lib/club/team-gestures";
 import { teamUpvoteRound } from "@/lib/club/upvotes";
 import { db } from "@/lib/db";
 import { clubProfiles, websites } from "@/lib/db/schema";
@@ -20,10 +21,12 @@ import { clubProfiles, websites } from "@/lib/db/schema";
  *   is live" email per workspace. Only when an administrator presses the
  *   button (Admin -> Growth Club); idempotent.
  * - club-daily: team profiles, any recent website the event missed, the
- *   link states, the team's upvotes (one a day per new profile), the day's
- *   upvote emails and the day-2 dofollow offers.
- * - club-first-upvote: hourly, a new profile's first team upvote once it
- *   is an hour old (Daniel, 2026-12-08: the first came too quickly).
+ *   link states, the team's upvotes (one a day per new profile), its
+ *   follows and its upvotes on posts (one a day each, team-gestures.ts),
+ *   the day's upvote emails and the day-2 dofollow offers.
+ * - club-first-upvote: hourly, a new profile's first team upvote and
+ *   follow, and a new post's first team upvote, once it is an hour old
+ *   (Daniel, 2026-12-08: the first came too quickly).
  * - club-badge-weekly: the RepGet-link check that keeps a Free profile
  *   dofollow.
  *
@@ -102,12 +105,14 @@ export const clubDaily = inngest.createFunction(
     );
     const synced = await step.run("sync-dofollow", () => guarded("sync", () => syncDofollow(), 0));
     const upvoted = await step.run("team-upvotes", () => guarded("upvotes", async () => (await teamUpvoteRound()).length, 0));
+    const followed = await step.run("team-follows", () => guarded("follows", async () => (await teamFollowRound()).length, 0));
+    const postsUpvoted = await step.run("team-post-upvotes", () => guarded("post upvotes", async () => (await teamPostUpvoteRound()).length, 0));
     const upvoteEmails = await step.run("upvote-emails", () => guarded("upvote emails", () => sendUpvoteEmails(new Date(Date.now() - DAY_MS)), 0));
     const offers = await step.run("dofollow-offers", () => guarded("offers", () => sendDofollowOffers(), 0));
     // Network wave 2: invitation referrals whose account has since verified its email and added a website.
     const referrals = await step.run("validate-referrals", () => guarded("referrals", () => validateClubReferrals(), { checked: 0, validated: 0, rejected: 0 }));
-    logger.info({ recent, synced, upvoted, upvoteEmails, offers, referrals }, "Network daily");
-    return { recent, synced, upvoted, upvoteEmails, offers, referrals };
+    logger.info({ recent, synced, upvoted, followed, postsUpvoted, upvoteEmails, offers, referrals }, "Network daily");
+    return { recent, synced, upvoted, followed, postsUpvoted, upvoteEmails, offers, referrals };
   },
 );
 
@@ -115,14 +120,17 @@ export const clubDaily = inngest.createFunction(
  * A new profile's first automatic upvote, about an hour after it is
  * created (not at the next 08:20 run, and never in its first hour): every
  * hour, member profiles at least FIRST_UPVOTE_MIN_AGE_MS old with no team
- * upvote yet get one. The day's upvote email still goes from club-daily.
+ * upvote yet get one; the same for their first team follow, and for new
+ * posts' first team upvote. The day's upvote email still goes from club-daily.
  */
 export const clubFirstUpvote = inngest.createFunction(
   { id: "club-first-upvote", retries: 1, concurrency: { limit: 1 }, triggers: [{ cron: "5 * * * *" }] },
   async ({ step, logger }) => {
     const upvoted = await step.run("first-team-upvotes", () => guarded("first upvotes", async () => (await teamUpvoteRound(new Date(), undefined, { firstOnly: true })).length, 0));
-    if (upvoted > 0) logger.info({ upvoted }, "Network first upvotes");
-    return { upvoted };
+    const followed = await step.run("first-team-follows", () => guarded("first follows", async () => (await teamFollowRound(new Date(), undefined, { firstOnly: true })).length, 0));
+    const postsUpvoted = await step.run("first-team-post-upvotes", () => guarded("first post upvotes", async () => (await teamPostUpvoteRound(new Date(), undefined, { firstOnly: true })).length, 0));
+    if (upvoted + followed + postsUpvoted > 0) logger.info({ upvoted, followed, postsUpvoted }, "Network first upvotes");
+    return { upvoted, followed, postsUpvoted };
   },
 );
 

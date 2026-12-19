@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 
 import { LOCALES } from "./config";
 import { DEC17_NETWORK_COPY } from "./dec17-network";
-import { DISCOVERY_COPY } from "./dec17-network-discovery";
 import { NETWORK_MEET_COPY } from "./dec17-network-meet";
 import { NETWORK_PROFILE_DEC17_COPY } from "./dec17-network-profile";
 import { NETWORK_SEARCH_COPY } from "./dec17-network-search";
@@ -11,7 +10,7 @@ import { NETWORK_SCREEN_COPY } from "./dec17-network-screens";
 
 /** The redesign's words are complete in the 6 languages, with the same placeholders, and really translated. */
 
-const FILES = { shared: DEC17_NETWORK_COPY, screens: NETWORK_SCREEN_COPY, meet: NETWORK_MEET_COPY, profile: NETWORK_PROFILE_DEC17_COPY, rankings: RANKINGS_COPY, search: NETWORK_SEARCH_COPY, discovery: DISCOVERY_COPY } as Record<string, Record<string, unknown>>;
+const FILES = { shared: DEC17_NETWORK_COPY, screens: NETWORK_SCREEN_COPY, meet: NETWORK_MEET_COPY, profile: NETWORK_PROFILE_DEC17_COPY, rankings: RANKINGS_COPY, search: NETWORK_SEARCH_COPY } as Record<string, Record<string, unknown>>;
 
 function strings(value: unknown, at = ""): [string, string][] {
   if (typeof value === "string") return [[at, value]];

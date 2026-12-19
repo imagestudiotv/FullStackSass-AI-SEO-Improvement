@@ -1,16 +1,15 @@
 import "server-only";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
+import { and, eq, isNull } from "drizzle-orm";
 
 import { db, isDatabaseConfigured } from "@/lib/db";
-import { clubCollections, clubOpportunities, clubPosts, clubProfiles } from "@/lib/db/schema";
+import { clubOpportunities, clubPosts, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
 import { listedProfileSql } from "./listing";
 import { NETWORK_SCREENS, screenReady, type NetworkScreen } from "./network-screens";
 import { isMissingClubSchema } from "./profiles";
 import { reputationRanking } from "./rankings";
-import { currentWeeklyPick } from "./weekly-picks";
 
 /**
  * Which of the redesign's screens search engines may index now: finished
@@ -38,16 +37,6 @@ const CONTENT: Record<NetworkScreen, (executor: Executor) => Promise<boolean>> =
   },
   search: async () => false,
   rankings: async (executor) => (await reputationRanking({ period: "all", limit: 1 }, executor)).total > 0,
-  discovery: async (executor) => {
-    if (await currentWeeklyPick(new Date(), executor)) return true;
-    const rows = await executor
-      .select({ id: clubCollections.id })
-      .from(clubCollections)
-      .innerJoin(clubProfiles, eq(clubProfiles.id, clubCollections.profileId))
-      .where(and(eq(clubCollections.visibility, "public"), isNull(clubCollections.removedAt), isNull(clubCollections.deletedAt), visible, sql`exists (select 1 from club_collection_items i where i.collection_id = ${clubCollections.id})`))
-      .limit(1);
-    return rows.length > 0;
-  },
 };
 
 export async function screenIndexable(screen: NetworkScreen, executor: Executor = db): Promise<boolean> {

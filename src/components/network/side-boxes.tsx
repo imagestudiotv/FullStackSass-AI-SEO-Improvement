@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-import { discoveryPath, explorePath, feedPath, opportunitiesPath, profilePath, rankingsPath } from "@/lib/club/links";
+import { explorePath, feedPath, opportunitiesPath, profilePath, rankingsPath } from "@/lib/club/links";
 import { screenReady } from "@/lib/club/network-screens";
 import type { SideBoxes } from "@/lib/club/rankings";
 import type { Locale } from "@/lib/i18n/config";
@@ -12,7 +12,7 @@ import { Icon } from "./icon";
 
 /**
  * The right column's boxes under the menu (16 Dec 2026 design: .discover-card,
- * .gh-pulse, .rk-side): three businesses of the day, the Network's four
+ * .gh-pulse, .rk-side): three businesses of the day, the Network's
  * starting points, and the month's top three by reputation actually earned.
  * A link to a screen shows once that screen is finished (network-screens.ts).
  */
@@ -50,7 +50,6 @@ export function PulseBox({ locale }: { locale: Locale }) {
     { key: "listings", href: explorePath(locale, { type: "web" }), label: copy.pulseListings, shown: true },
     { key: "opportunities", href: opportunitiesPath(locale), label: copy.pulseOpportunities, shown: screenReady("opportunities") },
     { key: "community", href: feedPath(locale), label: copy.pulseCommunity, shown: true },
-    { key: "discovery", href: discoveryPath(locale), label: copy.pulseDiscovery, shown: screenReady("discovery") },
   ];
   return (
     <section className="panel n17-box n17-pulse" aria-labelledby="n17-pulse">

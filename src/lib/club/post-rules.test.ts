@@ -21,11 +21,16 @@ import {
 
 describe("post content", () => {
   it("takes text up to 3,000, or media without text", () => {
-    expect(checkPostContent({ body: "  Hello\r\nworld  " })).toEqual({ ok: true, content: { body: "Hello\nworld", background: null, imageUrl: null, images: [], videoUrl: null, videoName: null } });
+    expect(checkPostContent({ body: "  Hello\r\nworld  " })).toEqual({ ok: true, content: { body: "Hello\nworld", background: null, imageUrl: null, images: [], videoUrl: null, videoName: null, videoCoverUrl: null } });
     expect(checkPostContent({ body: "" })).toEqual({ ok: false, error: "empty" });
     expect(checkPostContent({ body: "x".repeat(3001) })).toEqual({ ok: false, error: "too_long" });
     expect(checkPostContent({ body: "", imageUrl: "https://s/x.webp" })).toMatchObject({ ok: true, content: { body: "", imageUrl: "https://s/x.webp" } });
     expect(checkPostContent({ body: "", videoUrl: "https://s/v.mp4", videoName: " clip\n.mp4 " })).toMatchObject({ ok: true, content: { videoName: "clip .mp4" } });
+  });
+
+  it("keeps a chosen cover only with its video", () => {
+    expect(checkPostContent({ body: "", videoUrl: "https://s/v.mp4", videoCoverUrl: " https://s/c.webp " })).toMatchObject({ ok: true, content: { videoCoverUrl: "https://s/c.webp" } });
+    expect(checkPostContent({ body: "Hi", videoCoverUrl: "https://s/c.webp" })).toMatchObject({ ok: true, content: { videoCoverUrl: null } });
   });
 
   it("keeps a background post to text of up to 500 and no media", () => {

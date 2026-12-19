@@ -73,6 +73,15 @@ describe("videos", () => {
     expect(out).toContain("aspect-ratio:1080 / 1920");
   });
 
+  it("shows the cover its author chose instead of the still", () => {
+    const cover = `${STORE}/article-images/network/posts/00000000-0000-4000-8000-000000000001/1765000000000-abc123-v1080.webp`;
+    const out = card({ videoUrl: `${base}-p1080x1920.mp4`, videoCoverUrl: cover });
+    expect(out).toContain(`poster="${cover.replace("-v1080", "-w1080")}"`);
+    expect(out).not.toContain("-p1080x1920.jpg");
+    // A video without a still has one now too, and no "#t" picture.
+    expect(card({ videoUrl: `${base}.mp4`, videoCoverUrl: cover })).toContain(`src="${base}.mp4"`);
+  });
+
   it("leaves a video from before as it was", () => {
     const out = card({ videoUrl: `${base}.mp4` });
     expect(out).not.toContain("poster=");
@@ -81,13 +90,13 @@ describe("videos", () => {
 });
 
 describe("a coloured card", () => {
-  it("makes its web addresses links and leaves its hashtags to the chips below", () => {
+  it("makes its web addresses and hashtags links, and repeats no hashtag below the card", () => {
     const out = card({ background: "bg3", body: "New: https://brightframe.example/film #Launch" });
     const copy = /<div class="bg-copy">(.*?)<\/div>/.exec(out)?.[1] ?? "";
     expect(copy).toMatch(/<a class="post-link" href="https:\/\/brightframe\.example\/film" target="_blank" rel="nofollow ugc noopener noreferrer">[^<]*brightframe\.example\/film<\/a>/);
-    expect(copy).toContain(" #Launch");
-    expect(copy.match(/<a /g)).toHaveLength(1);
-    expect(out).toContain('href="/network/trending?topic=Launch"');
+    expect(copy).toContain('<a href="/network/trending?topic=Launch" class="post-hashtag">#Launch</a>');
+    expect(copy.match(/<a /g)).toHaveLength(2);
+    expect(out.match(/topic=Launch"/g)).toHaveLength(1);
   });
 });
 
