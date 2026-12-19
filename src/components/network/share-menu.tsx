@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { absoluteShareUrl, shareChannelUrl, shareEmbedCode, type ShareChannel } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
+import { countPostShare } from "@/lib/impact/share-beacon";
 
 import { Icon } from "./icon";
 import { Modal } from "./modal";
@@ -187,8 +188,13 @@ export function ShareMenu(props: {
   const subject = kind === "profile" ? copy.emailSubjectProfile : copy.emailSubjectPost;
   const embed = shareEmbedCode({ url, name, text: text || title, kind, onNetwork: copy.onNetwork, viewLabel: kind === "profile" ? copy.viewProfile : copy.viewPost });
   const close = () => setOpen(false);
+  // RepGet Impact counts a post's shares (docs/impact.md): once per person, post and day, no personal data.
+  const shared = () => {
+    if (kind === "post") countPostShare(id);
+  };
   const channel = (target: ShareChannel) => {
     close();
+    shared();
     const href = shareChannelUrl(target, url, message, subject);
     if (target === "email") window.location.assign(href);
     else window.open(href, "_blank", "noopener,noreferrer");
@@ -219,6 +225,7 @@ export function ShareMenu(props: {
         <Popup anchor={button} onClose={close} className="share-popup" label={menuLabel} above>
           {item(copy.copyLink, "link", () => {
             close();
+            shared();
             void copyWithToast(url, copy.linkCopied, copy.shareLink);
           })}
           {item(kind === "profile" ? copy.embedProfile : copy.embedPost, "embed", () => {
@@ -254,7 +261,7 @@ export function ShareMenu(props: {
             <button type="button" className="btn" onClick={() => setModal(null)}>
               {copy.close}
             </button>{" "}
-            <button type="button" className="btn primary" onClick={() => void copyWithToast(embed, copy.embedCopied, copy.embedCodeLabel)}>
+            <button type="button" className="btn primary" onClick={() => { shared(); void copyWithToast(embed, copy.embedCopied, copy.embedCodeLabel); }}>
               <Icon name="copy" /> {copy.copyEmbed}
             </button>
           </div>
@@ -264,7 +271,7 @@ export function ShareMenu(props: {
         <Modal title={menuLabel} size="wide" closeLabel={copy.close} onClose={() => setModal(null)}>
           <div className="share-url-box">
             <input readOnly value={url} aria-label={copy.shareLink} onClick={(event) => event.currentTarget.select()} />
-            <button type="button" className="btn sm" onClick={() => void copyWithToast(url, copy.linkCopied, copy.shareLink)}>
+            <button type="button" className="btn sm" onClick={() => { shared(); void copyWithToast(url, copy.linkCopied, copy.shareLink); }}>
               <Icon name="copy" /> {copy.copyLink}
             </button>
           </div>
