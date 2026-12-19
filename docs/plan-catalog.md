@@ -4,6 +4,57 @@ The plans on sale are written once, in `scripts/plan-catalog.mjs`. `npm run db:s
 
 A plan row is never repriced. A subscription's limits come from its plan row and its charge from the price id on that row, so editing a row would give every subscriber on it the new limits at their old price and show them a price they do not pay. A new line-up is a new `catalog_version` instead, written beside the old rows.
 
+## Starter, and the plans on sale since 2026-12-19
+
+Daniel's ticket of 19 December (RepGet-Pricing-v4.html) with the answers of 20 December. The steps for production are in [release-pricing-dec19.md](release-pricing-dec19.md).
+
+| Plan | A month | List price | A year (10 months) | Articles | Social posts | Search terms | Credits a month | AI questions |
+|---|---|---|---|---|---|---|---|---|
+| Starter | EUR 49 | 82 | 490 (820) | 8 | 30 | 100 | 100 | 10, once a month |
+| Grow | EUR 89 | 149 | 890 (1,490) | 30 | 90 | 300 | 250 | 20, weekly |
+| Scale | EUR 209 | 349 | 2,090 (3,490) | 60 | 180 | 1,200 | 700 | 50, weekly |
+| Grow + Visibility | EUR 129 | 299 | none | 30 | 120 | 400 | 250 | 20, weekly |
+
+- **Starter is two more rows of catalog 2, not a catalog 3.** The other plans of that design are the ones already on sale. A new version would have left every subscriber on a "removed" row for nothing. The old catalog 1 also had a tier called "starter"; `isStarterPlan` (`src/lib/plans/starter.ts`) therefore reads the catalog version too.
+- **One website per plan** needs no code: a subscription has always been for one website, and nothing reads `site_limit`. Customers with several websites keep them, each with its own subscription.
+- **Launch** stays off sale (`RETIRED_FROM_SALE_TIERS`); its subscribers keep it.
+- **Pace.** Starter's 8 articles are spread over the month: at most one every 3 or 4 days, on days 1, 5, 9, 13, 16, 20, 24 and 28 of its allowance month (`spreadDue`, `src/lib/keywords/cadence.ts`). Grow writes one a day, Scale two, as before.
+- **Once a month on Starter**, by UTC calendar month: one site audit (`src/lib/audit/starter.ts`) and one AI visibility check (`src/lib/geo/check-limits.ts`, `src/inngest/functions/check-geo.ts`). The check is done by the first Monday run of the month, or earlier if the customer presses the button.
+- **Held back on Starter**, with a notice and a button to change plan: social posts made from articles, keyword clusters, the campaign calendar view, and the growth reports on the Traffic page.
+- Trial: 3 days on Starter, Grow and Scale; none on Grow + Visibility.
+
+### The Free plan is closed for new customers (2026-12-19)
+
+`FREE_PLAN_CLOSED` in `src/lib/plans/free-plan.ts`. A workspace that never had Free is refused, by the server and not only by the page, whatever the launch limit in Admin -> Free plan says. A workspace that has it keeps it, with the same allowances and the same cost limits (USD 3 a month per website, USD 25 a day together). If its Free website is deleted it may use Free again for a new one. Any other website needs a paid plan; until it has one RepGet reads it and writes nothing. No public page, email or text offers Free any more.
+
+## The comparison table
+
+"Compare monthly plans" on `/pricing` and the homepage, and "Compare" in Billing, draw the same table: the facts are `src/lib/plans/offer.ts`, the words `src/lib/i18n/plan-offer.ts`. **A line may only say what the code does.** Change the line and the code together.
+
+| Line | Starter / Grow / Scale | Where it is true |
+|---|---|---|
+| Monthly price | 49 / 89 / 209 | The plan row and its `LP40_*` coupon (`lib/billing/display-prices.ts`), the amounts checkout charges |
+| Branded SEO articles per month | 8 / 30 / 60 | The row's `article_limit`, enforced in `lib/usage.ts`; pace in `lib/keywords/cadence.ts` |
+| Social posts per month | 30 / 90 / 180 | The row's `social_post_limit`. Publishing a post uses credits, as the note under the table says |
+| Search terms researched per month | 100 / 300 / 1,200 | The row's `keyword_limit`, enforced in `lib/usage.ts` |
+| Websites per subscription | 1 | A subscription belongs to one website |
+| AI Growth Copilot | yes | `lib/chat`: five free messages a day per workspace, then credits |
+| AI Social Opportunities | yes | `lib/social/suggest.ts`: posts and replies to discussions, on every plan ([social-media.md](social-media.md)) |
+| CMS auto publishing | yes | `inngest/functions/publish-article.ts`: the same for every plan |
+| Social post scheduling | yes | Every plan; on Starter posts are written and scheduled, only making them from articles is held back |
+| SEO site audits | 1 per month / yes / yes | `lib/audit/starter.ts`, checked in `lib/audit/actions.ts`. Extra page checks on Grow and Scale cost credits, as before |
+| Article meta descriptions | yes | Written with every article |
+| AI visibility tracking | monthly snapshot / weekly / weekly, up to 50 questions | `lib/geo/check-limits.ts`, `lib/geo/allowance.ts`, `inngest/functions/check-geo.ts` |
+| Monthly credits for backlinks | yes | The row's `monthly_credits`: 100 / 250 / 700 |
+| Partner Network | yes | Every website with a plan may take part |
+| Automatic content repurposing | no / yes / yes | Social posts made from new articles: `lib/social/suggest.ts` |
+| Keyword clustering | no / yes / yes | The clusters view in research: `websites/[websiteId]/research-tabs.tsx` |
+| Campaign calendar | no / yes / yes | `websites/[websiteId]/content/page.tsx`; Starter sees its planned articles as a list |
+| Growth reports | no / yes / yes | `websites/[websiteId]/traffic/page.tsx`, and Copilot (`lib/chat/tools.ts`) |
+| RepGet Impact projects | 1 / 5 / 20 | `IMPACT_PROJECTS` in `lib/plans/offer.ts` is only the text; the limit itself is enforced in `lib/impact`. Keep the two equal |
+| RepGet blog feature, social channel feature, email spotlight | no / no / priority | **Done by the team by hand**, for Scale first and for Grow + Visibility. No code does it |
+| Custom feature requests | no / no / yes | **By hand**: a request the team reads |
+
 ## Moving to catalog 2 (Launch €99, Grow €149, Scale €349)
 
 Nothing here charges anyone. Steps 1-4 change nothing a visitor or subscriber can see. Run them with `DIRECT_URL` pointing at production, after the usual backup and rehearsal.
@@ -19,22 +70,23 @@ Until step 6 the site keeps selling catalog 1. Do not merge the code before it: 
 
 ## In the Stripe Dashboard
 
-- **Customer Portal (required):** "Switch to this plan" opens the portal's update flow with the target price, and fails unless that price is in the portal's configuration. In Settings -> Billing -> Customer portal, enable "Customers can switch plans" and add all three products with their new prices. While there, check the proration setting: it decides what an upgrade charges and what a downgrade credits.
+- **Customer Portal (required):** "Switch to this plan" opens the portal's update flow with the target price, and fails unless that price is in the portal's configuration. In Settings -> Billing -> Customer portal, enable "Customers can switch plans" and add every product on sale with both its prices (Starter since 2026-12-19), but never Grow + Visibility. `stripe:setup` ends by saying which of them are listed. While there, check the proration setting: it decides what an upgrade charges and what a downgrade credits.
 - **Coupons:** a coupon limited to certain products does not apply to a new one. Check that the REPGET coupons and partner coupons cover Launch.
 
 ## The REPGET offer: the launch price
 
-The owner's decisions: 40% off, starting with the paid plan purchase, not with signup or the free period (2026-11-05); with the pricing page of 2026-11-11, **applied automatically** at checkout on Launch, Grow and Scale, together with the free trial, monthly and yearly; and, the same day (owner and client), a **launch price**: 40% off the regular price on **every** payment, not only the first, for every subscription started while the offer is on. Nobody types a code. Off until `REPGET_OFFER_ENABLED=1`. Nothing is built for ending it: the client changes the prices himself later.
+The owner's decisions: 40% off, starting with the paid plan purchase, not with signup or the free period (2026-11-05); with the pricing page of 2026-11-11, **applied automatically** at checkout on Launch, Grow and Scale (and Starter, 2026-12-19), together with the free trial, monthly and yearly; and, the same day (owner and client), a **launch price**: 40% off the regular price on **every** payment, not only the first, for every subscription started while the offer is on. Nobody types a code. Off until `REPGET_OFFER_ENABLED=1`. Nothing is built for ending it: the client changes the prices himself later.
 
-Six fixed-amount coupons, each `forever` and limited to its tier's product (`lib/billing/repget-offer.ts`, `scripts/plan-catalog.mjs` REPGET_STRIPE_COUPONS). Each charge is exactly the price the pricing page shows:
+Eight fixed-amount coupons, each `forever` and limited to its tier's product (`lib/billing/repget-offer.ts`, `scripts/plan-catalog.mjs` REPGET_STRIPE_COUPONS). Each charge is exactly the price the pricing page shows:
 
 | Plan | Monthly coupon | Each month | Yearly coupon | Each year |
 |---|---|---|---|---|
+| Starter | `LP40_STARTER_M` EUR 33 | EUR 49 (regular 82) | `LP40_STARTER_Y` EUR 330 | EUR 490 (regular 820) |
 | Launch | `LP40_LAUNCH_M` EUR 40 | EUR 59 (regular 99) | `LP40_LAUNCH_Y` EUR 400 | EUR 590 (regular 990) |
 | Grow | `LP40_GROW_M` EUR 60 | EUR 89 (regular 149) | `LP40_GROW_Y` EUR 600 | EUR 890 (regular 1,490) |
 | Scale | `LP40_SCALE_M` EUR 140 | EUR 209 (regular 349) | `LP40_SCALE_Y` EUR 1,400 | EUR 2,090 (regular 3,490) |
 
-`npm run stripe:setup` creates any of the six that is missing and never changes one that exists. The first-payment-only coupons of before (`LAUNCH40`, `GROW40`, `SCALE40` and their `...40Y` yearly ones) are no longer used anywhere; the owner deletes them in Stripe after the deploy.
+`npm run stripe:setup` creates any of them that is missing and never changes one that exists. The first-payment-only coupons of before (`LAUNCH40`, `GROW40`, `SCALE40` and their `...40Y` yearly ones) are no longer used anywhere; the owner deletes them in Stripe after the deploy.
 
 Monthly and yearly prices share a product, so the product limit does not separate them: the server picks the coupon by interval. **REPGET is not a Stripe promotion code**, and none may be called REPGET: one typed into Stripe's box would bypass all of this.
 
@@ -49,9 +101,9 @@ Monthly and yearly prices share a product, so the product limit does not separat
 
 **If Stripe refuses a coupon at Checkout,** nothing starts and there is no checkout at full price: the customer is told, and the administrators (`ADMIN_EMAILS`) get an email.
 
-The win-back offer (20% off the first payment, `WINBACK20`, docs/emails.md) applies only when REPGET does not, so in practice only while the launch price is off.
+The win-back offer (20% off the first payment, `WINBACK20`, and `WINBACK20_STARTER` for Starter, docs/emails.md) applies only when REPGET does not, so in practice only while the launch price is off.
 
-**PayPal:** the subscription's regular cycle is priced at the launch price on that subscription only (PayPal's per-subscription plan override, `lib/paypal/subscriptions.ts`), so every PayPal payment is the same EUR 59 / 89 / 209 a month or EUR 590 / 890 / 2,090 a year; a plan change through PayPal sets it again on the new plan. The PayPal plans themselves keep the regular price for everyone else.
+**PayPal:** the subscription's regular cycle is priced at the launch price on that subscription only (PayPal's per-subscription plan override, `lib/paypal/subscriptions.ts`), so every PayPal payment is the same EUR 49 / 59 / 89 / 209 a month or EUR 490 / 590 / 890 / 2,090 a year; a plan change through PayPal sets it again on the new plan. The PayPal plans themselves keep the regular price for everyone else.
 
 ## Grow + Visibility (2026-11-11)
 

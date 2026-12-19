@@ -8,7 +8,7 @@ import type { StartGoal, StartReach, StartWriter } from "@/lib/start-funnel/stat
  * where the rest of the site keeps them (app/(funnel)/start/start-page.tsx).
  *
  * Nothing here promises a result, a number or a date. `plan` says what the
- * product does for each answer, on the Free plan unless it says otherwise.
+ * product does for each answer, on every plan on sale unless it says otherwise.
  */
 type Option = { label: string; note: string };
 
@@ -50,7 +50,7 @@ export type StartFunnelCopy = {
 
 const en: StartFunnelCopy = {
   metaTitle: "Get started",
-  metaDescription: "A few short questions, then a free RepGet account set up for your website. No card required.",
+  metaDescription: "A few short questions, then your RepGet plan with a 3-day free trial, set up for your website.",
   progress: "Step {step} of {total}",
   back: "Back",
   continue: "Continue",
@@ -135,7 +135,7 @@ const en: StartFunnelCopy = {
 
 const es: StartFunnelCopy = {
   metaTitle: "Empezar",
-  metaDescription: "Unas preguntas breves y una cuenta gratuita de RepGet preparada para su sitio web. Sin tarjeta.",
+  metaDescription: "Unas preguntas breves y su plan de RepGet con 3 días de prueba gratuita, preparado para su sitio web.",
   progress: "Paso {step} de {total}",
   back: "Atrás",
   continue: "Continuar",
@@ -220,7 +220,7 @@ const es: StartFunnelCopy = {
 
 const fr: StartFunnelCopy = {
   metaTitle: "Commencer",
-  metaDescription: "Quelques questions courtes, puis un compte RepGet gratuit préparé pour votre site. Sans carte bancaire.",
+  metaDescription: "Quelques questions courtes, puis votre formule RepGet avec 3 jours d'essai gratuit, préparée pour votre site.",
   progress: "Étape {step} sur {total}",
   back: "Retour",
   continue: "Continuer",
@@ -305,7 +305,7 @@ const fr: StartFunnelCopy = {
 
 const it: StartFunnelCopy = {
   metaTitle: "Per iniziare",
-  metaDescription: "Poche domande brevi e un account RepGet gratuito pronto per il suo sito. Nessuna carta richiesta.",
+  metaDescription: "Poche domande brevi e il suo piano RepGet con 3 giorni di prova gratuita, pronto per il suo sito.",
   progress: "Passo {step} di {total}",
   back: "Indietro",
   continue: "Continua",
@@ -390,7 +390,7 @@ const it: StartFunnelCopy = {
 
 const de: StartFunnelCopy = {
   metaTitle: "Jetzt starten",
-  metaDescription: "Ein paar kurze Fragen, dann ein kostenloses RepGet-Konto für Ihre Website. Keine Karte erforderlich.",
+  metaDescription: "Ein paar kurze Fragen, dann Ihr RepGet-Tarif mit 3 Tagen kostenloser Testphase, eingerichtet für Ihre Website.",
   progress: "Schritt {step} von {total}",
   back: "Zurück",
   continue: "Weiter",
@@ -475,7 +475,7 @@ const de: StartFunnelCopy = {
 
 const ro: StartFunnelCopy = {
   metaTitle: "Începeți",
-  metaDescription: "Câteva întrebări scurte, apoi un cont RepGet gratuit, pregătit pentru site-ul dumneavoastră. Fără card.",
+  metaDescription: "Câteva întrebări scurte, apoi planul dumneavoastră RepGet cu 3 zile de probă gratuită, pregătit pentru site.",
   progress: "Pasul {step} din {total}",
   back: "Înapoi",
   continue: "Continuați",
