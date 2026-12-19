@@ -53,9 +53,9 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | --- | --- | --- |
 | `club_profiles` | one public profile per website (or per team blog profile) | `handle` unique (lowercase `[a-z0-9-]`, 2-40); `website_id` unique; `blog_profile_id` unique; `visibility` `visible`/`hidden`/`removed` (+ `removed_at`, `removed_by`: an administrator took it out, migration `club_profile_removed`) |
 | `club_profile_upvotes` | one per voting profile per profile | voter = `voter_profile_id`, given by `voter_user_id` (null: the account itself); a team profile's upvote also has `team_profile_id` (-> `blog_profiles`), one per team profile and profile (partial unique indexes, like `blog_post_upvotes`) |
-| `club_follows` | profile follows profile | unique pair, no self-follow |
+| `club_follows` | profile follows profile | unique pair, no self-follow; `automatic` (0131) |
 | `club_posts` | the feed | body 1-3000 chars, optional `link_url`; `report_count`/`reported_at`; `removed_at`/`removed_by` (admin); `deleted_at` (author) |
-| `club_post_upvotes` | one per voting profile per post | `voter_profile_id` (null: the account itself), `same_account` |
+| `club_post_upvotes` | one per voting profile per post | `voter_profile_id` (null: the account itself), `same_account`, `automatic` (given by a team profile's round, 0131) |
 | `club_messages` | private messages between profiles | body 1-2000; `read_at`; `reported_at`/`reported_by` |
 | `club_message_days` | daily send counter per sending profile (UTC day) | `(profile_id, day)` unique; the send claims a slot with `sent = sent + 1 where sent < limit` (atomic limit; club.postgres.test.ts fires 25 at once and 10 go) |
 | `club_reports` | who reported what | `(target_type, target_id, reporter_user_id)` unique, so one person reports once |
@@ -87,7 +87,7 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | `config.ts` | every number and key: limits (10/30 messages), paid statuses, grace days, page sizes, control keys, reserved handles, pinned handles. Change behaviour here. |
 | `handles.ts` | `handleFromName`, `isValidHandle`, `allocateHandle`, `isListableWebsite` (pure) |
 | `links.ts` | `profilePath(locale, handle)` (`/@x`, `/it/@x`), `profileLinkRel` (dofollow -> no rel; else `nofollow ugc noopener`); `profileOtherLinkRel`: the other links of a RepGet team profile (social, pages, contact, offers) are followed, everyone else's keep `nofollow ugc` / `sponsored` (pure) |
-| `post-files.ts` | `deletePostFiles`: a post's photos, video and still go when its author deletes it; kept when it was reported or removed (evidence) or another post shows them |
+| `post-files.ts` | `deletePostFiles`: a post's photos, video, its still and its cover go when its author deletes it; kept when it was reported or removed (evidence) or another post shows them |
 | `post-video.ts`, `lib/images/small-copy.ts` | smaller copies told from the file name, no column: `<base>-v1080.webp` has `<base>-w1080.webp` beside it, `<base>-p1080x1920.mp4` has the still `<base>-p1080x1920.jpg` (pure) |
 | `dofollow-rules.ts` | `resolveDofollow` (pure: plan > purchase > badge > none, each with its end) |
 | `dofollow.ts` | `syncDofollow` (stores the resolved state), `forceNofollowEnabled`, `paidWebsiteIds`/`paidWebsiteSql` |
@@ -96,6 +96,7 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | `feed.ts` | `listFeed`, `createPost`, `reportPost`, `removePost`/`restorePost` (admin), `togglePostUpvote`, `trendingTopics` |
 | `messages.ts` | `sendMessage` (limit), `messageQuota`, `listThreads`, `listConversation`, `markRead`, `reportMessage` |
 | `upvotes.ts` | `toggleProfileUpvote`, `teamUpvoteRound`, `upvotesReceivedSince`, `toggleFollow`, `followedProfiles` |
+| `team-gestures.ts`, `team-gesture-log.ts` | `teamFollowRound`, `teamPostUpvoteRound`: what RepGet's own profiles give by themselves, each once ever (below, "RepGet's own profiles") |
 | `badge-rules.ts` | `badgeLinksToRepget(html)` (pure: any <a href> to repget.com) |
 | `badge.ts` | `fetchHomepage` (safe fetch), `checkBadges` (weekly) |
 | `time.ts` | "2h ago" in the page's language (pure) |
@@ -106,7 +107,7 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | `business-connections.ts`, `connection-rules.ts`, `connection-actions.ts` | business connections: ask, accept, decline, end (16 Dec 2026, migration 0125) |
 | `meet.ts`, `meet-rules.ts`, `meet-actions.ts` | Meet Businesses: visible, listed businesses in an order that stays the same for a UTC day, 20 at a time, never the one the member acts as |
 | `passport.ts` | `passportSvg`: the business passport a profile downloads (pure) |
-| `rankings.ts`, `weekly-picks.ts` | reputation earned this month or in all by Network businesses, the website listings after them, the side boxes; Business of the week, chosen in Admin |
+| `rankings.ts` | reputation earned this month or in all by Network businesses, the website listings after them, the side boxes |
 | `network-screens.ts`, `screen-index.ts` | which of the redesign's screens are finished (menu, side boxes, sitemap), and when one may be indexed |
 | `viewer.ts` | the signed-in viewer's state for a page (`loadViewer`: owned profiles, acting profile, unread; `viewerMarks`: upvoted/following/own ids) |
 
@@ -162,8 +163,8 @@ in the app sidebar.
 | --- | --- | --- |
 | `club-ensure-profile` | event `club/profile.ensure` `{ websiteId }` (sent at the end of website analysis) | creates the website's profile if it has none |
 | `club-backfill` | event `club/backfill.requested` (admin button) | every listable website + team profiles; idempotent; then one `network_profile_live` email per workspace |
-| `club-daily` | cron `20 8 * * *` | ensures team profiles and profiles for websites of the last 3 days, `syncDofollow` all, team upvote round (profiles at least an hour old, never team profiles), upvote emails, day-2 offers |
-| `club-first-upvote` | cron `5 * * * *` | a new member profile's first team upvote once it is an hour old (`FIRST_UPVOTE_MIN_AGE_MS`) |
+| `club-daily` | cron `20 8 * * *` | ensures team profiles and profiles for websites of the last 3 days, `syncDofollow` all, team upvote round (profiles at least an hour old, never team profiles), `teamFollowRound`, `teamPostUpvoteRound`, upvote emails, day-2 offers |
+| `club-first-upvote` | cron `5 * * * *` | a new member profile's first team upvote and follow, and a new post's first team upvote, once it is an hour old (`FIRST_UPVOTE_MIN_AGE_MS`) |
 | `club-badge-weekly` | cron `0 5 * * 1` | fetches each non-paid profile's website, looks for a link to repget.com, sets `badge_ok`, re-syncs dofollow |
 
 Nothing here runs against production until the lead applies the migration and deploys; the
@@ -545,3 +546,39 @@ one is skipped. The post promoted above the feed is left out of the stream, so n
 
 **Videos** without a still (before 16 Dec 2026) ask for their first picture with `#t=0.1`
 (`post-video.ts` `firstPicture`), as phones show none by themselves; only the metadata is loaded before Play.
+
+## RepGet's own profiles (19 Dec 2026)
+
+Migration `drizzle/0131_network_team_gestures.sql`. The three team profiles (the active blog profiles in their
+order, `teamUpvoters`) do two things by themselves besides the profile upvotes (`team-gestures.ts`):
+
+- **They follow every member profile**, Free and Pro: one a day, the first an hour after the profile appears.
+  Never a team profile, a hidden or unlisted one, or one of the same account. The profile gets the normal
+  in-app notification; no email.
+- **They upvote every live post** of the last 30 days: one a day, three in all, the first an hour after it is
+  published. A profile never upvotes its own post, so a post by a team profile gets the other two. Nobody is
+  notified.
+
+**Once each, ever**: `club_team_gestures` keeps a row for each, also after the follow or the upvote is taken
+back; a person who takes one back as a team profile writes the row too (`team-gesture-log.ts`), and what was
+given by hand counts. What is older than a few days is caught up by the daily run, at most 50 follows and 100
+post upvotes a run (`config.ts` `TEAM_FOLLOW`, `TEAM_POST_UPVOTE`).
+
+**They count as nothing a person gave**: `automatic` on `club_follows` and `club_post_upvotes`. The numbers on
+the cards include them. Reputation, streaks, achievements, the order of "Recommended" and of Trending
+(`upvoteWeight`) and RepGet Impact leave them out: every post gets the same three, so they say nothing about it.
+
+## A post's text, photos and video (19 Dec 2026)
+
+- **A hashtag is shown once**: it is a link in the text. Only while "See more" hides some are those listed as
+  links below (`post-rules.ts` `hiddenTopics`, `post-text.tsx`); opened, they are gone again.
+- **Several photos at once**: the field says so; chosen together, dropped anywhere on the post window or pasted,
+  up to the limit, in the order given. Those over it are counted in the message. Files chosen before the limit
+  has arrived wait for it.
+- **A video's cover** (`video-cover.tsx`, `club_posts.video_cover_url`): the slider takes a moment of the video, or
+  the author uploads a picture; also when editing the post. It stays in the browser until Publish or Save and
+  is then sent like a photo (`/api/network/post-image`, "use" = "cover": checked and re-encoded, no thumbnail).
+  Without a choice the automatic still is shown.
+
+**Phones**: the fixed bottom bar's room is under the site's footer (`shell.css`), not between the page and the
+footer; "Recommended / Latest" stands beside "Community feed".

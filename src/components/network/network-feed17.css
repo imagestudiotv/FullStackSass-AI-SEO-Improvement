@@ -22,6 +22,15 @@
   .rgn.rgn .n17-filters.n17-feed-filters .n17-filter{grid-column:span 4;min-width:0;min-height:38px;padding:6px 3px;font-size:11px;white-space:normal;overflow-wrap:break-word;hyphens:auto;text-align:center}
   .rgn.rgn .n17-filters.n17-feed-filters .n17-filter:nth-child(-n+2){grid-column:span 6}
 }
+/* The heading, the buttons and the order together, with the feed's own gaps between them. */
+.rgn.rgn .rgn-feed-top{display:flex;flex-direction:column;gap:13px}
+/* Phones: "Recommended / Latest" beside the heading, above the buttons (19 Dec 2026). */
+@media(max-width:680px){
+  .rgn.rgn .rgn-feed-top{position:relative}
+  .rgn.rgn .rgn-feed-top.with-sort .n17-feed-controls h2{display:flex;align-items:center;min-height:38px;padding-right:146px;margin-bottom:7px}
+  .rgn.rgn .rgn-feed-top .feed-sort-only{position:absolute;top:0;right:0;width:140px;min-height:38px;margin:0}
+  .rgn.rgn .rgn-feed-top .feed-sort-only .sort{width:100%;min-width:0}
+}
 @media(max-width:355px){.rgn.rgn .n17-filters.n17-feed-filters .n17-filter{font-size:10px;padding:6px 1px}}
 
 /* ---- "Turn connections into business." ---- */
