@@ -7,6 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { member, organization, user } from "@/lib/db/auth-tables";
 import { clubProfiles, impactProjects, impactPublications, platformControls } from "@/lib/db/schema";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
+import { partnerLinkRedirects } from "@/lib/partners/presentation/link-redirect";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
@@ -26,6 +27,7 @@ vi.mock("next/link", () => ({
 vi.mock("next/image", () => ({ default: ({ src, alt }: { src: string; alt: string }) => createElement("img", { src, alt }) }));
 
 import { IMPACT_CONTROL_KEY } from "@/lib/impact/config";
+import { verifyPath } from "@/lib/impact/page-links";
 import { SAMPLE_REFERENCE } from "@/lib/impact/sample-report";
 import { IMPACT_COPY } from "@/lib/i18n/impact";
 import { IMPACT_PAGES_COPY } from "@/lib/i18n/impact-pages";
@@ -139,8 +141,8 @@ describe("a project that is not public", () => {
   });
 
   it('gets the same answer in "Check a report" as a reference that does not exist', async () => {
-    const secret = await html(VerifyPage({ locale: "en", search: { ref: closed.reference } }));
-    const unknown = await html(VerifyPage({ locale: "en", search: { ref: "RGI-NOTHING-HERE" } }));
+    const secret = await html(VerifyPage({ locale: "en", search: { report: closed.reference } }));
+    const unknown = await html(VerifyPage({ locale: "en", search: { report: "RGI-NOTHING-HERE" } }));
     expect(secret).not.toContain(closed.name);
     expect(secret.replaceAll(closed.reference, "X")).toBe(unknown.replaceAll("RGI-NOTHING-HERE", "X"));
   });
@@ -151,18 +153,22 @@ describe("a report's neighbours", () => {
 
   it("are all in the bar, at this report's own addresses", async () => {
     const body = await html(ImpactReportPage({ locale: "fr", slug: open.slug, search: {} }));
-    for (const href of ["/fr/impact", `/fr/impact/${open.slug}`, `/fr/impact/portfolio/${open.handle}`, `/fr/impact/${open.slug}/network`, `/fr/impact/verify?ref=${open.reference}`]) expect(body).toContain(`href="${href}"`);
+    for (const href of ["/fr/impact", `/fr/impact/${open.slug}`, `/fr/impact/portfolio/${open.handle}`, `/fr/impact/${open.slug}/network`, `/fr/impact/verify?report=${open.reference}`]) expect(body).toContain(`href="${href}"`);
+  });
+
+  it("are not asked for with ?ref=, which is a partner's link on every page", () => {
+    for (const { has } of partnerLinkRedirects()) expect(verifyPath("en", open.reference)).not.toContain(`?${has[0].key}=`);
   });
 
   it("are found by the printed reference, with what can be checked", async () => {
-    const body = await html(VerifyPage({ locale: "en", search: { ref: open.reference.toLowerCase() } }));
+    const body = await html(VerifyPage({ locale: "en", search: { report: open.reference.toLowerCase() } }));
     expect(body).toContain("Harvest week");
     expect(body).toContain(IMPACT_PAGES_COPY.en.verify.limits);
     expect(body).toContain(`href="/impact/${open.slug}?section=sources"`);
   });
 
   it("mark the sample as a sample, and keep it out of search engines", async () => {
-    const body = await html(VerifyPage({ locale: "en", search: { ref: SAMPLE_REFERENCE } }));
+    const body = await html(VerifyPage({ locale: "en", search: { report: SAMPLE_REFERENCE } }));
     expect(body.toLowerCase()).toContain("sample");
     for (const head of [await impactReportMetadata("en", "sample"), await portfolioMetadata("en", null), await topicMetadata("en", "sample")]) expect(head.robots).toMatchObject({ index: false });
     for (const page of [ImpactReportPage({ locale: "en", slug: "sample", search: {} }), PortfolioPage({ locale: "en", handle: null })]) expect(await html(page)).not.toContain("application/ld+json");

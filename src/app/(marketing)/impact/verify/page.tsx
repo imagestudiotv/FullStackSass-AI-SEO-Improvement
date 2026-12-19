@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { verifyMetadata, VerifyPage, type VerifySearch } from "@/components/impact/verify-page";
 import { DEFAULT_LOCALE } from "@/lib/i18n/config";
 
-/** /impact/verify?ref= - "Check a report" (docs/impact.md). */
+/** /impact/verify?report= - "Check a report" (docs/impact.md). */
 export const dynamic = "force-dynamic";
 
 type Props = { searchParams: Promise<VerifySearch> };

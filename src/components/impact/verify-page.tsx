@@ -31,7 +31,7 @@ import "./pages.css";
  * report's reference gets the same answer as one that does not exist.
  */
 
-export type VerifySearch = { ref?: string | string[] };
+export type VerifySearch = { report?: string | string[] };
 
 export async function verifyMetadata(locale: Locale): Promise<Metadata> {
   if (!(await impactAccess()).open) return NOT_FOUND_METADATA;
@@ -82,7 +82,7 @@ function Found({ report, locale }: { report: PublicReport; locale: Locale }) {
 export async function VerifyPage({ locale, search }: { locale: Locale; search: VerifySearch }) {
   const { preview } = await requireImpact();
   const copy = IMPACT_PAGES_COPY[locale].verify;
-  const asked = (Array.isArray(search.ref) ? search.ref[0] : (search.ref ?? "")).trim().slice(0, 80);
+  const asked = (Array.isArray(search.report) ? search.report[0] : (search.report ?? "")).trim().slice(0, 80);
   const result: CheckResult | null = asked ? await checkReference(asked, visitorKey(await headers())) : null;
   const report = result?.state === "found" ? result.report : null;
   return (
@@ -103,7 +103,7 @@ export async function VerifyPage({ locale, search }: { locale: Locale; search: V
                 <small>{copy.scope}</small>
               </div>
               <form className="checkid" action={verifyPath(locale)} method="get">
-                <input key={asked} name="ref" aria-label={copy.reference} placeholder="RGI-NAME-2026" defaultValue={asked} required maxLength={80} autoCapitalize="characters" autoComplete="off" spellCheck={false} />
+                <input key={asked} name="report" aria-label={copy.reference} placeholder="RGI-NAME-2026" defaultValue={asked} required maxLength={80} autoCapitalize="characters" autoComplete="off" spellCheck={false} />
                 <button type="submit" className="dark">
                   {copy.button}
                 </button>

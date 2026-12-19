@@ -10,8 +10,8 @@ export const SAMPLE_SLUG = "sample";
 /** /impact: what RepGet Impact is. */
 export const impactHomePath = (locale: Locale) => localePath(locale, "/impact");
 
-/** /impact/verify: "Check a report"; `reference` looks one up at once. */
-export const verifyPath = (locale: Locale, reference?: string) => localePath(locale, `/impact/verify${reference ? `?ref=${encodeURIComponent(reference)}` : ""}`);
+/** /impact/verify: "Check a report"; `reference` looks one up at once. Not "ref": on every page that is a partner's link, which next.config.ts sends through /go. */
+export const verifyPath = (locale: Locale, reference?: string) => localePath(locale, `/impact/verify${reference ? `?report=${encodeURIComponent(reference)}` : ""}`);
 
 /** /impact/portfolio/<handle>: the public reports of one Network profile. */
 export function portfolioPath(locale: Locale, handle: string, page = 1): string {
