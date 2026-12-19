@@ -1,5 +1,25 @@
 import type { Locale } from "@/lib/i18n/config";
 
+/** Someone still pressing "Start Free" (an old tab) after Free closed for new customers (lib/plans/free-plan.ts FREE_PLAN_CLOSED). */
+export const FREE_CLOSED_COPY: Record<Locale, string> = {
+  en: "The Free plan is closed for new accounts. Starter, Grow and Scale start with a {days}-day free trial.",
+  es: "El plan Free está cerrado para cuentas nuevas. Starter, Grow y Scale empiezan con una prueba gratuita de {days} días.",
+  fr: "Le forfait Free est fermé aux nouveaux comptes. Starter, Grow et Scale commencent par un essai gratuit de {days} jours.",
+  it: "Il piano Free è chiuso per i nuovi account. Starter, Grow e Scale iniziano con una prova gratuita di {days} giorni.",
+  de: "Der Free-Tarif ist für neue Konten geschlossen. Starter, Grow und Scale beginnen mit einer kostenlosen Testphase von {days} Tagen.",
+  ro: "Planul Free este închis pentru conturile noi. Starter, Grow și Scale încep cu o perioadă de probă gratuită de {days} zile.",
+};
+
+/** Under the paid plans, for a website RepGet started on Free before it closed: the way on without choosing one. */
+export const KEEP_FREE_COPY: Record<Locale, string> = {
+  en: "Stay on your Free plan and go to your dashboard",
+  es: "Seguir con su plan Free e ir a su panel",
+  fr: "Garder votre forfait Free et aller au tableau de bord",
+  it: "Resti con il suo piano Free e vada alla dashboard",
+  de: "Beim Free-Tarif bleiben und zum Dashboard gehen",
+  ro: "Rămâneți la planul Free și mergeți la panou",
+};
+
 /**
  * The Free Forever plan (Daniel, 2026-11-19: "REPGET / NEW PLAN Free
  * Forever. Discover what your growth team can do. €0 No credit card."), in
@@ -13,17 +33,10 @@ import type { Locale } from "@/lib/i18n/config";
  * lib/plans/free-plan.ts FREE_PLAN, the numbers the allowances enforce.
  * `**words**` are bold. Formal address in every language; plan names (Free,
  * Grow, Scale) stay in English, as on the pricing page.
+ *
+ * Closed for new customers since 2026-12-19: no public page shows the card any
+ * more; the in-app words are for the accounts that have Free.
  */
-/** Someone still pressing "Start Free" (an old tab) after Free closed for new customers (lib/plans/free-plan.ts FREE_PLAN_CLOSED). */
-export const FREE_CLOSED_COPY: Record<Locale, string> = {
-  en: "The Free plan is closed for new accounts. Every plan starts with a {days}-day free trial.",
-  es: "El plan Free está cerrado para cuentas nuevas. Todos los planes empiezan con una prueba gratuita de {days} días.",
-  fr: "Le forfait Free est fermé aux nouveaux comptes. Chaque forfait commence par un essai gratuit de {days} jours.",
-  it: "Il piano Free è chiuso per i nuovi account. Ogni piano inizia con una prova gratuita di {days} giorni.",
-  de: "Der Free-Tarif ist für neue Konten geschlossen. Jeder Tarif beginnt mit einer kostenlosen Testphase von {days} Tagen.",
-  ro: "Planul Free este închis pentru conturile noi. Fiecare plan începe cu o perioadă de probă gratuită de {days} zile.",
-};
-
 export type FreePlanCopy = {
   card: {
     name: string;
@@ -89,9 +102,7 @@ export type FreePlanCopy = {
     trialHint: string;
     buyCredits: string;
     /** The onboarding plan step: its heading on Free, the link to the paid plans, and the offer of Free beside a paid plan. */
-    stepTitle: string;
     seePaid: string;
-    preferFree: string;
     /** The launch dashboard's and the indicator's words for a paused Free workspace. */
     pausedShort: string;
     /** Billing, for a website on Free: what it has, above the plans to upgrade to. */
@@ -157,9 +168,7 @@ const en: FreePlanCopy = {
     oneWebsite: "Free includes 1 connected website. Upgrade to add another.",
     trialHint: "Grow and Scale start with a {days}-day free trial.",
     buyCredits: "Buy credits",
-    stepTitle: "Start growing, free",
     seePaid: "See Grow and Scale, with a {days}-day free trial",
-    preferFree: "Prefer to start free? Start Free, no card required",
     pausedShort: "Free AI paused",
     onFree: "This website is on the Free plan: {articles} AI SEO articles and {posts} social posts a month. Choose a plan below to grow faster.",
   },
@@ -223,9 +232,7 @@ const es: FreePlanCopy = {
     oneWebsite: "Free incluye 1 sitio web conectado. Mejore su plan para añadir otro.",
     trialHint: "Grow y Scale empiezan con {days} días de prueba gratuita.",
     buyCredits: "Comprar créditos",
-    stepTitle: "Empiece a crecer, gratis",
     seePaid: "Ver Grow y Scale, con {days} días de prueba gratuita",
-    preferFree: "¿Prefiere empezar gratis? Empiece con Free, sin tarjeta",
     pausedShort: "IA de Free en pausa",
     onFree: "Este sitio web está en el plan Free: {articles} artículos SEO con IA y {posts} publicaciones sociales al mes. Elija un plan abajo para crecer más rápido.",
   },
@@ -289,9 +296,7 @@ const fr: FreePlanCopy = {
     oneWebsite: "Free comprend 1 site web connecté. Passez à un plan supérieur pour en ajouter un autre.",
     trialHint: "Grow et Scale commencent par {days} jours d'essai gratuit.",
     buyCredits: "Acheter des crédits",
-    stepTitle: "Commencez à grandir, gratuitement",
     seePaid: "Voir Grow et Scale, avec {days} jours d'essai gratuit",
-    preferFree: "Vous préférez commencer gratuitement ? Démarrez Free, sans carte",
     pausedShort: "IA de Free en pause",
     onFree: "Ce site web est sur le plan Free : {articles} articles SEO rédigés par l'IA et {posts} publications sociales par mois. Choisissez un plan ci-dessous pour grandir plus vite.",
   },
@@ -355,9 +360,7 @@ const it: FreePlanCopy = {
     oneWebsite: "Free include 1 sito web collegato. Passi a un piano superiore per aggiungerne un altro.",
     trialHint: "Grow e Scale iniziano con {days} giorni di prova gratuita.",
     buyCredits: "Acquista crediti",
-    stepTitle: "Inizi a crescere, gratis",
     seePaid: "Vedi Grow e Scale, con {days} giorni di prova gratuita",
-    preferFree: "Preferisce iniziare gratis? Inizi con Free, senza carta",
     pausedShort: "IA di Free in pausa",
     onFree: "Questo sito web è sul piano Free: {articles} articoli SEO con IA e {posts} post social al mese. Scelga un piano qui sotto per crescere più in fretta.",
   },
@@ -421,9 +424,7 @@ const de: FreePlanCopy = {
     oneWebsite: "Free umfasst 1 verbundene Website. Upgraden Sie, um eine weitere hinzuzufügen.",
     trialHint: "Grow und Scale starten mit {days} Tagen kostenloser Testphase.",
     buyCredits: "Credits kaufen",
-    stepTitle: "Kostenlos wachsen",
     seePaid: "Grow und Scale ansehen, mit {days} Tagen kostenloser Testphase",
-    preferFree: "Lieber kostenlos starten? Free starten, keine Karte nötig",
     pausedShort: "Free-KI pausiert",
     onFree: "Diese Website nutzt den Free-Plan: {articles} KI-SEO-Artikel und {posts} Social-Media-Beiträge pro Monat. Wählen Sie unten einen Plan, um schneller zu wachsen.",
   },
@@ -487,9 +488,7 @@ const ro: FreePlanCopy = {
     oneWebsite: "Planul Free include 1 site conectat. Treceți la un plan superior pentru a adăuga altul.",
     trialHint: "Grow și Scale încep cu o perioadă de probă gratuită de {days} zile.",
     buyCredits: "Cumpărați credite",
-    stepTitle: "Începeți să creșteți, gratuit",
     seePaid: "Vedeți Grow și Scale, cu o perioadă de probă gratuită de {days} zile",
-    preferFree: "Preferați să începeți gratuit? Începeți cu Free, fără card",
     pausedShort: "AI gratuit oprit",
     onFree: "Acest site este pe planul Free: {articles} articole SEO cu AI și {posts} postări sociale pe lună. Alegeți un plan mai jos pentru a crește mai rapid.",
   },

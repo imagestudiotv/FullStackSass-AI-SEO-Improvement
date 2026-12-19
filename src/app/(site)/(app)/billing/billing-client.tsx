@@ -40,6 +40,7 @@ import { createPayPalCheckout } from "@/lib/paypal/actions";
 import { BUY_CREDITS_PATH } from "@/lib/credits/buy-credits";
 import { BILLING_PLANS_COPY } from "@/lib/i18n/billing-plans";
 import { PAYMENT_CHOICE_COPY } from "@/lib/i18n/buy-credits";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy } from "@/lib/i18n/pricing-page";
 import { CONFIRM_EMAIL_FIRST, isDirectPurchaseTier } from "@/lib/plans/features";
 import type { OfferCodeCopy } from "@/lib/i18n/offer-code";
@@ -660,7 +661,7 @@ export function BillingClient({
           pendingPrompt={pendingPrompt}
           copy={copy}
           choice={PAYMENT_CHOICE_COPY[locale]}
-          usageNote={words.compare.usageNote}
+          usageNote={planOfferCopy(locale).compare.note}
           t={t}
           tCommon={tCommon}
           locale={locale}

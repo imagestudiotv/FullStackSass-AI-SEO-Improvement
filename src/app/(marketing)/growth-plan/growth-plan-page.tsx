@@ -9,7 +9,7 @@ import { getMessages } from "@/lib/i18n/messages";
 import { OFFER_CODE, WINBACK_OFFER_CODE } from "@/lib/i18n/offer-code";
 import { PAYPAL_PENDING_COPY } from "@/lib/i18n/paypal-pending";
 import { TRIAL_DAYS } from "@/lib/plans/features";
-import { freePlanDisplay, type FreePlanCounter } from "@/lib/plans/free-plan";
+import { FREE_PLAN_CLOSED, freePlanDisplay, type FreePlanCounter } from "@/lib/plans/free-plan";
 import { domainParam } from "@/lib/tools/i18n/meta";
 import { isNotOwnWebsite } from "@/lib/websites/platform-domains";
 
@@ -106,10 +106,11 @@ export function GrowthPlanPageContent({
 /**
  * The Free plan's card for the plans step, in the reader's language (the
  * same display data as /pricing's Free card). Left out once the launch cap
- * is reached: the paid plans' free trial is the offer then.
+ * is reached, and while Free is closed for new customers (2026-12-19): the
+ * paid plans' free trial is the offer then.
  */
 function freeOption(display: ReturnType<typeof freePlanDisplay>): FreePlanOption | null {
-  if (display.counter?.full) return null;
+  if (FREE_PLAN_CLOSED || display.counter?.full) return null;
   return {
     tier: display.tier,
     name: display.name,

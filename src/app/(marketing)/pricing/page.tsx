@@ -1,6 +1,4 @@
 import { listPlans } from "@/lib/billing";
-import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
-import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
 import { repgetOfferEnabled } from "@/lib/billing/repget-offer";
 import { listPublishedTestimonials } from "@/lib/marketing/testimonials-db";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
@@ -14,7 +12,7 @@ export const metadata = {
 };
 
 /**
- * Public pricing page (client's design of 2026-11-11, pricing-view.tsx).
+ * Public pricing page (pricing-view.tsx).
  *
  * Reads the same plans table the billing page and Stripe checkout use, so a
  * price change is made once and cannot drift between what we advertise and
@@ -24,6 +22,6 @@ export const metadata = {
 export const dynamic = "force-dynamic";
 
 export default async function PricingPage() {
-  const [plans, testimonials, freeCounter, freeFlow] = await Promise.all([listPlans(), listPublishedTestimonials(), getFreePlanCounter(), freeFlowEnabled()]);
-  return <PricingView locale="en" plans={plans} testimonials={testimonials} offer={repgetOfferEnabled()} freeCounter={freeCounter} freeFlow={freeFlow} />;
+  const [plans, testimonials] = await Promise.all([listPlans(), listPublishedTestimonials()]);
+  return <PricingView locale="en" plans={plans} testimonials={testimonials} offer={repgetOfferEnabled()} />;
 }

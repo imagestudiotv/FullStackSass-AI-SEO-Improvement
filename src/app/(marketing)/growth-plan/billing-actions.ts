@@ -14,7 +14,7 @@ import { websites } from "@/lib/db/schema";
 import type { BrowserConversion } from "@/lib/google-analytics";
 import { getOnboardingState } from "@/lib/onboarding/steps";
 import { isPayPalAvailable } from "@/lib/paypal/actions";
-import { FREE_TIER } from "@/lib/plans/free-plan";
+import { FREE_PLAN_CLOSED, FREE_TIER } from "@/lib/plans/free-plan";
 import { claimReferral } from "@/lib/referrals/actions";
 import { requireOrg } from "@/lib/tenant";
 import { addWebsite } from "@/lib/websites/actions";
@@ -90,7 +90,8 @@ export async function prepareGrowthPlanBilling(rawDomain: string, rawTier: strin
   if (!session) return { ok: false, reason: "signed_out", error: "Create your account first." };
 
   const tier = typeof rawTier === "string" ? rawTier : "";
-  const free = tier === FREE_TIER;
+  // Closed for new customers (2026-12-19): Free is then no plan on sale, and an old page that still sends it is told so.
+  const free = tier === FREE_TIER && !FREE_PLAN_CLOSED;
   // The tier first, so a made-up one never creates a website.
   const rows = free ? [] : await listPlans();
   if (!free && !rows.some((row) => row.tier === tier && row.interval === "month" && row.priceCents > 0)) {

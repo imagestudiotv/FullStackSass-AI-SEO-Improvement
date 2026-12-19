@@ -11,9 +11,6 @@ import { CASE_STUDY_PATH, caseStudyReport, IMAGE_STUDIO, type CaseStudyReportNum
 import { listPlans } from "@/lib/billing";
 import type { PlanRow } from "@/lib/billing-shared";
 import { repgetOfferEnabled } from "@/lib/billing/repget-offer";
-import type { FreePlanCounter } from "@/lib/plans/free-plan";
-import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
-import { getFreePlanCounter } from "@/lib/plans/free-plan-server";
 import { stepAddress, stepFromSegments } from "@/lib/start-funnel/state";
 import { readImageStudioReport } from "@/lib/success-stories/image-studio-read";
 
@@ -35,7 +32,7 @@ export function startMetadata(locale: Locale): Metadata {
 export function startContent(
   locale: Locale,
   report: CaseStudyReportNumbers,
-  pricing: { plans: PlanRow[]; offer: boolean; freeCounter: FreePlanCounter | null; freeFlow: boolean },
+  pricing: { plans: PlanRow[]; offer: boolean },
 ): StartContent {
   const copy = START_FUNNEL_COPY[locale];
   const hero = heroCopy(locale).hero;
@@ -69,7 +66,7 @@ export function startContent(
       banner: { src: IMAGE_STUDIO.banner.src, alt: study.bannerAlt },
       href: localePath(locale, CASE_STUDY_PATH),
     },
-    plans: startPlans(locale, pricing.plans, pricing.offer, pricing.freeCounter, pricing.freeFlow),
+    plans: startPlans(locale, pricing.plans, pricing.offer),
   };
 }
 
@@ -86,12 +83,6 @@ export async function StartPage({ locale, segments, searchParams }: { locale: Lo
     redirect(stepAddress(locale, "site", query));
   }
   // What /pricing reads (pricing/page.tsx), so the last screen offers the same plans at the same prices.
-  const [report, plans, freeCounter, freeFlow] = await Promise.all([
-    readImageStudioReport(),
-    listPlans(),
-    // Optional: a failed read only leaves out the check whether Free is full; onboarding makes it again.
-    getFreePlanCounter().catch(() => null),
-    freeFlowEnabled(),
-  ]);
-  return <StartFlow {...startContent(locale, report, { plans, offer: repgetOfferEnabled(), freeCounter, freeFlow })} />;
+  const [report, plans] = await Promise.all([readImageStudioReport(), listPlans()]);
+  return <StartFlow {...startContent(locale, report, { plans, offer: repgetOfferEnabled() })} />;
 }
