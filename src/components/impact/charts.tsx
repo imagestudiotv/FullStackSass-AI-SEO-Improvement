@@ -1,64 +1,17 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useState } from "react";
+import { useState } from "react";
 
-import { format, formatDate, formatNumber } from "@/lib/i18n/format";
+import { format } from "@/lib/i18n/format";
 import { barWidth, METRICS, profilesOf, ranked } from "@/lib/impact/calc";
-import { CHART, chartOf, type TrendPoint } from "@/lib/impact/chart";
+import type { TrendPoint } from "@/lib/impact/chart";
 import { CHANNEL_LOOK, type ImpactChannel } from "@/lib/impact/config";
 
 import { amount, channelName, counted, inSentence, Select, type Sheet } from "./parts";
+import { dayText, Trend } from "./trend";
 
 /** "Social views over time" beside "Social channels" (design charts, channels): a channel or another metric turns the line into bars per publisher. */
-
-const dayText = (day: string, locale: Sheet["locale"], options: Intl.DateTimeFormatOptions = { day: "numeric", month: "short" }) => formatDate(`${day}T00:00:00Z`, locale, { ...options, timeZone: "UTC" });
-
-/** 60000 -> 60K, 1500000 -> 1.5M: short enough for the axis in every language. */
-function axisText(value: number, locale: Sheet["locale"]): string {
-  if (value >= 1_000_000) return `${formatNumber(value / 1_000_000, locale)}M`;
-  return value >= 10_000 ? `${formatNumber(value / 1000, locale)}K` : formatNumber(value, locale);
-}
-
-function Trend({ sheet, points }: { sheet: Sheet; points: TrendPoint[] }) {
-  const { locale } = sheet;
-  const heading = useId();
-  const chart = chartOf(points);
-  if (!chart) return null;
-  return (
-    <svg viewBox={`0 0 ${CHART.width} ${CHART.height}`} role="img" aria-labelledby={heading}>
-      <title id={heading}>{`${sheet.copy.chart.title}: ${points.map((point) => `${dayText(point.day, locale)} ${formatNumber(point.views, locale)}`).join(", ")}`}</title>
-      {chart.lines.map((line) => (
-        <g key={line.y}>
-          <path className="grid" d={`M${CHART.left} ${line.y}H${CHART.right}`} />
-          <text x={CHART.left - 8} y={line.y + 4} textAnchor="end">
-            {axisText(line.value, locale)}
-          </text>
-        </g>
-      ))}
-      {points.length > 1 ? (
-        <>
-          <path className="area" d={chart.area} />
-          <path className="curve" d={chart.line} />
-        </>
-      ) : null}
-      {chart.dots.map((dot) => (
-        <g key={dot.day}>
-          {dot.drawn ? (
-            <circle cx={dot.x} cy={dot.y} r={dot.last ? 5 : 3}>
-              <title>{`${dayText(dot.day, locale)} • ${formatNumber(dot.views, locale)}`}</title>
-            </circle>
-          ) : null}
-          {dot.labelled ? (
-            <text x={dot.x} y={229} textAnchor="middle">
-              {dayText(dot.day, locale)}
-            </text>
-          ) : null}
-        </g>
-      ))}
-    </svg>
-  );
-}
 
 export function Charts({ sheet, trend, onView }: { sheet: Sheet; trend: TrendPoint[]; onView: (channel: ImpactChannel | "") => void }) {
   const { copy, locale, social } = sheet;
@@ -86,7 +39,7 @@ export function Charts({ sheet, trend, onView }: { sheet: Sheet; trend: TrendPoi
         </div>
         {line ? (
           <div className="trend">
-            <Trend sheet={sheet} points={trend} />
+            <Trend title={copy.chart.title} locale={locale} points={trend} />
             {trend.length === 1 && sheet.figures !== "sample" ? <small>{format(copy.chart.starts, { date: dayText(trend[0].day, locale, { day: "numeric", month: "long", year: "numeric" }) })}</small> : null}
           </div>
         ) : (
@@ -125,7 +78,7 @@ export function Charts({ sheet, trend, onView }: { sheet: Sheet; trend: TrendPoi
             return (
               <button type="button" key={key} className={`networkrow${channel === focus ? " active" : ""}`} aria-pressed={channel === focus} onClick={() => setFocus(channel === focus ? "" : channel)}>
                 {channel === "network" ? (
-                  <Image className="rgicon" src="/images/repget-mark.png" alt="" width={30} height={30} />
+                  <Image className="rgicon" src="/images/repget-mark.png" alt="" width={30} height={30} loading={sheet.paper ? "eager" : "lazy"} />
                 ) : (
                   <i style={{ background: CHANNEL_LOOK[channel].colour }} aria-hidden="true">
                     {CHANNEL_LOOK[channel].symbol}

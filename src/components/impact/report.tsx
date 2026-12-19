@@ -1,6 +1,7 @@
 "use client";
 
-import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import Link from "next/link";
+import { useRef, useState, type MouseEvent } from "react";
 
 import { absoluteShareUrl } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
@@ -10,10 +11,13 @@ import { articlesOf, externalOf, figuresOf, METRICS, networkOf, socialOf, unique
 import { REPORT_SECTIONS, type ImpactChannel, type ImpactRelationship, type ReportSection } from "@/lib/impact/config";
 import { csvText } from "@/lib/impact/csv";
 import { impactPath } from "@/lib/impact/links";
+import { impactHomePath, verifyPath } from "@/lib/impact/page-links";
 import type { PublicReport } from "@/lib/impact/report";
 
-import { ArticleSection, Overview } from "./overview";
-import { channelName, NetworkSpot, PublicationTable, Select, Stats, type Sheet } from "./parts";
+import { ArticleSection } from "./article-section";
+import { Overview } from "./overview";
+import { Paper, usePaper } from "./paper";
+import { channelName, NetworkSpot, PublicationTable, ReportHero, Select, Stats, type ReportWords, type Sheet } from "./parts";
 import { Sources } from "./sources";
 
 import "./impact.css";
@@ -23,10 +27,8 @@ import "./impact.css";
  * report"). The server sends what is public (lib/impact/report.ts); every
  * number on the page is worked out here from those rows by the same pure
  * functions the tests and the daily totals use. Each section has its own
- * address (?section=), so a link to one opens it.
- *
- * Round 2 of the ticket adds "Check report" and "Save full PDF" to the bar
- * on top; until they work they are not shown.
+ * address (?section=), so a link to one opens it. "Save full PDF" prints all
+ * of them, whichever is open (./paper.tsx).
  */
 
 type Filters = { channel: ImpactChannel | ""; publisher: string; relationship: ImpactRelationship | "" };
@@ -114,7 +116,8 @@ function PostsSection({
   );
 }
 
-export function ImpactReport({ report, copy, locale, start, preview }: { report: PublicReport; copy: ImpactCopy; locale: Locale; start: ReportSection; preview: boolean }) {
+export function ImpactReport({ report, copy, words, locale, start, preview }: { report: PublicReport; copy: ImpactCopy; words: ReportWords; locale: Locale; start: ReportSection; preview: boolean }) {
+  const paper = usePaper();
   const tabs = useRef<HTMLElement>(null);
   const [section, setSection] = useState<ReportSection>(start);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
@@ -145,7 +148,8 @@ export function ImpactReport({ report, copy, locale, start, preview }: { report:
   };
 
   return (
-    <div className="rgi">
+    <div className={`rgi${paper.ready ? " onPaper" : ""}`} data-impact-report="">
+      {paper.ready ? <Paper sheet={sheet} report={report} words={words} /> : null}
       <div className="wrap">
         {preview ? (
           <p className="preview" role="status">
@@ -157,14 +161,17 @@ export function ImpactReport({ report, copy, locale, start, preview }: { report:
             <b>RepGet Impact</b>
             <small>{copy.bar}</small>
           </div>
+          <div className="actions">
+            {/* A lookup is counted per visitor, so it is not made in advance. */}
+            <Link className="btn" href={verifyPath(locale, report.reference)} prefetch={false}>
+              {words.bar.check}
+            </Link>
+            <button type="button" title={words.pdfNote} onClick={paper.print}>
+              {words.bar.pdf}
+            </button>
+          </div>
         </div>
-        <section className={`hero${report.coverUrl ? " art" : ""}`} style={report.coverUrl ? ({ "--photo": `url("${report.coverUrl}")` } as CSSProperties) : undefined}>
-          <small>{format(copy.eyebrow[figures], { name: report.name })}</small>
-          <h1>
-            {report.name} {report.subtitle ? <em>{report.subtitle}</em> : null}
-          </h1>
-          <p>{report.preparedBy}</p>
-        </section>
+        <ReportHero report={report} copy={copy} figures={figures} />
         <nav className="tabs" aria-label={copy.sectionsLabel} ref={tabs}>
           {REPORT_SECTIONS.map((key) => (
             <a key={key} href={impactPath(locale, report.slug, key)} className={key === section ? "on" : undefined} aria-current={key === section ? "page" : undefined} onClick={(event) => onTab(event, key)}>
@@ -192,9 +199,12 @@ export function ImpactReport({ report, copy, locale, start, preview }: { report:
         ) : null}
         {section === "sources" ? <Sources key={audited} sheet={sheet} date={report.date} start={audited} /> : null}
         <p className="note">
-          {format(copy.legend[figures], { name: report.name })} {copy.legend.rest}
+          {format(copy.legend[figures], { name: report.name })} {copy.legend.rest} {words.pdfNote}
         </p>
         <div className="foot">
+          <Link className="footnav" href={impactHomePath(locale)}>
+            {words.bar.discover} ↗
+          </Link>
           <span>
             {report.sample ? copy.foot.snapshot : copy.foot.live} · {report.date} · {report.reference}
           </span>

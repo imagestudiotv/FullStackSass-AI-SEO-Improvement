@@ -1,5 +1,3 @@
-"use client";
-
 import Image from "next/image";
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
@@ -7,12 +5,18 @@ import type { CSSProperties, ReactNode } from "react";
 import { feedPath } from "@/lib/club/links";
 import { topicPath } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
-import { formatNumber, intlTag, plural } from "@/lib/i18n/format";
+import { format, formatNumber, intlTag, plural } from "@/lib/i18n/format";
 import type { ImpactCopy } from "@/lib/i18n/impact";
+import type { ImpactPagesCopy } from "@/lib/i18n/impact-pages";
 import { externalOf, interactions, METRICS, networkOf, networkShare, profilesOf, total, type Figures, type ReportRow } from "@/lib/impact/calc";
 import { CHANNEL_LOOK, type ImpactChannel } from "@/lib/impact/config";
+import type { PublicReport } from "@/lib/impact/report";
 
-/** The pieces the report's sections share (design RepGet-Impact-Public-v11: n, link, stats, metrics, table, networkShow). */
+/**
+ * The pieces the report's sections share (design RepGet-Impact-Public-v11: n,
+ * link, stats, metrics, table, networkShow). No "use client": the portfolio,
+ * the topic page and the landing page use some of them on the server.
+ */
 
 /** What every section needs: the report's words, language and numbers. */
 export type Sheet = {
@@ -25,7 +29,12 @@ export type Sheet = {
   social: ReportRow[];
   external: ReportRow[];
   articles: ReportRow[];
+  /** The copy for the PDF: nothing to press, and its pictures are loaded before it prints. */
+  paper?: boolean;
 };
+
+/** The words of the bar, the PDF and the foot (lib/i18n/impact-pages.ts). */
+export type ReportWords = Pick<ImpactPagesCopy, "bar" | "print" | "pdfNote">;
 
 type Reader = Pick<Sheet, "copy" | "locale">;
 
@@ -50,6 +59,19 @@ export function Title({ row }: { row: ReportRow }) {
     <a href={row.url} target="_blank" rel="nofollow noopener noreferrer">
       {row.title} ↗
     </a>
+  );
+}
+
+/** The report's dark head, on its own cover. */
+export function ReportHero({ report, copy, figures }: { report: PublicReport; copy: ImpactCopy; figures: Sheet["figures"] }) {
+  return (
+    <section className={`hero${report.coverUrl ? " art" : ""}`} style={report.coverUrl ? ({ "--photo": `url("${report.coverUrl}")` } as CSSProperties) : undefined}>
+      <small>{format(copy.eyebrow[figures], { name: report.name })}</small>
+      <h1>
+        {report.name} {report.subtitle ? <em>{report.subtitle}</em> : null}
+      </h1>
+      <p>{report.preparedBy}</p>
+    </section>
   );
 }
 
@@ -149,8 +171,8 @@ export function NetworkSpot({ sheet, feature = false, onView }: { sheet: Sheet; 
     <section className={`networkSpot${feature ? " feature" : ""}`}>
       <div className="spotHead">
         <Link href={feedPath(locale)} aria-label="RepGet Network">
-          <Image className="rglogo day" src="/images/repget-logo.png" alt="" width={142} height={36} />
-          <Image className="rglogo night" src="/images/repget-logo-light.png" alt="" width={142} height={36} />
+          <Image className="rglogo day" src="/images/repget-logo.png" alt="" width={142} height={36} loading={sheet.paper ? "eager" : "lazy"} />
+          {sheet.paper ? null : <Image className="rglogo night" src="/images/repget-logo-light.png" alt="" width={142} height={36} />}
         </Link>
         <strong>RepGet Network</strong>
       </div>

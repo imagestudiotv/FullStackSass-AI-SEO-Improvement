@@ -10,8 +10,10 @@ import { loadViewer } from "@/lib/club/viewer";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { IMPACT_COPY } from "@/lib/i18n/impact";
+import { IMPACT_PAGES_COPY } from "@/lib/i18n/impact-pages";
 import { IMPACT_LIST_PAGE_SIZE } from "@/lib/impact/config";
 import { impactListPath, impactPath } from "@/lib/impact/links";
+import { SAMPLE_SLUG } from "@/lib/impact/page-links";
 import { listPublicImpact, type ImpactCard } from "@/lib/impact/report";
 import { impactAccess, requireImpact } from "@/lib/impact/switch";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
@@ -35,7 +37,7 @@ export async function impactListMetadata(locale: Locale): Promise<Metadata> {
   return {
     title: { absolute: copy.metaTitle },
     description: copy.metaDescription,
-    ...publicPageMetadata(impactListPath("en"), { locale: "en" }),
+    ...publicPageMetadata(impactListPath("en"), { locale }),
     ...(thin ? { robots: { index: false, follow: true } } : {}),
   };
 }
@@ -90,7 +92,7 @@ export async function ImpactListPage({ locale, search }: { locale: Locale; searc
   const pages = Math.max(1, Math.ceil(total / IMPACT_LIST_PAGE_SIZE));
   if (page > pages) notFound();
   return (
-    <NetworkShell locale={locale} viewer={viewer} active="none" here={impactListPath(locale, page)} topics={[]} engage={engage}>
+    <NetworkShell locale={locale} viewer={viewer} active="impact" here={impactListPath(locale, page)} topics={[]} engage={engage}>
       <div className="page-head n17-head">
         <div>
           <div className="eyebrow">{copy.index.eyebrow}</div>
@@ -113,6 +115,9 @@ export async function ImpactListPage({ locale, search }: { locale: Locale; searc
         <div className="panel empty">
           <h3>{copy.index.emptyTitle}</h3>
           <p>{copy.index.emptyText}</p>
+          <Link className="btn" href={impactPath(locale, SAMPLE_SLUG)}>
+            {IMPACT_PAGES_COPY[locale].landing.sample} ↗
+          </Link>
         </div>
       )}
       {pages > 1 ? (

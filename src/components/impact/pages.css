@@ -1,0 +1,235 @@
+/*
+ * RepGet Impact's portfolio, Network topic and "Check a report" pages
+ * (docs/impact.md): the styles of RepGet-Impact-Public-v11.html for them,
+ * under .rgi. The colours are ./impact.css's variables.
+ */
+.rgi .intro {
+  padding: 40px 0 28px;
+}
+.rgi .intro h1 {
+  letter-spacing: -0.061em;
+  line-height: 1.02;
+  font-size: clamp(36px, 4.6vw, 58px);
+  margin: 18px 0 23px;
+  overflow-wrap: anywhere;
+}
+.rgi .intro p {
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--rgi-muted);
+  max-width: 565px;
+}
+.rgi .intro .profilelink {
+  font-size: 15px;
+  margin: 12px 0 0;
+}
+.rgi .intro .actions {
+  margin-top: 24px;
+}
+.rgi .over {
+  letter-spacing: 1.8px;
+  font-size: 12px;
+  color: var(--rgi-hot);
+  font-weight: 700;
+  text-transform: uppercase;
+}
+.rgi .cta,
+.rgi .dark {
+  padding: 14px 19px;
+  border: 0;
+  border-radius: 10px;
+  font-weight: 650;
+  font-size: 15px;
+  text-decoration: none;
+}
+.rgi .cta {
+  /* A shade darker than the design's #f65212, so that the white words on it are readable. */
+  background: #d9430a;
+  color: #fff;
+}
+.rgi .dark {
+  background: var(--rgi-dark);
+  color: var(--rgi-on-dark);
+}
+.rgi .cta:hover,
+.rgi .dark:hover {
+  background: #b93a08;
+  color: #fff;
+}
+.rgi .port,
+.rgi .verifyPanel,
+.rgi .topicPanel {
+  border: 1px solid var(--rgi-line);
+  border-radius: 18px;
+  padding: 24px;
+  background: var(--rgi-card);
+}
+.rgi .port {
+  display: grid;
+  grid-template-columns: 1fr 1.2fr;
+  gap: 26px;
+  align-items: center;
+}
+.rgi .port + .port {
+  margin-top: 16px;
+}
+.rgi .port > *,
+.rgi .subgrid > * {
+  min-width: 0;
+}
+.rgi .port .hero {
+  min-height: 225px;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  padding: 22px;
+  border-radius: 12px;
+}
+.rgi .port .covername {
+  color: #fff;
+  font-size: 27px;
+  font-weight: 700;
+  letter-spacing: -0.7px;
+  line-height: 1.1;
+  max-width: 65%;
+  margin: 7px 0 0;
+  overflow-wrap: anywhere;
+}
+.rgi .port h2 {
+  line-height: 1.1;
+  margin: 7px 0 0;
+  overflow-wrap: anywhere;
+}
+.rgi .port .mini {
+  grid-template-columns: repeat(3, 1fr);
+  background: none;
+  border: none;
+  margin: 18px 0;
+  padding: 0;
+}
+.rgi .port .mini b {
+  display: block;
+  font-size: 26px;
+  letter-spacing: -0.9px;
+  line-height: 1.25;
+}
+.rgi .port .actions {
+  margin-top: 24px;
+}
+.rgi .port p,
+.rgi .topicPanel p,
+.rgi .verifyPanel p {
+  color: var(--rgi-muted);
+  font-size: 15px;
+}
+.rgi .intro.coverage {
+  padding-top: 40px;
+}
+.rgi .pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 22px 0 0;
+}
+.rgi .subgrid {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 20px;
+  margin-top: 20px;
+  align-items: start;
+}
+.rgi .topicPanel h3 {
+  margin: 5px 0;
+}
+.rgi .topicPanel .actions,
+.rgi .verifyPanel .actions {
+  margin-top: 24px;
+}
+.rgi .topicPanel > a.btn {
+  display: inline-block;
+}
+.rgi .sidecount {
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -1px;
+}
+.rgi .checkid {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.rgi .checkid input {
+  flex: 1;
+  min-width: 120px;
+  padding: 12px;
+  border: 1px solid var(--rgi-edge);
+  border-radius: 9px;
+  font-size: 16px;
+  background: var(--rgi-card);
+  color: inherit;
+}
+.rgi .checkid input:focus-visible {
+  outline: 2px solid #ee5116;
+  outline-offset: 2px;
+}
+.rgi .checkid .dark {
+  color: var(--rgi-on-dark);
+  background: var(--rgi-dark);
+}
+.rgi .checkid .dark:hover {
+  background: #b93a08;
+  color: #fff;
+}
+.rgi .stamp {
+  display: inline-block;
+  font-size: 13px;
+  letter-spacing: 0.5px;
+  background: var(--rgi-soft);
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: var(--rgi-pin);
+}
+.rgi .verifyPanel .stamp + h3 {
+  margin-top: 12px;
+}
+.rgi .verifyPanel .row {
+  flex-wrap: wrap;
+}
+.rgi .verifyPanel .row b {
+  font-size: 19px;
+}
+.rgi .noteBox {
+  padding: 16px;
+  background: var(--rgi-rail);
+  border-radius: 12px;
+  margin: 14px 0;
+  color: var(--rgi-muted);
+}
+@media (max-width: 850px) {
+  .rgi .port,
+  .rgi .subgrid {
+    grid-template-columns: 1fr;
+  }
+  .rgi .port,
+  .rgi .topicPanel,
+  .rgi .verifyPanel {
+    padding: 18px;
+  }
+  .rgi .port .hero {
+    padding: 16px;
+  }
+  .rgi .port .covername {
+    font-size: 22px;
+  }
+  .rgi .port .mini b {
+    font-size: 23px;
+  }
+  .rgi .port .mini small {
+    font-size: 12px;
+  }
+  .rgi .intro {
+    padding: 24px 0 10px;
+  }
+}

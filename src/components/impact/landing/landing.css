@@ -1,0 +1,840 @@
+/*
+ * /impact, RepGet Impact's landing page (docs/impact.md): the landing part
+ * of RepGet-Impact-Public-v11.html, under .lp, with the design's later
+ * corrections already merged in. Sizes and breakpoints (950, 900, 650) are
+ * the design's. The colours are variables for the site's dark theme. The
+ * page's chrome is the site's own.
+ */
+.lp {
+  --lp-page: #ffffff;
+  --lp-card: #ffffff;
+  --lp-ink: #151518;
+  --lp-body: #575a64;
+  --lp-quiet: #666666;
+  --lp-line: #dddddd;
+  --lp-soft-line: #eeeeee;
+  --lp-band: #faf9f7;
+  --lp-soft: #fff6f1;
+  --lp-soft-edge: #ffcbb3;
+  --lp-rail: #fff0e8;
+  --lp-tag: #f4f4f6;
+  --lp-tag-ink: #53545d;
+  --lp-hot: #b83d06;
+  --lp-flame: #f65314;
+  --lp-edge: #eae6e3;
+  --lp-frame: #ffffffa6;
+  --lp-split: #292930;
+  --lp-sky: radial-gradient(ellipse 75% 48% at 50% 82%, #ffd1aa91, transparent), linear-gradient(white 33%, #fff8f1 80%, white);
+  --lp-end: radial-gradient(ellipse at bottom, #ffd9be, transparent 80%), #fff9f4;
+  --lp-demo: repeating-radial-gradient(circle at 90% 95%, transparent 0 12px, #ffffff54 13px 14px), linear-gradient(140deg, #ffe4cf, #ff9055);
+  overflow: hidden;
+  background: var(--lp-page);
+  color: var(--lp-ink);
+  font: 16px/1.5 Arial, sans-serif;
+}
+:root.dark .lp {
+  --lp-page: #101216;
+  --lp-card: #191c22;
+  --lp-ink: #f1f2f5;
+  --lp-body: #b1b7c2;
+  --lp-quiet: #a8afbb;
+  --lp-line: #363c46;
+  --lp-soft-line: #2b3038;
+  --lp-band: #15181d;
+  --lp-soft: #33221a;
+  --lp-soft-edge: #6b3a22;
+  --lp-rail: #3a281f;
+  --lp-tag: #2b3038;
+  --lp-tag-ink: #c3c8d1;
+  --lp-hot: #ff9361;
+  --lp-edge: #2b3038;
+  --lp-frame: #ffffff14;
+  --lp-split: #555c68;
+  --lp-sky: radial-gradient(ellipse 75% 48% at 50% 82%, #7a3a1a66, transparent), linear-gradient(#101216 33%, #17130f 80%, #101216);
+  --lp-end: radial-gradient(ellipse at bottom, #5a2d17, transparent 80%), #15120f;
+  --lp-demo: repeating-radial-gradient(circle at 90% 95%, transparent 0 12px, #ffffff14 13px 14px), linear-gradient(140deg, #5a3420, #b4511f);
+}
+.lp * {
+  box-sizing: border-box;
+}
+.lp [hidden] {
+  display: none;
+}
+.lp b,
+.lp strong {
+  font-weight: 700;
+}
+.lp a {
+  color: inherit;
+  text-decoration: none;
+}
+.lp a:focus-visible,
+.lp button:focus-visible,
+.lp summary:focus-visible {
+  outline: 2px solid var(--lp-flame);
+  outline-offset: 3px;
+}
+.lp h1,
+.lp h2 {
+  color: var(--lp-ink);
+  font-weight: 700;
+  text-wrap: balance;
+}
+.lp h1 {
+  font-size: clamp(55px, 6.1vw, 96px);
+  line-height: 0.98;
+  letter-spacing: -0.065em;
+  margin: 19px auto;
+}
+.lp h2 {
+  font-size: clamp(38px, 4.4vw, 65px);
+  line-height: 1.03;
+  letter-spacing: -0.068em;
+  margin: 18px 0 36px;
+}
+.lp em {
+  color: var(--lp-flame);
+  font-style: normal;
+}
+.lp p {
+  color: var(--lp-body);
+  font-size: 18px;
+  line-height: 1.55;
+  letter-spacing: -0.02em;
+  margin: 18px 0;
+}
+.lp .lpSky {
+  background: var(--lp-sky);
+  padding-bottom: 44px;
+}
+.lp .lpIntro {
+  text-align: center;
+  padding: clamp(34px, 3vw, 54px) 18px 0;
+}
+.lp .lpIntro p {
+  max-width: 620px;
+  margin: auto;
+  font-size: clamp(17px, 1.4vw, 20px);
+  text-wrap: balance;
+}
+.lp .lpBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: -0.3px;
+  border: 1px solid var(--lp-edge);
+  border-radius: 30px;
+  padding: 6px 14px 6px 9px;
+  background: var(--lp-card);
+  box-shadow: 0 2px 6px #00000006;
+}
+.lp .lpButtons {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 27px 0 0;
+}
+.lp .lpIntro .lpButtons {
+  margin-top: 22px;
+}
+.lp .lpButtons > * {
+  font: 600 16px Arial, sans-serif;
+  letter-spacing: -0.35px;
+  padding: 17px 23px;
+  border: 1px solid var(--lp-line);
+  border-radius: 12px;
+  background: var(--lp-card);
+  transition: 0.2s;
+  box-shadow: 0 3px 6px #21151008;
+}
+.lp .lpButtons > *:hover {
+  translate: 0 -3px;
+  border-color: #fa5316;
+}
+.lp .lpButtons .cta {
+  /* A shade darker than the design's #f65212, so that the white words on it are readable. */
+  background: #d9430a;
+  color: #fff;
+  border-color: transparent;
+  box-shadow:
+    inset 0 2px 2px #ffffff38,
+    0 5px 13px #fa510d22;
+}
+.lp .lpButtons .cta:hover {
+  background: #b93a08;
+}
+.lp .lpStage {
+  position: relative;
+  max-width: 1130px;
+  margin: 42px auto 0;
+  padding: 0 12px;
+}
+.lp .lpWave {
+  width: 100vw;
+  max-width: none;
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 105%;
+  top: -12%;
+  opacity: 0.68;
+  pointer-events: none;
+}
+.lp .lpBoard {
+  width: 54%;
+  margin: auto;
+  position: relative;
+  background: var(--lp-card);
+  border: 1px solid var(--lp-edge);
+  border-radius: 22px;
+  padding: 21px 24px 12px;
+  outline: 5px solid var(--lp-frame);
+  box-shadow:
+    0 20px 55px -16px #58351738,
+    0 1px 5px #5a351c1a;
+}
+.lp .lpBar,
+.lp .lpSampleHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lp .lpBar {
+  font-size: 18px;
+  font-weight: bold;
+  letter-spacing: -0.6px;
+  line-height: 1.25;
+}
+.lp .lpBar small,
+.lp .lpRow small {
+  display: block;
+  font: normal 13px/1.6 Arial, sans-serif;
+  letter-spacing: 0;
+}
+.lp .lpThumb {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: var(--lp-rail);
+}
+.lp .lpBar > span,
+.lp .lpSampleHead span {
+  margin-left: auto;
+  font: 600 12px Arial, sans-serif;
+  letter-spacing: 0;
+  border-radius: 18px;
+  padding: 7px 11px;
+}
+.lp .lpBar > span {
+  background: var(--lp-tag);
+  color: var(--lp-tag-ink);
+}
+.lp .lpSampleHead span {
+  background: var(--lp-rail);
+  color: var(--lp-hot);
+}
+.lp .lpMetrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  margin: 16px 0 10px;
+  gap: 6px;
+}
+.lp .lpMetrics button {
+  cursor: pointer;
+  text-align: left;
+  font: 14px Arial, sans-serif;
+  color: var(--lp-quiet);
+  padding: 10px 12px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  background: var(--lp-card);
+}
+.lp .lpMetrics button[aria-pressed="true"],
+.lp .lpMetrics button:hover {
+  background: var(--lp-soft);
+  border-color: var(--lp-soft-edge);
+  color: var(--lp-hot);
+}
+.lp .lpMetrics b {
+  display: block;
+  font-size: clamp(23px, 2.25vw, 34px);
+  line-height: 1.2;
+  color: var(--lp-ink);
+  letter-spacing: -0.055em;
+  margin-top: 5px;
+}
+.lp .lpGraph {
+  aspect-ratio: 600/238;
+  font: 13px Arial, sans-serif;
+  color: var(--lp-quiet);
+}
+.lp .lpGraph svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.lp .lpGraph text {
+  font: 13px Arial, sans-serif;
+  fill: var(--lp-quiet);
+}
+.lp .lpGraph .grid {
+  display: inline;
+  stroke: var(--lp-line);
+  stroke-dasharray: 4 4;
+}
+.lp .lpGraph .area {
+  fill: var(--lp-rail);
+}
+.lp .lpGraph .curve {
+  stroke: #fa5619;
+  stroke-width: 3.5;
+  stroke-linejoin: round;
+  fill: none;
+}
+.lp .lpGraph circle {
+  fill: #fa5619;
+  stroke: var(--lp-card);
+  stroke-width: 1.5;
+}
+.lp .lpPubs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.lp .lpPubs a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px;
+  background: var(--lp-band);
+  border-radius: 9px;
+}
+.lp .lpPubs a:hover,
+.lp .lpRow:hover {
+  color: var(--lp-hot);
+}
+.lp .lpBars {
+  display: grid;
+  align-items: center;
+}
+.lp .lpBars div {
+  display: grid;
+  grid-template-columns: 18% 1fr 13%;
+  align-items: center;
+  gap: 8px;
+  overflow-wrap: anywhere;
+}
+.lp .lpBars span,
+.lp .lpSplit {
+  background: var(--lp-rail);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.lp .lpBars i,
+.lp .lpSplit div {
+  display: block;
+  background: var(--lp-flame);
+  height: 12px;
+  border-radius: 8px;
+}
+.lp .lpBars b {
+  text-align: right;
+}
+.lp .lpInsight {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid var(--lp-soft-line);
+  gap: 7px;
+  margin-top: 12px;
+  padding-top: 6px;
+  color: var(--lp-quiet);
+  font-size: 13px;
+}
+.lp .lpInsight a {
+  color: var(--lp-hot);
+  font-weight: 600;
+  padding: 8px 15px;
+  white-space: nowrap;
+}
+.lp .lpInsight a:hover,
+.lp .lpText:hover {
+  text-decoration: underline;
+}
+.lp .lpPol {
+  position: absolute;
+  top: 7%;
+  height: 84%;
+  width: 26.5%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  border: 5px solid white;
+  border-radius: 22px;
+  background: #222 no-repeat;
+  color: white;
+  box-shadow: 0 17px 42px -10px #512e1738;
+  transition: 0.2s;
+}
+.lp .lpPol:hover {
+  translate: 0 -6px;
+}
+.lp .lpLeft {
+  background-image: linear-gradient(#190d0255, transparent 35%, transparent 55%, #130c06ee), url("/images/impact/hora-camera.webp");
+  background-size: cover, auto 228%;
+  background-position: center, 39% 23%;
+  left: 0;
+  transform: rotate(-7deg);
+  align-items: flex-start;
+  text-align: left;
+}
+.lp .lpRight {
+  background-image: linear-gradient(#160c0c6b, transparent 33%, transparent 58%, #120703ec), url("/images/impact/hora-mural.webp");
+  background-size: cover, auto 163%;
+  background-position: center, 54% 40%;
+  right: 0;
+  transform: rotate(7deg);
+  align-items: flex-end;
+  text-align: right;
+}
+.lp .shotTag,
+.lp .shotText {
+  display: block;
+  padding: 22px 18px;
+  font: 700 10px Arial, sans-serif;
+  letter-spacing: 1.55px;
+  text-shadow: 0 1px 5px #130a03aa;
+}
+.lp .shotTag {
+  text-transform: uppercase;
+}
+.lp .shotText {
+  font-size: clamp(16px, 1.65vw, 24px);
+  letter-spacing: -0.055em;
+}
+.lp .lpRight .shotText {
+  font-size: clamp(36px, 4vw, 55px);
+}
+.lp .shotText small {
+  display: block;
+  color: white;
+  margin-top: 6px;
+  font: 500 13px Arial, sans-serif;
+  letter-spacing: 0;
+}
+.lp .lpChannels {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 22px 33px;
+  max-width: 930px;
+  margin: 18px auto 85px;
+  padding: 0 20px;
+  font-weight: 600;
+  letter-spacing: -0.4px;
+}
+.lp .lpChannels li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lp .lpChannels i,
+.lp .lpRow i {
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: white;
+  font: 700 15px Arial, sans-serif;
+  width: 23px;
+  height: 23px;
+  border-radius: 6px;
+}
+.lp .lpRow i {
+  font-size: 19px;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+.lp .lpWrap {
+  width: min(1080px, 90%);
+  margin: auto;
+}
+.lp .lpHow {
+  background: var(--lp-band);
+  padding: 90px 0;
+}
+.lp .lpHow h2 {
+  max-width: 820px;
+}
+.lp .lpKicker {
+  font: bold 13px Arial, sans-serif;
+  color: var(--lp-hot);
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+}
+.lp .lpCols,
+.lp .lpFeature {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  align-items: center;
+  gap: 7%;
+}
+.lp .lpCols > *,
+.lp .lpFeature > * {
+  min-width: 0;
+}
+.lp .lpSteps button {
+  cursor: pointer;
+  display: block;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--lp-line);
+  padding: 25px 0;
+  background: none;
+  text-align: left;
+  font: bold 22px Arial, sans-serif;
+  letter-spacing: -0.8px;
+  color: var(--lp-quiet);
+}
+.lp .lpSteps span {
+  color: var(--lp-quiet);
+  font-size: 16px;
+  margin-right: 15px;
+}
+.lp .lpSteps button[aria-expanded="true"] {
+  color: var(--lp-ink);
+  border-color: var(--lp-flame);
+}
+.lp .lpSteps button[aria-expanded="true"] span {
+  color: var(--lp-hot);
+}
+.lp .lpSteps small {
+  display: none;
+  font: 17px/1.6 Arial, sans-serif;
+  letter-spacing: -0.3px;
+  margin: 14px 0 0 35px;
+}
+.lp .lpSteps button[aria-expanded="true"] small {
+  display: block;
+}
+.lp .lpDemo {
+  background: var(--lp-demo);
+  padding: 9%;
+  border-radius: 24px;
+}
+.lp .lpExample {
+  background: var(--lp-card);
+  border-radius: 16px;
+  padding: 24px;
+  min-height: 300px;
+  box-shadow: 0 15px 40px #55240c22;
+}
+.lp .lpSampleHead {
+  font-weight: bold;
+  font-size: 19px;
+  letter-spacing: -0.6px;
+  margin-bottom: 12px;
+}
+.lp .lpRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font: bold 15px Arial, sans-serif;
+  border-top: 1px solid var(--lp-soft-line);
+  padding: 15px 0;
+}
+.lp .lpRow > span {
+  flex: 1;
+  min-width: 0;
+}
+.lp .lpDemo strong {
+  font-size: 42px;
+  line-height: 1.5;
+  letter-spacing: -2px;
+}
+.lp .lpDemo p b {
+  float: right;
+}
+.lp .lpSplit {
+  margin: 18px 0;
+  background: var(--lp-split);
+}
+.lp .lpText {
+  display: inline-block;
+  color: var(--lp-hot);
+  padding: 10px 0;
+  font-size: 14px;
+  font-weight: bold;
+}
+.lp .lpFeature {
+  padding: 110px 0;
+}
+.lp .lpFeature h2 {
+  margin-bottom: 20px;
+}
+.lp .lpFeature .lpButtons {
+  justify-content: flex-start;
+}
+.lp .lpPoster {
+  border-radius: 24px;
+  align-self: stretch;
+  min-height: 440px;
+  background-image: linear-gradient(#0005, transparent 35%, #0007), url("/images/impact/hora-mural.webp");
+  background-size: cover, auto 170%;
+  background-position: center, center 40%;
+  color: white;
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font-size: 12px;
+}
+.lp .lpPoster strong {
+  font-size: clamp(65px, 9vw, 114px);
+  letter-spacing: -0.08em;
+  line-height: 0.92;
+}
+.lp .lpFaq {
+  width: min(780px, 90%);
+  margin: 0 auto 95px;
+}
+.lp .lpFaq details {
+  border-top: 1px solid var(--lp-line);
+  padding: 23px 0;
+}
+.lp .lpFaq summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  gap: 18px;
+  font: bold 20px Arial, sans-serif;
+  letter-spacing: -0.6px;
+}
+.lp .lpFaq summary::-webkit-details-marker {
+  display: none;
+}
+.lp .lpFaq summary::after {
+  content: "+";
+}
+.lp .lpFaq details[open] summary::after {
+  content: "−";
+}
+.lp .lpEnd {
+  text-align: center;
+  background: var(--lp-end);
+  padding: 90px 20px;
+}
+.lp .lpEnd h2 {
+  max-width: 700px;
+  margin: 0 auto 30px;
+}
+@media (min-width: 651px) and (max-width: 950px) {
+  .lp .lpBoard {
+    width: 60%;
+    padding: 16px;
+  }
+  .lp .lpMetrics button {
+    font-size: 12px;
+    padding: 8px 4px;
+  }
+  .lp .lpPol {
+    height: 74%;
+    top: 12%;
+  }
+  .lp .lpLeft {
+    left: 1.5%;
+    background-position: center, 38% 23%;
+  }
+  .lp .lpRight {
+    right: 1.5%;
+    background-position: center, 45% 40%;
+  }
+  .lp .shotTag,
+  .lp .shotText {
+    padding: 14px 8px;
+  }
+  .lp .shotTag {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+  .lp .lpLeft .shotText {
+    max-width: 64%;
+  }
+  .lp .lpInsight,
+  .lp .shotText small {
+    font-size: 11px;
+  }
+  .lp .lpInsight a {
+    padding-inline: 0;
+  }
+}
+@media (max-width: 900px) {
+  .lp .lpCols,
+  .lp .lpFeature {
+    grid-template-columns: 1fr;
+    gap: 28px;
+  }
+  .lp .lpDemo {
+    padding: 6%;
+  }
+  .lp .lpPoster {
+    min-height: 340px;
+  }
+  .lp .lpWrap {
+    max-width: 600px;
+  }
+  .lp .lpFeature,
+  .lp .lpHow,
+  .lp .lpEnd {
+    padding-block: 58px;
+  }
+}
+@media (max-width: 650px) {
+  .lp h1 {
+    /* --fit: smaller in the languages whose lines are longer than the design's English. */
+    font-size: calc(10.45vw * var(--fit, 1));
+  }
+  .lp .lpIntro p {
+    font-size: 16px;
+    text-wrap: pretty;
+  }
+  .lp .lpButtons {
+    gap: 7px;
+  }
+  .lp .lpButtons > * {
+    font-size: 13px;
+    padding: 14px 11px;
+  }
+  .lp .lpStage {
+    padding-top: 36vw;
+    margin-top: 33px;
+  }
+  .lp .lpSky {
+    padding-bottom: 25px;
+  }
+  .lp .lpBoard {
+    width: 100%;
+    padding: 14px 12px 7px;
+    border-radius: 16px;
+  }
+  .lp .lpPol {
+    width: 47%;
+    height: 51vw;
+    top: 0;
+    border-width: 3px;
+  }
+  .lp .lpLeft {
+    left: 4%;
+    background-image: linear-gradient(#190d0255, transparent 35%, transparent 55%, #130c06ee), url("/images/impact/hora-camera-small.webp");
+  }
+  .lp .lpRight {
+    right: 4%;
+    background-image: linear-gradient(#160c0c6b, transparent 33%, transparent 58%, #120703ec), url("/images/impact/hora-mural-small.webp");
+    background-position: center, center 46%;
+  }
+  .lp .shotTag {
+    font-size: 9px;
+    padding: 13px;
+    letter-spacing: 1px;
+  }
+  .lp .shotText {
+    display: none;
+  }
+  .lp .lpBar {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .lp .lpBar small,
+  .lp .lpBar > span {
+    font-size: 10px;
+  }
+  .lp .lpThumb {
+    height: 32px;
+    width: 32px;
+  }
+  .lp .lpThumb img {
+    width: 24px;
+    height: 24px;
+  }
+  .lp .lpMetrics {
+    gap: 2px;
+    margin: 14px 0;
+  }
+  .lp .lpMetrics button {
+    font-size: 11px;
+    padding: 7px 4px;
+  }
+  .lp .lpMetrics b {
+    font-size: 21px;
+  }
+  .lp .lpGraph,
+  .lp .lpPubs a {
+    font-size: 11px;
+  }
+  .lp .lpPubs a {
+    padding: 5px;
+  }
+  .lp .lpBars div {
+    grid-template-columns: 24% 1fr 16%;
+  }
+  .lp .lpInsight {
+    font-size: 11px;
+  }
+  .lp .lpInsight a {
+    padding-right: 0;
+  }
+  .lp .lpChannels {
+    gap: 14px;
+    font-size: 13px;
+    margin-bottom: 56px;
+  }
+  .lp .lpChannels li {
+    gap: 5px;
+  }
+  .lp .lpChannels i,
+  .lp .lpChannels .lpMark {
+    height: 19px;
+    width: 19px;
+    font-size: 12px;
+  }
+  .lp .lpSteps button {
+    font-size: 19px;
+  }
+  .lp .lpSampleHead {
+    font-size: 16px;
+  }
+  .lp .lpSampleHead span {
+    font-size: 10px;
+  }
+  .lp .lpExample {
+    padding: 16px;
+    min-height: 260px;
+  }
+  .lp .lpRow {
+    font-size: 14px;
+  }
+  .lp .lpRow small {
+    font-size: 12px;
+  }
+  .lp .lpPoster {
+    min-height: 300px;
+    background-image: linear-gradient(#0005, transparent 35%, #0007), url("/images/impact/hora-mural-small.webp");
+    background-size: cover, auto 172%;
+  }
+  .lp .lpFaq summary {
+    font-size: 18px;
+  }
+}

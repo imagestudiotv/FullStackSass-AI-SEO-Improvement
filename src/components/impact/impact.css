@@ -716,7 +716,72 @@
   white-space: normal;
   min-width: 110px;
 }
+.rgi .pathbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 1180px;
+  padding: 12px 30px;
+  margin: 0 auto;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+.rgi .pathbar a {
+  color: var(--rgi-muted);
+  font: 600 13px "Segoe UI", Arial, sans-serif;
+  white-space: nowrap;
+  text-decoration: none;
+  padding: 9px 13px;
+  border-radius: 9px;
+}
+.rgi .pathbar a:hover {
+  background: var(--rgi-rail);
+}
+.rgi .pathbar a.here {
+  background: var(--rgi-soft);
+  color: var(--rgi-hot);
+}
+.rgi .actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.rgi .actions > * {
+  display: inline-flex;
+  align-items: center;
+  min-height: 46px;
+}
+.rgi .actions a.btn {
+  background: var(--rgi-card);
+  font-weight: 600;
+  border-radius: 9px;
+  padding: 10px 15px;
+}
+.rgi .reportbar .actions > * {
+  font-size: 13px;
+}
+.rgi .foot .footnav {
+  color: var(--rgi-hot);
+  font-weight: 600;
+  text-decoration: none;
+}
+/* The copy for the PDF (./paper.tsx): made when somebody prints, never seen on the screen. */
+.rgi .paper {
+  display: none;
+}
 @media (max-width: 850px) {
+  .rgi .pathbar {
+    padding: 10px 15px;
+  }
+  .rgi .reportbar .actions {
+    gap: 5px;
+  }
+  .rgi .reportbar .actions > *,
+  .rgi .reportbar .actions a.btn {
+    padding: 8px;
+    min-height: 34px;
+  }
   .rgi .dash,
   .rgi .lower {
     grid-template-columns: 1fr;
@@ -888,4 +953,252 @@
 }
 :root.dark .rgi .rglogo.night {
   display: block;
+}
+@media print {
+  .rgi .pathbar,
+  .rgi .reportbar,
+  .rgi .actions,
+  .rgi .footnav {
+    display: none;
+  }
+  .rgi.onPaper {
+    background: #fff;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+  .rgi.onPaper > .wrap {
+    display: none;
+  }
+  .rgi.onPaper > .paper {
+    display: block;
+  }
+  .rgi .paper,
+  .rgi .paper p,
+  .rgi .paper .note,
+  .rgi .paper small {
+    font-size: 9.5pt;
+    line-height: 1.45;
+  }
+  .rgi .paper .papertop {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin: 0 0 12px;
+    font-size: 9.5pt;
+  }
+  .rgi .paper .papertop b {
+    font-size: 12pt;
+  }
+  .rgi .paper .papertop span {
+    margin-left: auto;
+  }
+  /* Each section starts on a page of its own; its title never stays behind alone. */
+  .rgi .paper > section + section {
+    break-before: page;
+  }
+  .rgi .paper h2,
+  .rgi .paper h3,
+  .rgi .paper thead {
+    break-after: avoid;
+  }
+  .rgi .paper thead {
+    display: table-header-group;
+  }
+  .rgi .paper h2 {
+    font-size: 17pt;
+  }
+  .rgi .paper h2.papersection {
+    margin: 10px 0 6px;
+  }
+  .rgi .paper h3 {
+    font-size: 12pt;
+  }
+  .rgi .paper tr,
+  .rgi .paper .row,
+  .rgi .paper .math,
+  .rgi .paper .hero,
+  .rgi .paper .stats,
+  .rgi .paper .strip,
+  .rgi .paper .networkSpot,
+  .rgi .paper .networkrow,
+  .rgi .paper .timeline {
+    break-inside: avoid;
+  }
+  .rgi .paper .hero {
+    padding: 22px 26px;
+  }
+  .rgi .paper .hero.art {
+    background: linear-gradient(90deg, #251c23 8%, #382931 39%, transparent 69%), var(--photo) right 42% / 62% auto no-repeat, #251c23;
+  }
+  .rgi .paper .hero h1 {
+    font-size: 25pt;
+  }
+  .rgi .paper .hero small {
+    font-size: 8pt;
+  }
+  .rgi .paper .hero em {
+    display: inline;
+    max-width: none;
+  }
+  .rgi .paper .box,
+  .rgi .paper .stats .cell {
+    padding: 12px;
+  }
+  .rgi .paper .stats {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .rgi .paper .stats b,
+  .rgi .paper .math b {
+    font-size: 17pt;
+  }
+  .rgi .paper .stats span {
+    font-size: 8.5pt;
+  }
+  .rgi .paper .stats small {
+    font-size: 8pt;
+  }
+  .rgi .paper .big span::after,
+  .rgi .paper .big svg {
+    display: none;
+  }
+  .rgi .paper .strip {
+    grid-template-columns: repeat(5, 1fr);
+    gap: 0;
+    padding: 10px 0;
+  }
+  .rgi .paper .strip div {
+    padding: 0 10px;
+  }
+  .rgi .paper .strip div:last-child {
+    grid-column: auto;
+  }
+  .rgi .paper .strip div + div {
+    border-left: 1px solid var(--rgi-soft-line);
+  }
+  .rgi .paper .strip b {
+    font-size: 15pt;
+  }
+  .rgi .paper .strip small {
+    font-size: 8pt;
+  }
+  /* What can be pressed has no use on paper; the cards and the channel list are buttons with facts on them. */
+  .rgi .paper select,
+  .rgi .paper .spotFoot,
+  .rgi .paper button:not(.cell):not(.networkrow) {
+    display: none;
+  }
+  .rgi .paper .two {
+    margin: 12px 0;
+    gap: 10px;
+  }
+  .rgi .paper .dash {
+    grid-template-columns: 1.35fr 1fr;
+  }
+  .rgi .paper .lower {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .rgi .paper .scroll,
+  .rgi .paper .netlist,
+  .rgi .paper .plotbars,
+  .rgi .paper .lower .box,
+  .rgi .paper .dash .channels .netlist {
+    max-height: none;
+    overflow: visible;
+  }
+  .rgi .paper .networkrow {
+    grid-template-columns: 24px 1fr 54px;
+    gap: 8px;
+    padding: 4px 0;
+    font-size: 8.5pt;
+    background: none;
+  }
+  .rgi .paper .networkrow i,
+  .rgi .paper .rgicon {
+    width: 23px;
+    height: 23px;
+    font-size: 12px;
+  }
+  .rgi .paper .track {
+    background: #ddd;
+  }
+  .rgi .paper .trend text {
+    font-size: 14px;
+  }
+  .rgi .paper .networkSpot {
+    padding: 14px;
+  }
+  .rgi .paper .spotStory strong,
+  .rgi .paper .feature .spotStory strong {
+    font-size: 13pt;
+  }
+  .rgi .paper .feature {
+    display: grid;
+    margin: 12px 0;
+  }
+  .rgi .paper .rglogo {
+    width: 110px;
+  }
+  .rgi .paper table,
+  .rgi .paper td,
+  .rgi .paper th,
+  .rgi .paper .audit td,
+  .rgi .paper .audit table th {
+    font-size: 8pt;
+  }
+  .rgi .paper td,
+  .rgi .paper th {
+    padding: 6px 5px;
+    white-space: normal;
+  }
+  .rgi .paper td small {
+    font-size: 7.5pt;
+  }
+  .rgi .paper td:first-child,
+  .rgi .paper th:first-child {
+    min-width: 0;
+    width: 42%;
+  }
+  .rgi .paper .audit td:first-child,
+  .rgi .paper .audit th:first-child {
+    width: 32%;
+  }
+  .rgi .paper .audit td:nth-child(2) {
+    white-space: nowrap;
+  }
+  .rgi .paper .audit td:last-child {
+    min-width: 0;
+  }
+  .rgi .paper .audit,
+  .rgi .paper .mentions,
+  .rgi .paper .box.scroll {
+    border: 0;
+    padding: 0;
+  }
+  .rgi .paper .math {
+    grid-template-columns: 1fr 2.4fr;
+    margin: 8px 0;
+    padding: 12px;
+    border: 1px solid var(--rgi-spot-line);
+  }
+  .rgi .paper .row {
+    flex-wrap: nowrap;
+    padding: 9px 0;
+  }
+  .rgi .paper .mentions .row > div:first-child {
+    flex-basis: 0;
+  }
+  .rgi .paper .mentions .by {
+    width: auto;
+    justify-content: end;
+  }
+  .rgi .paper .pin {
+    border: 1px solid var(--rgi-spot-line);
+  }
+  .rgi .paper .closing {
+    border-top: 1px solid #999;
+    padding-top: 10px;
+  }
 }

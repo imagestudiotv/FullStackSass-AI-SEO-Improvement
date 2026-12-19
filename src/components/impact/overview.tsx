@@ -1,61 +1,15 @@
 "use client";
 
-import type { ReactNode } from "react";
-
 import { format } from "@/lib/i18n/format";
 import { profilesOf, summary, total, unique, type Audited } from "@/lib/impact/calc";
 import type { TrendPoint } from "@/lib/impact/chart";
 import type { ImpactChannel } from "@/lib/impact/config";
 
+import { ArticleSection } from "./article-section";
 import { Charts } from "./charts";
-import { amount, counted, NetworkSpot, percent, PublicationTable, Title, type Sheet } from "./parts";
+import { amount, counted, NetworkSpot, percent, PublicationTable, type Sheet } from "./parts";
 
-/** The report's Overview and its article list (design overview, scorecard, evidenceSummary, byPublisher, articleSection). */
-
-/** "Article mentions": on the Overview and, alone, as "Press & articles". */
-export function ArticleSection({ sheet, tools }: { sheet: Sheet; tools?: ReactNode }) {
-  const { articles } = sheet;
-  const words = sheet.copy.articles;
-  // Owned, external and partner articles are always named, the other kinds when there are any.
-  const types = (["owned", "mention", "placement", "contributor", "repost", "unclassified"] as const)
-    .map((key, index) => ({ key, always: index < 3, n: articles.filter((row) => row.relationship === key).length }))
-    .filter((type) => type.always || type.n > 0);
-  return (
-    <section className="box mentions" id="mentions">
-      <div className="line">
-        <h2>{words.title}</h2>
-        <small>
-          {counted(sheet, words.count, articles.length)} · {counted(sheet, words.publishers, unique(articles.map((row) => row.publisher)).length)}
-        </small>
-      </div>
-      <p className="note">{types.map((type) => `${words.types[type.key]} ${type.n}`).join(" · ")}</p>
-      {articles.map((row) => (
-        <div className="row" key={row.id}>
-          <div>
-            <small>
-              {row.publisher} · {words.types[row.relationship]} {row.backlink ? <span className="pin">{words.backlink}</span> : null} {row.credit ? <span className="pin">{words.credit}</span> : null}
-            </small>
-            <b>
-              <Title row={row} />
-            </b>
-            {row.summary ? <small>{row.summary}</small> : null}
-          </div>
-          <div className="by">
-            <small>{row.counts[0] === null ? words.unavailable : counted(sheet, words.views, row.counts[0])}</small>
-            {row.url ? (
-              <a className="btn" href={row.url} target="_blank" rel="nofollow noopener noreferrer">
-                {words.read} ↗
-              </a>
-            ) : null}
-          </div>
-        </div>
-      ))}
-      {articles.length ? null : <small>{words.empty}</small>}
-      <p className="note">{words.note}</p>
-      {tools}
-    </section>
-  );
-}
+/** The report's Overview (design overview, scorecard, evidenceSummary, byPublisher). */
 
 /** The design's card icons. */
 const ICONS = {
@@ -171,30 +125,35 @@ export function Overview({
         </section>
         <NetworkSpot sheet={sheet} onView={onNetwork} />
       </div>
-      <ArticleSection sheet={sheet} />
-      <div className="box">
-        <div className="line">
-          <h3>{copy.external.title}</h3>
-          <button type="button" onClick={onExternal}>
-            {copy.external.explore} ↗
-          </button>
-        </div>
-        <p>
-          {format(copy.external.text, {
-            posts: counted(sheet, copy.external.posts, external.length),
-            profiles: counted(sheet, copy.profiles, profilesOf(external)),
-            articles: counted(sheet, copy.external.articles, numbers.externalArticles),
-          })}
-        </p>
-      </div>
-      <p className="note">{copy.rateNote}</p>
-      <div className="line posthead">
-        <h2>{format(copy.list.title, { n: amount(sheet, social.length) })}</h2>
-        <button type="button" onClick={() => onPublications("")}>
-          {copy.list.filter} ↗
-        </button>
-      </div>
-      <PublicationTable sheet={sheet} rows={social} />
+      {/* The PDF has a section of its own for each of these. */}
+      {sheet.paper ? null : (
+        <>
+          <ArticleSection sheet={sheet} id="mentions" />
+          <div className="box">
+            <div className="line">
+              <h3>{copy.external.title}</h3>
+              <button type="button" onClick={onExternal}>
+                {copy.external.explore} ↗
+              </button>
+            </div>
+            <p>
+              {format(copy.external.text, {
+                posts: counted(sheet, copy.external.posts, external.length),
+                profiles: counted(sheet, copy.profiles, profilesOf(external)),
+                articles: counted(sheet, copy.external.articles, numbers.externalArticles),
+              })}
+            </p>
+          </div>
+          <p className="note">{copy.rateNote}</p>
+          <div className="line posthead">
+            <h2>{format(copy.list.title, { n: amount(sheet, social.length) })}</h2>
+            <button type="button" onClick={() => onPublications("")}>
+              {copy.list.filter} ↗
+            </button>
+          </div>
+          <PublicationTable sheet={sheet} rows={social} />
+        </>
+      )}
     </>
   );
 }

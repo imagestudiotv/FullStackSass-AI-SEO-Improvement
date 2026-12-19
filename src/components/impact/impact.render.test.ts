@@ -1,16 +1,20 @@
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { LOCALES } from "@/lib/i18n/config";
 import { IMPACT_COPY } from "@/lib/i18n/impact";
-import type { ReportRow } from "@/lib/impact/calc";
+import { IMPACT_PAGES_COPY } from "@/lib/i18n/impact-pages";
+import { articlesOf, externalOf, figuresOf, socialOf, type ReportRow } from "@/lib/impact/calc";
 import { REPORT_SECTIONS, type ReportSection } from "@/lib/impact/config";
 import { HORA_HISTORY, HORA_ROWS, HORA_SAMPLE } from "@/lib/impact/hora-sample";
 import type { PublicReport } from "@/lib/impact/report";
 
 vi.mock("next/image", () => ({ default: (props: { src: string; alt: string; className?: string }) => createElement("img", { src: props.src, alt: props.alt, className: props.className }) }));
 
+vi.mock("next/link", () => ({ default: ({ href, children, prefetch: _prefetch, ...rest }: { href: string; children: ReactNode; [key: string]: unknown }) => createElement("a", { href, ...rest }, children) }));
+
+import { cssText, Paper } from "./paper";
 import { csvRows, ImpactReport } from "./report";
 
 /** The public report's sections as the reader gets them, with the design's own sample and with real figures. */
@@ -47,7 +51,13 @@ const sample: PublicReport = {
 const post = (more: Partial<ReportRow>): ReportRow => ({ ...sampleRows[0], id: "n1", channel: "network", publisher: "Alpine Bakery", handle: "@alpine", title: "Fresh bread", url: "/post/1", source: "automatic", counts: [40, 3, 1, 0, 2], ...more });
 const live: PublicReport = { ...sample, slug: "alpine", name: "Alpine", subtitle: null, preparedBy: "Alpine Bakery", sample: false, coverUrl: null, rows: [post({})], trend: [{ day: "2026-12-19", views: 40 }], date: "2026-12-19" };
 
-const render = (report: PublicReport, start: ReportSection, locale: (typeof LOCALES)[number] = "en", preview = false) => renderToStaticMarkup(createElement(ImpactReport, { report, copy: IMPACT_COPY[locale], locale, start, preview }));
+const render = (report: PublicReport, start: ReportSection, locale: (typeof LOCALES)[number] = "en", preview = false) => renderToStaticMarkup(createElement(ImpactReport, { report, copy: IMPACT_COPY[locale], words: IMPACT_PAGES_COPY[locale], locale, start, preview }));
+/** The copy the PDF is made of. */
+const printed = (report: PublicReport, locale: (typeof LOCALES)[number] = "en") => {
+  const { name, topic, rows } = report;
+  const sheet = { copy: IMPACT_COPY[locale], locale, name, topic, figures: figuresOf(rows, report.sample), rows, social: socialOf(rows), external: externalOf(rows), articles: articlesOf(rows) };
+  return renderToStaticMarkup(createElement(Paper, { sheet, report, words: IMPACT_PAGES_COPY[locale] }));
+};
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replaceAll("&amp;", "&").replaceAll("&#x27;", "'").replace(/\s+/g, " ");
 
 describe("the public Impact report", () => {
@@ -120,8 +130,18 @@ describe("the public Impact report", () => {
     expect(page).toContain("Demo · No post URL");
   });
 
-  it("keeps the round 2 buttons out instead of dead", () => {
-    for (const section of REPORT_SECTIONS) expect(text(render(sample, section))).not.toMatch(/Check report|Save full PDF|Discover RepGet Impact/);
+  it("has the bar's buttons in every section: the check of this report, and the PDF with what the browser will ask", () => {
+    for (const section of REPORT_SECTIONS) {
+      const html = render(sample, section, "it");
+      expect(html).toContain('href="/it/impact/verify?ref=RGI-HORA-2026"');
+      expect(html).toContain(`>${IMPACT_PAGES_COPY.it.bar.pdf}</button>`);
+      expect(text(html)).toContain(IMPACT_PAGES_COPY.it.pdfNote);
+      expect(html).toContain('href="/it/impact"');
+    }
+  });
+
+  it("makes the printed copy only when somebody prints", () => {
+    expect(render(sample, "overview")).not.toContain('class="paper"');
   });
 
   it("gives each section its own address and marks the open one", () => {
@@ -143,5 +163,52 @@ describe("the public Impact report", () => {
   it("tells an administrator the pages are still closed", () => {
     expect(text(render(live, "overview", "en", true))).toContain("RepGet Impact is switched off.");
     expect(text(render(live, "overview"))).not.toContain("switched off");
+  });
+});
+
+describe("the PDF", () => {
+  it("holds every section and every shared row, whatever is open on the screen", () => {
+    const page = text(printed(sample));
+    for (const name of Object.values(IMPACT_COPY.en.sections)) expect(page, name).toContain(name);
+    const { social, external, articles } = { social: socialOf(sample.rows), external: externalOf(sample.rows), articles: articlesOf(sample.rows) };
+    const times = (title: string) => page.split(title).length - 1;
+    // Publications and Sources list every post; External engagement and RepGet Network list theirs again.
+    for (const row of social) expect(times(row.title), row.title).toBeGreaterThanOrEqual(2 + (external.includes(row) ? 1 : 0) + (row.channel === "network" ? 1 : 0));
+    for (const row of articles) {
+      expect(page).toContain(row.title);
+      expect(page).toContain(row.url!);
+    }
+  });
+
+  it("works out all three numbers and gives the reason for every post left out", () => {
+    const page = text(printed(sample));
+    expect(page).toContain("Social views 228,050 17 of 20 posts included · 3 excluded");
+    expect(page).toContain("Interactions 16,124 19 of 20 posts included · 1 excluded");
+    expect(page).toContain("Engagement rate 6.81% 13 of 20 posts included · 7 excluded");
+    expect(page).toMatch(/Watch the making of HORA .{0,200}Excluded No interaction counts Excluded Repost/);
+  });
+
+  it("carries the date, the reference and the live address, in every language", () => {
+    for (const locale of LOCALES) {
+      const html = printed(sample, locale);
+      const page = text(html);
+      const address = `https://www.repget.com${locale === "en" ? "" : `/${locale}`}/impact/hora-sample`;
+      expect(page).toContain("2026-12-18 · RGI-HORA-2026");
+      expect(page).toContain(address);
+      // On each page, beside its number.
+      expect(html).toContain("@bottom-left{content:");
+      expect(html).toContain("counter(page)");
+      expect(page).toContain(IMPACT_COPY[locale].legend.sample.replace("{name}", "HORA"));
+      expect(page).not.toMatch(/\{\w+\}/);
+    }
+  });
+
+  it("works with no publications at all", () => {
+    expect(text(printed({ ...live, rows: [], trend: [] }))).toContain("No publications in this selection.");
+  });
+
+  it("lets no text of a report out of the page's styles", () => {
+    expect(cssText('a"}</style><script>')).toBe('"a\\22 }\\3c /style\\3e \\3c script\\3e "');
+    expect(cssText("a\\b\nc")).toBe('"a\\5c b\\a c"');
   });
 });
