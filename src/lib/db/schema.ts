@@ -5487,6 +5487,12 @@ export * from "./club-redesign-tables";
 export * from "./impact-tables";
 
 /* ------------------------------------------------------------------------- */
+/* Network points and free Grow periods, 19 Dec 2026 ticket (0132;           */
+/* docs/points.md).                                                          */
+/* ------------------------------------------------------------------------- */
+export * from "./points-tables";
+
+/* ------------------------------------------------------------------------- */
 /* Website improvement opportunities (12 Dec ticket, migration 0118;         */
 /* lib/opportunities)                                                        */
 /* ------------------------------------------------------------------------- */

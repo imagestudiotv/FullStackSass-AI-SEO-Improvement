@@ -911,6 +911,13 @@
       "when": 1796964983111,
       "tag": "0131_network_team_gestures",
       "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1796965043111,
+      "tag": "0132_network_points",
+      "breakpoints": true
     }
   ]
 }
