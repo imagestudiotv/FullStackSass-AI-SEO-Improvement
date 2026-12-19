@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { articlePace, articlesOnDay, dayIndex, DAYS_PER_MONTH, paceWindowStart, utcDayStart } from "./cadence";
+import { articlePace, articlesOnDay, dayIndex, DAYS_PER_MONTH, paceWindowStart, spreadDays, spreadDue, utcDayStart } from "./cadence";
 
 const month = (perMonth: number) =>
   Array.from({ length: DAYS_PER_MONTH }, (_, day) => articlesOnDay(perMonth, day));
@@ -49,6 +49,22 @@ describe("articlePace", () => {
     for (const perMonth of [-1, 1, 5, 10, 30]) {
       expect(articlePace({ free: false, perMonth }, 3)).toEqual({ articles: 1, days: 1 });
     }
+  });
+
+  it("spreads Starter's 8 over the month: one at once, then every 3 or 4 days (client, 2026-12-19)", () => {
+    const due = (perMonth: number) => Array.from({ length: DAYS_PER_MONTH }, (_, day) => day).filter((day) => spreadDue(perMonth, day) > spreadDue(perMonth, day - 1) || day === 0);
+    expect(due(8)).toEqual([0, 4, 8, 12, 15, 19, 23, 27]);
+    // All of them by the 28th day, so February delivers what it sells; never more, in a 31-day month either.
+    expect([27, 30, 40].map((day) => spreadDue(8, day))).toEqual([8, 8, 8]);
+    expect(articlePace({ free: false, perMonth: 8, spread: true }, 13)).toEqual({ articles: 1, days: 4, spread: { due: 4, gapDays: 3, perMonth: 8 } });
+    // Only when asked: another plan with 8 a month keeps one a day.
+    expect(articlePace({ free: false, perMonth: 8 }, 13)).toEqual({ articles: 1, days: 1 });
+  });
+
+  it("lists Starter's days through a renewal: a month caught up three days apart, the next one on its own days", () => {
+    const days = spreadDays({ gapDays: 3, perMonth: 8 }, { since: new Date("2027-01-04T10:00:00Z"), started: 6, last: new Date("2027-01-27T11:00:00Z") }, new Date("2027-01-27T12:00:00Z"), 6);
+    expect(days.map((day) => day.toISOString().slice(0, 10))).toEqual(["2027-01-30", "2027-02-02", "2027-02-05", "2027-02-08", "2027-02-12", "2027-02-16"]);
+    expect(spreadDays({ gapDays: 3, perMonth: 0 }, { since: new Date(), started: 0, last: null }, new Date(), 3)).toEqual([]);
   });
 
   it("is the plan's own daily share above 30 a month: Scale's 60 is two a day", () => {

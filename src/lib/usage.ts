@@ -14,6 +14,7 @@ import {
 } from "@/lib/billing/entitlement-period";
 import { FREE_ARTICLES, TRIAL_DAYS } from "@/lib/plans/features";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
+import { isStarterPlan } from "@/lib/plans/starter";
 import { noteSpend } from "@/lib/spending/limits";
 import {
   articles,
@@ -284,6 +285,8 @@ async function resolvePlan(
       provider: subscriptions.provider,
       articleLimit: plans.articleLimit,
       keywordLimit: plans.keywordLimit,
+      tier: plans.tier,
+      catalogVersion: plans.catalogVersion,
     })
     .from(subscriptions)
     .leftJoin(plans, eq(subscriptions.planId, plans.id))
@@ -318,6 +321,7 @@ async function resolvePlan(
         paypalFreeArticles: false,
         trial: false,
         free: true,
+        starter: false,
       };
     }
   }
@@ -387,7 +391,30 @@ async function resolvePlan(
   // The plan's monthly article allowance, unchanged by the trial: what pacing and planning read.
   const monthlyArticles = agency ? agency.articles : sub!.articleLimit!;
 
-  return { ok: true as const, orgId, planLimits, monthlyArticles, from, freeArticles, paypalFreeArticles, trial, free: false };
+  return {
+    ok: true as const,
+    orgId,
+    planLimits,
+    monthlyArticles,
+    from,
+    freeArticles,
+    paypalFreeArticles,
+    trial,
+    free: false,
+    // Starter's own limits (lib/plans/starter.ts). An agency workspace has no plan, so it is never on it.
+    starter: !agency && isStarterPlan(sub!),
+  };
+}
+
+/**
+ * Whether this website is on Starter now, its trial included: the one question
+ * behind Starter's monthly audit, monthly AI visibility check and locked parts
+ * (lib/plans/starter.ts). Asked of resolvePlan, so anything that lifts
+ * the website's plan there lifts these too.
+ */
+export async function isStarterWebsite(websiteId: string, executor: Pick<typeof db, "select"> = db): Promise<boolean> {
+  const plan = await resolvePlan(websiteId, executor);
+  return plan.ok && plan.starter;
 }
 
 /** Ledger key for a website's monthly article allowance. */
@@ -506,6 +533,8 @@ export async function articleAllowanceRule(
       free: boolean;
       /** The plan's MONTHLY allowance, even in the free trial, where rule.limit is pro-rated to it: what the pace reads. */
       perMonth: number;
+      /** On Starter (lib/plans/starter.ts), whose articles are spread over the month. */
+      starter: boolean;
     }
   | { ok: false; reason: "no_active_plan" | "subscription_inactive" }
 > {
@@ -518,6 +547,7 @@ export async function articleAllowanceRule(
     trial: plan.trial,
     free: plan.free,
     perMonth: plan.monthlyArticles,
+    starter: plan.starter,
     rule: {
       key: articleAllowanceKey(websiteId),
       limit: plan.planLimits.articles,

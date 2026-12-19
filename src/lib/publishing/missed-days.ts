@@ -139,14 +139,18 @@ export async function bringTopicsToDailyPace(websiteId: string, now: Date = new 
  * earlier only with `startNow`: a website still without an article, whose
  * first topic is due at once. Articles that were started, and undated topics, are left
  * alone, as above. Idempotent; locked, so two runs cannot interleave.
+ *
+ * Starter's topics go on the very days its month is spread over (`onDays`,
+ * cadence.ts spreadDays), by the same rules.
  */
 export async function spaceTopics(
   websiteId: string,
   spacingDays: number,
   firstDay: Date,
   now: Date = new Date(),
-  options: { startNow?: boolean } = {},
+  options: { startNow?: boolean; onDays?: { days: Date[]; gapDays: number } } = {},
 ): Promise<{ moved: number }> {
+  const listed = options.onDays?.days.map((day) => day.getTime()) ?? [];
   return db.transaction(async (tx) => {
     const result = await tx.execute(raw`
       select ci.id, to_char(ci.scheduled_for, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') as at
@@ -165,8 +169,9 @@ export async function spaceTopics(
     for (const [index, topic] of topics.entries()) {
       const at = new Date(topic.at);
       const day = utcDayStart(at).getTime();
-      const slot = index === 0 && options.startNow ? earliest : Math.max(day, earliest);
-      earliest = slot + spacingDays * DAY_MS;
+      const free = listed.find((at) => at >= earliest) ?? earliest;
+      const slot = index === 0 && options.startNow ? free : Math.max(day, free);
+      earliest = slot + (listed.some((at) => at > slot) ? options.onDays!.gapDays : spacingDays) * DAY_MS;
       if (slot === day) continue;
       // The topic keeps its time of day.
       const next = new Date(slot + (at.getTime() - day));
