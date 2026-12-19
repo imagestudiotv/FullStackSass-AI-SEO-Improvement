@@ -25,7 +25,7 @@ import type { Locale } from "@/lib/i18n/config";
  * results. Prices and article counts are never written here: the page reads
  * them from the plan rows (planDisplayPrice, as /pricing does). No AI engine
  * is named. Two answers have holes the page fills from data: {languages}
- * (lib/websites/languages.ts) and {free} / {paid} (the plans).
+ * (lib/websites/languages.ts) and {paid} (the plans).
  */
 
 export const AI_BLOG_WRITER_PATH = "/ai-blog-writer";
@@ -36,6 +36,7 @@ type Question = { question: string; answer: string };
 export type AiBlogWriterCopy = {
   metaTitle: string;
   metaDescription: string;
+  /** `note` holds {days}: the free trial's length. */
   hero: { eyebrow: string; title: string; accent: string; intro: string; primaryCta: string; secondaryCta: string; note: string };
   values: { title: string; items: (Item & { kicker: string })[] };
   compare: { title: string; sub: string; yourself: { label: string; points: string[] }; repget: { label: string; points: string[] } };
@@ -75,7 +76,6 @@ export type AiBlogWriterCopy = {
     /** "{n} articles a month" */
     articles: string;
     launchPrice: string;
-    freeNote: string;
     cta: string;
     seeAll: string;
     unavailable: string;
@@ -84,9 +84,8 @@ export type AiBlogWriterCopy = {
   faq: {
     title: string;
     /**
-     * Ten questions. One answer holds {languages}; one holds {free} and
-     * {paid}, which is `paid` with {list} of `paidItem`s, or nothing
-     * without plans to read.
+     * Ten questions. One answer holds {languages}; one holds {paid}, which is
+     * `paid` with {list} of `paidItem`s, or nothing without plans to read.
      */
     items: Question[];
     paid: string;
@@ -106,9 +105,9 @@ const en: AiBlogWriterCopy = {
     accent: "and publishes your articles.",
     intro:
       "RepGet finds what your customers search for, writes each article in your language and your brand voice, checks it, and publishes it to your website. The answer comes first and sources are named, so readers, search engines and AI assistants find what they came for.",
-    primaryCta: "Start free",
+    primaryCta: "Start free trial",
     secondaryCta: "Try the free blog writer",
-    note: "Free plan · No credit card",
+    note: "{days}-day free trial · Cancel anytime",
   },
   values: {
     title: "A blog that keeps going without you writing it",
@@ -265,17 +264,16 @@ const en: AiBlogWriterCopy = {
   midCta: {
     title: "See your own content plan",
     body: "Add your website and RepGet drafts its profile and a plan of articles to write.",
-    cta: "Start free",
+    cta: "Start free trial",
   },
   pricing: {
     eyebrow: "Pricing",
-    title: "Start free, upgrade when you want more articles",
+    title: "Start with a free trial, upgrade when you want more articles",
     sub: "The same plans and prices as on the pricing page.",
     perMonth: "/ month",
     articles: "{n} articles a month",
     launchPrice: "Launch price",
-    freeNote: "No credit card",
-    cta: "Start free",
+    cta: "Start free trial",
     seeAll: "Compare every plan",
     unavailable: "The plans are on the pricing page.",
   },
@@ -308,7 +306,7 @@ const en: AiBlogWriterCopy = {
       },
       {
         question: "How many articles do I get each month?",
-        answer: "The Free plan includes {free} articles a month.{paid} The pricing page lists everything each plan includes.",
+        answer: "It depends on your plan{paid}. The pricing page lists everything each plan includes.",
       },
       {
         question: "Can I edit an article before it is published?",
@@ -335,12 +333,12 @@ const en: AiBlogWriterCopy = {
           "SEO takes time. New pages commonly need two to four months to start attracting visitors, and competitive markets can take longer. RepGet tracks progress instead of promising rankings.",
       },
     ],
-    paid: " On paid plans: {list}.",
+    paid: ": {list}",
     paidItem: "{n} on {name}",
   },
   closing: {
     title: "Give your blog a writer that never misses a week",
-    body: "Start on the Free plan, see your first content plan and articles, and upgrade when you want more.",
+    body: "Start with the free trial, see your first content plan and articles, and upgrade when you want more.",
   },
 };
 
@@ -354,9 +352,9 @@ const es: AiBlogWriterCopy = {
     accent: "y publica sus artículos.",
     intro:
       "RepGet descubre qué buscan sus clientes, escribe cada artículo en su idioma y con su voz de marca, lo revisa y lo publica en su sitio web. La respuesta va primero y las fuentes se nombran, para que lectores, buscadores y asistentes de IA encuentren lo que buscan.",
-    primaryCta: "Empezar gratis",
+    primaryCta: "Empezar la prueba gratis",
     secondaryCta: "Probar el redactor gratuito",
-    note: "Plan Free · Sin tarjeta de crédito",
+    note: "{days} días de prueba gratuita · Cancele cuando quiera",
   },
   values: {
     title: "Un blog que avanza sin que usted lo escriba",
@@ -513,17 +511,16 @@ const es: AiBlogWriterCopy = {
   midCta: {
     title: "Vea su propio plan de contenidos",
     body: "Añada su sitio web y RepGet preparará su perfil y un plan de artículos para escribir.",
-    cta: "Empezar gratis",
+    cta: "Empezar la prueba gratis",
   },
   pricing: {
     eyebrow: "Precios",
-    title: "Empiece gratis y mejore su plan cuando quiera más artículos",
+    title: "Empiece con una prueba gratuita y mejore su plan cuando quiera más artículos",
     sub: "Los mismos planes y precios que en la página de precios.",
     perMonth: "/ mes",
     articles: "{n} artículos al mes",
     launchPrice: "Precio de lanzamiento",
-    freeNote: "Sin tarjeta de crédito",
-    cta: "Empezar gratis",
+    cta: "Empezar la prueba gratis",
     seeAll: "Comparar todos los planes",
     unavailable: "Los planes están en la página de precios.",
   },
@@ -556,7 +553,7 @@ const es: AiBlogWriterCopy = {
       },
       {
         question: "¿Cuántos artículos recibo cada mes?",
-        answer: "El plan Free incluye {free} artículos al mes.{paid} La página de precios detalla todo lo que incluye cada plan.",
+        answer: "Depende de su plan{paid}. La página de precios detalla todo lo que incluye cada plan.",
       },
       {
         question: "¿Puedo editar un artículo antes de publicarlo?",
@@ -583,12 +580,12 @@ const es: AiBlogWriterCopy = {
           "El SEO lleva tiempo. Las páginas nuevas suelen necesitar de dos a cuatro meses para empezar a atraer visitas, y en mercados competidos puede tardar más. RepGet mide el progreso en lugar de prometer posiciones.",
       },
     ],
-    paid: " En los planes de pago: {list}.",
+    paid: ": {list}",
     paidItem: "{n} en {name}",
   },
   closing: {
     title: "Dé a su blog un redactor que no falla ninguna semana",
-    body: "Empiece con el plan Free, vea su primer plan de contenidos y sus artículos, y mejore su plan cuando quiera más.",
+    body: "Empiece con la prueba gratuita, vea su primer plan de contenidos y sus artículos, y mejore su plan cuando quiera más.",
   },
 };
 
@@ -602,9 +599,9 @@ const fr: AiBlogWriterCopy = {
     accent: "et publie vos articles.",
     intro:
       "RepGet trouve ce que recherchent vos clients, rédige chaque article dans votre langue et avec le ton de votre marque, le vérifie et le publie sur votre site. La réponse vient d’abord et les sources sont nommées, pour que lecteurs, moteurs de recherche et assistants IA trouvent ce qu’ils cherchent.",
-    primaryCta: "Commencer gratuitement",
+    primaryCta: "Commencer l’essai gratuit",
     secondaryCta: "Essayer le rédacteur gratuit",
-    note: "Offre Free · Sans carte bancaire",
+    note: "{days} jours d’essai gratuit · Annulation à tout moment",
   },
   values: {
     title: "Un blog qui avance sans que vous l’écriviez",
@@ -761,17 +758,16 @@ const fr: AiBlogWriterCopy = {
   midCta: {
     title: "Découvrez votre propre plan de contenu",
     body: "Ajoutez votre site et RepGet prépare son profil et un plan d’articles à rédiger.",
-    cta: "Commencer gratuitement",
+    cta: "Commencer l’essai gratuit",
   },
   pricing: {
     eyebrow: "Tarifs",
-    title: "Commencez gratuitement, passez à plus d’articles quand vous voulez",
+    title: "Commencez par un essai gratuit, passez à plus d’articles quand vous voulez",
     sub: "Les mêmes offres et les mêmes prix que sur la page des tarifs.",
     perMonth: "/ mois",
     articles: "{n} articles par mois",
     launchPrice: "Prix de lancement",
-    freeNote: "Sans carte bancaire",
-    cta: "Commencer gratuitement",
+    cta: "Commencer l’essai gratuit",
     seeAll: "Comparer toutes les offres",
     unavailable: "Les offres sont sur la page des tarifs.",
   },
@@ -804,7 +800,7 @@ const fr: AiBlogWriterCopy = {
       },
       {
         question: "Combien d’articles ai-je chaque mois ?",
-        answer: "L’offre Free comprend {free} articles par mois.{paid} La page des tarifs détaille tout ce que comprend chaque offre.",
+        answer: "Cela dépend de votre offre{paid}. La page des tarifs détaille tout ce que comprend chaque offre.",
       },
       {
         question: "Puis-je modifier un article avant sa publication ?",
@@ -831,12 +827,12 @@ const fr: AiBlogWriterCopy = {
           "Le SEO prend du temps. Les nouvelles pages ont souvent besoin de deux à quatre mois pour commencer à attirer des visiteurs, et plus sur les marchés concurrentiels. RepGet suit les progrès au lieu de promettre des classements.",
       },
     ],
-    paid: " Avec les offres payantes : {list}.",
+    paid: " : {list}",
     paidItem: "{n} avec {name}",
   },
   closing: {
     title: "Donnez à votre blog un rédacteur qui ne manque aucune semaine",
-    body: "Commencez avec l’offre Free, découvrez votre premier plan de contenu et vos articles, et passez à une offre supérieure quand vous voulez.",
+    body: "Commencez par l’essai gratuit, découvrez votre premier plan de contenu et vos articles, et passez à une offre supérieure quand vous voulez.",
   },
 };
 
@@ -850,9 +846,9 @@ const it: AiBlogWriterCopy = {
     accent: "e pubblica i suoi articoli.",
     intro:
       "RepGet scopre che cosa cercano i suoi clienti, scrive ogni articolo nella sua lingua e con il tono del suo brand, lo verifica e lo pubblica sul suo sito. La risposta viene prima e le fonti sono citate, così lettori, motori di ricerca e assistenti IA trovano quello che cercano.",
-    primaryCta: "Inizi gratis",
+    primaryCta: "Inizi la prova gratuita",
     secondaryCta: "Provi il redattore gratuito",
-    note: "Piano Free · Senza carta di credito",
+    note: "{days} giorni di prova gratuita · Disdica quando vuole",
   },
   values: {
     title: "Un blog che va avanti senza che sia lei a scriverlo",
@@ -1009,17 +1005,16 @@ const it: AiBlogWriterCopy = {
   midCta: {
     title: "Veda il suo piano editoriale",
     body: "Aggiunga il suo sito e RepGet prepara il profilo e un piano di articoli da scrivere.",
-    cta: "Inizi gratis",
+    cta: "Inizi la prova gratuita",
   },
   pricing: {
     eyebrow: "Prezzi",
-    title: "Inizi gratis, passi a un piano superiore quando vuole più articoli",
+    title: "Inizi con una prova gratuita, passi a un piano superiore quando vuole più articoli",
     sub: "Gli stessi piani e gli stessi prezzi della pagina dei prezzi.",
     perMonth: "/ mese",
     articles: "{n} articoli al mese",
     launchPrice: "Prezzo di lancio",
-    freeNote: "Senza carta di credito",
-    cta: "Inizi gratis",
+    cta: "Inizi la prova gratuita",
     seeAll: "Confronti tutti i piani",
     unavailable: "I piani sono nella pagina dei prezzi.",
   },
@@ -1052,7 +1047,7 @@ const it: AiBlogWriterCopy = {
       },
       {
         question: "Quanti articoli ricevo ogni mese?",
-        answer: "Il piano Free include {free} articoli al mese.{paid} La pagina dei prezzi elenca tutto ciò che include ogni piano.",
+        answer: "Dipende dal suo piano{paid}. La pagina dei prezzi elenca tutto ciò che include ogni piano.",
       },
       {
         question: "Posso modificare un articolo prima della pubblicazione?",
@@ -1079,12 +1074,12 @@ const it: AiBlogWriterCopy = {
           "La SEO richiede tempo. Le nuove pagine di solito hanno bisogno di due-quattro mesi per iniziare ad attirare visitatori, e nei mercati competitivi può volerci di più. RepGet misura i progressi invece di promettere posizionamenti.",
       },
     ],
-    paid: " Con i piani a pagamento: {list}.",
+    paid: ": {list}",
     paidItem: "{n} con {name}",
   },
   closing: {
     title: "Dia al suo blog un redattore che non salta una settimana",
-    body: "Inizi con il piano Free, veda il suo primo piano editoriale e i suoi articoli, e passi a un piano superiore quando vuole di più.",
+    body: "Inizi con la prova gratuita, veda il suo primo piano editoriale e i suoi articoli, e passi a un piano superiore quando vuole di più.",
   },
 };
 
@@ -1098,9 +1093,9 @@ const de: AiBlogWriterCopy = {
     accent: "und Ihre Artikel veröffentlicht.",
     intro:
       "RepGet findet heraus, wonach Ihre Kunden suchen, schreibt jeden Artikel in Ihrer Sprache und Markenstimme, prüft ihn und veröffentlicht ihn auf Ihrer Website. Die Antwort steht am Anfang und Quellen werden genannt, damit Leser, Suchmaschinen und KI-Assistenten finden, was sie suchen.",
-    primaryCta: "Kostenlos starten",
+    primaryCta: "Kostenlos testen",
     secondaryCta: "Den kostenlosen Blog-Writer testen",
-    note: "Free-Plan · Keine Kreditkarte",
+    note: "{days} Tage kostenlos testen · Jederzeit kündbar",
   },
   values: {
     title: "Ein Blog, der weiterläuft, ohne dass Sie ihn schreiben",
@@ -1257,17 +1252,16 @@ const de: AiBlogWriterCopy = {
   midCta: {
     title: "Sehen Sie Ihren eigenen Content-Plan",
     body: "Fügen Sie Ihre Website hinzu, und RepGet erstellt ihr Profil und einen Plan der zu schreibenden Artikel.",
-    cta: "Kostenlos starten",
+    cta: "Kostenlos testen",
   },
   pricing: {
     eyebrow: "Preise",
-    title: "Kostenlos starten, upgraden, wenn Sie mehr Artikel möchten",
+    title: "Kostenlos testen, upgraden, wenn Sie mehr Artikel möchten",
     sub: "Dieselben Pläne und Preise wie auf der Preisseite.",
     perMonth: "/ Monat",
     articles: "{n} Artikel pro Monat",
     launchPrice: "Einführungspreis",
-    freeNote: "Keine Kreditkarte",
-    cta: "Kostenlos starten",
+    cta: "Kostenlos testen",
     seeAll: "Alle Pläne vergleichen",
     unavailable: "Die Pläne finden Sie auf der Preisseite.",
   },
@@ -1300,7 +1294,7 @@ const de: AiBlogWriterCopy = {
       },
       {
         question: "Wie viele Artikel bekomme ich pro Monat?",
-        answer: "Der Free-Plan enthält {free} Artikel pro Monat.{paid} Die Preisseite zeigt alles, was jeder Plan enthält.",
+        answer: "Das hängt von Ihrem Plan ab{paid}. Die Preisseite zeigt alles, was jeder Plan enthält.",
       },
       {
         question: "Kann ich einen Artikel vor der Veröffentlichung bearbeiten?",
@@ -1327,12 +1321,12 @@ const de: AiBlogWriterCopy = {
           "SEO braucht Zeit. Neue Seiten brauchen häufig zwei bis vier Monate, bis sie Besucher anziehen, in umkämpften Märkten auch länger. RepGet verfolgt den Fortschritt, statt Rankings zu versprechen.",
       },
     ],
-    paid: " In den bezahlten Plänen: {list}.",
+    paid: ": {list}",
     paidItem: "{n} mit {name}",
   },
   closing: {
     title: "Geben Sie Ihrem Blog einen Autor, der keine Woche auslässt",
-    body: "Starten Sie mit dem Free-Plan, sehen Sie Ihren ersten Content-Plan und Ihre Artikel, und upgraden Sie, wenn Sie mehr möchten.",
+    body: "Starten Sie mit der kostenlosen Testphase, sehen Sie Ihren ersten Content-Plan und Ihre Artikel, und upgraden Sie, wenn Sie mehr möchten.",
   },
 };
 
@@ -1346,9 +1340,9 @@ const ro: AiBlogWriterCopy = {
     accent: "și vă publică articolele de blog.",
     intro:
       "RepGet află ce caută clienții dumneavoastră, scrie fiecare articol în limba și în vocea brandului dumneavoastră, îl verifică și îl publică pe site. Răspunsul vine primul, iar sursele sunt menționate, astfel încât cititorii, motoarele de căutare și asistenții AI găsesc exact ce caută.",
-    primaryCta: "Începeți gratuit",
+    primaryCta: "Încercați gratuit",
     secondaryCta: "Încercați generatorul gratuit de articole",
-    note: "Planul Free · Fără card bancar",
+    note: "{days} zile de probă gratuită · Anulați oricând",
   },
   values: {
     title: "Un blog care merge înainte fără să-l scrieți dumneavoastră",
@@ -1505,17 +1499,16 @@ const ro: AiBlogWriterCopy = {
   midCta: {
     title: "Vedeți-vă propriul plan de conținut",
     body: "Adăugați site-ul, iar RepGet îi schițează profilul și un plan de articole de scris.",
-    cta: "Începeți gratuit",
+    cta: "Încercați gratuit",
   },
   pricing: {
     eyebrow: "Prețuri",
-    title: "Începeți gratuit, treceți la un plan superior când vreți mai multe articole",
+    title: "Începeți cu o probă gratuită, treceți la un plan superior când vreți mai multe articole",
     sub: "Aceleași planuri și prețuri ca pe pagina de prețuri.",
     perMonth: "/ lună",
     articles: "Articole pe lună: {n}",
     launchPrice: "Preț de lansare",
-    freeNote: "Fără card bancar",
-    cta: "Începeți gratuit",
+    cta: "Încercați gratuit",
     seeAll: "Comparați toate planurile",
     unavailable: "Planurile sunt pe pagina de prețuri.",
   },
@@ -1548,7 +1541,7 @@ const ro: AiBlogWriterCopy = {
       },
       {
         question: "Câte articole primesc în fiecare lună?",
-        answer: "Planul Free include {free} articole pe lună.{paid} Pagina de prețuri arată tot ce include fiecare plan.",
+        answer: "Depinde de planul dumneavoastră{paid}. Pagina de prețuri arată tot ce include fiecare plan.",
       },
       {
         question: "Pot edita un articol înainte să fie publicat?",
@@ -1575,12 +1568,12 @@ const ro: AiBlogWriterCopy = {
           "SEO-ul cere timp. Paginile noi au nevoie de obicei de două până la patru luni ca să înceapă să atragă vizitatori, iar pe piețele competitive poate dura mai mult. RepGet urmărește progresul în loc să promită poziții.",
       },
     ],
-    paid: " În planurile plătite: {list}.",
+    paid: ": {list}",
     paidItem: "{name}: {n}",
   },
   closing: {
     title: "Dați-i blogului un autor care nu ratează nicio săptămână",
-    body: "Începeți cu planul Free, vedeți primul plan de conținut și primele articole, apoi treceți la un plan superior când vreți mai mult.",
+    body: "Începeți cu proba gratuită, vedeți primul plan de conținut și primele articole, apoi treceți la un plan superior când vreți mai mult.",
   },
 };
 

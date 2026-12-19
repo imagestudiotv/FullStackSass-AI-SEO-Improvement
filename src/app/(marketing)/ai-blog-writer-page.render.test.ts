@@ -7,9 +7,7 @@ import { planDisplayPrice } from "@/lib/billing/display-prices";
 import { formatPrice } from "@/lib/billing-shared";
 import { aiBlogWriterCopy, type AiBlogWriterCopy } from "@/lib/i18n/ai-blog-writer";
 import { LOCALES, localePath, type Locale } from "@/lib/i18n/config";
-import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { AI_BLOG_WRITER_SAMPLE, sampleBlocks, sampleInline, sampleStats } from "@/lib/marketing/ai-blog-writer-sample";
-import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { SUPPORTED_LANGUAGES } from "@/lib/websites/languages";
 import { catalogRows } from "../../../scripts/plan-catalog.mjs";
 
@@ -184,13 +182,12 @@ describe("the page without plans to read (a build with no database)", () => {
   const html = render("de", { plans: [] });
   const t = aiBlogWriterCopy("de");
 
-  it("shows the Free plan, says the plans are on the pricing page, and states no paid figure", () => {
-    expect(html).toContain('data-plan="free"');
-    expect(html).not.toContain('data-plan="Grow"');
+  it("shows no plan, says the plans are on the pricing page, and states no paid figure", () => {
+    expect(html).not.toContain("data-plan=");
     expect(html).toContain(esc(t.pricing.unavailable));
     const answer = faqItems(t, "de", []).find((item) => item.question === t.faq.items[4].question)!.answer;
     expect(answer).not.toContain("Grow");
-    expect(answer).toContain(String(FREE_PLAN.articlesPerMonth));
+    expect(answer).not.toMatch(/[\d{}:]/);
   });
 });
 
@@ -198,10 +195,10 @@ describe("the price source", () => {
   it("is planDisplayPrice: the regular price with the offer off, the launch price with it on", () => {
     const off = teaserPlans(PLANS, false);
     const on = teaserPlans(PLANS, true);
-    expect(off.map((plan) => plan.name)).toEqual(["Grow", "Scale"]);
-    expect(off.map((plan) => plan.price)).toEqual(["grow", "scale"].map((tier) => formatPrice(monthly(tier).priceCents, "eur")));
+    expect(off.map((plan) => plan.name)).toEqual(["Starter", "Grow", "Scale"]);
+    expect(off.map((plan) => plan.price)).toEqual(["starter", "grow", "scale"].map((tier) => formatPrice(monthly(tier).priceCents, "eur")));
     expect(off.every((plan) => !plan.launch)).toBe(true);
-    expect(on.map((plan) => plan.price)).toEqual(["grow", "scale"].map((tier) => formatPrice(planDisplayPrice(monthly(tier), true).chargedCents, "eur")));
+    expect(on.map((plan) => plan.price)).toEqual(["starter", "grow", "scale"].map((tier) => formatPrice(planDisplayPrice(monthly(tier), true).chargedCents, "eur")));
     expect(on.every((plan) => plan.launch)).toBe(true);
     expect(render("en", { offer: false })).not.toContain(esc(aiBlogWriterCopy("en").pricing.launchPrice));
   });
@@ -293,23 +290,15 @@ describe("the writing sample", () => {
   });
 });
 
-describe("while the Free 3-article flow is on (Admin switch, 16 Dec 2026)", () => {
-  it.each(LOCALES)("%s: the Free card, the answer and its structured data say three in all", (locale) => {
+describe("the plans it names (Daniel, 2026-12-20)", () => {
+  it.each(LOCALES)("%s: Starter, Grow and Scale with their articles, the free trial, and no Free plan", (locale) => {
     const t = aiBlogWriterCopy(locale);
-    const paid = teaserPlans(PLANS, true);
-    const page = (freeFlow?: boolean) => renderToStaticMarkup(createElement(AiBlogWriterPageContent, { locale, plans: PLANS, offer: true, freeFlow }));
-    const on = page(true);
-    expect(on).toContain(esc(DEC16_FREE_FLOW[locale].writerArticles.replace("{n}", "3")));
-    const at = t.faq.items.findIndex((item) => item.answer.includes("{free}"));
-    const answers = { off: faqItems(t, locale, paid)[at].answer, on: faqItems(t, locale, paid, true)[at].answer };
-    expect(answers.on).toContain("3");
-    expect(answers.on).not.toBe(answers.off);
-    expect(answers.on).not.toContain("{");
-    // Twice: the visible answer and the FAQPage data.
-    expect(on.replace(/\\"/g, '"')).toContain(answers.on);
-    expect(on).not.toContain(esc(answers.off));
-    expect(on).not.toContain(JSON.stringify(answers.off));
-    expect(page(false)).toBe(page());
-    expect(page()).toContain(esc(answers.off));
+    const html = render(locale);
+    expect([...html.matchAll(/data-plan="([^"]+)"/g)].map((m) => m[1])).toEqual(["Starter", "Grow", "Scale"]);
+    const answer = faqItems(t, locale, teaserPlans(PLANS, true))[4].answer;
+    for (const words of ["Starter", "Grow", "Scale", "8", "30", "60"]) expect(answer).toContain(words);
+    expect(answer).not.toMatch(/[{}]/);
+    expect(html).toContain(esc(t.hero.note.replace("{days}", "3")));
+    expect(JSON.stringify(t)).not.toMatch(/\bFree\b/);
   });
 });

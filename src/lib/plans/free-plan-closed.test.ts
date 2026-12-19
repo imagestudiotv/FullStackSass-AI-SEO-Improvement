@@ -74,7 +74,7 @@ describe("Free, closed for new customers", () => {
     expect(await startFreePlanAction(site.websiteId)).toEqual({
       ok: false,
       reason: "closed",
-      error: "Le forfait Free est fermé aux nouveaux comptes. Chaque forfait commence par un essai gratuit de 3 jours.",
+      error: "Le forfait Free est fermé aux nouveaux comptes. Starter, Grow et Scale commencent par un essai gratuit de 3 jours.",
     });
     expect(await isFreePlanWebsite(site.websiteId)).toBe(false);
   });

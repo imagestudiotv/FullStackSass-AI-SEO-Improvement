@@ -1,6 +1,7 @@
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatNumber } from "@/lib/i18n/format";
 import { PLAN_CARDS_COPY } from "@/lib/i18n/plan-cards";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { pricingPageCopy, type PerkItem, type PricingTierId } from "@/lib/i18n/pricing-page";
 import { GROW_VISIBILITY_TIER } from "@/lib/plans/features";
 import { planFigures } from "@/lib/plans/offer";
@@ -41,6 +42,8 @@ export type BenefitPlan = {
 };
 
 const PRICING_TIERS: readonly string[] = ["starter", "launch", "grow", "scale"] satisfies PricingTierId[];
+/** The plan a plan on sale builds on. */
+const BELOW: Readonly<Record<string, string>> = { grow: "Starter", scale: "Grow" };
 
 export function planBenefits(plan: BenefitPlan, locale: Locale, extra: { creditsLine?: string | null } = {}): PlanBenefits | null {
   const page = pricingPageCopy(locale);
@@ -51,11 +54,15 @@ export function planBenefits(plan: BenefitPlan, locale: Locale, extra: { credits
     const words = page.plans[plan.tier as PricingTierId];
     const values = planFigures(plan, locale);
     const lines = words.features.map((feature) => format(feature, values));
+    // Grow has all of Starter and Scale all of Grow: said first, as the card's heading says it.
+    const below = BELOW[plan.tier];
+    const everything = below ? [format(planOfferCopy(locale).everything, { plan: below })] : [];
+    const platform = [...everything, ...lines.slice(4)];
     // What makes the plan its own: Launch's old list names it last, the plans on sale first.
-    const own = plan.tier === "launch" ? [lines[7], lines[6]] : lines.slice(4, 6);
+    const own = plan.tier === "launch" ? [lines[7], lines[6]] : platform.slice(0, 2);
     // The design's order: articles, posts, [videos], terms, website, [credits], then the platform.
     return {
-      features: [...lines.slice(0, 2), videos, ...lines.slice(2, 4), ...credits, ...lines.slice(4)],
+      features: [...lines.slice(0, 2), videos, ...lines.slice(2, 4), ...credits, ...platform],
       highlights: [...lines.slice(0, 3), ...credits, videos, ...own].filter(Boolean),
       perks: words.perks ?? [],
     };
