@@ -20,8 +20,7 @@ function axisText(value: number, locale: Sheet["locale"]): string {
   return value >= 10_000 ? `${formatNumber(value / 1000, locale)}K` : formatNumber(value, locale);
 }
 
-/** The line itself; the dashboard draws it as well. */
-export function Trend({ sheet, points }: { sheet: Pick<Sheet, "copy" | "locale">; points: TrendPoint[] }) {
+function Trend({ sheet, points }: { sheet: Sheet; points: TrendPoint[] }) {
   const { locale } = sheet;
   const heading = useId();
   const chart = chartOf(points);

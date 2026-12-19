@@ -139,10 +139,10 @@ export function figuresOf(rows: readonly Pick<ReportRow, "counts" | "source">[],
   if (sample) return "sample";
   // A row without a number says nothing about where the numbers come from.
   const counted = rows.filter((row) => row.counts.some((value) => value !== null));
-  // YouTube's own counter (round 2) is read by RepGet, not typed in.
-  const typed = counted.filter((row) => row.source === "manual").length;
+  const from = (source: ImpactSource) => counted.every((row) => row.source === source);
   if (counted.length === 0) return rows.some((row) => row.source === "manual") ? "manual" : "automatic";
-  return typed === 0 ? "automatic" : typed === counted.length ? "manual" : "mixed";
+  // YouTube's counter is neither RepGet's nor typed in; the wording for "mixed" names all three.
+  return from("automatic") ? "automatic" : from("manual") ? "manual" : "mixed";
 }
 
 /** RepGet Network's part of the report's interactions, in percent; null when either is not known or there are none. */

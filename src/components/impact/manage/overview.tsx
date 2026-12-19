@@ -2,10 +2,10 @@
 
 import { useState, type CSSProperties } from "react";
 
-import { Trend } from "@/components/impact/charts";
 import { amount, channelName, counted, percent, Select } from "@/components/impact/parts";
+import { Trend } from "@/components/impact/trend";
 import { format } from "@/lib/i18n/format";
-import { articlesOf, barWidth, interactions, METRICS, profilesOf, ranked, socialOf, summary, total, unique } from "@/lib/impact/calc";
+import { articlesOf, barWidth, METRICS, profilesOf, ranked, socialOf, summary, total, unique } from "@/lib/impact/calc";
 import { IMPACT_CHANNELS, type ImpactChannel, type ImpactRelationship } from "@/lib/impact/config";
 
 import { saveCsv } from "./exports";
@@ -131,7 +131,7 @@ export function Overview({ query, onQuery }: ListProps) {
             <h2>{line ? copy.chart.title : own.overview.breakdown}</h2>
             <small>{line ? (project.sample ? copy.chart.sampleTrend : own.overview.trend) : own.overview.selection}</small>
           </div>
-          <div className="graph">{line ? <Trend sheet={desk} points={project.trend} /> : <Breakdown />}</div>
+          <div className="graph">{line ? <Trend title={copy.chart.title} locale={desk.locale} points={project.trend} /> : <Breakdown />}</div>
         </section>
         <section className="box">
           <div className="row">

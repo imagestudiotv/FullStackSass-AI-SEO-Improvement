@@ -2,6 +2,7 @@
 
 import { useRef, useState, type CSSProperties, type MouseEvent } from "react";
 
+import { ArticleClicks } from "@/components/impact/article-clicks";
 import { absoluteShareUrl } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
 import { format } from "@/lib/i18n/format";
@@ -152,6 +153,12 @@ export function ImpactReport({ report, copy, locale, start, preview }: { report:
             {copy.preview}
           </p>
         ) : null}
+        {report.ownerOnly ? (
+          <p className="preview" role="status">
+            {copy.ownerOnly}
+          </p>
+        ) : null}
+        <ArticleClicks rows={sheet.articles} />
         <div className="reportbar">
           <div className="by">
             <b>RepGet Impact</b>

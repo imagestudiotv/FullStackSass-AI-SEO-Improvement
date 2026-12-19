@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { counted } from "@/components/impact/parts";
@@ -107,7 +107,6 @@ export type WorkspaceProps = Words & {
 
 export function ImpactWorkspace({ project, projects, base, address, youtube, guest, start, copy, own, locale }: WorkspaceProps) {
   const router = useRouter();
-  const tabs = useRef<HTMLDivElement>(null);
   const [tab, setTab] = useState<Tab>(start);
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [query, setQuery] = useState("");
@@ -144,7 +143,7 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, gue
         return;
       }
       if (options.channel) setChannel(options.channel);
-      tabs.current?.scrollIntoView({ block: "start" });
+      document.getElementById("impact-tabs")?.scrollIntoView({ block: "start" });
     },
     open: setDialog,
     say: (text) => toast(text),
@@ -213,7 +212,7 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, gue
         </div>
         {project.removed ? <p className="waiting">{own.visibility.down}</p> : null}
         <Cover />
-        <div className="tabs" role="tablist" aria-label={own.tabsLabel} ref={tabs}>
+        <div className="tabs" role="tablist" aria-label={own.tabsLabel} id="impact-tabs">
           {TABS.map((key) => (
             <button
               type="button"
