@@ -1,0 +1,80 @@
+/* /network/impact: the public Impact reports as cards, with the Network's own panels, chips and colours (network.css). */
+.rgn .impact-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+  gap: 16px;
+}
+.rgn .impact-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+}
+.rgn .impact-cover {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  min-height: 150px;
+  padding: 18px;
+  background: #251c23 center 42% / cover no-repeat;
+  color: #fff;
+}
+.rgn .impact-cover .chip {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+.rgn .impact-cover h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 24px;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.rgn .impact-cover em {
+  font: italic 0.7em Georgia, serif;
+}
+.rgn .impact-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.rgn .impact-body p {
+  margin: 0;
+}
+.rgn .impact-body dl {
+  display: grid;
+  grid-template-columns: repeat(3, auto);
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.rgn .impact-body dt {
+  font-size: 12px;
+  opacity: 0.72;
+}
+.rgn .impact-body dd {
+  margin: 2px 0 0;
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+}
+.rgn .impact-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  margin-top: auto;
+}
+.rgn .impact-pages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 18px;
+}

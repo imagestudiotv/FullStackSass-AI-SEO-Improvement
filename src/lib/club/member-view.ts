@@ -19,6 +19,8 @@ export type MemberViewRoute =
   | { kind: "feed"; locale: Locale }
   | { kind: "explore"; locale: Locale }
   | { kind: "trending"; locale: Locale }
+  // RepGet Impact's public reports (docs/impact.md), in the Network's frame.
+  | { kind: "impact"; locale: Locale }
   | { kind: NetworkScreen; locale: Locale }
   | { kind: "profile"; locale: Locale; handle: string }
   | { kind: "post"; locale: Locale; id: string };
@@ -42,6 +44,7 @@ export function memberViewRoute(pathname: string): MemberViewRoute | null {
   if (path === "/network") return { kind: "feed", locale };
   if (path === "/network/explore") return { kind: "explore", locale };
   if (path === "/network/trending") return { kind: "trending", locale };
+  if (path === "/network/impact") return { kind: "impact", locale };
   const screen = path.match(/^\/network\/([a-z]+)$/)?.[1];
   if (screen && isScreen(screen)) return { kind: screen, locale };
   const profile = path.match(/^\/(?:@|network\/u\/)([^/]+)$/);
@@ -70,6 +73,7 @@ export function parseMemberView(lang: string, rest: string[] | undefined): Membe
   if (parts.length === 0) return { kind: "feed", locale };
   if (parts.length === 1 && parts[0] === "explore") return { kind: "explore", locale };
   if (parts.length === 1 && parts[0] === "trending") return { kind: "trending", locale };
+  if (parts.length === 1 && parts[0] === "impact") return { kind: "impact", locale };
   if (parts.length === 1 && isScreen(parts[0])) return { kind: parts[0], locale };
   if (parts.length === 2 && parts[0] === "u") return { kind: "profile", locale, handle: decodeURIComponent(parts[1]) };
   if (parts.length === 2 && parts[0] === "post") return { kind: "post", locale, id: decodeURIComponent(parts[1]) };

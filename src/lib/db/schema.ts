@@ -5475,6 +5475,12 @@ export * from "./club-post-images";
 export * from "./club-redesign-tables";
 
 /* ------------------------------------------------------------------------- */
+/* RepGet Impact, 19 Dec 2026 ticket (0130; docs/impact.md): campaign         */
+/* reports, their publications, daily totals and Network share counts.       */
+/* ------------------------------------------------------------------------- */
+export * from "./impact-tables";
+
+/* ------------------------------------------------------------------------- */
 /* Website improvement opportunities (12 Dec ticket, migration 0118;         */
 /* lib/opportunities)                                                        */
 /* ------------------------------------------------------------------------- */
