@@ -10,6 +10,7 @@ import { LockedToolDialog, type LockedTools } from "@/components/locked-tools";
 import { openMobileMenu } from "@/components/mobile-menu-events";
 import { bottomNavItems, showsAppBottomNav, type BottomNavKey } from "@/lib/app-bottom-nav";
 import type { AppNavCopy } from "@/lib/i18n/dec12-app-nav";
+import type { PlanLock } from "@/lib/plans/locked-tools";
 
 /**
  * The phone's bottom menu bar of the signed-in dashboard (Daniel's design,
@@ -66,6 +67,7 @@ export function AppBottomNav({
   selectedWebsiteId = null,
   defaultWebsiteId = null,
   locked = null,
+  planLock = null,
 }: {
   copy: AppNavCopy;
   /** The layout's selected website, as handed to the sidebar. */
@@ -74,11 +76,13 @@ export function AppBottomNav({
   defaultWebsiteId?: string | null;
   /** Website-project mode's locked tools, as in the sidebar: a locked item opens the upgrade popup. */
   locked?: LockedTools | null;
+  /** A website in the Network without a plan: Articles and Growth lead to their locked views, as in the sidebar. */
+  planLock?: PlanLock | null;
 }) {
   const pathname = usePathname() ?? "";
   const [lockedTool, setLockedTool] = useState<string | null>(null);
   if (!showsAppBottomNav(pathname)) return null;
-  const items = bottomNavItems({ pathname, selectedWebsiteId, defaultWebsiteId, locked: Boolean(locked) });
+  const items = bottomNavItems({ pathname, selectedWebsiteId, defaultWebsiteId, locked: Boolean(locked), planLockedId: planLock?.websiteId ?? null });
 
   return (
     <nav className="rg-app-nav" aria-label={copy.label} data-app-bottom-nav="">

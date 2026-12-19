@@ -28,6 +28,12 @@ import { MESSAGES_PER_DAY } from "@/lib/club/config";
 import { clubProfiles, websites } from "@/lib/db/schema";
 import { networkFunnelCopy } from "@/lib/i18n/network-funnel";
 import { NETWORK_FUNNEL_TIERS } from "@/lib/club/funnel";
+import { formatEuro } from "@/lib/club/pay-config";
+import { payMethodsFor } from "@/lib/club/pay-prices";
+import { proPrices } from "@/lib/club/shell-rules";
+import { NETWORK_JOIN_COPY } from "@/lib/i18n/network-join";
+import { NETWORK_PAY_COPY } from "@/lib/i18n/network-pay";
+import { pointsEnabled } from "@/lib/points/switch";
 import { requireOrg } from "@/lib/tenant";
 import { format } from "@/lib/i18n/format";
 import { freePlanCopy } from "@/lib/i18n/free-plan";
@@ -39,6 +45,7 @@ import { OnboardingQuestions } from "@/components/onboarding/onboarding-question
 import { ONBOARDING_QUESTIONS_COPY } from "@/lib/i18n/onboarding-questions";
 import { CheckoutPending } from "./checkout-pending";
 import { FreeStep } from "./free-step";
+import { NetworkJoinStep } from "./network-join-step";
 import { NetworkPlanStep, type NetworkPaidCard } from "./network-plan-step";
 import { PlanStep } from "./plan-step";
 
@@ -156,6 +163,41 @@ export default async function OnboardingPlanPage({
           t={t.app.onboarding}
         />
       </div>
+    );
+  }
+
+  /*
+    The Network's own choice (client, 2026-12-19; the switch in Admin -> Free
+    Grow): Free or Business Pro, with the Grow plans one link away. A plan
+    named in the address is that plan's step, as below.
+  */
+  if (isNetworkSource(typeof params.source === "string" ? params.source : null) && !chosenTier && (await pointsEnabled())) {
+    const [site] = await db.select({ domain: websites.domain, brandName: websites.brandName }).from(websites).where(eq(websites.id, state.websiteId)).limit(1);
+    const pro = NETWORK_PAY_COPY[locale].pro;
+    const prices = proPrices();
+    const month = payMethodsFor("pro_month");
+    const year = payMethodsFor("pro_year");
+    const words = networkFunnelCopy(locale).plans;
+    const siteQuery = `site=${encodeURIComponent(state.websiteId)}`;
+    return (
+      <NetworkJoinStep
+        copy={NETWORK_JOIN_COPY[locale].join}
+        words={{ progressWebsite: words.progressWebsite, progressPlan: words.progressPlan, back: words.back, paypal: words.paypal }}
+        websiteId={state.websiteId}
+        businessName={site?.brandName?.trim() || site?.domain || ""}
+        freeFeatures={pro.freeFeatures}
+        proFeatures={pro.proFeatures}
+        prices={{
+          free: formatEuro(0, locale),
+          month: formatEuro(prices.monthCents, locale),
+          year: formatEuro(prices.yearCents, locale),
+          yearPerMonth: formatEuro(prices.yearPerMonthCents, locale),
+          savePercent: prices.savePercent,
+        }}
+        methods={{ month: { card: month.card, paypal: month.paypal }, year: { card: year.card, paypal: year.paypal } }}
+        websiteHref={`/onboarding/website?source=network&change=${encodeURIComponent(state.websiteId)}`}
+        growHref={`/onboarding/plan?${siteQuery}&plan=grow`}
+      />
     );
   }
 

@@ -1,4 +1,5 @@
 import { navEntries, type NavEntry, type NavGroup, type NavLink } from "@/lib/nav-items";
+import { lockedToolHref, type LockedTool } from "@/lib/plans/locked-tools";
 import { sectionHref } from "@/lib/websites/sections";
 import { websiteSwitchDestination } from "@/lib/websites/switch-destination";
 
@@ -77,6 +78,7 @@ export function bottomNavItems({
   selectedWebsiteId = null,
   defaultWebsiteId = null,
   locked = false,
+  planLockedId = null,
 }: {
   pathname: string;
   /** The layout's selected website, for pages whose address names none (the URL wins, as in the sidebar). */
@@ -85,12 +87,15 @@ export function bottomNavItems({
   defaultWebsiteId?: string | null;
   /** Website-project mode: the growth tools show locked, as in the sidebar. */
   locked?: boolean;
+  /** The website that has no plan (lib/plans/locked-dashboard.ts): its tools lead to their locked views. */
+  planLockedId?: string | null;
 }): BottomNavItem[] {
   const websiteId = websiteIdFromPath(pathname) ?? selectedWebsiteId;
   const homeChildren = navGroup("home");
   const audit = navGroup("audit");
   const health = audit.find((item) => item.segment === "") ?? audit[0];
   const planned = navLink("plannedArticles");
+  const toolHref = (tool: LockedTool, href: string) => (websiteId && websiteId === planLockedId ? lockedToolHref(tool, websiteId) : href);
 
   const items: BottomNavItem[] = [
     {
@@ -107,14 +112,14 @@ export function bottomNavItems({
     },
     {
       key: "articles",
-      href: locked || !websiteId ? null : sectionHref(websiteId, planned.segment ?? "content"),
-      active: linkActive(planned, websiteId, pathname) || /^\/websites\/[^/]+\/articles(\/|$)/.test(pathname),
+      href: locked || !websiteId ? null : toolHref("articles", sectionHref(websiteId, planned.segment ?? "content")),
+      active: pathname === "/locked/articles" || linkActive(planned, websiteId, pathname) || /^\/websites\/[^/]+\/articles(\/|$)/.test(pathname),
       locked,
     },
     {
       key: "growth",
-      href: locked || !websiteId ? null : sectionHref(websiteId, health.segment ?? ""),
-      active: audit.some((item) => linkActive(item, websiteId, pathname)),
+      href: locked || !websiteId ? null : toolHref("health", sectionHref(websiteId, health.segment ?? "")),
+      active: /^\/locked\/(health|google|ai-visibility|traffic)$/.test(pathname) || audit.some((item) => linkActive(item, websiteId, pathname)),
       locked,
     },
   ];
