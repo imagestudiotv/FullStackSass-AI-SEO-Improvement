@@ -12,6 +12,7 @@ import {
 import { researchSiteKey, startResearchJob } from "@/lib/keywords/research-job";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
+import { grantActiveSql } from "@/lib/plans/grants";
 import { articleAllowanceRule, checkLimit } from "@/lib/usage";
 
 /**
@@ -94,6 +95,7 @@ export async function renewalCandidates(): Promise<string[]> {
             select 1 from ${agencyWorkspaces}
             where ${agencyWorkspaces.organizationId} = ${websites.organizationId}
           )
+          or ${grantActiveSql(websites.id)}
           -- Planned before (a first plan is first-plan.ts's) and all of it started.
           or (${onFreePlan(websites.id)}
             and exists (select 1 from ${calendarItems} pi where pi.website_id = ${websites.id})

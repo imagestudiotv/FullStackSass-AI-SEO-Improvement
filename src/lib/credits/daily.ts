@@ -6,6 +6,7 @@ import { recordCredit } from "@/lib/backlinks/credits";
 import { db } from "@/lib/db";
 import { creditLedger, freePlanAccounts, subscriptions } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
+import { workspaceHasGrant } from "@/lib/plans/grants";
 
 import { readCreditSettings, TRIAL_CREDIT_DAYS } from "./prices";
 
@@ -58,7 +59,8 @@ export function trialGrantKey(organizationId: string, trialDay: number): string 
 
 /**
  * Which daily credits a workspace earns now:
- *  - "paid": it pays for a plan on at least one website;
+ *  - "paid": it pays for a plan on at least one website, or one of them has
+ *    a free Grow period (lib/plans/grants.ts), for as long as it runs;
  *  - "trial": a website is in its trial (the free trial, or legacy free
  *    articles), in day `day` (0-based) of the trial's first TRIAL_CREDIT_DAYS;
  *  - "trial_over": in its trial, after those days;
@@ -96,6 +98,7 @@ export async function dailyEarning(
     .orderBy(asc(subscriptions.currentPeriodStart));
 
   if (rows.some((row) => DAILY_CREDIT_STATUSES.includes(row.status ?? ""))) return { kind: "paid" };
+  if (await workspaceHasGrant(organizationId, executor, now)) return { kind: "paid" };
 
   // One trial per workspace, ever (isTrialEligible), so the first is the one: any trialing website.
   const trial = rows.find((row) => row.status === "trialing");

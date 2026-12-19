@@ -17,6 +17,12 @@ export async function improvementsInApp(): Promise<boolean> {
   return (await readOpportunitySettings()).enabled;
 }
 
+/** Whether RepGet looks at websites by itself: the feature and its automatic part are on. */
+export async function improvementsAutomatic(): Promise<boolean> {
+  const { enabled, automatic } = await readOpportunitySettings();
+  return enabled && automatic;
+}
+
 /**
  * The sidebar's "Website improvements" (Add-ons): its in-app page, and the
  * "1 new" badge for the selected website (app layout). Kept here so the

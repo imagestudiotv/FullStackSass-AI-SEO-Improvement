@@ -9,7 +9,9 @@
  *    A finished Website Health check is NOT needed (15 Dec: only 13 of 52
  *    websites had one); without one the scan reads a few pages itself
  *    (snapshot.ts);
- *  - Free plan: one run, ever. Trial and paid: one run every 14 days. No
+ *  - Free plan: one run, ever; the same for a website that joined the Network
+ *    without a plan (19 Dec 2026). Trial, paid and a free Grow period
+ *    (lib/plans/grants.ts): one run every 14 days. No
  *    plan at all: none;
  *  - its address is a website of its own, not a page on a social network or a
  *    share link (own-website.ts; client, 19 Dec: a vm.tiktok.com link was

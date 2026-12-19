@@ -448,7 +448,9 @@ export function planSql(websiteId: SQL | typeof websites.id): SQL<"free" | "tria
   return sql<"free" | "trial" | "paid" | "none">`(case
     when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status = 'active' and s.plan_id is not null) then 'paid'
     when exists (select 1 from subscriptions s where s.website_id = ${id} and s.status in ('trialing', 'past_due') and s.plan_id is not null) then 'trial'
+    when exists (select 1 from plan_grants gp where gp.website_id = ${id} and gp.stopped_at is null and gp.starts_at <= (now() at time zone 'utc') and gp.ends_at > (now() at time zone 'utc')) then 'trial'
     when exists (select 1 from free_plan_accounts fp where fp.website_id = ${id}) then 'free'
+    when exists (select 1 from network_registrations nr where nr.website_id = ${id}) then 'free'
     else 'none' end)`;
 }
 

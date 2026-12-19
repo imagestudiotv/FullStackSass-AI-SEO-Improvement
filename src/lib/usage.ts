@@ -14,6 +14,7 @@ import {
 } from "@/lib/billing/entitlement-period";
 import { FREE_ARTICLES, TRIAL_DAYS } from "@/lib/plans/features";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
+import { afterGrants, grantedPlan } from "@/lib/plans/grants";
 import { noteSpend } from "@/lib/spending/limits";
 import {
   articles,
@@ -302,6 +303,26 @@ async function resolvePlan(
     Boolean(agency) ||
     Boolean(sub && sub.articleLimit !== null && sub.keywordLimit !== null && ENTITLED_STATUSES.has(sub.status));
   if (!paying) {
+    /*
+      A free Grow period (lib/plans/grants.ts, 2026-12-19): the plan's limits
+      pro-rated to its days. Before Free, so a Free website has Grow while it
+      runs, and after a subscription, which always wins.
+    */
+    const granted = await grantedPlan(websiteId, executor);
+    if (granted) {
+      return {
+        ok: true as const,
+        orgId,
+        planLimits: { articles: granted.articles, keywords: granted.keywords },
+        monthlyArticles: granted.monthlyArticles,
+        from: granted.from,
+        freeArticles: false,
+        paypalFreeArticles: false,
+        trial: false,
+        free: false,
+        granted: true,
+      };
+    }
     const [free] = await executor
       .select({ id: freePlanAccounts.id })
       .from(freePlanAccounts)
@@ -313,11 +334,12 @@ async function resolvePlan(
         orgId,
         planLimits: { articles: FREE_PLAN.articlesPerMonth, keywords: FREE_PLAN.searchTerms },
         monthlyArticles: FREE_PLAN.articlesPerMonth,
-        from: calendarMonth().start,
+        from: await afterGrants(websiteId, calendarMonth().start, executor),
         freeArticles: false,
         paypalFreeArticles: false,
         trial: false,
         free: true,
+        granted: false,
       };
     }
   }
@@ -387,7 +409,7 @@ async function resolvePlan(
   // The plan's monthly article allowance, unchanged by the trial: what pacing and planning read.
   const monthlyArticles = agency ? agency.articles : sub!.articleLimit!;
 
-  return { ok: true as const, orgId, planLimits, monthlyArticles, from, freeArticles, paypalFreeArticles, trial, free: false };
+  return { ok: true as const, orgId, planLimits, monthlyArticles, from, freeArticles, paypalFreeArticles, trial, free: false, granted: false };
 }
 
 /** Ledger key for a website's monthly article allowance. */
@@ -556,7 +578,7 @@ export async function checkLimit(
   if (!plan.ok) {
     return { allowed: false, used: 0, limit: 0, reason: plan.reason };
   }
-  const { orgId, planLimits, monthlyArticles, from, freeArticles, paypalFreeArticles, trial, free } = plan;
+  const { orgId, planLimits, monthlyArticles, from, freeArticles, paypalFreeArticles, trial, free, granted } = plan;
 
   let used: number;
   let limit: number;
@@ -599,7 +621,8 @@ export async function checkLimit(
     paypalFreeArticles,
     trial,
     ...(free ? { free: true } : {}),
-    ...(kind === "articles" ? { monthlyLimit: trial ? monthlyArticles : limit } : {}),
+    ...(granted ? { granted: true } : {}),
+    ...(kind === "articles" ? { monthlyLimit: trial || granted ? monthlyArticles : limit } : {}),
   };
 }
 
