@@ -120,4 +120,4 @@ The press articles in it are real; every social number is made up.
 - **YouTube numbers**: source `youtube` is known to tables, words and `figuresOf`.
 - **Article clicks**: `workspace_clicks`, `report_clicks`.
 - **Contributor links**: `approval = 'pending'` for what others send.
-- **Menus, sitemap**: add when the switch goes on.
+- **Menus, sitemap**: when the switch goes on, move `/network/impact` from `PRIVATE_TRANSLATED_PATHS` to `TRANSLATED_PATHS` (`src/lib/i18n/config.ts`), so each language is its own page in search, and add the public reports to the sitemap.

@@ -183,9 +183,11 @@ export const LOCALE_ONLY_PATHS: Readonly<Record<string, readonly Locale[]>> = {
  * and are never in the sitemap. The growth plan (/growth-plan?domain=,
  * client 2026-11-18): the homepage field's website, researched. The start
  * funnel (/start, client 2026-12-17): where ads lead, in its own frame
- * (app/(funnel)).
+ * (app/(funnel)). RepGet Impact's list of reports (/network/impact, 19 Dec
+ * 2026, docs/impact.md): closed behind its switch; it becomes a
+ * TRANSLATED_PATHS page when it opens.
  */
-export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start"]);
+export const PRIVATE_TRANSLATED_PATHS: ReadonlySet<string> = new Set(["/growth-plan", "/start", "/network/impact"]);
 
 /**
  * Builds a path for a locale. English stays unprefixed, and so does any page

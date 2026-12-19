@@ -124,6 +124,9 @@ describe("localePath", () => {
       "/success-stories/[slug]": [],
       // Shared interactive audit reports (/audit/report/<id>): stored reports, noindex (lib/audit/interactive/report-store.ts).
       "/audit/report/[id]": [],
+      // RepGet Impact's public reports, behind a switch, canonical in English (docs/impact.md); the second leads to the first.
+      "/impact/[slug]": [],
+      "/network/impact/[slug]": [],
     };
     const pages: string[] = [];
     const walk = (dir: string, at: string) => {
