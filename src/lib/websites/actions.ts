@@ -19,6 +19,7 @@ import { requireEditor } from "@/lib/websites/require-editor";
 import { writeSelectedWebsite } from "@/lib/websites/selected";
 import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
 import { verifyDomain } from "@/lib/websites/verify-domain";
+import { websiteErrorText } from "@/lib/websites/website-error";
 import { DISMISSED_SOURCE } from "@/lib/geo/competitor-sources";
 import { normalizeLanguage } from "@/lib/websites/languages";
 import { queueJobDurably } from "@/lib/jobs/outbox";
@@ -78,7 +79,7 @@ export async function addWebsite(
     normalized = normalizeWebsiteUrl(rawUrl);
   } catch (error) {
     if (error instanceof InvalidUrlError) {
-      return { ok: false, error: error.message };
+      return { ok: false, error: await websiteErrorText(error, userId) };
     }
     throw error;
   }

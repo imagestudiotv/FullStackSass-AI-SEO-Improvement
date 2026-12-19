@@ -5,6 +5,7 @@ import { getPipelineHealth, HEALTH_PERIODS, type HealthPeriod } from "@/lib/admi
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AdminPage, AdminPageHeader, AdminSection, AdminStat } from "../_ui/page";
 import { AdminToolbar, type ToolbarFilter } from "../_ui/toolbar";
+import { PublishedStatus } from "../articles/article-status";
 import { ArticleGuardControl } from "./article-guard-control";
 import { PipelineHealthSections } from "./pipeline-health";
 
@@ -99,7 +100,7 @@ export default async function ContentPerformancePage({ searchParams }: PageProps
         <TableHeader><TableRow><TableHead>Article</TableHead><TableHead>Status</TableHead><TableHead>Research</TableHead><TableHead>Evidence check</TableHead><TableHead>Research approval</TableHead></TableRow></TableHeader>
         <TableBody>{data.recent.map(article => <TableRow key={article.id}>
           <TableCell><Link className="font-medium text-primary underline" href={`/admin/articles/${article.id}`}>{article.title}</Link><span className="block text-xs text-muted-foreground">{article.domain}</span></TableCell>
-          <TableCell>{article.status}</TableCell><TableCell>{article.researchStatus ?? "No research saved"}</TableCell>
+          <TableCell>{article.status === "published" ? <PublishedStatus liveUrl={article.liveUrl} /> : article.status}</TableCell><TableCell>{article.researchStatus ?? "No research saved"}</TableCell>
           <TableCell>{article.checked ? `${article.issues} finding(s)` : "Not completed"}</TableCell>
           <TableCell>{article.held ? "Review required" : "No research hold"}</TableCell>
         </TableRow>)}</TableBody>

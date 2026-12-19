@@ -9,6 +9,7 @@ import {
   isPublicWebsiteUrl,
   normalizeWebsiteUrl,
 } from "@/lib/websites/url";
+import { websiteErrorText } from "@/lib/websites/website-error";
 
 /**
  * A quick look at a website, for the first onboarding screen.
@@ -57,14 +58,14 @@ export async function previewWebsite(rawUrl: string): Promise<PreviewResult> {
    * our server fetch a URL a caller chose, so it must not be available to
    * anyone who is not signed in.
    */
-  await requireOrg();
+  const { userId } = await requireOrg();
 
   let normalized;
   try {
     normalized = normalizeWebsiteUrl(rawUrl);
   } catch (error) {
     if (error instanceof InvalidUrlError) {
-      return { ok: false, error: error.message, refused: true };
+      return { ok: false, error: await websiteErrorText(error, userId), refused: true };
     }
     throw error;
   }

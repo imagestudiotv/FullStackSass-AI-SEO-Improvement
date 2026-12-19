@@ -16,6 +16,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import type { PublishingCenterCopy } from "@/lib/i18n/publishing-center";
 import { format } from "@/lib/i18n/format";
 import { paginate } from "@/lib/pagination";
+import { PublishedLink } from "@/components/articles/published-link";
 import { PublishNowButton } from "@/components/articles/publish-now-button";
 import { QueueBadge } from "@/components/articles/queue-badge";
 import { QueueFilterBar } from "@/components/articles/queue-filter-bar";
@@ -103,6 +104,9 @@ export function ArticleList({ websiteId, articles, byArticle, counts, filter, on
     const state = byArticle[article.id];
     return state ? <QueueBadge state={state} label={pc.state[state]} /> : <StatusBadge status={article.status} t={tStatus} />;
   };
+  /** Published: where, beside the badge (client, 19 Dec 2026). */
+  const livePost = (article: ArticleRow) =>
+    (byArticle[article.id] ?? article.status) === "published" ? <PublishedLink url={article.liveUrl} copy={pc} /> : null;
   const help = (article: ArticleRow) => {
     const state = byArticle[article.id];
     return state ? <p className="text-xs text-muted-foreground">{pc.stateHelp[state]}</p> : null;
@@ -161,6 +165,7 @@ export function ArticleList({ websiteId, articles, byArticle, counts, filter, on
                 <div className="min-w-0 flex-1 space-y-2">
                   <div className="flex flex-wrap items-center gap-2">
                     {badge(article)}
+                    {livePost(article)}
                     <TranslationLabel article={article} t={t} />
                   </div>
                   <div className="space-y-0.5">
@@ -187,7 +192,7 @@ export function ArticleList({ websiteId, articles, byArticle, counts, filter, on
                     <Link className="font-medium hover:underline" href={`/websites/${websiteId}/articles/${article.id}`}>{article.title}</Link> <TranslationLabel article={article} t={t} />
                     {help(article)}
                   </TableCell>
-                  <TableCell>{badge(article)}</TableCell>
+                  <TableCell className="whitespace-normal"><div className="flex flex-col items-start gap-1">{badge(article)}{livePost(article)}</div></TableCell>
                   <TableCell className="text-muted-foreground">{article.wordCount?.toLocaleString() ?? "-"}</TableCell>
                   <TableCell><div className="flex flex-wrap items-center justify-end gap-1.5">{actions(article)}</div></TableCell>
                   <TableCell>{removeButton(article)}</TableCell>

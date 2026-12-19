@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, count, desc, eq, lt, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, lt, sql } from "drizzle-orm";
 
 import { recordCredit } from "@/lib/backlinks/credits";
 import { db } from "@/lib/db";
@@ -29,7 +29,10 @@ import { rewardedAdsConfig, type RewardedAdsConfig } from "./rewarded-ads-config
  *     granted and the credits are written IN ONE TRANSACTION, the ledger row
  *     keyed "rewarded-ad:<id>". Two claims of one attempt credit it once.
  *  4. END, when the ad closed without a reward, there was no ad, or it could
- *     not load: the attempt is closed with nothing credited.
+ *     not load: the attempt is closed with nothing credited. After "no ad"
+ *     the member's card says so and waits (noAdPauseMinutes) instead of
+ *     inviting another try that would most likely end the same way
+ *     (client, 19 Dec 2026).
  *
  * WHAT THIS DOES NOT PROVE. rewardedSlotGranted is an event in the member's
  * browser. GPT gives a web page no signed, per-user confirmation that Google
@@ -52,6 +55,7 @@ export type RewardedAdRefusal =
   | "cooldown"
   | "cap"
   | "attempts"
+  | "no_ads"
   | "not_found"
   | "not_open"
   | "too_early"
@@ -65,6 +69,8 @@ export type RewardedAdState = {
   watchedToday: number;
   /** When the next ad can start, while the cooldown runs; null otherwise. */
   cooldownUntil: string | null;
+  /** Google had no ad for this member a moment ago: when the card offers one again; null otherwise. */
+  noAdsUntil: string | null;
   /** The workspace's or RepGet's cap for today is reached. */
   capReached: boolean;
   /** Too many attempts today without a reward (no ad, closed early); try again tomorrow. */
@@ -82,8 +88,10 @@ export type ClaimResult =
   | { ok: false; error: RewardedAdRefusal; state: RewardedAdState | null };
 
 /** Why an attempt closed without credits, as the browser reports it. */
-export const END_REASONS = ["closed_early", "no_fill", "unsupported", "blocked", "timeout"] as const;
+export const END_REASONS = ["closed_early", "no_fill", "unsupported", "blocked", "timeout", "not_shown"] as const;
 export type EndReason = (typeof END_REASONS)[number];
+/** Google sent no ad, or none in time. */
+const NO_AD: EndReason[] = ["no_fill", "timeout"];
 
 export function isEndReason(value: unknown): value is EndReason {
   return typeof value === "string" && (END_REASONS as readonly string[]).includes(value);
@@ -110,7 +118,7 @@ async function lock(tx: Transaction, key: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${key}))`);
 }
 
-type Counts = { userGranted: number; userAttempts: number; orgGranted: number; globalGranted: number; lastGrantAt: Date | null };
+type Counts = { userGranted: number; userAttempts: number; orgGranted: number; globalGranted: number; lastGrantAt: Date | null; lastNoAdAt: Date | null };
 
 async function counts(executor: Executor, userId: string, organizationId: string, day: string): Promise<Counts> {
   const granted = and(eq(rewardedAdViews.day, day), eq(rewardedAdViews.status, "granted"));
@@ -129,22 +137,31 @@ async function counts(executor: Executor, userId: string, organizationId: string
     .where(and(eq(rewardedAdViews.userId, userId), eq(rewardedAdViews.status, "granted")))
     .orderBy(desc(rewardedAdViews.endedAt))
     .limit(1);
+  const [noAd] = await executor
+    .select({ at: rewardedAdViews.endedAt })
+    .from(rewardedAdViews)
+    .where(and(eq(rewardedAdViews.userId, userId), eq(rewardedAdViews.status, "cancelled"), inArray(rewardedAdViews.reason, NO_AD)))
+    .orderBy(desc(rewardedAdViews.endedAt))
+    .limit(1);
   return {
     userGranted: Number(user?.n ?? 0),
     userAttempts: Number(attempts?.n ?? 0),
     orgGranted: Number(org?.n ?? 0),
     globalGranted: Number(all?.n ?? 0),
     lastGrantAt: last?.at ?? null,
+    lastNoAdAt: noAd?.at ?? null,
   };
 }
 
 function stateOf(config: RewardedAdsConfig, c: Counts, now: Date): RewardedAdState {
+  const noAds = c.lastNoAdAt ? new Date(c.lastNoAdAt.getTime() + config.noAdPauseMinutes * 60_000) : null;
   const until = c.lastGrantAt ? new Date(c.lastGrantAt.getTime() + config.cooldownSeconds * 1000) : null;
   return {
     rewardCredits: config.rewardCredits,
     dailyLimit: config.dailyLimit,
     watchedToday: c.userGranted,
     cooldownUntil: until && until > now ? until.toISOString() : null,
+    noAdsUntil: noAds && noAds > now ? noAds.toISOString() : null,
     capReached: c.orgGranted >= config.workspaceDailyCap || c.globalGranted >= config.globalDailyCap,
     attemptsExhausted: c.userAttempts >= attemptsAllowed(config),
     adUnitPath: config.adUnitPath ?? "",
@@ -152,12 +169,13 @@ function stateOf(config: RewardedAdsConfig, c: Counts, now: Date): RewardedAdSta
   };
 }
 
-/** The first rule a new reward would break, or null. `attempts` only matters for a start. */
-function refusalOf(state: RewardedAdState, checkAttempts: boolean): RewardedAdRefusal | null {
+/** The first rule a new reward would break, or null. The pause after "no ad" and `attempts` only matter for a start. */
+function refusalOf(state: RewardedAdState, starting: boolean): RewardedAdRefusal | null {
   if (state.watchedToday >= state.dailyLimit) return "daily_limit";
   if (state.cooldownUntil) return "cooldown";
   if (state.capReached) return "cap";
-  if (checkAttempts && state.attemptsExhausted) return "attempts";
+  if (starting && state.attemptsExhausted) return "attempts";
+  if (starting && state.noAdsUntil) return "no_ads";
   return null;
 }
 

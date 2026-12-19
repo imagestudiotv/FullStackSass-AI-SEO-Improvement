@@ -18,6 +18,14 @@ export class InvalidUrlError extends Error {
   }
 }
 
+/** A social page or share link given as a website (platform-domains.ts). The signed-in forms say it in the reader's language (website-error.ts). */
+export class NotOwnWebsiteError extends InvalidUrlError {
+  constructor() {
+    super("Enter your own website, not a social profile");
+    this.name = "NotOwnWebsiteError";
+  }
+}
+
 export type NormalizedUrl = {
   /** Canonical absolute URL, no trailing slash: "https://example.com". */
   url: string;
@@ -85,7 +93,7 @@ export function normalizeWebsiteUrl(input: string): NormalizedUrl {
     letting it through produces a crawl of a site we have no business crawling.
   */
   if (isNotOwnWebsite(domain)) {
-    throw new InvalidUrlError("Enter your own website, not a social profile");
+    throw new NotOwnWebsiteError();
   }
 
   /**

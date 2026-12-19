@@ -70,7 +70,7 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
   const router = useRouter();
   const [state, setState] = useState(initial);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  const now = useNow(state.cooldownUntil);
+  const now = useNow(state.cooldownUntil ?? state.noAdsUntil);
   const session = useRef<string | null>(null);
   const abandon = useRef<(() => void) | null>(null);
   /** The claim, once rewardedSlotGranted fired; the close waits for it. */
@@ -96,6 +96,7 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
   }, []);
 
   const cooldownLeft = state.cooldownUntil ? Math.max(0, Date.parse(state.cooldownUntil) - now) : 0;
+  const noAdsLeft = state.noAdsUntil ? Math.max(0, Date.parse(state.noAdsUntil) - now) : 0;
   const limitReached = state.watchedToday >= state.dailyLimit;
   const blockedToday = limitReached || state.capReached || state.attemptsExhausted;
   const busy = phase.kind === "loading" || phase.kind === "playing" || phase.kind === "claiming" || phase.kind === "ready";
@@ -104,15 +105,23 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
     if (error === "daily_limit") return format(t.limitReached, { limit: state.dailyLimit });
     if (error === "cap") return t.capReached;
     if (error === "attempts") return t.attempts;
+    if (error === "no_ads") return t.noFill;
     if (error === "too_early" || error === "expired" || error === "disabled") return t.errors[error];
     return t.errors.generic;
   }
 
-  function close(reason: RewardedOutcome | "blocked") {
+  function close(reason: RewardedOutcome | "blocked" | "not_shown"): Promise<RewardedAdState | null> {
     const id = session.current;
     session.current = null;
     abandon.current = null;
-    if (id && reason !== "granted") void endRewardedAdAction(id, reason).catch(() => {});
+    return id && reason !== "granted" ? endRewardedAdAction(id, reason).catch(() => null) : Promise.resolve(null);
+  }
+
+  /** Google had no ad: the card says so and waits, as the server counts it; the line alone if that could not be read. */
+  async function noAd(reason: "no_fill" | "timeout") {
+    const after = await close(reason);
+    if (after) setState(after);
+    setPhase(after?.noAdsUntil ? { kind: "idle" } : { kind: "message", text: t.noFill, tone: "info" });
   }
 
   async function watch() {
@@ -133,14 +142,15 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
     }
     if (started.state) setState(started.state);
     if (!started.ok) {
-      setPhase(started.error === "cooldown" ? { kind: "idle" } : { kind: "message", text: refusal(started.error), tone: "info" });
+      // Both show their own countdown.
+      setPhase(started.error === "cooldown" || started.error === "no_ads" ? { kind: "idle" } : { kind: "message", text: refusal(started.error), tone: "info" });
       return;
     }
     session.current = started.sessionId;
     claim.current = null;
 
     if (!(await loadGpt()) || !window.googletag) {
-      close("blocked");
+      void close("blocked");
       setPhase({ kind: "message", text: t.blocked, tone: "error" });
       return;
     }
@@ -159,10 +169,13 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
           .catch(() => setPhase({ kind: "message", text: t.errors.generic, tone: "error" }));
       },
       onEnd: (outcome) => {
-        close(outcome);
+        if (outcome === "no_fill" || outcome === "timeout") {
+          void noAd(outcome);
+          return;
+        }
+        void close(outcome);
         if (outcome === "granted") return;
-        const text = outcome === "closed_early" ? t.closedEarly : outcome === "unsupported" ? t.unsupported : t.noFill;
-        setPhase({ kind: "message", text, tone: outcome === "closed_early" ? "info" : "error" });
+        setPhase(outcome === "closed_early" ? { kind: "message", text: t.closedEarly, tone: "info" } : { kind: "message", text: t.unsupported, tone: "error" });
       },
     });
   }
@@ -171,23 +184,26 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
     if (show()) {
       setPhase({ kind: "playing" });
     } else {
+      // Google had an ad ready and could not open it: not "no ad".
       abandon.current?.();
-      close("no_fill");
-      setPhase({ kind: "message", text: t.noFill, tone: "error" });
+      void close("not_shown");
+      setPhase({ kind: "message", text: t.notShown, tone: "error" });
     }
   }
 
   function notNow() {
     abandon.current?.();
-    close("closed_early");
+    void close("closed_early");
     setPhase({ kind: "idle" });
   }
+
+  const waitingForAds = noAdsLeft > 0 && cooldownLeft === 0 && !blockedToday && !busy;
 
   return (
     <section aria-labelledby="watch-ad" className="rounded-2xl border bg-card p-5 sm:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 gap-4">
-          <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+          <span className={cn("grid size-12 shrink-0 place-items-center rounded-xl", waitingForAds ? "bg-muted text-muted-foreground" : "bg-primary/10 text-primary")}>
             <MonitorPlay className="size-6" aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -198,8 +214,9 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
                   {t.testMode}
                 </span>
               ) : null}
+              {waitingForAds ? <span className="rounded-full border bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">{t.noAdsBadge}</span> : null}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">{format(t.body, { credits: state.rewardCredits, limit: state.dailyLimit })}</p>
+            <p className="mt-1 text-sm text-muted-foreground">{waitingForAds ? t.noAdsBody : format(t.body, { credits: state.rewardCredits, limit: state.dailyLimit })}</p>
             <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
               <span className="font-bold text-primary tabular-nums">{format(t.perAd, { credits: state.rewardCredits })}</span>
               <span className="tabular-nums">{format(t.today, { count: state.watchedToday, limit: state.dailyLimit })}</span>
@@ -216,6 +233,11 @@ export function RewardedAdCard({ initial, t }: { initial: RewardedAdState; t: Ea
             <Button type="button" variant="secondary" disabled className="w-full tabular-nums">
               <Clock3 aria-hidden="true" />
               <span suppressHydrationWarning>{format(t.cooldown, { time: clock(cooldownLeft) })}</span>
+            </Button>
+          ) : waitingForAds ? (
+            <Button type="button" variant="secondary" disabled className="w-full tabular-nums">
+              <Clock3 aria-hidden="true" />
+              <span suppressHydrationWarning>{format(t.noAdsRetry, { time: clock(noAdsLeft) })}</span>
             </Button>
           ) : phase.kind === "ready" ? (
             <div className="flex flex-col gap-2 sm:flex-row">

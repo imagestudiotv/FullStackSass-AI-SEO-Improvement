@@ -54,10 +54,27 @@ export const NOT_OWN_WEBSITE_HOSTS: ReadonlySet<string> = new Set([
   "whatsapp.com",
   "wa.me",
   "t.me",
+  // Chats, communities and video channels
+  "telegram.org",
+  "telegram.me",
+  "messenger.com",
+  "m.me",
+  "discord.com",
+  "discord.gg",
+  "reddit.com",
+  "twitch.tv",
+  "vimeo.com",
+  // Link shorteners, and pages that only list links (client, 2026-12-19)
+  "bit.ly",
+  "tinyurl.com",
+  "linktr.ee",
+  "linkin.bio",
+  "lnk.bio",
+  "beacons.ai",
 ]);
 
 /** Hosted websites on a refused host: somebody's own site, so they stay allowed. */
-const HOSTED_ON_REFUSED: readonly string[] = ["sites.google.com"];
+export const HOSTED_ON_REFUSED: readonly string[] = ["sites.google.com"];
 
 /**
  * Platforms (and their hosted-site suffixes): never started on Free by
@@ -65,11 +82,7 @@ const HOSTED_ON_REFUSED: readonly string[] = ["sites.google.com"];
  */
 const PLATFORM_DOMAINS: readonly string[] = [
   ...NOT_OWN_WEBSITE_HOSTS,
-  // Social and video
-  "reddit.com",
-  "vimeo.com",
-  "twitch.tv",
-  "telegram.org",
+  // Publishing and questions
   "medium.com",
   "substack.com",
   "tumblr.com",
@@ -122,7 +135,6 @@ const PLATFORM_DOMAINS: readonly string[] = [
   "netlify.app",
   "pages.dev",
   "sites.google.com",
-  "linktr.ee",
 ];
 
 /**

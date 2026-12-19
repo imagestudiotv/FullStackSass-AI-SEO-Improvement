@@ -12,6 +12,7 @@ Client design 2026-11-02. A page of its own, `/earn-credits`, opened from **Earn
 | Four more ways to earn | `lib/earn` (reviewed by the team) |
 | Referral activity and list | `getReferralSummary` |
 | "Were you recommended by someone?" | `enterReferralCode`, shown only to a workspace that is not referred and never paid |
+| Watch an ad to earn credits | `lib/earn/rewarded-ads.ts`: see docs/rewarded-ads.md |
 | FAQ | `lib/i18n/earn.ts` |
 
 ## Share kit

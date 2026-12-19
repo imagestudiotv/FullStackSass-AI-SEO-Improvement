@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState, useTransition, type ReactNode } from "rea
 import { toast } from "sonner";
 
 import { LineIcon, UnlockDialog, type UnlockTopic } from "@/components/free-plan/unlock-dialog";
+import { PublishedLink } from "@/components/articles/published-link";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { ArticleRow } from "@/lib/articles/actions";
 import { generateFromCalendarItem } from "@/lib/articles/actions";
@@ -211,6 +212,8 @@ export function PlannedArticles({
   const fmt = (date: Date, options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(tag, options).format(date);
 
   const all = useMemo(() => buildEntries(calendar, articles, byArticle, free ? { written: free.written } : null), [calendar, articles, byArticle, free]);
+  /** Where each published article can be read on the website; none for one whose address is not known. */
+  const liveUrls = useMemo(() => new Map(articles.map((article) => [article.id, article.liveUrl])), [articles]);
   const entries = useMemo(() => all.filter((entry) => matchesCalendarFilter(entry.state, filter)), [all, filter]);
   const byDay = useMemo(() => {
     const map = new Map<string, Entry<CalendarRow>[]>();
@@ -675,12 +678,14 @@ export function PlannedArticles({
     const busy = pending && busyId === entry.id;
     const heldHint = heldHintOf(entry);
     let action: ReactNode = null;
+    let live: ReactNode = null;
     if (look === "published" && target) {
       action = (
         <Link href={target} className={cx("btn", "subtle")}>
           <Icon name="eye" className={cx("ico", "sm")} /> {t.viewArticle}
         </Link>
       );
+      live = <PublishedLink url={liveUrls.get(entry.articleId ?? "")} copy={pc} />;
     } else if (look === "ready" && target) {
       action = (
         <Link href={target} className={cx("btn", "primary")}>
@@ -744,6 +749,7 @@ export function PlannedArticles({
           {action || menu ? (
             <div className={cx("article-actions")}>
               {action}
+              {live}
               {menu}
             </div>
           ) : null}

@@ -16,6 +16,7 @@
  *   REWARDED_ADS_CREDITS                   credits per ad watched to the end (no default)
  *   REWARDED_ADS_DAILY_LIMIT               ads per person per UTC day (no default)
  *   REWARDED_ADS_COOLDOWN_SECONDS          wait after a rewarded ad (default 300)
+ *   REWARDED_ADS_NO_AD_PAUSE_MINUTES       after "no ad", how long this person's card waits (default 60; 0 is no wait)
  *   REWARDED_ADS_WORKSPACE_DAILY_CAP       rewarded ads per workspace per day (default: the daily limit)
  *   REWARDED_ADS_GLOBAL_DAILY_CAP          rewarded ads across RepGet per day (default 200)
  *   REWARDED_ADS_MIN_SECONDS               shortest start-to-reward time accepted (default 8)
@@ -37,6 +38,7 @@ export const REWARDED_ADS_MAX = {
   credits: 100,
   dailyLimit: 50,
   cooldownSeconds: 24 * 60 * 60,
+  noAdPauseMinutes: 24 * 60,
   globalDailyCap: 100_000,
   minSeconds: 120,
   sessionMinutes: 60,
@@ -53,6 +55,7 @@ export type RewardedAdsConfig = {
   rewardCredits: number;
   dailyLimit: number;
   cooldownSeconds: number;
+  noAdPauseMinutes: number;
   workspaceDailyCap: number;
   globalDailyCap: number;
   minSeconds: number;
@@ -104,6 +107,7 @@ export function rewardedAdsConfig(env: Env = process.env): RewardedAdsConfig {
     rewardCredits,
     dailyLimit,
     cooldownSeconds: whole(env.REWARDED_ADS_COOLDOWN_SECONDS, 300, 0, REWARDED_ADS_MAX.cooldownSeconds),
+    noAdPauseMinutes: whole(env.REWARDED_ADS_NO_AD_PAUSE_MINUTES, 60, 0, REWARDED_ADS_MAX.noAdPauseMinutes),
     workspaceDailyCap: whole(env.REWARDED_ADS_WORKSPACE_DAILY_CAP, dailyLimit, 1, REWARDED_ADS_MAX.globalDailyCap),
     globalDailyCap: whole(env.REWARDED_ADS_GLOBAL_DAILY_CAP, 200, 1, REWARDED_ADS_MAX.globalDailyCap),
     minSeconds: whole(env.REWARDED_ADS_MIN_SECONDS, 8, 1, REWARDED_ADS_MAX.minSeconds),

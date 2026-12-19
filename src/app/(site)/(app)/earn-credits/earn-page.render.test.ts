@@ -240,6 +240,7 @@ describe("Watch an ad to earn credits (ticket 2026-11-13)", () => {
     dailyLimit: 10,
     watchedToday: 3,
     cooldownUntil: null,
+    noAdsUntil: null,
     capReached: false,
     attemptsExhausted: false,
     adUnitPath: "/1234567/repget_rewarded",
@@ -273,6 +274,19 @@ describe("Watch an ad to earn credits (ticket 2026-11-13)", () => {
     const html = await render({});
     expect(html).toContain("You have watched today&#x27;s 10 ads. Come back tomorrow.");
     expect(html).not.toContain("Watch an ad</button>");
+  });
+
+  it("says there are no ads right now, why, and when to come back, with nothing to press meanwhile (client, 2026-12-19)", async () => {
+    rewarded.state = { ...ready, noAdsUntil: new Date(Date.now() + 1_505_000).toISOString() };
+    const html = await render({});
+    expect(html).toContain("No ads right now");
+    expect(html).toContain("Google, has no ad for you at the moment");
+    expect(html).toMatch(/Try again in 25:0[45]/);
+    expect(html).not.toContain("Watch an ad</button>");
+    expect(html).not.toContain("Watch a short ad to the end");
+    // Over: offered again.
+    rewarded.state = { ...ready, noAdsUntil: new Date(Date.now() - 1000).toISOString() };
+    expect(await render({})).toContain("Watch an ad</button>");
   });
 
   it("marks test ads", async () => {

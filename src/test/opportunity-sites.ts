@@ -7,11 +7,11 @@ import type { Database } from "@/lib/db/types";
 /** A made-up website for the opportunity tests (PGlite and Postgres): its plan, age and Website Health check. */
 export async function seedOpportunitySite(
   db: Pick<Database, "insert">,
-  options: { plan?: "free" | "trial" | "paid" | "none"; ageDays?: number; crawl?: "completed" | "running" | null } = {},
+  options: { plan?: "free" | "trial" | "paid" | "none"; ageDays?: number; crawl?: "completed" | "running" | null; domain?: string } = {},
 ) {
   const now = new Date();
   const orgId = `org_${randomUUID()}`;
-  const domain = `${orgId.replace("_", "-")}.test`;
+  const domain = options.domain ?? `${orgId.replace("_", "-")}.test`;
   await db.insert(organization).values({ id: orgId, name: "Test workspace", slug: orgId, createdAt: now });
   const [site] = await db
     .insert(websites)

@@ -19,6 +19,7 @@ import { claimReferral } from "@/lib/referrals/actions";
 import { requireOrg } from "@/lib/tenant";
 import { addWebsite } from "@/lib/websites/actions";
 import { InvalidUrlError, normalizeWebsiteUrl } from "@/lib/websites/url";
+import { websiteErrorText } from "@/lib/websites/website-error";
 
 import { checkoutPlans, type CheckoutPlan } from "./checkout-terms";
 
@@ -100,7 +101,7 @@ export async function prepareGrowthPlanBilling(rawDomain: string, rawTier: strin
   if (!domain) return { ok: false, reason: "website", error: "Enter a valid website address" };
 
   const { orgId, userId } = await requireOrg();
-  const website = await websiteFor(orgId, domain);
+  const website = await websiteFor(orgId, userId, domain);
   if (!website.ok) return { ok: false, reason: "website", error: website.error };
   const websiteId = website.id;
 
@@ -150,12 +151,12 @@ export async function prepareGrowthPlanBilling(rawDomain: string, rawTier: strin
  * addWebsite, the onboarding website step's action. Matched on the same
  * normalised domain addWebsite's duplicate check uses.
  */
-async function websiteFor(orgId: string, domain: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
+async function websiteFor(orgId: string, userId: string, domain: string): Promise<{ ok: true; id: string } | { ok: false; error: string }> {
   let normalized;
   try {
     normalized = normalizeWebsiteUrl(domain);
   } catch (error) {
-    if (error instanceof InvalidUrlError) return { ok: false, error: error.message };
+    if (error instanceof InvalidUrlError) return { ok: false, error: await websiteErrorText(error, userId) };
     throw error;
   }
   const [existing] = await db

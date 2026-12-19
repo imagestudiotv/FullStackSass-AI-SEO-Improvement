@@ -86,6 +86,10 @@ export type PublishingCenterCopy = {
   reviewIssue: string;
   viewSchedule: string;
   viewArticle: string;
+  /** Beside "Published": the article on the customer's website, or that its address is not known. */
+  viewLive: string;
+  linkUnavailable: string;
+  opensNewTab: string;
 
   /* Publish now. */
   publishing: string;
@@ -179,6 +183,9 @@ const en: PublishingCenterCopy = {
   reviewIssue: "Review issue",
   viewSchedule: "View schedule",
   viewArticle: "View article",
+  viewLive: "View on your website",
+  linkUnavailable: "Link not available",
+  opensNewTab: "(opens in a new tab)",
 
   publishing: "Publishing…",
   publishedToast: "Article published",
@@ -278,6 +285,9 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
     reviewIssue: "Revisar incidencia",
     viewSchedule: "Ver programación",
     viewArticle: "Ver artículo",
+    viewLive: "Ver en su sitio web",
+    linkUnavailable: "Enlace no disponible",
+    opensNewTab: "(se abre en una pestaña nueva)",
 
     publishing: "Publicando…",
     publishedToast: "Artículo publicado",
@@ -369,6 +379,9 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
     reviewIssue: "Voir le problème",
     viewSchedule: "Voir la programmation",
     viewArticle: "Voir l’article",
+    viewLive: "Voir sur votre site",
+    linkUnavailable: "Lien non disponible",
+    opensNewTab: "(s’ouvre dans un nouvel onglet)",
 
     publishing: "Publication…",
     publishedToast: "Article publié",
@@ -461,6 +474,9 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
     reviewIssue: "Controlla il problema",
     viewSchedule: "Vedi la programmazione",
     viewArticle: "Vedi l’articolo",
+    viewLive: "Vedi sul suo sito",
+    linkUnavailable: "Link non disponibile",
+    opensNewTab: "(si apre in una nuova scheda)",
 
     publishing: "Pubblicazione…",
     publishedToast: "Articolo pubblicato",
@@ -553,6 +569,9 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
     reviewIssue: "Problem prüfen",
     viewSchedule: "Zeitplan ansehen",
     viewArticle: "Artikel öffnen",
+    viewLive: "Auf Ihrer Website ansehen",
+    linkUnavailable: "Link nicht verfügbar",
+    opensNewTab: "(öffnet in einem neuen Tab)",
 
     publishing: "Wird veröffentlicht…",
     publishedToast: "Artikel veröffentlicht",
@@ -648,6 +667,9 @@ export const PUBLISHING_CENTER: Record<Locale, PublishingCenterCopy> = {
     reviewIssue: "Verificați problema",
     viewSchedule: "Vedeți programarea",
     viewArticle: "Vedeți articolul",
+    viewLive: "Vedeți pe site-ul dumneavoastră",
+    linkUnavailable: "Linkul nu este disponibil",
+    opensNewTab: "(se deschide într-o filă nouă)",
 
     publishing: "Se publică…",
     publishedToast: "Articol publicat",

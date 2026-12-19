@@ -8,6 +8,7 @@ import { queueJob } from "@/inngest/send";
 import { deleteSiteIntelImages } from "@/lib/site-intel/storage";
 
 import { whyNone, type TodaysSelection } from "./eligibility";
+import { isScannableWebsite } from "./own-website";
 import { removeForRegenerate } from "./run";
 import {
   adminFunnel,
@@ -15,6 +16,7 @@ import {
   adminMarkFixed,
   adminSetSuppressed,
   opportunityById,
+  opportunityWithDomain,
   recentRuns,
   websitesByIdOrDomain,
   readOpportunitySettings,
@@ -22,6 +24,7 @@ import {
   type AdminFilters,
   type AdminRow,
   type Funnel,
+  type NotWebsites,
   type RecentRun,
 } from "./service";
 import { AUTOMATIC_KEY, daysKey, DAILY_LIMIT_KEY, ENABLED_KEY, kindKey, MAX_DAILY_LIMIT, MAX_DAYS, MAX_MIN_AGE_DAYS, MAX_PRICE_EUROS, MAX_RUN_CAP_CENTS, MIN_AGE_KEY, priceKey, RUN_CAP_KEY, type OpportunitySettings } from "./settings";
@@ -41,6 +44,8 @@ type Result<T = object> = ({ ok: true } & T) | { ok: false; error: string };
 export type OpportunitiesAdmin = {
   rows: AdminRow[];
   total: number;
+  /** Earlier findings on addresses that are not websites, left out of the list. */
+  notWebsites: NotWebsites;
   funnel: Funnel;
   settings: OpportunitySettings;
   keys: { screenshot: boolean; pagespeed: boolean; ai: boolean };
@@ -92,11 +97,15 @@ async function audit(email: string, action: Parameters<typeof recordAdminAction>
   await recordAdminAction({ actorEmail: email, action, targetType: "website_opportunity", targetId, organizationId: organizationId ?? null, summary, detail: detail ?? null });
 }
 
+const notAWebsite = (domain: string) => `${domain} is a page on another platform or a share link, not a website. It is not looked at, so it costs nothing.`;
+
 /** Removes it (its pictures too) and looks at the website again, outside the pacing. */
 export async function regenerateOpportunity(id: string): Promise<Result> {
   const admin = await requireAdmin();
-  const row = await opportunityById(id);
-  if (!row) return { ok: false, error: "That opportunity no longer exists." };
+  const found = await opportunityWithDomain(id);
+  if (!found) return { ok: false, error: "That opportunity no longer exists." };
+  const { row } = found;
+  if (!isScannableWebsite(found.domain)) return { ok: false, error: notAWebsite(found.domain) };
   // A test's finding is tested again: a real scan would tell the website's owner.
   if (isTestRow(row)) return scanWebsiteNow(row.websiteId, { test: true });
   await audit(admin.email, "opportunity.regenerated", row.id, `Regenerated a ${row.kind} opportunity`, { websiteId: row.websiteId, kind: row.kind, headline: row.headline }, row.organizationId);
@@ -120,6 +129,7 @@ export async function scanWebsiteNow(website: string, options: { test?: boolean 
   if (found.length === 0) return { ok: false, error: "No website with that address or id." };
   if (found.length > 1) return { ok: false, error: `${found.length} websites use that address. Paste the id of one: ${found.map((item) => item.id).join(", ")}` };
   const [{ id, domain }] = found;
+  if (!isScannableWebsite(domain)) return { ok: false, error: notAWebsite(domain) };
   await audit(admin.email, "opportunity.regenerated", null, test ? `Test scan of ${domain} (its owner is not told)` : "Asked for a new look at a website", { websiteId: id, test });
   await queueJob({ name: "opportunities/website.scan", data: { websiteId: id, trigger: test ? "test" : "admin" } });
   revalidatePath(PATH);

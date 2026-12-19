@@ -29,6 +29,7 @@ import {
   twoStepOffSql,
 } from "@/lib/articles/review";
 import { shownStatus } from "@/lib/articles/live-state";
+import { liveArticleUrl } from "@/lib/articles/live-url";
 import { ArticleInFlightError, editArticle } from "@/lib/publishing/dispatch";
 import { inFreeFlow } from "@/lib/plans/free-flow-server";
 import { freeFlowMessage, freeHoldMessage, freePlanMessage } from "@/lib/plans/free-plan";
@@ -61,6 +62,8 @@ export type ArticleRow = {
   targetKeyword: string | null;
   wordCount: number | null;
   status: string;
+  /** A published article's address on the website (live-url.ts); null when RepGet does not know it. Only listArticles fills it. */
+  liveUrl?: string | null;
   generationStep: string | null;
   error: string | null;
   updatedAt: Date;
@@ -97,9 +100,10 @@ export async function listArticles(websiteId: string): Promise<ArticleRow[]> {
     .orderBy(desc(articles.updatedAt));
 
   // Built field by field below: what the two-step flow's reads leave out never reaches the page.
-  return rows.map(({ reviewStatus, publishedUrl, firstLiveAt, takenOffline, stored, plannedTitle, twoStep, held, ...row }) => {
-    const facts = { publishedUrl, firstLiveAt, takenOffline, status: row.status };
+  return rows.map(({ reviewStatus, publishedUrl, firstLiveAt, takenOffline, stored, plannedTitle, twoStep, held, ...read }) => {
+    const facts = { publishedUrl, firstLiveAt, takenOffline, status: read.status };
     const live = servedStatus(facts) === "published";
+    const row = { ...read, liveUrl: live ? liveArticleUrl("published", publishedUrl) : null };
     if (held && stored) {
       return {
         ...row,

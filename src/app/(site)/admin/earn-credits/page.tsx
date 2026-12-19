@@ -1,11 +1,13 @@
 import { ExternalLink, Gift } from "lucide-react";
 
 import { listEarnQueue, type EarnQueueRow } from "@/lib/earn/admin";
+import { loadAdTries, type AdTries } from "@/lib/earn/rewarded-ads-admin";
 import { EARN_WAYS, isEarnKind } from "@/lib/earn/ways";
 
 import { AdminPage, AdminPageHeader, AdminSection } from "../_ui/page";
 import { AdminEmpty } from "../_ui/states";
 import { AdminStatus } from "../_ui/status";
+import { AdTriesSection } from "./ad-tries";
 import { EarnDecision } from "./earn-decision";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +24,16 @@ const KIND_LABEL: Record<string, string> = {
  * Admin -> Earn Credits: what customers sent for the extra ways to earn on
  * their Earn Credits page (lib/earn). Approving adds the credits shown;
  * declining needs a reason, which the customer sees and can answer by
- * sending again. Each way pays once per workspace.
+ * sending again. Each way pays once per workspace. Below, how the tries to
+ * watch a video ad ended.
  */
 export default async function AdminEarnCreditsPage() {
+  // Guarded first. A failure reading the video ads' numbers hides only those.
   const rows = await listEarnQueue();
+  const tries = await loadAdTries().catch((error: unknown): AdTries | null => {
+    console.error("[admin/earn-credits] could not count the video ad tries", error);
+    return null;
+  });
   const waiting = rows.filter((row) => row.status === "pending");
   const decided = rows.filter((row) => row.status !== "pending");
 
@@ -57,6 +65,8 @@ export default async function AdminEarnCreditsPage() {
           </ul>
         </AdminSection>
       ) : null}
+
+      <AdTriesSection tries={tries} />
     </AdminPage>
   );
 }

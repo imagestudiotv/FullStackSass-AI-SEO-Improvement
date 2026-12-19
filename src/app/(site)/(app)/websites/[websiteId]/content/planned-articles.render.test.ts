@@ -228,6 +228,18 @@ describe("Planned Articles - List view's sections (the old Articles and Opportun
   });
 });
 
+describe("Planned Articles - the link beside Published (client, 19 Dec 2026)", () => {
+  it("opens the article on the website, or says the link is not available", () => {
+    const live = "https://shop.test/blog/whiten/";
+    const html = render(null, { articles: [{ ...published, liveUrl: live }] });
+    expect(html).toContain(`href="${live}" target="_blank" rel="noopener noreferrer"`);
+    expect(html).not.toContain(PUBLISHING_CENTER.en.linkUnavailable);
+    const unknown = render(null);
+    expect(unknown).toContain(PUBLISHING_CENTER.en.linkUnavailable);
+    expect(unknown).not.toContain('target="_blank"');
+  });
+});
+
 describe("Planned Articles - in every language", () => {
   it("renders the Free page in all six", () => {
     for (const locale of ["en", "es", "fr", "it", "de", "ro"] as const) {

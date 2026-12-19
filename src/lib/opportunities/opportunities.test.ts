@@ -41,6 +41,7 @@ describe("eligibility", () => {
   const base: Candidate = {
     websiteId: "w1",
     organizationId: "o1",
+    domain: "example.test",
     plan: "paid",
     createdAt: new Date(NOW.getTime() - 30 * DAY),
     lastRunAt: null,
@@ -61,6 +62,7 @@ describe("eligibility", () => {
     expect(eligibility({ ...base, plan: "free", lastRunAt: new Date(NOW.getTime() - 60 * DAY) }, NOW)).toEqual({ eligible: false, reason: "free_done" });
     expect(eligibility({ ...base, lastRunAt: new Date(NOW.getTime() - 3 * DAY) }, NOW)).toEqual({ eligible: false, reason: "recent" });
     expect(eligibility({ ...base, lastRunAt: new Date(NOW.getTime() - 20 * DAY) }, NOW).eligible).toBe(true);
+    expect(eligibility({ ...base, domain: "vm.tiktok.com" }, NOW)).toEqual({ eligible: false, reason: "not_a_website" });
   });
 
   it("picks the longest unseen first, up to the day's limit", () => {
