@@ -8,7 +8,7 @@ Right under the hero: `sections/trusted.tsx`, data `src/lib/marketing/trusted-bu
 
 - **The number** counts what the Network's Explore page lists (`listDirectory`: visible, the workspace still has a member, not a social-network page) without RepGet's own profiles. `src/lib/admin/trusted-logos.test.ts` compares the two: change the directory's rule and that test tells you. A count that cannot be read, or is 0, is left out, never shown as 0.
 - **The words** say "registered on RepGet Network" on purpose: these are Network profiles, not necessarily paying customers.
-- **The logos** are picked and ordered in Admin -> Trusted logos (`src/lib/admin/trusted-logos.ts`). Only a visible, listed profile with a logo that is not RepGet's own can be picked, at most 24. One that is hidden, removed or deleted later leaves the homepage at the next rebuild (an hour at most).
+- **The logos** are picked and ordered in Admin -> Trusted logos (`src/lib/admin/trusted-logos.ts`). Only a visible, listed profile with a logo can be picked, at most 24. RepGet's own profiles can be picked too (the client puts Image Studio and Dumitru Culiuc first), but they are never in the number. One that is hidden, removed or deleted later leaves the homepage at the next rebuild (an hour at most).
 - **Storage**: rows of `credit_settings` (the admin switches' number store), key `home_trusted:<profile id>`, value = place. No migration.
 - Fewer than 4 showable logos: number and link only. 8 or more: the row glides on a desktop (pause button, pauses under the pointer and focus; still under reduced motion). Phones swipe it. The limits are in `src/lib/marketing/trusted-rules.ts`.
 

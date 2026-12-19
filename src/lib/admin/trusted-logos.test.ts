@@ -135,14 +135,13 @@ describe("the logos", () => {
     expect(keys).toEqual(["daily_free", "homeXtrusted:other", trustedLogoKey(b)].sort());
   });
 
-  it("only a visible, listed business with a logo, not RepGet's own, can be picked", async () => {
+  it("only a visible, listed business with a logo can be picked", async () => {
     const good = await profile();
     const refused = [
       await profile({ visibility: "hidden" }),
       await profile({ logoUrl: null }),
       await profile({ logoUrl: "" }),
       await profile({}, { members: false }),
-      await profile({}, { team: true }),
       randomUUID(),
     ];
     for (const id of refused) expect(await saveTrustedLogos([good, id])).toMatchObject({ ok: false });
@@ -150,6 +149,15 @@ describe("the logos", () => {
     expect(await saveTrustedLogos(null as unknown as string[])).toMatchObject({ ok: false });
     expect((await trustedBusinesses()).logos).toEqual([]);
     expect((await searchTrustedLogos("")).map((logo) => logo.id)).toEqual([good]);
+  });
+
+  it("RepGet's own profiles can be picked, first, and stay out of the number", async () => {
+    const business = await profile();
+    const own = await profile({}, { team: true });
+    expect(await saveTrustedLogos([own, business])).toMatchObject({ ok: true });
+    const shown = await trustedBusinesses();
+    expect(shown.logos.map((logo) => logo.id)).toEqual([own, business]);
+    expect(shown.count).toBe(1);
   });
 
   it("one hidden later leaves the homepage by itself, keeps its place in Admin, and comes back", async () => {

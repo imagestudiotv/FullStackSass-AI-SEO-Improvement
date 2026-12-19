@@ -35,11 +35,14 @@ export const isProfileId = (value: unknown): value is string => typeof value ===
 
 export const trustedLogoKey = (profileId: string) => `${TRUSTED_LOGO_PREFIX}${profileId}`;
 
-/** A business the Network lists, not one of RepGet's own. */
-const listedBusiness: SQL[] = [eq(clubProfiles.visibility, "visible"), isNull(clubProfiles.blogProfileId), listedProfileSql];
+/** A profile the Network lists. */
+const listed: SQL[] = [eq(clubProfiles.visibility, "visible"), listedProfileSql];
 
-/** ...with a logo to show. */
-const withLogo: SQL[] = [...listedBusiness, isNotNull(clubProfiles.logoUrl), ne(clubProfiles.logoUrl, "")];
+/** What the number counts: listed, and not one of RepGet's own. */
+const listedBusiness: SQL[] = [...listed, isNull(clubProfiles.blogProfileId)];
+
+/** What may be picked: listed, with a logo. RepGet's own profiles too (client, 2026-12-19: Image Studio and Dumitru Culiuc come first). */
+const withLogo: SQL[] = [...listed, isNotNull(clubProfiles.logoUrl), ne(clubProfiles.logoUrl, "")];
 
 const logoColumns = { id: clubProfiles.id, handle: clubProfiles.handle, name: clubProfiles.businessName, logoUrl: clubProfiles.logoUrl };
 

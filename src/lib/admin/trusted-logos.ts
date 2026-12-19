@@ -56,7 +56,7 @@ export async function getTrustedLogosAdmin(): Promise<{ picked: PickedLogo[]; ca
   return { picked: list, candidates, count };
 }
 
-/** Businesses that may be picked (visible, listed, with a logo, not RepGet's own), matching the search. */
+/** Businesses that may be picked (visible, listed, with a logo), matching the search. */
 export async function searchTrustedLogos(query: string): Promise<TrustedLogo[]> {
   await requireAdmin();
   return searchShowableLogos(String(query ?? "").slice(0, 80), SEARCH_LIMIT);
