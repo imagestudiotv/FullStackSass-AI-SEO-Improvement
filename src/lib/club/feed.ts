@@ -14,6 +14,7 @@ import { canActAs, sameAccount } from "./ownership";
 import { deletePostFiles } from "./post-files";
 import { isPostKind, readOpportunity, type OpportunityView, type PostKind } from "./post-kinds";
 import { checkPostContent, REPORT_CONTEXT_MAX, REPORT_REASONS, type ContentError, type PostContentInput, type PostImage } from "./post-rules";
+import { rememberTeamGesture } from "./team-gesture-log";
 import { utcDay } from "./upvotes";
 import { voterFor, votesOf } from "./voting";
 
@@ -28,8 +29,11 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const live = and(isNull(clubPosts.removedAt), isNull(clubPosts.deletedAt));
 const upvoteCount = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id")`;
-/** The upvotes that order posts: those between profiles of one account are shown but have no weight (18 Dec 2026). */
-export const upvoteWeight = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id" and not u.same_account)`;
+/**
+ * The upvotes that order posts ("Recommended", Trending): those between profiles of one account (18 Dec 2026) and
+ * the team's automatic ones (19 Dec 2026: every post gets them, so they say nothing about it) are shown but have no weight.
+ */
+export const upvoteWeight = sql<number>`(select count(*)::int from ${clubPostUpvotes} u where u.post_id = "club_posts"."id" and not u.same_account and not u.automatic)`;
 /** A post's photos in order (club_post_images, 0117), as JSON: [] for none or a post from before the list. */
 const imagesJson = sql<unknown>`(select coalesce(json_agg(json_build_object('url', i.url, 'thumbUrl', i.thumb_url, 'width', i.width, 'height', i.height, 'alt', i.alt) order by i.position), '[]'::json) from ${clubPostImages} i where i.post_id = "club_posts"."id")`;
 /** An opportunity's facts (club_opportunities, 0125), as JSON: null for any other post. */
@@ -410,6 +414,8 @@ export async function togglePostUpvote(
     .delete(clubPostUpvotes)
     .where(and(eq(clubPostUpvotes.postId, postId), votesOf(voter, clubPostUpvotes)))
     .returning({ userId: clubPostUpvotes.userId });
+  // A team profile's withdrawal stays: the automatic round (team-gestures.ts) does not upvote again.
+  if (removed.length > 0 && voter.profileId) await rememberTeamGesture(voter.profileId, { postId }, executor);
   if (removed.length === 0) {
     const inside = await sameAccount(voter, post.profileId, executor);
     await executor.insert(clubPostUpvotes).values({ postId, userId, voterProfileId: voter.profileId, sameAccount: inside }).onConflictDoNothing();
