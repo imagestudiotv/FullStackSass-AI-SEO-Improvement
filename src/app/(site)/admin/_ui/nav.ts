@@ -31,6 +31,7 @@ import {
   Share2,
   Sparkles,
   ShieldAlert,
+  TicketCheck,
   TicketPercent,
   UserCheck,
   Wrench,
@@ -131,6 +132,14 @@ export const ADMIN_NAV: AdminNavGroup[] = [
         icon: MessageSquare,
         keywords: ["ideas", "problems", "bugs", "suggestions", "improvements", "requests", "replies"],
         description: "Ideas and problems sent by customers and visitors",
+      },
+      {
+        // 19 Dec 2026 ticket: chosen businesses get Grow free for a period (docs/points.md).
+        href: "/admin/free-grow",
+        label: "Free Grow",
+        icon: TicketCheck,
+        keywords: ["points", "gift", "grant", "give", "period", "weeks", "network", "free"],
+        description: "Give a business Grow for free, the points, and their monthly limit",
       },
       {
         href: "/admin/free-plan",

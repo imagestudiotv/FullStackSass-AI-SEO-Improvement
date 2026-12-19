@@ -1,4 +1,5 @@
 import {
+  Gift,
   Award,
   Building2,
   Coins,
@@ -85,6 +86,9 @@ export const ACTION_META: Record<AdminAction, ActionMeta> = {
   "article.failure_dismissed": { label: "Failed article dismissed", icon: FileText },
   "article.marked_published": { label: "Article marked as published", icon: FileText },
   "article.marked_unpublished": { label: "“Marked as published” undone", icon: FileText },
+  "free_grow.given": { label: "Free Grow given", icon: Gift },
+  "free_grow.stopped": { label: "Free Grow stopped", icon: Gift },
+  "free_grow.limit_changed": { label: "Free Grow limit changed", icon: Gift },
 
   "network.placement_added": { label: "Partner link placed", icon: Network },
   "network.placement_removed": { label: "Partner link removed", icon: Trash2, removal: true },

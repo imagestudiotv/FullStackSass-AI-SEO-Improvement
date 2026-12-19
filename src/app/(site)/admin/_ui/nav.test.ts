@@ -15,6 +15,7 @@ describe("activeNavItem", () => {
     expect(label("/admin/analytics")).toBe("Site analytics");
     expect(label("/admin/organizations")).toBe("Organizations");
     expect(label("/admin/websites")).toBe("Websites");
+    expect(label("/admin/free-grow")).toBe("Free Grow");
     expect(label("/admin/users")).toBe("Users");
     expect(label("/admin/articles")).toBe("Articles");
     expect(label("/admin/articles/abc")).toBe("Articles");

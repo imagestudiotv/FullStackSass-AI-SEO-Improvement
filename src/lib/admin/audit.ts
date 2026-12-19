@@ -199,7 +199,11 @@ export type AdminAction =
   | "blog.own_article_restored"
   /* "Mark as published" in Admin -> Articles, and its undo (lib/admin/mark-published.ts; 17 Dec 2026). */
   | "article.marked_published"
-  | "article.marked_unpublished";
+  | "article.marked_unpublished"
+  /* Admin -> Free Grow: a period given or stopped, and the month's limit for points (lib/admin/free-grow.ts; 19 Dec 2026). */
+  | "free_grow.given"
+  | "free_grow.stopped"
+  | "free_grow.limit_changed";
 
 export type AuditEntry = {
   actorEmail: string;
