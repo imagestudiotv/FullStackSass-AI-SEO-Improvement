@@ -1,5 +1,7 @@
 import { randomUUID } from "node:crypto";
 
+import { and, eq } from "drizzle-orm";
+
 import {
   calendarItems,
   integrationKeys,
@@ -76,4 +78,16 @@ export async function seedCalendarItem({ db }: TestDb, websiteId: string) {
     .values({ websiteId, title: "How to test spend controls" })
     .returning({ id: calendarItems.id });
   return item.id;
+}
+
+/** Puts a seeded website's subscription on the Starter sold since 2026-12-19 (lib/plans/starter.ts), or another tier of that catalog. */
+export async function putOnPlan({ db }: TestDb, websiteId: string, tier = "starter", limits: { articleLimit?: number; catalogVersion?: number } = {}) {
+  const catalogVersion = limits.catalogVersion ?? 2;
+  await db
+    .insert(plans)
+    .values({ name: tier, tier, interval: "month", priceCents: 1000, articleLimit: limits.articleLimit ?? 8, keywordLimit: 100, siteLimit: 1, monthlyCredits: 100, catalogVersion })
+    .onConflictDoNothing();
+  const [plan] = await db.select({ id: plans.id }).from(plans).where(and(eq(plans.tier, tier), eq(plans.catalogVersion, catalogVersion)));
+  await db.update(subscriptions).set({ planId: plan.id }).where(eq(subscriptions.websiteId, websiteId));
+  return plan.id;
 }

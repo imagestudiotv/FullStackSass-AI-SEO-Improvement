@@ -13,7 +13,7 @@ import { FREE_PLAN } from "@/lib/plans/free-plan";
 import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { labsMarket } from "@/lib/providers/dataforseo-markets";
 import { liveArticleUrl } from "@/lib/publishing/live-address";
-import { PRICING, track } from "@/lib/usage";
+import { isStarterWebsite, PRICING, track } from "@/lib/usage";
 
 import { autoPostAllowed, inWarmup, listAccounts, socialAccess, type SocialAccount } from "./accounts";
 import { isBundleConfigured } from "./bundle";
@@ -194,6 +194,8 @@ export async function suggestForWebsite(
     .orderBy(desc(articles.firstLiveAt))
     .limit(10);
 
+  // Posts and Pins made from the website's articles come with Grow (lib/plans/starter.ts LOCKED_ON_STARTER): Starter's are about the business.
+  const fromArticles = !(await isStarterWebsite(websiteId));
   const slots: (PostSlot & { account: SocialAccount | null; imageUrl: string | null })[] = [];
   for (const { platform, account, warmup } of channels) {
     if (!PLATFORMS[platform].ownPosts) continue;
@@ -209,7 +211,7 @@ export async function suggestForWebsite(
       // A Pin is a picture: the website's own article images, newest first, each pinned ONCE -
       // Pinterest bans repetitive pins (checked 2026-10-28), and cycling through a few images
       // pinned the same ones again and again. All pinned, no Pin until the next article.
-      const article = await nextPinImage(websiteId);
+      const article = fromArticles ? await nextPinImage(websiteId) : null;
       if (!article) continue;
       slots.push({
         platform,
@@ -222,7 +224,7 @@ export async function suggestForWebsite(
         imageUrl: article.imageUrl,
       });
     } else {
-      const article = live.length > 0 ? live[own.length % live.length] : null;
+      const article = fromArticles && live.length > 0 ? live[own.length % live.length] : null;
       const link = linkAllowed && article?.url ? linkTo(await liveArticleUrl(article.id), article.title) : null;
       slots.push({
         platform,

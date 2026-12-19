@@ -100,6 +100,8 @@ type Props = {
   research: boolean;
   /** The view it opens on: List view for ?tab=articles and ?tab=keywords, the calendar otherwise. */
   initialView?: "calendar" | "list";
+  /** Starter: the calendar comes with Grow (lib/plans/starter.ts). Its tab is a locked link there, and the list holds every topic from this month on. */
+  calendarLocked?: { label: string; href: string } | null;
   /** The List view section brought into view on opening (?tab=articles / ?tab=keywords), or none. */
   focus?: keyof typeof LIST_SECTION_IDS | null;
   /** In place of the calendar and the queue while there is no plan yet. */
@@ -177,6 +179,7 @@ export function PlannedArticles({
   tCommon,
   research,
   initialView = "calendar",
+  calendarLocked = null,
   focus = null,
   planEmpty = null,
   articlesSection,
@@ -759,7 +762,8 @@ export function PlannedArticles({
   }
 
   function queue() {
-    const inMonth = entries.filter((entry) => entry.date && entry.date.getMonth() === month.getMonth() && entry.date.getFullYear() === month.getFullYear());
+    // Without the calendar there is no way to the next month: everything from this one on is in the list.
+    const inMonth = entries.filter((entry) => entry.date && (calendarLocked ? entry.date >= month : entry.date.getMonth() === month.getMonth() && entry.date.getFullYear() === month.getFullYear()));
     const open = inMonth.filter((entry) => entry.look !== "locked");
     const locked = inMonth.filter((entry) => entry.look === "locked");
     const undated = entries.filter((entry) => !entry.date && entry.look !== "locked");
@@ -904,7 +908,12 @@ export function PlannedArticles({
       {overview()}
       <div className={cx("tabs-row")}>
         <div className={cx("tabs")} role="group" aria-label={t.viewsLabel}>
-          {tabButton(
+          {calendarLocked ? (
+            <Link href={calendarLocked.href} className={cx("tab")} aria-label={calendarLocked.label}>
+              <Icon name="lock" className={cx("ico")} />
+              {t.tabCalendar}
+            </Link>
+          ) : tabButton(
             "calendar",
             <>
               <Icon name="cal" className={cx("ico")} />
@@ -934,16 +943,18 @@ export function PlannedArticles({
             () => setMobileMonth(false),
             "mobile-only",
           )}
-          {tabButton(
-            "month",
-            <>
-              <Icon name="cal" className={cx("ico")} />
-              {t.tabMonth}
-            </>,
-            mobileMonth,
-            () => setMobileMonth(true),
-            "mobile-only",
-          )}
+          {calendarLocked
+            ? null
+            : tabButton(
+                "month",
+                <>
+                  <Icon name="cal" className={cx("ico")} />
+                  {t.tabMonth}
+                </>,
+                mobileMonth,
+                () => setMobileMonth(true),
+                "mobile-only",
+              )}
         </div>
         {research ? (
           <div className={cx("research")} title={t.research}>
@@ -955,9 +966,9 @@ export function PlannedArticles({
 
       {calendar.length > 0 ? (
         <>
-          {weekStrip()}
+          {calendarLocked ? null : weekStrip()}
           <div className={cx("workspace")}>
-            {calendarCard()}
+            {calendarLocked ? null : calendarCard()}
             {queue()}
           </div>
         </>

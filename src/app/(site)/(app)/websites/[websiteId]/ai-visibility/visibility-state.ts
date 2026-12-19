@@ -1,4 +1,5 @@
 import { localiseFreePlanMessage } from "@/lib/plans/free-plan";
+import { localiseStarterMessage } from "@/lib/plans/starter-messages";
 import type { Locale } from "@/lib/i18n/config";
 import {
   CHECK_WAIT_LIMIT_MS,
@@ -483,7 +484,7 @@ export function localiseGeoError(error: string, t: GeoText, tw: WorkspaceText, l
       return t.errRegenerateFailed;
   }
   // The Free plan's refusals (lib/plans/free-plan.ts), in the reader's language when it is known.
-  if (locale) return localiseFreePlanMessage(error, locale);
+  if (locale) return localiseStarterMessage(error, locale) ?? localiseFreePlanMessage(error, locale);
   const allowance = /^Your plan tracks up to (\d+) questions/.exec(error);
   if (allowance) return format(t.errAllowance, { count: allowance[1] });
   return error;

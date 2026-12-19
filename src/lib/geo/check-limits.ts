@@ -1,6 +1,7 @@
 import { calendarMonth } from "@/lib/billing/entitlement-period";
 import type { QuotaRule } from "@/lib/billing/spend-quota";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
+import { STARTER_PLAN } from "@/lib/plans/starter";
 
 /**
  * How often one website's AI visibility is checked, at most.
@@ -22,6 +23,15 @@ export function weeklyChecks(env: Record<string, string | undefined> = process.e
 /** The spend-ledger rule both the button (runGeoCheck) and the weekly run reserve under. */
 export function weeklyCheckRule(websiteId: string): QuotaRule {
   return { key: `geo-check:week:${websiteId}`, limit: weeklyChecks(), window: { seconds: 7 * 24 * 60 * 60 } };
+}
+
+/**
+ * Starter's rule: STARTER_PLAN.visibilityChecksPerMonth in the UTC calendar
+ * month, the Monday run and the customer's press together - whichever comes
+ * first has it. Both reserve under it beside weeklyCheckRule.
+ */
+export function starterCheckRule(websiteId: string, now: Date = new Date()): QuotaRule {
+  return { key: `starter:geo:${websiteId}`, limit: STARTER_PLAN.visibilityChecksPerMonth, window: { since: calendarMonth(now).start } };
 }
 
 /**

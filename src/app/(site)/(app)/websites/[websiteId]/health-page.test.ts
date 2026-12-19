@@ -21,6 +21,8 @@ const state = vi.hoisted(() => ({
   auditPrice: 0,
   free: false,
   freeAudits: 0,
+  starter: false,
+  starterAudits: 0,
   order: [] as string[],
 }));
 
@@ -68,6 +70,11 @@ vi.mock("@/lib/plans/free-plan-server", () => ({
   freePlanAuditsThisMonth: async () => state.freeAudits,
 }));
 
+// Starter and its audits this month (lib/audit/starter.ts).
+vi.mock("@/lib/usage", () => ({ isStarterWebsite: async () => state.starter }));
+vi.mock("@/lib/billing/spend-quota", () => ({ usedInWindow: async () => state.starterAudits }));
+
+import { StarterNotice } from "@/components/starter-plan/starter-notice";
 import { AuditPanel, type AuditPanelProps } from "./audit-panel";
 import WebsiteHealthPage from "./page";
 
@@ -93,6 +100,8 @@ beforeEach(() => {
   state.auditPrice = 0;
   state.free = false;
   state.freeAudits = 0;
+  state.starter = false;
+  state.starterAudits = 0;
   state.order = [];
 });
 
@@ -163,6 +172,23 @@ describe("Website health page", () => {
     expect(used.rerunCost).toBeNull();
     // The first of next month, in the reader's language.
     expect(used.blockedReason).toContain("Ihre kostenlose Prüfung dieses Monats wurde genutzt. Die nächste ist ab dem 1. ");
+  });
+
+  it("on Starter shows the way to Grow over its one audit a month, at no credits, and when the next opens once used", async () => {
+    state.starter = true;
+    state.auditPrice = 5;
+    const page = async () => {
+      const tree = (await WebsiteHealthPage({ params: Promise.resolve({ websiteId: "w1" }), searchParams: Promise.resolve({}) } as never)) as ReactElement<{ children: ReactElement[] }>;
+      return tree.props.children;
+    };
+    const [notice, fresh] = await page();
+    expect(notice.type).toBe(StarterNotice);
+    expect(notice.props).toMatchObject({ reason: "audit", websiteId: "w1" });
+    expect(fresh.props).toMatchObject({ rerunCost: "die Prüfung dieses Monats", blockedReason: null });
+    state.starterAudits = 1;
+    const [, used] = await page();
+    expect((used.props as AuditPanelProps).rerunCost).toBeNull();
+    expect((used.props as AuditPanelProps).blockedReason).toMatch(/^Die Website-Prüfung dieses Monats ist erledigt\. Die nächste ist ab 1\. /);
   });
 
   it("offers the quote email only to a real support address", async () => {

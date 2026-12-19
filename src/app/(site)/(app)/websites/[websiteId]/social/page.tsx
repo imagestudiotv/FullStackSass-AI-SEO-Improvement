@@ -9,6 +9,8 @@ import { socialSuggestions } from "@/lib/db/schema";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { plural } from "@/lib/i18n/format";
 import { FREE_PLAN } from "@/lib/plans/free-plan";
+import { StarterNotice } from "@/components/starter-plan/starter-notice";
+import { isStarterWebsite } from "@/lib/usage";
 import { freePlanPostsThisMonth, isFreePlanWebsite } from "@/lib/plans/free-plan-server";
 import { autoPostAllowed, inWarmup, listAccounts, pinterestBoards, socialAccess } from "@/lib/social/accounts";
 import { isBundleConfigured } from "@/lib/social/bundle";
@@ -153,7 +155,7 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
   // Only a platform's own name reaches the toast, never whatever a link carries.
   const noticePlatform = typeof query.platform === "string" && isSocialPlatform(query.platform) ? query.platform : null;
 
-  return (
+  const panel = (
     <SocialPanel
       websiteId={site.id}
       canEdit={access !== "viewer"}
@@ -176,5 +178,13 @@ export default async function WebsiteSocialPage({ params, searchParams }: PagePr
       locale={locale}
       t={t.app.social}
     />
+  );
+  // Starter: posts and Pins made from the articles come with Grow (lib/social/suggest.ts).
+  if (!(await isStarterWebsite(site.id))) return panel;
+  return (
+    <>
+      <StarterNotice locale={locale} reason="repurposing" websiteId={site.id} className="mb-4" />
+      {panel}
+    </>
   );
 }

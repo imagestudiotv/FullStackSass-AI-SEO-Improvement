@@ -5,13 +5,13 @@ import { db } from "@/lib/db";
 import { geoPrompts, geoResults, websites } from "@/lib/db/schema";
 import { maxPromptsFor } from "@/lib/geo/allowance";
 import { runCheck, type AnswerOutcome } from "@/lib/geo/check";
-import { weeklyCheckRule } from "@/lib/geo/check-limits";
+import { starterCheckRule, weeklyCheckRule } from "@/lib/geo/check-limits";
 import { syncAiVisibilityCompetitors } from "@/lib/geo/competitors";
 import { availableEngineIds, runsPerQuestion } from "@/lib/geo/engines";
 import { marketOf } from "@/lib/geo/market";
 import { combineAnswers } from "@/lib/geo/score";
 import { isEntitledToSpend } from "@/lib/billing/entitled";
-import { llmCostUsd, track } from "@/lib/usage";
+import { isStarterWebsite, llmCostUsd, track } from "@/lib/usage";
 import { MODELS } from "@/lib/ai/client";
 import {
   paidCall,
@@ -236,12 +236,15 @@ export const checkGeo = inngest.createFunction(
         WEEKLY_CHECKS times in seven days, the Monday run and the customer's
         presses together. A pressed check already holds its slot (runGeoCheck
         reserves it with the others); the sweep takes one here, or skips.
+        Starter has one check a MONTH (starterCheckRule): the first Monday run
+        of the month takes it unless the customer already has.
       */
       const ownReservations = target.websiteId === websiteId ? reservations : undefined;
       const weekly = ownReservations
         ? { ok: true as const, reservations: [] as Reservation[] }
         : await step.run(`reserve-week-${target.websiteId}`, async () => {
-            const held = await reserveAll([weeklyCheckRule(target.websiteId)], {
+            const starter = await isStarterWebsite(target.websiteId);
+            const held = await reserveAll([weeklyCheckRule(target.websiteId), ...(starter ? [starterCheckRule(target.websiteId)] : [])], {
               operation: "geo.check",
               organizationId: target.organizationId,
               websiteId: target.websiteId,
@@ -249,7 +252,7 @@ export const checkGeo = inngest.createFunction(
             return held.ok ? { ok: true as const, reservations: held.reservations } : { ok: false as const, reservations: [] as Reservation[] };
           });
       if (!weekly.ok) {
-        logger.warn({ step: `reserve-week-${target.websiteId}`, websiteId: target.websiteId }, "Weekly AI visibility check cap reached - website skipped");
+        logger.warn({ step: `reserve-week-${target.websiteId}`, websiteId: target.websiteId }, "AI visibility check cap reached (the week's, or Starter's month) - website skipped");
         continue;
       }
       const spendOn = ownReservations ?? weekly.reservations;

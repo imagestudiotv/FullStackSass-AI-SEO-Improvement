@@ -1,4 +1,5 @@
 import { localiseFreePlanMessage } from "@/lib/plans/free-plan";
+import { localiseStarterMessage } from "@/lib/plans/starter-messages";
 import { explainCrawlError } from "@/lib/audit/explain";
 import { fixFor } from "@/lib/audit/fixes";
 import { ACCOUNT_AUDIT_MAX_PAGES } from "@/lib/audit/limits";
@@ -534,7 +535,7 @@ export function localiseStartError(error: string, t: HealthText, tw: WorkspaceTe
       return t.errQuota;
   }
   // The Free plan's refusals (lib/plans/free-plan.ts), in the reader's language when it is known.
-  return locale ? localiseFreePlanMessage(error, locale) : error;
+  return locale ? (localiseStarterMessage(error, locale) ?? localiseFreePlanMessage(error, locale)) : error;
 }
 
 /**
