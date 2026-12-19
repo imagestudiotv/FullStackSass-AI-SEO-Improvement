@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 
+import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { clubProfiles, member, networkRegistrations, organization, planGrants, plans, platformControls, subscriptions, user, websites } from "@/lib/db/schema";
@@ -32,6 +33,7 @@ import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { requirePlan } from "@/lib/billing/require-plan";
 import { joinNetworkAction } from "@/lib/club/registration-actions";
 import { POINTS_CONTROL_KEY } from "@/lib/points/config";
+import { planSql } from "@/lib/opportunities/service";
 import { socialAccess } from "@/lib/social/accounts";
 import { checkLimit } from "@/lib/usage";
 import { videoAccess } from "@/lib/video/settings";
@@ -150,6 +152,21 @@ describe("who keeps the dashboard without a plan", () => {
     await current.db.insert(planGrants).values({ organizationId: a.orgId, websiteId: a.siteId, domain: "y.example", tier: "grow", source: "points", pointsSpent: 250, days: 7, startsAt: new Date(Date.now() - 1000), endsAt: new Date(Date.now() + 86_400_000) });
     expect(await planLockFor(a.orgId, a.siteId, "en")).toBeNull();
     await expect(requirePlan(a.orgId, a.siteId)).resolves.toMatchObject({ hasPlan: true });
+  });
+});
+
+describe("the improvement scan", () => {
+  it("looks at a Network website like a free one, at one with a free period like a trial, and at nobody else's", async () => {
+    const planOf = async (id: string) => (await current.db.select({ plan: planSql(websites.id) }).from(websites).where(eq(websites.id, id)))[0].plan;
+    const a = await account();
+    expect(await planOf(a.siteId)).toBe("none");
+    await current.db.insert(networkRegistrations).values({ websiteId: a.siteId, organizationId: a.orgId, userId: a.userId });
+    expect(await planOf(a.siteId)).toBe("free");
+    const [startsAt, endsAt] = [new Date(Date.now() - 60_000), new Date(Date.now() + 6 * 86_400_000)];
+    const [grant] = await current.db.insert(planGrants).values({ organizationId: a.orgId, websiteId: a.siteId, domain: "x.example", source: "admin", days: 7, startsAt, endsAt }).returning({ id: planGrants.id });
+    expect(await planOf(a.siteId)).toBe("trial");
+    await current.db.update(planGrants).set({ stoppedAt: new Date() }).where(eq(planGrants.id, grant.id));
+    expect(await planOf(a.siteId)).toBe("free");
   });
 });
 
