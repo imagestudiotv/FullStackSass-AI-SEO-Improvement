@@ -99,6 +99,7 @@ export function SidebarNav({
   addons = [],
   hideAddons = false,
   hideCredits = false,
+  showImpact = false,
   setupProgress = null,
   plannedBadge = null,
   t,
@@ -133,6 +134,8 @@ export function SidebarNav({
    * nothing to spend credits on.
    */
   hideCredits?: boolean;
+  /** Shows the Impact item: its switch is on, or this is an administrator (lib/impact/switch.ts). */
+  showImpact?: boolean;
   /** "2/7" beside the Set up item. Null when there is nothing to report. */
   setupProgress?: { done: number; total: number } | null;
   onNavigate?: () => void;
@@ -220,6 +223,7 @@ export function SidebarNav({
     /* No website yet, so every per-site link would 404. */
     if (item.segment !== undefined && !websiteId) return false;
     if (item.href === "/credits" && hideCredits) return false;
+    if (item.href === "/dashboard/impact" && !showImpact) return false;
     return true;
   }
 

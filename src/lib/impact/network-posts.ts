@@ -1,6 +1,6 @@
 import "server-only";
 
-import { and, desc, eq, isNull, lte, sql } from "drizzle-orm";
+import { and, desc, eq, isNotNull, isNull, lte, or, sql } from "drizzle-orm";
 
 import { listedProfileSql } from "@/lib/club/listing";
 import { postPath } from "@/lib/club/post-rules";
@@ -23,6 +23,9 @@ import { NETWORK_POSTS_MAX, type ImpactApproval, type ImpactRelationship } from 
  *   #HORAprojects.
  * - A post counts only while anybody can see it: a deleted or removed post,
  *   a hidden or unlisted profile, or a date still to come is left out.
+ * - A post its owner linked by hand counts too, with or without the hashtag
+ *   (its row has a url_key; a mere decision about a hashtag's post has none,
+ *   so it ends with the hashtag).
  * - The project's own profiles (its workspace's, and RepGet's own profiles
  *   whose account owns the workspace) count at once. Other people's posts
  *   are "pending" until the owner approves them; nothing is written for a
@@ -30,6 +33,10 @@ import { NETWORK_POSTS_MAX, type ImpactApproval, type ImpactRelationship } from 
  */
 export type NetworkPost = {
   postId: string;
+  /** The owner's row about it (impact_publications), when there is one. */
+  recordId: string | null;
+  /** The publication it reposts (impact_publications.id). */
+  originalId: string | null;
   title: string;
   publisher: string;
   handle: string;
@@ -50,7 +57,7 @@ export type NetworkScope = { projectId: string; organizationId: string; topic: s
 
 export async function projectNetworkPosts(scope: NetworkScope, executor: Executor = db, now: Date = new Date()): Promise<NetworkPost[]> {
   const topic = cleanTopic(scope.topic);
-  if (!topic) return [];
+  const linked = isNotNull(impactPublications.urlKey);
   const post = sql`"club_posts"."id"`;
   const own = sql<boolean>`coalesce(
     ${clubProfiles.organizationId} = ${scope.organizationId}
@@ -68,6 +75,8 @@ export async function projectNetworkPosts(scope: NetworkScope, executor: Executo
       publisher: clubProfiles.businessName,
       handle: clubProfiles.handle,
       own,
+      recordId: impactPublications.id,
+      originalId: impactPublications.originalId,
       approval: impactPublications.approval,
       inPublicReport: impactPublications.inPublicReport,
       relationship: impactPublications.relationship,
@@ -88,7 +97,7 @@ export async function projectNetworkPosts(scope: NetworkScope, executor: Executo
         lte(clubPosts.createdAt, now),
         eq(clubProfiles.visibility, "visible"),
         listedProfileSql,
-        sql`${clubPosts.body} ~* ${`(^|[^[:alnum:]_])#${topic}([^[:alnum:]_-]|$)`}`,
+        topic ? or(linked, sql`${clubPosts.body} ~* ${`(^|[^[:alnum:]_])#${topic}([^[:alnum:]_-]|$)`}`) : linked,
       ),
     )
     .orderBy(desc(clubPosts.createdAt), desc(clubPosts.id))
@@ -97,6 +106,8 @@ export async function projectNetworkPosts(scope: NetworkScope, executor: Executo
     const approval = (row.approval ?? (row.own ? "approved" : "pending")) as ImpactApproval;
     return {
       postId: row.postId,
+      recordId: row.recordId,
+      originalId: row.originalId,
       title: row.title?.trim() || postTitle(row.body) || `@${row.handle}`,
       publisher: row.publisher,
       handle: `@${row.handle}`,

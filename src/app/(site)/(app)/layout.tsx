@@ -20,6 +20,7 @@ import { networkHeaderData } from "@/lib/club/header-data";
 import { partnerPortalLink } from "@/lib/partners/presentation/portal-link";
 import { FEEDBACK_COPY } from "@/lib/feedback/copy";
 import { requireSession } from "@/lib/auth-guard";
+import { impactAccess } from "@/lib/impact/switch";
 import { pendingConversions } from "@/lib/conversions/conversions";
 import { getAppMessages } from "@/lib/i18n/app-locale";
 import { db } from "@/lib/db";
@@ -367,6 +368,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
   */
   const ownWebsites = accessibleWebsites.filter((site) => site.access === "owner").length;
   const projectKind = ownWebsites === 0 && !sharedWorkOnly ? await latestProjectKind(orgId) : null;
+  const { open: showImpact } = await impactAccess();
   const lockedTools = isWebsiteProjectMode({ ownWebsites, sharedWorkOnly, subscriptionStatus: subscription?.status, latestProjectKind: projectKind })
     ? lockedToolsFor(locale, projectKind)
     : null;
@@ -461,6 +463,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           addons={sidebarAddons}
           hideAddons={hideAddons}
           hideCredits={sharedWorkOnly}
+          showImpact={showImpact}
           plannedBadge={plannedBadge}
           locked={lockedTools}
         />
@@ -482,6 +485,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             addons={sidebarAddons}
             hideAddons={hideAddons}
             hideCredits={sharedWorkOnly}
+            showImpact={showImpact}
             plannedBadge={plannedBadge}
             locked={lockedTools}
             tools={headerTools}

@@ -28,6 +28,7 @@ export function MobileNav({
   addons = [],
   hideAddons = false,
   hideCredits = false,
+  showImpact = false,
   plannedBadge = null,
   locked = null,
   websites = [],
@@ -63,6 +64,7 @@ export function MobileNav({
   hideAddons?: boolean;
   /** Forwarded to SidebarNav, like hideAddons. */
   hideCredits?: boolean;
+  showImpact?: boolean;
   /** Forwarded to SidebarNav: the phone menu shows the same count beside Planned Articles. */
   plannedBadge?: PlannedBadge | null;
   /** Forwarded to SidebarNav: website-project mode's locked tools on the phone too. */
@@ -140,6 +142,7 @@ export function MobileNav({
           addons={addons}
           hideAddons={hideAddons}
           hideCredits={hideCredits}
+          showImpact={showImpact}
           plannedBadge={plannedBadge}
           locked={locked}
           t={t}

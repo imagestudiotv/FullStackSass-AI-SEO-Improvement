@@ -199,7 +199,14 @@ export type AdminAction =
   | "blog.own_article_restored"
   /* "Mark as published" in Admin -> Articles, and its undo (lib/admin/mark-published.ts; 17 Dec 2026). */
   | "article.marked_published"
-  | "article.marked_unpublished";
+  | "article.marked_unpublished"
+  /* RepGet Impact: an administrator's work in a project (lib/impact/manage.ts, lib/impact/admin.ts; 20 Dec 2026). */
+  | "impact.project_changed"
+  | "impact.project_deleted"
+  | "impact.project_removed"
+  | "impact.project_restored"
+  | "impact.project_featured"
+  | "impact.project_sample";
 
 export type AuditEntry = {
   actorEmail: string;

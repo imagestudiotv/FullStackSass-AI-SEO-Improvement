@@ -1,0 +1,155 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+
+import { deleteArticleImage } from "@/lib/images/storage";
+import { requireOrg } from "@/lib/tenant";
+
+import { currentActor } from "./actor";
+import { takeTurn } from "./brake";
+import type { ImpactChannel } from "./config";
+import { createProjectWithinPlan } from "./limits";
+import {
+  actorProject,
+  addLinks,
+  clearReport,
+  decidePosts,
+  deleteBrief,
+  deleteProject,
+  featureRow,
+  isOwnCover,
+  publishProject,
+  readyBrief,
+  recordBrief,
+  removeRow,
+  saveBrief,
+  saveCommitments,
+  saveProject,
+  saveResults,
+  saveRow,
+  setInReport,
+  trackArticle,
+  type Actor,
+  type Answer,
+  type BriefFields,
+  type NewLinks,
+  type ProjectFields,
+  type RowFields,
+  type RowRef,
+  type TrackedArticle,
+} from "./manage";
+import { dropEvidence } from "./pictures";
+import { refreshProjectVideos, type VideoRefresh } from "./youtube";
+
+/**
+ * The Impact dashboard's server actions: who asks (actor.ts), a brake, the
+ * change (manage.ts, which checks the project is theirs) and fresh pages. An
+ * action a closed or signed-out browser sends answers "not_found".
+ */
+
+const CHANGES_PER_MINUTE = 90;
+
+async function change<T extends object>(work: (actor: Actor) => Promise<Answer<T>>): Promise<Answer<T>> {
+  const actor = await currentActor();
+  if (!actor) return { ok: false, error: "not_found" };
+  if (!takeTurn(`change:${actor.userId}`, CHANGES_PER_MINUTE)) return { ok: false, error: "busy" };
+  try {
+    const answer = await work(actor);
+    if (answer.ok) {
+      revalidatePath("/dashboard/impact", "layout");
+      revalidatePath("/admin/impact", "layout");
+    }
+    return answer;
+  } catch (error) {
+    console.error("[impact] a change was not saved", error);
+    return { ok: false, error: "generic" };
+  }
+}
+
+export async function createProjectAction(project: ProjectFields): Promise<Answer<{ id: string }>> {
+  return change<{ id: string }>(async (actor) => {
+    const { orgId } = await requireOrg();
+    if (project.coverUrl && !isOwnCover(project.coverUrl, orgId)) return { ok: false, error: "cover" };
+    const day = /^\d{4}-\d{2}-\d{2}$/;
+    if ([project.periodStart, project.periodEnd].some((value) => value && (!day.test(value) || Number.isNaN(Date.parse(value))))) return { ok: false, error: "date" };
+    const made = await createProjectWithinPlan({ userId: actor.userId, organizationId: orgId, project });
+    return made.ok ? { ok: true, id: made.id } : made;
+  });
+}
+
+export async function saveProjectAction(projectId: string, fields: ProjectFields): Promise<Answer<{ slug: string }>> {
+  return change(async (actor) => {
+    const before = await actorProject(actor, projectId);
+    const answer = await saveProject(actor, projectId, fields);
+    const old = before?.project.coverUrl;
+    if (answer.ok && old && fields.coverUrl !== undefined && fields.coverUrl !== old && isOwnCover(old, before.project.organizationId)) {
+      await deleteArticleImage(old).catch((error: unknown) => console.error("[impact] a replaced cover was not removed", error));
+    }
+    return answer;
+  });
+}
+
+export const publishProjectAction = async (projectId: string, open: boolean) => change((actor) => publishProject(actor, projectId, open === true));
+
+export async function deleteProjectAction(projectId: string): Promise<Answer> {
+  return change(async (actor) => {
+    const before = await actorProject(actor, projectId);
+    const answer = await deleteProject(actor, projectId);
+    if (answer.ok && before) {
+      await dropEvidence(before.project.id);
+      const cover = before.project.coverUrl;
+      if (cover && isOwnCover(cover, before.project.organizationId)) await deleteArticleImage(cover).catch((error: unknown) => console.error("[impact] a deleted project's cover was not removed", error));
+    }
+    return answer;
+  });
+}
+
+export const saveCommitmentsAction = async (projectId: string, agreed: Partial<Record<ImpactChannel, unknown>>) => change((actor) => saveCommitments(actor, projectId, agreed));
+export const saveResultsAction = async (projectId: string, results: Parameters<typeof saveResults>[2]) => change((actor) => saveResults(actor, projectId, results));
+
+export const decidePostsAction = async (projectId: string, posts: string[] | "pending", approval: "approved" | "hidden") => change((actor) => decidePosts(actor, projectId, posts, approval));
+
+/** Adds links, then asks YouTube about the videos among them. Links stay added when YouTube does not answer. */
+export async function addLinksAction(projectId: string, input: NewLinks): Promise<Answer<{ ids: string[]; skipped: number; secret: boolean; youtube: VideoRefresh["state"] }>> {
+  return change(async (actor) => {
+    const answer = await addLinks(actor, projectId, input);
+    if (!answer.ok) return answer;
+    return { ...answer, youtube: answer.youtube ? await askYouTube(projectId) : "none" };
+  });
+}
+
+async function askYouTube(projectId: string): Promise<VideoRefresh["state"]> {
+  try {
+    return (await refreshProjectVideos({ projectId, which: "new" })).state;
+  } catch (error) {
+    console.error("[impact] new videos were not read", error);
+    return "refused";
+  }
+}
+
+export async function saveRowAction(projectId: string, ref: RowRef | null, fields: RowFields): Promise<Answer<{ id: string; review: boolean; secret: boolean; youtube: VideoRefresh["state"] }>> {
+  return change(async (actor) => {
+    const answer = await saveRow(actor, projectId, ref, fields);
+    if (!answer.ok) return answer;
+    return { ...answer, youtube: fields.channel === "youtube" ? await askYouTube(projectId) : "none" };
+  });
+}
+
+export const setInReportAction = async (projectId: string, ref: RowRef, on: boolean) => change((actor) => setInReport(actor, projectId, ref, on === true));
+export const clearReportAction = async (projectId: string) => change((actor) => clearReport(actor, projectId));
+export const removeRowAction = async (projectId: string, ref: RowRef) => change((actor) => removeRow(actor, projectId, ref));
+export const featureRowAction = async (projectId: string, recordId: string, on: boolean) => change((actor) => featureRow(actor, projectId, recordId, on === true));
+
+/** "Refresh": YouTube's numbers now, at most once in REFRESH_MINUTES per project. */
+export async function refreshVideosAction(projectId: string): Promise<Answer<{ videos: VideoRefresh }>> {
+  return change<{ videos: VideoRefresh }>(async (actor) => {
+    if (!(await actorProject(actor, projectId))) return { ok: false, error: "not_found" };
+    return { ok: true, videos: await refreshProjectVideos({ projectId, which: "all" }) };
+  });
+}
+
+export const trackArticleAction = async (projectId: string, input: TrackedArticle) => change((actor) => trackArticle(actor, projectId, input));
+export const saveBriefAction = async (projectId: string, briefId: string | null, fields: BriefFields) => change((actor) => saveBrief(actor, projectId, briefId, fields));
+export const readyBriefAction = async (projectId: string, briefId: string) => change((actor) => readyBrief(actor, projectId, briefId));
+export const deleteBriefAction = async (projectId: string, briefId: string) => change((actor) => deleteBrief(actor, projectId, briefId));
+export const recordBriefAction = async (projectId: string, briefId: string, url: string) => change((actor) => recordBrief(actor, projectId, briefId, url));

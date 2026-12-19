@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 
-import { adminAuditLog, platformControls } from "@/lib/db/schema";
+import { member, organization, user } from "@/lib/db/auth-tables";
+import { adminAuditLog, impactProjects, platformControls } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /** Admin -> Impact: only an administrator turns the public pages on or off, and it is written down. */
@@ -15,7 +16,7 @@ vi.mock("@/lib/admin/guard", () => ({
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
 
-import { getImpactAdmin, setImpactPublic } from "./admin";
+import { getImpactAdmin, markImpactProject, setImpactPublic } from "./admin";
 import { IMPACT_CONTROL_KEY } from "./config";
 import { memberViewRoute, memberViewTarget, parseMemberView } from "@/lib/club/member-view";
 
@@ -60,5 +61,35 @@ describe("/network/impact inside the dashboard", () => {
     }
     // A report's old-style address is a redirect, the same for everybody.
     expect(memberViewRoute("/network/impact/alpine")).toBeNull();
+  });
+});
+
+describe("every project", () => {
+  it("is found by name, address and owner, taken down, put back and marked, each written down", async () => {
+    state.admin = { email: "admin@mail.test" };
+    await test.db.insert(user).values({ id: "u_find", name: "Mara", email: "mara@bakery.example", emailVerified: true });
+    await test.db.insert(organization).values({ id: "org_find", name: "Mara's workspace", slug: "org_find", createdAt: new Date() });
+    await test.db.insert(member).values({ id: "m_find", organizationId: "org_find", userId: "u_find", role: "owner", createdAt: new Date() });
+    const [made, other] = await test.db
+      .insert(impactProjects)
+      .values([
+        { organizationId: "org_find", name: "Bread 100% week", preparedBy: "Mara", slug: "bread-week", reportReference: "RGI-A", visibility: "public" as const },
+        { organizationId: "org_find", name: "Cake", preparedBy: "Mara", slug: "cake", reportReference: "RGI-B" },
+      ])
+      .returning();
+    const names = async (query: string) => (await getImpactAdmin({ query })).projects.map((item) => item.name).sort();
+    expect(await names("mara@bakery")).toEqual(["Bread 100% week", "Cake"]);
+    expect(await names("100%")).toEqual(["Bread 100% week"]);
+    expect(await names("bread-w")).toEqual(["Bread 100% week"]);
+    expect(await names("nobody")).toEqual([]);
+    expect((await getImpactAdmin({ query: "cake" })).projects[0]).toMatchObject({ id: other.id, owner: "mara@bakery.example", workspace: "Mara's workspace", entered: 0 });
+
+    for (const [mark, on] of [["removed", true], ["removed", false], ["featured", true], ["sample", true]] as const) expect(await markImpactProject(made.id, mark, on)).toEqual({ ok: true, data: { on } });
+    expect((await getImpactAdmin({ query: "bread" })).projects[0]).toMatchObject({ removedAt: null, featured: true, isSample: true });
+    expect((await markImpactProject("00000000-0000-0000-0000-000000000000", "removed", true)).ok).toBe(false);
+    const log = await test.db.select({ action: adminAuditLog.action }).from(adminAuditLog).where(eq(adminAuditLog.targetId, made.id));
+    expect(log.map((entry) => entry.action).sort()).toEqual(["impact.project_featured", "impact.project_removed", "impact.project_restored", "impact.project_sample"]);
+    state.admin = null;
+    await expect(markImpactProject(made.id, "removed", true)).rejects.toThrow();
   });
 });

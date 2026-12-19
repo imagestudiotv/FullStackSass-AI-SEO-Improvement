@@ -64,6 +64,24 @@ export type ImpactSource = (typeof IMPACT_SOURCES)[number];
 export const IMPACT_APPROVALS = ["pending", "approved", "hidden"] as const;
 export type ImpactApproval = (typeof IMPACT_APPROVALS)[number];
 
+/** A publisher brief: a story idea, an agreed placement, or an article that should name its source. */
+export const IMPACT_BRIEF_KINDS = ["pitch", "placement", "follow_up"] as const;
+export type ImpactBriefKind = (typeof IMPACT_BRIEF_KINDS)[number];
+
+export const IMPACT_BRIEF_STAGES = ["draft", "ready", "recorded"] as const;
+export type ImpactBriefStage = (typeof IMPACT_BRIEF_STAGES)[number];
+
+/** The longest texts a project keeps (characters). */
+export const TEXT_MAX = { name: 160, subtitle: 200, preparedBy: 160, publisher: 120, handle: 120, title: 220, url: 2000, summary: 1000, note: 1500, audience: 200, body: 5000 } as const;
+
+/** The highest number a field takes. */
+export const COUNT_MAX = 999_999_999_999;
+
+/** Links in one paste, publications entered by hand in one project, and briefs in one project. */
+export const LINKS_PER_PASTE = 50;
+export const PUBLICATIONS_MAX = 1000;
+export const BRIEFS_MAX = 100;
+
 export const IMPACT_VISIBILITIES = ["private", "public"] as const;
 export type ImpactVisibility = (typeof IMPACT_VISIBILITIES)[number];
 
