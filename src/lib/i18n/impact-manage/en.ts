@@ -337,7 +337,6 @@ export const en = {
     noSources: "No articles to choose from yet.",
     checked: "I opened the article and the link is missing.",
     saveBrief: "Save brief",
-    removeBrief: "Remove brief",
     removeBriefSure: "Remove this brief?",
     recordTitle: "Record the published URL",
     recordNote: "You report this yourself. A placement is not an independent mention.",

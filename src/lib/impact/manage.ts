@@ -26,7 +26,7 @@ import {
   type ImpactRelationship,
 } from "./config";
 import { channelOf, coverOf, EVIDENCE_PATH, hasSecret, isImpactSlug, keptLink, networkPostIdOf, publicUrl, titleFromUrl, urlKey, youtubeId } from "./links";
-import { publicRowsOf, type ManageCard, type ManageError, type ManageProject, type ManageRow } from "./manage-types";
+import { isCounted, publicRowsOf, type ManageCard, type ManageError, type ManageListCard, type ManageProject, type ManageRow } from "./manage-types";
 import { projectNetworkPosts, type NetworkPost } from "./network-posts";
 import { projectRows, trendFor } from "./report";
 
@@ -193,14 +193,30 @@ const cardOf = (project: Project): ManageCard => ({
 });
 
 /** A workspace's projects for its list and the project picker, the featured ones first, then the newest. */
-export async function listManageProjects(organizationId: string, executor: Executor = db): Promise<ManageCard[]> {
-  const rows = await executor
+export const listManageProjects = async (organizationId: string, executor: Executor = db): Promise<ManageCard[]> => (await projectsOf(organizationId, executor)).map(cardOf);
+
+/** Projects whose publications are counted for the list. */
+const COUNTED_PROJECTS = 24;
+
+/** The same list with what each project holds and what waits in it. */
+export async function listManageCards(organizationId: string, executor: Executor = db, now: Date = new Date()): Promise<ManageListCard[]> {
+  const projects = await projectsOf(organizationId, executor);
+  return Promise.all(
+    projects.map(async (project, index) => {
+      if (index >= COUNTED_PROJECTS) return { ...cardOf(project), publications: null, waiting: null };
+      const rows = await projectRows(project, executor, now);
+      return { ...cardOf(project), publications: rows.filter(isCounted).length, waiting: rows.filter((row) => row.approval === "pending").length };
+    }),
+  );
+}
+
+function projectsOf(organizationId: string, executor: Executor): Promise<Project[]> {
+  return executor
     .select()
     .from(impactProjects)
     .where(eq(impactProjects.organizationId, organizationId))
     .orderBy(desc(impactProjects.featured), desc(impactProjects.createdAt), desc(impactProjects.id))
     .limit(200);
-  return rows.map(cardOf);
 }
 
 /* ------------------------------------------------------------------ */

@@ -56,10 +56,10 @@ export async function getImpactAdmin(filter: { query?: string; page?: number } =
         .offset((page - 1) * PAGE_SIZE),
     ]);
     const total = Number(count?.n ?? 0);
-    return { switch: switchState, projects, total, page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), ready: true };
+    return { switch: switchState, projects, total, page, pageSize: PAGE_SIZE, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), ready: true };
   } catch (error) {
     if (!isMissingImpactSchema(error)) throw error;
-    return { switch: switchState, projects: [], total: 0, page: 1, pages: 1, ready: false };
+    return { switch: switchState, projects: [], total: 0, page: 1, pageSize: PAGE_SIZE, pages: 1, ready: false };
   }
 }
 

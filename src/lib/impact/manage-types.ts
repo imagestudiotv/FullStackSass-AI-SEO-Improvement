@@ -22,6 +22,8 @@ export type ManageRow = ReportRow & {
   shareEvidence: boolean;
   /** impact_publications.id of the post it reposts. */
   originalId: string | null;
+  /** An article the owner put first, also in the press handout. */
+  featured: boolean;
   destinationUrl: string | null;
   trackedOn: string | null;
   language: string | null;
@@ -110,6 +112,9 @@ export type ManageCard = {
   /** An administrator took it down. */
   removed: boolean;
 };
+
+/** A project in the list. The counts are null for projects far down a long list. */
+export type ManageListCard = ManageCard & { publications: number | null; waiting: number | null };
 
 export type ManageBrief = { id: string; kind: ImpactBriefKind; title: string; audience: string; targetUrl: string; body: string; sources: string[]; stage: ImpactBriefStage; liveUrl: string | null };
 
