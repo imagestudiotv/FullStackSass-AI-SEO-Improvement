@@ -1,0 +1,480 @@
+/*
+ * "Written in your voice. Built for search." (client's design
+ * RepGet-Article-Showcase-v3.html, 2026-12-19), ported as drawn: its later
+ * rules folded into the first, its embedded Geist font is the site's own
+ * (root-document.tsx). Two columns from 851px; below it one column, the brand
+ * profile last. The design has no dark version: it gets the neighbouring
+ * sections' dark surfaces (the site's `.dark` on <html>).
+ */
+
+.section {
+  --ex-accent: #f56831;
+  --ex-bg: #f5f6f8;
+  --ex-card: #fff;
+  --ex-line: #e4e5e9;
+  --ex-ink: #1d221e;
+  --ex-kicker: #bc471a;
+  --ex-lead: #68717a;
+  --ex-text: #555c68;
+  --ex-label: #686e7a;
+  --ex-meta: #686f7b;
+  --ex-check: #444957;
+  --ex-green: #12805e;
+  --ex-tick: #078661;
+  --ex-type: #a93b0f;
+  --ex-type-bg: #fff0e7;
+  --ex-hover: #f7f7f8;
+  --ex-on: #fff6f0;
+  --ex-pill: #f4f5f7;
+  --ex-button: #191a1e;
+  --ex-button-ink: #fff;
+  background: var(--ex-bg);
+  color: var(--ex-ink);
+  font: 15px/1.5 var(--font-geist-sans), Arial, sans-serif;
+  padding: clamp(34px, 5vw, 80px) 5%;
+  text-align: left;
+}
+:global(.dark) .section {
+  --ex-accent: #ff814d;
+  --ex-bg: #171a1f;
+  --ex-card: #1e2226;
+  --ex-line: #33393d;
+  --ex-ink: #f4f4f3;
+  --ex-kicker: #ffae84;
+  --ex-lead: #a8afb4;
+  --ex-text: #b4babf;
+  --ex-label: #a8afb4;
+  --ex-meta: #a8afb4;
+  --ex-check: #c9ced2;
+  --ex-green: #5fd0a6;
+  --ex-tick: #5fd0a6;
+  --ex-type: #ffae84;
+  --ex-type-bg: #3a2a22;
+  --ex-hover: #262b30;
+  --ex-on: #30231f;
+  --ex-pill: #2a3035;
+  --ex-button: #f3f0ea;
+  --ex-button-ink: #191a1e;
+}
+.section *,
+.section *::before {
+  box-sizing: border-box;
+}
+.wrap {
+  max-width: 1080px;
+  margin: auto;
+}
+.section :is(h2, h3, h4, h5, p) {
+  margin: 0;
+  color: inherit;
+  font-family: inherit;
+}
+.section small {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: normal;
+  letter-spacing: 1.55px;
+  text-transform: uppercase;
+  color: var(--ex-label);
+}
+.section small::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ex-accent);
+}
+.section p {
+  color: var(--ex-text);
+  font-size: 15px;
+  line-height: 1.58;
+}
+
+/* The heading. */
+.section .head {
+  text-align: center;
+}
+.section .head small {
+  justify-content: center;
+  letter-spacing: 1.35px;
+  font-weight: 750;
+  color: var(--ex-kicker);
+}
+.section .head small::before {
+  box-shadow: 0 0 0 4px #f568311c;
+}
+.section h2 {
+  font-size: clamp(30px, 5.1vw, 64px);
+  font-weight: 770;
+  line-height: 1.07;
+  letter-spacing: -0.06em;
+  margin: 19px 0 21px;
+}
+.section h2 em {
+  display: block;
+  color: var(--ex-accent);
+  font-style: normal;
+}
+.section .head p {
+  max-width: 530px;
+  margin: auto;
+  font-size: 17px;
+  line-height: 1.6;
+  color: var(--ex-lead);
+  text-wrap: balance;
+}
+
+/* Four cards: the publishers and the article above, the brand and the keyword below. */
+.layout {
+  display: grid;
+  grid-template-columns: 32% 1fr;
+  gap: 18px;
+  margin-top: 42px;
+}
+.panel {
+  display: contents;
+}
+.panel[hidden] {
+  display: none;
+}
+.card {
+  min-width: 0;
+  padding: 26px;
+  background: var(--ex-card);
+  border: 1px solid var(--ex-line);
+  border-radius: 20px;
+  box-shadow: 0 3px 8px #15243604;
+}
+
+.tabs {
+  display: grid;
+  gap: 5px;
+  grid-auto-rows: 1fr;
+}
+.tabs button {
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: var(--ex-card);
+  border: 1.5px solid transparent;
+  border-radius: 13px;
+  padding: 16px;
+  cursor: pointer;
+  transition: background 0.18s;
+}
+.tabs button:hover {
+  background: var(--ex-hover);
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--ex-on);
+  border-color: var(--ex-accent);
+}
+.tabs button:focus-visible,
+.section a:focus-visible {
+  outline: 2px solid var(--ex-accent);
+  outline-offset: 3px;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 16px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.brand b {
+  margin-left: auto;
+  color: var(--ex-accent);
+  font-size: 19px;
+  visibility: hidden;
+}
+.tabs [aria-pressed="true"] b {
+  visibility: visible;
+}
+.mini {
+  display: block;
+  margin-top: 13px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: -0.018em;
+}
+
+.logo {
+  display: block;
+  flex: none;
+  width: 38px;
+  height: 38px;
+}
+.logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.logo.tall {
+  width: 33px;
+  height: 46px;
+  margin-block: -4px;
+}
+.logo.rounded img {
+  border-radius: 8px;
+}
+/* Image Studio's mark is black on nothing: a light tile behind it at night. */
+:global(.dark) .logo.plain {
+  padding: 3px;
+  background: #f4f2ee;
+  border-radius: 8px;
+}
+
+/* The article. */
+article.card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+.meta,
+.section footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 13px;
+  color: var(--ex-meta);
+}
+.meta strong {
+  font-weight: 550;
+  color: var(--ex-type);
+  background: var(--ex-type-bg);
+  border-radius: 30px;
+  padding: 5px 11px;
+}
+.meta span {
+  margin-left: auto;
+  font-weight: 500;
+  color: var(--ex-green);
+}
+.meta i {
+  font-style: normal;
+}
+.section h3 {
+  font-size: clamp(25px, 2.4vw, 34px);
+  font-weight: 640;
+  line-height: 1.12;
+  letter-spacing: -0.046em;
+}
+.section .picture {
+  width: 100%;
+  height: clamp(205px, 19vw, 268px);
+  object-fit: cover;
+  object-position: 50% 40%;
+  border-radius: 12px;
+}
+.section footer {
+  justify-content: space-between;
+  padding-top: 16px;
+  border-top: 1px solid var(--ex-line);
+}
+.section a {
+  padding: 10px 18px;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--ex-button-ink);
+  background: var(--ex-button);
+  border-radius: 30px;
+  text-decoration: none;
+}
+.section a:hover {
+  color: #fff;
+  background: #c7410d;
+}
+.section a span[aria-hidden] {
+  margin-left: 10.5px;
+}
+
+/* The brand and the keyword. */
+aside.card {
+  font-size: 14px;
+}
+.section h4 {
+  margin: 10px 0 16px;
+  font-size: 21px;
+  font-weight: 620;
+  line-height: 1.23;
+  letter-spacing: -0.035em;
+}
+.section h4.site {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: clamp(16px, 1.55vw, 20px);
+  overflow-wrap: anywhere;
+}
+.label {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  color: var(--ex-label);
+}
+.colors,
+.pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.colors span {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px #1112;
+}
+:global(.dark) .colors span {
+  box-shadow: inset 0 0 0 1px #fff3;
+}
+.pills span {
+  padding: 4px 9px;
+  font-size: 12px;
+  background: var(--ex-pill);
+  border-radius: 9px;
+}
+.reason {
+  display: flex;
+  flex-direction: column;
+}
+.section .reason h4 {
+  margin-bottom: 18px;
+  font-size: clamp(21px, 2.1vw, 28px);
+  letter-spacing: -0.04em;
+}
+.section h5 {
+  margin: 0 0 5px;
+  font-size: 16px;
+  font-weight: 650;
+  line-height: normal;
+  letter-spacing: -0.02em;
+}
+.intent {
+  margin: 16px 0;
+  padding-left: 13px;
+  border-left: 3px solid #ffb799;
+  font-weight: 550;
+}
+.intent span {
+  font-size: 12px;
+  font-weight: 450;
+  color: var(--ex-label);
+}
+.checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 18px;
+  margin-bottom: 20px;
+  font-size: 13px;
+  color: var(--ex-check);
+}
+.checks span::before {
+  content: "✓";
+  margin-right: 6px;
+  font-weight: bold;
+  color: var(--ex-tick);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr 1fr;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--ex-line);
+  font-size: 13px;
+  color: var(--ex-label);
+}
+.metrics b {
+  display: block;
+  font-size: 17px;
+  font-weight: 650;
+  color: var(--ex-ink);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (min-width: 851px) and (max-width: 1070px) {
+  .section h4.site {
+    gap: 5px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 850px) {
+  .layout {
+    grid-template-columns: 1fr;
+    gap: 12px;
+    margin-top: 26px;
+  }
+  .tabs {
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+    grid-auto-rows: auto;
+  }
+  .tabs button {
+    padding: 10px 1px;
+    border-radius: 10px;
+  }
+  .brand {
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    font-size: 13px;
+    text-align: center;
+  }
+  .mini,
+  .brand b {
+    display: none;
+  }
+  .panel .card {
+    padding: 18px;
+  }
+  aside.card {
+    order: 4;
+  }
+  .section .picture {
+    height: auto;
+    aspect-ratio: 1.7;
+  }
+  .meta,
+  .section footer {
+    flex-wrap: wrap;
+    gap: 5px;
+    font-size: 12px;
+  }
+  .section a {
+    padding: 10px 13px;
+    font-size: 13px;
+  }
+  .section .head p {
+    font-size: 15px;
+  }
+  .metrics {
+    font-size: 12px;
+  }
+}
+@media (max-width: 525px) {
+  .meta span {
+    display: none;
+  }
+}
+@media (max-width: 450px) {
+  .brand {
+    font-size: 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tabs button {
+    transition: none;
+  }
+}
