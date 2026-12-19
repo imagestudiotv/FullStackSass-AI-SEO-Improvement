@@ -51,6 +51,7 @@
 }
 .rgi .wrap {
   max-width: 1180px;
+  display: flow-root;
   margin: 0 auto;
   padding: 0 30px;
 }
@@ -353,7 +354,9 @@
 .rgi .big .cell {
   display: block;
   text-align: left;
+  font-size: 16px;
   font-weight: 400;
+  line-height: 1.5;
   padding: 17px 20px;
   border-radius: 16px;
 }
@@ -472,7 +475,8 @@
   margin: auto 0;
 }
 .rgi .trend svg {
-  display: block;
+  display: inline;
+  vertical-align: baseline;
   width: 100%;
   height: auto;
 }
@@ -586,6 +590,7 @@
 .rgi .ring {
   display: grid;
   place-items: center;
+  box-shadow: none;
   width: 88px;
   height: 88px;
   flex: none;

@@ -31,7 +31,7 @@ Round 1 (this document) is the base: the data, the RepGet Network numbers, the d
 - **`impact_snapshots`**: the totals of one project on one UTC day.
 - **`impact_post_shares`**: one share of one Network post.
 
-Every table has row level security on and no policy, like its neighbours: only the server reads it. Every change goes through `managedProject`, which finds a project only for a member who may manage its workspace. A public page gets `ReportRow`s: no account, no workspace, evidence only where the owner shares it.
+Every table has row level security on and no policy, like its neighbours: only the server reads it. Every change goes through `managedProject`, which finds a project only for a member of its workspace (every role; round 2 decides whether some may only look). A public page gets `ReportRow`s: no account, no workspace, evidence only where the owner shares it.
 
 ## Relationships
 
