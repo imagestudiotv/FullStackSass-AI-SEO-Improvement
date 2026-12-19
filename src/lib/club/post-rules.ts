@@ -284,6 +284,17 @@ export function postTopics(text: string): string[] {
   return out;
 }
 
+/**
+ * The topic chips under a post's text: the hashtags behind "See more", and only while they are hidden. A hashtag
+ * the text shows is a link in it already and is never repeated below (15 and 19 Dec 2026). `cut`: where the text
+ * shown ends (previewCut), null when it shows whole.
+ */
+export function hiddenTopics(text: string, cut: number | null): string[] {
+  if (cut === null) return [];
+  const shown = new Set(postTopics(text.slice(0, cut)).map((topic) => topic.toLocaleLowerCase()));
+  return postTopics(text).filter((topic) => !shown.has(topic.toLocaleLowerCase()));
+}
+
 function prefix(locale: Locale): string {
   return locale === DEFAULT_LOCALE ? "" : `/${locale}`;
 }

@@ -370,7 +370,7 @@ describe("reward grants", () => {
     // Pro's benefits, not the Business mark (Daniel, 16 Dec 2026): not on its card, not in the businesses carousel.
     expect(state.business).toBe(false);
     const label = async () => (await test.db.select({ pro: cardColumns.pro }).from(clubProfiles).where(eq(clubProfiles.id, a.profileId)))[0].pro;
-    const carousel = async () => (await businessesYouMightLike({ ownIds: [], actingId: null }, { limit: 500 })).map((row) => row.id);
+    const carousel = async () => (await businessesYouMightLike({ actingId: null }, { limit: 500 })).map((row) => row.id);
     expect(await label()).toBe(false);
     expect(await carousel()).not.toContain(a.profileId);
     // The same profile paying for Pro is a Business.

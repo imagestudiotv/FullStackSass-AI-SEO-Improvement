@@ -81,13 +81,13 @@ describe("videos", () => {
 });
 
 describe("a coloured card", () => {
-  it("makes its web addresses links and leaves its hashtags to the chips below", () => {
+  it("makes its web addresses and hashtags links, and repeats no hashtag below the card", () => {
     const out = card({ background: "bg3", body: "New: https://brightframe.example/film #Launch" });
     const copy = /<div class="bg-copy">(.*?)<\/div>/.exec(out)?.[1] ?? "";
     expect(copy).toMatch(/<a class="post-link" href="https:\/\/brightframe\.example\/film" target="_blank" rel="nofollow ugc noopener noreferrer">[^<]*brightframe\.example\/film<\/a>/);
-    expect(copy).toContain(" #Launch");
-    expect(copy.match(/<a /g)).toHaveLength(1);
-    expect(out).toContain('href="/network/trending?topic=Launch"');
+    expect(copy).toContain('<a href="/network/trending?topic=Launch" class="post-hashtag">#Launch</a>');
+    expect(copy.match(/<a /g)).toHaveLength(2);
+    expect(out.match(/topic=Launch"/g)).toHaveLength(1);
   });
 });
 

@@ -104,7 +104,7 @@ Every table is created through `lib/db/table.ts` `pgTable`, so RLS is enabled wi
 | `hide-token.ts` | signed one-click "hide my profile" token (HMAC, purpose-prefixed, per workspace) |
 | `actions.ts` | `"use server"` actions the pages call (upvote, follow, post, report, message, edit, hide/show, hide-by-token) |
 | `business-connections.ts`, `connection-rules.ts`, `connection-actions.ts` | business connections: ask, accept, decline, end (16 Dec 2026, migration 0125) |
-| `meet.ts`, `meet-rules.ts`, `meet-actions.ts` | Meet Businesses: visible, listed businesses in an order that stays the same for a UTC day, 20 at a time, never the member's own |
+| `meet.ts`, `meet-rules.ts`, `meet-actions.ts` | Meet Businesses: visible, listed businesses in an order that stays the same for a UTC day, 20 at a time, never the one the member acts as |
 | `passport.ts` | `passportSvg`: the business passport a profile downloads (pure) |
 | `rankings.ts`, `weekly-picks.ts` | reputation earned this month or in all by Network businesses, the website listings after them, the side boxes; Business of the week, chosen in Admin |
 | `network-screens.ts`, `screen-index.ts` | which of the redesign's screens are finished (menu, side boxes, sitemap), and when one may be indexed |

@@ -69,7 +69,7 @@ function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, 
 async function LoadedShellRight(props: RightProps) {
   const [rail, boxes] = await Promise.all([
     props.viewer.signedIn ? safeMemberRail(props.viewer) : Promise.resolve(null),
-    props.mode === "plain" ? Promise.resolve(NO_SIDE_BOXES) : loadSideBoxes(props.viewer.profiles.map((profile) => profile.id)),
+    props.mode === "plain" ? Promise.resolve(NO_SIDE_BOXES) : loadSideBoxes(props.viewer.acting ? [props.viewer.acting.id] : []),
   ]);
   return <ShellRight {...props} rail={rail} boxes={boxes} />;
 }

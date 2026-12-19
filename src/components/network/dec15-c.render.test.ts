@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 import { countryLabel, WORLDWIDE } from "@/lib/club/countries";
-import { absoluteShareUrl, shareChannelUrl, shareEmbedCode } from "@/lib/club/post-rules";
+import { absoluteShareUrl, hiddenTopics, previewCut, shareChannelUrl, shareEmbedCode } from "@/lib/club/post-rules";
 import { LOCALES } from "@/lib/i18n/config";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC15_NETWORK_COPY } from "@/lib/i18n/dec15-c";
@@ -35,7 +35,6 @@ vi.mock("./photo-compress", () => ({ compressPhoto: vi.fn(), uploadPostPhoto: vi
 
 import { tooManyPhotos, usePhotoDraft, type PhotoProblem } from "./compose-photos";
 import { Composer } from "./composer";
-import { chipTopics } from "./post-card";
 import { ProfileForm, type ProfileFormCopy } from "./profile-form";
 import { backToTopShown } from "./shell-widgets";
 
@@ -189,14 +188,14 @@ describe("Nit b: the owner's empty Recent activity", () => {
 describe("Nit d: hashtags are not shown twice", () => {
   const tags = "#RepGet #BusinessGrowth #SEO";
   it("no chips when the whole text (with its linked hashtags) shows", () => {
-    expect(chipTopics(`Growing with RepGet.\n\n${tags}`, { background: false, full: false })).toEqual([]);
-    expect(chipTopics(`${"word ".repeat(80)}\n${tags}`, { background: false, full: true })).toEqual([]);
+    const short = `Growing with RepGet.\n\n${tags}`;
+    expect(hiddenTopics(short, previewCut(short))).toEqual([]);
+    expect(hiddenTopics(`${"word ".repeat(80)}\n${tags}`, null)).toEqual([]);
   });
 
-  it("chips for the hashtags hidden behind See more, and all of them under a background card", () => {
-    const long = `#Intro ${"word ".repeat(80)}\n${tags}`;
-    expect(chipTopics(long, { background: false, full: false })).toEqual(["RepGet", "BusinessGrowth", "SEO"]);
-    expect(chipTopics(`Hello ${tags}`, { background: true, full: false })).toEqual(["RepGet", "BusinessGrowth", "SEO"]);
+  it("chips for the hashtags hidden behind See more, whatever their capitals", () => {
+    const long = `#Intro and #seo ${"word ".repeat(80)}\n${tags} #intro`;
+    expect(hiddenTopics(long, previewCut(long))).toEqual(["RepGet", "BusinessGrowth"]);
   });
 });
 

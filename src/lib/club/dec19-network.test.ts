@@ -21,13 +21,18 @@ vi.mock("@/lib/db", () => ({
   isDatabaseConfigured: () => true,
 }));
 
+import { businessesYouMightLike } from "./businesses";
 import { profileStats } from "./engage-data";
 import { onPostUpvoteToggled } from "./engage-hooks";
 import { createPost, deletePost, listFeed, togglePostUpvote } from "./feed";
-import { ensureClubProfileForWebsite } from "./profiles";
+import { businessesToMeet } from "./meet";
+import { listConnections } from "./profile-data";
+import { ensureClubProfileForWebsite, listDirectory } from "./profiles";
+import { loadSideBoxes } from "./rankings";
 import { teamFollowRound, teamPostUpvoteRound } from "./team-gestures";
 import { topDiscussions } from "./trending";
 import { toggleFollow } from "./upvotes";
+import { viewerMarks, type ClubViewer } from "./viewer";
 import { TEAM_FOLLOW, TEAM_POST_UPVOTE } from "./config";
 
 const HOUR = 60 * 60 * 1000;
@@ -163,6 +168,29 @@ describe("the team follows every new profile", () => {
     expect(await teamFollowRound(NOW)).toEqual(old.slice(0, TEAM_FOLLOW.catchUpPerRun));
     expect(await teamFollowRound(after(HOUR))).toEqual(old.slice(TEAM_FOLLOW.catchUpPerRun));
     expect(await teamFollowRound(after(2 * HOUR))).toEqual([]);
+  });
+});
+
+describe("a member's other profiles can be followed", () => {
+  it("as each of them, the two others are listed with Follow, on every list that has the button", async () => {
+    const { userId, ids } = await team();
+    const profiles = ids.map((id) => ({ id, handle: id.slice(0, 8), businessName: "B", logoUrl: null, visibility: "visible" as const, websiteId: null, organizationId: null }));
+    for (const acting of profiles) {
+      const viewer: ClubViewer = { signedIn: true, userId, profiles, acting, unread: 0 };
+      const others = ids.filter((id) => id !== acting.id).sort();
+      const sorted = (rows: { id: string }[]) => rows.map((row) => row.id).sort();
+      // "Businesses you might like", Meet Businesses and "Discover businesses" leave out only the one acted as.
+      expect(sorted(await businessesYouMightLike({ actingId: acting.id }))).toEqual(others);
+      expect(sorted((await businessesToMeet(viewer, { locale: "en", type: "all" })).businesses)).toEqual(others);
+      expect(sorted((await loadSideBoxes([acting.id])).discover)).toEqual(others);
+      // Explore, the profile page and the posts ask viewerMarks which card is "Your profile".
+      expect([...(await viewerMarks(viewer, { profileIds: sorted((await listDirectory({ limit: 10 })).entries) })).own]).toEqual([acting.id]);
+      for (const id of others) expect(await toggleFollow(userId, acting.id, id)).toMatchObject({ ok: true, on: true });
+      expect(await toggleFollow(userId, acting.id, acting.id)).toEqual({ ok: false, error: "own" });
+      expect([...(await viewerMarks(viewer, { profileIds: ids })).following].sort()).toEqual(others);
+      const list = await listConnections(acting.id, "following", { actingId: acting.id, profileIds: [acting.id] });
+      expect(list.map((row) => [row.own, row.following])).toEqual([[false, true], [false, true]]);
+    }
   });
 });
 
