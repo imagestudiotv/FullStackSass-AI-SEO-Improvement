@@ -74,7 +74,7 @@ export function ComposeForm({
   /** The cover chosen for the video; null: the automatic one. */
   cover: Cover | null;
   onCoverMoment: (picture: Blob) => void;
-  onCoverPicture: (file: File) => void;
+  onCoverPicture: (file: File, shape: number | null) => void;
   onCoverReset: () => void;
 }) {
   const copy = DEC17_FEED_COPY[locale].fields;

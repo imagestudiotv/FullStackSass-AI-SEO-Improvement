@@ -50,6 +50,19 @@ export function fitWithin(width: number, height: number, edge: number): { width:
 }
 
 /**
+ * A picture inside a frame of another shape (width / height), nothing cut off: the frame's size and where the picture
+ * goes. A video's own cover (19 Dec 2026) gets the video's shape, so the player does not change size when it starts.
+ */
+export function frameAround(width: number, height: number, shape: number, edge: number): { width: number; height: number; x: number; y: number; w: number; h: number } {
+  const full = { width: Math.max(width, height * shape), height: Math.max(height, width / shape) };
+  const frame = fitWithin(Math.round(full.width), Math.round(full.height), edge);
+  const scale = frame.width / full.width;
+  const w = Math.min(frame.width, Math.round(width * scale));
+  const h = Math.min(frame.height, Math.round(height * scale));
+  return { ...frame, x: Math.round((frame.width - w) / 2), y: Math.round((frame.height - h) / 2), w, h };
+}
+
+/**
  * The photos of a post, cleaned: addresses kept as given (the caller checks
  * they are ours), at most `max` (NETWORK_POST_MAX_IMAGES), sizes positive
  * whole numbers or null, alt text one line of up to 300 characters.

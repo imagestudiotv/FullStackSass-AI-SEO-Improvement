@@ -293,13 +293,13 @@ export function ComposeModal({
     if (before) URL.revokeObjectURL(before);
   };
 
-  const addCover = async (file: File) => {
+  const addCover = async (file: File, shape: number | null) => {
     if (mediaProblem("photo", file)) {
       toast.error(photoCopy.invalid);
       return;
     }
     const ticket = upload.current;
-    const prepared = await compressPhoto(file);
+    const prepared = await compressPhoto(file, shape);
     if (upload.current !== ticket) return;
     if (prepared) chooseCover("picture", prepared.blob);
     else toast.error(photoCopy.unreadable);
@@ -533,7 +533,7 @@ export function ComposeModal({
                 onRemoveVideo={dropVideo}
                 cover={cover}
                 onCoverMoment={(picture) => chooseCover("moment", picture)}
-                onCoverPicture={(file) => void addCover(file)}
+                onCoverPicture={(file, shape) => void addCover(file, shape)}
                 onCoverReset={dropCover}
               />
               <div className="n17-compose-jump">

@@ -43,7 +43,8 @@ export function VideoCover({
   src: string;
   cover: Cover | null;
   onMoment: (picture: Blob) => void;
-  onPicture: (file: File) => void;
+  /** `shape`: the video's width / height; null while it is not known. */
+  onPicture: (file: File, shape: number | null) => void;
   onReset: () => void;
 }) {
   const copy = DEC19_NETWORK_COPY[locale].cover;
@@ -165,7 +166,8 @@ export function VideoCover({
           if (!chosen) return;
           window.clearTimeout(rest.current);
           setSliding(false);
-          onPicture(chosen);
+          const element = video.current;
+          onPicture(chosen, element?.videoWidth && element.videoHeight ? element.videoWidth / element.videoHeight : null);
         }}
       />
       <p className="n17-hint" id={`${id}-cover-hint`}>

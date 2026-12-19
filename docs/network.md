@@ -578,6 +578,7 @@ the cards include them. Reputation, streaks, achievements, the order of "Recomme
 - **A video's cover** (`video-cover.tsx`, `club_posts.video_cover_url`): the slider takes a moment of the video, or
   the author uploads a picture; also when editing the post. It stays in the browser until Publish or Save and
   is then sent like a photo (`/api/network/post-image`, "use" = "cover": checked and re-encoded, no thumbnail).
+  A picture of another shape is put whole on a dark frame of the video's shape, so the player keeps its size.
   Without a choice the automatic still is shown.
 
 **Phones**: the fixed bottom bar's room is under the site's footer (`shell.css`), not between the page and the
