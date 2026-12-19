@@ -18,12 +18,25 @@
  * products and writes the ids back. Checkout refuses any plan without one, so
  * a half-configured plan cannot take money.
  *
- * Writes to the database in DIRECT_URL; the host is printed first.
+ * Writes to the database in DIRECT_URL; the host is printed first. It always
+ * prints what each row holds now and what it gets, and with --dry-run it stops
+ * there:
+ *
+ *   npm run db:seed -- --dry-run
+ *   npm run db:seed
  */
 import nextEnv from "@next/env";
 import postgres from "postgres";
 
 import { CATALOG_VERSION, CURRENCY, catalogRows } from "./plan-catalog.mjs";
+
+// A misspelt flag must not turn a dry run into a real one.
+const unknown = process.argv.slice(2).filter((arg) => arg !== "--dry-run");
+if (unknown.length > 0) {
+  console.error(`Unknown argument(s): ${unknown.join(" ")}. Nothing was changed.`);
+  process.exit(2);
+}
+const DRY = process.argv.includes("--dry-run");
 
 nextEnv.loadEnvConfig(process.cwd());
 const sql = postgres(process.env.DIRECT_URL, { connect_timeout: 30 });
@@ -31,7 +44,25 @@ const sql = postgres(process.env.DIRECT_URL, { connect_timeout: 30 });
 const target = new URL(process.env.DIRECT_URL);
 console.log(`Database: ${target.hostname}${target.port ? `:${target.port}` : ""}${target.pathname}\n`);
 
+/** The columns this script writes, as the database names them, for a catalog row. */
+const columnsOf = (p) => ({
+  name: p.name,
+  currency: CURRENCY,
+  price_cents: p.priceCents,
+  article_limit: p.articleLimit,
+  social_post_limit: p.socialPostLimit,
+  keyword_limit: p.keywordLimit,
+  site_limit: p.siteLimit,
+  monthly_credits: p.monthlyCredits,
+  sort_order: p.sortOrder,
+});
+
 for (const p of catalogRows()) {
+  const want = columnsOf(p);
+  const [now] = await sql`select * from plans where tier = ${p.tier} and interval = ${p.interval} and catalog_version = ${CATALOG_VERSION}`;
+  const changes = now ? Object.keys(want).filter((key) => now[key] !== want[key]).map((key) => `${key} ${now[key]} -> ${want[key]}`) : null;
+  console.log(`${p.tier}/${p.interval}: ${changes === null ? "NEW ROW, inactive" : changes.length === 0 ? "no change" : changes.join(", ")}`);
+  if (DRY || changes?.length === 0) continue;
   await sql`
     insert into plans
       (name, tier, interval, currency, price_cents, article_limit,
@@ -54,6 +85,12 @@ for (const p of catalogRows()) {
       updated_at = now()
   `;
   console.log(`upserted ${p.tier}/${p.interval} (catalog ${CATALOG_VERSION})`);
+}
+
+if (DRY) {
+  console.log("\nDry run: nothing was changed. Run it without --dry-run to write the rows above.");
+  await sql.end();
+  process.exit(0);
 }
 
 const all = await sql`

@@ -13,12 +13,15 @@ const readyRows = () =>
     price_cents: row.priceCents,
     article_limit: row.articleLimit,
     social_post_limit: row.socialPostLimit,
+    keyword_limit: row.keywordLimit,
+    monthly_credits: row.monthlyCredits,
     stripe_price_id: `price_${row.tier}_${row.interval}`,
   }));
 
 describe("the plan catalog", () => {
-  it("is the client's line-up (design of 2026-11-04, allowances of 2026-11-21)", () => {
+  it("is the client's line-up (designs of 2026-11-04 and, with Starter, 2026-12-19; allowances of 2026-11-21)", () => {
     expect(TIERS.map((t) => [t.name, t.monthlyCents, t.articleLimit, t.socialPostLimit, t.keywordLimit])).toEqual([
+      ["Starter", 8200, 8, 30, 100],
       ["Launch", 9900, 30, 60, 300],
       ["Grow", 14900, 30, 90, 300],
       ["Scale", 34900, 60, 180, 1200],
@@ -60,6 +63,7 @@ describe("Grow + Visibility (client, 2026-11-11)", () => {
     expect(planHasVisibilityPerks("grow")).toBe(false);
     expect(planHasVisibilityPerks("scale")).toBe(true);
     expect(planHasVisibilityPerks("launch")).toBe(false);
+    // Starter, on sale since 2026-12-19: the design's table says no to all three.
     expect(planHasVisibilityPerks("starter")).toBe(false);
     expect(planHasVisibilityPerks(null)).toBe(false);
   });
@@ -83,12 +87,47 @@ describe("Grow + Visibility (client, 2026-11-11)", () => {
     expect(bundle[0].monthlyCredits).toBeGreaterThanOrEqual(bundle[0].socialPostLimit);
   });
 
-  it("states the page's search terms: Launch 300, Grow 300, Scale 1,200", () => {
-    expect(TIERS.map((tier) => tier.keywordLimit)).toEqual([300, 300, 1200]);
+  it("states the page's search terms: Starter 100, Launch 300, Grow 300, Scale 1,200", () => {
+    expect(TIERS.map((tier) => tier.keywordLimit)).toEqual([100, 300, 300, 1200]);
   });
 
   it("goes through sign-up straight to its own plan step", () => {
     expect(signUpForPlan(GROW_VISIBILITY_TIER)).toBe("/sign-up?next=%2Fonboarding%2Fwebsite%3Fplan%3Dgrow_visibility");
+  });
+});
+
+/** The rows as they were on sale before Starter (2026-12-19). Never repriced, never given other limits: subscribers are on them. */
+describe("Starter beside the plans people already pay for (client, 2026-12-19)", () => {
+  const rowOf = (tier: string, interval: string) => catalogRows().find((row) => row.tier === tier && row.interval === interval)!;
+  const figures = (tier: string, interval = "month") => {
+    const { priceCents, articleLimit, socialPostLimit, keywordLimit, siteLimit, monthlyCredits } = rowOf(tier, interval);
+    return [priceCents, articleLimit, socialPostLimit, keywordLimit, siteLimit, monthlyCredits];
+  };
+
+  it("leaves every row a subscriber can be on exactly as it was", () => {
+    expect(CATALOG_VERSION).toBe(2);
+    expect(figures("launch")).toEqual([9900, 30, 60, 300, 3, 250]);
+    expect(figures("launch", "year")).toEqual([99000, 30, 60, 300, 3, 250]);
+    expect(figures("grow")).toEqual([14900, 30, 90, 300, 3, 250]);
+    expect(figures("grow", "year")).toEqual([149000, 30, 90, 300, 3, 250]);
+    expect(figures("scale")).toEqual([34900, 60, 180, 1200, 10, 700]);
+    expect(figures("scale", "year")).toEqual([349000, 60, 180, 1200, 10, 700]);
+    expect(figures("grow_visibility")).toEqual([12900, 30, 120, 400, 3, 250]);
+  });
+
+  it("is EUR 82 a month and EUR 820 a year before the launch price: 8 articles, 30 posts, 100 terms, 1 website, 100 credits", () => {
+    expect(figures("starter")).toEqual([8200, 8, 30, 100, 1, 100]);
+    expect(figures("starter", "year")).toEqual([82000, 8, 30, 100, 1, 100]);
+  });
+
+  it("stays off sale until it has its Stripe prices", () => {
+    const rows = readyRows().map((row) => (row.tier === "starter" ? { ...row, stripe_price_id: null } : row));
+    expect(activationProblems(rows)).toEqual(["starter/month: no Stripe price - run stripe:setup", "starter/year: no Stripe price - run stripe:setup"]);
+  });
+
+  it("is refused with other credits or search terms than the page states", () => {
+    const rows = readyRows().map((row) => (row.tier === "starter" && row.interval === "month" ? { ...row, monthly_credits: 250 } : row));
+    expect(activationProblems(rows)).toEqual(["starter/month: differs from scripts/plan-catalog.mjs - run db:seed"]);
   });
 });
 
