@@ -28,6 +28,7 @@ const FUNNEL = { detected: 40, notified: 30, viewed: 15, requested: 6, quoted: 3
 const TODAY = {
   today: { reason: null, eligible: 31, missingKeys: [], dailyLimit: 20, minAgeDays: 2, usedToday: 3, toQueue: 17, alreadyQueued: 0, why: null },
   lastScan: null,
+  notWebsites: { findings: 0, domains: [] },
 };
 
 function row(overrides: Record<string, unknown> = {}) {
@@ -74,6 +75,17 @@ describe("Admin -> Website opportunities", () => {
     for (const text of ["Last scans", "Test only", "Found (4)", "speed 2.1 s", "Daily job", "Nothing to offer", "test only", "Test again: "]) expect(html).toContain(text);
     expect(html).not.toContain("Show again");
     expect(html).not.toContain("Mark fixed: ");
+  });
+
+  it("counts what was found on addresses that are not websites, and only then", async () => {
+    const data = { rows: [row()], total: 1, funnel: FUNNEL, ...TODAY, settings: settingsFromRows([]), keys: { screenshot: true, pagespeed: true, ai: true } };
+    state.load.mockResolvedValue(data);
+    expect(await render()).not.toContain("not a website");
+    const run = { id: "r1", domain: "vm.tiktok.com", websiteId: "w", trigger: "admin", status: "skipped", outcome: "not_a_website", findings: 0, costCents: 0, note: null, startedAt: new Date("2026-12-15T18:00:00Z") };
+    state.load.mockResolvedValue({ ...data, runs: [run], notWebsites: { findings: 3, domains: ["vm.tiktok.com"] } });
+    const html = await render();
+    expect(html).toContain("vm.tiktok.com");
+    expect(html).toContain("Not a website - skipped");
   });
 
   it("shows the switch OFF by default, the missing keys, every kind with its price, and the funnel", async () => {

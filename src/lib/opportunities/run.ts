@@ -20,6 +20,7 @@ import { DEFAULT_BRAND, extractBrand, type Brand } from "./detect/brand";
 import { homepageWords } from "./detect/homepage";
 import { canJudge, detectFindings, MAX_PROBLEMS, sitePages, type Finding } from "./detect/rules";
 import { EMAILS_PER_SERIES, MIN_WEBSITE_AGE_DAYS, pickToday, RUN_EVERY_DAYS, type Candidate, type NoneReason, type TodaysSelection } from "./eligibility";
+import { isScannableWebsite, ownWebsiteSql } from "./own-website";
 import { sendNextEmail } from "./series";
 import { outerColumn, planSql, readOpportunitySettings, websiteOptedOut } from "./service";
 import { opportunitySignature } from "./signature";
@@ -58,7 +59,8 @@ export type RunOutcome =
   | "cost_cap"
   | "ai_unusable"
   | "unreachable"
-  | "not_found";
+  | "not_found"
+  | "not_a_website";
 
 export type Cost = { cents: number; /** Pictures asked for, for the website's usage row. */ captures?: number };
 
@@ -265,7 +267,7 @@ async function clearTests(websiteId: string): Promise<void> {
 /** One website, start to finish. Never throws for a website's own problems; records them on the run. */
 export async function scanWebsite(websiteId: string, options: ScanOptions): Promise<{ outcome: RunOutcome; opportunityId?: string; costCents: number }> {
   const now = options.now ?? new Date();
-  const [site] = await db.select({ id: websites.id, organizationId: websites.organizationId }).from(websites).where(eq(websites.id, websiteId)).limit(1);
+  const [site] = await db.select({ id: websites.id, organizationId: websites.organizationId, domain: websites.domain }).from(websites).where(eq(websites.id, websiteId)).limit(1);
   if (!site) return { outcome: "not_found", costCents: 0 };
 
   const settings = await readOpportunitySettings();
@@ -276,6 +278,11 @@ export async function scanWebsite(websiteId: string, options: ScanOptions): Prom
     .returning({ id: websiteOpportunityRuns.id });
   const cost: Cost = { cents: 0 };
 
+  // Before anything that costs money, whoever asked, a test too: a page on someone else's platform cannot be improved.
+  if (!isScannableWebsite(site.domain)) {
+    await finishRun(run.id, { status: "skipped", outcome: "not_a_website", costCents: 0 });
+    return { outcome: "not_a_website", costCents: 0 };
+  }
   if (!settings.enabled) {
     await finishRun(run.id, { status: "skipped", outcome: "disabled", costCents: 0 });
     return { outcome: "disabled", costCents: 0 };
@@ -544,7 +551,8 @@ const CANDIDATE_LIMIT = 500;
  * Today's possible websites, eligible ones only and the longest unseen first,
  * decided in SQL (eligibility() checks each again): a plan, at least the
  * administrators' number of days old, not opted out, never looked at (Free:
- * only ever once) or not for RUN_EVERY_DAYS.
+ * only ever once) or not for RUN_EVERY_DAYS, and a website of its own rather
+ * than a social page or share link (own-website.ts).
  */
 export async function candidates(now = new Date(), minAgeDays = MIN_WEBSITE_AGE_DAYS, limit = CANDIDATE_LIMIT): Promise<Candidate[]> {
   const rows = await candidatesQuery(now, minAgeDays, limit);
@@ -564,6 +572,7 @@ export function candidatesQuery(now: Date, minAgeDays: number, limit: number) {
   const facts = db
     .select({
       websiteId: websites.id,
+      domain: websites.domain,
       organizationId: websites.organizationId,
       createdAt: websites.createdAt,
       plan: planSql(websites.id).as("plan"),
@@ -572,7 +581,7 @@ export function candidatesQuery(now: Date, minAgeDays: number, limit: number) {
       optedOut: sql<boolean>`exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${websiteId}::text and cs.value > 0)`.as("opted_out"),
     })
     .from(websites)
-    .where(lte(websites.createdAt, oldEnough))
+    .where(and(lte(websites.createdAt, oldEnough), ownWebsiteSql(websites.domain)))
     .as("candidate");
   const last = sql`greatest(${facts.lastRunAt}, ${facts.lastOpportunityAt})`;
   return db
@@ -690,8 +699,10 @@ export async function dueForRecheck(now = new Date(), limit = 25): Promise<strin
   const rows = await db
     .select({ id: websiteOpportunities.id })
     .from(websiteOpportunities)
+    .innerJoin(websites, eq(websites.id, websiteOpportunities.websiteId))
     .where(
       and(
+        ownWebsiteSql(websites.domain),
         inArray(websiteOpportunities.status, [...RECHECK_STATUSES]),
         notLike(websiteOpportunities.signature, `${TEST_PREFIX}%`),
         or(lt(websiteOpportunities.lastCheckedAt, monthAgo), and(sql`${websiteOpportunities.lastCheckedAt} is null`, lt(websiteOpportunities.detectedAt, monthAgo))),

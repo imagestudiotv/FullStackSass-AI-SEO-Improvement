@@ -11,9 +11,14 @@
  *    (snapshot.ts);
  *  - Free plan: one run, ever. Trial and paid: one run every 14 days. No
  *    plan at all: none;
+ *  - its address is a website of its own, not a page on a social network or a
+ *    share link (own-website.ts; client, 19 Dec: a vm.tiktok.com link was
+ *    scanned and emailed);
  *  - the owner did not ask for no more suggestions.
  *  Then at most the administrators' number per day, oldest look first.
  */
+
+import { isScannableWebsite } from "./own-website";
 
 /** The default; administrators can change it (settings.ts minAgeDays). */
 export const MIN_WEBSITE_AGE_DAYS = 2;
@@ -21,6 +26,8 @@ export const RUN_EVERY_DAYS = 14;
 
 export type Candidate = {
   websiteId: string;
+  /** Its address: a social page or share link is never looked at. */
+  domain: string;
   organizationId: string;
   plan: "free" | "trial" | "paid" | "none";
   createdAt: Date;
@@ -31,11 +38,12 @@ export type Candidate = {
   optedOut: boolean;
 };
 
-export type Verdict = { eligible: true } | { eligible: false; reason: "plan" | "too_new" | "free_done" | "recent" | "opted_out" };
+export type Verdict = { eligible: true } | { eligible: false; reason: "not_a_website" | "plan" | "too_new" | "free_done" | "recent" | "opted_out" };
 
 const DAY = 86_400_000;
 
 export function eligibility(candidate: Candidate, now: Date, minAgeDays = MIN_WEBSITE_AGE_DAYS): Verdict {
+  if (!isScannableWebsite(candidate.domain)) return { eligible: false, reason: "not_a_website" };
   if (candidate.optedOut) return { eligible: false, reason: "opted_out" };
   if (candidate.plan === "none") return { eligible: false, reason: "plan" };
   if (now.getTime() - candidate.createdAt.getTime() < minAgeDays * DAY) return { eligible: false, reason: "too_new" };
@@ -88,7 +96,7 @@ export function whyNone(selection: Omit<TodaysSelection, "websiteIds">): string 
     case "limit_reached":
       return `Today's limit is reached: ${selection.usedToday} of ${selection.dailyLimit} websites looked at since midnight UTC.`;
     case "nobody_eligible":
-      return `No website is due: each was looked at already (Free: once, trial and paid: every ${RUN_EVERY_DAYS} days), ${selection.minAgeDays > 0 ? `was added less than ${selection.minAgeDays} ${selection.minAgeDays === 1 ? "day" : "days"} ago, ` : ""}has no plan or opted out.`;
+      return `No website is due: each was looked at already (Free: once, trial and paid: every ${RUN_EVERY_DAYS} days), ${selection.minAgeDays > 0 ? `was added less than ${selection.minAgeDays} ${selection.minAgeDays === 1 ? "day" : "days"} ago, ` : ""}has no plan, opted out or is not a website (a social page or share link).`;
   }
 }
 

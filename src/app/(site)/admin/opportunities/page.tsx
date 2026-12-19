@@ -59,6 +59,7 @@ const OUTCOMES: Record<string, string> = {
   ai_unusable: "AI answer not usable",
   unreachable: "Website not reachable",
   not_found: "Website gone",
+  not_a_website: "Not a website - skipped",
 };
 const TRIGGERS: Record<string, string> = { cron: "Daily job", admin: "Administrator", event: "Event", test: "Test only" };
 const share = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—");
@@ -280,6 +281,11 @@ export default async function OpportunitiesAdminPage({ searchParams }: PageProps
       <AdminSection id="found" title="Found" description="Newest first. The pictures open in a new tab (signed, five minutes); Email shows the customer's email as it is sent, without sending it.">
         <div className="space-y-3">
           <AdminToolbar filters={FILTERS} resultLabel={`${count(data.total)} ${data.total === 1 ? "opportunity" : "opportunities"}`} />
+          {data.notWebsites.findings > 0 ? (
+            <p className="text-xs text-muted-foreground">
+              {`Not a website - skipped: ${data.notWebsites.domains.join(", ")}. Social pages and share links are not looked at, emailed or listed (${count(data.notWebsites.findings)} earlier ${data.notWebsites.findings === 1 ? "finding" : "findings"} hidden).`}
+            </p>
+          ) : null}
           {data.rows.length === 0 ? (
             <AdminEmpty
               filtering={filtering}

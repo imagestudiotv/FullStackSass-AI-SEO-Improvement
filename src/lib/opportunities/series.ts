@@ -9,6 +9,7 @@ import type { LifecycleEmail } from "@/lib/email/lifecycle-copy";
 import { siteUrl } from "@/lib/site-url";
 
 import { nextEmail, SERIES_DAYS, type EmailRecord, type EmailRow } from "./eligibility";
+import { isScannableWebsite, ownWebsiteSql } from "./own-website";
 import { proofOf } from "./proof";
 import { optOutKey } from "./settings";
 import { outerColumn, planSql, readOpportunitySettings } from "./service";
@@ -100,6 +101,8 @@ export async function sendNextEmail(websiteId: string, among: string[], now = ne
     emailsFor([websiteId], now),
   ]);
   if (!settings.enabled) return "nothing_new";
+  // Found on a social page or share link before those were left out: nobody is written to about it.
+  if (rows.some(({ domain }) => !isScannableWebsite(domain))) return "nothing_new";
   const mine = (row: Row) => among.includes(row.id) && (!isOpportunityKind(row.kind) || settings.kinds[row.kind]);
   const next = nextEmail(rows.map(({ row }) => ({ ...asEmailRow(row), suppressed: row.suppressed || !mine(row) })), records.get(websiteId) ?? [], now);
   if ("none" in next) return next.none;
@@ -119,7 +122,8 @@ export const MAX_EMAILS_PER_DAY = 100;
 /**
  * The websites whose next weekly email is due today, with the problem it is
  * about. Nothing while the feature or its automatic part is switched off; a
- * website without a plan, or whose owner stopped the suggestions, gets none.
+ * website without a plan, whose owner stopped the suggestions, or whose
+ * address is a social page or share link (own-website.ts), gets none.
  */
 export async function emailsDue(now = new Date()): Promise<{ websiteId: string; opportunityId: string; fresh: boolean }[]> {
   const settings = await readOpportunitySettings();
@@ -133,6 +137,7 @@ export async function emailsDue(now = new Date()): Promise<{ websiteId: string; 
       and(
         inArray(websiteOpportunities.status, ["ready", "notified"]),
         eq(websiteOpportunities.suppressed, false),
+        ownWebsiteSql(websites.domain),
         sql`${planSql(websites.id)} <> 'none'`,
         sql`not exists (select 1 from credit_settings cs where cs.key = ${optOutKey("")} || ${id}::text and cs.value > 0)`,
       ),
