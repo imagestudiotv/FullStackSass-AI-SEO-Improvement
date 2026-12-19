@@ -1,12 +1,12 @@
 import "server-only";
 
-import { and, count, desc, eq, gte, inArray, or, sql } from "drizzle-orm";
+import { and, count, eq, gte, inArray, or } from "drizzle-orm";
 
 import { db } from "@/lib/db";
 import { clubConnections, clubProfiles } from "@/lib/db/schema";
 import type { Executor } from "@/lib/db/types";
 
-import { connectionStateOf, type ConnectionMark, type ConnectionState } from "./connection-rules";
+import { connectionStateOf, type ConnectionMark } from "./connection-rules";
 import { listedProfileSql } from "./listing";
 import { notify } from "./notifications";
 import { canActAs } from "./ownership";
@@ -20,7 +20,7 @@ import { utcDay } from "./upvotes";
  *  - Asking a business that already asked you accepts its request.
  *  - The business that declined may ask later itself; the one that was
  *    declined cannot ask again.
- *  - Hidden, removed and unlisted profiles can neither be asked nor listed.
+ *  - Hidden, removed and unlisted profiles cannot be asked.
  */
 
 /** New requests one profile may send per UTC day. */
@@ -134,50 +134,6 @@ export async function connectionMarks(profileId: string | null, otherIds: string
     out.set(other, { id: row.id, state: connectionStateOf(row, profileId) });
   }
   return out;
-}
-
-export type ConnectedBusiness = {
-  connectionId: string;
-  id: string;
-  handle: string;
-  businessName: string;
-  logoUrl: string | null;
-  category: string | null;
-  description: string | null;
-  since: Date;
-};
-
-/** Which of a profile's rows to list: its connections, the requests it has to answer, the ones it waits for. */
-export type ConnectionList = Extract<ConnectionState, "connected" | "received" | "sent">;
-
-/**
- * A profile's connections or open requests, newest first. Profiles hidden,
- * removed or unlisted since are left out.
- */
-export async function listConnections(profileId: string, list: ConnectionList, limit = 100, executor: Executor = db): Promise<ConnectedBusiness[]> {
-  const asRequester = eq(clubConnections.requesterProfileId, profileId);
-  const asAddressee = eq(clubConnections.addresseeProfileId, profileId);
-  const mine = list === "connected" ? or(asRequester, asAddressee) : list === "received" ? asAddressee : asRequester;
-  // The other side's profile.
-  const joined = or(and(asRequester, eq(clubProfiles.id, clubConnections.addresseeProfileId)), and(asAddressee, eq(clubProfiles.id, clubConnections.requesterProfileId)));
-  const rows = await executor
-    .select({
-      connectionId: clubConnections.id,
-      id: clubProfiles.id,
-      handle: clubProfiles.handle,
-      businessName: clubProfiles.businessName,
-      logoUrl: clubProfiles.logoUrl,
-      category: clubProfiles.category,
-      description: clubProfiles.description,
-      createdAt: clubConnections.createdAt,
-      respondedAt: clubConnections.respondedAt,
-    })
-    .from(clubConnections)
-    .innerJoin(clubProfiles, joined)
-    .where(and(mine, eq(clubConnections.status, list === "connected" ? "accepted" : "pending"), eq(clubProfiles.visibility, "visible"), listedProfileSql))
-    .orderBy(desc(sql`coalesce(${clubConnections.respondedAt}, ${clubConnections.createdAt})`))
-    .limit(limit);
-  return rows.map(({ createdAt, respondedAt, ...row }) => ({ ...row, since: respondedAt ?? createdAt }));
 }
 
 /** How many accepted connections a profile has. */

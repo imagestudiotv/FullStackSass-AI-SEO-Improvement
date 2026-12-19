@@ -85,12 +85,12 @@ export type AdminAction =
   | "club.promotion_cancelled"
   | "club.promo_credits_granted"
   | "club.editorial_award_granted"
-  // "Business of the week" (Admin -> Growth Club, 16 Dec 2026).
+  // "Business of the week" (until 19 Dec 2026; past entries keep their names).
   | "club.weekly_business_chosen"
   | "club.weekly_business_cleared"
   // "Top posts": the posts shown first on the Community Feed (lib/admin/growth-club-top-posts.ts).
   | "club.top_posts_changed"
-  // Business Discovery: members' collections (lib/admin/growth-club-collections.ts).
+  // Members' collections on Business Discovery (until 19 Dec 2026; past entries keep their names).
   | "club.collection_removed"
   | "club.collection_restored"
   // Network wave 2 (engagement): comment moderation.

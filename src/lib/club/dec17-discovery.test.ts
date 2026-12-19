@@ -4,11 +4,11 @@ import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { member, organization, user } from "@/lib/db/auth-tables";
-import { clubCollections, clubConnections, clubMemberships, clubOpportunities, clubPolls, clubPosts, clubProfiles, clubPurchases, clubReports, clubRpEvents, clubSaves, clubShowcaseItems, websites } from "@/lib/db/schema";
+import { clubMemberships, clubOpportunities, clubPolls, clubPosts, clubProfiles, clubPurchases, clubRpEvents, clubShowcaseItems, websites } from "@/lib/db/schema";
 import { createTestDb, type TestDb } from "@/test/db";
 
 /**
- * Search Network, Business Match, Collections and "Trending" (16 Dec 2026
+ * Search Network and "Trending" (16 Dec 2026
  * ticket) on the migrations' own database: what is found, what never shows,
  * and who may change what.
  */
@@ -19,24 +19,6 @@ vi.mock("@/lib/db", () => ({
   isDatabaseConfigured: () => true,
 }));
 
-import { requestConnection, respondConnection } from "./business-connections";
-import { COLLECTIONS_PER_DAY } from "./collection-rules";
-import {
-  addToCollection,
-  createCollection,
-  deleteCollection,
-  getCollection,
-  listOwnCollections,
-  listPublicCollections,
-  listReportedCollections,
-  listSavedCollections,
-  removeFromCollection,
-  reportCollection,
-  setCollectionRemoved,
-  toggleCollectionSave,
-  updateCollection,
-} from "./collections";
-import { businessMatches } from "./matching";
 import { searchEverything, type SearchLabels } from "./network-search";
 import { readSearch, type SearchParams } from "./network-search-rules";
 import { OPEN_TO_KEYS, OPPORTUNITY_CATEGORIES } from "./post-kinds";
@@ -54,9 +36,6 @@ beforeAll(async () => {
   state.db = test.db;
 });
 beforeEach(async () => {
-  await test.db.delete(clubReports);
-  await test.db.delete(clubSaves);
-  await test.db.delete(clubConnections);
   await test.db.delete(clubPurchases);
   await test.db.delete(clubProfiles);
 });
@@ -212,50 +191,16 @@ describe("Trending", () => {
   });
 });
 
-describe("Business Match", () => {
-  it("suggests visible businesses that fit, strongest first, with the reasons", async () => {
-    const me = await business({ category: "Photography", openTo: ["partnerships"], language: "Italian" });
-    const near = await business({ name: "Near", category: "Marketing agency", openTo: ["partnerships"], language: "it" });
-    const far = await business({ name: "Far", category: "Marketing agency", country: "Spain", language: "es" });
-    await business({ name: "Same field", category: "Photographer" });
-    const gone = await business({ name: "Gone", category: "Marketing agency" });
-    await hide(gone);
-    const left = await business({ name: "Left", category: "Marketing agency" });
-    await unlist(left);
-    const own = await business({ name: "Own", category: "Marketing agency" });
-    const { facts, matches } = await businessMatches({ profileId: me.id, ownIds: [me.id, own.id], now: NOW });
-    expect(facts).toBe(true);
-    expect(matches.map((one) => one.businessName)).toEqual(["Near", "Far"]);
-    expect(matches[0].reasons.map((reason) => reason.kind)).toEqual(["fields", "open", "country", "language"]);
-    expect(matches[1].reasons.map((reason) => reason.kind)).toEqual(["fields"]);
-
-    // Asked today: it stays while the page is open; asked before, or connected: gone.
-    const ask = (to: Business, now: Date) => requestConnection({ userId: me.userId, fromProfileId: me.id, toProfileId: to.id, now });
-    const asked = await ask(near, NOW);
-    await ask(far, new Date("2026-12-15T10:00:00Z"));
-    const names = async () => (await businessMatches({ profileId: me.id, ownIds: [me.id, own.id], now: NOW })).matches.map((one) => one.businessName);
-    expect(await names()).toEqual(["Near"]);
-    await respondConnection({ userId: near.userId, connectionId: (asked as { mark: { id: string } }).mark.id, accept: true });
-    expect(await names()).toEqual([]);
-  });
-
-  it("says when the profile gives nothing to compare", async () => {
-    const blank = await business({ category: null });
-    expect(await businessMatches({ profileId: blank.id, ownIds: [blank.id] })).toEqual({ facts: false, matches: [] });
-  });
-});
-
 describe("what a business is open to", () => {
   const edit = (one: Business, category: string) => ({ businessName: one.name, handle: one.handle, description: "Plain text.", about: "", websiteUrl: "", category, country: "Italy" });
 
-  it("is written by Edit profile, and found by the search's intention and by Business Match", async () => {
+  it("is written by Edit profile, and found by the search's intention", async () => {
     const [me, other] = [await business({ name: "Alder", category: "Crafts" }), await business({ name: "Birch", category: "Crafts" })];
     const intent = async () => (await find({ type: "businesses", intent: "collaborations" })).businesses.map((one) => one.businessName);
     expect(await intent()).toEqual([]);
     for (const one of [me, other]) expect(await updateClubProfile(one.id, { ...edit(one, "Crafts"), openTo: ["collaborations", "made up", "collaborations"] })).toMatchObject({ ok: true });
     expect((await profileMedia(me.id)).openTo).toEqual(["collaborations"]);
     expect((await intent()).sort()).toEqual(["Alder", "Birch"]);
-    expect((await businessMatches({ profileId: me.id, ownIds: [me.id], now: NOW })).matches[0]?.reasons).toContainEqual({ kind: "open", keys: ["collaborations"] });
 
     // A form without the field leaves it as it is; nothing ticked empties it.
     await updateClubProfile(me.id, edit(me, "Crafts"));
@@ -270,81 +215,5 @@ describe("what a business is open to", () => {
     expect((await profileMedia(one.id)).openTo).toEqual(["new_clients", "partnerships"]);
     for (const nothing of [[], null, ["made up"], "partnerships"]) await addProfileOpenTo(one.id, nothing);
     expect((await profileMedia(one.id)).openTo).toEqual(["new_clients", "partnerships"]);
-  });
-});
-
-describe("Business Collections", () => {
-  const make = (one: Business, business: Business, extra: Partial<{ name: string; visibility: string; now: Date }> = {}) =>
-    createCollection({ userId: one.userId, profileId: one.id, name: "Good makers", description: "People we like", visibility: "public", handle: business.handle, ...extra });
-  const idOf = (result: Awaited<ReturnType<typeof make>>) => (result as { id: string }).id;
-
-  it("are created, changed and deleted by their owner only", async () => {
-    const [owner, other, third] = [await business(), await business(), await business()];
-    const id = idOf(await make(owner, other));
-    expect((await listPublicCollections({ limit: 10 })).entries).toMatchObject([{ id, name: "Good makers", owner: { handle: owner.handle }, businesses: [{ handle: other.handle }] }]);
-    expect((await listPublicCollections({ limit: 10, withoutProfileIds: [owner.id] })).total).toBe(0);
-
-    // A stranger can do nothing to it, nor create one in another's name.
-    const gone = { ok: false, error: "not_found" };
-    expect(await updateCollection({ userId: other.userId, collectionId: id, name: "Mine", description: "Mine", visibility: "public" })).toEqual(gone);
-    expect(await addToCollection({ userId: other.userId, collectionId: id, handle: third.handle })).toEqual(gone);
-    expect(await removeFromCollection({ userId: other.userId, collectionId: id, profileId: other.id })).toEqual(gone);
-    expect(await deleteCollection({ userId: other.userId, collectionId: id })).toEqual(gone);
-    expect(await createCollection({ userId: other.userId, profileId: owner.id, name: "x", description: "x", visibility: "public", handle: third.handle })).toEqual({ ok: false, error: "no_profile" });
-
-    expect(await addToCollection({ userId: owner.userId, collectionId: id, handle: `@${third.handle}` })).toEqual({ ok: true });
-    expect(await addToCollection({ userId: owner.userId, collectionId: id, handle: third.handle })).toEqual({ ok: false, error: "already" });
-    expect(await removeFromCollection({ userId: owner.userId, collectionId: id, profileId: other.id })).toEqual({ ok: true });
-    expect(await updateCollection({ userId: owner.userId, collectionId: id, name: "New name", description: "New", visibility: "private" })).toEqual({ ok: true });
-    // Private now: only its owner's pages show it.
-    expect((await listPublicCollections({ limit: 10 })).total).toBe(0);
-    expect(await getCollection(id, [])).toBeNull();
-    expect(await getCollection(id, [other.id])).toBeNull();
-    expect(await getCollection(id, [owner.id])).toMatchObject({ name: "New name", visibility: "private", businesses: [{ handle: third.handle }] });
-    expect(await deleteCollection({ userId: owner.userId, collectionId: id })).toEqual({ ok: true });
-    expect(await listOwnCollections(owner.id)).toEqual([]);
-    expect(await getCollection(id, [owner.id])).toBeNull();
-  });
-
-  it("hold only visible businesses, and stop at the day's number", async () => {
-    const [owner, other] = [await business(), await business()];
-    const id = idOf(await make(owner, other, { now: NOW }));
-    await hide(other);
-    // Its only business is hidden: nothing to show anyone else.
-    expect((await listPublicCollections({ limit: 10 })).total).toBe(0);
-    expect(await getCollection(id, [])).toBeNull();
-    expect((await getCollection(id, [owner.id]))?.businesses).toEqual([]);
-    expect(await make(owner, other, { now: NOW })).toEqual({ ok: false, error: "business" });
-    const third = await business();
-    for (let i = 1; i < COLLECTIONS_PER_DAY; i += 1) expect(await make(owner, third, { now: NOW })).toMatchObject({ ok: true });
-    // Deleting one does not give the day a place back.
-    await deleteCollection({ userId: owner.userId, collectionId: id });
-    expect(await make(owner, third, { now: NOW })).toEqual({ ok: false, error: "rate" });
-  });
-
-  it("are saved and reported by others, and removed by an administrator", async () => {
-    const [owner, other] = [await business(), await business()];
-    const id = idOf(await make(owner, other));
-    const hiddenId = idOf(await make(owner, other, { name: "Secret", visibility: "private" }));
-    expect(await toggleCollectionSave(other.userId, id)).toEqual({ ok: true, on: true });
-    expect(await toggleCollectionSave(other.userId, hiddenId)).toEqual({ ok: false, error: "not_found" });
-    expect((await listSavedCollections(other.userId)).map((one) => one.id)).toEqual([id]);
-
-    const report = (userId: string, collectionId = id) => reportCollection({ userId, collectionId, reason: "spam", context: " Why " });
-    expect(await report(owner.userId)).toEqual({ ok: false, error: "own" });
-    expect(await report(other.userId, hiddenId)).toEqual({ ok: false, error: "not_found" });
-    expect(await report(other.userId)).toEqual({ ok: true, state: "reported" });
-    expect(await report(other.userId)).toEqual({ ok: true, state: "already" });
-    expect(await listReportedCollections()).toMatchObject([{ id, reportCount: 1, reports: [{ reason: "spam", context: "Why" }] }]);
-
-    expect(await setCollectionRemoved(id, true, "admin@mail.test")).toBe(true);
-    expect((await listPublicCollections({ limit: 10 })).total).toBe(0);
-    expect(await listSavedCollections(other.userId)).toEqual([]);
-    // Gone for its owner too, who cannot bring it back by editing.
-    expect(await getCollection(id, [owner.id])).toBeNull();
-    expect(await updateCollection({ userId: owner.userId, collectionId: id, name: "Back", description: "Back", visibility: "public" })).toEqual({ ok: false, error: "not_found" });
-    expect(await setCollectionRemoved(id, false, "admin@mail.test")).toBe(true);
-    expect((await listPublicCollections({ limit: 10 })).total).toBe(1);
-    expect(await test.db.select({ id: clubCollections.id }).from(clubCollections)).toHaveLength(2);
   });
 });

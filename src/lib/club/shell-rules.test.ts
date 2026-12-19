@@ -74,6 +74,7 @@ describe("the retired Network addresses", () => {
     expect(canonicalNetworkPath("/network/settings/privacy")).toBe("/network");
     expect(canonicalNetworkPath("/network/leaderboard")).toBe("/network/explore");
     expect(canonicalNetworkPath("/network/launches/today")).toBe("/network/explore");
+    expect(canonicalNetworkPath("/network/discovery")).toBe("/network/explore");
     expect(canonicalNetworkPath("/network/opportunities")).toBeNull();
     expect(canonicalNetworkPath("/network/credits")).toBeNull();
   });
@@ -82,6 +83,9 @@ describe("the retired Network addresses", () => {
     const redirects = networkRedirects();
     expect(redirects).toContainEqual({ source: "/network/settings/:path*", destination: "/network", permanent: true });
     expect(redirects).toContainEqual({ source: "/:locale(es|fr|it|de|ro)/network/:section(leaderboard|launches)", destination: "/:locale/network/explore", permanent: true });
+    // Business Discovery (removed on 19 Dec 2026).
+    expect(redirects).toContainEqual({ source: "/network/discovery", destination: "/network/explore", permanent: true });
+    expect(redirects).toContainEqual({ source: "/:locale(es|fr|it|de|ro)/network/discovery", destination: "/:locale/network/explore", permanent: true });
     expect(redirects.some((rule) => rule.source.includes("credits"))).toBe(false);
   });
 });

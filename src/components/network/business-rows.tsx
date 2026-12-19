@@ -7,7 +7,7 @@ import type { Locale } from "@/lib/i18n/config";
 import { Avatar } from "./avatar";
 import { Icon } from "./icon";
 
-/** A plain list of businesses, each to its profile (Business Rankings, Business Discovery). */
+/** A plain list of businesses, each to its profile (Business Rankings). */
 export function BusinessRows({ locale, rows }: { locale: Locale; rows: { id: string; handle: string; businessName: string; logoUrl: string | null; line: string | null; lead?: ReactNode; end?: ReactNode }[] }) {
   return (
     <ol className="panel n17-rows">

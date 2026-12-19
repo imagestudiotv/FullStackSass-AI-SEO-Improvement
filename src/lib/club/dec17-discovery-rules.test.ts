@@ -3,12 +3,10 @@ import { describe, expect, it } from "vitest";
 import { NETWORK_SEARCH_COPY, counted } from "@/lib/i18n/dec17-network-search";
 import { LOCALES } from "@/lib/i18n/config";
 
-import { checkCollection } from "./collection-rules";
-import { complementary, fieldsOf, matchReasons, matchScore, websiteLanguage } from "./matching-rules";
 import { clip, fold, FOLD_FROM, FOLD_TO, foldedWords, matchParts, readSearch, searchHref, SEARCH_MAX } from "./network-search-rules";
 import { SEARCHES_PER_MINUTE, takeSearch } from "./search-limit";
 
-/** Search Network's, Business Match's and Collections' pure rules (16 Dec 2026 ticket). */
+/** Search Network's pure rules (16 Dec 2026 ticket). */
 
 describe("a search's address", () => {
   it("holds the words, the tab and that tab's filters, and reads back the same", () => {
@@ -57,50 +55,6 @@ describe("the brake on searching", () => {
     expect(takeSearch("one", now + 1000)).toBe(false);
     expect(takeSearch("two", now + 1000)).toBe(true);
     expect(takeSearch("one", now + 61_000)).toBe(true);
-  });
-});
-
-describe("Business Match's rule", () => {
-  const facts = (category: string | null, rest: Partial<{ country: string | null; openTo: unknown; language: string | null }> = {}) => ({ category, country: null, openTo: null, language: null, ...rest });
-
-  it("reads a category's field in the Network's languages", () => {
-    expect(fieldsOf("Fotografia di matrimonio")).toContain("visual");
-    expect(fieldsOf("SEO agency")).toContain("marketing");
-    expect(fieldsOf("Museo")).toEqual([]);
-    expect(fieldsOf(null)).toEqual([]);
-  });
-
-  it("needs complementary fields or a shared interest; the same country alone is none", () => {
-    expect(complementary("Photography", "Hotel")).toBe(complementary("Hotel", "Photography"));
-    expect(complementary("Photography", "Film production")).toBe(false);
-    expect(matchReasons(facts("Photography", { country: "Italy" }), facts("Videography", { country: "Italy" }))).toEqual([]);
-    // Two businesses both looking for clients are no match.
-    expect(matchReasons(facts(null, { openTo: ["new_clients"] }), facts(null, { openTo: ["new_clients"] }))).toEqual([]);
-  });
-
-  it("says only what both profiles say, strongest first", () => {
-    const reasons = matchReasons(facts("Photography", { country: "Italy", openTo: ["partnerships", "new_clients"], language: "Italian" }), facts("Marketing agency", { country: " italy ", openTo: ["partnerships"], language: "it" }));
-    expect(reasons).toEqual([
-      { kind: "fields", mine: "Photography", theirs: "Marketing agency" },
-      { kind: "open", keys: ["partnerships"] },
-      { kind: "country", country: "italy" },
-      { kind: "language", language: "it" },
-    ]);
-    expect(matchScore(reasons)).toBe(9);
-  });
-
-  it("does not call Worldwide a shared country, and knows the websites' languages", () => {
-    const shared = { openTo: ["partnerships"], country: "Worldwide" };
-    expect(matchReasons(facts(null, shared), facts(null, shared)).map((reason) => reason.kind)).toEqual(["open"]);
-    expect([websiteLanguage("ro-RO"), websiteLanguage("Romanian"), websiteLanguage("?"), websiteLanguage(null)]).toEqual(["ro", "ro", null, null]);
-  });
-});
-
-describe("a collection's fields", () => {
-  it("are cleaned and limited", () => {
-    expect(checkCollection({ name: "  Good   studios ", description: "x", visibility: "other" })).toEqual({ ok: true, fields: { name: "Good studios", description: "x", visibility: "public" } });
-    expect(checkCollection({ name: "x".repeat(71), description: "x" })).toEqual({ ok: false, error: "name" });
-    expect(checkCollection({ name: "x", description: " " })).toEqual({ ok: false, error: "description" });
   });
 });
 

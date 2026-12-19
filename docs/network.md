@@ -485,9 +485,9 @@ only when `network-screens.ts` says it is finished and `screen-index.ts` finds s
 | `club_posts.kind`, `.title`, `.details` | a post, or an introduction, opportunity, launch, growth story or poll (`post-kinds.ts`) |
 | `club_opportunities` | an opportunity's category, place, design and whether it is open |
 | `club_connections` | one row per pair of businesses: pending, accepted or declined |
-| `club_weekly_picks` | Business of the week, by week (Monday, UTC); chosen in Admin |
-| `club_collections`, `club_collection_items` | a member's named lists of businesses, public or private |
-| `club_profiles.open_to` | what the business is open to (`OPEN_TO_KEYS`); written by Edit profile, and added to by a published introduction (`profiles.ts` `addProfileOpenTo`); read by matching and the search |
+| `club_weekly_picks` | Business of the week, by week; **unused since 19 Dec 2026** (Business Discovery removed) |
+| `club_collections`, `club_collection_items` | a member's named lists of businesses; **unused since 19 Dec 2026**, kept with their rows (also the `collection` type of `club_saves` and `club_reports`) |
+| `club_profiles.open_to` | what the business is open to (`OPEN_TO_KEYS`); written by Edit profile, and added to by a published introduction (`profiles.ts` `addProfileOpenTo`); read by the search |
 
 | address (public, 6 languages) | page | code |
 | --- | --- | --- |
@@ -496,12 +496,15 @@ only when `network-screens.ts` says it is finished and `screen-index.ts` finds s
 | `/network/opportunities` | Business Opportunities: categories, search, "Saved" and "Yours" for a member | `opportunities-page.tsx`, `opportunity-cards.tsx` (also the search's Opportunities tab), `lib/club/opportunities.ts` |
 | `/network/rankings` | reputation earned this month or in all (`?period=all`), "Trending" = the last 7 days (`?tab=trending`) or the last 30 (`&period=30`), both rolling | `rankings-page.tsx`, `lib/club/rankings.ts` |
 | `/network/search` | one search over businesses, posts, opportunities, stories, polls and products (`?q`, `?type`, filters); "/" opens it, on phones also the magnifier beside "Menu"; a profile opened from it says "Back to search" (`search-return.ts`); never indexed; a limit per visitor (`search-limit.ts`) | `search-page.tsx`, `search-workspace.tsx`, `lib/club/network-search.ts` |
-| `/network/discovery` | Business of the week, Business Match, collections, connections | `discovery-page.tsx`, `lib/club/matching.ts`, `collections.ts`, `business-connections.ts` |
 | `/@<handle>` | the dark Business Passport header, its download, Business in focus with Connect | `profile-page.tsx`, `passport-button.tsx`, `profile-focus.tsx` |
 
-**Business Match** (`matching-rules.ts`, pure): categories whose fields complement each other, the same
-"open to" (never "new clients" alone), the same country and website language; the page states the
-reasons. No AI. **Rankings** use `club_rp_events` only. Podium and positions are for Network businesses that earned
+**Business Discovery** (`/network/discovery`: Business of the week, Business Match, collections, the list of
+connections) was removed on 19 Dec 2026 (Daniel: too similar to Explore Businesses), with its menu item, words,
+admin sections and code. The address redirects permanently to `/network/explore` in every language. Connect itself
+stays: on introductions and profiles, and a request is answered on the other business's profile, where its
+notification leads.
+
+**Rankings** use `club_rp_events` only. Podium and positions are for Network businesses that earned
 something in the period; every website listing follows them with "—", by its points (`rankings.ts` `listingsAfterRanking`),
 within the same "Show more" pages.
 
@@ -512,10 +515,6 @@ own are saved by `kind-posts.ts` and drawn by `post-feature.tsx`, the same card 
 page and in the preview. A growth story's numbers are the member's own and say so. An answer to an
 opportunity is a private message with the post attached (`opportunities.ts` `respondToOpportunity`).
 Opportunities start empty: none are made up.
-
-**Admin** -> Growth Club: Business of the week (`weekly-picks.ts`), reported and newest collections with
-remove and restore (`lib/admin/growth-club-collections.ts`). Saved collections are on Business
-Discovery's Collections tab.
 
 ## One account, several profiles (18 Dec 2026)
 

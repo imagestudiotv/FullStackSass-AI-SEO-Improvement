@@ -16,7 +16,7 @@
  *
  * The design's retired Network addresses (canonicalNetworkPath), permanent
  * too: /network/settings and below -> the feed; /network/leaderboard,
- * /network/launches and below -> Explore. (/network/opportunities is a page
+ * /network/launches and below -> Explore; /network/discovery -> Explore (removed on 19 Dec 2026). (/network/opportunities is a page
  * again since the redesign of 16 Dec 2026: Business Opportunities.)
  * /network/credits stays: the promo wallet is separate (Daniel).
  *
@@ -40,6 +40,9 @@ export function networkRewrites() {
 const RETIRED = [
   { source: "/network/settings", destination: "/network" },
   { source: "/network/settings/:path*", destination: "/network" },
+  // Business Discovery (Daniel, 19 Dec 2026: too similar to Explore Businesses).
+  { source: "/network/discovery", destination: "/network/explore" },
+  { source: "/network/discovery/:path*", destination: "/network/explore" },
   { source: "/network/:section(leaderboard|launches)", destination: "/network/explore" },
   { source: "/network/:section(leaderboard|launches)/:path*", destination: "/network/explore" },
 ];

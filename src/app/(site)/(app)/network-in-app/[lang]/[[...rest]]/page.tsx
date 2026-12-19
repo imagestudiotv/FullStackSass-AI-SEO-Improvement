@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { DiscoveryPage, type DiscoverySearch } from "@/components/network/discovery-page";
 import { ExplorePage, exploreMetadata, type ExploreSearch } from "@/components/network/explore-page";
 import { FeedPage, feedMetadata, type FeedSearch } from "@/components/network/feed-page";
 import { MeetPage, type MeetSearch } from "@/components/network/meet-page";
@@ -25,7 +24,7 @@ import { parseMemberView } from "@/lib/club/member-view";
  */
 export const dynamic = "force-dynamic";
 
-type Search = FeedSearch & ExploreSearch & TrendingSearch & MeetSearch & OpportunitiesSearch & NetworkSearchParams & RankingsSearch & DiscoverySearch & { tab?: string; paid?: string };
+type Search = FeedSearch & ExploreSearch & TrendingSearch & MeetSearch & OpportunitiesSearch & NetworkSearchParams & RankingsSearch & { tab?: string; paid?: string };
 type Props = { params: Promise<{ lang: string; rest?: string[] }>; searchParams: Promise<Search> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -54,6 +53,5 @@ export default async function NetworkMemberViewPage({ params, searchParams }: Pr
   if (route.kind === "meet") return <MeetPage locale={route.locale} search={search} />;
   if (route.kind === "opportunities") return <OpportunitiesPage locale={route.locale} search={search} />;
   if (route.kind === "search") return <SearchPage locale={route.locale} search={search} />;
-  if (route.kind === "rankings") return <RankingsPage locale={route.locale} search={search} />;
-  return <DiscoveryPage locale={route.locale} search={search} />;
+  return <RankingsPage locale={route.locale} search={search} />;
 }

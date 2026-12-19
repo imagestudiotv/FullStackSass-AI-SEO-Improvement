@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 
 import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import type { EngageSummary } from "@/lib/club/engage-data";
-import { discoveryPath, EDIT_PROFILE_PATH, explorePath, feedPath, meetPath, MESSAGES_PATH, networkSearchPath, opportunitiesPath, profilePath, rankingsPath } from "@/lib/club/links";
+import { EDIT_PROFILE_PATH, explorePath, feedPath, meetPath, MESSAGES_PATH, networkSearchPath, opportunitiesPath, profilePath, rankingsPath } from "@/lib/club/links";
 import { screenReady } from "@/lib/club/network-screens";
 import { CLUB_PRODUCTS, CREDITS_PATH, formatEuro, PRO_MONTHLY_CREDITS, PRO_PATH } from "@/lib/club/pay-config";
 import type { MemberRail } from "@/lib/club/rail-data";
@@ -67,8 +67,8 @@ export function trendingPath(locale: Locale, topic?: string): string {
 
 /**
  * The design's navigation (redesign of 16 Dec 2026, .network-menu):
- * COMMUNITY (Community Feed, Explore Businesses, Meet Businesses, Business
- * Discovery, Business Opportunities, Search Network, Business Rankings - each new screen once it
+ * COMMUNITY (Community Feed, Explore Businesses, Meet Businesses,
+ * Business Opportunities, Search Network, Business Rankings - each new screen once it
  * is finished, network-screens.ts), YOUR NETWORK (My profile, Edit my
  * profile - members only, Reputation, Saved, Messages, Notifications), GROW
  * YOUR VISIBILITY
@@ -91,8 +91,6 @@ export function networkMenuGroups(locale: Locale, viewer: ClubViewer, notificati
         { key: "feed", label: words.feed, href: feedPath(locale), icon: "home" },
         { key: "explore", label: words.explore, href: explorePath(locale), icon: "compass" },
         ...(screenReady("meet") ? [{ key: "meet", label: words.meet, href: meetPath(locale), icon: "users" as const }] : []),
-        // Not in the client's design, where only a side box leads there, far down the page (2026-12-17).
-        ...(screenReady("discovery") ? [{ key: "discovery", label: words.discovery, href: discoveryPath(locale), icon: "sparkle" as const }] : []),
         ...(screenReady("opportunities") ? [{ key: "opportunities", label: words.opportunities, href: opportunitiesPath(locale), icon: "handshake" as const, accent: true }] : []),
         // The search page once it is finished; until then the search window.
         screenReady("search")

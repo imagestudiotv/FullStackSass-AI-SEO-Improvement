@@ -42,9 +42,6 @@ export function networkSearchPath(locale: Locale, query?: Record<string, string 
 export function rankingsPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
   return withQuery(`${prefix(locale)}/network/rankings`, query);
 }
-export function discoveryPath(locale: Locale, query?: Record<string, string | number | undefined>): string {
-  return withQuery(`${prefix(locale)}/network/discovery`, query);
-}
 
 /** The signed-in pages (English-only app). */
 export const MESSAGES_PATH = "/network/messages";

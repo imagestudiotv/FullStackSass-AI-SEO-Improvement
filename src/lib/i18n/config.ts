@@ -140,7 +140,6 @@ export const TRANSLATED_PATHS: ReadonlySet<string> = new Set([
   "/network/opportunities",
   "/network/search",
   "/network/rankings",
-  "/network/discovery",
   "/affiliate",
   // The cash partner program (lib/partners/presentation/copy.ts).
   "/partners",

@@ -71,11 +71,13 @@ describe("the Network menu", () => {
       expect(out).toContain(label);
     }
     // The design's order (16 Dec 2026); a screen that is not finished is not in the menu.
-    const order = ["Community Feed", "Explore Businesses", "Meet Businesses", "Business Discovery", "Business Opportunities", "Search Network", "Business Rankings"].map((label) => out.indexOf(`>${label}<`)).filter((at) => at >= 0);
+    const order = ["Community Feed", "Explore Businesses", "Meet Businesses", "Business Opportunities", "Search Network", "Business Rankings"].map((label) => out.indexOf(`>${label}<`)).filter((at) => at >= 0);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    for (const [screen, label] of [["meet", "Meet Businesses"], ["discovery", "Business Discovery"], ["opportunities", "Business Opportunities"], ["rankings", "Business Rankings"]] as const) {
+    for (const [screen, label] of [["meet", "Meet Businesses"], ["opportunities", "Business Opportunities"], ["rankings", "Business Rankings"]] as const) {
       expect(out.includes(`>${label}<`)).toBe(screenReady(screen));
     }
+    // Business Discovery is gone (Daniel, 19 Dec 2026).
+    expect(out).not.toContain("Business Discovery");
     // The design's 4 GROW items: no Challenges, Website link or Network Pro item.
     expect(out).not.toContain('href="/network/challenges"');
     expect(out).not.toContain('href="/network/link"');
