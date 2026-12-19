@@ -1,6 +1,7 @@
 import "server-only";
 
 import { getSession } from "@/lib/auth-guard";
+import { impactInMenus } from "@/lib/impact/menu";
 
 import { defaultActing } from "./acting";
 import { unreadCount } from "./messages";
@@ -19,11 +20,18 @@ export type ClubViewer = {
   profiles: OwnedProfile[];
   acting: OwnedProfile | null;
   unread: number;
+  /** RepGet Impact is open, so the menu lists its reports (lib/impact/menu.ts). */
+  impact?: boolean;
 };
 
 export const SIGNED_OUT: ClubViewer = { signedIn: false, userId: null, profiles: [], acting: null, unread: 0 };
 
 export async function loadViewer(): Promise<ClubViewer> {
+  const [viewer, impact] = await Promise.all([readViewer(), impactInMenus()]);
+  return impact ? { ...viewer, impact } : viewer;
+}
+
+async function readViewer(): Promise<ClubViewer> {
   let session: Awaited<ReturnType<typeof getSession>> = null;
   try {
     session = await getSession();

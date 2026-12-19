@@ -52,6 +52,9 @@ const PROFILE_PATH = /^\/(?:@|network\/u\/)([^/]+)$/;
 /** "/audit/report/<id>": an interactive audit report. Same id in every language (app/(marketing)/audit/interactive/report-page.tsx). */
 const AUDIT_REPORT_PATH = /^\/audit\/report\/([A-Za-z0-9_-]{22})$/;
 
+/** "/impact/<report>" and the pages below it: the same address in every language, behind its prefix (docs/impact.md). */
+const IMPACT_PATH = /^\/impact(\/.+)$/;
+
 /** A language's blog, and that an article is not in it - each in that language, as the link's name is. */
 const BLOG_FALLBACK: Record<Locale, { blog: string; missing: string }> = {
   en: { blog: "Blog in English", missing: "This article is not available in English" },
@@ -81,6 +84,7 @@ export function LanguageSwitcher({
   const isPost = POST_PATH.test(path);
   const profile = PROFILE_PATH.exec(path)?.[1];
   const report = AUDIT_REPORT_PATH.exec(path)?.[1];
+  const impact = IMPACT_PATH.exec(path)?.[1];
   const versions = usePostVersions(pathname);
 
   /*
@@ -111,7 +115,7 @@ export function LanguageSwitcher({
   }, []);
 
   // Nothing to switch to on a page that only exists in English.
-  if (!TRANSLATED_PATHS.has(path) && !profile && !report && !isPost) return null;
+  if (!TRANSLATED_PATHS.has(path) && !profile && !report && !impact && !isPost) return null;
 
   return (
     <details ref={menu} className={cn("group relative", appearance?.details)}>
@@ -140,11 +144,13 @@ export function LanguageSwitcher({
             ? discoverPath(option, profile)
             : report
               ? `${localePath(option, "/audit")}/report/${report}`
-              : !isPost
-                ? localePath(option, path)
-                : option === locale
-                  ? pathname
-                  : versions?.[option];
+              : impact
+                ? `${localePath(option, "/impact")}${impact}`
+                : !isPost
+                  ? localePath(option, path)
+                  : option === locale
+                    ? pathname
+                    : versions?.[option];
           return (
             <li key={option}>
               <Link

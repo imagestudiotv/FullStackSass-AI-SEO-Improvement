@@ -15,8 +15,10 @@ import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { format } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
+import { IMPACT_COPY } from "@/lib/i18n/impact";
 import { NETWORK_DEC8_COPY } from "@/lib/i18n/network-dec8";
 import { SHELL_COPY, type ShellCopy } from "@/lib/i18n/network-shell";
+import { impactListPath } from "@/lib/impact/links";
 
 import { Icon } from "./icon";
 import { ShellIcon } from "./shell-icon";
@@ -97,6 +99,7 @@ export function networkMenuGroups(locale: Locale, viewer: ClubViewer, notificati
           ? { key: "search", label: words.search, href: networkSearchPath(locale), icon: "search" }
           : { key: "search", label: words.search, href: explorePath(locale), icon: "search", action: "search" },
         ...(screenReady("rankings") ? [{ key: "rankings", label: words.rankings, href: rankingsPath(locale), icon: "trophy" as const }] : []),
+        ...(viewer.impact ? [{ key: "impact", label: IMPACT_COPY[locale].index.title, href: impactListPath(locale), icon: "text" as const }] : []),
       ],
     },
     {

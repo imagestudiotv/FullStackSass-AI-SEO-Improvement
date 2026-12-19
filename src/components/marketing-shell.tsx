@@ -33,9 +33,10 @@ import footer from "./site-footer.module.css";
  *
  * `banner` is the administrators' offer bar under the header
  * (components/promo-banner.tsx), read by those two layouts; the app's 404
- * goes without it.
+ * goes without it. `impact`: whether the menus lead to RepGet Impact
+ * (lib/impact/menu.ts), read by the same two layouts.
  */
-export function MarketingShell({ children, banner = null }: { children: React.ReactNode; banner?: LiveBanner | null }) {
+export function MarketingShell({ children, banner = null, impact = false }: { children: React.ReactNode; banner?: LiveBanner | null; impact?: boolean }) {
   // The header and footer words, picked out here so the browser never loads
   // the whole dictionary (lib/i18n/site-chrome.ts).
   const chrome = siteChrome();
@@ -54,7 +55,7 @@ export function MarketingShell({ children, banner = null }: { children: React.Re
         menus and the phone menu hang from it; see marketing-nav.
         z-index 50 sits above page content but below dialogs.
       */}
-      <MarketingNav chrome={chrome} />
+      <MarketingNav chrome={chrome} impact={impact} />
       {/* Under the menu (client, 2026-12-17); it scrolls away with the page while the header stays sticky. */}
       <PromoBanner banner={banner} />
 
@@ -85,7 +86,7 @@ export function MarketingShell({ children, banner = null }: { children: React.Re
               </BrandHomeLink>
               <MarketingTagline chrome={chrome} />
             </div>
-            <MarketingFooterLinks chrome={chrome} />
+            <MarketingFooterLinks chrome={chrome} impact={impact} />
           </div>
           <div className={footer["rft-bottom"]}>
             <span>&copy; {new Date().getFullYear()} RepGet</span>

@@ -100,6 +100,7 @@ const ICON_PATHS = {
       <path d="m9 12 2 2 4-4" />
     </>
   ),
+  chart: <path d="M4 4v16h16M8 16v-4m4 4V8m4 8v-6" />,
   moon: <path d="M20.6 14.4A8.6 8.6 0 0 1 9.6 3.4 8.6 8.6 0 1 0 20.6 14.4Z" />,
   sun: (
     <>
@@ -139,8 +140,11 @@ const cx = (...names: (string | false | null | undefined)[]) => names.filter(Boo
  * What opens and closes is marketing-header-state.ts. Added for keyboards:
  * each menu sits right after its button, so Tab walks into it; focus
  * leaving the header closes it; Escape hands focus back to the button.
+ *
+ * `impact`: RepGet Impact is open to everybody, so it is a sixth entry in
+ * Features (and a link in the footer, below).
  */
-export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
+export function MarketingNav({ chrome, impact = false }: { chrome: SiteChrome; impact?: boolean }) {
   const pathname = usePathname();
   const { locale, path } = splitLocale(pathname);
   const t = chrome[locale];
@@ -224,6 +228,7 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
     name: words.featuresMenu.tools[index]?.name ?? "",
     short: words.featuresMenu.tools[index]?.short ?? "",
   }));
+  if (impact) tools.push({ href: href("/impact"), icon: "chart", ...words.featuresMenu.impact });
 
   const featuresPanel = (
     <>
@@ -427,7 +432,7 @@ export function MarketingNav({ chrome }: { chrome: SiteChrome }) {
  * Footer link groups, localised the same way: Product, Company and Legal,
  * as the design's three columns beside the brand.
  */
-export function MarketingFooterLinks({ chrome }: { chrome: SiteChrome }) {
+export function MarketingFooterLinks({ chrome, impact = false }: { chrome: SiteChrome; impact?: boolean }) {
   const pathname = usePathname();
   const { locale } = splitLocale(pathname);
   const t = chrome[locale];
@@ -449,6 +454,7 @@ export function MarketingFooterLinks({ chrome }: { chrome: SiteChrome }) {
         { href: href("/ai-blog-writer"), label: t.footer.aiBlogWriter },
         { href: href("/backlinks"), label: t.footer.backlinks },
         { href: href("/rank-on-chatgpt"), label: t.footer.rankOnChatgpt },
+        ...(impact ? [{ href: href("/impact"), label: t.frame.featuresMenu.impact.name }] : []),
         /*
           The cash Affiliate Program only (client, 2026-10-23: two
           "partner" links side by side confused visitors). The credit

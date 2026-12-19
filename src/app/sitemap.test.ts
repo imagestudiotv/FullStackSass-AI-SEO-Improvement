@@ -59,6 +59,8 @@ async function legacySitemap(): Promise<MetadataRoute.Sitemap> {
     [...TRANSLATED_PATHS]
       // The Network's screens of 16 Dec 2026 are listed once they hold something (lib/club/screen-index.ts).
       .filter((path) => !SCREEN_PATHS.has(path))
+      // RepGet Impact is listed once its switch is on (below).
+      .filter((path) => path !== "/impact" && path !== "/network/impact")
       .map((path) => ({
       url: `${base}${localePath(locale, path)}`,
       lastModified: now,

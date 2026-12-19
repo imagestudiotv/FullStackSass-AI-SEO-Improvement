@@ -38,7 +38,7 @@ export { SIGN_UP_HREF, signInHref };
  * .member-layout), as the design's shell() does for a member.
  */
 
-export type ActiveItem = NetworkScreen | "feed" | "explore" | "trending" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges";
+export type ActiveItem = NetworkScreen | "feed" | "explore" | "trending" | "profile" | "none" | "reputation" | "saved" | "notifications" | "verify" | "challenges" | "impact";
 
 function railModeOf(active: ActiveItem): RailMode {
   if (active === "feed") return "feed";

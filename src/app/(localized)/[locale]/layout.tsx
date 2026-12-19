@@ -1,5 +1,6 @@
 import { MarketingShell } from "@/components/marketing-shell";
 import { DEFAULT_LOCALE, isLocale, PREFIXED_LOCALES } from "@/lib/i18n/config";
+import { impactInMenus } from "@/lib/impact/menu";
 import { readLiveBanner } from "@/lib/promo-banner/read";
 
 import { ROOT_METADATA, RootDocument } from "../../root-document";
@@ -33,9 +34,10 @@ export const metadata = ROOT_METADATA;
 export default async function LocalizedRootLayout({ children, params }: LayoutProps<"/[locale]">) {
   const { locale } = await params;
   const lang = isLocale(locale) ? locale : DEFAULT_LOCALE;
+  const [banner, impact] = await Promise.all([readLiveBanner(), impactInMenus()]);
   return (
     <RootDocument lang={lang}>
-      <MarketingShell banner={await readLiveBanner()}>{children}</MarketingShell>
+      <MarketingShell banner={banner} impact={impact}>{children}</MarketingShell>
     </RootDocument>
   );
 }
