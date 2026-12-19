@@ -57,5 +57,7 @@ export async function setImpactPublic(enabled: boolean): Promise<ActionResult<{ 
     );
   });
   revalidatePath("/admin/impact");
+  // The prebuilt public pages carry the menus of their last build (lib/impact/menu.ts).
+  revalidatePath("/", "layout");
   return { ok: true, data: { enabled: on } };
 }

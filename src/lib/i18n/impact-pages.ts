@@ -13,7 +13,7 @@ const en = {
   nav: { label: "RepGet Impact pages", impact: "Impact", report: "Campaign report", portfolio: "Portfolio", topic: "Network topic", verify: "Verification" },
   bar: { check: "Check report", pdf: "Save full PDF", discover: "Discover RepGet Impact" },
   print: { brand: "Impact Report", live: "The live report can show newer numbers:", closing: "This copy holds every section and every shared publication of the report on {date}. Reference: {reference}." },
-  pdfNote: "The PDF includes all shared rows of every section.",
+  pdfNote: "Save full PDF opens your browser’s print window: choose Save as PDF there. The PDF includes all shared rows of every section.",
   landing: {
     metaTitle: "RepGet Impact | Campaign reports for clients",
     metaDescription: "Turn social posts, press coverage and partner mentions into one live campaign report. Every number leads back to its source, and the whole report saves as a PDF.",
@@ -167,7 +167,7 @@ const es: ImpactPagesCopy = {
   nav: { label: "Páginas de RepGet Impact", impact: "Impact", report: "Informe de campaña", portfolio: "Portafolio", topic: "Tema en la red", verify: "Verificación" },
   bar: { check: "Comprobar informe", pdf: "Guardar PDF completo", discover: "Descubre RepGet Impact" },
   print: { brand: "Informe de impacto", live: "El informe en directo puede mostrar cifras más recientes:", closing: "Esta copia contiene todas las secciones y todas las publicaciones compartidas del informe a fecha de {date}. Referencia: {reference}." },
-  pdfNote: "El PDF incluye todas las filas compartidas de cada sección.",
+  pdfNote: "Guardar PDF completo abre la ventana de impresión del navegador: elige ahí Guardar como PDF. El PDF incluye todas las filas compartidas de cada sección.",
   landing: {
     metaTitle: "RepGet Impact | Informes de campaña para clientes",
     metaDescription: "Reúne publicaciones, prensa y menciones de socios en un informe de campaña en directo. Cada cifra lleva a su fuente y el informe completo se guarda en PDF.",
@@ -318,7 +318,7 @@ const fr: ImpactPagesCopy = {
   nav: { label: "Pages de RepGet Impact", impact: "Impact", report: "Rapport de campagne", portfolio: "Portfolio", topic: "Sujet sur le réseau", verify: "Vérification" },
   bar: { check: "Vérifier le rapport", pdf: "Enregistrer le PDF complet", discover: "Découvrir RepGet Impact" },
   print: { brand: "Rapport d’impact", live: "Le rapport en direct peut afficher des chiffres plus récents :", closing: "Cette copie contient toutes les sections et toutes les publications partagées du rapport au {date}. Référence : {reference}." },
-  pdfNote: "Le PDF contient toutes les lignes partagées de chaque section.",
+  pdfNote: "Enregistrer le PDF complet ouvre la fenêtre d’impression du navigateur : choisissez-y Enregistrer au format PDF. Le PDF contient toutes les lignes partagées de chaque section.",
   landing: {
     metaTitle: "RepGet Impact | Rapports de campagne pour vos clients",
     metaDescription: "Réunissez publications, presse et mentions de partenaires dans un rapport de campagne en direct. Chaque chiffre mène à sa source et le rapport complet s’enregistre en PDF.",
@@ -469,7 +469,7 @@ const it: ImpactPagesCopy = {
   nav: { label: "Pagine di RepGet Impact", impact: "Impact", report: "Report della campagna", portfolio: "Portfolio", topic: "Tema sulla rete", verify: "Verifica" },
   bar: { check: "Verifica il report", pdf: "Salva il PDF completo", discover: "Scopri RepGet Impact" },
   print: { brand: "Report di impatto", live: "Il report in tempo reale può mostrare numeri più recenti:", closing: "Questa copia contiene tutte le sezioni e tutte le pubblicazioni condivise del report alla data {date}. Riferimento: {reference}." },
-  pdfNote: "Il PDF contiene tutte le righe condivise di ogni sezione.",
+  pdfNote: "Salva il PDF completo apre la finestra di stampa del browser: lì scegli Salva come PDF. Il PDF contiene tutte le righe condivise di ogni sezione.",
   landing: {
     metaTitle: "RepGet Impact | Report delle campagne per i clienti",
     metaDescription: "Riunisci post, stampa e menzioni dei partner in un report della campagna in tempo reale. Ogni numero porta alla sua fonte e il report completo si salva in PDF.",
@@ -620,7 +620,7 @@ const de: ImpactPagesCopy = {
   nav: { label: "Seiten von RepGet Impact", impact: "Impact", report: "Kampagnenbericht", portfolio: "Portfolio", topic: "Thema im Netzwerk", verify: "Prüfung" },
   bar: { check: "Bericht prüfen", pdf: "Ganzes PDF speichern", discover: "RepGet Impact entdecken" },
   print: { brand: "Impact-Bericht", live: "Der Live-Bericht kann neuere Zahlen zeigen:", closing: "Diese Kopie enthält alle Abschnitte und alle geteilten Veröffentlichungen des Berichts vom {date}. Referenz: {reference}." },
-  pdfNote: "Das PDF enthält alle geteilten Zeilen aller Abschnitte.",
+  pdfNote: "Ganzes PDF speichern öffnet das Druckfenster des Browsers: Wählen Sie dort Als PDF speichern. Das PDF enthält alle geteilten Zeilen aller Abschnitte.",
   landing: {
     metaTitle: "RepGet Impact | Kampagnenberichte für Kunden",
     metaDescription: "Fassen Sie Beiträge, Presse und Erwähnungen von Partnern in einem Live-Kampagnenbericht zusammen. Jede Zahl führt zu ihrer Quelle, und der ganze Bericht lässt sich als PDF speichern.",
@@ -771,7 +771,7 @@ const ro: ImpactPagesCopy = {
   nav: { label: "Paginile RepGet Impact", impact: "Impact", report: "Raport de campanie", portfolio: "Portofoliu", topic: "Subiect în rețea", verify: "Verificare" },
   bar: { check: "Verifică raportul", pdf: "Salvează PDF-ul complet", discover: "Descoperă RepGet Impact" },
   print: { brand: "Raport de impact", live: "Raportul în timp real poate arăta cifre mai noi:", closing: "Această copie cuprinde toate secțiunile și toate publicările din raport la data de {date}. Referință: {reference}." },
-  pdfNote: "PDF-ul cuprinde toate rândurile publicate din fiecare secțiune.",
+  pdfNote: "Salvează PDF-ul complet deschide fereastra de tipărire a browserului: alege acolo Salvează ca PDF. PDF-ul cuprinde toate rândurile publicate din fiecare secțiune.",
   landing: {
     metaTitle: "RepGet Impact | Rapoarte de campanie pentru clienți",
     metaDescription: "Adună postări, presă și mențiuni ale partenerilor într-un raport de campanie în timp real. Fiecare cifră duce la sursa ei, iar raportul complet se salvează ca PDF.",
