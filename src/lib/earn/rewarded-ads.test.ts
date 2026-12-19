@@ -29,6 +29,8 @@ const ROOT = path.resolve(__dirname, "../../..");
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
 
+const PAUSE = 60 * MINUTE;
+
 const ON = {
   REWARDED_ADS_ENABLED: "1",
   REWARDED_AD_UNIT_PATH: "/1234567/repget_rewarded",
@@ -125,6 +127,45 @@ describe("while the feature is off", () => {
   });
 });
 
+describe("after \"no ad\" (client, 19 Dec 2026)", () => {
+  const refuse = async (reason: "no_fill" | "timeout" | "blocked" | "closed_early", now = T0) => {
+    const started = await startRewardedAd(userId, orgId, now, config());
+    if (!started.ok) throw new Error(started.error);
+    await endRewardedAd(userId, orgId, started.sessionId, reason, new Date(now.getTime() + SECOND));
+  };
+
+  it("waits an hour before offering another ad, for this member only, and uses up no daily ad", async () => {
+    for (const reason of ["no_fill", "timeout"] as const) {
+      ({ userId, orgId } = await member());
+      await refuse(reason);
+      const until = at(SECOND + PAUSE).toISOString();
+      expect(await loadRewardedAdState(userId, orgId, at(MINUTE), config())).toMatchObject({ noAdsUntil: until, watchedToday: 0 });
+      expect(await startRewardedAd(userId, orgId, at(30 * MINUTE), config())).toMatchObject({ ok: false, error: "no_ads", state: { noAdsUntil: until } });
+      const colleague = await member(orgId);
+      expect((await startRewardedAd(colleague.userId, orgId, at(MINUTE), config())).ok).toBe(true);
+      expect((await startRewardedAd(userId, orgId, at(SECOND + PAUSE), config())).ok).toBe(true);
+    }
+  });
+
+  it("does not wait after an ad that was blocked or closed early, and the wait can be set or switched off", async () => {
+    await refuse("blocked");
+    await refuse("closed_early", at(MINUTE));
+    expect((await loadRewardedAdState(userId, orgId, at(2 * MINUTE), config()))?.noAdsUntil).toBeNull();
+    await refuse("no_fill", at(2 * MINUTE));
+    expect((await loadRewardedAdState(userId, orgId, at(3 * MINUTE), config({ REWARDED_ADS_NO_AD_PAUSE_MINUTES: "0" })))?.noAdsUntil).toBeNull();
+    expect(config({ REWARDED_ADS_NO_AD_PAUSE_MINUTES: "15" }).noAdPauseMinutes).toBe(15);
+    expect(config().noAdPauseMinutes).toBe(60);
+  });
+
+  it("never takes a reward away from an ad that did play", async () => {
+    const started = await startRewardedAd(userId, orgId, T0, config());
+    if (!started.ok) throw new Error(started.error);
+    // Another of the member's tries ended without an ad meanwhile.
+    await test.db.insert(rewardedAdViews).values({ organizationId: orgId, userId, status: "cancelled", reason: "no_fill", rewardCredits: 2, day: "2026-11-13", startedAt: T0, endedAt: at(SECOND) });
+    expect(await claimRewardedAd(userId, orgId, started.sessionId, at(30 * SECOND), config())).toMatchObject({ ok: true, credits: 2 });
+  });
+});
+
 describe("starting", () => {
   it("opens one attempt for the member, and a newer start closes the older one", async () => {
     const first = await startRewardedAd(userId, orgId, T0, config());
@@ -176,7 +217,7 @@ describe("starting", () => {
     for (let i = 0; i < 14; i += 1) {
       const started = await startRewardedAd(userId, orgId, at(i * SECOND), config());
       expect(started.ok).toBe(true);
-      if (started.ok) await endRewardedAd(userId, orgId, started.sessionId, "no_fill", at(i * SECOND + 500));
+      if (started.ok) await endRewardedAd(userId, orgId, started.sessionId, "closed_early", at(i * SECOND + 500));
     }
     expect(await startRewardedAd(userId, orgId, at(MINUTE), config())).toMatchObject({ ok: false, error: "attempts" });
     expect(await balance(orgId)).toBe(0);
