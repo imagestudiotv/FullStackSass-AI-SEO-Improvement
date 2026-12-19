@@ -206,3 +206,13 @@ describe("the phone bar and the fixtures", () => {
     expect(out).toContain("Back to top");
   });
 });
+
+describe("RepGet Impact in the Network menu", () => {
+  const menu = (viewer: ClubViewer) => html(createElement(NetworkRightColumn, { locale: "it", viewer, rail: null, engage: null, extras: null } as Parameters<typeof NetworkRightColumn>[0]));
+  it("is there for members and visitors only while its switch is on", () => {
+    for (const viewer of [MEMBER, VISITOR]) {
+      expect(menu(viewer)).not.toContain("/it/network/impact");
+      expect(menu({ ...viewer, impact: true })).toContain(`href="/it/network/impact"`);
+    }
+  });
+});

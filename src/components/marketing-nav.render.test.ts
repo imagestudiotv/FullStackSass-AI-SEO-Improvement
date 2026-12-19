@@ -406,3 +406,17 @@ describe("the footer's Network link", () => {
     expect(html).toContain(`>${esc(label)}</a>`);
   });
 });
+
+/** RepGet Impact (docs/impact.md): in the Features menu and the footer only while its switch is on. */
+describe.each(LOCALES)("RepGet Impact in the menus, in %s", (locale) => {
+  const path = locale === "en" ? "/impact" : `/${locale}/impact`;
+  it.each([
+    ["menu", MarketingNav],
+    ["footer", MarketingFooterLinks],
+  ] as const)("the %s leads there only when it is open", (_, Component) => {
+    nav.pathname = locale === "en" ? "/" : `/${locale}`;
+    const chrome = siteChrome();
+    expect(hrefs(renderToStaticMarkup(createElement(Component, { chrome })))).not.toContain(path);
+    expect(hrefs(renderToStaticMarkup(createElement(Component, { chrome, impact: true })))).toContain(path);
+  });
+});
