@@ -5,7 +5,7 @@ import type { Counts, ReportRow } from "./calc";
  * shows what a report looks like. The press articles are real; every social
  * post, relationship and number is made up, and each page that shows them
  * says so. Used by the tests (the design's own totals are the expected
- * answers) and by scripts/impact-sample.ts, which puts it in a local test
+ * answers) and by scripts/impact-sample.mjs, which puts it in a local test
  * database. Type-only imports, so that script can read it without a build.
  */
 export const HORA_SAMPLE = {

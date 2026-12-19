@@ -1,8 +1,9 @@
+#!/usr/bin/env node
 /**
  * Puts the design's HORA report into a LOCAL test database, marked as sample
  * data (docs/impact.md "Sample project"), to look at the Impact pages:
  *
- *   node --experimental-strip-types scripts/impact-sample.ts [workspace id]
+ *   node --experimental-strip-types scripts/impact-sample.mjs [workspace id]
  *
  * Without a workspace id: the oldest workspace. Run it again and the sample
  * is written anew. It refuses every database that is not on this computer:
@@ -32,7 +33,7 @@ try {
       insert into impact_projects (organization_id, name, subtitle, prepared_by, slug, cover_url, network_topic, period_start, period_end, report_reference, visibility, published_at, is_sample)
       values (${workspace.id}, ${HORA_SAMPLE.name}, ${HORA_SAMPLE.subtitle}, ${HORA_SAMPLE.preparedBy}, ${HORA_SAMPLE.slug}, ${HORA_SAMPLE.cover}, ${HORA_SAMPLE.topic}, ${HORA_SAMPLE.periodStart}, ${HORA_SAMPLE.periodEnd}, ${HORA_SAMPLE.reference}, 'public', now(), true)
       returning id`;
-    const ids = new Map<string, string>();
+    const ids = new Map();
     for (const [index, row] of HORA_ROWS.entries()) {
       const [views, likes, comments, shares, saves] = row.counts;
       const original = row.original ? (ids.get(row.original) ?? null) : null;
@@ -44,7 +45,7 @@ try {
       ids.set(row.title, added.id);
     }
     const social = HORA_ROWS.filter((row) => row.channel !== "article");
-    const sum = (metric: number) => social.reduce((total, row) => total + (metric === 3 && row.relationship === "repost" ? 0 : (row.counts[metric] ?? 0)), 0);
+    const sum = (metric) => social.reduce((total, row) => total + (metric === 3 && row.relationship === "repost" ? 0 : (row.counts[metric] ?? 0)), 0);
     for (const [day, views] of HORA_HISTORY) {
       const last = day === HORA_HISTORY[HORA_HISTORY.length - 1][0];
       // Only the last day has every total; the curve before it is the design's.
