@@ -9,13 +9,11 @@ import { heroCopy } from "@/lib/i18n/home/hero";
 import { copilotStoriesCopy } from "@/lib/i18n/home/copilot-stories";
 import type { ImageStudioCardData } from "@/lib/success-stories/image-studio-read";
 import { copilotFounderReviewsCopy } from "@/lib/i18n/home/copilot-founder-reviews";
-import { DEC16_FREE_FLOW } from "@/lib/i18n/dec16-free-flow";
 import { faqCopy } from "@/lib/i18n/home/faq";
 import { pricingCopy } from "@/lib/i18n/home/pricing";
-import { pricingPageCopy } from "@/lib/i18n/pricing-page";
+import { planOfferCopy } from "@/lib/i18n/plan-offer";
 import { getMessages } from "@/lib/i18n/messages";
 import type { Testimonial } from "@/lib/marketing/testimonials";
-import { FREE_PLAN, freePlanDisplay } from "@/lib/plans/free-plan";
 import { TIERS } from "../../../scripts/plan-catalog.mjs";
 
 /**
@@ -86,11 +84,10 @@ function renderHome(
     plans = ON_SALE,
     offer = false,
     imageStudio = IMAGE_STUDIO,
-    freeFlow = false,
-  }: { freeFlow?: boolean; testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean; imageStudio?: ImageStudioCardData | null } = {},
+  }: { testimonials?: Testimonial[]; contentCount?: number | null; plans?: PlanRow[]; offer?: boolean; imageStudio?: ImageStudioCardData | null } = {},
 ) {
   const href = (path: string) => (locale === "en" ? path : localePath(locale, path));
-  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer, imageStudio, freeFlow }));
+  return renderToStaticMarkup(createElement(HomePageSections, { locale, href, testimonials, contentCount, plans, offer, imageStudio }));
 }
 
 /** Where each marker first appears, so the order can be compared. */
@@ -374,66 +371,54 @@ describe("homepage sections", () => {
     expect(renderHome("en")).toContain("/images/home/founder-dumitru-culiuc-2026-12.webp");
   });
 
-  /** One package's card, as text. */
-  const card = (html: string, label: string) => {
-    const at = html.indexOf(`aria-label="${esc(label)}"`);
-    return html.slice(at, html.indexOf("</article>", at)).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
+  /** One plan's card, as text. */
+  const card = (html: string, tier: string) => {
+    const at = html.indexOf(`data-plan="${tier}"`);
+    return at < 0 ? "" : html.slice(at, html.indexOf("</article>", at)).replace(/<[^>]*>/g, " ").replace(/\s+/g, " ");
   };
 
-  it.each(LOCALES)("%s: shows the Free plan where Launch was, then the paid packages on sale", (locale) => {
+  it.each(LOCALES)("%s: shows Starter, Grow and Scale, never Free (closed for new customers) or Launch (off sale)", (locale) => {
     const html = renderHome(locale);
-    const { packages } = pricingCopy(locale);
-    // Free replaced Launch on sale (2026-11-19): its card, from FREE_PLAN; Launch's is gone even though its rows are active.
-    expect(card(html, freePlanDisplay(locale).name)).toMatch(/Free .*€ 0 .* 4 .* 8 /);
-    expect(html).not.toContain(esc(packages.launch.label));
-    // The Admin switch "Free 3-article flow" on: three in all, not four a month.
-    const flow = renderHome(locale, { freeFlow: true });
-    expect(card(flow, freePlanDisplay(locale).name)).toMatch(/Free .*€ 0 .* 3 .* 8 /);
-    expect(card(flow, freePlanDisplay(locale).name)).toContain(DEC16_FREE_FLOW[locale].homeArticles);
-    expect(card(html, freePlanDisplay(locale).name)).not.toContain(DEC16_FREE_FLOW[locale].homeArticles);
-    expect(card(html, packages.grow.label)).toMatch(/Grow .*€ 149 .* 30 .* 90 /);
-    expect(card(html, packages.scale.label)).toMatch(/Scale .*€ 349 .* 60 .* 180 /);
+    expect([...html.matchAll(/data-plan="(\w+)"/g)].map((m) => m[1])).toEqual(["starter", "grow", "scale"]);
+    expect(card(html, "starter")).toMatch(/Starter .*€82 .* 8 .* 30 /);
+    expect(card(html, "grow")).toMatch(/Grow .*€149 .* 30 .* 90 /);
+    expect(card(html, "scale")).toMatch(/Scale .*€349 .* 60 .* 180 /);
+    expect(html).not.toContain("plan%3Dfree");
+    expect(html).not.toContain(">€0<");
   });
 
   it.each(LOCALES)("%s: with the launch price on, shows /pricing's price: the regular one struck, the one charged large", (locale) => {
     const html = renderHome(locale, { offer: true });
-    const { packages } = pricingCopy(locale);
-    const page = pricingPageCopy(locale).card;
-    const grow = card(html, packages.grow.label);
-    // EUR 149 -> 89, EUR 349 -> 209: planDisplayPrice, the figures /pricing, Billing and checkout use.
-    expect(grow).toMatch(/€ ?149 .*€ ?89 /);
-    expect(grow).toContain(words(esc(page.offerBadge)));
-    expect(card(html, packages.scale.label)).toMatch(/€ ?349 .*€ ?209 /);
-    expect(html).toContain("<del>€149</del>");
+    // EUR 82 -> 49, EUR 149 -> 89, EUR 349 -> 209: planDisplayPrice, the figures /pricing, Billing and checkout use.
+    expect(card(html, "starter")).toMatch(/€49 .*€82 /);
+    expect(card(html, "grow")).toMatch(/€89 .*€149 /);
+    expect(card(html, "grow")).toContain(words(esc(planOfferCopy(locale).off)));
+    expect(card(html, "scale")).toMatch(/€209 .*€349 /);
+    expect(html).toMatch(/<s>.*€149.*<\/s>/);
   });
 
   it("with the launch price off, strikes nothing", () => {
     const html = renderHome("en", { offer: false });
-    expect(html).not.toContain("<del>");
-    expect(html).not.toContain(pricingPageCopy("en").card.offerBadge);
+    expect(html).not.toContain("<s>");
+    expect(html).not.toContain(planOfferCopy("en").off);
   });
 
   it("shows what the plans table charges, not a figure of its own", () => {
     const html = renderHome("en", { plans: [plan({ tier: "grow", name: "Grow", priceCents: 12300, articleLimit: 41, socialPostLimit: 77 })] });
-    const text = card(html, pricingCopy("en").packages.grow.label);
-    expect(text).toMatch(/€ 123 .* 41 .* 77 /);
-    expect(html).not.toContain(pricingCopy("en").packages.scale.label);
+    expect(card(html, "grow")).toMatch(/€123 .* 41 .* 77 /);
+    expect(card(html, "scale")).toBe("");
   });
 
-  it("leaves out the social posts of a plan that states none, and the cards when no plan can be read", () => {
-    const old = renderHome("en", { plans: PLANS });
-    // The Free card always states its posts; a paid card without them says nothing.
-    expect(card(old, pricingCopy("en").packages.grow.label)).not.toContain(pricingCopy("en").posts);
-    expect(old).toContain("€");
+  it("leaves out the cards when no plan can be read, and keeps the line to the team", () => {
     const none = renderHome("en", { plans: [] });
     expect(none).toContain('id="pricing"');
-    expect(none).not.toContain(pricingCopy("en").getStarted);
+    expect(none).not.toContain("data-plan=");
     expect(none).toContain(pricingCopy("en").talk);
   });
 
-  it("takes each Get Started to its own plan", () => {
+  it("takes each plan's sign-up to its own plan", () => {
     const html = renderHome("en");
-    for (const tier of ["free", "grow", "scale"]) {
+    for (const tier of ["starter", "grow", "scale"]) {
       expect(html).toContain(`href="/sign-up?next=%2Fonboarding%2Fwebsite%3Fplan%3D${tier}"`);
     }
   });
@@ -450,11 +435,11 @@ describe("homepage sections", () => {
 
   it.each(LOCALES)("%s: the FAQ's social post figures are the catalog's", (locale) => {
     const answers = faqCopy(locale).groups.flatMap((group) => group.items.map((item) => item.answer));
-    const answer = answers.find((text) => text.includes("Free") && text.includes("Scale"));
+    const answer = answers.find((text) => text.includes("Starter") && text.includes("Scale"));
     const figures = answer?.match(/\d+/g)?.map(Number);
-    // Free, Grow and Scale (Launch is off sale, 2026-11-19), then the 1 credit a post costs (Admin -> Credits).
+    // Starter, Grow and Scale (Launch is off sale, 2026-11-19; Free closed, 2026-12-20), then the 1 credit a post costs (Admin -> Credits).
     const onSale = TIERS.filter((tier) => tier.tier !== "launch").map((tier) => tier.socialPostLimit);
-    expect(figures).toEqual([FREE_PLAN.socialPostsPerMonth, ...onSale, 1]);
+    expect(figures).toEqual([...onSale, 1]);
   });
 
   it("publishes no FAQ markup of its own - /faq carries it", () => {
@@ -466,7 +451,8 @@ describe("homepage sections", () => {
   it.each(LOCALES)("%s: asks the design's 14 questions in three groups", (locale) => {
     const { groups } = faqCopy(locale);
     expect(groups.map((g) => g.items.length)).toEqual([7, 5, 2]);
-    expect(renderHome(locale).match(/<summary/g)).toHaveLength(14);
+    // And the plans' comparison, which opens the same way.
+    expect(renderHome(locale).match(/<summary/g)).toHaveLength(14 + 1);
   });
 
   it("keeps the contact link in the reader's language", () => {
