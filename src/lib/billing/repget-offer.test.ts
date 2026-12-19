@@ -350,6 +350,12 @@ describe("what a plan change owes", () => {
     expect(offerForPlanChange(on("LP40_SCALE_M"), month("grow", 14900))).toEqual({ coupon: "LP40_GROW_M" });
   });
 
+  it("to and from Starter, monthly and yearly: the new plan's coupon (2026-12-19)", () => {
+    expect(offerForPlanChange(on("LP40_STARTER_M", "active"), month("grow", 14900))).toEqual({ coupon: "LP40_GROW_M" });
+    expect(offerForPlanChange(on("LP40_SCALE_M", "active"), month("starter", 8200))).toEqual({ coupon: "LP40_STARTER_M" });
+    expect(offerForPlanChange(on("LP40_STARTER_M"), { ...month("starter", 82000), interval: "year" })).toEqual({ coupon: "LP40_STARTER_Y" });
+  });
+
   it("to annual: the annual price's yearly coupon", () => {
     expect(offerForPlanChange(on("LP40_GROW_M"), growAnnual)).toEqual({ coupon: "LP40_GROW_Y" });
     expect(offerForPlanChange(on("LP40_SCALE_M"), { ...month("scale", 349000), interval: "year" })).toEqual({ coupon: "LP40_SCALE_Y" });
