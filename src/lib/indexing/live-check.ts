@@ -3,6 +3,7 @@ import { and, eq, gte, inArray, isNotNull, isNull, not, or, sql, type SQL } from
 
 import { inScope, siteScope, type SiteScope } from "@/lib/articles/link-guard";
 import { fetchWithinScope, type VerifyDeps } from "@/lib/articles/link-verify";
+import { isPreviewUrl, PREVIEW_PARAMS } from "@/lib/articles/live-url";
 import { customerTitleSql, heldFromCustomerSql, nothingToShowSql, takenOfflineSql } from "@/lib/articles/review";
 import { extractLocs, isSitemapIndex, isUsefulPath } from "@/lib/backlinks/sitemap";
 import { db } from "@/lib/db";
@@ -20,6 +21,8 @@ import {
   pageText,
   parseFeed,
 } from "./live-discovery";
+
+export { isPreviewUrl };
 
 /**
  * "Is it live yet?" - finding the articles that went live without RepGet
@@ -434,24 +437,8 @@ export function sameAddress(a: string | null | undefined, b: string | null | und
   }
 }
 
-/** Query parameters that only exist on previews, drafts and page builders. */
-const PREVIEW_PARAMS = ["preview", "preview_id", "preview_nonce", "_ppp", "elementor-preview", "et_fb", "customize_changeset_uuid", "fl_builder", "ver_preview", "draft"];
 /** Tracking parameters dropped from a stored address. */
 const TRACKING_PARAM = /^(utm_[a-z]+|fbclid|gclid|mc_cid|mc_eid|ref)$/i;
-
-/** A draft or preview address: what a published article never lives at. */
-export function isPreviewUrl(url: string): boolean {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return true;
-  }
-  if (PREVIEW_PARAMS.some((param) => parsed.searchParams.has(param))) return true;
-  const path = parsed.pathname.toLowerCase();
-  // WordPress admin and login; Ghost's /p/<uuid>/ draft previews; Shopify's preview themes.
-  return /\/wp-(admin|login\.php)/.test(path) || /^\/p\/[0-9a-f-]{36}\/?$/.test(path) || parsed.searchParams.has("preview_theme_id");
-}
 
 /** The address as stored: no fragment, no tracking or preview parameters. */
 export function cleanUrl(url: string): string {

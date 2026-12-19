@@ -20,6 +20,7 @@ import type { Messages } from "@/lib/i18n/messages";
 import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { PublishedLink } from "@/components/articles/published-link";
 import { PublishNowButton } from "@/components/articles/publish-now-button";
 import { QUEUE_DOT_TONE, QUEUE_TAG_TONE, QueueBadge } from "@/components/articles/queue-badge";
 import { QueueFilterBar } from "@/components/articles/queue-filter-bar";
@@ -414,13 +415,14 @@ export function ContentCalendar({
               </Button>
             </div>
           ) : state === "published" ? (
-            <div className="mt-2.5 flex items-center gap-1.5">
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <Button asChild variant="outline" size="sm" className="h-8">
                 <Link href={href}>
                   <Eye className="size-4" aria-hidden="true" />
                   {pc.viewArticle}
                 </Link>
               </Button>
+              <PublishedLink url={article.liveUrl} copy={pc} />
             </div>
           ) : null
         ) : null}

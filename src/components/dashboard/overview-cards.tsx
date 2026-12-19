@@ -1,11 +1,14 @@
 import { ArrowUpRight, ExternalLink, FileText, Link2, Search, SearchCheck, Sparkles, Stethoscope, TrendingUp } from "lucide-react";
 import Link from "next/link";
 
+import { PublishedLink } from "@/components/articles/published-link";
 import { LocalTime } from "@/components/local-time";
 import { AuthorityBadge } from "@/components/reports/authority-badge";
 import { LineChart } from "@/components/reports/line-chart";
 import { StatusBadge, type StatusTone } from "@/components/ui/status-badge";
 import type { DashboardOverview, TodaysArticle, Win } from "@/lib/dashboard/overview";
+import { liveArticleUrl } from "@/lib/articles/live-url";
+import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { format, formatDate, formatNumber, plural } from "@/lib/i18n/format";
 import type { Locale } from "@/lib/i18n/config";
 import { ARTICLE_DELIVERY, articleTitleText } from "@/lib/i18n/article-delivery";
@@ -169,6 +172,7 @@ export function TodaysArticleCard({ overview, t, locale }: { overview: Dashboard
     );
   }
   const state = ARTICLE_STATE[article.state];
+  const liveUrl = liveArticleUrl(article.state, article.publishedUrl);
   const planned = article.plannedFor ? formatDate(article.plannedFor, locale, { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }) : null;
   const stateHelp =
     article.state === "awaiting_research_review" ? CONTENT_COPY[locale].reviewHelp
@@ -191,12 +195,14 @@ export function TodaysArticleCard({ overview, t, locale }: { overview: Dashboard
           </h2>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={state.status} tone={state.tone} label={article.state === "awaiting_research_review" ? CONTENT_COPY[locale].held : article.state === "ready" ? ARTICLE_DELIVERY[locale].dashboardReady : t[state.key] as string} />
-            {article.publishedUrl ? (
-              <a href={article.publishedUrl} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 truncate text-xs text-muted-foreground hover:underline">
-                <span className="truncate">{article.publishedUrl}</span>
+            {liveUrl ? (
+              <a href={liveUrl} target="_blank" rel="noopener noreferrer" className="inline-flex max-w-full items-center gap-1 truncate text-xs text-muted-foreground hover:underline">
+                <span className="truncate">{liveUrl}</span>
                 <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
                 <span className="sr-only">{t.opensNewTab}</span>
               </a>
+            ) : article.state === "published" ? (
+              <PublishedLink url={null} copy={PUBLISHING_CENTER[locale]} />
             ) : null}
           </div>
           {stateHelp ? <p className="text-xs text-muted-foreground">{stateHelp}</p> : null}

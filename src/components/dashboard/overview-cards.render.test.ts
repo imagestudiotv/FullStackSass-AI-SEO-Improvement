@@ -27,6 +27,22 @@ describe("today's research review notice", () => {
   });
 });
 
+describe("the link beside Published on the dashboard's article (client, 19 Dec 2026)", () => {
+  const card = (state: string, publishedUrl: string | null) =>
+    renderToStaticMarkup(React.createElement(TodaysArticleCard, {
+      overview: { websiteId: "site", todaysArticle: { ok: true, data: { id: "a", title: "T", state, imageUrl: null, publishedUrl, targetKeyword: null, volume: null, difficulty: null, intent: null, plannedFor: null } } } as DashboardOverview,
+      t: getMessages("en").app.reports,
+      locale: "en",
+    }));
+
+  it("is the live article's address, never a draft's", () => {
+    const url = "https://shop.test/blog/a/";
+    expect(card("published", url)).toContain(`href="${url}" target="_blank"`);
+    expect(card("draft", url)).not.toContain(url);
+    expect(card("published", null)).toContain("Link not available");
+  });
+});
+
 describe("the Home Backlinks card", () => {
   const t = getMessages("en").app.reports;
   const card = (active: number[]) => {

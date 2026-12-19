@@ -35,6 +35,7 @@ import {
 import { sanitizeHtml, countWords } from "@/lib/articles/generate";
 import { fixSectionLinks } from "@/lib/articles/toc";
 import { siteScope } from "@/lib/articles/link-guard";
+import { liveArticleUrl } from "@/lib/articles/live-url";
 import type { ActionResult } from "@/lib/websites/actions";
 import { afterArticleEdit, liveOnSiteSql, shownStatusSql, underReview } from "@/lib/articles/review";
 import { readFormatCheck, type ArticleFormatCheck } from "@/lib/articles/format-record";
@@ -282,6 +283,8 @@ export type AdminArticle = {
 
 /** A row of Admin -> Articles: why a failed article failed, in one line (lib/admin/article-failure.ts). */
 export type AdminArticleListRow = AdminArticle & {
+  /** Where a published article can be read; null when RepGet does not know its address. */
+  liveUrl: string | null;
   failedBecause: string | null;
   /** Failed on a Free limit (monthly AI cap or the day's budget): "Write anyway" is offered (lib/admin/write-anyway.ts). */
   freeLimited: boolean;
@@ -347,6 +350,7 @@ export async function listAllArticles(options: {
       id: articles.id,
       title: articles.title,
       status: shownStatusSql,
+      publishedUrl: articles.publishedUrl,
       wordCount: articles.wordCount,
       updatedAt: articles.updatedAt,
       websiteId: articles.websiteId,
@@ -375,8 +379,9 @@ export async function listAllArticles(options: {
   );
 
   return {
-    rows: rows.map(({ error, ...row }) => ({
+    rows: rows.map(({ error, publishedUrl, ...row }) => ({
       ...row,
+      liveUrl: liveArticleUrl(row.status, publishedUrl),
       failedBecause: row.status === "failed" ? adminFailureReason(error) : null,
       freeLimited: row.status === "failed" && isFreeLimitFailure(error),
       forcedByAdmin: forced.has(row.id),
@@ -388,6 +393,8 @@ export async function listAllArticles(options: {
 }
 
 export type AdminArticleDetail = AdminArticle & {
+  /** Where a published article can be read; null when RepGet does not know its address. */
+  liveUrl: string | null;
   bodyHtml: string | null;
   metaDescription: string | null;
   targetKeyword: string | null;
@@ -429,7 +436,7 @@ export async function getAdminArticle(
   if (!row) return null;
 
   const { reviewStatus, publishedUrl, formatCheck, storedStatus, ...detail } = row;
-  return { ...detail, underReview: underReview({ reviewStatus, status: storedStatus, publishedUrl }), formatCheck: readFormatCheck(formatCheck) };
+  return { ...detail, liveUrl: liveArticleUrl(row.status, publishedUrl), underReview: underReview({ reviewStatus, status: storedStatus, publishedUrl }), formatCheck: readFormatCheck(formatCheck) };
 }
 
 /**

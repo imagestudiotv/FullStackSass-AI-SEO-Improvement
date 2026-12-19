@@ -1,3 +1,5 @@
+import { ExternalLink } from "lucide-react";
+
 import { AdminStatus, type StatusTone } from "../_ui/status";
 
 /**
@@ -29,4 +31,32 @@ function fallbackLabel(status: string): string {
 export function ArticleStatus({ status, className }: { status: string; className?: string }) {
   const meta = ARTICLE_STATUS[status] ?? { tone: "neutral" as const, label: fallbackLabel(status) };
   return <AdminStatus tone={meta.tone} label={meta.label} className={className} />;
+}
+
+/** "Published" as a link to the article on the customer's website, in a new tab, or a plain line that its address is not known (client, 19 Dec 2026). */
+export function PublishedStatus({ liveUrl }: { liveUrl: string | null }) {
+  if (!liveUrl) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <ArticleStatus status="published" />
+        <span className="text-xs text-muted-foreground">Link not available</span>
+      </span>
+    );
+  }
+  return (
+    <a
+      href={liveUrl}
+      target="_blank"
+      rel="noopener noreferrer"
+      title={liveUrl}
+      className="group inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded outline-none focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <ArticleStatus status="published" />
+      <span className="inline-flex items-center gap-1 text-xs font-medium underline-offset-4 group-hover:underline">
+        Open article
+        <ExternalLink className="size-3 shrink-0" aria-hidden="true" />
+      </span>
+      <span className="sr-only">(opens in a new tab)</span>
+    </a>
+  );
 }

@@ -64,12 +64,12 @@ const articles = [
 ];
 const byArticle: Record<string, QueueState> = { a2: "review", a3: "approved", a5: "published" };
 
-function renderCalendar() {
+function renderCalendar(rows = articles) {
   return renderToStaticMarkup(
     createElement(ContentCalendar, {
       websiteId: SITE,
       calendar,
-      articles,
+      articles: rows,
       byArticle,
       heading: { title: en.app.research.plannedArticles, description: en.app.research.plannedHelp },
       pc,
@@ -130,6 +130,24 @@ describe("the calendar", () => {
   });
 });
 
+describe("the link beside Published (client, 19 Dec 2026)", () => {
+  const LIVE = "https://shop.test/blog/already-live/";
+  const withLink = articles.map((row) => (row.id === "a5" ? { ...row, liveUrl: LIVE } : row));
+
+  it("opens the article on the website from the calendar's day list", () => {
+    const html = renderCalendar(withLink);
+    expect(html).toMatch(new RegExp(`<a href="${LIVE}" target="_blank" rel="noopener noreferrer"`));
+    expect(html).toContain(pc.viewLive);
+    expect(html).not.toContain(pc.linkUnavailable);
+  });
+
+  it("says the link is not available when the address is not known, and nothing on other states", () => {
+    const html = renderCalendar();
+    expect(html.split(pc.linkUnavailable).length - 1).toBe(1);
+    expect(html).not.toContain('target="_blank"');
+  });
+});
+
 describe("the Articles tab", () => {
   const list = [
     article("a1", null, "draft", "Old review"),
@@ -141,11 +159,11 @@ describe("the Articles tab", () => {
   const states: Record<string, QueueState> = { a1: "review", a3: "approved", a5: "published", a6: "warning" };
   const counts = { ...emptyCounts(), review: 1, approved: 1, published: 1, warning: 1 };
 
-  function render(filter: "ready" | "all" | "warning") {
+  function render(filter: "ready" | "all" | "warning", rows = list) {
     return renderToStaticMarkup(
       createElement(ArticleList, {
         websiteId: SITE,
-        articles: list,
+        articles: rows,
         byArticle: states,
         counts,
         filter,
@@ -171,6 +189,14 @@ describe("the Articles tab", () => {
 
   it("'All articles' keeps every row, translations included, in the list's order", () => {
     expect(rows(render("all"))).toEqual(["a1", "a3", "a5", "t1", "a6"]);
+  });
+
+  it("links a published article to the website, on the phone list and in the table", () => {
+    const live = "https://shop.test/blog/already-live/";
+    const html = render("all", list.map((row) => (row.id === "a5" ? { ...row, liveUrl: live } : row)));
+    expect(html.split(`href="${live}"`).length - 1).toBe(2);
+    expect(render("all").split(pc.linkUnavailable).length - 1).toBe(2);
+    expect(render("ready")).not.toContain(pc.linkUnavailable);
   });
 
   it("'Needs attention' offers Review issue", () => {
