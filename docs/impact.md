@@ -15,13 +15,17 @@ Round 1 (this document) is the base: the data, the RepGet Network numbers, the d
 | Daily totals | `src/lib/impact/snapshots.ts`, `src/inngest/functions/impact.ts` |
 | Reading a public report, the list | `src/lib/impact/report.ts` |
 | Making and changing a project | `src/lib/impact/projects.ts` (no screen yet) |
-| Pages | `/impact/<project>`, `/network/impact`, both in six languages; `src/components/impact/` |
-| Words | `src/lib/i18n/impact.ts` |
+| Pages | `/impact`, `/impact/<project>` and the pages around it, `/network/impact`, all in six languages; `src/components/impact/` |
+| What the pages around a report read | `src/lib/impact/public-pages.ts`, `portfolio-rules.ts`, `page-links.ts` |
+| The built-in sample | `src/lib/impact/sample-report.ts`, from `hora-sample.ts` |
+| Words | `src/lib/i18n/impact.ts` (report, list), `impact-pages.ts` (the other pages, the PDF) |
 | Switch | `/admin/impact`, `src/lib/impact/switch.ts`, `admin.ts` |
 
 ## The switch
 
-`platform_controls` key `impact_public`. A missing row is OFF. While it is off, `/impact/...` and `/network/impact` are a 404 for everybody except administrators, who see them with a line saying so. The daily totals run either way, because a chart can only show days that were measured. No menu leads to the pages yet, `/admin/impact` included.
+`platform_controls` key `impact_public`. A missing row is OFF. While it is off, `/impact/...` and `/network/impact` are a 404 for everybody except administrators, who see them with a line saying so. The daily totals run either way, because a chart can only show days that were measured.
+
+While it is on, these lead to the pages (`src/lib/impact/menu.ts`): the header's Features menu, the footer, the Network's menu and the sitemap. While it is off, none does, for administrators neither: they open `/impact` by its address. The prebuilt public pages carry the menu of their last build, so changing the switch in `/admin/impact` rebuilds them (`revalidatePath("/", "layout")`). Changed by hand in the database, the menus follow only at the next deploy.
 
 ## The data
 
@@ -87,17 +91,36 @@ The chart shows the stored days plus today's live number. A new project shows on
 
 ## Public pages
 
+- `/impact` says what RepGet Impact is. Its card, steps and numbers are the sample's, worked out by the report's own functions, and marked as sample data. "Get started free" and "Join RepGet free" lead to the registration of a paid plan with its trial, because Impact is in the paid plans only (Daniel, 20 December 2026).
 - `/impact/<project>` is the report's one address in each language (`/it/impact/...`). Its canonical is the English address. `?section=` opens a section.
 - `/network/impact` lists the public projects in the Network's frame, from the last stored totals, 12 a page. Members see it inside the dashboard, like the other Network pages (`lib/club/member-view.ts`, kind `impact`).
 - `/network/impact/<project>` redirects to the report.
 - Unknown, private, taken-down and switched-off are the same 404; the page's head does not name the project either.
 - A sample says so on every section and in the list, and is never indexed. The list is not indexed while it has no real project.
+- `/impact/sample` (and `/network`, `/portfolio` under it) is the built-in example, reference `RGI-HORA-SAMPLE`. It is in the code, needs no database row, is marked as a sample everywhere and is never indexed.
+- `/impact/portfolio/<handle>`: one Network profile's public projects, featured first, then the newest, 6 a page, with "Selected coverage": the articles marked as featured, or all of them while none is marked. A workspace with one profile has one portfolio. With several, a project belongs to the profile named in "Prepared by"; one that names none is in no portfolio, and its report shows no link to one.
+- `/impact/<project>/network`: the report's approved Network posts under its hashtag, with a link to the live topic. Not indexed: the posts and the topic have their own pages.
+- The bar above a report names only the pages this report has.
 - Links to other websites are `nofollow`.
 - CSV: the selection on screen, with empty cells for N/A. A cell that looks like a formula is made text.
 
 The wording follows where the numbers come from (`figuresOf`): made up, typed in, counted by RepGet, or both. Keep it that way: a manual number must never read as a RepGet count.
 
-Left out until round 2 makes them work: "Check report", "Save full PDF", "Discover RepGet Impact", and the design's bar of pages above the report.
+### Check a report
+
+`/impact/verify?report=<reference>` finds a public report by its reference and lists what a reader can check: linked articles and posts, evidence, what RepGet counted, what is in the rate. It says what it does not prove: that the figures of other platforms are right, or that a PDF is unchanged.
+
+- A private, unknown or taken-down report gives the same answer.
+- 30 lookups per visitor and hour (`CHECKS_PER_HOUR`), counted before the answer. When the counter cannot be read there is no answer.
+- The parameter is `report`, not `ref`: `?ref=` is a partner's link on every page, and `next.config.ts` sends it through `/go`.
+
+### The PDF
+
+"Save full PDF" opens the browser's print window, where the reader chooses "Save as PDF"; the report says so. There is no PDF library and nothing is sent anywhere. Ctrl+P gives the same result.
+
+What prints is not the open section but `Paper` (`src/components/impact/paper.tsx`): every section and every shared row, the press addresses as text, and the reference, date, live address and page number at the foot of each page. It is made when it is first needed and only shown on paper. The site's header and footer are left out, and a dark page prints light. Browsers without page margin boxes (Safari, older Firefox) print the reference, date and address at the start and end only.
+
+To look at the pages after a change: print `/impact/sample` with Chrome's `Page.printToPDF` (`preferCSSPageSize: true`), in colour and in grey.
 
 ## Sample project
 
@@ -111,13 +134,8 @@ The press articles in it are real; every social number is made up.
 
 ## Round 2 builds on this
 
-- **Landing page `/impact`**: `/impact` itself is a 404 today. `RESERVED_SLUGS` keeps the words a page may need.
 - **Workspace screens**: `createImpactProject`, `setImpactVisibility`, `decideNetworkPost` and `projectNetworkPosts` (it returns the pending posts too) are ready for them. Adding links by hand needs an action that uses `publicUrl` and `urlKey` from `links.ts`; the tables already refuse doubles, negative numbers and a repost that is not one.
 - **Delivery & results**: `impact_commitments`, `result_*`, `results_note`.
-- **Check a report**: look up `report_reference` (unique).
-- **PDF**: print the same components; every section works from the same rows.
-- **Portfolio**: `featured` on projects and publications.
 - **YouTube numbers**: source `youtube` is known to tables, words and `figuresOf`.
 - **Article clicks**: `workspace_clicks`, `report_clicks`.
 - **Contributor links**: `approval = 'pending'` for what others send.
-- **Menus, sitemap**: when the switch goes on, move `/network/impact` from `PRIVATE_TRANSLATED_PATHS` to `TRANSLATED_PATHS` (`src/lib/i18n/config.ts`), so each language is its own page in search, and add the public reports to the sitemap.
