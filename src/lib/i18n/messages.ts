@@ -3903,7 +3903,7 @@ const en: Messages = {
       },
       {
         label: "AI visibility",
-        body: "Whether AI answers name your business when someone asks for what you sell. Asked weekly through the assistants' APIs with web search, on questions in your language.",
+        body: "Whether AI answers name your business when someone asks for what you sell. Asked through the assistants' APIs with web search, on questions in your language.",
       },
       {
         label: "Articles published",
@@ -7222,7 +7222,7 @@ const es: Messages = {
       },
       {
         label: "Visibilidad en IA",
-        body: "Si las respuestas de IA nombran su negocio cuando alguien pregunta por lo que usted vende. Preguntado cada semana a través de las API de los asistentes con búsqueda web, con preguntas en su idioma.",
+        body: "Si las respuestas de IA nombran su negocio cuando alguien pregunta por lo que usted vende. Preguntado a través de las API de los asistentes con búsqueda web, con preguntas en su idioma.",
       },
       {
         label: "Artículos publicados",
@@ -10539,7 +10539,7 @@ const fr: Messages = {
       },
       {
         label: "Visibilité IA",
-        body: "Si les réponses des IA citent votre entreprise quand on demande ce que vous vendez. Posé chaque semaine via les API des assistants avec la recherche web, sur des questions dans votre langue.",
+        body: "Si les réponses des IA citent votre entreprise quand on demande ce que vous vendez. Posé via les API des assistants avec la recherche web, sur des questions dans votre langue.",
       },
       {
         label: "Articles publiés",
@@ -13860,7 +13860,7 @@ const it: Messages = {
       },
       {
         label: "Visibilità IA",
-        body: "Se le risposte delle IA nominano la sua azienda quando qualcuno chiede ciò che lei vende. Chiesto ogni settimana tramite le API degli assistenti con la ricerca web, su domande nella sua lingua.",
+        body: "Se le risposte delle IA nominano la sua azienda quando qualcuno chiede ciò che lei vende. Chiesto tramite le API degli assistenti con la ricerca web, su domande nella sua lingua.",
       },
       {
         label: "Articoli pubblicati",
@@ -17180,7 +17180,7 @@ const de: Messages = {
       },
       {
         label: "KI-Sichtbarkeit",
-        body: "Ob KI-Antworten Ihr Unternehmen nennen, wenn jemand nach dem fragt, was Sie anbieten. Wöchentlich über die APIs der Assistenten mit Websuche gefragt, mit Fragen in Ihrer Sprache.",
+        body: "Ob KI-Antworten Ihr Unternehmen nennen, wenn jemand nach dem fragt, was Sie anbieten. Über die APIs der Assistenten mit Websuche gefragt, mit Fragen in Ihrer Sprache.",
       },
       {
         label: "Veröffentlichte Artikel",
@@ -20486,7 +20486,7 @@ const ro: Messages = {
       },
       {
         label: "Vizibilitate în AI",
-        body: "Dacă răspunsurile AI vă numesc afacerea atunci când cineva caută ce vindeți. Întrebăm săptămânal prin API-urile asistenților, cu căutare web, la întrebări în limba dumneavoastră.",
+        body: "Dacă răspunsurile AI vă numesc afacerea atunci când cineva caută ce vindeți. Întrebăm prin API-urile asistenților, cu căutare web, la întrebări în limba dumneavoastră.",
       },
       {
         label: "Articole publicate",

@@ -87,9 +87,9 @@ describe("the footer product pages", () => {
     for (const locale of LOCALES) {
       const words = JSON.stringify(PATHS.map((path) => featurePageContent(path, locale).page));
       // No prices, percentages or customer counts: the only numbers are the free trial's days and the plan allowances
-      // (20 and 50 tracked questions on Grow and Scale, Free's snapshot of 5).
+      // (20 and 50 tracked questions on Grow and Scale, Starter's snapshot of 10).
       expect(words).not.toMatch(/[$€£]\s?\d|\d+\s?%|\d[\d,]*\+/);
-      expect(words.match(/\d+/g)).toEqual(["3", "3", "20", "50", "5"]);
+      expect(words.match(/\d+/g)).toEqual(["3", "3", "20", "50", "10"]);
       // The assistants are the deployment's, filled in (lib/geo/engine-words.ts): Claude alone with GEO_ENGINES unset.
       expect(words).not.toMatch(/\{assistants\}|\{notChecked\}/);
       const chatgpt = JSON.stringify(featurePageContent("/rank-on-chatgpt", locale).page.faq);

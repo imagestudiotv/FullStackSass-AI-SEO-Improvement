@@ -101,8 +101,6 @@ export type FreePlanCopy = {
     oneWebsite: string;
     trialHint: string;
     buyCredits: string;
-    /** The onboarding plan step: its heading on Free, the link to the paid plans, and the offer of Free beside a paid plan. */
-    seePaid: string;
     /** The launch dashboard's and the indicator's words for a paused Free workspace. */
     pausedShort: string;
     /** Billing, for a website on Free: what it has, above the plans to upgrade to. */
@@ -168,7 +166,6 @@ const en: FreePlanCopy = {
     oneWebsite: "Free includes 1 connected website. Upgrade to add another.",
     trialHint: "Grow and Scale start with a {days}-day free trial.",
     buyCredits: "Buy credits",
-    seePaid: "See Grow and Scale, with a {days}-day free trial",
     pausedShort: "Free AI paused",
     onFree: "This website is on the Free plan: {articles} AI SEO articles and {posts} social posts a month. Choose a plan below to grow faster.",
   },
@@ -232,7 +229,6 @@ const es: FreePlanCopy = {
     oneWebsite: "Free incluye 1 sitio web conectado. Mejore su plan para añadir otro.",
     trialHint: "Grow y Scale empiezan con {days} días de prueba gratuita.",
     buyCredits: "Comprar créditos",
-    seePaid: "Ver Grow y Scale, con {days} días de prueba gratuita",
     pausedShort: "IA de Free en pausa",
     onFree: "Este sitio web está en el plan Free: {articles} artículos SEO con IA y {posts} publicaciones sociales al mes. Elija un plan abajo para crecer más rápido.",
   },
@@ -296,7 +292,6 @@ const fr: FreePlanCopy = {
     oneWebsite: "Free comprend 1 site web connecté. Passez à un plan supérieur pour en ajouter un autre.",
     trialHint: "Grow et Scale commencent par {days} jours d'essai gratuit.",
     buyCredits: "Acheter des crédits",
-    seePaid: "Voir Grow et Scale, avec {days} jours d'essai gratuit",
     pausedShort: "IA de Free en pause",
     onFree: "Ce site web est sur le plan Free : {articles} articles SEO rédigés par l'IA et {posts} publications sociales par mois. Choisissez un plan ci-dessous pour grandir plus vite.",
   },
@@ -360,7 +355,6 @@ const it: FreePlanCopy = {
     oneWebsite: "Free include 1 sito web collegato. Passi a un piano superiore per aggiungerne un altro.",
     trialHint: "Grow e Scale iniziano con {days} giorni di prova gratuita.",
     buyCredits: "Acquista crediti",
-    seePaid: "Vedi Grow e Scale, con {days} giorni di prova gratuita",
     pausedShort: "IA di Free in pausa",
     onFree: "Questo sito web è sul piano Free: {articles} articoli SEO con IA e {posts} post social al mese. Scelga un piano qui sotto per crescere più in fretta.",
   },
@@ -424,7 +418,6 @@ const de: FreePlanCopy = {
     oneWebsite: "Free umfasst 1 verbundene Website. Upgraden Sie, um eine weitere hinzuzufügen.",
     trialHint: "Grow und Scale starten mit {days} Tagen kostenloser Testphase.",
     buyCredits: "Credits kaufen",
-    seePaid: "Grow und Scale ansehen, mit {days} Tagen kostenloser Testphase",
     pausedShort: "Free-KI pausiert",
     onFree: "Diese Website nutzt den Free-Plan: {articles} KI-SEO-Artikel und {posts} Social-Media-Beiträge pro Monat. Wählen Sie unten einen Plan, um schneller zu wachsen.",
   },
@@ -488,7 +481,6 @@ const ro: FreePlanCopy = {
     oneWebsite: "Planul Free include 1 site conectat. Treceți la un plan superior pentru a adăuga altul.",
     trialHint: "Grow și Scale încep cu o perioadă de probă gratuită de {days} zile.",
     buyCredits: "Cumpărați credite",
-    seePaid: "Vedeți Grow și Scale, cu o perioadă de probă gratuită de {days} zile",
     pausedShort: "AI gratuit oprit",
     onFree: "Acest site este pe planul Free: {articles} articole SEO cu AI și {posts} postări sociale pe lună. Alegeți un plan mai jos pentru a crește mai rapid.",
   },

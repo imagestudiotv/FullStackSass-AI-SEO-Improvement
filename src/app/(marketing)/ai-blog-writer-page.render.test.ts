@@ -87,14 +87,13 @@ describe.each(["en", "it"] as const)("the %s page", (locale) => {
   });
 
   it("prices the plans /pricing sells exactly as it does, with the launch price, and never the bundle's 299", () => {
-    for (const tier of ["grow", "scale"]) {
+    for (const tier of ["starter", "grow", "scale"]) {
       const plan = monthly(tier);
       const price = formatPrice(planDisplayPrice(plan, true).chargedCents, plan.currency);
       expect(html, tier).toMatch(new RegExp(`data-plan="${plan.name}"[\\s\\S]*?${price.replace(/[.]/g, "\\.")}`));
       expect(html).toContain(esc(t.pricing.articles.replace("{n}", String(plan.articleLimit))));
     }
     expect(html).toContain(esc(t.pricing.launchPrice));
-    expect(html).toContain(esc(t.pricing.articles.replace("{n}", String(FREE_PLAN.articlesPerMonth))));
     expect(html).not.toContain("299");
     expect(html).not.toContain("Grow + Visibility");
     expect(html).not.toContain("<del");
@@ -116,7 +115,7 @@ describe.each(["en", "it"] as const)("the %s page", (locale) => {
     expect(schema.mainEntity.map((q) => q.name)).toEqual(t.faq.items.map((q) => q.question));
     // The articles each plan includes, from the rows.
     const articles = schema.mainEntity.find((q) => q.acceptedAnswer.text.includes("Grow"))!.acceptedAnswer.text;
-    expect(articles).toContain(String(FREE_PLAN.articlesPerMonth));
+    expect(articles).toContain(String(monthly("starter").articleLimit));
     expect(articles).toContain(String(monthly("grow").articleLimit));
     expect(articles).toContain(String(monthly("scale").articleLimit));
   });

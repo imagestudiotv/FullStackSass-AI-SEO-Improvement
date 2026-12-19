@@ -19,6 +19,8 @@ export type StarterPlanCopy = {
   visibilityUsed: string;
   /** "How we check", in place of the weekly schedule. */
   visibilitySchedule: string;
+  /** "What next" after a check, in place of the weekly line. */
+  visibilityUpToDate: string;
   calendar: string;
   /** The locked Calendar tab, read out. */
   calendarTab: string;
@@ -37,6 +39,7 @@ export const STARTER_COPY: Record<Locale, StarterPlanCopy> = {
     visibility: "Starter includes one AI visibility check a month, with up to {questions} questions. Grow checks every week.",
     visibilityUsed: "This month's AI visibility check is done. The next one opens on {date}.",
     visibilitySchedule: "Once a month: by itself on a Monday, or earlier when an owner or an editor presses {action}. Answers arrive one question at a time over several minutes.",
+    visibilityUpToDate: "Your results are up to date. Checks also run automatically once a month.",
     calendar: "Your planned articles and their dates are in this list. The campaign calendar comes with Grow.",
     calendarTab: "Campaign calendar, comes with Grow",
     clustering: "With Grow, your search terms are also grouped by topic.",
@@ -52,6 +55,7 @@ export const STARTER_COPY: Record<Locale, StarterPlanCopy> = {
     visibility: "Starter incluye una comprobación de visibilidad en IA al mes, con hasta {questions} preguntas. Grow comprueba cada semana.",
     visibilityUsed: "La comprobación de visibilidad en IA de este mes ya está hecha. La próxima se abre el {date}.",
     visibilitySchedule: "Una vez al mes: automáticamente un lunes, o antes si un propietario o un editor pulsa {action}. Las respuestas llegan pregunta a pregunta en varios minutos.",
+    visibilityUpToDate: "Sus resultados están al día. Las comprobaciones también se hacen automáticamente una vez al mes.",
     calendar: "Sus artículos planificados y sus fechas están en esta lista. El calendario de campañas viene con Grow.",
     calendarTab: "Calendario de campañas, viene con Grow",
     clustering: "Con Grow, sus términos de búsqueda también se agrupan por tema.",
@@ -67,6 +71,7 @@ export const STARTER_COPY: Record<Locale, StarterPlanCopy> = {
     visibility: "Starter comprend une vérification de visibilité dans l'IA par mois, avec {questions} questions au plus. Grow vérifie chaque semaine.",
     visibilityUsed: "La vérification de visibilité dans l'IA de ce mois est faite. La prochaine sera disponible le {date}.",
     visibilitySchedule: "Une fois par mois : automatiquement un lundi, ou plus tôt quand un propriétaire ou un éditeur clique sur {action}. Les réponses arrivent question par question en plusieurs minutes.",
+    visibilityUpToDate: "Vos résultats sont à jour. Une vérification a aussi lieu automatiquement une fois par mois.",
     calendar: "Vos articles prévus et leurs dates sont dans cette liste. Le calendrier de campagne est inclus dans Grow.",
     calendarTab: "Calendrier de campagne, inclus dans Grow",
     clustering: "Avec Grow, vos termes de recherche sont aussi regroupés par thème.",
@@ -82,6 +87,7 @@ export const STARTER_COPY: Record<Locale, StarterPlanCopy> = {
     visibility: "Starter include un controllo della visibilità nell'IA al mese, con un massimo di {questions} domande. Grow controlla ogni settimana.",
     visibilityUsed: "Il controllo della visibilità nell'IA di questo mese è stato fatto. Il prossimo sarà disponibile il {date}.",
     visibilitySchedule: "Una volta al mese: automaticamente di lunedì, o prima se un proprietario o un editor preme {action}. Le risposte arrivano una domanda alla volta nel giro di diversi minuti.",
+    visibilityUpToDate: "I suoi risultati sono aggiornati. I controlli avvengono anche automaticamente una volta al mese.",
     calendar: "I Suoi articoli pianificati e le loro date sono in questo elenco. Il calendario delle campagne è incluso in Grow.",
     calendarTab: "Calendario delle campagne, incluso in Grow",
     clustering: "Con Grow, i Suoi termini di ricerca sono anche raggruppati per argomento.",
@@ -97,6 +103,7 @@ export const STARTER_COPY: Record<Locale, StarterPlanCopy> = {
     visibility: "Starter enthält eine Prüfung der KI-Sichtbarkeit pro Monat mit bis zu {questions} Fragen. Grow prüft jede Woche.",
     visibilityUsed: "Die Prüfung der KI-Sichtbarkeit dieses Monats ist erledigt. Die nächste ist ab {date} möglich.",
     visibilitySchedule: "Einmal im Monat: automatisch an einem Montag oder früher, wenn ein Inhaber oder ein Bearbeiter auf {action} klickt. Die Antworten treffen Frage für Frage innerhalb mehrerer Minuten ein.",
+    visibilityUpToDate: "Ihre Ergebnisse sind aktuell. Prüfungen laufen außerdem automatisch einmal pro Monat.",
     calendar: "Ihre geplanten Artikel und ihre Termine stehen in dieser Liste. Der Kampagnenkalender ist in Grow enthalten.",
     calendarTab: "Kampagnenkalender, in Grow enthalten",
     clustering: "Mit Grow werden Ihre Suchbegriffe auch nach Themen gruppiert.",
@@ -112,6 +119,7 @@ export const STARTER_COPY: Record<Locale, StarterPlanCopy> = {
     visibility: "Starter include o verificare a vizibilității în AI pe lună, cu cel mult {questions} întrebări. Grow verifică în fiecare săptămână.",
     visibilityUsed: "Verificarea vizibilității în AI din această lună este făcută. Următoarea va fi disponibilă pe {date}.",
     visibilitySchedule: "O dată pe lună: automat, într-o zi de luni, sau mai devreme, când un proprietar sau un editor apasă {action}. Răspunsurile sosesc pe rând, câte o întrebare, pe parcursul mai multor minute.",
+    visibilityUpToDate: "Rezultatele sunt la zi. Verificările rulează și automat o dată pe lună.",
     calendar: "Articolele planificate și datele lor sunt în această listă. Calendarul campaniilor este inclus în Grow.",
     calendarTab: "Calendarul campaniilor, inclus în Grow",
     clustering: "Cu Grow, termenii dumneavoastră de căutare sunt și grupați pe subiecte.",

@@ -196,12 +196,13 @@ export function planFeatures(plan: PickerPlan): string[] {
   const socialPosts = plan.socialPostLimit ? [`${plan.socialPostLimit} social posts a month`] : [];
 
   /**
-   * Capabilities every plan has. These are the same on purpose: the product
-   * does not withhold features by tier, it withholds VOLUME.
+   * Capabilities every plan has. Grow and Scale differ in VOLUME; Starter
+   * checks AI answers and audits the site once a month (lib/plans/starter.ts).
    */
+  const starter = plan.tier === STARTER_TIER;
   const shared = [
     "Auto-publish to WordPress, Shopify, Ghost, Webflow and more",
-    "Weekly AI answer checks: does Claude name your business?",
+    `${starter ? "Monthly" : "Weekly"} AI answer checks: does Claude name your business?`,
     "Site audit that lists what to fix for Google and AI crawlers",
     "A title and meta description written for every article",
     "Backlinks from our partner network",
@@ -234,7 +235,7 @@ export function planFeatures(plan: PickerPlan): string[] {
   const grow = [
     `${count(plan.articleLimit, "branded article")} a month${cadence(plan.articleLimit)}`,
     ...socialPosts,
-    `${plan.keywordLimit.toLocaleString()} search terms researched and clustered`,
+    `${plan.keywordLimit.toLocaleString()} search terms researched${starter ? "" : " and clustered"}`,
     ONE_WEBSITE,
   ];
 
@@ -253,11 +254,4 @@ export function toPickerPlan(plan: PickerPlan): PickerPlan {
     ...plan,
     name: plan.name.replace(/\s*\(Annual\)\s*$/i, ""),
   };
-}
-
-/** One line on who a tier is for, or null when the price speaks for itself. */
-export function planTagline(tier: string): string | null {
-  return tier === STARTER_TIER
-    ? "Try us with a real article and a real backlink before moving up."
-    : null;
 }

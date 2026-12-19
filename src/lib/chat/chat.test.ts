@@ -194,6 +194,13 @@ describe("answers", () => {
     expect(planWords({ level: "trial", freeFlow: true })).toBe("free trial");
   });
 
+  it("knows what Starter has once a month and what comes with Grow, and reads out no growth report there", async () => {
+    expect(planWords({ level: "paid", starter: true })).toMatch(/^paid plan Starter \(.*1 site audit and 1 AI visibility check with up to 10 questions a month.*come with Grow\)$/);
+    expect(planWords({ level: "trial", starter: true })).toMatch(/^free trial Starter/);
+    const ctx = { websiteId: "w", starter: true } as ChatContext;
+    expect(await readTool("get_losing_traffic")!.run(ctx, {})).toMatchObject({ available: false });
+  });
+
   it("names only the assistants RepGet's AI visibility check really asks (owner review, 2026-11-27)", () => {
     pinEngines();
     const ctx: ChatContext = { websiteId: "w", ownerOrgId: "o", userId: "user_1", access: "owner", domain: "x.example", brandName: null, locale: "en", level: "paid" };

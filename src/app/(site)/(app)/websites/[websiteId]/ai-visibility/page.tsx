@@ -118,7 +118,7 @@ export default async function WebsiteAiVisibilityPage({
       locale={locale}
       method={method}
       rewrite={questionsToRewrite(overview.prompts, site.language)}
-      t={t.app.geo}
+      t={starter ? { ...t.app.geo, nextUpToDate: STARTER_COPY[locale].visibilityUpToDate } : t.app.geo}
       tCommon={t.app.common}
       tw={t.app.workspace}
     />
