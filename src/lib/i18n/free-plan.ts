@@ -14,6 +14,16 @@ import type { Locale } from "@/lib/i18n/config";
  * `**words**` are bold. Formal address in every language; plan names (Free,
  * Grow, Scale) stay in English, as on the pricing page.
  */
+/** Someone still pressing "Start Free" (an old tab) after Free closed for new customers (lib/plans/free-plan.ts FREE_PLAN_CLOSED). */
+export const FREE_CLOSED_COPY: Record<Locale, string> = {
+  en: "The Free plan is closed for new accounts. Every plan starts with a {days}-day free trial.",
+  es: "El plan Free está cerrado para cuentas nuevas. Todos los planes empiezan con una prueba gratuita de {days} días.",
+  fr: "Le forfait Free est fermé aux nouveaux comptes. Chaque forfait commence par un essai gratuit de {days} jours.",
+  it: "Il piano Free è chiuso per i nuovi account. Ogni piano inizia con una prova gratuita di {days} giorni.",
+  de: "Der Free-Tarif ist für neue Konten geschlossen. Jeder Tarif beginnt mit einer kostenlosen Testphase von {days} Tagen.",
+  ro: "Planul Free este închis pentru conturile noi. Fiecare plan începe cu o perioadă de probă gratuită de {days} zile.",
+};
+
 export type FreePlanCopy = {
   card: {
     name: string;

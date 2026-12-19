@@ -19,6 +19,7 @@ import {
 import type { Executor } from "@/lib/db/types";
 import {
   FREE_PLAN,
+  FREE_PLAN_CLOSED,
   FREE_PLAN_DEFAULT_CAP,
   freePlanCounter,
   isRetiredFromSale,
@@ -130,6 +131,8 @@ export type StartFreePlanRefusal =
   | "has_plan"
   | "other_website"
   | "domain_taken"
+  /** Free is closed for new customers (free-plan.ts FREE_PLAN_CLOSED). */
+  | "closed"
   | "full";
 
 export type StartFreePlanResult =
@@ -155,6 +158,10 @@ export type StartFreePlanResult =
  * sign-ups get no Free allowance; the card sends them to the paid plans'
  * free trial instead.
  *
+ * CLOSED for new customers since 2026-12-19 (FREE_PLAN_CLOSED): a workspace
+ * that never started Free is refused whatever the cap says. One that did
+ * keeps it, as the next paragraph says.
+ *
  * A workspace whose Free website was deleted may start Free again for a new
  * one: the row moves to it (the old domain is released).
  */
@@ -170,7 +177,8 @@ export async function startFreePlan(input: StartFreePlanInput, executor: Executo
       .innerJoin(websites, eq(websites.id, freePlanAccounts.websiteId))
       .where(and(eq(freePlanAccounts.organizationId, input.organizationId), eq(freePlanAccounts.websiteId, input.websiteId)))
       .limit(1);
-    return own ? { ok: true, alreadyStarted: true } : { ok: false, reason: "email_unverified" };
+    if (own) return { ok: true, alreadyStarted: true };
+    return { ok: false, reason: FREE_PLAN_CLOSED && !(await hasFreePlanAccount(input.organizationId, executor)) ? "closed" : "email_unverified" };
   }
 
   return executor.transaction(async (tx) => {
@@ -190,6 +198,7 @@ export async function startFreePlan(input: StartFreePlanInput, executor: Executo
       .limit(1);
     if (mine?.websiteId === site.id) return { ok: true as const, alreadyStarted: true };
     if (mine && mine.websiteId !== null) return { ok: false as const, reason: "other_website" as const };
+    if (!mine && FREE_PLAN_CLOSED) return { ok: false as const, reason: "closed" as const };
 
     const [paying] = await tx
       .select({ id: subscriptions.id })
@@ -226,6 +235,12 @@ export async function startFreePlan(input: StartFreePlanInput, executor: Executo
     });
     return { ok: true as const, alreadyStarted: false };
   });
+}
+
+/** Whether this workspace ever started Free: while Free is closed for new customers, only these may still use it. */
+export async function hasFreePlanAccount(organizationId: string, executor: Pick<Executor, "select"> = db): Promise<boolean> {
+  const [row] = await executor.select({ id: freePlanAccounts.id }).from(freePlanAccounts).where(eq(freePlanAccounts.organizationId, organizationId)).limit(1);
+  return Boolean(row);
 }
 
 /** Which of these websites are on Free now (isFreePlanWebsite, for a list of them at once). */

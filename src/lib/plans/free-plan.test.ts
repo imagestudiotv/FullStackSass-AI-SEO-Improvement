@@ -21,6 +21,8 @@ vi.mock("@/lib/articles/format", async (original) => ({
   ...(await original<object>()),
   classifyArticleFormat: async () => ({ format: "guide", minItems: null, basis: "keyword", results: 0 }),
 }));
+// Free closed for new customers on 2026-12-19 (free-plan-closed.test.ts). These are its rules for those who have it, and while it is open.
+vi.mock("@/lib/plans/free-plan", async (original) => ({ ...(await original<object>()), FREE_PLAN_CLOSED: false }));
 vi.mock("@/lib/db", () => ({
   db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }),
   isDatabaseConfigured: () => true,
