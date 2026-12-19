@@ -228,7 +228,8 @@ export function MarketingNav({ chrome, impact = false }: { chrome: SiteChrome; i
     name: words.featuresMenu.tools[index]?.name ?? "",
     short: words.featuresMenu.tools[index]?.short ?? "",
   }));
-  if (impact) tools.push({ href: href("/impact"), icon: "chart", ...words.featuresMenu.impact });
+  const { name, short, body } = words.featuresMenu.impact;
+  if (impact) tools.push({ href: href("/impact"), icon: "chart", name, short });
 
   const featuresPanel = (
     <>
@@ -249,7 +250,7 @@ export function MarketingNav({ chrome, impact = false }: { chrome: SiteChrome; i
         <div>
           <p className={h.eyebrow}>{words.featuresMenu.kicker}</p>
           <p className={h["menu-promo-title"]}>{words.featuresMenu.title}</p>
-          <p className={h["menu-promo-body"]}>{words.featuresMenu.body}</p>
+          <p className={h["menu-promo-body"]}>{impact ? body : words.featuresMenu.body}</p>
         </div>
         <Link prefetch={false} href={href("/features")} className={h["menu-promo-link"]} onClick={closeAll}>
           {words.featuresMenu.all}

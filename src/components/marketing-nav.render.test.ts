@@ -419,4 +419,12 @@ describe.each(LOCALES)("RepGet Impact in the menus, in %s", (locale) => {
     expect(hrefs(renderToStaticMarkup(createElement(Component, { chrome })))).not.toContain(path);
     expect(hrefs(renderToStaticMarkup(createElement(Component, { chrome, impact: true })))).toContain(path);
   });
+  it("the menu's card counts the tools that are listed", () => {
+    const words = siteChrome()[locale].frame.featuresMenu;
+    const menu = (impact: boolean) => renderToStaticMarkup(createElement(MarketingNav, { chrome: siteChrome(), impact }));
+    nav.pathname = locale === "en" ? "/" : `/${locale}`;
+    expect(words.impact.body).not.toBe(words.body);
+    expect(menu(false)).toContain(esc(words.body));
+    expect(menu(true)).toContain(esc(words.impact.body));
+  });
 });
