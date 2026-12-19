@@ -1,0 +1,696 @@
+/*
+ * The plans (client's design of 2026-12-19, RepGet-Pricing-v4.html), ported
+ * value for value, its later override blocks folded in. The page's own font
+ * is kept. Additions are marked "site:" - the Monthly / Yearly switch, the
+ * sign-up button in the dialogs, and dark mode (html.dark, lib/theme.ts).
+ */
+.root {
+  --orange: #ff6024;
+  --ink: #171918;
+  --muted: #606463;
+  --page: #f8f8f6;
+  --top: #fff;
+  --card: #fff;
+  --line: #dedfdb;
+  --soft: #fafaf9;
+  --rule: #eee;
+  --tint: #fff5ee;
+  --tint-head: #ffe8d9;
+  --accent: #b13c0d;
+  --cta: #1b1e1c;
+  --cta-ink: #fff;
+  position: relative;
+  scroll-margin-top: 80px;
+  color: var(--ink);
+  background: linear-gradient(var(--top) 330px, var(--page) 720px);
+  font-size: 15px;
+  line-height: 1.45;
+}
+:global(.dark) .root {
+  --ink: #f4f2ec;
+  --muted: #b3b8bb;
+  --page: #121518;
+  --top: #121518;
+  --card: #1e2226;
+  --line: #33393d;
+  --soft: #23282c;
+  --rule: #33393d;
+  --tint: #2b2622;
+  --tint-head: #3a2a21;
+  --accent: #ff9a70;
+  --cta: #f4f2ec;
+  --cta-ink: #171918;
+}
+.root *,
+.root *::before,
+.root *::after {
+  box-sizing: border-box;
+}
+.root :where(h1, h2, h3, h4, p, ul, fieldset) {
+  margin: 0;
+}
+.root :where(p) {
+  color: var(--muted);
+}
+.main {
+  width: min(1150px, 94%);
+  margin: auto;
+  padding: 30px 0 70px;
+}
+
+/* The heading */
+.header {
+  text-align: center;
+  padding: 42px 0 52px;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.75px;
+  text-transform: uppercase;
+  color: #9e4e2c;
+  margin-bottom: 17px;
+}
+:global(.dark) .eyebrow {
+  color: #ff9a70;
+}
+.root .eyebrow {
+  margin-bottom: 17px;
+}
+.eyebrow::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #ee6a3d;
+  box-shadow: 0 0 0 4px #fff3ec;
+}
+:global(.dark) .eyebrow::before {
+  box-shadow: 0 0 0 4px #3a2a21;
+}
+.root .title {
+  max-width: 1080px;
+  margin: 0 auto 20px;
+  font-size: clamp(38px, 7.6vw, 64px);
+  font-weight: 800;
+  letter-spacing: -0.066em;
+  line-height: 1.02;
+  color: #222522;
+}
+:global(.dark) .root .title {
+  color: #f4f2ec;
+}
+.title span {
+  color: #ed693d;
+}
+.root .lead {
+  max-width: 595px;
+  margin: auto;
+  font-size: 15px;
+  line-height: 1.7;
+  color: #646762;
+  text-wrap: pretty;
+}
+:global(.dark) .root .lead {
+  color: #b3b8bb;
+}
+.root .benefits {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 24px;
+  padding: 0;
+  list-style: none;
+}
+.benefits li {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  border-radius: 30px;
+  background: #faf9f7;
+  border: 1px solid #ebe8e3;
+  padding: 8px 13px;
+  font-size: 11px;
+  font-weight: bold;
+  color: #494b46;
+}
+:global(.dark) .benefits li {
+  background: #1e2226;
+  border-color: #33393d;
+  color: #d6dadc;
+}
+.benefits li::before {
+  content: "";
+  width: 7px;
+  height: 4px;
+  border: solid #e76a3d;
+  border-width: 0 0 2px 2px;
+  transform: translateY(-1px) rotate(-45deg);
+}
+
+/* site: the Monthly / Yearly switch, two radio buttons in the design's pill and chip */
+.billing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px 14px;
+  padding: 0;
+  border: 0;
+}
+.root .billing {
+  margin: -14px 0 34px;
+}
+.switch {
+  display: inline-flex;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  box-shadow: 0 5px 16px #2221;
+}
+.switch label {
+  position: relative;
+  cursor: pointer;
+}
+.switch input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.switch label span {
+  display: block;
+  padding: 11px 22px;
+  border-radius: 999px;
+  font-size: 14px;
+  font-weight: bold;
+  color: var(--muted);
+}
+.switch input:checked + span {
+  background: var(--cta);
+  color: var(--cta-ink);
+}
+.switch input:focus-visible + span {
+  outline: 3px solid var(--orange);
+  outline-offset: 2px;
+}
+.saving {
+  background: #ffeadf;
+  color: #a43409;
+  font-size: 13px;
+  font-weight: bold;
+  border-radius: 6px;
+  padding: 4px 9px;
+}
+.root [data-year],
+.root:has(input[data-period="year"]:checked) [data-month] {
+  display: none;
+}
+.root:has(input[data-period="year"]:checked) span[data-year] {
+  display: inline;
+}
+.root:has(input[data-period="year"]:checked) p[data-year] {
+  display: block;
+}
+
+/* The cards */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+.card,
+.compare,
+.dialog {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 26px;
+  position: relative;
+  box-shadow: 0 5px 16px #2221;
+}
+.card {
+  min-width: 0;
+}
+.popular {
+  border-color: var(--orange);
+  box-shadow:
+    0 0 0 1px var(--orange),
+    0 12px 30px #ef581320;
+  background: linear-gradient(#fff4ec, white 42%);
+}
+:global(.dark) .popular {
+  background: linear-gradient(#33261f, #1e2226 42%);
+}
+.root .mark {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--orange);
+  color: #191812;
+  padding: 6px 17px;
+  border-radius: 30px;
+  font-weight: bold;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.name {
+  font-size: 27px;
+  font-weight: bold;
+  letter-spacing: -1.3px;
+  line-height: 1.45;
+  color: inherit;
+}
+.root .tagline {
+  font-size: 14px;
+  margin: 7px 0 12px;
+  min-height: 42px;
+}
+.price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 14px;
+}
+.root .price {
+  color: #686b67;
+}
+:global(.dark) .root .price {
+  color: #b3b8bb;
+}
+.price b {
+  color: var(--ink);
+  font-size: 51px;
+  line-height: 1.15;
+  letter-spacing: -3px;
+}
+.price small {
+  background: #ffeadf;
+  color: #a43409;
+  font-size: 12px;
+  font-weight: bold;
+  border-radius: 6px;
+  padding: 4px 7px;
+  white-space: nowrap;
+}
+.caption {
+  font-size: 13px;
+}
+.root .caption {
+  margin-top: 4px;
+}
+.root .cta {
+  display: block;
+  width: 100%;
+  border: none;
+  border-radius: 12px;
+  padding: 13px 15px;
+  background: var(--cta);
+  color: var(--cta-ink);
+  font: inherit;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  margin: 19px 0 22px;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
+}
+.root .cta:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 5px 12px #1112;
+}
+.root .cta:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: 3px;
+}
+.root .popular .cta,
+.root .offer .cta,
+.root .start {
+  background: var(--orange);
+  color: #171410;
+}
+.root .popular .cta:focus-visible,
+.root .start:focus-visible {
+  outline-color: var(--ink);
+}
+.root .noPopover {
+  display: none;
+}
+@supports not selector(:popover-open) {
+  .root button.cta,
+  .dialog {
+    display: none;
+  }
+  .root .noPopover {
+    display: block;
+  }
+}
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 16px 0;
+  border-block: 1px solid var(--rule);
+  font-size: 13px;
+  color: var(--muted);
+}
+.stats div + div {
+  padding-left: 17px;
+  border-left: 1px solid var(--line);
+}
+.stats b {
+  display: block;
+  color: var(--ink);
+  font-size: 30px;
+  letter-spacing: -1.4px;
+  line-height: 1.15;
+}
+.root .label {
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin: 23px 0 14px;
+}
+.list {
+  padding: 0;
+  list-style: none;
+}
+.list li {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  margin-top: 11px;
+}
+.list li::before {
+  content: "✓";
+  font-weight: bold;
+  color: #dc4b10;
+}
+:global(.dark) .list li::before {
+  color: #ff8a5c;
+}
+
+/* The featured offer */
+.offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 30px;
+  background: #171918;
+  color: white;
+  border-radius: 21px;
+  padding: 28px 32px;
+  margin: 22px 0;
+  position: relative;
+  overflow: hidden;
+}
+:global(.dark) .offer {
+  background: #23282c;
+}
+.root .kicker {
+  font-size: 11px;
+  font-weight: bold;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #ff915d;
+}
+.offer .name {
+  margin: 3px 0 6px;
+}
+.root .offerBody {
+  color: #d2d3d1;
+  max-width: 570px;
+  font-size: 14px;
+}
+.root .offerPrice {
+  color: white;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.offerPrice b {
+  font-size: 35px;
+  letter-spacing: -2px;
+}
+.root .offer .cta {
+  width: auto;
+  flex: none;
+  white-space: nowrap;
+  padding-inline: 24px;
+  margin: 0;
+}
+.root .offer .cta:focus-visible {
+  outline-color: white;
+}
+
+/* The comparison */
+.compare {
+  padding: 0;
+  overflow: hidden;
+  scroll-margin-top: 80px;
+}
+.compare summary {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 22px 26px;
+  list-style: none;
+  font-size: 19px;
+  font-weight: bold;
+  letter-spacing: -0.6px;
+}
+.compare summary::-webkit-details-marker {
+  display: none;
+}
+.compare summary::after {
+  content: "+";
+  font-size: 24px;
+  color: #c5410b;
+}
+.compare[open] summary::after {
+  content: "−";
+}
+:global(.dark) .compare summary::after {
+  color: #ff8a5c;
+}
+.compare summary:focus-visible {
+  outline: 3px solid var(--orange);
+  outline-offset: -3px;
+  border-radius: 22px;
+}
+.tableWrap {
+  scroll-margin-top: 150px;
+}
+.compare table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 0;
+  table-layout: fixed;
+  font-size: 14px;
+}
+.compare th,
+.compare td {
+  padding: 16px 8px;
+  border-top: 1px solid var(--rule);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.compare th:first-child {
+  width: 46%;
+  text-align: left;
+  padding-left: 26px;
+}
+.compare tbody th {
+  font-weight: 600;
+}
+.compare thead th {
+  font-size: 16px;
+  font-weight: bold;
+  background: var(--soft);
+}
+.compare [data-popular] {
+  background: var(--tint);
+}
+.compare thead th[data-popular] {
+  color: var(--accent);
+  background: var(--tint-head);
+}
+.compare th span {
+  display: block;
+  font-weight: 400;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 3px;
+}
+.compare tbody tr:hover > * {
+  background: #ffefe2;
+}
+:global(.dark) .compare tbody tr:hover > * {
+  background: #33291f;
+}
+.root .note {
+  padding: 18px 26px;
+  background: var(--soft);
+  font-size: 12px;
+}
+.yes {
+  color: #14705a;
+  font-weight: 700;
+  font-size: 17px;
+}
+:global(.dark) .yes {
+  color: #5fd0b0;
+}
+.priority {
+  font-size: 12px;
+  background: #ffe8da;
+  color: #9c350b;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-weight: bold;
+}
+
+/* The dialogs */
+.dialog {
+  position: fixed;
+  width: min(430px, 93%);
+  max-height: 94dvh;
+  margin: auto;
+  overflow-y: auto;
+  color: inherit;
+}
+.dialog::backdrop {
+  background: #1118;
+  backdrop-filter: blur(4px);
+}
+.root .dialogText {
+  margin: 12px 0;
+}
+.root .dialog .cta {
+  margin: 22px 0 0;
+}
+.root .dialogNote {
+  margin-top: 9px;
+  font-size: 12px;
+  text-align: center;
+}
+.root .dialog .back {
+  margin-top: 12px;
+}
+
+.sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 1000px) {
+  .card {
+    padding: 22px 15px;
+  }
+  .grid {
+    gap: 12px;
+  }
+  .price {
+    gap: 4px;
+    font-size: 12px;
+  }
+  .price b {
+    font-size: 42px;
+  }
+  .offer {
+    gap: 16px;
+  }
+}
+@media (max-width: 820px) {
+  .main {
+    width: min(94%, 490px);
+  }
+  .header {
+    padding: 32px 0 40px;
+  }
+  .root .title {
+    font-size: clamp(32px, 9vw, 48px);
+    text-wrap: balance;
+  }
+  .title span {
+    display: block;
+  }
+  .root .lead {
+    font-size: 14px;
+  }
+  .root .benefits {
+    gap: 6px;
+  }
+  .benefits li {
+    padding: 7px 10px;
+  }
+  .root .billing {
+    margin: -8px 0 34px;
+  }
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 26px;
+  }
+  .card,
+  .offer {
+    padding: 24px;
+  }
+  .offer {
+    display: block;
+  }
+  .root .offerPrice {
+    margin: 12px 0;
+  }
+  .root .offer .cta {
+    width: 100%;
+  }
+  .root .tagline {
+    min-height: 0;
+  }
+}
+@media (max-width: 600px) {
+  .compare summary,
+  .root .note {
+    padding: 15px;
+  }
+  .compare th:first-child {
+    width: 40%;
+    padding-left: 9px;
+  }
+  .compare td,
+  .compare th,
+  .compare thead th {
+    font-size: 12px;
+    padding: 13px 2px;
+  }
+  .compare th span,
+  .root .note,
+  .priority {
+    font-size: 11px;
+  }
+  .priority {
+    padding: 4px 2px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .root .cta {
+    transition: none;
+  }
+  .root .cta:hover {
+    transform: none;
+  }
+}
