@@ -17,6 +17,7 @@ import {
   type ComposeProblem,
   type ComposeStart,
 } from "@/lib/club/compose-fields";
+import { announcePoints } from "@/components/points/announce";
 import { postImageLimitAction, publishFeedPostAction, updateFeedPostAction } from "@/lib/club/feed-actions";
 import { mediaProblem } from "@/lib/club/post-rules";
 import type { Locale } from "@/lib/i18n/config";
@@ -407,6 +408,7 @@ export function ComposeModal({
       }
       clearSavedDraft();
       toast.success(initial.id ? copy.updated : copy.published);
+      announcePoints();
       onDone({ published: !initial.id, format });
     });
   };

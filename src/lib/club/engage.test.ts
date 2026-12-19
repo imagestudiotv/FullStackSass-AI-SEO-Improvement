@@ -49,7 +49,7 @@ import { promoBalance } from "./promo-credits";
 import { recordClubReferral, validateClubReferrals } from "./referrals";
 import { awardRp, rpTotal } from "./reputation";
 import { applyPendingRewardGrants, applyRewardGrant, recordRewardGrant } from "./reward-grants";
-import { claimMilestone, recordActivity, rewardsSummary } from "./rewards";
+import { recordActivity } from "./rewards";
 import { listSavedPosts, toggleSave } from "./saves";
 import { ensureVerification, verifiedProfiles, verifyProfileDomain, type OwnershipDeps } from "./verification";
 
@@ -175,30 +175,21 @@ describe("reputation awards", () => {
   });
 });
 
-describe("streak milestones", () => {
-  it("are claimed once, with one grant recorded, and only when reached", async () => {
+describe("the former Network Rewards (the points took their place, 20 Dec 2026)", () => {
+  it("still record an active day once, and give nothing for a week of them", async () => {
     const a = await member_();
     const now = new Date();
     for (let n = 0; n < 7; n += 1) await recordActivity(a.profileId, "contribution", `post:seed-${n}`, new Date(now.getTime() - n * DAY));
-    const summary = await rewardsSummary(a.profileId, now);
-    expect(summary.streak).toMatchObject({ current: 7, best: 7, active: true });
-    expect(summary.todayTasks).toEqual(["contribution"]);
-    expect(await claimMilestone({ userId: a.ownerId, profileId: a.profileId, milestone: "streak-14", now })).toEqual({ ok: false, error: "not_ready" });
-    const stranger = await account();
-    expect(await claimMilestone({ userId: stranger, profileId: a.profileId, milestone: "streak-7", now })).toEqual({ ok: false, error: "no_profile" });
-    const [one, two] = await Promise.all([
-      claimMilestone({ userId: a.ownerId, profileId: a.profileId, milestone: "streak-7", now }),
-      claimMilestone({ userId: a.ownerId, profileId: a.profileId, milestone: "streak-7", now }),
-    ]);
-    expect([one, two].filter((r) => r.ok)).toHaveLength(1);
-    expect(await claimMilestone({ userId: a.ownerId, profileId: a.profileId, milestone: "streak-7", now })).toEqual({ ok: false, error: "claimed" });
-    expect(await test.db.select().from(clubRewardClaims).where(eq(clubRewardClaims.profileId, a.profileId))).toHaveLength(1);
-    const grants = await test.db.select().from(clubRewardGrants).where(eq(clubRewardGrants.profileId, a.profileId));
-    expect(grants).toHaveLength(1);
-    expect(grants[0]).toMatchObject({ kind: "promo_credits", amount: 5, organizationId: a.orgId, idempotencyKey: `club-milestone:${a.profileId}:streak-7` });
-    // Applied to the real wallet, once.
-    expect(grants[0].appliedAt).not.toBeNull();
-    expect(await promoBalance(a.profileId)).toBe(5);
+    await recordActivity(a.profileId, "contribution", "post:seed-0", now);
+    expect(await test.db.select().from(clubActivityDays).where(eq(clubActivityDays.profileId, a.profileId))).toHaveLength(7);
+    expect(await test.db.select().from(clubRewardClaims).where(eq(clubRewardClaims.profileId, a.profileId))).toHaveLength(0);
+    expect(await promoBalance(a.profileId)).toBe(0);
+  });
+
+  it("have no way left to claim one", async () => {
+    const actions = await import("./engage-actions");
+    const rewards = await import("./rewards");
+    expect([...Object.keys(actions), ...Object.keys(rewards)].filter((name) => /claim/i.test(name))).toEqual([]);
   });
 });
 

@@ -1,0 +1,808 @@
+/*
+ * The points box (19 Dec 2026; docs/points.md). It stands in the Network's
+ * side column, on Earn Credits, on the dashboard without a plan and in the
+ * phone's sheet, so it carries its own colours, light and night, and lays
+ * itself out by its own width.
+ */
+
+.box,
+.compact,
+.dialog,
+.sheet {
+  --ink: #1b1a19;
+  --muted: #65615d;
+  --line: #e8e4e0;
+  --paper: #fff;
+  --warm: #fff4ea;
+  --accent: #c44b00;
+  --accent-ink: #fff;
+  --green: #14805a;
+}
+:global(.dark) :is(.box, .compact, .dialog, .sheet) {
+  --ink: #f5f3f1;
+  --muted: #b5b0ab;
+  --line: #3b3835;
+  --paper: #201f1e;
+  --warm: #2d231c;
+  --accent: #f28a4e;
+  --accent-ink: #1c130d;
+  --green: #74d8ac;
+}
+
+.box {
+  container-type: inline-size;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.box :is(h2, h3, p, ul, ol),
+.dialog :is(p) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.box :is(button, a, input):focus-visible,
+.compact:focus-visible,
+.dialog :is(button, a, select):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- The balance and the trail ---------- */
+
+.box .top {
+  padding: 18px 18px 14px;
+  background: var(--warm);
+}
+.box .top h2 {
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+.box .balance {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.box .balance strong {
+  font-size: 44px;
+  font-weight: 750;
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.trail {
+  position: relative;
+  height: 46px;
+  margin: 16px 22px 0 14px;
+}
+.trail > i {
+  position: absolute;
+  right: 0;
+  bottom: 18px;
+  left: 0;
+  height: 5px;
+  border-radius: 5px;
+  background: linear-gradient(var(--accent), var(--accent)) 0 / var(--at) 100% no-repeat color-mix(in srgb, var(--ink) 14%, transparent);
+  transition: background-size 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.flag {
+  position: absolute;
+  bottom: 0;
+  display: grid;
+  justify-items: center;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  transform: translateX(-50%);
+  font-variant-numeric: tabular-nums;
+}
+.flag svg {
+  width: 17px;
+  height: 17px;
+  margin-bottom: 14px;
+}
+.flag[data-reached] {
+  color: var(--accent);
+}
+.flag[data-reached] svg {
+  fill: currentColor;
+}
+.trail .gecko {
+  position: absolute;
+  bottom: 20px;
+  left: var(--at);
+  width: 34px;
+  height: auto;
+  transform: translateX(-50%);
+  transition: left 0.9s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.trailSmall {
+  height: 34px;
+  margin: 0 10px 0 12px;
+}
+.trailSmall > i {
+  bottom: 4px;
+}
+.trailSmall .flag {
+  bottom: -2px;
+}
+.trailSmall .flag svg {
+  width: 14px;
+  height: 14px;
+  margin-bottom: 8px;
+}
+.trailSmall .gecko {
+  bottom: 6px;
+  width: 26px;
+}
+.box .next {
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.celebrate {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--paper);
+  font-size: 13px;
+  animation: rise 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+.celebrate img {
+  flex: none;
+  width: 40px;
+  height: auto;
+}
+.paper {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.paper i {
+  position: absolute;
+  bottom: 60%;
+  left: calc(4% + var(--n) * 6%);
+  width: 6px;
+  height: 10px;
+  border-radius: 1px;
+  background: hsl(calc(18 + var(--n) * 47) 78% 56%);
+  animation: paper 1.5s calc(var(--n) * 28ms) cubic-bezier(0.15, 0.6, 0.4, 1) both;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+}
+@keyframes paper {
+  0% {
+    opacity: 1;
+    transform: none;
+  }
+  35% {
+    opacity: 1;
+    transform: translate(calc((var(--n) - 8) * 4px), -95px) rotate(calc(var(--n) * 40deg));
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc((var(--n) - 8) * 7px), 70px) rotate(calc(var(--n) * 130deg));
+  }
+}
+
+/* ---------- The parts ---------- */
+
+.parts {
+  display: grid;
+}
+.part {
+  padding: 15px 18px;
+  border-top: 1px solid var(--line);
+}
+.box .part h3 {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+.box .note {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.box .note b {
+  color: var(--green);
+  font-weight: 650;
+}
+.box .text {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.box .week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 11px;
+}
+.week li {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.week li > span:first-child {
+  display: grid;
+  place-items: center;
+  width: min(34px, 100%);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.week li:last-child > span:first-child {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.week li[data-done] > span:first-child {
+  background: var(--green);
+  color: var(--paper);
+}
+.week li[data-state="today"] > span:first-child {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.week li[data-state="today"][data-done] > span:first-child {
+  animation: pop 0.5s 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+}
+@keyframes pop {
+  from {
+    transform: scale(0.5);
+  }
+}
+.week svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 3;
+}
+.week small {
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.week li[data-state="today"] small {
+  color: var(--accent);
+  font-weight: 650;
+}
+
+.box .tasks {
+  margin-top: 6px;
+}
+.tasks li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+}
+.tick {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 32%, transparent);
+  border-radius: 50%;
+}
+.tasks li[data-done] .tick {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--paper);
+  animation: pop 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.5) both;
+}
+.tick svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 3.2;
+}
+.tasks li > a {
+  flex: 1;
+  min-width: 0;
+  padding: 7px 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+.tasks li > a:hover {
+  color: var(--accent);
+}
+.taskWords {
+  display: block;
+  flex: 1;
+  min-width: 0;
+  font-weight: 550;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.tasks li[data-done] .taskWords {
+  color: var(--muted);
+}
+.taskWords small {
+  display: block;
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.plus {
+  flex: none;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.tasks li[data-done] .plus {
+  color: var(--green);
+}
+.box .inviteTitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.inviteTitle svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+.inviteTitle .plus {
+  margin-left: auto;
+}
+
+.box .rewards {
+  margin-top: 4px;
+}
+.rewards li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-height: 54px;
+}
+.rewards li + li {
+  border-top: 1px dashed var(--line);
+}
+.rewards b,
+.rewards small {
+  display: block;
+}
+.rewards b {
+  font-weight: 620;
+}
+.rewards small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.missing {
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Buttons ---------- */
+
+.box .main,
+.dialog .main,
+.box .second,
+.box .quiet,
+.dialog .quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 38px;
+  padding: 7px 14px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 620;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+.box .main,
+.dialog .main {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.box .main:hover:not(:disabled),
+.dialog .main:hover:not(:disabled) {
+  filter: brightness(0.92);
+}
+.box .second {
+  width: 100%;
+  margin-top: 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 20%, transparent);
+}
+.box .second:hover {
+  border-color: var(--accent);
+}
+.box .quiet,
+.dialog .quiet {
+  color: var(--muted);
+}
+.box .quiet:hover,
+.dialog .quiet:hover {
+  color: var(--ink);
+}
+.box :is(.main, .second, .quiet):disabled,
+.dialog :is(.main, .quiet):disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.box .second svg,
+.box .icon svg,
+.box .main svg,
+.dialog .main svg {
+  width: 16px;
+  height: 16px;
+}
+.box .icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 1px solid color-mix(in srgb, var(--ink) 18%, transparent);
+  border-radius: 9px;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+.box .icon:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.bottom {
+  padding: 13px 18px 16px;
+  border-top: 1px solid var(--line);
+}
+.box .bottom button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.bottom button svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.2s;
+}
+.bottom button:hover svg {
+  transform: translateX(3px);
+}
+.box .bottom p {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+/* ---------- The emailed code ---------- */
+
+.email {
+  display: grid;
+  justify-items: start;
+  gap: 9px;
+  padding: 15px 18px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.box .emailTitle {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.emailTitle svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.email form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.email input {
+  width: 108px;
+  min-height: 38px;
+  padding: 0 10px;
+  border: 1px solid color-mix(in srgb, var(--ink) 26%, transparent);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+  letter-spacing: 0.12em;
+}
+.email p {
+  overflow-wrap: anywhere;
+}
+.email p:empty {
+  display: none;
+}
+.box .bad {
+  color: #b42318;
+}
+:global(.dark) .box .bad {
+  color: #ff9d92;
+}
+
+/* ---------- Loading, or not loaded ---------- */
+
+.waiting {
+  display: grid;
+  gap: 14px;
+  min-height: 420px;
+  padding: 20px 18px;
+  align-content: start;
+}
+.waiting i {
+  height: 18px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  animation: wait 1.3s ease-in-out infinite alternate;
+}
+.waiting i:nth-child(1) {
+  width: 45%;
+  height: 42px;
+}
+.waiting i:nth-child(3) {
+  width: 70%;
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+.failed {
+  padding: 18px;
+  color: var(--muted);
+}
+
+/* ---------- Wide: two columns (Earn Credits, a tablet) ---------- */
+
+@container (min-width: 560px) {
+  .box .top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: end;
+    column-gap: 34px;
+    padding: 20px 24px;
+  }
+  .top h2 {
+    grid-column: 1;
+  }
+  .top .trail {
+    grid-row: 1 / span 2;
+    grid-column: 2;
+  }
+  .top .next {
+    grid-column: 2;
+    padding-left: 14px;
+  }
+  .top .balance {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .top .celebrate {
+    grid-column: 1 / -1;
+  }
+  .parts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .part {
+    padding: 18px 24px;
+  }
+  .part:nth-child(even) {
+    border-left: 1px solid var(--line);
+  }
+  .box .second {
+    width: auto;
+  }
+  .email,
+  .bottom {
+    padding-inline: 24px;
+  }
+  .bottom {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 4px 20px;
+  }
+}
+
+/* ---------- The phone's compact card and its sheet ---------- */
+
+.compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 14px;
+  width: 100%;
+  min-height: 64px;
+  padding: 9px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--warm);
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.compact strong {
+  display: block;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+.compact > svg {
+  width: 18px;
+  height: 18px;
+  color: var(--accent);
+}
+.compactWaiting {
+  height: 64px;
+  border-radius: 14px;
+  background: color-mix(in srgb, currentColor 5%, transparent);
+}
+.compactCount {
+  color: var(--muted);
+  line-height: 1.15;
+}
+.compactCount strong {
+  color: var(--ink);
+}
+.sheetOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgb(28 20 14 / 48%);
+}
+.sheet {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1201;
+  outline: none;
+  color: var(--ink);
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-radius: 20px 20px 0 0;
+  background: var(--paper);
+}
+.sheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 12px 4px 18px;
+  background: var(--warm);
+}
+.sheetHead h2 {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.sheetHead button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  cursor: pointer;
+}
+.sheetHead svg {
+  width: 20px;
+  height: 20px;
+}
+.sheet .box {
+  border: 0;
+  border-radius: 0;
+}
+
+/* ---------- Using points ---------- */
+
+/* Over the Network's own fixed bars and the phone's sheet. */
+.dialog {
+  z-index: 1311;
+}
+.dialogOverlay {
+  z-index: 1310;
+}
+
+.dialog .dialogIcon {
+  width: 34px;
+  height: 34px;
+  color: var(--accent);
+}
+.dialogActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+.dialog .main,
+.dialog .quiet {
+  min-height: 44px;
+}
+.which {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.which select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, transparent);
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 16px;
+}
+.dialog .problem {
+  margin-top: 14px;
+  padding: 10px 13px;
+  border-radius: 10px;
+  background: var(--warm);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .box *,
+  .compact * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

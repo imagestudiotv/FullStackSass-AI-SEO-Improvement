@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 
+import { announcePoints } from "@/components/points/announce";
 import { followProfileAction, upvotePostAction, upvoteProfileAction } from "@/lib/club/actions";
 
 import { announceFollow, useFollowChange } from "./follow-sync";
@@ -71,6 +72,7 @@ export function UpvoteProfileButton({
           if (result.ok) {
             setState({ on: result.on, count: result.count });
             if (toasts) showToast(result.on ? toasts.on : toasts.off);
+            announcePoints();
           } else if (result.error === "signin") go(signInHref ?? "/sign-in");
         });
       }}
@@ -145,7 +147,9 @@ export function PostUpvoteButton({ postId, initialOn, initialCount, word, signIn
         if (signInHref) return askToJoin(signInHref);
         start(async () => {
           const result = await upvotePostAction(postId);
-          if (result.ok) setState({ on: result.on, count: result.count });
+          if (!result.ok) return;
+          setState({ on: result.on, count: result.count });
+          announcePoints();
         });
       }}
     >

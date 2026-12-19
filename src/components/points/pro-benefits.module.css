@@ -1,0 +1,397 @@
+/* "What Pro gives" (19 Dec 2026; docs/points.md). Opened inside and outside the Network, so it carries its own colours. */
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1300;
+  background: rgb(28 20 14 / 48%);
+  animation: show 0.18s ease-out;
+}
+.popup {
+  --ink: #1b1a19;
+  --muted: #65615d;
+  --line: #e8e4e0;
+  --paper: #fff;
+  --warm: #fff4ea;
+  --accent: #c44b00;
+  --accent-ink: #fff;
+  --green: #14805a;
+
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 1301;
+  width: min(1040px, calc(100vw - 40px));
+  max-height: min(760px, calc(100dvh - 40px));
+  display: flex;
+  overflow: hidden;
+  border-radius: 22px;
+  outline: none;
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.45;
+  transform: translate(-50%, -50%);
+  animation: arrive 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+:global(.dark) .popup {
+  --ink: #f5f3f1;
+  --muted: #b5b0ab;
+  --line: #3b3835;
+  --paper: #201f1e;
+  --warm: #2d231c;
+  --accent: #f28a4e;
+  --accent-ink: #1c130d;
+  --green: #74d8ac;
+}
+@keyframes show {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translate(-50%, calc(-50% + 14px));
+  }
+}
+.popup :is(h2, h3, h4, p, ul) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.popup :is(a, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 352px;
+  width: 100%;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.story {
+  padding: 30px 34px 30px;
+}
+.story header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.popup .title {
+  color: var(--ink);
+  font-size: 32px;
+  font-weight: 750;
+  letter-spacing: -0.035em;
+  line-height: 1.1;
+}
+.story header p {
+  margin-top: 7px;
+  color: var(--muted);
+  font-size: 16px;
+}
+.story header img {
+  flex: none;
+  width: 78px;
+  height: auto;
+  margin-bottom: -17px;
+}
+.popup .lines {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px 28px;
+  padding-top: 20px;
+}
+.lines li {
+  display: flex;
+  gap: 11px;
+  min-width: 0;
+}
+.lines svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.lines b {
+  display: block;
+  font-size: 14.5px;
+  font-weight: 650;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
+}
+.lines span {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 13px;
+  text-wrap: pretty;
+}
+
+.choices {
+  display: grid;
+  align-content: start;
+  gap: 18px;
+  padding: 30px 28px;
+  background: var(--warm);
+}
+.popup .choose {
+  padding-right: 40px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 650;
+}
+.choices h4 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--ink);
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.015em;
+}
+.choices h4 svg {
+  width: 17px;
+  height: 17px;
+  color: var(--accent);
+}
+.grow {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--paper);
+}
+.business {
+  padding: 0 18px;
+}
+.price {
+  color: var(--muted);
+}
+.price strong {
+  color: var(--ink);
+  font-size: 34px;
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+.business .price strong {
+  font-size: 24px;
+}
+.price small {
+  display: inline-block;
+  font-size: 13px;
+}
+.choices article > p:not(.price, .state, .soon) {
+  margin-top: 5px;
+}
+.business ul {
+  display: grid;
+  gap: 5px;
+  margin-top: 11px !important;
+}
+.business li {
+  display: flex;
+  gap: 8px;
+  font-size: 13px;
+}
+.business li svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  color: var(--green);
+}
+.popup .state {
+  margin-top: 10px;
+  color: var(--green);
+  font-weight: 600;
+}
+.popup .soon {
+  margin-top: 13px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.main,
+.second {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 9px 18px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  background: none;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 1.2;
+  text-decoration: none;
+  cursor: pointer;
+}
+.popup .main {
+  width: 100%;
+  margin-top: 14px;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.main:hover {
+  filter: brightness(0.92);
+}
+.main svg {
+  width: 17px;
+  height: 17px;
+}
+.popup .second {
+  width: 100%;
+  margin-top: 14px;
+  border-color: color-mix(in srgb, var(--ink) 24%, transparent);
+  color: var(--ink);
+}
+.second:hover {
+  border-color: var(--accent);
+}
+.free {
+  display: flex;
+  gap: 10px;
+  margin-top: 15px;
+  padding-top: 14px;
+  border-top: 1px dashed color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.free svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin-top: 2px;
+  color: var(--accent);
+}
+.free b,
+.free span {
+  display: block;
+}
+.free span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.free a {
+  display: inline-block;
+  padding: 6px 0 2px;
+  color: var(--accent);
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.close {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--ink) 7%, var(--paper));
+  color: var(--ink);
+  cursor: pointer;
+}
+.close svg {
+  width: 19px;
+  height: 19px;
+}
+.failed {
+  padding-top: 22px;
+}
+.failed .second {
+  width: auto;
+}
+.waiting {
+  display: grid;
+  gap: 18px;
+  padding-top: 22px;
+}
+.story .waiting {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px 28px;
+}
+.waiting i {
+  height: 38px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--ink) 7%, transparent);
+  animation: wait 1.2s ease-in-out infinite alternate;
+}
+.choices .waiting i {
+  height: 190px;
+}
+@keyframes wait {
+  to {
+    opacity: 0.45;
+  }
+}
+
+/* A sheet from the bottom: the list keeps its titles, the two choices follow at once. */
+@media (max-width: 860px) {
+  .popup {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    transform: none;
+    animation-name: rise;
+  }
+  .scroll {
+    display: block;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .story {
+    padding: 24px 20px 20px;
+  }
+  .story header {
+    padding-right: 48px;
+  }
+  .story header img {
+    display: none;
+  }
+  .popup .title {
+    font-size: 27px;
+  }
+  .story header p {
+    font-size: 15px;
+  }
+  .choices {
+    padding: 24px 20px 26px;
+  }
+}
+@media (max-width: 560px) {
+  .popup .lines,
+  .story .waiting {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 11px;
+    padding-top: 16px;
+  }
+  .lines span {
+    display: none;
+  }
+  .business {
+    padding: 0 2px;
+  }
+}
+@keyframes rise {
+  from {
+    transform: translateY(60px);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .overlay,
+  .popup,
+  .waiting i {
+    animation: none;
+  }
+}

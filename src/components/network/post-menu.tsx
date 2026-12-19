@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useRef, useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { announcePoints } from "@/components/points/announce";
 import { deletePostAction } from "@/lib/club/actions";
 import { toggleSaveAction } from "@/lib/club/engage-actions";
 import { hidePostAction, reportPostReasonAction } from "@/lib/club/feed-actions";
@@ -213,6 +214,7 @@ export function PostMenu({
                   }
                   setModal(null);
                   markGone(postId);
+                  announcePoints();
                   toast.success(copy.menu.deleted);
                   // design confirm-delete-post: from the post's own page, back to the feed (15 Dec 2026: push + refresh
                   // left the member on /post/<id>, now "Post not found"). Replace without a refresh, so Back does not

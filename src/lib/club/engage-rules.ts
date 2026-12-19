@@ -2,17 +2,14 @@ import {
   ACHIEVEMENTS,
   FOUNDING_PERIOD_ENDS,
   PROFILE_ABOUT_MIN,
-  REWARD_MILESTONES,
   RP_LEVELS,
   VERIFY_META_NAME,
   type AchievementStat,
-  type MilestoneId,
 } from "./engage-config";
 
 /**
- * The engagement wave's rules, pure (docs/network.md): levels, streaks
- * across UTC days, the validated-referral rule, achievements, milestone
- * states, poll results and the ownership-proof checks. The server modules
+ * The engagement wave's rules, pure (docs/network.md): levels, UTC days,
+ * the validated-referral rule, achievements, poll results and the ownership-proof checks. The server modules
  * and the pages call these; engage.test.ts tests them.
  */
 
@@ -45,11 +42,10 @@ export function rpLevel(total: number): RpLevelState {
 }
 
 /* ------------------------------------------------------------------------- */
-/* Streaks (UTC days)                                                         */
+/* UTC days                                                                   */
 /* ------------------------------------------------------------------------- */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** A UTC day ("2026-12-04") of an instant. */
 export function dayOf(at: Date): string {
@@ -59,37 +55,6 @@ export function dayOf(at: Date): string {
 /** The UTC day `offset` days from `day`. */
 export function shiftDay(day: string, offset: number): string {
   return dayOf(new Date(Date.parse(`${day}T00:00:00Z`) + offset * DAY_MS));
-}
-
-export type StreakStats = {
-  /** Consecutive qualifying days ending today, or yesterday when today has none yet. */
-  current: number;
-  /** The longest run ever. */
-  best: number;
-  today: string;
-  /** Today already counts. */
-  active: boolean;
-};
-
-/**
- * The streak from the UTC days that had a qualifying activity (design
- * streakStats): a run of consecutive days; the current run survives until
- * the end of the day after its last day ("Missing a day resets the current
- * streak").
- */
-export function streakStats(days: Iterable<string>, now: Date): StreakStats {
-  const today = dayOf(now);
-  const sorted = [...new Set([...days].filter((day) => DAY_RE.test(day) && day <= today))].sort();
-  let best = 0;
-  let run = 0;
-  let last = "";
-  for (const day of sorted) {
-    run = last && shiftDay(last, 1) === day ? run + 1 : 1;
-    best = Math.max(best, run);
-    last = day;
-  }
-  const alive = last === today || last === shiftDay(today, -1);
-  return { current: alive ? run : 0, best, today, active: last === today };
 }
 
 /* ------------------------------------------------------------------------- */
@@ -176,28 +141,6 @@ export function achievementsFor(stats: ProfileStats): Achievement[] {
   return ACHIEVEMENTS.map((achievement) => {
     const progress = statValue(stats, achievement.stat);
     return { ...achievement, progress, earned: progress >= achievement.target };
-  });
-}
-
-/* ------------------------------------------------------------------------- */
-/* Milestones                                                                 */
-/* ------------------------------------------------------------------------- */
-
-export type MilestoneState = { id: MilestoneId; current: number; target: number; claimed: boolean; ready: boolean; blocked: boolean };
-
-/**
- * Each milestone's progress: best streak or validated referrals, claimed
- * once. The Network Pro reward (7 days of Pro for 5 referrals) is blocked
- * while the profile already has Pro (design milestoneStatus: "Available
- * when on Free"); it stays claimable for later.
- */
-export function milestoneStates(facts: { bestStreak: number; referrals: number; claimed: Iterable<string>; pro?: boolean }): MilestoneState[] {
-  const claimed = new Set(facts.claimed);
-  return REWARD_MILESTONES.map((milestone) => {
-    const current = milestone.basis === "referrals" ? facts.referrals : facts.bestStreak;
-    const isClaimed = claimed.has(milestone.id);
-    const blocked = milestone.grant.kind === "pro_trial_days" && Boolean(facts.pro) && !isClaimed;
-    return { id: milestone.id, current, target: milestone.target, claimed: isClaimed, ready: !isClaimed && current >= milestone.target, blocked };
   });
 }
 

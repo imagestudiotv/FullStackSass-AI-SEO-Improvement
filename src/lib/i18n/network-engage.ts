@@ -1,4 +1,4 @@
-import type { AchievementCategory, ChallengeId, MilestoneId, RewardTask, RpLevelKey, RpReason } from "@/lib/club/engage-config";
+import type { AchievementCategory, ChallengeId, MilestoneId, RpLevelKey, RpReason } from "@/lib/club/engage-config";
 import type { Locale } from "@/lib/i18n/config";
 
 import { ENGAGE_DE, ENGAGE_ES, ENGAGE_FR, ENGAGE_IT, ENGAGE_RO } from "./network-engage-locales";
@@ -76,46 +76,8 @@ export type EngageCopy = {
     categories: Record<AchievementCategory, string>;
     items: Record<string, Named>;
   };
-  rewards: {
-    eyebrow: string;
-    title: string;
-    intro: string;
-    streakTitle: string;
-    days: string;
-    personalBest: string;
-    bestDays: string;
-    todayDone: string;
-    todayPending: string;
-    resets: string;
-    todayTitle: string;
-    completeOf: string;
-    completed: string;
-    pending: string;
-    tasks: Record<RewardTask, { title: string; desc: string }>;
-    milestonesTitle: string;
-    oneTime: string;
-    milestones: Record<MilestoneId, { title: string; reward: string; desc: string }>;
-    claimed: string;
-    claim: string;
-    toGo: string;
-    progressDays: string;
-    progressReferrals: string;
-    claimedNow: string;
-    errors: Record<"no_profile" | "not_ready" | "claimed" | "no_workspace" | "blocked" | "unknown", string>;
-    growTitle: string;
-    growBody: string;
-    invite: string;
-    dayLabel: string;
-    dailyTitle: string;
-    dailyStreakOne: string;
-    dailyStreakMany: string;
-    dailyToday: string;
-    dailyCounts: string;
-    dailyKeep: string;
-    dailyView: string;
-    /** The Pro reward while the profile already has Pro (design: "Available when on Free"). */
-    availableOnFree: string;
-  };
+  /** What the former milestone rewards gave, for the notifications already sent about them (no new claims since 20 Dec 2026, docs/points.md). */
+  rewards: Record<MilestoneId, string>;
   invite: {
     title: string;
     lead: string;
@@ -372,59 +334,10 @@ const en: EngageCopy = {
     },
   },
   rewards: {
-    eyebrow: "MAKE EVERY DAY COUNT",
-    title: "Network Rewards",
-    intro: "Earn rewards for meaningful participation. Reputation stays earned; credits and benefits are separate.",
-    streakTitle: "Your activity streak",
-    days: "days",
-    personalBest: "Personal best",
-    bestDays: "{count} days",
-    todayDone: "Today is complete. Come back tomorrow.",
-    todayPending: "One qualifying activity counts as an active day.",
-    resets: "Missing a day resets the current streak.",
-    todayTitle: "Today's activities",
-    completeOf: "{done}/3 complete",
-    completed: "Completed",
-    pending: "Pending",
-    tasks: {
-      contribution: { title: "Publish an approved post", desc: "A useful, approved publication." },
-      upvote: { title: "Receive a genuine upvote", desc: "An eligible vote from another member." },
-      helpful: { title: "Receive a helpful endorsement", desc: "A validated contribution or comment." },
-    },
-    milestonesTitle: "Milestone rewards",
-    oneTime: "One-time rewards",
-    milestones: {
-      "streak-7": { title: "7-day streak", reward: "5 credits", desc: "Use them toward your next promotion." },
-      "streak-14": { title: "14-day streak", reward: "10 credits", desc: "Keep building your visibility." },
-      "streak-30": { title: "30-day streak", reward: "Free 24-hour profile boost", desc: "A sponsored placement, separate from organic ranking." },
-      "referral-5": { title: "5 validated referrals", reward: "7 days of Business Pro", desc: "One free reward trial. No automatic renewal." },
-    },
-    claimed: "Claimed",
-    claim: "Claim reward",
-    toGo: "{count} to go",
-    progressDays: "{current} / {target} days",
-    progressReferrals: "{current} / {target} referrals",
-    claimedNow: "{reward} claimed",
-    errors: {
-      no_profile: "This reward belongs to a profile you do not manage.",
-      not_ready: "This reward is not available yet.",
-      claimed: "This reward was already claimed.",
-      no_workspace: "This reward needs a website workspace.",
-      blocked: "This reward is available when you are on Network Free.",
-      unknown: "This reward does not exist.",
-    },
-    growTitle: "Grow with friends",
-    growBody: "5 credits + 100 Reputation for each validated referral.",
-    invite: "Invite friends",
-    dayLabel: "Day {day}",
-    dailyTitle: "Your daily progress",
-    dailyStreakOne: "day streak",
-    dailyStreakMany: "days streak",
-    dailyToday: "Today's activities",
-    dailyCounts: "Today counts toward your streak.",
-    dailyKeep: "Complete a qualifying activity today to keep your streak going.",
-    dailyView: "View rewards",
-    availableOnFree: "Available when on Free",
+    "streak-7": "5 credits",
+    "streak-14": "10 credits",
+    "streak-30": "Free 24-hour profile boost",
+    "referral-5": "7 days of Business Pro",
   },
   invite: {
     title: "Invite friends",

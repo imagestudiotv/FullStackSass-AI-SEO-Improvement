@@ -44,7 +44,7 @@ export async function NetworkAppFrame({ children }: { children: ReactNode }) {
             viewer={viewer}
             rail={rail}
             engage={engage}
-            extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode="plain" engage={engage} topics={[]} boxes={NO_SIDE_BOXES} />}
+            extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode="plain" topics={[]} boxes={NO_SIDE_BOXES} />}
           />
         </div>
       </div>

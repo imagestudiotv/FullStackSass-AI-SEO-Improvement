@@ -5,12 +5,15 @@ import { headers } from "next/headers";
 import { after } from "next/server";
 
 import { getSession } from "@/lib/auth-guard";
+import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/config";
 import { planFirstIfDue } from "@/lib/keywords/first-plan";
 import { clientAddress, visitorKey } from "@/lib/visitor-key";
 
+import { proBenefits, type ProBenefitsView } from "./benefits";
 import { recordVisit } from "./earn";
 import { redeemPoints, type RedeemError } from "./redeem";
 import { pointsSummary, type PointsSummary } from "./summary";
+import { readPointsSwitch } from "./switch";
 
 /**
  * The points box's calls from the browser (docs/points.md). The account is
@@ -51,4 +54,11 @@ export async function redeemAction(reward: string, websiteId: string): Promise<{
     console.error("[points] the period could not be started", error);
     return { ok: false, error: "generic", summary: null };
   }
+}
+
+/** "What Pro gives" was opened: its facts for the signed-in member. Null: signed out, or points are off. */
+export async function benefitsAction(locale: string): Promise<ProBenefitsView | null> {
+  const userId = (await getSession())?.user?.id;
+  if (!userId || !(await readPointsSwitch())) return null;
+  return proBenefits(userId, isLocale(locale) ? locale : DEFAULT_LOCALE);
 }

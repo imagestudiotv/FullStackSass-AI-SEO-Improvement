@@ -3,6 +3,7 @@ import "server-only";
 import type { Metadata } from "next";
 import Link from "next/link";
 
+import { PointsCard } from "@/components/points/points-box";
 import { isComposeFormat } from "@/lib/club/compose-fields";
 import { FEED_MAX, FEED_PAGE_SIZE } from "@/lib/club/config";
 import { loadEngageSummary, postExtras } from "@/lib/club/engage-data";
@@ -19,6 +20,7 @@ import { DEC17_FEED_COPY } from "@/lib/i18n/dec17-network-feed";
 import { format } from "@/lib/i18n/format";
 import { NETWORK_COPY } from "@/lib/i18n/network";
 import { FEED_COPY } from "@/lib/i18n/network-feed";
+import { pointsEnabled } from "@/lib/points/switch";
 import { publicPageMetadata } from "@/lib/seo/page-metadata";
 
 import { ComposeLink } from "./compose-open";
@@ -122,11 +124,12 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
   const here = feedPath(locale, query);
   // Read first: the stream leaves out the post it shows (no post twice on the page).
   const promoted = topic || filter !== "all" ? null : await sponsoredEntry();
-  const [batch, rails, engage, sponsored] = await Promise.all([
+  const [batch, rails, engage, sponsored, pointsOn] = await Promise.all([
     businesses ? Promise.resolve(null) : feedBatch({ locale, viewer, sort, topic: topic || null, filter, skip: promoted?.item.id, offset: 0, limit, here }),
     railData(),
     loadEngageSummary(viewer),
     promoted ? SponsoredSlot({ locale, viewer, here, entry: promoted }) : Promise.resolve(null),
+    viewer.signedIn ? pointsEnabled() : Promise.resolve(false),
   ]);
   // A visitor who writes and joins comes back here with ?compose=1 and the draft.
   const back = feedPath(locale, { compose: 1 });
@@ -137,6 +140,12 @@ export async function FeedPage({ locale, search }: { locale: Locale; search: Fee
         <section className="feed-main">
           {/* Back from the funnel's "Approve & publish" (?published=1). */}
           {acting && search.published === "1" ? <PublishedBanner locale={locale} profile={acting} /> : null}
+          {/* A phone's way to the points: the side column is far below there. */}
+          {pointsOn ? (
+            <div className="points-above">
+              <PointsCard locale={locale} />
+            </div>
+          ) : null}
           <Composer
             locale={locale}
             author={acting ? { id: acting.id, name: acting.businessName, handle: acting.handle, logoUrl: acting.logoUrl } : null}

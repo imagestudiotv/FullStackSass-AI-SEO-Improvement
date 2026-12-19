@@ -11,7 +11,6 @@ import { onPostPublished } from "./engage-hooks";
 import { markNotificationsRead } from "./notifications";
 import { actingProfile, ownedProfiles } from "./ownership";
 import { createPollPost, votePoll, type PollError, type PollView, type VoteError } from "./polls";
-import { claimMilestone, type ClaimError } from "./rewards";
 import { toggleSave } from "./saves";
 import { checkBadgeNow, verifyProfileDomain, VERIFY_METHODS, type BadgeCheckError, type VerifyError, type VerifyMethod } from "./verification";
 
@@ -114,16 +113,6 @@ export async function markNotificationsReadAction(notificationId?: string | null
   const marked = await markNotificationsRead(owned.map((profile) => profile.id), uuidOrNull(notificationId));
   revalidatePath("/network/notifications");
   return { ok: true, marked };
-}
-
-export async function claimRewardAction(milestone: string, profileId?: string | null): Promise<{ ok: true } | Fail<ClaimError>> {
-  const id = await userId();
-  if (!id) return { ok: false, error: "signin" };
-  const acting = await actingProfile(id, uuidOrNull(profileId));
-  if (!acting) return { ok: false, error: "no_profile" };
-  const result = await claimMilestone({ userId: id, profileId: acting.id, milestone: String(milestone ?? "") });
-  if (result.ok) revalidatePath("/network/reputation");
-  return result.ok ? { ok: true } : result;
 }
 
 export async function challengeAction(challengeId: string, complete: boolean, profileId?: string | null): Promise<{ ok: true; status: "joined" | "complete" } | Fail<"no_profile" | "unknown" | "not_joined">> {

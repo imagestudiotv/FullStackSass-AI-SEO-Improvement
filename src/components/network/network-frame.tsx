@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { PointsBox } from "@/components/points/points-box";
 import { ENGAGE_PATHS } from "@/lib/club/engage-config";
 import type { EngageSummary } from "@/lib/club/engage-data";
 import { EDIT_PROFILE_PATH, explorePath, feedPath, meetPath, MESSAGES_PATH, networkSearchPath, opportunitiesPath, profilePath, rankingsPath } from "@/lib/club/links";
@@ -24,7 +25,7 @@ import { MenuTrigger, NetworkMenu, type MenuGroup, type MenuMember } from "./men
 import { payMenuItems } from "./pay/menu-group";
 import { RankTag } from "./rank";
 import { BrandRankingCard, RightNote, RpSummaryCard, TrendingCard, YourVisibilityCard } from "./rail-cards";
-import { DailyProgressPanel, InviteFriendsPanel } from "./rewards-panel";
+import { InviteFriendsPanel } from "./invite-panel";
 import { NetworkOverlays, type OverlayProps } from "./shell-modals";
 import { SideBoxesColumn } from "./side-boxes";
 import { BackToTop, MobileNav, OpenModalButton, PhoneSearchLink } from "./shell-widgets";
@@ -204,6 +205,7 @@ export function overlayProps(locale: Locale, viewer: ClubViewer, rail: MemberRai
           pay: NETWORK_PAY_COPY[locale].common,
           active: rail ? rail.pro.kind !== "free" : false,
           proHref: PRO_PATH,
+          benefits: rail?.points ?? false,
           prices: {
             month: formatEuro(prices.monthCents, locale),
             year: formatEuro(prices.yearCents, locale),
@@ -222,10 +224,12 @@ export function overlayProps(locale: Locale, viewer: ClubViewer, rail: MemberRai
  * Which cards a page shows under the menu. The redesign's boxes (Discover
  * businesses, Network Pulse, Top businesses this month: side-boxes.tsx) are
  * on every public Network page:
- *  - "feed": the feed - the member's daily progress first, Trending and the guidelines note last;
- *  - "rail": trending and a post: the same without the daily progress;
+ *  - "feed": the feed - Trending and the guidelines note last;
+ *  - "rail": trending and a post: the same;
  *  - "screen": every other public page (Explore, Meet, a profile...): the member's cards and the boxes;
  *  - "plain": the member's own app pages (messages, saved...): the member's cards only.
+ * A member's points come first on every one of them (components/points, docs/points.md; nothing
+ * while they are switched off). Where the column is under the page, the feed has the slim card instead.
  */
 export type RailMode = "feed" | "rail" | "screen" | "plain";
 
@@ -234,7 +238,6 @@ export function RightExtras({
   viewer,
   rail,
   mode,
-  engage,
   topics,
   boxes,
 }: {
@@ -242,7 +245,6 @@ export function RightExtras({
   viewer: ClubViewer;
   rail: MemberRail | null;
   mode: RailMode;
-  engage: EngageSummary | null;
   topics: { topic: string; posts: number }[];
   boxes: SideBoxes;
 }) {
@@ -263,7 +265,11 @@ export function RightExtras({
   }
   return (
     <>
-      {mode === "feed" && engage?.streak ? <DailyProgressPanel streak={engage.streak} copy={engageCopy} href={`${ENGAGE_PATHS.reputation}#networkRewards`} /> : null}
+      {rail?.points ? (
+        <div className={mode === "feed" ? "points-beside" : undefined}>
+          <PointsBox locale={locale} />
+        </div>
+      ) : null}
       {rail ? (
         <>
           <BrandRankingCard locale={locale} rail={rail} copy={shell} />

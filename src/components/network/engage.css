@@ -295,19 +295,6 @@
 .rgn .invite-modal-hero{display:flex;align-items:center;gap:15px;padding:17px;border-radius:11px;background:var(--soft)}
 .rgn .invite-modal-hero>span{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:12px;background:#7654d91c;color:#7654d9}
 .rgn .invite-modal-hero p{font-size:13px;color:var(--muted);margin:5px 0 0}
-.rgn .daily-progress-panel .section-head h3{display:flex;align-items:center;gap:6px}
-.rgn .daily-progress-panel .section-head .icon{color:var(--accent)}
-.rgn .daily-streak-count{font-size:26px;font-weight:800;letter-spacing:-.7px;margin:9px 0 12px}
-.rgn .daily-streak-count span{font-size:15px;font-weight:600;letter-spacing:0}
-.rgn .reward-streak-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:10px 0 14px}
-.rgn .streak-day{min-width:0;text-align:center}
-.rgn .streak-day>span{display:flex;align-items:center;justify-content:center;height:32px;border-radius:7px;background:var(--soft);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--muted)}
-.rgn .streak-day.milestone>span{background:#eee7fc;color:#6942bc;border-color:#ded0fb}
-.rgn .streak-day.complete>span{background:#ff783d;color:#18191c;border-color:#ff783d}
-.rgn .streak-day small{font-size:9px;color:var(--muted);display:block;margin-top:5px;white-space:nowrap}
-.rgn .reward-track{height:6px;background:var(--soft);border:1px solid var(--line);border-radius:99px;overflow:hidden;margin:8px 0 10px}
-.rgn .reward-track>span{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff783d,#a265dc)}
-.rgn .daily-progress-panel p{margin:9px 0 12px;line-height:1.55}
 .rgn .profile-completion-panel{margin:0 0 16px;padding:18px 20px}
 .rgn .profile-completion-panel h3{font-size:15px}
 .rgn .completion-score{font-size:22px;color:var(--accent)}
@@ -315,55 +302,8 @@
 .rgn .completion-checks>div{display:flex;align-items:center;gap:5px;min-width:0;font-size:11px;color:var(--muted)}
 .rgn .completion-checks>div .icon{flex-shrink:0;color:#148566}
 .rgn .completion-foot{gap:8px;flex-wrap:wrap;margin-top:10px}
-.rgn .network-rewards{scroll-margin-top:calc(var(--fixed-head-height,80px) + 15px);min-width:0}
-.rgn .network-rewards h2{font-size:22px;letter-spacing:-.6px}
-.rgn .reward-eyebrow{font-size:10px;font-weight:800;letter-spacing:1px;color:var(--accent);margin-bottom:5px}
-.rgn .reward-top-icon,.rgn .reward-flame{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:var(--tint);color:var(--accent);flex-shrink:0}
-.rgn .rewards-streak-hero{margin:16px 0;padding:16px;background:var(--soft);border:1px solid var(--line);border-radius:12px}
-.rgn .rewards-streak-hero .reward-streak-days{gap:7px;margin:14px 0 11px}
-.rgn .rewards-streak-hero .streak-day>span{height:43px;font-size:14px;background:var(--paper)}
-.rgn .rewards-streak-hero .streak-day.complete>span{background:#ff783d}
-.rgn .rewards-streak-hero .streak-day.milestone:not(.complete)>span{background:#eee7fc;color:#6942bc}
-.rgn .rewards-streak-hero .streak-day small{font-size:10px}
-.rgn .reward-big-streak{font-size:30px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin-top:4px}
-.rgn .reward-big-streak span{font-size:14px;letter-spacing:0;color:var(--muted);font-weight:600}
-.rgn .reward-best{text-align:right}
-.rgn .reward-best small,.rgn .reward-best b{display:block}
-.rgn .reward-best small{font-size:11px;color:var(--muted)}
-.rgn .reward-best b{font-size:16px;margin-top:4px}
-.rgn .reward-section-title{margin:20px 0 10px}
-.rgn .reward-section-title>b{font-size:12px;color:var(--muted)}
-.rgn .reward-task-row{display:flex;gap:10px;align-items:center;border-bottom:1px solid var(--line);padding:11px 0}
-.rgn .reward-task-row:last-child{border-bottom:0}
-.rgn .reward-task-status{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--soft);color:var(--muted);flex-shrink:0}
-.rgn .reward-task-status.done{background:#e5f5ee;color:#128463}
-.rgn .reward-task-row b{display:block;font-size:13px}
-.rgn .reward-task-row small{display:block;font-size:11px;color:var(--muted);margin-top:3px}
-.rgn .reward-milestones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.rgn .reward-milestone{padding:13px;border:1px solid var(--line);border-radius:11px;min-width:0;background:var(--paper)}
-.rgn .reward-milestone-icon{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;flex-shrink:0;color:#168166;background:#e6f4ee}
-.rgn .reward-milestone.purple .reward-milestone-icon{color:#6942bc;background:#eee7fc}
-.rgn .reward-milestone.orange .reward-milestone-icon{color:#b64b18;background:#fff0e5}
-.rgn .reward-milestone-label{display:block;color:var(--muted);font-size:11px}
-.rgn .reward-milestone h4{font-size:14px;line-height:1.3;margin-top:3px}
-.rgn .reward-milestone p{font-size:11px;line-height:1.5;color:var(--muted);min-height:33px;margin:9px 0}
-.rgn .reward-milestone .row.between{flex-wrap:wrap;gap:5px}
-.rgn .reward-milestone .btn{font-size:11px}
-.rgn .reward-claimed{font-size:10px;color:#138363;white-space:nowrap;display:flex;align-items:center;gap:3px}
-.rgn .reward-referral-link{border:1px solid var(--line);border-radius:10px;padding:12px;margin:14px 0;gap:10px;flex-wrap:wrap}
-.rgn .reward-demo-lab{border-top:1px solid var(--line);padding-top:14px;margin-top:16px}
-.rgn .reward-demo-lab p{margin:8px 0 10px;line-height:1.6}
-.rgn .reward-demo-lab small{display:block;margin-top:8px}
-.rgn .reward-demo-lab .row{gap:6px}
 @media(max-width:1050px){.rgn .completion-checks{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:650px){.rgn .reward-milestones{grid-template-columns:1fr}
-.rgn .completion-checks{grid-template-columns:repeat(2,minmax(0,1fr))}
-.rgn .rewards-streak-hero{padding:12px}
-.rgn .rewards-streak-hero .reward-streak-days{gap:4px}
-.rgn .reward-best b{font-size:13px}
-.rgn .reward-task-row{gap:8px}
-.rgn .reward-claimed{white-space:normal}
-.rgn .network-rewards h2{font-size:20px}}
+@media(max-width:650px){.rgn .completion-checks{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .rgn .thread-comments{border-top:1px solid var(--line);padding:16px 19px 20px}
 .rgn .thread-heading{margin-bottom:14px}
 .rgn .thread-heading h3{font-size:15px;margin:0;cursor:default}
