@@ -125,6 +125,7 @@ describe("homepage sections", () => {
       'id="network-and-backlinks"',
       'id="repget-demo-video"',
       'id="how-it-works"',
+      'id="repget-examples"',
       'id="repget-copilot-connect"',
       'id="cost-comparison"',
       'id="connected-platforms"',
@@ -153,6 +154,7 @@ describe("homepage sections", () => {
       "network-and-backlinks",
       "repget-demo-video",
       "how-it-works",
+      "repget-examples",
       "repget-copilot-connect",
       "cost-comparison",
       "connected-platforms",
@@ -364,8 +366,8 @@ describe("homepage sections", () => {
     expect(section).toContain(`aria-label="${esc(t.chat.label)}"`);
     expect(section).toContain(`aria-label="${esc(t.chat.inputLabel)}"`);
     for (const chip of t.chat.chips) expect(section).toContain(esc(chip));
-    // No customer's website anywhere in the example.
-    expect(html).not.toContain("imagestudio.com");
+    // No customer's website anywhere in the example (the published articles above it, 2026-12-19, do name theirs).
+    expect(section).not.toContain("imagestudio.com");
   });
 
   it("shows the founder's chosen photograph", () => {

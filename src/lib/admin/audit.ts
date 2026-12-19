@@ -154,6 +154,8 @@ export type AdminAction =
   | "first_plan.gave_up_alert"
   /* The bar under the public site's menu (lib/admin/site-banner.ts). */
   | "site.banner_saved"
+  /* The logos under the homepage's hero (lib/admin/trusted-logos.ts). */
+  | "site.trusted_logos_saved"
   /* The free tools' switches and daily AI caps (lib/admin/free-tools.ts). */
   | "free_tool.switched"
   | "free_tool.cap_changed"

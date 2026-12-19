@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { customerStoriesSection } from "@/lib/success-stories/stories";
 import { getImageStudioCard } from "@/lib/success-stories/image-studio-read";
 import { countContentCreated } from "@/lib/marketing/content-count";
+import { trustedBusinesses } from "@/lib/marketing/trusted-businesses";
 import { listPublishedTestimonials } from "@/lib/marketing/testimonials-db";
 import { listPlansForPrebuiltPage } from "@/lib/billing";
 import { freeFlowEnabled } from "@/lib/plans/free-flow-server";
@@ -55,13 +56,15 @@ export default async function LocalisedHomePage({
   const { locale } = await params;
   if (!isLocale(locale) || locale === "en") notFound();
 
-  const [plans, testimonials, contentCount, customerStories, imageStudio] = await Promise.all([
+  const [plans, testimonials, contentCount, customerStories, imageStudio, trusted] = await Promise.all([
     listPlansForPrebuiltPage(),
     listPublishedTestimonials(),
     countContentCreated(),
     customerStoriesSection(locale),
     // The Image Studio card's figures and note, as edited in Admin -> Success stories -> Image Studio.
     getImageStudioCard(locale),
+    // How many businesses the Network lists, and the logos picked in Admin -> Trusted logos.
+    trustedBusinesses(),
   ]);
   // The Free card's launch counter; optional, so a failed read only leaves it out.
   const freeCounter = await getFreePlanCounter().catch(() => null);
@@ -80,6 +83,7 @@ export default async function LocalisedHomePage({
         href={href}
         testimonials={testimonials}
         contentCount={contentCount}
+        trusted={trusted}
         plans={plans}
         customerStories={customerStories}
         imageStudio={imageStudio}
