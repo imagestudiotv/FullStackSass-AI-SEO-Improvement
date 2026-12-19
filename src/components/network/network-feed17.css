@@ -208,6 +208,20 @@
 .rgn.rgn .n17-chosen button{flex:none;display:grid;place-items:center;width:28px;height:28px;border-radius:7px;color:var(--muted)}
 .rgn.rgn .n17-chosen button:hover{background:var(--n17-line);color:var(--ink)}
 .rgn.rgn .n17-chosen .composer-symbol{width:17px;height:17px}
+/* Choosing several photos at once (19 Dec 2026): said first; the keys only where there is a mouse. */
+.rgn.rgn .rgn-several{display:block;color:var(--sub);margin-bottom:2px}
+.rgn.rgn .rgn-several b{color:var(--ink);font-weight:700}
+@media not all and (hover:hover) and (pointer:fine){.rgn.rgn .rgn-several-keys{display:none}}
+/* The video's cover (video-cover.tsx). */
+.rgn.rgn .rgn-cover{margin-top:14px;padding:12px;border:1px solid var(--n17-field-line);border-radius:10px}
+.rgn.rgn .rgn-cover-stage{position:relative;overflow:hidden;border-radius:8px;background:#18191c;height:200px}
+.rgn.rgn .rgn-cover-stage video,.rgn.rgn .rgn-cover-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#18191c}
+.rgn.rgn .rgn-cover-state{position:absolute;left:8px;bottom:8px;padding:3px 8px;border-radius:6px;background:rgba(15,16,20,.78);color:#fff;font-size:11px;font-weight:650;line-height:1.5}
+.rgn.rgn .rgn-cover-slider{display:flex;align-items:center;gap:10px;margin-top:8px}
+.rgn.rgn .rgn-cover-slider input[type="range"]{flex:1;min-width:0;height:32px;padding:0;border:0;background:none;accent-color:var(--accent);touch-action:pan-y;cursor:pointer}
+.rgn.rgn .rgn-cover-slider output{flex:none;min-width:46px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sub)}
+.rgn.rgn .rgn-cover-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+@media(max-width:740px){.rgn.rgn .rgn-cover-actions .btn{min-height:40px}}
 .rgn.rgn .n17-compose-submit{width:100%;min-height:44px;margin-top:17px;font-weight:700}
 .rgn.rgn .n17-compose-submit:disabled{opacity:.6;cursor:default;transform:none}
 .rgn.rgn .n17-compose-jump{display:none}

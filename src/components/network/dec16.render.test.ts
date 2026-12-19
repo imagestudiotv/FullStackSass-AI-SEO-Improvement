@@ -73,6 +73,15 @@ describe("videos", () => {
     expect(out).toContain("aspect-ratio:1080 / 1920");
   });
 
+  it("shows the cover its author chose instead of the still", () => {
+    const cover = `${STORE}/article-images/network/posts/00000000-0000-4000-8000-000000000001/1765000000000-abc123-v1080.webp`;
+    const out = card({ videoUrl: `${base}-p1080x1920.mp4`, videoCoverUrl: cover });
+    expect(out).toContain(`poster="${cover.replace("-v1080", "-w1080")}"`);
+    expect(out).not.toContain("-p1080x1920.jpg");
+    // A video without a still has one now too, and no "#t" picture.
+    expect(card({ videoUrl: `${base}.mp4`, videoCoverUrl: cover })).toContain(`src="${base}.mp4"`);
+  });
+
   it("leaves a video from before as it was", () => {
     const out = card({ videoUrl: `${base}.mp4` });
     expect(out).not.toContain("poster=");

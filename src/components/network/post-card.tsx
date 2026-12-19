@@ -10,6 +10,7 @@ import { readGrowthDetails, readIntroDetails } from "@/lib/club/post-kinds";
 import { backgroundCss, postPath, SHARE_ORIGIN } from "@/lib/club/post-rules";
 import { firstPicture, videoStill } from "@/lib/club/post-video";
 import type { Locale } from "@/lib/i18n/config";
+import { smallest } from "@/lib/images/small-copy";
 import { DEC12_NETWORK_COPY } from "@/lib/i18n/dec12-s3";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
 import { DEC17_OPPORTUNITIES_COPY } from "@/lib/i18n/dec17-network-opportunities";
@@ -91,6 +92,8 @@ export function PostCard({
   const full = engage?.open ?? false;
   const images = post.images?.length ? post.images : post.imageUrl ? [{ url: post.imageUrl, thumbUrl: null, width: null, height: null, alt: null }] : [];
   const still = videoStill(post.videoUrl);
+  // The cover its author chose (19 Dec 2026), else the still taken when the video was added.
+  const poster = post.videoCoverUrl ? smallest(post.videoCoverUrl) : still?.url;
   const discussion = postPath(locale, post.id);
   const shareUrl = `${SHARE_ORIGIN}${discussion}`;
   const edit: PostEditData | null = manage ? { ...editStart(post, images, engage?.poll ? { options: [...engage.poll.options] } : null), votes: engage?.poll?.total ?? 0 } : null;
@@ -168,8 +171,8 @@ export function PostCard({
             {/* With its still (videos since 16 Dec 2026), nothing of the video is loaded before Play, and its place is kept; an older one shows its first picture (firstPicture: phones draw none by themselves). */}
             <video
               className="feed-video"
-              src={still ? post.videoUrl : firstPicture(post.videoUrl)}
-              poster={still?.url}
+              src={poster ? post.videoUrl : firstPicture(post.videoUrl)}
+              poster={poster}
               style={still ? { aspectRatio: `${still.width} / ${still.height}` } : undefined}
               controls
               playsInline

@@ -58,11 +58,11 @@ describe("BUG 1: the photo limit's toast", () => {
   });
 
   it("reports the limit the files were checked against, not the one the composer opened with", () => {
-    const problems: [PhotoProblem, number | undefined][] = [];
+    const problems: [PhotoProblem, number | undefined, number | undefined][] = [];
     let added = false;
     function Harness() {
       // The composer opens with a limit of 1; the starter bar's 11 photos are added once the switch's 10 arrives.
-      const draft = usePhotoDraft({ initial: [], max: 1, uploadAs: null, onProblem: (problem, max) => problems.push([problem, max]) });
+      const draft = usePhotoDraft({ initial: [], max: 1, uploadAs: null, onProblem: (problem, max, left) => problems.push([problem, max, left]) });
       const once = useRef(false);
       if (!once.current && !added) {
         once.current = true;
@@ -72,7 +72,7 @@ describe("BUG 1: the photo limit's toast", () => {
       return createElement("span", null, String(draft.tiles.length));
     }
     const html = renderToStaticMarkup(createElement(Harness));
-    expect(problems).toEqual([["tooMany", 10]]);
+    expect(problems).toEqual([["tooMany", 10, 1]]);
     expect(html).toContain("10");
   });
 });

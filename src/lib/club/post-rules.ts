@@ -191,9 +191,11 @@ export type PostContentInput = {
   images?: PostImage[] | null;
   videoUrl?: string | null;
   videoName?: string | null;
+  /** The cover chosen for the video (19 Dec 2026); null: the automatic still. */
+  videoCoverUrl?: string | null;
 };
 
-export type PostContent = { body: string; background: BackgroundKey | null; imageUrl: string | null; videoUrl: string | null; videoName: string | null; images: PostImage[] };
+export type PostContent = { body: string; background: BackgroundKey | null; imageUrl: string | null; videoUrl: string | null; videoName: string | null; videoCoverUrl: string | null; images: PostImage[] };
 
 export type ContentError = "empty" | "too_long" | "background" | "media";
 
@@ -225,7 +227,8 @@ export function checkPostContent(input: PostContentInput): { ok: true; content: 
   if (!body && !imageUrl && !videoUrl) return { ok: false, error: "empty" };
   if (body.length > POST_TEXT_MAX) return { ok: false, error: "too_long" };
   const videoName = videoUrl ? String(input.videoName ?? "").replace(/[\r\n\t]+/g, " ").trim().slice(0, VIDEO_NAME_MAX) || null : null;
-  return { ok: true, content: { body, background, imageUrl, videoUrl, videoName, images } };
+  const videoCoverUrl = videoUrl ? String(input.videoCoverUrl ?? "").trim() || null : null;
+  return { ok: true, content: { body, background, imageUrl, videoUrl, videoName, videoCoverUrl, images } };
 }
 
 /** The poll editor's check (design pollDraftValid): a question, 2-6 filled, distinct (any case) options of up to 100 characters. */

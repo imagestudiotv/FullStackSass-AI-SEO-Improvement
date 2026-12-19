@@ -38,7 +38,27 @@ function once(target: HTMLVideoElement, event: string, signal: AbortSignal): Pro
   return happened;
 }
 
-/** A still from just after the start (the first picture is often black), as JPEG, which every browser writes. Null when it cannot be made; never throws. */
+/** The picture a loaded video shows now, as JPEG, which every browser writes. Null when it cannot be drawn or read; never throws. */
+export async function frameOf(video: HTMLVideoElement): Promise<Blob | null> {
+  try {
+    if (!video.videoWidth || !video.videoHeight || video.readyState < 2) return null;
+    const size = fitWithin(video.videoWidth, video.videoHeight, VIDEO_STILL_EDGE);
+    const canvas = document.createElement("canvas");
+    canvas.width = size.width;
+    canvas.height = size.height;
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(video, 0, 0, size.width, size.height);
+    // Nothing was drawn (the middle is still see-through): no still rather than a black one.
+    if (context.getImageData(Math.floor(size.width / 2), Math.floor(size.height / 2), 1, 1).data[3] === 0) return null;
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
+    return blob && blob.size > 0 ? blob : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A still from just after the start (the first picture is often black), as JPEG. Null when it cannot be made; never throws. */
 export async function captureStill(file: File, timeoutMs: number = STILL_TIMEOUT_MS): Promise<VideoStill | null> {
   const stop = new AbortController();
   const timer = window.setTimeout(() => stop.abort(), timeoutMs);
@@ -62,17 +82,8 @@ export async function captureStill(file: File, timeoutMs: number = STILL_TIMEOUT
     video.currentTime = Number.isFinite(duration) ? Math.min(0.5, duration / 4) : 0.1;
     await seeked;
     if (video.readyState < 2) return null;
-    const size = fitWithin(videoWidth, videoHeight, VIDEO_STILL_EDGE);
-    const canvas = document.createElement("canvas");
-    canvas.width = size.width;
-    canvas.height = size.height;
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.drawImage(video, 0, 0, size.width, size.height);
-    // Nothing was drawn (the middle is still see-through): no still rather than a black one.
-    if (context.getImageData(Math.floor(size.width / 2), Math.floor(size.height / 2), 1, 1).data[3] === 0) return null;
-    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.8));
-    return blob && blob.size > 0 && blob.size <= VIDEO_STILL_MAX_BYTES ? { blob, width: videoWidth, height: videoHeight } : null;
+    const blob = await frameOf(video);
+    return blob && blob.size <= VIDEO_STILL_MAX_BYTES ? { blob, width: videoWidth, height: videoHeight } : null;
   } catch {
     return null;
   } finally {

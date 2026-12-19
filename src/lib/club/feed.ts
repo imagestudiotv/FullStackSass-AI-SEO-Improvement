@@ -52,6 +52,8 @@ export type FeedPost = {
   imageUrl?: string | null;
   videoUrl?: string | null;
   videoName?: string | null;
+  /** The cover its author chose (19 Dec 2026); null: the automatic still (post-video.ts). */
+  videoCoverUrl?: string | null;
   background?: string | null;
   editedAt?: Date | null;
   /** Its photos in order (12 Dec 2026); a post from before has only imageUrl. */
@@ -73,6 +75,7 @@ export const feedPostColumns = {
   imageUrl: clubPosts.imageUrl,
   videoUrl: clubPosts.videoUrl,
   videoName: clubPosts.videoName,
+  videoCoverUrl: clubPosts.videoCoverUrl,
   background: clubPosts.background,
   editedAt: clubPosts.editedAt,
   images: imagesJson,
@@ -96,6 +99,7 @@ type FeedPostRow = {
   imageUrl: string | null;
   videoUrl: string | null;
   videoName: string | null;
+  videoCoverUrl?: string | null;
   background: string | null;
   editedAt: Date | null;
   images?: unknown;
@@ -120,6 +124,7 @@ export function toFeedPost(row: FeedPostRow): FeedPost {
     imageUrl: row.imageUrl,
     videoUrl: row.videoUrl,
     videoName: row.videoName,
+    videoCoverUrl: row.videoCoverUrl ?? null,
     background: row.background,
     editedAt: row.editedAt,
     images: postImagesOf(row.images, row.imageUrl),
@@ -288,7 +293,7 @@ export async function createPost(
   if (problem) return { ok: false, error: problem };
   const checked = checkPostContent(input);
   if (!checked.ok) return checked;
-  const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
+  const { body, background, imageUrl, videoUrl, videoName, videoCoverUrl, images } = checked.content;
   const rawLink = String(input.linkUrl ?? "").trim();
   const linkUrl = rawLink ? profileWebsiteUrl(rawLink) : null;
   if (rawLink && !linkUrl) return { ok: false, error: "link" };
@@ -296,7 +301,7 @@ export async function createPost(
   if (await dailyLimitReached(input.profileId, now, executor)) return { ok: false, error: "rate" };
   const [row] = await executor
     .insert(clubPosts)
-    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, background, kind: input.kind ?? "post", createdAt: now })
+    .values({ profileId: input.profileId, userId: input.userId, body, linkUrl, imageUrl, videoUrl, videoName, videoCoverUrl, background, kind: input.kind ?? "post", createdAt: now })
     .returning({ id: clubPosts.id });
   if (input.images) await savePostImages(row.id, images, executor);
   return { ok: true, id: row.id };
@@ -314,7 +319,7 @@ export async function updatePost(
   input: { userId: string; postId: string; poll?: { options: string[] } | null; now?: Date } & PostContentInput,
   executor: Executor = db,
 ): Promise<{ ok: true } | { ok: false; error: EditError }> {
-  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl, kind: clubPosts.kind }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
+  const [post] = await executor.select({ id: clubPosts.id, profileId: clubPosts.profileId, imageUrl: clubPosts.imageUrl, videoUrl: clubPosts.videoUrl, videoCoverUrl: clubPosts.videoCoverUrl, kind: clubPosts.kind }).from(clubPosts).where(and(eq(clubPosts.id, input.postId), live)).limit(1);
   if (!post || (post.kind !== "post" && post.kind !== "poll") || !(await canActAs(input.userId, post.profileId, executor))) return { ok: false, error: "not_found" };
   const now = input.now ?? new Date();
   const [poll] = await executor.select({ postId: clubPolls.postId }).from(clubPolls).where(eq(clubPolls.postId, post.id)).limit(1);
@@ -335,7 +340,9 @@ export async function updatePost(
   const checked = checkPostContent(input);
   if (!checked.ok) return checked;
   const { body, background, imageUrl, videoUrl, videoName, images } = checked.content;
-  await executor.update(clubPosts).set({ body, background, imageUrl, videoUrl, videoName, editedAt: now }).where(eq(clubPosts.id, post.id));
+  // An older screen does not know the cover: it stays while the video does.
+  const videoCoverUrl = input.videoCoverUrl === undefined && videoUrl === post.videoUrl ? post.videoCoverUrl : checked.content.videoCoverUrl;
+  await executor.update(clubPosts).set({ body, background, imageUrl, videoUrl, videoName, videoCoverUrl, editedAt: now }).where(eq(clubPosts.id, post.id));
   // The photo list follows the edit. An edit from an older screen (imageUrl only, no list) keeps the list while the
   // first photo is unchanged; a removed or replaced photo makes the list that one photo (or none).
   if (input.images) await savePostImages(post.id, images, executor);

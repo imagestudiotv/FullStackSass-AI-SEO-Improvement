@@ -56,13 +56,14 @@ async function decode(file: File): Promise<Decoded> {
   return { source: img, width: img.naturalWidth, height: img.naturalHeight, close: () => URL.revokeObjectURL(url) };
 }
 
-/** Sends one prepared photo to /api/network/post-image with upload progress (0..1). */
-export function uploadPostPhoto(blob: Blob, asProfileId: string, onProgress: (share: number) => void, signal?: AbortSignal): Promise<{ url: string; thumbUrl: string | null; width: number; height: number }> {
+/** Sends one prepared photo to /api/network/post-image with upload progress (0..1). `cover`: a video's cover, stored without the gallery's thumbnail. */
+export function uploadPostPhoto(blob: Blob, asProfileId: string, onProgress: (share: number) => void, signal?: AbortSignal, cover = false): Promise<{ url: string; thumbUrl: string | null; width: number; height: number }> {
   return new Promise((resolve, reject) => {
     const form = new FormData();
     const type = blob.type || "image/webp";
     form.set("file", new File([blob], `photo.${type.split("/")[1] ?? "webp"}`, { type }));
     form.set("as", asProfileId);
+    if (cover) form.set("use", "cover");
     const request = new XMLHttpRequest();
     request.open("POST", "/api/network/post-image");
     request.responseType = "json";
