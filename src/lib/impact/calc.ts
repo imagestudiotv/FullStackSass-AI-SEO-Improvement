@@ -132,6 +132,19 @@ export function summary(rows: readonly ReportRow[]) {
   };
 }
 
+/** Where a report's numbers come from; it decides what the report says about itself. */
+export type Figures = "sample" | "manual" | "automatic" | "mixed";
+
+export function figuresOf(rows: readonly Pick<ReportRow, "counts" | "source">[], sample: boolean): Figures {
+  if (sample) return "sample";
+  // A row without a number says nothing about where the numbers come from.
+  const counted = rows.filter((row) => row.counts.some((value) => value !== null));
+  // YouTube's own counter (round 2) is read by RepGet, not typed in.
+  const typed = counted.filter((row) => row.source === "manual").length;
+  if (counted.length === 0) return rows.some((row) => row.source === "manual") ? "manual" : "automatic";
+  return typed === 0 ? "automatic" : typed === counted.length ? "manual" : "mixed";
+}
+
 /** RepGet Network's part of the report's interactions, in percent; null when either is not known or there are none. */
 export function networkShare(rows: readonly Counted[]): number | null {
   const network = interactions(networkOf(rows));

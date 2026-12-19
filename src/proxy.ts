@@ -115,6 +115,9 @@ export const config = {
     // A Network post's discussion page (components/network/post-page.tsx).
     "/post/:path*",
     "/:locale/post/:path*",
+    // RepGet Impact's public reports (docs/impact.md): numbers read per request, behind a switch.
+    "/impact/:path*",
+    "/:locale/impact/:path*",
     "/audit",
     "/:locale/audit",
     // An interactive audit report (Dec 12 ticket): one stored report, per request.
