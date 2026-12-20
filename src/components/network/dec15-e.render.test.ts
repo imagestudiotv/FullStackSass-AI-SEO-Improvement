@@ -103,6 +103,7 @@ function rail(linkFollowed: boolean): MemberRail {
       { brand: { id: "me", handle: "my-shop", businessName: "My Shop", logoUrl: null, rp: 70, upvotes: 0 }, position: null, mine: true },
     ],
     invite: { link: "https://www.repget.com/network/join/my-shop", validated: 0, pending: 0 },
+    points: false,
     pro: { kind: "free" },
     proMethods: { month: { card: false, paypal: false, credits: false }, year: { card: false, paypal: false, credits: false } },
   };
