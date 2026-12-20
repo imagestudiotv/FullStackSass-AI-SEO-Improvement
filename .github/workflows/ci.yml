@@ -22,6 +22,48 @@ jobs:
   app:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci --no-audit --no-fund
+
+
+      # tsconfig includes .next/types, which only exist after typegen.
+      - name: Generate route types
+        run: npx next typegen
+
+      - name: Type-check
+        run: npx tsc --noEmit
+
+      - name: Lint
+        run: npm run lint
+
+      # No secrets, on purpose: proves a fresh clone or deploy can build.
+      - name: Build
+        run: npm run build
+
+      # The CSP is enforced: a page under the nonce policy (src/proxy.ts) that
+      # the build prerendered would have every script blocked.
+      - name: No prerendered page under the nonce CSP
+        run: npm run check:csp-routes
+
+  # The tests, in three parts at the same time: one after the other they need
+  # more than 20 minutes. vitest gives every test file to exactly one part.
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     services:
       # The real-Postgres suites need independent connections, which PGlite
       # cannot give. pgvector because migration 0001 uses vector(1536) and no
@@ -51,35 +93,15 @@ jobs:
       - name: Install
         run: npm ci --no-audit --no-fund
 
-
-      # tsconfig includes .next/types, which only exist after typegen.
-      - name: Generate route types
-        run: npx next typegen
-
-      - name: Type-check
-        run: npx tsc --noEmit
-
-      - name: Lint
-        run: npm run lint
-
       # REQUIRE_* turn "no database, skip" into a failure: a CI run that
       # silently skipped the concurrency tests would report a green it did
       # not earn.
       - name: Test
-        run: npm test
+        run: npm test -- --shard=${{ matrix.part }}/3
         env:
           TEST_POSTGRES_URL: postgres://postgres@127.0.0.1:5432/postgres
           REQUIRE_TEST_POSTGRES: "1"
           REQUIRE_PGVECTOR: "1"
-
-      # No secrets, on purpose: proves a fresh clone or deploy can build.
-      - name: Build
-        run: npm run build
-
-      # The CSP is enforced: a page under the nonce policy (src/proxy.ts) that
-      # the build prerendered would have every script blocked.
-      - name: No prerendered page under the nonce CSP
-        run: npm run check:csp-routes
 
   # Check runtime and build dependencies separately. Both gates fail on HIGH
   # or CRITICAL findings, except owner-accepted, expiring exceptions in
