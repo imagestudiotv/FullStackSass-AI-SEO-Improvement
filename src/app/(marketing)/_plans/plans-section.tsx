@@ -119,7 +119,7 @@ export function PlansSection({
                   <Name className={styles.name}>{plan.name}</Name>
                   <p className={styles.tagline}>{t.tiers[tier].tagline}</p>
                   <Price t={t} prices={prices} words={page.card} />
-                  <Choose tier={tier} target={dialogId(tier)}>
+                  <Choose tier={tier} target={dialogId(tier)} arrow={"\u3000↗"}>
                     {format(t.choose, { plan: plan.name })}
                   </Choose>
                   <Stats t={t} plan={plan} locale={locale} />
@@ -150,7 +150,8 @@ export function PlansSection({
         ) : null}
 
         {cards.length > 0 ? (
-          <details className={styles.compare}>
+          // A link to #compare: the browser opens the table itself, before React looks.
+          <details className={styles.compare} suppressHydrationWarning>
             <summary>{t.compare.title}</summary>
             <div id={compareId} className={styles.tableWrap}>
               <table aria-label={t.compare.tableLabel}>
@@ -258,9 +259,10 @@ function Price({ t, prices, words }: { t: PlanOfferCopy; prices: CardPrices; wor
         {t.perMonth}{" "}
         {off ? (
           <>
-            <s>
+            {/* Yearly, the regular price is in the line below ("was EUR 820/year"): both would not fit beside the chip. */}
+            <s data-month>
               <span className={styles.sr}>{words.wasLabel} </span>
-              <Both monthly={monthly.regular} yearly={year.regular} />
+              {monthly.regular}
             </s>{" "}
             <small>{t.off}</small>
           </>
@@ -276,14 +278,16 @@ function Price({ t, prices, words }: { t: PlanOfferCopy; prices: CardPrices; wor
 }
 
 /** Opens the plan's dialog; without popovers in the browser, the sign-up link itself. */
-function Choose({ tier, target, children }: { tier: string; target: string; children: ReactNode }) {
+function Choose({ tier, target, arrow = " ↗", children }: { tier: string; target: string; /** With the design's wide space before it on the cards. */ arrow?: string; children: ReactNode }) {
   return (
     <>
       <button type="button" popoverTarget={target} aria-haspopup="dialog" className={styles.cta}>
-        {children} <span aria-hidden="true">↗</span>
+        {children}
+        <span aria-hidden="true">{arrow}</span>
       </button>
       <Link prefetch={false} href={signUpForPlan(tier)} className={`${styles.cta} ${styles.noPopover}`}>
-        {children} <span aria-hidden="true">↗</span>
+        {children}
+        <span aria-hidden="true">{arrow}</span>
       </Link>
     </>
   );

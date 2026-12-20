@@ -44,9 +44,9 @@ Daniel's ticket of 19 December (RepGet-Pricing-v4.html) with the answers of 20 D
 | Social post scheduling | yes | Every plan; on Starter posts are written and scheduled, only making them from articles is held back |
 | SEO site audits | 1 per month / yes / yes | `lib/audit/starter.ts`, checked in `lib/audit/actions.ts`. Extra page checks on Grow and Scale cost credits, as before |
 | Article meta descriptions | yes | Written with every article |
-| AI visibility tracking | monthly snapshot / weekly / weekly, up to 50 questions | `lib/geo/check-limits.ts`, `lib/geo/allowance.ts`, `inngest/functions/check-geo.ts` |
-| Monthly credits for backlinks | yes | The row's `monthly_credits`: 100 / 250 / 700 |
-| Partner Network | yes | Every website with a plan may take part |
+| AI answer checks with web search | monthly snapshot / weekly / weekly, up to 50 questions | `lib/geo/check-limits.ts`, `lib/geo/allowance.ts`, `inngest/functions/check-geo.ts` |
+| Backlink credits | yes | The row's `monthly_credits`: 100 / 250 / 700 |
+| Backlink partner network | yes | Every website with a plan may take part |
 | Automatic content repurposing | no / yes / yes | Social posts made from new articles: `lib/social/suggest.ts` |
 | Keyword clustering | no / yes / yes | The clusters view in research: `websites/[websiteId]/research-tabs.tsx` |
 | Campaign calendar | no / yes / yes | `websites/[websiteId]/content/page.tsx`; Starter sees its planned articles as a list |

@@ -1,7 +1,7 @@
 /*
  * The plans (client's design of 2026-12-19, RepGet-Pricing-v4.html), ported
- * value for value, its later override blocks folded in. The page's own font
- * is kept. Additions are marked "site:" - the Monthly / Yearly switch, the
+ * value for value, its later override blocks folded in. The font is the
+ * design's, on both pages. Additions are marked "site:" - the Monthly / Yearly switch, the
  * sign-up button in the dialogs, and dark mode (html.dark, lib/theme.ts).
  */
 .root {
@@ -23,6 +23,7 @@
   scroll-margin-top: 80px;
   color: var(--ink);
   background: linear-gradient(var(--top) 330px, var(--page) 720px);
+  font-family: Arial, sans-serif;
   font-size: 15px;
   line-height: 1.45;
 }
@@ -146,6 +147,7 @@
 }
 .benefits li::before {
   content: "";
+  box-sizing: content-box;
   width: 7px;
   height: 4px;
   border: solid #e76a3d;

@@ -311,7 +311,7 @@ const fr: PlanOfferCopy = {
   everything: "Tout ce que comprend {plan}",
   tiers: {
     starter: {
-      tagline: "Publiez deux fois par semaine sur votre blog et soyez présent chaque jour sur les réseaux sociaux.",
+      tagline: "Publiez deux fois par semaine sur votre blog et chaque jour sur les réseaux sociaux.",
       bullets: [
         "1 site web connecté",
         "Planification SEO et publication dans votre CMS",
@@ -525,7 +525,7 @@ const de: PlanOfferCopy = {
   everything: "Alles aus {plan}",
   tiers: {
     starter: {
-      tagline: "Veröffentlichen Sie zweimal pro Woche in Ihrem Blog und zeigen Sie sich täglich in den sozialen Medien.",
+      tagline: "Bloggen Sie zweimal pro Woche und zeigen Sie täglich Präsenz in den sozialen Medien.",
       bullets: [
         "1 verbundene Website",
         "SEO-Planung und Veröffentlichung im CMS",

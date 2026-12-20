@@ -1265,6 +1265,7 @@ button.article.locked {
   }
   .timeline,
   .agenda-only .timeline {
+    align-items: stretch;
     display: flex;
     flex-direction: column;
     gap: 8px;
