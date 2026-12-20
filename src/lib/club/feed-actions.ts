@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 
 import { getSession } from "@/lib/auth-guard";
 import { db } from "@/lib/db";
+import { onContribution, onContributionChanged } from "@/lib/points/hooks";
 import { storedImagePath } from "@/lib/images/storage";
 import { isVideoStorageConfigured, signedPostVideo, videoFilePath } from "@/lib/video/storage";
 
@@ -136,6 +137,7 @@ export async function publishFeedPostAction(input: ComposeInput): Promise<{ ok: 
   } catch (error) {
     console.error("[club] engagement after a post not recorded", error);
   }
+  await onContribution(id);
   revalidatePath("/network");
   return result;
 }
@@ -149,6 +151,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     const pictures = await kindPicture(id, input);
     if (!pictures) return { ok: false, error: "media" };
     const saved = await updateKindPost({ userId: id, postId: String(postId), post: input.kind, images: pictures });
+    if (saved.ok) await onContributionChanged("post", String(postId));
     if (saved.ok) revalidatePath("/network", "layout");
     return saved;
   }
@@ -172,6 +175,7 @@ export async function updateFeedPostAction(postId: string, input: ComposeInput):
     videoCoverUrl,
     poll: input.mode === "poll" ? { options: Array.isArray(input.pollOptions) ? input.pollOptions.map(String) : [] } : null,
   });
+  if (result.ok) await onContributionChanged("post", String(postId));
   if (result.ok) revalidatePath("/network");
   return result;
 }

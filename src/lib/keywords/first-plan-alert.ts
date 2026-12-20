@@ -14,6 +14,7 @@ import { sendEmail } from "@/lib/email/send";
 import { FIRST_PLAN_WINDOW_MS, firstPlanSinceSql } from "@/lib/keywords/first-plan";
 import { recordPipelineEvent } from "@/lib/pipeline-events";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
+import { grantActiveSql } from "@/lib/plans/grants";
 import { siteUrl } from "@/lib/site-url";
 
 /**
@@ -62,6 +63,7 @@ async function candidates(now: Date): Promise<Candidate[]> {
         sql`not exists (select 1 from ${agencyWorkspaces} where ${agencyWorkspaces.organizationId} = ${websites.organizationId})`,
         or(
           onFreePlan(websites.id),
+          grantActiveSql(websites.id, now),
           sql`exists (select 1 from subscriptions es where es.website_id = ${websites.id} and es.status in ('active', 'trialing', 'past_due'))`,
           // Free starts after the analysis: one that died has no plan yet, and no failed analysis to count either.
           sql`${websites.status} in ('pending', 'crawling')`,

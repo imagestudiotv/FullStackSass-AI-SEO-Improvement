@@ -7,6 +7,7 @@ import { websites } from "@/lib/db/schema";
 import { getSubscription } from "@/lib/billing";
 import { isAgencyWorkspace } from "@/lib/agency/core";
 import { isFreePlanWebsite } from "@/lib/plans/free-plan-server";
+import { activeGrant } from "@/lib/plans/grants";
 
 /**
  * Where a new customer is in setting up.
@@ -106,8 +107,10 @@ export const getOnboardingState = cache(async function getOnboardingState(
 
   // The Free plan (lib/plans/free-plan.ts): set up like a paid site, nothing to buy.
   const onFree = site ? await isFreePlanWebsite(site.id) : false;
+  // A free Grow period (lib/plans/grants.ts): a plan for as long as it runs.
+  const granted = site && !onFree ? (await activeGrant(site.id)) !== null : false;
 
-  const hasPlan = agency || isEntitled(subscription?.status) || onFree;
+  const hasPlan = agency || isEntitled(subscription?.status) || onFree || granted;
   const hasWebsite = site !== null;
 
   const steps: OnboardingStep[] = [

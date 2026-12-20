@@ -9,6 +9,7 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { CLUB_BACKFILL_EVENT, FORCE_NOFOLLOW_CONTROL_KEY, MULTI_PHOTO_CONTROL_KEY } from "@/lib/club/config";
 import { listRecentPostsAdmin, listReportedPosts, setPostRemoved } from "@/lib/club/feed";
 import { onPostRemoved } from "@/lib/club/engage-hooks";
+import { onContributionChanged } from "@/lib/points/hooks";
 import { listReportedMessages } from "@/lib/club/messages";
 import { listRemovedProfiles, removeClubProfile, restoreClubProfile } from "@/lib/club/profiles";
 import { db } from "@/lib/db";
@@ -170,6 +171,8 @@ export async function setClubPostRemoved(postId: string, removed: boolean): Prom
     return true;
   });
   if (!done) return { ok: false, error: "Unknown post" };
+  // The points of the day it was written on go, or come back (lib/points).
+  await onContributionChanged("post", postId);
   revalidatePath("/admin/growth-club");
   return { ok: true, data: { removed: removed === true } };
 }

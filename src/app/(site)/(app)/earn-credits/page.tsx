@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cache } from "react";
 
 import { DailyClaim } from "@/components/daily-claim";
+import { PointsBox } from "@/components/points/points-box";
 import { Button } from "@/components/ui/button";
 import { PageShell } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -24,6 +25,7 @@ import { EARN_DISCOVER_COPY } from "@/lib/i18n/earn-discover";
 import { EARN_REWARDED_ADS_COPY } from "@/lib/i18n/earn-rewarded-ads";
 import { EARN_SHARE_COPY } from "@/lib/i18n/earn-share";
 import { format, formatDate, formatNumber, plural } from "@/lib/i18n/format";
+import { pointsEnabled } from "@/lib/points/switch";
 import { getReferralSummary } from "@/lib/referrals/actions";
 import { referralLine, REFERRALS_LISTED } from "@/lib/referrals/display";
 import { REFERRAL_REWARD_CREDITS, type ReferralSummary } from "@/lib/referrals/shared";
@@ -85,7 +87,7 @@ export default async function EarnCreditsPage() {
   } catch (error) {
     console.error("[earn-credits] could not load the referral summary", error);
   }
-  const [overview, claims, codeOpen, discover, rewardedAds] = await Promise.all([
+  const [overview, claims, codeOpen, discover, rewardedAds, points] = await Promise.all([
     creditOverviewForRequest(orgId).catch(() => null),
     listEarnClaims(),
     canEnterReferralCode(),
@@ -99,6 +101,7 @@ export default async function EarnCreditsPage() {
       console.error("[earn-credits] could not load the rewarded ads card", error);
       return null;
     }),
+    pointsEnabled(),
   ]);
   // The production domain, never a localhost link a customer would then share.
   const link = referrals ? `${canonicalSiteUrl()}/r/${referrals.code}` : null;
@@ -132,6 +135,13 @@ export default async function EarnCreditsPage() {
           ) : null}
         </div>
       </div>
+
+      {/* The Network's points (19 Dec 2026; docs/points.md): free Grow, apart from the credits below. Nothing while they are off. */}
+      {points ? (
+        <div id="points" className="scroll-mt-20">
+          <PointsBox locale={locale} />
+        </div>
+      ) : null}
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1.7fr)_minmax(17rem,0.85fr)]">
         {/* The referral program: the one way to earn that needs nothing reviewed. */}

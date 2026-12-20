@@ -18,7 +18,6 @@ import { pollsFor, type PollView } from "./polls";
 import { postImpressions } from "./post-stats";
 import { isMissingClubSchema } from "./profiles";
 import { rpTotal, rpTotals } from "./reputation";
-import { rewardsSummary } from "./rewards";
 import { savedIds } from "./saves";
 import { verifiedProfiles, isProfileVerified } from "./verification";
 import type { ClubViewer } from "./viewer";
@@ -153,20 +152,13 @@ export async function postExtras(posts: { id: string; kind?: string; author: { i
   }, NO_EXTRAS);
 }
 
-/** The member's rail summary (unread notifications, today's streak) and a profile's extras (verified, saved, reputation). */
-export type EngageSummary = { notifications: number; streak: { current: number; done: number; active: boolean } | null };
+/** The member's rail summary (unread notifications) and a profile's extras (verified, saved, reputation). */
+export type EngageSummary = { notifications: number };
 
 export async function loadEngageSummary(viewer: ClubViewer): Promise<EngageSummary | null> {
   if (!viewer.signedIn || viewer.profiles.length === 0) return null;
   return tolerant(async () => {
-    const [notifications, rewards] = await Promise.all([
-      unreadNotificationCount(viewer.profiles.map((profile) => profile.id)),
-      viewer.acting ? rewardsSummary(viewer.acting.id) : Promise.resolve(null),
-    ]);
-    return {
-      notifications,
-      streak: rewards ? { current: rewards.streak.current, done: rewards.todayTasks.length, active: rewards.streak.active } : null,
-    };
+    return { notifications: await unreadNotificationCount(viewer.profiles.map((profile) => profile.id)) };
   }, null);
 }
 

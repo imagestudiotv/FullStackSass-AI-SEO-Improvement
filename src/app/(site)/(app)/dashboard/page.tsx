@@ -30,7 +30,9 @@ import { justStarted, waitsForPayment } from "@/lib/dashboard/checkout-wait";
 import { loadPublishingQueue } from "@/lib/articles/publishing-queue";
 import type { PublishingQueue } from "@/lib/articles/publishing-queue-state";
 import { publishingNudgeHidden } from "@/lib/dashboard/publishing-nudge-state";
+import { NetworkHome } from "@/components/locked/network-home";
 import { resolveDashboard } from "@/lib/dashboard/gate";
+import { improvementsAutomatic } from "@/lib/opportunities/nav";
 import { getDashboardOverview } from "@/lib/dashboard/overview";
 import { format } from "@/lib/i18n/format";
 import { getAppMessages } from "@/lib/i18n/app-locale";
@@ -195,6 +197,19 @@ export default async function DashboardPage({
           t={inviteText}
           showHeading={false}
         />
+      </PageShell>
+    );
+  }
+
+  /*
+    In the Network without a plan (19 Dec 2026): what is open for this
+    website, its points, and every tool with a lock.
+  */
+  if (gate.kind === "network") {
+    return (
+      <PageShell>
+        <PendingInvitations invitations={inviteCards} t={inviteText} />
+        <NetworkHome websiteId={gate.ctx.site.id} domain={gate.ctx.site.domain} locale={locale} nav={t.app.nav} improvementsOn={await improvementsAutomatic()} />
       </PageShell>
     );
   }

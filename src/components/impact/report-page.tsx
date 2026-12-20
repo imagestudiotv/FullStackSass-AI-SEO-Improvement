@@ -39,8 +39,8 @@ export async function impactReportMetadata(locale: Locale, slug: string): Promis
     description: format(copy.description, { by: report.preparedBy }),
     // One report, one address: the other languages point at the English one, as a Network post does.
     ...publicPageMetadata(impactPath("en", report.slug), { locale: "en", openGraph: { siteName: "RepGet", type: "website", images: [report.coverUrl ? { url: report.coverUrl, alt: name } : SHARE_PICTURE] } }),
-    // Made-up numbers do not belong in search results.
-    ...(report.sample || preview ? { robots: { index: false, follow: true } } : {}),
+    // Made-up numbers and an owner's private preview do not belong in search results.
+    ...(report.sample || report.ownerOnly || preview ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -68,7 +68,7 @@ export async function ImpactReportPage({ locale, slug, search }: { locale: Local
   const { bar, print, pdfNote } = IMPACT_PAGES_COPY[locale];
   return (
     <>
-      {report.sample || preview ? null : (
+      {report.sample || report.ownerOnly || preview ? null : (
         <StructuredData
           data={{
             "@context": "https://schema.org",

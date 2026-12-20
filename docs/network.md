@@ -282,8 +282,8 @@ import { grantPromoCredits } from "@/lib/club/promo-credits";
 await grantPromoCredits({
   profileId,               // or organizationId: the workspace's first visible profile is the wallet
   amount: 5,               // whole credits, 1..PROMO_GRANT_MAX (1000)
-  reason: "7-day streak",  // shown in the wallet's history
-  idempotencyKey: `streak:${profileId}:${day}`, // the same key never grants twice
+  reason: "Validated referral",  // shown in the wallet's history
+  idempotencyKey: `referral:${referralId}`, // the same key never grants twice
   // kind: "reward" (default) | "purchase" | "pro_allowance" | "refund" | "adjustment"
 }, tx /* optional: commit with the reward's own rows */);
 // -> { ok: true, profileId, granted: boolean, balance } | { ok: false, error: "no_profile" | "amount" | "key" }
@@ -411,7 +411,7 @@ these classes, scoped like `network.css`).
 | table | what | key rules |
 | --- | --- | --- |
 | `club_rp_events` | reputation ledger, one row per earned event | `(profile_id, event_key)` unique = idempotent; `kind` milestone/vote/helpful/referral; `day` (UTC) for the caps; total = sum |
-| `club_activity_days` | qualifying activity per UTC day (the streak) | `(profile_id, task, source_key)` unique; task contribution/upvote/helpful |
+| `club_activity_days` | qualifying activity per UTC day (the former streak) | `(profile_id, task, source_key)` unique; task contribution/upvote/helpful |
 | `club_reward_claims` | milestone claimed | `(profile_id, milestone)` unique = once |
 | `club_reward_grants` | what a reward grants (promo credits, Pro days, boost hours) | `idempotency_key` unique; `applied_at` set by the monetisation wave |
 | `club_referrals` | sign-up through `/network/join/<handle>` | one per referred user; `validated_at` (verified email AND a website, not the referrer's own workspace) or `rejected_reason` "self" |
@@ -431,21 +431,12 @@ removing a post takes back its upvote reputation; caps are serialised per profil
 lock. Levels: Newcomer 0, Contributor 500, Established 2,000, Advanced 5,000, Elite 15,000 (design
 `RP_LEVELS`); a level-up writes a notification once. Never bought, never spent, never a backlink.
 
-**Rewards** (`rewards.ts`): a live post, a genuine upvote received or a helpful endorsement
-received makes the UTC day count; streak = consecutive days (alive until the end of the next day).
-Milestones (best streak / validated referrals), each claimed once: 7 days = 5 promo credits, 14 = 10,
-30 = 24-hour profile boost, 5 referrals = 7 days of Network Pro (one-time, no renewal). Grants go
-through `reward-grants.ts` `grantReward` (and `pro-grants.ts` `grantProTrialDays` /
-`grantProfileBoost`, which call it): the grant is recorded in `club_reward_grants` (unique
-idempotency key, `applied_at` null), then applied in ONE transaction that locks the row, skips it
-if `applied_at` is set, writes the real grant and sets `applied_at` - promo credits into the
-wallet (`promo-credits.ts` `grantPromoCredits`, same idempotency key, kind `reward`), Pro days as
-a `club_memberships` row with provider `reward` (`fulfil.ts` `grantRewardMembership`: from the
-end of a running Pro, `cancel_at_period_end` so it never renews), a boost as a 24-hour Quick Boost
-promotion (`promotions.ts` `startPromotion` with `days`). Pro days and boosts are free
-`club_purchases` rows (provider `reward`, 0 EUR, paid, `details.rewardKey`). A grant that could not
-be applied (e.g. no profile yet) stays unapplied; `club-pay-daily` retries it
-(`applyPendingRewardGrants`).
+**Rewards**: the milestones (promo credits, a boost, Pro days for a streak or for invitations) ended on 19 Dec 2026;
+points took their place ([points.md](points.md)). Nothing new can be claimed. What was claimed stays valid: a grant in
+`club_reward_grants` (unique idempotency key) that could not be applied yet is still retried by `club-pay-daily`
+(`reward-grants.ts` `applyPendingRewardGrants`), in one transaction that locks the row. Pro days are a
+`club_memberships` row with provider `reward` that never renews. `club_activity_days` is still written, so a later
+feature can count on it; nothing reads it now.
 
 **Referrals** (`referrals.ts`): `/network/join/<handle>` (route handler) sets `repget_network_ref`
 (profile id + time, 30 days) and redirects to `/sign-up`; the Better Auth user-create hook
@@ -459,7 +450,7 @@ public internet only); 30-second cooldown; "Verified" chip on the profile. The b
 RepGet) is shown on the same page with a "check now" (same check as the weekly job).
 
 Routes (signed-in, dashboard shell like messages; `?as=<profile id>` for another profile):
-`/network/reputation` (reputation, rewards, achievements, invitations), `/network/challenges`,
+`/network/reputation` (reputation, achievements, invitations), `/network/challenges`,
 `/network/verify`, `/network/notifications` (`?filter=unread`), `/network/saved` (`?tab=profiles`).
 Public pages: post cards gain the author's reputation emblem (levels modal), polls, comments,
 bookmark; the composer a Poll tool; profiles a level tag, the Verified chip, Save and an
@@ -546,6 +537,34 @@ one is skipped. The post promoted above the feed is left out of the stream, so n
 
 **Videos** without a still (before 16 Dec 2026) ask for their first picture with `#t=0.1`
 (`post-video.ts` `firstPicture`), as phones show none by themselves; only the metadata is loaded before Play.
+
+## Joining with Free or Business Pro (19 Dec 2026)
+
+While `network_points` is on ([points.md](points.md)), someone who signs up for the Network chooses there, after the website
+step: **Free** or **Business Pro**. It is the Network's branch of `/onboarding/plan` (`network-join-step.tsx`), so it shows
+only to a sign-up that came for the Network; the RepGet plans are one link away. While the switch is off that branch is the
+former one.
+
+- **Free** goes straight on to the profile review. **Business Pro** opens the Network's checkout (`startClubCheckoutAction`)
+  with the prices of `pay-config.ts` and comes back to the same review. Without a Stripe price or PayPal plan the card says
+  "Available soon" and the server refuses it.
+- The choice is a row in `network_registrations` (`registration.ts`): `pro` is what was chosen, not proof of payment. Pro
+  itself is the membership (`pro.ts`). Neither is a RepGet plan and neither starts the Free plan.
+
+### The dashboard without a plan
+
+Such a website, and one whose plan or free Grow period ended, keeps the whole dashboard menu (`src/lib/plans/locked-dashboard.ts`
+`keepsLockedDashboard`). Somebody who came for a plan and has not chosen one is still sent to the plan step.
+
+- **Open**: the Network, Earn Credits, Website Improvements, Website Redesign, New website. The improvement scan looks at these
+  websites once, by the rule and the daily limits of Free ones (`opportunities/service.ts` `planSql`).
+- **Locked**: the tools in `locked-tools.ts`. The menu item has a lock and opens `/locked/<tool>`: what the tool does, its clip,
+  and one button to the plans. A tool's own address opens the same view (`billing/require-plan.ts`).
+- `/dashboard` is a page of its own: what is open, the points, the tools of a plan (`components/locked/network-home.tsx`).
+
+**The lock is only a picture.** What refuses is the server behind each tool: `checkLimit`, `isEntitledToSpend`, `socialAccess`,
+`videoAccess`. `locked-dashboard.test.ts` asks them all for such a website. Settings that spend nothing (connecting Google, brand
+colours, a publishing connection) never asked for a plan and still do not.
 
 ## RepGet's own profiles (19 Dec 2026)
 

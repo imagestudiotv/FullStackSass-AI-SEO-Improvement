@@ -7,6 +7,7 @@ import { requireAdmin } from "@/lib/admin/guard";
 import { listReportedComments, setCommentRemoved } from "@/lib/club/comments";
 import { isMissingClubSchema } from "@/lib/club/profiles";
 import { db } from "@/lib/db";
+import { onContributionChanged } from "@/lib/points/hooks";
 import type { ActionResult } from "@/lib/websites/actions";
 
 /**
@@ -45,6 +46,8 @@ export async function setClubCommentRemoved(commentId: string, removed: boolean)
     return true;
   });
   if (!done) return { ok: false, error: "Unknown comment" };
+  // The points of the day it was written on go, or come back (lib/points).
+  await onContributionChanged("comment", commentId);
   revalidatePath("/admin/growth-club");
   return { ok: true, data: { removed: removed === true } };
 }

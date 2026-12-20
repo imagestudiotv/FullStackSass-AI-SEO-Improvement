@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { networkSearchPath, profilePath } from "@/lib/club/links";
 import { screenReady } from "@/lib/club/network-screens";
+import { openBenefits } from "@/components/points/open-benefits";
 import type { ClubProductId } from "@/lib/club/pay-config";
 import type { PayMethods } from "@/lib/club/pay-prices";
 import { postPath } from "@/lib/club/post-rules";
@@ -45,6 +46,8 @@ export type OverlayPro = {
   /** Already Pro: the offer is not shown, the Pro page is (design: paid -> go('/network/pro')). */
   active: boolean;
   proHref: string;
+  /** Points are on: "What Pro gives" opens instead of the offer (components/points/pro-benefits.tsx). */
+  benefits: boolean;
   prices: { month: string; year: string; yearPerMonth: string; savePercent: number; save: string; showcase: string };
   monthlyCredits: number;
 };
@@ -87,6 +90,7 @@ export function NetworkOverlays(props: OverlayProps) {
         window.location.assign(props.pro.proHref);
         return;
       }
+      if (modal === "pro" && props.pro?.benefits && openBenefits()) return;
       setOpen(modal);
     },
     [props.signedIn, props.pro],

@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type ReactNode } from "react";
 
-import { challengeAction, claimRewardAction, markNotificationsReadAction, toggleSaveAction } from "@/lib/club/engage-actions";
+import { challengeAction, markNotificationsReadAction, toggleSaveAction } from "@/lib/club/engage-actions";
 
 import { EngageIcon, type EngageIconName } from "./engage-icon";
 import { askToJoin } from "./shell-events";
@@ -16,45 +16,6 @@ import { askToJoin } from "./shell-events";
 
 function go(href: string) {
   window.location.assign(href);
-}
-
-/** "Claim reward" on a ready milestone (design claim-network-reward). */
-export function ClaimButton({ milestone, profileId, label, doneLabel, errors }: { milestone: string; profileId: string; label: string; doneLabel: string; errors: Record<string, string> }) {
-  const router = useRouter();
-  const [pending, start] = useTransition();
-  const [state, setState] = useState<{ done: boolean; error: string | null }>({ done: false, error: null });
-  if (state.done) {
-    return (
-      <span className="reward-claimed">
-        <EngageIcon name="checkcircle" className="sm" /> {doneLabel}
-      </span>
-    );
-  }
-  return (
-    <>
-      <button
-        type="button"
-        className="btn primary sm"
-        disabled={pending}
-        onClick={() =>
-          start(async () => {
-            const result = await claimRewardAction(milestone, profileId);
-            if (result.ok) {
-              setState({ done: true, error: null });
-              router.refresh();
-            } else setState({ done: false, error: errors[result.error] ?? errors.generic ?? null });
-          })
-        }
-      >
-        <EngageIcon name="gift" className="sm" /> {label}
-      </button>
-      {state.error ? (
-        <span className="rgn-error small" role="alert">
-          {state.error}
-        </span>
-      ) : null}
-    </>
-  );
 }
 
 /** Join / Mark complete on a challenge card. */

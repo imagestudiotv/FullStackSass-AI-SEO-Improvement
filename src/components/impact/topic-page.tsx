@@ -61,6 +61,11 @@ export async function TopicPage({ locale, slug }: { locale: Locale; slug: string
       <ImpactBar locale={locale} here="topic" report={await barOf(report, locale)} />
       <div className="rgi">
         <div className="wrap">
+          {report.ownerOnly ? (
+            <p className="preview" role="status">
+              {words.ownerOnly}
+            </p>
+          ) : null}
           <div className="intro">
             <div className="over">{copy.eyebrow}</div>
             <h1>#{found.topic}</h1>

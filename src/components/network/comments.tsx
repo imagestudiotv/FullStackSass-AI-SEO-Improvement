@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition, type ReactNode } from "react";
 import { toast } from "sonner";
 
+import { announcePoints } from "@/components/points/announce";
 import { COMMENT_MAX } from "@/lib/club/engage-config";
 import { withoutDeleted } from "@/lib/club/engage-rules";
 import { addCommentAction, deleteCommentAction, reportCommentAction, upvoteCommentAction } from "@/lib/club/engage-actions";
@@ -168,6 +169,7 @@ function CommentForm({
           }
           setBody("");
           toast.success(parentId ? FEED_COPY[locale].comments.replyPublished : FEED_COPY[locale].comments.commentPublished);
+          announcePoints();
           onDone();
         });
       }}
@@ -266,6 +268,7 @@ function Comment({ item, depth, context }: { item: CommentItem; depth: number; c
                       return;
                     }
                     removed(item.id);
+                    announcePoints();
                     toast.success(outcome.toast);
                     refresh();
                   });

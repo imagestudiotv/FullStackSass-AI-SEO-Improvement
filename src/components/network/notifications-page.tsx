@@ -8,8 +8,9 @@ import { ANALYTICS_PATH, CLUB_PRODUCTS, isClubProductId, PRO_PATH, PROMOTE_PATH 
 import { timeAgo } from "@/lib/club/time";
 import type { Locale } from "@/lib/i18n/config";
 import { DEC17_NETWORK_COPY } from "@/lib/i18n/dec17-network";
-import { format, formatNumber } from "@/lib/i18n/format";
+import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { ENGAGE_COPY, NETWORK_COPY, NETWORK_PAY_COPY } from "@/lib/i18n/network";
+import { POINTS_COPY } from "@/lib/i18n/network-points";
 import { SHELL_COPY } from "@/lib/i18n/network-shell";
 
 import { AppFrame, NoProfile } from "./app-frame";
@@ -47,6 +48,7 @@ const ICONS: Record<NotificationView["kind"], EngageIconName> = {
   weekly_award: "trophy",
   connection_request: "handshake",
   connection_accepted: "handshake",
+  grow_ending: "clock",
 };
 
 export function notificationWords(item: NotificationView, locale: Locale): { title: string; text: string | null; href: string } {
@@ -72,9 +74,15 @@ export function notificationWords(item: NotificationView, locale: Locale): { tit
       const index = Math.max(0, Math.min(RP_LEVELS.length - 1, Number(item.data.level) || 0));
       return { title: format(k.level_up, { level: index + 1 }), text: format(k.level_upText, { name: copy.levels[RP_LEVELS[index].key].name }), href: ENGAGE_PATHS.reputation };
     }
+    case "grow_ending": {
+      const words = POINTS_COPY[locale].notification;
+      const day = String(item.data.day ?? "");
+      const date = /^\d{4}-\d{2}-\d{2}$/.test(day) ? formatDate(new Date(`${day}T00:00:00Z`), locale, { day: "numeric", month: "long", timeZone: "UTC" }) : "";
+      return { title: words.title, text: format(words.text, { date }), href: "/earn-credits#points" };
+    }
     case "reward": {
-      const milestone = copy.rewards.milestones[String(item.data.milestone) as MilestoneId];
-      return { title: k.reward, text: milestone ? format(k.rewardText, { reward: milestone.reward }) : null, href: ENGAGE_PATHS.reputation };
+      const reward = copy.rewards[String(item.data.milestone) as MilestoneId] as string | undefined;
+      return { title: k.reward, text: reward ? format(k.rewardText, { reward }) : null, href: ENGAGE_PATHS.reputation };
     }
     case "referral":
       return { title: k.referral, text: format(k.referralText, { amount: Number(item.data.amount) || 0 }), href: ENGAGE_PATHS.reputation };

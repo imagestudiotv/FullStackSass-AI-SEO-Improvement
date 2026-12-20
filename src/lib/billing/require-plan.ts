@@ -1,8 +1,12 @@
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { isInternalTestingWebsite } from "@/lib/billing/internal-testing";
 import { getOnboardingState } from "@/lib/onboarding/steps";
+import { keepsLockedDashboard } from "@/lib/plans/locked-dashboard";
+import { lockedToolHref, toolOfPath } from "@/lib/plans/locked-tools";
+import { REQUEST_PATH_HEADER } from "@/lib/auth/next";
 import type { WebsiteContext } from "@/lib/tenant";
 
 /**
@@ -57,6 +61,17 @@ export async function requirePlan(
    * to a plan screen for a website they have not created yet would be a loop.
    */
   if (onboarding.websiteId && !onboarding.hasPlan) {
+    /*
+      A website that joined the Network without a plan, or whose plan ended,
+      keeps its dashboard (2026-12-19): the page asked for opens as a locked
+      view of that tool, with the way to the plans. The page itself is refused
+      all the same.
+    */
+    const site = websiteId ?? onboarding.websiteId;
+    if (await keepsLockedDashboard(site)) {
+      const tool = toolOfPath((await headers()).get(REQUEST_PATH_HEADER));
+      redirect(tool ? lockedToolHref(tool, site) : `/dashboard?site=${site}`);
+    }
     redirect(`/onboarding/plan?site=${onboarding.websiteId}`);
   }
 

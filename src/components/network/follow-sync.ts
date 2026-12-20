@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 
+import { announcePoints } from "@/components/points/announce";
+
 /**
  * Keeps every follower count and Follow button for one profile in step on
  * the page (Daniel, 2026-12-08: "I'm following but follower numbers stays
@@ -16,6 +18,7 @@ export type FollowChange = { profileId: string; on: boolean; followers: number }
 
 export function announceFollow(change: FollowChange): void {
   window.dispatchEvent(new CustomEvent<FollowChange>(FOLLOW_EVENT, { detail: change }));
+  announcePoints();
 }
 
 /** Calls `onChange` whenever a Follow button on the page changes `profileId`'s follow. */

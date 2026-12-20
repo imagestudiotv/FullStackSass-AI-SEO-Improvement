@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { IMPACT_COPY } from "@/lib/i18n/impact";
 import { MANAGE_COPY } from "@/lib/i18n/impact-manage";
+import { IMPACT_PAGES_COPY } from "@/lib/i18n/impact-pages";
 import { HORA_HISTORY, HORA_ROWS, HORA_SAMPLE } from "@/lib/impact/hora-sample";
 import { publicRowsOf, type ManageProject, type ManageRow } from "@/lib/impact/manage-types";
 
@@ -89,7 +90,8 @@ const workspace = (start: Tab, more: Partial<ManageProject> = {}, locale: Locale
 describe("the Impact dashboard", () => {
   it("shows the same totals as the public report", () => {
     const { slug, name, subtitle, preparedBy, reference, coverUrl, topic, trend } = project;
-    const report = text(renderToStaticMarkup(createElement(ImpactReport, { report: { slug, name, subtitle, preparedBy, reference, coverUrl, topic, trend, sample: true, date: project.today, rows: publicRowsOf(rows) }, copy: IMPACT_COPY.en, locale: "en", start: "overview", preview: false })));
+    const { bar, print, pdfNote } = IMPACT_PAGES_COPY.en;
+    const report = text(renderToStaticMarkup(createElement(ImpactReport, { report: { slug, name, subtitle, preparedBy, reference, coverUrl, topic, trend, sample: true, date: project.today, rows: publicRowsOf(rows) }, copy: IMPACT_COPY.en, words: { bar, print, pdfNote }, locale: "en", start: "overview", preview: false })));
     const desk = text(workspace("overview"));
     for (const number of ["228,050", "16,124", "6.81%", "1,690"]) {
       expect(report).toContain(number);

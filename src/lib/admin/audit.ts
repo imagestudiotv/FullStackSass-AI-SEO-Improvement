@@ -206,7 +206,11 @@ export type AdminAction =
   | "impact.project_removed"
   | "impact.project_restored"
   | "impact.project_featured"
-  | "impact.project_sample";
+  | "impact.project_sample"
+  /* Admin -> Free Grow: a period given or stopped, and the month's limit for points (lib/admin/free-grow.ts; 19 Dec 2026). */
+  | "free_grow.given"
+  | "free_grow.stopped"
+  | "free_grow.limit_changed";
 
 export type AuditEntry = {
   actorEmail: string;

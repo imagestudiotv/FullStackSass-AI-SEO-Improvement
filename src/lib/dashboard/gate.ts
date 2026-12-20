@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import { isEntitledToSpend } from "@/lib/billing/entitled";
 import { requirePlan } from "@/lib/billing/require-plan";
+import { keepsLockedDashboard } from "@/lib/plans/locked-dashboard";
 import {
   getOnboardingState,
   type OnboardingState,
@@ -30,6 +31,10 @@ import { WEBSITE_PROJECTS_PATH } from "@/lib/website-projects/shared";
  *  - "inactive"    a SHARED website whose owner's plan is not active. Shown as
  *                  a neutral "this website is paused" rather than the owner's
  *                  checkout.
+ *  - "network"     a website of their own without a plan that joined the
+ *                  Network, or whose plan ended: its dashboard with the tools
+ *                  locked (lib/plans/locked-dashboard.ts) instead of the plan
+ *                  step.
  *  - "invitations" no websites yet (or only an unpaid one of their own), but
  *                  invitations are waiting for this person's verified
  *                  address - shown instead of onboarding or the plan screen.
@@ -48,6 +53,7 @@ import { WEBSITE_PROJECTS_PATH } from "@/lib/website-projects/shared";
 export type DashboardGate =
   | { kind: "site"; ctx: WebsiteContext; invitations: PendingInvitation[] }
   | { kind: "inactive"; ctx: WebsiteContext; invitations: PendingInvitation[] }
+  | { kind: "network"; ctx: WebsiteContext; invitations: PendingInvitation[] }
   | { kind: "invitations"; invitations: PendingInvitation[] }
   | { kind: "empty" };
 
@@ -163,6 +169,11 @@ export async function resolveDashboard(
     */
     if (!target && (await hasWebsiteProject(orgId))) {
       redirect(WEBSITE_PROJECTS_PATH);
+    }
+
+    // Without a plan, but in the Network: the dashboard with the tools locked.
+    if (target && !(await getOnboardingState(orgId, target.id)).hasPlan && (await keepsLockedDashboard(target.id))) {
+      return { kind: "network", ctx: await requireWebsitePage(target.id), invitations };
     }
 
     // Paywall. See lib/billing/require-plan.ts.

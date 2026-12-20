@@ -16,10 +16,11 @@ import { createTestDb, type TestDb } from "@/test/db";
  * and what each page says. Every business here is made up.
  */
 
-const state = vi.hoisted(() => ({ db: null as unknown, admin: false }));
+const state = vi.hoisted(() => ({ db: null as unknown, admin: false, userId: null as string | null }));
 vi.mock("@/lib/db", () => ({ db: new Proxy({}, { get: (_t, p) => Reflect.get(state.db as object, p) }), isDatabaseConfigured: () => true }));
 vi.mock("react", async (original) => ({ ...(await original<typeof import("react")>()), cache: <T,>(fn: T) => fn }));
 vi.mock("@/lib/admin/guard", () => ({ isAdmin: async () => state.admin }));
+vi.mock("@/lib/auth-guard", () => ({ getSession: async () => (state.userId ? { user: { id: state.userId } } : null) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-forwarded-for": "203.0.113.9" }) }));
 vi.mock("next/link", () => ({
   default: ({ href, children, prefetch: _prefetch, ...rest }: { href: string; children: ReactNode; prefetch?: boolean; [key: string]: unknown }) => createElement("a", { href, ...rest }, children),
@@ -59,7 +60,7 @@ beforeAll(async () => {
     .insert(impactProjects)
     .values([
       { organizationId: orgId, name: "Harvest week", preparedBy: "Alpine Bakery", slug: open.slug, reportReference: open.reference, visibility: "public", networkTopic: "HarvestWeek", publishedAt: new Date() },
-      { organizationId: orgId, name: closed.name, preparedBy: "Alpine Bakery", slug: closed.slug, reportReference: closed.reference, visibility: "private" },
+      { organizationId: orgId, name: closed.name, preparedBy: "Alpine Bakery", slug: closed.slug, reportReference: closed.reference, visibility: "private", networkTopic: "SecretLaunch" },
     ])
     .returning();
   await test.db.insert(impactPublications).values({ projectId: project.id, channel: "article", relationship: "mention", publisher: "Valley News", title: "Bread for the valley", url: "https://news.example/bread", recordedOn: "2026-12-18", inPublicReport: true });
@@ -67,6 +68,7 @@ beforeAll(async () => {
 
 beforeEach(() => {
   state.admin = false;
+  state.userId = null;
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -138,6 +140,19 @@ describe("a project that is not public", () => {
     await expect(ImpactReportPage({ locale: "en", slug: closed.slug, search: {} })).rejects.toMatchObject(NOT_FOUND);
     await expect(TopicPage({ locale: "en", slug: closed.slug })).rejects.toMatchObject(NOT_FOUND);
     expect(await html(PortfolioPage({ locale: "en", handle: open.handle }))).not.toContain(closed.name);
+  });
+
+  it("opens for its own people only, says so, and is kept out of search engines", async () => {
+    state.userId = `stranger_${key}`;
+    await expect(ImpactReportPage({ locale: "en", slug: closed.slug, search: {} })).rejects.toMatchObject(NOT_FOUND);
+    await expect(TopicPage({ locale: "en", slug: closed.slug })).rejects.toMatchObject(NOT_FOUND);
+    state.userId = `u_${key}`;
+    for (const page of [ImpactReportPage({ locale: "en", slug: closed.slug, search: {} }), TopicPage({ locale: "en", slug: closed.slug })]) {
+      const body = await html(page);
+      expect(body).toContain(IMPACT_COPY.en.ownerOnly);
+      expect(body).not.toContain("application/ld+json");
+    }
+    for (const head of [await impactReportMetadata("en", closed.slug), await topicMetadata("en", closed.slug)]) expect(head.robots).toMatchObject({ index: false });
   });
 
   it('gets the same answer in "Check a report" as a reference that does not exist', async () => {

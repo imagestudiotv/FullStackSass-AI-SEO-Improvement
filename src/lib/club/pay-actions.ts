@@ -49,6 +49,8 @@ export type CheckoutInput = {
   method: "card" | "paypal";
   postId?: string | null;
   request?: Partial<RequestInput> | null;
+  /** Business Pro chosen while joining: paid or not, the buyer comes back to the sign-up's profile review. */
+  joining?: boolean;
 };
 
 /** Starts a card (Stripe Checkout) or PayPal payment; answers the address to send the buyer to. */
@@ -61,7 +63,7 @@ export async function startClubCheckoutAction(input: CheckoutInput): Promise<{ o
   const methods = payMethodsFor(productId);
   const method = input.method === "paypal" ? "paypal" : "card";
   if (!methods[method]) return { ok: false, error: "unavailable" };
-  const checked = await checkPurchase({ userId, profileId: input.profileId, product: productId, postId: input.postId ?? null, request: input.request ?? null });
+  const checked = await checkPurchase({ userId, profileId: input.profileId, product: productId, postId: input.postId ?? null, request: input.request ?? null, joining: input.joining === true });
   if (!checked.ok) return checked;
   const purchaseId = await createPendingPurchase({ product: productId, provider: method === "card" ? "stripe" : "paypal", target: checked.target, userId, details: checked.details });
   const base = appUrl();

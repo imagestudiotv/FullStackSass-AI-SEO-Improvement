@@ -6,7 +6,6 @@ import { rpLevel } from "@/lib/club/engage-rules";
 import { EDIT_PROFILE_PATH, explorePath, feedPath } from "@/lib/club/links";
 import type { OwnedProfile } from "@/lib/club/ownership";
 import type { RpActivity } from "@/lib/club/reputation";
-import type { RewardsSummary } from "@/lib/club/rewards";
 import type { Locale } from "@/lib/i18n/config";
 import { format, formatDate, formatNumber } from "@/lib/i18n/format";
 import { CREDITS_PATH } from "@/lib/club/pay-config";
@@ -18,12 +17,10 @@ import { AchievementGrid } from "./achievements";
 import { AppFrame, ProfilePicker } from "./app-frame";
 import { EngageIcon, type EngageIconName } from "./engage-icon";
 import { RankEmblem, RpLevelTrack, RpProgress } from "./rank";
-import { NetworkRewardsPanel } from "./rewards-panel";
 
 /**
  * /network/reputation (design reputationPage): the member's reputation
- * hero (score, level, progress, this month, achievements), the Network
- * Rewards panel (streak, today's activities, milestones), how to earn
+ * hero (score, level, progress, this month, achievements), how to earn
  * reputation, the achievements, the activity list; on the side the level
  * track and "Fair by design" (the invitation panel is in the Network
  * rail beside every member page); beside the Reputation
@@ -39,7 +36,6 @@ export type ReputationData = {
   total: number;
   month: number;
   activity: RpActivity[];
-  rewards: RewardsSummary;
   achievements: Achievement[];
   /** One-time awards already earned ("profile_complete", "domain_verified", "first_post"). */
   done: string[];
@@ -137,7 +133,6 @@ export function ReputationView({ locale, data }: { locale: Locale; data: Reputat
       </div>
       <div className="rp-layout">
         <section className="stack">
-          <NetworkRewardsPanel summary={data.rewards} profileId={data.profile.id} copy={copy} inviteHref={INVITE_HREF} />
           <div className="panel pad">
             <div className="section-head">
               <h3>{rp.earnTitle}</h3>

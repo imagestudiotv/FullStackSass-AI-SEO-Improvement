@@ -41,6 +41,12 @@ export type LimitCheck = {
    */
   free?: boolean;
   /**
+   * The website has Grow for some days without paying (lib/plans/grants.ts):
+   * the article limit is the plan's monthly allowance pro-rated to the period
+   * and counted from its start.
+   */
+  granted?: boolean;
+  /**
    * Articles only: the plan's MONTHLY allowance, even in the free trial, where
    * `limit` is pro-rated to it. Pacing and planning (the daily queue, the
    * calendar's cadence, the topic clusters) read this, so a trial runs at

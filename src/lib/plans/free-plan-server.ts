@@ -25,6 +25,7 @@ import {
   type FreePlanCounter,
   type FreePlanPauseReason,
 } from "@/lib/plans/free-plan";
+import { grantActiveSql, workspaceHasGrant } from "@/lib/plans/grants";
 
 /**
  * The Free plan's server side (lib/plans/free-plan.ts has what it includes):
@@ -33,7 +34,8 @@ import {
  *
  * A website is ON FREE when its workspace started Free for it (a
  * free_plan_accounts row) and it has no entitled subscription - a plan, once
- * bought, always wins (lib/usage.ts resolvePlan).
+ * bought, always wins (lib/usage.ts resolvePlan). While a free Grow period
+ * runs (grants.ts) it is on Grow, not on Free; afterwards it is on Free again.
  */
 
 /** Statuses that mean the website pays (lib/usage.ts ENTITLED_STATUSES). */
@@ -237,6 +239,7 @@ export async function freePlanWebsiteIds(websiteIds: string[], executor: Pick<Ex
     .where(
       and(
         inArray(freePlanAccounts.websiteId, websiteIds),
+        sql`not ${grantActiveSql(freePlanAccounts.websiteId)}`,
         sql`not exists (
           select 1 from ${subscriptions} s
           where s.website_id = ${freePlanAccounts.websiteId}
@@ -259,6 +262,7 @@ export async function isFreePlanWebsite(websiteId: string, executor: Pick<Execut
     .where(
       and(
         eq(freePlanAccounts.websiteId, websiteId),
+        sql`not ${grantActiveSql(freePlanAccounts.websiteId)}`,
         sql`not exists (
           select 1 from ${subscriptions} s
           where s.website_id = ${websiteId}
@@ -279,6 +283,7 @@ export function onFreePlan(websiteId: AnyColumn | SQL): SQL {
   return sql`exists (
     select 1 from ${freePlanAccounts} fp
     where fp.website_id = ${websiteId}
+      and not ${grantActiveSql(sql`fp.website_id`)}
       and not exists (
         select 1 from ${subscriptions} fs
         where fs.website_id = fp.website_id
@@ -339,7 +344,7 @@ export async function isFreeWorkspace(organizationId: string, executor: Pick<Exe
       ),
     )
     .limit(1);
-  return Boolean(row);
+  return Boolean(row) && !(await workspaceHasGrant(organizationId, executor));
 }
 
 const cents = (usd: string | number | null | undefined) => Math.round(Number(usd ?? 0) * 100);
@@ -410,6 +415,7 @@ export async function freePlanDaySpendCents(now: Date = new Date(), executor: Pi
           select 1 from ${freePlanAccounts} f
           where f.organization_id = ${usageEvents.organizationId}
             and f.website_id is not null
+            and not ${grantActiveSql(sql`f.website_id`, now)}
             and not exists (
               select 1 from ${subscriptions} s
               where s.website_id = f.website_id

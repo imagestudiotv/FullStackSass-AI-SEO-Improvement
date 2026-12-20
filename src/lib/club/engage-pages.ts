@@ -14,7 +14,6 @@ import { actingProfile, ownedProfiles, type OwnedProfile } from "./ownership";
 import { getProfileByHandle, isMissingClubSchema } from "./profiles";
 import { promoBalance } from "./promo-credits";
 import { earnedKeys, rpActivity, rpThisMonth, rpTotal } from "./reputation";
-import { rewardsSummary } from "./rewards";
 import { listSavedPosts, listSavedProfiles, type SavedProfile } from "./saves";
 import { ensureVerification, type VerificationState } from "./verification";
 import type { ClubViewer } from "./viewer";
@@ -43,11 +42,10 @@ export async function loadReputation(userId: string, as?: string | null, now: Da
       if (!isMissingClubSchema(error)) console.error("[club] reputation extras not read", error);
       return fallback;
     });
-  const [total, month, activity, rewards, stats, done, credits, collabWaiting] = await Promise.all([
+  const [total, month, activity, stats, done, credits, collabWaiting] = await Promise.all([
     rpTotal(id),
     rpThisMonth(id, now),
     rpActivity(id, 25),
-    rewardsSummary(id, now),
     profileStats(id),
     earnedKeys(id, ["profile_complete", "domain_verified", "first_post"]),
     soft(promoBalance(id), 0),
@@ -59,7 +57,6 @@ export async function loadReputation(userId: string, as?: string | null, now: Da
     total,
     month,
     activity,
-    rewards,
     achievements: stats ? achievementsFor(stats) : [],
     done: [...done],
     credits,

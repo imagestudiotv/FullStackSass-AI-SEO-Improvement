@@ -38,6 +38,7 @@ import { WEBSITE_PROJECT_COPY } from "@/lib/i18n/website-projects";
 import { websiteProjectKindOf, websiteProjectsHref } from "@/lib/website-projects/shared";
 import { isWebsiteProjectMode, latestProjectKind, lockedToolsFor } from "@/lib/website-projects/project-mode";
 import { ImprovementBubble } from "@/components/opportunities/improvement-bubble";
+import { GrowPeriodNotice } from "@/components/points/grow-period-notice";
 import { SetupTracker } from "@/components/setup-tracker";
 import { getSubscription } from "@/lib/billing";
 import { crispEmailSignature } from "@/lib/support/crisp-identity";
@@ -55,6 +56,7 @@ import { PUBLISHING_CENTER } from "@/lib/i18n/publishing-center";
 import { websiteMarket } from "@/lib/addons/market-server";
 import { ENGAGE_COPY } from "@/lib/i18n/network";
 import { APP_NAV_COPY } from "@/lib/i18n/dec12-app-nav";
+import { planLockFor } from "@/lib/plans/locked-dashboard";
 import { safeSection } from "@/lib/safe-section";
 import { IMPROVEMENT_BUBBLE_COPY } from "@/lib/i18n/improvement-bubble";
 import { IMPROVEMENTS_NAV_OFF, improvementsNavEntry } from "@/lib/opportunities/nav";
@@ -283,11 +285,17 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    * "Set up" in the sidebar: hidden when finished, when there is no website,
    * and on a shared site, where the steps are for the owner to take.
    */
-  const onboardingComplete = ownedLaunch ? ownedLaunch.live : true;
+  /*
+    In the Network without a plan (19 Dec 2026): the whole menu stays, its
+    tools lead to their locked views (lib/plans/locked-tools.ts), and there is
+    nothing to set up yet. What refuses to work is the server, not this.
+  */
+  const planLock = selectedOwned && fallbackWebsiteId ? await safeSection("plan lock", () => planLockFor(orgId, fallbackWebsiteId, locale), null) : null;
+  const onboardingComplete = ownedLaunch && !planLock ? ownedLaunch.live : true;
   /** The floating set-up panel shows: an owned site with required steps left (it renders nothing once live). */
-  const showTracker = Boolean(ownedLaunch && fallbackWebsiteId && !ownedLaunch.live);
+  const showTracker = Boolean(ownedLaunch && fallbackWebsiteId && !ownedLaunch.live && !planLock);
   // The one count (lib/onboarding/progress.ts): Setup, the tracker and Tasks show the same.
-  const setupProgress = ownedLaunch
+  const setupProgress = ownedLaunch && !planLock
     ? { done: ownedLaunch.progress.done, total: ownedLaunch.progress.total }
     : null;
 
@@ -381,7 +389,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
    * welcome.
    */
   const welcome =
-    onboardingWelcomeOn() && ownedLaunch && fallbackWebsiteId
+    onboardingWelcomeOn() && ownedLaunch && fallbackWebsiteId && !planLock
       ? await safeSection(
           "onboarding welcome",
           () =>
@@ -466,6 +474,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           showImpact={showImpact}
           plannedBadge={plannedBadge}
           locked={lockedTools}
+          planLock={planLock}
         />
       </AppSidebar>
 
@@ -488,6 +497,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
             showImpact={showImpact}
             plannedBadge={plannedBadge}
             locked={lockedTools}
+            planLock={planLock}
             tools={headerTools}
             toolsLabel={APP_NAV_COPY[locale].tools}
             footer={
@@ -564,6 +574,8 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         <main
           className={`min-w-0 flex-1 bg-muted/40 px-4 pt-6 md:px-8 md:pt-8 max-[720px]:px-[14px] max-[720px]:pt-[19px] max-[720px]:pb-[max(calc(88px+env(safe-area-inset-bottom)),var(--rg-float-clear,0px))] ${showTracker ? "pb-[max(1.5rem,var(--rg-float-clear,0px))] sm:pb-[max(11rem,var(--rg-float-clear,0px))]" : "pb-[max(1.5rem,var(--rg-float-clear,0px))] md:pb-[max(2rem,var(--rg-float-clear,0px))]"}`}
         >
+          {/* A free Grow period that ends within two days, on the selected website (docs/points.md). */}
+          {selectedOwned && selected ? <GrowPeriodNotice websiteId={selected.id} domain={selected.domain} locale={locale} /> : null}
           {children}
         </main>
       </div>
@@ -574,6 +586,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
         selectedWebsiteId={fallbackWebsiteId}
         defaultWebsiteId={accessibleWebsites[0]?.id ?? null}
         locked={lockedTools}
+        planLock={planLock}
       />
 
       {/*

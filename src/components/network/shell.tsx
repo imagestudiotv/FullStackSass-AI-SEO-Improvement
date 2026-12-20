@@ -58,7 +58,7 @@ function ShellRight({ locale, viewer, active, here, topics, engage, mode, rail, 
         rail={rail}
         engage={engage}
         active={active}
-        extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode={mode} engage={engage} topics={topics} boxes={boxes} />}
+        extras={<RightExtras locale={locale} viewer={viewer} rail={rail} mode={mode} topics={topics} boxes={boxes} />}
       />
       <ShellFixtures locale={locale} viewer={viewer} rail={rail} here={here} overlays={!placeholder} />
     </>

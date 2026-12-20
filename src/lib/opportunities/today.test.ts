@@ -75,7 +75,7 @@ async function runDaily() {
 describe("the selection's SQL", () => {
   it("names the outer website in every subquery: never a bare id, which is the inner table's own", () => {
     const text = candidatesQuery(new Date(), 2, 20).toSQL().sql;
-    expect(text.match(/website_id = "websites"\."id"/g)).toHaveLength(5);
+    expect(text.match(/website_id = "websites"\."id"/g)).toHaveLength(7);
     expect(text).toContain('|| "websites"."id"::text');
     expect(text).not.toMatch(/website_id = "id"/);
     expect(text).not.toMatch(/\|\| "id"/);

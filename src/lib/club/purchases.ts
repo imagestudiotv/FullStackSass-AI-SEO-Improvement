@@ -76,7 +76,7 @@ export type PurchaseTarget = { profileId: string; organizationId: string; busine
  * what: the checks every way of paying shares. Returns the details to store.
  */
 export async function checkPurchase(
-  input: { userId: string; profileId: string; product: ClubProductId; postId?: string | null; request?: Partial<RequestInput> | null },
+  input: { userId: string; profileId: string; product: ClubProductId; postId?: string | null; request?: Partial<RequestInput> | null; joining?: boolean },
   executor: Executor = db,
   now: Date = new Date(),
 ): Promise<{ ok: true; target: PurchaseTarget; details: ClubPurchaseDetails } | { ok: false; error: PurchaseError }> {
@@ -86,6 +86,7 @@ export async function checkPurchase(
       id: clubProfiles.id,
       handle: clubProfiles.handle,
       organizationId: clubProfiles.organizationId,
+      websiteId: clubProfiles.websiteId,
       blogProfileId: clubProfiles.blogProfileId,
       businessName: clubProfiles.businessName,
       visibility: clubProfiles.visibility,
@@ -104,6 +105,8 @@ export async function checkPurchase(
     case "pro": {
       const state = await proState(profile.id, executor, now);
       if (state.pro) return { ok: false, error: "already_pro" };
+      // Bought while joining (onboarding/plan): back to the sign-up's last step, the profile review.
+      if (input.joining && profile.websiteId) details.returnPath = `/onboarding/profile?site=${encodeURIComponent(profile.websiteId)}`;
       break;
     }
     case "dofollow":

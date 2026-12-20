@@ -10,6 +10,8 @@ import { backfillClubProfiles, ensureClubProfileForWebsite, ensureTeamClubProfil
 import { teamFollowRound, teamPostUpvoteRound } from "@/lib/club/team-gestures";
 import { teamUpvoteRound } from "@/lib/club/upvotes";
 import { db } from "@/lib/db";
+import { onReferralsChecked } from "@/lib/points/hooks";
+import { remindEndingGrants } from "@/lib/points/reminders";
 import { clubProfiles, websites } from "@/lib/db/schema";
 
 /**
@@ -27,6 +29,8 @@ import { clubProfiles, websites } from "@/lib/db/schema";
  * - club-first-upvote: hourly, a new profile's first team upvote and
  *   follow, and a new post's first team upvote, once it is an hour old
  *   (Daniel, 2026-12-08: the first came too quickly).
+ *   The same run pays the points of invited businesses and writes the notice
+ *   before a free Grow period ends (lib/points).
  * - club-badge-weekly: the RepGet-link check that keeps a Free profile
  *   dofollow.
  *
@@ -58,6 +62,8 @@ export const clubEnsureProfile = inngest.createFunction(
     );
     // Network wave 2: a website added can validate a pending invitation referral (verified email + website).
     await step.run("validate-referrals", () => guarded("referrals", () => validateClubReferrals({ limit: 200 }), { checked: 0, validated: 0, rejected: 0 }));
+    // ...and the points an invited business brings (lib/points).
+    await step.run("invite-points", () => onReferralsChecked());
     return result;
   },
 );
@@ -129,8 +135,11 @@ export const clubFirstUpvote = inngest.createFunction(
     const upvoted = await step.run("first-team-upvotes", () => guarded("first upvotes", async () => (await teamUpvoteRound(new Date(), undefined, { firstOnly: true })).length, 0));
     const followed = await step.run("first-team-follows", () => guarded("first follows", async () => (await teamFollowRound(new Date(), undefined, { firstOnly: true })).length, 0));
     const postsUpvoted = await step.run("first-team-post-upvotes", () => guarded("first post upvotes", async () => (await teamPostUpvoteRound(new Date(), undefined, { firstOnly: true })).length, 0));
-    if (upvoted + followed + postsUpvoted > 0) logger.info({ upvoted, followed, postsUpvoted }, "Network first upvotes");
-    return { upvoted, followed, postsUpvoted };
+    // Points for invited businesses whose website has been read since, and the notice two days before a free Grow period ends.
+    await step.run("invite-points", () => onReferralsChecked());
+    const reminded = await step.run("free-grow-ending", () => guarded("free grow", () => remindEndingGrants(), 0));
+    if (upvoted + followed + postsUpvoted + reminded > 0) logger.info({ upvoted, followed, postsUpvoted, reminded }, "Network first upvotes");
+    return { upvoted, followed, postsUpvoted, reminded };
   },
 );
 

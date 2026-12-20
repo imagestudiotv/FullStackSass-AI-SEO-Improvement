@@ -19,6 +19,7 @@ import { deletedArticleSql, nextStartDay, RETRY_FAILED_FOR_DAYS, startsLeft } fr
 import { deliveredSql, lastDeliveryRefusedSql, liveOnSiteSql, ownerPublishedSql, releasableSql } from "@/lib/articles/review";
 import { FREE_PLAN_PAUSED, FREE_PLAN_PAUSED_TODAY, PAUSED_RETRY_FOR_DAYS } from "@/lib/plans/free-plan";
 import { onFreePlan } from "@/lib/plans/free-plan-server";
+import { grantActiveSql } from "@/lib/plans/grants";
 import { freePublishHold } from "@/lib/plans/free-publish-hold";
 import { flowFinishedSql, freeFlowEnabled, inFreeFlow } from "@/lib/plans/free-flow-server";
 import { emailFreePublishHold } from "@/lib/email/lifecycle-triggers";
@@ -321,6 +322,8 @@ export const scheduledArticles = inngest.createFunction(
               )`,
               raw`exists (select 1 from ${agencyWorkspaces} aw where aw.organization_id = ${websites.organizationId})`,
               onFree,
+              // A free Grow period (lib/plans/grants.ts).
+              grantActiveSql(websites.id),
             ),
             flowOn ? raw`not (${onFree} and ${flowFinishedSql(websites.id)})` : undefined,
             /**
