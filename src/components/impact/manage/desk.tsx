@@ -427,7 +427,7 @@ export function Visibility() {
         </div>
         <small>{format(words.excluded, { n: social.filter((row) => isRepost(row) || !countsForRate(row)).length })}</small>
       </div>
-      <button type="button" disabled={busy || !open.length} onClick={() => send(() => clearReportAction(project.id))}>
+      <button type="button" className="clear" disabled={busy || !open.length} onClick={() => send(() => clearReportAction(project.id))}>
         {words.clear}
       </button>
       <AdminTable rows={rows} />

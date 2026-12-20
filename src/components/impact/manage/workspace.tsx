@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 import { counted } from "@/components/impact/parts";
@@ -113,6 +113,13 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, gue
   const [channel, setChannel] = useState<ImpactChannel>("network");
   const [editing, setEditing] = useState<string | null>(null);
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
+
+  // On a phone the tabs are a strip that scrolls sideways: keeps the open one in sight.
+  useEffect(() => {
+    const strip = document.getElementById("impact-tabs");
+    const open = document.getElementById(`impact-tab-${tab}`);
+    if (strip && open) strip.scrollLeft = open.offsetLeft - strip.offsetLeft - (strip.clientWidth - open.offsetWidth) / 2;
+  }, [tab]);
 
   const rows = project.rows.filter(isCounted);
   const shown = rows.filter((row) => (!filters.publisher || row.publisher === filters.publisher) && (!filters.channel || row.channel === filters.channel) && (!filters.profile || identity(copy, row) === filters.profile));
@@ -245,7 +252,7 @@ export function ImpactWorkspace({ project, projects, base, address, youtube, gue
           {views[tab]()}
         </div>
         <div className="foot">
-          <span>{project.sample ? own.foot.sample : own.foot.manual}</span>
+          <span>{project.sample ? own.foot.sample : youtube ? own.foot.manual : own.foot.network}</span>
           <span>
             {project.reference} · <b>RepGet Impact</b>
           </span>

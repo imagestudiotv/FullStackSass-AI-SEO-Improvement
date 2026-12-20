@@ -124,6 +124,8 @@ export function titleFromUrl(href: string): string {
     // Kept as it is written.
   }
   word = word.replace(/\.(?:html?|php)$/i, "").replace(/[-_]+/g, " ").trim();
+  // "dQw4w9WgXcQ" is an id, not words: the address says more.
+  if (!word.includes(" ") && /\d|[a-z][A-Z]/.test(word)) return `${host}${url.pathname.replace(/\/+$/, "")}`.slice(0, 220);
   return (word ? word[0].toUpperCase() + word.slice(1) : host).slice(0, 220);
 }
 

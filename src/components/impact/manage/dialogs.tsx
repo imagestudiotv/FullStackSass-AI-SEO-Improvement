@@ -471,6 +471,10 @@ function FindDialog({ onClose }: Closing) {
       </span>
     </>
   );
+  const search = () => {
+    desk.go("publications", { filters: NO_FILTERS, query });
+    onClose();
+  };
   return (
     <Modal title={say.title} own={own} onClose={onClose} error={error}>
       {project.topic ? (
@@ -536,14 +540,18 @@ function FindDialog({ onClose }: Closing) {
       </button>
       <h3>{say.saved}</h3>
       <div className="searchline">
-        <input aria-label={say.saved} value={query} onChange={(event) => setQuery(event.target.value)} placeholder={own.list.search} />
-        <button
-          type="button"
-          onClick={() => {
-            desk.go("publications", { filters: NO_FILTERS, query });
-            onClose();
+        <input
+          aria-label={say.saved}
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key !== "Enter") return;
+            event.preventDefault();
+            search();
           }}
-        >
+          placeholder={own.list.search}
+        />
+        <button type="button" onClick={search}>
           {say.search}
         </button>
       </div>

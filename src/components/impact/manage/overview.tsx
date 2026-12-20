@@ -277,7 +277,7 @@ export function PublicationList({ query, onQuery }: ListProps) {
                 </td>
                 <td>
                   <button type="button" className="compact" onClick={() => desk.open({ kind: "totals", row })}>
-                    {own.list.update}
+                    {own.list.details}
                   </button>
                 </td>
               </tr>

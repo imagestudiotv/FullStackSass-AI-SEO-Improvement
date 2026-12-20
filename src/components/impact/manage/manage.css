@@ -329,6 +329,15 @@
     font-weight: 600;
     text-transform: uppercase;
   }
+  /* The small line above a title. */
+  .overtitle {
+    display: block;
+    text-transform: uppercase;
+    letter-spacing: 0.2px;
+  }
+  .clear {
+    margin: 4px 0 14px;
+  }
   .cover .by {
     font-size: 15px;
   }
@@ -647,6 +656,8 @@
     flex: none;
     border-radius: 50%;
     background: conic-gradient(#ff5c12 var(--pct), var(--ring) 0);
+    /* Tailwind has a utility of this name, with a line around it. */
+    box-shadow: none;
   }
   .ring b {
     background: var(--page-card);
@@ -980,6 +991,9 @@
   .who small {
     display: inline-block;
   }
+  .entryname .who small {
+    display: block;
+  }
   .counter {
     text-align: right;
     margin-right: 10px;
@@ -1222,6 +1236,19 @@
     margin-top: 20px;
     justify-content: flex-end;
   }
+  .searchline {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .searchline input {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+  }
+  dialog .candidate + .buttons {
+    margin-top: 14px;
+  }
   dialog .candidate {
     display: flex;
     align-items: center;
@@ -1267,7 +1294,7 @@
     gap: 16px;
     margin-top: 16px;
   }
-  .card {
+  .cards .card {
     display: flex;
     flex-direction: column;
     padding: 0;

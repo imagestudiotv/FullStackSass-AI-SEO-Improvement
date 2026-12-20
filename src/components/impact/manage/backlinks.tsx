@@ -37,7 +37,7 @@ function Tracker() {
     <section className="box panel linkTracker wrapping">
       <div className="row">
         <div>
-          <small>{words.eyebrow}</small>
+          <small className="overtitle">{words.eyebrow}</small>
           <h2>{words.title}</h2>
         </div>
         <button type="button" onClick={() => go("mentions")}>
@@ -188,7 +188,7 @@ export function Backlinks() {
       <section className="box panel opportunities wrapping">
         <div className="row head">
           <div>
-            <small>{words.briefsEyebrow}</small>
+            <small className="overtitle">{words.briefsEyebrow}</small>
             <h2>{words.grow}</h2>
           </div>
           <button type="button" className="hot" onClick={() => open({ kind: "brief" })}>

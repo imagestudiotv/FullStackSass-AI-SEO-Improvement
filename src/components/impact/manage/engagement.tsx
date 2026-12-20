@@ -44,7 +44,7 @@ export function Delivery() {
     <section className="box deliver">
       <div className="row head">
         <div>
-          <small>{words.eyebrow}</small>
+          <small className="overtitle">{words.eyebrow}</small>
           <h2>{words.title}</h2>
         </div>
         <button type="button" className="compact" onClick={() => open({ kind: "commitments" })}>
@@ -176,7 +176,7 @@ export function Mentions() {
       <section className="box panel press">
         <div className="row head">
           <div>
-            <small>{words.eyebrow}</small>
+            <small className="overtitle">{words.eyebrow}</small>
             <h2>{words.title}</h2>
           </div>
           <div className="buttons">

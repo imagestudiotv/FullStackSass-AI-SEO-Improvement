@@ -149,7 +149,7 @@ export function Entry({ row }: { row: ManageRow }) {
         <small>{row.channel === "article" ? own.desk.pageViews : copy.metrics.views}</small>
       </div>
       <button type="button" className="compact" onClick={() => desk.open({ kind: "totals", row })}>
-        {own.list.update}
+        {own.list.details}
       </button>
     </div>
   );
