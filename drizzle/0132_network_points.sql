@@ -103,4 +103,16 @@ begin
   raise exception 'point_ledger is append-only';
 end;
 $$;--> statement-breakpoint
+REVOKE ALL ON FUNCTION point_ledger_no_update() FROM PUBLIC;--> statement-breakpoint
+DO $$
+DECLARE
+	api_role text;
+BEGIN
+	FOREACH api_role IN ARRAY ARRAY['anon', 'authenticated'] LOOP
+		IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = api_role) THEN
+			EXECUTE format('REVOKE ALL ON FUNCTION point_ledger_no_update() FROM %I', api_role);
+		END IF;
+	END LOOP;
+END;
+$$;--> statement-breakpoint
 CREATE TRIGGER "point_ledger_no_update" BEFORE UPDATE ON "point_ledger" FOR EACH ROW EXECUTE FUNCTION "point_ledger_no_update"();

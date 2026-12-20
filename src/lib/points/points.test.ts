@@ -338,6 +338,17 @@ describe("using the points", () => {
     expect(await pointBalance(me.userId)).toBe(250);
   });
 
+  it("spends once when the second press took its time before the first one's period began", async () => {
+    const me = await account();
+    await give(me.userId, 600);
+    const now = new Date();
+    const press = (at: Date) => redeemPoints({ userId: me.userId, websiteId: me.sites[0].id, reward: "week", now: at });
+    expect(await press(now)).toMatchObject({ ok: true });
+    // Asked 5 ms earlier, but waited for the lock: the period it finds starts "later" than its own time.
+    expect(await press(new Date(now.getTime() - 5))).toEqual({ ok: false, error: "running" });
+    expect(await pointBalance(me.userId)).toBe(350);
+  });
+
   it("starts Grow for a week at once, pro-rated, and spends once for two clicks", async () => {
     const me = await account();
     await give(me.userId, 600);
