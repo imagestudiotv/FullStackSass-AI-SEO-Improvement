@@ -40,6 +40,18 @@ export type ActiveGrant = { id: string; websiteId: string; source: "points" | "a
 
 const running = (now: Date) => and(isNull(planGrants.stoppedAt), lte(planGrants.startsAt, now), gt(planGrants.endsAt, now));
 
+/**
+ * A period that is not over yet, as SQL: what stands in the way of another
+ * one. It does NOT ask whether it started: two requests at the same moment
+ * each took their own time before they waited for the lock, so the first one's
+ * period can begin some milliseconds after the second one's "now", and would
+ * look like it had not started.
+ */
+const notOverSql = (websiteId: AnyColumn | SQL, now: Date): SQL => sql`exists (
+    select 1 from plan_grants pg_held
+    where pg_held.website_id = ${websiteId} and pg_held.stopped_at is null and pg_held.ends_at > ${now.toISOString()}::timestamp
+  )`;
+
 /** The website's running period, or null. */
 export async function activeGrant(websiteId: string, executor: Reader = db, now: Date = new Date()): Promise<ActiveGrant | null> {
   const [row] = await executor
@@ -147,7 +159,7 @@ const bareDomain = (column: AnyColumn | SQL) => sql`regexp_replace(lower(${colum
 /** Why a website cannot have a period now; null when it can. */
 export async function grantBlock(input: { websiteId: string; organizationId?: string }, executor: Reader = db, now: Date = new Date()): Promise<GrantBlock | null> {
   const [site] = await executor
-    .select({ id: websites.id, domain: websites.domain, organizationId: websites.organizationId })
+    .select({ id: websites.id, domain: websites.domain, organizationId: websites.organizationId, held: sql<boolean>`${notOverSql(websites.id, now)}` })
     .from(websites)
     .where(eq(websites.id, input.websiteId))
     .limit(1);
@@ -159,7 +171,7 @@ export async function grantBlock(input: { websiteId: string; organizationId?: st
     .where(and(eq(subscriptions.websiteId, site.id), inArray(subscriptions.status, PAYING)))
     .limit(1);
   if (sub) return sub.status === "trialing" ? "trial" : "paid";
-  if (await activeGrant(site.id, executor, now)) return "running";
+  if (site.held) return "running";
   const domain = site.domain.trim().toLowerCase().replace(/^www\./, "");
   const [elsewhere] = await executor
     .select({ id: websites.id })
@@ -168,7 +180,7 @@ export async function grantBlock(input: { websiteId: string; organizationId?: st
       and(
         ne(websites.id, site.id),
         sql`${bareDomain(websites.domain)} = ${domain}`,
-        or(grantActiveSql(websites.id, now), sql`exists (select 1 from subscriptions ds where ds.website_id = ${websites.id} and ds.status in ('active', 'trialing', 'past_due'))`),
+        or(notOverSql(websites.id, now), sql`exists (select 1 from subscriptions ds where ds.website_id = ${websites.id} and ds.status in ('active', 'trialing', 'past_due'))`),
       ),
     )
     .limit(1);
